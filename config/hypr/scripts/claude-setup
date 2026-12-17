@@ -5,6 +5,7 @@
 #
 #   claude-setup ID NAME < PROMPT   Claude goes through PROMPT (the plugin's steps) with the user, and nothing else
 #   claude-setup signin             Claude Code's own sign-in (claude auth login), Welcome's first row
+#   claude-setup install            installs Claude Code (setup-claude.sh), then signs in: Ask Claude's offer without it
 #   claude-setup running ID         exit 0 while ID's session is open
 #   claude-setup focus ID           its terminal to the front
 #   claude-setup mark ID [STATE]    setup.json's tasks.ID: started, skipped, or none
@@ -89,6 +90,13 @@ signin_session() {
   echo; echo "Not signed in. Press Enter to close."; read -r
 }
 
+install_session() {
+  echo $$ >"$RUN/claude.pid"
+  echo "Downloading Claude Code from Anthropic…"
+  "$(dirname "$(readlink -f "$0")")/../../../setup-claude.sh" || { echo; echo "Not installed. Press Enter to close."; read -r; exit 1; }
+  signin_session
+}
+
 start() {
   local id=$1 name=$2 claude
   claude_bin >/dev/null || { echo "Claude Code is not installed: its README has the steps." >&2; return 1; }
@@ -101,20 +109,23 @@ start() {
   setsid -f "$SCRIPTS/terminal" --dir "$HOME" --class "$CLASS_PREFIX$id" -- "$SCRIPTS/claude-setup" _session "$id" "$name" >/dev/null 2>&1
 }
 
+# $1: _signin, or _install, which signs in too
 signin() {
   if running claude; then focus claude; return 0; fi
   mkdir -p -m 700 "$RUN"
   for v in $(compgen -e | grep '^CLAUDE'); do unset "$v"; done
-  setsid -f "$SCRIPTS/terminal" --dir "$HOME" --class "${CLASS_PREFIX}claude" -- "$SCRIPTS/claude-setup" _signin >/dev/null 2>&1
+  setsid -f "$SCRIPTS/terminal" --dir "$HOME" --class "${CLASS_PREFIX}claude" -- "$SCRIPTS/claude-setup" "$1" >/dev/null 2>&1
 }
 
 case ${1:-} in
   running) running "${2:?ID}" ;;
   focus) focus "${2:?ID}" ;;
   mark) mark "${2:?ID}" "${3:-}" ;;
-  signin) signin ;;
+  signin) signin _signin ;;
+  install) signin _install ;;
   _session) session "$2" "$3" ;;
   _signin) signin_session ;;
-  ""|-*) echo "usage: claude-setup ID NAME < PROMPT | signin | running ID | focus ID | mark ID [STATE]" >&2; exit 2 ;;
+  _install) install_session ;;
+  ""|-*) echo "usage: claude-setup ID NAME < PROMPT | signin | install | running ID | focus ID | mark ID [STATE]" >&2; exit 2 ;;
   *) [[ -n ${2:-} ]] || { echo "claude-setup: NAME missing" >&2; exit 2; }; start "$1" "$2" ;;
 esac

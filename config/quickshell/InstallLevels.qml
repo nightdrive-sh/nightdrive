@@ -41,7 +41,7 @@ Item {
     function opened() {}
     function entered(level) {
         if (level === "swsearch") results = []
-        if (level === "swcat") { swList = null; swProc.command = [scripts + "/pkg-search", "--list", swCat.key]; swProc.running = true }
+        if (level === "swcat") { swList = null; swProc.command = [scripts + "/pkg-search", "--list", swCat.key]; swProc.reread() }
         if (level === "plugins" || level === "recommended" || level === "webapp" || level === "ndapps") pluginsProc.running = true
     }
     function shiftActivate(it) {}
@@ -57,9 +57,10 @@ Item {
                 .concat(swCats.map(c => ({ kind: "swcat", name: c.name, glyph: c.glyph, key: c.key })))
             if (q === "") return [{ kind: "swsearch", name: "Search", glyph: "search", summary: "Fedora + Flathub" },
                                   { kind: "header", name: "Browse" }].concat(browse)
-            // What's typed can always go on to the package search (the categories rarely match an app's name)
+            // What's typed can always go on to the package search (the categories rarely match an app's name); the row's
+            // name stays fixed, as Ask Claude's and Search Spotify's do (Dashboard #1919)
             return { all: browse.map(r => ({ item: r, text: r.name })),
-                     tail: [{ kind: "swsearch", name: "Search for “" + l.query.trim() + "”", glyph: "search", summary: "Fedora + Flathub" }] }
+                     tail: [{ kind: "swsearch", name: "Search", glyph: "search", summary: "Fedora + Flathub" }] }
         }
         if (level === "swsearch") {
             if (q.replace(/[^a-z0-9._+\-]/g, "").length < 2) return [{ kind: "hint", name: "Type at least 2 characters to search apps and tools" }]
@@ -86,11 +87,16 @@ Item {
             // "experimental" in the description becomes a tag after the name (plugins.txt keeps it in the text for install.sh)
             const exp = /\bexperimental\b/i
             const plain = d => d.replace(/\s*\(experimental\)/i, "").replace(/,\s*experimental(?=[;)])/i, "").replace(/\(experimental;\s*/i, "(")
+            // "Preview: …" in an app's description (Chat, #5165): one of Nightdrive's apps not ready to recommend yet. It
+            // becomes a PREVIEW tag, and the app waits in Plugins rather than Recommended while it isn't installed
+            const pre = /^Preview:\s*/i
+            const preview = p => p.group === "app" && pre.test(p.desc)
             // Recommended also has Nightdrive's apps while one isn't installed (as the App Store has Apple's own once removed)
             const inGroup = (p, group) => group === "ndapps" ? p.group === "app" && p.installed
-                                                             : p.group === group || (group === "recommended" && p.group === "app" && !p.installed)
-            const rows = (group, from) => pluginList.filter(p => inGroup(p, group)).map(p => ({ item: { kind: "action", name: p.name, glyph: p.icon, sub: plain(p.desc), installed: p.installed,
-                                                 experimental: exp.test(p.desc), external: p.external,
+                                        : !p.installed && preview(p) ? group === "plugin"
+                                        : p.group === group || (group === "recommended" && p.group === "app" && !p.installed)
+            const rows = (group, from) => pluginList.filter(p => inGroup(p, group)).map(p => ({ item: { kind: "action", name: p.name, glyph: p.icon, sub: plain(p.desc.replace(pre, "")), installed: p.installed,
+                                                 experimental: exp.test(p.desc), preview: preview(p), external: p.external,
                                                  src: "plugin", id: p.id, rerun: true, groupTag: from,
                                                  summary: p.installed ? (p.off ? "off" : group === "ndapps" ? "on" : "installed") : undefined,
                                                  cmd: l.term('"$HOME/.local/bin/nightdrive" plugins install "$1"', p.id) },
@@ -105,7 +111,8 @@ Item {
                                               : rows("recommended").concat(q !== "" ? rows("plugin", "Plugins") : []) }
         }
         if (level === "webapp") {
-            // Your own first, then the ready-made ones (plugins.txt, group webapp): added without a terminal, nothing to ask
+            // Your own first, then the ready-made ones (plugins.txt, group webapp): added without a terminal, nothing to ask.
+            // "Webapp added" carries the new webapp's icon (webapp-add --icon), else a globe: no entry is named Webapp
             const own = [
                 { kind: "nav", name: "Add your own", glyph: "plus", target: "webname" },
                 { kind: "action", name: "Add your own in a terminal", glyph: "terminal",
@@ -114,7 +121,7 @@ Item {
             const ready = (pluginList || []).filter(p => p.group === "webapp").map(p => ({
                 item: { kind: "action", ready: true, name: p.name, glyph: p.icon, installed: p.installed,
                         summary: p.installed ? "added" : undefined,
-                        cmd: ["bash", "-c", 'out=$("$HOME/.local/bin/nightdrive" plugins install "$1" 2>&1) && notify-send -a Webapp "Webapp added" "$2" || notify-send -u critical -a Webapp "Adding webapp failed" "$out"', "_", p.id, p.name] },
+                        cmd: ["bash", "-c", 'out=$("$HOME/.local/bin/nightdrive" plugins install "$1" 2>&1) && { i=$("$HOME/.config/hypr/scripts/webapp-add" --icon "$2"); notify-send -a Webapp -i "${i:-lucide:globe}" "Webapp added" "$2"; } || notify-send -u critical -a Webapp "Adding webapp failed" "$out"', "_", p.id, p.name] },
                 text: p.name, extra: p.desc }))
             return { all: own.map(r => ({ item: r, text: r.name }))
                 .concat(ready.length ? [{ item: { kind: "header", name: "Ready-made" }, text: "" }] : [], ready) }
@@ -131,7 +138,7 @@ Item {
         if (it.kind === "wadd") {
             l.open = false
             Quickshell.execDetached(["bash", "-c",
-                'out=$("$HOME/.config/hypr/scripts/webapp-add" "$1" "$2" 2>&1) && notify-send -a Webapp "Webapp added" "$1" || notify-send -u critical -a Webapp "Adding webapp failed" "$out"',
+                'out=$("$HOME/.config/hypr/scripts/webapp-add" "$1" "$2" 2>&1) && { i=$("$HOME/.config/hypr/scripts/webapp-add" --icon "$1"); notify-send -a Webapp -i "${i:-lucide:globe}" "Webapp added" "$1"; } || notify-send -u critical -a Webapp "Adding webapp failed" "$out"',
                 "_", webName, it.value])
             return true
         }
@@ -183,6 +190,7 @@ Item {
     // Software › a category: pkg-search --list (the most installed apps this machine can run)
     Sh {
         id: swProc
+        // Started with reread(): a category opened while another's list is still read drops that answer and reads its own
         onResult: text => {
             if (n.launcher.level !== "swcat") return
             let r

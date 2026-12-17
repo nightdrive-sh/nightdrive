@@ -1,0 +1,64 @@
+// The home's low cards for Sessions, Inbox and Notes (home.js, #4282; cards of their own since #4189): the app's name
+// and one short state, a tap opens it. Sessions dims with the computer off (off.js, #4071); Inbox (#4075) and Notes
+// work from the app's own copy then, so theirs don't. Inbox and Notes open over the whole screen (inbox.js, notes.js),
+// Desktop the app's own view over the page.
+import { store } from "./api.js";
+import { lowHtml, put } from "./tile.js";
+import { openInbox } from "./inbox.js";
+import { data as inbox, onInbox } from "./inboxdata.js";
+import { data as notes, onNotes } from "./notedata.js";
+import { openNotes } from "./notes.js";
+import { openAsk } from "./ask.js";
+import { onAsk, onHub, shared as askShared, tileState as askState } from "./askdata.js";
+
+// What needs you: one that asks you something (a PM's too), or one that finished while you were away, not done with ✅
+// and not a PM (a project manager waits for you most of the time: it would always count). app.js's title counts it too.
+export function needCount(list) {
+  return list.filter(s => s.state === "permission" || s.asks || (s.wants && !s.done && !s.pm)).length;
+}
+
+function sessionsState() {
+  const list = store.state?.sessions || [];
+  if (store.state?.cached) return "";            // the app's kept page before the computer answers: not known
+  const need = needCount(list), work = list.filter(s => s.state === "working").length;
+  const parts = [];
+  if (need) parts.push(`<span class="need"><i></i>${need} need${need === 1 ? "s" : ""} you</span>`);
+  if (work) parts.push(`<span>${work} working</span>`);
+  if (!parts.length) parts.push(`<span>${list.length ? `${list.length} session${list.length === 1 ? "" : "s"}` : "No sessions"}</span>`);
+  return parts.join('<span class="sep">·</span>');
+}
+
+// From the Inbox's own look (inboxdata.js: the app's copy, or the computer), else the state's count
+function inboxState() {
+  const n = inbox.loaded ? inbox.unread : store.state?.cached ? null : store.state?.inbox?.unread;
+  if (n == null) return "";
+  return n ? `<span class="due"><b>${n}</b> unread</span>` : "<span>All read</span>";
+}
+
+function notesState() {
+  if (!notes.loaded) return "";
+  const n = notes.notes.length;
+  return `<span>${n ? `${n} note${n === 1 ? "" : "s"}` : "No notes yet"}</span>`;
+}
+
+// app: the view its tap opens; open: it opens over the page instead (Inbox, Notes)
+const card = (id, ic, name, state, more) => ({
+  id, name, size: "low", app: id, html: () => lowHtml(ic, name), render: el => put(el, ".tile-state", state()), ...more,
+});
+
+export const sessions = card("sessions", "terminal", "Sessions", sessionsState, { computer: true });
+export const inboxCard = card("inbox", "inbox", "Inbox", inboxState, { open: openInbox, on: [onInbox] });
+export const notesCard = card("notes", "note", "Notes", notesState, { open: openNotes, on: [onNotes] });
+// Ask Claude (#4397): the desktop's conversation, on the computer, so dimmed with it off, unless the app has the Hub's
+// Ask Claude then (#4422, askdata.js onHub): it needs the computer only while there is none. Not drawn in a copy of
+// Companion without the desktop's files, which reads its events (askdata.js)
+const askBase = card("ask", "bot", "Ask Claude", askState, {
+  computer: true, when: () => askShared, open: openAsk, on: [onAsk],
+});
+export const askCard = { ...askBase, render: el => { el.classList.toggle("needs-computer", !onHub()); askBase.render(el); } };
+// The computer's screen (#4363): the iOS app's own view (RoyalVNC), from bridge 5 on; a browser has no such view, so
+// no card there. It needs the computer on, as Sessions does.
+const desktopState = () => `<span>${store.state?.cached ? "" : "View your computer's screen"}</span>`;
+export const desktopCard = card("desktop", "monitor", "Desktop", desktopState, {
+  computer: true, when: () => !!window.nightdrive?.desktop, open: () => window.nightdrive.desktop(),
+});

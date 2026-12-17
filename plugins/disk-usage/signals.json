@@ -1,0 +1,20 @@
+{
+  "signals": [
+    {
+      "name": "disk.cleaned",
+      "kind": "event",
+      "area": "disk-usage",
+      "summary": "Disk Usage's Clean up freed space: from its window, disk-usage clean or Claude. A run that freed nothing sends nothing.",
+      "data": {
+        "freed": "bytes freed",
+        "kinds": "what was emptied (trash, thumbnails, browsers…, as disk-usage clean names them)",
+        "failed": "how many things couldn't go"
+      },
+      "examples": [
+        "when the cleanup is done",
+        "after I free up space"
+      ],
+      "source": "Disk Usage's Clean up (plugins/disk-usage/lib/clean.py, #3774)"
+    }
+  ]
+}

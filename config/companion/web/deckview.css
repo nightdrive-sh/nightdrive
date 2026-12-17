@@ -1,0 +1,121 @@
+/* The Deck view (deck.js, #3186): over the whole screen (a .detail, as Notes). The sidebar, the head and the list are
+   the apps' frame (appframe.css, #4367); here only Deck's own: the shelf's switch in the head, the covers, an album's
+   page, Now playing's player (deckplayer.js) and the bar under the pages (not under Now playing, which has it whole). */
+.dk-acts { display: flex; flex: none; gap: 8px; align-items: center; }
+.dk-acts:empty { display: none; }
+.dk-switch { display: flex; padding: 3px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); flex: none; }
+.dk-switch button { padding: 6px 12px; border-radius: 7px; font-size: var(--fs-small); color: var(--muted); }
+.dk-switch button.on { background: var(--sel); color: var(--title); }
+/* Search's field floats at the page's foot (floatsearch.css): its box no part of the column */
+.dk-findbox { display: contents; }
+.dk-rows { display: flex; flex-direction: column; }
+/* each row its own height: a scrolled column would shrink them to min-height, a reason drawn over the next row (#4507) */
+.dk-rows > * { flex: none; }
+.dk-sech .dk-link { margin-left: auto; margin-right: 8px; letter-spacing: 0; font-weight: 400; }
+
+/* Deck's rows in the frame's look: the cover first, the title over its line, the time or the count, then › */
+.af-t > em { font-style: normal; font-size: var(--fs-small); color: var(--dim); line-height: 1.4;
+             display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.af-item.dk-row { padding-block: 8px; }
+/* beside a reason (Curated) the cover as tall as the texts with a two-line reason, its top at the title's, as the
+   desktop's TrackRow (#4507): from the line heights (Inter's normal, 1.45; the reason's 1.4) and .af-t's two 4px gaps */
+.af-item.dk-row:has(.af-t > em) > .dk-art { align-self: flex-start;
+  width: calc(1.45 * (var(--fs-lead) + var(--fs-body)) + 2.8 * var(--fs-small) + 8px); height: auto; aspect-ratio: 1; }
+.af-item.dv-song { padding: 0 4px 0 0; }
+.af-item.dv-song:active:not(:has(button:active)) { background: none; }
+.dk-tap { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 56px; padding: 8px 14px; border-radius: 12px; text-align: left; }
+.dk-tap:active { background: var(--hover); }
+.dk-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.dk-t b { font-weight: 500; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-t span { font-size: var(--fs-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-r { font-size: var(--fs-small); color: var(--dim); flex: none; font-variant-numeric: tabular-nums; }
+.dk-r.on { color: var(--primary); }   /* Curated's Listened, in the theme's colour as the desktop's */
+.dk-go { color: var(--dim); font-size: 17px; }
+.dk-n { width: 28px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; flex: none; }
+.dv-song.on .dk-n, .dv-song.on .af-t b { color: var(--primary); }
+.dk-icon { width: 44px; height: 44px; border-radius: 22px; display: flex; align-items: center; justify-content: center; flex: none; color: var(--muted); }
+.dk-icon .g { font-size: 20px; }
+.dk-icon:active { background: var(--hover); }
+.dk-link { color: var(--accent); padding: 0; font: inherit; }
+/* The speakers' sheet keeps a row of its own (deckplayer.js) */
+.dk-sheet .dk-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 10px; border-radius: 10px; text-align: left; width: 100%; box-sizing: border-box; }
+.dk-sheet .dk-row:active { background: var(--hover); }
+.dk-sheet .dk-row.on { background: var(--sel); }
+.af-app.narrow .af-item.dv-song { padding: 0; }
+.af-app.narrow .dk-tap { padding-inline: 8px; }
+
+/* Covers: the image when it came, else the music glyph on the card's colour */
+.dk-art, .dk-big { flex: none; overflow: hidden; background: var(--hover); display: flex; align-items: center; justify-content: center; color: var(--dim); }
+.dk-art { width: 48px; height: 48px; border-radius: 6px; }
+.dk-art.round { border-radius: 24px; }
+.dk-art img, .dk-big img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dk-art.none::before, .dk-big.none::before { content: "\266A"; font-size: 20px; }
+.dk-art.radio::before { content: none; }
+.dk-art.radio .g { font-size: 20px; color: var(--muted); }
+.dk-genre.on .dk-art.radio .g { color: var(--primary); }
+
+/* An album's page */
+.dk-album { display: flex; gap: 18px; padding: 6px 20px 14px; align-items: flex-end; }
+.dk-album .dk-big { width: 168px; height: 168px; border-radius: 10px; }
+.dk-ainfo { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.dk-ainfo > b { font-size: 22px; font-weight: 600; color: var(--title); line-height: 1.2; }
+.dk-ainfo > .dk-link { align-self: flex-start; font-size: var(--fs-lead); }
+.dk-ainfo > span { font-size: var(--fs-small); color: var(--dim); }
+.dk-ainfo > em { font-style: normal; font-size: var(--fs-body); color: var(--muted); line-height: 1.45; max-width: 46em; }
+.dk-abtn { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.dk-abtn .pill { gap: 8px; flex: none; }
+.dk-abtn .pill .g { font-size: 18px; }
+
+/* Now playing's page */
+/* centred in the page when it fits, scrolled from its top when it doesn't (no justify-content: it would cut the top) */
+.dv-np { margin-block: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 10px 16px 20px; }
+.dv-np .dk-big { width: min(340px, 36vh, 80vw); aspect-ratio: 1; height: auto; border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .45); }
+.dv-np.empty-now > b { font-size: var(--fs-heading); font-weight: 500; color: var(--title); }
+.dv-np.empty-now > span { color: var(--muted); text-align: center; max-width: 30em; }
+.dk-ninfo { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; max-width: 100%; }
+.dk-ninfo b { font-size: 22px; font-weight: 600; color: var(--title); }
+.dk-ninfo span { color: var(--muted); }
+.dk-seek, .dk-vol, .dk-spk { width: min(440px, 100%); }
+.dk-times { display: flex; justify-content: space-between; font-size: var(--fs-caption); color: var(--dim); font-variant-numeric: tabular-nums; }
+.dk-ctl { display: flex; align-items: center; gap: 14px; }
+.dk-ctl .dk-btn { width: 52px; height: 52px; border-radius: 26px; }
+.dk-ctl .dk-btn.dk-main { width: 68px; height: 68px; border-radius: 34px; }
+.dk-btn-gap { width: 52px; }
+.dk-vol { display: flex; align-items: center; gap: 10px; color: var(--dim); }
+.dk-vol .g { font-size: 18px; }
+.dk-spk { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 22px;
+          border: 1px solid var(--border); color: var(--text); padding: 0 16px; box-sizing: border-box; }
+.dk-spk span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-spk .g { font-size: 18px; color: var(--muted); }
+.deck input[type="range"] { flex: 1; width: 100%; accent-color: var(--primary); height: 28px; margin: 0; }
+
+/* The bar under the pages */
+.dv-player { position: relative; display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-radius: 14px;
+          background: var(--card); border: 1px solid var(--line); overflow: hidden; }
+.dv-player:empty { display: none; }
+/* While the keyboard is up (keyboard.js), typing in Search: the bar makes way, so the field sits on the keyboard (#4995) */
+html.kb .deck .dv-player { display: none; }
+.dk-bar-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
+.dv-player .dk-btn.dk-main { width: 44px; height: 44px; border-radius: 22px; margin: 0 4px; }
+.dk-line { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--primary); transition: width 1s linear; }
+
+/* The speakers */
+.dk-sheet { width: min(420px, 100%); max-height: 80vh; display: flex; flex-direction: column; background: var(--card);
+            border: 1px solid var(--border); border-radius: 16px; padding: 12px 8px; box-sizing: border-box; }
+.dk-shead { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 8px 10px; }
+.dk-shead b { font-size: var(--fs-lead); font-weight: 500; color: var(--title); }
+.dk-srows { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.dk-sheet .dk-art .g { font-size: 20px; color: var(--muted); }
+.dk-sheet .dk-art::before { content: none; }
+.dk-sheet .dk-row.on .dk-art .g, .dk-sheet .dk-row.on .dk-go { color: var(--primary); }
+
+/* The computer off (off.js): the view dimmed, no words over it (#4391) */
+.deck.off :is(.af-app, .dv-player) { opacity: .3; pointer-events: none; }
+
+/* A phone: an album's cover over its name, the player a little smaller */
+@media (max-width: 699px) {
+  .dk-album { flex-direction: column; align-items: flex-start; padding: 4px 6px 12px; }
+  .dk-album .dk-big { width: min(220px, 60vw); height: min(220px, 60vw); }
+  .dv-np { gap: 12px; padding: 4px 4px 12px; }
+  .dk-ninfo b { font-size: 19px; }
+}

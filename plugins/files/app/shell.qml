@@ -1,0 +1,151 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.kit
+import "Format.js" as Format
+
+// Nightdrive Files: its windows (FilesWindow), one at the start and another on ⌘N, all in one Quickshell. They share the
+// last cut (Clip), so files cut in one window and pasted in another move. Hyper F, the Launcher, `files DIR` and
+// FileManager1 each open a new window (IPC newWindow), which Hyprland puts on the workspace the user is on, rather than
+// bringing up one on another workspace (#3427). Closing the last one ends Files. The settings (⌘,) are
+// here too, for every window: ~/.config/nightdrive/files/settings.json.
+ShellRoot {
+    id: shell
+    property var cut: []                  // the paths of the last cut, while the clipboard still holds them (Clip)
+    property var copying: null            // the c / x still taking the clipboard (ClipCopier), for every window
+    readonly property Component copier: Component { ClipCopier {} }   // here, so a closed window doesn't end it
+    property var windows: []              // [{ id, path, select, launch }]: what Variants makes a window for
+    property int made: 0
+    property var last: null               // the window last active
+
+    readonly property var defaults: ({ layout: "normal" })
+    property var settings: defaults
+    readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/nightdrive/files"
+    FileView {
+        id: settingsFile
+        path: shell.configDir + "/settings.json"
+        watchChanges: true
+        printErrors: false                // none yet: the defaults
+        onFileChanged: reload()
+        onLoaded: { try { shell.settings = Object.assign({}, shell.defaults, JSON.parse(text())) } catch (e) {} }
+    }
+    function setting(key, value) {
+        const s = Object.assign({}, settings); s[key] = value; settings = s
+        settingsFile.setText(JSON.stringify(s, null, 2) + "\n")
+    }
+
+    // launch: open the picked file as ⏎ would; unpack: unpack the picked archive (`files extract`, #3719)
+    // kept: where a window was before a reload (AppKeep below)
+    function open(path, select, launch, unpack, kept) {
+        made++
+        windows = windows.concat([{ id: made, path: path || "", select: select || "", launch: !!launch, unpack: !!unpack, kept: kept || null }])
+    }
+    function closed(w) {
+        if (last === w) last = null
+        windows = windows.filter(x => x.id !== w.key)
+        if (!windows.length) quit()
+    }
+    // Files ends, but not while a c / x is still taking the clipboard: clipboard.py would die with it, leaving what was
+    // there before, which p in another app then pastes (#4722). It ends once that copy has (a second or so), unless
+    // a window opened meanwhile (ever: ⌘Q quits all the same).
+    function quit(ever) {
+        if (copying) copying.over.connect(() => { if (ever || !windows.length) Qt.quit() })
+        else Qt.quit()
+    }
+    // Where IPC goes: the window last active, else the newest; with none open (closed while Quickshell stayed), a new one
+    function go(path, select) {
+        const all = instances.instances
+        const w = last || (all.length ? all[all.length - 1] : null)
+        if (w) w.go(path, select); else open(path, select)
+    }
+    // The same for a file to open as ⏎ would: no-app's, for a document no app opens (#3715)
+    function goOpening(path) {
+        const all = instances.instances
+        const w = last || (all.length ? all[all.length - 1] : null)
+        if (w) { w.go(Format.parent(path), path); w.openFile(path) } else open(Format.parent(path), path, true)
+    }
+    // The same for an archive to unpack beside itself: another app's, through `files extract` (#3719)
+    function goExtracting(path) {
+        const all = instances.instances
+        const w = last || (all.length ? all[all.length - 1] : null)
+        if (w) { w.go(Format.parent(path), path); w.extractFile(path) } else open(Format.parent(path), path, false, true)
+    }
+    // A change to the sidebar's folders (a bookmark, one moved) reaches every window's
+    function placesChanged() { for (const w of instances.instances) w.places.refresh() }
+    // The settings' folder made before the first write could need it (FileView doesn't make it)
+    Component.onCompleted: Quickshell.execDetached(["mkdir", "-p", configDir])
+
+    // Every window's place over Quickshell's reload on save (#4178): the windows open again where they were, the one
+    // last active last, so it is in front. A first start opens one window, as before
+    AppKeep {
+        name: "files"
+        state: ({ windows: instances.instances.map(w => w.place), last: instances.instances.indexOf(shell.last) })
+        onLoaded: kept => {
+            const ws = kept && kept.windows ? kept.windows : []
+            if (!ws.length) { shell.open("", ""); return }
+            const order = ws.map((w, i) => i).filter(i => i !== kept.last)
+            if (kept.last >= 0 && kept.last < ws.length) order.push(kept.last)
+            for (const i of order) shell.open("", "", false, false, ws[i])
+        }
+    }
+    // A change to Files' QML reloads it once the files have settled, not on each write of a checkout (#3821)
+    AppReload {}
+
+    Variants {
+        id: instances
+        model: shell.windows
+        FilesWindow {
+            required property var modelData
+            manager: shell
+            key: modelData.id
+            startPath: modelData.path
+            startFirst: !modelData.kept && !modelData.path && !modelData.select
+            startKept: modelData.kept
+            startSelect: modelData.select
+            startOpen: modelData.launch || false
+            startExtract: modelData.unpack || false
+        }
+    }
+
+    IpcHandler {
+        target: "files"
+        // A new window, the sidebar's first folder or the folder given (`files`, `files DIR` while Files runs)
+        function newWindow(path: string): void { shell.open(path, "") }
+        // A new window on the folder a file is in, the file picked (`files show FILE`, FileManager1's ShowItems)
+        function newWindowShowing(path: string): void { shell.open(Format.parent(path), path) }
+        // Into the window last active: for the first window, just started, which a new one would sit beside
+        function openFolder(path: string): void { shell.go(path || Quickshell.env("HOME"), "") }
+        // The folder a file is in, with the file picked (FileManager1's ShowItems, `files show`). Not "show" or
+        // "open": qs ipc takes those for its own subcommands
+        function showFile(path: string): void { shell.go(Format.parent(path), path) }
+        // A new window with the file picked and opened as ⏎ would (`files open-file`: no-app, for a document no app
+        // opens, so the window says so with Open with… and the app to install); openFileHere into the first window
+        function newWindowOpening(path: string): void { shell.open(Format.parent(path), path, true) }
+        function openFileHere(path: string): void { shell.goOpening(path) }
+        // A new window with the archive picked and unpacked beside it, as ⏎ on it does (`files extract`: an archive
+        // from another app, #3719); extractHere into the first window
+        function newWindowExtracting(path: string): void { shell.open(Format.parent(path), path, false, true) }
+        function extractHere(path: string): void { shell.goExtracting(path) }
+        function refresh(): void { for (const w of instances.instances) w.reload() }
+        // The window last active's marked files, else its picked one, as a JSON list (a name may hold a newline): what Ask Claude offers to attach
+        // as Hyper Space opens it over Files (hypr/scripts/send-capture, #5156), read without touching the clipboard.
+        // Nothing from the trash or inside an archive: their paths aren't files Claude could read
+        function selection(): string {
+            const all = instances.instances
+            const w = shell.last || all[all.length - 1]
+            if (!w || w.trashShown || w.inArchive) return "[]"
+            return JSON.stringify(w.selection())
+        }
+        function openSettings(): void {       // the kit's `files settings`
+            const all = instances.instances
+            const w = shell.last || all[all.length - 1]
+            if (w) w.showSettings = true
+        }
+        // The window last active as a list, grid or columns, as t turns it (for tests and screenshots)
+        function setView(view: string): void {
+            const all = instances.instances
+            const w = shell.last || all[all.length - 1]
+            if (w) w.showView(view)
+        }
+    }
+}

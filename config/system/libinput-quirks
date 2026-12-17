@@ -1,0 +1,16 @@
+#!/bin/bash
+# Writes /etc/libinput/local-overrides.quirks: the MacBook's keyboard and trackpad (libinput-apple-mtp.quirks here) and,
+# where keyd is installed, its virtual keyboard's section (plugins/keyd). libinput reads only this one file of the
+# user's, so one that isn't Nightdrive's is kept beside it as .bak-<time>: copy its sections back if you need them.
+# Run by install.sh on a Mac and by the keyd plugin's installer. Needs sudo.
+set -euo pipefail
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+OUT=/etc/libinput/local-overrides.quirks
+if [[ -e $OUT ]] && ! grep -q 'Apple MTP trackpad palms' "$OUT"; then
+  bak=$OUT.bak-$(date +%s)
+  sudo cp -a "$OUT" "$bak"
+  echo "     yours is kept: $bak"
+  [[ -z ${NIGHTDRIVE_KEPT:-} ]] || echo "$bak" >> "$NIGHTDRIVE_KEPT"
+fi
+{ cat "$here/libinput-apple-mtp.quirks"; ! command -v keyd >/dev/null || cat "$here/../../plugins/keyd/local-overrides.quirks"; } |
+  sudo install -Dm644 /dev/stdin "$OUT"

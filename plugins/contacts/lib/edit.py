@@ -5,12 +5,14 @@ vCards; `contacts sync` then takes the change to the server.
     edit.py save [JSON] the contact as JSON (or on stdin); prints {"id": …} (the card's path under the folder)
     edit.py delete ID…  deletes these cards; prints the accounts whose address book that left empty
 
-save takes {id ("" for a new one), account, given, family, company, title, nickname, birthday, note, phones, emails,
+save takes {id ("" for a new one), account, loaded, given, family, company, title, nickname, birthday, note, phones, emails,
 urls, addresses, newPhoto}: phones, emails and urls are [{label, value, ref, orig}], addresses [{label, street, code, city, region,
 country, ref, orig}], where ref is the line's place among the card's lines of its kind (cards.py) and orig the line as it
 was loaded (-1 and null for a new line). A line that is as it was stays as the card had it, to the byte; one that
 changed keeps its parameters (pref, Apple's own) where it can; the card's other fields are never touched. newPhoto is
 a picture to make the card's photo (photos.square), "" to remove it, or null (or left out) to keep the card's.
+loaded is the editor's draft as it opened (its fields, its lines, the birthday as cards.py gives it): a field left as it
+was there stays as the file has it now, so a change a sync brought in meanwhile isn't undone (Card.lines_of for lines).
 
 Before a card changes for the first time since the last sync, its old text goes to BASE_DIR: merge.py needs it to tell
 what changed here from what changed on the server, if both did (README.md › Editing).
@@ -26,7 +28,10 @@ import sys
 import uuid
 from pathlib import Path
 
+import config
+import merge
 import photos
+import signal_emit
 import vcard
 from vcard import components, escape, make, unescape, units
 
@@ -168,33 +173,63 @@ class Card:
             x.raw = x.build()
         return main, [main] + others
 
-    def lines_of(self, kind, wanted, value_of):
-        """kind's lines (TEL…) to wanted, in its order, where the card's first one of them was"""
+    def lines_of(self, kind, wanted, loaded, value_of):
+        """kind's lines (TEL…) to wanted, in its order, where the card's first one of them was. loaded: the lines as the
+        editor opened them, or None (a caller that doesn't say: the card's lines it left out are removed).
+
+        The card may have changed since the editor loaded it (a sync brought the phone's edit): a line is found by what
+        it held when loaded (its ref, if that still holds it, else its value anywhere), never by its place alone, so a
+        line the phone put before it isn't taken for it. A line the phone added stays; one it changed or removed stays
+        so, unless it was edited here too (#4737)."""
         have = self.find(kind)
+        used = set()
+
+        def match(orig):
+            if not isinstance(orig, dict):
+                return None
+            want = merge.ident((make(kind, value_of(orig)), None))
+            ref = orig.get("ref", -1)
+            order = ([ref] if isinstance(ref, int) and 0 <= ref < len(have) else []) + list(range(len(have)))
+            j = next((j for j in order if j not in used and merge.ident(have[j]) == want), None)
+            if j is not None:
+                used.add(j)
+            return j
+
+        slots = [(w, match(w.get("orig"))) for w in wanted]
+        # The loaded lines left out of wanted were removed here: found too, so they go and aren't taken for the phone's
+        kept_refs = {w["orig"].get("ref") for w in wanted if isinstance(w.get("orig"), dict)}
+        for o in loaded or []:
+            if o.get("ref") not in kept_refs:
+                match(o)
         out = []
-        for w in wanted:
+        for w, j in slots:
             value = value_of(w)
             if not value.strip(";"):
                 continue
-            ref, orig = w.get("ref", -1), w.get("orig")
-            if orig is not None and 0 <= ref < len(have):
-                main, lines = have[ref]
-                if value_of(orig) == value and orig.get("label", "") == w.get("label", ""):
-                    out.append(have[ref])
-                    continue
-                copy = [vcard.Line(x.raw) for x in lines]
+            orig = w.get("orig") if isinstance(w.get("orig"), dict) else None
+            relabelled = orig is not None and orig.get("label", "") != w.get("label", "")
+            changed = orig is not None and value_of(orig) != value
+            if orig is not None and j is None and not (changed or relabelled):
+                continue        # changed or removed on the other side since it was loaded, and not here: theirs stands
+            if j is not None and not (changed or relabelled):
+                out.append(have[j])
+            elif j is not None:
+                copy = [vcard.Line(x.raw) for x in have[j][1]]
                 unit = (next(x for x in copy if x.name == kind), copy)
-                unit[0].value = value
-                unit[0].raw = unit[0].build()
-                if orig.get("label", "") != w.get("label", ""):
+                if changed:     # a label alone changes no value: the card's own stays, as written, to the byte
+                    unit[0].value = value
+                    unit[0].raw = unit[0].build()
+                if relabelled:
                     unit = self.relabel(unit, w.get("label", ""), kind)
                 out.append(unit)
             else:
                 line = make(kind, value)
-                unit = self.relabel((line, [line]), w.get("label", ""), kind)
-                out.append(unit)
+                out.append(self.relabel((line, [line]), w.get("label", ""), kind))
             self.pending.append(out[-1])
         self.pending = []
+        # Lines nothing loaded here knew of: the other side's new ones, after these
+        if loaded is not None:
+            out += [u for j, u in enumerate(have) if j not in used]
         # They go where the first of the old ones was (or at the end)
         at = self.units.index(have[0]) if have else len(self.units)
         rest = [u for u in self.units if u not in have]
@@ -215,7 +250,7 @@ def save(data):
         fail(f"No such account: {account}")
     if data.get("id"):
         path = card_path(data["id"])
-        old = path.read_text(errors="replace")
+        old = path.read_bytes().decode(errors="replace")
         card = Card(vcard.parse(old))
         unchanged = vcard.serialize(card.lines())
     else:
@@ -224,14 +259,24 @@ def save(data):
         old = None
         card = Card([make("VERSION", "3.0"), make("PRODID", PRODID), make("UID", uid)])
 
-    given, family, company = (data.get(k, "").strip() for k in ("given", "family", "company"))
+    # What the editor loaded: a field it left as loaded stays as the card has it now, which a sync may have changed
+    # meanwhile (the phone's edit); only what was changed here is written (#4737). Without it, the card's own.
+    loaded = data.get("loaded") if old is not None and isinstance(data.get("loaded"), dict) else None
+
+    def was(field, now):
+        value = loaded.get(field, now) if loaded is not None else now
+        return value.strip() if isinstance(value, str) else now
+
     n = card.find("N")
     parts = components(n[0][0].value) + [""] * 5 if n else [""] * 5
     org = card.find("ORG")
     # The company as cards.py shows it: ORG's parts (the company, its departments) in one
     org_was = " ".join(unescape(x) for x in components(org[0][0].value) if x) if org else ""
-    was = (unescape(parts[1]), unescape(parts[0]), org_was)
-    if (given, family) != was[:2]:
+    now = (unescape(parts[1]), unescape(parts[0]), org_was)
+    typed = [data.get(k, "").strip() for k in ("given", "family", "company")]
+    given, family, company = (t if t != was(k, x.strip()) else x
+                              for t, k, x in zip(typed, ("given", "family", "company"), now))
+    if (given, family) != now[:2]:
         card.single("N", ";".join([escape(family), escape(given)] + parts[2:5]))
     if company != org_was:
         card.single("ORG", escape(company))
@@ -242,25 +287,32 @@ def save(data):
         name = first[0] if first else ""
     if not name:
         fail("A contact needs a name, a company, an email address or a number.")
-    if old is None or (given, family, company) != was or not card.find("FN"):
+    if old is None or (given, family, company) != now or not card.find("FN"):
         card.single("FN", escape(name))
     if old is None and company and not (given or family):
         card.single("X-ABSHOWAS", "COMPANY")      # the iPhone lists it under the company
+    elif old is not None and (given or family) and not any(now[:2]) and card.text("X-ABSHOWAS").upper() == "COMPANY":
+        # A company's card that has a person's name now: listed under the name, as the window shows it (a person's
+        # card marked a company on the phone keeps its mark)
+        card.single("X-ABSHOWAS", "")
 
     for key in ("title", "nickname", "note"):
-        if data.get(key, "").strip() != card.text(key.upper()):
-            card.single(key.upper(), escape(data.get(key, "").strip()))
+        typed = data.get(key, "").strip()
+        if typed != was(key, card.text(key.upper()).strip()) and typed != card.text(key.upper()):
+            card.single(key.upper(), escape(typed))
     bday = data.get("birthday", "").strip()
     have = card.find("BDAY")
     params, value, shown = birthday(bday, account_type(account) == "icloud") if bday else ("", "", "")
-    if shown != (shown_birthday(have[0][0].value) if have else ""):
+    shown_now = shown_birthday(have[0][0].value) if have else ""
+    if shown != was("birthday", shown_now) and shown != shown_now:
         card.single("BDAY", value, params)
 
     for key, kind in MULTI.items():
+        lines = loaded.get(key) if loaded is not None and isinstance(loaded.get(key), list) else None
         if key == "addresses":
-            card.lines_of(kind, data.get(key, []), address_value)
+            card.lines_of(kind, data.get(key, []), lines, address_value)
         else:
-            card.lines_of(kind, data.get(key, []), lambda x: x.get("value", "").strip().replace("\n", " "))
+            card.lines_of(kind, data.get(key, []), lines, lambda x: x.get("value", "").strip().replace("\n", " "))
 
     set_photo(card, data.get("newPhoto"))
 
@@ -272,8 +324,10 @@ def save(data):
     if old is not None:
         keep_base(account, card.text("UID"), old)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(text)
+    tmp.write_bytes(text.encode())
     tmp.replace(path)
+    # The id as main prints it: the card's path under the folder
+    signal_emit.card("contact.added" if old is None else "contact.changed", str(path.relative_to(DATA_DIR)), text, "user")
     return path
 
 
@@ -299,10 +353,11 @@ def keep_base(account, uid, text):
     """The card as the server last had it, for merge.py; the first one stays until the next sync clears them"""
     if not uid:
         return
-    base = BASE_DIR / account / (re.sub(r"[^\w.-]", "_", uid) + ".vcf")
+    # Under the account's vdirsyncer pair name (my_work for my-work): merge.py knows the account only by that
+    base = BASE_DIR / config.pair_name(account) / (re.sub(r"[^\w.-]", "_", uid) + ".vcf")
     if not base.exists():
         base.parent.mkdir(parents=True, exist_ok=True)
-        base.write_text(text)
+        base.write_bytes(text.encode())
 
 
 def delete(ids):
@@ -311,7 +366,13 @@ def delete(ids):
     emptied = []
     for cid in ids:
         path = card_path(cid)
+        try:
+            text = path.read_bytes().decode(errors="replace")
+        except OSError:
+            text = None
         path.unlink(missing_ok=True)
+        if text is not None:
+            signal_emit.card("contact.removed", cid, text, "user")
         if not any(path.parent.glob("*.vcf")):
             emptied.append(cid.split("/")[0])
     return emptied

@@ -1,0 +1,85 @@
+#!/bin/bash
+# Try in the sandbox (#3914, trial.py): a change to the shell itself (top bar, launcher, Hyprland, the apps' kit) can't
+# open beside the live one, so it runs in the worktree's own sandbox (docs/sandbox.md: one per checkout, this one named
+# after the worktree's folder, dotfiles-N → N). Runs in a terminal Try opens: brings the sandbox up from the worktree,
+# turns its VNC on and opens TigerVNC's viewer at it, signed in (the password `vnc` prints stays on screen too), and
+# opens there what the change is in (trial.py's sandbox_view: a menu, a launcher level). The worktree's tidy takes the
+# sandbox down with it (worktree.remove).
+#   try-sandbox WORKTREE [IPC…]   IPC: `qs ipc call` arguments for what to open (menu toggle wifi)
+#
+# What makes it usable (#4010):
+# - No question about the server's key: the viewer connects with TLS (X509Plain) and trusts the user's own sandbox
+#   certificate (the sandbox script's vnc_tls), so the server is still checked. Over RSA-AES TigerVNC asked every time:
+#   it keeps no known hosts for it, and each sandbox had a key of its own.
+# - The desktop fills the window: the display follows the viewer's window (follow below), in its pixels at the scale of
+#   the screen it's on, so the UI is the size it is on that screen. TigerVNC's RemoteResize can't: wayvnc resizes only
+#   a headless output, and the sandbox's is a window in KWin.
+# - The keyboard stays the user's: no grab in full screen (FullscreenSystemKeys=0), where TigerVNC took every key
+#   ("Press Ctrl+Alt to release keyboard control").
+set -uo pipefail
+wt=${1:?a worktree}; shift
+view=("$@")
+nd="$wt/bin/nightdrive"
+POLL=1   # s between looks at the viewer's window
+
+[[ -x $nd ]] || { echo "$wt has no bin/nightdrive: the sandbox is Nightdrive's own."; exit 1; }
+echo "Bringing up the sandbox of $wt (the first time builds its image: a few minutes)…"
+"$nd" sandbox up || { echo "The sandbox didn't come up."; exit 1; }
+out=$("$nd" sandbox vnc) || { echo "$out"; exit 1; }
+echo "$out"
+addr=$(sed -nE 's/^VNC: ([0-9.]+:[0-9]+).*/\1/p' <<<"$out" | head -1)
+pw=$(sed -nE 's/.*password: ([A-Za-z0-9]+).*/\1/p' <<<"$out" | head -1)
+ca=$(sed -nE 's/^TLS certificate: (.*) \(TigerVNC.*/\1/p' <<<"$out" | head -1)
+
+# The viewer's window as the sandbox's display wants it: "WxH SCALE", its pixels (TigerVNC is an X client, and XWayland
+# windows aren't scaled here: Hyprland's size times the scale) and the scale of its screen
+viewer_size() {
+  python3 -I - "$1" <<'EOF' 2>/dev/null
+import json, subprocess, sys
+def get(what):
+    return json.loads(subprocess.run(["hyprctl", "-j", what], capture_output=True, text=True, timeout=5).stdout or "[]")
+c = next((c for c in get("clients") if c.get("pid") == int(sys.argv[1]) and c.get("mapped", True)), None)
+if c:
+    m = next((m for m in get("monitors") if m.get("id") == c.get("monitor")), {})
+    s = m.get("scale", 1)
+    print(f'{round(c["size"][0] * s)}x{round(c["size"][1] * s)} {s:g}')
+EOF
+}
+
+# Until the viewer closes: the display at its window's size once that has held for a look (not at each step of a drag),
+# and the view opened once the display has its size (a menu opened before would close with the reload)
+follow() {
+  local pid=$1 now prev="" last="" opened=""
+  while kill -0 "$pid" 2>/dev/null; do
+    now=$(viewer_size "$pid")
+    if [[ -n $now && $now == "$prev" && $now != "$last" ]]; then
+      # shellcheck disable=SC2086 # "WxH SCALE": two arguments
+      "$nd" sandbox vnc size $now >/dev/null && last=$now
+      if [[ -z $opened ]]; then
+        opened=1
+        (( ${#view[@]} )) && sleep 1 && "$nd" sandbox ipc "${view[@]}" >/dev/null && echo "Opened in it: ${view[*]}"
+      fi
+    fi
+    prev=$now
+    sleep "$POLL"
+  done
+}
+
+# TigerVNC's viewer: Remmina speaks neither RSA-AES nor X509Plain ("Unknown authentication scheme 129"). It reads the
+# user and password from its environment (VNC_USERNAME, VNC_PASSWORD), so it connects without asking. host::port: a
+# port, not a display number.
+if [[ -n $addr ]] && command -v vncviewer >/dev/null; then
+  opts=(-RemoteResize=0 -FullscreenSystemKeys=0)
+  if [[ -s $ca ]]; then
+    opts+=(-SecurityTypes=X509Plain "-X509CA=$ca")
+  else
+    echo; echo "(No TLS certificate: TigerVNC asks to accept this sandbox's key, Yes.)"
+  fi
+  echo; echo "Opening TigerVNC at $addr; the sandbox's display follows its window while this terminal is open."
+  # setsid: the viewer outlives this terminal; not -f, so $! is the viewer itself
+  VNC_USERNAME=nd VNC_PASSWORD=$pw setsid vncviewer "${opts[@]}" "${addr%:*}::${addr##*:}" >/dev/null 2>&1 &
+  follow $!
+elif [[ -n $addr ]]; then
+  echo; echo "To watch and click it, a VNC viewer with TLS or RSA-AES: sudo dnf install tigervnc, then vncviewer $addr"
+fi
+echo; echo "When done: $nd sandbox down (or it goes with the worktree, once the task is done and landed)."

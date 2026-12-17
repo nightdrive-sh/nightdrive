@@ -1,0 +1,384 @@
+#!/usr/bin/python3 -I
+"""Quick reminders: a message on screen in N minutes (Dashboard #3118). `nightdrive remind …` runs it, the
+launcher's Tools › Remind (quickshell/RemindLevels.qml) and Claude's tools (config/mcp/tools/remind.json) use it.
+
+  remind WHEN [MESSAGE…] [--from WHEN] [--json]
+                                       WHEN is minutes (15, 90m, 2h, 1h30m, up to a week) or a time of day (22:45,
+                                       22.45: the next one, tomorrow's once today's has passed); @UNIX: that moment
+                                       (the undo of Claude's cancel); or an event (events.py): wake (the first unlock
+                                       after the computer next wakes), login, arrive PLACE, leave PLACE (a place of
+                                       `nightdrive places`; one not seen in a week comes anyway, "Didn't arrive at
+                                       work"). --from: not before then (05:00, 8h, 2026-11-23 05:00), with an event.
+                                       --json: the reminder, as list gives each
+  remind list [--json] [--for-claude]  the open ones (came, not yet done), then the waiting ones, times soonest first,
+                                       then events. --json: {reminders: [{id, when, label, at, at_unix, minutes_left,
+                                       clock, place, from, state, message}]}, when time|wake|login|arrive|leave|open, at
+                                       and from ISO 8601, clock HH:MM; at, clock and minutes_left null for an event or an
+                                       open one, state waiting, unlock (came under the lock) or open (as `open` gives it)
+  remind open [--json]                 the open ones, oldest first: a reminder that came stays open until done (#4268).
+                                       --json: {reminders: [{…list's, note, came, came_unix, closed, back}]}, came and
+                                       closed ISO 8601, closed null until its banner was closed without Done, back
+                                       when it comes back (ISO 8601, "login" or null)
+  remind done ID [--json]              an open one done: gone for good (reopen undoes it)
+  remind reopen ID [--json]            a done one open again
+  remind later ID 15|60|tomorrow [--json]
+                                       an open one waits again, with its id and message: in 15 or 60 min, or tomorrow
+                                       at 9:00. --json: the waiting one, as list gives it
+  remind closed ID [--json]            its banner was closed without Done: it stays open, and comes back once in an
+                                       hour, closed again at the next login, then stays on the list (back)
+  remind tell ID MESSAGE [NOTE]        records it open, then rings its banner (or a pinned notification): the one path
+                                       of every reminder, a rule's too
+  remind show ID --json                one of them, as list gives it (a waiting one, else an open one)
+  --for-claude (list, show, done, reopen, cancel, uncancel; with --json): as Claude's tools give them, without the text
+                                       a rule filled from a signal Claude may not see (signals/claude_view.py, #4822)
+  remind cancel ID|all [--json]        takes one (or every one) away before it's due
+  remind uncancel ID [--json]          a cancelled one back as it was (the undo of Claude's remind_cancel), unless its
+                                       time or its week of waiting has passed
+  remind restore                       at login (hypr/autostart.lua): sets the timers again, tells the missed ones and
+                                       login's (remind_events.py: also expire)
+  remind fire ID                       a timer armed before #3762's: the banner (quickshell/RemindToast.qml), with a
+                                       sound, once the screen is unlocked; a notification where Quickshell can't show it
+
+Each reminder is a rule (#3762, config/signals/rules_rows.py): the signal bus tells it, on its timer's timer.fired, on
+wake, login, place.arrive or place.leave, and its banner waits for the unlock. The timer is a transient systemd user
+timer (nightdrive-remind-ID.timer) on the wall clock, so a suspend doesn't push it later: after waking, a due one comes
+at once; with the bus down the timer tells it itself (timer_fire.py). Such a timer goes with the user's systemd at
+logout (no lingering) and at a reboot, so `restore` arms them again at the next login from the rules; one that came due
+meanwhile is told then, as missed. Each is told once, whoever comes first: it is claimed out of the rules under their
+lock before it is told, and kept open until done (remind_open.py). A plain one-shot timer, not a task: it needs no Tasks app (Jari's call in #3118).
+"""
+import argparse, json, os, secrets, sys, time
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import timers  # noqa: E402  the timer base shared with schedule (timers.py)
+import events  # noqa: E402  the event WHENs shared with schedule: wake, login, arrive PLACE, leave PLACE (events.py)
+import remind_events as event_runs  # noqa: E402  restore, expire: what tells one but the bus
+import remind_open  # noqa: E402  the open ones, kept until done: tell, done, later, closed, open
+sys.path.insert(1, os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals")))
+import rules_rows  # noqa: E402  the reminders kept as rules (config/signals/rules_rows.py)
+
+STATE = os.path.expanduser("~/.local/state/nightdrive/reminders.json")   # before #3762: moved into the rules once
+RULES = None                        # the rules file (rules_store.path()); the tests point it elsewhere
+CANCELLED = os.path.expanduser("~/.local/state/nightdrive/reminders-cancelled.json")   # for uncancel, the last KEEP
+KEEP_CANCELLED = 20
+UNIT = "nightdrive-remind-"         # + the id: the timer and its service
+MAX_MINUTES = 7 * 24 * 60           # a week: longer is a calendar event's or a task's job
+DEFAULT_MESSAGE = "Reminder"
+SELF = os.path.realpath(__file__)   # the timer runs this checkout's script (a worktree's or the sandbox's own)
+clock_time, clock = timers.clock_time, timers.clock
+
+
+def die(msg, code=1):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def when(text, now):
+    return timers.when(text, now, MAX_MINUTES)
+
+
+def parse_minutes(text):
+    return timers.parse_minutes(text, MAX_MINUTES)
+
+
+def state():
+    # STATE and RULES read at each call: the tests point them elsewhere
+    return rules_rows.locked("remind", RULES, STATE)
+
+
+def cancelled():
+    return timers.locked_rows(CANCELLED, "reminders")
+
+
+def armed(rid):
+    return timers.armed(UNIT + rid)
+
+
+def timed(r):
+    """It has a timer: its time, or an arrival's or a leaving's week (events.deadline), after which it comes anyway."""
+    return "on" not in r or events.deadline(r) is not None
+
+
+def arm(r):
+    if "on" in r:
+        return timers.arm(UNIT + r["id"], events.deadline(r), "Nightdrive reminder: still waiting for " + label(r),
+                          [SELF, "expire", r["id"]])
+    return timers.arm(UNIT + r["id"], r["at"], "Nightdrive reminder: " + r["message"][:60],
+                      rules_rows.timer_argv("remind", r["id"]))
+
+
+def disarm(rid):
+    timers.disarm(UNIT + rid)
+
+
+def screen_locked():
+    return events.screen_locked()   # here by name: the tests patch remind.screen_locked
+
+
+def wait_for_unlock():
+    import actions
+    return actions.wait_for_unlock()
+
+
+def take_row(rid, **marks):
+    """The row claimed for telling, after the unlock (rules_rows.take): None when another had it first."""
+    return rules_rows.take("remind", rid, p=RULES, locked_now=screen_locked, wait=wait_for_unlock, disarm=disarm,
+                           **marks)
+
+
+def label(r):
+    """When it comes, short: 14:45, wake, login, arrive work."""
+    return events.label(r) if "on" in r else clock(r["at"])
+
+
+def order(r):
+    return (1, events.EVENTS.index(r["on"]), r.get("place", "").casefold()) if "on" in r else (0, r["at"], "")
+
+
+def tell(rid, message, note, tries=1, again=False, signal=None):
+    """Recorded open, then its banner (remind_open.tell): here by name, the tests patch remind.tell. again: a closed
+    one's comeback (#4270), its time row marked so. signal: a rule's one put off by Later, what its text came from."""
+    remind_open.tell(rid, message, note, tries, again=again, signal=signal)
+
+
+def shown(a, pairs):
+    """(as shown, as kept) → as shown; with --for-claude as Claude may see them: a rule's text filled from a signal
+    Access keeps from Claude goes (signals/claude_view.py, #4822)."""
+    if not getattr(a, "for_claude", False):
+        return [p for p, _ in pairs]
+    import claude_view
+    return claude_view.View().reminders(pairs)
+
+
+def public(r, now=None):
+    now = time.time() if now is None else now
+    out = {"id": r["id"], "when": r.get("on", "time"), "label": label(r), "at": None, "at_unix": None, "clock": None,
+           "minutes_left": None, **events.public(r), "state": r.get("state", "waiting"), "message": r["message"]}
+    if "on" not in r:
+        out.update(at=timers.iso(r["at"]), at_unix=int(r["at"]), clock=clock(r["at"]),
+                   minutes_left=timers.minutes_left(r["at"], now))
+    return out
+
+
+def said(r, now):
+    """When, as the text output says it: at 14:45 (in 20 min), on arriving at work, not before 05:00 tomorrow."""
+    if "on" in r:
+        text = events.describe(r, now)
+        return text[:1].lower() + text[1:] + (" (came under the lock)" if r.get("state") == "unlock" else "")
+    return f"at {clock(r['at'])} (in {timers.minutes_left(r['at'], now)} min)"
+
+
+def cmd_add(a):
+    now = int(time.time())
+    try:
+        ev = events.parse(a.when)
+        start = events.parse_from(a.from_, now) if getattr(a, "from_", None) else None
+    except events.WhenError as e:
+        die(str(e), 2)
+    at = None if ev else when(a.when, now)
+    if not ev and at is None:
+        die("Minutes up to a week (15, 90m, 2h, 1h30m), a time of day (22:45), wake, login, arrive PLACE or "
+            "leave PLACE; a moment (@UNIX) not past and within a week", 2)
+    if start and not ev:
+        die("--from goes with an event (arrive work --from 05:00): a time is its own already", 2)
+    message = " ".join(a.message).strip() or DEFAULT_MESSAGE
+    r = {"id": secrets.token_hex(4), **(events.row(ev, now, start) if ev else {"at": at}), "message": message}
+    with state() as rows:
+        if timed(r):
+            ok, err = arm(r)
+            if not ok:
+                die("The timer didn't start: " + (err or "systemd-run failed"))
+        rows.append(r)
+    if a.json:
+        print(json.dumps(public(r), ensure_ascii=False))
+    else:
+        text = said(r, now)
+        print(f"{text[:1].upper() + text[1:]}: {message}  ({r['id']})")
+
+
+def cmd_list(a):
+    now = time.time()
+    open_ = remind_open.listed()   # first: they came already and wait for the user
+    out, text = [(remind_open.public(r), r) for r in open_], [remind_open.said(r) for r in open_]
+    with state() as rows:
+        rows.sort(key=order)
+        waiting = [r for r in rows if not r.get("again")]   # a comeback is its open row's (back)
+        out += [(public(r, now), r) for r in waiting]
+        text += [f"{said(r, now)}  {r['message']}  ({r['id']})" for r in waiting]
+    if a.json:
+        print(json.dumps({"reminders": shown(a, out)}, ensure_ascii=False))
+    else:
+        print("\n".join(text) or "No reminders waiting")
+
+
+def cmd_show(a):
+    """A waiting one, else an open one (remind_done's before: its notice names the message)."""
+    with state() as rows:
+        r = next((r for r in rows if r["id"] == a.id and not r.get("again")), None)
+    if r:
+        print(json.dumps(shown(a, [(public(r), r)])[0], ensure_ascii=False) if a.json
+              else f"{said(r, time.time())}  {r['message']}")
+        return
+    r = next((r for r in remind_open.listed() if r["id"] == a.id), None)
+    if not r:
+        die(f"No reminder {a.id}: done, or cancelled (remind list)")
+    print(json.dumps(shown(a, [(remind_open.public(r), r)])[0], ensure_ascii=False) if a.json else remind_open.said(r))
+
+
+def cmd_cancel(a):
+    with state() as rows:
+        gone = [r for r in rows if a.id in ("all", r["id"])]
+        if not gone and a.id != "all":
+            die(f"No reminder {a.id}: it came already, or was cancelled (remind list)")
+        for r in gone:
+            disarm(r["id"])
+            rows.remove(r)
+    if gone:   # kept a while, whole: an event's row (arrive work --from 05:00) has no @UNIX to be added again from
+        with cancelled() as kept:
+            kept[:] = [k for k in kept if k["id"] not in {r["id"] for r in gone}] + gone
+            del kept[:-KEEP_CANCELLED]
+    if a.json:
+        print(json.dumps({"cancelled": shown(a, [(public(r), r) for r in gone])}, ensure_ascii=False))
+    else:
+        print("\n".join(f"Cancelled: {r['message']}" for r in gone) or "No reminders waiting")
+
+
+def cmd_uncancel(a):
+    """A cancelled reminder back as it was, its timer armed again: the undo of Claude's remind_cancel, as schedule's.
+    One whose time has passed meanwhile stays cancelled: it would come at once, which the undo never meant."""
+    with cancelled() as kept:
+        r = next((k for k in kept if k["id"] == a.id), None)
+        if not r:
+            die(f"No cancelled reminder {a.id}: it is back already, or was cancelled long ago")
+        if "on" not in r and r["at"] <= time.time():
+            die(f"Its time ({clock(r['at'])}) has passed: set it again")
+        if (events.deadline(r) or float("inf")) <= time.time():
+            die("Its week of waiting has passed: set it again")
+        r = {k: v for k, v in r.items() if k != "state"}   # unlock was about the event it had
+        with state() as rows:
+            if any(x["id"] == r["id"] for x in rows):
+                die(f"{a.id} is waiting already (remind list)")
+            if timed(r):
+                ok, err = arm(r)
+                if not ok:
+                    die("The timer didn't start: " + (err or "systemd-run failed"))
+            rows.append(r)
+        kept[:] = [k for k in kept if k["id"] != a.id]
+    if a.json:
+        print(json.dumps(shown(a, [(public(r), r)])[0], ensure_ascii=False))
+    else:
+        print(f"Back: {said(r, time.time())}  {r['message']}  ({r['id']})")
+
+
+def cmd_fire(a):
+    r = take_row(a.id)
+    if r:   # one cancelled meanwhile has no row: nothing to say
+        tell(r["id"], r["message"], "", again=bool(r.get("again")), signal=r.get("signal"))   # the message alone: it's due now, its time needs no saying
+
+
+class Host:
+    """This script as remind_events sees it: each name looked up when used, so a test's patch of remind.X counts."""
+    def __getattr__(self, name):
+        return globals()[name]
+
+
+def cmd_restore(a):
+    event_runs.restore(Host())
+
+
+def cmd_expire(a):
+    event_runs.expire(Host(), a.id)
+
+
+# The open ones' (remind_open.py), handed this script as remind_events' are
+def cmd_tell(a): remind_open.cmd_tell(Host(), a)            # noqa: E704
+def cmd_done(a): remind_open.cmd_done(Host(), a)            # noqa: E704
+def cmd_reopen(a): remind_open.cmd_reopen(Host(), a)        # noqa: E704
+def cmd_closed(a): remind_open.cmd_closed(Host(), a)        # noqa: E704
+def cmd_later(a): remind_open.cmd_later(Host(), a)          # noqa: E704
+def cmd_open(a): remind_open.cmd_open(Host(), a)            # noqa: E704
+
+
+def cmd_nothing(a):
+    """woke and unlocked: the bus tells those now (#3762); kept for a session whose hypridle read the old config."""
+
+
+def main():
+    p = argparse.ArgumentParser(prog="nightdrive remind", description=__doc__.split("\n\n")[0],
+                                formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("\n\n")[1])
+    sub = p.add_subparsers(dest="cmd")
+    add = sub.add_parser("add")
+    add.add_argument("when")
+    add.add_argument("message", nargs="*")
+    add.add_argument("--from", dest="from_", metavar="WHEN")
+    add.add_argument("--json", action="store_true")
+    ls = sub.add_parser("list")
+    ls.add_argument("--json", action="store_true")
+    ls.add_argument("--for-claude", action="store_true")
+    show = sub.add_parser("show")
+    show.add_argument("id")
+    show.add_argument("--json", action="store_true")
+    show.add_argument("--for-claude", action="store_true")
+    for name in ("cancel", "uncancel"):
+        cancel = sub.add_parser(name)
+        cancel.add_argument("id")
+        cancel.add_argument("--json", action="store_true")
+        cancel.add_argument("--for-claude", action="store_true")
+    fire = sub.add_parser("fire")
+    fire.add_argument("id")
+    for name in ("restore", "woke", "unlocked"):
+        sub.add_parser(name)
+    sub.add_parser("expire").add_argument("id")
+    for name in ("done", "reopen", "closed", "later"):
+        one = sub.add_parser(name)
+        one.add_argument("id")
+        if name == "later":
+            one.add_argument("choice", choices=sorted(remind_open.LATER) + ["tomorrow"])
+        one.add_argument("--json", action="store_true")
+        if name in ("done", "reopen"):
+            one.add_argument("--for-claude", action="store_true")
+    sub.add_parser("open").add_argument("--json", action="store_true")
+    tell_ = sub.add_parser("tell")
+    tell_.add_argument("id")
+    tell_.add_argument("message")
+    tell_.add_argument("note", nargs="?", default="")
+    argv = sys.argv[1:]
+    words = [w for i, w in enumerate(argv) if not w.startswith("-") and (i == 0 or argv[i - 1] != "--from")]
+    if any(w in ("-h", "--help") for w in argv[:1]):
+        pass
+    elif not words:
+        argv = ["list", *argv]          # `remind` or `remind --json`: the list
+    elif words[0] in sub.choices:
+        argv.remove(words[0])
+        argv = [words[0], *argv]        # `remind --json list`
+    else:
+        argv = ["add", *argv]           # `remind 15 Tea`, `remind --json wake Stretch`
+    if argv[0] == "add":
+        argv = join_place(argv)
+    a = p.parse_args(argv)
+    if getattr(a, "for_claude", False):
+        a.json = True    # Claude's tools read the JSON; the text lines aren't filtered
+    {"add": cmd_add, "list": cmd_list, "show": cmd_show, "cancel": cmd_cancel, "uncancel": cmd_uncancel,
+     "fire": cmd_fire, "restore": cmd_restore, "woke": cmd_nothing, "unlocked": cmd_nothing,
+     "expire": cmd_expire, "tell": cmd_tell, "done": cmd_done, "reopen": cmd_reopen, "closed": cmd_closed,
+     "later": cmd_later, "open": cmd_open}[a.cmd](a)
+
+
+def join_place(argv):
+    """`remind arrive work Tea`, unquoted: the place is WHEN's, not the message's first word (as schedule reads it)."""
+    for i, w in enumerate(argv[1:], 1):
+        if w == "--from":   # its value is no WHEN
+            continue
+        if w.startswith("-") or i > 1 and argv[i - 1] == "--from":
+            continue
+        if w.lower() in events.PLACED and i + 1 < len(argv) and not argv[i + 1].startswith("-"):
+            return [*argv[:i], w + " " + argv[i + 1], *argv[i + 2:]]
+        return argv
+    return argv
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except rules_rows.rules_store.Unreadable as e:   # nothing was written over it
+        die(str(e))

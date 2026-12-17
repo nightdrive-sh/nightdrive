@@ -1,0 +1,71 @@
+/* Nightdrive Inbox (inbox.js): the view over the whole screen (a .detail, as a session's), opened from the home's card */
+/* The frame (the sidebar, the head, the drawer; the list and the message beside it) is appframe.css's (#4367) */
+.ifoot .pill .g { font-size: 16px; }
+
+/* A row: the unread dot, the title over its sender, the day and the attachments at the end */
+.af-item.irow { align-items: flex-start; padding-left: 8px; }
+.irow .dot { width: 8px; height: 8px; border-radius: 4px; flex: none; margin-top: 9px; }
+.irow.unread .dot { background: var(--primary); }
+.irow:not(.unread) .af-t > b { color: var(--muted); font-weight: 400; }
+.irow .iwhen { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: var(--fs-small);
+               color: var(--dim); padding-top: 3px; }
+.ifiles { display: inline-flex; align-items: center; gap: 3px; }
+
+.ihead { display: flex; align-items: center; gap: 12px; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+.ihead .who { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ihead .who b { font-size: var(--fs-heading); font-weight: 500; color: var(--title); overflow-wrap: anywhere; }
+.ihead .who span { font-size: var(--fs-small); color: var(--dim); overflow-wrap: anywhere; }
+.iback { display: none; }
+.ibody { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 16px;
+         -webkit-user-select: text; user-select: text; }
+.ibody .md { font-size: var(--fs-text); line-height: 1.6; overflow-wrap: anywhere; }
+.ibody .md > :first-child { margin-top: 0; }
+.ibody .md a { color: var(--accent); }
+.ibody .md code { background: var(--bg); border-radius: 4px; padding: 1px 4px; font-family: var(--mono); font-size: var(--fs-body); }
+.ibody .md pre { background: var(--bg); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+.ibody .md pre code { padding: 0; }
+.ibody .md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.ibody .md th, .ibody .md td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
+.ibody .md blockquote { margin: 0; padding-left: 12px; border-left: 3px solid var(--sel); color: var(--muted); }
+.ipics { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+/* a picture is a button: a tap opens it over the screen (lightbox.js) */
+.ipic { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; max-width: 100%; }
+.ipics img { display: block; max-width: 100%; max-height: 70vh; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
+.imedia { display: flex; flex-direction: column; gap: 12px; }
+.imedia figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.imedia audio { width: 100%; }
+.imedia video { display: block; max-width: 100%; max-height: 70vh; border-radius: 10px; background: #000; }
+.imedia a { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body); color: var(--dim); text-decoration: none; min-width: 0; }
+.imedia a span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iattach { display: flex; flex-wrap: wrap; gap: 8px; }
+.iattach .pill { gap: 8px; text-decoration: none; color: var(--text); border: 1px solid var(--border); max-width: 100%; }
+.iattach .pill span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ibody .meta { font-size: var(--fs-small); color: var(--dim); }
+.ifoot { display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); }
+.ifoot .pill { gap: 8px; border: 1px solid var(--border); }
+.ifoot .pill.main { flex: 0 1 200px; border: none; }
+.ifoot .pill span { white-space: nowrap; }
+
+/* One at a time (body.one-pane, sidepanel.js: upright, narrow, or the side panel beside it) */
+:where(body.one-pane) .iback { display: flex; }
+:where(body.one-pane) .ihead { padding: 12px 14px 10px; }
+:where(body.one-pane) .ibody { padding: 14px 16px; }
+:where(body.one-pane) .ifoot .pill { flex: 1 1 auto; padding: 0 14px; }
+:where(body.one-pane) .ifoot .spacer { display: none; }
+
+/* A phone's row with a task's Done too (#3975): Mark read gives up its words, as a tile's Stop does */
+@media (max-width: 600px) {
+  .ifoot:has([data-task-done]) .iread { flex: none; width: 44px; padding: 0; }
+  .ifoot:has([data-task-done]) .iread span { display: none; }
+}
+
+/* A message's buttons (inboxbuttons.js): those on the computer dim while it is off (off.js) or when it was left on
+   another computer; a tap on one says why */
+.ibuttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.ibtn { gap: 8px; border: 1px solid var(--border); color: var(--text); text-decoration: none; max-width: 100%; }
+.ibtn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ibtn .g { font-size: 16px; }
+.ibtn.dim, body.machine-off .ibtn.local { opacity: .45; }
+.icmd { margin: 0; background: var(--bg); border-radius: 8px; padding: 10px 12px; font-family: var(--mono);
+        font-size: var(--fs-body); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
+.ipick { justify-content: flex-start; border: 1px solid var(--border); }

@@ -1,0 +1,112 @@
+// What the Tasks view shows, worked out by the desktop's own Status.js and Kinds.js (#4198), shared as they are
+// (shared/, lib/sharedjs.py): the sidebar's views and counts, Needs you's tasks and order, a row's state and words.
+// This is the shim between them: the view's tasks (taskdata.js, GET /api/tasks: in the app its copy through the Hub)
+// become rows as Tasks' `list --json` has them, with what only the computer knows (GET /api/tasks/live: its sessions,
+// runs, replies read, branches to land, lib/tasklive.py) when it answers. With the computer off a task's own file
+// still says why it waits, that Claude said it's ready, or that its plan is: Needs you has those.
+import { data, dueLabel, isoDay, overdue, ticked } from "./taskdata.js";
+
+export const Status = await import("./shared/Status.js").catch(() => null);
+export const Kinds = await import("./shared/Kinds.js").catch(() => null);
+
+// The computer's part, kept from its last answer while it answers; empty when it doesn't (off, or a copy without it).
+// No quick: Quick tasks (taskquick.js) is the computer's alone, a view only while it answers
+const NONE = { sessions: [], runs: {}, seen: {}, last: {}, last_before: {}, lands: {}, uncommitted: {} };
+export let live = NONE;
+export let liveAt = 0;
+const liveListeners = [];
+// Drawn again when the computer's part comes (the home's Tasks tile, #4283: tasks.js asks for it on the home too)
+export function onLive(fn) { liveListeners.push(fn); }
+
+export async function loadLive() {
+  try {
+    const r = await fetch("/api/tasks/live");
+    if (!r.ok) throw new Error(String(r.status));
+    live = { ...NONE, ...await r.json() };
+    liveAt = Date.now();
+  } catch {
+    live = NONE;
+  }
+  for (const fn of liveListeners) fn(live);
+}
+
+const pad = n => String(n).padStart(2, "0");
+// cli.py's now, "YYYY-MM-DDTHH:MM", local
+export function nowText(d = new Date()) { return `${isoDay(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+export const today = () => isoDay(new Date());
+
+// The view's tasks as cli.py's rows (Status.js reads those). A task ticked here this look stays in its view, struck
+// through, to be untouched: Status sees it open, the row draws it done (shownDone)
+function row(t, open) {
+  const land = live.lands[String(t.number)] || null;
+  const name = data.lists.find(l => l.id === t.list)?.name || t.list;
+  return {
+    ...t, id: t.uid, list_id: t.list, list: name, title: t.title || "(no title)",
+    done: t.done && !ticked.has(t.uid), shownDone: t.done,
+    due_label: dueLabel(t.due), overdue: overdue(t),
+    ready: !!t.ready_at && !t.done, plan_ready: !!t.plan_at && !t.done,
+    // The tasks it waits for that are still open (#4369), as cli.py's: one not in the view is done long since
+    waits_for: (t.waits_for || []).filter(n => open.has(n)),
+    last: live.last[t.uid] || "", last_before: live.last_before[t.uid] || "", seen: live.seen[t.uid] || null,
+    uncommitted: t.done ? null : live.uncommitted[t.uid] || null,     // its run's files waiting for a commit (#4303)
+    to_land: land?.to_land || 0, land_word: land?.land_word || "", land_at: land?.land_at || 0, to_try: land?.to_try,
+  };
+}
+
+// The lists as Tasks' sidebar has them (Status.projectRows): how many open tasks each has, those inside another too,
+// as cli.py's lists_json counts them for the window (#4218: counting the top level only, Nightdrive's 143 read 100)
+function lists(rows) {
+  const open = {};
+  for (const r of rows) if (!r.done) open[r.list_id] = (open[r.list_id] || 0) + 1;
+  return data.lists.map(l => ({ ...l, open: open[l.id] || "" }));
+}
+
+// Everything the view draws from, worked out once per render: rows, their states, the lists, the inner tasks' counts
+export function model() {
+  if (!Status) return null;
+  const open = new Set(data.tasks.filter(t => !t.done && t.number).map(t => t.number));
+  const rows = data.tasks.map(t => row(t, open));
+  // The count of a task's tasks inside, done ones of any age too (the answer's inner): Status.state reads {done, total}
+  const counts = {};
+  for (const t of data.tasks) if (t.inner && t.inner.open + t.inner.done) counts[t.uid] = { done: t.inner.done, total: t.inner.open + t.inner.done };
+  // now: a task whose due is ahead waits out of Needs you, its label "Needs you at 18:00" (#4487)
+  const states = {}, now = nowText();
+  for (const r of rows) states[r.id] = Status.state(r, live.sessions, live.runs, counts, now);
+  return { rows, states, lists: lists(rows), today: today(), now };
+}
+
+// The sidebar's rows (Status.sources): Needs you, Running, Today, Upcoming, the projects (More folds the rest), Done
+// Quick tasks among them only while the computer says its quick tasks (quickRows, #4493)
+export function sources(m, fold) {
+  return Status.sources(m.rows, m.lists, m.states, m.today, m.now, fold, quickRows()?.length);
+}
+
+// The open ones, a step of a task due later held until its until passes (QuickData.qml's rows); null when the
+// computer didn't say (off, or a Tasks without them): the sidebar then has no Quick tasks
+export function quickRows() {
+  if (!Array.isArray(live.quick)) return null;
+  const now = nowText();
+  return live.quick.filter(r => !r.until || r.until <= now);
+}
+
+// A view's rows, in its order and with its headings (section); a task's open tasks inside under it when opened
+// (open: {id: true}). Needs you's keep their places while the view stays open (Status.keepPlaces, order: the ids)
+export function shown(m, view, open, order) {
+  let rs = Status.shown(view, m.rows, m.states, m.today, m.now, m.lists);
+  if (view.kind === "needs") rs = Status.keepPlaces(rs, order);
+  return Status.nest(rs, view, m.rows, open);
+}
+
+// Needs you's rows as the desktop's view opens on them (Status.shown: needsYou, byArrival; the home's Tasks tile, #4283)
+export function needsRows(m) {
+  return Status.shown({ kind: "needs", name: "Needs you" }, m.rows, m.states, m.today, m.now, m.lists);
+}
+
+// Today's rows as the desktop's view has them (Status.shown: due today or late, by due; a task inside one of them goes
+// under it, folded): the home's Tasks tile on Today (#4987). Its top rows only: the
+// switch's count is what the window shows folded (the sidebar's ownRows may count a deeper one too)
+export function todayRows(m) {
+  const view = { kind: "today", name: "Today" };
+  const rs = Status.shown(view, m.rows, m.states, m.today, m.now, m.lists);
+  return Status.nest(rs, view, m.rows, {}).filter(r => !r.depth);
+}

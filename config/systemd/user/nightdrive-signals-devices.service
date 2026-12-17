@@ -1,0 +1,16 @@
+# Devices on the signal bus (config/signals/sensors/devices.py, docs/signals.md): the battery and mains power, Bluetooth,
+# USB, disks, the sound output and the time zone. One idle Python process waiting on UPower's, BlueZ's, udev's,
+# UDisks2's and timedated's signals and on `pactl subscribe`: no polling.
+[Unit]
+Description=Nightdrive signals: devices
+PartOf=nightdrive-session.target
+After=nightdrive-session.target nightdrive-signals.service
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/nightdrive signals devices
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=nightdrive-session.target

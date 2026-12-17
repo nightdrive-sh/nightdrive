@@ -1,0 +1,7 @@
+#!/usr/bin/python3 -I
+"""`nightdrive rules …`: rules on the signal bus, config/signals/rules_cli.py (its usage there, docs/signals.md ›
+Rules). Only a launcher, as hypr/scripts/signals is."""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
+import rules_cli  # noqa: E402
+rules_cli.main()

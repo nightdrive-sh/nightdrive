@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.kit as Kit
 
 // Power dialog in the middle of the screen: Lock, Sleep, Log out, Restart, Shut down.
 // Opened by the power button (Touch ID key, hypr/bindings.lua):  qs ipc call power toggle
@@ -12,14 +13,16 @@ PanelWindow {
     property bool open: false
     property int index: actions.length - 1     // Shut down is selected when the dialog opens
 
-    // Log out, Restart and Shut down play their sound first and wait for it (hypr/scripts/session-end)
-    readonly property string sessionEnd: Quickshell.env("HOME") + "/.config/hypr/scripts/session-end"
+    // Each asks the signal bus first (hypr/scripts/power, #3753): a rule may hold it with a card (HoldCard.qml) or do
+    // something else instead; with none, or no bus, it happens at once. Log out, Restart and Shut down then play their
+    // sound and wait for it (hypr/scripts/session-end)
+    readonly property string power: Quickshell.env("HOME") + "/.config/hypr/scripts/power"
     readonly property var actions: [
-        { name: "Lock",      glyph: "lock",      cmd: ["loginctl", "lock-session"] },
-        { name: "Sleep",     glyph: "moon",      cmd: ["systemctl", "suspend"] },
-        { name: "Log out",   glyph: "log-out",   cmd: [win.sessionEnd, "logout"] },
-        { name: "Restart",   glyph: "rotate-cw", cmd: [win.sessionEnd, "reboot"] },
-        { name: "Shut down", glyph: "power",     cmd: [win.sessionEnd, "poweroff"] }
+        { name: "Lock",      glyph: "lock",      cmd: [win.power, "lock", "--by", "button"] },
+        { name: "Sleep",     glyph: "moon",      cmd: [win.power, "sleep", "--by", "button"] },
+        { name: "Log out",   glyph: "log-out",   cmd: [win.power, "logout", "--by", "button"] },
+        { name: "Restart",   glyph: "rotate-cw", cmd: [win.power, "restart", "--by", "button"] },
+        { name: "Shut down", glyph: "power",     cmd: [win.power, "shutdown", "--by", "button"] }
     ]
 
     function show() { index = actions.length - 1; open = true; keys.forceActiveFocus() }
@@ -48,7 +51,10 @@ PanelWindow {
             if (e.key === Qt.Key_Escape) win.open = false
             else if (e.key === Qt.Key_Left || e.key === Qt.Key_Backtab) win.step(-1)
             else if (e.key === Qt.Key_Right || e.key === Qt.Key_Tab) win.step(1)
-            else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) win.run(win.index)
+            // Not a repeat: a held key from before the dialog opened mustn't shut down (#4760, as #4753 in the launcher)
+            else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
+                if (!e.isAutoRepeat) win.run(win.index)
+            }
             else return
             e.accepted = true
         }
@@ -56,54 +62,64 @@ PanelWindow {
 
     Rectangle {
         anchors.centerIn: parent
-        width: row.implicitWidth + 48
-        height: row.implicitHeight + 48
-        radius: 16
+        width: body.implicitWidth + 48
+        height: body.implicitHeight + 48
+        // The kit's dialog card, as ClaudeConfirm's (#4917): radius 14 and a 1 px edge (#4976)
+        radius: 14
         color: Theme.launcherBg
         border.color: Theme.primary
-        border.width: 2
+        border.width: 1
         MouseArea { anchors.fill: parent }
 
-        Row {
-            id: row
+        Column {
+            id: body
             anchors.centerIn: parent
-            spacing: 12
-            Repeater {
-                model: win.actions
-                Rectangle {
-                    id: tile
-                    required property var modelData
-                    required property int index
-                    readonly property bool current: win.index === index
-                    width: 132; height: 132
-                    radius: 12
-                    color: current ? Theme.sel : area.containsMouse ? Theme.hover : "transparent"
-                    border.color: current ? Theme.primary : "transparent"
-                    border.width: 2
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 14
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: Icons.g(tile.modelData.glyph)
-                            color: tile.current ? Theme.accent : Theme.text
-                            font { family: Icons.family; pixelSize: 40 }
+            spacing: 20
+            Row {
+                id: row
+                spacing: 12
+                Repeater {
+                    model: win.actions
+                    Rectangle {
+                        id: tile
+                        required property var modelData
+                        required property int index
+                        readonly property bool current: win.index === index
+                        width: 132; height: 132
+                        radius: 12
+                        color: current ? Theme.sel : area.containsMouse ? Theme.hover : "transparent"
+                        border.color: current ? Theme.primary : "transparent"
+                        border.width: 2
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 14
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: Icons.g(tile.modelData.glyph)
+                                color: tile.current ? Theme.accent : Theme.text
+                                font { family: Icons.family; pixelSize: 40 }
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: tile.modelData.name
+                                color: tile.current ? Theme.accent : Theme.text
+                                font { family: Theme.font; pixelSize: Theme.size.lead }
+                            }
                         }
-                        Text {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            text: tile.modelData.name
-                            color: tile.current ? Theme.accent : Theme.text
-                            font { family: Theme.font; pixelSize: 15 }
+                        MouseArea {
+                            id: area
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onEntered: win.index = tile.index
+                            onClicked: win.run(tile.index)
                         }
-                    }
-                    MouseArea {
-                        id: area
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onEntered: win.index = tile.index
-                        onClicked: win.run(tile.index)
                     }
                 }
+            }
+            // The keys as the apps' caps: a power button opens it, and nothing on it said the keyboard works (#4976)
+            Kit.KeyCap {
+                anchors.horizontalCenter: parent.horizontalCenter
+                keys: "← → {select}  ⏎ {choose}  Esc {close}"
             }
         }
     }

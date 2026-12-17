@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Usage: webapp-add "Name" https://address [icon-file-or-name]
 #        webapp-add --fix-classes
+#        webapp-add --icon "Name"
 # Creates a .desktop file that opens the page as a standalone Chromium app window.
 # --fix-classes sets every webapp's StartupWMClass to the class Chromium gives its window (setup-user.sh, so at each
 # update): webapps made before this script had webapp-<slug>, from the --class that Chromium ignores. The class is
 # what finds the app's window: notifications (Notifs.qml), the launcher, Share.
+# --icon prints the named webapp's icon (a file or a theme name), or nothing: the launcher's "Webapp added" notification
+# shows it, so the slug is made in one place only.
 set -euo pipefail
 
 apps="$HOME/.local/share/applications"
@@ -19,10 +22,23 @@ wmclass() {
   echo "chrome-${hostpath%%/*}_$(echo "/${hostpath#*/}" | tr / _)-Default"
 }
 
+# The address as an Exec argument (Desktop Entry spec): % doubled, as %X is a field code (?q=a%20b came as a0b). Left
+# unquoted: Quickshell's launcher doesn't undo %% inside quotes, GLib does; unquoted, both do. What would need a quote
+# (space, " ' ` \) is percent-encoded first (url_safe), as Chromium sends it anyway. webapp_url undoes it (as
+# webapp-remove, Notifs.qml and SharePicker.qml read it).
+exec_url() { printf '%s' "${1//%/%%}"; }
+# Space, " ' ` and \ percent-encoded: so the Exec argument needs no quote, and StartupWMClass is the same now and after
+# --fix-classes
+url_safe() {
+  local u=$1; u=${u//\\/%5C}; u=${u//\"/%22}; u=${u//\'/%27}; u=${u//\`/%60}; printf '%s' "${u// /%20}"
+}
+# The address in a web app's Exec line
+webapp_url() { sed -nE 's/^Exec=.*--app=([^ ]+).*/\1/p' "$1" | head -1 | sed 's/%%/%/g'; }
+
 if [[ ${1:-} == --fix-classes ]]; then
   for f in "$apps"/webapp-*.desktop; do
     [[ -f $f ]] || continue
-    url=$(sed -nE 's/^Exec=.*--app=([^ ]+).*/\1/p' "$f")
+    url=$(webapp_url "$f")
     [[ -n $url ]] || continue
     want=$(wmclass "$url")
     grep -qxF "StartupWMClass=$want" "$f" && continue
@@ -36,14 +52,31 @@ if [[ ${1:-} == --fix-classes ]]; then
   exit 0
 fi
 
+slugify() { echo "$1" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-'; }
+
+if [[ ${1:-} == --icon ]]; then
+  sed -n 's/^Icon=//p' "$apps/webapp-$(slugify "${2:-}").desktop" 2>/dev/null | head -n1
+  exit 0
+fi
+
 name="${1:-}"; url="${2:-}"; icon="${3:-}"
 if [[ -z $name || -z $url ]]; then
   echo "Usage: webapp-add \"Name\" https://address [icon]" >&2; exit 1
 fi
 
-[[ $url =~ ^[a-z]+:// ]] || url="https://$url"
+if [[ $name$url$icon == *[[:cntrl:]]* ]]; then
+  echo "webapp-add: a name, address or icon can't hold a line break or a control character" >&2; exit 1
+fi
 
-slug=$(echo "$name" | tr '[:upper:] ' '[:lower:]-' | tr -cd 'a-z0-9-')
+[[ $url =~ ^[a-z]+:// ]] || url="https://$url"
+url=$(url_safe "$url")
+
+slug=$(slugify "$name")
+# An empty slug would make webapp-.desktop, whose profile folder is the one every web app's profile is in (and
+# webapp-remove refuses it)
+if [[ -z $slug ]]; then
+  echo "webapp-add: \"$name\" needs a Latin letter or a digit in it, for its file's name" >&2; exit 1
+fi
 icons="$HOME/.local/share/icons/webapps"
 mkdir -p "$apps" "$icons"
 
@@ -68,7 +101,7 @@ cat > "$apps/webapp-$slug.desktop" <<DESK
 [Desktop Entry]
 Type=Application
 Name=$name
-Exec=chromium-browser --no-first-run --disable-spell-checking --load-extension=$HOME/.config/hypr/webapp-links --app=$url --user-data-dir=$HOME/.local/share/webapps/$slug
+Exec=chromium-browser --no-first-run --disable-spell-checking --load-extension=$HOME/.config/hypr/webapp-links --app=$(exec_url "$url") --user-data-dir=$HOME/.local/share/webapps/$slug
 Icon=$icon
 StartupWMClass=$(wmclass "$url")
 Categories=Network;
@@ -76,4 +109,7 @@ DESK
 
 "$(dirname "$0")/webapp-links" setup >/dev/null
 update-desktop-database "$apps" 2>/dev/null || true
+# On sync's list of programs (docs/sync.md › Programs); a ready-made one's plugin and sync's own install say 0
+[[ ${NIGHTDRIVE_PROGRAMS:-} == 0 ]] || python3 -I "$(dirname "$0")/ndsync_programs.py" add webapp "$slug" "$name" "$url" \
+  >/dev/null 2>&1 || true
 echo "Added: $name ($apps/webapp-$slug.desktop)"

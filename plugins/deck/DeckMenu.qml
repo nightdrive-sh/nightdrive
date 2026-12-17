@@ -116,19 +116,19 @@ Column {
                 width: parent.width; elide: Text.ElideRight
                 text: m.info ? m.info.title : ""
                 color: Theme.accent
-                font { family: Theme.font; pixelSize: 15; bold: true }
+                font { family: Theme.font; pixelSize: Theme.size.lead; weight: Theme.weight.bold }
             }
             Text {
                 width: parent.width; elide: Text.ElideRight
                 text: m.info ? m.info.artist : ""
                 color: Theme.text
-                font { family: Theme.font; pixelSize: 13 }
+                font { family: Theme.font; pixelSize: Theme.size.body }
             }
             Text {
                 width: parent.width; elide: Text.ElideRight
                 text: m.info ? m.info.album : ""
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 12 }
+                font { family: Theme.font; pixelSize: Theme.size.small }
             }
         }
     }
@@ -149,8 +149,8 @@ Column {
         }
         Item {
             width: parent.width; height: 16
-            Text { anchors.left: parent.left; text: m.fmt(m.position); color: Theme.dim; font { family: Theme.font; pixelSize: 11 } }
-            Text { anchors.right: parent.right; text: m.fmt(m.duration); color: Theme.dim; font { family: Theme.font; pixelSize: 11 } }
+            Text { anchors.left: parent.left; text: m.fmt(m.position); color: Theme.dim; font { family: Theme.font; pixelSize: Theme.size.caption } }
+            Text { anchors.right: parent.right; text: m.fmt(m.duration); color: Theme.dim; font { family: Theme.font; pixelSize: Theme.size.caption } }
         }
     }
 

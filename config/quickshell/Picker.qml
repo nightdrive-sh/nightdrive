@@ -24,7 +24,16 @@ PanelWindow {
 
     IpcHandler {
         target: "picker"
-        function open(path: string): void { win.shot = "file://" + path; win.hex = ""; win.open = true }
+        // monitor: the output the shot is of (the script captures only the focused one), so the overlay covers that
+        // screen and its pixels line up. shot is cleared first so that a URL equal to the last one still reloads.
+        function open(path: string, monitor: string): void {
+            for (let i = 0; i < Quickshell.screens.length; i++)
+                if (Quickshell.screens[i].name === monitor) win.screen = Quickshell.screens[i]
+            win.shot = ""
+            win.shot = "file://" + path
+            win.hex = ""
+            win.open = true
+        }
         function close(): void { win.finish("") }
     }
 
@@ -42,6 +51,10 @@ PanelWindow {
         win.open = false
         cv.px = null
         cv.unloadImage(win.shot)
+        // The shot is a whole screen in the runtime dir (RAM): gone once picked or cancelled, not left until next time
+        if (win.shot !== "")
+            Quickshell.execDetached(["rm", "-f", "--", win.shot.replace(/^file:\/\//, "")])
+        win.shot = ""   // drops the decoded images; the next open() always sets a new source
         if (color !== "")
             Quickshell.execDetached(["bash", "-c", 'printf %s "$1" | wl-copy; notify-send -e "Color Picker" "$1 copied to clipboard"', "_", color])
     }
@@ -150,7 +163,7 @@ PanelWindow {
                 x: 32; anchors.verticalCenter: parent.verticalCenter
                 text: win.hex
                 color: "#ffffff"
-                font { family: Theme.font; pixelSize: 15 }
+                font { family: Theme.font; pixelSize: Theme.size.lead }
             }
         }
     }

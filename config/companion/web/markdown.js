@@ -1,0 +1,127 @@
+// The Markdown Claude writes, as HTML for a session's own view (detail.js): headings, paragraphs, lists, quotes, fenced
+// code, pipe tables, and inline code, bold, italic and links. Not a full CommonMark: what Claude's replies use.
+// Safe by construction: every piece of text goes through esc() first, and only the tags made here are added; a link is
+// one only when it is http(s), and opens outside the app.
+import { esc } from "./api.js";
+import { copyButton } from "./copy.js";
+
+const FENCE = /^\s*(```|~~~)/;
+const BULLET = /^(\s*)[-*+]\s+(.*)$/;
+const NUMBERED = /^(\s*)\d+[.)]\s+(.*)$/;
+const HEADING = /^(#{1,6})\s+(.*)$/;
+const TABLE_RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+
+// Bold and italic, on text already escaped
+const marks = s => s
+  .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+  .replace(/(^|[^\w*])\*([^*\s][^*]*)\*(?!\w)/g, "$1<i>$2</i>")
+  .replace(/(^|[^\w])_([^_\s][^_]*)_(?!\w)/g, "$1<i>$2</i>");
+
+// Inline marks on one line of text. Code spans are taken out first, so nothing inside them is touched, and links
+// next, so a _ or * in an address isn't taken for italic inside its href (#4781): only their text gets the marks.
+function inline(text) {
+  const codes = [], links = [];
+  let s = text.replace(/`([^`]+)`/g, (_, c) => `\u0000${codes.push(c) - 1}\u0000`);
+  s = esc(s).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, t, url) =>
+    `\u0001${links.push(`<a href="${url}" target="_blank" rel="noopener noreferrer">${marks(t)}</a>`) - 1}\u0001`);
+  s = marks(s).replace(/\u0001(\d+)\u0001/g, (_, i) => links[i]);
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[i])}</code>`);
+}
+
+function cells(line) {
+  return line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => inline(c.trim()));
+}
+
+function table(rows) {
+  const [head, , ...body] = rows;
+  return `<table><thead><tr>${cells(head).map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>` +
+    body.map(r => `<tr>${cells(r).map(c => `<td>${c}</td>`).join("")}</tr>`).join("") + "</tbody></table>";
+}
+
+// One list, its items by their own marker; a deeper indent goes into the item above it
+// base: the source line of lines[0], written on each item (data-line) when given (markdown's base)
+function list(lines, at, base) {
+  const own = BULLET.test(lines[at]) ? BULLET : NUMBERED;    // a list of the other kind next to it is a list of its own
+  const first = lines[at].match(own);
+  const tag = own === BULLET ? "ul" : "ol";
+  const indent = first[1].length;
+  const items = [];
+  let i = at;
+  while (i < lines.length) {
+    const m = lines[i].match(BULLET) || lines[i].match(NUMBERED);
+    if (!m) break;
+    if (m[1].length > indent && items.length) {
+      const [html, next] = list(lines, i, base);
+      items[items.length - 1].html += html;
+      i = next;
+      continue;
+    }
+    if (m[1].length < indent || !own.test(lines[i])) break;
+    items.push({ html: inline(m[2]), line: i });
+    i++;
+  }
+  return [`<${tag}>${items.map(t => `<li${base === null ? "" : ` data-line="${base + t.line}"`}>${t.html}</li>`).join("")}</${tag}>`, i];
+}
+
+// A command written inline (`sudo rpm -e …`) as a fenced block of its own, so it gets its copy button: a question
+// names the command you should run, and selecting it out of a sentence was the only way to copy it. The same rule as
+// Tasks' card (kit/Markdown.js liftCommands, #4153): a span with a space and at least LIFT_MIN characters; a short `-e`
+// or `tasks show` stays in its sentence. Not inside a fence, nor in a table row, whose cell a fence would break (#4177).
+const LIFT_MIN = 20;
+export function liftCommands(md) {
+  let fenced = false;
+  return String(md ?? "").replace(/\r\n?/g, "\n").split("\n").map(line => {
+    if (FENCE.test(line)) { fenced = !fenced; return line; }
+    if (fenced || /^\s*\|/.test(line)) return line;
+    // the sentence's mark right after a lifted command goes with it: a "." or "?" alone under the block read as a stray
+    return line.replace(/`([^`\n]+)`([.,;:!?]*)/g, (all, code) =>
+      /\s/.test(code.trim()) && code.trim().length >= LIFT_MIN ? "\n```\n" + code.trim() + "\n```\n" : all);
+  }).join("\n");
+}
+
+// base: for a note whose boxes are ticked (notebox.js), the line its text starts at in the source: each list item then
+// says which line it is of, so nothing else has to find it again
+export function markdown(text, base = null) {
+  const lines = String(text ?? "").replace(/\r/g, "").split("\n");
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    if (FENCE.test(line)) {
+      const close = line.trim().slice(0, 3);
+      const code = [];
+      for (i++; i < lines.length && !lines[i].trim().startsWith(close); i++) code.push(lines[i]);
+      i++;
+      out.push(`<div class="pre"><pre><code>${esc(code.join("\n"))}</code></pre>${copyButton()}</div>`);
+      continue;
+    }
+    const h = line.match(HEADING);
+    if (h) { out.push(`<h${Math.min(h[1].length + 2, 6)}>${inline(h[2])}</h${Math.min(h[1].length + 2, 6)}>`); i++; continue; }
+    if (line.includes("|") && TABLE_RULE.test(lines[i + 1] || "")) {
+      const rows = [];
+      for (; i < lines.length && lines[i].includes("|"); i++) rows.push(lines[i]);
+      out.push(table(rows));
+      continue;
+    }
+    if (BULLET.test(line) || NUMBERED.test(line)) {
+      const [html, next] = list(lines, i, base);
+      out.push(html);
+      i = next;
+      continue;
+    }
+    if (/^\s*>/.test(line)) {
+      const quote = [], from = base === null ? null : base + i;
+      for (; i < lines.length && /^\s*>/.test(lines[i]); i++) quote.push(lines[i].replace(/^\s*>\s?/, ""));
+      out.push(`<blockquote>${markdown(quote.join("\n"), from)}</blockquote>`);
+      continue;
+    }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { out.push("<hr>"); i++; continue; }
+    // A paragraph: lines until a blank one or another block; a single line break stays one
+    const para = [];
+    for (; i < lines.length && lines[i].trim() && !FENCE.test(lines[i]) && !HEADING.test(lines[i]) &&
+           !BULLET.test(lines[i]) && !NUMBERED.test(lines[i]) && !/^\s*>/.test(lines[i]); i++) para.push(inline(lines[i]));
+    out.push(`<p>${para.join("<br>")}</p>`);
+  }
+  return out.join("");
+}

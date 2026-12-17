@@ -1,25 +1,13 @@
 @import url("nightdrive-icons.css");   /* Lucide icons with this machine's paths, written by link.sh */
 @import url("nightdrive-colors.css");   /* the look's background (--nd-bg), written by hypr/scripts/theme */
-/* UI fonts (same family as in kitty):
-   body text Regular, secondary (dates, sender, buttons, status bar) Light. */
-* { font-family: "JetBrains Mono", monospace !important; }
+/* UI font: Inter, the desktop's (Theme.font), as in Nightdrive's own Mail (#3867). Was JetBrains Mono, with Light for
+   the secondary text: Inter's Light is too thin there, so the secondary text keeps the regular weight, and the
+   subjects take Theme.weight's steps instead: a title in a row medium, an unread one demibold. */
+* { font-family: "Inter Variable", "Inter", sans-serif !important; }
 
-/* Secondary: lighter */
-.sender, .date, .thread-replies, .sort-header-details,
-.header-buttons-container, .recipient-multi-line, #expandedtoBox, #dateLabel,
-#statusbar-container, #status-bar, .quick-filter-bar, #quickFilterBarContainer,
-#folderTree .unread-count, #folderTree .total-count, .tab-label,
-menupopup, menuitem, menu {
-  font-family: "JetBrains Mono Light", "JetBrains Mono", monospace !important;
-}
-
-/* Important: sender heading and subject bolder */
-.subject, #expandedsubjectBox, #expandedsubjectBox *, #folderTree .name {
-  font-family: "JetBrains Mono", monospace !important;
-}
-li.unread .subject, .card-layout.unread .subject, .unread .subject {
-  font-family: "JetBrains Mono Medium", "JetBrains Mono", monospace !important;
-}
+/* Important: the subject bolder (folder names keep Thunderbird's weights, bold while they have unread mail) */
+.subject, #expandedsubjectBox, #expandedsubjectBox * { font-weight: 500 !important; }
+li.unread .subject, .card-layout.unread .subject, .unread .subject { font-weight: 600 !important; }
 
 /* Hide the folder tree header bar (Get Messages, New Message, "…") */
 #folderPaneHeaderBar { display: none !important; }

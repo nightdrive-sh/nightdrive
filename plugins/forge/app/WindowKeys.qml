@@ -1,0 +1,122 @@
+import QtQuick
+
+// The window's keys (their sheet: KeyHelp.qml), where no field or panel has the keyboard: the shared ones first, then
+// those of what is on show: the sidebar, the library, a print's page, the print under way.
+QtObject {
+    id: keys
+    required property var app
+    required property var store
+    required property var draft
+    required property var actions
+    required property var marks             // LibraryMarks
+    required property var library           // LibraryView
+    required property var page              // ModelPage
+    required property var templates         // TemplatesView
+    required property var templatePage      // TemplatePage
+    required property var designs           // Designs
+
+    property bool gPending: false           // g starts a pair, as in every app: gg the first
+    property Timer gTimer: Timer { interval: 800; onTriggered: keys.gPending = false }
+
+    function handle(e) {
+        const k = e.key, t = e.text
+        const ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
+        // A held ⌘⌫ trashes once: its repeats (keyd's real key, or send_shortcut's lost release) would go on down the list (#4806)
+        if (ctrl && k === Qt.Key_Backspace && e.isAutoRepeat) { e.accepted = true; return }
+        const gg = gPending && t === "g"
+        gPending = false
+        const d = k === Qt.Key_Down || (k === Qt.Key_J && !ctrl) ? 1 : k === Qt.Key_Up || (k === Qt.Key_K && !ctrl) ? -1 : 0
+        const enter = k === Qt.Key_Return || k === Qt.Key_Enter
+        const back = t === "h" || k === Qt.Key_Left || k === Qt.Key_Escape
+        const on = t === "l" || k === Qt.Key_Right || t === "o" || enter
+        // The print the letters are about: the page's, or the library's picked one
+        const p = app.view !== "library" ? null : app.pageOpen ? store.find(draft.printId) : store.current
+        const shift = (e.modifiers & Qt.ShiftModifier) !== 0
+        const inList = app.view === "library" && !app.pageOpen && !app.inSidebar
+        const marked = inList && marks.count > 0            // the letters are about the marked ones
+        e.accepted = true
+        // ⌘⌫ and ⌘A come as Ctrl or Meta; every other key with them is a Shortcut's or nobody's
+        if (ctrl) {
+            if (enter && app.view === "templates" && app.templateOpen && !app.inSidebar) { if (!e.isAutoRepeat) templatePage.save(false) }
+            else if (k === Qt.Key_Backspace && app.view === "templates" && !app.templateOpen && !app.inSidebar) designs.trash(templates.picked)
+            else if (k === Qt.Key_Backspace && marked) actions.trashAll(marks.prints)
+            else if (k === Qt.Key_Backspace && p && !app.inSidebar) actions.trash(p)
+            else if (k === Qt.Key_A && inList) marks.all()
+            else e.accepted = false
+            return
+        }
+        if (t.length === 1 && t >= "1" && t <= "9") { const v = app.views[Number(t) - 1]; if (v) app.show(v.id) }
+        else if (t === "n") app.makeNew()
+        else if (t === "/") app.toSearch()
+        else if (t === "t") app.show("templates")
+        else if (t === "S" && store.waiting && !store.printing) { if (!e.isAutoRepeat) actions.cancelWaiting() }
+        else if (app.inSidebar) sidebar(d, on, back)
+        else if (app.view === "printing") onPrinting(e, back)
+        else if (app.view === "templates") onTemplates(e, d, gg, enter, on, back)
+        // A held d trashes once: its repeats would trash the next prints as the list moves on, and lose the Undo (#4790)
+        else if (marked && (t === "d" || k === Qt.Key_Delete)) { if (!e.isAutoRepeat) actions.trashAll(marks.prints) }
+        else if (marked && t === "p") { if (!e.isAutoRepeat) library.printMarked() }
+        else if (marked && k === Qt.Key_Escape) marks.clear()
+        else if (inList && t === "s") marks.toggle()
+        else if (inList && (t === "J" || k === Qt.Key_Down && shift)) marks.markMove(1)
+        else if (inList && (t === "K" || k === Qt.Key_Up && shift)) marks.markMove(-1)
+        else if (t === "r" || k === Qt.Key_F2) { if (!e.isAutoRepeat) actions.rename(p) }
+        else if (t === "d" || k === Qt.Key_Delete) { if (!e.isAutoRepeat) actions.trash(p) }
+        else if (app.pageOpen) onPage(e, d, enter, back)
+        else if (d) store.pickAt(app.look.stepFrom(library.list, store.index, d))
+        else if (gg || k === Qt.Key_Home) store.pickAt(0)
+        else if (t === "g") { gPending = true; gTimer.restart() }
+        else if (t === "G" || k === Qt.Key_End) store.pickAt(store.shown.length - 1)
+        else if (on) { if (p) app.openPrint(p.id) }
+        else if (t === "p") actions.printIt(p, null)
+        else if (k === Qt.Key_Escape && store.query) store.search("")
+        else if (back && k !== Qt.Key_Escape) app.toSidebar()
+        else e.accepted = false
+    }
+    function sidebar(d, on, back) {
+        const i = app.views.findIndex(v => v.id === app.view)
+        if (d) app.view = app.views[Math.max(0, Math.min(app.views.length - 1, i + d))].id
+        else if (on || back) app.toList()
+    }
+    function onPrinting(e, back) {
+        if (back) app.toSidebar()
+        else if (e.key === Qt.Key_Space) { if (!e.isAutoRepeat) actions.pauseOrGo() }
+        else if (e.text === "S") actions.askStop()
+        else e.accepted = false
+    }
+    // On a template's page with its settings closed (TemplatePage); in them the keys are its fields' (TemplateForm)
+    function onTemplates(e, d, gg, enter, on, back) {
+        if (app.templateOpen) {
+            if (enter) { if (!e.isAutoRepeat) templatePage.go() }
+            // Settings open with the keys out of them (Claude and back): Esc closes it first
+            else if (e.key === Qt.Key_Escape && templatePage.settingsOpen) templatePage.closeSettings()
+            else if (back) app.closeTemplate()
+            else if (d || e.text === "e") templatePage.focusFirst()
+            else if (e.text === "0") templatePage.lookAgain()
+            else if (e.text === "f") { if (!e.isAutoRepeat) templatePage.enlarge() }
+            else e.accepted = false
+        }
+        else if (d) templates.pickAt(app.look.stepFrom(templates.list, templates.index, d))
+        else if (gg || e.key === Qt.Key_Home) templates.pickAt(0)
+        else if (e.text === "g") { gPending = true; gTimer.restart() }
+        else if (e.text === "G" || e.key === Qt.Key_End) templates.pickAt(templates.list.count - 1)
+        else if (on) { if (!e.isAutoRepeat) templates.openPicked() }
+        else if (e.text === "r" || e.key === Qt.Key_F2) { if (!e.isAutoRepeat) designs.rename(templates.picked) }
+        else if (e.text === "d" || e.key === Qt.Key_Delete) { if (!e.isAutoRepeat) designs.trash(templates.picked) }
+        else if (e.key === Qt.Key_Escape) app.show("library")
+        else if (back) app.toSidebar()
+        else e.accepted = false
+    }
+    function onPage(e, d, enter, back) {
+        if (enter) { if (!e.isAutoRepeat) actions.printIt(store.find(draft.printId), draft) }
+        else if (back) app.closePage()
+        else if (d) draft.stepMaterial(d)
+        else if (e.text === "+" || e.text === "=") draft.setCopies(draft.copies + 1)        // = is + without Shift (US)
+        else if (e.text === "-") draft.setCopies(draft.copies - 1)
+        else if (e.text === "m") page.pickModel()
+        else if (e.text === "e") app.changeFields(store.find(draft.printId))
+        else if (e.text === "0") page.lookAgain()
+        else if (e.text === "f") { if (!e.isAutoRepeat) page.enlarge() }
+        else e.accepted = false
+    }
+}

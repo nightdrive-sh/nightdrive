@@ -1,0 +1,33 @@
+{
+  "signals": [
+    {
+      "name": "ferry.received",
+      "kind": "event",
+      "area": "ferry",
+      "summary": "Something came to this computer over Ferry: a text, or a file (one signal per file). Never a text's words: the box has them.",
+      "data": {
+        "kind": "text, image or file",
+        "name": "the file's name, \"\" for a text",
+        "device": "the device it came from, as Ferry names it",
+        "path": "where the file was saved, \"\" for a text"
+      },
+      "examples": ["when a photo comes from my phone, open it", "when something arrives over Ferry, tell me on the speaker"],
+      "source": "Ferry's hook (changed), plugins/ferry/lib/ferry_signals.py (#3771)"
+    },
+    {
+      "name": "ferry.sent",
+      "kind": "event",
+      "area": "ferry",
+      "summary": "This computer sent something over Ferry (the menu, a drop, ferry send, Claude's tools): to a phone's box, or to a computer, which may be asleep (waiting: it goes when the computer is back). Never a text's words.",
+      "data": {
+        "kind": "text or file (\"\" from a Ferry release that doesn't tell it yet)",
+        "name": "the file's name; \"\" for a text or several files",
+        "count": "how many files (1 for a text)",
+        "device": "the device it went to",
+        "waiting": "true when its computer was off or asleep and it waits there"
+      },
+      "examples": ["when I send a file to my phone, tell me it went"],
+      "source": "Ferry's hook (changed), plugins/ferry/lib/ferry_signals.py (#3771)"
+    }
+  ]
+}

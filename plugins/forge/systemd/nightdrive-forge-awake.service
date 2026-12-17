@@ -1,0 +1,15 @@
+# Keeps this computer from sleeping while the printer on it prints (plugins/forge, lib/awake.py). With the printer on
+# another computer it only looks now and then whether that is still so.
+[Unit]
+Description=Nightdrive Forge: awake while the printer here prints
+PartOf=nightdrive-session.target
+After=nightdrive-session.target nightdrive-signals.service
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/nightforge keep-awake
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=nightdrive-session.target

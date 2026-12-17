@@ -1,10 +1,11 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.kit as Kit
 
 // Theme Editor: the look's values (hypr/scripts/theme look / set) with a slider or a colour each, applied as they change.
 // Opened from the launcher (Settings › Theme › Theme Editor…): qs ipc call themeeditor open.
-// An ordinary window: Hyprland floats it at the right edge (hyprland.lua, float-theme-editor), ⌘⇧T tiles it like any
+// An ordinary window: Hyprland floats it at the right edge (hypr/rules.lua, float-theme-editor), ⌘⇧T tiles it like any
 // other. The other windows can be clicked meanwhile, so the active and inactive borders show as they will look.
 // Esc or ✕ closes. (Not named *Menu.qml: shell.qml treats those as top bar menus.)
 FloatingWindow {
@@ -116,10 +117,10 @@ FloatingWindow {
                 Column {
                     anchors { left: badge.right; leftMargin: 14; right: resetBtn.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
                     spacing: 3
-                    Text { text: "Theme Editor"; color: Theme.accent; font { family: Theme.font; pixelSize: 18; weight: Font.DemiBold } }
+                    Text { text: "Theme Editor"; color: Theme.accent; font { family: Theme.font; pixelSize: Theme.px(18); weight: Theme.weight.demibold } }
                     Text {
                         text: "Changes apply as you make them"
-                        color: Theme.dim; font { family: Theme.font; pixelSize: 12 }
+                        color: Theme.dim; font { family: Theme.font; pixelSize: Theme.size.small }
                     }
                 }
                 Rectangle {   // every value back to Nightdrive's own (theme reset)
@@ -133,7 +134,7 @@ FloatingWindow {
                         anchors.centerIn: parent
                         text: win.resetArmed ? "Reset all?" : "Reset"
                         color: win.resetArmed ? Theme.danger : Theme.dim
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.size.small }
                     }
                     MouseArea { id: resetArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.reset() }
                 }
@@ -157,7 +158,8 @@ FloatingWindow {
                     width: parent.width - saveBtn.width - saveAsBtn.width - 16
                     model: win.saved.map(c => ({ value: c.id, name: c.name, swatch: c.swatch }))
                     current: win.inUse ? win.inUse.id : undefined
-                    text: win.inUse ? win.inUse.name + (win.inUse.state === "changed" ? " <font color=\"" + Theme.dim + "\">· changed</font>" : "") : "…"
+                    // The name escaped: the label is rich text for the "changed" mark, and a saved name may hold < or &
+                    text: win.inUse ? win.inUse.name.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") + (win.inUse.state === "changed" ? " <font color=\"" + Theme.dim + "\">· changed</font>" : "") : "…"
                     onPicked: v => { win.naming = false; win.use(v) }
                 }
                 SettingButton {
@@ -196,8 +198,9 @@ FloatingWindow {
                         color: Theme.text
                         selectByMouse: true
                         maximumLength: 40
-                        font { family: Theme.font; pixelSize: 13 }
+                        font { family: Theme.font; pixelSize: Theme.size.body }
                         onAccepted: saveRow.go()
+                        Keys.onPressed: e => Kit.TextKeys.key(e, nameField)
                         Keys.onEscapePressed: win.naming = false
                         Text {
                             visible: parent.text === ""
@@ -221,7 +224,7 @@ FloatingWindow {
                 width: parent.width
                 text: "Nightdrive's own theme has that name."
                 color: Theme.warning
-                font { family: Theme.font; pixelSize: 11 }
+                font { family: Theme.font; pixelSize: Theme.size.caption }
             }
 
             Item { width: 1; height: 14 }
@@ -342,7 +345,7 @@ FloatingWindow {
                 wrapMode: Text.Wrap
                 lineHeight: 1.15
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 11 }
+                font { family: Theme.font; pixelSize: Theme.size.caption }
             }
         }
 

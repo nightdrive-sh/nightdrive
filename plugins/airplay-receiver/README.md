@@ -7,6 +7,7 @@ Mirror your iPhone, iPad or Mac to this computer, like macOS's AirPlay Receiver:
 - The window opens along the right edge. Move it anywhere, and close it with ⌘W.
 - Viewing only: the mouse doesn't control the phone.
 - Up to 4K, and smooth even when the picture moves: the installer adds FFmpeg's HEVC decoder from RPM Fusion.
+- Whether a device streams here is on the signal bus as the state `airplay.active` (`on`, `sender`; [docs/signals.md](../../docs/signals.md)), so a rule can turn Do Not Disturb on meanwhile.
 
 Homepage: https://github.com/FDH2/UxPlay
 Needs: an iPhone, iPad or Mac on the same network

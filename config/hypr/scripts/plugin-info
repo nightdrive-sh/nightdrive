@@ -20,6 +20,7 @@ FIELDS = ("Homepage", "Needs", "Keys")
 
 EXTERNAL = os.path.expanduser("~/.local/share/nightdrive/plugins")
 OFF = os.path.expanduser("~/.local/state/nightdrive/plugins-off")     # an empty file per plugin that is off
+FRESH = os.path.expanduser("~/.local/state/nightdrive/plugins-new")   # an external plugin added but not yet installed
 KEYS = ("name", "icon", "description", "default", "install", "installed", "group")
 
 
@@ -146,9 +147,26 @@ if p is None:
                        "paragraphs": [], "fields": [["Details", "not available"]] }))
     sys.exit(0)
 pid, name, icon, desc, default, inst, test, group = p[:8]
-installed = subprocess.run(["bash", "-c", test], cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-off = os.path.exists(os.path.join(OFF, pid))
 external = os.path.dirname(folder) == EXTERNAL
+
+
+def tested():
+    """The installed= test, as plugins() in bin/nightdrive.d/plugins.sh runs it (#4726): an external plugin added but
+    not yet installed is not installed, its test not run, so its card (the launcher, Claude's software_info) runs none
+    of its code before the user installs it; before an external one's test the sudo timestamp is dropped, so code from
+    another repo never finds root cached (#4744)."""
+    if external:
+        if os.path.lexists(os.path.join(FRESH, pid)):
+            return False
+        try:
+            subprocess.run(["sudo", "-k"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:    # no sudo: nothing cached to drop
+            pass
+    return subprocess.run(["bash", "-c", test], cwd=folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+
+
+installed = tested()
+off = os.path.exists(os.path.join(OFF, pid))
 paragraphs, extra, shot = doc(readme)
 fields = [["Status", ("installed" if installed else "not installed") + (", turned off" if off else "")],
           ["Type", { "plugin": "Desktop feature", "recommended": "App Nightdrive sets up", "webapp": "Web app" }.get(group, group)]]
@@ -158,6 +176,8 @@ if len(p) > 9 and p[9]:
     fields.append(["Author", p[9]])
 if external:      # where it came from: the clone's origin (plugins add), else just the folder
     origin = subprocess.run(["git", "-C", folder, "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+    # Without the URL's userinfo (https://TOKEN@host/…), as software's origin: this goes to Claude (software_info)
+    origin = re.sub(r"^([A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@", r"\1", origin)
     fields.append(["Source", "external, " + (origin or folder)])
 fields += extra + [["Installer", installer(inst)]]
 # setup: plugin.conf's command that sets the plugin up with Claude, as the command line the page runs (in the folder)

@@ -11,7 +11,11 @@
 #   firefox-prefs apply
 repo=$(cd "$(dirname "$(readlink -f "$0")")/../../.." && pwd)
 conf=$HOME/.config/nightdrive/firefox
-profiles=("$HOME"/.config/mozilla/firefox/*.default-release)
+# Firefox 147 and later make new profiles under ~/.config/mozilla, but one that has ~/.mozilla/firefox from before
+# (an older Fedora KDE user) keeps using that: both roots, whichever exists (#4728)
+shopt -s nullglob
+profiles=("$HOME"/.config/mozilla/firefox/*.default-release "$HOME"/.mozilla/firefox/*.default-release)
+shopt -u nullglob
 
 get() { local v; v=$(sed -n "s/^$1=//p" "$conf" 2>/dev/null | tail -1); echo "${v:-$2}"; }
 links=$(get links window)
@@ -26,6 +30,14 @@ apply() {
   for p in "${profiles[@]}"; do
     [[ -d $p ]] || continue
     [[ -L $p/user.js ]] && rm "$p/user.js"   # the link of earlier versions
+    # One of the user's own, from before Nightdrive: kept, as link.sh keeps what it replaces (their prefs
+    # can go in user.local.js, below)
+    if [[ -f $p/user.js ]] && ! grep -q 'written by hypr/scripts/firefox-prefs' "$p/user.js"; then
+      local bak; bak=$p/user.js.bak-$(date +%s)
+      mv "$p/user.js" "$bak"
+      echo "moved aside ${p/#$HOME/\~}/user.js -> ${bak##*/}"
+      [[ -z ${NIGHTDRIVE_KEPT:-} ]] || echo "$bak" >> "$NIGHTDRIVE_KEPT"
+    fi
     { cat "$repo/config/firefox/user.js"
       echo
       echo "// Launcher › Settings › Browser (written by hypr/scripts/firefox-prefs from ~/.config/nightdrive/firefox)"
@@ -73,7 +85,7 @@ set_pref() {
 
 case ${1:-} in
   status)
-    [[ -d ${profiles[0]} ]] || { echo none; exit 0; }
+    [[ -d ${profiles[0]:-} ]] || { echo none; exit 0; }
     echo "links=$links tabbar=$tabbar startup=$startup" ;;
   links)
     [[ ${2:-} == window || ${2:-} == tab ]] || { echo "links: window or tab" >&2; exit 1; }

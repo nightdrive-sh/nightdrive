@@ -1,0 +1,135 @@
+#!/bin/bash
+# ⌘⌥Enter, Ask Claude: what was typed in the launcher goes to Claude Code in the background (claude -p), with Nightdrive's
+# tools only (Dashboard #1876; how it is set up: ask-claude.d/setup.sh). A turn runs as a transient systemd user unit
+# (ask-claude.d/unit.sh, #2244), so it outlives Quickshell's restart, for up to 15 minutes; its events go to the
+# conversation's events.jsonl, which Ask Claude's toast reads (quickshell/AskClaudeSession.qml). When it ends with the
+# toast closed, a notification says so (ask-claude.d/notify.sh).
+# ⌘⌃Enter (terminal-or-claude) sends the text to Claude Code in a terminal instead, as ⌘⌥Enter did before.
+#   ask-claude                        the key: the launcher's text (askClaude in Launcher.qml), else as ⌘⌃Enter
+#   ask-claude --toggle [--offer]     Hyper Space: opens or closes Ask Claude's toast (quickshell/AskClaudeToast.qml,
+#                                     Dashboard #1895), which says so itself when the tools aren't there (#4568);
+#                                     Claude Code in a terminal only when Quickshell isn't running to show it.
+#                                     --offer: opening, it offers what is selected in the window (send-capture --offer,
+#                                     #5156); the key gives it unless a layer (the launcher, the toast) has the keyboard
+#   ask-claude [--name NAME] [--] PROMPT   ask in the background: "Claude is working…" with Cancel, then the answer as
+#                                     a notification; in the toast, waiting in its field, when Claude Code or the
+#                                     server is missing
+#   ask-claude --start [--resume ID] [--name NAME] [--] PROMPT
+#       for Ask Claude's toast: starts a turn and prints {"id"} (the conversation's), or {"error": "busy" | "notools" | …}
+#       with exit 4 while one runs, 3 without the tools. --resume ID goes on with that conversation.
+#   ask-claude --start --window …    the same for a conversation in a window of its own (#4502): its turns run in a
+#                                     unit of their own, beside the toast's and other windows', and it isn't `current`
+#   ask-claude --cancel [ID]          stops the running turn (the toast's ⌃C and small card, the working notification),
+#                                     or conversation ID's (a window's ⌃C)
+#   ask-claude --detach ID            ID moved to a window of its own: no longer the toast's current (#4502); Claude
+#                                     names it (title) in the background
+#   ask-claude title ID               Claude names conversation ID in a few words, once (ask-claude.d/title.sh)
+#   ask-claude --current              the latest conversation: {id, running, last (ms)}, or {}
+#   ask-claude list [--json]          the conversations kept (7 days after their last turn), newest first
+#   ask-claude --attach FILE …        (repeated, with a PROMPT) files for this question (#4439): copied into the
+#                                     conversation's attachments/, named in the question as data, read by Claude only
+#                                     with ask_attachment (mcp/attachments.py); Ask Claude must be ready for them
+#   ask-claude --dictated …           the request was dictated (Ask Claude's "say and forget", #3154): the dictation's
+#                                     prompt too (ask-claude-dictated.txt), with its unsure mark (AskClaudeUnsure.js)
+#   ask-claude --missing              what Ask Claude still needs, for its toast (quickshell/AskClaudeReady.qml): claude
+#                                     (Claude Code isn't installed), signin, tools, or nothing
+#   ask-claude draft paste|capture|unpaste …   the field's pieces before they are sent (#4440, ask-claude.d/draft.py)
+#   ask-claude save ID FILE           a result card's Save: the conversation's download into Downloads (ask-claude.d/save.py)
+#   ask-claude undo CHANGE…           the small card's Undo (#3157): the turn's changes, by their ids (mcp/undo_turn.py)
+#   ask-claude --run ID MODE [--name NAME] [--resume] -- PROMPT   the unit's own: one turn (ask-claude.d/run.sh)
+# claude_bin, icon (setup.sh) and the flags here (dictated) are shared with the sourced parts
+# shellcheck disable=SC2034,SC2154
+scripts=$(dirname "$(readlink -f "$0")")
+for part in setup unit run notify history title; do
+  # shellcheck source=/dev/null
+  source "$scripts/ask-claude.d/$part.sh" || exit 1
+done
+
+# qs's answers below are read from their end: it prints its own warnings (a locale that isn't UTF-8) on stdout before
+# them, and the keys then opened a terminal over the toast (#4568). Its exit is 0 even when there is no such target
+new_id() { cat /proc/sys/kernel/random/uuid; }
+ready() { [[ -x $claude_bin && -n $(server) ]]; }
+missing() {
+  [[ -x $claude_bin ]] || { echo claude; return; }
+  # Only a clear no counts: one that can't tell (an older Claude Code, a slow start) mustn't close Ask Claude. Without
+  # the variables run.sh clears too, so it is asked as a turn will run
+  local v; for v in $(compgen -e | grep '^CLAUDE'); do unset "$v"; done
+  [[ $(timeout 10 "$claude_bin" auth status --json 2>/dev/null </dev/null | jq -r .loggedIn 2>/dev/null) == false ]] \
+    && { echo signin; return; }
+  [[ -n $(server) ]] || echo tools
+}
+
+name=; mode=notify; resume=; dictated=0   # dictated: read by start_turn and claude_flags
+attach=()   # --attach's files: start_turn copies them
+while (( $# )); do
+  case $1 in
+    --name) name=${2:-}; shift 2 ;;
+    --start) [[ $mode == window ]] || mode=toast; shift ;;
+    --window) mode=window; shift ;;
+    --dictated) dictated=1; shift ;;
+    --attach) [[ -n ${2:-} ]] || { echo "--attach needs a file" >&2; exit 2; }
+              attach+=("$2"); shift 2 ;;
+    --missing) missing; exit 0 ;;
+    --cancel) [[ -z ${2:-} || $2 =~ ^[0-9a-f-]{36}$ ]] || { echo "--cancel [ID]" >&2; exit 2; }
+              cancel_turn "${2:-}"; exit 0 ;;
+    --current) current_turn; exit 0 ;;
+    --detach) [[ ${2:-} =~ ^[0-9a-f-]{36}$ ]] || { echo "--detach ID" >&2; exit 2; }
+              detach_turn "$2"; detach "$scripts/ask-claude" title "$2"; exit 0 ;;
+    title) [[ ${2:-} =~ ^[0-9a-f-]{36}$ ]] || { echo "title ID" >&2; exit 2; }
+           title_turn "$2"; exit 0 ;;
+    save) exec "$scripts/ask-claude.d/save.py" "${@:2}" ;;
+    draft) exec "$scripts/ask-claude.d/draft.py" "${@:2}" ;;
+    undo) exec python3 "$scripts/../../mcp/undo_turn.py" "${@:2}" ;;
+    list) [[ ${2:-} == --json ]]; list_turns $(( ! $? )); exit 0 ;;
+    --toggle) if [[ ${2:-} == --offer && $(qs ipc call askClaude shown 2>/dev/null) == *closed ]]; then
+                # One gathering at a time: a second press while it runs would gather again, wiping the first one's
+                # folder and the clipboard it saved (review). It is let go; the lock goes with send-capture's exit
+                lock="${XDG_RUNTIME_DIR:-/tmp}/nightdrive/ask-offer.lock"
+                mkdir -p "${lock%/*}" && exec 9>"$lock" && { flock -n 9 || exit 0; }
+                exec "$scripts/send-capture" --offer
+              fi
+              [[ $(qs ipc call askClaude toggle 2>/dev/null) == *ok ]] && exit 0
+              exec "$scripts/terminal-or-claude" ;;
+    --resume) resume=${2:-}; shift 2
+              [[ $resume =~ ^[0-9a-f-]{36}$ ]] || { echo "--resume needs a session id" >&2; exit 2; } ;;
+    --run) id=${2:-}; mode=${3:-}; shift 3; resumed=0
+           [[ $id =~ ^[0-9a-f-]{36}$ && $mode =~ ^(toast|window|notify)$ ]] || { echo "--run ID toast|window|notify" >&2; exit 2; }
+           while (( $# )); do
+             case $1 in
+               --name) name=${2:-}; shift 2 ;; --resume) resumed=1; shift ;; --dictated) dictated=1; shift ;;
+               --) shift; break ;; *) break ;;
+             esac
+           done
+           run_turn "$id" "$mode" "$name" "$resumed" "$*"; exit ;;
+    --) shift; break ;;
+    *) break ;;
+  esac
+done
+if (( ! $# )); then
+  [[ $mode == notify ]] || { jq -cn '{ error: "Nothing to ask" }'; exit 2; }
+  [[ $(qs ipc call launcher askClaude background 2>/dev/null) == *ok ]] && exit 0
+  exec "$scripts/terminal-or-claude"
+fi
+prompt=$*
+
+if ! ready; then
+  [[ $mode == notify ]] || { jq -cn '{ error: "notools" }'; exit 3; }
+  # A terminal's Claude Code would get only the question: the files go nowhere without Ask Claude
+  (( ${#attach[@]} )) && { echo "Attachments need Ask Claude: Claude Code and Nightdrive's tools" >&2; exit 3; }
+  # Ask Claude's toast says what is missing, with the question in its field; a terminal only without Quickshell
+  [[ $(qs ipc call askClaude ask "$prompt" 2>/dev/null) =~ (ok|busy)$ ]] && exit 0
+  exec "$scripts/terminal-or-claude" ${name:+--name "$name"} -- "$prompt"
+fi
+[[ $mode == notify && -n $resume ]] && { echo "--resume is the toast's (--start)" >&2; exit 2; }
+if [[ $mode != notify ]]; then start_turn "${resume:-$(new_id)}" "$mode" "$name" "$resume" "$prompt"; exit; fi
+out=$(start_turn "$(new_id)" notify "$name" "" "$prompt")
+rc=$?
+# One turn at a time: a request from a shell or a key while one runs says so where it was asked; any other start
+# that failed says its own reason (#4735)
+if (( rc == 4 )); then
+  notify-send -a Claude -i "$icon" -e -- "Claude is still working" \
+    "One request at a time: wait for it, or cancel it from its notification"
+elif (( rc )); then
+  notify-send -a Claude -i "$icon" -e -- "Claude didn't start" "$(jq -r '.error // empty' <<<"$out" 2>/dev/null)"
+fi
+exit "$rc"

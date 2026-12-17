@@ -1,0 +1,22 @@
+/* The row for writing to Claude (writerow.js, #4990), under every thread: a task's and a project manager's, a
+   session's and Ask Claude's. One box, as Tasks' PM field (#4982) looked, with every button inside it (Jari 10.12.:
+   beside it they took a phone's row from the words), all at its right so the words start at its left edge: the
+   view's own, Picture, and the microphone while it is empty or Send once it has words. The buttons stay on the words' last line. */
+.wrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; flex: none; }
+.wrow[hidden] { display: none; }
+.wr-field { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; gap: 2px; padding: 4px;
+            background: var(--card); border: 1px solid var(--border); border-radius: 23px; cursor: text; }
+.wr-field:focus-within { border-color: var(--primary); }
+.wr-field textarea { flex: 1; min-width: 0; box-sizing: border-box; min-height: 36px; resize: none; background: none; border: none;
+                     padding: 7px 8px 7px 12px; font-size: 16px; line-height: 1.4; color: var(--text); outline: none; overflow-y: auto; }
+.wr-tools { display: contents; }
+.wr-field button { width: 36px; height: 36px; border-radius: 18px; flex: none; padding: 0; border: none;
+                   display: inline-flex; align-items: center; justify-content: center; background: none; color: var(--muted); }
+.wr-field button[hidden] { display: none; }
+.wr-field button:active { background: var(--hover); }
+.wr-tools .danger { color: var(--danger); }
+/* listening: lit, a tap stops it (fieldmic.js) */
+.wr-mic.on { background: var(--primary); color: var(--bg); animation: wr-listen 1.4s ease-in-out infinite; }
+@keyframes wr-listen { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 25%, transparent); } }
+.wr-field .wr-go { background: var(--sel); color: var(--accent); }
+.wr-go:active { filter: brightness(1.25); }

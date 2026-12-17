@@ -1,0 +1,113 @@
+/* The Tasks view (tasks.js, tasksheet.js, #3401), opened from its card on the home (home.css). */
+section.tasks { display: none; }
+body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+
+/* The list's side of the window (TaskList.qml, #4198): its name and count over the rows, as the desktop's. The frame
+   (the sidebar, the drawer, the head and the list's box) is appframe.css's, shared with the other apps' views (#4367). */
+.tk-sync { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-caption); color: var(--dim); }
+.tk-sync .g { font-size: 15px; }
+.tk-sync.tappable { cursor: pointer; }
+.tk-sync .bad { color: var(--danger); }
+/* The headings of Upcoming and a project (TaskList's section): a day, Overdue, Later, No due */
+.tk-day { font-size: var(--fs-text); font-weight: 600; letter-spacing: .02em; color: var(--dim); padding: 22px 22px 6px; }
+.tk-day:first-child { padding-top: 6px; }
+.tk-day.late { color: var(--danger); }
+.tk-empty { color: var(--dim); text-align: center; padding: 48px 24px; max-width: 34em; margin: 0 auto; }
+
+/* A row (TaskLine.qml): the mark, the title, the line under it with the chips; a task inside another indented */
+.tk-row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px 12px calc(8px + var(--depth) * 30px);
+          margin: 2px 6px; border-radius: 12px; cursor: pointer; min-height: 56px; }
+.tk-row:active:not(:has(button:active)) { background: var(--hover); }
+.tk-row.one { align-items: center; }
+.tk-mark { width: 34px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+            font-size: 19px; margin-top: -3px; }
+.tk-row.one .tk-mark { margin-top: 0; }
+.tk-mark .ring { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--border); }
+.tk-mark .ring.closed { border-color: var(--dim); }
+.tk-mark .seg { overflow: visible; }
+.tk-mark .seg * { fill: none; stroke-width: 2.5; }
+.tk-mark .seg .ok { stroke: var(--ok); }
+.tk-mark .seg .rest { stroke: var(--dim); opacity: .6; }
+.tk-tick:active .seg .rest { stroke: var(--primary); }
+.tk-mark .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--primary); }
+.tk-mark .turn { animation: spin 1.6s linear infinite; }
+/* The ring, Ready's mark and a done one's check are a tap (.tk-tick, #4275): a button with no look of its own, a
+   round press behind the mark as the row's */
+.tk-tick { width: 30px; margin-inline: 2px; border: 0; padding: 0; background: none; color: inherit; border-radius: 50%; cursor: pointer; }
+.tk-tick:active { background: var(--hover); }
+.tk-tick:active .ring { border-color: var(--primary); }
+.tk-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tk-top { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; min-width: 0; }
+.tk-title { color: var(--title); font-size: var(--fs-lead); font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
+.tk-row.done .tk-title { color: var(--dim); text-decoration: line-through; }
+/* NumberChip, KindChip and InnerChip on the line under the title (#4292): one size, 22 px and the small text, a soft
+   ground of their tint */
+.tk-num { flex: none; font-family: var(--mono); font-size: 12.5px; line-height: 22px; padding: 0 8px; border-radius: 11px; color: var(--accent);
+          background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.tk-new { flex: none; font-size: var(--fs-caption); color: var(--caution); border: 1px solid color-mix(in srgb, var(--caution) 50%, transparent);
+          border-radius: 11px; padding: 0 8px; line-height: 20px; }
+.tk-kind { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-small); font-weight: 500; line-height: 22px;
+           padding: 0 8px; border-radius: 11px; background: color-mix(in srgb, currentColor 14%, transparent); }
+.tk-kind .g { font-size: 12px; }
+.tk-meta > .tk-num, .tk-meta > .tk-new, .tk-meta > .tk-kind { margin-right: 8px; }
+.tk-rep { color: var(--dim); font-size: 14px; }
+.tk-meta { display: flex; align-items: center; gap: 0; font-size: var(--fs-body); color: var(--dim); min-width: 0; white-space: nowrap; }
+.tk-meta > * { flex: none; }
+.tk-sep { color: var(--border); padding: 0 8px; }
+.tk-due { font-weight: 500; display: inline-flex; align-items: center; gap: 5px; }
+.tk-due .g { font-size: 13px; }
+.tk-tag { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--dim); }
+.tk-what { font-weight: 500; margin-right: 10px; }
+.tk-sub { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* InnerChip: the count of its tasks inside, which opens them under it */
+.tk-inner { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px 0 6px; margin-right: 10px; border-radius: 11px;
+            font-size: var(--fs-small); font-weight: 500; color: var(--primary); background: color-mix(in srgb, var(--primary) 13%, transparent); }
+.tk-inner.on { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+.tk-inner .g { font-size: 12px; }
+.tk-flag { color: var(--accent); font-size: 15px; margin-top: 4px; }
+/* The ready row's Done (TaskLine's tinted AppButton) */
+.pill.tint { height: 36px; padding: 0 14px; gap: 6px; border: none; color: var(--accent); background: color-mix(in srgb, var(--primary) 18%, transparent);
+             font-size: var(--fs-body); flex: none; }
+.tk-done { align-self: center; }
+/* A quick task's ✓ (taskquick.js, #4493): the tick alone */
+.tk-quick-done { align-self: center; width: 40px; padding: 0; justify-content: center; }
+
+/* The theme's roles as a tint (Status.js's, Kinds.tint's) */
+/* The rows of the home's Tasks tile too (tiletasks.js, #4283): the same rows */
+:is(.tk-app, .nt-rows) .primary { color: var(--primary); } :is(.tk-app, .nt-rows) .danger { color: var(--danger); }
+:is(.tk-app, .nt-rows) .caution { color: var(--caution); } :is(.tk-app, .nt-rows) .dim { color: var(--dim); }
+
+/* The sheets: a new task, a task opened. The title field stays 16 px: Safari on iOS zooms into a smaller one */
+.tk-sheet .tk-f-title { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; height: 46px; padding: 0 12px;
+                        font-size: 16px; }
+.tk-sheet .tk-f { display: flex; flex-direction: column; align-items: stretch; gap: 6px; color: var(--muted); font-size: var(--fs-small); }
+.tk-sheet .tk-f select { height: 40px; font-size: var(--fs-text); }
+.tk-about { font-size: var(--fs-caption); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tk-quick, .tk-kinds { display: flex; gap: 6px; flex-wrap: wrap; }
+.tk-quick button, .tk-kinds button { height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid var(--line); color: var(--muted); }
+.tk-quick button.on, .tk-kinds button.on { background: var(--sel); border-color: transparent; color: var(--accent); }
+.tk-when { display: flex; gap: 8px; margin-top: 4px; }
+.tk-when input { height: 40px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 0 10px;
+                 font-size: var(--fs-text); color-scheme: dark; }
+.tk-when input:disabled { opacity: .4; }
+/* A new task's pictures (taskpics.js, #4416): thumbnails with their ×, the Picture button under them */
+.tk-f-pics { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.tk-pics { display: flex; gap: 8px; flex-wrap: wrap; }
+.tk-pics[hidden] { display: none; }
+.tk-pic { position: relative; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; background: var(--bg);
+          border: 1px solid var(--border); display: grid; place-items: center; color: var(--dim); }
+.tk-pic img { width: 100%; height: 100%; object-fit: cover; }
+.tk-pic button { position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 11px; display: grid;
+                 place-items: center; background: rgba(0, 0, 0, .6); color: #fff; }
+.tk-pic.wait svg { animation: spin 1s linear infinite; }
+.tk-pic-add { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px;
+              border: 1px solid var(--line); color: var(--muted); }
+
+/* Narrow (appframe.js's .narrow) */
+.tk-app.narrow .tk-sync span { display: none; }
+.tk-app.narrow .tk-row { margin: 2px 0; padding-right: 8px; padding-left: calc(2px + var(--depth) * 22px); }
+.tk-app.narrow .tk-day { padding-left: 14px; }
+.tk-app.narrow .tk-meta { flex-wrap: wrap; row-gap: 4px; white-space: normal; }
+.tk-app.narrow .tk-sub { flex-basis: 100%; white-space: nowrap; }
+.tk-app.narrow .tk-done { width: 40px; padding: 0; }
+.tk-app.narrow .tk-done span { display: none; }

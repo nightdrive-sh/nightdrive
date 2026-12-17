@@ -1,0 +1,3 @@
+-- Chat's key (plugins/README.md › Keys): its window, started if it isn't running, or brought forward. K: C is VS Code's
+local p = ...
+hl.bind("MOD3 + K", hl.dsp.exec_cmd(p.dir .. "/bin/chat"))

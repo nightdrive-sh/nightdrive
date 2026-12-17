@@ -6,12 +6,13 @@
 kind=${1:?usage: status <name>}
 
 # The machine's own battery as UPower names it (MacBook: battery_macsmc_battery). Found in /sys/class/power_supply,
-# skipping Bluetooth mice and keyboards (scope Device). Empty on a desktop: the module stays hidden.
+# skipping Bluetooth mice and keyboards (scope Device). Empty on a desktop: the module stays hidden. Prints the sysfs
+# folder; UPower's path is made from its name.
 battery() {
   local d
   for d in /sys/class/power_supply/*; do
     [[ $(cat "$d/type" 2>/dev/null) == Battery && $(cat "$d/scope" 2>/dev/null) != Device ]] || continue
-    local n=${d##*/}; echo "/org/freedesktop/UPower/devices/battery_${n//-/_}"; return
+    echo "$d"; return
   done
 }
 
@@ -19,19 +20,24 @@ battery() {
 
 case $kind in
   wifi)
+    # Connected but no internet (NetworkManager's connectivity check: limited, none, or a captive portal's sign-in;
+    # config/hypr/scripts/net-watch notifies): the icon in orange, Wi-Fi's with a "!". Not a check of its own: NM's
+    # last result, which net-watch refreshes the bar on
+    cls=; case $(nmcli networking connectivity 2>/dev/null) in limited|none|portal) cls=warning ;; esac
+    wifi=wifi; [[ -n $cls ]] && wifi="wifi-alert"
     # The traffic goes over a cable (NetworkManager prefers it to Wi-Fi, which stays connected as a standby): a cable,
     # whether Wi-Fi is on or not
-    if [[ $(~/.config/hypr/scripts/net-primary | jq -r '.type // ""') == ethernet ]]; then emit cable ""; exit; fi
+    if [[ $(~/.config/hypr/scripts/net-primary | jq -r '.type // ""') == ethernet ]]; then emit cable "" "$cls"; exit; fi
     # No Wi-Fi device (a VM, a PC on a cable) and no cable either: no network, which a crossed-out Wi-Fi wouldn't say
     if ! nmcli -t -f TYPE device 2>/dev/null | grep -qx wifi; then
-      if nmcli -t -f TYPE,STATE device 2>/dev/null | grep -q '^ethernet:connected'; then emit cable ""; else emit unplug "" off; fi
+      if nmcli -t -f TYPE,STATE device 2>/dev/null | grep -q '^ethernet:connected'; then emit cable "" "$cls"; else emit unplug "" off; fi
       exit
     fi
     if [[ $(nmcli radio wifi 2>/dev/null) != enabled ]]; then emit wifi-off "" off; exit; fi
-    if nmcli -t -f ACTIVE device wifi list --rescan no 2>/dev/null | grep -q '^yes'; then emit wifi ""
+    if nmcli -t -f ACTIVE device wifi list --rescan no 2>/dev/null | grep -q '^yes'; then emit "$wifi" "" "$cls"
     # Connecting (also after waking up): the arcs fill up one by one (BarModule.qml animates icons separated by |)
     elif nmcli -t -f TYPE,STATE device 2>/dev/null | grep -q '^wifi:connecting'; then emit "wifi-zero|wifi-low|wifi-high|wifi" ""
-    elif nmcli -t -f TYPE,STATE device 2>/dev/null | grep -q '^ethernet:connected'; then emit cable ""
+    elif nmcli -t -f TYPE,STATE device 2>/dev/null | grep -q '^ethernet:connected'; then emit cable "" "$cls"
     else emit wifi-off "" off; fi ;;
   bluetooth)
     # Without an adapter (a VM) bluetooth.service is stopped and bluetoothctl would wait forever
@@ -39,6 +45,8 @@ case $kind in
     if [[ -n $(bluetoothctl devices Connected 2>/dev/null) ]]; then emit bluetooth-connected ""; else emit bluetooth ""; fi ;;
   volume)
     v=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null)
+    # No answer (no default sink, PipeWire down): crossed out, not a volume of 0 drawn as a normal one (#4746)
+    [[ $v == Volume:* ]] || { emit volume-x "" off; exit; }
     pct=$(awk '{printf "%d", $2*100+0.5}' <<<"$v")
     if grep -q MUTED <<<"$v"; then emit volume-x "" off
     elif (( pct < 50 )); then emit volume-1 ""
@@ -55,18 +63,40 @@ case $kind in
        && [[ $(~/.local/bin/doubletake-ctl status 2>/dev/null | jq -r .state) == streaming ]]; then emit screen-share "" active
     elif [[ $(~/.config/hypr/scripts/nightlight status) == on ]]; then emit monitor-dot ""; else emit monitor ""; fi ;;
   battery)
-    dev=$(battery); [[ -z $dev ]] && { emit "" ""; exit; }
-    info=$(upower -i "$dev" 2>/dev/null)
+    sys=$(battery); [[ -z $sys ]] && { emit "" ""; exit; }
+    n=${sys##*/}; info=$(upower -i "/org/freedesktop/UPower/devices/battery_${n//-/_}" 2>/dev/null)
     pct=$(grep -oP 'percentage:\s*\K[0-9]+' <<<"$info"); st=$(grep -oP 'state:\s*\K\S+' <<<"$info")
+    # UPower's answer comes now and then empty (a D-Bus call that fails for a moment), which showed a bare "%" and a red
+    # battery: then the kernel's own figures (sysfs: capacity, status "Charging"), and a plain battery if those fail too
+    if [[ -z $pct ]]; then
+      pct=$(cat "$sys/capacity" 2>/dev/null); st=$(tr '[:upper:]' '[:lower:]' <"$sys/status" 2>/dev/null)
+      [[ $pct =~ ^[0-9]+$ ]] || { emit battery ""; exit; }
+    fi
     cls=
     if [[ $st == charging ]]; then icon=battery-charging
     else
       (( pct <= 10 )) && cls=critical || { (( pct <= 20 )) && cls=warning; }
       if (( pct < 40 )); then icon=battery-low; elif (( pct < 60 )); then icon=battery-medium; else icon=battery-full; fi
     fi
+    # Low Power Mode (hypr/scripts/low-power) shows yellow, as on an iPhone; only the critical red wins over it
+    [[ -z $cls && $(~/.config/hypr/scripts/low-power status) == on ]] && cls=warning
     emit "$icon" "$pct%" "$cls" ;;
   claude)
     exec ~/.config/topbar/scripts/claude-bar status ;;   # its right click cycles what it shows
+  claude2)
+    exec ~/.config/topbar/scripts/claude-bar status 2 ;; # the second Claude Code account's; hidden without one
+  askclaude)
+    # Ask Claude's robot while the sessions bar, which has it, isn't shown (#3428): it looks about and blinks while Claude
+    # works (TopBar.qml's botLook), red with an answer you haven't seen; a click opens it (modules.jsonc). Its name is
+    # always beside it, as the Claude menu's robot is next to it (#5141)
+    ask="Ask Claude"
+    case $(qs ipc call askClaude state 2>/dev/null) in
+      bar|"") exit 0 ;;
+      busy)   emit "bot-left|bot-left|bot-left|bot-right|bot-right|bot-right|bot|bot-blink" "$ask" ;;
+      unseen) emit bot "$ask" critical ;;
+      open)   emit bot "$ask" active ;;
+      *)      emit bot "$ask" ;;
+    esac ;;
   system)
     IFS=$'\t' read -r _ _ cls < <(~/.config/topbar/scripts/sysinfo bar)
     [[ $cls == high ]] && cls=critical
@@ -74,12 +104,65 @@ case $kind in
   calendar)
     emit "" "$(~/.config/topbar/scripts/clock)" ;;
   notifications)
-    emit menu "" ;;
+    # How many reminders came and aren't yet Done (#4271, hypr/scripts/remind_open.py), read from their state file
+    # rather than through `remind open`: this runs every minute. Quickshell's RemindOpen.qml runs it again on a change
+    f=$HOME/.local/state/nightdrive/reminders-open.json
+    n=0
+    [[ -f $f ]] && n=$(jq -r '.reminders | length' "$f" 2>/dev/null)
+    emit menu "$( (( ${n:-0} > 0 )) && echo "$n")" ;;
+  hub)
+    # Only while Hub sync has stopped because another Hub answers at its address (#4348, config/hub/lib/cli.py): a click
+    # opens Settings › Hub, whose Use the new Hub… row joins it again after showing whose machine it is
+    f=${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/hub/status.json
+    if [[ -f $f && $(jq -r '.state // ""' "$f" 2>/dev/null) == hub_changed ]]; then emit shield-alert "" critical
+    else emit "" ""; fi ;;
+  backup)
+    # Only while the last backup failed or none has gone through in 3 days (#1615): nightdrive backup status decides
+    # (config/backup/lib/overview.py, problem.alert) and reads only this computer's files, never the repository. A
+    # click opens Settings › Backup. Not set up: nothing runs here
+    [[ -f ${XDG_CONFIG_HOME:-$HOME/.config}/nightdrive/backup.conf ]] || { emit "" ""; exit; }
+    if [[ $(~/.local/bin/nightdrive backup status --json 2>/dev/null | jq -r '.problem.alert // false') == true ]]; then emit archive-x "" critical
+    else emit "" ""; fi ;;
+  printers)
+    # Only while a job waits or prints, or a printer here has stopped with an error (a jam, a door open), from the
+    # state file nightdrive-printers.service writes (config/printers/service.py). Red while a job's printer is in
+    # trouble; the count when more than one job waits. A printer only out of toner or ink isn't shown without a job:
+    # it stays so for days, and the notification and Settings › Printers tell of it
+    f=${XDG_CACHE_HOME:-$HOME/.cache}/nightdrive/printers.json
+    [[ -f $f ]] || { emit "" ""; exit; }
+    read -r n stuck idle < <(jq -r '
+      def bad: .state == "stopped" or .state == "unreachable" or any(.reasons[]; .severity == "error");
+      def supply: test("^(toner|marker)");
+      ([.jobs[].printer] | unique) as $busy
+      | "\(.jobs | length) \([.printers[] | select((.name | IN($busy[])) and bad)] | length) \(
+          [.printers[] | select(.state == "stopped" or any(.reasons[]; .severity == "error" and (.reason | supply | not)))] | length)"' "$f" 2>/dev/null)
+    if (( ${n:-0} > 0 )); then
+      emit printer "$( (( n > 1 )) && echo "$n")" "$( (( stuck > 0 )) && echo critical)"
+    elif (( ${idle:-0} > 0 )); then emit printer-x "" critical
+    else emit "" ""; fi ;;
+  screenshare)
+    # Only while this screen is shared: Companion's Desktop view has it (config/companion/lib/vncshare.py, #4362), or
+    # another computer looks at it through `nightdrive connect` (config/connect/far.py leaves ID.pid and ID.json while it
+    # does, #5058). Orange as the camera's while someone looks, dimmed while Companion's waits for the app. Both refresh
+    # the bar as they start and stop; a click opens ScreenshareMenu.qml: who looks, and Stop
+    rt=${XDG_RUNTIME_DIR:-/nonexistent}
+    looking=0
+    for p in "$rt"/nightdrive-connect/*.pid; do
+      [[ -f $p && -f ${p%.pid}.json ]] || continue
+      id=${p##*/}; id=${id%.pid}
+      # far.py's own command line names its id (as viewers.py checks): a reused pid of a share killed outright isn't it
+      tr '\0' ' ' <"/proc/$(<"$p")/cmdline" 2>/dev/null | grep -q " serve $id " && looking=1
+    done
+    f=$rt/nightdrive/companion-vnc/state.json
+    if (( looking )) || [[ -f $f && $(jq -r '.watched' "$f" 2>/dev/null) == true ]]; then emit screen-share "" warning
+    elif [[ -f $f ]]; then emit screen-share "" off
+    else emit "" ""; fi ;;
   microphone|camera)
     # Only while an app is recording (scripts/privacy), in orange like macOS's dot; the microphone's fills up with the
-    # input level (BarModule.qml)
+    # input level (BarModule.qml). Both poll every 2 s (modules.jsonc): one scan serves the two (cached, #3999), kept
+    # a little under that so each round still scans afresh
     key=$([[ $kind == microphone ]] && echo mic || echo camera)
-    if [[ $(~/.config/topbar/scripts/privacy | jq ".$key | length") -gt 0 ]]; then
+    if [[ $(~/.config/topbar/scripts/cached privacy 1900 ~/.config/topbar/scripts/privacy | jq ".$key | length") -gt 0 ]]; then
       emit "$([[ $kind == microphone ]] && echo mic || echo video)" "" warning
     else emit "" ""; fi ;;
   *)  # modules of a private overlay: status.local has its own case for them and can use emit

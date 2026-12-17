@@ -1,0 +1,16 @@
+#!/bin/bash
+# Nightdrive's package lists for this machine: packages FILE... prints their names, one a line (groups, @…, too), without
+# what can't be here. For now that is tuned-ppd, the power profiles' service: TLP and power-profiles-daemon conflict with
+# it, and with one of those installed dnf refused the whole list, so the install stopped halfway (#4542). The user's own
+# stays. power-profiles-daemon and TLP's tlp-pd answer on the same D-Bus name, so Low Power Mode and Game Mode work with them.
+#   packages --power   the name of the one that stays in tuned-ppd's place, or nothing
+# Read by install.sh and nightdrive update.
+set -euo pipefail
+power() {
+  local p
+  for p in tlp tlp-pd power-profiles-daemon; do rpm -q "$p" >/dev/null 2>&1 && { echo "$p"; return; }; done
+  return 0
+}
+if [[ ${1:-} == --power ]]; then power; exit; fi
+skip='^$'; [[ -z $(power) ]] || skip='^tuned-ppd$'
+cat "$@" | grep -vE '^\s*(#|$)' | grep -vE "$skip" || true

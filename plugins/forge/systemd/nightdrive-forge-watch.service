@@ -1,0 +1,15 @@
+# Forge's watch (plugins/forge, lib/watch.py): follows the print under way to its end, and then stops. `nightforge print`
+# starts it; at login it goes on with a print begun before, and stops at once when there is none.
+[Unit]
+Description=Nightdrive Forge: the print under way
+PartOf=nightdrive-session.target
+After=nightdrive-session.target nightdrive-signals.service
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/nightforge watch
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=nightdrive-session.target

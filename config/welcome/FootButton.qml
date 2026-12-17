@@ -43,8 +43,8 @@ Rectangle {
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: root.label; font.family: root.c.font; font.pixelSize: 13
-            font.weight: root.strong ? Font.Medium : Font.Normal
+            text: root.label; font.family: root.c.font; font.pixelSize: Theme.size.text
+            font.weight: root.strong ? Theme.weight.medium : Theme.weight.normal
             color: root.strong || root.hovered ? root.c.title : root.c.text
         }
         Text {

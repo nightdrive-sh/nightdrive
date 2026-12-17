@@ -1,0 +1,6 @@
+/* The top bar's Away (presence.js): a moon left of the usage's gauge (#4220), quiet while you're at the computer, lit
+   in the caution colour while away, as a tap on a tile then does something else */
+.presence { width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--dim); flex: none;
+            display: flex; align-items: center; justify-content: center; transition: background .2s, color .2s; }
+.presence.away { color: var(--caution); background: color-mix(in srgb, var(--caution) 22%, var(--card)); }
+.presence:active { filter: brightness(1.4); }

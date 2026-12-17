@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""What plays while you dictate (#3812, docs/dictation.md › While you dictate).
+
+Music in the room ends up in the dictation, and you can't hear yourself think over it: while the key is held, what plays
+(Deck, a video in the browser, any MPRIS player or sound stream) is paused, or made quieter, or muted, and after it only
+what played before goes on. Chosen in Settings › Sound › Dictation (DictationLevels.qml), kept in
+~/.config/nightdrive/dictation.json as "media" (dictate-mic keeps the rest of that file):
+  pause   MPRIS players that are playing are paused, and played again after (the default, as in Raycast). Deck playing
+          on a speaker stops too, as it is Deck that plays there.
+  lower   this computer's sound streams drop to LOWER_PERCENT of their loudness, and come back after
+  mute    they are muted, and unmuted after (those muted before stay so)
+  keep    nothing changes
+
+  dictate-media [--json]        the choice (and with --json, the choices)
+  dictate-media set MODE
+  dictate-media hold            hypr/scripts/dictate start, in the background: never holds the recording up
+  dictate-media release         its stop, in the background: what hold changed goes back
+`nightdrive dictation media …` runs this.
+
+hold and release take a lock, so a release that comes while hold is still pausing waits for it, and hold does nothing
+when the key is no longer down (dictate's $XDG_RUNTIME_DIR/dictate-held): a quick tap never leaves the music paused.
+What hold changed is kept in $XDG_RUNTIME_DIR/dictate-media.json until release; a second hold adds to it.
+"""
+import fcntl
+import json
+import os
+import subprocess
+import sys
+
+MODES = ["pause", "lower", "mute", "keep"]
+NAMES = {"pause": "Pause", "lower": "Lower the volume", "mute": "Mute", "keep": "Keep playing"}
+DEFAULT = "pause"
+LOWER_PERCENT = 10   # of its loudness a lowered stream keeps (-20 dB): heard, but not over your voice
+HOME = os.path.expanduser("~")
+SETTINGS = os.path.join(HOME, ".config/nightdrive/dictation.json")
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "")
+TIMEOUT = 3   # s for each playerctl or pactl call: a busy browser answers MPRIS slowly
+
+
+def load():
+    try:
+        with open(SETTINGS) as f:
+            s = json.load(f)
+    except (OSError, ValueError):
+        s = {}
+    return s if isinstance(s, dict) else {}
+
+
+def mode():
+    m = load().get("media")
+    return m if m in MODES else DEFAULT
+
+
+def set_mode(m):
+    s = load()
+    s["media"] = m
+    os.makedirs(os.path.dirname(SETTINGS), exist_ok=True)
+    tmp = SETTINGS + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(s, f)
+        f.write("\n")
+    os.replace(tmp, SETTINGS)
+
+
+def run(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+# ---- MPRIS ----
+def playing():
+    """The players playing now: all of them in one call (a call per player lags behind a busy browser, hypr/scripts/media)"""
+    out = run("playerctl", "-a", "status", "--format", "{{playerInstance}} {{status}}")
+    return [p for p, _, st in (line.partition(" ") for line in out.splitlines()) if p and st.strip() == "Playing"]
+
+
+# ---- Sound streams ----
+def streams():
+    """This computer's sound streams that are playing (not corked): [{index, volume: {channel: raw}, mute}]"""
+    try:
+        items = json.loads(run("pactl", "-f", "json", "list", "sink-inputs") or "[]")
+    except ValueError:
+        return []
+    out = []
+    for s in items if isinstance(items, list) else []:
+        if s.get("corked") or "index" not in s:
+            continue
+        vol = {ch: v.get("value", 0) for ch, v in (s.get("volume") or {}).items() if isinstance(v, dict)}
+        out.append({"index": s["index"], "volume": vol, "mute": bool(s.get("mute"))})
+    return out
+
+
+def lower(vol):
+    """Raw volumes for LOWER_PERCENT of the loudness: PulseAudio's raw scale is cubic in amplitude"""
+    k = (LOWER_PERCENT / 100) ** (1 / 3)
+    return [str(int(v * k)) for v in vol.values()]
+
+
+# ---- hold / release ----
+def state_path():
+    return os.path.join(RUNTIME, "dictate-media.json")
+
+
+def read_state():
+    try:
+        with open(state_path()) as f:
+            st = json.load(f)
+    except (OSError, ValueError):
+        st = {}
+    return {"paused": st.get("paused", []), "lowered": st.get("lowered", {}), "muted": st.get("muted", [])}
+
+
+def voxtype_ducks():
+    """The running daemon's config still ducks by itself (a daemon from before #3812): lowering twice would restore
+    the wrong volume, so lower and mute leave it to Voxtype until its next start"""
+    try:
+        with open(os.path.join(RUNTIME, "voxtype-config.toml")) as f:
+            return any(line.replace(" ", "").startswith("duck_media=true") for line in f)
+    except OSError:
+        return False
+
+
+def hold():
+    m = mode()
+    if m == "keep" or not os.path.exists(os.path.join(RUNTIME, "dictate-held")):
+        return
+    st = read_state()
+    if m == "pause":
+        for p in playing():
+            if p not in st["paused"]:
+                run("playerctl", "-p", p, "pause")
+                st["paused"].append(p)
+    elif not voxtype_ducks():
+        for s in streams():
+            i = str(s["index"])
+            if m == "lower" and i not in st["lowered"] and s["volume"]:
+                run("pactl", "set-sink-input-volume", i, *lower(s["volume"]))
+                st["lowered"][i] = list(map(str, s["volume"].values()))
+            elif m == "mute" and not s["mute"] and i not in st["muted"]:
+                run("pactl", "set-sink-input-mute", i, "1")
+                st["muted"].append(i)
+    if st["paused"] or st["lowered"] or st["muted"]:
+        with open(state_path(), "w") as f:
+            json.dump(st, f)
+
+
+def release():
+    st = read_state()
+    try:
+        os.remove(state_path())
+    except OSError:
+        pass
+    # A player closed meanwhile, or a stream ended, just fails: nothing else to do about it
+    for p in st["paused"]:
+        run("playerctl", "-p", p, "play")
+    for i, vol in st["lowered"].items():
+        run("pactl", "set-sink-input-volume", i, *vol)
+    for i in st["muted"]:
+        run("pactl", "set-sink-input-mute", i, "0")
+
+
+def locked(fn):
+    with open(os.path.join(RUNTIME, "dictate-media.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        fn()
+
+
+def main(argv):
+    cmd = argv[0] if argv else ""
+    if cmd in ("", "--json"):
+        m = mode()
+        if cmd == "--json":
+            print(json.dumps({"mode": m, "modes": [{"id": k, "name": NAMES[k]} for k in MODES]}))
+        else:
+            print(f"While you dictate: {NAMES[m]} ({m}; choices: {' '.join(MODES)})")
+        return 0
+    if cmd == "set" and len(argv) == 2 and argv[1] in MODES:
+        set_mode(argv[1])
+        return 0
+    if cmd in ("hold", "release"):
+        if not RUNTIME:   # no session to act on (and nowhere to keep what changed)
+            return 1
+        locked(hold if cmd == "hold" else release)
+        return 0
+    print(__doc__.split("\n\n")[2], file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

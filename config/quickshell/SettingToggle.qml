@@ -15,7 +15,7 @@ Item {
         y: 8
         width: parent.width - 50
         spacing: 4
-        Text { width: parent.width; text: tg.title; color: Theme.text; font { family: Theme.font; pixelSize: 14 } }
+        Text { width: parent.width; text: tg.title; color: Theme.text; font { family: Theme.font; pixelSize: Theme.size.text } }
         Text {
             visible: tg.desc !== ""
             width: parent.width
@@ -23,7 +23,7 @@ Item {
             wrapMode: Text.Wrap
             lineHeight: 1.15
             color: Theme.dim
-            font { family: Theme.font; pixelSize: 12 }
+            font { family: Theme.font; pixelSize: Theme.size.small }
         }
     }
     Rectangle {

@@ -1,0 +1,139 @@
+// The home (#4189, a grid of tiles since #4282): the page opens on a tile for each app, the tall ones with content
+// inside (Tasks, Today) in a row of their own that fills what the column leaves, then low ones a row high (Now playing,
+// Sessions, Inbox, Notes), two in a row past a phone's width; a phone has one column that scrolls (home.css). A tile is
+// a module of its own (tile.js says what it has); this file draws them and keeps the routing: a tap opens the app's
+// view in the page's left column, and ← in the top bar's corner (app.js) or a swipe from the left edge goes back.
+// The dictation's panel beside it stays as it was.
+// Inbox's card (#4200) opens its view over the whole screen instead (inbox.js), as the top bar's mailbox did: the
+// list and a message side by side want the width the dictation's panel takes. Notes' (#4074) does the same (notes.js).
+// An app's view is a step in the browser's history, so Back (Safari's edge gesture in a tab) goes home too; a session's
+// view (detail.js) and the Inbox (inbox.js) are steps on top of it.
+// A tile whose app needs the computer (Sessions, Now playing, Desktop) dims with the computer off, as its view does
+// (off.js, #4071), with no words on it (#4391): a tap says "nightdrive is off" in a toast instead of opening an empty
+// view (Sessions opens the sessions as they were when the app has them, snapshot.js). Tasks, Inbox (#4075) and Notes
+// work from the app's own copy then, so theirs don't. A tile for a plugin the
+// computer hasn't (Calendar, Deck: the state's `plugins`) isn't drawn, and the others close up.
+import { esc, store, subscribe, toast } from "./api.js";
+import { hostName, onOff } from "./off.js";
+import { tasksTile } from "./tiletasks.js";
+import { todayTile } from "./tiletoday.js";
+import { deckTile } from "./tiledeck.js";
+import { sessions, askCard, inboxCard, notesCard, desktopCard, needCount } from "./tilecards.js";
+import { edgeSwipe } from "./swipe.js";
+
+export { needCount };
+
+const left = document.querySelector(".left");
+const box = left.querySelector("section.home");
+
+// In order: the tall ones first, then the low ones
+const TILES = [tasksTile, todayTile, deckTile, sessions, askCard, inboxCard, notesCard, desktopCard];
+const VIEWS = TILES.filter(t => t.app && !t.open);
+
+// The tiles drawn: those whose plugin the computer has. Before the state says (no `plugins`: not heard yet, or an
+// older server) a plugin's tile waits.
+// `when`: a tile only some clients have (Desktop: the app's)
+const present = () => TILES.filter(t => (!t.plugin || (store.state?.plugins || []).includes(t.plugin)) && (!t.when || t.when()));
+
+let drawn = "";
+function draw(list) {
+  const tall = list.filter(t => t.size === "tall"), low = list.filter(t => t.size === "low");
+  // a lone tall tile takes the row; on a phone a lone last low card does (home.css .odd), Now playing always
+  const rest = low.filter(t => t.id !== "deck");
+  box.classList.toggle("has-tall", tall.length > 0);
+  box.innerHTML = list.map(t => {
+    const cls = ["tile", t.size, t.computer && "needs-computer", t.size === "tall" && tall.length % 2 && t === tall.at(-1) && "lone",
+                 rest.length % 2 && t === rest.at(-1) && "odd", t.id === "deck" && "deck"].filter(Boolean).join(" ");
+    const tap = t.app ? ` role="button" tabindex="0" data-app="${t.app}" aria-label="${esc(t.name)}"` : "";
+    return `<div class="${cls}" data-tile="${t.id}"${tap}>${t.html()}</div>`;
+  }).join("");
+}
+
+function render() {
+  const list = present();
+  const ids = list.map(t => t.id).join(" ");
+  if (ids !== drawn) { drawn = ids; draw(list); }
+  for (const t of list) t.render(box.querySelector(`[data-tile="${t.id}"]`));
+}
+
+let current = "home";
+const listeners = [];
+export const app = () => current;
+export function onApp(fn) { listeners.push(fn); }
+
+// The home's scroll, kept while an app's view hides it (#4376): WebKit forgets a scroller's offset under display: none
+// (Chromium keeps it), so ← came back to the top, and the app's edge swipe (WKWebView's own back gesture) showed its
+// picture of the scrolled home, then the live one at the top. Put back as the home shows: on ←, popstate and the
+// swipe's start (swipe.js start, where the home shows under the view sliding off).
+let kept = 0;
+const restore = () => { if (kept && box.scrollTop !== kept) box.scrollTop = kept; };
+
+function show(id) {
+  if (id !== "home" && !VIEWS.some(a => a.id === id)) id = "home";
+  if (id === current) return;
+  if (current === "home") kept = box.scrollTop;
+  current = id;
+  document.body.classList.toggle("at-home", id === "home");
+  for (const a of VIEWS) document.body.classList.toggle(`app-${a.id}`, a.id === id);
+  if (id === "home") { restore(); requestAnimationFrame(restore); }
+  for (const fn of listeners) fn(id);
+}
+
+export function openApp(id) {
+  const own = TILES.find(t => t.app === id)?.open;
+  if (own) return own();
+  if (id === current) return;
+  if (history.state?.app) history.replaceState({ app: id }, ""); else history.pushState({ app: id }, "");
+  show(id);
+}
+
+// ← and the swipe: home at once, then the history's step taken back (popstate then finds home already shown)
+export function goHome() {
+  show("home");
+  if (history.state?.app) history.back();
+}
+
+// A dimmed tile (the computer off): only the toast, its own buttons (Deck's) left alone
+const dimmed = c => c.classList.contains("needs-computer") && document.body.classList.contains("machine-off") &&
+  !(c.dataset.tile === "sessions" && document.body.classList.contains("has-snap"));
+
+// A tile with a tap of its own (tap: Tasks' rows, #4283) takes it first; true: it opened what it meant to
+function tapped(e) {
+  const c = e.target.closest("[data-app]");
+  if (!c) return;
+  if (dimmed(c)) return toast(`${hostName()} is off`);
+  const own = TILES.find(t => t.id === c.dataset.tile)?.tap;
+  if (!own || !own(e)) openApp(c.dataset.app);
+}
+box.addEventListener("click", tapped);
+// before a tile's own listeners (Deck's buttons): a dimmed tile's tap is only the toast
+box.addEventListener("click", e => {
+  const c = e.target.closest(".tile.needs-computer[data-app]");
+  if (c && dimmed(c)) { e.stopPropagation(); tapped(e); }
+}, true);
+box.addEventListener("keydown", e => {
+  if (e.target.closest("[data-app]") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tapped(e); }
+});
+addEventListener("popstate", () => {
+  // a session's view or the Inbox closing leaves the app's step: its view stays
+  if (history.state?.detail || history.state?.inbox || history.state?.notes || history.state?.ask) return;
+  show(history.state?.app || "home");
+});
+// A reload opens the home, as opening the app does: the app's step is left as nothing to go back to
+if (history.state?.app) history.replaceState(null, "");
+
+// The swipe from the body's left edge slides the open app's view off its column, the cards under it (app.css .peek);
+// not one in a view or a box open over it, which has its own
+// Sessions' view is the sessions' snapshot instead while the app shows one (snapshot.js, #4073: imported before this)
+const swipe = (el, id, also = () => true) => edgeSwipe(el, () => { goHome(); el.style.transform = ""; },
+  { from: document.body, when: e => current === id && also() && !e.target.closest(".detail, .scrim"), start: restore });
+const snapped = () => document.body.classList.contains("has-snap");
+for (const a of VIEWS) swipe(left.querySelector(`section.${a.id}`), a.id, a.id === "sessions" ? () => !snapped() : undefined);
+const snap = left.querySelector(".snap");
+if (snap) swipe(snap, "sessions", snapped);
+
+document.body.classList.add("at-home");
+subscribe(render);
+onOff(render);          // the computer gone or back: Tasks' and Today's quiet icon, after off.js has set body.machine-off
+for (const on of new Set(TILES.flatMap(t => t.on || []))) on(render);
+render();

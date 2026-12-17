@@ -3,11 +3,10 @@
 # Usage: agent-warn ["what is opened"]   returns ~5 s later, when opening is fine. Also `nightdrive agent-warn`.
 # A notification without the usual chime (suppress-sound), then its own sounds: a rising chord, a 3–2–1 countdown and
 # "now" (sounds/agent, made by sounds/generate.py). AGENTS.md asks agents to run this.
-# Own look: AGENT_NAME=Claude (the notification's app name), and an icon at ~/.config/nightdrive/agent-icon.svg|png.
+# Own name: AGENT_NAME=Claude (the notification's app name). The icon is always the bot, never a vendor logo (#3888).
 sounds="$HOME/.local/share/nightdrive/sounds/agent"
 name=${AGENT_NAME:-Agent}
 icon=lucide:bot
-for f in "$HOME"/.config/nightdrive/agent-icon.{svg,png}; do [[ -f $f ]] && { icon=$f; break; }; done
 play() { "$HOME/.config/hypr/scripts/sounds" file "$sounds/$1.wav" >/dev/null 2>&1 & }   # a personal output only (sounds: never room speakers)
 
 # The body counts down: the same notification is replaced each second (-r), which doesn't chime again.

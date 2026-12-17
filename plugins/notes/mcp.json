@@ -1,0 +1,199 @@
+{
+  "tools": [
+    {
+      "name": "notes_list",
+      "title": "List notes",
+      "description": "The user's notes (Nightdrive Notes: Markdown files in ~/Notes, which the user writes in its window or in Apostrophe), newest first: each one's id (its path in the folder, e.g. Shopping.md or Work/Plan.md), title (its first heading, else the file name), when it was last saved, its first line of text, its size in bytes, its folder (\"\" at the top) and its tags (#words in its text). folder and tag narrow it to the notes in that folder and its subfolders, and to those with that tag (or one nested in it, #project takes #project/q3). count is how many match, limit of them returned (default 50, 0 for all); folders lists every folder (empty ones too) with count, its notes and those under it, and tags every tag with how many notes have it. Use notes_read with an id for the whole text, notes_search to find by words.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {"type": "integer", "title": "At most", "description": "How many notes to return, newest first (default 50, 0 for all)", "minimum": 0},
+          "folder": {"type": "string", "title": "Folder", "description": "Only the notes in this folder and its subfolders, its path as in folders (e.g. Work or Work/Plans)"},
+          "tag": {"type": "string", "title": "Tag", "description": "Only the notes with this tag (without the #), or a tag nested in it"}
+        },
+        "additionalProperties": false
+      },
+      "command": ["notes", "list", "--json", ["--limit", "{limit}"], ["--folder", "{folder}"], ["--tag", "{tag}"]],
+      "mask": ["notes.title", "notes.excerpt"],
+      "class": "read",
+      "area": "notes"
+    },
+    {
+      "name": "notes_search",
+      "title": "Search notes",
+      "description": "Finds the user's notes that have every word (case aside) in their title or text, newest first: each one's id, title, when it was saved, and up to three of its lines where the words are. count is how many matched, at most limit returned (default 25).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {"type": "string", "title": "Search", "description": "Words to look for"},
+          "limit": {"type": "integer", "title": "At most", "description": "How many notes to return (default 25)", "minimum": 1}
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      },
+      "command": ["notes", "search", "--json", ["--limit", "{limit}"], "{query}"],
+      "mask": ["notes.title", "notes.excerpt", "notes.lines"],
+      "class": "read",
+      "area": "notes"
+    },
+    {
+      "name": "notes_read",
+      "title": "Read a note",
+      "description": "One of the user's notes whole: its id, title, when it was saved, its path, and its Markdown text. note is an id from notes_list or notes_search, or a note's title. An error says when there is no such note.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "note": {"type": "string", "title": "Note", "description": "The note's id (e.g. Shopping.md) or its title"}
+        },
+        "required": ["note"],
+        "additionalProperties": false
+      },
+      "command": ["notes", "read", "--json", "{note}"],
+      "mask": ["title", "excerpt", "text"],
+      "class": "read",
+      "area": "notes"
+    },
+    {
+      "name": "notes_open",
+      "title": "Read the open note",
+      "description": "The note the user has open in Notes' window as they wrote to you last, whole and as it is now: note (its id, for the other tools), title, text (Markdown, what is under the title), rev (what notes_edit checks), selection (what the user has selected in it: its id and text, or hidden when it is one of the places kept from you; null with nothing selected; selection_lost when they had something selected that can't be found any more) and cursor (the text just before and after it, when they have put it somewhere). conflict says why it can't be changed now. Call it again for each message: the user writes in the note too, and may have opened another. note null: none is open.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["notes", "current", "--json"],
+      "env": "NIGHTDRIVE_MCP_ONLY",
+      "mask": ["title", "text", "selection.text", "cursor.before", "cursor.after"],
+      "class": "read",
+      "area": "nightdrive"
+    },
+    {
+      "name": "notes_edit",
+      "title": "Change the open note",
+      "description": "Changes the text of the note the user has open, as notes_open gave it; only its title stays (notes_rename changes that). Give one of: edits, a few places changed, each old (text that is in the note exactly once, word for word, line breaks too) replaced by new (\"\" takes it out; to add, repeat old and go on); selected, what takes the place of the user's selection and of nothing else, with selection, the id notes_open gave it; or text, the whole new text under the title, for a short note or when most of it changes. rev is notes_open's, or the last change's answer: if the note has changed since, nothing is written and you read it again. All or nothing. One call for one request, as each call is one undo. Places hidden from you (\"[code hidden]\") can't be written or taken out: leave them, with edits around them. The user sees it in the note at once, and can undo it there (⌘Z) or from the notification. Answers with its id, title and the new rev.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "note": {"type": "string", "title": "Note", "description": "notes_open's note", "minLength": 1},
+          "rev": {"type": "string", "title": "Version", "description": "notes_open's rev", "maxLength": 40},
+          "edits": {
+            "type": "array", "title": "Changes", "minItems": 1, "maxItems": 100,
+            "items": {"type": "object", "properties": {"old": {"type": "string"}, "new": {"type": "string"}}, "required": ["old", "new"], "additionalProperties": false}
+          },
+          "selected": {"type": "string", "title": "In place of the selection", "description": "Markdown"},
+          "selection": {"type": "string", "title": "Which selection", "description": "With selected: notes_open's selection.id", "maxLength": 40},
+          "text": {"type": "string", "title": "The whole text", "description": "Markdown, without the title"}
+        },
+        "required": ["note", "rev"],
+        "additionalProperties": false
+      },
+      "command": ["notes", "change", "--json"],
+      "stdin": "json",
+      "env": "NIGHTDRIVE_MCP_ONLY",
+      "mask": ["title"],
+      "reply": ["id", "title", "rev"],
+      "undo": ["notes", "unchange", "--json", "--expect", "{rev}", "{id}", "{back}"],
+      "notice": "Changed the note {title}",
+      "notice_many": "Changed the open note {count} times",
+      "class": "change",
+      "area": "notes"
+    },
+    {
+      "name": "notes_create",
+      "title": "New note",
+      "description": "Writes a new note in ~/Notes, or in its folder when one is given (made if it isn't there): the file is named after the title (a number added when that name is taken), and starts with the title as its heading (# title), then text, which is Markdown; tags are #words in the text (#idea). Returns the new note's id. The user is told and can undo it, which moves the note to the trash.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string", "title": "Title", "description": "The note's title, also its file name", "minLength": 1},
+          "text": {"type": "string", "title": "Text", "description": "The note's text in Markdown, under its heading (may be empty)"},
+          "folder": {"type": "string", "title": "Folder", "description": "The folder to write it in, its path as notes_list's folders give it (e.g. Work); the top when left out"}
+        },
+        "required": ["title", "text"],
+        "additionalProperties": false
+      },
+      "command": ["notes", "create", "--json", ["--folder", "{folder}"], "{title}"],
+      "stdin": "{text}",
+      "undo": ["notes", "trash", "--json", "{id}"],
+      "notice": "Wrote the note {title}",
+      "notice_many": "Wrote {count} notes",
+      "class": "change",
+      "area": "notes"
+    },
+    {
+      "name": "notes_append",
+      "title": "Add to a note",
+      "description": "Adds text (Markdown) to the end of one of the user's notes, on a line of its own; nothing already in it changes. note is an id or a title. For a list, add the new items as \"- item\" lines. The user is told and can undo it while the note hasn't been edited since.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "note": {"type": "string", "title": "Note", "description": "The note's id (e.g. Shopping.md) or its title"},
+          "text": {"type": "string", "title": "Text", "description": "What to add, in Markdown", "minLength": 1}
+        },
+        "required": ["note", "text"],
+        "additionalProperties": false
+      },
+      "command": ["notes", "append", "--json", "{note}"],
+      "stdin": "{text}",
+      "undo": ["notes", "unappend", "--expect", "{md5}", "{id}", "{size_before}", "{size_after}"],
+      "notice": "Added to the note {title}",
+      "class": "change",
+      "area": "notes"
+    },
+    {
+      "name": "notes_rename",
+      "title": "Rename a note",
+      "description": "Gives one of the user's notes a new title: its first heading (# …) becomes the title, its level kept (a note without one gets \"# title\" at the top), and the file is named after it in the same folder (a number added when that name is taken), so its id changes: the new one is in the answer. note is an id or a title. Nothing else in the note changes. The user is told and can undo it while the note hasn't been edited since.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "note": {"type": "string", "title": "Note", "description": "The note's id (e.g. Shopping.md) or its title"},
+          "title": {"type": "string", "title": "New title", "description": "The note's new title, also its file name", "minLength": 1}
+        },
+        "required": ["note", "title"],
+        "additionalProperties": false
+      },
+      "command": ["notes", "rename", "--json", "--", "{note}", "{title}"],
+      "undo": ["notes", "unrename", "--json", "--expect", "{md5}", "--", "{id}", "{old_id}", "{old_head}"],
+      "notice": "Renamed the note to {title}",
+      "class": "change",
+      "area": "notes"
+    },
+    {
+      "name": "notes_move",
+      "title": "Move a note to a folder",
+      "description": "Moves one of the user's notes into another folder of ~/Notes (a real folder, as Files shows it), its file name kept (a number added when that name is taken there), so its id changes: the new one is in the answer. folder is a path as notes_list's folders give it (e.g. Work or Work/Plans), \"\" for the top; one that isn't there yet is made. The note's own pictures go along and its picture links are rewritten. note is an id or a title. The user is told and can undo it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "note": {"type": "string", "title": "Note", "description": "The note's id (e.g. Shopping.md) or its title"},
+          "folder": {"type": "string", "title": "Folder", "description": "The folder to move it to, \"\" for the top"}
+        },
+        "required": ["note", "folder"],
+        "additionalProperties": false
+      },
+      "command": ["notes", "move", "--json", "--", "{note}", "{folder}"],
+      "undo": ["notes", "move", "--json", "--", "{id}", "{old_folder}"],
+      "notice": "Moved the note {title} to {id}",
+      "class": "change",
+      "area": "notes"
+    },
+    {
+      "name": "notes_trash",
+      "title": "Move a note to the trash",
+      "description": "Moves one of the user's notes to the desktop's trash, with the pictures in its text that no other note shows, where Files can put them back; nothing is deleted for good (there is no tool for that). note is an id or a title. The user is told and can undo it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "note": {"type": "string", "title": "Note", "description": "The note's id (e.g. Shopping.md) or its title"}
+        },
+        "required": ["note"],
+        "additionalProperties": false
+      },
+      "command": ["notes", "trash", "--json", "{note}"],
+      "undo": ["notes", "restore", "--", "{names}"],
+      "notice": "Moved the note {title} to the trash",
+      "notice_many": "Moved {count} notes to the trash",
+      "class": "change",
+      "area": "notes",
+      "deletes": true
+    }
+  ]
+}

@@ -66,7 +66,9 @@ def client_context():
 
 def clean(s, n=ALIAS_MAX):
     """A name a device gave itself, fit to show: one line, no control characters, not too long."""
-    s = re.sub(r"[\x00-\x1f\x7f]", " ", str(s or "")).strip()
+    # A lone surrogate (valid JSON, not UTF-8) would fail every later write of the name
+    s = str(s or "").encode("utf-8", "replace").decode()
+    s = re.sub(r"[\x00-\x1f\x7f]", " ", s).strip()
     return s if len(s) <= n else s[:n - 1] + "…"
 
 
@@ -74,7 +76,7 @@ def port_of(v):
     """A port a device gave, or LocalSend's (a broken one mustn't stop the discovery thread)."""
     try:
         p = int(v)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):   # OverflowError: 1e999 is JSON's infinity
         return PORT
     return p if 0 < p < 65536 else PORT
 

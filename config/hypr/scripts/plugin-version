@@ -9,7 +9,8 @@ Without ids: every plugin that changed, patch by default (--minor / --major for 
 import os, re, subprocess, sys
 
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../.."))
-VERSION = re.compile(r"^version=(\d+)\.(\d+)\.(\d+)\s*$", re.M)
+# [ \t], not \s: with re.M, \s* ran over the newline and a blank line after it, which the bump then dropped
+VERSION = re.compile(r"^version=(\d+)\.(\d+)\.(\d+)[ \t]*$", re.M)
 
 
 def git(*a):

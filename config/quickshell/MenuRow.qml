@@ -5,6 +5,7 @@ Rectangle {
     id: row
     property string icon: ""
     property string label: ""
+    property string tag: ""            // a short mark before the label in a tinted pill, e.g. a task's "#42" (as Tasks' NumberChip)
     property string detail: ""
     property string checkIcon: ""
     property string hoverCheckIcon: "" // replaces checkIcon under the mouse: what a click does (e.g. "unplug" on a connected device);
@@ -20,19 +21,23 @@ Rectangle {
     property bool action: false        // action button (Open …): uppercase, smaller font
     property bool centered: false      // icon and label centred (buttons side by side, e.g. Ferry's)
     property bool busy: false          // in progress (connecting …): animated dots instead of the detail text
+    property real reserve: 0           // room at the right edge, after the detail, for a button laid over the row there
+                                       // (Tailscale's copy button, TailscaleCopy.qml)
     property bool interactive: true    // false: an information row (no hover, not clickable, skipped by the keyboard, no side padding)
     readonly property bool navEnabled: interactive
     property bool padded: interactive  // side padding like a clickable row (an information row among clickable ones)
     readonly property int pad: padded ? 10 : 0
     signal clicked()
     signal rightClicked()
-    readonly property bool hoverShown: hoverCheckIcon !== "" && (area.containsMouse || navSelected)
+    // The mouse's hover, put away by a key till the mouse moves (MenuPointer.qml)
+    readonly property bool pointed: area.containsMouse && !MenuPointer.pointerAway
+    readonly property bool hoverShown: hoverCheckIcon !== "" && (pointed || navSelected)
     readonly property bool hoverOnly: checkIcon === "" && hoverCheckIcon !== ""   // nothing to show until the mouse comes
 
     height: 34
     radius: 5
     // Action buttons (Open …, Disconnect) get a faint wash of the theme colour so they read as buttons
-    color: (area.containsMouse && interactive) || navSelected ? Theme.hover
+    color: (pointed && interactive) || navSelected ? Theme.hover
          : active && interactive ? Theme.sel
          : action || tinted ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.07) : "transparent"
     border { width: navSelected ? 1 : 0; color: Theme.primary }
@@ -68,10 +73,30 @@ Rectangle {
         color: row.iconFilled ? Theme.bg : row.iconColor.a > 0 ? row.iconColor : (row.active || row.danger ? row.fg : Theme.dim)
         font { family: Icons.family; pixelSize: row.iconFilled ? 17 : 16 }
     }
+    // Part of the row, not a button of its own: a click on it is the row's
+    Rectangle {
+        id: tagPill
+        visible: row.tag !== ""
+        anchors { left: ic.visible ? ic.right : parent.left; leftMargin: ic.visible ? 10 : (row.padded ? 12 : 0)
+                  verticalCenter: parent.verticalCenter }
+        width: tagText.implicitWidth + 12
+        height: 20
+        radius: height / 2
+        color: Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.12)
+        Text {
+            id: tagText
+            anchors.centerIn: parent
+            text: row.tag
+            textFormat: Text.PlainText
+            color: Theme.accent
+            font { family: Theme.mono; pixelSize: 12 }
+        }
+    }
     Text {
         id: lbl
         anchors {
-            left: ic.visible ? ic.right : parent.left; leftMargin: ic.visible ? 10 : (row.padded ? 12 : 0)
+            left: tagPill.visible ? tagPill.right : ic.visible ? ic.right : parent.left
+            leftMargin: tagPill.visible || ic.visible ? 10 : (row.padded ? 12 : 0)
             right: row.centered ? parent.right : trailing.left; rightMargin: row.centered ? 6 : 8   // centred: a narrow button, no detail
             verticalCenter: parent.verticalCenter
             // An action's uppercase text has no descenders, so centring by line height leaves it high next to the icon
@@ -79,8 +104,11 @@ Rectangle {
         }
         elide: Text.ElideRight
         text: row.action ? row.label.toUpperCase() : row.label
+        // A label is often someone else's text (a device's or network's name, another device's Ferry text): Qt's
+        // AutoText would draw it as markup if it looked like a tag (a link, an <img> loaded from the net)
+        textFormat: Text.PlainText
         color: row.fg
-        font { family: Theme.font; pixelSize: row.action ? 11 : 13; letterSpacing: row.action ? 0.6 : 0 }
+        font { family: Theme.font; pixelSize: row.action ? Theme.size.caption : Theme.size.body; letterSpacing: row.action ? 0.6 : 0 }
     }
     Row {
         id: trailing
@@ -94,8 +122,9 @@ Rectangle {
             visible: row.detail !== "" && !row.busy
             anchors.verticalCenter: parent.verticalCenter
             text: row.detail
+            textFormat: Text.PlainText   // as the label: never markup
             color: Theme.dim
-            font { family: Theme.font; pixelSize: 11 }
+            font { family: Theme.font; pixelSize: Theme.size.caption }
             opacity: row.hoverOnly && row.hoverShown ? 0 : 1   // the hover icon comes in its place
             Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
         }
@@ -130,6 +159,7 @@ Rectangle {
                 Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
             }
         }
+        Item { visible: row.reserve > 0; width: row.reserve; height: 1 }   // the spacing comes before it
     }
     // A hover icon without a check: over the right edge, where the detail fades out (hoverOnly)
     Text {

@@ -54,6 +54,15 @@ QtObject {
     function isOn(e) { return pendingBright[e.id] !== undefined ? pendingBright[e.id] > 0 : pending[e.id] !== undefined ? pending[e.id] : e.on }
     readonly property var oneShot: ["scene", "script", "automation", "button", "input_button"]   // Enter runs / presses
     function canToggle(e) { return oneShot.indexOf(e.domain) < 0 && e.domain !== "climate" }
+    // Enter that would unlock a lock or open a cover (a garage door) asks first, in the launcher, where a search's first
+    // hit is one Enter away: what bin/home-assistant's toggle does from HA's own state (a lock not "unlocked" — jammed,
+    // unknown too — is unlocked; a cover not open is toggled, which opens or stops it). Locking and closing stay one key.
+    // "" = no need to ask (#4753)
+    function asksFirst(e) {
+        if (e.domain === "lock" && e.state !== "unlocked") return "unlock"
+        if (e.domain === "cover" && e.state !== "open" && e.state !== "opening") return "open"
+        return ""
+    }
 
     function toggle(e) {
         if (canToggle(e)) {

@@ -1,0 +1,328 @@
+import QtQuick
+import QtQuick.Layouts
+import qs
+import qs.kit
+import "Lines.js" as Lines
+import "Running.js" as Running
+
+// The conversation open (#5147): a channel or one person. Its name and what it is about at the top, the lines under it
+// (Lines.js: days, where the user left off, runs, joins folded), and the field to write in. With one person: a quiet
+// word at the top that it isn't end-to-end encrypted, and, while they aren't here, plainly that a message wouldn't
+// reach them. The top right corner stays free for Claude's robot, as in every app.
+Item {
+    id: root
+    required property QtObject c
+    required property QtObject store
+    required property QtObject chat
+    property bool peopleShown: false
+    property bool onePane: false
+    property var linkMenu: null
+    readonly property alias field: composer
+    readonly property alias nameCard: nameCard
+    property alias infoOpen: info.open
+    signal back()                          // one pane: ← to the sidebar
+    signal peopleToggled()
+    signal nickClicked(Item anchor, string nick)
+    signal more(Item anchor)
+    signal help()                          // /help typed: the key sheet, where the commands are (#5205)
+    signal invite()                        // the channel's details' Invite someone…
+    function editTopic() { info.editTopic() }
+
+    readonly property var ch: store.channel
+    readonly property var person: store.conversation
+    readonly property string id: store.picked
+    readonly property bool bubbles: person !== null && store.personLook === "bubbles"
+    // The lines drawn, made anew only when this conversation's own lines change: a new array resets the list to its
+    // top, so a line elsewhere (any change bumps chat.revision) must not, and one here keeps the place or the end
+    property var lines: []
+    property int shownCount: -1
+    property string shownId: ""
+    function rebuild() {
+        const msgs = chat.messages(id)
+        if (id === shownId && msgs.length === shownCount) return
+        const same = id === shownId
+        // At the end, or the user's own line just sent, or what is wrong with it (#5202): the end, to see it
+        const last = msgs.length ? msgs[msgs.length - 1] : null
+        const end = list.atYEnd || list.contentHeight <= list.height || !!last && (last.from === chat.me || !!last.answer)
+        const y = list.contentY
+        // The history came after the conversation opened (from soju, a moment later): where the user left off is
+        // known only now. And one's own lines right after that place are read: no New line before what one just sent
+        if (same && shownCount === 0 && msgs.length) readAt = chat.read(id)
+        // nor before a service's note (#5193): it isn't anything to read
+        while (readAt < msgs.length && (msgs[readAt].from === chat.me || msgs[readAt].kind === "note")) readAt++
+        shownId = id
+        shownCount = msgs.length
+        lines = Lines.build(msgs, readAt, chat.me)
+        if (!same) Qt.callLater(arrive)
+        else Qt.callLater(() => { if (end) list.positionViewAtEnd(); else list.contentY = y })
+    }
+    // Where the user left off, as it was on opening: seen at once, the New line stays until another is opened
+    property int readAt: 0
+    onIdChanged: { readAt = chat.read(id); rebuild(); info.open = false }
+    function arrive() {
+        const i = lines.findIndex(l => l.type === "new")
+        if (i > 0) list.positionViewAtIndex(i, ListView.Center); else list.positionViewAtEnd()
+        if (visible) chat.seen(id)
+    }
+    // One pane: j k pick rows without showing them, so they are seen once the conversation comes
+    onVisibleChanged: if (visible && id) chat.seen(id)
+    // A line in the conversation open is seen while it shows
+    Connections {
+        target: root.chat
+        function onRevisionChanged() {
+            root.rebuild()
+            if (root.visible) root.chat.seen(root.id)
+        }
+    }
+    // The column the lines keep (MessageLine's and BubbleLine's), for the dividers to match. A narrow pane centres it
+    // with 26 at each side, as before; a wide one starts it under the header's name, the marks level with the title,
+    // and leaves the free room on the right (Jari, #5211: centred in a big window, it was far from the title)
+    readonly property real columnMax: bubbles ? 760 : 720
+    function colLeft(w) { return Math.max(26, Math.min((w - columnMax) / 2, header.nameItem.x)) }
+    function colSpan(w) { return Math.max(0, Math.min(columnMax, w - colLeft(w) - 26)) }
+    function scroll(pages) { list.contentY = Math.max(0, Math.min(list.contentHeight - list.height, list.contentY + pages * list.height * 0.85)) }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        AppPageHeader {
+            id: header
+            Layout.fillWidth: true
+            c: root.c
+            titleSize: root.c.compact ? Theme.size.display : Theme.size.titleCompact     // a step under a page's (Jari, #5177)
+            glyph: root.person ? "user" : "hash"
+            title: root.person ? root.person.nick : root.ch ? root.ch.name.replace(/^#/, "") : ""
+            subtitle: root.person ? (root.person.here ? "Here now" : "Not here now")
+                    : root.ch ? (root.ch.topic || "") : ""
+            // The topic on one line before the buttons; the whole of it, and where the channel is, a click on the name
+            // away (Jari, #5182)
+            subtitleShort: true
+            clickableTitle: root.ch !== null
+            onTitleClicked: info.open = !info.open
+            // No robot's corner kept: Chat has no Claude (#5146), so the buttons sit at the right edge (Jari, #5182)
+            AppIconButton {
+                visible: root.onePane
+                c: root.c; glyph: "arrow-left"; tip: "Channels"; keys: "Esc"
+                onClicked: root.back()
+            }
+            // Pills of a page's size, as Tasks' and Home's (Jari, #5178: the bare glyphs were small targets)
+            AppButton {
+                id: moreButton
+                c: root.c; large: true; width: 44
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: "ellipsis"; glyphSize: 16
+                onClicked: root.more(moreButton)
+            }
+            AppButton {
+                visible: root.ch !== null
+                c: root.c; large: true; width: 44
+                anchors.verticalCenter: parent.verticalCenter
+                glyph: "users"; glyphSize: 16; on: root.peopleShown
+                tip: root.peopleShown ? "Hide users" : "Users"; keys: "w"
+                onClicked: root.peopleToggled()
+            }
+        }
+        // The header's room, with no line under it (#5191): a line there, level with nothing in the sidebar, made its
+        // first heading (Channels) look too low
+        Item { implicitHeight: 15 }
+
+        ListView {
+            id: list
+            TouchScroll { view: list }
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            // A short conversation sits at the foot, by the field, as in every messages app
+            topMargin: Math.max(0, height - contentHeight)
+            model: root.lines
+            // The calm word about privacy, first in a conversation with one person, where it scrolls away
+            header: Item {
+                width: list.width
+                height: root.person ? privacy.height + 28 : 8
+                Row {
+                    id: privacy
+                    visible: root.person !== null
+                    // Centred over the column the lines keep
+                    x: root.colLeft(list.width) + (root.colSpan(list.width) - width) / 2
+                    y: 20
+                    spacing: 8
+                    width: Math.min(implicitWidth, list.width - 48)
+                    Text {
+                        text: Icons.g("lock-open"); font.family: Icons.familyLight; font.pixelSize: 14
+                        color: root.c.faint; anchors.verticalCenter: words.verticalCenter
+                    }
+                    Text {
+                        id: words
+                        width: Math.min(implicitWidth, list.width - 72)
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: "Only the two of you see this, but it isn't end-to-end encrypted: the network's admins could read it."
+                        font.family: root.c.font; font.pixelSize: Theme.size.small
+                        color: root.c.faint
+                    }
+                }
+            }
+            footer: Item { width: list.width; height: 12 }
+            delegate: Loader {
+                id: slot
+                required property var modelData
+                width: list.width
+                sourceComponent: modelData.type === "day" ? dayLine : modelData.type === "new" ? newLine
+                               : modelData.type === "events" ? eventsLine : root.bubbles ? bubble : message
+                Component {
+                    id: message
+                    MessageLine {
+                        c: root.c; line: slot.modelData; linkMenu: root.linkMenu
+                        side: root.colLeft(width); end: side + root.colSpan(width)
+                        named: !slot.modelData.mine && !root.person && root.chat.named(slot.modelData.text, root.ch ? root.ch.network : "")
+                        onNickClicked: (anchor, nick) => root.nickClicked(anchor, nick)
+                    }
+                }
+                Component { id: bubble; BubbleLine { c: root.c; line: slot.modelData; linkMenu: root.linkMenu; side: root.colLeft(width); end: side + root.colSpan(width) } }
+            }
+        }
+
+        // One's name on this network (#5158): its reservation offered, or a name taken there, over the field
+        NameCard {
+            id: nameCard
+            Layout.fillWidth: true
+            Layout.maximumWidth: 760
+            // Under the lines' column, its left edge with theirs in a wide pane
+            Layout.alignment: Qt.AlignLeft
+            Layout.leftMargin: Math.max(20, root.colLeft(root.width) - 6); Layout.rightMargin: 20; Layout.bottomMargin: 2
+            c: root.c
+            chat: root.chat
+            network: root.ch ? root.ch.network : root.person ? root.person.network : ""
+            onEscaped: root.back()
+        }
+        // They aren't here: said plainly, over the field, which then has nothing to send
+        Rectangle {
+            visible: root.person !== null && !root.person.here
+            Layout.fillWidth: true
+            Layout.leftMargin: 20; Layout.rightMargin: 20
+            implicitHeight: away.implicitHeight + 18
+            radius: 10
+            color: Qt.rgba(root.c.warning.r, root.c.warning.g, root.c.warning.b, 0.12)
+            Text {
+                id: away
+                x: 14; width: parent.width - 28
+                anchors.verticalCenter: parent.verticalCenter
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: root.person ? root.person.nick + " isn't here now, so a message wouldn't reach them. You can write once they're back: their name turns green." : ""
+                font.family: root.c.font; font.pixelSize: Theme.size.body
+                color: root.c.text
+            }
+        }
+        Composer {
+            id: composer
+            Layout.fillWidth: true
+            c: root.c
+            enabled: root.person ? root.person.here : root.ch !== null
+            placeholder: root.person ? (root.person.here ? "Message " + root.person.nick : root.person.nick + " isn't here")
+                       : root.ch ? "Message #" + root.ch.name.replace(/^#/, "") : ""
+            onSent: text => { if (Running.isHelp(text)) root.help(); else root.chat.send(root.id, text) }
+        }
+    }
+
+    // A channel's details, under its name: the whole topic, the network, how many are there (Jari, #5182)
+    ChannelInfo {
+        id: info
+        c: root.c
+        chat: root.chat
+        channel: root.ch
+        meOp: (root.chat.revision, !!root.ch && root.chat.meOp(root.ch.id))
+        onInvite: root.invite()
+        onFinished: composer.focusField()
+        anchors.fill: parent
+        cardX: header.nameItem.x - 18
+        cardY: header.y + header.height + 6
+        cardWidth: Math.min(520, root.width - cardX - 24)
+    }
+
+    Component {
+        id: dayLine
+        Item {
+            implicitHeight: 40
+            readonly property var line: parent ? parent.modelData : null
+            Rectangle { id: dayRule; anchors.verticalCenter: parent.verticalCenter; x: root.colLeft(parent.width); width: root.colSpan(parent.width); height: 1; color: root.c.divider }
+            Rectangle {
+                anchors.centerIn: dayRule
+                width: dayText.implicitWidth + 20; height: 20; radius: 10
+                color: root.c.solid
+                Text {
+                    id: dayText
+                    anchors.centerIn: parent
+                    textFormat: Text.PlainText
+                    text: {
+                        if (!parent.parent.line) return ""
+                        const d = new Date(parent.parent.line.time), now = new Date()
+                        const y = new Date(now.getTime() - 86400000)
+                        if (Lines.sameDay(d, now)) return "Today"
+                        if (Lines.sameDay(d, y)) return "Yesterday"
+                        return Regional.format(d, "day")
+                    }
+                    font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
+                    color: root.c.dim
+                }
+            }
+        }
+    }
+    Component {
+        id: newLine
+        Item {
+            implicitHeight: 28
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; id: newRule; x: root.colLeft(parent.width); width: root.colSpan(parent.width); height: 1; color: root.c.primary; opacity: 0.6 }
+            Rectangle {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: newRule.right
+                width: newText.implicitWidth + 14; height: 18; radius: 9
+                color: root.c.solid
+                Text {
+                    id: newText
+                    anchors.centerIn: parent
+                    text: "New"
+                    font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.demibold
+                    color: root.c.primary
+                }
+            }
+        }
+    }
+    Component {
+        id: eventsLine
+        Item {
+            id: ev
+            readonly property var line: parent ? parent.modelData : null
+            // Chat's own line (a new channel, what is wrong with a line typed, #5202): an icon in the marks' column, the
+            // text as big as a message's and brighter than joins and leaves, to be read
+            readonly property bool own: !!line && !!line.own
+            implicitHeight: Math.max(own ? 30 : 24, quiet.implicitHeight + (own ? 12 : 8))
+            Text {
+                visible: ev.own
+                // Centred in the posts' marks' column (MessageLine's 36), or before the text where bubbles have none
+                x: root.colLeft(parent.width) + (root.bubbles ? 0 : 18 - width / 2)
+                y: quiet.y + (quiet.lineCount > 1 ? 1 : (quiet.height - height) / 2)
+                textFormat: Text.PlainText
+                text: Icons.g(ev.line && ev.line.own ? ev.line.own : "info"); font.family: Icons.family; font.pixelSize: 16
+                color: ev.line && ev.line.own === "circle-alert" ? root.c.warning : root.c.dim
+            }
+            Text {
+                id: quiet
+                // In line with the posts' text, past their marks (MessageLine's textX); bubbles have none (Chat's own
+                // line: past its icon). Wrapped: a new channel's line (#5197) says how to keep it, and must be read whole
+                x: root.colLeft(parent.width) + (root.bubbles ? (ev.own ? 26 : 0) : 50); width: root.colLeft(parent.width) + root.colSpan(parent.width) - x
+                anchors.verticalCenter: parent.verticalCenter
+                wrapMode: Text.Wrap
+                maximumLineCount: ev.own ? 5 : 3
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                text: ev.line ? ev.line.text : ""
+                font.family: root.c.font; font.pixelSize: ev.own ? Theme.size.text : Theme.size.small
+                lineHeight: ev.own ? 1.15 : 1
+                color: ev.own ? root.c.dim : root.c.faint
+            }
+        }
+    }
+}

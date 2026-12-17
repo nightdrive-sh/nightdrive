@@ -1,0 +1,18 @@
+# Accurate Dictation (plugins/accurate-dictation): whisper.cpp's server with large-v3-turbo on the GPU (Vulkan), on a
+# unix socket only lib/whisper.py asks. Built by build-whisper.sh; started by the dictation server's unit (Wants=), and
+# stopped with it (BindsTo=), also when that one exits after its idle time, so the model leaves memory with Parakeet.
+# Greedy decoding (-bs 1 -bo 1): as accurate as the beam search in #3814's test, and ~0.1 s faster.
+# The same condition as the dictation server's: started beside it at login, it doesn't load its model either (#4810).
+[Unit]
+Description=Nightdrive Accurate Dictation: Whisper on the GPU
+BindsTo=nightdrive-accurate-dictation.service
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+ExecCondition=/usr/bin/test -e %t/nightdrive/dictation-wanted
+ExecStartPre=/usr/bin/mkdir -p %t/nightdrive
+ExecStart=%h/.local/share/nightdrive/whisper.cpp/build/bin/whisper-server -m %h/.local/share/voxtype/models/ggml-large-v3-turbo.bin --host %t/nightdrive/whisper.sock -l fi -bs 1 -bo 1 -nt -t 4
+ExecStopPost=/usr/bin/rm -f %t/nightdrive/whisper.sock
+Restart=on-failure
+RestartSec=3

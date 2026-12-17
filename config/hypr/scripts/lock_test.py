@@ -1,0 +1,223 @@
+"""Tests for hypr/scripts/lock: which lock counts as up, the restarts and their limit, hyprlock's fallback and --replace
+(#2342, #2899, #4743).
+
+lock runs against fakes on PATH: pgrep lists the locks from a file (-P: the fake qs's own pid, -x hyprlock: a file),
+qs plays a lock that exits with the codes listed in a file and writes down its environment, hyprlock, hyprctl,
+busctl and logger write down their calls, and sleep writes down its seconds and returns at once. A lock up now is a
+real process (a `sleep` of the test's), so --replace's kill -9 hits nothing else; its environment comes from a fake
+/proc (NIGHTDRIVE_LOCK_PROC) and its log from a fake XDG_RUNTIME_DIR.
+"""
+import os
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+import unittest
+
+SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lock")
+
+FAKES = {
+    "pgrep": r"""#!/bin/bash
+case " $* " in
+  *" -x hyprlock "*) f=hyprlock ;;
+  *" -P "*) f=child ;;
+  *" -a "*) exit 1 ;;   # no screensaver running
+  *) f=locks ;;
+esac
+[ -s "$FAKE/$f" ] || exit 1
+cat "$FAKE/$f"
+""",
+    # The lock: its environment to $FAKE/qs, then the next exit code from $FAKE/exits (none left: 0, an unlock).
+    # With $FAKE/secure it logs that it is secure and stays until $FAKE/until names a file that exists.
+    "qs": r"""#!/bin/bash
+echo "PAM=${NIGHTDRIVE_LOCK_PAM:+set} QUICK=$NIGHTDRIVE_LOCK_QUICK SAVING=$NIGHTDRIVE_LOCK_SAVING" >> "$FAKE/qs"
+echo $$ > "$FAKE/child"
+if [ -e "$FAKE/secure" ]; then
+  mkdir -p "$XDG_RUNTIME_DIR/quickshell/by-pid/$$"
+  echo "INFO qml: nightdrive-lock: secure" > "$XDG_RUNTIME_DIR/quickshell/by-pid/$$/log.log"
+fi
+if [ -s "$FAKE/until" ]; then
+  for _ in $(seq 200); do eval "$(cat "$FAKE/until")" && break; /usr/bin/sleep 0.05; done
+fi
+code=$(head -1 "$FAKE/exits" 2>/dev/null); sed -i 1d "$FAKE/exits" 2>/dev/null
+: > "$FAKE/child"
+exit "${code:-0}"
+""",
+    "hyprlock": '#!/bin/sh\necho "$*" >> "$FAKE/hyprlock-ran"\nexit "$(cat "$FAKE/hyprlock-rc" 2>/dev/null || echo 0)"\n',
+    "hyprctl": '#!/bin/sh\necho "$*" >> "$FAKE/hyprctl"\n',
+    "busctl": '#!/bin/sh\necho "$*" >> "$FAKE/busctl"\n',
+    "logger": '#!/bin/sh\nshift 2\necho "$*" >> "$FAKE/log"\n',
+    "sleep": '#!/bin/sh\necho "$1" >> "$FAKE/sleeps"\n',
+}
+
+
+def gone(pid, wait=5):
+    """Whether pid has ended, within wait seconds"""
+    for i in range(wait * 20 + 1):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        if i < wait * 20: time.sleep(0.05)
+    return False
+
+
+class LockTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        self.fake = os.path.join(self.dir, "fake")
+        self.run_dir = os.path.join(self.dir, "run")
+        bindir = os.path.join(self.dir, "bin")
+        for d in (self.fake, self.run_dir, bindir):
+            os.mkdir(d)
+        for name, body in FAKES.items():
+            path = os.path.join(bindir, name)
+            with open(path, "w") as f:
+                f.write(body)
+            os.chmod(path, 0o755)
+        self.env = dict(os.environ, PATH=bindir + ":" + os.environ.get("PATH", "/usr/bin:/bin"), FAKE=self.fake,
+                        XDG_RUNTIME_DIR=self.run_dir, HOME=self.dir,
+                        NIGHTDRIVE_LOCK_PROC=os.path.join(self.fake, "proc"))
+
+    def write(self, name, text):
+        with open(os.path.join(self.fake, name), "w") as f:
+            f.write(text)
+
+    def read(self, name):
+        try:
+            with open(os.path.join(self.fake, name)) as f:
+                return f.read()
+        except FileNotFoundError:
+            return ""
+
+    def up(self, kind="lock", secure=True, unlocked=False):
+        """A process that pgrep lists as a lock: a real one (a sleep), so a kill reaches only it. Its pid. Not the
+        test's child, whose zombie kill -0 would still find, but a shell's that waits for it: left to process 1, a
+        container's may never reap it (GitHub's is a tail)."""
+        sh = subprocess.Popen(["sh", "-c", "/usr/bin/sleep 60 >/dev/null 2>&1 & echo $!; wait"],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        self.addCleanup(sh.wait)
+        with sh.stdout:
+            pid = int(sh.stdout.readline())
+        self.addCleanup(lambda: gone(pid, wait=0) or os.kill(pid, signal.SIGKILL))
+        with open(os.path.join(self.fake, "locks"), "a") as f:
+            f.write(f"{pid}\n")
+        d = os.path.join(self.fake, "proc", str(pid))
+        os.makedirs(d)
+        with open(os.path.join(d, "environ"), "wb") as f:
+            f.write(b"NIGHTDRIVE_LOCK_PREVIEW=1\0" if kind == "preview" else b"NIGHTDRIVE_LOCK_PAM=login\0")
+        d = os.path.join(self.run_dir, "quickshell", "by-pid", str(pid))
+        os.makedirs(d)
+        with open(os.path.join(d, "log.log"), "w") as f:
+            f.write(("INFO qml: nightdrive-lock: secure\n" if secure else "")
+                    + ("INFO qml: nightdrive-lock: unlocked\n" if unlocked else ""))
+        return pid
+
+    def lock(self, *args):
+        # Reaped first (the background watch of --replace runs while kill -0 finds the script, a zombie too), then its
+        # output's end: the watch has ended as well, before the fakes are removed
+        p = subprocess.Popen([SCRIPT, *args], env=self.env, stdout=subprocess.PIPE)
+        rc = p.wait(timeout=60)
+        p.stdout.read()
+        p.stdout.close()
+        return rc
+
+    def starts(self):
+        return self.read("qs").splitlines()
+
+    # Whether a lock is up already
+    def test_no_lock_up_locks(self):
+        self.assertEqual(self.lock(), 0)
+        self.assertEqual(self.starts(), ["PAM=set QUICK=1 SAVING=0"])
+
+    def test_a_lock_up_stays_alone(self):
+        self.up()
+        self.assertEqual(self.lock(), 0)
+        self.assertEqual(self.starts(), [])
+
+    def test_a_preview_is_no_lock(self):
+        # nightdrive preview login open: ⌃⌘L, the idle lock and the lock before sleep did nothing (#4743)
+        self.up("preview", secure=False)
+        self.lock()
+        self.assertEqual(len(self.starts()), 1)
+
+    def test_a_lock_that_has_unlocked_is_no_lock(self):
+        # The second between the password and its quit: a lid closed then woke unlocked (#4743)
+        self.up(unlocked=True)
+        self.lock()
+        self.assertEqual(len(self.starts()), 1)
+
+    def test_hyprlock_up_stays_alone(self):
+        self.write("hyprlock", "4242\n")
+        self.assertEqual(self.lock(), 0)
+        self.assertEqual(self.starts(), [])
+
+    def test_boot_shows_the_intro(self):
+        self.lock("--boot")
+        self.assertEqual(self.starts(), ["PAM=set QUICK= SAVING=0"])
+
+    # Restarts
+    def test_a_lock_that_dies_starts_again_quick(self):
+        self.write("exits", "1\n")
+        self.assertEqual(self.lock("--boot"), 0)
+        self.assertEqual(self.starts(), ["PAM=set QUICK= SAVING=0", "PAM=set QUICK=1 SAVING=0"])
+        self.assertIn("the lock died (exit 1), starting it again", self.read("log"))
+        self.assertEqual(self.read("hyprlock-ran"), "")
+
+    def test_a_load_failure_is_no_unlock(self):
+        # qs exits 255 when lock.qml doesn't load: started again, not taken for the password (#4743's check)
+        self.write("exits", "255\n")
+        self.lock()
+        self.assertEqual(len(self.starts()), 2)
+
+    def test_it_stops_when_hyprland_is_gone(self):
+        with open(os.path.join(self.dir, "bin", "hyprctl"), "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        self.write("exits", "1\n1\n")
+        self.assertEqual(self.lock(), 0)
+        self.assertEqual(len(self.starts()), 1)
+
+    def test_one_that_keeps_dying_gives_way_to_hyprlock(self):
+        self.write("exits", "1\n" * 10)
+        self.assertEqual(self.lock(), 0)
+        self.assertEqual(len(self.starts()), 6)   # the first and RESTARTS (5) more within the minute
+        self.assertIn("keeps dying (exit 1), hyprlock takes over", self.read("log"))
+        self.assertIn("--grace 0", self.read("hyprlock-ran"))
+        self.assertIn("NightdriveUnlocked()", self.read("hyprctl"))
+        self.assertIn("SetLockedHint b false", self.read("busctl"))
+
+    def test_hyprlock_failing_too_exits_with_an_error(self):
+        self.write("exits", "1\n" * 10)
+        self.write("hyprlock-rc", "1")
+        self.assertEqual(self.lock(), 1)
+        self.assertIn("hyprlock failed too", self.read("log"))
+        self.assertNotIn("NightdriveUnlocked()", self.read("hyprctl"))
+
+    # --replace
+    def test_replace_closes_the_old_lock_once_the_new_one_is_secure(self):
+        old = self.up()
+        self.write("secure", "")
+        self.write("until", f"! kill -0 {old} 2>/dev/null")   # the new lock stays until the old one is gone
+        self.assertEqual(self.lock("--replace"), 0)
+        self.assertTrue(gone(old))
+        self.assertIn("the new lock is secure, the old one closed", self.read("log"))
+
+    def test_replace_keeps_the_old_lock_while_the_new_one_isnt_secure(self):
+        old = self.up()
+        # Not secure: it ends (an unlock) once the slow polling has begun
+        self.write("until", f'grep -sqx 2 "$FAKE/sleeps"')
+        self.assertFalse(gone(old, wait=0))
+        self.assertEqual(self.lock("--replace"), 0)
+        self.assertIn("isn't secure after 10 s", self.read("log"))
+        sleeps = self.read("sleeps").splitlines()
+        self.assertEqual(sleeps.count("0.1"), 99)   # ten a second for 10 s, then every 2 s (#4743)
+        self.assertIn("2", sleeps)
+        self.assertNotIn("the old one closed", self.read("log"))
+        # The new lock's unlock closes the old one then (close_replaced)
+        self.assertTrue(gone(old))
+
+
+if __name__ == "__main__":
+    unittest.main()

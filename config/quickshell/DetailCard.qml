@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Widgets
+import qs.kit as Kit
 
 // The launcher's details card for a package (Install › Software, Remove) or a plugin (Install › Recommended, Plugins):
 // header (icon, name, summary, the plugin's on/off switch, the Install / Remove / Run installer again and Set up with Claude buttons), facts, screenshot and
@@ -18,7 +19,7 @@ Flickable {
 
     readonly property string scripts: Quickshell.env("HOME") + "/.config/hypr/scripts"
     readonly property string footer: item === null ? ""
-        : (item.remove ? "Enter: remove" : item.rerun ? (info && info.installed ? "Enter: run the installer again" : "Enter: install in a terminal")
+        : (item.remove ? "Enter: remove" + (item.yesCmd ? "  ·  Ctrl+Enter: remove without asking" : "") : item.rerun ? (info && info.installed ? "Enter: run the installer again" : "Enter: install in a terminal")
                                                       : info && info.installed ? "Already installed" : "Enter: install")
           + (item.alt ? "  ·  Tab: get it from " + (item.alt.src === "flatpak" ? "Flathub" : "Fedora") : "")
           + (item.src === "plugin" && info && info.installed ? "  ·  Tab: turn " + (info.off ? "on" : "off") : "")
@@ -45,11 +46,12 @@ Flickable {
         detailProc.command = item.src === "plugin" ? [scripts + "/plugin-info", item.id] : [scripts + "/pkg-info", item.src, item.id]
         detailProc.running = true
     }
-    // Enter: installs / removes in a terminal (an installed package can't be installed again, a plugin's installer can run again)
-    function confirm() {
+    // Enter: installs / removes in a terminal (an installed package can't be installed again, a plugin's installer can run again);
+    // Ctrl+Enter (now) removes without the terminal's question (yesCmd, RemoveLevels.qml)
+    function confirm(now) {
         if (!item.remove && !item.rerun && info && info.installed) { launcher.shakeNow(); return }
         launcher.open = false
-        Quickshell.execDetached(item.cmd)
+        Quickshell.execDetached(now && item.yesCmd ? item.yesCmd : item.cmd)
     }
     // C: plugin.conf's setup, run in the plugin's folder (it opens Claude Code in a terminal)
     function setup() {
@@ -93,44 +95,8 @@ Flickable {
         }
     }
 
-    // The header's buttons: grey and still when `off` (already installed)
-    component CardButton: Rectangle {
-        id: cb
-        property bool off: false
-        property string glyph: ""
-        property string label: ""
-        signal clicked()
-        width: cbRow.implicitWidth + 32
-        height: 40
-        radius: 10
-        color: off ? "transparent" : cbArea.containsMouse ? Theme.primary : Theme.sel
-        border.width: off ? 1 : 0
-        border.color: Theme.border
-        Row {
-            id: cbRow
-            anchors.centerIn: parent
-            spacing: 8
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Icons.g(cb.glyph)
-                color: cb.off ? Theme.dim : cbArea.containsMouse ? Theme.bg : Theme.accent
-                font { family: Icons.family; pixelSize: 17 }
-            }
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: cb.label
-                color: cb.off ? Theme.dim : cbArea.containsMouse ? Theme.bg : Theme.accent
-                font { family: Theme.font; pixelSize: launcher.fontSize - 1; weight: Font.Normal }
-            }
-        }
-        MouseArea {
-            id: cbArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: cb.off ? Qt.ArrowCursor : Qt.PointingHandCursor
-            onClicked: cb.clicked()
-        }
-    }
+    // The kit's look for the header's buttons (Kit.AppButton, as the apps' pages have them, #4977)
+    Kit.AppLook { id: look }
 
     Column {
         id: detailCol
@@ -175,9 +141,9 @@ Flickable {
                     width: parent.width
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
-                    text: card.info ? card.info.name : (card.pkg.name || "")
+                    text: (card.info && card.info.name) || card.pkg.name || ""   // pkg-info has no name for one it doesn't know
                     color: Theme.accent
-                    font { family: Theme.font; pixelSize: launcher.fontSize + 7; weight: Font.Normal }
+                    font { family: Theme.font; pixelSize: launcher.fontSize + 7; weight: Theme.weight.normal }
                 }
                 Text {
                     width: parent.width
@@ -194,19 +160,26 @@ Flickable {
                 Row {
                     topPadding: 10
                     spacing: 10
-                    CardButton {
+                    // Enter's action, strong with its key as a cap; once installed (and no installer to run
+                    // again) a still "Installed" instead
+                    Kit.AppButton {
                         id: button
                         readonly property bool installed: !card.pkg.remove && card.info !== null && card.info.installed
                         readonly property bool again: installed && !!card.pkg.rerun
-                        off: installed && !again
+                        readonly property bool off: installed && !again
+                        c: look; large: true
+                        strong: !off; enabled: !off
                         glyph: off ? "check" : again ? "rotate-cw" : card.pkg.remove ? "trash-2" : "download"
                         label: off ? "Installed" : again ? "Run installer again" : card.pkg.remove ? "Remove" : "Install"
+                        cap: off ? "" : "⏎"
                         onClicked: card.confirm()
                     }
-                    CardButton {
+                    Kit.AppButton {
                         visible: card.canSetup
+                        c: look; large: true
                         glyph: "sparkles"
                         label: "Set up with Claude"
+                        cap: "c"
                         onClicked: card.setup()
                     }
                 }
@@ -336,7 +309,7 @@ Flickable {
                         elide: Text.ElideRight
                         text: para.isHeading ? String(para.modelData.heading).toUpperCase() : ""
                         color: Theme.primary
-                        font { family: Theme.font; pixelSize: launcher.fontSize - 5; weight: Font.Medium; letterSpacing: 1.2 }
+                        font { family: Theme.font; pixelSize: launcher.fontSize - 5; weight: Theme.weight.medium; letterSpacing: 1.2 }
                     }
                     Text {
                         id: paraText

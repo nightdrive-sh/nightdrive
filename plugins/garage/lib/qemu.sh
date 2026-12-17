@@ -3,6 +3,8 @@
 # is the one #1527 got Fedora booting with on Asahi (an M2 Max); what differs on a PC (#1572) comes from lib/arch.sh.
 
 MONITOR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/monitor.py
+# Sends garage.vm.stopped when qemu goes, however it ends (one per start: resume doesn't run it again)
+VMWATCH=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/vmwatch.py
 # "Resizing…" over a VM's window while its screen catches up (overlay/shell.qml): one for all VMs, it quits after the last
 OVERLAY=$(cd "$(dirname "${BASH_SOURCE[0]}")/../overlay" && pwd)
 
@@ -27,10 +29,22 @@ qv() { echo "${1//,/,,}"; }
 SCREEN=1600x1000
 screen_args() {
   if [[ -n ${GARAGE_HEADLESS:-} ]]; then
-    echo -device; echo virtio-gpu-pci; echo -display; echo none
+    echo -device; echo "$HEADLESS_GPU"; echo -display; echo none
   else
     echo -device; echo "$GPU,xres=${SCREEN%x*},yres=${SCREEN#*x},edid=on"; echo -display; echo sdl,gl=on
   fi
+}
+
+# The guest's sound (lib/arch.sh's SOUND), played through PipeWire as a stream named for the VM (in the host's
+# mixer, as its own app). None without qemu-audio-pipewire (a Garage installed before sound came: the VM starts
+# anyway, silent). Headless, the card is there but plays into nothing: a test VM mustn't play on the user's speakers
+sound_args() {
+  local backend
+  if [[ -n ${GARAGE_HEADLESS:-} ]]; then backend=none,id=snd0
+  elif "$QEMU" -audiodev help 2>/dev/null | grep -qx pipewire; then backend="pipewire,id=snd0,out.stream-name=$(qv "$1")"
+  else return 0
+  fi
+  printf '%s\n' -audiodev "$backend" "${SOUND[@]}"
 }
 
 # qemu_cmd NAME: its command line, into QEMU_CMD (start runs it, garage-ctl cmdline prints it). Run from the VM's
@@ -46,7 +60,8 @@ qemu_cmd() {
   [[ -n $ISO ]] && cd=(-device virtio-scsi-pci -device scsi-cd,drive=cd,bootindex=1
                        -drive "if=none,id=cd,media=cdrom,readonly=on,format=raw,file=$(qv "$ISO")")
   local screen=(); mapfile -t screen < <(screen_args)
-  # A disk image's first boot: its user and the rest, until they have run (lib/firstboot.sh)
+  local sound=(); mapfile -t sound < <(sound_args "$name")
+  # A disk image's first boot: its user and the rest, and a grown disk's root, until they have run (lib/firstboot.sh)
   local firstboot=(); mapfile -t firstboot < <(firstboot_args "$name")
   local pin=(); [[ -n $PIN ]] && pin=(taskset -c "$PIN")
   QEMU_CMD=("${pin[@]}" "$QEMU"
@@ -58,6 +73,7 @@ qemu_cmd() {
     -device virtio-blk-pci,drive=disk,bootindex=0
     "${screen[@]}"
     -device qemu-xhci -device usb-kbd -device usb-tablet
+    "${sound[@]}"
     "${cd[@]}"
     # The guest's sshd on the host's loopback, at its own port (lib/ssh.sh: `ssh NAME`), as SDL shares no clipboard
     -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$SSH_PORT-:22"
@@ -85,18 +101,21 @@ cmdline() {
 }
 
 start() {
-  need "$1"; running "$1" && return 0
+  lock_vm "$1"; running "$1" && return 0
+  stopped "$1"      # a snapshot's copy cut short: not from the wrong disk
   need_qemu
   ensure_port "$1"
   local name=$1 d; d=$(dir "$1")
   qemu_cmd "$name"
   rm -f "$d/qmp.sock" "$d/qga.sock"
   cd "$d"     # the sockets by a short path (qmp, qga)
-  setsid -f "${QEMU_CMD[@]}" > "$d/qemu.log" 2>&1
+  detach "${QEMU_CMD[@]}" > "$d/qemu.log" 2>&1
   for _ in $(seq 50); do
     if running "$name"; then
+      signal garage.vm.started name="$name"
       boot_watch "$name"
-      [[ -n ${GARAGE_HEADLESS:-} ]] || setsid -f flock -n "${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive-garage-resizing.lock" \
+      detach python3 -I "$VMWATCH" "$d" >/dev/null 2>&1 < /dev/null
+      [[ -n ${GARAGE_HEADLESS:-} ]] || detach flock -n "${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive-garage-resizing.lock" \
         qs -p "$OVERLAY" >/dev/null 2>&1 || true
       return 0
     fi
@@ -116,19 +135,22 @@ stop() {
   need "$1"; running "$1" || return 0
   # Paused, the guest agent can't answer and the power button does nothing: it goes on first
   [[ $(vm_state "$1") == paused* ]] && qmp "$1" cont >/dev/null
-  # The agent answering means the first boot's scripts have run (lib/firstboot.sh): their credentials can go
+  # The agent answering means the first boot's scripts, and a grown disk's, have run (lib/firstboot.sh): their
+  # credentials can go
   if qga "$1" guest-shutdown '{"mode": "powerdown"}' >/dev/null 2>&1; then
-    state_set "$1" stopping; rm -rf "$(dir "$1")/firstboot"; return 0
+    state_set "$1" stopping; rm -rf "$(dir "$1")/firstboot" "$(dir "$1")/grow"; return 0
   fi
   qmp "$1" system_powerdown >/dev/null
   state_set "$1" stopping acpi
   echo acpi
 }
 
-# Pulling the plug works without QMP too: qemu's own process, if its socket doesn't answer
+# Pulling the plug works without QMP too: qemu's own process, if its socket doesn't answer. Asked for again then: only
+# what is this VM's qemu now gets the signal
 force_off() {
   need "$1"; running "$1" || return 0
-  qmp "$1" quit >/dev/null 2>&1 || kill "$(cat "$(dir "$1")/pid")"
+  local pid
+  qmp "$1" quit >/dev/null 2>&1 || { pid=$(vm_pid "$(dir "$1")") && kill "$pid"; } || ! running "$1" || die "$1 couldn't be stopped"
   state_set "$1" ""
 }
 
@@ -167,6 +189,70 @@ synctime() {
   local rc=0
   qga "$1" guest-set-time "{\"time\": $(date +%s%N)}" >/dev/null 2>&1 || rc=$?
   ((rc == 0 || rc == 3)) || [[ ! -S $(dir "$1")/qga.sock ]] || die "$1: its clock wasn't set"
+}
+
+# The host screen's scale, that of the screen its window is on, into the guest (#1630): a Nightdrive guest takes it
+# (config/hypr/vm-display.lua) until one is picked in its Settings › Display, so its text is as big as the host's.
+# The overlay (overlay/shell.qml) sends it by qemu's pid, the window's, when the window comes and when it goes to a
+# screen of another scale. Through the guest agent: a file in the guest's /run, as Fedora's SELinux lets the agent
+# write only there and in /tmp. Exit 3 while the guest has no agent (booting): the overlay tries again
+GUEST_SCALE_FILE=/run/nightdrive-host-scale
+guest_scale() {
+  local pid=$1 scale=$2 d name="" h
+  [[ $pid =~ ^[0-9]+$ ]] || die "guest-scale PID SCALE: qemu's pid"
+  [[ $scale =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "Bad scale: $scale"
+  for d in "$ROOT"/*/; do
+    [[ $(vm_pid "${d%/}") == "$pid" ]] && { name=$(basename "$d"); break; }
+  done
+  [[ -n $name ]] || die "No running VM with pid $pid"
+  [[ $(vm_state "$name") == paused* ]] && exit 3
+  h=$(qga "$name" guest-file-open "{\"path\": \"$GUEST_SCALE_FILE\", \"mode\": \"w\"}") || exit $?
+  qga "$name" guest-file-write "{\"handle\": $h, \"buf-b64\": \"$(printf '%s\n' "$scale" | base64 -w0)\"}" >/dev/null
+  qga "$name" guest-file-close "{\"handle\": $h}" >/dev/null
+}
+
+# Text typed into it (#1872), for an installer's console, which has no clipboard: lib/typekeys.py, on stdin or from the
+# host's clipboard (--clipboard: the window's ⇧P). --keymap: the layout the guest has, us, fi or fi-mac; by default the
+# one a VM from a disk image got at its first boot (vm.conf's KEYMAP, lib/firstboot.sh: the host's), else us, which an
+# ISO's installer has (#3658)
+TYPEKEYS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/typekeys.py
+TYPE_KEYMAPS=(us "fi" fi-mac)
+type_text() {
+  local name=${1:-} keymap="" clip=0
+  shift || true
+  while (($#)); do
+    case $1 in
+      --keymap) keymap=${2:-}; shift 2 || die "--keymap us|fi|fi-mac" ;;
+      --clipboard) clip=1; shift ;;
+      *) die "type NAME [--keymap us|fi|fi-mac] [--clipboard]" ;;
+    esac
+  done
+  need "$name"; running "$name" || die "$name isn't running"
+  [[ $(vm_state "$name") == paused* ]] && die "$name is paused: resume it first"
+  if [[ -z $keymap ]]; then
+    # An ISO's VM, or one from an image made before vm.conf kept it, has none: us
+    keymap=$(type_keymap "$(sed -n 's/^KEYMAP=//p' "$(dir "$name")/vm.conf" | tail -1)")
+  elif [[ " ${TYPE_KEYMAPS[*]} " != *" $keymap "* ]]; then
+    die "Keymap: us, fi or fi-mac"
+  fi
+  # exec: the window stops a long typing with a signal to this process (#4805), which must then be typekeys itself,
+  # not a shell that dies and leaves it typing
+  cd "$(dir "$name")" || die "$name has no folder"
+  if ((clip)); then
+    local text; text=$(wl-paste -n -t text 2>/dev/null) && [[ -n $text ]] || die "Nothing to type: the clipboard has no text"
+    exec python3 -I "$TYPEKEYS" qmp.sock "$name" "$keymap" < <(printf '%s' "$text")
+  fi
+  exec python3 -I "$TYPEKEYS" qmp.sock "$name" "$keymap"
+}
+
+# type_keymap KEYMAP: the one of TYPE_KEYMAPS typed by for a console keymap (localectl's name): itself, else its
+# language's (fi-winkeys, fi-nodeadkeys: fi), else us
+type_keymap() {
+  local k
+  for k in "$1" "${1%%-*}"; do
+    [[ -n $k && " ${TYPE_KEYMAPS[*]} " == *" $k "* ]] && { printf '%s' "$k"; return; }
+  done
+  printf us
 }
 
 # Its SDL window's address and workspace, found by qemu's pid ("" while it has none)

@@ -25,16 +25,29 @@ FocusScope {
         urls: ["homepage", "home", "work", "other"]
     })
 
-    // The birthday as people write it here: 3.5.1980, or 3.5. without the year (cards.py has 1980-05-03 or --05-03)
+    // The birthday as people write it here, the region's way (Settings › Region): 3.5.1980, or 3.5. without the year;
+    // 5/3/1980 and 5/3 in the US. cards.py has 1980-05-03 or --05-03, and save hands edit.py the same back
     function day(b) {
         const m = (b || "").match(/^(\d{4}|-)-(\d{2})-(\d{2})$/)
-        return !m ? b || "" : parseInt(m[3]) + "." + parseInt(m[2]) + "." + (m[1] === "-" ? "" : m[1])
+        if (!m) return b || ""
+        return m[1] === "-" ? Regional.format("2000-" + m[2] + "-" + m[3], "day") : Regional.format(b, "short")
     }
+    // The typed birthday → "1980-05-03" or "--05-03", null when it isn't a day. A day typed without its year is read
+    // into whichever year is given as the base, so two leap years tell it apart (29.2. stays a day)
+    function birthdayIso(t) {
+        if (!t.trim()) return ""
+        const a = Regional.parse(t, "2000-01-01"), b = Regional.parse(t, "2004-01-01")
+        if (!a || !b) return null
+        return a === b ? a : "--" + a.slice(5)
+    }
+    readonly property string birthdayHint: Regional.example + ", or " + Regional.format("2026-11-05", "day") + " without the year"
     function line(x) { return Object.assign({}, x, { orig: Object.assign({}, x) }) }
     function fromCard(x) {
         return {
             id: x.id, account: x.account, given: x.given, family: x.family, company: x.company || "",
-            title: x.title, nickname: x.nickname, birthday: day(x.birthday), note: x.note, photo: x.photo || "", newPhoto: null,
+            title: x.title, nickname: x.nickname, birthday: day(x.birthday), note: x.note,
+            photo: x.photo || "", newPhoto: null,
+            birthdayWas: [day(x.birthday), x.birthday || ""],   // as shown and as stored: see save
             phones: x.phones.map(line), emails: x.emails.map(line), urls: x.urls.map(line), addresses: x.addresses.map(line)
         }
     }
@@ -64,15 +77,73 @@ FocusScope {
                                            family: words.length > 1 ? words[words.length - 1] : "",
                                            emails: [{ label: "home", value: email || "", ref: -1, orig: null }] })
     }
+    // Kept over a reload on save (ContactsKeep, #4178): the draft as typed, and the field with the keys as its place in
+    // the draft ("given", "phones.0.value") with its cursor. EditField writes the draft in place, which tells no one,
+    // so ContactsKeep reads these again now and then while the editor is open
+    property Item lastField: null
+    function fieldOf(item) { for (let i = item; i; i = i.parent) if (i.target !== undefined && i.key !== undefined && i.input !== undefined) return i; return null }
+    function pathOf(f) {
+        if (!f || !draft) return ""
+        if (f.target === draft) return f.key
+        for (const l of ["phones", "emails", "urls", "addresses"]) {
+            const i = (draft[l] || []).indexOf(f.target)
+            if (i >= 0) return l + "." + i + "." + f.key
+        }
+        return ""
+    }
+    function place() {
+        const path = pathOf(lastField)
+        return { draft: draft, original: original, choices: choices.map(x => x.id),
+                 field: path, cursor: path && lastField.input ? lastField.input.cursorPosition : 0 }
+    }
+    function findField(item, target, key) {
+        for (const ch of item.children) {
+            if (ch.target === target && ch.key === key && ch.input !== undefined) return ch
+            const f = findField(ch, target, key)
+            if (f) return f
+        }
+        return null
+    }
+    function resume(p) {
+        choices = p.choices.map(id => app.everyone.find(x => x.id === id)).filter(x => x)
+        error = ""
+        draft = p.draft
+        original = p.original
+        Qt.callLater(() => {
+            const at = (p.field || "given").split(".")
+            const target = at.length === 3 ? (draft[at[0]] || [])[parseInt(at[1])] : draft
+            const f = findField(form, target, at[at.length - 1]) || given
+            f.forceActiveFocus()
+            if (f.input) f.input.cursorPosition = Math.min(p.cursor || 0, f.input.text.length)
+        })
+    }
     function dirty() { return draft !== null && JSON.stringify(draft) !== original }
     function pick(i) {
         if (isNew) draft = Object.assign({}, draft, { account: app.accounts[i].id })
         else if (!dirty()) start(fromCard(choices[i]))
     }
-    function save() { if (draft) { error = ""; app.store.save(draft) } }
+    function save() {
+        if (!draft) return
+        // Left as it opened, the stored day goes back as it is: the region may have changed since (3.5. → 5/3)
+        const was = draft.birthdayWas || ["", ""]
+        const b = draft.birthday === was[0] && was[1] ? was[1] : birthdayIso(draft.birthday || "")
+        if (b === null) { error = "A birthday is a date: " + birthdayHint; return }
+        error = ""
+        const out = Object.assign({}, draft, { birthday: b })
+        delete out.birthdayWas
+        // The card as it was loaded: edit.py writes only what changed since, over the file as it is now, which a sync
+        // may have changed meanwhile (the phone's edit, #4737)
+        if (!isNew) {
+            const loaded = JSON.parse(original)
+            loaded.birthday = (loaded.birthdayWas || ["", ""])[1]
+            for (const k of ["birthdayWas", "photo", "newPhoto", "id", "account"]) delete loaded[k]
+            out.loaded = loaded
+        }
+        app.store.save(out)
+    }
     function cancel() {
         if (!dirty()) { done(""); return }
-        app.confirm.ask("Leave without saving?", "What you changed here is lost.", "Leave", () => ed.done(""))
+        app.confirm.ask("Leave without saving?", "What you changed here is lost.", "Leave", "log-out", () => ed.done(""))
     }
 
     Keys.onPressed: e => {
@@ -92,12 +163,12 @@ FocusScope {
         spacing: 8
         Text {
             text: ed.isNew ? "New contact" : "Edit contact"
-            color: c.title; font.family: c.font; font.pixelSize: 14; font.weight: Font.Medium
+            color: c.title; font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
         }
         // The account: for a new one, where it goes; for a person in several, which card is edited
         Text {
             visible: chips.count > 0
-            text: "in"; color: c.faint; font.family: c.font; font.pixelSize: 12
+            text: "in"; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
         }
         Repeater {
             id: chips
@@ -117,7 +188,7 @@ FocusScope {
                     textFormat: Text.PlainText
                     anchors.centerIn: parent
                     text: ed.app.store.accountName(parent.account)
-                    color: parent.on ? c.title : c.dim; font.family: c.font; font.pixelSize: 11
+                    color: parent.on ? c.title : c.dim; font.family: c.font; font.pixelSize: Theme.size.caption
                 }
             }
         }
@@ -133,7 +204,7 @@ FocusScope {
         anchors.leftMargin: ed.margin; anchors.rightMargin: ed.margin
         anchors.top: top.bottom; anchors.topMargin: 10
         wrapMode: Text.Wrap
-        text: ed.error; color: c.danger; font.family: c.font; font.pixelSize: 12
+        text: ed.error; color: c.danger; font.family: c.font; font.pixelSize: Theme.size.small
     }
 
     Flickable {
@@ -153,7 +224,13 @@ FocusScope {
         }
         Connections {
             target: ed.Window.window
-            function onActiveFocusItemChanged() { if (ed.visible) scroller.reveal(ed.Window.window.activeFocusItem) }
+            function onActiveFocusItemChanged() {
+                const item = ed.Window.window.activeFocusItem
+                if (!ed.visible) return
+                scroller.reveal(item)
+                const f = ed.fieldOf(item)
+                if (f) ed.lastField = f
+            }
         }
 
         ColumnLayout {
@@ -174,8 +251,8 @@ FocusScope {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
-                    EditField { id: given; Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "given"; placeholder: "First name"; pixelSize: 16 }
-                    EditField { Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "family"; placeholder: "Last name"; pixelSize: 16 }
+                    EditField { id: given; Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "given"; placeholder: "First name"; pixelSize: Theme.size.large }
+                    EditField { Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "family"; placeholder: "Last name"; pixelSize: Theme.size.large }
                     EditField { Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "company"; placeholder: "Company" }
                     EditField { Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "title"; placeholder: "Job title" }
                     EditField { Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "nickname"; placeholder: "Nickname" }
@@ -190,7 +267,7 @@ FocusScope {
             Section { text: "Web" }
             EditLines { Layout.fillWidth: true; c: ed.c; draft: ed.draft; key: "urls"; options: ed.labels.urls; placeholder: "https://…"; addText: "Add a link" }
             Section { text: "Birthday" }
-            EditField { Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "birthday"; placeholder: "3.5.1980, or 3.5. without the year" }
+            EditField { Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "birthday"; placeholder: ed.birthdayHint }
             Section { text: "Note" }
             EditField { Layout.fillWidth: true; c: ed.c; target: ed.draft; key: "note"; multiline: true; placeholder: "Anything to remember" }
 
@@ -208,6 +285,6 @@ FocusScope {
     component Section: Text {
         Layout.topMargin: 6
         Layout.bottomMargin: -12
-        color: ed.c.faint; font.family: ed.c.font; font.pixelSize: 11; font.weight: Font.Medium
+        color: ed.c.faint; font.family: ed.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
     }
 }

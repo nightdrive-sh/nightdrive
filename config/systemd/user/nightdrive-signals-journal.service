@@ -1,0 +1,15 @@
+# The journal on the signal bus (config/signals/sensors/journal.py, docs/signals.md): app.crashed from the coredump
+# messages and unit.recovered from a failing Nightdrive service's next good run. One idle journalctl -f and Python.
+[Unit]
+Description=Nightdrive signals: crashes and services
+PartOf=nightdrive-session.target
+After=nightdrive-session.target nightdrive-signals.service
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/nightdrive signals journal
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=nightdrive-session.target

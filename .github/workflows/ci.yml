@@ -1,0 +1,65 @@
+name: CI
+
+# The checks in .github/ci/check.py: bash -n and ast.parse on every script, shellcheck against its baseline, the
+# plugin check (nightdrive plugin check; lua's luac parses their Lua), a secret scan of the whole history with
+# gitleaks, and the unit tests (every *_test.py, .github/ci/tests.py), in shares side by side. Run it all locally
+# with .github/ci/check.py --secrets.
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    # GitHub ends a container's job without a signal, so nothing says what was running: --limit below ends the tests
+    # first, naming them. It leaves the job 3 minutes for the install (~45 s) and the clean-up.
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false # a failure in one share doesn't hide another's
+      matrix:
+        # The tests take 4 shares: 677 files were 41 minutes of one worker's time, 10.5 of a machine's 4 workers, so
+        # ~3 each. When a share nears 8 minutes, add one here and to every OF (#5053).
+        include:
+          - { part: scripts and secrets, args: --no-tests --secrets }
+          - { part: tests 1/4, args: --tests-only --shard 1/4 --limit 720 }
+          - { part: tests 2/4, args: --tests-only --shard 2/4 --limit 720 }
+          - { part: tests 3/4, args: --tests-only --shard 3/4 --limit 720 }
+          - { part: tests 4/4, args: --tests-only --shard 4/4 --limit 720 }
+    permissions:
+      contents: read
+    # Fedora, as users run: its Python parses the scripts, and ShellCheck and gitleaks come as its signed packages,
+    # not as downloads or third-party actions. By tag, not digest: Fedora's registry drops an old digest within
+    # weeks, and this job holds no secret and can write nothing.
+    container: registry.fedoraproject.org/fedora:44
+    steps:
+      # The tests' own needs besides: the Python libraries the plugins import, and the commands the scripts under
+      # test run (node for the apps' JavaScript, jq, lua for Hyprland's config, gio with the MIME database, xdg-mime
+      # with mimetype, xdg-user-dir, notmuch, khal, fd, restic, dbus-run-session, pgrep and ps, qemu-img, and qs for
+      # the QML, which runs offscreen and is measured with the UI's own fonts), as a Nightdrive desktop has them.
+      # Chromium is too big and the Hub's checkout is another repo: the tests that need them skip themselves, and the
+      # log names each skip's reason.
+      - name: Install the tools
+        run: >-
+          dnf -y -q install git-core python3 ShellCheck gitleaks nodejs ImageMagick jq gnupg2 ghostscript cups-filters
+          tzdata jq lua glib2 shared-mime-info xdg-user-dirs notmuch khal ffmpeg-free fd-find ripgrep restic
+          python3-icalendar python3-dateutil python3-vobject python3-cryptography python3-numpy
+          python3-gobject gdk-pixbuf2 glycin-loaders exiv2 turbojpeg libxkbcommon poppler-utils xdg-utils perl-File-MimeInfo dbus-daemon desktop-file-utils
+          procps-ng qemu-img openssl quickshell rsms-inter-vf-fonts jetbrains-mono-fonts openscad bubblewrap
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks reads every commit
+          persist-credentials: false
+      - name: Check
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          .github/ci/check.py $ARGS
+        env:
+          ARGS: ${{ matrix.args }}

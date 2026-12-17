@@ -135,7 +135,7 @@ while (b := p.stdout.read(1600)) and len(b) == 1600:
             horizontalAlignment: Text.AlignRight
             text: Math.round(m.volume * 100) + "%"
             color: Theme.text
-            font { family: Theme.font; pixelSize: 13 }
+            font { family: Theme.font; pixelSize: Theme.size.body }
         }
     }
 
@@ -174,7 +174,7 @@ while (b := p.stdout.read(1600)) and len(b) == 1600:
             horizontalAlignment: Text.AlignRight
             text: Math.round(m.micVolume * 100) + "%"
             color: Theme.text
-            font { family: Theme.font; pixelSize: 13 }
+            font { family: Theme.font; pixelSize: Theme.size.body }
         }
     }
 

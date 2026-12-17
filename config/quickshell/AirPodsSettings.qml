@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.kit as Kit
 
 // AirPods settings in the middle of the screen, over everything: the AirPods' own settings (each with a short explanation)
 // and Nightdrive's ear detection. Opened by the headphones menu and the launcher (Settings › Sound › Headphones): qs ipc call airpods open
@@ -58,6 +59,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
     MouseArea { anchors.fill: parent; onClicked: win.open = false }
+    Kit.AppLook { id: look }
     Item {
         id: keys
         focus: true
@@ -68,10 +70,11 @@ PanelWindow {
         anchors.centerIn: parent
         width: 820
         height: body.implicitHeight + 52
-        radius: 12
+        // The kit's dialog card, as ClaudeConfirm's (#4917): radius 14 and a 1 px edge (#4976)
+        radius: 14
         color: Theme.launcherBg
         border.color: Theme.primary
-        border.width: 2
+        border.width: 1
         MouseArea { anchors.fill: parent }
 
         Column {
@@ -91,11 +94,11 @@ PanelWindow {
                 Column {
                     anchors { left: badge.right; leftMargin: 14; right: bat.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
                     spacing: 3
-                    Text { text: win.model; color: Theme.accent; font { family: Theme.font; pixelSize: 18; weight: Font.DemiBold } }
+                    Text { text: win.model; color: Theme.accent; font { family: Theme.font; pixelSize: Theme.px(18); weight: Theme.weight.demibold } }
                     Text {
                         text: [win.info.name || "Not connected", win.ap && win.ap.model ? win.ap.model : ""].filter(s => s).join(" · ")
                         color: Theme.dim
-                        font { family: Theme.font; pixelSize: 12 }
+                        font { family: Theme.font; pixelSize: Theme.size.small }
                     }
                 }
                 Row {
@@ -111,17 +114,18 @@ PanelWindow {
                             text: ({ left: "L", right: "R", case: "Case" })[modelData] + " <font color=\"" +
                                   (p.charging ? Theme.ok : p.stale ? Theme.dim : p.level < 20 ? Theme.danger : Theme.text) + "\">" + p.level + "%</font>"
                             color: Theme.dim
-                            font { family: Theme.font; pixelSize: 12 }
+                            font { family: Theme.font; pixelSize: Theme.size.small }
                         }
                     }
                 }
-                Rectangle {
+                // The kit's glyph button, its key in the tip (#4976)
+                Kit.AppIconButton {
                     id: closeBtn
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    width: 32; height: 32; radius: 6
-                    color: Qt.rgba(1, 1, 1, closeArea.containsMouse ? 0.10 : 0.05)   // hover: a little lighter, not the theme colour
-                    Text { anchors.centerIn: parent; text: Icons.g("x"); color: Theme.dim; font { family: Icons.family; pixelSize: 16 } }
-                    MouseArea { id: closeArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: win.open = false }
+                    c: look
+                    width: 32; height: 32; glyphSize: 16
+                    glyph: "x"; tip: "Close"; keys: "Esc"; tipAlign: "right"
+                    onClicked: win.open = false
                 }
             }
 
@@ -132,7 +136,7 @@ PanelWindow {
                 width: parent.width
                 text: "Connect your AirPods to change their settings."
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 13 }
+                font { family: Theme.font; pixelSize: Theme.size.body }
             }
 
             Row {

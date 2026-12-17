@@ -17,6 +17,7 @@ Column {
     property bool on: false
     property int until: 0            // epoch seconds; 0 = until turned off
     property int minutes: 0          // the choice it was turned on with
+    property string held: ""         // why programs keep it from sleeping by themselves (keep-awake hold), on or off
     property real now: Date.now()    // ticks, so the times below stay current while the menu is open
 
     function clock(ms) { return Qt.formatTime(new Date(ms), "HH:mm") }
@@ -29,7 +30,7 @@ Column {
         id: status
         command: [m.cmdPath, "status"]
         onResult: text => {
-            try { const j = JSON.parse(text); m.on = j.on; m.until = j.until; m.minutes = j.minutes } catch (e) { m.on = false }
+            try { const j = JSON.parse(text); m.on = j.on; m.until = j.until; m.minutes = j.minutes; m.held = j.holds.map(h => h.why).join(", ") } catch (e) { m.on = false }
         }
     }
     Sh { id: cmd; onResult: { m.now = Date.now(); status.running = true } }
@@ -41,6 +42,8 @@ Column {
         checked: m.on
         onToggled: m.run([m.on ? "off" : "on"])
     }
+    // The cup is lit then too, with the switch off: the switch is the user's own
+    MenuNote { text: m.held ? "On while " + m.held + (m.on ? "." : ". The screen may still turn off.") : "" }
 
     Column {
         width: parent.width

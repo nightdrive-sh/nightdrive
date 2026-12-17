@@ -9,13 +9,21 @@ import glob, gzip, json, os, re, subprocess, sys
 import xml.etree.ElementTree as ET
 
 LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+# A package's name and an app's id, as software-apply takes them (#1862): no option, path, URL or .rpm in their place
+NAMES = {"dnf": re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]*"), "flatpak": re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")}
 
 
 def run(*cmd):
+    p = ran(*cmd)
+    return p.stdout if p else ""
+
+
+def ran(*cmd):
+    """The finished process, or None when it couldn't run or took over 30 s"""
     try:
-        return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30).stdout
+        return subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
-        return ""
+        return None
 
 
 def component(data, tag, value):
@@ -100,8 +108,12 @@ def source(repo):
 
 
 def dnf(name):
-    installed = subprocess.run(["rpm", "-q", name], capture_output=True).returncode == 0
-    f = keyvalues(run("dnf", "info", "-q", "--installed" if installed else "--available", name))
+    installed = subprocess.run(["rpm", "-q", "--", name], capture_output=True).returncode == 0
+    p = ran("dnf", "info", "-q", "--installed" if installed else "--available", "--", name)
+    if p is None:
+        # Not "nothing by that name" (the empty name below): dnf never said
+        sys.exit("dnf didn't answer in 30 s")
+    f = keyvalues(p.stdout)
     paras = [re.sub(r"\s+", " ", p).strip() for p in re.split(r"\n\s*\n", f.get("Description", ""))]
     cat = sorted(glob.glob("/usr/share/swcatalog/xml/*.xml.gz"))
     comp = None
@@ -123,8 +135,9 @@ def dnf(name):
         ("Homepage", f.get("URL") or a["homepage"]),
     ]
     return {
-        # An app by its own name ("Calculator", not gnome-calculator), as in the search results
-        "name": (own(comp, "name")[0].text or "").strip() if comp is not None and own(comp, "name") else f.get("Name", name),
+        # An app by its own name ("Calculator", not gnome-calculator), as in the search results. No name when dnf knows
+        # none (not the one asked for): "software info" then says there is nothing by it
+        "name": (own(comp, "name")[0].text or "").strip() if comp is not None and own(comp, "name") else f.get("Name", ""),
         "summary": (own(comp, "summary")[0].text or "").strip() if comp is not None and own(comp, "summary") else f.get("Summary", ""),
         "installed": installed,
         "icon": a["icon"], "screenshot": a["screenshot"],
@@ -134,8 +147,12 @@ def dnf(name):
 
 
 def flatpak(app):
-    installed = subprocess.run(["flatpak", "info", "--user", app], capture_output=True).returncode == 0
-    out = run("flatpak", "info", "--user", app) if installed else run("flatpak", "remote-info", "--user", "flathub", app)
+    installed = subprocess.run(["flatpak", "info", "--user", "--", app], capture_output=True).returncode == 0
+    p = ran("flatpak", "info", "--user", "--", app) if installed else ran("flatpak", "remote-info", "--user", "--", "flathub", app)
+    out = p.stdout if p else ""
+    # Flathub not reached (offline) isn't an app that isn't there: only "Can't find ref" leaves it without a name
+    if not installed and not out.strip() and "find ref" not in (p.stderr if p else ""):
+        sys.exit("Flathub didn't answer" + (f": {p.stderr.strip()}" if p and p.stderr.strip() else ""))
     lines = out.splitlines()
     title = next((l.strip() for l in lines if l.strip()), "")     # "Name - summary"
     f = {}
@@ -154,7 +171,9 @@ def flatpak(app):
         if comp is not None:
             break
     a = appstream(comp, icon_dirs)
-    name = (own(comp, "name")[0].text if comp is not None and own(comp, "name") else "") or title.split(" - ")[0] or app
+    # The id as its name only when Flatpak knows the app: else none, for "software info"'s "Nothing called"
+    name = ((own(comp, "name")[0].text if comp is not None and own(comp, "name") else "") or title.split(" - ")[0]
+            or (app if out.strip() else ""))
     summary = (own(comp, "summary")[0].text if comp is not None and own(comp, "summary") else "") or title.partition(" - ")[2]
     size = f.get("Installed Size") or f.get("Installed", "")
     rows = [
@@ -177,4 +196,6 @@ def flatpak(app):
 if len(sys.argv) != 3 or sys.argv[1] not in ("dnf", "flatpak"):
     print("\n".join(__doc__.split("\n")[1:3]), file=sys.stderr)
     sys.exit(2)
+if not NAMES[sys.argv[1]].fullmatch(sys.argv[2]) or sys.argv[1] == "dnf" and sys.argv[2].lower().endswith(".rpm"):
+    sys.exit(f"{sys.argv[2]!r} isn't a {'package name' if sys.argv[1] == 'dnf' else 'Flatpak app id'}")
 print(json.dumps(dnf(sys.argv[2]) if sys.argv[1] == "dnf" else flatpak(sys.argv[2])))

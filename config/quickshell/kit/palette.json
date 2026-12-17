@@ -1,0 +1,11 @@
+[
+    { "name": "red", "color": "#f7768e" },
+    { "name": "orange", "color": "#ff9e64" },
+    { "name": "amber", "color": "#e8b974" },
+    { "name": "lime", "color": "#9ece6a" },
+    { "name": "green", "color": "#83d998" },
+    { "name": "teal", "color": "#7ae2de" },
+    { "name": "blue", "color": "#7198eb" },
+    { "name": "violet", "color": "#c071eb" },
+    { "name": "graphite", "color": "#aeaeae" }
+]

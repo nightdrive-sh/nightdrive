@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import socket
+import stat
 import subprocess
 import time
 import urllib.parse
@@ -226,8 +227,10 @@ def send(items, dev):
     return 0
 
 
-def file_items(paths):
-    """Files to send; a folder becomes its files, named with the folder's relative path ("Trip/IMG_1.HEIC")."""
+def file_items(paths, skipped=None):
+    """Files to send; a folder becomes its files, named with the folder's relative path ("Trip/IMG_1.HEIC"). Only
+    regular files: a broken link has no size and a FIFO would block the read. What is left out goes in skipped."""
+    skipped = [] if skipped is None else skipped
     out = []
     for p in paths:
         p = os.path.abspath(p)
@@ -236,21 +239,35 @@ def file_items(paths):
             for root, _, names in os.walk(p):
                 for n in sorted(names):
                     full = os.path.join(root, n)
-                    out.append(file_item(full, os.path.relpath(full, base)))
-        elif os.path.isfile(p):
-            out.append(file_item(p, os.path.basename(p)))
+                    item = file_item(full, os.path.relpath(full, base))
+                    (out if item else skipped).append(item or os.path.relpath(full, base))
+        else:
+            item = file_item(p, os.path.basename(p))
+            (out if item else skipped).append(item or os.path.basename(p))
     return out
 
 
 def file_item(path, name):
-    return {"name": name, "path": path, "size": os.path.getsize(path),
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    if not stat.S_ISREG(st.st_mode):
+        return None
+    return {"name": name, "path": path, "size": st.st_size,
             "type": mimetypes.guess_type(path)[0] or "application/octet-stream"}
 
 
 def send_files(paths, status):
-    items = file_items(paths)
+    skipped = []
+    items = file_items(paths, skipped)
+    if skipped:   # from Files there is no window: a notification is the only way to hear of it
+        notify(f"{len(skipped)} {'item' if len(skipped) == 1 else 'items'} can't be sent",
+               ", ".join(skipped[:3]) + (" …" if len(skipped) > 3 else "") + ": not a file, or a broken link",
+               urgency="normal")
     if not items:
-        notify("Nothing to send", "Pick files or folders")
+        if not skipped:
+            notify("Nothing to send", "Pick files or folders")
         return 1
     dev = pick_device(status)
     return send(items, dev) if dev else 1

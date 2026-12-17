@@ -1,0 +1,40 @@
+#!/bin/bash
+# cached NAME MAX_MS CMD [ARG…]: CMD's output, shared by everyone who asks for NAME (#3999). Printed from the last run's
+# if that is younger than MAX_MS milliseconds, else CMD runs now and its output is kept for the next. Two scans that
+# poll the same thing (the bar's camera and microphone both reading scripts/privacy, the bar and Tasks both reading
+# claude-sessions) then cost one: MAX_MS 0 always runs it and keeps the result for the others.
+# Callers asking at once wait for the one running (flock) and get its result rather than starting a second scan. A
+# failed run (non-zero) is printed but not kept. Without XDG_RUNTIME_DIR (a test, CI) nothing is kept: CMD just runs.
+set -uo pipefail
+
+name=${1:?name} max=${2:?max ms}; shift 2
+[[ $name =~ ^[A-Za-z0-9._-]+$ && $max =~ ^[0-9]+$ && $# -gt 0 ]] || { echo "usage: cached NAME MAX_MS CMD [ARG…]" >&2; exit 2; }
+[[ -n ${XDG_RUNTIME_DIR:-} && -d $XDG_RUNTIME_DIR ]] || exec "$@"
+
+dir=$XDG_RUNTIME_DIR/nightdrive/cached
+mkdir -p "$dir" || exec "$@"
+file=$dir/$name
+
+now_us() { local t=$EPOCHREALTIME; echo "${t/[.,]/}"; }
+
+# The kept output when young enough: its first line is when it was made (µs), the rest is the output as it came
+fresh() {
+  local stamp
+  [[ -r $file ]] || return 1
+  { read -r stamp && [[ $stamp =~ ^[0-9]+$ ]] && (( $(now_us) - stamp < max * 1000 )) && cat; } < "$file"
+}
+
+(( max > 0 )) && fresh && exit 0
+exec 9>"$file.lock"
+flock 9
+# Another caller may have run it while this one waited for the lock
+(( max > 0 )) && fresh && exit 0
+
+out=$("$@"); status=$?
+printf '%s\n' "$out"
+if (( status == 0 )); then
+  if tmp=$(mktemp "$file.XXXXXX"); then
+    if ! { printf '%s\n%s\n' "$(now_us)" "$out" > "$tmp" && mv -f "$tmp" "$file"; }; then rm -f "$tmp"; fi
+  fi
+fi
+exit "$status"

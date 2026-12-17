@@ -7,16 +7,18 @@ you): without one Hyprland crashes at start. Tested on x86_64 (Rocky Linux 9, In
 14" MacBook Pro, M2 Max); not on macOS, where Podman runs in a VM without a GPU.
 
     nightdrive sandbox up           # builds the image the first time (~10 min, ~4.5 GB: KWin brings much of KDE), then starts it
-    nightdrive sandbox check        # exit 1 and the findings: Hyprland's config, Quickshell, plugin check
+    nightdrive sandbox check        # exit 1 and the findings: Hyprland's config, Quickshell, plugin check, size guard
     nightdrive sandbox shot NAME    # prints the path of NAME.png (in ~/.cache/nightdrive/sandbox/shots)
     nightdrive sandbox ipc launcher openLevel settings
     nightdrive sandbox exec hyprctl clients
     nightdrive sandbox vnc          # wayvnc on the tailnet address, for watching and clicking; `vnc stop` ends it
     nightdrive sandbox down
+    nightdrive sandbox list         # every sandbox container, its checkout, VNC port and memory (--json too)
 
 `check`, `shot`, `ipc` and `exec` start the sandbox first if it isn't up. `check` runs `Hyprland --verify-config`,
 `hyprctl configerrors` and reads Quickshell's log since its last reload: a failed reload (`ERROR`) or a QML runtime error
-(`WARN … @File.qml[line:col]: …`), and runs `nightdrive plugin check` on the plugins. Paths in its output are the repo's.
+(`WARN … @File.qml[line:col]: …`), runs `nightdrive plugin check` on the plugins, and the size guard on the repo
+(`config/hypr/scripts/size-guard`, AGENTS.md › Conventions). Paths in its output are the repo's.
 
 The repo is mounted read-only, so an edit reloads in the sandbox right away, as on the desktop (and the same Quickshell
 quirks apply: it doesn't watch `shell.qml` once that file has been replaced by a new one, and components listed in
@@ -31,16 +33,78 @@ systemd works too, as there's no user manager to start anything: `nightdrive san
 nightdrive-localsend.service && nightdrive plugins installed'` (LocalSend). A plugin folder put in the container's
 `~/.local/share/nightdrive/plugins/` is picked up like one of the repo's, which is handy for trying one out.
 
+For a window of an app, not the desktop itself, there is a lighter way on a running Nightdrive:
+`nightdrive testwin [--size W[xH]] [--scale S] [--shot FILE] -- CMD` opens what CMD starts on a headless screen far
+off the desk, at that size and without the keyboard, takes its picture with `--shot` and closes it. The screen is made
+once and kept, the sessions' windows side by side on it (one waits while it's full), so the desk's screens don't
+change with each test. `--keep` leaves it open (`testwin shot NAME FILE`, `ipc NAME call …`, `close NAME`, `list`). Only a program it starts goes there: a new
+window of one that already runs (a browser, Ghostty) opens where that one is. `testwin keys NAME KEY…` types into a
+kept one (`j`, `Return`, `ctrl+s`, `shift+Tab`: xkb key names). A window of Nightdrive's apps gets them with no focus
+moved (the kit's `AppTestKeys`), so the window you are in never blinks inactive. A Qt app reads keys only in its active
+window, so any other program's test window has the keyboard for that moment, once you aren't typing, and gives it back
+(exit 3 if a key of yours came meanwhile). A key is named as it is unshifted on the layout: a name xkb doesn't know (`?`) or one the layout
+has only shifted (`question` on a Finnish one: send `shift+plus`) exits 2 before any key is sent, and a window
+closed before its keys exits 1. A layer (layer-shell surface) of the program never keeps your keyboard, which Hyprland
+gives a layer on any screen: an on-demand one gives it straight back, an exclusive one is closed with its program and
+the next shot or keys exits 1 saying so. Ask for none under testwin (`NIGHTDRIVE_TESTWIN` is set), as Files' Quick
+Look does: its keys then go to the app's window. `testwin check` says whether Qt's timers, animations and keys work on such a screen as on the desk (exit 1 if
+not). While the session is locked (the login screen after a start too) no window is drawn there: a shot, keys and
+check exit 4 saying so. A picture all of one colour (a window not drawn yet) gets a warning, and `"blank"` in `--json`.
+
+Whatever CMD is (an app, a terminal), it runs in a throwaway home, gone once the window is closed, so opening and
+killing it changes nothing of yours. It gets copies of the theme, the shared settings, the region and GTK's settings,
+your fonts and icons, and the commands you have installed, from the checkout testwin is in. It has none of your data,
+signal or session bus, keyring, sound, Hub or Claude, and a variable that leads into your home is dropped (give a
+test's own in CMD: `-- env NOTES_DIR=… qs -p …`). Data for a picture:
+
+- `--fill DIR`: made-up data, DIR laid out as a home (`DIR/.local/share/nightdrive/inbox/…`)
+- `--copy PATH`: a file or folder of yours, copied to the same place (repeatable). The Hub's address, Claude's login and
+  ssh keys are never copied, and `claude` and `ssh` refuse to run there. A full path inside copied data still leads to your file: don't save there.
+- `--real-home`: your real files and session, which the app may change or lose
+
+`nightdrive verify` runs `sandbox check` and the shots for a change together with the repo's other checks (size guard,
+syntax, the changed files' tests, a load of each changed app: offscreen, or here when it has a layer-shell window) and prints only the findings and the pictures' paths, e.g. `nightdrive verify --shot
+'settings=launcher openLevel settings' --win 'tasks=qs -p plugins/tasks/app'` (`--win-fill`, `--win-copy`: testwin's data); its `--help` says the rest.
+
+## One per checkout
+
+Each checkout has a sandbox of its own, so sessions working in different worktrees don't queue on one container or take
+over each other's. The main checkout's is `nightdrive-sandbox`, as before; a worktree's is named after its folder without
+the `dotfiles-` prefix: `~/dotfiles-ask` runs `nightdrive-sandbox-ask`. Each has its own folder for screenshots and logs
+(`~/.cache/nightdrive/sandbox-ask/shots`) and its own VNC port, the first free one from 5901 up (`list` and `vnc` show it).
+Two sessions in one checkout share its sandbox (its keys and open launcher too); one that needs its own picks a name:
+`nightdrive sandbox --name 2069 up`, and the same `--name 2069` on each command after it (or `NIGHTDRIVE_SANDBOX=2069`).
+
+`up` won't remove a container of its name that runs another checkout (an older shared one, or two worktrees with the same
+folder name elsewhere), and `down` removes only this checkout's: `--name ID down` removes that one whatever it runs.
+`list` marks a container whose checkout is gone, e.g. a removed worktree: remove it with `--name ID down`.
+
+A sandbox takes about 1 GB of memory and some of your inotify instances (`fs.inotify.max_user_instances`, 1024 after
+`nightdrive update`): when those run out, a new sandbox's Hyprland starts with no output. `up` warns when memory or
+instances run short and says how many other sandboxes are up. The image is shared: it is tagged with a hash of the
+Containerfile and the package lists, so checkouts with the same ones use one image, and a branch that changes them builds
+its own beside it instead of over it.
+`nightdrive sandbox prune` removes the images no container uses.
+
 ## Display and VNC
 
 The display sizes are constants at the top of `config/sandbox/sandbox`. Screenshots are taken at 3024x1964, scale 2 (the
 MacBook Pro 14"). `vnc` drops it to 1512x982 at scale 1, the same UI size with a quarter of the pixels, which a viewer over
-the tailnet keeps up with; `vnc stop` sets it back.
+the tailnet keeps up with; `vnc size WxH [SCALE]` sets it to a viewer's window (in pixels, at its screen's scale), and
+`vnc stop` sets it back.
 
-VNC is published only on the host's tailnet address (`tailscale ip -4`, read when the sandbox starts) on port 5901, with no
-password: the tailnet is the boundary. The host's firewall must let 5901/tcp in from the tailnet; `vnc` prints the
-firewalld command. The size is fixed: a viewer's "SetDesktopSize failed" is harmless (TigerVNC: turn off "Resize remote
-session").
+VNC is published only on the host's tailnet address (`tailscale ip -4`, read when the sandbox starts) on port 5901 (a
+further sandbox the next free one), with
+user `nd` and a password that `vnc` prints (new with each `up`). It is encrypted with RSA-AES or TLS, which the viewer must
+support: TigerVNC 1.13 or later does. TLS uses your own certificate, kept in `~/.local/share/nightdrive/sandbox-vnc` for
+every sandbox: a viewer told to trust it (`vncviewer -SecurityTypes=X509Plain -X509CA=<it> ADDRESS`) checks the server
+without asking, where RSA-AES asks to accept the key each time. The host's firewall must let the port in from the
+tailnet; `vnc` prints the firewalld command. A viewer can't resize the display (TigerVNC: turn off "Resize remote
+session"); `vnc size` does.
+
+Try on a task's page (Tasks) does all this: TigerVNC opens signed in and trusting the certificate, the display follows
+its window at your screen's scale while Try's terminal is open, the menu or launcher level the change is in is open,
+and the keyboard isn't grabbed in full screen.
 
 ## How it runs
 
@@ -59,11 +123,11 @@ compositor with xdg_wm_base v6 and wl_compositor v6: sway 1.11 and Weston 15 are
   instances with the same display connection.
 - `cursor.no_hardware_cursors` in the container's `local.lua`: KWin would draw the cursor outside Hyprland's frames, so moving
   it wouldn't update the VNC image. wayvnc runs with `-r` (the cursor drawn into the image): Remmina showed none without it.
-- wayvnc is Fedora's 0.9.1 rebuilt with one upstream change (first stage of the Containerfile): Hyprland fails a cursor
-  capture frame when the cursor changes shape, e.g. on a click, and 0.9.1 then exits, dropping the viewer. 0.10 only logs it,
-  but needs neatvnc/aml 1.x. The rebuild can go once Fedora ships 0.10.
+- wayvnc is 0.10 from Nightdrive's COPR, as VNC Display's: Hyprland fails a cursor capture frame when the cursor changes
+  shape, e.g. on a click, and Fedora 44's 0.9.1 then exits, dropping the viewer. 0.10 only logs it.
 - A file mounted inside the read-only repo needs a file to mount over, and Podman would create a missing one in the repo
   itself, owned by a subordinate uid. `up` makes an empty `local.lua` / `xdph.conf` instead when the repo has none, and
   `down` removes them again (only if still empty). They are git-ignored.
-- The image is labelled with a hash of the Containerfile and the package lists; `up` rebuilds it when that changes.
+- The image is tagged (and labelled) with a hash of the Containerfile and the package lists; `up` builds it when no image
+  has that hash, and tags one built under another tag (the old `:latest`) instead of building it again.
   `nightdrive sandbox build` rebuilds it by hand.

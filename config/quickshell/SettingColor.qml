@@ -30,7 +30,7 @@ Column {
         Text {
             width: cp.labelWidth + 4
             anchors.verticalCenter: parent.verticalCenter
-            text: cp.title; color: Theme.text; font { family: Theme.font; pixelSize: 13 }
+            text: cp.title; color: Theme.text; font { family: Theme.font; pixelSize: Theme.size.body }
         }
         Repeater {
             model: cp.presets
@@ -61,7 +61,7 @@ Column {
                 color: Theme.text
                 selectByMouse: true
                 maximumLength: 7
-                font { family: Theme.font; pixelSize: 13 }
+                font { family: Theme.font; pixelSize: Theme.size.body }
                 validator: RegularExpressionValidator { regularExpression: /#?[0-9a-fA-F]{0,6}/ }
                 function send() {
                     const h = (text.startsWith("#") ? text : "#" + text).toLowerCase()

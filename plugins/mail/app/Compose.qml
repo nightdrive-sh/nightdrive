@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import qs.kit
+import "recipients.js" as Recipients
 
 // Writing a message, in the reading pane's place: To, Cc, Subject and the text, nothing else.
 Item {
@@ -10,9 +11,9 @@ Item {
     property string heading: "New message"
     property string status: ""
     property bool failed: false
-    property bool busy: false
     property string inReplyTo: ""
     property string references: ""
+    property int message: 0             // one per message: an answer that comes late (files picked, pasted) knows its own
     property string replyId: ""         // the message a reply answers: Claude reads the thread up to it
     property string forwardId: ""       // the message a forward passes on
     property var attachments: []        // file paths
@@ -83,6 +84,21 @@ Item {
     }
     function detach(i) { attachments = attachments.filter((p, j) => j !== i) }
     property string draftId: ""         // the copy in Drafts, replaced by each save
+    // The copies of saves that haven't answered, [{id, auto}]: named before they are made (AutoSave.qml), as each may be in
+    // Drafts when the answer never comes (a reload, #5049). The next save and Send replace them too
+    property var copies: []
+    // The copy is only one saved while writing (AutoSave.qml), not with ⌘S or taken up from Drafts: Esc still asks,
+    // and throwing the message away takes it out of Drafts too.
+    property bool autoSaved: false
+
+    // Receivers Claude added, or of a Reply-To elsewhere (Strangers.qml, #5133): Send asks once more
+    property alias outside: strangersLine.outside
+    readonly property alias strangers: strangersLine.still
+    readonly property alias unsure: strangersLine
+    function trySend() {
+        const ask = strangersLine.ask()
+        if (ask) { failed = true; status = ask } else send(fields())
+    }
 
     // The quote a reply starts with, and what was written above it (without the signature, which stays where it is).
     function quoteRe() { return /\n*On .* wrote:\n(>.*(\n|$))*\s*$/ }
@@ -115,11 +131,12 @@ Item {
         body.text = t.slice(0, at) + (signature ? "\n\n" + signature : "") + t.slice(at + len)
     }
 
-    // Esc: a saved draft is saved again and closed. Unsaved writing asks once more, as Esc drops it.
+    // Esc: a saved draft is saved again and closed. Unsaved writing asks once more, as Esc drops it (with the copy
+    // saved while writing).
     property bool armed: false
     Timer { id: disarm; interval: 3000; onTriggered: { root.armed = false; if (!root.failed) root.status = "" } }
     function escPressed() {
-        if (draftId !== "") { save(fields(), true); return }
+        if (draftId !== "" && !autoSaved) { save(fields(), true); return }
         if (untouched() || armed) { armed = false; dismiss(); return }
         armed = true; failed = false
         status = "Esc again to throw it away, ⌘S saves it"
@@ -127,32 +144,37 @@ Item {
     }
 
     function fields() {
-        return { account: from.id || "", to: to.text, cc: cc.text, subject: subject.text, body: body.text,
-                 in_reply_to: inReplyTo, references: references, draft_id: draftId, attachments: attachments }
+        // account itself while the accounts are still being read (a reload)
+        return { account: from.id || account, to: to.text, cc: cc.text, bcc: bcc.text, subject: subject.text, body: body.text,
+                 in_reply_to: inReplyTo, references: references, draft_id: draftId, copies: copies, attachments: attachments }
     }
 
     // Fills the form; a reply starts in the text, above the quote, a new message in To.
     function start(h, f) {
-        heading = h
+        heading = h; message++
         account = f.account || ""
-        to.text = f.to || ""; cc.text = f.cc || ""; subject.text = f.subject || ""; body.text = f.body || ""
+        to.text = f.to || ""; cc.text = f.cc || ""; bcc.text = f.bcc || ""; subject.text = f.subject || ""; body.text = f.body || ""
         inReplyTo = f.in_reply_to || ""; references = f.references || ""; replyId = ""; gen++
-        draftId = f.draft_id || ""; forwardId = ""; attachments = f.attachments || []
-        status = ""; failed = false; busy = false; armed = false
-        showCc = cc.text !== ""
+        draftId = f.draft_id || ""; copies = f.copies || []; forwardId = ""; attachments = f.attachments || []
+        status = ""; failed = false; armed = false; strangersLine.start()
+        showCc = cc.text !== ""; showBcc = bcc.text !== ""
+        // Set text leaves the cursor at its end, which scrolls a long To or Cc to its last address and hides the
+        // first ones, as if a name had lost its start (#3593): each shows from the start.
+        to.cursorPosition = 0; cc.cursorPosition = 0; bcc.cursorPosition = 0; subject.cursorPosition = 0
         if (to.text === "") to.forceActiveFocus()
         else { body.cursorPosition = 0; body.forceActiveFocus() }
         scroller.contentY = 0
     }
 
     property bool showCc: false
+    property bool showBcc: false        // only for a draft that came with them, from another app (#4711)
 
-    Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; enabled: root.visible && !root.busy; onActivated: root.send(root.fields()) }
+    Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; enabled: root.visible; autoRepeat: false; onActivated: root.trySend() }   // a held key is one press: the second is the yes
     // ⌘⇧C again on the card writes another version of the same request.
     Shortcut { sequences: ["Meta+Shift+C", "Ctrl+Shift+C"]; enabled: root.visible && !consent.visible; onActivated: root.rewrite() }
-    Shortcut { sequence: "Ctrl+S"; enabled: root.visible && !root.busy; onActivated: root.save(root.fields(), false) }
-    Shortcut { sequences: ["Ctrl+Shift+A", "Meta+Shift+A"]; enabled: root.visible && !root.busy; onActivated: root.pickFiles() }
-    Shortcut { sequence: "Escape"; enabled: root.visible && !root.busy && !consent.visible; onActivated: root.escPressed() }
+    Shortcut { sequence: "Ctrl+S"; enabled: root.visible; onActivated: root.save(root.fields(), false) }
+    Shortcut { sequences: ["Ctrl+Shift+A", "Meta+Shift+A"]; enabled: root.visible; onActivated: root.pickFiles() }
+    Shortcut { sequence: "Escape"; enabled: root.visible && !consent.visible; onActivated: root.escPressed() }
 
     component Field: RowLayout {
         id: f
@@ -165,8 +187,8 @@ Item {
         Layout.fillWidth: true
         spacing: 0
 
-        // The address being typed: what follows the last comma.
-        function token() { return inp.text.slice(inp.text.lastIndexOf(",") + 1).trim().toLowerCase() }
+        // The address being typed: what follows the last comma outside a quoted name ("Virtanen, Aino", #3593).
+        function token() { return Recipients.typed(inp.text) }
         function complete() {
             const t = token()
             const have = inp.text.toLowerCase()
@@ -176,13 +198,13 @@ Item {
             pick = 0
         }
         function accept(i) {
-            const head = inp.text.slice(0, inp.text.lastIndexOf(",") + 1)
+            const head = Recipients.before(inp.text)
             inp.text = (head ? head + " " : "") + matches[i].nameAddr + ", "
             inp.cursorPosition = inp.text.length
             matches = []
         }
 
-        Text { id: lbl; Layout.preferredWidth: 88; color: root.c.faint; font.family: root.c.font; font.pixelSize: 13 }
+        Text { id: lbl; Layout.preferredWidth: 88; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body }
         // The input clips its text, so the completions sit beside it, in this item.
         Item {
             Layout.fillWidth: true
@@ -190,15 +212,19 @@ Item {
             TextInput {
                 id: inp
                 width: parent.width
-                color: root.c.text; font.family: root.c.font; font.pixelSize: 13
-                selectionColor: root.c.sel; selectByMouse: true
+                color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
+                selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; selectByMouse: true
                 activeFocusOnTab: true
                 clip: true
                 onTextEdited: f.complete()
-                onActiveFocusChanged: if (!activeFocus) f.matches = []
+                // Left, a long line shows from its start again, not scrolled to where the cursor was; and so when
+                // it gets its width, as a hidden Cc row filled while 0 wide stayed scrolled to its end (#3593)
+                onActiveFocusChanged: if (!activeFocus) { f.matches = []; ensureVisible(0) }
+                onWidthChanged: if (!activeFocus) ensureVisible(0)
                 // With completions open, Esc closes them instead of the window, and Tab or Enter takes the chosen one.
                 Keys.onShortcutOverride: e => { if (f.matches.length && e.key === Qt.Key_Escape) e.accepted = true }
                 Keys.onPressed: e => {
+                    if (TextKeys.key(e, inp) || pasteFiles.key(e, inp)) return
                     if (!f.matches.length) return
                     if (e.key === Qt.Key_Down) f.pick = (f.pick + 1) % f.matches.length
                     else if (e.key === Qt.Key_Up) f.pick = (f.pick + f.matches.length - 1) % f.matches.length
@@ -237,8 +263,8 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 x: 10
                                 spacing: 12
-                                Text { textFormat: Text.PlainText; text: modelData.name || modelData.address; color: root.c.title; font.family: root.c.font; font.pixelSize: 12 }
-                                Text { textFormat: Text.PlainText; visible: modelData.name !== ""; text: modelData.address; color: root.c.faint; font.family: root.c.font; font.pixelSize: 12 }
+                                Text { textFormat: Text.PlainText; text: modelData.name || modelData.address; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.small }
+                                Text { textFormat: Text.PlainText; visible: modelData.name !== ""; text: modelData.address; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small }
                             }
                         }
                     }
@@ -258,14 +284,14 @@ Item {
         radius: 8
         color: ah.hovered ? root.c.hover : "transparent"
         HoverHandler { id: ah; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: if (!root.busy) a.clicked() }
+        TapHandler { onTapped: a.clicked() }
         Row {
             id: row
             anchors.centerIn: parent
             spacing: 8
             // In a narrow window the keys go: with them the buttons are wider than the form and push it past the edge
-            KeyCap { visible: root.width >= 560; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: a.hint; tint: root.c.faint }
-            Text { id: t; anchors.verticalCenter: parent.verticalCenter; color: a.tint; font.family: root.c.font; font.pixelSize: 12 }
+            KeyCap { visible: root.width >= 560; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: a.hint }
+            Text { id: t; anchors.verticalCenter: parent.verticalCenter; color: a.tint; font.family: root.c.font; font.pixelSize: Theme.size.small }
         }
     }
 
@@ -280,7 +306,7 @@ Item {
         Text {
             Layout.bottomMargin: 28
             text: root.heading; color: root.c.title
-            font.family: root.c.font; font.pixelSize: 22; font.weight: Font.Medium; font.letterSpacing: -0.2
+            font.family: root.c.font; font.pixelSize: root.c.titleSize; font.weight: Theme.weight.demibold; font.letterSpacing: -0.4
         }
 
         ColumnLayout {
@@ -291,10 +317,10 @@ Item {
             RowLayout {
                 visible: root.accounts.length > 1
                 spacing: 0
-                Text { Layout.preferredWidth: 88; text: "From"; color: root.c.faint; font.family: root.c.font; font.pixelSize: 13 }
+                Text { Layout.preferredWidth: 88; text: "From"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body }
                 Text {
                     textFormat: Text.PlainText
-                    text: root.from.address; color: fromHover.hovered ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: 13
+                    text: root.from.address; color: fromHover.hovered ? root.c.title : root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                     HoverHandler { id: fromHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: root.nextAccount() }
                 }
@@ -305,12 +331,20 @@ Item {
                 Text {
                     visible: !root.showCc
                     Layout.leftMargin: 12
-                    text: "Add Cc"; color: addCcHover.hovered ? root.c.text : root.c.faint; font.family: root.c.font; font.pixelSize: 11
+                    text: "Add Cc"; color: addCcHover.hovered ? root.c.text : root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
                     HoverHandler { id: addCcHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: { root.showCc = true; cc.forceActiveFocus() } }
                 }
             }
             Field { id: ccRow; label: "Cc"; visible: root.showCc; completes: true }
+            Field { id: bccRow; label: "Bcc"; visible: root.showBcc; completes: true }
+            Strangers {
+                id: strangersLine
+                c: root.c
+                Layout.fillWidth: true
+                Layout.leftMargin: 88
+                receivers: [to.text, cc.text, bcc.text].join(", ")
+            }
             Field { id: subjectRow; label: "Subject" }
             // Attachments: a file's name and ×, which takes it off.
             Flow {
@@ -336,12 +370,12 @@ Item {
                             Text {
                                 textFormat: Text.PlainText
                                 text: chip.modelData.replace(/^.*\//, ""); color: root.c.text
-                                font.family: root.c.font; font.pixelSize: 12
+                                font.family: root.c.font; font.pixelSize: Theme.size.small
                                 width: Math.min(implicitWidth, 260); elide: Text.ElideMiddle
                             }
                             Text {
                                 text: "×"; color: xh.hovered ? root.c.title : root.c.faint
-                                font.family: root.c.font; font.pixelSize: 13
+                                font.family: root.c.font; font.pixelSize: Theme.size.body
                                 HoverHandler { id: xh; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: root.detach(chip.index) }
                             }
@@ -368,9 +402,10 @@ Item {
                 width: scroller.width
                 wrapMode: TextEdit.Wrap
                 textFormat: TextEdit.PlainText
-                color: root.c.body; font.family: root.c.font; font.pixelSize: 14
-                selectionColor: root.c.sel; selectByMouse: true
+                color: root.c.body; font.family: root.c.font; font.pixelSize: Theme.size.text
+                selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText; selectByMouse: true
                 activeFocusOnTab: true
+                Keys.onPressed: e => TextKeys.key(e, body) || pasteFiles.key(e, body)
                 // Keep the caret in view while typing past the bottom.
                 onCursorRectangleChanged: {
                     const r = cursorRectangle
@@ -391,7 +426,7 @@ Item {
             horizontalAlignment: Text.AlignRight
             text: root.status
             color: root.failed ? root.c.danger : root.c.faint
-            font.family: root.c.font; font.pixelSize: 12
+            font.family: root.c.font; font.pixelSize: Theme.size.small
         }
         RowLayout {
             Layout.fillWidth: true
@@ -401,16 +436,19 @@ Item {
             Action { text: "Attach"; hint: "⌘⇧A"; onClicked: root.pickFiles() }
             Action { text: "Save"; hint: "⌘S"; onClicked: root.save(root.fields(), false) }
             Action { text: "Close"; hint: "esc"; onClicked: root.escPressed() }
-            Action { text: "Send"; hint: "ctrl ⏎"; tint: root.c.accent; onClicked: root.send(root.fields()) }
+            Action { text: "Send"; hint: "ctrl ⏎"; tint: root.c.accent; onClicked: root.trySend() }
         }
     }
 
-    // Files dropped from a file manager are attached.
+    // Files pasted are attached too (Files' ⌘C), and text pastes as text.
+    readonly property PasteFiles pasteFiles: PasteFiles { composer: root }
+
+    // Files dropped from a file manager are attached, sorted as a paste's: a folder or a web link isn't one.
     DropArea {
         anchors.fill: parent
         keys: ["text/uri-list"]
         onDropped: drop => {
-            root.attach(drop.urls.map(u => decodeURIComponent(u.toString().replace(/^file:\/\//, ""))))
+            root.pasteFiles.drop(drop.getDataAsString("text/uri-list"))
             drop.accept()
         }
     }
@@ -453,14 +491,14 @@ Item {
             border.color: active ? root.c.primary : root.c.line
             HoverHandler { id: chHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: ch.picked() }
-            Text { x: 16; y: 14; text: ch.key; color: root.c.accent; font.family: root.c.font; font.pixelSize: 13 }
+            Text { x: 16; y: 14; text: ch.key; color: root.c.accent; font.family: root.c.font; font.pixelSize: Theme.size.body }
             Column {
                 id: chCol
                 x: 44; y: 14
                 width: parent.width - 60
                 spacing: 6
-                Text { text: ch.title; color: root.c.title; font.family: root.c.font; font.pixelSize: 13 }
-                Text { width: parent.width; text: ch.detail; wrapMode: Text.Wrap; color: root.c.dim; font.family: root.c.font; font.pixelSize: 12; lineHeight: 1.15 }
+                Text { text: ch.title; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.body }
+                Text { width: parent.width; text: ch.detail; wrapMode: Text.Wrap; color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small; lineHeight: 1.15 }
             }
         }
 
@@ -484,14 +522,14 @@ Item {
                         text: Icons.g("shield-alert"); color: root.c.accent
                         font.family: Icons.family; font.pixelSize: 16
                     }
-                    Text { id: consentTitle; text: consent.more ? "Sending mail to an AI" : "What should Claude read?"; color: root.c.title; font.family: root.c.font; font.pixelSize: 14; font.bold: true }
+                    Text { id: consentTitle; text: consent.more ? "Sending mail to an AI" : "What should Claude read?"; color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.text; font.bold: true }
                 }
                 Text {
                     visible: !consent.more
                     width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2
                     text: "Claude writes the reply on Anthropic's servers. What you choose here is sent there, nothing else. "
                         + "You can change this later in Settings (⌘,). This setting applies only in Nightdrive Mail."
-                    color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+                    color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
                 }
                 Choice {
                     visible: !consent.more
@@ -511,7 +549,7 @@ Item {
                 Text {
                     visible: consent.more
                     width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.25; textFormat: Text.StyledText
-                    color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+                    color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.small
                     text: "<b>What is sent:</b> the text you chose, your name and address for the sign-off, and a short instruction. "
                         + "Claude gets no tools and keeps no session: it only writes text, and nothing is sent to anyone before you read it and press Send.<br><br>"
                         + "<b>Where it goes:</b> to Anthropic, under the terms of your Claude account.<br><br>"
@@ -524,33 +562,33 @@ Item {
                     spacing: 18
                     Row {
                         spacing: 8
-                        KeyCap { anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "r"; tint: root.c.faint }
+                        KeyCap { anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "r" }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: consent.more ? "Back" : "Read more"; color: moreHover.hovered ? root.c.accent : root.c.dim
-                            font.family: root.c.font; font.pixelSize: 12
+                            font.family: root.c.font; font.pixelSize: Theme.size.small
                             HoverHandler { id: moreHover; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: consent.more = !consent.more }
                         }
                     }
                     Row {
                         spacing: 8; visible: !consent.more
-                        KeyCap { anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "↑ ↓  ⏎"; tint: root.c.faint }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: "Choose"; color: root.c.faint; font.family: root.c.font; font.pixelSize: 12 }
+                        KeyCap { anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "↑ ↓  ⏎" }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: "Choose"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small }
                     }
                     Row {
                         spacing: 8; visible: !consent.more
-                        KeyCap { anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc"; tint: root.c.faint }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: "Write without Claude"; color: root.c.faint; font.family: root.c.font; font.pixelSize: 12 }
+                        KeyCap { anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc" }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: "Write without Claude"; color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.small }
                     }
                 }
             }
         }
     }
 
-    readonly property alias toInput: toRow.input
     property alias to: toRow.input
     property alias cc: ccRow.input
+    property alias bcc: bccRow.input
     property alias subject: subjectRow.input
     property alias bodyEdit: body
 }

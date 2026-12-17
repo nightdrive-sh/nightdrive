@@ -7,6 +7,7 @@ QS_DIR=$APP_DIR/app                                     # Mail's own Quickshell 
 SYNC_UNIT=nightdrive-mail-sync.service                  # fetches and indexes mail (systemd/, `nightmail enable`)
 PUSH_UNIT=nightdrive-mail-push.service                  # runs the sync as soon as mail comes (IMAP IDLE)
 FETCH_LOCK=${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive/mail-fetch.lock
+NEW_LIST_MAX=120000                                     # bytes of paths `new` hands Mail in one argument (< 128 KiB)
 
 # `qs list` and `qs ipc` only find a Quickshell with the same QT_QPA_PLATFORM as theirs (Hyprland sets it, hyprland.lua).
 # A notification's buttons (lib/notify.py, run by systemd-run) and the sync's service get the user manager's environment,
@@ -18,6 +19,17 @@ export QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-wayland;xcb}
 APP_TITLE=Mail
 APP_IPC=mail
 . "$QS_DIR/kit/app.sh"
+
+# restart and quit: Mail closes its windows itself first, so what is being written is saved (Writing.qml, quit); the
+# kit's stop only when it hasn't in 5 s. What it is sending goes on without it (lib/outgoing.py).
+eval "kit_$(declare -f stop)"
+stop() {
+  running || return 0
+  if ipc quit 2>/dev/null; then
+    for _ in $(seq 50); do running || return 0; sleep 0.1; done
+  fi
+  kit_stop
+}
 
 # Puts Mail among the desktop's apps (share/nightmail.desktop); link.sh has put `nightmail` in ~/.local/bin.
 install_app() {
@@ -97,11 +109,30 @@ same way by \"More accounts\", and ask again after each."
 }
 
 # The timer's full round and push's inbox-only one wait here for each other: two mbsyncs on the same folders would
-# fail on its locks, and notmuch on its database's.
+# fail on its locks, and notmuch on its database's. Mail's spinner watches the same lock (app/FetchWatch.qml): once it
+# is taken, `nightmail fetching` tells an open Mail, in the background so the fetch doesn't wait for it. -o: only flock
+# holds the lock, not the commands, so that call can't keep it after the fetch.
+# A failed mbsync is mail.sync.failed on the signal bus (lib/signal_emit.py), with its last error line; its errors still
+# go to stderr (the journal), and the status is mbsync's. notmuch new runs all the same: one account's failure (a
+# password, a server down) mustn't keep the others' new mail out of Mail and its notifications (#4713).
+# mbsync reads lib/isync.py's config: isyncrc, joined with the channels of your own folders where Mail added some (#3824).
 fetch() {
   mkdir -p "$(dirname "$FETCH_LOCK")"
   (($#)) || set -- -a
-  flock "$FETCH_LOCK" sh -c 'mbsync -q "$@" && notmuch new --quiet' sh "$@"
+  local what=$* status err
+  [[ $what == -a ]] && what=all
+  err=$(mktemp) || return 1
+  # Joined under the lock, so a folder made or deleted meanwhile is in it or not, never half
+  MAIL_ERR=$err MAIL_WHAT=$what flock -o "$FETCH_LOCK" sh -c '"$0" fetching >/dev/null 2>&1 &
+    rc=$(python3 "${0%/bin/*}/lib/isync.py" config) || rc=${XDG_CONFIG_HOME:-$HOME/.config}/isyncrc
+    mbsync -c "$rc" -q "$@" 2>"$MAIL_ERR"; s=$?; cat "$MAIL_ERR" >&2
+    if [ $s != 0 ]; then python3 "${0%/bin/*}/lib/signal_emit.py" failed "$MAIL_WHAT" <"$MAIL_ERR"; fi
+    notmuch new --quiet; n=$?
+    [ $s != 0 ] && exit $s
+    exit $n' "$APP_DIR/bin/nightmail" "$@"
+  status=$?
+  rm -f "$err"
+  return $status
 }
 
 # Claude's reply shows in the desktop's Claude writes card (quickshell/ClaudeWrite.qml, `qs ipc call write ask`), which
@@ -167,12 +198,47 @@ claude_cancel() {
 compose_only() { NIGHTMAIL_COMPOSE_ONLY=1 start; }
 reveal() { running && [[ $(qs ipc -p "$QS_DIR" call "$APP_IPC" reveal 2>/dev/null) == shown ]]; }
 
+# new FILE…: a message with the files attached (Files' m). Only files: a folder is refused with the reason, as a mail
+# can't carry one (Files says to compress it first). A message already being written takes them (Writing.qml,
+# composeFiles), and its window comes forward.
+new_message() {
+  local f files=()
+  for f in "$@"; do
+    [[ $f == -- ]] && continue
+    if [[ -d $f ]]; then echo "nightmail: $f is a folder: only files can be attached (compress it first)." >&2; return 2; fi
+    if [[ ! -f $f || ! -r $f ]]; then echo "nightmail: $f isn't a file that can be read." >&2; return 2; fi
+    # One path a line over IPC (composeFiles): a name with a line break in it can't go
+    if [[ $f == *$'\n'* ]]; then echo "nightmail: $f has a line break in its name: rename it first." >&2; return 2; fi
+    files+=("$(realpath -- "$f")")
+  done
+  # The paths go to Mail as one argument, which can't pass MAX_ARG_STRLEN (128 KiB): qs wouldn't start and the files
+  # would be lost with only bash's word (#4868). Counted in bytes, hence C.
+  local list="" bytes
+  ((${#files[@]})) && list=$(printf '%s\n' "${files[@]}")
+  bytes=$(LC_ALL=C; echo "${#list}")
+  if ((bytes > NEW_LIST_MAX)); then
+    echo "nightmail: too many files for one message (${#files[@]}): compress them first." >&2; return 2
+  fi
+  running || { compose_only; ready; }
+  if ((${#files[@]} == 0)); then writing compose
+  else writing composeFiles "$list"; fi
+}
+# An IPC call that opens the writing window and answers its title; a message already open there comes forward
+writing() {
+  local title addr
+  title=$(qs ipc -p "$QS_DIR" call "$APP_IPC" "$@") || return 1
+  command -v hyprctl >/dev/null || return 0
+  addr=$(hyprctl -j clients | jq -r --argjson pid "$(pid)" --arg t "$title" \
+           '[.[] | select(.pid == $pid and .title == $t)] | first | .address // empty')
+  [[ -z $addr ]] || hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
+}
+
 usage() {
   cat <<USAGE
 Usage: nightmail [command]
 
   (none), open   open Mail, or bring it forward if it is open
-  new            write a new message
+  new [FILE…]    write a new message, with the files attached (to the one being written, if there is one)
   settings       open Mail's settings (launcher › Settings › Apps › Mail)
   mailto:…       write to a mailto: link's address (the desktop entry's handler for mailto links)
   setup          set up an email account with Claude, in a terminal
@@ -185,9 +251,44 @@ Usage: nightmail [command]
   show ID        open Mail on a message (notmuch message id)
   reply ID       open Mail on a message and reply to it
   claude ID      the same, with Claude writing the reply
-  archive ID     archive a message, as Mail's a does
-  delete ID      move a message to Trash
-  notify         notify of new mail (notmuch's post-new hook runs it)
+  archive ID…    archive from the inbox, as Mail's a does (ID: a message id, or thread:… for a thread)
+  unarchive ID…  back to the inbox
+  delete ID…     move from the inbox to Trash, as Mail's d does
+  empty Spam|Trash [--account ID|ADDRESS]  delete everything in Spam or Trash for good, as Mail's ⌘⇧⌫ does (no
+                 undo; --card only shows what it would delete)
+  search QUERY [LIMIT]  threads a notmuch query finds, as JSON (newest first, 20 by default)
+  unread [LIMIT] the unread threads in the inboxes, as JSON
+  thread ID      a thread's messages as JSON text (ID: thread:… or a message id)
+  unsubscribe MSGID…  the messages' unsubscribe links as JSON (List-Unsubscribe, else the body's)
+  invitation ID  a message's calendar invitation, by Calendar, as JSON; --add CALENDAR puts its event in one (or
+                 updates it there), --remove takes a cancelled one out; --reply accept|maybe|decline [--calendar ID]
+                 sends the answer to its organiser (--card: only what would go)
+  accounts       the accounts, as JSON
+  signature [ACCOUNT] [--json]  an account's signature (every account's without ACCOUNT), without the "-- " line
+                 Mail adds; signature ACCOUNT --set TEXT writes it into account.conf ("-": from stdin, "": none)
+  draft          save a draft from JSON on stdin ({to, cc, subject, body, account} or {reply_to, reply_all, body},
+                 either with attachments: [paths]); {draft: ID, body} writes a new version of a draft in its place
+  draft-undo ID  throw a draft away, and bring back the version it replaced (mail_draft's undo)
+  draft-show ID  a draft as it would be sent, as JSON
+  discard ID     throw a draft away
+  save-attachments [--into FOLDER] -- ID [NAME …]
+                 copy a message's attachments (or those named) into FOLDER (default Downloads), as JSON
+  save-pdf [--into FOLDER] -- ID
+                 the message as a PDF there; nothing remote is loaded (lib/save.py, pdf.py)
+  send ID        send a draft, through the account's SMTP server
+  folders        your own folders, by account, as JSON; folders create ACCOUNT NAME, folders delete ACCOUNT NAME
+                 (its mail back to the inbox, its rules gone, the folder deleted on the server too)
+  rules [--account ID]  the sorting rules, as JSON; rules remove ACCOUNT sender|domain VALUE ends one
+  sort [--domain] ACCOUNT FOLDER ID…  as a drag into your own folder: the IDs' senders (or their domains) sorted
+                 there from now on, and their mail in the inbox moved there; sort --forget ACCOUNT ID… ends it;
+                 sort --undo takes back either, given its output on stdin
+  notify         mail.new on the signal bus, Claude's mail watches, sort new mail by the rules, then notify of
+                 what is left in the inbox (notmuch's post-new hook)
+  watch add QUERY [--to SESSION] [--timeout WHEN] -- PROMPT
+                 wake a Claude session with PROMPT when new mail matches QUERY (mail_watch; --timeout 2h:
+                 anyway then); watch list, watch cancel ID
+  chat ACTION    Claude beside Mail's list, for the window and its own tools (lib/mail_chat.py)
+  blocked-notifications  which of Mail's notifications (JSON on stdin) are of mail Access › Mail keeps from Claude
   keyring-locked exit 0 if the login keyring is locked (the sync skips its round then)
   push           sync as soon as new mail comes to an inbox (IMAP IDLE; its service runs it)
   enable         Mail among the desktop's apps, its notifications and the sync every 5 minutes (the installer)
@@ -197,8 +298,8 @@ USAGE
 }
 
 case ${1:-open} in
-  new)     running || { compose_only; ready; }; ipc compose ;;
-  mailto:*) running || { compose_only; ready; }; ipc mailto "$1" ;;
+  new)     new_message "${@:2}" ;;
+  mailto:*) running || { compose_only; ready; }; writing mailto "$1" ;;
   open)     reveal || open_window ;;
   settings) reveal || open_ready; ipc openSettings ;;
   sync)
@@ -219,16 +320,74 @@ case ${1:-open} in
     case $1 in show) fn=openMessage ;; reply) fn=replyTo ;; claude) fn=claudeReply ;; esac
     ipc "$fn" "$2"
     ;;
-  archive|delete)
-    # The same move as Mail's a and d: from the inbox to Archive or Trash (move.py keeps Gmail's All Mail as it is)
+  archive|unarchive|delete)
+    # The same moves as Mail's a and d: from the inbox to Archive or Trash (lib/inbox.py, move.py's)
     [[ -n ${2:-} ]] || { usage >&2; exit 2; }
-    [[ $1 == archive ]] && to=Archive || to=Trash
-    python3 "$APP_DIR/lib/move.py" "$to" "id:\"$2\"" INBOX >/dev/null && notmuch tag -inbox -- "id:\"$2\""
+    python3 "$APP_DIR/lib/inbox.py" "$@"; status=$?
     running && ipc refresh
+    exit $status
     ;;
-  notify)    python3 "$APP_DIR/lib/notify.py" ;;
+  empty)
+    # Mail's ⌘⇧⌫ without the window (lib/empty.py): the list shows the folder emptied at once
+    python3 "$APP_DIR/lib/empty.py" "${@:2}"; status=$?
+    running && ipc refresh
+    exit $status
+    ;;
+  search|unread|thread)
+    python3 "$APP_DIR/lib/browse.py" "$@" ;;
+  accounts)
+    python3 "$APP_DIR/lib/compose.py" accounts ;;
+  chat)      exec python3 "$APP_DIR/lib/mail_chat.py" "${@:2}" ;;   # Claude beside the list (ClaudeChat.qml's command)
+  signature)
+    # An open Mail signs with a changed signature at once: it reads the accounts again
+    python3 "$APP_DIR/lib/signature.py" "${@:2}"; status=$?
+    [[ " ${*:2} " == *" --set "* ]] && ((status == 0)) && running && ipc reloadAccounts
+    exit $status
+    ;;
+  invitation) python3 "$APP_DIR/lib/invitation.py" "${@:2}" ;;
+  unsubscribe) python3 "$APP_DIR/lib/unsubscribe.py" "${@:2}" ;;
+  draft|discard|send|draft-undo)
+    # The window shows a new draft, and a draft gone, at once
+    python3 "$APP_DIR/lib/drafts.py" "${1#draft-}" "${@:2}"; status=$?
+    running && ipc refresh
+    exit $status
+    ;;
+  save-attachments|save-pdf|unsave)
+    # Claude's mail_save_attachments and mail_save_pdf, and unsave their undo (lib/save.py): copies, the mail stays
+    sub=${1#save-}; [[ $1 == unsave ]] && sub=unsave
+    python3 "$APP_DIR/lib/save.py" "$sub" "${@:2}" ;;
+  draft-show)
+    python3 "$APP_DIR/lib/drafts.py" show "${@:2}" ;;
+  draft-card)   # mail_send's card: what goes out that Claude saw hidden
+    python3 "$APP_DIR/lib/drafts.py" card "${@:2}" ;;
+  # mail.new on the signal bus (lib/signal_emit.py), which also wakes Claude's mail watches (lib/watch_rules.py),
+  # first, before anything here tags or files the new mail away; then the rules (lib/classify.py): what they sort into
+  # your own folders isn't announced
+  notify)    python3 "$APP_DIR/lib/signal_emit.py" new
+             python3 "$APP_DIR/lib/classify.py" >/dev/null
+             python3 "$APP_DIR/lib/notify.py" ;;
+  watch)     python3 "$APP_DIR/lib/watch.py" "${@:2}" ;;
+  folders|rules|sort)
+    # Your own folders and their sorting by sender (lib/folders.py, rules.py, sorting.py); an open Mail shows it
+    case $1 in
+      folders) (($# > 1)) || set -- folders list; cmd=(folders.py "${@:2}") ;;
+      rules)   if [[ ${2:-} == remove ]]; then cmd=(rules.py "${@:2}"); else cmd=(rules.py list "${@:2}"); fi ;;
+      sort)
+        case ${2:-} in
+          --forget) cmd=(sorting.py forget "${@:3}") ;;
+          --undo)   cmd=(sorting.py undo) ;;
+          *)        cmd=(sorting.py learn "${@:2}") ;;
+        esac ;;
+    esac
+    python3 "$APP_DIR/lib/${cmd[0]}" "${cmd[@]:1}"; status=$?
+    [[ $1 != rules || ${2:-} == remove ]] && [[ ${2:-} != list ]] && running && ipc refresh
+    exit $status
+    ;;
+  blocked-notifications) python3 "$APP_DIR/lib/blocked.py" notifications ;;   # `nightdrive notifications` for Claude
+  blocked-signals) python3 "$APP_DIR/lib/blocked.py" signals ;;   # `nightdrive signals recent` for Claude (signals_recent)
   fetch)     fetch "${@:2}" ;;
-  keyring-locked) python3 "$APP_DIR/lib/keyring.py" ;;
+  fetching)  running && ipc fetching ;;     # fetch()'s, for Mail's spinner
+  keyring-locked) python3 "$APP_DIR/app/kit/keyring.py" ;;
   push)      exec python3 "$APP_DIR/lib/push.py" ;;
   ask-claude)    ask_claude "$2" "$3" ;;   # Mail's ⌘⇧C (the commands below are the card's)
   claude-draft)  claude_draft "$2" ;;

@@ -1,48 +1,260 @@
 #!/bin/bash
 # dictate <start|stop>: F5 (speech to text). If the mic is muted, don't start recording; show a "MIC MUTED" toast instead.
-# dictate daemon: started at login (hyprland.lua) with the best Parakeet model that is installed.
+# dictate daemon: started at login (hyprland.lua) with config.toml's Parakeet model (int8), or Accurate Dictation's
+#   server while that plugin is on (#3817). dictate restart: a new daemon, once no dictation is going on.
 # dictate <fn-down|fn-up>: Fn held. Starts only after 0.3 s so that Fn combos (Fn+arrows, Fn+Backspace …) don't trigger dictation.
+# dictate claude-start, claude-fn-down: ⌘⌥ + the key (Dashboard #1908): the text goes to Ask Claude instead of being
+#   typed (quickshell/AskClaudeToast.qml), which sends it at once, "say and forget" (#3122), or puts it in its field
+#   when the toast is open (a terminal's Claude Code when its tools aren't set up). Any release of the key stops it
+#   (stop, fn-up).
+# dictate field: the window in front, one of Nightdrive's apps, gives its field for dictation the keys when none of its
+#   text fields has them (kit/AppDictation.qml, #4221): Tasks' PM or task Claude. Run just before the words are typed
+#   (post-process, the app's words, Companion's Dictate), so they land in that field and wait for Enter.
+# dictate post-process: Voxtype's post-process (the daemon's config copy names it): your own cleanup, then
+#   dictation.done on the signal bus (docs/signals.md, #3774) with how much was said, never the words, and the words
+#   fitted to the text before the cursor where it can be read (dictate-context, #3813).
+# While the key is held, what plays is paused, lowered or muted, as Settings › Sound › Dictation says (dictate-media,
+#   #3812), in the background so the recording starts as soon as before; after it, what played goes on.
+# With the lid closed the built-in mic hears nothing: dictation takes the first microphone that is there, in the order of
+#   Settings › Sound › Dictation (dictate-mic, #4168): Nightdrive's iOS app when it is open and ready (Companion, #3173:
+#   bin/companion mic, config/companion/lib/mic.py; its words go where Voxtype's would have), Bluetooth headphones
+#   (switched to headset mode by bt-mic, and back to music mode BT_IDLE s after the last dictation), a display's or
+#   webcam's mic, a USB mic. Voxtype's stream is moved to it (dictate-mic route). With none, the card says so and
+#   nothing records.
 vt="$HOME/.local/bin/voxtype-onnx"
 run=${XDG_RUNTIME_DIR:-/run/user/$UID}
-models="$HOME/.local/share/voxtype/models"
-# The full model gets English names and sentence breaks clearly better than int8 (0.3 s slower), but it's an extra
-# 2.4 GB download (docs/dictation.md), so config.toml keeps int8 and this picks the full one when it's there.
-FULL_MODEL=parakeet-tdt-0.6b-v3
 # Your own cleanup of the text before it's typed (not in the repo, docs/dictation.md): text in on stdin, out on stdout
 POST_PROCESS="$HOME/.config/voxtype/post-process"
+scripts=$(dirname "$(readlink -f "$0")")
+claude_txt="$run/dictate-claude.txt"   # where a dictation to Claude is written, and a sign that one is going on
+held="$run/dictate-held"               # the key is down: a start that tried the app and fell back checks it
+remote="$run/dictate-remote"           # the app's dictation is going on (Companion's server keeps it, for the toast)
+companion="$scripts/../../../bin/companion"
+mic="$scripts/dictate-mic"
+mic_file="$run/dictate-mic"            # the microphone that listens with the lid closed, named on the card
+bt_mark="$run/dictate-bt"              # dictation switched headphones to headset mode: back to music mode when quiet
+BT_IDLE=30                             # seconds after the last dictation before they go back to music mode
+
+# With the lid closed: the first microphone of dictate-mic's order that can listen. Sets lid_how: remote (the app
+# listens), local (Voxtype records, its stream moved to lid_node, named lid_label) or "" (the key was let go
+# meanwhile); 1 when none can. The loop's own commands get no stdin: it is the list.
+lid_pick() {
+  lid_how="" lid_node="" lid_label=""
+  local how id label
+  while IFS=$'\t' read -r how id label; do
+    [[ -e $held ]] || return 0
+    case $how in
+      companion)   # returns once the app listens, or fails (none ready, or it didn't answer in 2.5 s)
+        [[ -S $run/nightdrive/companion-mic.sock ]] && "$companion" mic start >/dev/null 2>&1 </dev/null \
+          && { lid_how=remote; return 0; } ;;
+      source) lid_how=local lid_node=$id lid_label=$label; return 0 ;;
+      bluetooth)   # music mode has no microphone: a second or two to switch, shown so the wait isn't a mystery
+        qs ipc call osd note headphones "$label: headset mode for dictation" 2000 >/dev/null 2>&1 </dev/null
+        if "$scripts/bt-mic" use "$id" >/dev/null 2>&1 </dev/null; then
+          touch "$bt_mark"
+          lid_how=local lid_node=$(pactl get-default-source </dev/null) lid_label=$label
+          return 0
+        fi ;;
+    esac
+  done < <("$mic" pick 2>/dev/null)
+  return 1
+}
+
+# Ask Claude gets the text (⌘⌥), and says itself when Claude Code or the tools are missing (#4568). A terminal's Claude
+# Code only when Quickshell isn't there to take it, so the words aren't lost
+to_claude() {
+  local text=$1
+  text=${text#"${text%%[![:space:]]*}"}; text=${text%"${text##*[![:space:]]}"}
+  [[ -n $text ]] || { qs ipc call askClaude cancel >/dev/null 2>&1; exit 0; }
+  # "--": qs takes a text starting with "-" for an option, prints its help and exits 0, and the words are lost
+  qs ipc call askClaude draft -- "$text" || exec "$scripts/terminal-or-claude" -- "$text"
+}
+
+# Your own cleanup (POST_PROCESS) of a dictation's text, on stdout; the text as it came when there is none or it fails
+cleanup() {
+  local text=$1 clean
+  if [[ -n $text && -x $POST_PROCESS ]] && clean=$(printf '%s' "$text" | timeout 2 "$POST_PROCESS") && [[ -n $clean ]]
+  then text=$clean; fi
+  printf '%s' "$text"
+}
+
+# The words fitted to the text before the cursor in the window in front (dictate-context, #3813): a leading space and a
+# lower-case first letter in the middle of a sentence; as they are where that text can't be read, or on any failure
+fit() {
+  local out
+  if out=$(printf '%s' "$1" | timeout 2 "$scripts/dictate-context" fit 2>/dev/null) && [[ -n $out ]]; then
+    printf '%s' "$out"
+  else printf '%s' "$1"; fi
+}
+
+# dictation.done {chars, words, to}: in the background, with no hold on stdout, so Voxtype types at once. Never the
+# words themselves. An empty dictation (nothing heard) isn't one.
+done_signal() {
+  local text=$1 to=$2
+  [[ -n ${text//[[:space:]]/} ]] || return 0
+  local words; words=$(wc -w <<<"$text")
+  ( "${NIGHTDRIVE_SIGNALS:-$scripts/signals}" emit dictation.done chars:="${#text}" words:="${words// /}" to="$to" \
+      --src dictate -q ) </dev/null >/dev/null 2>&1 &
+}
+
+# The window in front, when it is a Quickshell app (Nightdrive's), asked over its own IPC for its dictation field
+# (`dictation focus`): it moves the keys there, or answers that a field has them already. Any other window, or an app
+# without the target, is left as it is. A second at most: the words never wait long for it.
+app_field() {
+  local pid
+  pid=$(hyprctl -j activewindow 2>/dev/null | jq -r '.pid // empty' 2>/dev/null)
+  [[ -n $pid && $(ps -o comm= -p "$pid" 2>/dev/null) == qs ]] || return 0
+  timeout 1 qs ipc --pid "$pid" call dictation focus 2>/dev/null
+}
+
+# The app's words: your own cleanup as Voxtype's get it, then typed as Voxtype types (wtype), or to Claude
+remote_text() {
+  local text; text=$(cleanup "$1")
+  if [[ -e $claude_txt ]]; then done_signal "$text" claude; rm -f "$claude_txt"; to_claude "$text"
+  elif [[ -n ${text//[[:space:]]/} ]]; then done_signal "$text" typed; app_field >/dev/null; wtype -- "$(fit "$text")"; fi
+}
+# Accurate Dictation (#3817), when the running daemon uses it: its server keeps its models in memory only around
+# dictation. hold: the key is down, start it (the models load while you speak) and keep it up while recording;
+# release: the key is up. In the background, never holding the key's own work up. The mark is what lets its unit
+# start: the session starts it at login too, and there it loads nothing (#4810). While it loads there is no socket yet:
+# the call waits for it (ACCURATE_WAIT) and says when the key moved, so the server still knows a second dictation's
+# hold from the first one's, also when it comes after the first one's transcription (lib/idle.py, #4847).
+ACCURATE_WAIT=30   # seconds: the models load in ~1 s, from a cold disk a few more, and whisper-server's wait is 5
+accurate() {
+  grep -q '^mode = "cli"' "$run/voxtype-config.toml" 2>/dev/null || return 0
+  local at=$EPOCHREALTIME sock=$run/nightdrive/dictation.sock
+  ( [[ $1 == hold ]] && mkdir -p "$run/nightdrive" && : >"$run/nightdrive/dictation-wanted" \
+      && systemctl --user start --no-block nightdrive-accurate-dictation.service
+    # Only while the mark is there: without it no server is coming (a release after it unloaded)
+    for ((i = 0; i < ACCURATE_WAIT * 10; i++)); do
+      [[ -S $sock || ! -e $run/nightdrive/dictation-wanted ]] && break
+      sleep 0.1
+    done
+    curl -s --max-time 2 --unix-socket "$sock" -H "X-At: $at" -X POST "http://localhost/$1"
+  ) </dev/null >/dev/null 2>&1 &
+}
+# What plays while you dictate (dictate-media, #3812): hold when recording starts, release when the key is let go. In
+# the background, as accurate: the recording never waits for a slow player.
+media() { "$scripts/dictate-media" "$1" </dev/null >/dev/null 2>&1 & }
 case $1 in
   daemon)
-    # A daemon that is killed (pkill, an update) leaves its OSD running: each restart added one more Quickshell. The
-    # new daemon starts its own, so close those whose daemon is gone.
+    # A daemon that is killed (pkill, an update) leaves its OSD running: each restart added one more Quickshell. Its OSD
+    # is off now (Nightdrive draws the toast, quickshell/DictationToast.qml), but one from a daemon started before that
+    # may still run: close those whose daemon is gone.
     for p in $(pgrep -u "$USER" -f '[q]s -p .*/voxtype/quickshell'); do
       parent=$(ps -o ppid= -p "$p" | tr -d ' ')
       [[ $(ps -o comm= -p "${parent:-1}") == voxtype* ]] || kill "$p"
     done
-    # Both go into a copy of the config: the daemon ignores --model, and Voxtype's config has no include
-    conf="$HOME/.config/voxtype/config.toml"
-    if [[ -d $models/$FULL_MODEL || -x $POST_PROCESS ]]; then
-      {
-        if [[ -d $models/$FULL_MODEL ]]; then sed "s/^model = \"$FULL_MODEL-int8\"/model = \"$FULL_MODEL\"/" "$conf"; else cat "$conf"; fi
-        if [[ -x $POST_PROCESS ]]; then printf '\n[output.post_process]\ncommand = "%s"\ntimeout_ms = 2000\n' "$POST_PROCESS"; fi
-      } > "$run/voxtype-config.toml"
-      exec "$vt" -c "$run/voxtype-config.toml" daemon
+    # The full Parakeet model is no longer picked when it's installed (#1946): it gets English names a little better,
+    # but writes short Finnish words in Cyrillic ("testi" → "Тесты.", 5 of 8 short words in a test), int8 none.
+    # The post-process (`dictate post-process`: your cleanup, then dictation.done) goes into a copy of the config:
+    # Voxtype's config has no include. Its own timeout is above cleanup's 2 s; on any failure Voxtype types the text
+    # as it heard it.
+    # Accurate Dictation (plugins/accurate-dictation, #3817), while installed and on: Voxtype's whisper engine in cli
+    # mode, whose whisper-cli sends each recording to the plugin's server (Parakeet full + Whisper on the GPU), and
+    # falls back to the int8 Parakeet by itself when the server is down.
+    cli=""
+    if systemctl --user -q is-enabled nightdrive-accurate-dictation.service 2>/dev/null \
+       && [[ ! -e $HOME/.local/state/nightdrive/plugins-off/accurate-dictation ]]; then
+      cli=$("$HOME/.local/bin/accurate-dictation" whisper-cli 2>/dev/null)
+      [[ -x $cli ]] || cli=""
     fi
-    exec "$vt" daemon ;;
-  fn-down)
+    { if [[ -n $cli ]]; then
+        sed -e 's/^engine = .*/engine = "whisper"/' \
+          -e "/^\[whisper\]/a mode = \"cli\"\nwhisper_cli_path = \"$cli\"" "$HOME/.config/voxtype/config.toml"
+      else cat "$HOME/.config/voxtype/config.toml"; fi
+      printf '\n[output.post_process]\ncommand = "%s post-process"\ntimeout_ms = 3000\n' "$HOME/.config/hypr/scripts/dictate"
+    } > "$run/voxtype-config.toml"
+    exec "$vt" -c "$run/voxtype-config.toml" daemon ;;
+  restart)
+    # A new daemon, e.g. after Accurate Dictation is turned on or off: once no dictation is recording or being
+    # transcribed (at most 30 s), and through Hyprland, so it has the session's environment as at login
+    for _ in {1..60}; do
+      [[ $(cat "$run/voxtype/state" 2>/dev/null) == recording || $(cat "$run/voxtype/state" 2>/dev/null) == transcribing ]] \
+        || break
+      sleep 0.5
+    done
+    pkill -u "$USER" -f "[v]oxtype-onnx -c $run/voxtype-config.toml daemon"
+    for _ in {1..20}; do pgrep -u "$USER" -f '[v]oxtype-onnx -c .* daemon' >/dev/null || break; sleep 0.25; done
+    hyprctl dispatch "hl.dsp.exec_cmd(\"env PATH=$HOME/.local/bin:$PATH $HOME/.config/hypr/scripts/dictate daemon\")" >/dev/null ;;
+  post-process)
+    text=$(cleanup "$(cat)")
+    # a dictation to Claude writes its file (start's --file) while it lasts
+    to=typed; [[ -e $claude_txt ]] && to=claude
+    done_signal "$text" "$to"
+    # Voxtype types what this prints once it ends: the app's field takes the keys first (#4221), then the words are
+    # fitted to the text before its cursor (#3813)
+    if [[ $to == typed && -n ${text//[[:space:]]/} ]]; then app_field >/dev/null; text=$(fit "$text"); fi
+    printf '%s' "$text"
+    exit 0 ;;
+  field) app_field ;;
+  fn-down|claude-fn-down)
+    start=start; [[ $1 == claude-* ]] && start=claude-start
     touch "$run/dictate-fn"
-    ( sleep 0.3; [[ -e $run/dictate-fn ]] && { touch "$run/dictate-fn-active"; "$0" start; } ) & ;;
+    ( sleep 0.3; [[ -e $run/dictate-fn ]] && { touch "$run/dictate-fn-active"; "$0" "$start"; } ) & ;;
   fn-up)
     rm -f "$run/dictate-fn"
     [[ -e $run/dictate-fn-active ]] && { rm -f "$run/dictate-fn-active"; "$0" stop; } ;;
-  start)
-    if wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED; then
+  start|claude-start)
+    rm -f "$claude_txt" "$mic_file"
+    touch "$held"
+    [[ -e $bt_mark ]] && touch "$bt_mark"   # a dictation now: the headphones' way back to music mode waits again
+    # Without Claude Code it's plain dictation: there's nothing else the text could go to
+    file=(); [[ $1 == claude-start && -x $HOME/.local/bin/claude ]] && { : >"$claude_txt"; file=(--file="$claude_txt"); }
+    lid_how="" lid_node=""
+    [[ $(cat "$run/nightdrive-lid" 2>/dev/null) == closed ]] && { lid_pick || lid_how=none; }
+    if [[ $lid_how == remote ]]; then
+      media hold
+      [[ -e $claude_txt ]] && qs ipc call askClaude dictating >/dev/null 2>&1
+    elif [[ ! -e $held ]]; then
+      rm -f "$claude_txt"       # let go while a microphone was tried: its stop has ended it, nothing to record
+      # headphones switched after that stop: their wait for music mode starts here
+      [[ -e $bt_mark ]] && setsid -f "$0" bt-idle </dev/null >/dev/null 2>&1
+    elif [[ $lid_how == none ]]; then
+      # Rather than a recording of silence: said at once, and the stop has nothing to stop
+      qs ipc call osd micnone "No microphone hears you: lid closed"
+      touch "$run/dictate-blocked"
+    elif wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED; then
       qs ipc call osd micblocked
       touch "$run/dictate-blocked"
     else
       rm -f "$run/dictate-blocked"
-      "$vt" record start >/dev/null 2>&1
+      # Ask Claude's toast opens listening (#1996), before the recording starts, so the dictation's own small card
+      # doesn't show first
+      [[ -e $claude_txt ]] && qs ipc call askClaude dictating >/dev/null 2>&1
+      accurate hold
+      media hold
+      [[ -n $lid_node ]] && printf '%s\n' "$lid_label" >"$mic_file"
+      "$vt" record start "${file[@]}" >/dev/null 2>&1
+      # Let go while it started (fn-up's stop ran before the record start and the holds): a stop again, so it isn't
+      # left recording, with what plays still held
+      [[ -e $held ]] || "$0" stop
+      [[ -n $lid_node ]] && { "$mic" route "$lid_node" </dev/null >/dev/null 2>&1 & }
     fi ;;
+  bt-idle)
+    # Headphones dictation switched to headset mode go back to music mode BT_IDLE s after the last dictation (stop
+    # touches the mark; a later dictation touches it again and its own stop starts another wait)
+    sleep "$BT_IDLE"
+    [[ -e $bt_mark && ! -e $held ]] || exit 0
+    (( $(date +%s) - $(stat -c %Y "$bt_mark") >= BT_IDLE - 1 )) || exit 0
+    state=$(cat "$run/voxtype/state" 2>/dev/null)
+    [[ $state == recording || $state == transcribing ]] && exit 0
+    rm -f "$bt_mark"
+    "$scripts/bt-mic" release ;;
   stop)
+    rm -f "$held"
+    media release   # whatever the start did: after a blocked one there is nothing to give back
+    [[ -e $bt_mark ]] && { touch "$bt_mark"; setsid -f "$0" bt-idle </dev/null >/dev/null 2>&1; }
     # If the start was blocked, there is nothing to stop
-    if [[ -e $run/dictate-blocked ]]; then rm -f "$run/dictate-blocked"; else "$vt" record stop >/dev/null 2>&1; fi ;;
+    if [[ -e $run/dictate-blocked ]]; then rm -f "$run/dictate-blocked" "$claude_txt"
+    elif [[ -e $remote ]]; then
+      # The app's: it stops and sends its words, which the server hands over here
+      remote_text "$("$companion" mic stop 2>/dev/null)"
+    elif [[ -e $claude_txt ]]; then
+      accurate release
+      # --wait returns once the text is in the file (or it gave up: no text, nothing asked)
+      "$vt" record stop --wait --timeout 60 >/dev/null 2>&1
+      text=$(<"$claude_txt"); rm -f "$claude_txt"
+      to_claude "$text"
+    else accurate release; "$vt" record stop >/dev/null 2>&1; fi ;;
 esac

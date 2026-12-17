@@ -1,0 +1,16 @@
+# Home Assistant's states on the signal bus, only for the entities a rule names (plugins/home-assistant,
+# lib/state_signals.py, #3775). Holds no connection while no rule names one. Enabled by install.sh, and by link.sh
+# where Home Assistant was set up before this unit came.
+[Unit]
+Description=Nightdrive Home Assistant: the states rules use, on the signal bus
+PartOf=nightdrive-session.target
+After=nightdrive-session.target nightdrive-signals.service
+ConditionPathExists=%h/.config/nightdrive/home-assistant
+
+[Service]
+ExecStart=%h/.local/bin/home-assistant signals
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=nightdrive-session.target

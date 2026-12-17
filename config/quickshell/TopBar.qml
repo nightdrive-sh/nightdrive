@@ -6,11 +6,12 @@ import Quickshell.Io
 // The top bar's data (Bar.qml draws it). Everything is read from files that are watched, so edits show at once:
 //   ~/.config/topbar/modules.jsonc (+ local.modules.jsonc)   the modules, in order
 //   ~/.config/topbar/adjust.conf   (+ local.adjust.conf)     icon and text sizes
-//   ~/.cache/nightdrive/plugins.d/bar.json                    the installed plugin folders' modules, menus and icon sizes
+//   ~/.local/state/nightdrive/plugins.d/bar.json             the installed plugin folders' modules, menus and icon sizes
 //                                                             (hypr/scripts/plugin-parts)
 //   ~/.cache/nightdrive/bar.json                              colours (hypr/scripts/bar-style)
-//   ~/.local/state/nightdrive/bar-items.json                  {hidden, order}: modules turned off and their order
-//                                                             (launcher › Settings › Top bar › Items, ⌘+drag in the bar)
+//   ~/.config/nightdrive/settings/bar.json                    hidden, order: modules turned off and their order (the
+//                                                             shared settings, NdSettings; launcher › Settings › Top bar ›
+//                                                             Items, ⌘+drag in the bar)
 // A module's state comes from its status command (one line of JSON {icon, text, class}); icons are SVGs from
 // topbar/scripts/icon, cached here by name.
 Singleton {
@@ -21,16 +22,18 @@ Singleton {
     property var publicModules: []
     property var localModules: []
     // The plugin folders' parts: { modules, menus: { name: path of its <Name>Menu.qml }, sizes: { name: px },
-    // levels: [paths of its <Name>Levels.qml, the launcher's] }
-    property var plugin: ({ modules: [], menus: ({}), sizes: ({}), levels: [] })
+    // levels: [paths of its <Name>Levels.qml, the launcher's], today: [paths of its <Name>Today.qml, CalendarMenu's],
+    // dialogs: [paths of its <Name>Dialog.qml, windows of their own that shell.qml makes] }
+    property var plugin: ({ modules: [], menus: ({}), sizes: ({}), levels: [], today: [], dialogs: [] })
     FileView {
-        path: Quickshell.env("HOME") + "/.cache/nightdrive/plugins.d/bar.json"; watchChanges: true; onFileChanged: reload(); printErrors: false
+        path: Quickshell.env("HOME") + "/.local/state/nightdrive/plugins.d/bar.json"; watchChanges: true; onFileChanged: reload(); printErrors: false
         onLoaded: {
             let v = null
             try { v = JSON.parse(text()) } catch (e) {}
-            if (v) tb.plugin = { modules: v.modules || [], menus: v.menus || {}, sizes: v.sizes || {}, levels: v.levels || [] }
+            if (v) tb.plugin = { modules: v.modules || [], menus: v.menus || {}, sizes: v.sizes || {}, levels: v.levels || [], today: v.today || [],
+                                 dialogs: v.dialogs || [] }
         }
-        onLoadFailed: tb.plugin = ({ modules: [], menus: ({}), sizes: ({}), levels: [] })
+        onLoadFailed: tb.plugin = ({ modules: [], menus: ({}), sizes: ({}), levels: [], today: [], dialogs: [] })
     }
     // The files' order: a plugin's module goes right of the one its "after" names, or left of its "before" (at the right
     // end without either). Either can be a list: the first name in the bar counts (Home Assistant: before Deck, or before
@@ -57,36 +60,42 @@ Singleton {
         }
         return out
     }
-    // In your order (Items: Ctrl+arrows, or ⌘+drag in the bar), then modules not in it in the files' order (a new one goes
-    // to the right end).
+    // In your order (Items: Ctrl+arrows, or ⌘+drag in the bar). A module not in it (a new one) goes right of the one
+    // before it in the files that is (claude2 beside claude, #3038), or else to the right end in the files' order.
     // A module whose optional part isn't installed ("needs") isn't listed at all. One with "first" stays at the left end
     // whatever the order: it comes and goes (the microphone and camera in use), and there it doesn't shift the others.
     readonly property var allModules: {
         const def = localModules.concat(withPlugins(publicModules)).filter(m => !m.needs || Plugins.has(m.needs))
-        const key = m => { const i = items.order.indexOf(m.name); return (m.first ? -1e6 : 0) + (i >= 0 ? i : items.order.length + def.indexOf(m)) }
+        const key = m => {
+            const base = m.first ? -1e6 : 0, at = def.indexOf(m), i = items.order.indexOf(m.name)
+            if (i >= 0) return base + i
+            for (let j = at - 1; j >= 0; j--) {
+                const k = items.order.indexOf(def[j].name)
+                if (k >= 0) return base + k + 0.5 + at / 1e4   // several new ones after the same keep the files' order
+            }
+            return base + items.order.length + at
+        }
         return def.slice().sort((a, b) => key(a) - key(b))
     }
     // The ones shown: a module turned off isn't run at all
     readonly property var modules: allModules.filter(m => hidden.indexOf(m.name) < 0)
     readonly property var hidden: items.hidden
     property var items: ({ hidden: [], order: [] })
-    readonly property string itemsFile: Quickshell.env("HOME") + "/.local/state/nightdrive/bar-items.json"
-    FileView {
-        path: tb.itemsFile; watchChanges: true; onFileChanged: reload(); printErrors: false
-        // Only a real change: the same lists again would rebuild the launcher's list and lose its selection
-        onLoaded: {
-            let v = {}
-            try { v = JSON.parse(text()) || {} } catch (e) {}
-            const n = { hidden: v.hidden || [], order: v.order || [] }
+    NdSettings {
+        id: barSettings
+        area: "bar"
+        // Only a real change: the same lists again would rebuild the launcher's list and lose its selection (bar.json
+        // changes with the bar's look too, bar-style's keys)
+        onValuesChanged: {
+            const n = { hidden: values.hidden || [], order: values.order || [] }
             if (JSON.stringify(n) !== JSON.stringify(tb.items)) tb.items = n
         }
-        onLoadFailed: tb.items = ({ hidden: [], order: [] })
     }
-    // Shown at once here, then saved (the file watch brings the same lists back)
+    // Shown at once here, then saved (the file watch brings the same lists back). Written in-process, in order: a bash
+    // per save shared one .tmp, and with Ctrl+arrow held an older write could land last and the watch bring it back (#4762)
     function saveItems(n) {
         items = n
-        Quickshell.execDetached(["bash", "-c", 'mkdir -p "$(dirname "$2")" && printf "%s\\n" "$1" > "$2.tmp" && mv "$2.tmp" "$2"',
-                                 "_", JSON.stringify(n), itemsFile])
+        barSettings.set({ hidden: n.hidden, order: n.order })
     }
     function setHidden(name, off) {
         saveItems({ hidden: items.hidden.filter(n => n !== name).concat(off ? [name] : []), order: items.order })
@@ -108,7 +117,7 @@ Singleton {
         if (names.join() !== allModules.map(m => m.name).join()) saveItems({ hidden: items.hidden, order: names })
     }
     // Names and glyphs for the launcher's list; a module can give its own "label" and "glyph" in modules.jsonc
-    readonly property var moduleLabels: ({ claude: ["Claude", "gauge"], system: ["CPU and memory", "cpu"],
+    readonly property var moduleLabels: ({ claude: ["Claude", "bot"], claude2: ["Claude, second account", "bot"], askclaude: ["Ask Claude (when not in the bottom bar)", "bot"], system: ["CPU and memory", "cpu"],
                                            bluetooth: ["Bluetooth", "bluetooth"], wifi: ["Wi-Fi", "wifi"],
                                            volume: ["Volume", "volume-2"], headphones: ["Headphones", "headphones"], display: ["Display", "monitor"], battery: ["Battery", "battery-medium"],
                                            calendar: ["Date and time", "clock"], notifications: ["Notifications", "menu"],
@@ -216,6 +225,14 @@ Singleton {
         return col[k] || { bg: "#ff000000", fg: "#d9ffffff", dim: "#8cffffff", off: "#57ffffff", hlBg: "#4db17bcb",
                            hlFg: "#ffffff", actBg: "#40c071eb", wsBg: "#4db17bcb" }[k]
     }
+    // The bars' window colour (Bar, SessionsBar): bg, never quite opaque. Quickshell gives a window whose colour is opaque
+    // when it is made an opaque region and keeps it when the colour turns translucent, so Hyprland stops drawing what is
+    // below and the bar stays black whatever its opacity (#3046). The colour is opaque then before bar.json is read, and
+    // at 100 %. Alpha 254/255 looks the same.
+    readonly property color windowBg: {
+        const k = Qt.color(c("bg"))
+        return Qt.rgba(k.r, k.g, k.b, Math.min(k.a, 254 / 255))
+    }
 
     // --- Icons: SVG text by name ("" = not found); fetched once, then cached ---
     // A missing one is asked again after 5 s and 30 s: a branch switch removes a plugin's icon links for a moment
@@ -228,6 +245,9 @@ Singleton {
         if (svgs[ref] !== undefined) return svgs[ref]
         const g = ref.match(/^gauge@(\d+)$/)
         if (g) return gauge(Math.min(100, parseInt(g[1])))
+        const b = ref.match(/^bot-bar@(\d+)$/)
+        if (b) return botBar(Math.min(100, parseInt(b[1])))
+        if (ref in botEyes) return botLook(ref)
         if (!loading[ref]) {
             loading[ref] = true
             iconProc.createObject(tb, { ref: ref }).running = true
@@ -273,6 +293,24 @@ Singleton {
         return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
              + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14 L' + x + ' ' + y + '"/>'
              + '<path d="M3.34 19a10 10 0 1 1 17.32 0"/></svg>'
+    }
+    // bot-bar@<percent>: Lucide's bot (icons/lucide/bot.svg, the sessions bar's lead) lifted over a thin bar showing the
+    // Claude module's usage, the rest of the bar faint (claude-bar's modes 2 and 3)
+    function botBar(p) {
+        const w = (16 * p / 100).toFixed(2)
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+             + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(0 -2)">'
+             + '<path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/>'
+             + '<path d="M15 13v2"/><path d="M9 13v2"/></g><path d="M4 22.5h16" opacity="0.3"/>'
+             + (p > 0 ? '<path d="M4 22.5h' + w + '"/>' : '') + '</svg>'
+    }
+    // Lucide's bot with its eyes to the left, to the right or shut: Ask Claude's frames while Claude works (status askclaude),
+    // as AskClaudeGlyph moves them in the bottom bar
+    readonly property var botEyes: ({ "bot-left": "M13 13v2M7 13v2", "bot-right": "M17 13v2M11 13v2", "bot-blink": "M15 14h.01M9 14h.01" })
+    function botLook(ref) {
+        return '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+             + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/>'
+             + '<path d="M2 14h2"/><path d="M20 14h2"/><path d="' + botEyes[ref] + '"/></svg>'
     }
     // An SVG drawn in one colour: currentColor -> the colour (opaque; the caller applies its alpha as opacity)
     function iconUrl(ref, color) {

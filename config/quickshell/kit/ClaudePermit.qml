@@ -1,0 +1,319 @@
+import QtQuick
+import qs
+import qs.kit
+import "Markdown.js" as Markdown
+import "PermitInput.js" as PermitInput
+
+// What Claude waits for in a turn (permit.py), over the message field. Something its auto mode would ask: the tool
+// and what it would run, with Allow and Deny. A question with choices (AskUserQuestion, #3868): each question with
+// its options as buttons; one question is answered by its option's click, several by Send once each has one, or by
+// what is written in the message field (shell.qml send). The turn waits until one is pressed.
+// The keys reach its buttons too (#3947): → from a task's page (takeKeys) frames the first, ← → move between them,
+// ⏎ or Space presses the framed one, ↓ goes on to the message field, Esc or ← from the first back to the window.
+// On Allow and Deny only Space does (#4056): an Enter meant for something else allowed or denied a tool call.
+// Allow for this session (#4956), between them where the ask names a kind (its session, permit.py): the same kind goes
+// through for the rest of the session without a card, said under the input. Its answer is allow "session".
+// What Allow allows is all there to read (#4705): the whole input (PermitInput.js), six lines of it until Show all,
+// which says how many more there are; shown all, it scrolls past bodyMax.
+Rectangle {
+    id: card
+    required property var c
+    property var ask: null              // { tool, input, session? } (runs.asking)
+    // allow: true, false or "session" (Allow for this session). chosen: a question's answers, one per question in order. request: the id of the ask shown (ask.id), which the
+    // answer names: a card gone meanwhile (answered on the phone, timed out) mustn't allow the next ask (#4705)
+    signal answered(var allow, var chosen, string request)
+    signal leave()                      // Esc, or ← on the first button: the keys back to the window
+    signal toField()                    // ↓: the keys on to the message field
+    property real bodyMax: 24 * fontMetrics.lineSpacing     // the input shown all: its height at most, then it scrolls
+    property bool refsOnly: false       // ClaudeReply's: a question's links, an app's own alone (#5133)
+    property var refs: null
+    signal openRef(string id)
+    property bool expanded: false       // Show all pressed: the whole input, not its first lines
+    onExpandedChanged: if (!expanded) view.contentY = 0    // its first lines again, whatever the heights
+    readonly property int shortLines: 6
+    readonly property int hiddenLines: Math.max(0, command.lineCount - shortLines)
+
+    // Its buttons in the keys' order: each question's options, then Send, or Allow and Deny
+    readonly property var keyButtons: {
+        const out = []
+        questions.forEach((q, qi) => (q.options || []).forEach(o => out.push({ q: qi, label: o.label || "" })))
+        if (questions.length > 1 || questions.some(q => q.multiSelect)) out.push({ act: "send" })
+        if (ask && !questions.length) {
+            out.push({ act: "allow" })
+            if (sessionKind) out.push({ act: "session" })
+            out.push({ act: "deny" })
+        }
+        // Last, though drawn above them: it comes and goes as the card's width wraps the input, and before them it
+        // would move Allow under a framed Deny, for Space to press (#4705)
+        if (ask && !questions.length && hiddenLines > 0) out.push({ act: "more" })
+        return out
+    }
+    property int keyAt: -1              // the framed button's place in keyButtons; -1: the keys are elsewhere
+    // An option's place in keyButtons, from its question's and its own
+    function optionAt(qi, oi) {
+        let n = oi
+        for (let i = 0; i < qi; i++) n += (questions[i].options || []).length
+        return n
+    }
+    function actionAt(act) { return keyButtons.findIndex(b => b.act === act) }
+    // The keys to its first button; false when there is no card
+    function takeKeys() {
+        if (!visible || !keyButtons.length) return false
+        keyAt = 0
+        keyItem.forceActiveFocus()
+        return true
+    }
+    function pressKey() {
+        const b = keyButtons[keyAt]
+        if (!b || sending) return
+        if (b.act === "send") send()
+        else if (b.act === "more") expanded = !expanded
+        else if (b.act === "allow") reply(true, [])
+        else if (b.act === "session") reply("session", [])
+        else if (b.act === "deny") reply(false, [])
+        else pick(b.q, b.label)
+    }
+    // Answered, the card goes: the keys go back to the window rather than nowhere
+    onVisibleChanged: if (!visible && keyAt >= 0) { keyAt = -1; leave() }
+    // A key while its buttons have the keys: true when it was one of these; the rest (x, ?, 1–9 …) go on to the window's
+    function key(e) {
+        const k = e.key, t = e.text
+        if (k === Qt.Key_Right || k === Qt.Key_Tab || t === "l") keyAt = Math.min(keyButtons.length - 1, keyAt + 1)
+        else if (k === Qt.Key_Left || k === Qt.Key_Backtab || t === "h") {
+            if (keyAt > 0) keyAt--
+            else leave()
+        }
+        else if (k === Qt.Key_Escape) leave()
+        else if (k === Qt.Key_Space) pressKey()
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (questions.length) pressKey() }
+        else if (k === Qt.Key_Down || t === "m" || t === "i") toField()
+        else if (k !== Qt.Key_Up) return false     // ↑: nothing above to go to, kept from the list behind
+        return true
+    }
+    Item {
+        id: keyItem
+        onActiveFocusChanged: if (!activeFocus) card.keyAt = -1
+        Keys.onPressed: e => { if (card.key(e)) e.accepted = true }
+    }
+
+    // What Allow for this session would allow ("Bash: tasks edit …"), "" when the ask has no such answer
+    readonly property string sessionKind: ask && !questions.length ? (ask.session || "") : ""
+    readonly property var questions: ask && ask.tool === "AskUserQuestion" ? ((ask.input || {}).questions || []) : []
+    property var picked: []             // per question: the labels picked
+    // Nothing starts picked: a recommended option shown filled looked chosen, so it was clicked again (Jari, #3885).
+    // Filled is what is picked; the recommended one has the theme colour's edge until then
+    // Pressed, the card answers at once (Jari, #3885): Send turns into a spinner and the buttons rest until the turn
+    // takes the answer and the card goes (a new ask starts it afresh)
+    property bool sending: false
+    function reply(allow, chosen) {
+        if (sending || !ask) return
+        sending = true
+        answered(allow, chosen, ask.id || "")
+    }
+    // The answer didn't go (ssh cut, an error): the buttons work again, as the same ask stays (#4773)
+    function failed() { sending = false }
+    // A new ask, not the same one read again: the runs are read every 2 s and each read gives a new object, which reset
+    // the picks (and would reset the spinner) while the user was choosing
+    readonly property string askKey: ask ? JSON.stringify(ask) : ""
+    onAskKeyChanged: {
+        sending = false
+        expanded = false
+        view.contentY = 0                   // a new input from its start, the short view too
+        if (keyAt >= 0) keyAt = 0           // the next question, with the keys still on the card: its first button
+        picked = questions.map(() => [])
+    }
+
+    visible: ask !== null
+    height: visible ? col.implicitHeight + 28 : 0
+    radius: 12
+    // In the theme's colour, not its accent, which some themes make nearly grey (Jari, #3885: more colourful)
+    color: Qt.rgba(tone.r, tone.g, tone.b, 0.08)      // a touch darker than 0.14 (Jari)
+    border.width: 1
+    border.color: Qt.rgba(tone.r, tone.g, tone.b, 0.6)
+    readonly property color tone: questions.length ? c.primary : c.warning
+
+    function pick(qi, label) {
+        const q = questions[qi]
+        const now = picked.slice()
+        const had = now[qi] || []
+        now[qi] = q.multiSelect ? (had.includes(label) ? had.filter(l => l !== label) : had.concat([label])) : [label]
+        picked = now
+        if (questions.length === 1 && !q.multiSelect) send()
+    }
+    function ready() { return questions.length > 0 && picked.every(p => p.length > 0) }
+    function send() { if (ready()) reply(true, picked.map(p => p.join(", "))) }
+
+    Column {
+        id: col
+        x: 16; y: 14
+        width: parent.width - 32
+        spacing: 10
+        Row {
+            spacing: 8
+            Text {
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.verticalCenter
+                text: Icons.g(card.questions.length ? "message-circle-question" : "shield-alert")
+                font.family: Icons.familyLight; font.pixelSize: 15
+                color: card.tone
+            }
+            Text {
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.verticalCenter
+                text: card.questions.length ? "Claude asks" : "Claude wants to use " + (card.ask ? card.ask.tool : "")
+                font.family: card.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
+                color: card.c.title
+            }
+        }
+        // Selectable (AppText, #3936), so a command can be copied. Its first lines until Show all; then all of it, scrolled
+        // past bodyMax (the wheel, the touchpad): a TextEdit can't elide, so a cut is said below it, never silent
+        Flickable {
+            id: view
+            visible: !card.questions.length
+            width: parent.width
+            height: Math.min(command.implicitHeight, card.expanded ? Math.max(card.bodyMax, card.shortLines * fontMetrics.lineSpacing)
+                                                                   : card.shortLines * fontMetrics.lineSpacing)
+            contentHeight: command.implicitHeight
+            clip: true
+            interactive: card.expanded && contentHeight > height
+            boundsBehavior: Flickable.StopAtBounds
+            onHeightChanged: if (!card.expanded) contentY = 0
+            AppText {
+                id: command
+                width: view.width - (bar.visible ? 10 : 0)
+                c: card.c
+                content: PermitInput.text(card.ask)
+                wrapMode: TextEdit.WrapAnywhere
+                font.family: card.c.mono; font.pixelSize: Theme.size.small
+                color: card.c.accent
+                FontMetrics { id: fontMetrics; font: command.font }
+            }
+            // Where the view is in a long input: it scrolls
+            Rectangle {
+                id: bar
+                visible: card.expanded && view.contentHeight > view.height
+                x: view.width - 4; width: 4; radius: 2
+                y: view.contentY + view.height * view.visibleArea.yPosition
+                height: Math.max(20, view.height * view.visibleArea.heightRatio)
+                color: Qt.rgba(card.tone.r, card.tone.g, card.tone.b, 0.6)
+            }
+        }
+        // How much is cut, and Show all; or Show less
+        AppButton {
+            visible: !card.questions.length && card.hiddenLines > 0
+            c: card.c
+            glyph: card.expanded ? "chevron-up" : "chevron-down"
+            label: card.expanded ? "Show less" : "Show all: " + card.hiddenLines + " more line" + (card.hiddenLines === 1 ? "" : "s")
+            onClicked: card.expanded = !card.expanded
+            KeyFrame { keyed: card.keyAt >= 0 && card.keyAt === card.actionAt("more") }
+        }
+        Repeater {
+            model: card.questions
+            delegate: Column {
+                id: q
+                required property var modelData
+                required property int index
+                width: col.width
+                // Each question with its buttons reads as one group (Jari, #3909): close to its own buttons, well
+                // apart from the previous question's (col's 10 plus this)
+                spacing: 6
+                topPadding: index > 0 ? 10 : 0
+                // As Claude's reply reads (its Markdown, addresses open in the browser, #3984), at the text's size
+                // (Jari, #3885); a command written inline becomes a block with a copy button (#4153)
+                ClaudeReply {
+                    width: parent.width
+                    c: card.c
+                    refsOnly: card.refsOnly
+                    refs: card.refs
+                    onOpenRef: id => card.openRef(id)
+                    text: Markdown.liftCommands(q.modelData.question || "")
+                }
+                // The pictures it names (/tmp/… screenshots), shown big on a click (#3893)
+                AppFileRefs { width: parent.width; c: card.c; text: card.refsOnly ? "" : q.modelData.question || "" }
+                Flow {
+                    width: parent.width
+                    spacing: 8
+                    Repeater {
+                        model: q.modelData.options || []
+                        delegate: AppButton {
+                            large: true
+                            required property var modelData
+                            required property int index
+                            c: card.c
+                            label: modelData.label || ""
+                            // The one picked filled; the rest tinted, the recommended one edged in the theme's colour
+                            strong: (card.picked[q.index] || []).includes(modelData.label)
+                            tinted: !strong
+                            border.width: !strong && /\(Recommended\)/.test(modelData.label || "") ? 1.5 : 0
+                            border.color: card.c.primary
+                            // A one-question card sends on the click: the picked option spins as Send does
+                            glyph: card.sending && strong ? "loader-circle" : ""
+                            busy: card.sending && strong
+                            enabled: !card.sending
+                            onClicked: card.pick(q.index, modelData.label)
+                            KeyFrame { keyed: card.keyAt === card.optionAt(q.index, parent.index) }
+                        }
+                    }
+                }
+            }
+        }
+        Row {
+            spacing: 10
+            topPadding: card.questions.length ? 10 : 0     // Send apart from the last question's options (Jari, #3885)
+            AppButton {
+                large: true
+                visible: !card.questions.length
+                c: card.c; strong: true; glyph: card.sending ? "loader-circle" : "check"; busy: card.sending
+                label: "Allow"; enabled: !card.sending; onClicked: card.reply(true, [])
+                KeyFrame { keyed: card.keyAt >= 0 && card.keyAt === card.actionAt("allow") }
+            }
+            // Allow for this session: what it allows is said below the buttons
+            AppButton {
+                large: true
+                visible: card.sessionKind !== ""
+                c: card.c; tinted: true; glyph: "check-check"
+                label: "Allow for this session"; enabled: !card.sending; onClicked: card.reply("session", [])
+                KeyFrame { keyed: card.keyAt >= 0 && card.keyAt === card.actionAt("session") }
+            }
+            AppButton {
+                large: true
+                visible: card.questions.length > 1 || card.questions.some(q => q.multiSelect)
+                c: card.c; strong: card.ready(); glyph: card.sending ? "loader-circle" : "send"; busy: card.sending
+                label: card.sending ? "Sending…" : "Send"; onClicked: card.send()
+                KeyFrame { keyed: card.keyAt >= 0 && card.keyAt === card.actionAt("send") }
+            }
+            // Deny for a permission; a question has none (Jari, #3885): Skip only said no, and what is written in the
+            // message field answers it (shell.qml send)
+            AppButton {
+                large: true
+                visible: !card.questions.length
+                c: card.c; glyph: "x"; label: "Deny"
+                // c.hover is the card's own shade nearly: the theme colour, stronger, shows on it (Jari, #3885)
+                hoverColor: Qt.rgba(card.tone.r, card.tone.g, card.tone.b, 0.28)
+                enabled: !card.sending; onClicked: card.reply(false, [])
+                KeyFrame { keyed: card.keyAt >= 0 && card.keyAt === card.actionAt("deny") }
+            }
+        }
+        // What Allow for this session lets through without asking; anything else still asks
+        Text {
+            visible: card.sessionKind !== ""
+            width: parent.width
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: "Without asking for the rest of this session: " + card.sessionKind
+            font.family: card.c.font; font.pixelSize: Theme.size.small
+            color: card.c.dim
+        }
+    }
+
+    // The keys' button: a ring of the theme's colour around it, a little apart, so a filled or tinted button shows it
+    component KeyFrame: Rectangle {
+        property bool keyed: false
+        visible: keyed
+        anchors.fill: parent; anchors.margins: -4
+        radius: height / 2
+        color: "transparent"
+        border.width: 2
+        border.color: parent.c.primary          // its button's look: an inline component doesn't see card
+    }
+}

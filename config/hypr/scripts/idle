@@ -1,87 +1,225 @@
 #!/usr/bin/python3 -I
-"""Idle times (launcher Settings › Screensaver). Choice: ~/.local/state/nightdrive/idle, minutes, 0 = never.
+"""Idle times (launcher Settings › Screensaver). Choice: the shared settings' idle.json (ndsettings.py beside this):
+saver and off in minutes, 0 = never, and style. Synced to your other machines; one may keep its own (ndsettings.py
+override idle off=60).
 
   idle saver [MIN]   prints / sets when the screensaver starts
-  idle off [MIN]     prints / sets when the screen turns off
+  idle off [MIN]     prints / sets when the session locks and the screen turns off (30 s later)
   idle style [NAME]  prints / sets which screensaver runs: random, saver (synthwave), rain or clock (screensaver/start reads it)
-  idle start         writes the config and runs hypridle (Hyprland autostart runs this instead of plain hypridle)
+  idle start         runs hypridle under a supervisor (Hyprland's autostart runs this instead of plain hypridle)
+  idle restart       hypridle again with the config written anew (setting a time does it; nightdrive update)
 
-hypr/hypridle.conf is the template: the listener that starts the screensaver and the one that turns the screen off get
-these times (a listener set to never is left out), the rest stay as they are. The result goes to
-~/.cache/nightdrive/hypridle.conf, and a change restarts hypridle with it.
+hypr/hypridle.conf is the template: the listener that starts the screensaver gets the saver time, the one that locks the
+off time, and the one that turns the screen off the off time and OFF_DELAY (a listener set to never is left out; with
+the off time never, the lock stays at the template's 30 min). The rest stay as they are. The result goes to
+~/.cache/nightdrive/hypridle.conf.
+
+hypridle is the session's only lock handler: logind's Lock (⌃⌘L, Power, the launcher, Companion go through
+`loginctl lock-session`), the idle lock and the lock before sleep. Without it every lock did nothing, and a lid-close
+sleep woke unlocked (#4743), so `start` keeps it running: after it exits for any reason but a restart asked for or the
+end of the session, it starts again within a second; past CRASH_LIMIT exits in CRASH_WINDOW, a notice says so and it
+goes on trying every BACKOFF seconds. Why not a systemd unit: as hypr/scripts/desktop-shell (Hyprland's environment,
+the sandbox has no user manager).
 """
-import os, re, subprocess, sys
+import fcntl, os, re, signal, subprocess, sys, time
 
 HOME = os.environ["HOME"]
-STATE = f"{HOME}/.local/state/nightdrive/idle"
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import ndsettings  # noqa: E402
+AREA = "idle"
 TEMPLATE = f"{HOME}/.config/hypr/hypridle.conf"
 OUT = f"{HOME}/.cache/nightdrive/hypridle.conf"
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+SUPERVISOR = f"{RUNTIME}/nightdrive-idle.lock"   # held by the supervisor, with its pid in it
 DEFAULTS = {"saver": 10, "off": 30, "style": "random"}
 STYLES = ("random", "saver", "rain", "clock")
-# Which template listener each setting drives, by its on-timeout command
-MATCH = {"saver": "screensaver/start", "off": "dpms"}
-# The screen turns off this many seconds after the minute, so at the lock time (30 min) the lock screen shows first
+# Which template listener each setting drives, by its on-timeout command (the lock's before the screen-off's)
+LISTENERS = (("saver", r"screensaver/start"), ("lock", r"on-timeout\s*=\s*loginctl lock-session"), ("off", r"dpms"))
+# The screen turns off this many seconds after the lock, so the lock screen shows first
 OFF_DELAY = 30
+RESTART_DELAY = 1     # seconds before hypridle starts again after it exited
+CRASH_LIMIT = 5       # this many exits …
+CRASH_WINDOW = 60     # … within this many seconds is a crash loop: a notice, and BACKOFF between starts
+BACKOFF = 30
+NOTICE_MS = 60000
+START_WAIT = 5        # seconds `restart` waits for a supervisor it started through Hyprland
 
 
 def load():
     vals = dict(DEFAULTS)
-    try:
-        for line in open(STATE):
-            k, _, v = line.partition(" ")
-            v = v.strip()
-            if k == "style" and v in STYLES: vals[k] = v
-            elif k in vals and v.isdigit(): vals[k] = int(v)
-    except FileNotFoundError:
-        pass
+    for k, v in ndsettings.read(AREA).items():
+        if k == "style" and v in STYLES: vals[k] = v
+        elif k in ("saver", "off") and isinstance(v, int) and not isinstance(v, bool) and v >= 0: vals[k] = v
     return vals
 
 
-def write_config(vals):
-    text = open(TEMPLATE).read()
+def timeout(kind, vals):
+    """The listener's seconds, None to leave it out, or "" to leave it as the template has it."""
+    if kind == "saver": return vals["saver"] * 60 or None
+    if kind == "lock": return vals["off"] * 60 or ""
+    return vals["off"] * 60 + OFF_DELAY if vals["off"] else None
+
+
+def render(text, vals):
     def listener(m):
         block = m.group(0)
-        for key, cmd in MATCH.items():
-            if cmd in block:
-                if vals[key] == 0: return ""
-                secs = vals[key] * 60 + (OFF_DELAY if key == "off" else 0)
+        for kind, pattern in LISTENERS:
+            if re.search(pattern, block):
+                secs = timeout(kind, vals)
+                if secs is None: return ""
+                if secs == "": return block
                 return re.sub(r"timeout\s*=\s*\d+", f"timeout = {secs}", block, count=1)
         return block
+    return "# written by hypr/scripts/idle from hypr/hypridle.conf\n" + re.sub(r"listener\s*\{.*?\n\}\n?", listener, text, flags=re.S)
+
+
+def write_config(vals):
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT + ".tmp", "w") as f:
-        f.write("# written by hypr/scripts/idle from hypr/hypridle.conf\n" + re.sub(r"listener\s*\{.*?\n\}\n?", listener, text, flags=re.S))
+        f.write(render(open(TEMPLATE).read(), vals))
     os.replace(OUT + ".tmp", OUT)
 
 
-def start():
-    write_config(load())
+def log(msg):
+    subprocess.run(["logger", "-t", "idle", msg], capture_output=True)
+
+
+def hyprland_up():
+    try:
+        return subprocess.run(["hyprctl", "version"], capture_output=True, timeout=3).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def stop_strays():
+    """An unsupervised hypridle (an older session's, or one started by hand): this session's only, not a sandbox's."""
+    subprocess.run(["pkill", "--ns", str(os.getpid()), "--nslist", "pid", "-u", str(os.getuid()), "-x", "hypridle"],
+                   capture_output=True)
+
+
+def system_bus():
+    addr = os.environ.get("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/run/dbus/system_bus_socket")
+    m = re.match(r"unix:path=([^,;]+)", addr)
+    return not m or os.path.exists(m.group(1))
+
+
+def supervise():
+    if not system_bus():
+        # hypridle exits at once without one (no logind to lock for: the sandbox): nothing to keep running
+        log("no system bus, hypridle can't run")
+        sys.exit(1)
+    fd = os.open(SUPERVISOR, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(0)   # one supervisor: `restart` tells it instead
+    os.ftruncate(fd, 0)
+    os.write(fd, f"{os.getpid()}\n".encode())
+    stop_strays()
     # In use from the start: logind's IdleSinceHint stays 0 (unknown) until the hint first changes (hypridle.conf's first listener)
     subprocess.run(["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto",
                     "org.freedesktop.login1.Session", "SetIdleHint", "b", "false"], capture_output=True)
-    os.execvp("hypridle", ["hypridle", "-c", OUT])
+    state = {"child": None, "restart": False, "stop": False}
+
+    def kill_child():
+        c = state["child"]
+        if c and c.poll() is None: c.terminate()
+
+    def on_hup(*_):   # `idle restart`: the new config
+        state["restart"] = True; kill_child()
+
+    def on_term(*_):  # the supervisor itself is stopped (logout): hypridle with it
+        state["stop"] = True; kill_child()
+
+    signal.signal(signal.SIGHUP, on_hup)
+    signal.signal(signal.SIGTERM, on_term)
+    signal.signal(signal.SIGINT, on_term)
+    exits = []
+    while not state["stop"]:
+        state["restart"] = False
+        write_config(load())
+        try:
+            state["child"] = subprocess.Popen(["hypridle", "-c", OUT])
+            if state["restart"] or state["stop"]: kill_child()   # asked for while it started: with the config before
+            rc = state["child"].wait()
+        except OSError as e:
+            rc = f"not started: {e}"
+        if state["stop"]: break
+        if state["restart"]: continue
+        if not hyprland_up(): break   # the session ended
+        now = time.monotonic()
+        exits = [t for t in exits if now - t < CRASH_WINDOW] + [now]
+        looping = len(exits) >= CRASH_LIMIT
+        log(f"hypridle exited ({rc}), starting it again" + (f" in {BACKOFF} s" if looping else ""))
+        if len(exits) == CRASH_LIMIT:
+            # Hyprland's own notice: it needs nothing else running
+            subprocess.run(["hyprctl", "notify", "0", str(NOTICE_MS), "0",
+                            f"hypridle keeps exiting ({len(exits)} times in a minute): the idle lock and ⌃⌘L may not lock. "
+                            "journalctl -t idle -t hypridle"], capture_output=True)
+        # In slices: a stop or a restart asked for meanwhile doesn't wait out BACKOFF (a handler doesn't end a sleep)
+        until = time.monotonic() + (BACKOFF if looping else RESTART_DELAY)
+        while time.monotonic() < until and not (state["stop"] or state["restart"]):
+            time.sleep(min(0.2, max(0, until - time.monotonic())))
 
 
-args = sys.argv[1:]
-if args[:1] == ["start"]:
-    start()
-elif args[:1] and args[0] in DEFAULTS:
-    vals = load()
-    if len(args) == 1:
-        print(vals[args[0]])
-    elif args[0] == "style" and args[1] in STYLES:
-        vals["style"] = args[1]
-        os.makedirs(os.path.dirname(STATE), exist_ok=True)
-        with open(STATE, "w") as f:
-            f.write("".join(f"{k} {v}\n" for k, v in vals.items()))
-    elif args[0] != "style" and args[1].isdigit():
-        vals[args[0]] = int(args[1])
-        os.makedirs(os.path.dirname(STATE), exist_ok=True)
-        with open(STATE, "w") as f:
-            f.write("".join(f"{k} {v}\n" for k, v in vals.items()))
-        # A new hypridle with the new times, started through Hyprland so it has the session's environment
-        subprocess.run(["pkill", "-x", "hypridle"])
-        subprocess.run(["hyprctl", "dispatch", f'hl.dsp.exec_cmd("{HOME}/.config/hypr/scripts/idle start")'], stdout=subprocess.DEVNULL)
+def supervisor_pid():
+    """The running supervisor's pid, or None when none holds the lock."""
+    try:
+        fd = os.open(SUPERVISOR, os.O_RDONLY)
+    except FileNotFoundError:
+        return None
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            return None   # free: no supervisor
+        except BlockingIOError:
+            pass
+        text = os.read(fd, 32).decode().strip()
+        return int(text) if text.isdigit() else None
+    finally:
+        os.close(fd)
+
+
+def restart():
+    """hypridle with the config written anew. The old one stays until a new one runs: never no lock handler."""
+    pid = supervisor_pid()
+    if pid:
+        os.kill(pid, signal.SIGHUP)
+        return
+    # None (a session from before the supervisor): one started through Hyprland, so it has the session's
+    # environment; it stops the unsupervised hypridle itself once it runs
+    subprocess.run(["hyprctl", "dispatch", f'hl.dsp.exec_cmd("{HOME}/.config/hypr/scripts/idle start")'],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    deadline = time.monotonic() + START_WAIT
+    while time.monotonic() < deadline:
+        if supervisor_pid(): return
+        time.sleep(0.1)
+    sys.exit("idle: hypridle's supervisor didn't start (is Hyprland running?); the hypridle running stays as it was")
+
+
+def save(key, value):
+    ndsettings.update(AREA, {key: value})
+
+
+def main(args):
+    if args[:1] == ["start"]:
+        supervise()
+    elif args[:1] == ["restart"]:
+        restart()
+    elif args[:1] and args[0] in DEFAULTS:
+        vals = load()
+        if len(args) == 1:
+            print(vals[args[0]])
+        elif args[0] == "style" and args[1] in STYLES:
+            save("style", args[1])
+        elif args[0] != "style" and args[1].isdigit():
+            save(args[0], int(args[1]))
+            restart()
+        else:
+            sys.exit("usage: idle saver|off [minutes], idle style [random|saver|rain|clock]")
     else:
-        sys.exit("usage: idle saver|off [minutes], idle style [random|saver|rain]")
-else:
-    sys.exit(__doc__)
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

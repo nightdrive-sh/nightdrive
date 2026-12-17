@@ -7,6 +7,8 @@ import QtQuick
 //   busy: animated dots after the label (Disconnecting…)
 //   danger: red (Click again to forget)
 //   gap: more room above it than the menu's spacing, so it stands apart from the rows over it
+//   size: the pill's height (28 for a small one under a row: Tailscale's Terminal); contentWidth: its icon and label's,
+//   for a pill as wide as its text
 // Keyboard navigation (⌘⇧Space) comes with it.
 Item {
     id: b
@@ -16,25 +18,28 @@ Item {
     property bool busy: false
     property bool danger: false
     property int gap: 0
+    property int size: 36
+    readonly property real contentWidth: content.implicitWidth
     property bool navSelected: false
     readonly property bool navEnabled: visible && usable
     function navActivate() { b.clicked() }
     signal clicked()
 
     width: parent ? parent.width : 300
-    height: visible ? gap + 36 : 0
+    height: visible ? gap + size : 0
 
     readonly property color fg: danger ? Theme.danger : Theme.accent
 
     Rectangle {
         y: b.gap
         width: parent.width
-        height: 36
-        radius: 18
-        color: area.containsMouse && b.usable ? Qt.lighter(Theme.sel, 1.3) : Theme.sel   // under the mouse just brighter
+        height: b.size
+        radius: b.size / 2
+        color: area.containsMouse && !MenuPointer.pointerAway && b.usable ? Qt.lighter(Theme.sel, 1.3) : Theme.sel   // under the mouse just brighter
         border { width: 1; color: b.navSelected ? Theme.primary : b.danger ? Theme.danger : Theme.border }
         opacity: b.usable ? 1 : 0.4
         Row {
+            id: content
             anchors.centerIn: parent
             spacing: 9
             Text {
@@ -47,8 +52,9 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: b.label
+                textFormat: Text.PlainText   // may hold a device's name (Ferry's "Sent to …"): never markup
                 color: b.fg
-                font { family: Theme.font; pixelSize: 13; weight: Font.Medium }
+                font { family: Theme.font; pixelSize: Theme.size.body; weight: Theme.weight.medium }
             }
             BusyDots {
                 visible: b.busy

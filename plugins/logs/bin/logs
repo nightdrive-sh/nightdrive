@@ -1,0 +1,92 @@
+#!/bin/bash
+# logs: Nightdrive's log viewer (plugins/logs, README.md): the journal, log files (Laravel's too) and the signal bus,
+# from the command line (lib/cli.py) and in its window (app/).
+set -uo pipefail
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app                                     # Logs' own Quickshell config, apart from the desktop's shell
+LIB=$APP_DIR/lib
+
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Logs
+# shellcheck disable=SC2034  # the same
+APP_IPC=logs
+. "$QS_DIR/kit/app.sh"
+
+# Puts Logs among the desktop's apps (share/logs.desktop), with Exec's full path filled in: the compositor's PATH may
+# not have ~/.local/bin.
+install_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
+  mkdir -p "$apps" "$icons"
+  cp "$APP_DIR/share/logs.svg" "$icons/nightdrive-logs.svg"
+  sed "s|^Exec=logs|Exec=$HOME/.local/bin/logs|" "$APP_DIR/share/logs.desktop" > "$apps/nightdrive-logs.desktop"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Installed: $apps/nightdrive-logs.desktop"
+  # the alerts kept through an uninstall follow again (#4803)
+  python3 "$LIB/alert.py" resume
+}
+
+# Takes Logs out of the desktop's apps, and stops its alerts; the files and alerts you added stay in
+# ~/.config/nightdrive/logs.json, and install starts the alerts again
+uninstall_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  app_command quit >/dev/null 2>&1 || true
+  systemctl --user disable --now nightdrive-logs-alert.service >/dev/null 2>&1 || true
+  rm -f "$data/applications/nightdrive-logs.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-logs.svg"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Logs is out of your apps; logs show still reads them."
+}
+
+# logs open SOURCE [--at TIME]: the window on that source, scrolled to TIME (an ISO time, as entries have it)
+open_source() {
+  local source=${1:-} at=""
+  [[ -n $source ]] || { usage >&2; return 2; }
+  shift
+  while (($#)); do
+    case $1 in
+      --at) at=${2:-}; shift 2 ;;
+      *) usage >&2; return 2 ;;
+    esac
+  done
+  open_ipc openSource "$source" "$at"
+}
+
+usage() {
+  cat <<USAGE
+Usage: logs [command]
+
+  (none), open           open Logs, or bring it forward if it is open
+  open SOURCE [--at TIME]  open it on a source (journal:UNIT, file:PATH, docker:NAME, signals), at a time
+  sources [--json]       every source: Nightdrive's units, the journal, System, Signals, log files, containers
+  show SOURCE [-n N] [--since WHEN] [--level LEVEL] [--grep TEXT] [-f] [--json]
+                         its last N entries (200), a stack trace under its error; -f then follows.
+                         WHEN: 10m, 2h, today, 14:00, an ISO time. LEVEL: the least shown (debug … critical)
+  add PATH|GLOB          a log file of your own among the sources (a glob: its newest file)
+  add ssh:HOST[:SOURCE]  another computer's log, read over ssh: its system journal, ssh:HOST:journal:UNIT,
+                         ssh:HOST:file:PATH
+  remove PATH|GLOB|ssh:… take it out again
+  alert add|remove SOURCE  its errors (and worse) send the log.error signal, which notifies by default and
+                         rules can act on; alert list [--json] the ones picked
+  ask inspect|prompt     entries as JSON on stdin ({source, title, entries}) to Claude, masked:
+                         Ask Claude at once, or the request printed
+  install, uninstall     Logs among the desktop's apps, or out of them
+  restart, quit, log     after a change to the app; close it; follow its log
+  help                   this text
+USAGE
+}
+
+case ${1:-open} in
+  sources|show|add|remove) exec python3 "$LIB/cli.py" "$@" ;;
+  ask) exec python3 "$LIB/ask.py" "${@:2}" ;;
+  alert) exec python3 "$LIB/alert.py" "${@:2}" ;;
+  open)
+    if (($# > 1)); then open_source "${@:2}"; else app_command open; fi ;;
+  install) install_app ;;
+  uninstall) uninstall_app ;;
+  restart|quit|log) app_command "$1" ;;
+  help|-h|--help) usage ;;
+  *) usage >&2; exit 2 ;;
+esac

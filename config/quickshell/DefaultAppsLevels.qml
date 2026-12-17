@@ -5,7 +5,7 @@ import Quickshell
 // Enter opens the kind's apps (Default apps › Browser), whose Enter makes one the default. The last row there goes to
 // Install › Software for apps that aren't installed yet: a search ("document viewer") or a category (Browsers).
 // Data and changes: hypr/scripts/default-apps (nightdrive defaults), which also starts the apps behind Hyper B / F / I.
-// Launcher.qml asks it like SystemLevels (levels, titles, parents, items, activate, footer, entered).
+// Launcher.qml asks it like its other Levels files (levels, titles, parents, items, activate, footer, entered).
 Item {
     id: d
     property var launcher: null
@@ -64,8 +64,7 @@ Item {
         if (it.kind !== "defapp") return false
         if (it.current) { launcher.shakeNow(); return true }
         launcher.keepSelection()
-        setProc.command = [script, "set", kind.key, it.id]
-        setProc.running = true
+        setProc.run([script, "set", kind.key, it.id])
         return true
     }
 
@@ -82,8 +81,14 @@ Item {
             d.fresh = false
         }
     }
-    Sh {
-        id: setProc   // then read again: the check moves to the new one
-        onResult: text => { if (text.trim() !== "") Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "Default apps", "Couldn't change it", text.trim()]); listProc.running = true }
+    // Then read again: the check moves to the new one. One at a time, in order (#4755); default-apps says why it
+    // failed on stderr (sys.exit), which ShQueue merges into the text, and its exit code tells a failure apart
+    ShQueue {
+        id: setProc
+        onDone: (job, text, code) => {
+            if (code !== 0 || text.trim() !== "")
+                Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "Default apps", "Couldn't change it", text.trim() || "default-apps failed"])
+            if (!busy) listProc.reread()
+        }
     }
 }

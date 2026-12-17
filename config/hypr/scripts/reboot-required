@@ -1,0 +1,70 @@
+#!/usr/bin/python3 -I
+"""Whether the system needs a restart to use what was installed (Dashboard #3774): a core package (the kernel, glibc,
+systemd, D-Bus, the firmware, OpenSSL) installed after this boot. `nightdrive update` runs it after its dnf upgrade,
+and it sends reboot.required (state) on the signal bus.
+
+  reboot-required [--json] [--emit]    on | off ({"on": …, "packages": [names]}); --emit: the state to the bus too
+
+Read from rpm's install times, a fraction of a second, where `dnf needs-restarting -r` takes ~20 s and names packages
+that weren't touched since the boot. A kernel is any package that owns one (kernel-core, a custom kernel-fairydust).
+"""
+import json
+import os
+import subprocess
+import sys
+
+CORE = ["glibc", "systemd", "dbus-broker", "dbus-daemon", "linux-firmware", "openssl-libs"]
+KERNEL_PREFIX = "kernel"      # kernel, kernel-core, kernel-fairydust, kernel-16k…, but not their -devel or -headers
+NOT_KERNEL = ("-devel", "-headers", "-tools", "-doc", "-srpm-macros")
+
+
+def boot_time():
+    with open("/proc/stat") as f:
+        return next(int(line.split()[1]) for line in f if line.startswith("btime "))
+
+
+def installed():
+    """[(name, install time)] of every package, from one rpm call."""
+    out = subprocess.run(["rpm", "-qa", "--qf", "%{NAME} %{INSTALLTIME}\\n"], capture_output=True, text=True,
+                         timeout=30).stdout
+    rows = []
+    for line in out.splitlines():
+        name, _, when = line.partition(" ")
+        if when.isdigit():
+            rows.append((name, int(when)))
+    return rows
+
+
+def core(name):
+    return name in CORE or (name.startswith(KERNEL_PREFIX) and not name.endswith(NOT_KERNEL)
+                            and not name.startswith(("kernel-modules-extra", "kerneloops")))
+
+
+def check(rows, booted):
+    return sorted({n for n, when in rows if when > booted and core(n)})
+
+
+def emit(state):
+    cmd = os.environ.get("NIGHTDRIVE_SIGNALS") or os.path.join(os.path.dirname(os.path.realpath(__file__)), "signals")
+    try:
+        subprocess.run([cmd, "emit", "reboot.required", "--state", "--json", json.dumps(state), "--src", "software",
+                        "-q"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def main(argv):
+    if any(a not in ("--json", "--emit") for a in argv):
+        sys.exit(__doc__.strip())
+    try:
+        pkgs = check(installed(), boot_time())
+    except (OSError, subprocess.SubprocessError, StopIteration) as e:
+        sys.exit(f"reboot-required: {e}")
+    state = {"on": bool(pkgs), "packages": pkgs}
+    if "--emit" in argv:
+        emit(state)
+    print(json.dumps(state) if "--json" in argv else "on" if pkgs else "off")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

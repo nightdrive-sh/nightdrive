@@ -1,0 +1,70 @@
+#!/bin/bash
+# chat: Nightdrive Chat (plugins/chat, README.md), channels and conversations with one person in one window. A
+# prototype on real networks through soju on this computer (#5149); `chat demo` shows a made-up world instead.
+set -uo pipefail
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app                                     # Chat's own Quickshell config, apart from the desktop's shell
+
+# The window: started, brought forward, waited for and stopped by the apps' kit (app/kit/app.sh)
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Chat
+# shellcheck disable=SC2034  # the same
+APP_IPC=chat
+. "$QS_DIR/kit/app.sh"
+
+# Puts Chat among the desktop's apps (share/chat.desktop), with Exec's full path filled in: the compositor's PATH may
+# not have ~/.local/bin. The launcher finds it by its name and keywords there.
+install_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
+  mkdir -p "$apps" "$icons"
+  cp "$APP_DIR/share/chat.svg" "$icons/nightdrive-chat.svg"
+  sed "s|^Exec=chat|Exec=$HOME/.local/bin/chat|" "$APP_DIR/share/chat.desktop" > "$apps/nightdrive-chat.desktop"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Installed: $apps/nightdrive-chat.desktop"
+}
+
+# Takes Chat out of the desktop's apps and off the networks; its history and names stay in ~/.local/share/nightdrive/chat
+uninstall_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  app_command quit >/dev/null 2>&1 || true
+  systemctl --user stop nightdrive-chat-soju 2>/dev/null || true
+  rm -f "$data/applications/nightdrive-chat.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-chat.svg"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Chat is out of your apps and off the networks; its history stays in $data/nightdrive/chat."
+}
+
+usage() {
+  cat <<USAGE
+Usage: chat [command]
+
+  (none), open       open Chat, or bring it forward if it is open
+  open NETWORK TARGET  open that channel or conversation (a notification's Open)
+  demo [NICK]        open it with a made-up world, as after a while of use (the connection stops until restart)
+  restart            close and open again (after a change to the app)
+  quit               close Chat
+  log                follow the app's log (QML errors show up here)
+  install            Chat among the desktop's apps (the installer runs it, after building soju)
+  uninstall          take it out again, and off the networks (its history stays)
+  help               this text
+
+A preview: it connects to real IRC networks once you join a channel.
+USAGE
+}
+
+case ${1:-open} in
+  demo)      open_ready; ipc demo "${2:-}" ;;
+  install)   install_app ;;
+  uninstall) uninstall_app ;;
+  open)      [[ -n ${2:-} && -n ${3:-} ]] || { open_window; exit; }
+             open_ready; ipc conversation "$2" "$3" ;;
+  help|-h|--help) usage ;;
+  *)
+    app_command "$@"; status=$?        # open (the default), settings, restart, quit, log
+    ((status == 2)) && { usage >&2; exit 2; }
+    exit $status
+    ;;
+esac

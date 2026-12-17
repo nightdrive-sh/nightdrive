@@ -1,37 +1,58 @@
 #!/usr/bin/env python3
 # Crash reports to Claude (launcher › Settings › Notifications, off by default): when one of your programs crashes
 # (systemd-coredump keeps its core), a notification with Ask Claude, which opens Claude Code to find out why
-# (coredumpctl, a backtrace with gdb), Mute (15 min), which leaves that program's crashes out for a while (a crash loop
-# while you test it), and Mute, which leaves them out from then on.
+# (coredumpctl, a backtrace with gdb), Copy, which puts a short report on the clipboard to paste into a session of your
+# own (the PM's, one already on it), Mute (15 min), which leaves that program's crashes out for a while (a crash loop
+# while you test it), and Mute, which leaves them out from then on. A crash inside a container says so: the desktop
+# itself didn't crash. Those in Nightdrive's sandbox (nightdrive sandbox) are test runs and left out.
 #   crash-report status      on | off
 #   crash-report on|off      starts or stops the watcher (nightdrive-crash-reports.service) and keeps it so
 #   crash-report watch       the watcher itself: follows the journal's coredump messages
 #   crash-report ask PID     opens Claude Code about that crash (also: the notification's Ask Claude)
+#   crash-report report PID  prints the short report; copy PID puts it on the clipboard (the notification's Copy)
 #   crash-report mute NAME [MINUTES]   no more notifications for NAME (the process name, as in coredumpctl list),
 #                            or none for MINUTES; unmute NAME ends both
+# The notification is app.crashed's default rule (config/signals/system.json, #3778), shown here rather than by the bus
+# (shown_by: its buttons answer this script): `rules mute default:app.crashed`, or a rule that says instead, keeps it away.
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
 import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
+import rules_shown  # noqa: E402
 
 UNIT = "nightdrive-crash-reports.service"
 COREDUMP_MESSAGE = "fc2e22bc6ee647b6b90729ab34a250b1"   # systemd-coredump's "Process … dumped core"
 MUTED_FILE = os.path.expanduser("~/.local/state/nightdrive/crash-reports-muted")
 MUTED_UNTIL_FILE = os.path.expanduser("~/.local/state/nightdrive/crash-reports-muted-until")   # NAME EPOCH per line
 SHORT_MUTE_MINUTES = 15
-# Muted from the start: UxPlay's waylandsink crashes at every screen change and comes back by itself (docs/known-issues.md)
-DEFAULT_MUTED = {"uxplay"}
 # Left out, as (process names, the crashing thread's top frame): crashes that only end what was ending anyway.
 # Quickshell 0.2.1 (Fedora's git20260209 build) segfaults on `qs kill` when its config is between generations
 # (IpcKillCommand::exec on a null currentGeneration, fixed upstream on 2026-03-07): the shell and the apps' windows
 # (app.sh stop) quit that way, so it came at nearly every restart.
-HARMLESS = [({"qs", "quickshell"}, "IpcServerConnection11onReadyRead")]
+# Hyprland 0.56–0.57's --verify-config segfaults after printing its result when the Lua config made a timer at load
+# (layer-keys.lua): tearing the config down removes the timer from an event loop verify mode never made. Only with
+# --verify-config in its command line: the running desktop crashing there is no such thing.
+# Each: (process names, top frame, a part of the command line it must have or None).
+HARMLESS = [({"qs", "quickshell"}, "IpcServerConnection11onReadyRead", None),
+            ({"Hyprland"}, "CEventLoopManager11removeTimer", "--verify-config")]
+# A podman container's processes are in the cgroup libpod-<id>.scope; systemd-coredump also gives the container's
+# leader's command line (COREDUMP_CONTAINER_CMDLINE) for any container. The sandbox's containers carry this label, and
+# its programs run from the repo mounted at /home/nd/nightdrive (config/sandbox/sandbox).
+PODMAN_SCOPE = re.compile(r"/libpod-([0-9a-f]{12,64})\.scope/")
+SANDBOX_LABEL = "nightdrive.sandbox"
+SANDBOX_CMDLINE = "/nightdrive/config/sandbox/"
 QUIET_SECONDS = 60   # one notification per program in this time: a crash loop doesn't fill the screen
 FIELD_CHARS = 300    # Ask Claude: a journal field longer than this (a long command line) is cut
+REPORT_FRAMES = 8    # Copy: the crashing thread's first frames that go in the report
 HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "..", "..", ".."))
+sys.path.insert(0, HERE)
+from spawn import spawn  # noqa: E402  reaps the terminal it starts: the watcher runs all session (#3657)
 
 
 def systemctl(*args):
@@ -39,14 +60,14 @@ def systemctl(*args):
 
 
 def muted():
-    names = set(DEFAULT_MUTED)
+    names = set()
     try:
         with open(MUTED_FILE) as f:
             for line in f:
                 line = line.strip()
-                if line.startswith("-"):
-                    names.discard(line[1:])   # "-uxplay": a default unmuted
-                elif line:
+                # "-NAME" unmuted a default, and uxplay was one until GStreamer 1.28.9 fixed its crash at every screen
+                # change: such a line may still be in the file, and means nothing now
+                if line and not line.startswith("-"):
                     names.add(line)
     except FileNotFoundError:
         pass
@@ -89,10 +110,8 @@ def set_muted(name, on):
             lines = [l.strip() for l in f if l.strip() not in (name, "-" + name)]
     except FileNotFoundError:
         pass
-    if on and name not in DEFAULT_MUTED:
+    if on:
         lines.append(name)
-    if not on and name in DEFAULT_MUTED:
-        lines.append("-" + name)
     os.makedirs(os.path.dirname(MUTED_FILE), exist_ok=True)
     with open(MUTED_FILE, "w") as f:
         f.write("".join(l + "\n" for l in lines))
@@ -104,21 +123,62 @@ def harmless(c):
     if isinstance(message, list):   # journalctl's JSON gives a message that isn't valid UTF-8 as bytes
         message = bytes(message).decode(errors="replace")
     top = next((l for l in message.splitlines() if l.startswith("#0 ")), "")
-    return any(c.get("COREDUMP_COMM") in names and frame in top for names, frame in HARMLESS)
+    cmdline = field(c.get("COREDUMP_CMDLINE"))
+    comm = as_text(c.get("COREDUMP_COMM"))   # the journal sensor passes its entries as they come
+    return any(comm in names and frame in top and (part is None or part in cmdline)
+               for names, frame, part in HARMLESS)
+
+
+def container(c):
+    """Where the crash happened when it wasn't on the desktop itself: {"name": …, "sandbox": bool}, or None. A podman
+    container is asked for its name and labels; one already removed (sandbox down right after) has its short id, and is
+    the sandbox's when its leader ran the sandbox's scripts."""
+    m = PODMAN_SCOPE.search(as_text(c.get("COREDUMP_CGROUP")) or "")
+    leader = field(c.get("COREDUMP_CONTAINER_CMDLINE"))
+    if not m and not leader:
+        return None
+    name, sandbox = (m.group(1)[:12] if m else ""), SANDBOX_CMDLINE in leader
+    if m:
+        try:
+            p = subprocess.run(["podman", "inspect", "--type", "container", m.group(1), "--format",
+                                "{{.Name}}\t{{index .Config.Labels \"" + SANDBOX_LABEL + "\"}}"],
+                               capture_output=True, text=True, timeout=5)
+            if p.returncode == 0:
+                found, _, label = p.stdout.strip().partition("\t")
+                name, sandbox = found or name, sandbox or label not in ("", "<no value>")
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return {"name": name, "sandbox": sandbox}
 
 
 def crash(pid):
     """The journal's coredump entry for PID (the newest), or None."""
-    out = subprocess.run(["journalctl", "-o", "json", "-n", "1", "--no-pager", "MESSAGE_ID=" + COREDUMP_MESSAGE,
+    # --all: without it the message, with its stack trace, comes as null (it is long)
+    out = subprocess.run(["journalctl", "--all", "-o", "json", "-n", "1", "--no-pager", "MESSAGE_ID=" + COREDUMP_MESSAGE,
                           "COREDUMP_PID=" + str(pid)], capture_output=True, text=True).stdout.strip()
     return json.loads(out.splitlines()[-1]) if out else None
+
+
+def as_text(value):
+    """A journal field as text: journalctl's JSON gives one that isn't valid UTF-8 as a list of bytes. The kernel cuts
+    COMM at 15 bytes, which can split a multi-byte name; such a list broke `name in muted()` and ended the watcher, and
+    the crash was lost (#4745)."""
+    if isinstance(value, list):
+        try:
+            return bytes(value).decode(errors="replace")
+        except (TypeError, ValueError):
+            return ""
+    return value
+
+
+# The fields the watcher reads as strings: made text once, as each entry comes
+TEXT_FIELDS = ("COREDUMP_COMM", "COREDUMP_EXE", "COREDUMP_SIGNAL_NAME", "COREDUMP_UID", "COREDUMP_PID")
 
 
 def field(value):
     """A journal field for Claude's prompt: one line of printable text, cut at FIELD_CHARS. The crashed program sets
     it (a command line can hold a downloaded file's name), so it is untrusted."""
-    if isinstance(value, list):   # journalctl's JSON gives a field that isn't valid UTF-8 as bytes
-        value = bytes(value).decode(errors="replace")
+    value = as_text(value)
     text = "".join(ch if ch.isprintable() else " " for ch in str(value or ""))
     return text[:FIELD_CHARS] + ("…" if len(text) > FIELD_CHARS else "")
 
@@ -134,6 +194,9 @@ def ask(pid):
     data = {"program": name, "signal": field(c.get("COREDUMP_SIGNAL_NAME")), "time": when, "pid": pid,
             "executable": field(c.get("COREDUMP_EXE")), "command_line": field(c.get("COREDUMP_CMDLINE")),
             "unit": field(c.get("COREDUMP_USER_UNIT") or c.get("COREDUMP_UNIT"))}
+    where = container(c)
+    if where:
+        data["container"] = field(where["name"] or "yes")
     data = json.dumps(data, indent=1, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e")
     prompt = (
         f"A program crashed on this desktop (PID {pid}). Its details from the journal are between <crash-data> and "
@@ -147,21 +210,115 @@ def ask(pid):
         "program (a known one?), and what I can do. Don't change anything before asking."
     )
     # kitty's own messages (e.g. "[PARSE ERROR] Unknown OSC escape code") would go to the watcher's journal
-    subprocess.Popen([os.path.join(HERE, "terminal-or-claude"), "--name", f"Crash: {name}", "--", prompt], start_new_session=True,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    spawn([os.path.join(HERE, "terminal-or-claude"), "--name", f"Crash: {name}", "--", prompt], start_new_session=True,
+          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-def notify(c):
+def version(c, where):
+    """The crashed program's package and version: systemd-coredump's (from the binary's package note, right in a
+    container too), else rpm -qf on the desktop's own executable; "" when neither knows. In a container the path is the
+    container's, so the host's rpm would name the wrong package."""
+    name, ver = field(c.get("COREDUMP_PACKAGE_NAME")), field(c.get("COREDUMP_PACKAGE_VERSION"))
+    if name:
+        return f"{name} {ver}".strip()
+    exe = field(c.get("COREDUMP_EXE"))
+    if where is not None or not exe.startswith("/"):
+        return ""
+    try:
+        p = subprocess.run(["rpm", "-qf", "--", exe], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return field(p.stdout.strip().splitlines()[0]) if p.returncode == 0 and p.stdout.strip() else ""
+
+
+def stack(c):
+    """The crashing thread's first REPORT_FRAMES frames from the journal's message (coredumpctl info shows the same),
+    under its "Stack trace of thread N:" line; [] when there is none (no debuginfo, the message cut)."""
+    message = c.get("MESSAGE") or ""
+    if isinstance(message, list):
+        message = bytes(message).decode(errors="replace")
+    lines = message.splitlines()
+    start = next((i for i, l in enumerate(lines) if l.startswith("Stack trace of thread")), None)
+    if start is None:
+        return []
+    frames = []
+    for l in lines[start + 1:]:
+        if not l.startswith("#"):
+            break
+        frames.append(field(" ".join(l.split())))
+    shown = frames[:REPORT_FRAMES]
+    if len(frames) > len(shown):
+        shown.append(f"… {len(frames) - len(shown)} more: coredumpctl info {field(c.get('COREDUMP_PID'))}")
+    return [field(lines[start])] + shown
+
+
+def report(c, where):
+    """Copy's text: short and plain, for a session to read as it is. Every field is the crashed program's (untrusted)
+    and passes field() like Ask Claude's."""
+    pid = field(c.get("COREDUMP_PID"))
+    when = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(int(c.get("COREDUMP_TIMESTAMP") or "0") / 1e6))
+    place = "the desktop" if where is None else (f"container {field(where['name'])}" if where["name"] else "a container")
+    rows = [f"Crash: {field(c.get('COREDUMP_COMM')) or '?'} ({field(c.get('COREDUMP_SIGNAL_NAME')) or '?'})",
+            f"Program: {field(c.get('COREDUMP_EXE'))}",
+            f"Command line: {field(c.get('COREDUMP_CMDLINE'))}",
+            f"Time: {when}", f"Where: {place}"]
+    ver = version(c, where)
+    if ver:
+        rows.append(f"Version: {ver}")
+    rows.append(f"PID: {pid} (coredumpctl info {pid})")
+    return "\n".join(rows + stack(c)) + "\n"
+
+
+def copy(pid):
+    """Copy: the report on the clipboard and a short notification that it is there (the button's own card is gone)."""
+    c = crash(int(pid))
+    if not c:
+        subprocess.run(["notify-send", "-a", "Crash reports", "-e", "-t", "3000", "Crash report not found",
+                        f"The journal has no crash of PID {int(pid)}"])
+        return
+    # wl-copy stays behind to serve the clipboard: its output mustn't hold a pipe of ours open
+    subprocess.run(["wl-copy"], input=report(c, container(c)), text=True,
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(["notify-send", "-a", "Crash reports", "-i", "edit-copy", "-e", "-t", "2000", "Crash report copied",
+                    "Paste it into a Claude session"])
+
+
+def message(c, where):
+    """The notification's title and text. In a container both say so, so that a program crashing in one (Hyprland in a
+    test) doesn't read as the desktop's own crash."""
+    name = c.get("COREDUMP_COMM", "?")
+    text = f"{c.get('COREDUMP_EXE', '')} ({c.get('COREDUMP_SIGNAL_NAME', '')})"
+    if where is None:
+        return f"{name} crashed", text
+    inside = f"container {where['name']}" if where["name"] else "a container"
+    return f"{name} crashed in a container", f"{text}, in {inside}: not the desktop"
+
+
+def shown(c, where):
+    """Whether app.crashed's default rule wants it shown; a broken catalogue or rule file mustn't silence it."""
+    data = {"name": c.get("COREDUMP_COMM", ""), "exe": c.get("COREDUMP_EXE", ""),
+            "signal": c.get("COREDUMP_SIGNAL_NAME", ""), "container": (where or {}).get("name") or ""}
+    try:
+        return rules_shown.shows("app.crashed", data)
+    except Exception as e:  # noqa: BLE001
+        print("crash-report: rules:", e, file=sys.stderr)
+        return True
+
+
+def notify(c, where=None):
+    if not shown(c, where):
+        return
     name = c.get("COREDUMP_COMM", "?")
     pid = c.get("COREDUMP_PID", "")
-    sig = c.get("COREDUMP_SIGNAL_NAME", "")
-    exe = c.get("COREDUMP_EXE", "")
+    title, text = message(c, where)
     p = subprocess.run(["notify-send", "-a", "Crash reports", "-i", "dialog-warning", "--wait",
-                        "-A", "ask=Ask Claude", "-A", f"snooze=Mute ({SHORT_MUTE_MINUTES} min)", "-A", "mute=Mute " + name,
-                        f"{name} crashed", f"{exe} ({sig})"], capture_output=True, text=True)
+                        "-A", "ask=Ask Claude", "-A", "copy=Copy", "-A", f"snooze=Mute ({SHORT_MUTE_MINUTES} min)", "-A", "mute=Mute " + name,
+                        title, text], capture_output=True, text=True)
     action = p.stdout.strip()
     if action == "ask":
         ask(pid)
+    elif action == "copy":
+        copy(pid)
     elif action == "snooze":
         set_muted_until(name, SHORT_MUTE_MINUTES)
     elif action == "mute":
@@ -179,14 +336,22 @@ def watch():
             c = json.loads(line)
         except ValueError:
             continue
+        if not isinstance(c, dict):
+            continue
+        c.update({k: as_text(c[k]) for k in TEXT_FIELDS if k in c})
         name = c.get("COREDUMP_COMM", "")
         if c.get("COREDUMP_UID") != me or name in muted() or harmless(c):
             continue
-        now = time.monotonic()
-        if now - last.get(name, -QUIET_SECONDS) < QUIET_SECONDS:
+        where = container(c)
+        if where and where["sandbox"]:
             continue
-        last[name] = now
-        threading.Thread(target=notify, args=(c,), daemon=True).start()
+        # a container's crashes are counted apart: one there doesn't hold back the desktop's own
+        key = (name, where is not None)
+        now = time.monotonic()
+        if now - last.get(key, -QUIET_SECONDS) < QUIET_SECONDS:
+            continue
+        last[key] = now
+        threading.Thread(target=notify, args=(c, where), daemon=True).start()
 
 
 def main():
@@ -204,6 +369,13 @@ def main():
         watch()
     elif cmd == "ask" and arg:
         ask(arg)
+    elif cmd == "report" and arg:
+        c = crash(int(arg))
+        if not c:
+            sys.exit(f"crash-report: no crash of PID {arg} in the journal")
+        print(report(c, container(c)), end="")
+    elif cmd == "copy" and arg:
+        copy(arg)
     elif cmd == "mute" and arg and len(sys.argv) > 3:
         set_muted_until(arg, float(sys.argv[3]))
     elif cmd in ("mute", "unmute") and arg:
@@ -211,8 +383,9 @@ def main():
         set_muted_until(arg, None)
     else:
         with open(__file__) as f:
-            print("".join(l[2:] for l in f.readlines()[5:11]), end="")
+            print("".join(l[2:] for l in f.readlines()[7:14]), end="")
         sys.exit(1)
 
 
-main()
+if __name__ == "__main__":   # importable, to try its functions on the journal's real entries
+    main()

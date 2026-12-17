@@ -1,0 +1,19 @@
+{
+  "signals": [
+    {
+      "name": "airplay.active",
+      "kind": "state",
+      "area": "sound-display",
+      "summary": "Whether a device (an iPhone, iPad or Mac) is streaming to this computer over AirPlay: its screen, or sound only.",
+      "data": {
+        "on": "true while it streams",
+        "sender": "the device's name, as it calls itself (Jari's iPhone); empty when on is false"
+      },
+      "examples": [
+        "while my phone mirrors here, turn Do Not Disturb on",
+        "when the AirPlay stream ends, turn the volume back down"
+      ],
+      "source": "UxPlay's output, read by airplay-receiver run (#3772)"
+    }
+  ]
+}

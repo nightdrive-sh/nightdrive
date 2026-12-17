@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 
 // The launcher's Settings › Mouse (the wheel's scroll speed), Launcher (fuzzy search, shortcut hints), Firefox (its links, tab bar and start), Computer name, Remote login (sshd), Notifications (how long a popup stays,
-// the two sounds, the desktop's own sounds on/off, FUMonitor's alerts), Crash reports and Update channel. Startup stays in Launcher.qml: its rows are the app rows.
+// the two sounds, the desktop's own sounds on/off, the internet connection's notifications, FUMonitor's alerts), Crash reports and Update channel. Startup stays in Launcher.qml: its rows are the app rows.
 // Launcher.qml asks it like DefaultAppsLevels (levels, titles, parents, items, activate, footer, entered), shows compName
 // channel and the mouse's speed on Settings' own rows, and calls entered("settings") to read them.
 Item {
@@ -11,13 +11,13 @@ Item {
 
     readonly property string scripts: Quickshell.env("HOME") + "/.config/hypr/scripts"
     readonly property var inputs: ["compname"]   // text fields: ⌘⇧V pastes into them (ClipPicker)
-    readonly property var levels: ["launcherprefs", "compname", "remotelogin", "sounds", "notiftime", "soundregular", "soundurgent", "channel", "browser", "mousescroll", "crashreports"]
+    readonly property var levels: ["launcherprefs", "compname", "remotelogin", "sounds", "notiftime", "soundlevel", "soundregular", "soundurgent", "channel", "browser", "mousescroll", "crashreports"]
     readonly property var titles: ({ launcherprefs: "Settings › Launcher", compname: "Settings › Computer name", remotelogin: "Settings › Remote login", channel: "Settings › Update channel",
                                      browser: "Apps › Firefox", mousescroll: "Settings › Mouse", crashreports: "Settings › Crash reports",
-                                     sounds: "Settings › Notifications", notiftime: "Notifications › Show for",
+                                     sounds: "Settings › Notifications", notiftime: "Notifications › Show for", soundlevel: "Notifications › Sound volume",
                                      soundregular: "Notifications › Regular sound", soundurgent: "Notifications › Urgent sound" })
     readonly property var parents: ({ launcherprefs: "settings", compname: "settings", remotelogin: "settings", channel: "settings", sounds: "settings", browser: "appsettings", mousescroll: "settings", crashreports: "settings",
-                                      notiftime: "sounds", soundregular: "sounds", soundurgent: "sounds" })
+                                      notiftime: "sounds", soundlevel: "sounds", soundregular: "sounds", soundurgent: "sounds" })
 
     // Settings › Computer name: the pretty host name, or the host name as LocalSend and Ferry show it without one
     property string compName: ""
@@ -32,6 +32,7 @@ Item {
     // ({uuid, name, allowed: yes | no | ""}), empty off Wi-Fi and cable or without firewalld
     property string remoteLogin: ""
     property var remoteNet: ({})
+    property bool remoteOpen: false           // no firewalld: SSH isn't kept to the networks trusted
     // From the change until the state is read again (the password prompt open meanwhile), its switches wait in place:
     // setting the new state at once showed it on before the password, and back off a while after a cancel
     property bool remoteBusy: false
@@ -45,6 +46,7 @@ Item {
             const f = text.replace(/\n$/, "").split("\n")
             b.remoteLogin = f[0] || ""
             b.remoteNet = f[1] ? { uuid: f[1], name: f[2] || "", allowed: f[3] || "" } : {}
+            b.remoteOpen = f[4] === "open"
             if (b.remoteRecheck) { b.remoteRecheck = false; b.remoteBusy = false }
         }
     }
@@ -104,7 +106,7 @@ Item {
         const o = Object.assign({}, firefox); o[key] = value; firefox = o
         Quickshell.execDetached([scripts + "/firefox-prefs", key, value])
     }
-    // Settings › Mouse: the wheel's scroll speed, a multiplier in a state file that hyprland.lua reads when it loads (input
+    // Settings › Mouse: the wheel's scroll speed, a multiplier in a state file that input.lua reads when it loads (input
     // scroll_factor; the trackpad has its own). "" = not read yet
     readonly property string mouseScrollFile: Quickshell.env("HOME") + "/.local/state/nightdrive/mouse-scroll"
     readonly property var mouseScrolls: [0.5, 0.75, 1, 1.5, 2, 3]
@@ -138,24 +140,27 @@ Item {
     // tick: on | off, "" = not read yet (shown on)
     property string systemSounds: ""
     property string volumeTick: ""
+    property string soundLevel: ""            // how loud they all play, % of the output's volume; "" = not read yet
+    readonly property var soundLevelChoices: ["100", "80", "60", "40"]
+    property string netWatch: ""              // "No internet" / "Back online" (hypr/scripts/net-watch): on | off, "" = not read yet (shown on)
     property string fumon: ""                 // uwsm's failed unit monitor (hypr/scripts/fumon): on | off | none, "" = not read yet
     function soundName(which, v) { return v === "none" ? "none" : (soundChoices[which].find(t => t[0] === v) || [])[1] }
-    // Settings › Notifications › Show for: how long a popup stays (Notifs.timeout, read from its file)
+    // Settings › Notifications › Show for: how long a popup stays (Notifs.timeout, its notifications.json)
     readonly property var notifTimes: [2, 3, 4, 5, 7, 10, 15, 20, 30]
-    function setNotifTime(sec) {
-        Quickshell.execDetached(["bash", "-c", 'mkdir -p "$(dirname "$2")" && printf "%s\\n" "$1" > "$2.tmp" && mv "$2.tmp" "$2"',
-                                 "_", JSON.stringify({ seconds: sec }), Notifs.prefsFile])
-    }
+    function setNotifTime(sec) { Notifs.setSeconds(sec) }
     // Settings › Notifications: how long they show, and the two choices with their current sound
     function soundsItems() {
         return [
             { kind: "nav", name: "Show for", glyph: "timer", target: "notiftime", summary: Math.round(Notifs.timeout / 1000) + " s" },
+            { kind: "nav", name: "Sound volume", glyph: "sliders-horizontal", target: "soundlevel", summary: soundLevel ? soundLevel + " %" : "" },
             { kind: "nav", name: "Regular sound", glyph: "bell", target: "soundregular", summary: soundName("regular", soundRegular) },
             { kind: "nav", name: "Urgent sound", glyph: "bell-ring", target: "soundurgent", summary: soundName("urgent", soundUrgent) },
             { kind: "syssound", key: "system", name: "System sounds", glyph: "volume-2", switchOn: systemSounds !== "off",
               sub: "Screenshot, charger, battery, devices, lock, log out, errors" },
             { kind: "syssound", key: "volume", name: "Volume key tick", glyph: "volume-1", switchOn: volumeTick !== "off",
-              sub: systemSounds === "off" ? "Off with the system sounds" : "A tick at the new level on each step" }
+              sub: systemSounds === "off" ? "Off with the system sounds" : "A tick at the new level on each step" },
+            { kind: "netwatch", name: "Internet connection", glyph: "globe", switchOn: netWatch !== "off",
+              sub: "“No internet”, “Back online” and sign-in pages" }
         ].concat(fumon === "on" || fumon === "off" ? [   // only where uwsm has fumon (up to 0.26)
             { kind: "fumon", name: "Failed service alerts", glyph: "triangle-alert", switchOn: fumon === "on",
               sub: "FUMonitor’s “Failed unit detected” and “Unit recovered”" }] : [])
@@ -168,14 +173,16 @@ Item {
     // Settings › Notifications: the current sounds; select the current one
     Sh {
         id: soundsProc
-        script: 's="$HOME/.config/hypr/scripts/sounds"; "$s" regular; "$s" urgent; "$s" system; "$s" volume'
+        script: 's="$HOME/.config/hypr/scripts/sounds"; "$s" regular; "$s" urgent; "$s" system; "$s" volume; "$s" level'
         onResult: text => {
             const f = text.trim().split("\n")
             b.soundRegular = f[0] || ""
             b.soundUrgent = f[1] || ""
             b.systemSounds = f[2] || ""
             b.volumeTick = f[3] || ""
+            b.soundLevel = f[4] || ""
             const l = b.launcher
+            if (l.level === "soundlevel" && l.query === "") l.selectWhere(r => r.value === b.soundLevel)
             if ((l.level === "soundregular" || l.level === "soundurgent") && l.query === "")
                 l.selectWhere(r => r.value === (l.level === "soundregular" ? b.soundRegular : b.soundUrgent))
         }
@@ -189,6 +196,12 @@ Item {
         command: [b.scripts + "/crash-report", "status"]
         onResult: text => { b.crashReports = text.trim() }
     }
+    // Settings › Notifications: whether net-watch tells of the internet dropping (the bar's icon shows it either way)
+    Sh {
+        id: netWatchProc
+        script: '"$HOME/.config/hypr/scripts/net-watch" status'
+        onResult: text => { b.netWatch = text.trim() }
+    }
     // Settings › Notifications: whether FUMonitor runs (its row shows only where uwsm has it)
     Sh {
         id: fumonProc
@@ -198,9 +211,10 @@ Item {
 
     function footer(level, query) {
         const cur = launcher.results[launcher.selIndex] || {}
-        if (level === "launcherprefs" || cur.kind === "firefox" || cur.kind === "remotelogin" || cur.kind === "remotenet" || cur.kind === "fumon" || cur.kind === "crashreports") return "Enter: on/off"
+        if (level === "launcherprefs" || cur.kind === "firefox" || cur.kind === "remotelogin" || cur.kind === "remotenet" || cur.kind === "fumon" || cur.kind === "netwatch" || cur.kind === "crashreports") return "Enter: on/off"
         if (cur.kind === "syssound") return "Enter: on/off  ·  Shift+Enter: listen"
         if (cur.kind === "mousescroll") return "Enter: choose, then try the wheel"
+        if (cur.kind === "soundlevel") return "Enter: choose and listen"
         if (cur.kind === "sound") return "Enter: choose  ·  Shift+Enter: listen"
         if (level === "compname" && query.trim() !== "") return "Enter: rename (asks for your password)"
         return ""
@@ -214,14 +228,16 @@ Item {
         if (level === "settings" || level === "remotelogin") remoteLoginProc.running = true
         if (level === "settings" || level === "browser") firefoxProc.running = true
         if (level === "settings" || level === "mousescroll") mouseScrollProc.running = true
-        if (level === "sounds" || level === "soundregular" || level === "soundurgent") soundsProc.running = true
-        if (level === "sounds") fumonProc.running = true
+        if (level === "sounds" || level === "soundlevel" || level === "soundregular" || level === "soundurgent") soundsProc.running = true
+        if (level === "sounds") { fumonProc.running = true; netWatchProc.running = true }
         if (level === "settings" || level === "crashreports") crashReportsProc.running = true
         if (level === "notiftime") Qt.callLater(() => launcher.selectWhere(r => r.summary === "current"))   // the cursor on the current time
     }
+    // What each switch's row plays on Shift+Enter
+    readonly property var syssoundFile: ({ system: "system/screenshot", volume: "system/volume" })
     function shiftActivate(it) {
         if (it.kind === "sound") listenSound(it)
-        if (it.kind === "syssound") Quickshell.execDetached([scripts + "/sounds", "file", Quickshell.env("HOME") + "/.local/share/nightdrive/sounds/system/" + (it.key === "volume" ? "volume" : "screenshot") + ".wav"])
+        if (it.kind === "syssound") Quickshell.execDetached([scripts + "/sounds", "file", Quickshell.env("HOME") + "/.local/share/nightdrive/sounds/" + syssoundFile[it.key] + ".wav"])
     }
 
     function items(level, q) {
@@ -237,6 +253,10 @@ Item {
                       sub: "Your shelf and Curated in the search, and a row to search Spotify", switchOn: launcher.prefs.deck }] : [])
                 .concat(Plugins.has("contacts") ? [{ kind: "lpref", key: "contacts", name: "Include contacts", glyph: "contact",
                       sub: "People by name, company, address or number; Enter shows their numbers and addresses", switchOn: launcher.prefs.contacts }] : [])
+                .concat(Plugins.has("notes") ? [{ kind: "lpref", key: "notes", name: "Include notes", glyph: "notebook-pen",
+                      sub: "Notes by title, folder or #tag; Enter opens one in Notes", switchOn: launcher.prefs.notes }] : [])
+                .concat(Plugins.has("calendar") ? [{ kind: "lpref", key: "calendar", name: "Include calendar events", glyph: "calendar",
+                      sub: "The next 30 days’ events by title or place; Enter opens one in Calendar", switchOn: launcher.prefs.calendar }] : [])
         }
         if (level === "mousescroll") {
             const cur = Number(mouseScroll)
@@ -269,6 +289,7 @@ Item {
                       switchOn: remoteNet.allowed === "yes", switchBusy: remoteBusy, sub: "Safe at home or work, not on a café’s or hotel’s network" }] : [])
                 .concat(remoteBusy ? [{ kind: "note", name: "Asking for your password…" }]
                         : on ? [] : [{ kind: "note", name: "Off by default. Turning it on asks for your password" }])
+                .concat(remoteOpen ? [{ kind: "note", name: "No firewalld here: SSH is let in on every network, unless a firewall of your own stops it" }] : [])
         }
         if (level === "crashreports") {
             return [{ kind: "crashreports", name: "Crash reports to Claude", glyph: "bug", switchOn: crashReports === "on",
@@ -279,6 +300,11 @@ Item {
             const cur = Math.round(Notifs.timeout / 1000)
             return notifTimes.map(v => ({ kind: "notiftime", value: v, name: v + " seconds", glyph: v === cur ? "check" : "timer",
                 summary: v === cur ? "current" : (v * 1000 === Notifs.defaultTimeout ? "default" : undefined) }))
+        }
+        if (level === "soundlevel") {
+            return soundLevelChoices.map(v => ({ kind: "soundlevel", value: v, name: v + " %", glyph: v === soundLevel ? "check" : "volume-2",
+                summary: v === soundLevel ? "current" : (v === "100" ? "default" : undefined) }))
+                .concat([{ kind: "note", name: "Of the output’s own volume. An alarm always plays at 100 %" }])
         }
         if (level === "soundregular" || level === "soundurgent") {
             const which = level === "soundregular" ? "regular" : "urgent"
@@ -314,6 +340,12 @@ Item {
         }
         if (it.kind === "remotelogin") { l.keepSelection(); setRemoteLogin(!it.switchOn); return true }
         if (it.kind === "remotenet") { l.keepSelection(); setRemoteNet(!it.switchOn); return true }
+        if (it.kind === "netwatch") {
+            l.keepSelection()
+            netWatch = netWatch === "off" ? "on" : "off"
+            Quickshell.execDetached([scripts + "/net-watch", netWatch])
+            return true
+        }
         if (it.kind === "fumon") {
             l.keepSelection()
             fumon = fumon === "on" ? "off" : "on"
@@ -327,6 +359,13 @@ Item {
             else volumeTick = on ? "on" : "off"
             Quickshell.execDetached(["bash", "-c", '"$1" "$2" "$3" && [ "$3" = on ] && "$1" event "$4"', "_", scripts + "/sounds",
                                      it.key, on ? "on" : "off", it.key === "volume" ? "volume" : "screenshot"])
+            return true
+        }
+        if (it.kind === "soundlevel") {  // stays open and plays one, as the sounds below do
+            l.keepSelection()
+            soundLevel = it.value
+            Quickshell.execDetached(["bash", "-c", '"$1" level "$2" && "$1" file "$3"', "_", scripts + "/sounds", it.value,
+                                     Quickshell.env("HOME") + "/.local/share/nightdrive/sounds/regular/plip.wav"])
             return true
         }
         if (it.kind === "sound") {       // stays open: each sound plays as it's chosen, so they can be compared

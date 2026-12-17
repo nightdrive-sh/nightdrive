@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """New mail as it arrives (`nightmail push`, run by nightdrive-mail-push.service).
 
-    push.py    watch each account's INBOX in ~/.config/isyncrc and sync as soon as mail comes
+    push.py    watch each account's INBOX in $XDG_CONFIG_HOME/isyncrc (~/.config) and sync as soon as mail comes
 
 mbsync only polls (nightdrive-mail-sync.timer, every 5 minutes), so an activation link could wait that long. Here one
 IMAP IDLE connection per account stays open: when the server says the INBOX has a new message, `nightmail sync` runs,
@@ -20,10 +20,13 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
-import keyring
+# The kit's keyring.py, through the app's link to the kit (first, so a pip `keyring` can't shadow it)
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app" / "kit"))
+import keyring  # noqa: E402
 
-ISYNCRC = os.path.expanduser("~/.config/isyncrc")
+ISYNCRC = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "isyncrc")
 NIGHTMAIL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin", "nightmail")
 # IDLE is renewed this often: a connection that died in a suspend or a network change shows on the renewal at the latest
 IDLE_SECONDS = 4 * 60
@@ -106,7 +109,12 @@ class Sync:
                 channels, self.channels = self.channels, set()
             # An account without an inbox channel of its own: everything
             command = [NIGHTMAIL, "sync"] if None in channels else [NIGHTMAIL, "sync", *sorted(channels)]
-            result = subprocess.run(command, stdout=subprocess.DEVNULL)
+            try:
+                result = subprocess.run(command, stdout=subprocess.DEVNULL)
+            except OSError as error:
+                # nightmail moved or not runnable: the thread stays, the next request tries again
+                log(f"{' '.join(command[1:])} failed: {error}")
+                continue
             if result.returncode:
                 log(f"{' '.join(command[1:])} failed ({result.returncode})")
 
@@ -177,10 +185,12 @@ class Watch:
                             if typ == "EXISTS":
                                 log(f"{self.name}: new mail")
                                 self.sync.request(self.account["inbox"])
-            except (OSError, imaplib.IMAP4.error, RuntimeError) as error:
+            # Any failure, not only the expected ones (a reply imaplib can't parse, a ValueError in a setting): one that
+            # escaped ended this account's thread, and its IDLE stayed off until the service restarted
+            except Exception as error:  # noqa: BLE001
                 wait = RETRY[min(failures, len(RETRY) - 1)]
                 failures += 1
-                log(f"{self.name}: {error or type(error).__name__}; again in {wait} s")
+                log(f"{self.name}: {type(error).__name__}: {error}; again in {wait} s")
                 time.sleep(wait)
 
 

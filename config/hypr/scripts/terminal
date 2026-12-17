@@ -2,23 +2,34 @@
 # Opens the terminal chosen in launcher › Settings › Apps › Default apps (nightdrive terminal; kitty unless changed). Every part of
 # Nightdrive that opens a terminal comes here: ⌘Enter, the floating windows of an update or an install, Deck…
 #
-#   terminal [--dir DIR] [--class CLASS] [--hold] [-- COMMAND ARGS…]
+#   terminal [--dir DIR] [--class CLASS] [--hold | --wait] [-- COMMAND ARGS…]
 #
 # The choice is ~/.config/xdg-terminals.list (hypr/scripts/default-apps writes it), read by xdg-terminal-exec, which knows
 # each terminal's own flags from its desktop entry (X-TerminalArgAppId…): GIO's apps that run in a terminal use it too.
 # --class is the window's class (Wayland app id), for the window rules in hyprland.lua (floating-tui, floating-help).
 # Ghostty only takes a GTK application id, with a dot: it gets sh.nightdrive.CLASS, which the rules match too.
-DIR=; CLASS=; HOLD=
+#
+# --wait keeps the window until Enter once the command has ended, and its last line says how it went: Done, or Failed with
+# the exit code (an install or an update; a fixed "Done" came after a failed one too, #4567). --hold is the terminal's own.
+DIR=; CLASS=; HOLD=; WAIT=
 while (( $# )); do
   case $1 in
     --dir) DIR=$2; shift 2 ;;
     --class) CLASS=$2; shift 2 ;;
     --hold) HOLD=1; shift ;;
+    --wait) WAIT=1; shift ;;
     --) shift; break ;;
     *) break ;;
   esac
 done
 [[ -n $DIR && ! -d $DIR ]] && DIR=$HOME   # kitty wouldn't start at all in a folder that doesn't exist
+# Given to bash as text, not a script of its own: `nightdrive update` may replace the files while the window is open
+if [[ -n $WAIT ]] && (( $# )); then
+  # shellcheck disable=SC2016  # expanded by the bash in the window
+  set -- bash -c '"$@"; rc=$?; echo
+    if (( rc == 0 )); then printf "Done."; else printf "\e[1;31mFailed\e[0m (exit code %s): see above." "$rc"; fi
+    read -rp " Press Enter to close…"; exit "$rc"' _ "$@"
+fi
 
 if command -v xdg-terminal-exec >/dev/null; then
   id=$(xdg-terminal-exec --print-id 2>/dev/null)

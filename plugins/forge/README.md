@@ -1,0 +1,105 @@
+# Forge
+
+3D printing without a slicer to learn: a model in, its material, how many, Print. Your prints stay in a library, and the same one comes out again with one key.
+
+![Forge's menu in the top bar while it prints](forge.jpg)
+
+## Setting up the printer
+
+Forge prints through [OctoPrint](https://octoprint.org/download/), which runs on a computer the printer is connected to by USB: a Raspberry Pi, or any computer at home. It has the profile of one printer so far, the Creality Ender-3 V3 SE: don't print with another, as the file is made for that one.
+
+1. In OctoPrint, open Settings › Application Keys, type `Forge` as the name and click Generate.
+2. In Forge, press ⌘, and give it OctoPrint's address (`http://192.168.1.20:5000`) and the key. The key goes to your keyring, and from there only to that address.
+3. Switch the printer on. Forge connects OctoPrint to it when you print.
+
+A camera in OctoPrint is optional: with one, Forge shows the bed before and during a print, and keeps a picture of what came out.
+
+If OctoPrint runs on a computer with Nightdrive, install Forge on that one too and give it the same address and a key: it then keeps the computer from sleeping while the printer prints or a print waits for its time, whoever began it. The screen still turns off. [Keep Awake](../keep-awake/README.md)'s cup in the top bar tells why, if you have it.
+
+## Using it
+
+| Keys | |
+| --- | --- |
+| Hyper D | Open Forge |
+| `?` | Forge's keys |
+| `n`, ⌘N or a drop on the window | Add a model |
+| `Enter` | Open a print; on its page, print it |
+| `j` `k`, `+` `-` | On its page: the material, and how many |
+| `f` | On a print's or template's page: the model alone, full screen. Drag or the arrows turn it, `w` `a` `s` `d` fly (`q` `e` down and up, ⇧ faster), `0` looks at all of it, Esc goes back |
+| `p` | Print again with the same settings |
+| `s`, ⇧↑ ⇧↓, ⌘A, then `p` | Mark several and print them together |
+| `t` | The templates; `e` on a print made from one changes its text or sizes |
+| `n` in the templates, ⌘J in one | Design your own with Claude, or have it change one |
+| `t` before it prints | When it is to be ready: `7`, `7:30` |
+| ⇧S | Cancel the print that waits for its time |
+| `r`, `d` | Rename, or to the trash (⌘Z undoes) |
+| Space, ⇧S | While it prints: pause or go on, and stop for good |
+| ⌘, | The printer, the library's folder and the quiet hours |
+
+- It takes STL, 3MF, OBJ and STEP files, and the zip they came in. Files' Open with has Forge for them too.
+- Forge turns a model the right way up, makes one that doesn't fit smaller, and adds a brim or supports where it needs them. The print's page says what was changed.
+- Without a model of your own, press `t`: a name tag, a box with a lid, a hook and a cable holder are made from a few fields: Settings (`e`) opens them over the model, and the 3D view follows as you type. Enter prints it, ⌘Enter only puts it in the library. The models are made by [OpenSCAD](https://openscad.org), which Forge's installer puts in; if Forge was installed before it had templates: `sudo dnf install openscad`.
+- For what no template is, say it to Claude: see [Your own model with Claude](#your-own-model-with-claude).
+- Marked models go on one plate, each with its own copies, brim and supports, in one material (Forge asks when theirs differ). One that has no room stays marked for the next plate. The plate is a print of its own in the library, so `p` prints it again, also when its models are gone.
+- Nothing is sent before Forge has asked whether the bed is empty and the filament the right one: only you can see it.
+- It says when the print finishes, and you can choose that instead of the start: see [Ready at a time](#ready-at-a-time).
+- The top bar shows how far the print is and the time left, only while there is one. Its menu has Pause and Stop. A print begun on OctoPrint's own page shows within a minute.
+- A print goes on with Forge closed, or with this computer asleep when the printer is on another one. When it is ready you get a notification that asks how it came out, and a message in Inbox if you were away.
+- Type a print's name in the Launcher to print it again or open it.
+- Your prints are in ~/Prints, a folder each: the model, the plate (`plate.3mf`, which any slicer opens) and the history. They stay there if you remove Forge, and so do the printer's address and key.
+
+### Ready at a time
+
+Press `t` in "Ready to print?" and type when you want the print, and Forge starts it by itself in time. A print that would finish in the quiet hours (23–7, ⌘, changes them) is offered for their end: "Finishes 3:10. Start at 5:00, so it is ready at 7:00?" Enter takes it, `n` prints now.
+
+- Leave the printer on and the bed empty. Forge doesn't start if something else was printed meanwhile, or the printer is off or has an error: you get a notification that says why.
+- With Forge on the printer's computer, that one starts the print and stays awake for it, and the computer you set it on may sleep: with Companion on the printer's computer too, the phone still hears when it is ready. Without, the one you set it on does both: keep it on. The window's foot says which.
+- After a restart it goes on once you have logged in. A start missed by more than 15 minutes is left out, and you are told.
+- One print waits at a time. Until then its file is in OctoPrint's `forge` folder, and while the printer's computer prints it, a small `end.…` file there says which computer tells its end.
+
+## Your own model with Claude
+
+Press `t`, then `n`, and write what you need: "a headphone hook for the edge of my desk, which is 28 mm thick". Claude designs it, and it comes on the bed with its sizes as fields, usually in one to four minutes. Change the fields by hand, or say what should be different ("a thicker arm", "back to the one before") and Claude changes it. Then Enter prints it, as any template.
+
+- Claude asks first only for a measure without which it wouldn't fit. The rest it assumes, tells you, and makes a field of.
+- It tries every model before you see it: at each field's limits, on your printer's bed, through the slicer, and by looking at it. It can't try a fit or how much it holds: the first print does.
+- Good for holders, boxes, adapters and spare parts. Figures and other sculpted shapes don't come out well this way: add a ready model of those.
+- ⌘J, or the robot in the corner, on one of Forge's templates changes a copy of it, which is yours.
+- They are under Yours in the templates, each with its conversation. `r` renames one (going back skips a version that differs only in its name), and `d` puts it in the trash; one asked for again afterwards begins a conversation of its own.
+- It needs [Claude Code](../../docs/claude.md) with its sandbox (bubblewrap and socat), signed in, and uses your Claude plan. Claude never starts a print: its commands run in the sandbox, with no network and no keyring, writing only in the template's folder, and anything else it wants to change is asked in the pane. `d` waits for a running answer to stop.
+
+## In a terminal
+
+| Command | What it does |
+| --- | --- |
+| `nightforge`, `nightforge open FILE…` | Opens Forge, or adds models in it |
+| `nightforge add FILE` | A model into the library |
+| `nightforge plate NAME NAME… [--material pla]` | Several on one plate, as a print of its own; `print` prints it |
+| `nightforge templates` | The templates and their fields |
+| `nightforge design` | What the window does with Claude: `new`, `check`, `versions`, `back`, `rename`, `trash`, `chat` |
+| `nightforge make name-tag text=Anna size=14` | A print from a template; `change NAME size=20` changes it later |
+| `nightforge list`, `show NAME` | The library, or one print with its history |
+| `nightforge print NAME [--copies N] [--material pla]` | Prints it; asks about the bed first (`--yes`: it is empty) |
+| `nightforge print NAME --ready 7` | The same, started later so that it is ready at 7; `cancel` cancels it |
+| `nightforge quiet 23-7`, `quiet off` | The hours in which no print finishes without asking |
+| `nightforge status`, `pause`, `resume`, `stop` | What the printer does, and the print on it |
+| `nightforge view NAME`, `again NAME` | Opens Forge on a print, or on printing it again |
+| `nightforge printer ADDRESS`, `library FOLDER` | The settings, without the window |
+| `nightforge install`, `uninstall` | Forge among your apps, or out of them (your prints stay) |
+| `nightforge help` | Everything else |
+
+`status`, `list`, `show`, `plate`, `templates`, `design`, `make` and `change` take `--json`.
+
+## A template of your own
+
+A template is an OpenSCAD file. Yours are in the library, each in a folder of its own: `~/Prints/Templates/shelf-hook/template.scad`. Its first lines are its name, what it is, its icon (a [Lucide](https://lucide.dev/icons) name) and what a print of it is called. Its fields are the variables before `/* [Hidden] */`, written as for OpenSCAD's Customizer. Copy one of [Forge's own](templates) and change it. Forge prints it the way up it is drawn.
+
+Your own run apart from the rest of the computer ([bubblewrap](https://github.com/containers/bubblewrap)): they see no files of yours and no network, so one you got from somebody else can't either. `include`, `use` and `import` of other files don't work in them. A print keeps a copy of the template it was made from, so it stays the same when you change the template or delete it.
+
+## Signals
+
+On the signal bus ([docs/signals.md](../../docs/signals.md)): `forge.print.started`, `forge.print.paused`, `forge.print.done`, `forge.print.failed` and `forge.print.missed` (one that was to start by itself and didn't), each with the print's `name`, and `forge.printer.state`, whose `busy` is true while something is on the printer. So a rule can act on them: `nightdrive rules add forge.print.done --notify '{name} is ready'`. With Companion's notifications on ([docs/companion.md](../../docs/companion.md)), a print that is ready, failed or was stopped also comes to the phone while nobody is at the computer. It comes from the computer the print was started on, as soon as that one knows: keep it awake until the end. A print that waited for its time and was begun by the printer's computer is the exception: if the computer you set it on sleeps through the end, the printer's computer tells the phone about a minute and a half later, when its own Companion has the phone (and nobody is at it), and the other one doesn't tell that phone again on waking.
+
+Homepage: https://octoprint.org
+Needs: a printer on OctoPrint; PrusaSlicer and OpenSCAD (its installer puts them in); Claude Code for designing your own models
+Keys: Hyper D

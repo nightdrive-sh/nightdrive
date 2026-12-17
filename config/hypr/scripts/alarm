@@ -1,0 +1,6 @@
+#!/usr/bin/python3 -IS
+"""`nightdrive alarm …`: alarms on the signal bus, config/signals/alarm_cli.py (its usage there, docs/signals.md)."""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
+import alarm_cli  # noqa: E402
+alarm_cli.main()

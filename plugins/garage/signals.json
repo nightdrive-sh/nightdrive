@@ -1,0 +1,65 @@
+{
+  "signals": [
+    {
+      "name": "garage.vm.started",
+      "kind": "event",
+      "area": "garage",
+      "summary": "A Garage VM was started: qemu runs, its guest is still booting (garage.vm.ready says when it is up).",
+      "data": {
+        "name": "the VM's name"
+      },
+      "key": "name",
+      "examples": [
+        "when a VM starts, turn Keep Awake on"
+      ],
+      "source": "garage-ctl start (plugins/garage/lib/qemu.sh, #3772)"
+    },
+    {
+      "name": "garage.vm.ready",
+      "kind": "event",
+      "area": "garage",
+      "summary": "A Garage VM's guest is up: its sshd or its guest agent answered. A guest with neither (an installer) counts as up after 2 minutes, as Garage's window then shows it running.",
+      "data": {
+        "name": "the VM's name",
+        "via": "what answered: ssh, agent, or wait (2 minutes passed)"
+      },
+      "key": "name",
+      "examples": [
+        "tell me when the Fedora VM has booted",
+        "when the test VM is up, run my deploy script"
+      ],
+      "source": "plugins/garage/lib/bootwait.py, which follows each boot (#3772)"
+    },
+    {
+      "name": "garage.vm.stopped",
+      "kind": "event",
+      "area": "garage",
+      "summary": "A Garage VM stopped: its qemu ended, whether by Shut down, Force off, a shutdown inside the guest or a crash.",
+      "data": {
+        "name": "the VM's name"
+      },
+      "key": "name",
+      "examples": [
+        "when the VM shuts down, tell me",
+        "when the last VM stops, turn Keep Awake off"
+      ],
+      "source": "plugins/garage/lib/vmwatch.py, waiting on qemu's process from each start (#3772)"
+    },
+    {
+      "name": "garage.snapshot.done",
+      "kind": "event",
+      "area": "garage",
+      "summary": "A snapshot of a Garage VM was taken (in the window, by Claude or with garage-ctl snapshot).",
+      "data": {
+        "name": "the VM's name",
+        "snapshot": "the snapshot's name as it shows (its tag when it has none)",
+        "tag": "its tag on the disk, which garage-ctl restore takes"
+      },
+      "key": "name",
+      "examples": [
+        "when a snapshot is done, start the VM again"
+      ],
+      "source": "garage-ctl snapshot (#3772)"
+    }
+  ]
+}

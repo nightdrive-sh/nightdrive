@@ -1,0 +1,49 @@
+{
+  "signals": [
+    {
+      "name": "contact.added",
+      "kind": "event",
+      "area": "contacts",
+      "key": "id",
+      "summary": "A contact was added in Nightdrive Contacts: in the window (by user), or on the server and brought by a sync (by sync, every 5 minutes; a newly added account's cards don't count).",
+      "data": {
+        "id": "the card's id (its path under the folder: account/address book/file.vcf)",
+        "name": "the name shown",
+        "account": "the account it is in",
+        "by": "user (the window) or sync (from the server: the phone, iCloud's site)"
+      },
+      "examples": ["when a contact is added on my phone", "when someone new is added to my contacts"],
+      "source": "Contacts' editor (lib/edit.py) and contacts sync (lib/signal_emit.py, #3770)"
+    },
+    {
+      "name": "contact.changed",
+      "kind": "event",
+      "area": "contacts",
+      "key": "id",
+      "summary": "A contact was changed: saved in the window, or changed on the server and brought by a sync.",
+      "data": {
+        "id": "the card's id",
+        "name": "the name shown",
+        "account": "the account it is in",
+        "by": "user or sync"
+      },
+      "examples": ["when Matti's contact changes"],
+      "source": "Contacts' editor and contacts sync (#3770)"
+    },
+    {
+      "name": "contact.removed",
+      "kind": "event",
+      "area": "contacts",
+      "key": "id",
+      "summary": "A contact was deleted: in the window, or on the server and brought by a sync.",
+      "data": {
+        "id": "the id the card had",
+        "name": "the name it had",
+        "account": "the account it was in",
+        "by": "user or sync"
+      },
+      "examples": ["when a contact is deleted"],
+      "source": "Contacts' editor and contacts sync (#3770)"
+    }
+  ]
+}

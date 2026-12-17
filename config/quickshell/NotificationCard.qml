@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import "Emoji.js" as Emoji
+import "kit/Scroll.js" as Scroll
 
 // One notification as a card: the app's icon and name with the time (× while the mouse is over it), the title, the text,
 // the notification's own picture on the right (a preview, e.g. a screenshot: small under the text), and the app's
@@ -21,6 +22,7 @@ Rectangle {
 
     property var row: ({})
     property var n: null
+    property alias footer: footerSlot.data
     // Actions the sender offers only while its whole text shows (hint x-nightdrive-whole: their ids, comma-separated):
     // Claude's Allow answers for the whole command (hypr/scripts/claude-notify), so it goes when the text is cut here.
     // Such a text is shown as it is, without the <…> taken out below, which could hide part of a command.
@@ -38,11 +40,14 @@ Rectangle {
     // at logout: Save keeps a copy in Downloads
     readonly property bool temporary: filePath !== "" && filePath.startsWith(Quickshell.env("XDG_RUNTIME_DIR") + "/")
     // The buttons: the preview's own first (Save, the copies), then the app's actions
+    // Later last (#4490): the notification kept as a quick task, to open the very thing again from the sessions bar or
+    // Tasks' Quick tasks; in the menu too, for one already gone by
     readonly property var buttons: (temporary ? [{ text: "Save", done: "Saved", save: true }] : [])
         .concat(filePath ? [{ text: "Copy image", copy: "image" }, { text: "Copy path", copy: "path" }] : [])
         .concat(actions.map(a => ({ text: a.text, action: a })))
-    readonly property bool hovered: hover.hovered || shotDrag.active   // a drag of the preview keeps a popup up too
-    readonly property bool dragging: shot.Drag.active   // the preview is being dragged out (the menu lets the drop through)
+        .concat(Notifs.canLater(row) ? [{ text: "Later", later: true }] : [])
+    readonly property bool hovered: hover.hovered || shotDrag.active || dragging   // a drag of the preview keeps a popup up too
+    readonly property bool dragging: DragOut.active && DragOut.from(shot)   // the preview is being dragged out (the menu lets the drop through)
     signal activated()                         // click: open
     signal dropped()                           // the dragged preview landed somewhere
     signal viewed()                            // the preview was opened in the image viewer (double click)
@@ -56,7 +61,7 @@ Rectangle {
 
     width: 300
     height: body.implicitHeight + 28
-    radius: 4                                  // the same as the windows' corners (decoration.rounding in hyprland.lua)
+    radius: 4                                  // the same as the windows' corners (decoration.rounding in hypr/appearance.lua)
     opacity: appear * (1 - swipeFade)
     transform: Translate { x: card.enterX + card.swipeX }
 
@@ -92,7 +97,7 @@ Rectangle {
         id: swipe
 
         // --- Tunables ---
-        property real touchScale: 0.8          // the same as TouchScroll.qml
+        readonly property real touchScale: Scroll.TUNING.touchScale   // a finger's distance as the lists scroll it
         property real swipeDistance: 0.17      // of the card's width
         property real flickSpeed: 900          // px/s to the right on release
         property real direction: -1            // natural_scroll = false: fingers to the right give a negative delta
@@ -191,15 +196,16 @@ Rectangle {
                 textFormat: Text.PlainText
                 text: (card.row.app || "Notification").toUpperCase()
                 color: Theme.dim
-                font { family: Theme.font; pixelSize: 10; letterSpacing: 1 }
+                font { family: Theme.font; pixelSize: Theme.size.caption; letterSpacing: 1 }   // 11 as the time (#3977)
             }
             Text {
                 id: corner
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 text: card.hovered ? Icons.g("x") : Notifs.ago(card.row.time)
                 color: closeArea.containsMouse ? Theme.accent : Theme.dim
+                // The time 11 (#3977): at 10 it read too small beside the 13 px text, 12 too big beside the app's name
                 font { family: card.hovered ? Icons.family : Theme.font
-                       pixelSize: card.hovered ? 14 : 10 }
+                       pixelSize: card.hovered ? 14 : Theme.size.caption }
                 MouseArea {
                     id: closeArea
                     anchors { fill: parent; margins: -8 }
@@ -230,7 +236,7 @@ Rectangle {
                     // :thumbsup: as 👍 (Slack's web notifications send the names)
                     text: Emoji.replace(card.n ? card.n.summary : card.row.summary)
                     color: Theme.title
-                    font { family: Theme.font; pointSize: 9.25; weight: Font.DemiBold }   // 1 px under mako's 10 pt
+                    font { family: Theme.font; pixelSize: Theme.size.text; weight: Theme.weight.demibold }   // a step over the text (#3977); was 9.25 pt (12.3 px), small in Inter
                 }
                 Text {
                     id: bodyText
@@ -243,7 +249,7 @@ Rectangle {
                     readonly property string raw: Emoji.replace(card.n ? Notifs.bodyOf(card.n) : card.row.body)
                     text: card.whole.length ? raw : raw.replace(/<[^>]*>/g, "")
                     color: Theme.muted
-                    font { family: Theme.font; pointSize: 8.875 }   // ≈ 11.8 px
+                    font { family: Theme.font; pixelSize: Theme.size.body }   // was 8.875 pt (11.8 px), small in Inter
                 }
             }
             ClippingRectangle {
@@ -290,12 +296,18 @@ Rectangle {
             height: visible ? Math.min(card.previewHeight, width * ar) : 0
             // Draggable as a file (text/uri-list): dropped on a terminal it's the file's path (Claude Code attaches
             // it as a picture), on a file manager or a browser the file. A click still opens the notification.
-            Drag.dragType: Drag.Automatic
-            Drag.supportedActions: Qt.CopyAction
-            Drag.mimeData: ({ "text/uri-list": card.fileUri, "text/plain": card.filePath })
-            Drag.active: shotDrag.active
-            Drag.onDragFinished: action => { if (action !== Qt.IgnoreAction) card.dropped() }
-            DragHandler { id: shotDrag; target: null; enabled: card.fileUri !== "" }
+            // The drag runs from DragOut.qml, which outlives this card (#3020).
+            property var icon: null   // the picture under the pointer (grabIcon's result, kept so its url stays valid)
+            DragHandler {
+                id: shotDrag; target: null; enabled: card.fileUri !== ""
+                onActiveChanged: active
+                    ? DragOut.start(shot, { "text/uri-list": card.fileUri, "text/plain": card.filePath }, shot.icon ? shot.icon.url : "")
+                    : DragOut.release(shot)
+            }
+            Connections {
+                target: DragOut
+                function onFinished(action) { if (DragOut.from(shot) && action !== Qt.IgnoreAction) card.dropped() }
+            }
             // A double click opens the file in the image viewer (xdg-open: Loupe). The press doesn't reach the card's
             // MouseArea here, so a single click opens the notification from here, once the double click's time is over.
             TapHandler {
@@ -313,7 +325,7 @@ Rectangle {
             function grabIcon() {
                 if (shotImg.status !== Image.Ready || shotClip.width <= 0) return
                 const sc = Math.min(1, 160 / shotClip.width)
-                shotClip.grabToImage(r => shot.Drag.imageSource = r.url, Qt.size(shotClip.width * sc, shotClip.height * sc))
+                shotClip.grabToImage(r => shot.icon = r, Qt.size(shotClip.width * sc, shotClip.height * sc))
             }
             ClippingRectangle {
                 id: shotClip
@@ -352,6 +364,7 @@ Rectangle {
                     id: btn
                     required property var modelData
                     property bool copied: false        // "Copied" (or "Saved") for a moment after a copy button
+                    property bool failed: false        // "Failed": the save copied nothing
                     // Text only, no glyphs: the apps' actions come as bare labels, so every button looks the same.
                     // The label's width also while it says "Copied"
                     width: label.advanceWidth + 20; height: 26
@@ -361,9 +374,10 @@ Rectangle {
                     Text {
                         id: btnText
                         anchors.centerIn: parent
-                        text: btn.copied ? btn.modelData.done || "Copied" : btn.modelData.text
+                        text: btn.failed ? "Failed" : btn.copied ? btn.modelData.done || "Copied" : btn.modelData.text
                         color: btnArea.containsMouse ? Theme.accent : Theme.text
-                        font { family: Theme.font; pixelSize: 11 }
+                        // The apps' buttons' size and weight (AppButton): 11 read small next to the 13 px text (#3977)
+                        font { family: Theme.font; pixelSize: Theme.size.small; weight: Theme.weight.medium }
                     }
                     MouseArea {
                         id: btnArea
@@ -375,6 +389,7 @@ Rectangle {
                         // (Delete, Archive, Allow) finishes the notification, unlike a click on the card, which keeps
                         // the row to come back to (a screenshot). A resident one stays: the app closes it when it's done.
                         onClicked: {
+                            if (btn.modelData.later) { Notifs.later(card.row); return }     // the card goes with it
                             if (btn.modelData.action) {
                                 const uid = card.row.uid
                                 const resident = card.n && card.n.resident
@@ -382,19 +397,47 @@ Rectangle {
                                 if (!resident) Notifs.forget(uid)
                                 return
                             }
-                            // Save: named by when it was taken (the file's time), -n so a second click doesn't add another
-                            Quickshell.execDetached(btn.modelData.save
-                                ? ["sh", "-c", 'd=$(xdg-user-dir DOWNLOAD); mkdir -p "$d" && cp -n "$1" "$d/Screenshot_$(date -r "$1" +%Y-%m-%d_%H-%M-%S).png"', "sh", card.filePath]
-                                : btn.modelData.copy === "image"
-                                ? ["sh", "-c", 'wl-copy --type image/png < "$1"', "sh", card.filePath]
+                            if (btn.modelData.save) { saver.running = true; return }
+                            // Copy image: wl-copy finds the type from the bytes (Ferry's photos are JPEG, not PNG)
+                            Quickshell.execDetached(btn.modelData.copy === "image"
+                                ? ["sh", "-c", 'wl-copy < "$1"', "sh", card.filePath]
                                 : ["wl-copy", "--", card.filePath])
                             btn.copied = true
                             copiedTimer.restart()
                         }
                     }
-                    Timer { id: copiedTimer; interval: 1500; onTriggered: btn.copied = false }
+                    // Save: named by when it was taken (the file's time), with the file's own extension. A file of
+                    // that name already the same is this one saved before (a second click adds none); another one
+                    // (two screenshots in one second) gets -2, -3 … "Saved" only once the copy is there.
+                    Sh {
+                        id: saver
+                        environment: ({ SAVE_FILE: card.filePath })   // not in the script: a path is no shell code
+                        // No exit in it: Sh reads the status from a line after the script, which an exit would skip
+                        script: `f=$SAVE_FILE
+                            if d=$(xdg-user-dir DOWNLOAD) && mkdir -p "$d" \\
+                                && base="$d/Screenshot_$(date -r "$f" +%Y-%m-%d_%H-%M-%S)"; then
+                                name=\${f##*/}; ext=png
+                                case $name in *.*) ext=$(printf %s "\${name##*.}" | tr A-Z a-z) ;; esac
+                                out=$base.$ext; i=2; same=
+                                while [ -e "$out" ]; do
+                                    if cmp -s "$f" "$out"; then same=1; break; fi
+                                    out=$base-$i.$ext; i=$((i + 1))
+                                done
+                                [ -n "$same" ] || { cp -n -- "$f" "$out" && [ -s "$out" ]; }
+                            else false; fi`
+                        onResult: {
+                            btn.failed = exitCode !== 0
+                            btn.copied = !btn.failed
+                            copiedTimer.restart()
+                        }
+                    }
+                    Timer { id: copiedTimer; interval: 1500; onTriggered: { btn.copied = false; btn.failed = false } }
                 }
             }
         }
+
+        // A line of the stack's own under the card (NotificationStack.qml: "+3 more")
+        Item { width: 1; height: footerSlot.childrenRect.height > 0 ? 10 : 0 }
+        Item { id: footerSlot; width: parent.width; height: childrenRect.height }
     }
 }

@@ -6,7 +6,8 @@ Keeps the headphones' control channel open while they are connected (the one the
     menu at once, and picking a mode in the menu switches the headphones
   - AirPods: ear detection (taking a pod out pauses, putting it back resumes what it paused; can be turned off), battery
     per pod and case, where each pod is (ear / out / case) and their own settings (the AirPods settings window)
-Started by hyprland.lua. Files for topbar/scripts/eq and the menu, while the channel is open:
+Started by hyprland.lua; follows BlueZ coming and going (a bluetoothd restart, #4745). Files for topbar/scripts/eq and
+the menu, while the channel is open:
 
   $XDG_RUNTIME_DIR/nightdrive/anc/<MAC>          the mode now, as the menu names it
   $XDG_RUNTIME_DIR/nightdrive/anc/<MAC>.modes    the modes these headphones have, one per line
@@ -31,6 +32,9 @@ Tested on the AirPods Pro 3; other AirPods and Beats speak the same protocol (mo
 import fcntl, json, os, re, socket, subprocess, sys
 import dbus, dbus.service, dbus.mainloop.glib
 from gi.repository import GLib
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+from spawn import spawn  # noqa: E402  reaps the EQ's shell: this runs all session (#3657)
 
 SONY_UUIDS = {"96cc203e-5068-46ad-b32d-e316f5e069ba": 1, "956c7b26-d49a-4ba8-b03f-b17d393cb6e2": 2}
 APPLE_UUID = "74ec2172-0bad-4d01-8f77-997b2be0722a"   # Apple accessories' AAP service
@@ -79,8 +83,8 @@ class Headphones:
         self.mode = mode
         if self.write("", NAMES[mode]):
             # the EQ follows the mode (headphones measured in several modes, see config/easyeffects/build-presets)
-            subprocess.Popen(["bash", "-c", f'cur=$("{EQ}" current) && [[ $cur != off ]] && "{EQ}" set "$cur"'],
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            spawn(["bash", "-c", f'cur=$("{EQ}" current) && [[ $cur != off ]] && "{EQ}" set "$cur"'],
+                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def close(self):
         GLib.source_remove(self.watch)
@@ -387,6 +391,31 @@ def on_properties(iface, changed, invalidated, path=None):
             connected[mac].close()
 
 
+def on_bluez(owner):
+    """BlueZ is there (at start, or bluetoothd started again) or gone. Its profiles and our channels go with it, so each
+    time it comes they are registered and the connected headphones looked for again: registered only once at start,
+    ANC control was lost until the next login after a bluetoothd restart, and the script ended if BlueZ wasn't up
+    yet (#4745)."""
+    if not owner:
+        for h in list(connected.values()):
+            h.close()
+        return
+    try:
+        mgr = dbus.Interface(bus.get_object("org.bluez", "/org/bluez"), "org.bluez.ProfileManager1")
+        for uuid, version in SONY_UUIDS.items():
+            try:
+                mgr.RegisterProfile(f"/nightdrive/headphones_sony_v{version}", uuid, {"Role": "client", "AutoConnect": False})
+            except dbus.DBusException as e:   # AlreadyExists: this BlueZ has it
+                print(f"headphones-ctl: Sony profile v{version}: {e.get_dbus_message()}", file=sys.stderr, flush=True)
+        objects = dbus.Interface(bus.get_object("org.bluez", "/"), "org.freedesktop.DBus.ObjectManager").GetManagedObjects()
+    except dbus.DBusException as e:
+        print(f"headphones-ctl: BlueZ: {e.get_dbus_message()}", file=sys.stderr, flush=True)
+        return
+    for path, ifaces in objects.items():
+        if "org.bluez.Device1" in ifaces:
+            try_connect(path)
+
+
 def on_command(src, cond):
     conn, _ = server.accept()
     try:
@@ -419,13 +448,8 @@ server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 server.bind(SOCK); server.listen(4)
 GLib.io_add_watch(server.fileno(), GLib.IO_IN, on_command)
 
-mgr = dbus.Interface(bus.get_object("org.bluez", "/org/bluez"), "org.bluez.ProfileManager1")
-for uuid, version in SONY_UUIDS.items():   # one object per profile: BlueZ takes a path once
+for version in SONY_UUIDS.values():   # one object per profile: BlueZ takes a path once
     Profile(bus, f"/nightdrive/headphones_sony_v{version}")
-    mgr.RegisterProfile(f"/nightdrive/headphones_sony_v{version}", uuid, {"Role": "client", "AutoConnect": False})
 bus.add_signal_receiver(on_properties, "PropertiesChanged", "org.freedesktop.DBus.Properties", "org.bluez", path_keyword="path")
-objects = dbus.Interface(bus.get_object("org.bluez", "/"), "org.freedesktop.DBus.ObjectManager").GetManagedObjects()
-for path, ifaces in objects.items():
-    if "org.bluez.Device1" in ifaces:
-        try_connect(path)
+bus.watch_name_owner("org.bluez", on_bluez)   # called now too, with the owner there is (or "")
 GLib.MainLoop().run()

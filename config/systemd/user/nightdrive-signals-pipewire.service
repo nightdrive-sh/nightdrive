@@ -1,0 +1,15 @@
+# The microphone and the camera in use on the signal bus (config/signals/sensors/pipewire.py, docs/signals.md):
+# mic.in_use and camera.in_use from PipeWire's graph. One idle Python process with pw-dump --monitor beside it.
+[Unit]
+Description=Nightdrive signals: microphone and camera
+PartOf=nightdrive-session.target
+After=nightdrive-session.target nightdrive-signals.service pipewire.service
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/nightdrive signals pipewire
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=nightdrive-session.target

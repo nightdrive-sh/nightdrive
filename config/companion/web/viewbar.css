@@ -1,0 +1,26 @@
+/* The top bar over every view (viewbar.js, #4984): wider than a phone a view over the whole screen (.detail: Deck,
+   Notes, Inbox, Ask Claude, a session's) starts under the bar, as Tasks does, the same gap between them as the page's
+   (.app's), its drawer from there down. The bar's ← leaves it, so the view's own ← that did is hidden; Deck's shows
+   again on a page deeper than a section's (.deep), where it is a step back. The side panel (Dictate and Actions,
+   sidepanel.js) stays beside a view as beside the home (#4991): open, the view ends at its left edge, the board's gap
+   between them, so the bar's button works in every view.
+   On a phone the bar shows on the home only (viewhead.css, #4220) and a view keeps the whole screen with its own ←.
+   While a view is open, or iOS moved the part of the screen that shows to a focused field (keyboard.js's moved), the
+   bar is held at that part's top, as the view under it is: in the page it went up with the move, and in its place
+   showed the page behind (two sessions' tiles, #4994). Its ground covers the page's padding over it, and the board
+   keeps its place below. */
+@media (min-width: 601px) {
+  body.in-view .top, html.moved .top {
+    position: fixed; z-index: 9; top: calc(var(--vtop, 0px) + var(--bar, 0px) - var(--barh, 0px));
+    left: max(16px, env(safe-area-inset-left)); right: max(16px, env(safe-area-inset-right)); }
+  body.in-view .top::before, html.moved .top::before {
+    content: ""; position: absolute; z-index: -1; left: -100vw; right: -100vw; bottom: 0;
+    top: calc(var(--barh, 0px) - var(--bar, 0px)); background: var(--bg); }
+  body.in-view .board, html.moved .board { margin-top: calc(var(--barh, 0px) + 13px); }
+  .detail { top: calc(var(--vtop, 0px) + var(--bar, 0px)); height: calc(var(--vh, 100%) - var(--bar, 0px)); padding-top: 13px; }
+  .detail .af-app.narrow .af-side, .detail .af-app.narrow .af-scrim { top: -13px; }
+  .detail .af-head > .af-back[data-back] { display: none; }
+  .detail .af-app.deep .af-head > .af-back[data-back] { display: inline-flex; }
+  body.in-view .home-btn { visibility: visible; }
+  body.side-beside .detail { right: calc(360px + max(16px, env(safe-area-inset-right))); padding-right: 20px; }
+}

@@ -16,9 +16,10 @@ Item {
     property bool on: false
     property int until: 0                     // epoch seconds; 0 = until turned off
     property int minutes: 0                   // the choice it was turned on with
+    property string held: ""                  // why programs keep it from sleeping by themselves (keep-awake hold), on or off
 
     function clock(ms) { return Qt.formatTime(new Date(ms), "HH:mm") }
-    readonly property string state: !on ? "off" : until ? "until " + clock(until * 1000) : "on"
+    readonly property string state: !on ? (held ? "while " + held : "off") : until ? "until " + clock(until * 1000) : "on"
 
     // A row in Tools (Launcher.qml's statics.tools), found by the root search too
     readonly property var toolItems: [{ kind: "nav", name: "Keep Awake", glyph: "coffee", target: "keepawake", summary: state,
@@ -36,8 +37,9 @@ Item {
         if (level !== "keepawake") return []
         const now = Date.now()
         return [{ kind: "awakeswitch", name: "Keep Awake", glyph: "coffee", switchOn: on,
-                  summary: on && until ? "until " + clock(until * 1000) : undefined },
-                { kind: "header", name: "How long" }]
+                  summary: on && until ? "until " + clock(until * 1000) : undefined }]
+            .concat(held ? [{ kind: "note", name: "On while " + held + (on ? "." : ". The screen may still turn off.") }] : [])
+            .concat([{ kind: "header", name: "How long" }])
             .concat(choices.map(c => {
                 const cur = on && minutes === c.min
                 return { kind: "awake", min: c.min, name: c.label, glyph: c.min ? "timer" : "infinity",
@@ -58,7 +60,7 @@ Item {
         id: status
         command: [k.cmdPath, "status"]
         onResult: text => {
-            try { const j = JSON.parse(text); k.on = j.on; k.until = j.until; k.minutes = j.minutes } catch (e) { k.on = false }
+            try { const j = JSON.parse(text); k.on = j.on; k.until = j.until; k.minutes = j.minutes; k.held = j.holds.map(h => h.why).join(", ") } catch (e) { k.on = false }
         }
     }
     Sh { id: cmd; onResult: status.running = true }

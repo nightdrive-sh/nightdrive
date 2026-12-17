@@ -1,9 +1,35 @@
 #!/bin/bash
 # color-picker → freezes the screen and opens the Quickshell picker (Picker.qml): magnifier circle next to the cursor,
 # click copies the colour (#rrggbb) to the clipboard, Esc cancels.
-f=${XDG_RUNTIME_DIR:-/run/user/$UID}/color-picker.png
-# Hide the cursor while capturing (otherwise the software cursor ends up in the image and skews the colour)
+#
+# Only the focused output is captured, and the picker opens on that one: grim with no -o composites every output into
+# one image, which the picker then squeezed onto a single screen, and with testwin's headless outputs far out at
+# -40000 that image was too big for grim to allocate, so it crashed (#4756).
+dir=${XDG_RUNTIME_DIR:-/run/user/$UID}
+# A new name each run: the picker given the same file URL twice saw no change and showed the first shot (#4756)
+rm -f "$dir"/color-picker*.png
+f=$dir/color-picker-$(date +%s%N).png
+
+fail() {
+    notify-send -e -a "Color Picker" "Color Picker" "$1" 2>/dev/null
+    rm -f "$f"
+    exit 1
+}
+
+mon=$(hyprctl -j monitors 2>/dev/null | jq -r '[.[] | select(.focused)] | first | .name // empty')
+[ -n "$mon" ] || fail "No focused display found."
+
+# Hide the cursor while capturing (otherwise the software cursor ends up in the image and skews the colour); the trap
+# brings it back however the capture ends, a crash or a kill included.
+show_cursor() { hyprctl eval 'hl.config({ cursor = { invisible = false } })' >/dev/null 2>&1; }
+trap show_cursor EXIT
 hyprctl eval 'hl.config({ cursor = { invisible = true } })' >/dev/null 2>&1; sleep 0.15
-grim "$f"; rc=$?
-hyprctl eval 'hl.config({ cursor = { invisible = false } })' >/dev/null 2>&1
-[ $rc -eq 0 ] && qs ipc call picker open "$f"
+err=$(grim -o "$mon" "$f" 2>&1); rc=$?
+show_cursor
+trap - EXIT
+
+if [ $rc -ne 0 ] || [ ! -s "$f" ]; then
+    [ $rc -gt 128 ] && err="grim crashed (signal $((rc - 128)))"
+    fail "Couldn't capture $mon: ${err:-grim exited with $rc}"
+fi
+qs ipc call picker open "$f" "$mon" >/dev/null || fail "Couldn't open the picker (is Quickshell running?)"

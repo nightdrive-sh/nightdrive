@@ -1,9 +1,13 @@
 #!/bin/bash
 # Ferry's hook (~/.config/ferry/hook links here: install.sh). Ferry runs it with what happened: changed, the box or a send
-# changed (the icon's count, the menu's Sent); picked, files went from `ferry pick`'s dialog, for which the menu closed:
+# changed (the icon's count, the menu's Sent, and ferry.received / ferry.sent on the signal bus: lib/ferry_signals.py,
+# in the background, as it asks `ferry list`); picked, files went from `ferry pick`'s dialog, for which the menu closed:
 # it opens again to show them.
+here=$(dirname "$(readlink -f "$0")")
 case ${1:-} in
-  changed) qs ipc call bar refreshModule ferry ;;
+  changed)
+    qs ipc call bar refreshModule ferry
+    setsid -f "$here/lib/ferry_signals.py" </dev/null ;;
   picked) qs ipc call menu toggle ferry ;;
 esac >/dev/null 2>&1
 exit 0

@@ -1,0 +1,24 @@
+/* The search floating at a list's foot (floatsearch.js, #4995): a capsule 80 % of the list's width in its middle,
+   lifted off the bottom edge, over the rows as they scroll under it, on a phone and an iPad alike. .af-float is what
+   it floats in (Inbox's and Notes' list column, Deck's page): its bottom is the list's, so it never covers the side
+   panel beside the view (#4991) or Deck's player under it. While the keyboard is up the view is the part that shows
+   (keyboard.js), and the field sits on the keyboard. The list gets the field's height and more at its end, so its last
+   row scrolls up clear of it. */
+.af-float { position: relative; }
+.af-find { position: absolute; z-index: 3; left: 10%; right: 10%; bottom: 18px; margin: 0; }
+.af-find input { display: block; width: 100%; height: 50px; box-sizing: border-box; padding: 0 46px; border-radius: 25px;
+                 border: 1px solid var(--border); color: var(--text); font-size: 16px; outline: none; -webkit-appearance: none;
+                 appearance: none; background: color-mix(in srgb, var(--card) 84%, transparent);
+                 -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); box-shadow: 0 10px 30px rgb(0 0 0 / .5); }
+.af-find input:focus { border-color: var(--primary); }
+/* the browser's own × would sit beside ours (iOS draws none, Chromium does). The buttons over the field: its blur makes
+   it a layer of its own, painted over them after it */
+.af-find input::-webkit-search-cancel-button, .af-find input::-webkit-search-decoration { -webkit-appearance: none; display: none; }
+.af-find :is(.fs-go, .fs-clear) { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px;
+                                  z-index: 1; border-radius: 20px; display: inline-flex; align-items: center; justify-content: center;
+                                  color: var(--dim); font-size: 18px; -webkit-tap-highlight-color: transparent; }
+.af-find .fs-go { left: 5px; }
+.af-find .fs-clear { right: 5px; font-size: 17px; }
+.af-find :is(.fs-go, .fs-clear):active { color: var(--text); }
+.af-find input:placeholder-shown ~ .fs-clear { display: none; }
+.af-float:has(.af-find) .af-list { padding-bottom: 92px; }

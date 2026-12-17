@@ -1,0 +1,125 @@
+{
+  "_": "The networks Chat knows (#5149): each a key (soju's network name), the name shown, and a server whose TLS certificate verifies (checked 14.12.2026; IRCnet 15.12.2026). Left out for now: EFnet (self-signed), #5148; Undernet (no TLS on irc.undernet.org). QuakeNet (#5221) has no TLS at all (no port answered TLS, and its servers send no CAP, so no SASL either: 15.12.2026), so it is the one network on plain port 6667, \"tls\": false, said in its about line; it is there for #pulina and the Finnish channels, found in the search (not a first-start suggestion: #pulina is Finnish-only). IRCnet (#5198): its round-robin names (open.ircnet.net, irc.ircnet.com, ssl.ircnet.io) hand out a server whose certificate names only that server, and its Finnish servers have no TLS, so it is one server by its own name, which lets in a Finnish home connection. register: how a channel one has made is kept (#5197, network.py's new_channel): the line to type, none (no services), left out when unknown (DALnet's needs a password and a description). about: a line on what it is, in Find a channel › Other networks (#5197). address: what others on it see of the computer by default (shown, partly: the provider's name, hidden; README: Who sees your address). suggested: the first start's places. reserve: how a nickname is reserved there without commands (#5158, reserve.py): code (mailed, typed in Chat; verify is NickServ's line for it), link (in the mail), browser (a step on the web: url when NickServ gives none), none (impossible: IRCnet, EFnet; QuakeNet, whose Q keeps accounts, not nicknames: why is the line said instead), unknown; hides: the address hidden once reserved; needed: required from VPN and cloud addresses. quiet: the network's own services besides ChanServ and the like, whose greeting on a join is a line in the channel, not a conversation (QuakeNet's Q, #5221).",
+  "networks": {
+    "libera": {
+      "name": "Libera",
+      "register": "/msg ChanServ REGISTER {channel}",
+      "about": "The biggest: free software projects, Fedora and Nightdrive among them",
+      "host": "irc.libera.chat",
+      "port": 6697,
+      "tls": true,
+      "address": "shown",
+      "reserve": {
+        "how": "code",
+        "verify": "VERIFY REGISTER {account} {code}",
+        "hides": true,
+        "needed": true
+      }
+    },
+    "oftc": {
+      "name": "OFTC",
+      "register": "/msg ChanServ REGISTER {channel}",
+      "about": "Free software projects: Debian, Tor and others",
+      "host": "irc.oftc.net",
+      "port": 6697,
+      "tls": true,
+      "address": "shown",
+      "reserve": {
+        "how": "browser",
+        "url": "https://www.oftc.net/Services/",
+        "reverify": "REVERIFY",
+        "identify": "IDENTIFY {password} {account}"
+      }
+    },
+    "rizon": {
+      "name": "Rizon",
+      "register": "/msg ChanServ REGISTER {channel}",
+      "about": "Anime, games and chat, with many fan groups",
+      "host": "irc.rizon.net",
+      "port": 6697,
+      "tls": true,
+      "address": "partly",
+      "reserve": {
+        "how": "code",
+        "verify": "CONFIRM {code}"
+      }
+    },
+    "dalnet": {
+      "name": "DALnet",
+      "about": "One of the oldest: chat, games and help channels",
+      "host": "irc.dal.net",
+      "port": 6697,
+      "tls": true,
+      "address": "hidden",
+      "reserve": {
+        "how": "link"
+      }
+    },
+    "hackint": {
+      "name": "hackint",
+      "register": "/msg ChanServ REGISTER {channel}",
+      "about": "Hackers and makers, many around the Chaos Computer Club",
+      "host": "irc.hackint.org",
+      "port": 6697,
+      "tls": true,
+      "address": "shown",
+      "reserve": {
+        "how": "unknown"
+      }
+    },
+    "ircnet": {
+      "name": "IRCnet",
+      "register": "none",
+      "about": "One of the first networks, strong in Finland and Europe",
+      "host": "ircnet.tngnet.nl",
+      "port": 6697,
+      "tls": true,
+      "address": "shown",
+      "reserve": {
+        "how": "none"
+      }
+    },
+    "quakenet": {
+      "name": "QuakeNet",
+      "register": "with a Q account (quakenet.org/help/q), /msg R REQUESTBOT {channel}",
+      "about": "Started by Quake players: games, and Finnish channels such as #pulina. Not encrypted on the way",
+      "host": "irc.quakenet.org",
+      "port": 6667,
+      "tls": false,
+      "address": "shown",
+      "quiet": [
+        "Q"
+      ],
+      "reserve": {
+        "how": "none",
+        "why": "QuakeNet keeps no names for anyone: a free name is anyone's to take. Its Q bot keeps accounts, not names."
+      }
+    }
+  },
+  "suggested": [
+    {
+      "network": "libera",
+      "name": "#nightdrive",
+      "picked": true,
+      "why": "Nightdrive's own: questions, ideas, people who use it"
+    },
+    {
+      "network": "libera",
+      "name": "#fedora",
+      "picked": false,
+      "why": "Help with Fedora, from the people who use it"
+    },
+    {
+      "network": "libera",
+      "name": "#linux",
+      "picked": false,
+      "why": "Linux on any distribution: help and talk"
+    },
+    {
+      "network": "libera",
+      "name": "#python",
+      "picked": false,
+      "why": "Python, for beginners and old hands"
+    }
+  ]
+}

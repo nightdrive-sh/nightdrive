@@ -1,35 +1,55 @@
 #!/usr/bin/python3 -I
 """Colour theme (launcher Settings › Theme › Color) and the look (Theme Editor), together a theme (Settings › Theme ›
-Themes). Choices: ~/.local/state/theme-color, ~/.local/state/nightdrive/theme-look.json, theme-name.
+Themes). Choices: theme.json in the shared settings (~/.config/nightdrive/settings, ndsettings.py beside this):
+{color, look: only the settings changed from LOOK, name: the theme last chosen or saved (its id)}.
 
   theme color [name]   prints / sets the theme colour and applies it
   theme list           "key<TAB>name<TAB>main colour hex<TAB>current?" for the launcher
   theme look           the look's settings (LOOK below): "key<TAB>value<TAB>changed?"
   theme set KEY VALUE  sets one of them and applies it (VALUE default: back to the Default theme's)
   theme themes         "id<TAB>name<TAB>main colour hex<TAB>background<TAB>own?<TAB>current | changed?": Nightdrive's
-                       themes (config/hypr/themes), then yours (~/.config/nightdrive/themes)
+                       themes (config/hypr/themes), then yours (themes/ in the shared settings)
+  theme themes --json  the same as JSON: {colors: [key…], themes: [{id, name, color, own}]}
   theme use ID         the theme's colour and look
+  theme state          the theme now as JSON: {theme (its id), name, color, changed (from the saved theme), look}
+  theme restore COLOR LOOK-JSON ID   puts back what state printed (undo for Claude's tools, config/mcp/tools)
   theme save NAME      the colour and look as a theme of yours (the same name again: updates it)
   theme delete ID      deletes a theme of yours
   theme reset          back to the Default theme
-  theme apply          writes ~/.cache/nightdrive/: theme.json (Quickshell), notify-icons, fuzzel.ini, hyprlock.conf,
+  theme fonts          "family<TAB>installed?<TAB>current?": the fonts on trial (FONTS) for Settings › Theme › Font
+  theme font [FAMILY]  prints / sets the menus', launcher's and apps' font (an installed family, e.g. "DM Sans";
+                       `default`: Inter). Kept apart from the themes while other fonts are tried (#1839)
+  theme apply          writes ~/.cache/nightdrive/: theme.json (Quickshell), notify-icons, hyprlock.conf,
                        hyprtoolkit.conf (the polkit password prompt),
                        gtk-colors.css (imported by config/gtk-*/gtk.css), the look's files for the terminals and
                        Hyprland (look.lua), nightdrive-colors.css in the Firefox and Thunderbird profiles and Apostrophe,
                        aerc's default styleset (when aerc is installed) and the top bar's bar.json via bar-style
-                       (Hyprland autostart runs it before Quickshell)
+                       (Hyprland autostart runs it before Quickshell); --changed: a theme that changed
+                       (nightdrive sync's): the terminals, portal and polkit agent reloaded too, and theme.changed
 
 Shades are derived from the original violet: each role keeps its lightness and saturation, only the hue changes.
 So Violet produces exactly the original colours. The login screen (/etc/greetd) stays violet.
 """
 import colorsys, glob, json, os, shutil, subprocess, sys
 
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import ndsettings   # noqa: E402
+
 HOME = os.environ["HOME"]
-STATE = f"{HOME}/.local/state/theme-color"
-LOOK_STATE = f"{HOME}/.local/state/nightdrive/theme-look.json"   # only the settings changed from LOOK
-NAME_STATE = f"{HOME}/.local/state/nightdrive/theme-name"        # the theme last chosen or saved (its id)
-OWN_THEMES = f"{HOME}/.config/hypr/themes"                       # Nightdrive's: the repo's config/hypr/themes
-MY_THEMES = f"{HOME}/.config/nightdrive/themes"                  # yours, saved from Theme Editor
+AREA = "theme"      # the shared settings' theme.json: color, look, name (#3358)
+FONT_STATE = f"{HOME}/.local/state/nightdrive/font"              # the UI font's family; none = Theme.qml's default
+# The fonts on trial for the UI (#1839), Inter (the default, #3977) first. Others work too with `theme font FAMILY`.
+FONTS = ["Inter Variable", "JetBrains Mono", "Geist", "Atkinson Hyperlegible Next", "DM Sans", "Rubik", "Mulish",
+         "Figtree", "Work Sans", "Plus Jakarta Sans", "Source Sans 3"]
+# Theme.qml's sizes and weights are drawn for Inter. Another font's (scale, weight shift), written to theme.json with it
+# (fontScale, weightShift), so it looks as big and as heavy (#3861): the monospace is wider and fills more of a line at the
+# same size. A font not listed takes Inter's numbers as they are.
+FONT_FIT = {"JetBrains Mono": (0.95, 0)}
+# Nightdrive's: the repo's config/hypr/themes, found from this script (linked to ~/.config/hypr/themes too), so a
+# checkout that link.sh hasn't linked (CI, a worktree) reads its own
+OWN_THEMES = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "themes")
+# Yours, saved from Theme Editor: in the shared settings, so they sync (moved from ~/.config/nightdrive/themes, #3360)
+MY_THEMES = ndsettings.file("themes")
 OUT = f"{HOME}/.cache/nightdrive"
 APOSTROPHE = f"{HOME}/.var/app/org.gnome.gitlab.somas.Apostrophe/config/gtk-4.0"   # a Flatpak: can't read ~/.cache
 # aerc looks here before /usr/share, so a "default" here replaces its own (bright blue selection, white text) for
@@ -37,7 +57,7 @@ APOSTROPHE = f"{HOME}/.var/app/org.gnome.gitlab.somas.Apostrophe/config/gtk-4.0"
 AERC_STYLESET = f"{HOME}/.config/aerc/stylesets/default"
 AERC_MARK = "# written by theme"
 
-# Roles as the original violets (Theme.qml, fuzzel, hyprlock, voxtype, top bar)
+# Roles as the original violets (Theme.qml, hyprlock, voxtype, top bar)
 BASE = {
     "primary": "#c071eb",   # borders, highlights
     "accent":  "#e0bff2",   # selected text and icons
@@ -46,7 +66,7 @@ BASE = {
     "card":    "#16121b",   # a card inside a menu (Ferry's list)
     "border":  "#3a2f45",
     "text":    "#c9bdd3",
-    "muted":   "#aea3b5",   # notification and fuzzel text
+    "muted":   "#aea3b5",   # notification text
     "dim":     "#9486a3",
     "soft":    "#b17bcb",   # top bar active workspace (white icons)
     "deep":    "#5c247b",   # top bar highlights (black icons)
@@ -55,7 +75,7 @@ BASE_HUE = 279
 # Colours the theme doesn't change (Theme.qml): the menus' background and the state colours, for the GTK windows
 FIXED = {"bg": "#0b0b0d", "danger": "#f7768e", "warning": "#e0af68", "ok": "#9ece6a"}
 
-# The look, apart from the theme colour: the background of the terminals and the apps that share it (launcher, fuzzel,
+# The look, apart from the theme colour: the background of the terminals and the apps that share it (launcher,
 # Firefox, Thunderbird, Apostrophe; Default: Tokyo Night's #1a1b26 10 % darker and a touch more violet, with the blurred wallpaper showing
 # through a little), the active and inactive window borders and the shadow. Opacities in per cent, shadow-size in px.
 # Its values and keys come from the Default theme.
@@ -107,19 +127,19 @@ def palette(name):
 
 
 def current():
-    try:
-        v = open(STATE).read().strip()
-    except OSError:
-        v = ""
+    v = ndsettings.get(AREA, "color")
     return v if v in THEMES else "violet"
 
 
+def mine():
+    """The look's settings changed from LOOK, as theme.json keeps them."""
+    v = ndsettings.get(AREA, "look")
+    return v if isinstance(v, dict) else {}
+
+
 def look():
-    try:
-        mine = json.load(open(LOOK_STATE))
-    except (OSError, ValueError):
-        mine = {}
-    return {k: mine.get(k, v) for k, v in LOOK.items()}
+    m = mine()
+    return {k: m.get(k, v) for k, v in LOOK.items()}
 
 
 def themes():
@@ -141,30 +161,38 @@ def themes():
     return out
 
 
-def theme_name():
+def font():
     try:
-        return open(NAME_STATE).read().strip()
+        return open(FONT_STATE).read().strip()
     except OSError:
-        return "default"
+        return ""
+
+
+def installed_fonts():
+    out = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True).stdout
+    return {f.strip() for line in out.splitlines() for f in line.split(",")}
+
+
+def theme_name():
+    v = ndsettings.get(AREA, "name")
+    return v if isinstance(v, str) and v else "default"
 
 
 def slug(name):
     return "-".join("".join(c if c.isalnum() else " " for c in name.lower()).split())
 
 
-def save_look(values):
-    """The look as differences from Default (what LOOK_STATE holds)."""
-    os.makedirs(os.path.dirname(LOOK_STATE), exist_ok=True)
-    write(LOOK_STATE, json.dumps({k: v for k, v in values.items() if k in LOOK and v != LOOK[k]}, indent=1) + "\n")
+def diff(values):
+    """The look as differences from Default (what theme.json's look holds)."""
+    return {k: v for k, v in values.items() if k in LOOK and v != LOOK[k]}
 
 
 def use(tid):
     t = themes()[tid][0]
-    save_look(dict(LOOK, **t.get("look", {})))
     color = t.get("color", "violet")
-    os.makedirs(os.path.dirname(STATE), exist_ok=True)
-    write(STATE, (color if color in THEMES else "violet") + "\n")
-    write(NAME_STATE, tid + "\n")
+    # One write: a reader never sees the new colour with the old look
+    ndsettings.update(AREA, {"look": diff(dict(LOOK, **t.get("look", {}))),
+                             "color": color if color in THEMES else "violet", "name": tid})
     apply()
     reload()
 
@@ -206,6 +234,28 @@ def rgba(hexcol, pct):
     return f"rgba({hexcol[1:]}{alpha(pct)})"
 
 
+def mix(a, b, t):
+    return rgb2hex(*(x * (1 - t) + y * t for x, y in zip(hex2rgb(a), hex2rgb(b))))
+
+
+def contrast(a, b):
+    """WCAG contrast ratio of two (r, g, b) in 0…1."""
+    lum = lambda c: sum(k * (x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4) for k, x in zip((0.2126, 0.7152, 0.0722), c))
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def readable(text, fill, opacity, need=4.5):
+    """text, lightened (darkened on a light fill) until it reads at need:1 on fill at opacity over any wallpaper: the
+    worst of a white and a black one behind it. The group tabs (#3195) sit on the wallpaper, which may be either.
+    When nothing reaches need, the one that reads best."""
+    def worst(t):
+        return min(contrast(hex2rgb(t), tuple(f * opacity + w * (1 - opacity) for f in hex2rgb(fill)))
+                   for w in (0, 1))
+    tries = [mix(text, towards, i / 20) for towards in ("#ffffff", "#000000") for i in range(21)]
+    return next((t for t in tries if worst(t) >= need), max(tries, key=worst))
+
+
 def write(path, text):
     tmp = path + ".tmp"
     with open(tmp, "w") as f:
@@ -218,8 +268,12 @@ def apply():
     os.makedirs(OUT, exist_ok=True)
     lk = look()
     bg, op = lk["background"], lk["background-opacity"]
+    # font only when one is chosen: Theme.qml falls back to its own default (Inter), and to its scale and weights
+    scale, shift = FONT_FIT.get(font(), (1, 0))
+    fit = dict({"font": font()} if font() else {}, **({"fontScale": scale} if scale != 1 else {}),
+               **({"weightShift": shift} if shift else {}))
     write(f"{OUT}/theme.json", json.dumps(dict(p, name=current(), launcherBg="#" + alpha(lk["background-opacity"])
-                                               + lk["background"][1:]), indent=1) + "\n")
+                                               + lk["background"][1:], **fit), indent=1) + "\n")
     hx = {k: v[1:] for k, v in p.items()}
     # Notification icons (quickshell/data/notify-icons, drawn in the original muted colour) in the theme's text colour
     src, icons = f"{HOME}/.config/quickshell/data/notify-icons", f"{OUT}/notify-icons"
@@ -227,10 +281,6 @@ def apply():
         for name in files:
             os.makedirs(icons + d[len(src):], exist_ok=True)
             write(f"{icons}{d[len(src):]}/{name}", open(f"{d}/{name}").read().replace(BASE["muted"], p["muted"]))
-    write(f"{OUT}/fuzzel.ini", "# written by theme\n[colors]\n"
-          f"background={bg[1:]}{alpha(op)}\n"
-          f"text={hx['muted']}ff\ninput={hx['muted']}ff\nprompt={hx['primary']}ff\nmatch={hx['primary']}ff\nselection={hx['sel']}ff\n"
-          f"selection-text={hx['accent']}ff\nselection-match={hx['primary']}ff\nborder={hx['primary']}ff\n")
     write(f"{OUT}/hyprlock.conf", f"# written by theme\n$primary = rgb({hx['primary']})\n$accent = rgb({hx['accent']})\n")
     # hyprtoolkit windows (hyprpolkitagent's password prompt): config/hypr/hyprtoolkit.conf sources this
     write(f"{OUT}/hyprtoolkit.conf", "# written by theme\n" + "".join(f"{k} = rgba({hx[v] if v in hx else FIXED[v][1:]}ff)\n"
@@ -300,7 +350,7 @@ def apply_look(lk):
           f'[colors.primary]\nbackground = "{bg}"\n\n[colors.cursor]\ntext = "{bg}"\n')
     # Firefox, Thunderbird (their userChrome/userContent.css import it from the profile's chrome folder) and Apostrophe
     css = f"/* written by theme */\n:root {{ --nd-bg: {bg}; }}\n"
-    for d in glob.glob(f"{HOME}/.config/mozilla/firefox/*/chrome") + glob.glob(f"{HOME}/.config/thunderbird/*/chrome"):
+    for d in glob.glob(f"{HOME}/.config/mozilla/firefox/*/chrome") + glob.glob(f"{HOME}/.mozilla/firefox/*/chrome") + glob.glob(f"{HOME}/.config/thunderbird/*/chrome"):
         write(f"{d}/nightdrive-colors.css", css)
     if os.path.isdir(APOSTROPHE):
         write(f"{APOSTROPHE}/nightdrive-colors.css", css)
@@ -308,14 +358,30 @@ def apply_look(lk):
     inactive = rgba(lk["inactive-border-color"], lk["inactive-border-opacity"]) if lk["inactive-border"] == "on" \
         else "rgba(00000000)"
     inactive_shadow = shadow if lk["inactive-shadow"] == "on" else "rgba(00000000)"
-    write(f"{OUT}/look.lua", "-- written by theme: hyprland.lua runs it after its own look, `theme set` over IPC\n"
+    # Window groups' tabs (a project manager's sessions, pm-space.lua; #3195): the shown one the look's background tinted
+    # 45 % with the theme's colour (the border's blue stood out too much; more and Teal's white text falls under
+    # 4.5:1), its text light; the others the background, their text the theme's dim. Both nearly opaque (and blurred,
+    # appearance.lua): the border's colour at 30 % let a bright wallpaper wash the tab and its light text out.
+    # readable() keeps the text at 4.5:1 or better over any wallpaper, whatever colours the theme has; the UI font
+    border = rgba(lk["border-color"], lk["border-opacity"])
+    tab_on = mix(lk["background"], palette(current())["primary"], 0.45)
+    tab_on_text = readable("#e6e1eb", tab_on, 0.94, 7)
+    tab_off_text = readable(palette(current())["dim"], lk["background"], 0.86)
+    write(f"{OUT}/look.lua", "-- written by theme: appearance.lua runs it after its own look, `theme set` over IPC\n"
           "hl.config({\n"
-          f'    general = {{ col = {{ active_border = "{rgba(lk["border-color"], lk["border-opacity"])}", '
+          f'    general = {{ col = {{ active_border = "{border}", '
           f'inactive_border = "{inactive}" }} }},\n'
           f'    decoration = {{ shadow = {{ enabled = {"true" if lk["shadow"] == "on" else "false"}, '
           f'range = {lk["shadow-size"]}, color = "{shadow}", '
           f'color_inactive = "{inactive_shadow}" }} }},\n'
-          "})\n")
+          f'    group = {{ col = {{ border_active = "{border}", border_inactive = "{inactive}" }},\n'
+          f'              groupbar = {{ font_family = "{font() or FONTS[0]}", col = {{ active = "{rgba(tab_on, 94)}", '
+          f'inactive = "{rgba(lk["background"], 86)}" }},\n'
+          f'                           text_color = "{rgba(tab_on_text, 100)}", '
+          f'text_color_inactive = "{rgba(tab_off_text, 100)}" }} }},\n'
+          "})\n"
+          # layer-keys.lua: while a layer holds the keyboard the active window wears these inactive colours
+          "if NightdriveLayerKeys then NightdriveLayerKeys(true) end\n")
 
 
 def reload_look():
@@ -346,8 +412,33 @@ def reload():
         run("systemctl", "--user", "try-restart", "hyprpolkitagent")
 
 
+def changed(what):
+    """theme.changed on the signal bus (docs/signals.md, #3774) once a change of the user's is applied: one datagram to
+    the bus's emit.sock, which never waits; with no bus nothing happens. `theme apply` alone (autostart) is no change."""
+    import socket
+    tid = theme_name()
+    data = {"what": what, "theme": tid, "name": themes().get(tid, ({}, False))[0].get("name", tid),
+            "color": current(), "background": look().get("background", "")}
+    if what == "font":
+        data["font"] = font() or FONTS[0]
+    run_dir = os.environ.get("XDG_RUNTIME_DIR")
+    if not run_dir:   # a test's bare environment: never the user's bus through /run/user/UID (#3816)
+        return
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.sendto(json.dumps({"t": "theme.changed", "kind": "event", "src": "theme", "data": data}).encode(),
+                     os.path.join(run_dir, "nightdrive", "emit.sock"))
+    except OSError:
+        pass
+
+
 args = sys.argv[1:]
-if args[:1] == ["apply"]:
+if args[:1] == ["apply"] and args[1:] == ["--changed"]:
+    # `nightdrive sync` brought another machine's theme (#3359): all that a change made here reloads, and its signal
+    apply()
+    reload()
+    changed("sync")
+elif args[:1] == ["apply"]:
     apply()
     # Hyprland read look.lua when its config loaded: the one just written may be newer (or the first)
     subprocess.run(["hyprctl", "eval", f'dofile("{OUT}/look.lua")'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -362,17 +453,43 @@ elif args[:1] == ["look"]:
         print(f"{k}\t{v}\t{'' if v == LOOK[k] else 'changed'}")
 elif args[:1] == ["set"] and len(args) == 3:
     value = check(args[1], args[2])
-    try:
-        mine = json.load(open(LOOK_STATE))
-    except (OSError, ValueError):
-        mine = {}
-    mine.pop(args[1], None)
-    if value != LOOK[args[1]]:
-        mine[args[1]] = value
-    os.makedirs(os.path.dirname(LOOK_STATE), exist_ok=True)
-    write(LOOK_STATE, json.dumps(mine, indent=1) + "\n")
+
+    def one_key(values):
+        # Under the settings' lock: the Theme Editor runs a `theme set` per slider step, and a look read before it
+        # would write back another run's key as it was
+        m = values.get("look") if isinstance(values.get("look"), dict) else {}
+        m.pop(args[1], None)
+        if value != LOOK[args[1]]:
+            m[args[1]] = value
+        return {"look": m}
+    ndsettings.update(AREA, one_key)
     apply()
     reload_look()
+    changed("look")
+elif args == ["themes", "--json"]:
+    print(json.dumps({"colors": list(THEMES), "themes": [
+        {"id": tid, "name": t.get("name", tid), "color": t.get("color", "violet"), "own": mine}
+        for tid, (t, mine) in themes().items()]}, indent=1))
+elif args[:1] == ["state"]:
+    tid, lk, col = theme_name(), look(), current()
+    t = themes().get(tid, ({}, False))[0]
+    print(json.dumps({"theme": tid, "name": t.get("name", tid), "color": col,
+                      "changed": not t or dict(LOOK, **t.get("look", {})) != lk or t.get("color") != col,
+                      "look": lk}, indent=1))
+elif args[:1] == ["restore"] and len(args) == 4:
+    if args[1] not in THEMES:
+        sys.exit(f"unknown colour: {args[1]} ({', '.join(THEMES)})")
+    try:
+        values = json.loads(args[2])
+    except ValueError:
+        values = None
+    if not isinstance(values, dict):
+        sys.exit("LOOK-JSON: an object, as theme state prints it")
+    ndsettings.update(AREA, {"look": diff(dict(LOOK, **{k: v for k, v in values.items() if k in LOOK})),
+                             "color": args[1], "name": args[3]})
+    apply()
+    reload()
+    changed("theme")
 elif args[:1] == ["themes"]:
     cur, lk, col = theme_name(), look(), current()
     for tid, (t, mine) in themes().items():
@@ -385,6 +502,7 @@ elif args[:1] == ["use"] and len(args) == 2:
     if args[1] not in themes():
         sys.exit(f"unknown theme: {args[1]} ({', '.join(themes())})")
     use(args[1])
+    changed("theme")
 elif args[:1] == ["save"] and len(args) == 2 and args[1].strip():
     name, tid = args[1].strip(), slug(args[1])
     if not tid:
@@ -392,26 +510,45 @@ elif args[:1] == ["save"] and len(args) == 2 and args[1].strip():
     if os.path.exists(f"{OWN_THEMES}/{tid}.json"):
         sys.exit(f"{name}: Nightdrive's own theme has that name")
     os.makedirs(MY_THEMES, exist_ok=True)
-    write(f"{MY_THEMES}/{tid}.json", json.dumps({"name": name, "color": current(), "look": look()}, indent=1) + "\n")
-    os.makedirs(os.path.dirname(NAME_STATE), exist_ok=True)
-    write(NAME_STATE, tid + "\n")
+    write(f"{MY_THEMES}/{tid}.json", ndsettings.dumps({"name": name, "color": current(), "look": look()}))
+    ndsettings.update(AREA, {"name": tid})
     print(tid)
 elif args[:1] == ["delete"] and len(args) == 2:
     if not os.path.exists(f"{MY_THEMES}/{args[1]}.json"):
         sys.exit(f"no theme of yours: {args[1]}")
     os.remove(f"{MY_THEMES}/{args[1]}.json")
     if theme_name() == args[1]:
-        os.remove(NAME_STATE)       # the values stay: they just aren't a saved theme any more
+        ndsettings.update(AREA, {"name": None})   # the values stay: they just aren't a saved theme any more
 elif args[:1] == ["reset"]:
     use("default")
+    changed("theme")
+elif args == ["fonts"]:
+    have, cur = installed_fonts(), font() or FONTS[0]
+    for f in FONTS:
+        print(f"{f}\t{'installed' if f in have else ''}\t{'current' if f == cur else ''}")
+elif args[:1] == ["font"] and len(args) <= 2:
+    if len(args) == 1:
+        print(font() or FONTS[0])
+    else:
+        if args[1] in ("default", FONTS[0]):
+            if os.path.exists(FONT_STATE):
+                os.remove(FONT_STATE)
+        else:
+            # Only an installed family: Qt would quietly draw a fallback for an unknown one
+            if args[1] not in installed_fonts():
+                sys.exit(f"font not installed: {args[1]} (fc-list : family lists them)")
+            os.makedirs(os.path.dirname(FONT_STATE), exist_ok=True)
+            write(FONT_STATE, args[1] + "\n")
+        apply()      # Quickshell watches theme.json: the menus, launcher and apps change at once
+        changed("font")
 elif args[:1] == ["color"]:
     if len(args) == 1:
         print(current())
     elif args[1] in THEMES:
-        os.makedirs(os.path.dirname(STATE), exist_ok=True)
-        write(STATE, args[1] + "\n")
+        ndsettings.update(AREA, {"color": args[1]})
         apply()
         reload()
+        changed("color")
     else:
         sys.exit("unknown theme: " + args[1] + " (" + ", ".join(THEMES) + ")")
 else:

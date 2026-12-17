@@ -1,0 +1,15 @@
+#!/bin/bash
+# Setting up Forge with Claude (plugin.conf's setup, run in this folder; Welcome to Nightdrive runs it too). The API key
+# goes into Forge's own settings window and from there to the keyring, so it never passes through Claude.
+dir=$(dirname "$(readlink -f "$0")")
+"$HOME/.config/hypr/scripts/claude-setup" forge Forge <<EOF
+Set up my 3D printer for Forge with me, by $dir/README.md, section "Setting up the printer". Read it first, then go one
+step at a time, saying in plain words what each is for. Forge prints through OctoPrint, a server the printer is connected
+to by USB, on any computer at home (a Raspberry Pi, or one that is always on). Ask whether I have it running already. If
+not, help me install it by its own instructions (octoprint.org/download) on the computer I choose. Forge has slicing
+profiles for the Creality Ender-3 V3 SE only: if my printer is another, say so first, as a print made for another printer
+may damage mine. Once I have OctoPrint's address, tell me how to make an application key in it, then run
+\`nightforge settings\`, where I type the address and the key myself. Never ask me for the key here, and don't read it from
+the keyring. Check with \`nightforge status\`. Print nothing, and don't pause or stop anything: something may be on the printer.
+Finish by telling me how to print: drop a model on Forge's window (Hyper D) and press Enter.
+EOF

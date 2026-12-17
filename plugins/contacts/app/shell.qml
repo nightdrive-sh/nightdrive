@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
+import "kit/SharedKeys.js" as Shared
 
 // Nightdrive Contacts: the accounts and groups, the contact list and the open card, over the vCards the sync keeps in
 // ~/.local/share/contacts (lib/cards.py reads them).
@@ -11,14 +12,17 @@ ShellRoot {
     id: shell
     FloatingWindow {
         id: win
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
+        // Dictation in the middle of a sentence reads the text before the cursor here (kit/AppDictation.qml, #3813)
+        AppDictation { ipc: true }
         title: "Contacts"
         implicitWidth: 1200
         implicitHeight: 820
         color: c.bg
         // Closing the window (⌘W) quits Contacts, as Mail: a process left without its window would only look open
-        onClosed: Qt.quit()
+        onClosed: keep.quit()
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
 
         // `contacts sync` asks for a reload once it has fetched
@@ -47,6 +51,7 @@ ShellRoot {
         property var groups: []             // [{ id, account, name, members: [uid] }]
         property var everyone: []           // every account's cards, by name (cards.py list)
         property var people: []             // the same with one person's cards in several accounts as one (All contacts)
+        property string sortBy: "first"      // the list's order, Settings' (lib/settings.py): "first" or "last" name
         property bool loaded: false
         // The sidebar's rows: All, each account (with more than one), then the groups
         readonly property var sources: {
@@ -75,7 +80,9 @@ ShellRoot {
                     win.keepNext = ""
                     win.accounts = d.accounts
                     win.groups = d.groups
-                    const add = x => Object.assign(x, { letter: win.letter(x.name), haystack: win.haystack(x) })
+                    win.sortBy = d.sortBy || "first"
+                    // The letter from what the list is ordered by: Virtanen's V when it goes by last name
+                    const add = x => Object.assign(x, { letter: win.letter(x.sort || x.name), haystack: win.haystack(x) })
                     win.everyone = d.contacts.map(add)
                     win.people = d.people.map(add)
                     win.loaded = true
@@ -139,9 +146,10 @@ ShellRoot {
             list.forceActiveFocus()
         }
         readonly property QtObject panes: Panes { win: win; list: list; card: card }
+        // The contact the pointer last moved onto, else on from the one picked (AppLook.stepFrom, #4155)
         function move(d) {
             if (!shown.length) return
-            current = Math.max(0, Math.min(shown.length - 1, current + d))
+            current = Math.max(0, Math.min(shown.length - 1, c.stepFrom(listView, current, d)))
             listView.positionViewAtIndex(current, ListView.Contain)
             card.contentY = 0
         }
@@ -180,31 +188,31 @@ ShellRoot {
             if (onePane && !cardOpen) openCard()
             card.chooseEmail()
         }
+        // The birthday on the card, the region's way: "3 May 1980", "May 3, 1980"; without the year "3 May", "May 3"
+        // (the region's medium date, its year left out). cards.py has YYYY-MM-DD or --MM-DD
         function when(b) {
-            // YYYY-MM-DD or --MM-DD (no year)
-            const m = b.match(/^(\d{4}|-)-(\d{2})-(\d{2})$/) || b.match(/^--(\d{2})-(\d{2})$/)
+            const m = b.match(/^(\d{4}|-)-(\d{2})-(\d{2})$/) || b.match(/^--()(\d{2})-(\d{2})$/)
             if (!m) return b
-            const year = m.length === 4 ? m[1] : "", mo = parseInt(m.length === 4 ? m[2] : m[1]), d = parseInt(m.length === 4 ? m[3] : m[2])
-            const date = Qt.formatDate(new Date(2000, mo - 1, d), "d MMMM")
-            return year && year !== "-" ? date + " " + year : date
+            if (/^\d{4}$/.test(m[1])) return Regional.format(b, "medium")
+            return Regional.format("2000-" + m[2] + "-" + m[3], Regional.region.medium.replace(/,? *y+/, ""))
         }
 
-        // A quiet line under the list for what just happened
-        property string note: ""
+        // What just happened, in the kit's toast at the top of the window (a line under the list went unnoticed);
         // sticky: it stays until the next one (a sync, which tells when it's done)
-        function say(t, sticky) { note = t; if (sticky) noteTimer.stop(); else noteTimer.restart() }
-        Timer { id: noteTimer; interval: 4000; onTriggered: win.note = "" }
+        function say(t, sticky) { toast.show(t, { sticky: sticky }) }
 
         // Without an account yet, Contacts offers to set one up (setupPanel), and looks again now and then, so the
         // contacts show once the setup's first sync has fetched them
         readonly property bool needsAccount: loaded && accounts.length === 0
-        onNeedsAccountChanged: if (needsAccount) setupPanel.forceActiveFocus(); else list.forceActiveFocus()
+        property bool setupDismissed: false     // Not now: for this run; Settings' Add an account offers it again
+        readonly property bool offerSetup: needsAccount && !setupDismissed
+        onOfferSetupChanged: if (offerSetup) setupPanel.forceActiveFocus(); else list.forceActiveFocus()
         Timer { interval: 15000; running: win.needsAccount; repeat: true; onTriggered: win.load() }
         property bool setupStarted: false
         Process { id: setupRun; command: [win.command, "setup"] }
-        function startSetup() { setupStarted = true; setupRun.running = true }
+        function startSetup() { setupStarted = true; setupDismissed = false; setupRun.running = true }
 
-        // Editing (ContactEditor, saved by Store): ⌘E or e edits the open contact, ⌘N makes a new one, Delete deletes it
+        // Editing (ContactEditor, saved by Store): ⌘E or e edits the open contact, n or ⌘N makes a new one, d or Delete deletes it
         property bool editing: false
         property string keepNext: ""        // the contact to open once the list is read again: the one just saved
         readonly property alias store: store
@@ -241,7 +249,7 @@ ShellRoot {
             const names = cards.map(x => store.accountName(x.account))
             confirm.ask("Delete " + contact.name + "?",
                         "From " + names.join(" and ") + ", and from the phones and computers that share " + (names.length > 1 ? "them." : "it."),
-                        "Delete", () => {
+                        "Delete", "trash-2", () => {
                             // The list stays where it was: on the next one (or the one before, at the end)
                             const next = win.shown[win.current + 1] || win.shown[win.current - 1]
                             win.keepNext = next ? next.id : ""
@@ -255,7 +263,7 @@ ShellRoot {
         Shortcut { sequences: ["/", "Ctrl+F"]; onActivated: searchField.forceActiveFocus() }
         Shortcut { sequence: "Ctrl+R"; onActivated: win.load() }
         Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: win.showSettings = !win.showSettings }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+        Shortcut { sequence: "Ctrl+Q"; onActivated: keep.quit() }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
 
         // Narrow windows: the sidebar hides below sidebarMin (⌘B shows it all the same), and below twoPanes the list and
@@ -283,7 +291,11 @@ ShellRoot {
                 c: win.look
                 title: "Contacts"
                 headerHeight: 2 * 18 + win.headerHeight
-                contentTop: 18 + win.headerHeight + win.headerGap
+                // The logo as Tasks' and Calendar's (#3977): 19 px, its top 2 px over the page's line, the rows as there
+                titleSize: 19
+                titleY: c.top - (c.compact ? 0 : 2) - 2
+                FontMetrics { id: name17; font.family: win.look.mono; font.pixelSize: 17; font.weight: Font.Bold }
+                contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
                 bottomMargin: 24
                 Repeater {
                     model: win.sources
@@ -319,15 +331,16 @@ ShellRoot {
                         Layout.fillWidth: true
                         Layout.leftMargin: 28
                         Layout.rightMargin: 14
-                        Layout.topMargin: 16
-                        Layout.preferredHeight: win.headerHeight
+                        // Calendar's header room (#3977): the search's words level with the sidebar's logo (Jari)
+                        Layout.topMargin: c.top - (c.compact ? 0 : 2) - 7  // the sidebar's logo's titleY - 5
+                        Layout.preferredHeight: 36
                         spacing: 8
                         AppSearchField {
                             id: searchField
                             Layout.fillWidth: true
-                            Layout.preferredHeight: win.headerHeight
+                            Layout.preferredHeight: 36
                             c: win.look
-                            pixelSize: 13
+                            pixelSize: Theme.size.text
                             placeholder: "Search names, numbers, addresses"
                             onEdited: win.filter(win.contact ? win.contact.id : "")
                             onEscapePressed: { text = ""; win.filter(win.contact ? win.contact.id : ""); list.forceActiveFocus() }
@@ -335,19 +348,17 @@ ShellRoot {
                             onDownPressed: list.forceActiveFocus()
                         }
                         AppIconButton {
-                            visible: win.accounts.length > 0
+                            // One pane only: else New contact is the card's button at the top right (#3977)
+                            visible: win.accounts.length > 0 && win.onePane
                             c: win.look
+                            implicitWidth: 36; implicitHeight: 36; glyphSize: 17
                             glyph: "user-plus"; glyphColor: c.dim; hoverColor: c.sel
-                            tip: "New contact"; keys: "⌘N"
+                            tip: "New contact"; keys: "n  ⌘N"
                             onClicked: win.newContact()
                         }
                     }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.topMargin: 17
-                        Layout.preferredHeight: 1
-                        color: c.divider
-                    }
+                    // No line under the search (#3977, as Calendar's and Tasks')
+                    Item { Layout.fillWidth: true; Layout.preferredHeight: 4 }      // the list close under it (Jari)
                     FocusScope {
                         id: list
                         Layout.fillWidth: true
@@ -366,13 +377,14 @@ ShellRoot {
                             else if (k === Qt.Key_PageUp) win.move(-10)
                             else if (k === Qt.Key_Home) win.move(-win.shown.length)
                             else if (k === Qt.Key_End) win.move(win.shown.length)
-                            else if ((k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right) && win.onePane) win.openCard()
+                            else if ((k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || (k === Qt.Key_L && !ctrl)) && win.onePane) win.openCard()
                             else if (k === Qt.Key_Space) win.scrollCard((e.modifiers & Qt.ShiftModifier ? -1 : 1) * (card.height - 80))
                             else if (k === Qt.Key_Escape && searchField.text !== "") { searchField.text = ""; win.filter(win.contact ? win.contact.id : "") }
                             else if (k === Qt.Key_Question) win.cheats = !win.cheats
                             else if (k === Qt.Key_E && !ctrl) win.edit()
                             else if (k === Qt.Key_W && !ctrl) win.write()
-                            else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) win.askDelete()
+                            else if (k === Qt.Key_Delete || k === Qt.Key_Backspace || (k === Qt.Key_D && !ctrl)) win.askDelete()
+                            else if (k === Qt.Key_N && !ctrl) win.newContact()
                             else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !ctrl) win.pickSource(k - Qt.Key_1)
                             else return
                             e.accepted = true
@@ -397,13 +409,13 @@ ShellRoot {
                                 required property string section
                                 textFormat: Text.PlainText
                                 leftPadding: 16; topPadding: 10; bottomPadding: 4
-                                text: section; color: c.faint; font.family: c.font; font.pixelSize: 11; font.weight: Font.Medium
+                                text: section; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.medium
                             }
                             delegate: AppRow {
                                 id: row
                                 required property var modelData
                                 required property int index
-                                implicitHeight: 48
+                                implicitHeight: 52
                                 c: win.look
                                 selected: index === win.current
                                 active: list.activeFocus && win.panes.at === "list"     // the kit's frame while the keys are here
@@ -422,33 +434,25 @@ ShellRoot {
                                         textFormat: Text.PlainText
                                         width: parent.width; elide: Text.ElideRight
                                         text: row.modelData.name
-                                        font.family: c.font; font.pixelSize: 13; color: c.title
+                                        font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium; color: c.title
                                     }
                                     Text {
                                         textFormat: Text.PlainText
                                         visible: text !== ""
                                         width: parent.width; elide: Text.ElideRight
                                         text: row.modelData.org
-                                        font.family: c.font; font.pixelSize: 11; color: c.faint
+                                        font.family: c.font; font.pixelSize: Theme.size.body; color: c.dim
                                     }
                                 }
                             }
                             Text {
-                                visible: win.loaded && win.shown.length === 0 && !win.needsAccount
+                                visible: win.loaded && win.shown.length === 0 && !win.offerSetup
                                 anchors.centerIn: parent
-                                text: searchField.text ? "No one found" : "No contacts here"
-                                color: c.faint; font.family: c.font; font.pixelSize: 12
+                                // Set up put aside with Not now: where it is still
+                                text: win.needsAccount ? "No account yet: Settings (⌘,) adds one" : searchField.text ? "No one found" : "No contacts here"
+                                color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
                             }
                         }
-                    }
-                    Text {
-                        textFormat: Text.PlainText
-                        Layout.fillWidth: true
-                        Layout.margins: 28
-                        Layout.topMargin: 8
-                        visible: win.note !== ""
-                        elide: Text.ElideRight
-                        text: win.note; color: c.dim; font.family: c.font; font.pixelSize: 11
                     }
                 }
                 Rectangle { visible: !win.onePane; anchors.right: parent.right; width: 1; height: parent.height; color: c.divider }
@@ -475,43 +479,12 @@ ShellRoot {
             }
         }
 
-        // What just happened (Copied: …), where the list's line for it is away: under the card, in one pane
-        Text {
-            textFormat: Text.PlainText
-            visible: win.note !== "" && win.onePane && win.cardOpen
-            anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-            anchors.margins: 24
-            elide: Text.ElideRight
-            text: win.note; color: c.dim; font.family: c.font; font.pixelSize: 11
-        }
-
-        // Contacts' first start, before an account: Enter (or the button) opens Claude Code in a terminal, which sets
-        // one up with you by README.md (`contacts setup`)
-        AppPanel {
-            behind: content
+        // Contacts' first start, before an account (SetupPanel): ⏎ opens Claude in a terminal, Esc puts it aside
+        SetupPanel {
             id: setupPanel
-            visible: win.needsAccount
+            behind: content
+            app: win
             c: win.look
-            Keys.onPressed: e => {
-                if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) win.startSetup()
-                e.accepted = true
-            }
-            Text { text: "Set up your contacts"; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.Medium }
-            Text {
-                width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.text; font.family: c.font; font.pixelSize: 12
-                text: win.setupStarted
-                    ? "Claude opens in a terminal and goes through it with you. When it's done, your contacts show here."
-                    : "Contacts keeps your iCloud or Google contacts on this computer, fetched from the account. Claude can set it up with you in a terminal, a step at a time. Your password goes only into the login keyring, never to Claude."
-            }
-            AppKeyAction {
-                c: win.look
-                keys: "⏎"; label: win.setupStarted ? "Open Claude again" : "Set up with Claude"; color: c.primary; hoverColor: c.title
-                onClicked: win.startSetup()
-            }
-            Text {
-                width: parent.width; wrapMode: Text.Wrap; color: c.faint; font.family: c.font; font.pixelSize: 11
-                text: "To do it yourself: Launcher › System › Set up Nightdrive shows the steps one at a time."
-            }
         }
 
         // Settings (⌘,): the accounts, Sync now, Add an account (SettingsPanel)
@@ -526,11 +499,26 @@ ShellRoot {
         }
 
         Store { id: store; app: win }
-        ConfirmPanel {
+        // A question before what can't be undone (deleting a contact, leaving the editor without saving): the kit's
+        // AppConfirm, ⏎ does it, Esc or a click outside doesn't. ask() shows it; the keys go back to the editor or list
+        AppConfirm {
             behind: content
             id: confirm
             c: win.look
-            onClosed: if (win.editing) editor.forceActiveFocus(); else list.forceActiveFocus()
+            visible: false
+            property var onYes: null
+            function ask(question, detail, action, glyph, yes) {
+                confirm.question = question; confirm.detail = detail; confirm.action = action; confirm.glyph = glyph
+                onYes = yes
+                visible = true
+            }
+            onAnswered: ok => {
+                visible = false
+                const f = onYes
+                onYes = null
+                if (win.editing) editor.forceActiveFocus(); else list.forceActiveFocus()
+                if (ok && f) f()
+            }
         }
 
         property alias cheats: sheet.shown
@@ -539,13 +527,19 @@ ShellRoot {
             id: sheet
             c: win.look
             groups: [
-                { title: "Contacts", keys: [["↑ ↓  j k", "Previous, next"], ["⏎  →", "Open the card (a narrow window)"], ["Esc  ←", "Back to the list (on the card: ↑ ↓ scroll, j k next)"], ["PgUp PgDn", "Ten up, down"], ["Space ⇧Space", "Scroll the card"], ["Tab ⇧Tab", "Sidebar, list, card"], ["↑ ↓", "On the card after Tab: a line"], ["⏎", "…write, open or copy"], ["c  ⌘C", "…copy it"],
-                                           ["⌘F  /", "Search"], ["Esc", "Clear the search"]] },
-                { title: "Editing", keys: [["⌘N", "New contact"], ["⌘E  e", "Edit the contact"], ["w", "Send email (a menu if they have more addresses)"], ["⌘S  ⌘⏎", "Save"], ["Esc", "Leave the editor"],
-                                          ["Tab", "Next field"], ["Delete", "Delete the contact"]] },
-                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next in the sidebar"], ["1 – 9", "Go to a row of the sidebar"], ["⌘R", "Read the contacts again"], ["⌘,", "Settings: accounts, sync"], ["⌘B", "Hide or show the sidebar"],
+                { title: "Contacts", keys: [Shared.line("move"), Shared.line("ends"), Shared.like("open", "⏎  →  l", "Open the card (a narrow window)"), Shared.line("back", "To the sidebar (j k there, l back)"), Shared.like(["close", "back"], "Esc  ←", "Back to the list (on the card: ↑ ↓ scroll, j k next)"), ["PgUp PgDn", "Ten up, down"], ["Space ⇧Space", "Scroll the card"], ["Tab ⇧Tab", "Sidebar, list, card"], Shared.like("move", "↑ ↓", "On the card after Tab: a line"), Shared.like("open", "⏎", "…write, open or copy"), Shared.line("copy", "…copy it"),
+                                           Shared.line("search"), Shared.line("close", "Clear the search")] },
+                { title: "Editing", keys: [Shared.line("new", "New contact"), ["⌘E  e", "Edit the contact"], ["w", "Send email (a menu if they have more addresses)"], ["⌘S  ⌘⏎", "Save"], Shared.line("close", "Leave the editor"),
+                                          ["Tab", "Next field"], Shared.like("delete", "d  Del", "Delete the contact (asks first)")] },
+                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next in the sidebar"], Shared.line("views", "Go to a row of the sidebar"), ["⌘R", "Read the contacts again"], ["⌘,", "Settings: accounts, sync"], ["⌘B", "Hide or show the sidebar"],
                                          ["Click", "Copy a number, write to an address"]] }
             ]
         }
+        AppToast { id: toast; c: win.look }
     }
+    // Where the window is, over a reload on save (#4178), and a contact being edited, over anything (#5048)
+    ContactsKeep { id: keep; win: win; searchField: searchField; editor: editor }
+
+    // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
+    AppReload { onReloading: keep.tick++ }      // the last second of an edit with it
 }

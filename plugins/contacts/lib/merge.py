@@ -6,7 +6,7 @@ card into both, as vdirsyncer wants.
     merge.py REMOTE LOCAL
 
 What changed here is found against the card as it was before Contacts first changed it (edit.py keeps that in BASE_DIR,
-by its UID), and the server's version takes those changes, a field at a time:
+under the account's pair name, by its UID), and the server's version takes those changes, a field at a time:
 - a field only one side changed is that side's;
 - a number, address, link… (MULTI) added on either side stays, and one either side removed goes: a line is known by
   its value (ident), not by how the side wrote it;
@@ -108,15 +108,17 @@ def uid(lines):
 
 
 def main(remote_path, local_path):
-    remote_text = Path(remote_path).read_text(errors="replace")
+    remote_text = Path(remote_path).read_bytes().decode(errors="replace")
     remote = vcard.parse(remote_text)
-    local = vcard.parse(Path(local_path).read_text(errors="replace"))
+    local = vcard.parse(Path(local_path).read_bytes().decode(errors="replace"))
+    # vdirsyncer names the files after the storages, so this is the account's pair name (config.pair_name: my_work for
+    # my-work), which edit.py keeps the base under too
     account = re.sub(r"_(remote|local)$", "", Path(remote_path).name)
     base_file = BASE_DIR / account / (re.sub(r"[^\w.-]", "_", uid(local) or uid(remote)) + ".vcf")
     base = vcard.parse(base_file.read_text(errors="replace")) if base_file.exists() else None
     text = vcard.serialize(merge(remote, local, base), "\r\n" if "\r\n" in remote_text else "\n")
     for p in (remote_path, local_path):
-        Path(p).write_text(text)
+        Path(p).write_bytes(text.encode())
 
 
 if __name__ == "__main__":

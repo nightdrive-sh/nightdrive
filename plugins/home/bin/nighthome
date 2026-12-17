@@ -1,0 +1,71 @@
+#!/bin/bash
+# nighthome [open | rooms [keep] | lights | devices | history ID… | days ID… | on|off ID… | bright PCT ID… | do ID ACTION … |
+# trust … | room … | light … | section … | block … | chip … | layout … | chat … | watch ID… | install | uninstall | restart | quit | log]:
+# Home, the rooms of Home Assistant in a window of their own (app/, a Quickshell config of its own). The rooms, what is on
+# them and using it are lib/cli.py's, as JSON for the window;
+# the connection is the Home Assistant plugin's (plugins/home-assistant: its address and token).
+set -u
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app
+
+# The window: started, brought forward, waited for and stopped by the apps' kit (app/kit/app.sh)
+# shellcheck disable=SC2034  # app.sh reads both
+APP_TITLE=Home APP_IPC=nighthome
+. "$QS_DIR/kit/app.sh"
+
+DATA=${XDG_DATA_HOME:-$HOME/.local/share}
+
+# Puts Home among the desktop's apps (share/nighthome.desktop and its icon), with Exec's full path filled in: the
+# compositor's PATH may not have ~/.local/bin
+install_app() {
+  mkdir -p "$DATA/applications" "$DATA/icons/hicolor/scalable/apps"
+  cp "$APP_DIR/share/nighthome.svg" "$DATA/icons/hicolor/scalable/apps/nighthome.svg"
+  # Last, as plugin.conf's installed test looks for it
+  sed "s|^Exec=nighthome|Exec=$HOME/.local/bin/nighthome|" "$APP_DIR/share/nighthome.desktop" > "$DATA/applications/nighthome.desktop"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$DATA/applications" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Installed: $DATA/applications/nighthome.desktop"
+}
+
+# Out of the desktop's apps again, so it is back in Install › Recommended. The rooms stay in the shared settings
+# (home.json), for when it comes back, and the Home Assistant plugin as it was
+uninstall_app() {
+  app_command quit >/dev/null 2>&1 || true
+  rm -f "$DATA/applications/nighthome.desktop" "$DATA/icons/hicolor/scalable/apps/nighthome.svg"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$DATA/applications" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  "$HOME/.local/bin/nightdrive" plugins installed >/dev/null 2>&1 || true      # its key and key-list line go
+  echo "Home is out of your apps; your groups stay for when it comes back."
+  echo "Install it again from launcher › System › Install › Recommended, or: nightdrive plugins install home"
+}
+
+usage() {
+  cat <<'EOF2'
+nighthome                          open Home, or bring it forward
+nighthome rooms                    the rooms and their lights, as JSON
+nighthome lights                   every light Home Assistant has, as JSON
+nighthome devices                  everything a page can have, as JSON (--by-area [--search TEXT]: grouped)
+nighthome on|off ID…               turn lights on or off
+nighthome bright PCT ID…           set their brightness, 0–100
+nighthome do ID ACTION [VALUE]     use anything else: on, off, run, set N, open, close, stop, lock, unlock
+                                   (what opens or unlocks prints its question and exits 5, until --yes)
+nighthome trust [SCRIPT on|off]    the scripts that run without asking though they can't be read
+nighthome room add|rename|remove|move …    change the rooms (nighthome room for its words)
+nighthome light add|remove|rename|move …   change a room's lights
+nighthome section|block …          a page's sections and what is in them (alone: their words)
+nighthome chip …                   the row of readings under a page's title (alone: its words)
+nighthome layout show|set|check    the pages as a whole, as JSON (set and check read stdin)
+nighthome layout versions          the last changes of the pages; back [ID] takes one back, again [ID] makes it again
+nighthome install|uninstall        Home among your apps, or out of them (the rooms stay)
+nighthome restart|quit|log         after a change to Home, and its QML errors
+EOF2
+}
+
+case ${1:-open} in
+  rooms|lights|devices|history|days|on|off|bright|do|trust|room|light|section|block|chip|layout|chat|watch) exec python3 -I "$APP_DIR/lib/cli.py" "$@" ;;
+  install)   install_app ;;
+  uninstall) uninstall_app ;;
+  help|-h|--help) usage ;;
+  *)         app_command "$@"; rc=$?; ((rc == 2)) && { usage >&2; exit 2; }; exit $rc ;;
+esac

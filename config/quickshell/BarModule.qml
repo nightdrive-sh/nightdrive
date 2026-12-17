@@ -46,6 +46,8 @@ Item {
     visible: present && !tucked
 
     readonly property bool isMic: name === "microphone" && icon !== ""
+    // claude → 0, claude2 → 1: the Claude Code account it shows (topbar/scripts/claude-bar); -1 for the others
+    readonly property int claudeAccount: name === "claude" ? 0 : name === "claude2" ? 1 : -1
     MicLevel { id: micLevel; active: mod.isMic; steps: Math.round(mod.isz.size * mod.dpr) }
 
     readonly property var isz: TopBar.size(name)
@@ -58,7 +60,7 @@ Item {
                               : TopBar.c("fg")
     function snap(v) { return Math.round(v * dpr) / dpr }
 
-    height: 27
+    height: Theme.pillHeight
     width: present ? Math.max(icon && !label ? 34 : 0, pad + (icon ? isz.size : 0) + (icon && label ? gap : 0) + (label ? txt.implicitWidth : 0) + pad) : 0
 
     Rectangle {
@@ -76,7 +78,9 @@ Item {
             visible: mod.icon !== ""
             width: mod.isz.size; height: mod.isz.size
             x: mod.snap(mod.label ? mod.pad : (mod.width - width) / 2)
-            y: mod.snap((mod.height - height) / 2)
+            // The bot is lifted so its head, not its antenna and head, is level with the text (AskClaudeGlyph's lift);
+            // bot-bar is drawn lifted already (TopBar.qml)
+            y: mod.snap((mod.height - height) / 2 - (/^bot(-left|-right|-blink)?$/.test(mod.shownIcon) ? height / 12 : 0))
             sourceSize: Qt.size(Math.ceil(width * mod.dpr), Math.ceil(height * mod.dpr))
             source: TopBar.iconUrl(mod.shownIcon, mod.fg)
             opacity: mod.fg.a * mod.pulse * (mod.isMic ? 0.45 : 1)   // the microphone's level fills it at full colour
@@ -103,11 +107,12 @@ Item {
         }
 
         // A red dot on the icon: the status asks for it ("dot": true), or for Claude while a session that finished in the
-        // background waits for you (Claude.qml)
+        // background waits for you or one asks you something (Claude.qml): on the icon of the session's account (claude, claude2)
         Rectangle {
-            visible: mod.icon !== "" && (!!(mod.st && mod.st.dot) || (mod.name === "claude" && Claude.wanting > 0))
+            visible: mod.icon !== "" && (!!(mod.st && mod.st.dot) || (mod.claudeAccount >= 0
+                     && Claude.wantingIn(mod.claudeAccount) + Claude.askingIn(mod.claudeAccount) > 0))
             width: 7; height: 7; radius: 3.5
-            x: mod.snap(img.x + img.width - 7); y: mod.snap(img.y + 1)
+            x: mod.snap(img.x + img.width - 3); y: mod.snap(img.y - 1)   // off the icon's corner, clear of the bot's head (#3720)
             color: Theme.danger   // red like a critical module (the Dashboard's tasks); no ring around it: the bar's background can be see-through
         }
 
@@ -123,7 +128,7 @@ Item {
     }
 
     // modules.jsonc "drop": files dropped on the icon go to its command and its menu opens (Ferry's says "Sent"); lingering
-    // over it opens the menu too, as the shelf opens under a drag (Shelf.qml)
+    // over it opens the menu too
     DropArea {
         id: drop
         anchors.fill: parent
@@ -172,7 +177,12 @@ Item {
         onReleased: if (moving) { moving = false; mod.moveEnded() }
         onCanceled: if (moving) { moving = false; mod.moveEnded() }
         onClicked: mouse => {
-            if (mouse.button === Qt.LeftButton) { if (mod.hasMenu && !cmd) mod.leftClicked(mod.mapToItem(null, mod.width / 2, 0).x) }
+            // "click": a command for the left click instead of a menu (Recorder's pause and go on)
+            if (mouse.button === Qt.LeftButton) {
+                if (cmd) return
+                if (mod.def.click) TopBar.run(mod.def.click, mod.name)
+                else if (mod.hasMenu) mod.leftClicked(mod.mapToItem(null, mod.width / 2, 0).x)
+            }
             else if (mouse.button === Qt.RightButton && mod.def.right) TopBar.run(mod.def.right, mod.name)
             else if (mouse.button === Qt.MiddleButton && mod.def.middle) TopBar.run(mod.def.middle, mod.name)
         }

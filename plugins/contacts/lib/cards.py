@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """The contacts in ~/.local/share/contacts as JSON, for Contacts' window (app/shell.qml).
 
-    cards.py list      {accounts: [{id, name, count}], groups: [{id, account, name, members}], contacts: [...], people: [...]}
+    cards.py list      {accounts: [{id, name, count}], groups: [{id, account, name, members}], contacts: [...], people: [...],
+                       sortBy: "first" or "last"}
     cards.py people    [{id, name, org, emails, phones, addresses}]: the people alone, lines as text, for Mail and the
                        launcher (`contacts people`; no pictures, so it is quick and writes nothing)
 
 A contact is {id, account, name, sort, org, title, nickname, initials, photo, emails, phones, addresses, urls, birthday,
 note}: emails, phones and urls are [{label, value, ref}], addresses [{label, lines, ref, street, code, city, region,
-country}]; ref is what edit.py finds the line by. id is the file's path under the folder.
+country}]; ref is what edit.py finds the line by. id is the file's path under the folder. sort is what the list is ordered by and
+its letters come from (settings.py: the name, or the family name and then the given name).
 photo is a picture to show: a file in the cache for one inside the card or one of iCloud's (photos.py), the address of
 one on the web, or "".
 people are the contacts of every account with one person's cards as one (people() says when), each with ids and accounts.
@@ -24,6 +26,8 @@ from pathlib import Path
 import vobject
 
 import photos as photos_lib
+import settings
+import vcard
 
 HOME = Path.home()
 DATA_DIR = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share")) / "contacts"
@@ -73,10 +77,26 @@ def label(item, grouped):
     return shown[0] if shown else ""
 
 
-def values(card, key, grouped):
-    """ref: the line's place among the card's lines of its kind, which edit.py finds it by"""
-    return [{"label": label(i, grouped), "value": i.value.strip(), "ref": n} for n, i in enumerate(card.contents.get(key, []))
-            if isinstance(i.value, str) and i.value.strip()]
+def raw_values(lines, kind):
+    """kind's lines (TEL, EMAIL, URL) as [{label, value, ref}], read from the card's own lines: vobject cuts a value at
+    an unescaped comma (TEL:+358 9 123 4567,,89, a map's URL with @60.17,24.94), and edit.py would write the cut one
+    back. ref counts the units vcard.units has of kind, as edit.py's Card.find does."""
+    out, n = [], 0
+    for main, unit in vcard.units(lines):
+        if main.name != kind:
+            continue
+        value = vcard.unescape(main.value).strip()
+        if value:
+            custom = next((x.value for x in unit if x.name == "X-ABLABEL"), None)
+            if custom is not None:
+                m = APPLE_LABEL.match(custom)
+                shown = (m.group(1) if m else vcard.unescape(custom)).lower()
+            else:
+                words = [LABELS.get(w, w) for w in main.type_words()]
+                shown = next((w for w in words if w), "")
+            out.append({"label": shown, "value": value, "ref": n})
+        n += 1
+    return out
 
 
 def addresses(card, grouped):
@@ -132,26 +152,36 @@ def name_parts(card):
     return "", ""
 
 
+def sort_key(x, by):
+    """What a contact is ordered by: its family name first when the list goes by last name and it has one"""
+    if by == "last" and x["family"]:
+        return " ".join(n for n in (x["family"], x["given"]) if n)
+    return x["name"]
+
+
 def initials(name):
     words = [w for w in re.split(r"[\s\-]+", name) if w and w[0].isalnum()]
     return "".join(w[0] for w in words[:2]).upper()
 
 
 def read(path):
+    """(vobject's card, the card's own lines), or (None, None) for one vobject can't read: left out, not the whole list"""
     try:
-        return vobject.readOne(path.read_text(errors="replace"))
-    except Exception:       # a card vobject can't read is left out, not the whole list
-        return None
+        text = path.read_text(errors="replace")
+        return vobject.readOne(text), vcard.parse(text)
+    except Exception:
+        return None, None
 
 
-def load(photos=True):
-    """(accounts, contacts, groups, counts) from the folders; photos=False leaves the pictures out"""
+def load(photos=True, by="first"):
+    """(accounts, contacts, groups, counts) from the folders; photos=False leaves the pictures out, by orders them
+    (settings.py's sort)"""
     found = accounts()
     contacts, groups, counts = [], [], {}
     for account, _ in found:
         counts[account] = 0
         for path in sorted((DATA_DIR / account).rglob("*.vcf")):
-            card = read(path)
+            card, lines = read(path)
             if card is None:
                 continue
             uid = text(card, "uid")
@@ -166,8 +196,8 @@ def load(photos=True):
             org = " ".join(x for x in org[0].value if x) if org and isinstance(org[0].value, list) else ""
             name = text(card, "fn").strip() or " ".join(x for x in (given, family) if x) or org
             grouped = labels(card)
-            emails = values(card, "email", grouped)
-            phones = values(card, "tel", grouped)
+            emails = raw_values(lines, "EMAIL")
+            phones = raw_values(lines, "TEL")
             if not name:
                 name = emails[0]["value"] if emails else phones[0]["value"] if phones else ""
             if not name:
@@ -180,9 +210,10 @@ def load(photos=True):
                 "org": org if org != name else "", "company": org, "title": text(card, "title"), "nickname": text(card, "nickname"),
                 "initials": initials(name), "photo": photo(card, path, photos),
                 "emails": emails, "phones": phones, "addresses": addresses(card, grouped),
-                "urls": values(card, "url", grouped), "birthday": birthday(card), "note": text(card, "note").strip(),
+                "urls": raw_values(lines, "URL"), "birthday": birthday(card), "note": text(card, "note").strip(),
                 "categories": [c for c in (categories[0].value if categories else []) if c],
             })
+            contacts[-1]["sort"] = sort_key(contacts[-1], by)
             counts[account] += 1
     # CATEGORIES as groups, where the account has no group cards of its own
     for account, _ in found:
@@ -193,28 +224,37 @@ def load(photos=True):
             members = [x["uid"] for x in contacts if x["account"] == account and n in x["categories"]]
             groups.append({"id": account + "/" + n, "account": account, "name": n, "members": members})
     groups.sort(key=lambda g: (g["account"], g["name"].casefold()))
-    contacts.sort(key=lambda x: x["name"].casefold())
+    contacts.sort(key=lambda x: (x["sort"].casefold(), x["name"].casefold()))
     return found, contacts, groups, counts
 
 
 def main():
-    found, contacts, groups, counts = load()
-    json.dump({"accounts": [{"id": a, "name": n, "count": counts.get(a, 0)} for a, n in found],
+    by = settings.get()["sort"]
+    found, contacts, groups, counts = load(by=by)
+    json.dump({"sortBy": by, "accounts": [{"id": a, "name": n, "count": counts.get(a, 0)} for a, n in found],
                "groups": groups, "contacts": contacts, "people": people(contacts)}, sys.stdout, ensure_ascii=False)
 
 
+def address_key(v):
+    """A postal address as its words, so the same one written another way ("9 Rinnetie" for "Rinnetie 9") meets"""
+    return " ".join(sorted(re.findall(r"\w+", " ".join(v["lines"]).casefold())))
+
+
 def reach(x):
-    """A contact's numbers (their last 9 digits, so +358 40… and 040… meet) and addresses, to tell one person from two"""
-    return ({re.sub(r"\D", "", p["value"])[-9:] for p in x["phones"]} - {""}) | {e["value"].lower() for e in x["emails"]}
+    """A contact's numbers (their last 9 digits, so +358 40… and 040… meet), email addresses and postal addresses, to
+    tell one person from two"""
+    return (({re.sub(r"\D", "", p["value"])[-9:] for p in x["phones"]} - {""}) | {e["value"].lower() for e in x["emails"]}
+            | ({"adr:" + k for k in map(address_key, x["addresses"])} - {"adr:"}))
 
 
 def people(contacts):
     """All contacts as people: the cards of one person in several accounts (the same name, and a number or address
-    in common, or nothing to tell them apart by) as one, with every line of them once. ids lists the cards."""
+    in common) as one, with every line of them once. ids lists the cards. A card with nothing to compare stays apart:
+    two people of one name, one card with only a postal address, were one, and Delete removed both (#4738)."""
     out, by_name = [], {}
     for x in contacts:
         key = x["name"].casefold()
-        same = next((p for p in by_name.get(key, []) if not reach(p) or not reach(x) or reach(p) & reach(x)), None)
+        same = next((p for p in by_name.get(key, []) if reach(p) & reach(x)), None)
         if same is None:
             p = dict(x, ids=[x["id"]], accounts=[x["account"]])
             by_name.setdefault(key, []).append(p)
@@ -229,8 +269,7 @@ def people(contacts):
             same["note"] = (same["note"] + "\n\n" + x["note"]).strip()
         for field, key_of in (("emails", lambda v: v["value"].lower()), ("urls", lambda v: v["value"]),
                               ("phones", lambda v: re.sub(r"\D", "", v["value"])[-9:]),
-                              # The same address written another way ("9 Rinnetie" for "Rinnetie 9"): its words
-                              ("addresses", lambda v: " ".join(sorted(re.findall(r"\w+", " ".join(v["lines"]).casefold()))))):
+                              ("addresses", address_key)):
             have = {key_of(v) for v in same[field]}
             same[field] = same[field] + [v for v in x[field] if key_of(v) not in have]
     return out

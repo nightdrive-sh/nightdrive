@@ -1,0 +1,11 @@
+#!/bin/bash
+# Whether /etc/keyd/default.conf is this plugin's (exit 0), not a config of the user's own from before Nightdrive
+# (#4806). keyd reads that file whoever wrote it, so its being there says nothing: ours starts with this line, in
+# every version it has had (and in its first place, config/keyd). config/system/sync copies it again only when it is
+# ours, link.sh starts the app mapper only then, and plugin.conf's installed= counts the plugin only then, so the
+# desktop keeps its own ⌘⌫ and ⌥← (bindings.lua) for someone whose keyd is their own. The installer keeps a foreign
+# one as default.conf.bak-<time>. NIGHTDRIVE_KEYD_CONF: another file (the tests).
+conf=${NIGHTDRIVE_KEYD_CONF:-/etc/keyd/default.conf}
+first=
+{ IFS= read -r first < "$conf"; } 2>/dev/null
+[[ $first == "# keyd (/etc/keyd/default.conf, "* ]]

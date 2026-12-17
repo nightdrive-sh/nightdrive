@@ -9,13 +9,16 @@ exec 9>"${XDG_RUNTIME_DIR:-/run/user/$UID}/jack-volume.lock"
 flock -n 9 || exit 0
 SAFE=25          # percent
 REPLUG_MIN=5
+RETRY=5          # seconds before connecting to PipeWire again
 state=~/.local/state/nightdrive/jack   # current: the kind plugged in now (empty = not known); last: the one before
 mkdir -p "$state"
 
-# in / out, or nothing on a machine without a headphones port
+# in / out, nothing on a machine without a headphones port, or unknown when PipeWire doesn't answer (restarting): that
+# isn't an unplug, which would turn the jack down and ask again once it is back (#4745)
 jack() {
-  local line
-  line=$(pactl list cards 2>/dev/null | grep -m1 '(type: Headphones') || return
+  local cards line
+  cards=$(pactl list cards 2>/dev/null) || { echo unknown; return; }
+  line=$(grep -m1 '(type: Headphones' <<<"$cards") || return
   [[ $line == *"not available"* ]] && echo out || echo in
 }
 # The sink playing through the headphones port (Asahi: a sink of its own; a PC: the analog sink, its port switched)
@@ -68,21 +71,37 @@ unplugged() {
   [[ -n $sink ]] && at_most_safe "$sink"
 }
 
-was=$(jack)
-[[ $was == in ]] || : >"$state/current"   # plugged in at login: the same device as before, presumably
-pactl subscribe | while read -r line; do
-  case $line in
-    "Event 'change' on card #"*)
-      now=$(jack)
-      [[ $now == "$was" ]] && continue
-      was=$now
-      if [[ $now == in ]]; then plugged_in; else unplugged; fi ;;
-    "Event 'change' on sink #"*)
-      kind=$(cat "$state/current" 2>/dev/null)
-      [[ $was == in && -n $kind ]] || continue
-      sink=$(hp_sink)
-      [[ -n $sink && $(pactl list sinks short | awk -v id="${line##*#}" '$1 == id { print $2 }') == "$sink" ]] || continue
-      v=$(volume "$sink")
-      [[ -n $v && $v != "$(cat "$state/$kind" 2>/dev/null)" ]] && echo "$v" >"$state/$kind" ;;
-  esac
+# A plug or unplug: what the jack holds now, against what it held (was). The first reading (was unknown: at login, or
+# PipeWire not up yet then) is no plug: plugged in at login is the same device as before, presumably.
+follow_jack() {
+  now=$(jack)
+  [[ $now == unknown || $now == "$was" ]] && return
+  if [[ $was == unknown ]]; then
+    was=$now
+    [[ $now == in ]] || : >"$state/current"
+    return
+  fi
+  was=$now
+  if [[ $now == in ]]; then plugged_in; else unplugged; fi
+}
+
+was=unknown
+# pactl subscribe ends when it loses the server (pipewire-pulse restarted, upgraded or crashed): connect again after
+# RETRY seconds, catching up first on what may have changed meanwhile, rather than ending until the next login (#4745)
+# (was is kept across: the loop runs in this shell, fed by < <(…), not in a pipe's subshell)
+while :; do
+  follow_jack   # plugged or pulled while the server was away: as if seen now
+  while read -r line; do
+    case $line in
+      "Event 'change' on card #"*) follow_jack ;;
+      "Event 'change' on sink #"*)
+        kind=$(cat "$state/current" 2>/dev/null)
+        [[ $was == in && -n $kind ]] || continue
+        sink=$(hp_sink)
+        [[ -n $sink && $(pactl list sinks short | awk -v id="${line##*#}" '$1 == id { print $2 }') == "$sink" ]] || continue
+        v=$(volume "$sink")
+        [[ -n $v && $v != "$(cat "$state/$kind" 2>/dev/null)" ]] && echo "$v" >"$state/$kind" ;;
+    esac
+  done < <(pactl subscribe 2>/dev/null)
+  sleep "$RETRY"
 done

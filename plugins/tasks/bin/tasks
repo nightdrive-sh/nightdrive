@@ -1,0 +1,205 @@
+#!/bin/bash
+# tasks: Nightdrive Tasks, the tasks kept as VTODO files on this computer (plugins/tasks, README.md): the window, the
+# commands Claude's tools run (mcp.json), the Claude sessions that work on tasks inside it (lib/runs.py), and the
+# notifications of tasks that come due.
+set -u
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+DUE_TIMER=nightdrive-tasks-due.timer                    # systemd/: due tasks' notifications, every minute
+QS_DIR=$APP_DIR/app                                     # Tasks' own Quickshell config, apart from the desktop's shell
+
+APP_TITLE=Tasks
+APP_IPC=tasks
+. "$QS_DIR/kit/app.sh"
+
+cli() { python3 "$APP_DIR/lib/cli.py" "$@"; }
+
+# A change shows in the open window at once (its own timer reads the files again each minute too)
+change() {
+  cli "$@"; local status=$?
+  ((status == 0)) && running && ipc refresh
+  return $status
+}
+
+# Puts Tasks among the desktop's apps (share/tasks.desktop); link.sh has put `tasks` in ~/.local/bin.
+install_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
+  mkdir -p "$apps" "$icons"
+  cp "$APP_DIR/share/tasks.svg" "$icons/nightdrive-tasks.svg"
+  sed "s|^Exec=tasks|Exec=$HOME/.local/bin/tasks|" "$APP_DIR/share/tasks.desktop" > "$apps/nightdrive-tasks.desktop"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
+  echo "Installed: $apps/nightdrive-tasks.desktop"
+}
+
+enable() {
+  install_app
+  systemctl --user link "$APP_DIR/systemd/${DUE_TIMER%.timer}.service" >/dev/null
+  systemctl --user enable --now "$APP_DIR/systemd/$DUE_TIMER"
+}
+disable() {
+  systemctl --user disable --now "$DUE_TIMER" 2>/dev/null
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  rm -f "$data/applications/nightdrive-tasks.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-tasks.svg"
+  echo "Due tasks aren't notified any more. Your tasks stay in ${XDG_DATA_HOME:-$HOME/.local/share}/nightdrive/tasks."
+}
+
+usage() {
+  cat <<USAGE
+Usage: tasks [command]
+
+  (none), open   open Tasks, or bring it forward if it is open
+  task N         open Tasks at task #N (the bottom bar's click on a run)
+  window N       task #N in a window of its own (as a double click on its row); Tasks starts if it isn't running
+  new [LIST]     open Tasks with a new task, in that list when one is named (--inbox ID: from an Inbox message, its
+                 title, its text for the note and its pictures to attach; the project picked first unless named)
+  project LIST   open Tasks at a project, its project manager beside its tasks
+  search [WORDS] open Tasks with the search over every list (words in a title or note, or #N)
+  settings       open Tasks' settings (Ask's questions)
+  lists          the lists and how many open tasks each has (--json)
+  when WHEN      how a due reads ("fri 930": Fri 6 Nov 09:30)
+  list           the open tasks (--json; --list NAME; --view today|upcoming|done|all; --query TEXT;
+                 --kind bug|feature|idea|none)
+  add TITLE      a new task (--list NAME, a new list if there is none; --due WHEN; --note TEXT; --priority high|low;
+                 --kind bug|feature|idea; --parent ID: inside that task)
+  edit ID        change a task (--title T; --due WHEN or --no-due; --note TEXT or --note-file FILE; --list NAME,
+                 moves it; --priority P; --kind K, none takes it away; --parent ID, "" out of any; --step TEXT
+                 [--cmd CMD]: a step you do yourself, a command to run, which your Done asks about)
+  done ID        mark a task done (ID: from list, or the start of one); one with open tasks inside asks first
+                 (--with-inner: they are done too), as one with your steps not ticked (--steps-done: they are ticked);
+                 Claude's done leaves it in Review, or Plan ready when tasks inside are open
+  step ID        your steps on it: --tick K, --untick K, --remove K (K: its number from 1, or all)
+  box ID         a checkbox of its note: --tick K, --untick K (K: its number in the note, from 1)
+  note write ID  its note whole from stdin, as the window's editor saves it (--md5, --expect, --with-base: see lib/note_write.py)
+  done-here N    the window's Done on #N, which asks there when tasks inside it are open
+  undone ID      back among the open ones (a task done)
+  accept ID      accept the plan Claude said is ready: the task stays open, waiting for its tasks inside
+  snooze ID      move a task on: an hour, or a day without a time (--until WHEN for another time)
+  quick ACTION   quick tasks: notifications put off with Later and your open steps: list (--all: those held
+                 till their task's due too), open ID, run ID (its command; success clears it), done ID, add TITLE
+                 (--open ARGV-JSON, --app, --entry, --wmclass, --body, --cmd, --clear; --stdin: them as JSON)
+  move ID        another place in its list (--to up|down|top|bottom, or --before ID, --after ID)
+                 (--inside, or before or after a task inside the same task: among the tasks inside it)
+  trash ID       move a task to the trash
+  restore UNDO   undo a change: UNDO is the id a change's --json gives
+  batch --json   many changes at once (edit, done, undone, trash, snooze, restore), their arguments as a JSON list
+                 of lists on stdin: [["edit", "--due=tomorrow", ID], …]; each answer, or its error, in order
+  card ID        what Claude's confirmation card shows for a task: its number, title and list (JSON)
+  show ID        a task whole: its note and the tasks inside it (ID: also its number, 42 or #42)
+  attach ID FILE...   copy files into the task, kept beside it (Claude's tasks_attach); attachments ID lists them,
+                 detach ID NAME... moves them to the trash
+  start ID       Claude works on the task: a turn of its session inside Tasks (--plan: Create plan)
+  do N           start as the task's Do task does, or open the task's page when it can't (no folder yet)
+  say ID TEXT    to the task's session: the next turn (kept while one runs)
+  stop ID        end the turn running
+  permit ID allow|deny   answer what the turn waits to be allowed (--answer TEXT: one per question asked;
+                 deny --say TEXT: your own words in their place; --request ASK: only the ask
+                 with that id, as runs --json has it)
+  terminal ID    the task's session in a terminal of its own
+  run ID         another session starts work on the task (Claude's tasks_run): --message TEXT, --plan,
+                 --effort L, --model M (Opus at medium unless given), --dir D, --terminal
+  message ID TEXT   to the task's session from another one (Claude's tasks_message), with who wrote it
+  ask ID...      a question about tasks to Claude, a read-only turn of each one's session (--question KEY,
+                 --questions lists them; or --text T): Still relevant?, Next step? … Your own in Settings, or
+                 --set-questions FILE|- (a JSON list of {title, prompt}), --reset-questions
+  runs           the sessions run inside Tasks (--sessions: as the bottom bar's rows; --pms with each
+                 task session's project manager)
+  thread ID      the task's session's conversation
+  pm ACTION LIST [TEXT]   a project's project manager: show, start [TEXT], say TEXT, stop, permit allow|deny,
+                 message TEXT (from another session: Claude's tasks_pm_message)
+  folder LIST [PATH]   where Claude works on a list's tasks, on this computer (--worktree on|off: a worktree per task)
+  mcp LIST       the MCP servers a project's sessions get (--on NAME…, --off NAME…; --reset: Claude Code's own)
+  land ID        the task's branch into its project's checkout (Claude's tasks_land; --card: what its card shows)
+  unland ID      its landings reverted in that checkout, the newest first (Claude's tasks_unland; --head SHA: one)
+  try ID [TARGET]   its worktree's change tried: an app's window from it, or a terminal there (--list: what there is)
+  build [REPO]   a repo's build (TestFlight): the tasks landed since the last one (--json; --start runs it;
+                 --set --name NAME --cmd CMD [--log FILE] in the repo gives it one, --remove, --mark-built)
+  action [PROJECT]   its actions (--json): --new plans one with Claude; --run NAME [--yes], --log NAME, --remove NAME; --add or --edit NAME with
+                 --cmd CMD or --ask "what Claude does", --dir, --group, --icon, --confirm, --terminal, --show-result, --name
+  result ID      open Tasks at what an action's last run printed (ID: from action --json; a notification's Open)
+  worktrees      the tasks' worktrees (--tidy: removes those of done tasks whose branch has landed)
+  list-new NAME          a new list
+  list-rename LIST NAME  give a list another name (LIST: its name or id)
+  list-remove LIST       remove a list (--with-tasks: its tasks go to the trash with it, else one with tasks stays)
+  list-look LIST         its icon and colour (--icon NAME --color NAME; --palette: the choices)
+  list-archive LIST      out of the sidebar, Today and Upcoming (--off: back)
+  list-pin LIST          pin it to the sidebar (--to up|down|top|bottom, --before/--after LIST: its place);
+                         --off unpins it, or with a place moves it among those not pinned
+  due            notify the tasks that have come due (the timer runs it every minute)
+  enable         Tasks among the desktop's apps, and its notifications on (the installer)
+  disable        take them away again (your tasks stay)
+  restart, quit, log
+  help           this text
+
+From an agent's shell (CLAUDECODE=1) the commands that open the window (open, task, window, new, project, search,
+settings, do, done-here, result) leave the user's window alone: search prints what it finds (as list --view all --query,
+--json too), the others say what to use instead. --window opens it anyway (Try, or when the user asks).
+
+WHEN: [DAY] [TIME]. DAY: today, tomorrow, mon … sun (the next one), 5.11., 5.11.2027, 2026-11-05, +3d.
+TIME: 9:30, 930, 14 (alone: the next such time). Or +30m, +2h.
+USAGE
+}
+
+# The commands that open, move or show the user's Tasks window. From an agent's shell (Claude Code sets CLAUDECODE=1)
+# they leave it alone (#4445): a run's `tasks search WORD`, meant as a lookup, took the user's window to its search.
+# There search prints what it finds instead and the others say what to use; --window opens it all the same (Try, or
+# when the user asks). The desktop's own callers (notifications, Inbox, the bottom bar) have no terminal either, so
+# only CLAUDECODE tells an agent apart.
+WINDOW_COMMANDS=" task window new project search settings open do done-here result "
+if [[ $WINDOW_COMMANDS == *" ${1:-open} "* ]]; then
+  forced=0; args=()
+  for a in "$@"; do if [[ $a == --window ]]; then forced=1; else args+=("$a"); fi; done
+  set -- "${args[@]}"
+  if [[ ${CLAUDECODE:-} == 1 ]] && ((!forced)); then
+    case ${1:-open} in
+      search)
+        shift; json=(); words=()
+        for a in "$@"; do if [[ $a == --json ]]; then json=(--json); else words+=("$a"); fi; done
+        # #N alone is that task, as the window's search finds it
+        if ((${#words[@]} == 1)) && [[ ${words[0]} =~ ^#?[0-9]+$ ]]; then cli show "${json[@]}" "${words[0]#\#}"; exit; fi
+        cli list --view all --query "${words[*]}" "${json[@]}"; exit ;;
+      task|window) hint="tasks show N reads the task" ;;
+      result)      hint="tasks action PROJECT --log NAME prints it" ;;
+      do)          hint="tasks start N (or tasks_run) starts it" ;;
+      new)         hint="tasks add TITLE adds one" ;;
+      project)     hint="tasks list --list LIST shows its tasks, tasks pm show LIST its project manager" ;;
+      *)           hint="tasks list, tasks show N and tasks search WORDS read without it" ;;
+    esac
+    echo "tasks ${1:-open}: opens the user's Tasks window, so not from an agent's shell (CLAUDECODE=1): $hint; --window opens it anyway." >&2
+    exit 1
+  fi
+fi
+
+case ${1:-open} in
+  # The page first, then the window forward (open_ipc): the bottom bar's click shows it drawn (#3956)
+  task)       [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }; open_ipc open "${2#\#}" ;;
+  # Running, even hidden: only the task's window comes; else Tasks starts, its main window with it
+  window)     [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }
+              if running; then ipc openWindow "${2#\#}"; else open_ready; ipc openWindow "${2#\#}"; fi ;;
+  new)        if [[ ${2:-} == --inbox && -n ${3:-} ]]; then open_ready; ipc newFromInbox "$3" "${4:-}"
+              elif [[ ${3:-} == --inbox && -n ${4:-} ]]; then open_ready; ipc newFromInbox "$4" "$2"
+              else open_ready; ipc newTask "${2:-}"; fi ;;
+  # The window's Done on #N, which asks first when tasks inside it are open (#4084): a notification's Done, which
+  # can't ask, comes here once `tasks done` has refused
+  done-here)  [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }; open_ipc markDone "${2#\#}" ;;
+  result)     [[ ${2:-} =~ ^[A-Za-z0-9_][A-Za-z0-9_-]*$ ]] || { usage >&2; exit 2; }; open_ipc actionResult "$2" ;;
+  project)    [[ -n ${2:-} ]] || { usage >&2; exit 2; }; open_ipc pick "$2" ;;
+  # A notification's Do task (task.added's, #3889): it has no place to say why a start failed or to ask for the
+  # list's folder, so the task's page opens instead, where Do task does both
+  do)         [[ ${2:-} =~ ^#?[0-9]+$ ]] || { usage >&2; exit 2; }
+              change start "${2#\#}" >/dev/null 2>&1 || { open_ipc open "${2#\#}"; } ;;
+  search)     open_ready; shift; ipc search "$*" ;;
+  # Every command of cli.py's is in one of these two lines (commands_test.py holds it, mcp.json's and the README's
+  # too): one missing fell to the usage, as unland did, Claude's tasks_unland and tasks_land's undo with it (#4692)
+  lists|list|when|show|thread|runs|asks|try|attachments|chat|card) cli "$@" ;;
+  add|edit|done|step|box|note|quick|undone|accept|snooze|move|trash|restore|batch|list-new|list-rename|list-remove|list-look|list-pin|list-archive|start|say|run|message|ask|stop|permit|terminal|folder|mcp|pm|land|unland|worktrees|attach|detach|paste|unpaste|seen|build|action) change "$@" ;;
+  due)        python3 "$APP_DIR/lib/due.py" check ;;
+  enable)     enable ;;
+  disable)    disable ;;
+  help|-h|--help) usage ;;
+  *)
+    app_command "$@"; status=$?        # open (the default), restart, quit, log
+    ((status == 2)) && { usage >&2; exit 2; }
+    exit $status
+    ;;
+esac

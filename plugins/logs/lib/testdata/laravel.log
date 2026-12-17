@@ -1,0 +1,12 @@
+#0 /app/cut.php(1): a line left over from a record cut off above
+[2026-12-05 10:00:00] local.ERROR: Call to undefined method App\Foo::bar() {"userId":7,"exception":"[object] (BadMethodCallException(code: 0): Call to undefined method App\\Foo::bar() at /app/vendor/Macroable.php:115)
+[stacktrace]
+#0 /app/app/Http/Controllers/Home.php(21): Illuminate\\Support\\Traits\\Macroable::__callStatic('bar', Array)
+#1 {main}
+"} 
+[2026-12-05 10:00:01] production.INFO: Mail sent {"to":"someone"} 
+[2026-12-05 10:00:02] local.WARNING: Message with a {brace} in it and no context 
+[2026-12-05 10:00:03] local.DEBUG: Monolog 1 style [] []
+[2026-12-05T10:00:04.123456+00:00] local.CRITICAL: With an offset 
+[2026-12-05 10:00:05] local.ERROR: Not JSON after all {oops
+  second line

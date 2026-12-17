@@ -40,15 +40,24 @@ ask "Home network (homeassistant.local:8123)" "$local_url"
 ask "Tailscale (ha:8123)" "$ts_url" tailnet
 ask "Nabu Casa (xxxx.ui.nabu.casa)" ""
 [[ -n $urls ]] || { echo "No address given" >&2; exit 1; }
-# The addresses are tried in order wherever the laptop is, token and all: on another network, whatever answers
-# homeassistant.local gets it. Say so, and leave the choice to the user.
+# A plain http address sends the token as plain text, so bin/home-assistant uses it only on a home network
+# (lib/network.py, #1748): ask whether this is one. Elsewhere a notification asks when it answers there.
 if (( ${#plain[@]} )); then
   echo; printf '! Not encrypted: %s\n' "${plain[@]}"
   cat <<'MSG'
-  The token goes over the network as plain text there, and on
-  another network to whatever answers that address. An https
-  address or Tailscale is safer: run this again to change it.
+  The token goes there as plain text, so only on your home
+  network; elsewhere Tailscale or https (add one if you can).
 MSG
+  net=$("$ha" home list | jq -r '.current | select(.) | "\(.name)\t\(.answer)"')
+  if [[ -n $net ]]; then
+    name=${net%%$'\t'*}
+    if [[ ${net#*$'\t'} == home ]]; then
+      echo "  \"$name\" is a home network."
+    else
+      read -rp "  Is \"$name\" your home network? [y/N] " yn
+      if [[ $yn == [yY]* ]] && "$ha" home add >/dev/null; then echo "  Saved: they get the token here."; fi
+    fi
+  fi
 fi
 
 cat <<'MSG'
@@ -64,13 +73,17 @@ if [[ $tok == op://* ]]; then
   tok=$(op read "$ref") || { echo "op read failed (is 1Password unlocked?)" >&2; exit 1; }
 fi
 
-ok=()
+ok=(); later=(); admin=1
 for u in $urls; do
   u=${u%/}
-  # The token on stdin: an argument is readable by any user in /proc
-  if out=$("$ha" test "$u" <<<"$tok" 2>&1); then echo "  ✓ $u  ($out)"; ok+=("$u"); else echo "  ✗ $out"; fi
+  # The token on stdin: an argument is readable by any user in /proc. Exit 5: a plain address off a home network
+  if out=$("$ha" test "$u" <<<"$tok" 2>&1); then
+    echo "  ✓ $u  ($out)"; ok+=("$u")
+    if [[ $out == *"not an admin"* ]]; then admin=; fi
+  elif (( $? == 5 )); then echo "  – $u: used at home only, not tested here"; later+=("$u")
+  else echo "  ✗ $out"; fi
 done
-(( ${#ok[@]} )) || { echo "None of the addresses worked" >&2; exit 1; }
+(( ${#ok[@]} + ${#later[@]} )) || { echo "None of the addresses worked" >&2; exit 1; }
 
 mkdir -p "${conf%/*}"
 umask 077
@@ -79,12 +92,15 @@ umask 077
   echo "HA_URLS=\"${urls}\""
   if [[ -n ${ref:-} ]]; then echo "HA_TOKEN_CMD=\"op read '$ref'\""; else echo "HA_TOKEN=$tok"; fi
 } > "$conf"
-rm -f "$HOME/.cache/nightdrive/home-assistant-url" "${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive-ha-token"
+rt=${XDG_RUNTIME_DIR:-/run/user/$UID}
+rm -f "$HOME/.cache/nightdrive/home-assistant-url" "$rt/nightdrive-ha-token" "$rt/nightdrive-ha-token-failed" \
+  "$rt/nightdrive-ha-signals-not-admin"
 echo "  saved $conf"
 
 # The webapp has one address: its login is tied to it. One that works anywhere is the better choice.
 echo
-last=${ok[-1]}
+# ${ok[-1]} with ok empty stops bash (bad array subscript), whatever comes after :-
+if (( ${#ok[@]} )); then last=${ok[-1]}; else last=${later[-1]}; fi
 read -erp "Address for the webapp: " -i "$last" web
 web=${web:-$last}
 icon=$(mktemp --suffix=.png); trap 'rm -f "$icon"' EXIT
@@ -93,6 +109,20 @@ curl -sfL -m 5 -o "$icon" "$web/static/icons/favicon-192x192.png" || icon=
 "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
 
 qs ipc call bar refresh >/dev/null 2>&1 || true
+# The states of the entities a rule names, on the signal bus (lib/state_signals.py): idle while no rule names one
+# then restarted: one running from an earlier install keeps the old address, token and code (enable --now doesn't)
+svc=nightdrive-home-assistant-signals.service
+systemctl --user enable "$here/systemd/$svc" >/dev/null 2>&1 || true
+systemctl --user restart "$svc" >/dev/null 2>&1 || true
+if [[ -z $admin ]]; then
+  cat <<'MSG'
+
+! This token's user isn't an admin in Home Assistant. Home
+  works, but rules on its devices (Settings › Rules) don't:
+  Home Assistant lets only an admin follow their changes.
+  Make the token as an admin and install again for those.
+MSG
+fi
 cat <<'MSG'
 
 Done. Home is in the launcher (⌘Space › Home) and in the top bar.

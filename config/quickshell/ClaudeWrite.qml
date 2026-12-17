@@ -3,11 +3,12 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.kit as Kit
 
 // Claude writes: the preview after ⌘⇧C, in the middle of the window (hypr/scripts/claude-write, which reads the
 // selection and the window; the place: ClaudeWritePlace.qml). Claude's text shows here first, and goes in place of the
 // selection only with Enter: Esc or a click outside cancels, ⌘⇧C again writes another version; the card's buttons do
-// the same with the mouse (ClaudeWriteButton.qml).
+// the same with the mouse (the kit's AppButton, its key as a cap, as ClaudeConfirm.qml's, #4974).
 // In a terminal it is the command for what the selection asked, with a warning when it deletes, overwrites or needs
 // root; Enter puts it on the command line, it doesn't run it. In a Claude Code session (meta.claude) it is text, and
 // Enter inserts it at the prompt's cursor: a terminal can't replace a selection.
@@ -157,19 +158,24 @@ PanelWindow {
     }
 
     // The card's buttons: Esc's on the left, the rest on the right with Enter's last (strong). act: what a click does,
-    // the same as the key
-    readonly property var buttons: phase === "done" ? [{ keys: ["Esc"], text: "Cancel", act: "cancel" },
-                                                       { keys: ["Cmd", "Shift", "C"], text: "Write new", act: "write" },
-                                                       { keys: ["Enter"], text: meta.accept || (meta.terminal ? "Put on command line" : typed || meta.claude ? "Insert" : "Replace selection"),
+    // the same as the key, which shows as its cap
+    readonly property var buttons: phase === "done" ? [{ cap: "Esc", glyph: "x", text: "Cancel", act: "cancel" },
+                                                       { cap: "⌘⇧C", glyph: "refresh-cw", text: "Write new", act: "write" },
+                                                       { cap: "⏎", glyph: "check", text: meta.accept || (meta.terminal ? "Put on command line" : typed || meta.claude ? "Insert" : "Replace selection"),
                                                          act: "accept", strong: true }]
-        : phase === "confirm" || phase === "ask" ? [{ keys: ["Esc"], text: "Cancel", act: "cancel" }, { keys: ["Enter"], text: "Send", act: "accept", strong: true }]
-        : phase === "error" ? [{ keys: ["Esc"], text: "Close", act: "cancel" }, { keys: ["Cmd", "Shift", "C"], text: "Try again", act: "write" }]
-        : [{ keys: ["Esc"], text: "Cancel", act: "cancel" }]
+        : phase === "confirm" || phase === "ask" ? [{ cap: "Esc", glyph: "x", text: "Cancel", act: "cancel" },
+                                                    { cap: "⏎", glyph: "send", text: "Send", act: "accept", strong: true }]
+        : phase === "error" ? [{ cap: "Esc", glyph: "x", text: "Close", act: "cancel" },
+                               { cap: "⌘⇧C", glyph: "refresh-cw", text: "Try again", act: "write" }]
+        : [{ cap: "Esc", glyph: "x", text: "Cancel", act: "cancel" }]
     function act(a) {
         if (a === "cancel") cancel()
         else if (a === "accept") accept()
         else if (a === "write") write()
     }
+
+    // The apps' look, for the buttons and the request's field: the kit's parts rather than a look of the card's own
+    Kit.AppLook { id: look }
 
     // In the middle of the window (meta.window: the script's, or the app's that asked)
     readonly property real sx: screen ? screen.x : 0
@@ -183,12 +189,12 @@ PanelWindow {
     }
     // The card around the text box: its padding, header, warning and buttons. The text box gets the rest of the room
     // below the card's top, and scrolls what doesn't fit
-    readonly property real chrome: 36 + header.height + 12 + 12 + 38 + (warn.visible ? warn.height + 12 : 0)
+    readonly property real chrome: 36 + header.height + 12 + 12 + 36 + (warn.visible ? warn.height + 12 : 0)
     readonly property real textMax: Math.max(60, place.room - chrome - 28)
 
     Rectangle {
         id: card
-        width: Math.min(480, win.width - 32)
+        width: Math.min(520, win.width - 32)
         height: body.implicitHeight + 36
         x: place.x
         y: place.y
@@ -225,7 +231,8 @@ PanelWindow {
                     Text {
                         text: win.meta.terminal ? "Claude writes the command" : "Claude writes"
                         color: Theme.title
-                        font { family: Theme.font; pixelSize: 14; bold: true }
+                        // A dialog's title: lead and demibold, as ClaudeConfirm's (Inter's bold reads heavy)
+                        font { family: Theme.font; pixelSize: Theme.size.lead; weight: Theme.weight.demibold }
                     }
                     Text {
                         visible: win.phase === "ask"
@@ -234,7 +241,7 @@ PanelWindow {
                                                 : "Nothing is selected, tell Claude what to write"
                         color: Theme.dim
                         elide: Text.ElideRight
-                        font { family: Theme.font; pixelSize: 11 }
+                        font { family: Theme.font; pixelSize: Theme.size.caption }
                     }
                     // The closing quote in a Text of its own, so a long line keeps it after the "…"
                     Row {
@@ -245,27 +252,30 @@ PanelWindow {
                             text: "“" + win.sent.replace(/\s+/g, " ").trim()
                             color: Theme.dim
                             elide: Text.ElideRight
-                            font { family: Theme.font; pixelSize: 11 }
+                            font { family: Theme.font; pixelSize: Theme.size.caption }
                         }
                         Text {
                             id: closeQuote
                             text: "”"
                             color: Theme.dim
-                            font { family: Theme.font; pixelSize: 11 }
+                            font { family: Theme.font; pixelSize: Theme.size.caption }
                         }
                     }
                 }
             }
 
             // Where the text comes: there from the start, with the dots in its middle while Claude writes, and the
-            // question or the error in it when there is one
+            // question or the error in it when there is one. Asking, it is the kit's field (AppTextArea's frame): a line
+            // round it, the theme colour while it has the keys
             Rectangle {
                 width: parent.width
                 height: win.phase === "done" ? Math.min(resultText.implicitHeight, 320, win.textMax) + 28
                       : win.phase === "ask" ? Math.min(request.implicitHeight, 160, win.textMax) + 28
                       : win.phase === "working" ? 52 : note.implicitHeight + 28
-                radius: 10
-                color: win.phase === "done" ? "transparent" : Theme.card   // Claude's text straight on the card
+                radius: win.phase === "ask" ? 7 : 10
+                // Claude's text straight on the card, the request in a frame
+                color: win.phase === "done" || win.phase === "ask" ? "transparent" : Theme.card
+                border { width: win.phase === "ask" ? 1 : 0; color: request.activeFocus ? look.primary : look.line }
                 BusyDots {
                     anchors.centerIn: parent
                     visible: win.phase === "working"
@@ -279,8 +289,8 @@ PanelWindow {
                     wrapMode: TextEdit.Wrap
                     clip: true
                     color: Qt.lighter(Theme.text, 1.12)
-                    selectionColor: Theme.sel
-                    font { family: win.meta.terminal ? "monospace" : Theme.font; pixelSize: 13 }
+                    selectionColor: look.textSel; selectedTextColor: look.textSelText
+                    font { family: win.meta.terminal ? "monospace" : Theme.font; pixelSize: Theme.size.body }
                     Text {
                         visible: !request.text
                         text: win.meta.terminal ? "What should the command do?" : "What should Claude write?"
@@ -288,6 +298,7 @@ PanelWindow {
                         font: request.font
                     }
                     Keys.onPressed: e => {
+                        if (Kit.TextKeys.key(e, request)) return
                         if (e.key === Qt.Key_Escape) win.cancel()
                         else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && !(e.modifiers & Qt.ShiftModifier)) win.accept()
                         else return
@@ -303,7 +314,7 @@ PanelWindow {
                     text: win.phase === "error" ? win.error
                         : (win.meta.chars || 0).toLocaleString() + " characters are selected. Enter sends them to Claude."
                     color: win.phase === "error" ? Theme.danger : Theme.warning
-                    font { family: Theme.font; pixelSize: 13 }
+                    font { family: Theme.font; pixelSize: Theme.size.body }
                 }
                 Flickable {
                     id: flick
@@ -320,7 +331,7 @@ PanelWindow {
                         textFormat: Text.PlainText
                         color: Qt.lighter(Theme.text, 1.12)
                         lineHeight: 1.15
-                        font { family: win.meta.terminal ? "monospace" : Theme.font; pixelSize: 13 }
+                        font { family: win.meta.terminal ? "monospace" : Theme.font; pixelSize: Theme.size.body }
                     }
                 }
                 // A longer text fades out at the bottom while there is more of it to scroll to
@@ -349,27 +360,41 @@ PanelWindow {
                     wrapMode: Text.Wrap
                     text: win.warning
                     color: Theme.danger
-                    font { family: Theme.font; pixelSize: 13 }
+                    font { family: Theme.font; pixelSize: Theme.size.body }
                 }
             }
 
+            // Three buttons with their caps don't fit the card: then all but Enter's show their glyph and cap only, the
+            // label in the tip. Measured by fullWidth, which compact doesn't change, so it doesn't loop back
             Item {
+                id: buttonBar
                 width: parent.width
-                height: 38
-                ClaudeWriteButton {
+                height: 36
+                readonly property bool tight: {
+                    let w = first.fullWidth + 12
+                    for (const k of rightButtons.children) if (k.fullWidth !== undefined) w += k.fullWidth + 8
+                    return w > width
+                }
+                Kit.AppButton {
+                    id: first
                     readonly property var b: win.buttons[0]
                     anchors.bottom: parent.bottom
-                    keys: b.keys; label: b.text
+                    c: look; large: true; compact: buttonBar.tight
+                    tip: b.text; tipAlign: "left"
+                    glyph: b.glyph; label: b.text; cap: b.cap
                     onClicked: win.act(b.act)
                 }
                 Row {
+                    id: rightButtons
                     anchors { right: parent.right; bottom: parent.bottom }
                     spacing: 8
                     Repeater {
                         model: win.buttons.slice(1)
-                        ClaudeWriteButton {
+                        Kit.AppButton {
                             required property var modelData
-                            keys: modelData.keys; label: modelData.text; strong: modelData.strong === true
+                            c: look; large: true; strong: modelData.strong === true
+                            compact: buttonBar.tight && !strong; tip: modelData.text
+                            glyph: modelData.glyph; label: modelData.text; cap: modelData.cap
                             onClicked: win.act(modelData.act)
                         }
                     }

@@ -27,28 +27,39 @@ Item {
     // a divider (less than MenuSection's apart: the rows above it already end in their own padding)
     property bool apart: false
     readonly property int lead: apart ? 8 : 0
+    // What the right side takes, so a long title (a printer's or device's full name, #4139) ends in … before it
+    // instead of running under the subtitle and past the menu's edge
+    readonly property real rightRoom: edgeRoom + (action !== "" ? actionPill.width + 10 : 0)
+        + (subtitle !== "" ? subtitleText.implicitWidth : 0)
+        + (subtitle !== "" || action !== "" || edgeRoom > 0 ? 12 : 0)
 
     height: 26 + lead
     Text {
         id: titleText
         anchors { left: parent.left; verticalCenter: parent.verticalCenter; verticalCenterOffset: h.lead / 2 }
+        width: h.width > 0 ? Math.min(implicitWidth, Math.max(0, h.width - h.rightRoom)) : implicitWidth
+        elide: Text.ElideRight
         text: h.title.toUpperCase()
+        textFormat: Text.PlainText   // a title may be a device's name: never markup
         color: Theme.primary
-        font { family: Theme.font; pixelSize: h.apart ? 11 : 12; weight: h.apart ? Font.Normal : Font.Medium; letterSpacing: 0.6 }
+        // Demibold (#3977), as the launcher's and the apps' section titles: medium and regular read thin in Inter
+        font { family: Theme.font; pixelSize: h.apart ? Theme.size.caption : Theme.size.small; weight: Theme.weight.demibold; letterSpacing: 0.6 }
     }
     Text {
+        id: subtitleText
         visible: h.subtitle !== ""
         anchors { right: h.action !== "" ? actionPill.left : parent.right; rightMargin: h.action !== "" ? 10 : h.edgeRoom
                   baseline: titleText.baseline }
         text: h.subtitle.toUpperCase()
+        textFormat: Text.PlainText
         color: Theme.dim
-        font { family: Theme.font; pixelSize: 10; letterSpacing: 0.6 }
+        font { family: Theme.font; pixelSize: Theme.px(10); letterSpacing: 0.6 }
     }
     // The button: a pill like the notifications' Clear
     Rectangle {
         id: actionPill
         visible: h.action !== ""
-        readonly property bool lit: h.actionEnabled && (actionArea.containsMouse || (h.navSelected && !h.showToggle))
+        readonly property bool lit: h.actionEnabled && (actionArea.containsMouse && !MenuPointer.pointerAway || (h.navSelected && !h.showToggle))
         anchors { right: parent.right; rightMargin: h.edgeRoom; verticalCenter: parent.verticalCenter; verticalCenterOffset: h.lead / 2 }
         width: actionText.implicitWidth + 18; height: 20; radius: 10
         color: lit ? Theme.sel : "transparent"
@@ -60,7 +71,7 @@ Item {
             anchors.centerIn: parent
             text: h.action.toUpperCase()
             color: actionPill.lit ? Theme.accent : Theme.dim
-            font { family: Theme.font; pixelSize: 9; letterSpacing: 0.8 }
+            font { family: Theme.font; pixelSize: Theme.px(9); letterSpacing: 0.8 }
         }
         MouseArea {
             id: actionArea
@@ -78,7 +89,7 @@ Item {
         property bool navSelected: false
         readonly property string label: h.toolLabel || h.tool   // `menu navkey` names it
         function navActivate() { h.toolClicked() }
-        readonly property bool lit: toolArea.containsMouse || navSelected
+        readonly property bool lit: toolArea.containsMouse && !MenuPointer.pointerAway || navSelected
         anchors { right: parent.right; rightMargin: h.showToggle ? 44 : 0; verticalCenter: parent.verticalCenter; verticalCenterOffset: h.lead / 2 }
         width: h.toolLabel !== "" ? toolRow.width + 18 : 20; height: 20; radius: 10
         color: lit ? Theme.sel : "transparent"
@@ -98,7 +109,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: h.toolLabel.toUpperCase()
                 color: toolButton.lit ? Theme.accent : Theme.dim
-                font { family: Theme.font; pixelSize: 9; letterSpacing: 0.8 }
+                font { family: Theme.font; pixelSize: Theme.px(9); letterSpacing: 0.8 }
             }
         }
         MouseArea {

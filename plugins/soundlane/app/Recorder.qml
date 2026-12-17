@@ -1,0 +1,73 @@
+import QtQuick
+
+// What a MIDI keyboard does beyond playing (the engine plays its keys by itself, straight to the sound): while
+// recording, its notes are written into the track they played, snapped to the grid; its knobs turn the picked synth's
+// controls. An Akai MPK Mini's eight knobs send CC 70–77 (mk3) or 1–8 (mk2), in the order the synth panel shows.
+QtObject {
+    id: rec
+    required property QtObject song
+    required property QtObject engine
+    property bool on: false
+    property real grid: 0.25
+    property var held: ({})                 // key → { beat, vel, track } of notes down while recording
+    readonly property var knobs: ["wave", "bright", "shape", "length", "width", "motion", "bite", "sub"]
+
+    function start() {
+        held = {}
+        song.beginGesture()
+        on = true
+    }
+    function stop() {
+        on = false
+        held = {}
+        song.endGesture()
+    }
+
+    function trackIndex(id) {
+        const ts = song.project ? song.project.tracks : []
+        for (let i = 0; i < ts.length; i++) if (ts[i].id === id) return i
+        return -1
+    }
+
+    function midi(m) {
+        if (m.type === "cc") { knob(m.cc, m.value); return }
+        if (!on || !engine.playing || m.track === null || m.track === undefined) return
+        const id = m.ch + ":" + m.key
+        if (m.type === "on") {
+            const h = held
+            h[id] = { beat: m.beat, vel: m.vel, track: m.track, key: m.key }
+            held = h
+            return
+        }
+        const h = held[id]
+        if (!h) return
+        delete held[id]
+        const i = trackIndex(h.track)
+        if (i < 0) return
+        const p = song.project
+        const [ls, le] = p.loopEnd > p.loopStart ? [p.loopStart, p.loopEnd] : [0, song.beats]
+        let end = m.beat
+        if (end < h.beat) end += le - ls          // let go after the loop came round
+        const t = Math.round(h.beat / grid) * grid
+        const len = Math.max(grid, Math.round((end - h.beat) / grid) * grid)
+        if (t >= le) return
+        const notes = p.tracks[i].notes.filter(n => !(n.key === h.key && Math.abs(n.t - t) < 1e-6))
+        notes.push({ t: t, len: Math.min(len, le - t), key: h.key, vel: h.vel })
+        song.setNotes(i, notes)
+    }
+
+    // ---- Knobs
+
+    property Timer knobIdle: Timer { interval: 700; onTriggered: rec.song.endGesture() }
+
+    function knob(cc, value) {
+        const n = cc >= 70 && cc <= 77 ? cc - 70 : cc >= 1 && cc <= 8 ? cc - 1 : -1
+        const t = song.track
+        if (n < 0 || !t || t.kind !== "synth") return
+        // One undo step for a turn, however many messages it sends
+        if (!rec.on) { song.beginGesture(); knobIdle.restart() }
+        const o = {}
+        o[knobs[n]] = value / 127
+        song.setSynth(song.picked, o)
+    }
+}

@@ -1,0 +1,425 @@
+/* Companion's look: the menus' (quickshell/Theme.qml). The theme's colours come with the state (app.js sets them).
+   Inter for the UI, as the shell's; JetBrains Mono for what is typed as is or lines up: code, commands, paths, a tool's
+   input. The computer serves both (server.py FONTS): an iPad has neither. Inter is one variable file for every weight. */
+@font-face { font-family: "Inter Variable"; font-weight: 100 900; font-style: normal; src: url(/fonts/inter); }
+@font-face { font-family: "Inter Variable"; font-weight: 100 900; font-style: italic; src: url(/fonts/inter-italic); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url(/fonts/regular); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url(/fonts/medium); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url(/fonts/bold); }
+/* The desktop's icon font, with the windows' lighter stroke (Icons.familyLight): glyph.js draws by Icons.qml's code
+   points, shared (lib/sharedjs.py). Only the Tasks view uses it so far; the rest keeps icons.js's SVGs */
+@font-face { font-family: "lucide"; src: url(/fonts/lucide); font-display: block; }
+.g { font-family: "lucide"; font-style: normal; font-weight: normal; line-height: 1; display: inline-block; flex: none;
+     speak: never; -webkit-font-smoothing: antialiased; }
+:root {
+  --bg: #0b0b0d; --card: #16121b; --hover: #1f1528; --sel: #35253d; --border: #3a2f45; --line: #2a2232;
+  --text: #c9bdd3; --muted: #aea3b5; --dim: #9486a3; --accent: #e0bff2; --primary: #c071eb; --soft: #b17bcb;
+  --title: #ffffff; --danger: #f7768e; --caution: #e0af68; --ok: #9ece6a;
+  --font: "Inter Variable", Inter, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Text sizes by role, the kit's (Theme.qml size: Tasks' and Mail's), each a pixel larger: read at arm's length on a
+     touch screen, as the 44 px buttons are bigger than a desktop's 28-36 (#4183). Use these, not numbers. A field keeps
+     16 px, below which iOS zooms into it. */
+  --fs-caption: 12px;   /* section titles in capitals, counts, a key's hint */
+  --fs-small: 13px;     /* a row's second line, chips, code in a line, a tool's step */
+  --fs-body: 14px;      /* a tile's words, rows, labels */
+  --fs-text: 15px;      /* the main text: buttons, the top bar, a conversation, a message */
+  --fs-lead: 16px;      /* what leads: an action's label, a question */
+  --fs-large: 17px;     /* a tile's name */
+  --fs-heading: 18px;   /* a view's heading */
+  color-scheme: dark;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: var(--fs-text)/1.45 var(--font); }
+/* At the bottom only what the home indicator needs beyond the sides' 16 px: it takes a swipe, not a tap */
+body { padding: calc(max(16px, env(safe-area-inset-top)) + var(--stale, 0px)) max(16px, env(safe-area-inset-right))
+       max(16px, calc(env(safe-area-inset-bottom) - 8px)) max(16px, env(safe-area-inset-left));
+       -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
+button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; touch-action: manipulation; }
+textarea, input, select { font: inherit; color: var(--text); -webkit-user-select: text; user-select: text; }
+svg { flex: none; }
+/* On the home screen (black-translucent status bar) 100% is the screen less the status bar, while the page starts
+   under it: a strip stayed empty at the bottom. There are no toolbars there, so 100vh is the whole screen. */
+@media (display-mode: standalone) { html, body { height: 100vh; } }
+
+.app { height: 100%; display: flex; flex-direction: column; gap: 13px; }
+.top { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; min-height: 44px; }
+/* Its three parts (app.js): ← home and the demo's chip on the left, the computer and Away in the middle, the rest right */
+.top-l, .top-c, .top-r { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.top-r { justify-content: flex-end; }
+/* ← to the home's cards (home.js), as the usage's button; on the home itself it keeps its place, unseen */
+.home-btn { width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--accent); flex: none;
+            display: flex; align-items: center; justify-content: center; }
+.home-btn:active { filter: brightness(1.4); }
+body.at-home .home-btn { visibility: hidden; }
+/* The bar's parts 44 px high, a touch target's least, its words the main text's size (#4183) */
+.brand { display: flex; align-items: center; gap: 10px; background: var(--card); border-radius: 10px; height: 44px; padding: 0 14px; min-width: 0; }
+.brand img { display: block; height: 20px; width: auto; }   /* the mark without its frame (web/logo.svg) */
+.brand span { color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand .link { flex: none; }
+.brand.tappable { cursor: pointer; }     /* in the iOS app: opens its computers and Hub (not .app, the page's column) */
+.link { width: 8px; height: 8px; border-radius: 4px; background: var(--ok); }
+.link.off { background: var(--danger); }
+.spacer { flex: 1; }
+/* The usage's icon in the corner; usage.js opens its box */
+.usage-btn { width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--accent);
+             display: flex; align-items: center; justify-content: center; flex: none; }
+.usage-btn:active { filter: brightness(1.4); }
+.bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.bar > div { height: 100%; border-radius: 3px; background: var(--primary); }
+/* A new version (app.js): a pill at the top centre over every view, on one line at any width; body.stale (--stale)
+   moves the page and a session's view (.detail) down by its height, so it hides nothing (#4377) */
+.update { position: fixed; z-index: 11; top: calc(var(--vtop, 0px) + max(16px, env(safe-area-inset-top))); left: 50%; transform: translateX(-50%);
+          height: 40px; border-radius: 20px; background: var(--sel); color: var(--text); padding: 0 5px 0 16px;
+          display: flex; align-items: center; gap: 12px; font-size: var(--fs-body); white-space: nowrap;
+          box-shadow: 0 4px 16px rgba(0, 0, 0, .4); }
+.update[hidden] { display: none; }
+.update b { font-weight: 500; color: var(--bg); background: var(--primary); border-radius: 15px; padding: 5px 12px; }
+.update:active { filter: brightness(1.4); }
+body.stale { --stale: 52px; }
+.demo { color: var(--caution); font-size: var(--fs-small); border: 1px solid var(--caution); border-radius: 6px; padding: 3px 9px; flex: none; }
+
+body.offline .sessions, body.offline .actions { opacity: .45; transition: opacity .3s; }
+.board { flex: 1; min-height: 0; display: flex; gap: 20px; }
+.sessions { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-auto-rows: minmax(max(150px, calc((100% - 48px) / 4)), 1fr); gap: 16px; overflow-y: auto; align-content: start; }
+/* Rows at least a quarter of the height: eight sessions fit on a landscape iPad, fewer grow to fill it, more scroll
+   (no smaller than that: 150 px still holds a tile's name, two lines and its buttons) */
+.side { width: 360px; flex: none; display: flex; flex-direction: column; gap: 16px; }
+
+/* A section title in demibold, as the kit's (MenuSection) */
+.sec { font-size: var(--fs-small); letter-spacing: .14em; text-transform: uppercase; font-weight: 600; color: var(--primary); }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px;
+        display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tile.permission { border-color: var(--caution); }
+.tile[data-act] { cursor: pointer; }
+.tile[data-act]:active:not(:has(button:active)) { filter: brightness(1.15); }   /* the tile pressed, not a button on it */
+.tile.flash { animation: tile-flash .7s ease-out; }
+@keyframes tile-flash { 0%, 25% { border-color: var(--accent); box-shadow: 0 0 0 2px var(--primary); }
+                        100% { box-shadow: 0 0 0 2px transparent; } }
+.tile.ask { border-color: var(--primary); }
+.tile.done { border-color: var(--ok); }   /* signed off with ✅: the same green as its check */
+.tile .head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tile .head .name { position: relative; top: -2px; }   /* centred, the name sat low beside its icon */
+.tile .head > :not(.name) { flex: none; }
+/* "in #N" (sessions.js inTask, #4501): as small and dim as the bar's tag, kept while the name before it is shortened */
+.tile .head .in-task { font-size: var(--fs-small); color: var(--dim); white-space: nowrap; margin-left: -4px; }
+.spin { display: inline-flex; animation: spin 1.6s linear infinite; }   /* working, as the sessions bar's spinner */
+@keyframes spin { to { transform: rotate(360deg); } }
+.tile .name { font-size: var(--fs-large); color: var(--title); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .topic { font-size: var(--fs-body); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The message takes the room the tile has; when more of it is left, the bottom fades out (sessions.js fitLines) */
+.tile .say { font-size: var(--fs-body); color: var(--muted); overflow: hidden; flex: 1 1 0; min-height: 1.45em; }
+.tile .say.more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent);
+                  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent); }
+.tile .say ~ .fill { display: none; }
+.tile .code { background: var(--bg); border-radius: 8px; padding: 10px 12px; font: var(--fs-small)/1.45 var(--mono); color: var(--accent);
+              white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile .code.quiet { color: var(--dim); }
+.tile .code { flex: none; }   /* a command keeps its line on a low tile; the message is what gives way */
+/* What a permission request asks, whole: Allow answers for all of it (scrolls when it is long, never cut) */
+.tile.permission .code { flex: 0 1 auto; min-height: calc(1.45em + 20px); white-space: pre-wrap; overflow-wrap: anywhere; text-overflow: clip; max-height: 40vh;
+                         overflow-y: auto; -webkit-user-select: text; user-select: text; }
+.tile .fill { flex: 1; }
+.tile .row { display: flex; gap: 10px; align-items: center; margin-top: auto; }   /* the buttons at the bottom */
+/* Three buttons in a narrow tile (a phone, a portrait iPad's two columns) ran over its edge: Show, Stop and End as
+   their icons alone, Answer the rest (#3167). By the tile's own width, as the columns change with the screen. */
+.tile { container-type: inline-size; }
+.tile .row .pill.main { min-width: 0; }
+.tile .row .pill.only { padding: 0; width: 44px; flex: none; }   /* an icon alone at any width (act.js sessionReview) */
+@container (max-width: 340px) {
+  .tile .row .pill.squeeze { padding: 0; width: 44px; flex: none; }
+  .tile .row .pill.squeeze span { display: none; }
+}
+.unseen { width: 8px; height: 8px; border-radius: 4px; background: var(--primary); flex: none; }
+.tile.new { background: transparent; border: 1.5px dashed var(--border); align-items: center; justify-content: center;
+            color: var(--dim); font-size: var(--fs-body); text-align: center; }
+.tile.new span:first-of-type { color: var(--text); font-size: var(--fs-text); }
+
+/* A button's label in medium, the one it leads to in demibold, as the kit's AppButton (plain and strong) */
+.pill { font-weight: 500; height: 44px; border-radius: 22px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center;
+        gap: 8px; font-size: var(--fs-text); background: var(--hover); border: 1px solid var(--border); color: var(--text); }
+.pill.main { font-weight: 600; background: var(--sel); border-color: transparent; color: var(--accent); flex: 1; }
+.pill.quiet { background: transparent; }
+.pill.danger { color: var(--danger); }
+.pill.main.on { background: var(--primary); color: var(--bg); }   /* a tile's Answer held: listening */
+.pill:active, .slot:active, .tile.new:active { filter: brightness(1.4); }
+.pill[disabled] { opacity: .4; }
+
+.dots span { display: inline-block; width: 5px; height: 5px; border-radius: 3px; background: var(--primary); margin-right: 4px;
+             animation: nd 1.2s infinite ease-in-out; }
+.dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
+.breathe { display: inline-flex; animation: breathe 2s infinite ease-in-out; }   /* a PM at work, as the sessions bar's */
+@keyframes breathe { 0%, 100% { opacity: 1 } 50% { opacity: .35 } }
+@keyframes nd { 0%, 80%, 100% { opacity: .25 } 40% { opacity: 1 } }
+
+.dictate { flex: 1 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px;
+           display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.dictate .head { align-self: stretch; display: flex; }
+.mic { width: 176px; height: 176px; border-radius: 50%; background: var(--sel); border: 2px solid var(--primary); color: var(--accent);
+       display: flex; align-items: center; justify-content: center; touch-action: none; }
+.mic.on { background: var(--primary); color: var(--bg); border-color: var(--accent); animation: rg 1.6s infinite ease-out; }
+@keyframes rg { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent) }
+                100% { box-shadow: 0 0 0 22px transparent } }
+.hint { font-size: var(--fs-body); color: var(--dim); text-align: center; min-height: 1.45em; }   /* empty while idle, no jump */
+.dictate .time { font-size: var(--fs-small); color: var(--accent); }
+.target { align-self: stretch; height: 46px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border);
+          display: flex; align-items: center; gap: 10px; padding: 0 14px; font-size: var(--fs-body); position: relative; }
+/* The panel's: where the words go, an arrow and a name, no box (the sheet's .target keeps its box and menu) */
+.dictate .target { height: auto; border: none; background: none; padding: 0; justify-content: center; gap: 8px; color: var(--dim); }
+.dictate .target b { font-size: var(--fs-text); }
+.target select { position: absolute; inset: 0; opacity: 0; width: 100%; }
+.target em { font-style: normal; color: var(--dim); flex: none; }
+/* One line: the session's name first, its topic cut before it */
+.target b { font-weight: 400; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            flex: 0 1 auto; min-width: 4ch; }
+.target em.topic { flex: 0 10 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.actions { display: flex; flex-direction: column; gap: 10px; }
+.actions .head { display: flex; align-items: center; }
+.actions .head span:last-child { margin-left: auto; font-size: var(--fs-small); color: var(--dim); }
+.actions .slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.slot { height: 62px; border-radius: 14px; border: 1.5px dashed var(--border); color: var(--dim); display: flex; align-items: center;
+        gap: 8px; padding: 0 10px; width: 100%; min-width: 0; text-align: left; touch-action: none; }
+.slot .what { display: flex; align-items: center; gap: 6px; min-width: 0; }   /* the icon close to its label */
+/* The icon at the text's size, as the buttons' elsewhere, in a box of its own: inline, an SVG sits on the baseline and
+   stood above the label. The room this and the smaller key leave lets "Play / pause" fit a landscape iPad's column. */
+.slot .ic { display: flex; flex: none; }
+.slot.set .ic { color: var(--accent); }
+.slot .label { font-size: var(--fs-lead); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot.set { border: 1px solid var(--line); background: var(--card); color: var(--text); }
+.slot.done { border-color: var(--ok); }
+.key { width: 24px; height: 24px; border-radius: 7px; background: var(--hover); border: 1px solid var(--border); color: var(--dim);
+       font-size: var(--fs-small); display: flex; align-items: center; justify-content: center; flex: none; }
+
+/* A session's own view (detail.js): the whole screen, under the sheets (Answer opens one over it) */
+.detail { position: fixed; inset: 0; z-index: 9; background: var(--bg); display: flex; flex-direction: column; gap: 14px;
+          padding: calc(max(16px, env(safe-area-inset-top)) + var(--stale, 0px)) max(16px, env(safe-area-inset-right))
+                   max(16px, calc(env(safe-area-inset-bottom) - 8px)) max(16px, env(safe-area-inset-left)); }
+/* Swiped from the left edge (swipe.js): its edge's shadow over the list it uncovers */
+.detail.swiping { box-shadow: -12px 0 32px rgba(0, 0, 0, .5); }
+/* Its head is the apps' frame's (appframe.css .af-head, #4372): ← and the name as Tasks' head has them, here at the
+   view's own edge (no sidebar beside it), the name a size less on a phone as there */
+.detail > .dhead { flex: none; padding: 0; }
+.dhead .af-count em { font-style: normal; }
+/* a long name or line ends in … (the frame's name is a flex box for Tasks' tag, which takes no ellipsis) */
+.dhead .af-name { display: block; }
+.dhead .af-count { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dhead .pill.dtask { flex: none; height: 44px; padding: 0 14px; }   /* a Tasks run's Done, at the head's end (#3975) */
+@media (max-width: 719px) { .dhead .af-name { font-size: 21px; } }
+.close { width: 44px; height: 44px; border-radius: 22px; background: var(--hover); border: 1px solid var(--border); flex: none;
+         display: flex; align-items: center; justify-content: center; }
+.log { flex: 1; min-height: 0; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+       padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; -webkit-user-select: text; user-select: text; }
+/* The round ↓ over a conversation's end while you read back (toend.js, #4952; the desktop's kit/ClaudeToEnd.qml): the
+   box takes the log's place in the view and holds it whole; the ↓ in the page's own colour with the line's edge, so
+   it reads over a reply's text and a bubble */
+.te-box { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tk-page:not(.wide) .te-box { min-height: 240px; }
+.te-go { position: absolute; left: 50%; bottom: 14px; width: 40px; height: 40px; margin-left: -20px; border-radius: 20px;
+         display: flex; align-items: center; justify-content: center; background: var(--bg); color: var(--text);
+         border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0, 0, 0, .35); opacity: 0; visibility: hidden;
+         transform: translateY(6px); transition: opacity .18s ease-out, transform .18s ease-out, visibility 0s .18s; }
+.te-go.on { opacity: .94; visibility: visible; transform: none; transition: opacity .18s ease-out, transform .18s ease-out; }
+.te-go.on:hover, .te-go.on:active { opacity: 1; background: var(--hover); color: var(--title); }
+.msg { font-size: var(--fs-body); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.msg.you { align-self: flex-end; max-width: 80%; background: var(--sel); color: var(--accent); border-radius: 12px; padding: 10px 14px; }
+/* Your words on their way (pendingview.js): faded until the log has them; not there, in red with Send again */
+.msg.you.sending { opacity: 0.5; }
+.msg.you.failed { box-shadow: inset 0 0 0 1px var(--danger); }
+.msg.you .undelivered { display: flex; align-items: center; gap: 8px; margin-top: 8px; white-space: nowrap; color: var(--danger);
+                        font-size: var(--fs-small); }
+.msg.you .undelivered span { flex: 1; }
+.msg.you .undelivered .drop { width: 32px; height: 32px; border-radius: 16px; background: var(--hover); border: 1px solid var(--border);
+                              color: var(--text); display: flex; align-items: center; justify-content: center; flex: none; }
+/* Another session's message (detail.js fromHTML, #3938): a quiet card, not your bubble (no line down its left since #4442) */
+.msg.from { background: color-mix(in srgb, var(--primary) 7%, transparent); border-radius: 10px; padding: 10px 14px 10px 16px; white-space: normal; }
+.msg.from .from-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: var(--fs-small); color: var(--dim);
+                       white-space: nowrap; min-width: 0; }
+.msg.from .from-head svg { color: var(--accent); flex: none; }
+.msg.from .from-head b { font-weight: 600; flex: none; }
+.msg.from .chip { flex: none; font-family: var(--mono); font-size: var(--fs-caption); color: var(--accent); border-radius: 10px;
+                  padding: 1px 8px; background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.msg.from .title { overflow: hidden; text-overflow: ellipsis; color: var(--muted); opacity: 0.7; }
+/* Folded to its head line by default (threadline.js, #4415): who sent it and the task's title, no text (#4495) */
+.msg.from { cursor: pointer; }
+.msg.from.open { cursor: auto; }
+.msg.from.open .from-head { cursor: pointer; }
+.msg.from:not(.open) .from-head { margin-bottom: 0; }
+.msg.from:not(.open) b { flex: 0 3 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.msg.from:not(.open) .title { flex: 0 1 auto; min-width: 0; }
+.msg.from .fold { margin-left: auto; flex: none; display: flex; color: var(--muted); transition: transform 0.15s; }
+.msg.from.open .fold { transform: rotate(180deg); }
+.msg.from:not(.open) > .md { display: none; }
+.msg.from:focus-visible { outline: 1px solid color-mix(in srgb, var(--primary) 60%, transparent); }
+.msg.tool { font: var(--fs-small)/1.45 var(--mono); color: var(--dim); background: var(--bg); border-radius: 8px; padding: 6px 10px; white-space: nowrap;
+            overflow: hidden; text-overflow: ellipsis; flex: none; }
+/* A turn's work, or a run of steps, as one quiet line opened by a tap (steps.js); a failed or denied step, and the newest at work, show */
+.steps { align-self: flex-start; max-width: 100%; font: inherit; font-size: var(--fs-small); color: var(--dim); background: none; border: 0;
+         padding: 4px 0; min-height: 32px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+.steps::before { content: "▸"; display: inline-block; width: 1.4em; }
+.steps.opened::before { content: "▾"; }
+.steps .n { color: var(--muted); }
+/* a turn's fold counts the steps in it that failed or were denied, in their colour (#3330) */
+.steps .bad { color: var(--danger); }
+.msg.tool.failed { color: var(--danger); box-shadow: inset 2px 0 var(--danger); }
+.msg.tool.denied { color: var(--caution); box-shadow: inset 2px 0 var(--caution); }
+.msg.tool .why { margin-right: 8px; font-weight: 500; }
+/* the newest step while it works: a line of its own, no box, as what it is doing now ("› Running make") */
+.msg.tool.now { background: none; padding: 4px 0; color: var(--text); }
+.msg.tool.now::before { content: "›"; display: inline-block; width: 1.4em; color: var(--primary); }
+/* Claude's Markdown in it (markdown.js) */
+.md { white-space: normal; }
+.md > :first-child { margin-top: 0; } .md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol, .md pre, .md table, .md blockquote { margin: 0 0 10px; }
+.md ul, .md ol { padding-left: 22px; } .md li + li { margin-top: 3px; } .md li > ul, .md li > ol { margin: 3px 0 0; }
+.md h3, .md h4, .md h5, .md h6 { margin: 14px 0 6px; font-size: var(--fs-text); font-weight: 500; color: var(--title); }
+.md h3 { font-size: var(--fs-lead); }
+.md b { font-weight: 600; color: var(--title); }
+.md code { background: var(--bg); border-radius: 5px; padding: 1px 5px; color: var(--accent); font-family: var(--mono); font-size: var(--fs-small); }
+.md pre { background: var(--bg); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
+.md pre code { padding: 0; background: none; white-space: pre; }
+/* a block's copy button (copy.js) in its top right corner, over the code's end when a line runs that far (#4177) */
+.md .pre { position: relative; margin: 0 0 10px; }
+.md .pre > pre { margin: 0; padding-right: 48px; }
+.md .copy { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; border-radius: 8px; background: var(--card);
+            color: var(--muted); display: flex; align-items: center; justify-content: center; }
+.md .copy:active { filter: brightness(1.4); }
+.md .copy.done { color: var(--accent); }
+.md > .pre:last-child { margin-bottom: 0; }
+.md table { border-collapse: collapse; font-size: var(--fs-small); display: block; overflow-x: auto; }
+.md th, .md td { border: 1px solid var(--line); padding: 5px 9px; text-align: left; vertical-align: top; }
+.md th { color: var(--muted); font-weight: 500; }
+.md blockquote { border-left: 3px solid var(--border); padding-left: 12px; color: var(--muted); }
+.md a { color: var(--primary); }
+.md hr { border: none; border-top: 1px solid var(--line); margin: 12px 0; }
+/* The field for writing in a session's view and Ask Claude's (writebar.js): the row (writerow.css) with × before it,
+   at the computer in place of the buttons; docked (away, #4990) always there, the session's End and Stop inside it */
+.wbar { display: flex; gap: 10px; align-items: flex-end; flex: none; }
+.wbar[hidden], .detail.writing .dfoot { display: none; }
+.wbar .close { background: none; }
+.wbar .wrow { flex: 1; min-width: 0; }
+.detail.docked .wbar .close { display: none; }
+.dbottom { display: flex; flex-direction: column; gap: 10px; flex: none; }
+.detail.dock-row .dfoot { order: -1; }     /* its line ("asks in its terminal") over the field */
+.detail.dock-row .dfoot:empty { display: none; }
+/* On a phone End gives the words its room while there are some (Stop stays: it is what a working session wants) */
+@media (max-width: 600px) { .wrow.has-words .wr-tools [data-act="close"] { display: none; } }
+/* A message's pictures (msgpics.js, #4793): their thumbnails a line of their own above the field's row, and in your
+   line after, each a chip by its name */
+.cm-send { flex-wrap: wrap; }
+.mp-pics { flex: 1 0 100%; order: -1; }
+.mp-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.mp-files:first-child { margin-top: 0; }
+.mp-file { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 3px 8px; border-radius: 8px;
+           background: var(--hover); font-size: var(--fs-caption); }
+.mp-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The view in the part of the screen that shows (keyboard.js): with the keyboard up, its bottom on the keyboard */
+.detail { top: var(--vtop, 0); bottom: auto; height: var(--vh, 100%); }
+html.kb .detail { padding-bottom: 8px; }
+/* Under it to the screen's bottom, its own ground: iPad's floating shortcut bar (a hardware keyboard, #4986) covers
+   only its middle, and the page behind showed there (the sessions' tiles, Show, Stop and Answer twice under the field) */
+.detail::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--bg); }
+.dfoot { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.dfoot .pill.main { flex: 0 1 220px; }
+.dfoot .meta { font-size: var(--fs-body); color: var(--muted); }   /* a state in brackets, as a tile's words: nothing to do here */
+.dfoot .heard { flex-basis: 100%; font-size: var(--fs-lead); color: var(--accent); line-height: 1.45; }   /* Answer held: the words */
+.dfoot .code { flex-basis: 100%; background: var(--card); border: 1px solid var(--caution); border-radius: 10px; padding: 10px 12px;
+               font: var(--fs-small)/1.45 var(--mono); color: var(--accent); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 30vh; overflow-y: auto; }
+
+/* What Allow for this session lets through (act.js kindLine, permission.js), under the request */
+.pkind { font-size: var(--fs-small); color: var(--dim); overflow-wrap: anywhere; flex: none; }
+.dfoot .pkind { flex-basis: 100%; }
+
+/* The usage box (usage.js): each account, its windows with their bars */
+.use-acct { display: flex; flex-direction: column; gap: 12px; padding-top: 6px; }
+.use-acct + .use-acct { border-top: 1px solid var(--line); padding-top: 16px; }
+.use-head { display: flex; align-items: baseline; gap: 10px; }
+.use-plan { font-size: var(--fs-small); color: var(--dim); }
+.use-row { display: flex; flex-direction: column; gap: 6px; }
+.use-row > div:first-child { display: flex; justify-content: space-between; font-size: var(--fs-text); color: var(--text); }
+.use-row b { font-weight: 500; color: var(--title); }
+.use-reset { font-size: var(--fs-small); color: var(--dim); }
+
+/* A question (api.js ask): narrower, its yes in red when it ends something */
+.sheet.small { width: min(440px, 100%); }
+.ask-text { font-size: var(--fs-text); color: var(--text); line-height: 1.5; }
+.pill.main.danger { background: color-mix(in srgb, var(--danger) 22%, transparent); color: var(--danger); }
+
+/* Sheets: compose and a slot's choice */
+.scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+.sheet { width: min(560px, 100%); max-height: 100%; overflow-y: auto; background: var(--card); border: 1px solid var(--border);
+         border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.sheet textarea { min-height: 140px; resize: vertical; background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+                  padding: 12px; font-size: 16px; }
+.sheet input[type=text] { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; height: 44px; padding: 0 12px; font-size: 16px; }
+.sheet .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sheet select { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; height: 44px; padding: 0 8px; }
+.sheet .target select { height: auto; }
+/* The box's close in its corner, so its title sits at the top (not centred on the button) */
+.sheet { position: relative; }
+.sheet > .row:first-child { padding-right: 48px; }
+.sheet > .row:first-child .close { position: absolute; top: 12px; right: 12px; }
+/* The box's own big button (compose.js): hold and talk, as the panel's; Write opens the text box instead */
+.sheet .mic { width: 132px; height: 132px; align-self: center; }
+.sheet .writing { display: flex; flex-direction: column; gap: 10px; }
+.sheet .writing[hidden], .sheet .row[hidden], .sheet .mic[hidden] { display: none; }
+.sheet label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: var(--fs-body); }
+.choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.choice { height: 48px; border-radius: 10px; background: var(--hover); display: flex; align-items: center; gap: 10px; padding: 0 12px; text-align: left; }
+.choice.on { background: var(--sel); color: var(--accent); }
+.toast { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--sel);
+         color: var(--accent); border-radius: 22px; padding: 10px 18px; font-size: var(--fs-body); z-index: 20; max-width: 90vw; }
+.toast.bad { background: #3d1f27; color: var(--danger); }
+.empty { grid-column: 1 / -1; color: var(--dim); font-size: var(--fs-body); padding: 4px 2px; }
+
+/* Portrait iPad and phones: the sessions' rows from their content. The dictation's panel stays beside the column (on a
+   phone a drawer over it), hidden with its button (sidepanel.css, #4201): no longer a strip above the column. */
+@media (max-width: 900px), (orientation: portrait) {
+  .sessions { grid-auto-rows: minmax(190px, auto); }
+}
+@media (max-width: 600px) {
+  .sessions { grid-template-columns: minmax(0, 1fr); }
+  /* The bar's middle takes what the sides leave, centred in it: the computer's name gives way, and the demo's chip
+     goes (the demo is for a wide screen) */
+  .top { grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; }
+  .top-c { justify-content: center; gap: 8px; }
+  .brand { gap: 8px; padding: 0 10px; }   /* room for the computer's name between ← and Inbox */
+  .top-r { gap: 10px; }
+  .demo { display: none; }
+  .update .long { display: none; }   /* "New version" and Reload: one line on the narrowest phone */
+  /* On the home the left part holds only the unseen ←: it goes, and the computer sits at the left edge, in line with
+     the cards, the buttons at the right (#4373) */
+  body.at-home .top { grid-template-columns: minmax(0, 1fr) auto; }
+  body.at-home .top-l { display: none; }
+  body.at-home .top-c { justify-content: flex-start; }
+  /* End, Write and Answer on one row: Answer from its own width, growing into what is left, instead of 220px */
+  .dfoot .pill.main { flex: 1 1 auto; }
+  .dfoot .pill { padding: 0 14px; }
+  /* End, Stop, Write and Answer (a session at work): Stop and Write as their icons alone */
+  .dfoot .pill.squeeze { padding: 0; width: 44px; flex: none; }
+  .dfoot .pill.squeeze span { display: none; }
+  /* a tile's three buttons (a finished session's Show, End and Answer, #3219) inside its edges */
+  .tile .row .pill { padding: 0 14px; }
+}
+.toast.with-act { display: flex; align-items: center; gap: 14px; padding-right: 8px; }
+.toast-act { color: var(--title); font-weight: 600; padding: 4px 10px; border-radius: 14px; }
+/* The tasks a run or a project manager added (addedcard.js, #4484): another session's card, with its buttons on its
+   head line as Tasks' AddedCard has them; their labels go where the card is too narrow for them beside the title */
+.msg.added { container-type: inline-size; padding: 6px 8px 6px 16px; }
+.msg.added:not(.many) { cursor: default; }
+.msg.added .from-head { margin-bottom: 0; min-height: 32px; }
+.msg.added .ad-mark { color: var(--accent); font-size: 15px; flex: none; }
+.msg.added .ad-fold { display: flex; align-items: baseline; gap: 8px; min-width: 0; flex: 0 1 auto; }
+.msg.added .ad-range { font-family: var(--mono); font-size: var(--fs-caption); color: var(--muted); opacity: 0.7; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.msg.added .ad-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-size: var(--fs-body); }
+.msg.added .gone .ad-title, .msg.added .done .ad-title, .msg.added .ad-title.gone { text-decoration: line-through; color: var(--dim); }
+.msg.added .ad-acts { display: flex; gap: 2px; margin-left: auto; flex: none; }
+.msg.added .ad-btn { height: 32px; padding: 0 10px; gap: 6px; font-size: var(--fs-body); border: none; color: var(--text); }
+.msg.added .ad-btn .g { font-size: 15px; color: var(--dim); }
+.msg.added .fold { margin-left: 4px; }
+.msg.added .ad-list { margin: 4px 0 4px -6px; display: flex; flex-direction: column; }
+.msg.added .ad-row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 2px 0 6px; border-radius: 6px; cursor: pointer; }
+.msg.added .ad-row.gone { cursor: default; }
+.msg.added .ad-row .ad-btn { flex: none; }
+@container (max-width: 520px) { .msg.added .ad-btn span { display: none; } .msg.added .ad-btn { width: 36px; padding: 0; } }

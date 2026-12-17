@@ -1,0 +1,112 @@
+# Reminders, scheduled commands and places
+
+A **reminder** tells you something later, a **scheduled command** runs something later (or gives Claude a message), and
+a **place** lets either wait until you arrive somewhere or leave.
+
+## When
+
+Both take the same times, in the Launcher and in a terminal:
+
+| When | |
+|---|---|
+| `15`, `90m`, `1h30m` | in that long, up to a week |
+| `22:45` | at that time, the next one |
+| `wake` | the first unlock after the computer next wakes |
+| `login` | the next login |
+| `"arrive work"`, `"leave work"` | on arriving at or leaving a [place](#places) |
+
+`--from 05:00` with a place means not before then: "when I get to work", said in the evening, waits for the morning.
+
+Both wait over a logout or a restart, and nothing comes or runs behind the lock: it waits for the unlock.
+
+## Reminders
+
+Launcher › Tools › Remind: pick when or type it, write the message, Enter. Or `nightdrive remind 15 "Tea"`.
+
+It comes as a banner at the top of the screen with a sound, apart from the notifications, and stays **open until Done**:
+
+- **Later** waits again: 15 minutes, 1 hour or tomorrow at 9:00.
+- **A two-finger swipe** closes the banner without Done. It comes back once in an hour, then at the next login, then
+  only in the lists.
+- **The open ones** are first in the Notifications menu, counted on its icon, and under Open in Tools › Remind (Enter
+  twice: Done).
+- **Make a task** (with Tasks on) turns it into a task due today.
+- **The waiting ones** are in Tools › Remind too: Enter twice cancels one.
+
+One that came due while you were logged out shows at the next login. An arrival that hasn't come in a week comes anyway,
+saying so. Claude sees your reminders and can set one or mark one done ("the bins are out").
+
+| `nightdrive remind …` | |
+|---|---|
+| `WHEN "MESSAGE"` | sets one |
+| `list`, `open` | the waiting ones; those that came and aren't done (`--json`) |
+| `show ID` | one of either |
+| `cancel ID`, `cancel all` | takes a waiting one away |
+| `done ID`, `reopen ID` | marks one done, or open again |
+| `later ID 15` | makes an open one wait again (`15`, `60` or `tomorrow`) |
+
+## Scheduled commands
+
+Launcher › Tools › Schedule: pick when or type it, write a command or a message to Claude, Enter. The row says how it is
+read, **Run** or **Ask Claude**, and the row under it is the other reading. The waiting ones are listed there: Enter
+twice cancels one, Ctrl+Enter runs it now.
+
+```sh
+nightdrive schedule 14:45 "make"
+nightdrive schedule wake "start the morning's tasks"
+nightdrive schedule "arrive work" --from 05:00 make
+```
+
+It runs once, and a notification says what ran and how it went. Its output is in
+`journalctl --user -u 'nightdrive-*schedule-ID*'`. One argument is a shell line, several are words.
+
+### A message to Claude
+
+A line whose first word isn't a program is a message to Claude. `--run` or `--claude` decides it instead, and
+`--dry-run --json` only says how it would be read.
+
+- A new Claude Code session gets it, in a window of its own.
+- `--to SESSION` gives it to a session you have (an id or a name from `nightdrive sessions`). A closed one is resumed
+  with it. In a running one it is typed into its window after a 5-second warning.
+- It isn't typed while that session waits for your answer or has a draft of yours in its input line (seen in kitty
+  only). It waits up to 10 minutes, and then a notification says it wasn't sent.
+
+Claude can schedule too, say to go on with the work in the morning. You allow each on the card, and the list shows it as
+by Claude.
+
+### When it was missed
+
+- One missed over a logout or a restart runs at login if it is under 12 hours late. An older one asks: **Run** or
+  **Skip**.
+- An arrival or a leaving that hasn't come in a week asks the same.
+
+| `nightdrive schedule …` | |
+|---|---|
+| `WHEN COMMAND` | schedules one |
+| `list` | the waiting ones (`--json`) |
+| `run ID` | runs one now |
+| `cancel ID`, `cancel all`, `uncancel ID` | takes one away, or gives it back |
+
+## Places
+
+A place is a name for the Wi-Fi networks where you are, so no location service is needed. At the office, pick Launcher ›
+Settings › Places › "*network* is…", run `nightdrive places add work`, or tell Claude "this network is work".
+
+Enter on a place lists its networks: Enter twice takes one off, and typing a name adds another. A network may be in two
+places (eduroam).
+
+**Arriving** is joining one of the place's networks after 2 hours away, so a lunch nap doesn't count and a weekend
+asleep does. **Leaving** is its network gone for 3 minutes.
+
+| `nightdrive places …` | |
+|---|---|
+| (alone), `here` | the places and whether you're there; where you are (`--json`) |
+| `add work` | names the network you're on |
+| `add home "Koti" "Koti 5G"` | names others |
+| `remove NAME`, `forget NAME SSID` | takes away a place, or one of its networks |
+| `check` | notices arriving and leaving; runs by itself when the network changes, at waking, login and unlock |
+
+They are kept in `~/.config/nightdrive/places.json`, and `journalctl -t nightdrive-places` shows the arrivals.
+
+Reminders and scheduled commands are rules on the signal bus ([Signals](signals.md#rules)), and come once even with the
+bus down.

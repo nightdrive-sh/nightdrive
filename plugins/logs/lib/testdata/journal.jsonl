@@ -1,0 +1,8 @@
+{"__REALTIME_TIMESTAMP":"1796457600000000","PRIORITY":"6","_SYSTEMD_USER_UNIT":"nightdrive-mail-sync.service","_PID":"100","SYSLOG_IDENTIFIER":"mbsync","MESSAGE":"Synced 3 messages","__CURSOR":"c1"}
+{"__REALTIME_TIMESTAMP":"1796457601000000","PRIORITY":"3","_SYSTEMD_USER_UNIT":"nightdrive-mail-sync.service","_PID":"100","MESSAGE":"Traceback (most recent call last):"}
+{"__REALTIME_TIMESTAMP":"1796457601001000","PRIORITY":"3","_SYSTEMD_USER_UNIT":"other.service","_PID":"200","MESSAGE":"unrelated line between"}
+{"__REALTIME_TIMESTAMP":"1796457601002000","PRIORITY":"3","_SYSTEMD_USER_UNIT":"nightdrive-mail-sync.service","_PID":"100","MESSAGE":"  File \"/x/sync.py\", line 4, in <module>"}
+{"__REALTIME_TIMESTAMP":"1796457601003000","PRIORITY":"3","_SYSTEMD_USER_UNIT":"nightdrive-mail-sync.service","_PID":"100","MESSAGE":"ValueError: no account"}
+{"__REALTIME_TIMESTAMP":"1796457602000000","PRIORITY":"4","_SYSTEMD_UNIT":"init.scope","USER_UNIT":"nightdrive-mail-sync.service","MESSAGE":"nightdrive-mail-sync.service: Failed with result 'exit-code'."}
+{"__REALTIME_TIMESTAMP":"1796457603000000","PRIORITY":"2","_SYSTEMD_UNIT":"kernel.service","MESSAGE":[104,105,255,10,116,119,111]}
+not json

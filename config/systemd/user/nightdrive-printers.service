@@ -1,0 +1,16 @@
+# The default printer by network, and the printers' state for the top bar and Settings (config/printers/service.py,
+# docs/printing.md, #3684). On for everyone (link.sh enables it): it only waits for D-Bus while nothing changes, and
+# without CUPS it writes that into its state file.
+[Unit]
+Description=Nightdrive: the default printer by network
+PartOf=nightdrive-session.target
+After=nightdrive-session.target
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/nightdrive printers serve
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=nightdrive-session.target

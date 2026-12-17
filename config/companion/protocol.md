@@ -1,0 +1,727 @@
+# Companion's protocol
+
+What the web app (`web/`) and the server (`bin/companion run`) say to each other. The apps that come later (Mail, Deck,
+a terminal) get their own sections here, over the same server.
+
+## Access
+
+The server listens on `127.0.0.1:8747` and lets only tailscaled (root) connect: the owner of a connection's other end
+comes from the kernel's table of TCP sockets, and one already closed is refused. `tailscale serve` puts it on the
+tailnet over HTTPS (`https://<machine>.<tailnet>.ts.net:8443`), which adding it to the home screen needs. tailscale serve
+drops a `Tailscale-User-Login` the device sent and sets its own; the server answers only the machine's own Tailscale
+user's. A request without one (a tagged device, Funnel) is refused. No other user of the computer, and no web page in a
+browser on it, reaches the API (`lib/access.py`).
+
+Until 12.2026 serve pointed to a Unix socket, `$XDG_RUNTIME_DIR/nightdrive/companion.sock`; with one in its config,
+Tailscale lets only root change serve, Ferry's entry included. The server moves the entry to the port as it starts
+(`lib/tailserve.py`), and answers on the socket too only while Tailscale wants root for that.
+
+An open `GET /api/events` is a device connected: its `X-Forwarded-For` (set by tailscale serve) and `tailscale whois`
+name the device for the signal bus, `companion.connected` / `.disconnected` after 2 minutes without one
+(`lib/devices.py`).
+
+The demo (`companion demo`) is on `127.0.0.1:8746`, answers only that Host, and does nothing on the desktop.
+
+Pages carry a Content-Security-Policy of their own files only, and can't be framed.
+
+Every `POST` needs the header `X-Companion: 1`: a web page elsewhere can't send one without asking first (CORS), and the
+server never says yes, so a page open in a browser here can't press the buttons.
+
+## State
+
+`GET /api/state` → the whole state; `GET /api/events` → the same as Server-Sent Events, an `event: state` with the whole
+state each time something changes, and an `event: ping` every 15 s while nothing does: the page opens the stream again
+when it hears nothing for 40 s (iOS can leave a dropped connection silent).
+
+```json
+{
+  "host": "nightdrive-pc",
+  "demo": false,
+  "theme": { "primary": "#c071eb", "accent": "#e0bff2", "...": "Theme.qml's roles" },
+  "usage": { "windows": [{ "key": "session", "percent": 62, "resetsAt": "2026-11-17T15:40:00Z" }] },
+  "sessions": [{
+    "id": "0x5d1f2a40",          // the session's window (hyprctl address)
+    "project": "nightdrive",     // its folder's name
+    "dir": "/home/me/dotfiles",
+    "topic": "Companion proto",  // from the window's title
+    "name": "Companion proto",   // its own name (/rename), else the topic: the tile's title, the project under it
+    "state": "permission",       // permission | waiting | working
+    "wants": true,               // finished or stopped to ask while you were elsewhere
+    "done": false,               // its last reply signs off with ✅, as the bottom bar's green check (never a PM's)
+    "pm": false,                 // a project manager's session ("Project Manager", "PM"): first, with the robot
+    "started": 1794868000,       // epoch seconds
+    "since": 1794869200,         // when its status last changed: how long it has worked on this turn, or waited
+    "last": "Bash: npm test",    // its last tool call, or the start of its last text (the question it asks)
+    "asks": "input needed",      // it waits for you in its terminal (AskUserQuestion); else ""
+    "question": {                // only while Companion can answer that question (claude-notify waits for it)
+      "request": "Qa81Qz",
+      "questions": [{ "question": "Which order?", "header": "Order", "multiSelect": false,
+                      "options": [{ "label": "Newest reply", "description": "A thread moves up when…" }] }]
+    },
+    "permission": {              // only while state is permission
+      "tool": "Bash", "what": "nightdrive sandbox check", "request": "Xa81Qz", "allow": true,
+      "review": false,           // true: Allow only after GET …/permission has shown it whole (below)
+      "session": "Bash: tasks edit …"   // a Tasks run's only, where its ask has Allow for this session: what it lets through
+    }
+  }],
+  // A Tasks run (Do task, tasks_run, a project's PM in Tasks) has no window: its id is "run-<session id>", with
+  // "run": true and "task": its number (0 for a PM, which is pm, its project the list's name). Below. A run inside a
+  // task whose own finished run is hidden meanwhile (as in the bottom bar) has "parentTask" and "parentTitle": that
+  // task, which its tile names "in #N" after its name.
+  "active": { "session": "0x5d1f2a40", "name": "nightdrive", "detail": "Companion proto" },  // the window with the keyboard
+  "presence": { "away": false, "why": "", "set": false },  // below
+  "actions": [null, { "label": "Lock", "icon": "lock", "preset": "lock" }, null, null, null, null],
+  "plugins": ["calendar", "deck"],  // which of the home's tiles' apps the computer has: a tile without its app isn't drawn
+  "region": {"name": "Finland", "time": "H:mm"},  // Settings › Region (regions.json's time pattern: H HH h hh mm AP):
+                                  // every time the page writes is in it, not the browser's locale (web/region.js)
+  "deck": { "running": true, "playing": true, "title": "Blue Eyes", … },  // what Deck plays, below (§ Deck)
+  "ask": { "id": "0f8f…", "size": 18342, "running": false, "prompt": "Play some jazz", "status": "done", … },  // § Ask Claude
+  "web": "3fa2c91d"              // a stamp of web/'s files: when it changes, the page offers to reload
+}
+```
+
+An answer names the `request` it was shown: when the session asks something else by then, it is refused, and the
+hook (which gets `allow|deny REQUEST` in `<window>.answer`) ignores one for another request. When `what` is all it
+allows (a short command, as the desktop notification has it: `hypr/scripts/claude-notify`), the page shows it and Allow
+beside it. Anything else (an edit, a write, an MCP tool, a long command or one with more set) has `review`: the hook left
+its whole input in `<window>.input`, and the page shows it with `GET /api/sessions/ID/permission` before offering Allow
+(`lib/permission.py`). An input over 200,000 characters isn't left: `allow` is false, only Deny, and the terminal has it.
+
+A question with choices (AskUserQuestion) reaches the same hook as a permission request, which leaves `<window>.ask`
+(the `question` above) and waits for `answer REQUEST {"question": "answer", …}` in `<window>.answer`; it hands that to
+Claude Code as the terminal would, and the terminal's question closes. An answer is a choice's `label`, several joined
+with `", "` (`multiSelect`), or words of your own (the terminal's *Type something*), after them. The hook follows Claude
+Code's record of the session (`<config dir>/sessions/<pid>.json`): it waits while the question or request is open in the
+terminal, up to a day (link.sh gives the hook that timeout), and stops within a second when it is answered anywhere or
+the session ends, taking `question` (or `permission`) with it. Without that record (an older Claude Code) it waits 590 s
+and stops when its window gets the keyboard (unless `presence` is away, below): then `question` goes and `asks` stays,
+answered in the terminal.
+
+`presence` says whether you are at the computer: away (`why`) when it is `locked`, `idle` (no input for 5 minutes,
+from logind's idle hint, which hypridle sets) or you `set` it. Away, a tap on a tile opens the session's view on the
+page instead of bringing its window up. `POST /api/presence` `{ "away": true }` sets it (`set` is true): it holds until
+the computer's own view changes (locked, idle, in use again), then that counts again (`lib/presence.py`). While a page
+has the event stream open, the server also keeps it in `$XDG_RUNTIME_DIR/nightdrive/presence.json`
+(`{"away", "why", "pid", "start"}`, written when it changes, removed when no page watches): away, `claude-notify` waits
+for the page's answer even when the session's window has the keyboard. It trusts the file only while that process
+(`pid` with its start time from `/proc`) runs.
+
+## Sessions
+
+`GET /api/sessions/ID/permission` → its permission request whole: the `permission` above with `fields`, every key of
+the tool's input in its order, `[{ "key": "new_string", "text": "…", "hidden": 0 }]`. A value is text as it is (a string)
+or JSON, nothing cut; a character that wouldn't show (a bidi override, a zero-width or odd space, a control) is written
+`⟨U+202E⟩`, and `hidden` counts them. 404 when it no longer asks, or its input wasn't left.
+
+`GET /api/sessions/ID/log` → what the session said and did lately, oldest first, from its transcript (the page's view
+of one session): `[{ "role": "user" | "assistant", "kind": "text" | "tool", "text": "…", "status": "…" }]`, at most 60, a
+text up to 6000 characters. Tool results and thinking are left out, but a tool line has `status` from its result:
+`error` (it failed), `denied` (you or a safety check said no), `running` (no result yet); none when it went through. A
+tool's `text` is named to read: `Dashboard: log add` for `mcp__claude_ai_Dashboard__log_add`, `Inbox: update` for
+`mcp__nightdrive__inbox_update`, a command without its leading `cd …&&`. `last` uses the same names.
+
+| Request | Body | Does |
+| --- | --- | --- |
+| `POST /api/sessions/ID/allow` | `{ "request": "…" }` | Answers its permission request Allow (refused when `allow` is false; with `review`, the page sends it only from the request shown whole) |
+| `POST /api/sessions/ID/session` | `{ "request": "…" }` | Answers it Allow for this session (a Tasks run's, refused without `session` or when `allow` is false) |
+| `POST /api/sessions/ID/deny` | `{ "request": "…" }` | Answers it Deny |
+| `POST /api/sessions/ID/reply` | `{ "request": "…", "answers": { "Which order?": "Newest reply" } }` | Answers its `question`: every question, by its text |
+| `POST /api/sessions/ID/send` | `{ "text": "…", "submit": true }` | Types the text in its prompt; `submit` presses Enter, refused (an error, nothing typed) when its input line has a draft of the user's that Enter would send too (read in kitty only) |
+| `POST /api/sessions/ID/stop` | | Esc in its window: stops what it does |
+| `POST /api/sessions/ID/focus` | | Brings its window up on the desktop |
+| `POST /api/sessions/ID/close` | | Closes its window (⌘W): the session ends, its conversation kept |
+| `POST /api/sessions/new` | `{ "text": "…" }` | A new session in ~/Projects, the text as its first prompt |
+| `POST /api/send` | `{ "text": "…", "submit": false }` | Types the text in the window that has the keyboard; `"submit": "session"` presses Enter only when that window is a session's |
+| `POST /api/pictures` | `{ to, name, data }` | `{ name, path, image }`: a picture to go with a message (#4793; `data` its bytes in base64, at most 8 MB; `name`'s suffix a picture's), kept where the desktop keeps one pasted into its field: `to` `"task:N"` or `"session:ID"` of task N's run into the task's attachments, a project manager's run (or `"pm:LIST"`, its page in the Tasks view) into Tasks' pasted folder for its project (both `tasks paste`), a terminal's session and `"ask"` into Companion's own folder (`~/.local/state/nightdrive/companion/pictures/`, yours alone, kept 30 days). The message then names each by its path on a line of its own, `[Image: /…/IMG_1234.jpg]`, as the desktop's does, and Claude reads it there; Ask Claude's request takes the paths as `attach` instead. The page sends each before the words, a photo scaled as a new task's (`web/msgpics.js`) |
+
+`ID` must be a session's window from the state: no other window is typed into. A Tasks run's `send` keeps its
+pictures' `[Image: …]` lines as lines; a terminal gets the message on one line, as dictation's.
+
+A Tasks run (`"run": true`, `lib/taskruns.py`, #3919) comes from the same list as the bottom bar's (claude-sessions,
+which adds `tasks runs --sessions --json`), and every request on it goes through the `tasks` command: `send` is `tasks
+say N` (the next turn, kept while one runs; `submit` doesn't matter), `stop` `tasks stop N`, Allow, Deny and a
+question's answers `tasks permit --request ASK N allow|session|deny [--answer …]` (`session`: Allow for this session, where
+the ask names its kind: the permission's `session`), its log `tasks thread N` (the whole conversation), and
+`focus` opens the task in Tasks (`tasks task N`); a PM's the same with `tasks pm ACTION LIST`. `close` is refused: there
+is no window. Its `permission` and `question` come from what the turn waits for (Tasks' `ask`), its `request` that
+ask's id, checked afresh before an answer and again by Tasks as it answers (`--request`). Sending and stopping go through the
+desktop: its window comes to the front first, and nothing is typed until it has the keyboard.
+
+## Tasks
+
+A task's Done, at the end of a Tasks run's view's head and on an Inbox message that names its `task` (beside Archive), #3975:
+it reads Not done once the task is, which takes it back. Through the `tasks` command (`lib/taskruns.py`), so Tasks
+shows it at once and its own undo has it too.
+
+| Request | Body | Does |
+| --- | --- | --- |
+| `GET /api/tasks/N` | | `{ "number": 3975, "title": "…", "done": false, "waits": [] }`, 404 when there is no task N. `waits`: what its Done asks about first (its run's files uncommitted, why it waits, #4303) |
+| `POST /api/tasks/N/done` | `{ anyway }` | `tasks done N` (nothing when it is done already); with `waits`, it fails unless `anyway` is true (the user said yes) |
+| `POST /api/tasks/N/undone` | | `tasks undone N`: back among the open ones |
+
+### The Tasks view
+
+The page's Tasks view, opened from its card on the home (`web/tasks.js`, #3401; `web/home.js`, #4189), drawn as the
+desktop window is (#4198): its sidebar (`web/taskside.js`, in the frame the views share, `web/appframe.js`, #4367) and rows (`web/taskrow.js`); add, done, and a task's page
+(#4199: `web/taskpage.js`, its note and tasks inside `web/tasknote.js`, its conversation `web/taskthread.js`), where its
+title, due and note change. What a view has, its order and a row's words are the window's own `Status.js`, `Kinds.js` and
+`NewTask.js` (`web/taskstatus.js` is the shim to them), served as they are under `shared/` (below). Nightdrive's iOS app answers these itself, from its own copy of the tasks synced through the Hub
+(nightdrive-companion's `TasksCopy.swift`), so they work with the computer off and with no network; the computer
+answers them from Tasks' files (`lib/taskview.py`, its changes through the `tasks` command; the demo's in a folder of
+its own). The JSON is the same both ways.
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `GET /api/tasks[?since=V]` | | `{ version, today, lists, tasks, source, sync }`; `{ version, same: true }` while V is still the version |
+| `POST /api/tasks/add` | `{ title, list, due?, kind?, parent? }` | `{ task }`; in a task (`parent`) it goes in that one's list |
+| `POST /api/tasks/edit` | `{ uid, title?, due?, note?, note_base?, done?, steps_done?, anyway? }` | `{ task }`; only the keys given change, `note` with `note_base`, the note it was written from (the page always gives it, #4778): what changed since is merged in by lines, and lines both changed write nothing: `409 { error, conflict: true, note, merged }`, the note now and one with both versions, which the page's sheet goes on from; `due` `""`/null takes it away; `steps_done` ticks the steps the page asked about with the Done; `anyway`: Done though its run's files are uncommitted or it waits, which the page asked about (#4303) |
+| `POST /api/tasks/attach` | `{ uid, name, data }` | `{ task, name }`: a picture (`data` its bytes in base64, at most 8 MB; `name`'s suffix a picture's, Tasks' `attach.IMAGES`) into the task's attachments, `<list>/<task>.files/` beside its file, which the Hub carries with it; `name` what it was given there (" 2" before the suffix when taken). The page's New task sheet sends each picture once the task is added, a photo scaled to 2560 px as JPEG first (`web/taskpics.js`, #4416); the computer through `tasks attach`, the app into its copy |
+| `GET /api/tasks/live` | | `{ sessions, runs, seen, last, last_before, lands, uncommitted, quick }` (`uncommitted`: by uid, a run's files waiting for a commit, #4303; `quick`: the quick tasks, below): the computer's alone (the app never answers it) |
+| `POST /api/tasks/quick/ID/done` | | the Quick tasks view's ✓ (#4493): `tasks quick done ID`, what it answered (a step's tick is its task's); the computer's alone |
+| `GET /api/tasks/N/thread` | | `{ number, session, thread }`, `tasks thread N` (the lines as a session's log has them; the tasks its session added are lines `{ kind: "added", from: { kind: "added", tasks: [{ id, number, title, undo }] } }`, a card each, #4484); the computer's alone |
+| `POST /api/tasks/N/accept`, `land`, `later` | | the page's buttons (#4199): `tasks accept N`, `tasks land --ready N` (Land's own: Ready after), `tasks snooze N`; what it answered. The computer's alone |
+| `POST /api/tasks/N/say` | `{ text }` | `{ queued, reopened }`, `tasks say N`: the next turn (kept while one runs), a session started with none; the computer's alone |
+| `GET /api/pm/LIST/thread` | | `{ list, id, name, session, thread }`, `tasks pm show LIST` (LIST the project's id): its project manager's conversation, for the robot in a project's head (`web/taskpm.js`, #4982); `session` `""` before it has one; the computer's alone |
+| `POST /api/pm/LIST/say` | `{ text }` | `{ queued, session }`, `tasks pm say LIST`, as the desktop's pane: kept while a turn runs, else a turn; the first starts it in the project's folder. Its pictures go first with `to` `"pm:LIST"` (Tasks' pasted folder for the project); the computer's alone |
+| `POST /api/tasks/N/do` | | `{ number }`, an added card's Do task (#4484): `tasks start N`, refused (400) for a task done or with a session already; the computer's alone |
+| `POST /api/tasks/undo` | `{ sids }` | `{ undone }`, an added card's Undo: `tasks restore SID` for each (the cards' `undo`, newest first), stopping at the first refused; the computer's alone |
+
+- `lists`: `[{ id, name, icon, color, pinned, place, archived }]` by name (a list's folder and its `displayname`, `icon`,
+  `color`, `pinned`, `place` and `archived` files: Tasks' look.py, pin.py, archive.py; `""`, 0 and false when it has
+  none). `pinned` is its place among the pinned, `place` among the rest (0: by name, after those placed).
+- `tasks`: the open ones and those done in the last 2 days, each `{ uid, list, title, note, due, done, completed,
+  kind, number, parent, priority, order, rank, created, inner, session, waiting, waiting_at, waiting_by, ready_at, plan_at,
+  accepted, steps, waits_for }`: `due` and `completed` local, `YYYY-MM-DD` or
+  `YYYY-MM-DDTHH:MM` (null for none); `kind` bug, feature, idea or ""; `number` null until a computer numbers it (a
+  task added in the app, #4072); `parent` the UID of the task it is in; `priority` high, low or ""; `order` its place
+  (X-APPLE-SORT-ORDER, else the seconds from 2001 to its creation); `rank` 0 high, 1 normal, 2 low, or the tier a
+  move on the desktop put it in (X-NIGHTDRIVE-PLACED, Tasks' order.rank, #4871), which comes before `order` among
+  those due together (an app's copy without it: by `priority`); `inner` `{ open, done }`, the count of the tasks
+  inside it, done ones of any age too. What Needs you reads in the task's file (#4198): `session` its Claude
+  session's id (`X-NIGHTDRIVE-SESSION`), `waiting` why it waits for you and `waiting_at` since when, `waiting_by` the
+  number of the task whose session asks it (0), `ready_at` when Claude said it is done, `plan_at` when its plan is
+  ready, `accepted` its plan accepted (stamps as `20261202T093000Z`, `""` for none; a done task's are `""`), `steps`
+  the steps of the user's own (`[{ text, cmd, done, id?, icon? }]`, #4205; `icon` its sort's Lucide name, #4518; an older
+  step has no `id` or `icon`), which its Done asks about first, `waits_for` the numbers of the tasks it waits
+  for before Ready (#4369, `X-NIGHTDRIVE-WAITS-FOR`; the page keeps those open in its view: "Waiting for #N", out of
+  Needs you).
+- `GET /api/tasks/live`, for Needs you and the rows' states while the computer answers (`lib/tasklive.py`), for the
+  tasks the view has: `sessions` claude-sessions' rows of their sessions (`{ id, status, waitingFor, since, last }`),
+  `runs` Tasks' runs by session id (`{ running, queued, status, message, at, started, ask: { tool, at } | null,
+  background }`, as `tasks runs --json` without what it asks), `seen` the replies read (`{ uid: { last, at } }`),
+  `last` Claude's last line by uid, `lands` the branches waiting to land by number (`{ to_land, land_word, land_at,
+  to_try }`), `quick` Tasks' quick tasks (#4493: a notification put off with Later, a step of the user's own; Tasks'
+  `quick.json`) as `[{ id, kind, title, body, app, task: { number, title } | null, until, icon }]`: `kind` later or step,
+  `icon` its Lucide name ("" for an older one: its kind's),
+  `body` the notification's first line, `app` its app's name, `until` a held step's (shown once it passes), no argv or
+  command. The page has the Quick tasks view only while it comes: they aren't in the Hub. The page goes on without it
+  when it fails.
+- `GET /shared/NAME`: the desktop's files the view shares (`lib/sharedjs.py`): `Status.js`, `Kinds.js`, `NewTask.js`
+  from `plugins/tasks/app` as ES modules (the `.pragma library` line left out, an `export` of their top-level names
+  added) and `glyphs.js`, Icons.qml's code points for the icon font, which is `fonts/lucide` (the windows' light
+  stroke). They are in the manifest (The app's copy) as served.
+- A task's thread is the computer's alone: the page keeps the last one read of the last 12 tasks on the device
+  (localStorage), and in the app with the computer off (the app's 503 for the thread, or no connection) shows that,
+  read only, with no field to write in.
+- `done: true` closes the tasks inside it too (the page asks first); `false` takes the task alone back.
+- `source`: `computer` or `app`; `sync` is the app's, null on the computer: `{ reach: reachable|offline|noHub|unknown,
+  pending, last, problem }`, `pending` the changes waiting for the Hub and `last` the last sync (epoch ms).
+- A 400 `{ error }` for what can't be done (no title, no such task or list).
+
+## Notes
+
+The page's Notes view, opened from its card on the home (`web/notes.js`, #4074) over the whole screen as the Inbox is,
+drawn as the desktop window: the folders and tags, the notes newest first with the search, and a note
+(`web/notepage.js`, its Markdown `web/notemd.js`, the requests `web/notedata.js`). Nightdrive's iOS app answers these
+itself, from its own copy of `~/Notes` synced through the Hub (nightdrive-companion's `NotesCopy.swift`, the Hub's
+`notes` collection and its rule, the Hub's protocol.md › Apps' rules), so they work with the computer off and with no
+network; the computer answers them through the `notes` command (`lib/noteview.py`; the demo's in a folder of its own),
+so the window's rules hold: the file named after the title, the check against a save made meanwhile, the trash, the
+signals. The JSON is the same both ways.
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `GET /api/notes[?since=V]` | | `{ version, notes, folders, tags, source, sync }`; `{ version, same: true }` while V is still the version |
+| `GET /api/notes/search?q=WORDS` | | `{ query, notes }`: those with every word in the title or text, each with `lines`, the first 3 that have one |
+| `GET /api/notes/note?id=ID` | | `{ note }`: its row with `text` (the file as it is, `\r\n` and all) and `md5` (of the text's UTF-8); 404 |
+| `GET /api/notes/file?id=PATH` | | a picture in the notes (Notes' kinds: `.png`, `.jpg`, …), for a note's `![](…)`; 404 |
+| `POST /api/notes/save` | `{ id, text, expect }` | `{ note }` with its new `md5`; only while the file is still the text of `expect`, else `409 { error, conflict: true, note }`, the note as it is now (with `text` and `md5`); 400 without `expect` |
+| `POST /api/notes/save` | `{ folder, text }` | `{ note }`: a new note in `folder` (`""` the top), named after its heading as Notes names one (`Title.md`, `Title 2.md`; `Untitled.md` without one); 400 when it has no words |
+| `POST /api/notes/refile` | `{ id, was }` | `{ note, renamed, old_id }`: its file named after its title, if it was named after `was`, the title it had when the page opened it (Notes' refile, on leaving a note written in) |
+| `POST /api/notes/trash` | `{ id }` | `{ id, trashed: true }`: to the computer's trash; in the app, deleted from its copy, which a computer's sync puts in its trash |
+
+- `notes`: every note, newest first by when its file was last written (on a device the Hub wrote it, its sync's order
+  where nothing else says), each `{ id, title, folder, modified, excerpt, tags }`: `id` its path in the notes
+  (`Work/Plan.md`), `title` its first heading or else its file name, `folder` `""` at the top, `modified` local ISO
+  with its offset, `excerpt` its first line that isn't a heading, as it reads, `tags` its #tags in order (Notes'
+  tags.py: a nested `#work/plans` counts for `#work` too).
+- `folders`: `[{ path, name, depth, own, count }]` by path (`count` its notes and those under it); `tags`:
+  `[{ name, count }]` by name. A folder with no notes in it is listed where it is a real folder (the computer's), not
+  in the app's copy: the Hub carries files.
+- `source` and `sync` as the Tasks view's.
+- Nothing hidden (a part starting with a dot), no `..`; ids and paths that aren't a note's (or a picture's) are 404.
+- A body up to 4 MiB (a note's whole text, at most 1,000,000 characters).
+- The page saves a moment after typing stops and when the note is left, then refiles it. A 409 shows *Keep theirs*
+  (its text in place) and *Keep mine* (saved again with the note's new `md5` as `expect`); the note left unpicked,
+  the page saves its text as a new note, "Title (not saved)", as the window does.
+- What isn't saved yet is kept on the device (localStorage, `web/drafts.js`, `web/notedraft.js`, #4778): the page saves
+  as it goes out of sight, tries again every 5 s and as the network is back, and a page that was reloaded or ended
+  before its save leaves the text for the next one, which saves it the same way (a conflict: "Title (not saved)"). A
+  task's note sheet keeps its text so too, and opens with it.
+
+## Inbox
+
+Nightdrive Inbox's messages (docs/inbox.md), over the whole screen from the home's card (`web/inbox.js`; the requests
+`web/inboxdata.js`, the buttons `web/inboxbuttons.js`). Nightdrive's iOS app answers the reads and the marks itself,
+from its own copy of the inbox synced through the Hub (the Hub's `inbox` collection and its rule, the Hub's
+protocol.md › Apps' rules, `tests/cases/inbox_merge.json`), so a message opens with the computer off, pictures and all;
+the computer answers them through its own command (`nightdrive inbox … --json`, `lib/inbox.py`), so the store and its
+rules are the Inbox's, the same for its window, Claude's tools and this page (#4075). The JSON is the same both ways:
+message.json's own fields (config/inbox/store.py). A button is the computer's alone (`press`, below).
+
+The computer's state has `"inbox": { "unread": 3, "total": 16, "stamp": "afba79a1" }`; `stamp` changes with any
+message, and the page looks at the list again then. It also looks every 5 s while the view is open (the app's copy
+changes with its sync), with `?since=`.
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `GET /api/inbox[?since=V&archived=1&q=WORDS]` | | `{ version, messages, total, unread, archived, query, source, sync }`; `{ version, same: true }` while V is still the version |
+| `GET /api/inbox/ID` | | the message whole: message.json's fields, `attachments: [{ name, type, size, url }]`, `actions` (each whole); 404 |
+| `GET /api/inbox/ID/files/NAME` | | one of its files, only one it lists; byte ranges; 404 |
+| `POST /api/inbox/ID/read` | | `{ ok }`: read (the page does when it opens one); `read` keeps its first time |
+| `POST /api/inbox/ID/unread` | | `{ ok }`: `read` null |
+| `POST /api/inbox/ID/archive` | | `{ ok }`: `archived_at` set (its first time kept) |
+| `POST /api/inbox/ID/unarchive` | | `{ ok }`: `archived_at` null, back in the Inbox (the toast's Undo) |
+| `POST /api/inbox/ID/press` | `{ which, yes, target, seen }` | the computer's alone: what the button did, `inbox press --json`'s answer; 400 `{ error }` with why not |
+
+- `messages`: the newest 100 not archived (`archived_at` null), the most recently updated first (`updated`, else
+  `at`; then the id), each with message.json's fields but `body` (`id`, `title`, `at`, `updated`, `read`,
+  `archived_at`, `task`, `made`, `host`, `from`), `attachments` and `actions` as counts. `unread` counts every
+  message not archived and not read; `total` those not archived.
+- `archived=1` gives the archive's instead (`archived_at` set), `q` those with every word in the title, text, sender
+  or task number, case aside (the window's sidebar and search: `inbox list --archived --search`, #4256). The answer
+  says which it is (`archived` true, `query` the words, spaces folded) and `unread` stays the inbox's, for the
+  sidebar's counts; `version` differs per list, so a `since` from another never answers `same`. An answerer without
+  them (an iOS app from before #4256) says neither: the page then shows no archive, and searches the titles and
+  senders of the rows it has. Unread is the inbox's list narrowed by the page.
+- `from` is its sender as config/inbox/sender.py has it (`kind` claude, app or other); the page makes the lines the
+  window shows from it (`web/inboxdata.js`, as query.py does), and adds ` · laptop` when `host` isn't the page's
+  computer (the state's `host`).
+- `source` and `sync` as the Tasks view's (`"computer"` and `null` from the computer).
+- A mark changes that field alone, never `updated`: the Hub's merge takes the sender's fields by `updated`.
+- `ID` is a whole id (`20261120-133100-da82`). Ranges (`Range: bytes=…` → 206 with `Content-Range`, 416 past the
+  end): iOS's `<audio>` and `<video>` play nothing without them. `?as=m4a` on an audio file gives it as AAC
+  (`audio/mp4`), converted by ffmpeg on the computer once and kept in `~/.cache/nightdrive/companion/media` (30 days
+  unused): the page asks for that when the browser can't play the file itself, as Safari can't Ogg/Opus
+  (`lib/media.py`, `web/media.js`). Video isn't converted. The app gives its copy's file as it is, and passes `?as=m4a`
+  on to the computer while it is on.
+- `press`: `which` is a button's place among `actions` (`"0"` the first) or `"session"`, the sender's own session;
+  `yes` for a run or land button, once its card has shown it (a run's command and folder, a land's commits: a land
+  without `yes` answers `{ ask: true, commits, base, checkout }` for the card); `target` for a try button with several
+  things to try (its answer without one: `{ choose: [{ id, label, ready }] }`); `seen`, the button (an object) as
+  `show` gave it, passed on as `inbox press --seen`: 400 when another has taken its place since (an update taken back
+  and made again while its card was open), and nothing is done. The page sends it with every button among `actions`.
+  Open, run, session, try and land act on the computer the message was left on (press.py's LOCAL): elsewhere they answer 400 with where they work, and the page
+  dims them, as it does while the computer is off. An address opens in the device's browser and a task in the page's
+  Tasks view (`nightdrive:open-task`), so they are never pressed. The app passes `press` on to the computer, 503 while
+  it is off. Push isn't here yet.
+
+## Calendar
+
+The home's Today tile (`web/tiletoday.js`, #4286) asks the computer's Calendar for today's events (`lib/calendarview.py`,
+#4284; the demo's are made up around now). Only the computer answers it. With the computer off, the tile asks the iOS
+app for the computer's copy through the Hub, `GET /app/calendar/<host>` (The calendar copy, below), shown dimmed with
+its time; without one, the page's own last answer.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/calendar/today` | `{ installed: true, from, to, events }`; `{ installed: false }` without the Calendar plugin on; `500 { error }` when Calendar didn't answer |
+
+- `from` is today, `to` the day after tomorrow (YYYY-MM-DD): the events of today and tomorrow, as
+  `calendar events FROM TO --json` gives them, in its order (by day, the all-day ones first, then by start).
+- Each event `{ title, start, end, all_day, location, calendar_name, color, meeting }`: `start` and `end` local
+  `YYYY-MM-DDTHH:MM`, or the day for an all-day one, whose `end` is its last day; an event of several days comes once,
+  with its own start; `color` the calendar's (`#RRGGBB`); `meeting` `{ url, service }`, the link that joins its video
+  call, or `null`. Notes, ids and reminders stay on the computer.
+- The answer is kept until an event is added, changed or removed (`calendar.event.*` on the signal bus, a sync's too),
+  a sync ends, or the day turns; at most 15 minutes (one without the bus), so asking each time the home shows is cheap.
+
+## Deck
+
+The home's Now playing tile (`web/tiledeck.js`, #4288) shows what Deck plays on the computer, with its buttons
+(`lib/deckview.py`, #4287; the demo plays a made-up album). It comes in the state, as `deck`, which is there only with
+the Deck plugin on.
+
+- `deck`: `{ running, playing, title, artist, album, position_ms, duration_ms, liked, at, cover }`, from
+  `deck status --json`; `{ running: false, playing: false }` when Deck isn't running (or didn't answer), and empty
+  `title`s with nothing loaded. `position_ms` is the position at `at` (ms since the epoch, the computer's clock): while
+  `playing`, the page moves it on itself, as Deck writes its state only when more than the position changes. No URIs,
+  queue or radio are in the state: the Deck view asks for them (`/api/deck/playing`, below) while it is open.
+- It is asked again when Deck says something changed (`deck.track`, `deck.state`, `deck.liked` on the signal bus), a
+  second after a control, and at least every minute (5 s without the bus), so a skip on the desktop reaches the page
+  at once.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/deck` | the state's `deck` now; `404` without the Deck plugin |
+| `POST /api/deck/control` `{ action }` | `toggle`, `next`, `previous` or `like` (Deck's like toggles), run as `deck ctl ACTION`: `{ ok, deck }`; anything else `400`, a failing Deck `500` |
+| `GET /api/deck/cover?v=COVER` | the album's cover, `COVER` the state's `cover` (an id, `null` without one); `404` for any other id, `502` when it couldn't be fetched |
+
+- The page's CSP takes images from its own origin only, so the server fetches the cover (from Spotify's CDN alone,
+  the address Deck's state file or its window's `covers.json` has) and hands it over; the last 16 are kept, and the
+  browser keeps each for a day, as its id changes with the cover.
+
+### The Deck view
+
+A tap on the Now playing tile opens Deck over the whole screen (`web/deck.js`, `deckrows.js`, `deckplayer.js`,
+`deckdata.js`; #3186), as the desktop's window: Now playing, Shelf (its artists or albums), Curated, Radio, Search, Queue
+and History, an artist's and an album's pages, and the player under them. The computer's side is `lib/decklib.py` over
+Deck's own files (the shelf, Curated, history, what was listened to, the genre favourites, as the window reads them)
+and commands, with plays through `plugins/deck/lib/playback.py` as Claude's tools (it starts Deck's player when none
+runs). `404` for all of them without the Deck plugin. The demo has a made-up library whose albums play in its tile.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/deck/library` | `{ shelf, curated: { round, albums }, history, heard: { URI: "Listened" \| "2 of 9" }, genres: [{ id, name, fav, own }] }`; an album `{ uri, name, artist, artist_id, year }`, Curated's with `reason`, the history's with `at` (epoch s) |
+| `GET /api/deck/playing` | `deck status --json` whole: the state's fields with `track_uri`, `album_uri`, `queued`, `queue` (each `{ uri, title, artist, duration_ms, album_uri }`), `radio` (`{ genre, name }` or null), `error` |
+| `GET /api/deck/search?q=WORDS` | `deck search --json`: `{ artists: [{ id, name }], albums, songs: [{ uri, name, artist, duration_ms, album }] }`; under 2 letters `400` |
+| `GET /api/deck/album?uri=spotify:album:…` | `deck album-tracks --json`: `{ album, tracks: [{ uri, name, artist, duration_ms }] }` |
+| `GET /api/deck/artist?id=ID` | `deck artist-albums --json`: the artist's albums |
+| `GET /api/deck/speakers` | `nightdrive sound`: `{ volume, muted, output, outputs: [{ name, description, current }] }` |
+| `GET /api/deck/art?uri=spotify:album:…` | an album's cover or (`spotify:artist:…`) an artist's picture; `404` without one, `502` when it couldn't be fetched |
+| `POST /api/deck/play` | `{ album }`, `{ track, album }` (the song, then its album on), `{ genre }` (its radio) or `{ pick: any\|shelf\|curated }` (Pick for me): `{ ok, playing }` |
+| `POST /api/deck/queue` | `{ album }` or `{ track, album }`: at the end of the queue |
+| `POST /api/deck/unqueue` `{ index }`, `/clear` | `deck ctl unqueue N`, `deck ctl queue-clear` |
+| `POST /api/deck/seek` `{ ms }` | `deck ctl seek MS` |
+| `POST /api/deck/speaker` `{ name }` | the computer's sound output (`nightdrive sound output NAME`, one `speakers` lists): the speakers after |
+| `POST /api/deck/volume` `{ volume }` | the output's volume, 0–100: the speakers after |
+
+- Every value is checked before it reaches a command line (a URI or id's form, a genre's, a listed output's name; a
+  search's leading `-` dropped): anything else `400`, a request that isn't one `404`, a failing Deck `500` with its words.
+- Search, an artist and an album are requests to Spotify, which blocks Deck for hours after too many: the server keeps
+  the last 64 answers (a search for 10 minutes), the page keeps its own, and it searches only when asked (the field's
+  Enter or button), never per key.
+- Covers: Deck's `covers.json` (the window fills it), else Spotify's oEmbed for the URI (no sign-in, remembered), the
+  image from Spotify's CDN only and the last 200 kept; `covers.json` isn't written here.
+- The speaker and the volume are the computer's sound output, the same as the Sound menu's: Deck plays through it.
+
+## Ask Claude
+
+The desktop's Ask Claude (`hypr/scripts/ask-claude`, docs/claude.md), in the home's Ask Claude tile and its view
+(`web/ask.js`, `lib/ask.py`, #4397): the same conversation as its toast, the latest one (`ask/current`), so a request
+here goes on with what was asked at the desk and the other way round. Claude runs with Nightdrive's tools only, Access
+and its cards deciding as on the desktop.
+
+The state's `ask`: `id` (the conversation), `size` (bytes of its `events.jsonl` read so far, whole lines), `at` (ms,
+its last change), `running`, `prompt` (the last request's start, 80 characters), `status` and `ended` (how and when the
+last turn ended: `done`, `error`, `timeout`, `cancelled`), `turn` (ms, when its last request was made); `{}` before the first. As `size` grows, the page asks for the
+new events:
+
+| Request | Answers |
+| --- | --- |
+| `GET /api/ask?id=ID&from=N` | `{ id, lines, next, more }`: the events from byte N, slimmed; ask again from `next` while `more` |
+| `GET /api/ask/results?id=ID` | `{ cards }`: what Claude found (`results.json`, `config/mcp/results.py`) |
+| `GET /api/ask/files/NAME?id=ID` | a card's file (a sound, a picture: ranges, `?as=m4a` as Inbox's), only one a card names |
+| `POST /api/ask` | `{ text, dictated?, fresh?, attach? }` → `{ id }`: a request (`ask-claude --start`); `attach`, at most 10 paths of pictures `POST /api/pictures` kept for `"ask"` (no other file), goes as `--attach` and Companion's copies are removed once the conversation has its own |
+| `POST /api/ask/cancel` | stops the running turn |
+
+The lines are the desktop's own events (Claude Code's stream-json and Nightdrive's `nightdrive_turn`/`nightdrive_end`),
+which the page reads with the toast's code, `AskClaudeEvents.js` (served under `shared/`, `lib/sharedjs.py`). They are
+slimmed on the way: a tool's result says only whether it failed, never what it read (a mail, a note), a step's
+arguments keep only short strings, and the answer's pieces as it was written come joined. A request goes on with the
+conversation, or starts one (`--name`, its first line) with `fresh` (the view's New) or after 15 minutes without a turn,
+as the toast's does. `dictated`: held and talked, so Claude gets the dictation's prompt and marks an answer it isn't sure
+of (`[?]`, `AskClaudeUnsure.js`): the view shows that answer, or an error, large with the field open (#3122). `409`
+while a turn runs (one at a time, the desktop's too), `503` without Claude Code or the tools.
+
+**On the Hub** (#4422): with the computer off, Nightdrive's iOS app sends `/api/ask…` to the Hub's Ask Claude instead
+(`config/hub/ask/server.py`, #4421: the Hub's host, port 8471), which answers these same requests (no cards' files)
+and `GET /api/ask/state` → `{ ask, limit: { used, max }, hub: true }`, `ask` as the state's. With no state stream from
+it, the page asks for that every 20 s, every 1.5 s while a request runs (`web/askdata.js`); its `hub: true` lights the
+tile ("On the Hub") and the view says *On the Hub: Tasks, Notes and Inbox only*. Without one, the app answers `503`
+(or the Hub's machine `404`) and the tile stays dimmed. `429` past its requests a day.
+
+The view shows the newer of the two conversations by its last request (`turn`; `at` and `ended` without one, which a
+turn cut off and given its end on waking moves; `web/askpick.js`, #5105), not
+the one requests reach: a computer woken for a moment no longer puts its old conversation in place of the Hub's. The
+page keeps each machine's latest (`{ id, at, ended, status }`) and the shown one's entries in localStorage
+(`nightdrive.ask`), so it still shows with its machine out of reach; a request then goes with `fresh`, since that
+conversation can't go on on the other machine. The Hub's answer to a request says `"hub": true`, so the page knows
+which machine took it as the app changes its route. A turn the other machine was in when it went is shown stopped (it is
+read whole again once its machine is back), without its cards' files or an unsure answer's *answer it below*.
+
+## Cards
+
+Nightdrive's confirmation cards (`config/mcp/confirm.py`, docs/claude.md › The card) on the phone while you are away
+(`lib/cards.py`, `web/card.js`, #4398). `confirm.py` offers each card on `$XDG_RUNTIME_DIR/nightdrive/companion-card.sock`
+(this user's processes only; client `config/mcp/phone.py`), one JSON line asked and one answered:
+
+| Asked | Answered |
+| --- | --- |
+| `{"op": "offer", "card": {…}}` | `{"id", "desk"}` when taken (`desk`: the screen shows it too, false while locked), else `{"skip": true}` |
+| `{"op": "answer", "id"}` | `{"answer": "pending" \| "allow" \| "rest" \| "deny" \| "timeout" \| "gone"}`, an answer once |
+| `{"op": "withdraw", "id"}` | `{}`: answered on the screen, or no longer waited for |
+
+Nothing there allows. It is taken while `presence` is away and a phone can see it (a page has the stream open, or a
+device is subscribed to push), with `timeout` 300 s, which the screen's card then has too; the first answer counts and
+the other card closes. A card over 1 MB of JSON stays the screen's.
+
+The state's `cards`: `[{ "id", "title", "source", "until" }]` (ms), those waiting, without their text. The page asks for
+the one it shows and answers it:
+
+| Request | Answers |
+| --- | --- |
+| `GET /api/cards/ID` | the card as the screen gets it: `title`, `source`, `heading`, `note`, `fields` (`label`, `text`, `mono`), `rest`, `until` |
+| `POST /api/cards/ID/allow` (`deny`, `rest`) | `200`, or `409` when it no longer asks (answered, withdrawn, out of time); `rest` only where the card has it |
+
+Its push (Push, below) is `{"title": "Claude asks", "body": "<tool's title>: Allow or Deny", "app": "claude",
+"open": "card"}`: the tool, never what it would send. The card shows over the page by itself as the state has it.
+
+## Actions
+
+Six slots. `GET /api/presets` → `[{ "id": "lock", "label": "Lock", "icon": "lock" }, …]`.
+
+| Request | Body | Does |
+| --- | --- | --- |
+| `POST /api/actions/N/run` | | Runs slot N (0–5) |
+| `POST /api/actions/N` | `{ "preset": "lock" }`, or `{ "label", "icon", "command" }`, or `null` | Sets slot N, `null` empties it |
+
+They're kept in `~/.config/nightdrive/companion.json`. A command runs with `bash -c`, detached, as you.
+
+Answers: `200 {"ok": true}`, or `4xx {"error": "…"}` with the reason in plain words.
+
+## Desktop
+
+The app's Desktop view shows the computer's own screen over VNC (`lib/vncshare.py`, #3185, #4362; the app's side
+#4363). Only the app asks: the page has no VNC client.
+
+| Request | Body | Answer |
+| --- | --- | --- |
+| `POST /api/vnc/start` | `{ "output": "DP-2" }` or `{}` | `{ host, port, username, password, output, outputs: [{ name, label, width, height }], mode: "mirror" }` |
+| `POST /api/vnc/start` | `{ "mode": "extend", "width": 2360, "height": 1640, "scale": 2 }` | the same, `output` being `HEADLESS-COMPANION`, `mode: "extend"` |
+| `POST /api/vnc/stop` | | `{ "ok": true }` |
+
+- A start runs wayvnc on that output (without one, the screen that has the focus: the first in `outputs`, which lists
+  the desk's screens, not VNC Display's) with a password made for this start alone, and answers once it takes
+  connections. Another start, with another output or the same, ends the one before and its connection: a new password.
+- Extend (#4364, #4395) makes a screen of its own first: a headless output of `width` x `height` pixels at `scale`
+  (1, 2 or 3, UIScreen's; another is rounded to the nearest, and each side cut to a multiple of it; sides 200–8192),
+  through VNC Display's `lib/headless.py` (a line in `virtual-displays`, which `hypr/virtual-display.lua` reads). It is
+  beside the desk's screens, or far off when narrower than 600 points (a phone), on workspace 9 or the next free one
+  down, and isn't listed in `outputs`. Every stop below removes it, its windows going to workspace 1; so does a
+  server that starts and finds one left. Removed by other means (Displays), the sharing stops. The size is the one at
+  the start: a turned device doesn't change it. An older Nightdrive mirrors and answers no `mode`; 400 for a bad size
+  or an unknown `mode`.
+- `host` is the computer's Tailscale IPv4 address, `port` from 5970 up. Nothing listens on another address: wayvnc is
+  on a Unix socket, and the server relays a connection to it only from Tailscale's addresses (100.64.0.0/10,
+  fd7a:115c:a1e0::/48), at most two at once.
+- Auth: Apple's Diffie-Hellman (security type 30) with `username` and `password`, as RoyalVNCKit has no RSA-AES or
+  VeNCrypt; the picture itself isn't encrypted by VNC, but by Tailscale's WireGuard. The pointer is drawn into the
+  picture (`-r`); the keyboard is the computer's layout (Settings › Keyboard), so keysyms such as ä land.
+- It stops by itself when no client has connected within 60 s of the start, 10 s after the last one left, or when
+  wayvnc ends. While it runs, the top bar shows `screen-share` (`topbar/scripts/status screenshare`): dimmed until a
+  client is in, orange while it is; its menu's Stop ends the sharing.
+- 503 with why when it can't: no wayvnc on the computer, no Tailscale address, wayvnc didn't start; 400 for an output
+  that isn't there. The demo answers 503.
+
+## The app
+
+Nightdrive's iOS app (iPhone and iPad; its own repo, `nightdrive-companion`) shows this page in a web view and adds,
+before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 5, device: "iPad", SpeechRecognition,
+microphone, settings, desktop }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
+app's first, version 2 has no `settings`, version 3 (build 112) doesn't bring new files on a reload, version 4 has no
+`desktop`.
+
+`settings()` posts `{ id: 0, op: "settings" }`: the app opens its own screen of computers and the Hub over the page.
+The page calls it when the computer's name in its top bar is tapped.
+
+`desktop()` posts `{ id: 0, op: "desktop" }`: the app opens its own view of the computer's screen over the page (#4363,
+RoyalVNC), which asks for it with `/api/vnc/start` and ends it with `/api/vnc/stop` when it closes or the app leaves
+the front (#3185's contract). The home's Desktop card calls it; the card is there only when `desktop` is, and dims with
+the computer off, as Sessions' does.
+
+`SpeechRecognition` is the app's own dictation (Apple's speech recognition, natively) in the Web Speech API's shape:
+`lang`, `continuous`, `interimResults`, `start()`, `stop()`, `abort()`, and `onstart`, `onresult` (`results[0][0].transcript`:
+all the words so far; `results[0].isFinal`), `onerror` (`error`: `not-allowed`, `no-speech`, `network`,
+`language-not-supported`, `audio-capture`, `aborted`) and `onend`, last and once. `web/speech.js` takes it before the
+browser's. Underneath, the page posts `{ id, op: "start" | "stop" | "abort", lang }` to
+`webkit.messageHandlers.nightdriveSpeech`, and the app answers by calling `window.nightdrive._speech({ id, type, text,
+final, error })`. Only this page's own origin, in the main frame, is heard. A new `start` ends the one before.
+
+A recognition with `remote = true` (its `start` posts `remote: true`) is the computer's dictation, not a button held on
+the page: while it listens the app shows a banner of its own over the page, *Listening for <computer>*.
+`microphone(wanted)` posts `{ id: 0, op: "microphone", wanted }`: the page says whether the computer wants this device
+as its microphone (the state's `mic.wanted`); while it does and the device is charging, the app keeps the screen on.
+
+A tapped push notification (Push, below) shows the computer it came from and fires `nightdrive:open-session` with
+`{ id }` (a session's id, as the state's `sessions` have it; web/sessions.js opens its view; `ask`, an Ask Claude
+answer's, opens Ask Claude's, web/ask.js; `card`, a confirmation card's, shows by itself, web/card.js) when it has
+`open`, else
+`nightdrive:open-task` with `{ number }` (web/tasks.js). Both are cancelable: the listener calls `preventDefault()`.
+
+## Push
+
+The app's notifications from this computer, most only while nobody is at it (#2894, #4361; config/companion/lib/push.py). The app
+registers with its relay (`https://notify.nightdrive.sh/`, Ferry's relay code with Companion's topic), which binds each
+address to this computer's VAPID key, and subscribes here:
+
+- `GET /api/push` → `{"vapid": "<P-256 public key, uncompressed point, base64url>"}`, made once on the first ask and
+  kept private (`~/.local/state/nightdrive/companion-vapid.pem`, 0600). 404 without push (no python3-cryptography, the
+  demo). A new key: the app registers again and subscribes with the new address.
+- `POST /api/push/subscribe` (`X-Companion: 1`) `{endpoint, p256dh, auth, device, name}`: `device` the install's id
+  (a UUID), `name` "iPhone" / "iPad". One per device: the same device again replaces it. The endpoint must be the
+  relay's (https, its host alone), the keys a P-256 point (65 bytes) and 16 bytes, base64url. → `{"ok": true}`, or 400
+  with why. Kept in `~/.local/state/nightdrive/companion-push.json`, 0600. The app posts it each time it comes to the
+  front.
+- `DELETE /api/push/subscribe` (`X-Companion: 1`) `{device}` drops it; 200 also when there was none.
+
+A push is Web Push, aes128gcm (RFC 8291) with VAPID (RFC 8292, `sub` the project's address), TTL 4 hours, Urgency
+high. Its plaintext is JSON `{title, body, app, task?, open?, remind?}`: `app` is `tasks`, `claude`, `remind` or `forge`, `task` a
+task's number, `open` a session's id (or `ask`, `card`), `remind` a reminder's id. A relay's 404 or 410 drops the
+subscription. What goes (lib/pushwatch.py, from the
+signal bus):
+
+| Signal | title / body | app, task, open |
+|---|---|---|
+| `task.asking` (a Tasks run's question, or Allow / Deny) | the run's name / the question, or "Asks to use TOOL" | tasks, its number, `run-<sid>` |
+| `task.ready` (Claude's tasks_done) | "#N is ready" / the title | tasks, N |
+| `session.waiting` (a window's session asks) | its name / "Asks you a question", or "Asks to use TOOL" | claude, its window |
+| `session.done` (✅) | its name / its last line | claude, its window |
+| `askclaude.answered` (done) | "Ask Claude" / "The answer is ready" | claude, `ask` |
+| a confirmation card taken (§ Cards; not a signal: lib/cards.py) | "Claude asks" / "TOOL: Allow or Deny" | claude, `card` |
+| `remind.came` | "Reminder" / its text | remind, its id as `remind` |
+| `forge.print.done` | "NAME is ready" / "Printed in 2 h 4 min" | forge |
+| `forge.print.failed` (not `lost`: it may still be printing) | "NAME failed" / "The print ended: …", or "NAME stopped" | forge |
+
+Nothing else (Mail, Calendar, the browser's: the phone has its own apps for those). Tasks', Claude's and Forge's go only while
+nobody is at the computer: its screen locked, or no input for a minute (logind's idle hint, as Ferry's idle). A
+reminder (`remind`) goes to every subscribed device always, also with you at the computer (#4497). Nothing in Do not
+disturb (the bus's `dnd`), reminders included. Forge's come from the computer that follows the print, whose bus has
+its signals: one per print (#4578). A print the printer's computer began at its time is the exception: when the computer it
+was set on hasn't told its end within 90 s, the printer's computer pushes it itself, as its own server would
+(`pushwatch.Outside`, only when it would go now), and the other's done or failed then carry `told_by` and `told_to`, the
+devices reached, and go only to its other devices (plugins/forge/lib/ends.py, #4981). A permission's notification names the tool, never its command: the lock screen shows it.
+
+### A reminder's buttons
+
+A reminder's notification has the desktop banner's buttons (#4498): Done, and Later's 15 min, 1 h and Tomorrow 9:00
+(the app's `remind` category; the watch shows them too). A press doesn't open the app: it sends, in the background,
+
+| Request | Body | Runs |
+| --- | --- | --- |
+| `POST /api/remind/ID/done` | | `remind done ID` |
+| `POST /api/remind/ID/later` | `{ "choice": "15" }`, `"60"` or `"tomorrow"` | `remind later ID CHOICE` |
+
+with `X-Companion: 1`, as the app's own request (lib/remindapi.py). The reminder's banner leaves the desktop too. →
+`{ ok: true, reminder: { id, message, at } }` (`at` Later's time); 404 `No open reminder …` when it isn't open any more
+(done on the desktop, or another device's press came first: the app says nothing; a computer without the request
+answers 404 `No such request`), 400 for a bad id or choice, 500 when remind failed (a Later whose timer didn't
+start: it stays open). The app says a failure in a notification of its own. The demo answers any id.
+
+## The app's copy
+
+The app keeps a copy of this page and opens it from there, so it opens with the computer off too (#4071).
+`GET /api/app/manifest` (`lib/webfiles.py`) lists every file the page loads, by the address it is served at, and the
+headers they are served with:
+
+```json
+{ "version": "9bfed7045671ca53", "index": "index.html",
+  "files": { "app.js": { "sha256": "…", "size": 2410, "type": "text/javascript; charset=utf-8" },
+             "fonts/inter": { "sha256": "…", "size": 875000, "type": "font/ttf" } },
+  "headers": { "Content-Security-Policy": "…", "X-Frame-Options": "DENY" } }
+```
+
+`version` is a hash of all the files' hashes, and the state's `web` is the same: a page whose files are older than the
+computer's offers to reload. The app fetches only the files whose hash changed, from their own addresses (`/app.js`,
+`/fonts/inter`), checks each against its hash and replaces its copy whole, or keeps the old one (a file changed
+meanwhile: the next look fetches it). It looks when it opens, when it is back in front, when the page loads (its own
+Reload: bridge 4) and while the computer is off, every 10 s while the page asks for it. An app before bridge 4 doesn't
+look on a reload, so there the page's Reload, while its copy (`/app/info`'s `web`) is still older than the state's,
+opens the computer's own page instead (`https://<host>:<port>/`, from its origin; web/reload.js, #4214). A computer without the manifest (404: a Nightdrive before it) has its page
+opened from itself, as before.
+
+The page's address in the app is `nightdrive://<host>-<port>/` (an origin per computer, so each keeps its own storage):
+- its files come from the copy, with the manifest's headers, so the Content-Security-Policy holds there too;
+- `/api/…` (GET, HEAD, POST; no `.`, `..` or empty part) goes on to the same path on the computer, with only
+  `Content-Type`, `X-Companion`, `Range`, `Accept` and `Last-Event-ID` of the page's headers: `X-Companion` is the
+  page's own, never added by the app. The answer streams back as it comes (the event stream, a video's ranges). While
+  the computer doesn't answer, `503 {"error": "<computer> isn't on"}` at once;
+- `GET /app/info` is the app's own answer: `{ "web": "<the copy's version>", "host": "laptop", "seen": 1796199610366 }`,
+  `seen` being when the computer last answered (epoch ms) or `null`.
+
+With the computer gone (the stream failing from the start, or for 10 s), the page dims Sessions (its card too),
+Dictate, Actions and the bar's usage and Away, with no words over them: the computer pill's red dot says it (`web/off.js`,
+#4391). A tap on a dimmed home tile (Sessions, Now playing, Desktop) only says *<computer> is off* in a toast, and
+Tasks' and Today's tiles with nothing to show have their icon alone. It keeps the
+last state's theme, name and actions in `localStorage`, so a page opened with the computer off has its colours and slots.
+
+## The snapshot
+
+The app shows the sessions as the computer last left them while it is off (#4073). When a Hub is joined (`nightdrive hub
+join`), the server writes `companion/<host>/sessions.json` there (`lib/snapshot.py`, the Hub's own collection, which
+the computers' sync leaves alone):
+
+```json
+{ "format": 1, "host": "laptop", "at": 1796199610366,
+  "sessions": [{ "id": "0x5d1e", "project": "mail", "name": "Thread sort order", "state": "waiting", "asks": "",
+                 "last": "…", "question": { "questions": [{ "question": "…", "header": "Order", "options": [ … ] }] } }] }
+```
+
+`at` is when the sessions were read (epoch ms). A session has the state's fields the tiles show (`id`, `project`,
+`name`, `topic`, `task`, `run`, `pm`, `state`, `since`, `started`, `done`, `asks`, `parentTask`, `parentTitle`, `last`
+cut to 400 characters, and `permission` as `{tool, what}` or `question` without its `request`): no request id that
+answers it, no folder and no Review text, which may hold a file's content. It is written when the sessions change, at most once a minute, every 10
+minutes when they don't (so `at` says how fresh it is after a crash), and before sleep or shutdown: the server holds a
+logind delay inhibitor while a Hub is joined (`lib/sleepwatch.py`) and writes a fresh look then, and the last look when
+it stops. With nobody watching, it looks once a minute for this alone. A look without Hyprland's answer (gone at
+logout) isn't written, so the windows' sessions don't read as ended.
+
+The app syncs the collection read only and answers `GET /app/snapshot/<host>` from its copy (404 when it has none).
+With the computer off, the page (`web/snapshot.js`) shows those tiles in place of Sessions, dimmed and without
+buttons, under *As it was at 14:32*; a Tasks run's tile fires `nightdrive:open-task`
+(`{number}`, cancelable), which the Tasks view (`web/tasks.js`) takes: it opens with the task over it, read from the
+app's copy first when the copy doesn't have it yet. Back on, the live tiles return.
+
+## The calendar copy
+
+The home's Today tile with the computer off (#4285). While a Hub is joined and the Calendar plugin is on, the server
+writes `companion/<host>/calendar.json` there (`lib/calendarcopy.py`, beside the sessions' snapshot):
+
+```json
+{ "format": 1, "host": "laptop", "at": 1796199610366, "installed": true, "from": "2026-12-03", "to": "2026-12-05",
+  "events": [{ "title": "Stand-up", "start": "2026-12-03T09:00", "end": "2026-12-03T09:15", "all_day": false,
+               "location": "", "calendar_name": "Work", "color": "#4C8BF5", "meeting": null }] }
+```
+
+It is `GET /api/calendar/today`'s answer with `at`, when the events were read (epoch ms): the same fields, so no notes,
+ids or reminders. It is written when the events change (`calendar.event.*` heard, a sync's end: looked at every 30 s),
+when the day turns, every hour when nothing changes (so `at` stays fresh), and before sleep or shutdown, with the
+snapshot. Nothing is written without a Hub or the Calendar plugin.
+
+The app answers `GET /app/calendar/<host>` from its copy of the collection (404 when it has none). With the computer
+off, the tile (`web/tiletoday.js`) shows it, or the page's own last answer if newer, dimmed with *As it was at 14:32* at its
+foot; with neither, the calendar's icon.
+
+## The microphone
+
+With the lid closed, the computer's dictation key listens through the app instead of the built-in microphone
+(`lib/mic.py`, Dashboard #3173). The state has `"mic": { "wanted": true }` while the lid is closed.
+
+A page in the app (bridge 2 and later) names itself with a random id per load, `DEVICE` (`app-<uuid>`), opens its stream
+as `GET /api/events?mic=DEVICE`, and says it is ready while it is shown:
+
+| Request | Body | Does |
+| --- | --- | --- |
+| `POST /api/mic` | `{ "device": "…", "name": "iPad", "ready": true }` | Ready (every 10 s while shown; it lapses after 25 s), or `false` when hidden |
+| `POST /api/mic/event` | `{ "device": "…", "id": 3, "type": "started" \| "error" \| "text", "text": "…", "error": "…" }` | The app's answer about dictation `id` |
+
+The server sends commands on that stream alone (its newest, if the page opened another), as `event: mic` with
+`{ "op": "start" | "stop" | "abort", "id": 3 }`. On `start` the page listens (`remote`) and posts `started`, or `error`
+when it can't; on `stop` it hears 0.4 s more, then posts `text`, its words (also after an error once it listened). On
+`abort` it drops them and posts nothing.
+
+The computer's side is `companion mic start | stop [ID] | abort | status [--json]` (`bin/companion`), over a Unix socket
+only this user's processes may use (`lib/mic_socket.py`). `start` uses the device ready most recently and returns once it
+listens; it gives up after 2.5 s (aborting it) and `hypr/scripts/dictate` then uses the computer's own microphone. `stop`
+waits up to 8 s for the words. Meanwhile the server keeps `$XDG_RUNTIME_DIR/dictate-remote` (`waiting NAME`, `listening
+NAME`, `transcribing NAME`) for the dictation card (`quickshell/Dictation.qml`).

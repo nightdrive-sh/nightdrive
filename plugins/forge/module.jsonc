@@ -1,0 +1,4 @@
+// Forge's top bar module: shown only while something is being printed or is paused (./status): how far it is and the time
+// left. A click opens ForgeMenu.qml, a right click Forge's window. Left of the plugins at the left end, as Recorder's.
+{ "interval": 5, "right": "bin/nightforge", "before": ["home", "deck", "claude"], "size": 16, "label": "Forge – 3D printing",
+  "glyph": "box" }

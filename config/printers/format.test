@@ -1,0 +1,10 @@
+# ipptool request for printing (urf.py): what the printer takes and its defaults, to tell a URF-only printer (#4930).
+{
+	NAME "Printer formats"
+	OPERATION Get-Printer-Attributes
+	GROUP operation-attributes-tag
+	ATTR charset attributes-charset utf-8
+	ATTR naturalLanguage attributes-natural-language en
+	ATTR uri printer-uri $uri
+	ATTR keyword requested-attributes document-format-supported,urf-supported,media-default,print-color-mode-default,sides-default
+}

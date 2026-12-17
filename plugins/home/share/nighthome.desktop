@@ -1,0 +1,13 @@
+[Desktop Entry]
+# `nighthome install` copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH
+# may not have ~/.local/bin). Keywords: the launcher's search finds Home by what it is, too.
+Type=Application
+Name=Home
+GenericName=Smart home
+Comment=Your rooms from Home Assistant, only what you choose
+Keywords=home assistant;lights;scenes;heating;locks;sensors;rooms;groups;smart home;lamp;
+Icon=nighthome
+Exec=nighthome
+Terminal=false
+Categories=Utility;
+StartupNotify=false

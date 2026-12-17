@@ -1,0 +1,62 @@
+# soundlane-engine serve: the protocol
+
+The window (`app/Engine.qml`) runs `soundlane-engine serve` as its child process. Each message is one JSON object on one
+line: commands go to the engine's stdin, events come from its stdout. The engine's own complaints go to stderr, which the
+window logs. When stdin closes (the window has gone), the engine quits.
+
+## The song
+
+A song (a `.soundlane` file is this as JSON; `src/project.rs` holds the full shape and its defaults):
+
+```json
+{ "version": 1, "name": "First song", "tempo": 112, "bars": 8, "beatsPerBar": 4,
+  "loopStart": 0, "loopEnd": 0,
+  "reverb": { "size": 0.6, "tone": 0.5 }, "delay": { "time": 0.75, "feedback": 0.35, "tone": 0.5 },
+  "tracks": [ { "id": 1, "name": "Drums", "kind": "drums", "kit": "808", "program": 0, "synth": { … },
+                "volume": 0.8, "pan": 0, "reverb": 0.1, "delay": 0, "mute": false, "solo": false,
+                "notes": [ { "t": 0, "len": 0.25, "key": 36, "vel": 110 } ] } ] }
+```
+
+- Times are in beats from the song's start. Keys are MIDI notes. `loopEnd` 0 means the whole song is the loop.
+- `kind` is `synth` (Soundlane's synth, its controls in `synth`), `drums` (`kit`: `808`, `909`, `lofi`, or `gm:N` for the
+  SoundFont's drum kit N) or `sampled` (`program`: a General MIDI program, 0–127).
+- Keys the engine doesn't know (the window's `scale`) are kept as they are, so a song saved through the engine keeps them.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `{"cmd": "project", "project": SONG}` | The song to play. Instruments are built only for tracks that are new or whose kind, kit or program changed |
+| `{"cmd": "track", "track": TRACK}` | One track changed (its notes, mix or synth): cheaper than the whole song, for a control being dragged |
+| `{"cmd": "play", "from": BEAT}` | Play from a beat. Notes play round the loop until stopped |
+| `{"cmd": "stop"}` | Stop; the notes fade as if let go. A stop while stopped silences everything at once |
+| `{"cmd": "locate", "beat": BEAT}` | Jump while playing |
+| `{"cmd": "noteOn", "track": ID, "key": K, "vel": V, "secs": S}` | Play a note on a track now; with `secs` it stops by itself |
+| `{"cmd": "noteOff", "track": ID, "key": K}` | Let it go |
+| `{"cmd": "midiTarget", "track": ID, "drums": ID}` | Which track a MIDI keyboard plays, and which its pads (channel 10) play |
+| `{"cmd": "save", "path": P, "project": SONG}` | Write the song (written beside and moved over) |
+| `{"cmd": "load", "path": P}` | Read a song: answered by `loaded` |
+| `{"cmd": "demo", "path": P}` | Write the demo song there and open it: answered by `loaded` |
+| `{"cmd": "songs", "path": DIR}` | The `.soundlane` files in a folder: answered by `songs` |
+| `{"cmd": "export", "path": P, "project": SONG}` | Render the song (once through, with the effects' tails) to a 16-bit WAV, on a thread of its own: answered by `exported` |
+| `{"cmd": "quit"}` | Quit |
+
+## Events
+
+| Event | When |
+| --- | --- |
+| `{"ev": "ready", "protocol", "audio": {"ok", "device" or "error"}, "sampleRate", "soundfont", "kits": [{id, name}], "drumRows": [{key, name}], "programs": [128 names]}` | At start. `protocol` is this protocol's version (below). Without a SoundFont, `soundfont` is null, `programs` is empty and the sampled kits are left out |
+| `{"ev": "pos", "beat", "playing", "peak"}` | ~30 times a second while playing (and once after), and when something sounds. `peak` is the loudest sample since the last one |
+| `{"ev": "midi", "type": "on"/"off"/"cc", "ch", "key", "vel", "cc", "value", "track", "beat"}` | A MIDI keyboard's key, pad or knob. Its notes have already been played on `track`; `beat` is where the song was |
+| `{"ev": "midiPorts", "ports": [names]}` | The MIDI inputs connected, when that changes (checked every 2 s) |
+| `{"ev": "loaded", "path", "project"}` | A song read |
+| `{"ev": "saved", "path"}`, `{"ev": "exported", "path"}` | Done |
+| `{"ev": "songs", "songs": [{path, name, modified}]}` | Newest first |
+| `{"ev": "error", "message"}` | Something failed, in words to show |
+
+## Its version
+
+`protocol` in `ready` is a number, now 1, raised whenever a command or event changes in a way the other side needs
+(`PROTOCOL` in `src/serve.rs` and `protocol` in `app/Engine.qml`, together). The window says so when the engine's
+differs: an engine built before an update, which `soundlane install` builds anew. `nightdrive update` rebuilds it by
+itself when `engine/` changed (`soundlane update`, which compares `engine/`'s git tree with the one it was built from).

@@ -1,0 +1,44 @@
+/* Ask Claude's view (ask.js, #4397): a session's view's frame (app.css .detail), with the toast's steps, answer and
+   cards of what Claude found */
+.askview .dhead .pill[data-ask="new"] { flex: none; height: 44px; padding: 0 14px; }
+@media (max-width: 600px) { .askview .dhead .pill[data-ask="new"] span { display: none; } }
+.ask-step { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); color: var(--dim); line-height: 1.4; }
+.ask-step .g { font-size: 15px; width: 18px; text-align: center; flex: none; }
+.ask-step > svg { flex: none; }
+.ask-step > span:not(.spin) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ask-step .spin { color: var(--primary); }
+.ask-step.error { color: var(--danger); }
+.ask-step.stop { opacity: .6; }
+.ask-step.thinking { color: var(--muted); }
+/* Claude's robot looks about and blinks while it works, as the desktop's AskClaudeGlyph: its eyes are the icon's last two
+   paths (icons.js bot). Still with Reduce motion */
+.ask-step.thinking svg { color: var(--primary); }
+@media (prefers-reduced-motion: no-preference) {
+  .ask-step.thinking svg path:nth-last-child(-n+2) { transform-box: view-box; transform-origin: 12px 14px; animation: look 4s infinite; }
+}
+@keyframes look { 0%, 100%, 56%, 64%, 72% { transform: none } 4%, 24% { transform: translateX(-2px) } 30%, 50% { transform: translateX(2px) }
+                  68% { transform: scaleY(.05) } }
+.msg.you .heard-tag { display: block; font-size: var(--fs-caption); color: var(--dim); text-transform: uppercase;
+                      letter-spacing: .04em; margin-bottom: 2px; }
+.ask-error { display: flex; gap: 8px; align-items: flex-start; color: var(--danger); font-size: var(--fs-body); }
+.ask-error svg { flex: none; margin-top: 2px; }
+/* Claude wasn't sure, or it failed, on a dictated request (#3122): said large, the latest answer above it outlined */
+.ask-look { font-size: var(--fs-lead); font-weight: 600; color: var(--caution); }
+.askview .looked { border-left: 3px solid var(--caution); padding-left: 12px; font-size: var(--fs-lead); }
+/* The Hub's Ask Claude, the computer off (#4422): what Claude reaches there, quiet at the conversation's top */
+.ask-hub { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--dim); }
+.ask-hub svg { flex: none; color: var(--primary); }
+.ask-empty { margin: auto; text-align: center; color: var(--muted); max-width: 26em; }
+.ask-empty svg { color: var(--primary); }
+.ask-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.ask-card { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+            display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ask-card .t { font-size: var(--fs-body); color: var(--title); overflow-wrap: anywhere; }
+.ask-card img { max-width: 100%; max-height: 240px; border-radius: 6px; display: block; }
+.ask-card .file { display: flex; gap: 6px; align-items: center; color: var(--accent); }
+.ask-card .file span { color: var(--dim); margin-left: auto; }
+.ask-card .src { display: flex; gap: 8px; align-items: center; font-size: var(--fs-caption); color: var(--dim); flex-wrap: wrap; }
+.ask-card .src a { color: var(--accent); }
+.ask-card .lic { border-radius: 8px; padding: 1px 7px; background: var(--hover); }
+.ask-card .lic.free { color: var(--ok); }
+.ask-card .lic.unknown { color: var(--caution); }

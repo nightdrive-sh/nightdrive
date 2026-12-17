@@ -11,15 +11,29 @@ here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 repo=$(cd "$here/../.." && pwd)
 sudo dnf copr enable -y alternateved/keyd
 sudo dnf install -y keyd nautilus-python
+# A keyd config of the user's own, from before Nightdrive, is kept beside it (#4806): keyd reads only *.conf, so the
+# copy is inert. Copy its sections back into ours if you need them, or put it back to leave the plugin.
+if [[ -e /etc/keyd/default.conf ]] && ! "$here/ours"; then
+  bak=/etc/keyd/default.conf.bak-$(date +%s)
+  sudo cp -a /etc/keyd/default.conf "$bak"
+  echo "Your own keyd config is kept: $bak"
+fi
 sudo install -Dm644 "$here/default.conf" /etc/keyd/default.conf
 # keyd's virtual keyboard counts as the internal one: the trackpad's disable-while-typing keeps working. Added after
 # install.sh's own libinput tweaks: the file is shared.
-cat "$repo/config/system/libinput-apple-mtp.quirks" "$here/local-overrides.quirks" |
-  sudo install -Dm644 /dev/stdin /etc/libinput/local-overrides.quirks
+"$repo/config/system/libinput-quirks"
 sudo usermod -aG keyd "$USER"   # keyd-application-mapper talks to keyd's socket
-sudo systemctl enable --now keyd
-sudo keyd reload
-mkdir -p ~/.config/keyd && ln -sfn "$here/app.conf" ~/.config/keyd/app.conf
+# Started again, not `keyd reload`: keyd 2.6.0 segfaulted on the next key event after a reload (the Enter that ran this,
+# still held) and stayed down (config/system/sync)
+sudo systemctl enable keyd
+sudo systemctl restart keyd
+# The mapper's app.conf of the user's own (a file, or a link to another) is kept beside it too, as link.sh does (#4806)
+mkdir -p ~/.config/keyd
+if [[ -e ~/.config/keyd/app.conf || -L ~/.config/keyd/app.conf ]] && [[ $(readlink -f ~/.config/keyd/app.conf) != "$(readlink -f "$here/app.conf")" ]]; then
+  mv ~/.config/keyd/app.conf ~/.config/keyd/app.conf.bak-"$(date +%s)"
+  echo "Your own keyd app.conf is kept: ~/.config/keyd/app.conf.bak-*"
+fi
+ln -sfn "$here/app.conf" ~/.config/keyd/app.conf
 mkdir -p ~/.local/share/nautilus-python/extensions
 ln -sfn "$here/nautilus-python/mac-keys.py" ~/.local/share/nautilus-python/extensions/mac-keys.py
 # Started for this session too (hyprland.lua starts it from the next login, when the keyd group is in effect). Found by

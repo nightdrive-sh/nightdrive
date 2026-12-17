@@ -17,8 +17,6 @@ ColumnLayout {
     property bool address: false
     property var lines: []
     property bool focusNew: false
-    property int menus: 0               // label menus open: they draw over the sections below, so this one rises
-    z: menus > 0 ? 10 : 0
     spacing: 6
 
     function reload() { lines = draft && draft[key] ? draft[key] : [] }
@@ -43,12 +41,10 @@ ColumnLayout {
             readonly property var line: root.lines[index]
             Layout.fillWidth: true
             spacing: 10
-            z: picker.open ? 10 : 0
             Component.onCompleted: if (root.focusNew && index === root.lines.length - 1) { root.focusNew = false; (root.address ? street : first).forceActiveFocus() }
             LabelPicker {
                 id: picker
                 Layout.alignment: Qt.AlignTop
-                onOpenChanged: root.menus += open ? 1 : -1
                 Layout.preferredWidth: 104
                 c: root.c
                 target: row.line
@@ -110,7 +106,7 @@ ColumnLayout {
             x: 8; anchors.verticalCenter: parent.verticalCenter
             spacing: 8
             Text { text: Icons.g("plus"); font.family: Icons.family; font.pixelSize: 12; color: root.c.primary; anchors.verticalCenter: parent.verticalCenter }
-            Text { text: root.addText; color: root.c.dim; font.family: root.c.font; font.pixelSize: 12; anchors.verticalCenter: parent.verticalCenter }
+            Text { text: root.addText; color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small; anchors.verticalCenter: parent.verticalCenter }
         }
     }
 }

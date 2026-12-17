@@ -1,5 +1,5 @@
 #!/bin/bash
-# Do not disturb toggle (F6): Quickshell's notification server (quickshell/Notifs.qml) stops showing popups; they still go
-# into the history (the bar's notification menu).
-state=$(qs ipc call notifications toggleDnd)
-qs ipc call osd dnd "$state"
+# Do not disturb toggle: Quickshell's notification server (quickshell/Notifs.qml) stops showing popups; they still go
+# into the history (the bar's notification menu). F6 runs it with --by key, the notification menu with --by menu, the
+# companion with --by companion. It asks the signal bus first (dnd.request, #3759): `notifications dnd` does it all.
+exec "${0%/*}/notifications" dnd toggle "$@"

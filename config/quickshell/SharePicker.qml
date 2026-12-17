@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import qs.kit as Kit
 
 // What to share, when an app asks to capture the screen (Screen Mirroring, Chromium's Cast, a video call): the whole screen
 // (a tile per display) or one window. Replaces Hyprland's own share window: xdg-desktop-portal-hyprland runs
@@ -18,7 +19,7 @@ PanelWindow {
     property var windows: []             // [{ id, cls, title, icon }] from xdph's XDPH_WINDOW_SHARING_LIST
 
     // Tiles: one per display, then Window (when there are windows to share)
-    readonly property var tiles: Quickshell.screens.map(s => ({ kind: "screen", name: Quickshell.screens.length > 1 ? s.name : "Screen", glyph: "monitor", output: s.name }))
+    readonly property var tiles: MainScreen.shown.map(s => ({ kind: "screen", name: MainScreen.shown.length > 1 ? s.name : "Screen", glyph: "monitor", output: s.name }))
         .concat(windows.length > 0 ? [{ kind: "window", name: "Window", glyph: "app-window" }] : [])
     readonly property int count: windowsShown ? windows.length : tiles.length
 
@@ -35,8 +36,10 @@ PanelWindow {
     // A Chromium webapp's window on Wayland is named after its address, not --class:
     // --app=https://app.slack.com/client/T0 → chrome-app.slack.com__client_T0-default (lowercase); without the port
     function webappClass(d) {
-        const m = (d.execString || "").match(/--app=https?:\/\/([^\/\s:]+)(?::\d+)?(\/\S*)?/)
-        return m ? ("chrome-" + m[1] + "_" + (m[2] || "/").replace(/\//g, "_") + "-default").toLowerCase() : ""
+        // % doubled (webapp-add's exec_url, #4749); the class has no query
+        const m = (d.execString || "").match(/--app="?https?:\/\/([^\/\s:"]+)(?::\d+)?(\/[^\s"?#]*)?/)
+        return m ? ("chrome-" + m[1] + "_" + (m[2] || "/").replace(/%%/g, "%").replace(/\//g, "_")
+                    + "-default").toLowerCase() : ""
     }
     function iconFor(cls) {
         const c = cls.toLowerCase()
@@ -48,9 +51,14 @@ PanelWindow {
         return e ? e.icon : ""
     }
     function answer(sel) {           // "" = cancelled
-        Quickshell.execDetached(["sh", "-c", 'printf "%s\\n" "$1" > "$2"', "_", sel, reply])
+        // Only into the script's fifo: once it gave up (expiry) the fifo is gone, and a redirect would make a file
+        Quickshell.execDetached(["sh", "-c", '[ -p "$2" ] && printf "%s\\n" "$1" > "$2"', "_", sel, reply])
         open = false
+        expiry.stop()
     }
+    // share-picker waits 300 s for the answer (read -t 300), then removes its fifo and answers for itself: the dialog
+    // goes with it, as nobody would read its pick
+    Timer { id: expiry; interval: 300 * 1000; onTriggered: if (win.open) win.answer("") }
     function pick(i) {
         if (windowsShown) { if (windows[i]) answer("window:" + windows[i].id); return }
         const t = tiles[i]
@@ -61,6 +69,9 @@ PanelWindow {
     function back() { if (windowsShown) { windowsShown = false; index = tiles.length - 1 } else answer("") }
     function step(d) { if (count > 0) index = (index + d + count) % count }
 
+    // The apps' look, for the answers: Cancel (Back) and Share as the kit's AppButton with their keys as caps, as
+    // ClaudeConfirm's Deny and Allow (#4917, #4976)
+    Kit.AppLook { id: look }
     FileView { id: listFile; blockLoading: true; printErrors: false }
     IpcHandler {
         target: "sharepicker"
@@ -70,6 +81,7 @@ PanelWindow {
             listFile.path = ""; listFile.path = listPath
             win.windows = win.parseWindows(listFile.text())
             win.windowsShown = false; win.index = 0; win.open = true
+            expiry.restart()
             keys.forceActiveFocus()
         }
         function close(): void { if (win.open) win.answer("") }
@@ -101,12 +113,13 @@ PanelWindow {
 
     Rectangle {
         anchors.centerIn: parent
-        width: Math.max(title.implicitWidth, win.windowsShown ? 560 : tileRow.implicitWidth) + 48
+        width: Math.max(title.implicitWidth, win.windowsShown ? 560 : tileRow.implicitWidth, answers.least) + 48
         height: col.implicitHeight + 48
-        radius: 16
+        // The kit's dialog card, as ClaudeConfirm's (#4917): radius 14 and a 1 px edge (#4976)
+        radius: 14
         color: Theme.launcherBg
         border.color: Theme.primary
-        border.width: 2
+        border.width: 1
         MouseArea { anchors.fill: parent }
 
         Column {
@@ -118,7 +131,7 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: win.windowsShown ? "Share a window" : "Share your screen"
                 color: Theme.primary
-                font { family: Theme.font; pixelSize: 13; weight: Font.Medium; letterSpacing: 1.2; capitalization: Font.AllUppercase }
+                font { family: Theme.font; pixelSize: Theme.size.body; weight: Theme.weight.medium; letterSpacing: 1.2; capitalization: Font.AllUppercase }
             }
 
             Row {
@@ -151,15 +164,16 @@ PanelWindow {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: tile.modelData.name
                                 color: tile.current ? Theme.accent : Theme.text
-                                font { family: Theme.font; pixelSize: 15 }
+                                font { family: Theme.font; pixelSize: Theme.size.lead }
                             }
                         }
                         MouseArea {
                             id: area
+                            // Not on hover: on the way down to Share the pointer crosses the others, and Share
+                            // acted on the last one crossed (#4976). A click picks directly; hover only lights it
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onEntered: win.index = tile.index
                             onClicked: win.pick(tile.index)
                         }
                     }
@@ -203,24 +217,49 @@ PanelWindow {
                         textFormat: Text.PlainText
                         text: wrow.modelData.title
                         color: wrow.current ? Theme.accent : Theme.text
-                        font { family: Theme.font; pixelSize: 14 }
+                        font { family: Theme.font; pixelSize: Theme.size.text }
                     }
                     MouseArea {
                         id: warea
+                        // Not on hover: on the way down to Share the pointer crosses the others, and Share
+                        // acted on the last one crossed (#4976). A click picks directly; hover only lights it
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onEntered: win.index = wrow.index
                         onClicked: win.pick(wrow.index)
                     }
                 }
             }
 
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: win.windowsShown ? "↑ ↓  ·  Enter: share  ·  Esc: back" : "← →  ·  Enter: share  ·  Esc: cancel"
-                color: Theme.dim
-                font { family: Theme.font; pixelSize: 11 }
+            // The answers: Cancel (Back from the windows) at the left, Share at the right, the arrows' caps between
+            Item {
+                id: answers
+                readonly property real least: cancelButton.implicitWidth + arrows.implicitWidth + shareButton.implicitWidth + 32
+                // As wide as the card's widest (not parent.width: the Column's width comes from its children)
+                width: Math.max(least, title.implicitWidth, win.windowsShown ? list.width : tileRow.implicitWidth)
+                height: shareButton.height
+                Kit.AppButton {
+                    id: cancelButton
+                    c: look; large: true; quiet: true
+                    glyph: win.windowsShown ? "arrow-left" : "x"
+                    label: win.windowsShown ? "Back" : "Cancel"; cap: "Esc"
+                    onClicked: win.back()
+                }
+                Kit.KeyCap {
+                    id: arrows
+                    anchors.centerIn: parent
+                    keys: win.windowsShown ? "↑ ↓" : "← →"
+                }
+                Kit.AppButton {
+                    id: shareButton
+                    anchors.right: parent.right
+                    c: look; large: true; strong: true
+                    // On the Window tile, Enter opens the list of windows rather than sharing
+                    readonly property bool opensList: !win.windowsShown && !!win.tiles[win.index] && win.tiles[win.index].kind === "window"
+                    glyph: opensList ? "chevron-right" : "screen-share"
+                    label: opensList ? "Choose" : "Share"; cap: "⏎"
+                    onClicked: win.pick(win.index)
+                }
             }
         }
     }

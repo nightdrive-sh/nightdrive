@@ -7,6 +7,7 @@
 //   status    optional: another command printing the state (default ~/.config/topbar/scripts/status <name>)
 //   menu      optional: the menu to open on a left click, if not <Name>Menu.qml ("" = none)
 //   right, middle  optional: shell commands for a right / middle click (the module updates right after)
+//   click     optional: a shell command for a left click, in place of a menu (Recorder's pause and go on)
 //   spacing   optional: letter spacing of its text in px (- = tighter)
 //   needs     optional: an optional part's id (plugins.txt); without it installed the module isn't run or listed
 //             (a plugin folder's module, plugins/<id>/module.jsonc, has its own id as needs, and these keys too:
@@ -20,14 +21,21 @@
 // A status command prints one line of JSON:  {"icon": "wifi", "text": "95%", "class": "off"}
 //   icon   a Lucide name (lucide.dev/icons), or pack:name from any Iconify set (mdi:wifi, tabler:cpu…); see scripts/icon.
 //          Several separated by | are an animation (wifi-zero|wifi-low|wifi-high|wifi); gauge@<0-100> is a gauge whose
-//          needle points at the value
+//          needle points at the value, bot-bar@<0-100> the bot over a bar filled that far (the Claude module);
+//          bot-left, bot-right and bot-blink the bot with its eyes so (Ask Claude's while Claude works)
 //   text   optional text after the icon (always the same font and size: the `text` row in adjust.conf)
 //   class  optional: off (dimmed), warning (orange), critical (red), active (highlighted background), stale (faded)
 // No icon and no text hides the module.
 [
   { "name": "camera",        "interval": 2,  "first": true },
   { "name": "microphone",    "interval": 2,  "first": true },
+  { "name": "screenshare",   "interval": 5,  "first": true, "label": "Screen shared", "glyph": "screen-share" },
+  { "name": "hub",           "interval": 30, "first": true, "menu": "", "click": "qs ipc call launcher openLevel hub", "label": "Hub", "glyph": "server" },
+  { "name": "backup",        "interval": 60, "first": true, "menu": "", "click": "qs ipc call launcher openLevel backup", "label": "Backup", "glyph": "archive-x" },
+  { "name": "printers",      "interval": 3,  "first": true, "label": "Printing", "glyph": "printer" },
   { "name": "claude",        "interval": 15, "right": "~/.config/topbar/scripts/claude-bar next", "middle": "xdg-open https://claude.ai/settings/usage" },
+  { "name": "claude2",       "interval": 15, "right": "~/.config/topbar/scripts/claude-bar next 2", "middle": "xdg-open https://claude.ai/settings/usage" },
+  { "name": "askclaude",     "interval": 2,  "menu": "", "click": "qs ipc call askClaude toggle" },
   { "name": "system",        "interval": 3 },
   { "name": "bluetooth",     "interval": 5,  "right": "blueman-manager" },
   { "name": "wifi",          "interval": 5,  "right": "nm-connection-editor" },
@@ -35,6 +43,6 @@
   { "name": "headphones",    "interval": 3,  "right": "~/.config/topbar/scripts/eq disconnect", "middle": "easyeffects" },
   { "name": "display",       "interval": 30 },
   { "name": "battery",       "interval": 10 },
-  { "name": "calendar",      "interval": 5,  "right": "~/.config/topbar/scripts/clock next", "spacing": -0.4 },
+  { "name": "calendar",      "interval": 5,  "right": "~/.config/topbar/scripts/clock next", "spacing": -0.2 },
   { "name": "notifications", "interval": 60 }
 ]

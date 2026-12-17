@@ -1,0 +1,20 @@
+{
+  "signals": [
+    {
+      "name": "remind.came",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A reminder's time came (Remind, or a rule's remind action). Under the screen lock it comes as it starts to wait for the unlock, and once more as its banner rings after it.",
+      "data": {
+        "id": "the reminder's id (remind done ID)",
+        "text": {"desc": "its message", "area": "notifications"},
+        "note": {"desc": "its note, \"\" for none", "area": "notifications"}
+      },
+      "key": "id",
+      "examples": [
+        "when a reminder comes, flash the lights"
+      ],
+      "source": "Remind (config/hypr/scripts/remind_open.py, #4361)"
+    }
+  ]
+}

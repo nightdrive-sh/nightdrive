@@ -1,0 +1,126 @@
+// The row for writing to Claude under a conversation (#4990), one for every thread: a task's and a project manager's
+// (taskthread.js) and a session's or Ask Claude's (writebar.js). The Picture button (msgpics.js, #4793), the words
+// growing with them up to MAX_LINES, and at the field's right edge inside it the microphone while it is empty
+// (fieldmic.js: dictation into it) or Send once it has words or a picture.
+// Send sends the pictures first (the message names them by the paths the computer kept them at), then the words through
+// send(words, files, ctx); its false brings the words back into the field (unless something new was written
+// meanwhile), and the pictures stay for Send again, sent already. ⌘ or Ctrl + Enter sends (an iPad's keyboard); Enter
+// alone is a new line, as on a phone's keyboard.
+import { icon } from "./icons.js";
+import { toast } from "./api.js";
+import { messagePictures } from "./msgpics.js";
+import { canDictate, fieldMic } from "./fieldmic.js";
+
+const MAX_LINES = 8;       // then it scrolls inside: the conversation keeps most of a phone's screen
+
+// opts: send(words, files, ctx) → true once they got there; pictures() → msgpics.js's place for them, null while none
+// can go; begin() → ctx, taken before the pictures go (the task it was written for); changed() as the row's height
+// changes; label: the field's name; escape() for Esc in the field (the default lets go of the field).
+// Returns { el, area, fit(), focus(), put(words), clear(), typing(), placeholder(text), refresh(), tools(html) }
+export function writeRow({ send, pictures, begin = () => null, changed = () => {}, label = "Message Claude", escape = null }) {
+  const el = document.createElement("div");
+  el.className = "wrow";
+  // Every button inside the field's box (Jari 10.12.: beside it they took a phone's row from the words), all at its
+  // right so the words always start at its left edge: the view's own (tools(), a session's End and Stop), Picture,
+  // then the microphone or Send
+  el.innerHTML = `<div class="wr-field"><textarea rows="1" enterkeyhint="enter" aria-label="${label}"></textarea>
+      <span class="wr-tools"></span>
+      <button class="wr-pic" aria-label="Picture">${icon("image-plus", 19)}</button>
+      <button class="wr-mic" aria-label="Dictate">${icon("mic", 19)}</button>
+      <button class="wr-go" aria-label="Send">${icon("send", 17)}</button></div>`;
+  const area = el.querySelector("textarea"), picBtn = el.querySelector(".wr-pic");
+  const micBtn = el.querySelector(".wr-mic"), goBtn = el.querySelector(".wr-go");
+  let uploading = false, sending = false, pics = null, mic = null;
+  pics = messagePictures(el, picBtn, area, { to: () => pictures(), changed: () => { swap(); changed(); } });
+  mic = canDictate ? fieldMic(micBtn, area, { put: w => { area.value = w; fit(); }, send: () => go(),
+                                     changed: swap }) : null;
+
+  // The microphone while there is nothing to send (and while it listens, to stop it), Send otherwise
+  function swap() {
+    const has = !!area.value.trim() || pics?.count() > 0;
+    const talk = !!mic && (mic.listening() || !has);
+    micBtn.hidden = !talk;
+    goBtn.hidden = talk;
+    picBtn.hidden = !pictures();
+    el.classList.toggle("has-words", has);
+  }
+
+  // As tall as its words, up to MAX_LINES
+  function fit() {
+    area.style.height = "0px";      // then scrollHeight is the words' own, not the box's
+    // border-box: its height is the words, their padding and the border (scrollHeight has the first two)
+    const st = getComputedStyle(area);
+    const edge = area.offsetHeight - area.clientHeight;
+    const most = (parseFloat(st.lineHeight) || 22) * MAX_LINES + parseFloat(st.paddingTop) + parseFloat(st.paddingBottom) + edge;
+    area.style.height = `${Math.min(area.scrollHeight + edge, most)}px`;
+    swap();
+    changed();
+  }
+
+  async function go() {
+    mic?.stop();
+    const words = area.value.trim();
+    const withPics = pics.count() > 0;
+    if (!words && !withPics) return area.focus();
+    // one at a time: a second Send while the first is on its way sent its pictures again (#4990's review)
+    if (uploading || sending) return;
+    if (pics.busy()) return toast("A picture is still being made ready");
+    // Ask Claude went to the Hub's since they were picked (the computer went off): they can't go with it there
+    if (withPics && !pictures()) return toast("Pictures go only with the computer on: take them out to send the words", true);
+    const ctx = begin();
+    let files = [];
+    if (withPics) {
+      uploading = true;
+      area.readOnly = true;     // words typed during the upload would be lost
+      try {
+        files = await pics.send();
+      } catch (e) {
+        return toast(e.message || "The picture didn't go", true);
+      } finally {
+        uploading = false;
+        area.readOnly = false;
+      }
+    }
+    area.value = "";
+    fit();
+    sending = true;
+    let ok = false;
+    try { ok = await send(words, files, ctx); } finally { sending = false; }
+    if (ok) pics.clear();
+    else if (!area.value.trim()) { area.value = words; fit(); }
+  }
+
+  area.addEventListener("input", () => { mic?.stop(); fit(); });
+  area.addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); go(); }
+    // Esc is the field's (it lets go of it, or the field closes), not the view's under it, which closes on Esc
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (mic?.listening()) return mic.stop();
+      escape ? escape() : area.blur();
+    }
+  });
+  goBtn.addEventListener("click", go);
+  // A tap on the box beside the words is a tap on them
+  el.querySelector(".wr-field").addEventListener("click", e => { if (e.target === e.currentTarget) area.focus(); });
+  // Pressed, Send would take the focus and the keyboard would drop between words: the field keeps it
+  goBtn.addEventListener("pointerdown", e => e.preventDefault());
+  swap();
+
+  return {
+    el, area, fit,
+    focus: () => area.focus(),
+    put(words) { area.value = words; fit(); },
+    // Another thread's: its words and pictures go
+    clear() { mic?.stop(); area.value = ""; pics.clear(); fit(); },
+    typing: () => document.activeElement === area,
+    placeholder(text) { area.placeholder = text; },
+    refresh: swap,          // pictures() may say otherwise now (the computer came or went)
+    // the view's buttons in the box, before Picture (a session's End and Stop away, detail.js); "" for none
+    tools(html) {
+      const t = el.querySelector(".wr-tools");
+      if (t.innerHTML !== html) t.innerHTML = html;
+    },
+  };
+}

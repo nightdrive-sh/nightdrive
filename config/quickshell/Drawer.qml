@@ -5,9 +5,9 @@ import Quickshell.Wayland
 
 // The empty drawer: when the drawer (⌘D, Hyprland's special:drawer, hypr/bindings.lua) is open with no windows in it,
 // a panel the size of the drawer slides up from the bottom and tells how to fill it. With windows in it, Hyprland's
-// own drawer shows alone. The size matches the drawer's workspace rule in hypr/hyprland.lua (95 % high, edge to edge).
+// own drawer shows alone. The size matches the drawer's workspace rule in hypr/appearance.lua (95 % high, edge to edge).
 Variants {
-    model: Quickshell.screens
+    model: MainScreen.shown   // not on a session's test screen
 
     // One per screen: the drawer opens on the focused screen (activespecial names it); a single panel showed on the first
     // screen whichever one the drawer was on
@@ -61,7 +61,7 @@ Variants {
                     text: "Open windows right here,\nor send one in with ⌘⇧D"
                     horizontalAlignment: Text.AlignHCenter
                     color: Theme.dim
-                    font { family: Theme.font; pixelSize: 15 }
+                    font { family: Theme.font; pixelSize: Theme.size.lead }
                 }
             }
         }

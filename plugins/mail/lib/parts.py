@@ -2,9 +2,14 @@
 """Attachments of a message being read: open one, or save it.
 
     parts.py open MSGID PART NAME    copies the part to ~/.cache/nightmail/parts/ and prints {"path": ...} to open
-    parts.py save MSGID PART NAME    copies it to the downloads folder, next to what is there, and prints {"path": ...}
+    parts.py save MSGID PART NAME    copies it to the downloads folder and prints {"path": ...}
     parts.py save-all MSGID PART NAME [PART NAME …]
-                                     the same for each, and prints {"paths": [...]}
+                                     the same for each, all or none, and prints {"paths": [...]}
+    parts.py save|save-all --to DIR MSGID …
+                                     the same into DIR instead (the chip menu's Save to…, #4307)
+    parts.py prune [PATH …]          removes what open, a drag or a forward left in ~/.cache/nightmail/parts/ over a day
+                                     ago, but for the files PATH (the writing window's) and the outbox's still attach
+    parts.py show PATH [PATH …]      the folder they are in, with them picked, in the file manager (Show in folder)
     parts.py html MSGID              writes the message's HTML for the browser, with nothing that loads from the network,
                                      to $XDG_RUNTIME_DIR/nightmail/ and prints {"path": ...} to open. With remote images
                                      in it, a bar at the top links to a second page that loads them.
@@ -21,11 +26,24 @@ import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import time
 import urllib.parse
+from pathlib import Path
+
+import ids
+import newfile
 
 PARTS = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "nightmail", "parts")
+# How long a message's copied attachments stay in PARTS: they are there to be opened, dragged out or attached to a
+# forward, and each of those writes them again, but they are the mail's files in plain sight. Mail clears what is
+# older than a day a few minutes after it starts and daily after (shell.qml), except what a message still attaches:
+# the writing window's (it may be open over days, and over a reload), and a send that failed, kept in the outbox
+PRUNE_AGE = 24 * 3600
+# The outbox's jobs (outgoing.py BOX): a failed send waits there with its attachments' paths, and comes back after a restart
+OUTBOX = os.path.expanduser("~/.local/state/nightdrive/mail-outbox")
 # The HTML pages: in memory (tmpfs), the user's alone, gone at logout. Never in /tmp, where another user could make
 # the folder first and read the mail.
 PAGES = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "nightmail")
@@ -55,37 +73,111 @@ def downloads():
     return d if d and d != os.path.expanduser("~") else os.path.expanduser("~/Downloads")
 
 
-def free(folder, name):
-    """A path in folder that takes nothing over: name, then name (2), name (3) …"""
-    stem, ext = os.path.splitext(name)
-    path, n = os.path.join(folder, name), 2
-    while os.path.exists(path):
-        path, n = os.path.join(folder, f"{stem} ({n}){ext}"), n + 1
-    return path
-
-
-def write(cmd, msgid, part, name):
-    name = os.path.basename(name) or "attachment"
-    data = raw(msgid, part)
-    if cmd == "open":
-        folder = os.path.join(PARTS, hashlib.sha1(msgid.encode()).hexdigest()[:12])
-        path = os.path.join(folder, name)
-    else:
-        folder = downloads()
-        path = free(folder, name)
+def write(msgid, part, name):
+    """A part copied where it can be opened from (the cache, by the message), to open it."""
+    name = newfile.clean_name(name)
+    folder = os.path.join(PARTS, hashlib.sha1(msgid.encode()).hexdigest()[:12])
     os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, name)
     with open(path, "wb") as fh:
-        fh.write(data)
+        fh.write(raw(msgid, part))
     return path
+
+
+def strings(v):
+    """Every string in a JSON value."""
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, dict):
+        for x in v.values():
+            yield from strings(x)
+    elif isinstance(v, list):
+        for x in v:
+            yield from strings(x)
+
+
+def attached(extra=()):
+    """The folders in PARTS a message still attaches from: extra's paths and those of the outbox's jobs."""
+    paths = list(extra)
+    try:
+        jobs = [e.path for e in os.scandir(OUTBOX) if e.name.endswith(".json")]
+    except OSError:
+        jobs = []
+    for job in jobs:
+        try:
+            with open(job, encoding="utf-8") as fh:
+                paths += strings(json.load(fh))
+        except (OSError, ValueError):
+            continue
+    root = os.path.realpath(PARTS) + os.sep
+    return {os.path.realpath(p)[len(root):].split(os.sep)[0] for p in paths
+            if os.path.realpath(p).startswith(root)}
+
+
+def prune(age, keep=(), now=None):
+    """Removes the messages' folders in PARTS last written over age seconds ago, but those a message still attaches
+    from (attached(keep)); returns how many."""
+    now = time.time() if now is None else now
+    held = attached(keep)
+    gone = 0
+    try:
+        entries = list(os.scandir(PARTS))
+    except OSError:
+        return 0
+    for e in entries:
+        if e.name in held:
+            continue
+        try:
+            folder = e.is_dir(follow_symlinks=False)
+            # A folder's newest file decides: a part written again today keeps its message's folder
+            times = [e.stat(follow_symlinks=False).st_mtime]
+            if folder:
+                times += [f.stat(follow_symlinks=False).st_mtime for f in os.scandir(e.path)]
+            if now - max(times) < age:
+                continue
+            if folder:
+                shutil.rmtree(e.path)
+            else:
+                os.unlink(e.path)
+            gone += 1
+        except OSError:
+            continue
+    return gone
+
+
+def save(msgid, pairs, folder=None):
+    """Parts ([part, name, part, name …]) saved in the downloads folder without asking (#3627), or in folder (Save
+    to…): never over a file there, a name taken gets " (2)" (newfile), and all or none. Returns their paths."""
+    folder = folder or downloads()
+    os.makedirs(folder, exist_ok=True)
+    files = [(newfile.clean_name(pairs[i + 1]), raw(msgid, pairs[i])) for i in range(0, len(pairs) - 1, 2)]
+    return [str(p) for p in newfile.write_all(folder, files)]
+
+
+def show(paths):
+    """Show in folder: the file manager that holds org.freedesktop.FileManager1 (Files, or Nautilus) opens the folder
+    they are in with them picked. Without one, the folder opens in what the desktop opens folders with."""
+    uris = "[" + ", ".join("'" + Path(p).resolve().as_uri().replace("'", "%27") + "'" for p in paths) + "]"
+    try:
+        subprocess.run(["gdbus", "call", "--session", "--dest", "org.freedesktop.FileManager1",
+                        "--object-path", "/org/freedesktop/FileManager1",
+                        "--method", "org.freedesktop.FileManager1.ShowItems", uris, ""],
+                       capture_output=True, check=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        subprocess.Popen(["xdg-open", str(Path(paths[0]).parent)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
 
 
 def raw(msgid, part=None):
-    args = ["notmuch", "show", "--format=raw"] + (["--part=" + part] if part else []) + [f'id:"{msgid}"']
+    args = (["notmuch", "show", "--format=raw"] + (["--part=" + part] if part else [])
+            + ["--query=sexp", ids.message(msgid)])
     return subprocess.run(args, capture_output=True, check=True).stdout
 
 
-def page(msgid):
-    msg = email.message_from_bytes(raw(msgid), policy=email.policy.default)
+def cleaned(msg):
+    """A message's HTML with nothing in it that loads by itself or takes the page's head over, and the top it goes
+    under: (top, title, text), for page() and for Claude's PDF (save.py). top is the sender's doctype and the opening
+    of our own head, title one from the subject when the HTML has none."""
     body = msg.get_body(preferencelist=("html",))
     if body is None:
         raise ValueError("This message has no HTML version")
@@ -117,6 +209,12 @@ def page(msgid):
     doctype = re.search(r"<!doctype\b[^<>]*>", text, re.I)
     text = re.sub(r"<!doctype\b[^>]*>", "", text, flags=re.I)
     top = (doctype.group(0) if doctype else "") + "\n<html><head>\n"
+    return top, title, text
+
+
+def page(msgid):
+    msg = email.message_from_bytes(raw(msgid), policy=email.policy.default)
+    top, title, text = cleaned(msg)
     stem = hashlib.sha1(msgid.encode()).hexdigest()[:12]
     os.makedirs(PAGES, mode=0o700, exist_ok=True)
 
@@ -135,15 +233,28 @@ def page(msgid):
     return write(stem + ".html", "", bar)
 
 
-def main():
-    cmd, msgid = sys.argv[1:3]
+def main(argv=None):
+    argv = list(sys.argv if argv is None else argv)
+    # save and save-all take --to DIR before the message: the folder Save to… picked
+    folder = None
+    if len(argv) > 3 and argv[1] in ("save", "save-all") and argv[2] == "--to":
+        folder = os.path.expanduser(argv[3])
+        del argv[2:4]
+    if argv[1] == "prune":
+        print(json.dumps({"removed": prune(PRUNE_AGE, argv[2:])}))
+        return
+    cmd, msgid = argv[1], argv[2]
     if cmd == "html":
         print(json.dumps({"path": page(msgid)}))
     elif cmd == "save-all":
-        pairs = sys.argv[3:]
-        print(json.dumps({"paths": [write("save", msgid, pairs[i], pairs[i + 1]) for i in range(0, len(pairs) - 1, 2)]}))
+        print(json.dumps({"paths": save(msgid, argv[3:], folder)}))
+    elif cmd == "save":
+        print(json.dumps({"path": save(msgid, argv[3:5], folder)[0]}))
+    elif cmd == "show":
+        show(argv[2:])
+        print(json.dumps({"shown": len(argv) - 2}))
     else:
-        print(json.dumps({"path": write(cmd, msgid, sys.argv[3], sys.argv[4])}))
+        print(json.dumps({"path": write(msgid, argv[3], argv[4])}))
 
 
 if __name__ == "__main__":

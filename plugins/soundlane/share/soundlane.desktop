@@ -1,0 +1,13 @@
+[Desktop Entry]
+# `soundlane install` copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH
+# may not have ~/.local/bin). Keywords: the launcher's search finds Soundlane by what it is, too.
+Type=Application
+Name=Soundlane
+GenericName=Music maker
+Comment=Make music: draw notes on tracks, play them on a synth, drum machines and instruments
+Keywords=music;daw;synth;drums;midi;compose;sequencer;
+Icon=multimedia-audio-player
+Exec=soundlane
+Terminal=false
+Categories=AudioVideo;Audio;Midi;Sequencer;
+StartupNotify=false

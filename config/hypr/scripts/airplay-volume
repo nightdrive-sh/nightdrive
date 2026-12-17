@@ -9,6 +9,7 @@
 exec 9>"${XDG_RUNTIME_DIR:-/run/user/$UID}/airplay-volume.lock"
 flock -n 9 || exit 0
 SAFE=30   # percent: −21 dB on the speaker
+RETRY=5   # seconds before connecting to PipeWire again
 
 sink_of() { pactl list sinks short | awk -v id="$1" '$1 == id { print $2 }'; }
 at_most_safe() {
@@ -17,18 +18,23 @@ at_most_safe() {
   [[ -n $v ]] && (( v > SAFE )) && pactl set-sink-volume "$1" "$SAFE%"
 }
 
-for s in $(pactl list sinks short | awk '$2 ~ /^raop_sink\./ { print $2 }'); do at_most_safe "$s"; done
-was=$(pactl get-default-sink)
-pactl subscribe | while read -r line; do
-  case $line in
-    "Event 'new' on sink #"*)
-      name=$(sink_of "${line##*#}")
-      # WirePlumber restores the remembered volume just after the sink appears: check again once it has
-      [[ $name == raop_sink.* ]] && { at_most_safe "$name"; (sleep 1; at_most_safe "$name") & } ;;
-    "Event 'change' on server"*)
-      now=$(pactl get-default-sink)
-      [[ $now == "$was" ]] && continue
-      was=$now
-      [[ $now == raop_sink.* ]] && at_most_safe "$now" ;;
-  esac
+# pactl subscribe ends when it loses the server (pipewire-pulse restarted, upgraded or crashed): connect again after
+# RETRY seconds, catching up first on what may have changed meanwhile, rather than ending until the next login (#4745)
+while :; do
+  for s in $(pactl list sinks short 2>/dev/null | awk '$2 ~ /^raop_sink\./ { print $2 }'); do at_most_safe "$s"; done
+  was=$(pactl get-default-sink 2>/dev/null)
+  while read -r line; do
+    case $line in
+      "Event 'new' on sink #"*)
+        name=$(sink_of "${line##*#}")
+        # WirePlumber restores the remembered volume just after the sink appears: check again once it has
+        [[ $name == raop_sink.* ]] && { at_most_safe "$name"; (sleep 1; at_most_safe "$name") & } ;;
+      "Event 'change' on server"*)
+        now=$(pactl get-default-sink)
+        [[ $now == "$was" ]] && continue
+        was=$now
+        [[ $now == raop_sink.* ]] && at_most_safe "$now" ;;
+    esac
+  done < <(pactl subscribe 2>/dev/null)
+  sleep "$RETRY"
 done

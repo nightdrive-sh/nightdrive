@@ -19,6 +19,7 @@ Column {
     property var mirrorDevices: []   // [{ name, model, ip }] (doubletake-ctl devices)
     property string mirrorState: "idle"   // idle | connecting | pin_required | streaming
     property string mirrorIp: ""
+    readonly property string brightness: Quickshell.env("HOME") + "/.config/hypr/scripts/brightness"   // reads and sets the percent on the eye's curve
     readonly property string mirrorScript: Quickshell.env("HOME") + "/.local/bin/mirroring"
     signal close()
 
@@ -30,18 +31,18 @@ Column {
         id: apply; interval: 60
         onTriggered: {
             if (m.pending < 0) return
-            Quickshell.execDetached(["brightnessctl", "-c", "backlight", "-n2", "set", Math.round(m.pending * 100) + "%"])
+            Quickshell.execDetached([m.brightness, "screen", String(Math.round(m.pending * 100)), "--quiet"])
             m.pending = -1
         }
     }
     Sh {
         id: briProc
-        // -c backlight: without a backlight brightnessctl would pick the first LED (a keyboard's Compose light)
-        command: ["brightnessctl", "-m", "-c", "backlight"]
+        // The script's percent is on the eye's curve (it alone converts); it fails without a backlight (a VM)
+        command: [m.brightness, "screen"]
         onResult: text => {
             if (slider.pressed || m.pending >= 0) return
-            const f = text.trim().split(",")
-            m.screen = f.length >= 4 ? parseInt(f[3]) / 100 : -1
+            const j = text.match(/"brightness": (\d+)/)
+            m.screen = j ? parseInt(j[1]) / 100 : -1
         }
     }
     Sh {
@@ -66,7 +67,8 @@ Column {
         id: displayProc
         script: '"$HOME/.config/hypr/scripts/display" list'
         onResult: text => {
-            m.displays = text.split("\n").map(l => l.split("\t")).filter(f => f.length >= 4).map(f => ({
+            // The desk's own: a virtual screen (HEADLESS-*, an iPad over VNC) has its size from its plugin
+            m.displays = text.split("\n").map(l => l.split("\t")).filter(f => f.length >= 4 && !/^HEADLESS-/.test(f[0])).map(f => ({
                 name: f[0], desc: f[1], scale: parseFloat(f[2]),
                 opts: f.slice(3).map(o => { const [v, size] = o.split(":"); return { value: parseFloat(v), size: size.replace("×", " × ") } }) }))
         }
@@ -112,7 +114,7 @@ Column {
             horizontalAlignment: Text.AlignRight
             text: Math.round(Math.max(0, m.screen) * 100) + "%"
             color: Theme.text
-            font { family: Theme.font; pixelSize: 13 }
+            font { family: Theme.font; pixelSize: Theme.size.body }
         }
     }
     // Night light: laid out like the brightness row above it (the moon under the sun), with a switch on the right
@@ -142,7 +144,7 @@ Column {
             anchors { left: moonIcon.right; leftMargin: 12; verticalCenter: parent.verticalCenter }
             text: "Night light"
             color: Theme.text
-            font { family: Theme.font; pixelSize: 13 }
+            font { family: Theme.font; pixelSize: Theme.size.body }
         }
         Toggle {
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -240,7 +242,8 @@ Column {
                     onClicked: {
                         if (modelData.cur) return
                         const name = d.name, value = modelData.value
-                        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/display", "rate", name, value])
+                        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/display", "rate", name, value]
+                                                .concat(value === "auto" ? [] : ["--keep"]))   // a trial (#4747)
                         const r = Object.assign({}, m.rates)
                         r[name] = Object.assign({}, r[name], { chosen: value === "auto" ? "auto" : parseFloat(value) })
                         m.rates = r

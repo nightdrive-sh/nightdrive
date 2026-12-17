@@ -31,14 +31,19 @@ kitty
 xdg-terminal-exec
 firefox
 quickshell
-fuzzel
 swaybg
 wl-clipboard
 # The launcher's calculator (qalc: maths, units, currencies; Calculator.qml)
 qalculate
+# Fedora's app catalog: Install › Software's search shows Fedora's apps (LibreOffice Writer) by name, with icons
+# (hypr/scripts/pkg-search, pkg-info). Fedora Minimal has none
+appstream-data
 cliphist
 grim
 slurp
+# Screenshot › Copy text (⌘⌃S) reads a region's text: other languages are tesseract-langpack-<lang> (hypr/scripts/screenshot-text)
+tesseract
+tesseract-langpack-eng
 brightnessctl
 playerctl
 jq
@@ -52,8 +57,12 @@ blueman
 # hypr/scripts/headphones-ctl (Sony and AirPods: listening mode, ear detection over Bluetooth)
 python3-dbus
 python3-gobject
+# hypr/scripts/gamepad-home: the controller's Xbox button opens Games
+python3-evdev
 papirus-icon-theme
 jetbrains-mono-fonts-all
+# The UI's font (Theme.qml): Inter as one variable font, every weight
+rsms-inter-vf-fonts
 eza
 # bash history search (Ctrl+R) and file picker (Ctrl+T), config/bash
 fzf
@@ -62,6 +71,13 @@ make
 gawk
 nautilus
 loupe
+# HEIC (an iPhone's photos), AVIF, WebP and TIFF in Files' preview and thumbnails and in printing: GdkPixbuf's glycin
+# loaders read them, each in a sandbox (Loupe brings them along; listed for Files too), and libheif's HEVC decoder lets
+# them read HEIC. Not kimageformats or qt6-qtimageformats, which would read them in every Qt app (#5153)
+glycin-loaders
+libheif-ffmpeg
+# A picture's EXIF (its taken date) for Files' Claude: read by files_read, kept when Files converts a picture (#5169)
+exiv2
 sushi
 # Sushi's video previews (Files' Space): it plays them in gtkglsink/gtksink, which its package doesn't pull in
 gstreamer1-plugins-good-gtk
@@ -71,6 +87,9 @@ gstreamer1-plugins-good-gtk
 gstreamer1-plugin-openh264
 gstreamer1-plugin-libav
 gstreamer1-plugin-dav1d
+# Qt Multimedia, which Files' previews play videos with (Space and the pane, plugins/files/app/VideoSurface.qml): Quickshell
+# loads it from the system's Qt, and it decodes with ffmpeg-free's libraries. Without it they show a video's frame only
+qt6-qtmultimedia
 chromium
 gh
 # dnf's actions plugin: config/system/nightdrive.actions tells the desktop after each dnf transaction (Plugins.qml)
@@ -91,6 +110,7 @@ greetd-selinux
 gnome-keyring
 gnome-keyring-pam
 vulkan-tools
+# The power profiles (Low Power Mode, Game Mode). Left out where TLP or power-profiles-daemon is (config/system/packages)
 tuned-ppd
 # Used by the scripts (wallpaper previews, the file picker) but only pulled in by KDE: listed (install.sh marks them
 # user-installed) so they stay when KDE goes
@@ -102,6 +122,9 @@ flatpak
 unzip
 zip
 xdg-utils
+# xdg-open reads a file's type from its name (mimetype), as Files and gio open do: without it, under Hyprland, it asks
+# file(1), which calls a .md or .csv plain text and opens it in text/plain's app, not its own (#3273)
+perl-File-MimeInfo
 # Commands the scripts use that only KDE pulled in: pw-play, pw-dump, pw-cli, pw-record, pw-cat (sounds, the Volume menu,
 # dictation), pactl (sounds, Bluetooth audio; otherwise only nwg-panel's, which Nightdrive keeps out), xdg-user-dir
 # (screenshots, wallpapers), sensors (the System menu), tar (installers), lspci (hypr/scripts/platform)
@@ -117,3 +140,17 @@ poppler-utils
 liberation-mono-fonts
 open-sans-fonts
 dnf-data
+# Printing (docs/printing.md): CUPS, cups-filters to turn PDFs and images into what a driverless (IPP Everywhere,
+# AirPrint) printer takes, and ipp-usb for a USB one the same way. A network printer is CUPS's temporary queue, there
+# only on its own network; LibreOffice and Firefox list those and print to them by themselves (tested, #3682), so
+# cups-browsed, which comes along as a recommendation, stays off as Fedora's preset leaves it
+cups
+cups-filters
+ipp-usb
+# nightdrive connect (config/connect): another computer's screen in our own viewer here (view.py, on GTK 3, with
+# libturbojpeg for a video's picture), shared by wayvnc there (0.10 from the Hyprland COPR,
+# setup-hyprland-repo.sh); also Companion's Desktop view's wayvnc. TigerVNC also for the sandbox's VNC (Try in Tasks)
+gtk3
+turbojpeg
+tigervnc
+wayvnc

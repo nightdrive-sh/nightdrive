@@ -57,7 +57,12 @@ Item {
     Timer { id: soon; interval: 1200; onTriggered: root.load() }
     Timer { id: unCopy; interval: 1500; onTriggered: root.copied = false }
 
-    function fill(text) { return text.replace(/\{(\w+)\}/g, (m, k) => values[k] || m) }
+    // As steps fills them: shell-quoted (quote) in a command, as shlex.quote does, so what is shown and copied is what
+    // runs; as typed in prose and a template (#4729)
+    function fill(text, quote) {
+        const q = v => !quote || /^[A-Za-z0-9_@%+=:,.\/-]+$/.test(v) ? v : "'" + v.replace(/'/g, "'\"'\"'") + "'"
+        return text.replace(/\{(\w+)\}/g, (m, k) => values[k] ? q(values[k]) : m)
+    }
     function setValue(k, v) {
         const all = Object.assign({}, kept)
         all[taskId] = Object.assign({}, values)
@@ -78,7 +83,7 @@ Item {
     }
     function copy() {
         if (!step || !step.code) return
-        Quickshell.execDetached(["wl-copy", "--", fill(step.code)])
+        Quickshell.execDetached(["wl-copy", "--", fill(step.code, step.edit === "")])
         copied = true; unCopy.restart()
     }
     // A step's fields take the keyboard as it opens, the first empty one first; Enter goes on, Esc gives it back
@@ -113,12 +118,12 @@ Item {
             spacing: 10
             Text {
                 text: root.sheet ? "Set up " + root.sheet.name : ""
-                color: root.c.text; font.family: root.c.font; font.pixelSize: 13; font.weight: Font.Medium
+                color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
                 text: root.steps.length ? (root.index + 1) + "/" + root.steps.length : ""
-                color: root.c.faint; font.family: root.c.font; font.pixelSize: 12
+                color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.body
                 anchors.verticalCenter: parent.verticalCenter
             }
         }
@@ -140,14 +145,14 @@ Item {
                     Text {
                         id: stepTitle
                         text: root.step ? root.step.title : ""
-                        color: root.c.title; font.family: root.c.font; font.pixelSize: 18; font.weight: Font.DemiBold
+                        color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
                     }
                     Row {
                         visible: root.step !== null && root.step.done === true
                         anchors.verticalCenter: stepTitle.verticalCenter
                         spacing: 6
                         Text { text: Icons.g("check"); font.family: Icons.family; font.pixelSize: 13; color: root.c.primary }
-                        Text { text: "Done"; font.family: root.c.font; font.pixelSize: 12; color: root.c.primary }
+                        Text { text: "Done"; font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.primary }
                     }
                 }
                 // A Text a paragraph: Qt's Markdown runs them together without a gap
@@ -163,7 +168,7 @@ Item {
                             textFormat: Text.MarkdownText
                             wrapMode: Text.Wrap; lineHeight: 1.25
                             color: root.c.body; linkColor: root.c.primary
-                            font.family: root.c.font; font.pixelSize: 13
+                            font.family: root.c.font; font.pixelSize: Theme.size.text
                             onLinkActivated: link => Qt.openUrlExternally(link)
                         }
                     }
@@ -204,9 +209,9 @@ Item {
                         Text {
                             id: code
                             width: codeFlick.width
-                            text: root.step ? root.fill(root.step.code) : ""
+                            text: root.step ? root.fill(root.step.code, root.step.edit === "") : ""
                             wrapMode: Text.WrapAnywhere; lineHeight: 1.2
-                            color: root.c.text; font.family: root.c.font; font.pixelSize: 12
+                            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.body
                         }
                     }
                 }

@@ -1,0 +1,135 @@
+import QtQuick
+import QtQuick.Layouts
+import qs.kit
+
+// The song's own settings (⌘,): its name, length and tempo, and the two effects every track sends to: the reverb's
+// room and the delay's echoes.
+AppPanel {
+    id: panel
+    property var project: null
+    signal edit(var changes)
+    signal started()
+    signal finished()
+    signal done()
+    cardWidth: 560
+    onOutsideTapped: done()
+    Keys.onPressed: e => { if (e.key === Qt.Key_Escape) { panel.done(); e.accepted = true } }
+    onVisibleChanged: if (visible) nameField.forceActiveFocus()
+
+    function setFx(which, k, v) {
+        const o = JSON.parse(JSON.stringify(project[which]))
+        o[k] = v
+        const ch = {}
+        ch[which] = o
+        edit(ch)
+    }
+
+    Rectangle {
+        width: parent.width; height: 38; radius: 8
+        color: "transparent"; border.color: nameField.activeFocus ? panel.c.primary : panel.c.line
+        TextInput {
+            id: nameField
+            anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
+            verticalAlignment: TextInput.AlignVCenter
+            text: panel.project ? panel.project.name : ""
+            font.family: panel.c.font; font.pixelSize: 15; color: panel.c.title
+            selectionColor: panel.c.textSel; selectedTextColor: panel.c.textSelText
+            onEditingFinished: if (panel.project && text.trim() && text.trim() !== panel.project.name) panel.edit({ name: text.trim() })
+            Keys.onReturnPressed: panel.done()
+        }
+    }
+
+    RowLayout {
+        width: parent.width
+        spacing: 14
+        Text { text: "Length"; font.family: panel.c.font; font.pixelSize: 12; color: panel.c.text }
+        Repeater {
+            model: [4, 8, 16, 32, 64]
+            delegate: Chip {
+                required property int modelData
+                c: panel.c
+                text: modelData + " bars"
+                on: panel.project !== null && panel.project.bars === modelData
+                onClicked: panel.edit({ bars: modelData })
+            }
+        }
+    }
+    RowLayout {
+        width: parent.width
+        spacing: 14
+        Text { text: "Beats in a bar"; font.family: panel.c.font; font.pixelSize: 12; color: panel.c.text }
+        Repeater {
+            model: [3, 4, 5, 6, 7]
+            delegate: Chip {
+                required property int modelData
+                c: panel.c
+                text: modelData
+                on: panel.project !== null && panel.project.beatsPerBar === modelData
+                onClicked: panel.edit({ beatsPerBar: modelData })
+            }
+        }
+    }
+    MacroSlider {
+        width: parent.width
+        c: panel.c
+        label: "Tempo " + (panel.project ? Math.round(panel.project.tempo) : "") + " BPM"; from: "40"; to: "240"
+        value: panel.project ? (panel.project.tempo - 40) / 200 : 0
+        reset: 0.35
+        showValue: false
+        onStarted: panel.started(); onFinished: panel.finished()
+        onMoved: v => panel.edit({ tempo: Math.round(40 + v * 200) })
+    }
+
+    Text { text: "Reverb"; font.family: panel.c.font; font.pixelSize: 13; color: panel.c.title }
+    RowLayout {
+        width: parent.width
+        spacing: 22
+        MacroSlider {
+            Layout.fillWidth: true
+            c: panel.c; label: "Room"; from: "Small"; to: "Hall"; reset: 0.6
+            value: panel.project ? panel.project.reverb.size : 0
+            onStarted: panel.started(); onFinished: panel.finished()
+            onMoved: v => panel.setFx("reverb", "size", v)
+        }
+        MacroSlider {
+            Layout.fillWidth: true
+            c: panel.c; label: "Tone"; from: "Warm"; to: "Airy"; reset: 0.5
+            value: panel.project ? panel.project.reverb.tone : 0
+            onStarted: panel.started(); onFinished: panel.finished()
+            onMoved: v => panel.setFx("reverb", "tone", v)
+        }
+    }
+
+    Text { text: "Delay"; font.family: panel.c.font; font.pixelSize: 13; color: panel.c.title }
+    RowLayout {
+        spacing: 6
+        Repeater {
+            model: [{ t: 0.25, n: "1/16" }, { t: 0.5, n: "1/8" }, { t: 0.75, n: "1/8 ·" }, { t: 1, n: "1/4" }, { t: 1.5, n: "1/4 ·" }]
+            delegate: Chip {
+                required property var modelData
+                c: panel.c
+                text: modelData.n
+                on: panel.project !== null && Math.abs(panel.project.delay.time - modelData.t) < 1e-6
+                onClicked: panel.setFx("delay", "time", modelData.t)
+            }
+        }
+    }
+    RowLayout {
+        width: parent.width
+        spacing: 22
+        MacroSlider {
+            Layout.fillWidth: true
+            c: panel.c; label: "Repeats"; from: "One"; to: "Many"; reset: 0.35
+            value: panel.project ? panel.project.delay.feedback / 0.9 : 0
+            onStarted: panel.started(); onFinished: panel.finished()
+            onMoved: v => panel.setFx("delay", "feedback", v * 0.9)
+        }
+        MacroSlider {
+            Layout.fillWidth: true
+            c: panel.c; label: "Tone"; from: "Dark"; to: "Bright"; reset: 0.5
+            value: panel.project ? panel.project.delay.tone : 0
+            onStarted: panel.started(); onFinished: panel.finished()
+            onMoved: v => panel.setFx("delay", "tone", v)
+        }
+    }
+}

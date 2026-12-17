@@ -25,12 +25,26 @@ RC=$RUN/airplay.uxplayrc
 # connects, gets the password challenge and closes to ask, so a connection closed before "Client authentication
 # success" is one. Closed again once a device is in.
 # (qs ipc only finds a Quickshell with the same QT_QPA_PLATFORM as its own: Hyprland sets it, the service has none.)
+#
+# The same lines tell airplay.active on the signal bus (docs/signals.md; ../signals.json), for rules like "while my phone
+# mirrors, turn Do Not Disturb on": a device names itself in "connection request from NAME (MODEL) …", its stream begins
+# with "begin video stream" (the screen) or "start audio connection" (sound only), and it is over when UxPlay's open
+# connections are down to 0, or UxPlay has gone (a crash, a restart, the service stopped). Told only when it changes.
 pin() {
-  local line asked=0
+  local line asked=0 sender="" active=0
   export QT_QPA_PLATFORM=${QT_QPA_PLATFORM:-wayland;xcb}
+  # Stopped or restarted mid-stream (watch_sleep restarts it after every sleep): systemd's TERM reaches this too, which
+  # would otherwise end before its last line and leave airplay.active on until another stream ended
+  trap '(( active )) && active_signal false ""; exit 0' TERM
   while IFS= read -r line; do
     printf '%s\n' "$line"
     case $line in
+      "connection request from "*)
+        sender=${line#connection request from }; sender=${sender% with deviceID*}; sender=${sender% (*} ;;
+      "begin video stream"*|"start audio connection"*)
+        (( active )) || { active=1; active_signal true "$sender"; } ;;
+      "Open connections: 0")
+        (( active )) && { active=0; active_signal false ""; } ;;
       Accepted*client*) asked=1 ;;
       "Client authentication success"*)
         asked=0
@@ -40,6 +54,15 @@ pin() {
         asked=0 ;;
     esac
   done
+  (( active )) && active_signal false ""
+  return 0
+}
+
+active_signal() {
+  local cmd=${NIGHTDRIVE_SIGNALS:-$HOME/.config/hypr/scripts/signals}
+  [[ -x $cmd ]] && "$cmd" emit airplay.active --state --src airplay-receiver -q on:="$1" sender="$2" \
+    >/dev/null 2>&1 < /dev/null
+  return 0
 }
 
 # The PIN: 6 digits, made the first time in a session. A device remembers it, so it's typed once per session.
@@ -62,6 +85,32 @@ watch_sleep() {
     done
 }
 
+# UxPlay (its mDNS through avahi's dns_sd library) never reads two of its system D-Bus connections: what avahi sends
+# them, ~1 KB/s, piles up in dbus-broker, which charges it to the user. After ~12 h the user's quota is full and the
+# broker starts dropping the user's other connections at random: upower, nmcli and bluetoothctl fail, and the bar shows
+# a bare "%", Bluetooth off, the wrong network icon. So every 10 minutes: a UxPlay running for 2 h whose bus socket is
+# full (unread) is started again, but only idle (no device connected on its ports), never in the middle of mirroring.
+# The marker tells the loop in run that the exit was this, not a crash or a stop.
+RECYCLE=$RUN/airplay-recycle
+BUS_AGE=7200       # seconds before a UxPlay is started again (the quota lasts ~12 h)
+BUS_FULL=16384     # bytes unread on one of its bus sockets: the leak (a reading client keeps ~0)
+watch_bus() {
+  local pid age q
+  while sleep 600; do
+    pid=$(pgrep -x -P "$$" uxplay) || continue
+    age=$(ps -o etimes= -p "$pid" | tr -d ' '); (( ${age:-0} >= BUS_AGE )) || continue
+    # Unread on its bus sockets: the bus side's inode is the peer of UxPlay's (ss -x: local and peer inodes)
+    q=$(ss -xpn 2>/dev/null | awk -v pid="$pid" '
+      $5 == "/run/dbus/system_bus_socket" { bus[$6] = 1 }
+      index($0, "pid=" pid ",") { if ($3 > q[$8]) q[$8] = $3 }
+      END { m = 0; for (k in q) if (bus[k] && q[k] > m) m = q[k]; print m }')
+    (( q >= BUS_FULL )) || continue
+    [[ -z $(ss -Htn state established "( sport >= :$PORT and sport <= :$((PORT + 2)) )" 2>/dev/null) ]] || continue
+    echo "UxPlay leaves its D-Bus messages unread ($q bytes): starting it again"
+    touch "$RECYCLE"; kill "$pid"
+  done
+}
+
 name() {
   local n; n=$(hostnamectl --pretty 2>/dev/null)
   [[ -n $n ]] || { n=$(hostname -s); n=${n^}; }
@@ -76,21 +125,23 @@ case ${1:-status} in
     # once and remembers it. Not -pin (UxPlay's own pairing, a PIN per device): it fails with the iPhone (AirPlay 960)
     # in UxPlay 1.73.7 ("client_proof_len 20 invalid"). stdbuf: each line through the pipe at once, not when a buffer
     # fills. -rc also means ~/.uxplayrc isn't read.
-    # A crash comes back at once, even right after the start: an update or a channel switch reloads Hyprland a few
-    # times in a row. Five crashes within a minute are something else: exit with it and let systemd (and FUMonitor)
-    # handle it, as with any other exit. A crash within 5 s of a Hyprland config load (hyprland.lua leaves its time in
-    # $XDG_RUNTIME_DIR) doesn't count: closing and opening the lid a few times reloads it twice each time.
-    loaded=$XDG_RUNTIME_DIR/nightdrive-hypr-loaded
+    # A crash comes back at once, even right after the start. Five within a minute are a loop: exit with it and let
+    # systemd (and FUMonitor) handle it, as with any other exit. (Until GStreamer 1.28.9, waylandsink crashed at every
+    # screen change, and a Hyprland load was let off this count.)
     crashes=()
+    # Off as it starts: an earlier run killed outright (SIGKILL, a crash of the service) left it as it was. The same
+    # value again fires no rule (docs/signals.md).
+    active_signal false ""
     watch_sleep &
+    watch_bus &
+    rm -f "$RECYCLE"
     while true; do
       (umask 077; mkdir -p "$RUN"; echo "pw $(password)" >"$RC")
       stdbuf -oL -eL uxplay -rc "$RC" -n "$(name)" -nh -p "$PORT" -fps 60 -h265 -avdec -vsync no \
         -vs waylandsink 2>&1 | pin
       rc=${PIPESTATUS[0]}
+      [[ -e $RECYCLE ]] && { rm -f "$RECYCLE"; continue; }   # watch_bus
       (( rc == 139 )) || exit "$rc"
-      sleep 1   # the load may be stamped a moment after the crash
-      if [[ -e $loaded ]] && (( $(date +%s) - $(stat -c %Y "$loaded") <= 5 )); then continue; fi
       crashes+=("$SECONDS")
       (( ${#crashes[@]} > 5 )) && crashes=("${crashes[@]:1}")
       (( ${#crashes[@]} == 5 && SECONDS - crashes[0] < 60 )) && exit "$rc"
@@ -108,5 +159,6 @@ case ${1:-status} in
     elif ! systemctl --user -q is-active "$SERVICE" 2>/dev/null; then echo "off (not running: airplay-receiver enable starts it)"
     else echo on; fi ;;
   name)    name ;;
+  follow)  pin ;;   # run's reading of UxPlay's output, on stdin: the tests' (airplay_test.py)
   *)       sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

@@ -1,0 +1,203 @@
+{
+  "signals": [
+    {
+      "name": "task.added",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A task was added in Nightdrive Tasks (the window, the tasks command or Claude's tasks_add).",
+      "data": {
+        "id": "the task's id, for tasks_done and the rest",
+        "title": "the task's title",
+        "list": "the list it is in",
+        "number": "its number (#N), for tasks task N",
+        "due": "when it is due (YYYY-MM-DD, or YYYY-MM-DDTHH:MM local time), \"\" for none",
+        "by": "who added it: user, or claude for Claude's tools and a Claude session's tasks command",
+        "undo": "the change's undo id: tasks restore UNDO takes the task away again"
+      },
+      "examples": ["when a task is added to the Work list", "when Claude adds a task"],
+      "source": "Tasks' changes, cli.py (plugins/tasks/lib/signal_emit.py, #3770)",
+      "notify": {"title": "Claude added task #{number}", "body": "{title}", "app": "Tasks", "icon": "lucide:list-checks",
+                 "tag": "tasks-{id}",
+                 "when": [{"field": "by", "op": "eq", "value": "claude"}],
+                 "shown_by": "Tasks (plugins/tasks/lib/added.py, #4481): those a session adds close together are one notification, and a Tasks run's or project manager's are a card in its thread instead",
+                 "actions": [{"label": "Open", "run": ["tasks", "task", "{number}"], "click": true},
+                             {"label": "Do task", "run": ["tasks", "do", "{number}"]},
+                             {"label": "Undo", "run": ["tasks", "restore", "{undo}"], "if": "undo"}]}
+    },
+    {
+      "name": "task.due",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A task's time came, as its notification shows (a due date without a time: at 9:00): once per due time, within a minute. A task snoozed comes due again at its new time.",
+      "data": {
+        "id": "the task's id",
+        "number": "its number (#N)",
+        "title": "the task's title",
+        "list": "the list it is in",
+        "due": "the time it was due",
+        "text": "the notification's text: when it was due, and the first line of its note",
+        "batch": "how many tasks came due in the same minute: more than 3 come as one notification of Tasks' own"
+      },
+      "examples": ["when a task in the Home list comes due, turn on the hall light", "alarm me when the invoice task is due"],
+      "source": "Tasks' minute timer, tasks due (lib/due.py, #3770)",
+      "notify": {"title": "{title}", "body": "{text}", "app": "Tasks", "icon": "lucide:list-checks", "tag": "tasks-{id}",
+                 "when": [{"field": "batch", "op": "le", "value": 3}],
+                 "actions": [{"label": "Open", "run": ["tasks", "open"], "click": true},
+                             {"label": "Done", "run": ["tasks", "done", "{id}"]},
+                             {"label": "Later", "run": ["tasks", "snooze", "{id}"]}]}
+    },
+    {
+      "name": "task.done",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A task was ticked off in Nightdrive Tasks (the window, its notification's Done, `tasks done`). Claude's tasks_done leaves it ready instead (task.ready).",
+      "data": {
+        "id": "the task's id",
+        "number": "its number (#N)",
+        "title": "the task's title",
+        "list": "the list it is in",
+        "due": "when it was due, \"\" for none",
+        "by": "who ticked it: user",
+        "undo": "the change's undo id (tasks restore UNDO)"
+      },
+      "examples": ["when I finish the last task of the day", "when the backup task is done, tell me"],
+      "source": "Tasks' changes, cli.py (#3770)"
+    },
+    {
+      "name": "task.ready",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "Claude said a task is done (tasks_done): it stays open, in Needs you, until you mark it done yourself.",
+      "data": {
+        "id": "the task's id",
+        "number": "its number (#N)",
+        "title": "the task's title",
+        "list": "the list it is in",
+        "due": "when it was due, \"\" for none",
+        "by": "claude",
+        "undo": "the change's undo id (tasks restore UNDO)"
+      },
+      "examples": ["when Claude finishes a task, tell me on my phone"],
+      "source": "Tasks' changes, cli.py (#4054)"
+    },
+    {
+      "name": "task.asking",
+      "kind": "event",
+      "area": "tasks",
+      "key": "sid",
+      "summary": "A task's run (Do task, tasks_run, a project manager) waits for you: a question with choices, or Allow / Deny for a tool. Once per question, as its card shows on the task's page.",
+      "data": {
+        "number": "its task's number (#N), 0 for a project manager's run",
+        "name": "the run's name",
+        "sid": "the run's session id",
+        "reason": "question or permission",
+        "tool": "the tool it asks to use (AskUserQuestion for a question)",
+        "what": "a question's first question; \"\" for a permission (its command isn't sent)"
+      },
+      "examples": ["when a task's run asks me something, raise an alarm"],
+      "source": "a run's Allow and Deny, permit.py (#4361)"
+    },
+    {
+      "name": "task.snoozed",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A task was moved on to a later time (its notification's Later, or Claude's tasks_snooze).",
+      "data": {
+        "id": "the task's id",
+        "number": "its number (#N)",
+        "title": "the task's title",
+        "list": "the list it is in",
+        "due": "its new due time",
+        "by": "who moved it: user, or claude",
+        "undo": "the change's undo id (tasks restore UNDO)"
+      },
+      "examples": ["when I put a task off"],
+      "source": "Tasks' changes, cli.py (#3770)"
+    },
+    {
+      "name": "task.trashed",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A task was moved to the trash in Nightdrive Tasks (kept 30 days).",
+      "data": {
+        "id": "the task's id",
+        "number": "its number (#N)",
+        "title": "the task's title",
+        "list": "the list it was in",
+        "due": "when it was due, \"\" for none",
+        "by": "who did it: user, or claude",
+        "undo": "the change's undo id (tasks restore UNDO)"
+      },
+      "examples": ["when a task is thrown away"],
+      "source": "Tasks' changes, cli.py (#3770)"
+    },
+    {
+      "name": "quick.added",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A notification was put off with its Later: it is a quick task now, beside Ask Claude in the bottom bar.",
+      "data": {
+        "id": "the quick task's id (tasks quick done ID)",
+        "kind": "later",
+        "title": "its title, the notification's",
+        "app": "the app it came from",
+        "by": "who: user, or claude",
+        "undo": "the change's undo id (tasks restore UNDO)"
+      },
+      "examples": ["when I put a notification off for later"],
+      "source": "Tasks' quick tasks, quick.py (#4488)"
+    },
+    {
+      "name": "quick.done",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A quick task was cleared: a notification put off for later dealt with, or a step of the user's own ticked from Quick tasks.",
+      "data": {
+        "id": "the quick task's id",
+        "kind": "later, or step (a step of a task's Yours to do)",
+        "title": "its title",
+        "app": "the app it came from (Tasks for a step)",
+        "number": "a step's task number (#N)",
+        "by": "who: user, claude, or auto (the thing was dealt with)",
+        "undo": "the change's undo id (tasks restore UNDO)"
+      },
+      "examples": ["when I clear a quick task"],
+      "source": "Tasks' quick tasks, quick.py (#4488)"
+    },
+    {
+      "name": "tasks.action.ended",
+      "kind": "event",
+      "area": "tasks",
+      "key": "id",
+      "summary": "A project's action (a command run from Tasks: a deploy, a publish) or build ended, well or badly. A Claude action ends as its task's run does (task.ready).",
+      "data": {
+        "id": "the action's id",
+        "name": "its name",
+        "project": "its project (a build: its repo)",
+        "kind": "command or build",
+        "result": "ok or failed",
+        "code": "its command's exit code, 0 for ok",
+        "title": "the notification's title: how it went",
+        "text": "its text: the project, or a failure's last lines (a build: the tasks it took in). Never what a good run printed, which log has",
+        "log": "the file its output is in, \"\" for one run in a terminal",
+        "by": "who started it: user, or claude",
+        "seen": "true when Tasks was in front as it ended, and showed it there: no notification then"
+      },
+      "examples": ["when the production deploy fails, alarm me", "when a TestFlight build is done, tell my phone"],
+      "source": "a project's actions, lib/action_end.py (#5012)",
+      "notify": {"title": "{title}", "body": "{text}", "app": "Tasks", "icon": "lucide:list-checks",
+                 "tag": "tasks-action-{id}",
+                 "when": [{"field": "seen", "op": "eq", "value": false}],
+                 "actions": [{"label": "Open", "run": ["tasks", "result", "{id}"], "click": true, "if": "log"},
+                             {"label": "Open", "run": ["tasks", "result", "{id}"], "if": "log"}]}
+    }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "signals": [
+    {
+      "name": "app.opened",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "An app started: its first window opened (apps are told apart by their window class). Its later windows are window.opened only.",
+      "data": {
+        "app": "the app's name (Firefox), or its window class when no app entry has it",
+        "class": "the window class (org.mozilla.firefox, steam_app_1145360)"
+      },
+      "key": "class",
+      "examples": [
+        "when a game starts, turn Game mode on",
+        "when Zoom opens, turn Do Not Disturb on"
+      ],
+      "source": "Hyprland's openwindow (config/signals/sensors/hyprland.py, #3766)"
+    },
+    {
+      "name": "app.closed",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "An app's last window closed.",
+      "data": {
+        "app": "the app's name",
+        "class": "the window class"
+      },
+      "key": "class",
+      "examples": [
+        "when Zoom closes, turn Do Not Disturb off again",
+        "when I quit the game, turn Game mode off"
+      ],
+      "source": "Hyprland's closewindow (config/signals/sensors/hyprland.py, #3766)"
+    },
+    {
+      "name": "window.opened",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "A window opened. Many apps set their title a moment later, so it is often empty here.",
+      "data": {
+        "app": "the app's name",
+        "class": "the window class",
+        "title": {"desc": "the window's title as it opened; empty for a password manager or a private browser window", "area": "screen"},
+        "workspace": "the workspace's name (1, 2, special:bg for the background)",
+        "address": "Hyprland's address of the window, which its window.closed has too"
+      },
+      "examples": [
+        "when a new Firefox window opens"
+      ],
+      "source": "Hyprland's openwindow (config/signals/sensors/hyprland.py, #3766)"
+    },
+    {
+      "name": "window.closed",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "A window closed.",
+      "data": {
+        "app": "the app's name",
+        "class": "the window class",
+        "title": {"desc": "its last title; empty for a password manager or a private browser window", "area": "screen"},
+        "workspace": "the workspace it was on",
+        "address": "Hyprland's address of the window"
+      },
+      "examples": [
+        "when I close the video call window"
+      ],
+      "source": "Hyprland's closewindow (config/signals/sensors/hyprland.py, #3766)"
+    },
+    {
+      "name": "window.focused",
+      "kind": "state",
+      "area": "apps-files",
+      "summary": "The window with the keyboard; all empty when none has it. A title change of the same window passes at most every 2 s, one only in its leading symbols (a terminal's spinner) not at all.",
+      "data": {
+        "app": "the app's name",
+        "class": "the window class",
+        "title": {"desc": "its title; empty for a password manager or a private browser window", "area": "screen"},
+        "workspace": "the workspace it is on"
+      },
+      "coalesce_ms": 300,
+      "examples": [
+        "when I switch to the terminal",
+        "while I'm in the game, keep notifications quiet"
+      ],
+      "source": "Hyprland's activewindowv2 and windowtitlev2 (config/signals/sensors/hyprland.py, #3766)"
+    },
+    {
+      "name": "window.fullscreen",
+      "kind": "state",
+      "area": "apps-files",
+      "summary": "The focused window went fullscreen, or back.",
+      "data": {
+        "app": "the app's name",
+        "class": "the window class",
+        "on": "true while fullscreen"
+      },
+      "examples": [
+        "when a video goes fullscreen, dim the lights"
+      ],
+      "source": "Hyprland's fullscreen (config/signals/sensors/hyprland.py, #3766)"
+    },
+    {
+      "name": "window.urgent",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "A window asks for attention (a chat, a finished build); the same window at most once in 10 s.",
+      "data": {
+        "app": "the app's name",
+        "class": "the window class",
+        "title": {"desc": "its title; empty for a password manager or a private browser window", "area": "screen"}
+      },
+      "examples": [
+        "when Slack wants my attention while Do Not Disturb is on"
+      ],
+      "source": "Hyprland's urgent (config/signals/sensors/hyprland.py, #3766)"
+    },
+    {
+      "name": "workspace.changed",
+      "kind": "state",
+      "area": "apps-files",
+      "summary": "The focused workspace.",
+      "data": {
+        "workspace": "its name (1, 2…)",
+        "monitor": "the display it is on (DP-1)"
+      },
+      "coalesce_ms": 300,
+      "examples": [
+        "when I go to workspace 3, play music"
+      ],
+      "source": "Hyprland's workspacev2 and focusedmon (config/signals/sensors/hyprland.py, #3766)"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+# Hyprland's events on the signal bus (config/signals/sensors/hyprland.py, docs/signals.md): windows and apps
+# opening and closing, focus, fullscreen, the workspace, displays plugged in and out. One idle Python process
+# reading Hyprland's event socket.
+[Unit]
+Description=Nightdrive signals: Hyprland
+PartOf=nightdrive-session.target
+After=nightdrive-session.target nightdrive-signals.service
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/nightdrive signals hyprland
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=nightdrive-session.target

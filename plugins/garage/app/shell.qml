@@ -11,13 +11,14 @@ import qs.kit
 ShellRoot {
     FloatingWindow {
         id: win
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         title: "Garage"
         implicitWidth: 880
         implicitHeight: 600
         color: c.bg
         onClosed: Qt.quit()
 
-        AppLook { id: c }
+        AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         VmCtl { id: ctl }
         Images { id: images; ctl: ctl; onMade: name => win.pick(name) }
         KeyHelp { id: keyHelp }
@@ -29,6 +30,10 @@ ShellRoot {
         property bool showNew: false
         property bool showSettings: false
         function step(d) { const n = ctl.vms.length; if (n) picked = ctl.vms[(index + d + n) % n].name }
+        function pickAt(i) { if (ctl.vms.length) picked = ctl.vms[Math.max(0, Math.min(ctl.vms.length - 1, i))].name }
+        // g starts a pair on the page, as in every Nightdrive app: gg the first VM (⇧G the last)
+        property bool gPending: false
+        Timer { id: gTimer; interval: 800; onTriggered: win.gPending = false }
 
         // Narrow windows: below onePaneMax the list and the page take turns, as in Deck: Esc on the page shows the list,
         // a click or Enter on a VM its page. ⌘B shows and hides the sidebar, in a wide window too.
@@ -59,7 +64,14 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: win.showNew = true }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
         Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: if (win.vm) win.showSettings = !win.showSettings }
-        Shortcut { sequences: ["Ctrl+Backspace", "Meta+Backspace"]; onActivated: page.deleteKey() }
+        // ⌘⌫ comes as Meta+Backspace (keyd or bindings.lua, #4806). In a field it is off: ⌘⌫ (to the line's start) and
+        // ⌥⌫, which comes as Ctrl+Backspace (keyd) and deletes a word, are the field's own there (the kit's TextKeys,
+        // #5091). Held, it acts once
+        Shortcut {
+            enabled: !TextKeys.typing(page.Window.activeFocusItem)
+            sequences: ["Ctrl+Backspace", "Meta+Backspace"]; autoRepeat: false
+            onActivated: page.deleteKey()
+        }
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
 
         RowLayout {
@@ -71,7 +83,9 @@ ShellRoot {
             AppPointer { c: win.look }      // the pointer hides the keys' frame
 
             VmSidebar {
+                id: sidebar
                 visible: win.sidebarShown
+                newShown: win.onePane       // else New machine is the page's button at the top right (#3977)
                 Layout.preferredWidth: win.onePane ? -1 : 200
                 Layout.fillWidth: win.onePane
                 c: win.look
@@ -94,6 +108,8 @@ ShellRoot {
                 ctl: ctl
                 vm: win.vm
                 onePane: win.onePane
+                rowsTop: sidebar.contentTop
+                onNewVm: win.showNew = true
                 focus: true
                 onBack: win.listOpen = true
                 onSettings: win.showSettings = true
@@ -110,7 +126,7 @@ ShellRoot {
                     onNewVm: win.showNew = true
                 }
 
-                NoteLine {
+                AppNote {
                     id: note
                     anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
                     anchors.margins: 20
@@ -124,19 +140,42 @@ ShellRoot {
                     const k = e.key, v = win.vm
                     win.look.moved(e)              // Tab and the arrows show the keys' frame (AppPointer)
                     if (sheet.shown) { sheet.shown = false; e.accepted = true; return }
+                    const plain = !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier))
+                    if (win.gPending) {
+                        win.gPending = false; gTimer.stop()
+                        if (e.text === "g") { win.pickAt(0); e.accepted = true; return }
+                    }
+                    // The page's keys are the sidebar's (it shows them active): j k move between the VMs; l → go to the
+                    // snapshots (Tab), whose h ← come back; in a narrow window h ← show the VMs, l → the page (#4129)
                     if (k === Qt.Key_Down || k === Qt.Key_J) win.step(1)
                     else if (k === Qt.Key_Up || k === Qt.Key_K) win.step(-1)
+                    else if (k === Qt.Key_Home) win.pickAt(0)
+                    else if (k === Qt.Key_End || e.text === "G") win.pickAt(ctl.vms.length - 1)
+                    else if (e.text === "g") { win.gPending = true; gTimer.restart() }
+                    // 1–9: the sidebar's VMs by their place (#4130), from the snapshots too (their keys come on here)
+                    else if (plain && e.text.length === 1 && e.text >= "1" && e.text <= "9") {
+                        const vm = ctl.vms[Number(e.text) - 1]
+                        if (vm) { win.pick(vm.name); page.forceActiveFocus() }
+                    }
+                    else if (win.onePane && !win.listOpen && (k === Qt.Key_Left || e.text === "h") && ctl.vms.length) win.listOpen = true
+                    else if (win.onePane && win.listOpen && (k === Qt.Key_Right || e.text === "l")) win.listOpen = false
+                    else if (k === Qt.Key_Right || e.text === "l") page.focusSnapshots()
                     else if (win.onePane && win.listOpen && (k === Qt.Key_Return || k === Qt.Key_Enter)) win.listOpen = false
                     else if (win.onePane && !win.listOpen && k === Qt.Key_Escape && ctl.vms.length) win.listOpen = true
+                    else if (e.text === "n") win.showNew = true
                     else if (!v) return
-                    else if (e.text === "s") page.start()
-                    else if (e.text === "d") page.display()
-                    else if (e.text === "p") page.pauseResume()
-                    else if (e.text === "x") page.shutDown()
-                    else if (e.text === "X") page.forceOff()
+                    // The letters every Nightdrive app shares (#4097): r renames, d deletes, p pastes (here: the clipboard
+                    // into the VM); so power is s, the display ⏎ (opening it), pausing Space, as a player's
+                    else if (e.text === "s") page.startStop()
+                    else if (e.text === "S") page.forceOff()
+                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "o") page.display()
+                    else if (k === Qt.Key_Space) page.pauseResume()
                     else if (e.text === "t") page.takeSnapshot()
+                    else if (e.text === "p") page.sendClipboard()
+                    else if (e.text === "P") page.typeClipboard()
                     else if (k === Qt.Key_Tab) page.focusSnapshots()
-                    else if (k === Qt.Key_F2) page.renameVm()
+                    else if (e.text === "r" || k === Qt.Key_F2) page.renameVm()
+                    else if (e.text === "d" || k === Qt.Key_Delete) page.deleteVm()
                     else return
                     e.accepted = true
                 }
@@ -163,14 +202,14 @@ ShellRoot {
             onDeleteVm: { win.showSettings = false; page.deleteVm() }
         }
 
-        NamePanel {
+        AppPrompt {
             id: namePanel
             behind: content
             c: win.look
             onClosed: page.refocus()
         }
 
-        ConfirmPanel {
+        AppConfirm {
             id: confirmPanel
             behind: content
             visible: win.confirmDone !== null
@@ -179,5 +218,19 @@ ShellRoot {
         }
 
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
+
+        // While ⇧P types (minutes for a long text): what it does, and Stop, as ⇧P again (#4805)
+        AppToast { id: typingToast; c: win.look }
+        Connections {
+            target: ctl
+            function onTypingChanged() {
+                if (ctl.typing) typingToast.show("Typing into " + ctl.typing + "…  ⇧P stops it",
+                                                 { sticky: true, action: "Stop", run: () => ctl.type(ctl.typing) })
+                else typingToast.hide()
+            }
+        }
     }
+
+    // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
+    AppReload {}
 }

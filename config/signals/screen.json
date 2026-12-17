@@ -1,0 +1,55 @@
+{
+  "signals": [
+    {
+      "name": "screen.viewed",
+      "kind": "state",
+      "area": "screen",
+      "summary": "Another of your computers is looking at this one's screen through nightdrive connect (Tailscale's menu › Screen), or stopped: per computer that looks and screen it sees. Sent by the share itself, so a computer without Nightdrive's bus sends none.",
+      "data": {
+        "share": "viewer/output: which look it is",
+        "viewer": "the computer that looks: its Tailscale name",
+        "output": "the screen it sees, or whose workspace its window took (HDMI-A-1)",
+        "viewing": "true while it looks"
+      },
+      "key": "share",
+      "examples": [
+        "when someone starts looking at my screen, turn Do Not Disturb on",
+        "when the laptop stops viewing this screen, lock it"
+      ],
+      "source": "config/connect/far.py (#5058), run there by the other computer's nightdrive connect"
+    },
+    {
+      "name": "screenshot.request",
+      "kind": "request",
+      "area": "screen",
+      "summary": "Someone asked to take a screenshot (the launcher's Tools › Screenshot, ⌘⇧S and its keys, nightdrive screenshot): a rule may hold it (a card: Continue / Cancel) or do something else instead; with none, it is taken at once.",
+      "data": {
+        "mode": "region, window, screen, or text (a region's text, OCR): what was asked for, before the pick, so region also when a click then takes a window or a right click the display (screenshot.taken's kind says which)",
+        "saved": "true when the picture is kept in ~/Pictures/Screenshots, false for the clipboard only",
+        "by": "what asked: key, launcher, command"
+      },
+      "examples": [
+        "when I take a screenshot, don't while the bank is open",
+        "before a screenshot, turn Do Not Disturb on"
+      ],
+      "source": "config/hypr/scripts/screenshot (#3760)"
+    },
+    {
+      "name": "screenshot.taken",
+      "kind": "event",
+      "area": "screen",
+      "summary": "A screenshot was taken: saved in ~/Pictures/Screenshots, or to the clipboard only (its picture is then in the runtime folder for an hour). A region's text (OCR) sends none.",
+      "data": {
+        "path": "the picture (PNG)",
+        "kind": "region, window or screen: what was really taken",
+        "saved": "true when it is kept in ~/Pictures/Screenshots, false for the clipboard only",
+        "by": "what asked: key, launcher, command"
+      },
+      "examples": [
+        "when I take a screenshot, send it to my phone with Ferry",
+        "when a screenshot is saved, open it in the image editor"
+      ],
+      "source": "config/hypr/scripts/screenshot (#3760)"
+    }
+  ]
+}

@@ -2,18 +2,23 @@
   <!-- Mail's app icon: Lucide's mail as a neon sign, made like Ferry's (inbox, sunset colours on violet) but on near
        black in cool colours (cyan, blue, violet), so the two don't mix up side by side -->
   <defs>
+    <clipPath id="tile"><rect width="512" height="512" rx="102"/></clipPath>
     <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5cf2ff"/><stop offset=".5" stop-color="#5b8cff"/><stop offset="1" stop-color="#b56bff"/></linearGradient>
     <filter id="glow" filterUnits="userSpaceOnUse" x="-8" y="-8" width="40" height="40"><feGaussianBlur stdDeviation="16"/></filter>
   </defs>
-  <rect width="512" height="512" fill="#16141f"/>
-  <g transform="translate(76 76) scale(15)" fill="none" stroke="url(#neon)" stroke-linecap="round" stroke-linejoin="round">
-    <g stroke-width="2.2" filter="url(#glow)">
-      <path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/>
-      <rect x="2" y="4" width="20" height="16" rx="2"/>
-    </g>
-    <g stroke-width="1.5">
-      <path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/>
-      <rect x="2" y="4" width="20" height="16" rx="2"/>
+  <!-- A rounded tile, a fifth of the side (#5170): the rect's own rx for Qt, whose SVG renderer ignores clip-path;
+       the clip keeps the glow within it everywhere else -->
+  <g clip-path="url(#tile)">
+    <rect width="512" height="512" rx="102" fill="#16141f"/>
+    <g transform="translate(76 76) scale(15)" fill="none" stroke="url(#neon)" stroke-linecap="round" stroke-linejoin="round">
+      <g stroke-width="2.2" filter="url(#glow)">
+        <path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/>
+        <rect x="2" y="4" width="20" height="16" rx="2"/>
+      </g>
+      <g stroke-width="1.5">
+        <path d="m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"/>
+        <rect x="2" y="4" width="20" height="16" rx="2"/>
+      </g>
     </g>
   </g>
 </svg>

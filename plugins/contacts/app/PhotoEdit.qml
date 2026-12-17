@@ -1,9 +1,10 @@
 import QtQuick
 import Quickshell.Io
 import qs
+import qs.kit
 
 // The editor's photo: the contact's picture (or initials); a click on it (or Return on it, Shift+Tab from the first
-// name) picks a new one, and Remove under it takes it away. A picture is picked with the desktop's file picker (zenity,
+// name) picks a new one, and Remove (the kit's quiet AppButton) under it takes it away. A picture is picked with the desktop's file picker (zenity,
 // as Mail's attachments) and shown as it will be, its middle square; draft.newPhoto holds the choice (a file, "" to
 // remove, null to keep the card's) and lib/edit.py makes it the card's photo on Save.
 Column {
@@ -65,26 +66,19 @@ Column {
         }
     }
 
-    Link {
+    // The kit's quiet button (#4967); Tab still reaches it and Return or Space presses it, its edge then in the theme colour
+    AppButton {
+        id: remove
         anchors.horizontalCenter: parent.horizontalCenter
         visible: root.shown !== ""
-        text: "Remove"
-        onClicked: root.set("")
-    }
-
-    // A word to click, or to reach with Tab and press with Return or Space
-    component Link: Text {
-        id: link
-        signal clicked()
+        c: root.c; quiet: true; glyph: "trash-2"; label: "Remove"
         activeFocusOnTab: visible
-        color: activeFocus ? root.c.primary : linkHover.hovered ? root.c.title : root.c.dim
-        font.family: root.c.font; font.pixelSize: 11
-        font.underline: activeFocus
-        HoverHandler { id: linkHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: link.clicked() }
+        border.width: activeFocus ? 1 : 0
+        border.color: root.c.primary
+        onClicked: root.set("")
         Keys.onPressed: e => {
             if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter && e.key !== Qt.Key_Space) return
-            link.clicked()
+            remove.clicked()
             e.accepted = true
         }
     }

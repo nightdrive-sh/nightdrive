@@ -1,0 +1,21 @@
+{
+  "signals": [
+    {
+      "name": "text.saved",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "A file was saved in Text (⌘S): its path, never its text.",
+      "data": {
+        "path": "the file's path",
+        "name": "its name",
+        "lines": "how many lines it has"
+      },
+      "key": "path",
+      "examples": [
+        "when I save the Hyprland config",
+        "after I save notes.txt"
+      ],
+      "source": "Text's save (plugins/text/lib/textfile.py, #3774)"
+    }
+  ]
+}

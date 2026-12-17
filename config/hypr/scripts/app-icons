@@ -1,0 +1,27 @@
+#!/bin/bash
+# Refreshes the installed copies of Nightdrive's app icons. Each app's install copies its plugins/<id>/share/*.svg into
+# the icon theme once, under the name its .desktop file gives (Icon=), so a changed icon (#5170's rounded tiles) never
+# reached a machine that had the app already. Only a copy that is there and differs is replaced: an app not installed
+# gets nothing. `nightdrive update` runs it; prints what it replaced.
+set -uo pipefail
+
+REPO=$(cd "$(dirname "$(readlink -f "$0")")/../../.." && pwd)
+ICONS=${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps
+
+changed=0 failed=0
+for desktop in "$REPO"/plugins/*/share/*.desktop; do
+  share=$(dirname "$desktop")
+  svgs=("$share"/*.svg)
+  # One icon per app folder: with none (Soundlane's theme icon) or several, which copy is which isn't known
+  ((${#svgs[@]} == 1)) && [[ -f ${svgs[0]} ]] || continue
+  name=$(sed -n 's/^Icon=//p' "$desktop" | head -1)
+  [[ -n $name && $name != */* ]] || continue
+  dest=$ICONS/$name.svg
+  [[ -f $dest && ! -L $dest ]] || continue
+  cmp -s "${svgs[0]}" "$dest" && continue
+  if cp "${svgs[0]}" "$dest"; then echo "$name"; changed=1; else failed=1; fi
+done
+# The icon caches and the launcher read the file again once the theme's folder changes
+((changed)) && touch "$ICONS/../.." 2>/dev/null
+# A copy that failed (a read-only file) fails the step, which the update then lists as missed
+exit $failed

@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""What a screenshot is taken of, picked with the pointer (scripts/screenshot, #5039).
+
+    screenshot-pick region    drag: that region · click: the window under the pointer · right click: the pointer's display
+    screenshot-pick window    click: the window under the pointer
+    screenshot-pick screen    no pick: every display of the user's
+
+Prints KIND and grim's arguments for it ("region -g 10,20 300x200", "window -g …", "screen -o eDP-1"); exit 1 with
+nothing printed when nothing was picked: Esc, the key again, a click where there is no window.
+
+slurp draws the selection. It tells no mouse button from another, so the right one is Hyprland's while slurp is open
+(screenshot-click.lua): it ends slurp with SIGUSR1, which is how this knows. That bind looks for REGION_FORMAT's first
+word in slurp's command line, so the other picks (a window, the OCR's region) keep the right button as it was.
+"""
+import json
+import signal
+import subprocess
+import sys
+
+# A 1 px border, and the selection's size shown beside it as it is dragged (as a Mac's ⌘⇧4), in the screen's points,
+# which are Hyprland's coordinates, so a drag measures things too (#4152). Esc after it takes nothing.
+SLURP = ["slurp", "-w", "1", "-d"]
+FORMAT = "%x %y %w %h"   # not %l: after a drag too it is the label of the last box under the pointer
+REGION_FORMAT = "screenshot-region " + FORMAT   # its first word is what screenshot-click.lua looks for
+TEST_SCREEN = "HEADLESS-AGENT-"   # nightdrive testwin's outputs, out of sight at -40000
+CLICK_SLOP = 3   # points: the hand moves this much in a click, so a smaller drag is one
+
+
+def hypr(what):
+    try:
+        out = subprocess.run(["hyprctl", "-j", what], capture_output=True, text=True, timeout=3).stdout
+        return json.loads(out)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return []   # a region can still be dragged without the windows
+
+
+def display_rect(m):
+    """A display's place in Hyprland's coordinates: its mode by the scale, turned when the display is."""
+    w, h = m["width"] / m["scale"], m["height"] / m["scale"]
+    if m.get("transform", 0) % 2:
+        w, h = h, w
+    return m["x"], m["y"], m["x"] + round(w), m["y"] + round(h)
+
+
+def overlap(a, b):
+    """The part two (x1, y1, x2, y2) share, None when there is none."""
+    r = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
+    return r if r[0] < r[2] and r[1] < r[3] else None
+
+
+def subtract(a, b):
+    """What is left of a without b: at most four rectangles."""
+    o = overlap(a, b)
+    if not o:
+        return [a]
+    parts = [(a[0], a[1], a[2], o[1]), (a[0], o[3], a[2], a[3]), (a[0], o[1], o[0], o[3]), (o[2], o[1], a[2], o[3])]
+    return [p for p in parts if p[0] < p[2] and p[1] < p[3]]
+
+
+def area(r):
+    return (r[2] - r[0]) * (r[3] - r[1])
+
+
+def windows(clients, monitors):
+    """The windows on the screens, the lowest first, each cut to its display (a scrolled one reaches past its edge,
+    where another display may be)."""
+    found = []
+    # A window in full screen (or maximized) covers its workspace but for those allowed over it: a dialog opened since
+    full = {c["workspace"]["name"] for c in clients if c["fullscreen"]}
+    for i, c in enumerate(clients):
+        m = next((m for m in monitors if m["id"] == c["monitor"]), None)
+        if not m or not c["mapped"] or c["hidden"] or not c.get("visible", True):
+            continue   # hidden: a tab that isn't its group's open one
+        ws = c["workspace"]["name"]
+        drawer = ws == m["specialWorkspace"]["name"]
+        if not (drawer or c["pinned"] or ws == m["activeWorkspace"]["name"]):
+            continue
+        level = int(c["floating"])
+        if ws in full and not c["pinned"]:
+            if not (c["fullscreen"] or c.get("allowedOverFullscreen")):
+                continue
+            level = 0 if c["fullscreen"] else 1
+        x, y = c["at"]
+        rect = overlap((x, y, x + c["size"][0], y + c["size"][1]), display_rect(m))
+        if rect:
+            # The order Hyprland draws them in: the drawer over the workspace, floating over tiled, and within each the
+            # list's own order, where a raised window comes last
+            found.append(((drawer, c["pinned"], level, i), rect))
+    return [rect for _, rect in sorted(found)]
+
+
+def boxes(rects):
+    """slurp's boxes for the windows, {box: the window's rectangle}. Of the boxes under the pointer slurp takes the smallest,
+    not the one on top, so a window with a bigger one over it goes as the parts that show."""
+    out = {}
+    for i, rect in enumerate(rects):
+        over = [r for r in rects[i + 1:] if overlap(rect, r)]
+        parts = [rect]
+        if any(area(r) >= area(rect) for r in over):
+            for r in over:
+                parts = [p for part in parts for p in subtract(part, r)]
+        out.update((p, rect) for p in parts)
+    return out
+
+
+def at(rects, x, y):
+    """The topmost of the rectangles at a point, or None."""
+    return next((r for r in reversed(rects) if r[0] <= x < r[2] and r[1] <= y < r[3]), None)
+
+
+def grim_geometry(r):
+    return f"-g {r[0]},{r[1]} {r[2] - r[0]}x{r[3] - r[1]}"
+
+
+def picked(line, rects):
+    """(kind, rectangle) of slurp's answer, "X Y W H": the clicked box's window, the region dragged, or None."""
+    x, y, w, h = map(int, line.split())
+    box = (x, y, x + w, y + h)
+    clicked = boxes(rects).get(box)   # a click on a box answers with the box itself
+    if not clicked and w <= CLICK_SLOP + 1 and h <= CLICK_SLOP + 1:   # slurp counts both ends: a still pointer is 1x1
+        # Which corner the button went down at isn't told, so at a window's edge the others are tried too
+        corners = [(x, y), (x + w - 1, y), (x, y + h - 1), (x + w - 1, y + h - 1)]
+        clicked = next(filter(None, (at(rects, *c) for c in corners)), None)
+        if not clicked:
+            return None
+    return ("window", clicked) if clicked else ("region", box)
+
+
+def pointer_display(monitors):
+    pos = hypr("cursorpos")
+    if not pos:
+        return None
+    return next((m["name"] for m in monitors if at([display_rect(m)], pos["x"], pos["y"])), None)
+
+
+def every_display(monitors):
+    """The box around the user's displays, without testwin's: grim on its own makes one image of every output, and with
+    those far off it is over 2 GiB, where grim 1.5 crashes (#5137). None when Hyprland tells no display."""
+    rects = [display_rect(m) for m in monitors if not m["name"].startswith(TEST_SCREEN)]
+    if not rects:
+        return None
+    x1, y1, x2, y2 = zip(*rects)
+    return min(x1), min(y1), max(x2), max(y2)
+
+
+def pick(mode):
+    monitors = hypr("monitors")
+    if mode == "screen":
+        box = every_display(monitors)
+        return box and f"screen {grim_geometry(box)}"
+    rects = windows(hypr("clients"), monitors)
+    stdin = "".join(f"{r[0]},{r[1]} {r[2] - r[0]}x{r[3] - r[1]}\n" for r in boxes(rects))
+    # -r: only the boxes can be picked, with no drag
+    cmd = SLURP + (["-r", "-f", FORMAT] if mode == "window" else ["-f", REGION_FORMAT])
+    slurp = subprocess.run(cmd, input=stdin, stdout=subprocess.PIPE, text=True)
+    if slurp.returncode == -signal.SIGUSR1:
+        name = pointer_display(monitors)
+        return name and f"screen -o {name}"
+    if slurp.returncode:
+        return None
+    got = picked(slurp.stdout.removeprefix(REGION_FORMAT.split()[0]), rects)
+    return got and f"{got[0]} {grim_geometry(got[1])}"
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1] not in ("region", "window", "screen"):
+        sys.exit("usage: screenshot-pick region|window|screen")
+    answer = pick(sys.argv[1])
+    if not answer:
+        sys.exit(1)
+    print(answer)

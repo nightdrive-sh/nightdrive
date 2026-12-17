@@ -36,7 +36,7 @@ Mail never keeps your password in a file. This command asks for it (the app pass
 your login keyring, which opens when you log in.
 
 ```
-secret-tool store --label="Mail: {email}" service {imap} user {email}
+secret-tool store --label="Mail: "{email} service {imap} user {email}
 ```
 
 Done when: secret-tool lookup service {imap} user {email}
@@ -51,7 +51,7 @@ their folders differently from Mail: Mail's README shows the lines they need.
 
 Open: Mail's README | README.md
 Edit: ~/.config/isyncrc
-Done when: grep -q "^IMAPAccount {account}$" ~/.config/isyncrc
+Done when: grep -qxF "IMAPAccount "{account} ~/.config/isyncrc
 
 ```
 IMAPAccount {account}

@@ -1,5 +1,5 @@
 #!/bin/bash
-# deck-window [search QUERY | player | setup | configured | restart | quit | log]: Deck's window (app/, a Quickshell config of its own) over
+# deck-window [search QUERY | player | setup | configured | chat … | restart | quit | log]: Deck's window (app/, a Quickshell config of its own) over
 # the player, `deck serve`, which is started first if no Deck runs. The window only talks to the player, so closing it
 # leaves the music playing. `deck` opens it (Deck hands over to a deck-window on PATH; `deck tui` is Deck's own screen in
 # the terminal), and so do the launcher, the bar, Hyper+M and F8 (hypr/scripts/media), as ~/.local/bin/deck-window.
@@ -10,8 +10,12 @@ QS_DIR=$APP_DIR/app
 DECK=$HOME/.local/bin/deck
 RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$UID}/deck
 DECK_CONFIG=$HOME/.config/deck/config.toml
+DECK_KEYS=$HOME/.config/deck/keys.toml                  # its API keys since #3412; a Deck from before has them in config.toml
 SERVE_LOG=$HOME/.cache/deck/serve.log                   # what `deck serve` says before its own log (deck.log) opens
 START_WAIT=50                                           # × 0.2 s for the player to answer
+SPOTIFY_HOST=ap.spotify.com                             # what Deck signs in to: its name resolves once the network is up
+NET_WAIT=10                                             # s to wait for the network when the user starts Deck
+NET_WAIT_LOGIN=300                                      # s at login (autostart's LAUNCH_HIDDEN), where nobody is waiting
 DECK_README=${DECK_SRC:-$HOME/.local/src/deck}/README.md  # a source build's clone (install.sh)
 DECK_README_PKG=/usr/share/doc/deck/README.md            # the deck package's
 DECK_README_URL=https://github.com/nightdrive-sh/deck/blob/main/README.md
@@ -36,12 +40,30 @@ player_running() {
   { [[ -e $RUNTIME/deck.lock ]] && ! flock -n "$RUNTIME/deck.lock" true; } || player_ready
 }
 
-# Starts the player if none runs, then waits until it answers, so a command right after (deck-ctl) reaches it
+online() { timeout 3 getent ahosts "$SPOTIFY_HOST" >/dev/null 2>&1; }
+
+# Deck signs in to Spotify once, as it starts, and ends if it can't. At login it got there a second before the Wi-Fi did
+# (#5104), so the network is waited for first. Another start (the user's own, meanwhile) may get a player running.
+wait_online() {
+  local until=$((SECONDS + NET_WAIT))
+  [[ -n ${LAUNCH_HIDDEN:-} ]] && until=$((SECONDS + NET_WAIT_LOGIN))
+  until online || player_running; do
+    ((SECONDS < until)) || return 1
+    sleep 1
+  done
+}
+
+# Starts the player if none runs, then waits until it answers, so a command right after (deck-ctl) reaches it. Its
+# signals (deck.track, deck.state…: lib/deck_signals.py) start with it, or with the window of a player that runs
+# without them; the script keeps to one at a time and ends with the player.
 start_player() {
+  # Started even if the network didn't come: the name may only be blocked here, and Deck itself knows best
+  player_running || wait_online
   if ! player_running; then
     mkdir -p "$(dirname "$SERVE_LOG")"
     setsid -f "$DECK" serve >"$SERVE_LOG" 2>&1 </dev/null
   fi
+  setsid -f "$APP_DIR/lib/deck_signals.py" >/dev/null 2>&1 </dev/null
   for _ in $(seq "$START_WAIT"); do
     player_ready && return 0
     sleep 0.2
@@ -50,21 +72,36 @@ start_player() {
   # built before the lock shows only as a process.
   player_running && return 0
   pgrep -xf "$DECK serve" >/dev/null && return 0
+  if ! online; then
+    # Offline since login: nothing to tell, as opening Deck starts the player
+    [[ -n ${LAUNCH_HIDDEN:-} ]] ||
+      notify-send -a Deck "Deck didn't start" "There is no network connection. Open Deck again once you are online."
+    return 1
+  fi
   notify-send -a Deck "Deck didn't start" "$(tail -n 1 "$SERVE_LOG" 2>/dev/null)"
   return 1
 }
 
-# What Deck's config has, as the window reads it (app/shell.qml): your own Spotify app, and Curated's taste (Last.fm, or a
-# few lines of your own in taste.md). Both there is Deck set up: `configured`, plugin.conf's test for Welcome.
-has_app() { grep -qE '^\s*client_id\s*=\s*"[^"]+"' "$DECK_CONFIG" 2>/dev/null; }
+# What Deck's config has, as the window reads it (app/CurateSetup.qml): your own Spotify app, and Curated's taste (a few lines
+# of your own in taste.md, or Deck's shelf or plays, as `deck taste` asks; Last.fm went in #5214, its API needs Pro). Both
+# there is Deck set up: `configured`, plugin.conf's test for Welcome. A key is looked for in both files, as Deck does.
+deck_has() { grep -qsE "^\s*$1\s*=\s*\"[^\"]+\"" "$DECK_KEYS" "$DECK_CONFIG"; }
+has_app() { deck_has client_id; }
 has_taste() {
-  { grep -qE '^\s*lastfm_api_key\s*=\s*"[^"]+"' "$DECK_CONFIG" && grep -qE '^\s*lastfm_user\s*=\s*"[^"]+"' "$DECK_CONFIG"; } 2>/dev/null \
-    || grep -q '[^[:space:]]' "$HOME/.config/deck/taste.md" 2>/dev/null
+  grep -q '[^[:space:]]' "$HOME/.config/deck/taste.md" 2>/dev/null && return 0
+  # Deck's shelf or what was played lately: a JSON list with anything in it, where the window reads them (app/DeckFile.qml:
+  # Deck's data folder, or where a Deck from before kept them)
+  local f
+  for f in "$HOME/.local/share/deck/shelf.json" "$HOME/.local/share/deck/history.json" \
+    "$HOME/.config/deck/shelf.json" "$HOME/.local/state/deck/history.json"; do
+    grep -qs '{' "$f" && return 0
+  done
+  return 1
 }
 
 # Setting up Deck with Claude (the window's first start offers it, and so does Curated until it is done): Claude Code
 # in a terminal goes through what Deck's config still lacks, by Deck's README: your own Spotify app (its Client ID, for
-# likes, search and Curated) and Curated's taste (Last.fm, or a few lines of your own in taste.md). The first list is then made by Curated's New list button, which the
+# likes, search and Curated) and Curated's taste (a few lines of your own in taste.md). The first list is then made by Curated's New list button, which the
 # window follows. Sign-ins happen in the browser only. claude-setup holds the session to this (Welcome to Nightdrive runs
 # it too), and its start tells the window not to offer it again.
 setup() {
@@ -74,33 +111,30 @@ setup() {
   if ! has_app; then
     steps+="$n) My own Spotify app, by the README's \"2. Create your own Spotify app\" and \"3. Write the config file\": \
 guide me through the developer dashboard (it needs the same Spotify account I play with, with Premium). I paste the Client \
-ID here and you add client_id to ~/.config/deck/config.toml, keeping the lines already there. Then restart the player so it \
+ID here and you add client_id to Deck's keys file, ~/.config/deck/keys.toml (an older Deck, whose README has no keys.toml, \
+reads it from config.toml), keeping the lines already there. Then restart the player so it \
 signs in to the app: \`deck ctl quit\`, then \`deck-window player\`; my browser opens \"Sign in to the Deck Spotify app\", \
 and I accept it there. "
     n=$((n + 1))
   fi
   if ! has_taste; then
-    steps+="$n) Curated's taste, by the README's \"Setting up Curated (optional, recommended)\". First ask whether I have a \
-Last.fm account that has been recording my listening for a while (Spotify can scrobble there: Settings › Applications). If \
-so, the API key: I paste it here, and you add lastfm_api_key and lastfm_user to the config, keeping the lines already there. \
-If not, don't send me to make one (a new account has no history yet; I can add it later): talk with me about the music I \
-like instead (artists and albums I love, eras, moods, what I want more of, what I don't), a few questions at a time, and \
-write it in my words to ~/.config/deck/taste.md; tell me that putting favourite albums on Deck's shelf (Search, then a) \
-helps too, and that the list gets better as I play in Deck. Either way, check it with \`deck taste\` and fix what its \
-error names. Skip that section's steps 2 and 3: don't run \`deck curate\` and don't install the weekly job (it is macOS's \
-launchd). "
+    # The taste is kept by Deck's own Claude, beside the music (#5215), not in this one-off session: it goes on knowing it
+    steps+="$n) Curated's taste: don't write it here. Tell me that Deck's window has Claude of its own (⌘J, the robot \
+at the top right), where I paste or tell the bands and albums I love; it keeps them in ~/.config/deck/taste.md, which \
+Curated reads, and it can make a list on request, a themed one too. Putting favourite albums on Deck's shelf (Search, \
+then a) helps too, and the list gets better as I play in Deck. "
   fi
   [[ -n $steps ]] || steps="Everything is in the config already: check it with \`deck taste\` and tell me what is wrong if it fails. "
   local prompt="Set up Deck, my Spotify player, with me by its README ($readme). Read it first, then go through these one \
-step at a time, saying in plain words what each is for: I may not know Spotify's developer dashboard or Last.fm. Deck is \
+step at a time, saying in plain words what each is for: I may not know Spotify's developer dashboard. Deck is \
 installed (its player signs in to Spotify in my browser the first time it starts), and Claude Code is this session. Never ask for a password: sign-ins \
 happen in my browser. $steps
-Finish by telling me to press New list in Deck's window, under Curated (⌘2): it makes the first list in a few minutes, on \
-my Claude plan."
+Finish by telling me to tell Deck's Claude (⌘J in Deck's window) about the music I like, then press New list under \
+Curated (⌘2) or ask that Claude for a list: it makes the first one in a few minutes, on my Claude plan."
   "$HOME/.config/hypr/scripts/claude-setup" deck Deck <<<"$prompt"
 }
 
-usage() { echo "usage: deck-window [search QUERY | player | setup | configured | restart | quit | log]" >&2; }
+usage() { echo "usage: deck-window [search QUERY | player | setup | configured | chat can|show|say|stop|permit|new | restart | quit | log]" >&2; }
 
 case ${1:-open} in
   open)
@@ -111,6 +145,8 @@ case ${1:-open} in
   player)   start_player ;;
   setup)    setup ;;
   configured) has_app && has_taste ;;
+  # Claude beside the music (app/DeckClaude.qml, #5215): the taste, Curated on request, the queue
+  chat)     exec python3 "$APP_DIR/lib/deck_chat.py" "${@:2}" ;;
   search)   start_player || exit 1; open_ready; ipc search "${*:2}" ;;
   quit)     stop; "$DECK" ctl quit 2>/dev/null ;;
   # The window anew, over a player started first if none runs, as open does

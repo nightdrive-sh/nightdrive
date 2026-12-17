@@ -1,0 +1,56 @@
+{
+  "tools": [
+    {
+      "name": "printers_list",
+      "title": "Printers",
+      "description": "The printers on this network now and the print jobs (docs: Printing). printers: each with name (the queue), label (the name people know it by: use it when you talk about the printer), model, state (idle, printing, stopped, unreachable), accepting, reasons (out of paper, toner low, a jam: [{reason, severity, text}]), message, supplies ([{name, type, level in percent, low}]), duplex and color (whether it can), and default (the one print_file uses when no printer is named: Nightdrive picks it by the Wi-Fi). Only printers on the same network are here: one at another place isn't, and isn't missing. jobs: those waiting or printing, [{id, printer (its queue), title (the file's name), user, state, reasons, created, pages}].",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["python3", "printing.py", "list"],
+      "class": "read",
+      "area": "printing",
+      "timeout": 30
+    },
+    {
+      "name": "print_file",
+      "title": "Print a file",
+      "description": "Prints one file on a printer on this network: PDFs, images and text as they are, Office documents (odt, docx, xlsx…) turned into a PDF by LibreOffice first (it must be installed). The user always allows it on screen first, as it uses paper and what it prints lies on a tray others may see; the card shows the printer it goes to and the file's pages. Leave printer out for the default (printers_list's default); name it when the user asks for another. Only a file in the folders the user lets Claude use (Settings › Claude › Access › Apps and files), nothing hidden, one file per call: that is the user's rule, so don't try another way. Returns the job's id (printers_cancel takes it) and the printer; the user gets a notification when it has printed, or when the printer needs them (paper, toner, a jam).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {"type": "string", "minLength": 1, "title": "File", "description": "The file's absolute path (~ works too)"},
+          "printer": {"type": "string", "minLength": 1, "title": "Printer", "description": "A printer's name or label from printers_list; leave it out for the default"},
+          "copies": {"type": "integer", "minimum": 1, "maximum": 99, "title": "Copies", "description": "Default 1"},
+          "duplex": {"type": "string", "enum": ["long", "short", "off"], "title": "Two-sided", "description": "long: two-sided, turned on the long edge (a portrait page); short: on the short edge; off: one-sided. Leave it out for the printer's own default"},
+          "pages": {"type": "string", "pattern": "^[0-9]+(-[0-9]*)?(,[0-9]+(-[0-9]*)?)*$", "maxLength": 200, "title": "Pages", "description": "Only these pages: 1-3,5 or 8- (to the end). Leave it out for all"}
+        },
+        "required": ["file"],
+        "additionalProperties": false
+      },
+      "command": ["python3", "printing.py", "print", ["--printer", "{printer}"], ["--copies", "{copies}"],
+                  ["--duplex", "{duplex}"], ["--pages", "{pages}"], "--", "{file}"],
+      "card": ["python3", "printing.py", "card", ["--printer", "{printer}"], "--", "{file}"],
+      "class": "act",
+      "area": "printing",
+      "options_from": ["apps-files"],
+      "timeout": 240
+    },
+    {
+      "name": "printers_cancel",
+      "title": "Cancel a print job",
+      "description": "Cancels a print job that is waiting or printing, by its id from print_file or printers_list's jobs. What has already printed stays printed, and a canceled job can't be brought back, so the user allows it on screen first (the card shows the job's file and printer).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "job": {"type": "integer", "minimum": 1, "title": "Job", "description": "The job's id"}
+        },
+        "required": ["job"],
+        "additionalProperties": false
+      },
+      "command": ["python3", "printing.py", "cancel", "{job}"],
+      "card": ["python3", "printing.py", "cancel-card", "{job}"],
+      "class": "act",
+      "area": "printing",
+      "timeout": 30
+    }
+  ]
+}

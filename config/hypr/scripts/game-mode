@@ -1,0 +1,170 @@
+#!/bin/bash
+# Game Mode (launcher › Settings › Hardware): the performance profile of power-profiles-daemon, which tuned-ppd
+# provides as TuneD's throughput-performance (/etc/tuned/ppd.conf). Low Power Mode's opposite (low-power): off goes
+# back to the profile from before.
+# Why: under balanced, intel_pstate clocks the CPU down to its floor (800 MHz on nightdrive-pc) while a game sleeps
+# between frames, and the frame after pays for it: a long frame every second (#3029: 61 fps with a 55 ms hitch, against
+# 104 fps and none). throughput-performance sets the same floor as latency-performance (governor performance,
+# min_perf_pct=100, boost on); latency-performance only adds a cap on the C-states (force_latency), whose wake-ups are
+# micro- to a millisecond, not the hitch's tens. So ppd's profile is enough, and it needs no password: polkit lets the
+# active session switch it, as Settings and low-power do.
+#   game-mode status [--json]           on | off  ({state, mode: off|playing|always, available, games, profile};
+#                                       games: the Games app is on, and tells when a game runs)
+#   game-mode on|playing|off|toggle [--json] [--by WHO]
+# on (or always) keeps it on until off. playing (#4589) keeps it on only while a game runs: the bus's game.running tells,
+# and the shell (quickshell/GameWatch.qml) runs `game-mode follow` at each change, which makes the profile right for
+# now, and at a change of the profile, for the bus's gamemode.mode. A profile the user picks during a game stays:
+# follow turns off only what it turned on.
+# Turning it on or off asks the signal bus first (gamemode.request {on, by}, docs/signals.md, #3759): a rule may hold or
+# cancel it (exit 1). WHO is what asked: launcher, games, claude, command (default), game (follow: one started or ended).
+# The gamemode state comes from ppd's profile itself (config/signals/sensors/devices.py), so a change made elsewhere is
+# told too; the choice is this script's own state, gamemode.mode.
+set -uo pipefail
+by=command as_json=
+[[ ${NIGHTDRIVE_MCP:-} == 1 ]] && by=claude   # one of Claude's tools runs it (config/mcp/run.py)
+args=()
+while (($#)); do
+  case $1 in --by) by=${2:-}; shift ;; --json) as_json=1 ;; *) args+=("$1") ;; esac
+  shift
+done
+set -- "${args[@]}"
+state="$HOME/.local/state/nightdrive"
+before="$state/game-mode-before"     # the profile to go back to (balanced, power-saver)
+playing="$state/game-mode-playing"   # there: only while a game runs
+for_game="$state/game-mode-for-game" # there while the game that runs has it on
+low_before="$state/low-power-before" # low-power's own profile to go back to
+
+ppd=(org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles org.freedesktop.UPower.PowerProfiles)
+# "unknown" when TuneD was set by hand to a profile ppd doesn't map (sudo tuned-adm profile latency-performance)
+profile() { busctl --system get-property "${ppd[@]}" ActiveProfile 2>/dev/null | sed -E 's/^s "(.*)"$/\1/'; }
+set_profile() { busctl --system set-property "${ppd[@]}" ActiveProfile s "$1"; }
+# The bus's answer (config/signals/request.py): go with no bus or no answer, so it never keeps the switch from working
+ask() {
+  "${0%/*}/signals" emit gamemode.request "on:=$1" "by=$by" --src game-mode >/dev/null 2>&1 && return
+  echo "Game Mode: a rule cancelled turning it $([[ $1 == true ]] && echo on || echo off)." >&2
+  exit 1
+}
+
+available() { busctl --system get-property "${ppd[@]}" Profiles 2>/dev/null | grep -q '"performance"'; }
+status() { [[ $(profile) == performance ]] && echo on || echo off; }
+mode() {
+  if [[ -e $playing ]]; then echo playing
+  elif [[ $(status) == on ]]; then echo always
+  else echo off; fi
+}
+json() {
+  printf '{"state": "%s", "mode": "%s", "available": %s, "games": %s, "profile": "%s"}\n' "$(status)" "$(mode)" \
+    "$(available && echo true || echo false)" "$(games_on && echo true || echo false)" "$(profile)"
+}
+need() {
+  available && { mkdir -p "$state"; return; }
+  echo "power-profiles-daemon (tuned-ppd) isn't running, so Game Mode can't be set." >&2
+  exit 1
+}
+# The games that run are told by the Games app's plugin alone (config/signals/sensors/hypr_games.py)
+games_on() { grep -qx games "$HOME/.cache/nightdrive/plugins" 2>/dev/null; }
+# yes or no, or nothing when the bus doesn't answer. No without Games: the bus may hold a game from before it went off
+game_runs() {
+  games_on || { echo no; return; }
+  "${0%/*}/signals" state game.running --json 2>/dev/null |
+    jq -r 'if any(.signals[]; .data.on == true) then "yes" else "no" end' 2>/dev/null
+}
+# The mode on the bus, when it has another: picking playing with no game changes no profile, so the Games window
+# follows this, and a rule can ask it
+tell() {
+  local now; now=$(mode)
+  [[ $("${0%/*}/signals" state gamemode.mode --json 2>/dev/null |
+       jq -r '.signals[0].data.mode // ""' 2>/dev/null) == "$now" ]] && return
+  "${0%/*}/signals" emit gamemode.mode "mode=$now" --state --src game-mode >/dev/null 2>&1
+}
+
+# What changes the profile and the files above, under one lock: a game may start just as the user picks another mode, so
+# each looks at them again inside it. Nothing is asked here, as a rule may hold an answer for a minute
+locked() {
+  ( flock 9; "$@" ) 9> "$state/game-mode.lock" && return
+  echo "Game Mode: the power profile couldn't be set." >&2
+  exit 1
+}
+raise() {
+  [[ $(status) == on ]] && return
+  profile > "$before"
+  set_profile performance
+}
+lower() {
+  local now; now=$(profile)
+  [[ -n $now ]] || return 1             # not read: not the same as off
+  [[ $now == performance ]] || return 0
+  # Back to what it was; a profile set by hand (unknown) can't be set again without root, so balanced
+  local to; to=$(cat "$before" 2>/dev/null)
+  [[ $to == balanced || $to == power-saver ]] || to=balanced
+  set_profile "$to" || return 1
+  rm -f "$before"
+}
+# Low Power Mode, turned on while Game Mode was, would go back to performance, with nothing to end it any more
+not_after_low() { [[ $(cat "$low_before" 2>/dev/null) != performance ]] || echo balanced > "$low_before"; }
+set_always() { raise && rm -f "$playing" "$for_game"; }
+set_off() { lower && not_after_low && rm -f "$playing" "$for_game"; }
+set_playing() {
+  if [[ $1 == yes && $(status) == on ]]; then : > "$for_game"; else not_after_low; fi   # a game that runs keeps it
+  : > "$playing"
+}
+game_starts() {
+  [[ -e $playing && ! -e $for_game && $(status) == off ]] || return 0
+  : > "$for_game"                       # first: on without it, nothing would turn it off
+  raise || { rm -f "$for_game"; return 1; }
+}
+game_ends() {
+  [[ -e $for_game ]] || return 0
+  lower && not_after_low && rm -f "$for_game"
+}
+
+go_on() { [[ $(status) == on ]] || ask true; locked set_always; tell; }
+go_off() { [[ $(status) == off ]] || ask false; locked set_off; tell; }
+go_playing() {
+  if [[ ! -e $playing ]]; then
+    local runs; runs=$(game_runs)
+    if [[ $(status) == on && $runs != yes ]]; then ask false; locked lower; fi      # always until now
+    locked set_playing "$runs"
+  fi
+  tell
+  games_on || echo "Game Mode: the Games app is off, and it tells when a game runs (nightdrive plugins on games)." >&2
+  ( follow ) || true                    # the choice is made, whatever a rule says about the game that runs now
+}
+follow() {
+  by=game
+  # A profile that can't be read (tuned-ppd restarting) would look like off, and the game's end would go unseen
+  local i
+  for ((i = 0; i < 5; i++)); do [[ -n $(profile) || ! -e $playing ]] && break; sleep 1; done
+  [[ -n $(profile) ]] || return 0
+  tell
+  [[ -e $playing ]] || return 0
+  case $(game_runs) in
+    yes)
+      # On already, or on for this game and the user picked another profile since: theirs stays
+      [[ -e $for_game || $(status) == on ]] && return
+      ask true
+      # A rule may have held it for a minute: the game may have ended
+      [[ $(game_runs) == yes ]] && locked game_starts ;;
+    no)
+      [[ -e $for_game ]] || return 0
+      if [[ $(status) == on ]]; then
+        ask false
+        [[ $(game_runs) == no ]] || return 0
+      fi
+      locked game_ends ;;
+  esac
+  return 0
+}
+
+case ${1:-} in
+  status) ;;
+  on|always) need; go_on ;;
+  playing) need; go_playing ;;
+  off) need; go_off ;;
+  toggle) need; if [[ $(mode) == off ]]; then go_on; else go_off; fi ;;
+  follow) mkdir -p "$state"; follow ;;      # GameWatch.qml's
+  *) sed -n '11,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac
+# status prints the state; the others only with --json (Claude's tool: config/mcp/tools/sound-display.json)
+if [[ -n $as_json ]]; then json
+elif [[ $1 == status ]]; then status; fi

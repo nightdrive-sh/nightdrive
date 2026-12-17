@@ -118,7 +118,9 @@ Item {
         if (it.kind === "snipadd") {
             snipList = snipList.filter(s => s.trigger !== snipTrigger).concat([{ trigger: snipTrigger, text: it.value }])
                                .sort((a, b) => a.trigger.localeCompare(b.trigger))
-            Quickshell.execDetached([scripts + "/snippets", "set", snipTrigger, it.value])
+            // The text on stdin, always: given as an argument, a text that is just "-" meant "read stdin" and was saved
+            // empty (#4755)
+            snipWrite.run(["bash", "-c", 'printf "%s\\n" "$2" | "$0" set "$1" -', scripts + "/snippets", snipTrigger, it.value])
             const tr = snipTrigger
             l.go("snippets")
             Qt.callLater(() => l.selectWhere(r => r.kind === "snippet" && r.trigger === tr))
@@ -150,9 +152,11 @@ Item {
         if (!arm(it.armKey)) return true
         snipList = snipList.filter(s => s.trigger !== it.trigger)
         if (l.selIndex >= l.results.length) l.select(l.results.length - 1)
-        Quickshell.execDetached([scripts + "/snippets", "remove", it.trigger])
+        snipWrite.run([scripts + "/snippets", "remove", it.trigger])
         return true
     }
+    // One write at a time: each reads the file, changes it and writes it whole, so two at once lost one (#4755)
+    ShQueue { id: snipWrite }
     // The search field has one line, so a snippet's line breaks show (and are typed with Shift+Enter) as ↵
     function oneLine(text) { return text.replace(/\r?\n/g, "↵") }
     function arm(key) {

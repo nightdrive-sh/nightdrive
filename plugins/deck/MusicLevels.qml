@@ -57,9 +57,11 @@ Item {
         return artists.map(a => ({ item: { kind: "spotifyartist", name: a.name, glyph: "mic-vocal", id: a.id, from: "Music" }, text: a.name }))
             .concat(albums.map(a => ({ item: Object.assign(albumItem(a), { summary: undefined, from: "Music" }), text: a.name, extra: a.artist })))
     }
-    // Search Spotify for what was typed: opens Music › Search Spotify with it (Spotify is asked only then)
+    // Search Spotify for what was typed: opens Music › Search Spotify with it (Spotify is asked only then). A fixed name,
+    // as Ask Claude's row has: the typed words are already in the field above it (Dashboard #1919)
     function searchRow(text) {
-        return { kind: "spotifysearch", name: "Search Spotify for “" + text + "”", glyph: "search", value: text, from: "Music" }
+        return { kind: "spotifysearch", name: "Search Spotify", glyph: "search", value: text, from: "Music",
+                 footer: "Enter: search Spotify" }
     }
 
     // 3:45
@@ -121,20 +123,22 @@ Item {
             l.go("artist")
             return true
         }
-        if (it.kind === "spotifysearch") { l.goSearch("musicsearch", it.value); return true }
+        if (it.kind === "spotifysearch") { l.search("musicsearch", it.value); return true }
         if (it.kind === "decksearch") { l.open = false; Quickshell.execDetached([bin + "/deck-ctl", "search", it.value]); return true }
         return false
     }
 
-    // Deck's shelf (sorted by artist and year, like in Deck) and the Curated list
+    // Deck's shelf (sorted by artist and year, like in Deck) and the Curated list: in ~/.local/share/deck (#3412), or in
+    // ~/.config/deck while a Deck from before hasn't moved them
     Sh {
         id: musicProc
-        script: 'd="$HOME/.config/deck"; s=$(cat "$d/shelf.json" 2>/dev/null || echo "[]"); c=$(cat "$d/curated.json" 2>/dev/null || echo "{}")
+        script: 'f() { cat "$HOME/.local/share/deck/$1" 2>/dev/null || cat "$HOME/.config/deck/$1" 2>/dev/null || echo "$2"; }
+s=$(f shelf.json "[]"); c=$(f curated.json "{}")
 jq -cn --argjson s "$s" --argjson c "$c" \'[($s | sort_by((.artist | ascii_downcase), .year) | .[] | {uri, name, artist, artist_id, year, list: "shelf"}),
   ($c.albums // [] | .[] | {uri, name, artist, artist_id, year, list: "curated"})]\''
         onResult: text => { try { m.albums = JSON.parse(text) } catch (e) { m.albums = [] } }
     }
-    // Music › Search: Spotify through Deck's own client (needs client_id in Deck's config.toml); one request after typing pauses
+    // Music › Search: Spotify through Deck's own client (needs client_id in Deck's keys.toml); one request after typing pauses
     Connections {
         target: m.launcher
         function onQueryChanged() { if (m.launcher.level === "musicsearch" && m.launcher.query.trim() !== "") spotifyDelay.restart() }

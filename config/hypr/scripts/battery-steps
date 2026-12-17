@@ -1,0 +1,13 @@
+#!/bin/bash
+# The Bluetooth devices whose own driver knows their battery only in steps (many Logitech mice: the kernel's
+# capacity_level without a capacity), a line each: "AA:BB:CC:DD:EE:FF Low" (Critical, Low, Normal, High, Full, Unknown).
+# BlueZ's percentage of such a device is never to be shown: an MX Vertical's is always 100 (#4649, #4650).
+# For the Bluetooth menu and Settings (quickshell/BluetoothDevices.js), `devices bluetooth` and bt-notify.
+for d in "${POWER_SUPPLY_DIR:-/sys/class/power_supply}"/*; do   # the variable is the tests'
+  [[ -e $d/capacity_level && ! -e $d/capacity ]] || continue
+  mac=$(cat "$d/serial_number" 2>/dev/null)
+  [[ $mac =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ ]] || continue   # a USB receiver's device has a serial of another form
+  level=$(cat "$d/capacity_level" 2>/dev/null)   # fails while the device is leaving
+  echo "${mac^^} ${level:-Unknown}"
+done
+exit 0
