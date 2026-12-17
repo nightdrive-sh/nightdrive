@@ -6,8 +6,8 @@ import "effects.js" as Effects
 
 // The picked track's own effects (#5299), the bottom panel's Effects page (Studio.qml): the chain at the left
 // (EffectChain.qml: pick one, switch it on or off, + Effect), the picked effect's presets beside it (PresetList.qml,
-// as the synth's), and its knobs (Knob.qml, one size) under its name, with moving it earlier or later in the chain and
-// taking it away. A preset sets every knob, which can then be turned; a knob's units show over it as it is turned.
+// as the synth's), and its knobs (Knob.qml, one size) under its name, with switching it on or off and taking it away.
+// It moves in the chain by a drag in the list (#5349). A preset sets every knob, which can then be turned; a knob's units show over it as it is turned.
 // "+ Effect" lists the effects, and under Chains a few that go together, which take the place of the track's.
 Item {
     id: panel
@@ -36,7 +36,8 @@ Item {
     }
     function chain(name) { song.setChain(song.picked, name); current = 0 }
     function remove() { song.removeEffect(song.picked, picked); current = Math.max(0, picked - 1) }
-    function move(d) { current = song.moveEffect(song.picked, picked, d) }
+    // The effect at `from` dragged to index `to`: it is the one picked after, where it landed
+    function move(from, to) { current = song.moveEffect(song.picked, from, to) }
     // The effect before or after (a Launchkey's Shift + Track ◀ ▶), stopping at the ends
     function step(d) { if (effects.length) current = Math.max(0, Math.min(effects.length - 1, picked + d)) }
 
@@ -87,6 +88,7 @@ Item {
             onPicked: j => panel.current = j
             onToggled: j => panel.song.setEffectOn(panel.song.picked, j, !panel.effects[j].on)
             onAddAsked: from => panel.openMenu(from)
+            onMoved: (from, to) => panel.move(from, to)
         }
         Rectangle { Layout.fillHeight: true; width: 1; color: panel.c.divider }
 
@@ -137,16 +139,6 @@ Item {
                     width: 52
                     on: panel.fx ? panel.fx.on : false
                     onClicked: panel.song.setEffectOn(panel.song.picked, panel.picked, !panel.fx.on)
-                }
-                AppIconButton {
-                    c: panel.c; glyph: "arrow-up"; tip: "Earlier in the chain"
-                    enabled: panel.picked > 0; opacity: enabled ? 1 : 0.35
-                    onClicked: panel.move(-1)
-                }
-                AppIconButton {
-                    c: panel.c; glyph: "arrow-down"; tip: "Later in the chain"
-                    enabled: panel.picked < panel.effects.length - 1; opacity: enabled ? 1 : 0.35
-                    onClicked: panel.move(1)
                 }
                 AppIconButton {
                     objectName: "removeEffect"

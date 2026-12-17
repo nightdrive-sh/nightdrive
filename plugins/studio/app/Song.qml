@@ -272,14 +272,14 @@ QtObject {
         return editEffects(i, list => { list.push(fx); return list.length - 1 })
     }
     function removeEffect(i, j) { editEffects(i, list => list.splice(j, 1)) }
-    // One place earlier (d −1) or later (+1): its new index
-    function moveEffect(i, j, d) {
-        return editEffects(i, list => {
-            const k = j + d
-            if (k < 0 || k >= list.length) return j
-            list.splice(k, 0, list.splice(j, 1)[0])
-            return k
-        })
+    // To index k of the chain (dragged there in EffectChain.qml, #5349), the others closing up: its new index. One
+    // that stays where it is changes nothing, so it leaves no undo step.
+    function moveEffect(i, j, k) {
+        const n = project.tracks[i] && project.tracks[i].effects ? project.tracks[i].effects.length : 0
+        if (j < 0 || j >= n) return j
+        k = Math.max(0, Math.min(n - 1, k))
+        if (k === j) return j
+        return editEffects(i, list => { list.splice(k, 0, list.splice(j, 1)[0]); return k })
     }
     function setEffectOn(i, j, on) { editEffects(i, list => { if (list[j]) list[j].on = on }) }
     function setEffectParam(i, j, k, v) { const o = {}; o[k] = v; setEffectParams(i, j, o) }

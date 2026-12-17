@@ -116,6 +116,11 @@ ShellRoot {
             function addEffect(type: string, preset: string): int { const p = win.findNamed(studio, "effectsPanel"); if (!p) return -1; p.add(type, preset || undefined); return p.picked }
             function effectChain(name: string): void { const p = win.findNamed(studio, "effectsPanel"); if (p) p.chain(name) }
             function pickEffect(j: int): void { const p = win.findNamed(studio, "effectsPanel"); if (p) p.current = j }
+            // The effect list held mid-drag for a picture (#5349): row `from` over gap `slot`; -1 lets go without a move
+            function effectDrag(from: int, slot: int): void {
+                const ch = win.findNamed(studio, "effectChain")
+                if (ch) { ch.dragged = from; ch.slot = from < 0 ? -1 : slot }
+            }
             // Frame times and the engine's messages over a span (FramePerf.qml, #5317)
             // The Hub's songs (HubSync.qml, #5328): the switch, and a run now rather than a minute after the last save
             function hubSync(): string { const h = win.findNamed(studio, "hubSync"); return h ? JSON.stringify({ on: h.on, hubSet: h.hubSet, pending: h.pending, last: h.last }) : "{}" }

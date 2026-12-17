@@ -4,7 +4,8 @@ import "effects.js" as Effects
 
 // A track's effects in the order its sound goes through them (#5299): rows as PresetList's (the picked one filled),
 // each with its switch at the right (a dot: lit on, hollow off, the name dimmed with it), and "+ Effect" under them,
-// which opens the menu of effects and chains (EffectsPanel.qml). More than fit scroll.
+// which opens the menu of effects and chains (EffectsPanel.qml). More than fit scroll. A row dragged up or down moves
+// that effect in the chain (#5349): a line shows the gap it would land in, and the drop asks for that very place.
 Item {
     id: chain
     required property QtObject c
@@ -13,10 +14,31 @@ Item {
     signal picked(int j)
     signal toggled(int j)
     signal addAsked(Item from)
+    signal moved(int from, int to)       // the effect at `from` to index `to`, the others closing up
     objectName: "effectChain"
 
     readonly property real rowHeight: 30
     readonly property alias addRow: add
+    readonly property real gap: 2            // between rows, so a picked one stands apart from its neighbours
+
+    // The drag: the row's index, and the gap it would land in (0 above the first … n under the last), -1 for none.
+    // A gap next to the row itself moves nothing, and shows no line.
+    property int dragged: -1
+    property int slot: -1
+    readonly property bool moves: dragged >= 0 && slot >= 0 && slot !== dragged && slot !== dragged + 1
+    function over(scenePos) {
+        const p = list.contentItem.mapFromItem(null, scenePos.x, scenePos.y)
+        const inside = list.mapFromItem(null, scenePos.x, scenePos.y)
+        // Let go well beside the list: back where it was
+        if (inside.x < -40 || inside.x > list.width + 40) { slot = -1; return }
+        slot = Math.max(0, Math.min(effects.length, Math.round(p.y / (rowHeight + gap))))
+    }
+    function drop() {
+        const from = dragged, to = slot > dragged ? slot - 1 : slot
+        const go = moves
+        dragged = -1; slot = -1
+        if (go) chain.moved(from, to)
+    }
 
     ListView {
         id: list
@@ -25,6 +47,7 @@ Item {
         height: Math.min(contentHeight, parent.height - add.height - 6)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+        spacing: chain.gap
         model: chain.effects
         currentIndex: chain.current
         onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
@@ -38,6 +61,7 @@ Item {
             height: chain.rowHeight
             radius: 7
             color: on ? chain.c.sel : hover.hovered ? chain.c.hover : "transparent"
+            opacity: chain.dragged === index ? 0.5 : 1
             Text {
                 anchors.left: parent.left; anchors.leftMargin: 10
                 anchors.right: power.left; anchors.rightMargin: 6
@@ -53,6 +77,20 @@ Item {
             }
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: chain.picked(row.index) }
+            DragHandler {
+                // A finger scrolls a chain that doesn't fit; an effect is dragged with it only when all are in sight
+                acceptedDevices: list.contentHeight > list.height ? PointerDevice.Mouse | PointerDevice.TouchPad
+                                                                  : PointerDevice.AllDevices
+                target: null                 // the row stays: the line shows where it goes
+                xAxis.enabled: false
+                onActiveChanged: {
+                    if (active) { chain.dragged = row.index; chain.over(centroid.scenePosition) }
+                    else Qt.callLater(chain.drop)
+                }
+                onCentroidChanged: if (active) chain.over(centroid.scenePosition)
+                // Taken away (the window gone, another handler): nothing moves
+                onCanceled: { chain.dragged = -1; chain.slot = -1 }
+            }
             // On or off: a lit dot or a hollow ring, a click away, without picking the row
             Item {
                 id: power
@@ -71,6 +109,17 @@ Item {
                 TapHandler { onTapped: chain.toggled(row.index) }
             }
         }
+    }
+
+    // Where the dragged effect would land: a line in the gap, over the list's clip
+    Rectangle {
+        objectName: "dropLine"
+        visible: chain.moves
+        x: 4; width: list.width - 8
+        height: 2; radius: 1
+        y: Math.max(list.y, Math.min(list.y + list.height - height,
+               list.y + chain.slot * (chain.rowHeight + chain.gap) - chain.gap / 2 - height / 2 - list.contentY))
+        color: chain.c.primary
     }
 
     Rectangle {
