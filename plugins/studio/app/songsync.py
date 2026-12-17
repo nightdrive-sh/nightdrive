@@ -9,8 +9,9 @@ quitting with a song saved since, `sync --wait`, which waits out that minute its
 
 - The exports are in ~/.local/share/nightdrive/studio-hub/<host>/, which the Hub syncs (config/hub/lib/studio_rule.py):
   NAME.m4a and NAME.json beside it (the song's name inside, its length in seconds, when the song changed, and the
-  sha256 of the .studio file it was made from), NAME being the song file's. Each computer writes only its own folder,
-  so two computers' songs of one name never meet, and a song missing here never deletes another computer's.
+  sha256 of the .studio file it was made from), NAME being the song file's. Each computer writes only its own folder
+  (its name in `nightdrive sync`), so two computers' songs of one name never meet, and it moves or deletes only the
+  exports it made itself (a record in ~/.local/state/nightdrive/studio): a song missing here never deletes another's.
 - A song is exported when its file isn't the one its export was made from (the sha), once it has been left alone for
   QUIET seconds: a song being edited isn't rendered again at every save. One unchanged since is skipped.
 - A renamed song (its file gone, a new one with the same sha) takes its export along rather than rendering it again;
@@ -27,7 +28,6 @@ import json
 import os
 import shlex
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -68,8 +68,32 @@ def hub_root():
 
 
 def host():
-    # The Hub's own name for this computer (config/hub/lib/apps.py host)
-    return os.environ.get("NIGHTDRIVE_HOST") or socket.gethostname().split(".")[0] or "this computer"
+    """This computer's folder: its name in `nightdrive sync`, unique among the person's machines once it joined, else
+    its hostname (two of one name share a folder: record() keeps each from deleting the other's songs)."""
+    return ndsettings.machine()
+
+
+def state_dir():
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "nightdrive/studio"
+
+
+def record_file():
+    return state_dir() / "songsync.json"
+
+
+def record():
+    """{stem: sha} of the exports this computer made: only those it moves or deletes, so a song in its folder that
+    another computer of the same name made (or one from before a rename of this one) is never taken for a deleted one."""
+    try:
+        got = json.loads(record_file().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in got.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(got, dict) else {}
+
+
+def save_record(mine):
+    state_dir().mkdir(parents=True, exist_ok=True)
+    write_atomic(record_file(), (json.dumps(mine, ensure_ascii=False, sort_keys=True) + "\n").encode())
 
 
 def hub_set():
@@ -132,19 +156,21 @@ def exports(out):
     return found
 
 
-def plan(songs, out, on, now=None):
-    """What a sync does, in order: ("export", stem), ("move", old, new), ("delete", stem), ("later", stem, seconds)
-    and ("skip", stem). Reads only, so the rules are testable without a render."""
+def plan(songs, out, on, now=None, mine=None):
+    """What a sync does, in order: ("export", stem), ("move", old, new), ("delete", stem), ("later", stem, seconds),
+    ("skip", stem) and ("theirs", stem) (another computer's of that name, see mine). Reads only, so the rules are testable without a render. mine: the stems this computer exported
+    (record()), the only ones it moves or deletes; None: every one in out."""
     now = time.time() if now is None else now
     have = exports(out)
+    ours = (lambda stem: True) if mine is None else (lambda stem: stem in mine)
     if not on:
-        return [("delete", stem) for stem in sorted(have)]
+        return [("delete", stem) for stem in sorted(have) if ours(stem)]
     here = {}
     if songs.is_dir():
         for p in sorted(songs.glob("*" + EXT)):
             if p.is_file() and not p.name.startswith("."):
                 here[p.stem] = p
-    gone = {stem: meta for stem, meta in have.items() if stem not in here}
+    gone = {stem: meta for stem, meta in have.items() if stem not in here and ours(stem)}
     actions = []
     for stem, path in here.items():
         try:
@@ -155,6 +181,10 @@ def plan(songs, out, on, now=None):
         meta = have.get(stem)
         if meta and meta.get("sha") == digest:
             actions.append(("skip", stem))
+            continue
+        if meta and not ours(stem):
+            # Another computer's of the same name, in the same folder: left as it is, never written over
+            actions.append(("theirs", stem))
             continue
         old = next((g for g, m in gone.items() if m.get("sha") == digest), None)
         if old is not None:
@@ -229,7 +259,7 @@ def delete(out, stem):
 
 def lock(wait):
     """One sync at a time on this computer: the window's and one left running after it quit."""
-    state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "nightdrive/studio"
+    state = state_dir()
     state.mkdir(parents=True, exist_ok=True)
     f = open(state / "songsync.lock", "w")
     try:
@@ -250,20 +280,30 @@ def sync(songs, wait=False):
     deadline = time.time() + WAIT_MAX
     with held:
         while True:
-            actions = plan(songs, out, on)
+            mine = record()
+            actions = plan(songs, out, on, mine=mine)
             for a in actions:
                 try:
                     if a[0] == "export":
                         export(songs / (a[1] + EXT), a[1], out)
+                        mine[a[1]] = (read_meta(out / (a[1] + ".json")) or {}).get("sha", "")
                         result["exported"].append(a[1])
                     elif a[0] == "move":
                         move(out, a[1], a[2], songs / (a[2] + EXT))
+                        mine[a[2]] = mine.pop(a[1], "")
                         result["moved"].append([a[1], a[2]])
                     elif a[0] == "delete":
                         delete(out, a[1])
+                        mine.pop(a[1], None)
                         result["deleted"].append(a[1])
+                    elif a[0] == "skip" and a[1] not in mine:
+                        # Exported before the record (or with it lost): its sha matches this computer's song
+                        mine[a[1]] = (read_meta(out / (a[1] + ".json")) or {}).get("sha", "")
                 except (OSError, RuntimeError, subprocess.SubprocessError, wave.Error, EOFError) as e:
                     result["errors"].append("%s: %s" % (a[1], e))
+            save_record(mine)
+            result["errors"] += ["%s: another computer named %s has a song of this name; name this computer "
+                                 "with `nightdrive sync join --name NAME`" % (a[1], host()) for a in actions if a[0] == "theirs"]
             later = [a[2] for a in actions if a[0] == "later"]
             result["later"] = min(later) if later else None
             if not (wait and later) or time.time() + min(later) > deadline:
@@ -290,7 +330,7 @@ def main(argv):
         print(json.dumps(sync(songs_dir(folder), wait)))
     elif args == ["plan"]:
         on = wanted()
-        print(json.dumps({"actions": plan(songs_dir(folder), hub_root() / host(), on), "off": not on}))
+        print(json.dumps({"actions": plan(songs_dir(folder), hub_root() / host(), on, mine=record()), "off": not on}))
     else:
         return usage()
     return 0

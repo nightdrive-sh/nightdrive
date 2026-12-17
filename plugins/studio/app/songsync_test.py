@@ -103,6 +103,21 @@ class Plan(unittest.TestCase):
         song(self.songs, "New")
         self.assertEqual([("delete", "Tune")], songsync.plan(self.songs, self.out, False))
 
+    def test_only_its_own_exports_are_deleted_or_written_over(self):
+        # Another computer of the same name shares the folder (no `sync join` name): its songs aren't this one's
+        theirs = song(self.songs.parent, "Theirs")
+        self.exported("Theirs", theirs)
+        other = song(self.songs.parent, "Tune-elsewhere", bars=5)
+        self.exported("Tune", other)
+        p = song(self.songs, "Tune")
+        self.assertEqual([("theirs", "Tune")], songsync.plan(self.songs, self.out, True, mine={}))
+        self.assertEqual([], songsync.plan(self.songs, self.out, False, mine={}))
+        # This computer's own: deleted when its song goes, and all of them when off
+        self.exported("Tune", p)
+        p.unlink()
+        self.assertEqual([("delete", "Tune")], songsync.plan(self.songs, self.out, True, mine={"Tune": "x"}))
+        self.assertEqual([("delete", "Tune")], songsync.plan(self.songs, self.out, False, mine={"Tune": "x"}))
+
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "needs ffmpeg")
 class Sync(unittest.TestCase):
@@ -191,10 +206,14 @@ class Sync(unittest.TestCase):
         (self.hub / "laptop").mkdir()
         (self.hub / "laptop/Tune.m4a").write_bytes(b"m4a")
         (self.hub / "laptop/Tune.json").write_text("{}")
+        # A same-named computer's song in this folder (come from the Hub): never deleted nor written over
+        (self.hub / "desk/Other.m4a").write_bytes(b"m4a")
+        (self.hub / "desk/Other.json").write_text('{"name": "Other", "sha": "elsewhere"}')
         # Deleted: its export goes
         (self.songs / "Night.studio").unlink()
         self.assertEqual(["Night"], self.run_sync()["deleted"])
-        self.assertEqual(["laptop", "laptop/Tune.json", "laptop/Tune.m4a"], self.files())
+        self.assertEqual(["desk", "desk/Other.json", "desk/Other.m4a", "laptop", "laptop/Tune.json", "laptop/Tune.m4a"],
+                         self.files())
         # Off: this computer's exports go, and none are made
         song(self.songs, "Again")
         self.run_sync()
@@ -202,7 +221,8 @@ class Sync(unittest.TestCase):
         self.setting(False)
         got = self.run_sync()
         self.assertEqual((True, ["Again"], []), (got["off"], got["deleted"], got["exported"]))
-        self.assertEqual(["laptop", "laptop/Tune.json", "laptop/Tune.m4a"], self.files())
+        self.assertEqual(["desk", "desk/Other.json", "desk/Other.m4a", "laptop", "laptop/Tune.json", "laptop/Tune.m4a"],
+                         self.files())
 
     def test_wait_exports_a_song_once_its_minute_is_over(self):
         self.hub_set()

@@ -19,6 +19,7 @@ AppPanel {
     property string wanted: ""               // a song to put the cursor on once the list has it (a copy, a rename)
     property bool hubOn: false               // Sync songs to Hub (HubSync.qml, #5328)
     property bool hubSet: false
+    property string hubError: ""             // the last sync's trouble, in place of the line beside the switch
     signal hubToggled(bool on)
     signal open(string path)
     signal newSong()
@@ -173,9 +174,10 @@ AppPanel {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - hubCheck.width - parent.spacing
             elide: Text.ElideRight
-            text: panel.hubOn ? (panel.hubSet ? "Play them in Companion" : "No Hub set up: they wait in this computer's Hub folder")
+            color: panel.hubOn && panel.hubError ? Theme.danger : panel.c.faint
+            text: panel.hubOn && panel.hubError ? panel.hubError : panel.hubOn ? (panel.hubSet ? "Play them in Companion" : "No Hub set up: they wait in this computer's Hub folder")
                               : (panel.hubSet ? "Off: this computer's songs aren't on the Hub" : "With a Hub, play them in Companion")
-            font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.faint
+            font.family: panel.c.font; font.pixelSize: Theme.size.body
         }
     }
     // The i-th song's menu, as a right click at its middle gives it: for checks and pictures over IPC (shell.qml)

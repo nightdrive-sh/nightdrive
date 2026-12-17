@@ -467,6 +467,7 @@ Item {
         folder: studio.folder
         hubOn: hubSync.on
         hubSet: hubSync.hubSet
+        hubError: hubSync.error
         onHubToggled: on => hubSync.setOn(on)
         onOpen: path => { song.save(); studio.engine.send({ cmd: "load", path: path }) }
         onNewSong: { song.save(); studio.newSong() }

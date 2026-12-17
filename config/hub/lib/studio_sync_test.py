@@ -83,6 +83,9 @@ class StudioSyncTest(unittest.TestCase):
         self.a.sync()
         self.b.sync()
         self.assertEqual(["a/Song.json", "a/Song.m4a"], files(self.b))
+        # Not kept in b's Hub trash: an export is made again from its song, and renames would pile up there
+        trash = os.path.join(self.b.home, ".local/state/nightdrive/hub/trash/studio")
+        self.assertEqual([], [f for _, _, fs in os.walk(trash) for f in fs])
         # Its switch off: a's folder emptied, and b's copy goes with it, not held as a disk gone
         os.unlink(os.path.join(root, "Song.json"))
         os.unlink(os.path.join(root, "Song.m4a"))

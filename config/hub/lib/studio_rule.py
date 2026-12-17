@@ -2,11 +2,12 @@
 listening (plugins/studio/app/songsync.py): <host>/NAME.m4a and NAME.json beside it, which Companion's Studio view
 lists and plays (config/companion/lib/studioview.py).
 
-- Synced where Studio is on, or once the folder is there (a computer without Studio that got it from the Hub still
-  shows the songs in its Companion).
+- Synced where Studio is on, or once the folder is there (a computer without Studio still shows the songs in its
+  Companion: config/companion/lib/state.py draws the card for the folder too).
 - Each computer writes only its own <host> folder, from its own songs, so there is nothing to merge: the cautious
-  default keeps both on the rare conflict. A song's two files are one item (root_check.py), and an export deleted
-  elsewhere goes to the Hub's own trash folder: it can be made again from its song.
+  default keeps both on the rare conflict. A song's two files are one item (root_check.py). An export deleted or
+  renamed elsewhere is deleted here, not kept in the Hub's trash folder: it is made again from its song whenever
+  needed, and each rename or switch turned off would otherwise leave megabytes there on every other computer.
 - The exports are made again from the songs whenever they change; Studio empties its own folder when its switch is
   turned off, so an emptied folder isn't held (holds_emptied).
 """
@@ -50,3 +51,10 @@ class StudioRule(apps.Rule):
 
     def item(self, path):
         return os.path.splitext(path)[0]
+
+    def put_away(self, path):
+        try:
+            os.unlink(self.full(path))
+        except FileNotFoundError:
+            pass
+        self.tidy(path)

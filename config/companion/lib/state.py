@@ -31,6 +31,7 @@ import regional
 import remindapi
 import sessions
 import snapshot
+import studioview
 import taskruns
 import vncshare
 try:
@@ -130,6 +131,9 @@ class State:
                 on = {line.strip() for line in f}
         except OSError:
             return []
+        # Studio's songs come from the Hub's folder: a computer without Studio shows them too once the Hub brought it
+        if studioview.root().is_dir():
+            on.add("studio")
         return [p for p in TILE_PLUGINS if p in on]
 
     def build(self):
