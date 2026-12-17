@@ -61,11 +61,12 @@ fn fx(kinds: &[&str]) -> Vec<Effect> {
         .collect()
 }
 
-/// A heavy song: the demo's parts and more on twelve tracks (two drum kits, one of them recorded, four synths, two FM,
-/// three SoundFont instruments), two or three effects on each and every kind among them, every track in the shared
-/// reverb and some in its delay. Many voices at once: chords on the pads, strings and keys, a sixteenth-note arpeggio.
+/// A heavy song: the first demo song's parts (bench_demo.rs) and more on twelve tracks (two drum kits, one of them
+/// recorded, four synths, two FM, three SoundFont instruments), two or three effects on each and every kind among them,
+/// every track in the shared reverb and some in its delay. Many voices at once: chords on the pads, strings and keys,
+/// a sixteenth-note arpeggio.
 pub fn heavy() -> Project {
-    let demo = crate::demo::song();
+    let demo = crate::bench_demo::song();
     let part = |name: &str| demo.tracks.iter().find(|t| t.name == name).map(|t| t.notes.clone()).unwrap_or_default();
     let (drums, bass, pad, keys, lead) = (part("Drums"), part("Bass"), part("Pad"), part("Keys"), part("Lead"));
     // A sixteenth-note arpeggio over the pad's chords, two octaves up and down

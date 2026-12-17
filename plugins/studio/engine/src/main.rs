@@ -9,6 +9,7 @@ mod alloc_count;
 mod alloc_test;
 mod audio;
 mod bench;
+mod bench_demo;
 mod bench_live;
 mod capture;
 mod click;
@@ -20,6 +21,8 @@ mod clips_test;
 mod clock;
 mod control;
 mod demo;
+#[cfg(test)]
+mod demo_test;
 mod drums;
 mod dsp;
 mod engine;
