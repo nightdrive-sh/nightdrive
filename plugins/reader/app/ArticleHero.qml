@@ -1,7 +1,8 @@
 import QtQuick
 
-// The top of an article's first page: its picture across the spread, the kicker (feed, date, reading time), the
-// headline in the display face, the standfirst (the feed's summary, when it isn't the text's own first lines) and a rule.
+// The top of an article's first page: its picture across the spread, the kicker (the feed), the headline in the display
+// face, the standfirst (the feed's summary, when it isn't the text's own first lines), a grey line of who, when and how
+// long, and a rule.
 // The columns start under it (ArticleView.qml measures its height).
 Column {
     id: hero
@@ -27,17 +28,16 @@ Column {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
     }
-    Item { width: 1; height: hero.hasImage ? 26 : 8 }
+    Item { width: 1; height: hero.hasImage ? 34 : 40 }       // the headline needs air above it, as on a printed page
     Text {
         width: hero.width
         textFormat: Text.PlainText
         elide: Text.ElideRight
-        text: [hero.app.feedName(hero.story.feed), hero.story.published ? Qt.formatDateTime(new Date(hero.story.published * 1000), "d MMMM yyyy  hh:mm") : "",
-               hero.minutes ? hero.minutes + " min read" : ""].filter(x => x).join("   ·   ").toUpperCase()
+        text: hero.app.feedName(hero.story.feed).toUpperCase()
         font.family: c.font; font.pixelSize: 11; font.letterSpacing: 1.4; font.weight: Font.Medium
         color: c.primary
     }
-    Item { width: 1; height: 12 }
+    Item { width: 1; height: 16 }
     Text {
         id: head
         width: hero.width
@@ -64,14 +64,14 @@ Column {
         lineHeight: 1.3
         color: c.text
     }
-    Item { width: 1; height: byline.visible ? 12 : 0 }
+    Item { width: 1; height: 14 }
     Text {
         id: byline
-        visible: !!hero.story.author
         width: hero.width
         textFormat: Text.PlainText
         elide: Text.ElideRight
-        text: "By " + (hero.story.author || "")
+        text: [hero.story.author || "", hero.story.published ? Qt.formatDateTime(new Date(hero.story.published * 1000), "d MMMM yyyy hh:mm") : "",
+               hero.minutes ? hero.minutes + " min read" : ""].filter(x => x).join("  ·  ")
         font.family: c.font; font.pixelSize: 11; color: c.dim
     }
     Item { width: 1; height: 20 }
