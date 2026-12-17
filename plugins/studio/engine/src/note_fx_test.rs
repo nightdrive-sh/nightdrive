@@ -155,6 +155,18 @@ fn a_knob_or_a_track_sent_without_notes_keeps_the_group_playing() {
 }
 
 #[test]
+fn the_pitch_wheel_bends_a_groups_notes_too() {
+    // Only the grouped note (beat 4) sounds from 4.5 on: bent there, it differs from the one not bent
+    let p = song(1, vec![group(1, vec![])]);
+    let (mut a, mut b) = (Live::new(&p), Live::new(&p));
+    a.play(4.5);
+    b.play(4.5);
+    b.control.send(Cmd::Bend { track: 1, semis: 2.0 });
+    let (sa, sb) = (a.play(0.4), b.play(0.4));
+    assert!(diff(&sa, &sb) > 0.2 * rms(&sa), "not bent: differs by {} of {}", diff(&sa, &sb), rms(&sa));
+}
+
+#[test]
 fn note_fx_numbers() {
     let plain = crate::render::render(&song(0, vec![]), None);
     let with = crate::render::render(&song(1, vec![group(1, crunch())]), None);

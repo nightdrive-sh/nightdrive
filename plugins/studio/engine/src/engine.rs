@@ -235,6 +235,10 @@ impl Engine {
             Cmd::Bend { track, semis } => {
                 if let Some(t) = self.find(track) {
                     t.inst.bend(semis);
+                    // Its notes with their own effects too (#5367): they are the same track's
+                    for g in t.groups.iter_mut() {
+                        g.inst.bend(semis);
+                    }
                 }
             }
             Cmd::Metronome { on, volume } => {
