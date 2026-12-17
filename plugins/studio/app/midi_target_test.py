@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Which track a MIDI keyboard plays (#5283): picking track A, then B, sends B as the keyboard's track, by click or by
-↑ ↓ (both song.pick), and the engine routes a note on any channel of a keyboard without pads there.
+↑ ↓ (both song.pick), and the engine routes a note on any channel of a keyboard without pads there. An edit that
+leaves the target as it is (a knob's every step) sends it no more, but a restarted engine gets it (#5376).
 
 Song.qml runs in Quickshell offscreen with a stub engine that keeps what is sent; a song is opened as the window opens
 one (the project null first, which is what put the keyboard one pick behind). The engine's routing is its own Rust
@@ -41,6 +42,11 @@ ShellRoot {
             song.pick(song.picked + 1); out.down = last() // ↓
             song.pick(song.picked - 1); out.up = last()   // ↑
             out.drums = sent[sent.length - 1].drums
+            // A knob's turn on the picked track changes the project at every step: the target is the same (#5376)
+            const before = sent.length
+            for (let k = 0; k < 5; k++) song.setSynth(1, { cutRest: 0.2 + k / 10 })
+            out.edits = sent.length - before
+            song.sendMidiTarget(true); out.forced = sent.length - before   // a restarted engine's
             console.warn("RESULT " + JSON.stringify(out))
             Qt.exit(0)
         }
@@ -63,7 +69,8 @@ class Pick(unittest.TestCase):
             m = re.search(r"RESULT (\{.*\})", p.stdout + p.stderr)
             self.assertIsNotNone(m, p.stdout + p.stderr)
             out = json.loads(m.group(1))
-            self.assertEqual(out, {"opened": 11, "clicked": 12, "down": 13, "up": 12, "drums": 11})
+            self.assertEqual(out, {"opened": 11, "clicked": 12, "down": 13, "up": 12, "drums": 11,
+                                   "edits": 0, "forced": 1})
 
 
 @unittest.skipUnless(CARGO, "needs cargo")

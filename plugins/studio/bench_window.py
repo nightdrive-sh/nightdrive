@@ -71,7 +71,9 @@ def measure(name, pid, log, secs):
     return out
 
 
-# A synth's knob turned by a hand (#5376): a mouse drag's steps at a 60 Hz screen's pace, a MIDI knob turned quickly
+# A synth's knob turned by a hand (#5376): a mouse drag's steps at a 60 Hz screen's pace, a MIDI knob turned quickly.
+# While playing, a QML Timer ticks once a frame (the animations' driver runs it), so the steps are the screen's 30 a
+# second there, as a real mouse's moves are taken once a frame too.
 KNOB_TRACK = "Bass"
 KNOB_TILE, KNOB_LABEL = 1, "Rest"      # Brightness's Rest: the filter's cutoff, heard at once
 TURNS = (("mouse", 60), ("midi", 100))
@@ -85,10 +87,12 @@ def engine_stats(name):
 
 
 def turn(name, pid, log, secs, how, per_sec):
+    """how None: nothing turned, the same span measured to compare with"""
     engine_stats(name)
-    ipc(name, "perfTurn", how, KNOB_LABEL, per_sec)
+    if how:
+        ipc(name, "perfTurn", how, KNOB_LABEL, per_sec)
     out = measure(name, pid, log, secs)
-    out["turn"] = json.loads(ipc(name, "perfTurnStop"))
+    out["turn"] = json.loads(ipc(name, "perfTurnStop")) if how else {"steps": 0, "msPerStep": 0, "worstStepMs": 0}
     out["engine"] = engine_stats(name)
     return out
 
@@ -104,6 +108,7 @@ def knobs(name, pid, log, secs, song):
         if playing:
             ipc(name, "play")
             time.sleep(1)
+            out["stillPlaying"] = turn(name, pid, log, secs, None, 0)
         for how, per_sec in TURNS:
             out[f"{how}{'Playing' if playing else ''}"] = turn(name, pid, log, secs, how, per_sec)
             time.sleep(0.5)

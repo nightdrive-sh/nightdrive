@@ -173,7 +173,7 @@ Item {
                 // A restarted engine: give it the song again, and save it, as a save sent while it was down was lost
                 studio.engine.send({ cmd: "project", project: song.project })
                 song.save()
-                song.sendMidiTarget()
+                song.sendMidiTarget(true)
             }
             songFiles.askSongs()
         }

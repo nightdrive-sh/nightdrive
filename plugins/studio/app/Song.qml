@@ -450,12 +450,19 @@ QtObject {
     // ---- Which track a MIDI keyboard plays (the picked one) and which its pads play (the first drum track)
     // Read from `picked` and `project`, never `track`: `track`'s binding first runs while the project is still null, so
     // it only starts listening to `picked` after this handler does, and here it would still be the track picked before
-    // (#5283: the keyboard played the previous pick). Sent again on every change, as a track added or removed moves both.
-    function sendMidiTarget() {
+    // (#5283: the keyboard played the previous pick). Worked out again on every change, as a track added or removed moves
+    // both, but sent only when it differs from the last sent (#5376): a knob's every step changes the project, and sent
+    // the same target again, half the messages a turn sent the engine. `force`: a restarted engine, which has none.
+    property string midiTargetSent: ""
+    function sendMidiTarget(force) {
         const ts = project ? project.tracks : []
         const t = ts.length ? ts[Math.min(picked, ts.length - 1)] : null
         const drums = firstOfKind("drums")
-        engine.send({ cmd: "midiTarget", track: t ? t.id : null, drums: drums ? drums.id : null })
+        const msg = { cmd: "midiTarget", track: t ? t.id : null, drums: drums ? drums.id : null }
+        const key = msg.track + ":" + msg.drums
+        if (!force && key === midiTargetSent) return
+        midiTargetSent = key
+        engine.send(msg)
     }
     onPickedChanged: sendMidiTarget()
     onProjectChanged: sendMidiTarget()

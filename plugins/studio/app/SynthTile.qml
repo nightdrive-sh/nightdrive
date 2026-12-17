@@ -97,7 +97,7 @@ Rectangle {
                 Text {
                     y: kn.implicitHeight
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-                    text: tile.m ? cell.modelData.text(tile.m) : ""
+                    text: kn.tip                    // worked out once for both (#5376)
                     font.family: tile.c.font; font.pixelSize: Theme.size.small; color: tile.c.faint
                 }
             }
