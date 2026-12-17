@@ -23,6 +23,7 @@ the window closes (detached), and one that fails partway has "error" beside what
   restore ID…                  back from the trash (ID: its info file, as trash and trash-list give it)
   trash-list | trash-empty | delete ID…
   peek PATH [--long]           what the preview shows (--long: more of a text, for the big preview)
+  pdf-page PATH N              page N of a PDF drawn into the cache, for the big preview's ← → (#5358)
   places                       the sidebar's rows
   bookmark PATH | unbookmark PATH
   unpin PATH                   out of the sidebar's first group (pinned.py)
@@ -44,8 +45,8 @@ the window closes (detached), and one that fails partway has "error" beside what
 an empty last argument stays): the window runs every change so (Ops.qml), as 20 000 paths in argv pass ARG_MAX and the
 process never starts (#4722). A "%" in them comes as "%25", and a byte of a name that isn't UTF-8 (a Latin-1 one
 from an old USB stick or a Windows zip) as "%XX" (Format.wire): Qt drops it when it writes the string out (#4721).
-`cli.py --wire …` takes the arguments in argv, each written so: the reads of one path (info, peek, archive-list,
-member-peek) come so, as a search hit's Latin-1 name lost its byte there and wasn't found (#4895).
+`cli.py --wire …` takes the arguments in argv, each written so: the reads of one path (info, peek, pdf-page,
+archive-list, member-peek) come so, as a search hit's Latin-1 name lost its byte there and wasn't found (#4895).
 
 The JSON is ASCII (\\uXXXX): such a byte is Python's lone surrogate (surrogateescape), which UTF-8 can't carry and
 the window's JSON.parse keeps, so the name goes there and back whole.
@@ -221,6 +222,8 @@ def run(a):
         return trash.delete(a.ids)
     if v == "peek":
         return peek.peek(a.path, a.long)
+    if v == "pdf-page":
+        return peek.pdf_page(a.path, a.page)
     if v == "places":
         return {"pinned": pinned.rows(), **places.all_places()}
     if v == "unpin":
@@ -275,6 +278,7 @@ def parser():
     s.add_argument("--before", default="")
     sub.add_parser("place-back").add_argument("step")
     s = sub.add_parser("peek"); s.add_argument("path"); s.add_argument("--long", action="store_true")
+    s = sub.add_parser("pdf-page"); s.add_argument("path"); s.add_argument("page", type=int)
     sub.add_parser("mount").add_argument("device")
     sub.add_parser("info").add_argument("path")
     s = sub.add_parser("executable"); s.add_argument("path"); s.add_argument("state", choices=("on", "off"))

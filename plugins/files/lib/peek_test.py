@@ -2,12 +2,13 @@
 sound without one is remembered as such (an empty file), and a video gets its length beside its frame. Made with ffmpeg
 in a throwaway folder and XDG_CACHE_HOME. And a PDF peeked by several at once (the pane and the big preview, #3614):
 each gets its first page, drawn once. And a photo stored on its side (EXIF orientation 6) has its size as it is shown,
-sides swapped, as the window turns it (#4259)."""
-import json, os, shutil, subprocess, sys, tempfile, time, unittest
+sides swapped, as the window turns it (#4259). And a PDF's other pages, drawn one at a time for Quick Look's ← →, the
+newest kept (#5358)."""
+import json, os, shutil, subprocess, sys, tempfile, time, unittest, unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import peek
+import pdf_sample, peek
 
 HAVE = all(shutil.which(t) for t in ("ffmpeg", "ffprobe"))
 
@@ -113,6 +114,54 @@ class PdfAtOnce(unittest.TestCase):
         self.assertTrue(peek.peek(pdf)["picture"])
         self.assertFalse(old.exists())
         self.assertTrue(young.exists())
+
+
+@unittest.skipUnless(shutil.which("pdftoppm") and shutil.which("pdfinfo"), "needs pdftoppm and pdfinfo (poppler-utils)")
+class PdfPages(unittest.TestCase):
+    """Quick Look's ← → turn a PDF's pages, each drawn only when turned to (#5358)"""
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        os.environ["XDG_CACHE_HOME"] = str(self.tmp / "cache")
+        self.pdf = self.tmp / "doc.pdf"
+        self.pdf.write_bytes(pdf_sample.pdf(4))
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_peek_counts_the_pages(self):
+        d = peek.peek(self.pdf)
+        self.assertEqual(d["pages"], 4)
+        self.assertTrue(d["picture"])
+        self.assertFalse((self.tmp / "cache/nightdrive/files/peek/pages").exists())     # none drawn but the first
+
+    def test_a_page_is_drawn_once_and_differs(self):
+        first = peek.peek(self.pdf)["picture"]
+        two = subprocess.run([sys.executable, "-I", CLI, "pdf-page", str(self.pdf), "2"], capture_output=True,
+                             text=True, env=os.environ, timeout=30)
+        d = json.loads(two.stdout)
+        self.assertEqual((d["path"], d["page"]), (str(self.pdf), 2))
+        self.assertTrue(Path(d["picture"]).stat().st_size)
+        self.assertNotEqual(Path(d["picture"]).read_bytes(), Path(first).read_bytes())
+        again = peek.pdf_page(self.pdf, 2)["picture"]
+        self.assertEqual(again, d["picture"])
+        self.assertEqual(peek.pdf_page(self.pdf, 1)["picture"], first)      # page 1 is peek's own
+
+    def test_no_such_page(self):
+        self.assertIsNone(peek.pdf_page(self.pdf, 9)["picture"])
+
+    def test_only_the_newest_pages_are_kept(self):
+        self.pdf.write_bytes(pdf_sample.pdf(5))
+        with unittest.mock.patch.object(peek, "PAGES_KEEP", 2):
+            for n in (2, 3, 4, 5):
+                self.assertTrue(peek.pdf_page(self.pdf, n)["picture"])
+                time.sleep(0.02)                                      # mtimes apart
+        kept = sorted(p.name.split("-")[-1] for p in (self.tmp / "cache/nightdrive/files/peek/pages").iterdir())
+        self.assertEqual(kept, ["4.png", "5.png"])
+
+    def test_not_a_pdf_has_no_count(self):
+        bad = self.tmp / "broken.pdf"
+        bad.write_bytes(b"%PDF-1.4 nothing")
+        self.assertIsNone(peek.pdf_pages(bad))
 
 
 def _exif(orientation, little=True):

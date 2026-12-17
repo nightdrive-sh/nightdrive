@@ -4,8 +4,8 @@ import qs.kit
 import "Format.js" as Format
 import "Video.js" as Video
 
-// What the big preview (QuickLook) shows of a file under its title: a picture (a PDF's first page, a video's frame) to
-// zoom into (QuickLookPicture), a sound or a video to play (a sound's cover and AudioPlayer; VideoPlayer where Qt
+// What the big preview (QuickLook) shows of a file under its title: a picture (a PDF's page, turned with ← →, its
+// number in the corner: PdfPages; a video's frame) to zoom into (QuickLookPicture), a sound or a video to play (a sound's cover and AudioPlayer; VideoPlayer where Qt
 // Multimedia is, else the video's frame as a picture; both started at once), a text to scroll through, else what it
 // is, with what ⏎ does.
 Item {
@@ -15,12 +15,17 @@ Item {
     required property var info
     property string failed: ""                // why there is nothing to show
     property bool active: false               // the big preview is open: a sound or video plays only then
+    required property string helper           // Files' cli.py, which draws a PDF's other pages
     clip: true
 
     readonly property bool isAudio: !!info && info.audio === true
     readonly property bool isVideo: !!info && info.video === true && Video.supported(root)
     readonly property bool plays: isAudio || isVideo     // p, ← and → are its (QuickLook)
-    readonly property string picture: !info || isAudio || isVideo ? "" : info.image ? Format.imageUrl(info) : info.picture ? Format.url(info.picture) : ""
+    readonly property string picture: !info || isAudio || isVideo ? "" : info.image ? Format.imageUrl(info)
+        : pdf.picture ? Format.url(pdf.picture) : info.picture ? Format.url(info.picture) : ""
+    // A PDF of more than one page: ← → are its (QuickLook)
+    readonly property bool turns: pdf.pages > 1 && !!info && !!info.picture
+    function turn(d) { return turns && pdf.turn(d) }
     readonly property bool isText: !!info && !picture && info.text !== undefined
     // A picture file that couldn't be read (a broken HEIC, a kind with no reader): said, not an empty preview
     readonly property bool unreadable: !!info && info.image === true && (picture === "" || pictureView.failed)
@@ -37,6 +42,25 @@ Item {
         anchors.fill: parent
         source: root.picture
         pixels: root.info && root.info.image && root.info.pixels ? root.info.pixels : null
+    }
+    PdfPages { id: pdf; info: root.info && root.info.picture ? root.info : null; helper: root.helper }
+    // The page's number, in the corner over the picture; why when it couldn't be drawn
+    Rectangle {
+        visible: root.turns
+        anchors.right: parent.right; anchors.bottom: parent.bottom
+        width: pageNo.implicitWidth + 20; height: pageNo.implicitHeight + 10
+        radius: height / 2
+        color: root.c.solid
+        border.color: root.c.line
+        opacity: 0.92
+        Text {
+            id: pageNo
+            anchors.centerIn: parent
+            textFormat: Text.PlainText
+            text: pdf.failed ? "Page " + pdf.page + " couldn't be drawn" : "Page " + pdf.page + " / " + pdf.pages
+            color: pdf.failed ? root.c.danger : root.c.dim
+            font.family: root.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
+        }
     }
     Flickable {
         id: textFlick

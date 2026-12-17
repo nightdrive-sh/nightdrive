@@ -30,6 +30,7 @@ DECODED = {".heic": None, ".heif": None, ".avif": None, ".webp": "libqwebp.so", 
 QT_IMAGE_PLUGINS = ("/usr/lib64/qt6/plugins/imageformats", "/usr/lib/qt6/plugins/imageformats")
 DECODE_MAX = 8192            # px on the longer side: QuickLookPicture's maxDecode, a 100-megapixel scan no larger
 DECODE_KEEP = 24             # decoded pictures kept in the cache (a few MB each), the newest
+PAGES_KEEP = 60              # a PDF's pages after the first kept in the cache (100–300 kB each), the newest
 
 
 def content_type(path):
@@ -118,8 +119,8 @@ def cache_dir():
     return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "nightdrive/files/peek"
 
 
-def rendered(p, st, kind):
-    """A PDF's first page (pdftoppm), a video's frame a second in or a sound's cover (ffmpeg) as a PNG in the cache,
+def rendered(p, st, kind, page=1):
+    """A PDF's first page (pdftoppm, or page `page` of it: Quick Look's ← →, #5358), a video's frame a second in or a sound's cover (ffmpeg) as a PNG in the cache,
     named by the path, size and time, so a changed file is drawn again; None without the tool or when it fails. A sound
     without a cover leaves an empty file there, so its next peek doesn't run ffmpeg again for nothing.
     The pane and the big preview peek the picked file at once (#3614): drawing is one at a time under a lock on the
@@ -129,7 +130,9 @@ def rendered(p, st, kind):
     if not shutil.which(tool):
         return None
     key = hashlib.sha1(f"{p}\0{st.st_size}\0{st.st_mtime_ns}".encode()).hexdigest()
-    out = cache_dir() / f"{key}.png"
+    # The pages after the first, turned to in Quick Look, have a folder of their own that keeps only the newest
+    # PAGES_KEEP: flipping through a 500-page PDF shouldn't leave 500 pictures behind
+    out = cache_dir() / f"{key}.png" if page == 1 else cache_dir() / "pages" / f"{key}-{page}.png"
     if out.exists():
         return str(out) if out.stat().st_size else None
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -137,11 +140,13 @@ def rendered(p, st, kind):
         if out.exists():                      # drawn while this one waited
             return str(out) if out.stat().st_size else None
         _sweep(out.parent)
+        if page != 1:
+            _keep_newest(out.parent, PAGES_KEEP)
         fd, tmp = tempfile.mkstemp(dir=out.parent, prefix=f"{key}.", suffix=PART)
         os.close(fd)
         if kind == "pdf":
             # -singlefile adds .png to the name it is given
-            cmd = ["pdftoppm", "-png", "-f", "1", "-l", "1", "-singlefile", "-scale-to-x", str(RENDER_WIDTH),
+            cmd = ["pdftoppm", "-png", "-f", str(page), "-l", str(page), "-singlefile", "-scale-to-x", str(RENDER_WIDTH),
                    "-scale-to-y", "-1", str(p), tmp[:-4]]
         elif kind == "cover":
             cmd = ["ffmpeg", "-v", "error", "-y", "-i", str(p), "-an", "-frames:v", "1",
@@ -160,6 +165,31 @@ def rendered(p, st, kind):
                 out.touch()
             return None
     return str(out)
+
+
+def pdf_pages(p):
+    """A PDF's number of pages (pdfinfo, which reads only its cross-reference table: quick on a big one), None when
+    it can't tell"""
+    if not shutil.which("pdfinfo"):
+        return None
+    try:
+        r = subprocess.run(["pdfinfo", "--", str(p)], capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    for line in r.stdout.splitlines():
+        if line.startswith("Pages:"):
+            try:
+                return int(line.split(":", 1)[1]) or None
+            except ValueError:
+                return None
+    return None
+
+
+def pdf_page(path, page):
+    """Page `page` of a PDF drawn for Quick Look (← →, #5358): {"path", "page", "picture"}, picture None when it
+    can't be drawn (no such page, no pdftoppm). Drawn only when turned to, then kept in the cache."""
+    p = Path(path)
+    return {"path": str(p), "page": page, "picture": rendered(p, p.stat(), "pdf", max(1, page))}
 
 
 def model_picture(p, st, make=model3d.picture):
@@ -299,9 +329,9 @@ def _turned_as(pixels, drawn):
     return pixels
 
 
-def _keep_newest(folder):
+def _keep_newest(folder, keep=DECODE_KEEP):
     old = sorted((f for f in folder.iterdir() if f.suffix in (".jpg", ".png") and not f.name.endswith(PART)),
-                 key=lambda f: f.stat().st_mtime, reverse=True)[DECODE_KEEP - 1:]
+                 key=lambda f: f.stat().st_mtime, reverse=True)[keep - 1:]
     for f in old:
         f.unlink(missing_ok=True)
 
@@ -384,6 +414,7 @@ def peek(path, long=False):
             out["text"] = text
     elif t == "application/pdf" or p.suffix.lower() == ".pdf":
         out["picture"] = rendered(p, st, "pdf")
+        out["pages"] = pdf_pages(p)
     elif t.startswith("video/") or p.suffix.lower() in VIDEOS:
         # Played in the previews (VideoPlayer.qml, where Qt Multimedia is installed), its frame shown until it starts
         out["video"] = True
