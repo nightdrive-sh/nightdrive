@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """← → with nothing selected move the marker (#5354): a grid step, with ⇧ a bar, never before the song's start nor past
 its last step; the roll scrolls to keep it in sight, and while playing the engine is told to jump there. With notes
-selected the arrows move the notes as before, and the marker stays.
+selected the arrows move the notes as before, and the marker stays; Ctrl ← → move it a bar either way.
 
 Studio.qml runs whole in Quickshell offscreen, in a window, with a stub engine and a throwaway home; the keys are
 QtTest's, pressed on the window as a user's would be.
@@ -103,6 +103,9 @@ ShellRoot {
             out.selected = roll.sel.length
             key(Qt.Key_Right)
             out.markerWithSel = studio.marker
+            // Ctrl ← →: a bar, with notes selected too, the notes left where they were
+            out.ctrl = [key(Qt.Key_Right, Qt.ControlModifier), key(Qt.Key_Right, Qt.ControlModifier),
+                        key(Qt.Key_Left, Qt.ControlModifier)]
             out.noteAfter = song.project.tracks[0].notes.map(n => n.t)
             console.warn("RESULT " + JSON.stringify(out))
             Qt.exit(0)
@@ -157,6 +160,9 @@ class PlayheadKeys(unittest.TestCase):
         self.assertEqual(self.out["selected"], 1)
         self.assertEqual(self.out["markerWithSel"], 4)
         self.assertEqual(self.out["noteAfter"], [2.25])
+
+    def test_ctrl_moves_a_bar_even_with_notes_selected(self):
+        self.assertEqual(self.out["ctrl"], [8, 12, 8])
 
 
 if __name__ == "__main__":

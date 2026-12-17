@@ -323,6 +323,11 @@ Item {
         c.moved(e)
         if (sheet.shown) { sheet.shown = false; e.accepted = true; return }
         const k = e.key, t = e.text
+        // Ctrl ← →: the marker a bar along, from one bar number to the next, selected notes or not (#5354; ⌘ ← → are
+        // the desktop's, a window's focus)
+        if ((e.modifiers & Qt.ControlModifier) && (k === Qt.Key_Left || k === Qt.Key_Right)) {
+            stepMarker(k === Qt.Key_Right ? 1 : -1, true); e.accepted = true; return
+        }
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { sheet.pressed(e); return }
         if (roll.sel.length && selectionKey(e)) { e.accepted = true; return }
         if (audioTrack && lane.sel >= 0 && clipKey(e)) { e.accepted = true; return }

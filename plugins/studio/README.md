@@ -21,7 +21,7 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 | `1`–`4` | Grid: 1/4, 1/8, 1/16, 1/32 (the grid's menu at the bar's left has the triplets too) |
 | `Space` | Play from the marker, or stop. Stopping twice silences everything |
 | `Enter` | Play from the start, or from the loop's start when there is a loop, playing or not |
-| ← →, ⇧← ⇧→ | With no notes selected: move the marker a grid step, or with ⇧ a bar, earlier or later (not before the start), the roll scrolling along. While playing, playback jumps there |
+| ← →, ⇧← ⇧→ | With no notes selected: move the marker a grid step, or with ⇧ a bar, earlier or later (not before the start), the roll scrolling along. While playing, playback jumps there. Ctrl ← → move it a bar, from one bar number to the next, with notes selected too |
 | `r` | Record the MIDI keyboard into the track, and an armed audio track's input |
 | `c` | Metronome on or off. Scroll over its button for its volume |
 | ↑ ↓ | Pick a track (with no notes selected). `m` mutes it, `s` solos it |

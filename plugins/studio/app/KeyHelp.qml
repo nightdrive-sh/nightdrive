@@ -36,7 +36,7 @@ QtObject {
             ["⏎", "Play from the start, or the loop's start (as in Logic)"],
             Shared.like("ends", "Home", "Marker to the start"),
             ["← →", "Marker a grid step earlier or later, with nothing selected (playing: playback jumps there)"],
-            ["⇧← ⇧→", "Marker a bar earlier or later"],
+            ["⇧← ⇧→  Ctrl ← →", "Marker a bar earlier or later (Ctrl: with notes selected too)"],
             ["r", "Record the MIDI keyboard into the track, and an armed audio track's input, from the marker"],
             ["c", "Metronome on or off (scroll over its button: volume)"],
             ["l", "Take the loop away (drag on the bar numbers for one)"]] },
