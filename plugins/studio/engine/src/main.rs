@@ -32,6 +32,8 @@ mod fx;
 mod fx_chain;
 mod fx_kinds;
 mod fx_mod;
+#[cfg(test)]
+mod fx_skip_test;
 mod fx_space;
 #[cfg(test)]
 mod fx_test;
@@ -51,6 +53,7 @@ mod render;
 #[cfg(test)]
 mod regions_test;
 mod ring;
+mod rt;
 mod sampled;
 mod sampled_shape;
 #[cfg(test)]

@@ -1,8 +1,10 @@
 // The audio thread's health (#5317): each callback timed against its buffer's time, and the output's errors, counted
 // where the audio thread can without waiting or allocating; `stats` reads them, and the watchdog starts the engine
 // again when the callbacks stop (a sound card gone, PipeWire restarted), which would otherwise leave it silent for good.
+use crate::rt::Request;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 /// Callbacks that haven't come for this long: the output has stopped. A sound card asks every ~5 ms (audio.rs).
@@ -23,12 +25,15 @@ pub struct Health {
     pub over: AtomicU64,
     /// The stream's errors (cpal's error callback): a device gone, a broken pipe
     pub errors: AtomicU64,
+    /// The audio thread's real-time priority, asked for once it has run (rt.rs, #5324)
+    pub rt: Arc<Request>,
 }
 
 impl Health {
     /// One callback of `frames` at `rate`, rendered by f, timed
     #[inline]
     pub fn timed(&self, frames: usize, rate: f32, f: impl FnOnce()) {
+        self.rt.here();
         let t0 = Instant::now();
         f();
         let ns = t0.elapsed().as_nanos() as u64;
@@ -54,6 +59,7 @@ impl Health {
             "load": if played_ns > 0.0 { busy as f64 / played_ns } else { 0.0 },
             "over": get(&self.over),
             "errors": get(&self.errors),
+            "realtime": self.rt.priority.load(Ordering::Relaxed),
         })
     }
 }

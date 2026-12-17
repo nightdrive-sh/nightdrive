@@ -19,7 +19,8 @@ time alone, with and without its effects: where the time goes. `--save FILE` wri
 runs the engine as the window does (`serve`) playing the song in real time into the null output (`STUDIO_AUDIO=null`:
 no sound, no sound card, no MIDI device opened): its whole process's CPU, its callbacks' times, and what it sends the
 window. Its numbers move with the CPU's clock, which a thread that mostly sleeps keeps low: compare runs pinned the same
-way (`taskset -c 0-3` for the efficiency cores).
+way (`taskset -c 0-3` for the efficiency cores). The null output's thread runs at normal priority unless `STUDIO_RT=1`
+(below); `STUDIO_RT=0` keeps a sound card's there too.
 
 `{"cmd": "stats"}` asks a running engine the same of its real sound card (docs/protocol.md).
 
@@ -52,3 +53,27 @@ What changed: the delay lines' (reverb, chorus, flanger, delay) wrap-around with
 read at a distance worked out once a block, and the synth's oscillator steps worked out only while the pitch glides (the
 same sound to the bit); the window's edits copy only the track they change, and the track list no longer builds every
 row again on each edit (the knob's 4.9 ms, more than a frame at 120 Hz, were mostly those two).
+
+## Real-time priority and quiet tracks (#5324)
+
+The audio thread asks for real-time priority (SCHED_RR 10, below PipeWire's own 20): straight from the kernel where the
+process may (`ulimit -r`), else through rtkit, as PipeWire's threads get theirs (src/rt.rs). `stats` says what it got
+(`realtime`). Besides keeping a busy process off it, a real-time thread runs the CPU at its full clock (schedutil), so
+each callback is over sooner and the core sleeps longer. `bench --live` on the efficiency cores (`taskset -c 0-3`):
+
+| The bench song, live, E cores | Normal priority (`STUDIO_RT=0`) | Real-time (`STUDIO_RT=1`) |
+| --- | --- | --- |
+| Nothing else running: callback avg / worst, CPU | 2.4 / 3.4 ms, 45 % | 1.0 / 1.6 ms, 19 % |
+| Four busy loops on the same cores: avg / worst | 0.94 / 3.6 ms | 0.93 / 1.2 ms |
+
+A track's effects are skipped while its input is silent, once their tails have rung out (to −100 dB, and a second more)
+and what they give out is silent too (src/fx_chain.rs): the same sound to the bit, LFOs, a compressor's release and a
+bitcrusher's step moved on as if they had run. The bench song plays every track all through, so it is unchanged (361 /
+959 µs avg on P / E); two songs made from it show the rest:
+
+| `bench SONG --secs 69`, 256 frames, avg (worst) | Before (e1154d36) | After |
+| --- | --- | --- |
+| Its notes taken out (Studio open, not playing), P | 179 µs (565) | 42 µs (206) |
+| The same, E | 459 µs (570) | 97 µs (511) |
+| Each track in one quarter of a 32-bar song, P | 226 µs (359) | 130 µs (272) |
+| The same, E | 578 µs (1122) | 333 µs (705) |

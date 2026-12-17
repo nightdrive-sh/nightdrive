@@ -126,6 +126,12 @@ impl Effect for Chorus {
     fn clear(&mut self) {
         self.lines.iter_mut().for_each(ModLine::clear);
     }
+    fn skip(&mut self, n: usize) {
+        // A sample at a time, as process() does, so the sweep comes back exactly where it would have been
+        for _ in 0..n {
+            self.phase = (self.phase + self.rate).fract();
+        }
+    }
 }
 
 // ---- Flanger: a copy 0.3 ms and up to 5.5 ms more behind (Depth), swept at Speed (0.05–4 Hz), fed back into itself
@@ -202,6 +208,12 @@ impl Effect for Flanger {
     fn clear(&mut self) {
         self.lines.iter_mut().for_each(ModLine::clear);
         self.last = [0.0; 2];
+    }
+    fn skip(&mut self, n: usize) {
+        // A sample at a time, as process() does, so the sweep comes back exactly where it would have been
+        for _ in 0..n {
+            self.phase = (self.phase + self.rate).fract();
+        }
     }
 }
 
@@ -284,5 +296,8 @@ impl Effect for Phaser {
     fn clear(&mut self) {
         self.states = [[0.0; STAGES]; 2];
         self.last = [0.0; 2];
+    }
+    fn skip(&mut self, n: usize) {
+        self.phase = (self.phase + self.rate * n as f32 / self.sr).fract();
     }
 }

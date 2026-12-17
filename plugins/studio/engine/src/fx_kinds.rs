@@ -114,6 +114,9 @@ pub trait Effect: Send {
     fn process(&mut self, l: &mut [f32], r: &mut [f32]);
     /// Silence its memory: the delay lines, the filters' state (a stop pressed twice, a NaN caught)
     fn clear(&mut self);
+    /// n samples of silence not run (fx_chain.rs skips a chain gone quiet, #5324): an effect with an LFO moves it on
+    /// as far, so its sweep comes back where it would have been
+    fn skip(&mut self, _n: usize) {}
 }
 
 /// How long the effect keeps sounding after its input stops, for an export's tail (render.rs)
@@ -121,6 +124,16 @@ pub fn tail_secs(kind: FxKind, k: &Knobs, tempo: f64) -> f64 {
     match kind {
         FxKind::Delay => crate::fx_space::delay_tail(k, tempo),
         FxKind::Reverb => crate::fx_space::reverb_tail(k),
+        _ => 0.0,
+    }
+}
+
+/// How long the effect keeps sounding above −100 dB after a full-scale input stops: before fx_chain.rs skips it on
+/// silence (#5324). Longer than tail_secs, which an export stops at −60 dB, as a skipped tail is cut rather than faded.
+pub fn quiet_secs(kind: FxKind, k: &Knobs, tempo: f64) -> f64 {
+    match kind {
+        FxKind::Delay => crate::fx_space::delay_quiet(k, tempo),
+        FxKind::Reverb => crate::fx_space::reverb_tail(k) * 100.0 / 60.0,
         _ => 0.0,
     }
 }

@@ -489,6 +489,7 @@ version = "0.1.0"
 dependencies = [
  "alsa",
  "cpal",
+ "libc",
  "midir",
  "rustysynth",
  "serde",

@@ -153,6 +153,9 @@ impl Effect for Filter {
     fn clear(&mut self) {
         self.cores.iter_mut().for_each(Core::reset);
     }
+    fn skip(&mut self, n: usize) {
+        self.phase = (self.phase + self.rate * n as f32 / self.sr).fract();
+    }
 }
 
 // ---- Drive: from warm saturation through hard clipping to fuzz (Character), up to +36 dB into it, its level kept
@@ -299,6 +302,16 @@ impl Effect for Bitcrusher {
         self.held = [0.0; 2];
         self.count = 0.0;
     }
+    fn skip(&mut self, n: usize) {
+        // Its samples taken on the same beat as if it had run (silence holds 0)
+        for _ in 0..n {
+            self.count += 1.0;
+            if self.count >= self.hold {
+                self.count -= self.hold;
+                self.held = [0.0; 2];
+            }
+        }
+    }
 }
 
 // ---- Compressor: Amount (threshold 0 to −36 dB and ratio 1:1 to 8:1 together, the level made up by half what it
@@ -382,5 +395,11 @@ impl Effect for Compressor {
     }
     fn clear(&mut self) {
         self.gr = 0.0;
+    }
+    fn skip(&mut self, n: usize) {
+        // Released as on silence (no reduction wanted), a sample at a time as process() does
+        for _ in 0..n {
+            self.gr = flush(self.gr * self.release);
+        }
     }
 }

@@ -98,6 +98,7 @@ pub fn open(make: impl FnOnce(f32) -> Engine) -> Result<Output, String> {
                     *s = Some(make(sample_rate as f32));
                 }
                 stream.play().map_err(|e| e.to_string())?;
+                crate::rt::start(health.rt.clone(), false);
                 return Ok(Output { _keep: Keep::Stream(stream), sample_rate, device: name, health });
             }
             Err(e) => failed = e,
@@ -138,6 +139,7 @@ fn open_null(mut engine: Engine) -> Output {
     let stall: Option<Duration> =
         std::env::var("STUDIO_AUDIO_STALL").ok().and_then(|v| v.parse().ok()).map(Duration::from_secs_f64);
     let began = Instant::now();
+    crate::rt::start(health.rt.clone(), true);
     std::thread::spawn(move || {
         let frames = PERIOD_FRAMES as usize;
         let period = Duration::from_secs_f64(frames as f64 / RATE as f64);

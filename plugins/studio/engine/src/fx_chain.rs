@@ -8,6 +8,12 @@
 // all the way off it isn't run at all, so a bypassed effect leaves the sound exactly as it was. A chain of a new shape
 // takes over the effects it shares with the old one, their sound and tails and all (adopt): an effect added fades in,
 // one taken away fades out, and the rest go on as they were.
+//
+// A chain whose input has been silent for longer than its effects ring on (their tails down to −100 dB, and a second) is skipped
+// until a sound comes, once what it gives out is silent too (#5324): a Reverb on silence cost ~50 µs a buffer on an
+// efficiency core. Only a settled chain is skipped (no knob gliding, no effect fading, the tempo it was set for), and a
+// change counts as a sound, so a turn while it is quiet is run through; an effect with an LFO moves it on as it would
+// have (Effect::skip). What passes meanwhile is the input as it came, below hearing.
 use crate::fx_kinds::{self, FxKind, Knobs, KNOBS};
 use crate::project::Effect as EffectSetting;
 
@@ -18,6 +24,12 @@ const GLIDE_SECS: f32 = 0.02;
 const FADE_SECS: f32 = 0.01;
 /// A knob this close to its target is put on it
 const SNAP: f32 = 1e-4;
+/// An input this quiet is silence (−140 dB): far below what any effect's gain could bring up to hearing
+const SILENT_IN: f32 = 1e-7;
+/// What the chain gives out must be below this (−100 dB) before it is skipped: a tail the estimate missed runs on
+const SILENT_OUT: f32 = 1e-5;
+/// Added to the effects' tails before a quiet chain is skipped: a compressor's release, a resonant filter's ring
+const HOLD_SECS: f64 = 1.0;
 
 /// One effect as the song sets it, with its knobs in the engine's order
 #[derive(Clone, Debug, PartialEq)]
@@ -52,6 +64,12 @@ pub fn shape_key(s: &[FxSetting]) -> String {
     s.iter().map(|f| f.kind.id()).collect::<Vec<_>>().join(",")
 }
 
+/// How long a track's effects ring on above −100 dB, before a quiet chain is skipped (fx_kinds::quiet_secs)
+#[cfg(test)]
+pub fn quiet_secs(s: &[FxSetting], tempo: f64) -> f64 {
+    s.iter().filter(|f| f.on).map(|f| fx_kinds::quiet_secs(f.kind, &f.knobs, tempo)).sum()
+}
+
 /// How long a track's effects ring on after its last note, for an export's tail (render.rs): the longest of its
 /// delays and reverbs that are on
 pub fn tail_secs(s: &[FxSetting], tempo: f64) -> f64 {
@@ -77,12 +95,18 @@ pub struct FxChain {
     slots: Vec<Slot>,
     dry: [[f32; BLOCK]; 2],
     sr: f32,
+    /// Samples of silent input since the last sound or change
+    quiet: usize,
+    /// Skipped until a sound or change comes
+    idle: bool,
+    /// Off in tests that compare with the chain run all through
+    pub skips: bool,
 }
 
 impl FxChain {
     /// No effects: nothing allocated
     pub fn empty() -> Self {
-        FxChain { slots: Vec::new(), dry: [[0.0; BLOCK]; 2], sr: 48000.0 }
+        FxChain { slots: Vec::new(), dry: [[0.0; BLOCK]; 2], sr: 48000.0, quiet: 0, idle: false, skips: true }
     }
 
     /// On the control side: each effect built and set to where the song has it, not gliding there. `room` more
@@ -109,7 +133,7 @@ impl FxChain {
                     leaving: false,
                 }
             }));
-        FxChain { slots, dry: [[0.0; BLOCK]; 2], sr }
+        FxChain { slots, dry: [[0.0; BLOCK]; 2], sr, quiet: 0, idle: false, skips: true }
     }
 
     /// On the audio thread, as this chain replaces `old`: each effect of a kind the old chain has (the first not yet
@@ -183,10 +207,58 @@ impl FxChain {
         }
     }
 
+    /// Whether nothing is moving: every knob where it is set, each effect all the way on or off, set for this tempo
+    fn settled(&self, tempo: f64) -> bool {
+        self.slots
+            .iter()
+            .all(|s| s.now == s.target && if s.on { s.wet >= 1.0 && s.tempo == tempo } else { s.wet <= 0.0 })
+    }
+
+    /// How long its effects ring on after their input stops, in samples, and a margin
+    fn hold(&self, tempo: f64) -> usize {
+        let tail: f64 = self.slots.iter().filter(|s| s.on).map(|s| fx_kinds::quiet_secs(s.kind, &s.now, tempo)).sum();
+        ((tail + HOLD_SECS) * self.sr as f64) as usize
+    }
+
+    /// Whether this block can be skipped, the input's silence counted: see the top of the file
+    fn skipped(&mut self, l: &[f32], r: &[f32], tempo: f64) -> bool {
+        let n = l.len();
+        if peak(l, r) > SILENT_IN || !self.settled(tempo) {
+            self.quiet = 0;
+            self.idle = false;
+            return false;
+        }
+        self.quiet = self.quiet.saturating_add(n);
+        if self.idle {
+            for s in self.slots.iter_mut().filter(|s| s.on) {
+                s.fx.skip(n);
+            }
+        }
+        self.idle
+    }
+
     /// The block (at most BLOCK samples) through each effect in turn
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32], tempo: f64) {
         let n = l.len().min(BLOCK);
         let (l, r) = (&mut l[..n], &mut r[..n]);
+        if self.skipped(l, r, tempo) {
+            return;
+        }
+        self.run(l, r, tempo);
+        // Quiet for longer than its tails, and silent coming out: skipped from the next block
+        if self.skips && self.quiet > 0 && peak(l, r) <= SILENT_OUT && self.quiet >= self.hold(tempo) {
+            self.idle = true;
+        }
+    }
+
+    /// Whether the last block was skipped
+    #[cfg(test)]
+    pub fn idle(&self) -> bool {
+        self.idle
+    }
+
+    fn run(&mut self, l: &mut [f32], r: &mut [f32], tempo: f64) {
+        let n = l.len();
         let glide = 1.0 - (-(n as f32) / (GLIDE_SECS * self.sr)).exp();
         let fade = n as f32 / (FADE_SECS * self.sr);
         for s in self.slots.iter_mut() {
@@ -238,4 +310,9 @@ impl FxChain {
     pub fn kinds(&self) -> Vec<FxKind> {
         self.slots.iter().filter(|s| !s.leaving).map(|s| s.kind).collect()
     }
+}
+
+/// The loudest sample of a block, both sides
+fn peak(l: &[f32], r: &[f32]) -> f32 {
+    l.iter().chain(r).fold(0.0, |m, x| m.max(x.abs()))
 }

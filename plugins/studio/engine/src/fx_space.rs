@@ -39,6 +39,13 @@ pub fn delay_tail(k: &Knobs, tempo: f64) -> f64 {
     (secs * repeats).min(12.0)
 }
 
+/// Until the echoes are 100 dB down (fx_kinds::quiet_secs), at most two minutes
+pub fn delay_quiet(k: &Knobs, tempo: f64) -> f64 {
+    let fb = delay_feedback(k) as f64;
+    let repeats = if fb > 0.001 { (1e-5f64.ln() / fb.ln()).max(1.0) } else { 1.0 };
+    (delay_secs(k, tempo) as f64 * (repeats + 1.0)).min(120.0)
+}
+
 pub struct TrackDelay {
     sr: f32,
     lines: [ModLine; 2],
