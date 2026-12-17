@@ -4,7 +4,7 @@ gives, as SoundScope.qml drew it before, for every preset with its knobs at the 
 Brightness, Pitch) and widths of the window; and each layer's key covers what it reads, so a layer is drawn again
 whenever its picture would change, and a knob of another tile leaves the wave alone (what kept a knob's turn from
 taking 7–8 ms a frame). Then the picture in Quickshell offscreen: the wave layer drawn once while a Brightness knob turns
-and again when a Loudness one does. scope.js and synthrows.js run here in node, their pragma and import lines left out.
+and again when a Loudness one does or the theme's colour changes. scope.js and synthrows.js run here in node, their pragma and import lines left out.
 
     .github/ci/check.py --test plugins/studio/app/scope_test.py
 """
@@ -151,7 +151,7 @@ ShellRoot {
         SoundScope {
             id: sc
             anchors.fill: parent
-            c: QtObject { property color primary: "#8888ff"; property color text: "#ffffff" }
+            c: QtObject { id: look; property color primary: "#8888ff"; property color text: "#ffffff" }
             m: Rows.mapped(win.synth)
             overlay: win.overlay
             colour: "#ff9f43"
@@ -168,7 +168,8 @@ ShellRoot {
                 else if (win.step <= 8) { const s = Object.assign({}, win.synth); s.cutRest = win.step / 10; win.synth = s }
                 else if (win.step === 9) { win.out.bright = [wave.painted, curve.painted] }
                 else if (win.step <= 13) { const s = Object.assign({}, win.synth); s.ampTail = win.step / 20; win.synth = s }
-                else { win.out.loud = [wave.painted, curve.painted]; console.warn("RESULT " + JSON.stringify(win.out)); Qt.exit(0) }
+                else if (win.step === 14) { win.out.loud = [wave.painted, curve.painted]; look.primary = "#44cc88" }
+                else { win.out.theme = [wave.painted, curve.painted]; console.warn("RESULT " + JSON.stringify(win.out)); Qt.exit(0) }
                 win.step++
             }
         }
@@ -198,6 +199,8 @@ class Layers(unittest.TestCase):
             self.assertGreater(out["bright"][1], curve0)
             # Loudness's tail changes the wave too
             self.assertGreater(out["loud"][0], wave0)
+            # Another theme's colour: the wave drawn in it
+            self.assertGreater(out["theme"][0], out["loud"][0])
 
 
 if __name__ == "__main__":

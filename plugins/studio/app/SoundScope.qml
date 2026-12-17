@@ -25,8 +25,9 @@ Item {
         objectName: "scopeWave"
         anchors.fill: parent
         renderStrategy: Canvas.Cooperative
-        // What the wave reads, and how it is drawn: a change of anything else leaves it as it is
-        readonly property string key: sc.m ? Scope.waveKey(sc.m) + sc.curve + [width, height, sc.total, sc.hold].join(",") : ""
+        // What the wave reads, and how it is drawn (the theme's colours too): a change of anything else leaves it as it is
+        readonly property string key: sc.m ? Scope.waveKey(sc.m) + sc.curve + [width, height, sc.total, sc.hold,
+                                                                                 sc.c.primary, sc.c.text].join(",") : ""
         property int painted: 0             // for checks: how often it was drawn
         onKeyChanged: requestPaint()
         onPaint: {
