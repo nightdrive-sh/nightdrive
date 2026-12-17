@@ -5,8 +5,9 @@ import qs.kit
 
 // A round control for an amount (how long, how wide, how much reverb), where a slider's length would only take room:
 // an arc from lower left to lower right and its name under it (no words for either end: #5311 took them away as
-// clutter, the name and the turn say enough). Drag up or down to turn it (⇧ for fine steps), scroll, or click on the arc to go straight there; a double
-// click puts it back to its default. The value shows in the middle while the pointer is on it. started and finished
+// clutter, the name and the turn say enough). Drag up or down to turn it (⇧ for fine steps) or scroll; a double click
+// puts it back to its default. A click alone changes nothing: going straight to the clicked point on the arc made a
+// press to start a drag jump the value (Reverb 8 → 98, #5334). The value shows in the middle while the pointer is on it. started and finished
 // frame a turn (one undo step), moved comes on every change, as MacroSlider's. `ghost` (0–1, or -1 for none) is where a
 // MIDI keyboard's knob is while it hasn't caught the value yet (Recorder.qml's pick-up): a faint ring on the arc there.
 // `centred` is for a value whose middle is its rest (Pan): the arc fills from 12 o'clock towards either side.
@@ -54,17 +55,6 @@ Item {
     }
     function end() { finished() }
     function turn(dy, fineNow) { begin(0, fineNow); drag(-dy, fineNow); end() }
-
-    // The value under a point on the arc, or -1 off it (the middle, outside, or the gap's middle)
-    function valueAt(x, y) {
-        const dx = x - dial.width / 2, dy = y - dial.height / 2
-        const r = Math.sqrt(dx * dx + dy * dy)
-        if (r < size / 2 - 12 || r > size / 2 + 6) return -1
-        const deg = Math.atan2(dx, -dy) * 180 / Math.PI       // clockwise from the top
-        const half = sweep / 2
-        if (Math.abs(deg) > half) return Math.abs(deg) > half + 20 ? -1 : (deg < 0 ? 0 : 1)
-        return (deg + half) / sweep
-    }
 
     Item {
         id: dial
@@ -149,13 +139,7 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.SizeVerCursor
         preventStealing: true
-        onPressed: m => {
-            const p = mapToItem(dial, m.x, m.y)
-            const v = knob.valueAt(p.x, p.y)
-            knob.begin(m.y, (m.modifiers & Qt.ShiftModifier) !== 0)
-            // A click on the arc goes there, and a drag carries on from it
-            if (v >= 0) { knob.moved(v); knob.startValue = v }
-        }
+        onPressed: m => knob.begin(m.y, (m.modifiers & Qt.ShiftModifier) !== 0)
         onPositionChanged: m => { if (pressed) knob.drag(m.y, (m.modifiers & Qt.ShiftModifier) !== 0) }
         onReleased: knob.end()
         onCanceled: knob.end()

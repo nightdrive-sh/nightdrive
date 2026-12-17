@@ -47,7 +47,9 @@ Item {
             }
             onPicked: i => { picker.edit({ kit: picker.kits[i].id }); hearSoon.restart() }
         }
-        Rectangle { Layout.fillHeight: true; width: 1; color: picker.c.divider }
+        // Only with something beside it: with the SoundFont there and our own better one, the column is empty and
+        // this line stood next to the mix's own, two lines with nothing between (#5334)
+        Rectangle { visible: !picker.soundfont || kitOffer.visible; Layout.fillHeight: true; width: 1; color: picker.c.divider }
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -61,6 +63,7 @@ Item {
                 font.family: picker.c.font; font.pixelSize: Theme.size.body; color: picker.c.faint
             }
             BetterSounds {
+                id: kitOffer
                 Layout.fillWidth: true
                 Layout.maximumWidth: 420
                 c: picker.c
