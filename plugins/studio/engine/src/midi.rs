@@ -40,6 +40,8 @@ pub enum Button {
     /// The synth's row above or below, whose knobs the hardware's turn (the Launchkey's ▲ ▼ by the pads, #5364)
     RowUp,
     RowDown,
+    /// The bottom panel's next page: Sound, Effects, Mixer and round (the Launchkey's ▶ by the pads, #5374)
+    NextPage,
 }
 
 impl Button {
@@ -57,6 +59,7 @@ impl Button {
             Button::Click => "click",
             Button::RowUp => "rowUp",
             Button::RowDown => "rowDown",
+            Button::NextPage => "nextPage",
         }
     }
 }

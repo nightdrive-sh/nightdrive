@@ -28,9 +28,11 @@ import Quickshell
 ShellRoot {
     id: root
     property var transport: []
-    QtObject { id: eng; property bool playing: false; property int sends: 0; function send(o) { if (o.cmd === "track") sends++ } }
+    QtObject { id: eng; property bool playing: false; property int sends: 0; function send(o) { if (o.cmd === "track") sends++ }
+               property var kits: [{ id: "tr808", name: "808" }, { id: "tr909", name: "909" }, { id: "gm", name: "Studio" }] }
     Song { id: song; engine: eng }
-    Recorder { id: rec; song: song; engine: eng; onTransport: b => root.transport.push(b); pickup: false }   // the knobs as they map; pick-up: pickup_test.py
+    property int pages: 0
+    Recorder { id: rec; song: song; engine: eng; onTransport: b => root.transport.push(b); onNextPage: root.pages++; pickup: false }   // the knobs as they map; pick-up: pickup_test.py
     property var out: ({})
     function ev(button) { rec.midi({ type: "button", button: button }) }
     Timer {
@@ -66,6 +68,14 @@ ShellRoot {
             out.shown = shown
             rec.synthRow = 0
             ev("prevTrack"); ev("prevTrack"); ev("prevTrack"); out.first = song.track.id
+            // On the drum track ▲ ▼ pick its kit (#5374): ▼ from none the first, ▲ round to the last, ▲ the one before;
+            // and none of them plays or stops
+            const kits = []
+            rec.kitShown.connect((name, n, of) => kits.push(name + " " + n + "/" + of))
+            ev("rowDown"); ev("rowUp"); ev("rowUp")
+            out.kits = kits; out.kit = song.track.kit
+            // ▶ by the pads: the window's next page, nothing else
+            ev("nextPage"); out.pages = root.pages
             ev("unknown")
             out.transport = root.transport
             // A quick turn of the sampled track's Resonance: a hundred messages at once (#5295)
@@ -136,6 +146,9 @@ class Window(unittest.TestCase):
         self.assertEqual(out["lastRow"], 4)
         self.assertEqual(out["shown"], ["Brightness 2/5", "Loudness 1/5", "Width 5/5"])
         self.assertEqual(out["first"], 11)
+        self.assertEqual(out["kits"], ["808 1/3", "Studio 3/3", "909 2/3"])
+        self.assertEqual(out["kit"], "tr909")
+        self.assertEqual(out["pages"], 1)
         # The first message at once, the rest as one change a throttle step later, at the last value
         self.assertEqual(out["burstAtOnce"], 1)
         self.assertEqual(out["burstFirst"], 0)

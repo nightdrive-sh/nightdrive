@@ -40,6 +40,10 @@ Item {
         onStepEffect: d => bottomPanel.effectsPanel.step(d)
         // The Launchkey's ▲ ▼ picked another of the synth's rows: its name a moment (#5364)
         onRowShown: (name, n, of) => studio.say(name + " " + n + "/" + of + ": the keyboard's knobs turn its row")
+        // ▲ ▼ on a drum track: the kit picked, named and heard as a pick from its list is (#5374)
+        // ▶ by the pads: Sound, Effects, Mixer and round; a note group's tab counts as Effects
+        onNextPage: studio.showPage(studio.panelPage === "sound" ? "effects" : studio.mixerPage ? "sound" : "mixer")
+        onKitShown: (name, n, of) => { studio.say("Kit " + name + " " + n + "/" + of); studio.audition(36, 100) }
         // Capture MIDI + knobs 1–4 (#5368): the track's mix, which may not be on screen, said as it turns
         onMixTurned: (t, k, raw, caught) => {
             const d = Mix.LIST.find(x => x.k === k)

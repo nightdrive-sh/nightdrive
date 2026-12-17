@@ -38,6 +38,18 @@ QtObject {
         synthRow = (synthRow + d + n) % n
         rowShown(SynthRows.ROWS[synthRow].name, synthRow + 1, n)
     }
+    // A drum track's: ▲ ▼ pick the kit before or after (808, 909…, #5374), as its list on the Sound page does, and
+    // kitShown says which, so the window can name it and play it
+    signal kitShown(string name, int n, int of)
+    function stepKit(d) {
+        const kits = engine.kits || [], n = kits.length
+        if (!n || !song.track) return
+        let i = kits.findIndex(k => k.id === song.track.kit)
+        // A kit this engine lacks: ▼ takes the first, ▲ the last
+        i = i < 0 ? (d > 0 ? 0 : n - 1) : (i + d + n) % n
+        song.setTrack(song.picked, { kit: kits[i].id })
+        kitShown(kits[i].name, i + 1, n)
+    }
     // A sampled track's: the seventh and eighth knob turn nothing there
     readonly property var soundKnobs: ["bright", "resonance", "attack", "release", "drive", "tune"]
     // An FM synth's in the same places: its five on screen (Bell, Length, Width, Motion, Bite), its pad's two ways
@@ -51,6 +63,8 @@ QtObject {
     property bool mixerShown: false
 
     signal transport(string button)
+    // ▶ by the pads: the bottom panel's next page (#5374)
+    signal nextPage()
     // Shift + Track ◀ ▶ on the Effects page: the effect before (−1) or after (+1)
     signal stepEffect(int d)
     // Capture MIDI + a knob turned the picked track's mix control k (mix.js) to raw, or (caught false) not yet: the knob
@@ -111,9 +125,12 @@ QtObject {
         // On the Sound page, where no effect is picked, Shift + Track steps the tracks as Track alone does
         else if (name === "prevEffect") effectsShown ? stepEffect(-1) : song.pick(song.picked - 1)
         else if (name === "nextEffect") effectsShown ? stepEffect(1) : song.pick(song.picked + 1)
-        // ▲ ▼ by the pads: the synth's row above or below, where a synth is picked and its page shown
+        // ▲ ▼ by the pads: the synth's row above or below, or a drum track's kit, where its Sound page is shown
         else if ((name === "rowUp" || name === "rowDown") && song.track && song.track.kind === "synth" && !effectsShown && !mixerShown)
             stepRow(name === "rowUp" ? -1 : 1)
+        else if ((name === "rowUp" || name === "rowDown") && song.track && song.track.kind === "drums" && !effectsShown && !mixerShown)
+            stepKit(name === "rowUp" ? -1 : 1)
+        else if (name === "nextPage") nextPage()
         else if (["play", "stop", "record", "restart", "click"].indexOf(name) >= 0) transport(name)
     }
 

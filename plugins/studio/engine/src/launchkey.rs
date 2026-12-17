@@ -6,7 +6,8 @@
 // Every number here is from Novation's "Launchkey [MK3] Programmer's Reference Guide" v1 and was read from a Launchkey
 // MK3 25 itself (16.12.2026): the DAW port sends, on channel 16, the knobs as CC 21–28 (in any pot mode), Play 115,
 // Stop 116, Record 117, Loop 118, Track ◀ 103 and Track ▶ 102 (127 down, 0 up: the guide's picture has the
-// two the other way round), Capture MIDI 74, Stop/Solo/Mute 105 (on channel 1); Shift is CC 108 on channel 1; the pads in
+// two the other way round), Capture MIDI 74, ▶ by the pads (Scene Launch) 104 and Stop/Solo/Mute 105 (both on channel
+// 1); Shift is CC 108 on channel 1; the pads in
 // Session layout are notes on channel 1 (top row 96–103, bottom 112–119), in Drum layout on channel 10 (36–51). The
 // guide says the Drum layout stays on the keys' port, but once a host has picked it in DAW mode its pads come on this
 // one (read from the device).
@@ -41,7 +42,9 @@ const CAPTURE: u8 = 74;
 /// The guide's function buttons are Capture MIDI 74 (read from a 25), Quantise 75, Click 76 and Undo 77; Click wasn't
 /// read from the device yet (the task's step). Studio sends it no light: the window's button shows the state.
 const CLICK: u8 = 76;
-/// ▶ beside the pads (Scene Launch): plays or stops as Play does, and is lit to show it
+/// ▶ beside the pads (Scene Launch): the bottom panel's next page (Sound, Effects, Mixer), while its light shows play and
+/// record (Play has none). It comes on channel 1; on channel 16 the same number is ▲'s second message (ARROW_UP), never
+/// a ▶: read so, ▲ played and stopped in turn (#5374)
 const SCENE: u8 = 104;
 /// The pads' layout, reported by the device as it changes (and set by Studio: PADS_DRUM)
 const PAD_MODE: u8 = 3;
@@ -50,10 +53,13 @@ const PAD_MODE: u8 = 3;
 const SETTLE: Duration = Duration::from_millis(1500);
 const TRACK_LEFT: u8 = 103;
 const TRACK_RIGHT: u8 = 102;
-/// ▲ and ▼ by the pads (the guide's "Up/Down arrows"; their numbers not yet read from a device): the synth's row above or
-/// below (#5364), which nothing else in Studio uses
+/// ▲ and ▼ by the pads (the guide's "Up/Down arrows"): the synth's row above or below (#5364), which nothing else in
+/// Studio uses. Read from a 25 (17.12.2026): each sends two messages at once on channel 16, ▲ CC 106 and 104, ▼ 107 and
+/// 105. The second pair is left out: taken for ▶, it made ▲ play and stop in turn (#5374).
 const ARROW_UP: u8 = 106;
 const ARROW_DOWN: u8 = 107;
+const ARROW_TWIN_UP: u8 = 104;
+const ARROW_TWIN_DOWN: u8 = 105;
 const SHIFT: u8 = 108;
 /// The Drum layout's notes, which the Session layout's pads play instead (left to right): the pads play the drums in
 /// either layout, should the user pick Session on the keyboard
@@ -84,6 +90,7 @@ impl DawPort {
                 self.shift = v > 0;
                 None
             }
+            [STATUS_CC_1, SCENE, v, ..] => (v > 0).then_some(MidiMsg::Button(Button::NextPage)),
             [STATUS_CC_16, CAPTURE, v, ..] => {
                 self.capture = v > 0;
                 None
@@ -98,11 +105,13 @@ impl DawPort {
             }
             // A button acts as it goes down
             [STATUS_CC_16, _, 0, ..] => None,
+            // ▲ and ▼'s second messages (#5374)
+            [STATUS_CC_16, ARROW_TWIN_UP | ARROW_TWIN_DOWN, ..] => None,
             [STATUS_CC_16, cc, _, ..] => Some(MidiMsg::Button(match cc {
                 // Studio's loop is drawn on the ruler, so Loop plays from its start (or the song's), as Enter
                 PLAY if self.shift => Button::Restart,
                 LOOP => Button::Restart,
-                PLAY | SCENE => Button::Play,
+                PLAY => Button::Play,
                 STOP => Button::Stop,
                 CLICK => Button::Click,
                 RECORD => Button::Record,
@@ -409,7 +418,8 @@ mod tests {
         assert_eq!(button(&[0xbf, 103, 127]), Some(Button::PrevTrack), "◀");
         assert_eq!(button(&[0xbf, 102, 127]), Some(Button::NextTrack), "▶");
         assert_eq!(button(&[0xbf, 118, 127]), Some(Button::Restart), "Loop");
-        assert_eq!(button(&[0xbf, 104, 127]), Some(Button::Play), "▶ beside the pads");
+        assert_eq!(button(&[0xb0, 104, 127]), Some(Button::NextPage), "▶ beside the pads, on channel 1");
+        assert_eq!(button(&[0xb0, 104, 0]), None, "▶ let go");
         assert_eq!(button(&[0xbf, 76, 127]), Some(Button::Click), "Click");
         assert_eq!(button(&[0xbf, 76, 0]), None, "Click let go");
         // Stop/Solo/Mute, the pot and pad mode reports, DAW mode's echo: nothing
@@ -449,6 +459,28 @@ mod tests {
     }
 
     // The lights (#5298): a held pad, play and record, in both layouts, only what changed and only to the Launchkey
+    // ▲ ▼ ▶ and Stop/Solo/Mute as a Launchkey MK3 25 sent them (17.12.2026): ▲ and ▼ two messages each, at once. ▲'s
+    // second (CC 104 on channel 16) was taken for ▶ and played and stopped in turn (#5374).
+    #[test]
+    fn the_arrows_twin_messages_touch_no_transport() {
+        let mut p = DawPort::default();
+        let mut buttons = |log: &[[u8; 3]]| log.iter().filter_map(|b| p.parse(b)).collect::<Vec<_>>();
+        let names = |ms: Vec<MidiMsg>| ms.iter().map(|m| match m {
+            MidiMsg::Button(b) => *b,
+            m => panic!("{m:?}"),
+        }).collect::<Vec<_>>();
+        let up = [[0xbf, 0x6a, 0x7f], [0xbf, 0x68, 0x7f], [0xbf, 0x6a, 0x00], [0xbf, 0x68, 0x00]];
+        let down = [[0xbf, 0x6b, 0x7f], [0xbf, 0x69, 0x7f], [0xbf, 0x6b, 0x00], [0xbf, 0x69, 0x00]];
+        for _ in 0..3 {
+            assert_eq!(names(buttons(&up)), [Button::RowUp], "▲ pages and nothing else");
+            assert_eq!(names(buttons(&down)), [Button::RowDown], "▼ pages and nothing else");
+        }
+        let scene = [[0xb0, 0x68, 0x7f], [0xb0, 0x68, 0x00]];
+        assert_eq!(names(buttons(&scene)), [Button::NextPage], "▶ beside the pads");
+        let stop_solo_mute = [[0xb0, 0x69, 0x7f], [0xb0, 0x69, 0x00]];
+        assert!(buttons(&stop_solo_mute).is_empty());
+    }
+
     #[test]
     fn the_lights_for_a_hit_pad_and_play() {
         use crate::lights::Lights;
