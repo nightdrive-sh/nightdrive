@@ -13,7 +13,7 @@ import "regions.js" as Regions
 // it out. An Alt click draws a triad from the scale on the clicked key (#5325, music.js chord), selected. Dragging a
 // selected note moves them all; the keys (Studio.qml) move, delete, copy and duplicate them through
 // the functions at the end, each one undo step (select.js does the arithmetic). ⌘V pastes a copy linked to the notes
-// copied, ⌘⇧V one of their own (#5323, RollRegions.qml).
+// copied, ⌘⌥V one of their own (#5323, RollRegions.qml).
 Item {
     id: roll
     required property QtObject c

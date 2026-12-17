@@ -40,9 +40,13 @@ Item {
             if (o.context !== Qt.ApplicationShortcut) o.context = Qt.ApplicationShortcut
             return
         }
-        const kids = o.children, res = o.resources
-        if (kids) for (let i = 0; i < kids.length; i++) widen(kids[i], depth + 1)
-        if (res) for (let i = 0; i < res.length; i++) widen(res[i], depth + 1)
+        for (const list of [o.children, o.resources]) {
+            // Some objects' lists can't be counted (a Quickshell type's: "List doesn't define a Count function"); the
+            // throw ended the whole walk, so a window's Shortcuts past it got no keys under testwin (Studio's ⌘V, #5323)
+            let n = 0
+            try { n = list ? list.length : 0 } catch (e) { continue }
+            for (let i = 0; i < n; i++) widen(list[i], depth + 1)
+        }
     }
     function shortcuts() { if (testwin && Window.contentItem) widen(Window.contentItem, 0) }
 

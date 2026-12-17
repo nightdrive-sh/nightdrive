@@ -36,7 +36,7 @@ Item {
         return true
     }
 
-    // ⌘⇧V (or notes that can't be linked): a copy of their own, which stays the track's even inside a linked copy
+    // ⌘⌥V (or notes that can't be linked): a copy of their own, which stays the track's even inside a linked copy
     function pastePlain() {
         if (!roll.clip.length) return false
         const r = Select.paste(roll.work, roll.clip, Math.min(roll.marker, roll.beats - roll.grid), roll.beats,

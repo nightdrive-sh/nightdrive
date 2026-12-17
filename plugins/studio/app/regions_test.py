@@ -202,7 +202,7 @@ var saved = Object.assign({}, t, { notes: notes })
         self.assertEqual(heard(t), expanded(t))
 
     def test_a_note_put_in_a_copys_notes_place_takes_it(self):
-        # A recording (no join) or ⌘⇧V (r 0) over a copy's note, the same key at the same beat: the pattern keeps the
+        # A recording (no join) or ⌘⌥V (r 0) over a copy's note, the same key at the same beat: the pattern keeps the
         # note, now as played there, rather than losing it in every copy
         for tag_ in ("", ", r: 0"):
             t = run(SETUP + """
@@ -337,6 +337,21 @@ class InTheSong(unittest.TestCase):
         self.assertEqual(out["undone"], [[0, 57], [1, 60], [4, 57], [5, 60], [8, 57], [9, 60], [14, 72]])
         self.assertEqual(out["unlinked"], [[0, 57], [1, 60], [4, 45], [5, 60], [8, 57], [9, 60], [14, 72]])
         self.assertEqual(out["regions"], [1, 3])
+
+
+class Keys(unittest.TestCase):
+    def test_copy_and_paste_take_the_desktops_keys(self):
+        # Hyprland sends ⌘C and ⌘V as Ctrl+Insert and Shift+Insert (config/hypr/bindings.lua), and ⌘⇧V opens the
+        # desktop's clipboard history: Studio's copy and paste took neither, and ⌘V did nothing (#5323)
+        src = (HERE / "Studio.qml").read_text(encoding="utf-8")
+
+        def seqs(call):
+            line = next(x for x in src.splitlines() if "Shortcut {" in x and call in x)
+            return re.search(r"sequences: \[([^\]]*)\]", line).group(1)
+        self.assertIn('"Ctrl+Ins"', seqs("roll.copySelected()"))
+        self.assertIn('"Shift+Ins"', seqs("roll.paste()"))
+        self.assertNotIn("Shift+V", seqs("roll.pastePlain()"))
+        self.assertIn("Alt+V", seqs("roll.pastePlain()"))
 
 
 @unittest.skipUnless(CARGO, "needs cargo")

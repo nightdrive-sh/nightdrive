@@ -310,10 +310,12 @@ Item {
         onActivated: roll.sel.length ? roll.duplicateSelected() : song.duplicateTrack(song.picked)
     }
     Shortcut { sequences: ["Ctrl+A", "Meta+A"]; enabled: !studio.panelOpen; onActivated: roll.selectAll() }
-    Shortcut { sequences: ["Ctrl+C", "Meta+C"]; enabled: !studio.panelOpen && roll.sel.length > 0; onActivated: roll.copySelected() }
-    // ⌘V pastes a copy linked to the notes copied, ⌘⇧V one of their own (#5323)
-    Shortcut { sequences: ["Ctrl+V", "Meta+V"]; enabled: !studio.panelOpen && roll.clip.length > 0; onActivated: roll.paste() }
-    Shortcut { sequences: ["Ctrl+Shift+V", "Meta+Shift+V"]; enabled: !studio.panelOpen && roll.clip.length > 0; onActivated: roll.pastePlain() }
+    // ⌘C and ⌘V come as Ctrl+Insert and Shift+Insert (hypr/bindings.lua: copy and paste in every app), Ctrl+C and
+    // Ctrl+V as themselves
+    Shortcut { sequences: ["Ctrl+C", "Meta+C", "Ctrl+Ins"]; enabled: !studio.panelOpen && roll.sel.length > 0; onActivated: roll.copySelected() }
+    // ⌘V pastes a copy linked to the notes copied, ⌘⌥V one of their own (#5323; ⌘⇧V is the desktop's clipboard history)
+    Shortcut { sequences: ["Ctrl+V", "Meta+V", "Shift+Ins"]; enabled: !studio.panelOpen && roll.clip.length > 0; onActivated: roll.paste() }
+    Shortcut { sequences: ["Ctrl+Alt+V", "Meta+Alt+V"]; enabled: !studio.panelOpen && roll.clip.length > 0; onActivated: roll.pastePlain() }
     Shortcut { sequences: ["Ctrl+Backspace", "Meta+Backspace"]; enabled: !studio.panelOpen; onActivated: song.removeTrack(song.picked) }
 
     Keys.onPressed: e => {
