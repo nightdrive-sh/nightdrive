@@ -15,6 +15,7 @@ Item {
 
     property int effect: -1
     property string type: ""                 // the effect's kind when opened: one gone or moved meanwhile is left alone
+    property bool wasOn: true                // as the menu said it: Turn Off turns it off, whatever came between
     readonly property bool shown: menu.shown
 
     // At the pointer: pos in item's coordinates, as TrackMenu's; j the effect, -1 for the list's empty room
@@ -26,6 +27,7 @@ Item {
         if (!fx) { effect = -1; panel.openMenu(spot); return }
         effect = j
         type = fx.type
+        wasOn = fx.on
         const n = list.length, known = !!Effects.byType(fx.type)
         const rows = [{ id: "toggle", text: fx.on ? "Turn Off" : "Turn On", glyph: fx.on ? "power-off" : "power" }]
         rows.push({ id: "duplicate", text: "Duplicate", glyph: "copy", line: true })
@@ -39,7 +41,7 @@ Item {
     function act(id) {
         const i = song.picked, list = panel.effects, j = effect
         if (!list[j] || list[j].type !== type) return
-        if (id === "toggle") song.setEffectOn(i, j, !list[j].on)
+        if (id === "toggle") song.setEffectOn(i, j, !wasOn)
         else if (id === "duplicate") panel.current = song.duplicateEffect(i, j)
         else if (id === "reset") { song.resetEffect(i, j); panel.current = j }
         else if (id === "top") panel.move(j, 0)
@@ -48,6 +50,9 @@ Item {
     }
 
     function close() { if (menu.shown) menu.close() }
+    // The chain changed under an open menu (⌘Z, a MIDI knob): its rows may name another effect at that place now, so
+    // it goes rather than act on the wrong one (the review's finding)
+    Connections { target: em.panel; function onEffectsChanged() { em.close() } }
 
     Item { id: spot; width: 1; height: 0 }
 

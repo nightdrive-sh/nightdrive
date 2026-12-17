@@ -89,6 +89,10 @@ ShellRoot {
                 open(1); out.bottom = choose("bottom"); song.undo()
                 open(1); out.delete = choose("delete"); song.undo()
                 out.back = order()
+                // The chain changed under the open menu (an undo by key): it closes rather than act on what is there now
+                open(1); song.setEffectOn(0, 1, false); wait(50)
+                out.closesOnChange = rowMenu.shown
+                song.undo()
                 // The empty room under the rows: + Effect's menu, a kind added at the end and picked
                 mouseClick(all, colX(), chain.mapToItem(all, 0, chain.height - 10).y, Qt.RightButton); wait(50)
                 out.empty = [addMenu.shown, rowMenu.shown, addMenu.items.slice(0, 3).map(r => r.id)]
@@ -136,6 +140,7 @@ class EffectMenu(unittest.TestCase):
             "bottom": [["drive", "reverb", "chorus"], 2, True, 1],
             "delete": [["drive", "reverb"], 0, True, 1],
             "back": chain,
+            "closesOnChange": False,
             "empty": [True, False, ["eq", "compressor", "drive"]],
             "added": [chain + ["eq"], 3, True, 1],
         })
