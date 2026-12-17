@@ -5,7 +5,10 @@ and for SECS (10) each: its frames (how often it draws and what each costs, from
 the messages to and from the engine; first on the first track, then with the track of the most notes picked. Then a
 knob turned 200 steps on that track, as a drag does: the window's time an edit and the bytes sent for it.
 
-    plugins/studio/bench_window.py [SECS] [--json]
+    plugins/studio/bench_window.py [SECS] [--knobs] [--json]
+
+--knobs measures only a synth's knob turned (#5376), by a mouse's drag and a MIDI keyboard's knob, stopped and playing:
+the window's time a step, its frames, the messages to the engine and the engine's audio thread meanwhile.
 
 For comparing a change to the window with before: engine/docs/performance.md has the numbers it was made with."""
 import glob
@@ -68,8 +71,61 @@ def measure(name, pid, log, secs):
     return out
 
 
+# A synth's knob turned by a hand (#5376): a mouse drag's steps at a 60 Hz screen's pace, a MIDI knob turned quickly
+KNOB_TRACK = "Bass"
+KNOB_TILE, KNOB_LABEL = 1, "Rest"      # Brightness's Rest: the filter's cutoff, heard at once
+TURNS = (("mouse", 60), ("midi", 100))
+
+
+def engine_stats(name):
+    """The engine's audio thread since the last ask: asked twice, the answer to the first read after"""
+    ipc(name, "engineStats")
+    time.sleep(0.4)
+    return json.loads(ipc(name, "engineStats"))
+
+
+def turn(name, pid, log, secs, how, per_sec):
+    engine_stats(name)
+    ipc(name, "perfTurn", how, KNOB_LABEL, per_sec)
+    out = measure(name, pid, log, secs)
+    out["turn"] = json.loads(ipc(name, "perfTurnStop"))
+    out["engine"] = engine_stats(name)
+    return out
+
+
+def knobs(name, pid, log, secs, song):
+    """The synth knob turned stopped and playing, by the mouse and by MIDI"""
+    i = next(j for j, t in enumerate(song["tracks"]) if t["name"] == KNOB_TRACK)
+    ipc(name, "pickTrack", i)
+    ipc(name, "synthRow", KNOB_TILE)
+    time.sleep(1)
+    out = {}
+    for playing in (False, True):
+        if playing:
+            ipc(name, "play")
+            time.sleep(1)
+        for how, per_sec in TURNS:
+            out[f"{how}{'Playing' if playing else ''}"] = turn(name, pid, log, secs, how, per_sec)
+            time.sleep(0.5)
+    ipc(name, "stop")
+    return out
+
+
+def print_knobs(r, secs):
+    print(f"{KNOB_TRACK}'s {KNOB_LABEL} knob turned for {secs:.0f} s each:")
+    for key, r in r.items():
+        t, e = r["turn"], r["engine"] or {}
+        print(f"  {key}: {t['steps'] / secs:.0f} steps/s, {t['msPerStep']:.2f} ms a step (worst {t['worstStepMs']:.0f}); "
+              f"{r['fps']:.1f} frames/s, gaps avg {r['avgMs']:.1f} p99 {r['p99Ms']:.0f} worst {r['worstMs']:.0f} ms "
+              f"(over 50: {r['over50']}); polish avg {r['polishMs']['avg']:.2f} worst {r['polishMs']['worst']} ms, "
+              f"sync + render avg {r['renderMs']['avg']:.2f} worst {r['renderMs']['worst']} ms; qs CPU "
+              f"{r['cpuPercent']:.0f} %; to the engine {r['toEngine']:.0f}/s ({r['toEngineBytes'] / 1000:.1f} kB/s); "
+              f"engine callback avg {e.get('avgUs', 0):.0f} worst {e.get('worstUs', 0):.0f} µs, over {e.get('over', 0)}")
+
+
 def main():
     as_json = "--json" in sys.argv
+    only_knobs = "--knobs" in sys.argv
     nums = [a for a in sys.argv[1:] if not a.startswith("-")]
     secs = float(nums[0]) if nums else 10.0
     engine = BUILT if os.path.exists(BUILT) else INSTALLED
@@ -87,6 +143,12 @@ def main():
             sys.exit("bench_window: no log of the window's")
         log = logs[0]
         time.sleep(3)
+        if only_knobs:
+            result = {"secs": secs, "knobs": knobs(name, pid, log, secs, json.loads(ipc(name, "song")))}
+            print(json.dumps(result) if as_json else "", end="\n" if as_json else "")
+            if not as_json:
+                print_knobs(result["knobs"], secs)
+            return
         ipc(name, "play")
         time.sleep(1)
         result = {"secs": secs, "playing": measure(name, pid, log, secs)}

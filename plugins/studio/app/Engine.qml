@@ -54,6 +54,7 @@ Item {
     property int sentBytes: 0
     property int heard: 0
     property int heardBytes: 0
+    property var stats: null                  // the engine's last `stats` answer (bench_window.py, #5376)
 
     signal started()
     // Another SoundFont was found ({"cmd": "soundfont"}): every track's instrument is built anew when the song is sent
@@ -135,6 +136,7 @@ Item {
             break
         case "recorded": takeSecs = -1; eng.recorded(m); break
         case "peaks": eng.peaks(m); break
+        case "stats": stats = m; break
         case "error": eng.failed(m.message); break
         }
     }

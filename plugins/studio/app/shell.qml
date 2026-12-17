@@ -166,6 +166,20 @@ ShellRoot {
             function perfStart(): void { perf.start() }
             function perfStop(): string { return JSON.stringify(perf.stop()) }
             function perfEdits(n: int): string { return JSON.stringify(perf.edits(studio.songModel, n)) }
+            // A knob turned by a hand for a span (#5376): how "mouse" (the knob labelled label on the picked tile, as
+            // turnKnob finds it) or "midi" (a keyboard's knob 1), perSec steps a second, until perfTurnStop
+            function perfTurn(how: string, label: string, perSec: int): bool {
+                const syn = win.findNamed(studio, "synthRows")
+                const tile = syn ? win.findNamed(syn, "tile:" + syn.rowNow.name) : null
+                const k = (tile && win.findNamed(tile, "knob:" + label)) || win.findNamed(studio, "knob:" + label)
+                if (how === "mouse" && !k) return false
+                perf.turnStart(how, k, studio.knobs, perSec)
+                return true
+            }
+            function perfTurnStop(): string { return JSON.stringify(perf.turnStop()) }
+            // The engine's audio thread since the last ask (its `stats`, docs/protocol.md): asked, then read once come
+            function engineStats(): string { const s = studio.engine.stats; studio.engine.send({ cmd: "stats" }); return JSON.stringify(s) }
+            function synthRow(i: int): void { studio.knobs.synthRow = i }
             // Audio tracks (#5318), for checks and pictures: a track added and picked, the picked one armed or not,
             // a clip picked, cut at a beat, moved, deleted (each as the lane's mouse and keys do it), and the state
             function addTrack(kind: string): void { studio.songModel.addTrack(kind) }
