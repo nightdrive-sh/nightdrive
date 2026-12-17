@@ -399,7 +399,13 @@ fn handle(
             lights.recording = v.get("recording").and_then(Value::as_bool).unwrap_or(false);
         }
         "midiTarget" => {
-            *target = id("track");
+            // The mod wheel is the keys' (#5364): the track they leave lets it go, or its notes would keep a vibrato
+            // nothing on screen shows
+            let next = id("track");
+            if let Some(old) = target.filter(|&t| Some(t) != next) {
+                control.send(Cmd::Wheel { track: old, value: 0.0 });
+            }
+            *target = next;
             *drum_target = id("drums");
         }
         "save" => match serde_json::from_value::<Project>(v["project"].clone()) {

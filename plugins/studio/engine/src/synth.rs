@@ -339,6 +339,8 @@ impl Instrument for Synth {
             }
         }
         if hard {
+            // Stopped twice: the wheel back down too, as a panic should leave nothing on
+            self.wheel = 0.0;
             self.apply_envs();
         }
     }

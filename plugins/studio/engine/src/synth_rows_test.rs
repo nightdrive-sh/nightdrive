@@ -139,3 +139,35 @@ fn the_tremolo_swings_the_level() {
     let (lo, hi) = levels.iter().fold((f32::MAX, 0f32), |(a, b), x| (a.min(*x), b.max(*x)));
     assert!(20.0 * (hi / lo).log10() > 12.0, "the tremolo swung {:.1} dB", 20.0 * (hi / lo).log10());
 }
+
+#[test]
+fn stopping_twice_puts_the_wheel_down() {
+    // A panic (stop twice) leaves nothing on: a wheel left up would keep its vibrato on the next notes (#5364 review)
+    let p = SynthParams::default();
+    let (still, _) = note(&p, 57, 0.6, 0.1, 0.0);
+    let mut s = Synth::new(&p, SR);
+    s.wheel(1.0);
+    s.all_off(true);
+    let mut l = Vec::new();
+    let (mut bl, mut br) = ([0f32; BLOCK], [0f32; BLOCK]);
+    s.note_on(57, 100);
+    let held = (0.6 * SR) as usize / BLOCK;
+    for i in 0..held + (0.1 * SR) as usize / BLOCK {
+        if i == held {
+            s.note_off(57);
+        }
+        s.render(&mut bl, &mut br);
+        l.extend_from_slice(&bl);
+    }
+    assert!(diff_db(&still, &l) < -120.0, "the wheel stayed up after stopping twice");
+}
+
+#[test]
+fn the_tail_knob_reaches_the_longest_macro_tail() {
+    // Shape and Length full give the macros' longest release: the Tail knob must show it, not stop short of it
+    let p = SynthParams { shape: 1.0, length: 1.0, ..SynthParams::default() };
+    let m = synth_map::map(&p);
+    let k = synth_rows::FALL.knob(m.release);
+    assert!(k < 1.0, "the tail {:.1} s is past the knob's end", m.release);
+    assert!((synth_rows::FALL.at(k) / m.release - 1.0).abs() < 0.01);
+}

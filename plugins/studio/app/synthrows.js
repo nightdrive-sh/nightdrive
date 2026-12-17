@@ -15,7 +15,7 @@ function span(lo, octs) {
     }
 }
 var RISE = span(0.001, 12)
-var FALL = span(0.01, 10)
+var FALL = span(0.012, 10)       // up to 12 s: the macros' longest tail is 11.3 s
 var RATE = span(0.1, 7)
 var SLIDE = span(0.005, 9)
 var PEAK_OCT = 6, FILTER_WOBBLE_OCT = 3, BEND_SEMI = 12, VIBRATO_CENTS = 50, FADE_SECS = 3, DETUNE_CENTS = 40
@@ -115,6 +115,22 @@ var ROW_KEYS = ["ampRise", "ampFall", "ampHold", "ampTail", "ampWobble", "ampSpe
                 "cutRise", "cutFall", "cutWobble", "cutSpeed", "cutFollow", "pitchBend", "pitchSlide", "pitchWobble",
                 "pitchSpeed", "pitchFade", "toneShift", "toneOver", "toneGrit", "toneNoise", "widthVoices",
                 "widthDetune", "widthSpread", "widthWobble", "widthSpeed"]
+
+// Where each knob stands with none of the rows' set: its preset's place, which a double-click puts it back to (wave,
+// sub and glide have no preset place of their own: their defaults)
+function presetKnobs(s) {
+    const bare = {}
+    for (const k in s) if (ROW_KEYS.indexOf(k) < 0) bare[k] = s[k]
+    const o = knobsOf(mapped(bare))
+    o.wave = DEFAULTS.wave; o.sub = DEFAULTS.sub; o.glide = DEFAULTS.glide
+    return o
+}
+
+// A knob turned to its preset's place is no longer kept (null): the song then follows the preset's macros again
+function keep(s, k, v) {
+    if (ROW_KEYS.indexOf(k) < 0) return v
+    return Math.abs(v - presetKnobs(s)[k]) < 1e-4 ? null : v
+}
 
 // Whether any row knob is set: the sound is then no longer a preset's as it was
 function turned(s) {

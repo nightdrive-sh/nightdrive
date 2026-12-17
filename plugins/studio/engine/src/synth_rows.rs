@@ -25,8 +25,8 @@ impl Span {
 
 /// 1 ms to 4 s: an attack
 pub const RISE: Span = Span { lo: 0.001, octs: 12.0 };
-/// 10 ms to 10 s: a decay, a release
-pub const FALL: Span = Span { lo: 0.01, octs: 10.0 };
+/// 12 ms to 12 s: a decay, a release (the macros' longest tail, Shape and Length full, is 11.3 s)
+pub const FALL: Span = Span { lo: 0.012, octs: 10.0 };
 /// 0.1 to 12.8 Hz: a wobble's speed
 pub const RATE: Span = Span { lo: 0.1, octs: 7.0 };
 /// 5 ms to 2.5 s: a bend's slide home

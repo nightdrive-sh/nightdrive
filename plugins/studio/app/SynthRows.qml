@@ -29,6 +29,7 @@ Item {
 
     readonly property var m: synth ? Rows.mapped(synth) : null
     readonly property var knobsAt: m ? Rows.knobsOf(m) : ({})
+    readonly property var presetAt: synth ? Rows.presetKnobs(synth) : ({})
     readonly property var rowNow: Rows.ROWS[Math.max(0, Math.min(Rows.ROWS.length - 1, row))]
     readonly property bool narrow: width < 980
     readonly property int presetsWidth: narrow ? 100 : 130
@@ -39,7 +40,7 @@ Item {
 
     function change(k, v) {
         const o = {}
-        o[k] = v
+        o[k] = synth ? Rows.keep(synth, k, v) : v
         edit(o)
         if (!playing) hearSoon.restart()
     }
@@ -186,7 +187,7 @@ Item {
                                 size: 40
                                 label: cell.modelData.label
                                 value: page.synth ? Rows.value(page.synth, cell.modelData.k, page.knobsAt) : 0
-                                reset: page.knobsAt[cell.modelData.k] !== undefined ? page.knobsAt[cell.modelData.k] : 0
+                                reset: page.presetAt[cell.modelData.k] !== undefined ? page.presetAt[cell.modelData.k] : 0
                                 fill: page.rowNow.colour
                                 centred: cell.modelData.centred === true
                                 ghost: page.ghosts[cell.modelData.k] !== undefined ? page.ghosts[cell.modelData.k] : -1
@@ -225,6 +226,7 @@ Item {
             Layout.fillHeight: true
             c: page.c
             synth: page.synth
+            oneVoice: page.m ? page.m.unison === 1 : false
             onChange: (k, v) => {
                 page.started()
                 page.change(k, v)

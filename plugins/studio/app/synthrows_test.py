@@ -69,6 +69,22 @@ class SynthRows(unittest.TestCase):
         self.assertAlmostEqual(out["back"][0], out["before"])
         self.assertFalse(out["back"][1])
 
+    def test_a_double_click_puts_a_knob_back_to_its_preset(self):
+        # The reset is the preset's place, not where the knob stands now, and a knob turned back there is let go (null),
+        # so the preset list marks its preset again (#5364 review)
+        out = run("""(() => {
+            const s = Object.assign({}, P.LIST[0].synth)
+            const was = value(s, "cutRest")
+            s.cutRest = 0.9
+            const reset = presetKnobs(s).cutRest
+            return { was: was, reset: reset, back: keep(s, "cutRest", reset), other: keep(s, "cutRest", 0.2),
+                     wave: keep(s, "wave", DEFAULTS.wave) }
+        })()""")
+        self.assertAlmostEqual(out["reset"], out["was"])
+        self.assertIsNone(out["back"])
+        self.assertAlmostEqual(out["other"], 0.2)
+        self.assertAlmostEqual(out["wave"], 0.67)
+
     def test_vary_nudges_the_knobs_within_range(self):
         out = run("""(() => {
             const s = P.LIST[2].synth, v = vary(s, 0.1), k = knobsOf(mapped(s))

@@ -8,6 +8,7 @@ Rectangle {
     id: col
     required property QtObject c
     property var synth: null
+    property bool oneVoice: false           // Wider only spreads a stack of voices: with one it adds nothing
     signal change(string k, var v)
     objectName: "playingColumn"
     radius: 10
@@ -47,6 +48,13 @@ Rectangle {
                     onClicked: col.change("wheel", index)
                 }
             }
+        }
+        Text {
+            objectName: "wheelNeedsVoices"
+            visible: col.oneVoice && col.synth && col.synth.wheel === 2
+            width: parent.width; wrapMode: Text.WordWrap
+            text: "Wider needs 2+ voices (Width row)"
+            font.family: col.c.font; font.pixelSize: Theme.size.small; color: col.c.faint
         }
         Item { width: 1; height: 2 }
         Heading { text: "Notes" }
