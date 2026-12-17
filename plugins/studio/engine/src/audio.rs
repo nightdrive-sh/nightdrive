@@ -22,6 +22,9 @@ const PERIODS: u32 = 4;
 /// MacBook's speaker chain is set up again) or is resampled.
 const RATE: u32 = 48000;
 const MAX_FRAMES: usize = 8192;
+/// The null output's made-up latency: its samples are "heard" this long after they are rendered, as a sound card's
+/// are, so a take recorded from the null input (capture.rs) has a latency to make up for, as a real one has (#5318)
+pub const NULL_LATENCY_NS: u64 = 20_000_000;
 
 /// What keeps the sound going while held: a sound card's stream, or the null output's clock
 enum Keep {
@@ -141,7 +144,8 @@ fn open_null(mut engine: Engine) -> Output {
         let (mut l, mut r) = (vec![0f32; frames], vec![0f32; frames]);
         let mut next = Instant::now();
         while !s.load(Ordering::Relaxed) && stall.is_none_or(|d| began.elapsed() < d) {
-            h.timed(frames, RATE as f32, || engine.render(&mut l, &mut r));
+            let heard = crate::clock::now_ns() + NULL_LATENCY_NS;
+            h.timed(frames, RATE as f32, || engine.render_at(&mut l, &mut r, Some(heard)));
             next += period;
             let now = Instant::now();
             if next > now {
@@ -183,7 +187,12 @@ fn stream<T: SizedSample + Send + 'static>(
     let rate = cfg.sample_rate.0 as f32;
     let (mut l, mut r) = (vec![0f32; MAX_FRAMES], vec![0f32; MAX_FRAMES]);
     let h = health.clone();
-    let callback = move |data: &mut [T], _: &cpal::OutputCallbackInfo| {
+    let callback = move |data: &mut [T], info: &cpal::OutputCallbackInfo| {
+        // When this buffer's first sample is heard: now, plus the latency the sound card reports (its timestamps are
+        // the stream's own, so only their difference is used: clock.rs)
+        let ts = info.timestamp();
+        let latency = ts.playback.duration_since(&ts.callback).unwrap_or_default();
+        let heard = crate::clock::now_ns() + latency.as_nanos() as u64;
         let Ok(mut engine) = engine.lock() else { return };
         let Some(engine) = engine.as_mut() else {
             data.fill(conv(0.0));
@@ -194,7 +203,8 @@ fn stream<T: SizedSample + Send + 'static>(
             let mut done = 0;
             while done < frames {
                 let n = (frames - done).min(MAX_FRAMES);
-                engine.render(&mut l[..n], &mut r[..n]);
+                let at = (done == 0).then_some(heard);
+                engine.render_at(&mut l[..n], &mut r[..n], at);
                 for i in 0..n {
                     let f = &mut data[(done + i) * channels..(done + i + 1) * channels];
                     f[0] = conv(l[i]);

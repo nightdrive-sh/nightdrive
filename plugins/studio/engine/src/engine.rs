@@ -4,8 +4,10 @@
 // free: what a message replaces (an instrument, a track's notes, the message's own boxes) goes back as Trash for the
 // control side to drop, as a SoundFont player freed here could make the sound crackle (#5185).
 use crate::click::Click;
-use crate::fx_chain::{FxChain, FxSetting};
+use crate::clips::{self, ClipPlay};
+use crate::clock::Clock;
 use crate::fx::{self, Delay, Reverb};
+use crate::fx_chain::{FxChain, FxSetting};
 use crate::instrument::Instrument;
 use crate::mix_glide::{self, MixGlide};
 use crate::project::{DelayParams, FmParams, Note, ReverbParams, SoundParams, SynthParams};
@@ -50,6 +52,8 @@ pub struct TrackMix {
     /// A chain of another shape (an effect added, taken away or moved), built on the control side: it replaces the
     /// track's, and the old one goes back in its place to be dropped there
     pub chain: Option<Box<FxChain>>,
+    /// An audio track's clips, their files read on the control side (#5318)
+    pub clips: Vec<ClipPlay>,
 }
 
 pub struct Global {
@@ -140,13 +144,15 @@ pub struct Meter {
     pub peak: AtomicU32,
 }
 
-/// What the control side reads back: the play position, the song's level meter and the tracks'
+/// What the control side reads back: the play position, the song's level meter and the tracks', and when the speakers
+/// play which beat, for a take to land where it was played (#5318)
 #[derive(Default)]
 pub struct Shared {
     pub beat: AtomicU64,
     pub playing: AtomicBool,
     pub peak: AtomicU32,
     pub meters: [Meter; METERS],
+    pub clock: Clock,
 }
 
 pub struct Track {
@@ -194,6 +200,12 @@ pub struct Engine {
     reverb: Reverb,
     delay: Delay,
     scratch: [[f32; CHUNK]; 6],
+    /// The chunk's stretches of the song, for the clips: its first frame's beat, and from which frame for how many (two
+    /// when the loop comes round in it, none when stopped)
+    segs: [(f64, usize, usize); 2],
+    nsegs: usize,
+    /// When the song began to be heard this time it plays (the clock's ns; 0 stopped): Play sets it again
+    heard_from: u64,
 }
 
 impl Engine {
@@ -215,6 +227,9 @@ impl Engine {
             reverb: Reverb::new(sr),
             delay: Delay::new(sr),
             scratch: [[0.0; CHUNK]; 6],
+            segs: [(0.0, 0, 0); 2],
+            nsegs: 0,
+            heard_from: 0,
         }
     }
 
@@ -299,6 +314,7 @@ impl Engine {
                 self.release_song_notes();
                 self.beat = from.max(0.0);
                 self.playing = true;
+                self.heard_from = 0;
             }
             Cmd::Stop => {
                 // Stop while stopped is the panic button: everything silent at once, the echoes too
@@ -413,6 +429,7 @@ impl Engine {
     }
 
     fn advance(&mut self, frames: usize) {
+        self.nsegs = 0;
         if !self.playing {
             return;
         }
@@ -428,10 +445,15 @@ impl Engine {
             self.tick(self.beat, le, 0.0, per_sample);
             self.release_song_notes();
             let before = (le - self.beat) / per_sample;
+            let split = (before.ceil() as usize).min(frames);
+            self.segs = [(self.beat, 0, split), (ls + (split as f64 - before) * per_sample, split, frames - split)];
+            self.nsegs = 2;
             self.beat = ls + (b1 - le);
             self.schedule(ls, self.beat);
             self.tick(ls, self.beat, before, per_sample);
         } else {
+            self.segs[0] = (self.beat, 0, frames);
+            self.nsegs = 1;
             self.schedule(self.beat, b1);
             self.tick(self.beat, b1, 0.0, per_sample);
             self.beat = b1;
@@ -442,6 +464,9 @@ impl Engine {
         let n = l.len();
         self.advance(n);
         let glide = self.glide;
+        let any_solo = self.tracks.iter().any(|t| t.mix.solo);
+        let bps = self.tempo / 60.0;
+        let (sr, segs) = (self.sr, &self.segs[..self.nsegs]);
         let [tl, tr, rvl, rvr, dll, dlr] = &mut self.scratch;
         for b in [&mut *rvl, &mut *rvr, &mut *dll, &mut *dlr] {
             b[..n].fill(0.0);
@@ -460,6 +485,13 @@ impl Engine {
                 }
             }
             t.inst.render(&mut tl[..n], &mut tr[..n]);
+            // An audio track's clips, where the song is (#5318); muted and soloed as song notes are
+            if !t.mix.clips.is_empty() && !t.mix.mute && (!any_solo || t.mix.solo) {
+                for &(beat, from, len) in segs {
+                    let (a, b) = (&mut tl[from..from + len], &mut tr[from..from + len]);
+                    clips::render(&t.mix.clips, beat, bps / sr as f64, bps, sr, a, b);
+                }
+            }
             if !finite(&tl[..n], &tr[..n]) {
                 // A sample that isn't a number would stay in every filter it reaches, the shared reverb's and delay's
                 // too, and silence the whole song until it is opened again: this track's block is dropped and the
@@ -540,8 +572,26 @@ impl Engine {
     }
 
     pub fn render(&mut self, l: &mut [f32], r: &mut [f32]) {
+        self.render_at(l, r, None);
+    }
+
+    /// The same, saying when its first sample is heard (the clock's nanoseconds): the live output's, whose word a take's
+    /// timing goes by (clock.rs)
+    pub fn render_at(&mut self, l: &mut [f32], r: &mut [f32], heard_ns: Option<u64>) {
         while let Ok(cmd) = self.rx.try_recv() {
             self.apply(cmd);
+        }
+        if let Some(ns) = heard_ns {
+            // The beat the first sample plays: a loop's start if the play position is past its end (advance())
+            let (ls, le) = self.loop_range;
+            let beat = if self.beat >= le || self.beat < 0.0 { ls } else { self.beat };
+            let bps = if self.playing { self.tempo / 60.0 } else { 0.0 };
+            if !self.playing {
+                self.heard_from = 0;
+            } else if self.heard_from == 0 {
+                self.heard_from = ns;
+            }
+            self.shared.clock.publish(ns, beat, bps, self.heard_from);
         }
         let mut peak = 0f32;
         let mut done = 0;

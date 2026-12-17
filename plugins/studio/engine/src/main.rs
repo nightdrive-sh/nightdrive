@@ -10,9 +10,14 @@ mod alloc_test;
 mod audio;
 mod bench;
 mod bench_live;
+mod capture;
 mod click;
 #[cfg(test)]
 mod click_test;
+mod clips;
+#[cfg(test)]
+mod clips_test;
+mod clock;
 mod control;
 mod demo;
 mod drums;
@@ -36,12 +41,13 @@ mod instrument;
 mod knob_sweep_test;
 mod launchkey;
 mod lights;
-mod midi;
 #[cfg(test)]
 mod meter_test;
+mod midi;
 mod mix_glide;
 mod project;
 mod render;
+mod ring;
 mod sampled;
 mod sampled_shape;
 #[cfg(test)]
@@ -50,8 +56,10 @@ mod serve;
 mod signals;
 mod synth;
 mod synth_map;
+mod take;
 #[cfg(test)]
 mod volume_sweep_test;
+mod wav;
 
 use std::process::ExitCode;
 use std::sync::Arc;
@@ -83,7 +91,9 @@ fn main() -> ExitCode {
             if bank.is_none() {
                 eprintln!("nightstudio-engine: no SoundFont found: sampled instruments play on the synth");
             }
-            let samples = render::render(&p, bank);
+            // An audio track's clips are found beside the song, as the window keeps them (#5318)
+            let dir = std::path::Path::new(song).parent();
+            let samples = render::render_in(&p, bank, dir);
             match render::write_wav(wav, &samples) {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => {

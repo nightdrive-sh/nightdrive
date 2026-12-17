@@ -14,10 +14,18 @@ const BLOCK: usize = 512;
 
 /// Renders the whole song once (not the loop) and returns the interleaved stereo samples
 pub fn render(p: &Project, bank: Option<Arc<SoundBank>>) -> Vec<f32> {
+    render_in(p, bank, None)
+}
+
+/// The same, an audio track's clips' files found in `dir` (the songs' folder: #5318)
+pub fn render_in(p: &Project, bank: Option<Arc<SoundBank>>, dir: Option<&std::path::Path>) -> Vec<f32> {
     let sr = SAMPLE_RATE as f32;
     let (control_ends, engine_ends) = engine::link();
     let mut engine = Engine::new(sr, engine_ends, Arc::new(Shared::default()));
     let mut control = Control::new(control_ends, sr, bank);
+    if let Some(d) = dir {
+        control.clips.dir = d.to_path_buf();
+    }
     // No loop: the song plays to its end and on through the tail, which the engine sees as silence
     // The tempo as the engine plays it (engine.rs clamps it): a hand-edited 0 made the length infinite, and Vec's
     // capacity overflowed; 600 was played at 400 and cut short

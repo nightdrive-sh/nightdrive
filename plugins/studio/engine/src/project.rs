@@ -101,6 +101,8 @@ pub enum Kind {
     Sampled,
     /// Studio's FM synth (fm.rs), its controls in `fm`
     Fm,
+    /// Recorded sound (#5318): its clips in `clips`, its input in `input`
+    Audio,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -130,6 +132,23 @@ pub struct Track {
     /// Its own effects, in order, before the mix (#5299): a song from before them has none, and none are written out
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub effects: Vec<Effect>,
+    /// Audio: its recorded clips on the timeline (#5318); none on other kinds, and none written out
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub clips: Vec<Clip>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+/// A piece of a recorded WAV file on an audio track's timeline (#5318): `file` relative to the songs' folder, `start` in
+/// beats, `offset` and `len` in seconds into the file. In seconds rather than beats, as a recording plays at its own
+/// speed whatever the tempo: a tempo changed moves its start with the bars, and it still sounds as it was played.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Clip {
+    pub file: String,
+    pub start: f64,
+    #[serde(default)]
+    pub offset: f64,
+    pub len: f64,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -171,6 +190,7 @@ impl Default for Track {
             solo: false,
             notes: Vec::new(),
             effects: Vec::new(),
+            clips: Vec::new(),
             extra: BTreeMap::new(),
         }
     }
@@ -184,6 +204,7 @@ impl Track {
             Kind::Drums => format!("drums:{}", self.kit),
             Kind::Sampled => format!("sampled:{}", self.program),
             Kind::Fm => "fm".into(),
+            Kind::Audio => "audio".into(),
         }
     }
 }

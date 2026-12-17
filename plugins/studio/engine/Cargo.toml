@@ -9,6 +9,8 @@ license = "MIT"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 cpal = "0.15"
+# An audio track's input (#5318): a PipeWire source by its node name, through ALSA's PipeWire plugin (cpal can't name it)
+alsa = "0.9"
 midir = "0.10"
 rustysynth = "1.3"
 

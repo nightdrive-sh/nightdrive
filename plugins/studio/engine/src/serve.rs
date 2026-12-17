@@ -12,11 +12,12 @@ use crate::midi::{self, MidiEvent, MidiMsg};
 use crate::project::{Project, Track};
 use crate::render;
 use crate::sampled::{SoundBank, GM_NAMES};
+use crate::take::Recorder;
 use serde_json::{json, Value};
 
 // The protocol's version (docs/protocol.md), in `ready`: the window (app/Engine.qml) holds the same number and warns when
 // they differ, as an engine built before an update would misread its commands. Raised with any change either side needs.
-pub const PROTOCOL: u32 = 7;
+pub const PROTOCOL: u32 = 8;
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -58,6 +59,8 @@ pub fn run() {
         Err(e) => (48000.0, json!({"ok": false, "error": e})),
     };
     let mut control = Control::new(control_ends, sr, bank.clone());
+    // An audio track's input and its takes (#5318), at the output's rate
+    let mut recorder = Recorder::new(shared.clone(), sr as u32);
 
     let mut ready = json!({"ev": "ready", "protocol": PROTOCOL, "audio": audio_state, "sampleRate": sr});
     let rows: Vec<Value> = drums::ROWS.iter().map(|(k, n)| json!({"key": k, "name": n})).collect();
@@ -126,6 +129,14 @@ pub fn run() {
                     emit(ev);
                     continue;
                 }
+                let cmd = v.get("cmd").and_then(Value::as_str).unwrap_or("");
+                let t = tx.clone();
+                if let Some(evs) = recorder.handle(cmd, &v, &mut control, move |ev| {
+                    let _ = t.send(Input::Done(ev));
+                }) {
+                    evs.into_iter().for_each(emit);
+                    continue;
+                }
                 handle(&v, &mut control, &mut bank, &tx, &mut target, &mut drum_target, (&mut lights, &mut song));
             }
             Input::Done(v) => emit(v),
@@ -167,6 +178,10 @@ pub fn run() {
                     if audio::available() {
                         restart("A sound output came: starting the engine again with it");
                     }
+                }
+                // An armed input's level, and its take's length (#5318)
+                if let Some(ev) = recorder.tick() {
+                    emit(ev);
                 }
                 let playing = shared.playing.load(Ordering::Relaxed);
                 let peak = f32::from_bits(shared.peak.swap(0, Ordering::Relaxed));
@@ -317,6 +332,10 @@ fn handle(
     let id = |k: &str| v.get(k).and_then(Value::as_u64).map(|n| n as u32);
     let byte = |k: &str, d: u8| v.get(k).and_then(Value::as_u64).map(|n| n.min(127) as u8).unwrap_or(d);
     let path = v.get("path").and_then(Value::as_str).unwrap_or("").to_string();
+    // The songs' folder, which an audio track's clips are found in (#5318)
+    if let Some(dir) = v.get("dir").and_then(Value::as_str) {
+        control.clips.dir = dir.into();
+    }
     match v.get("cmd").and_then(Value::as_str).unwrap_or("") {
         "project" => match serde_json::from_value::<Project>(v["project"].clone()) {
             Ok(p) => {
@@ -389,9 +408,10 @@ fn handle(
             Ok(p) => {
                 // Rendered beside the live engine, on a thread of its own, so the window and the sound go on
                 let (bank, tx) = (bank.clone(), tx.clone());
+                let dir = control.clips.dir.clone();
                 EXPORTS.fetch_add(1, Ordering::SeqCst);
                 thread::spawn(move || {
-                    let samples = render::render(&p, bank);
+                    let samples = render::render_in(&p, bank, Some(&dir));
                     let ev = match render::write_wav(&path, &samples) {
                         Ok(()) => json!({"ev": "exported", "path": path}),
                         Err(e) => json!({"ev": "error", "message": format!("Couldn't export {path}: {e}")}),

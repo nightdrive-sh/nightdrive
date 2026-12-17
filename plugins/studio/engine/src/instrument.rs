@@ -37,5 +37,7 @@ pub fn build(t: &Track, sr: f32, bank: Option<&SoundBank>) -> Box<dyn Instrument
             Some(b) => Box::new(Sampled::new(b, sr, t.program, false)),
             None => Box::new(Synth::new(&t.synth, sr)),
         },
+        // Its clips are its sound (clips.rs)
+        Kind::Audio => Box::new(crate::clips::Silent),
     }
 }
