@@ -3,7 +3,8 @@
 their group; each of their notes shows its tile, a note too short for one a stripe; a real click on a tile opens its
 group and selects its notes without drawing a note there; with the group open the effect functions change its chain
 and leave the track's, and with none open the track's; deleting a group's last note takes the group along, Undo brings
-both back; and the bin takes the effect off its notes. PianoRoll.qml, Song.qml and NoteFxTiles.qml with a stub engine,
+both back; a knob's change naming the track's chain (a MIDI keyboard's, from the Effects page) reaches it with a
+group open; and the bin takes the effect off its notes. PianoRoll.qml, Song.qml and NoteFxTiles.qml with a stub engine,
 in a Quickshell window, offscreen, clicked with QtTest.
 
     .github/ci/check.py --test plugins/studio/app/notefx_app_test.py
@@ -78,6 +79,11 @@ ShellRoot {
                 out.inGroup = [groups(), trackFx()]
                 song.setEffectParam(0, 1, "mix", 0.9)
                 out.knob = song.track.noteFx[0].effects[1].params.mix
+                // A MIDI knob's change turned on the Effects page names the track's chain (own), the tab open or not
+                song.noteFx = 0; song.addEffect(0, "chorus"); song.noteFx = id
+                song.setEffectParams(0, 0, { mix: 0.33 }, true)
+                out.own = [song.track.effects[0].params.mix, song.track.noteFx[0].effects[0].params.mix === 0.33]
+                song.undo(); song.undo()
                 song.noteFx = 0
                 song.addEffect(0, "eq")
                 out.inTrack = [groups(), trackFx()]
@@ -121,6 +127,7 @@ class NoteFxApp(unittest.TestCase):
             "clicked": [[1], [1, 2, 3], 4],
             "inGroup": [["1:drive+reverb"], []],
             "knob": 0.9,
+            "own": [0.33, False],
             "inTrack": [["1:drive+reverb"], ["eq"]],
             "deleted": [[], True],
             "undone": [[0, 1, 1, 1], ["1:drive+reverb"]],

@@ -302,17 +302,18 @@ QtObject {
     // ---- A track's own effects (#5299; effects.js): each change one undo step (a knob's turn one gesture), the track
     // alone sent to the engine, which builds a new chain only when the effects' kinds or order changed. A track left
     // with none loses the key, so a song whose effects were all taken away is again as it was without them (Revert).
-    // With a note-effect group's tab open (noteFx), its chain is the one they edit, as the track's would be.
-    function groupOf(i) { return noteFx && i === picked && project.tracks[i] && NoteFx.byId(project.tracks[i], noteFx) ? noteFx : 0 }
-    function effectsOf(i) {
-        const t = project.tracks[i], g = groupOf(i)
+    // With a note-effect group's tab open (noteFx), its chain is the one they edit, as the track's would be; `own`
+    // names the track's chain whatever is open (a MIDI knob's change, throttled from the Effects page: Recorder)
+    function groupOf(i, own) { return !own && noteFx && i === picked && project.tracks[i] && NoteFx.byId(project.tracks[i], noteFx) ? noteFx : 0 }
+    function effectsOf(i, own) {
+        const t = project.tracks[i], g = groupOf(i, own)
         return !t ? [] : g ? NoteFx.byId(t, g).effects : t.effects || []
     }
-    function editEffects(i, fn) {
+    function editEffects(i, fn, own) {
         const p = withTrack(i)
-        const t = p.tracks[i], g = groupOf(i)
+        const t = p.tracks[i], g = groupOf(i, own)
         // The effects are changed in place: a copy of their own
-        const list = clone(effectsOf(i))
+        const list = clone(effectsOf(i, own))
         const result = fn(list)
         if (g) p.tracks[i] = NoteFx.setEffects(t, g, list)
         else if (list.length) t.effects = list
@@ -354,7 +355,7 @@ QtObject {
     function setEffectOn(i, j, on) { editEffects(i, list => { if (list[j]) list[j].on = on }) }
     function setEffectParam(i, j, k, v) { const o = {}; o[k] = v; setEffectParams(i, j, o) }
     // Several knobs at once, as a MIDI keyboard's turns come (Recorder.qml)
-    function setEffectParams(i, j, changes) { editEffects(i, list => { if (list[j]) Object.assign(list[j].params, changes) }) }
+    function setEffectParams(i, j, changes, own) { editEffects(i, list => { if (list[j]) Object.assign(list[j].params, changes) }, own) }
     function setEffectPreset(i, j, name) {
         editEffects(i, list => {
             const fx = list[j] && Effects.make(list[j].type, name)

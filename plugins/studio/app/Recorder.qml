@@ -297,7 +297,8 @@ QtObject {
         const t = song.project.tracks[i]
         if (p.kind.indexOf("fx:") === 0) {
             const j = parseInt(p.kind.split(":")[1]), type = p.kind.split(":")[2]
-            if (t.effects && t.effects[j] && t.effects[j].type === type) song.setEffectParams(i, j, p.changes)
+            // The track's own chain, which it was turned on, even if a note effect's tab opened meanwhile (#5367)
+            if (t.effects && t.effects[j] && t.effects[j].type === type) song.setEffectParams(i, j, p.changes, true)
             return
         }
         if (t.kind !== p.kind) return

@@ -545,8 +545,8 @@ Item {
     function copySelected() {
         if (!sel.length) return
         clip = Select.copy(work, sel)
-        clipFrom = { track: track.id, src: sel.map(i => ({ t: work[i].t, len: work[i].len, key: work[i].key, vel: work[i].vel })),
-                     link: null, fx: NoteFx.used(track, work, sel) }   // the notes' effects go with them (#5367)
+        clipFrom = { track: track.id, src: Regions.source(work, sel), link: null,
+                     fx: NoteFx.used(track, work, sel) }   // the notes' effects go with them (#5367)
     }
     function paste() { if (clip.length) regionTabs.paste() }
     function pastePlain() { regionTabs.pastePlain() }

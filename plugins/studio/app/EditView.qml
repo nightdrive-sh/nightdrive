@@ -12,8 +12,8 @@ Item {
     readonly property QtObject c: studio.look
     readonly property alias roll: roll
     readonly property alias lane: lane
-    // The groups of the notes' own effects a paste brings along, by id (#5367, notefx.js settle): the copied notes' on
-    // the track they came from, the ones given new ids on the track pasted onto last; none on another
+    // The groups of the notes' own effects a paste brings along, by id (#5367, notefx.js settle): as the last paste
+    // gave them on the track it was on, else the copied notes' on the track they came from; none on another
     function carry() {
         const c = roll.clipFrom, t = studio.track
         if (!c || !t) return null

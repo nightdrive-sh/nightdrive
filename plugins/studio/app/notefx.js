@@ -5,7 +5,9 @@
 // edited on a tab of the bottom panel of its own, as the track's Effects page.
 //
 // A track keeps, besides its notes:
-//   noteFx: [{ id, effects }]   each group, its id unique on the track (never 0) and its chain as a track's `effects`
+//   noteFx: [{ id, key, effects }]   each group, its id unique on the track (never 0), a key of its own that no other
+//                                     group anywhere has (a paste tells by it the same group from one given its
+//                                     number since), and its chain as a track's `effects`
 // and each note of a group has `fx`, the group's id. The keys are left out when a track has none, so a song without
 // them is written as one from before them. A group no note uses goes (settle), so deleting a group's last note takes
 // its effect along, and Undo brings both back. Pure functions, each returning a new track; notefx_test.py runs them in
@@ -100,11 +102,14 @@ function settle(track, carry) {
     return t
 }
 
+// A group's key: the time and a random part, unlike any other's
+function newKey() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }
+
 // The notes at idx given a new group of their own, with `effects` as its chain (one effect, or none yet): each leaves
 // the group it was in, which goes if no note is left in it. { track, id }
 function make(track, idx, effects) {
     var id = nextId(track)
-    var t = withGroups(track, groups(track).concat([{ id: id, effects: effects || [] }]))
+    var t = withGroups(track, groups(track).concat([{ id: id, key: newKey(), effects: effects || [] }]))
     t.notes = retag(track.notes || [], idx, id)
     return { track: settle(t), id: id }
 }
@@ -133,17 +138,25 @@ function used(track, notes, idx) {
     return out
 }
 
-// The clipboard's notes and groups for pasting onto `track`: on the track they came from as they are (a copy shares
-// its note's effect), on another with new ids there, so they don't join a group of its own that has the same number.
-// { clip, carry }
-function forPaste(clip, carry, from, track) {
-    if (!carry || !track || from === track.id) return { clip: clip, carry: carry || {} }
-    var map = {}, out = {}, taken = {}
-    for (var k in carry) {
-        var id = nextId(track, taken)
-        taken[id] = true
-        map[k] = id
-        out[id] = Object.assign({}, carry[k], { id: id })
+// The clipboard's notes and groups for pasting onto `track`. A group the track has (the same key: a copy on the track
+// it came from) is shared, so a copy of a note has its note's effect; one the track lacks keeps its number, and settle
+// adds it; one whose number the track gives another group (one made since, another song's, another track's) gets a new
+// number there, so the notes don't join a group that only has the same number. { clip, carry }
+function forPaste(clip, carry, track) {
+    if (!carry || !track) return { clip: clip, carry: carry || {} }
+    var map = {}, out = {}, taken = {}, k
+    for (k in carry) {
+        var g = byId(track, Number(k))
+        if (g && !(g.key && g.key === carry[k].key)) continue
+        map[k] = Number(k)
+        taken[k] = true
+    }
+    for (k in carry) {
+        if (map[k] === undefined) {
+            map[k] = nextId(track, taken)
+            taken[map[k]] = true
+        }
+        out[map[k]] = Object.assign({}, carry[k], { id: map[k] })
     }
     return {
         clip: clip.map(function (n) { return n.fx && map[n.fx] ? Object.assign({}, n, { fx: map[n.fx] }) : n }),

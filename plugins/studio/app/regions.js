@@ -23,6 +23,9 @@ function bare(n) {
     if (n.fx) m.fx = n.fx
     return m
 }
+// The notes at sel as ⌘C keeps them for a linked paste (pasteLinked's src), each with its effect, so notes that have
+// one are found again among the track's (#5367)
+function source(notes, sel) { return sel.map(function (i) { return bare(notes[i]) }) }
 function tagged(n, r) { var m = bare(n); m.r = r; return m }
 // A note's value, the same for the same note however it got its numbers
 function sig(t, n) { return Math.round(t * 1e6) + "|" + Math.round(n.len * 1e6) + "|" + n.key + "|" + vel(n) + "|" + (n.fx || 0) }

@@ -23,7 +23,7 @@ def run(call, regions=False):
     src = (HERE / "notefx.js").read_text(encoding="utf-8").replace(".pragma library", "", 1)
     if regions:
         src += "\nvar Regions = (function () {\n" + (HERE / "regions.js").read_text(encoding="utf-8").replace(
-            ".pragma library", "", 1) + "\nreturn { fold: fold, tag: tag }\n})()\n"
+            ".pragma library", "", 1) + "\nreturn { fold: fold, tag: tag, pasteLinked: pasteLinked, source: source }\n})()\n"
     with tempfile.TemporaryDirectory() as d:
         prog = Path(d) / "run.js"
         prog.write_text(src + "\nprocess.stdout.write(JSON.stringify(" + call + "))\n", encoding="utf-8")
@@ -64,7 +64,10 @@ class NoteFx(unittest.TestCase):
         self.assertEqual([g["id"] for g in r["track"]["noteFx"]], [1, 2])
         # Every note of group 1 moved: it goes
         r = run("make(%s, [0, 1], [])" % json.dumps(t))
-        self.assertEqual(r["track"]["noteFx"], [{"id": 2, "effects": []}])
+        self.assertEqual([(g["id"], g["effects"]) for g in r["track"]["noteFx"]], [(2, [])])
+        # Each group a key of its own, so a paste can tell it from one given its number later
+        keys = run("[make(%s, [0], []).track.noteFx[1].key, make(%s, [0], []).track.noteFx[1].key]" % (json.dumps(t), json.dumps(t)))
+        self.assertTrue(keys[0] and keys[0] != keys[1])
         # The track given isn't changed
         self.assertEqual(t["notes"][2], n(2))
 
@@ -90,28 +93,48 @@ class NoteFx(unittest.TestCase):
         notes = json.dumps(t["notes"])
         self.assertEqual(run("[common(%s, [0, 1]), common(%s, [1, 2]), common(%s, [])]" % (notes, notes, notes)), [1, 0, 0])
 
-    def test_paste_onto_another_track_gets_new_ids(self):
-        src = track([n(0, fx=1), n(1, fx=2)], [{"id": 1, "effects": [DRIVE]}, {"id": 2, "effects": [REVERB]}])
+    def test_paste_shares_only_the_same_group(self):
+        src = track([n(0, fx=1), n(1, fx=2)], [{"id": 1, "key": "k1", "effects": [DRIVE]},
+                                               {"id": 2, "key": "k2", "effects": [REVERB]}])
         carry = run("used(%s, %s, [0, 1])" % (json.dumps(src), json.dumps(src["notes"])))
         self.assertEqual(sorted(carry), ["1", "2"])
         clip = [n(0, fx=1), n(1, fx=2), n(2)]
         # The same track: as they are, so the copies share the effects
-        same = run("forPaste(%s, %s, 3, %s)" % (json.dumps(clip), json.dumps(carry), json.dumps(src)))
+        same = run("forPaste(%s, %s, %s)" % (json.dumps(clip), json.dumps(carry), json.dumps(src)))
         self.assertEqual(same["clip"], clip)
-        # Another track, which has a group 1 of its own: theirs become 2 and 3 there
-        other = {"id": 4, "notes": [n(5, fx=1)], "noteFx": [{"id": 1, "effects": []}]}
-        out = run("forPaste(%s, %s, 3, %s)" % (json.dumps(clip), json.dumps(carry), json.dumps(other)))
-        self.assertEqual([x.get("fx", 0) for x in out["clip"]], [2, 3, 0])
-        self.assertEqual({k: v["effects"][0]["type"] for k, v in out["carry"].items()}, {"2": "drive", "3": "reverb"})
+        # Another track, whose own group 1 is another: that one becomes 3 there, 2 (which it lacks) stays 2
+        other = {"id": 4, "notes": [n(5, fx=1)], "noteFx": [{"id": 1, "key": "x", "effects": []}]}
+        out = run("forPaste(%s, %s, %s)" % (json.dumps(clip), json.dumps(carry), json.dumps(other)))
+        self.assertEqual([x.get("fx", 0) for x in out["clip"]], [3, 2, 0])
+        self.assertEqual({k: v["effects"][0]["type"] for k, v in out["carry"].items()}, {"3": "drive", "2": "reverb"})
         # Settled with that carry, the target has both and keeps its own
         pasted = dict(other, notes=other["notes"] + out["clip"])
         self.assertEqual([g["id"] for g in run("settle(%s, %s)" % (json.dumps(pasted), json.dumps(out["carry"])))["noteFx"]],
-                         [1, 2, 3])
+                         [1, 3, 2])
+
+    def test_a_paste_doesnt_join_a_group_made_since_under_the_same_number(self):
+        # Note X (group 1, a Drive) copied and deleted, group 1 gone with it; another note given a Reverb, which is
+        # group 1 again: X pasted back keeps its Drive as a group of its own
+        carry = {"1": {"id": 1, "key": "drive", "effects": [DRIVE]}}
+        now = track([n(4, fx=1)], [{"id": 1, "key": "reverb", "effects": [REVERB]}])
+        out = run("forPaste(%s, %s, %s)" % (json.dumps([n(0, fx=1)]), json.dumps(carry), json.dumps(now)))
+        pasted = run("settle(%s, %s)" % (json.dumps(dict(now, notes=now["notes"] + out["clip"])), json.dumps(out["carry"])))
+        self.assertEqual([x["fx"] for x in pasted["notes"]], [1, 2])
+        self.assertEqual([(g["id"], g["effects"][0]["type"]) for g in pasted["noteFx"]], [(1, "reverb"), (2, "drive")])
 
     def test_label(self):
         self.assertEqual(run("label({ effects: [%s, %s] }, t => t.toUpperCase())" % (json.dumps(DRIVE), json.dumps(REVERB))),
                          "DRIVE · REVERB")
         self.assertEqual(run("label({ effects: [] }, t => t)"), "No effects yet")
+
+    def test_notes_with_an_effect_paste_linked(self):
+        # ⌘C keeps the notes as source() gives them, their effect with them, so ⌘V finds them and links the copy
+        t = track([n(0, fx=1), n(1, 62, fx=1)], [{"id": 1, "key": "k", "effects": [DRIVE]}])
+        out = run("Regions.pasteLinked(%s, { track: 3, src: Regions.source(%s, [0, 1]) }, 4, 0.25, 16)"
+                  % (json.dumps(t), json.dumps(t["notes"])), regions=True)
+        self.assertIsNotNone(out)
+        self.assertEqual([(x["t"], x.get("fx"), x.get("r")) for x in out["track"]["notes"]],
+                         [(0, 1, 1), (1, 1, 1), (4, 1, 2), (5, 1, 2)])
 
     def test_a_linked_copys_note_has_its_effect_in_every_copy(self):
         # A phrase of two notes, its source at 0 and a copy at 4; the copy's first note given group 1 (Song.refold)
