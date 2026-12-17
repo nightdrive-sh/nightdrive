@@ -369,12 +369,9 @@ Item {
     }
 
     // h, the track's menu and the eye on its row (#5348): the track's notes out of the faint background behind the
-    // others', or back. Said, as nothing changes on the picked track's own roll.
+    // others', or back. Nothing is said: the crossed-out eye on the track's row shows it (#5357).
     function toggleHidden(i) {
-        const t = project ? project.tracks[i] : null
-        if (!t) return
-        song.toggleHidden(i)
-        say(t.hidden ? t.name + " shows behind the other tracks again" : t.name + " no longer shows behind the other tracks")
+        if (project && project.tracks[i]) song.toggleHidden(i)
     }
 
     // A picked clip on an audio track's lane: Delete and ⌫ delete it, Esc lets it go (#5318)
