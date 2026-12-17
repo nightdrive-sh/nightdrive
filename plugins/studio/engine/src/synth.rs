@@ -3,7 +3,7 @@
 // rows that has one: the level (tremolo), the filter, the pitch (vibrato) and the voice's place (#5364). The mod
 // wheel adds vibrato, brightness or width. What its controls mean is synth_map.rs's and synth_rows.rs's; this file only
 // plays it.
-use crate::dsp::{self, Env, Svf};
+use crate::dsp::{self, Env, Svf, WheelBend};
 use crate::instrument::Instrument;
 use crate::project::SynthParams;
 use crate::synth_map::{self, Mapped, MAX_UNISON};
@@ -34,6 +34,8 @@ struct Block {
     pan: f32,
     wheel_vib: f32,
     wheel: f32,
+    /// The pitch wheel's bend, semitones
+    pitch_wheel: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -93,6 +95,7 @@ pub struct Synth {
     lfo_phase: [f32; 5],
     /// The mod wheel, 0–1
     wheel: f32,
+    pitch_wheel: WheelBend,
     clock: u64,
     /// Mono: the keys held, newest last, so letting go of one goes back to the one before (as a mono synth does)
     held: Vec<u8>,
@@ -106,6 +109,7 @@ impl Synth {
             voices: [Voice::default(); VOICES],
             lfo_phase: [0.0; 5],
             wheel: 0.0,
+            pitch_wheel: WheelBend::default(),
             clock: 0,
             // Every MIDI key, so holding many never grows it on the audio thread
             held: Vec::with_capacity(128),
@@ -229,7 +233,7 @@ impl Synth {
                     v.bend = 0.0;
                 }
             }
-            let p = v.pitch + v.bend;
+            let p = v.pitch + v.bend + b.pitch_wheel;
             if p != at_pitch {
                 at_pitch = p;
                 hz = dsp::key_hz(p) * vibrato;
@@ -341,6 +345,7 @@ impl Instrument for Synth {
         if hard {
             // Stopped twice: the wheel back down too, as a panic should leave nothing on
             self.wheel = 0.0;
+            self.pitch_wheel.reset();
             self.apply_envs();
         }
     }
@@ -358,6 +363,7 @@ impl Instrument for Synth {
             pan: dsp::sine(ph[3]),
             wheel_vib: dsp::sine(ph[4]),
             wheel: self.wheel,
+            pitch_wheel: self.pitch_wheel.next(l.len(), self.sr),
         };
         let rates = [m.filter_hz, m.vib_hz, m.trem_hz, m.pan_hz, WHEEL_VIBRATO_HZ];
         for (p, hz) in self.lfo_phase.iter_mut().zip(rates) {
@@ -372,6 +378,10 @@ impl Instrument for Synth {
 
     fn wheel(&mut self, v: f32) {
         self.wheel = v.clamp(0.0, 1.0);
+    }
+
+    fn bend(&mut self, semis: f32) {
+        self.pitch_wheel.set(semis);
     }
 
     fn set_synth(&mut self, p: &SynthParams) {

@@ -78,6 +78,8 @@ QtObject {
         if (m.type === "cc") { knob(m.knob, m.value, m.ch + ":" + m.cc); return }
         if (m.type === "mix") { knob(m.knob, m.value, m.ch + ":" + m.cc, true); return }
         if (m.type === "button") { button(m.button); return }
+        // The pitch wheel is played by the engine and not recorded (#5372)
+        if (m.type === "bend") return
         if (!on || !engine.playing || m.track === null || m.track === undefined) return
         const id = m.ch + ":" + m.key
         if (m.type === "on") {

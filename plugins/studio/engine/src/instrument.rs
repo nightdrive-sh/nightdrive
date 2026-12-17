@@ -20,6 +20,8 @@ pub trait Instrument: Send {
     fn set_fm(&mut self, _p: &FmParams) {}
     /// The mod wheel, 0–1 (only the synth does anything with it, #5364)
     fn wheel(&mut self, _v: f32) {}
+    /// The pitch wheel, in semitones (±dsp::PITCH_WHEEL_SEMIS); a drum kit doesn't bend (#5372)
+    fn bend(&mut self, _semis: f32) {}
 }
 
 /// A track's instrument, built anew when its kind, kit or program changes (Track::instrument_key). Without the

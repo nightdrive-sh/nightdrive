@@ -1,5 +1,6 @@
 // Recorded instruments from a General MIDI SoundFont (piano, bass, strings… and the sampled drum kits), played by
 // rustysynth. The SoundFont is looked for where Fedora and Ubuntu put one, and in Studio's own folder for a better one.
+use crate::dsp::{WheelBend, PITCH_WHEEL_SEMIS};
 use crate::instrument::Instrument;
 use crate::project::SoundParams;
 use crate::sampled_shape::{
@@ -89,10 +90,15 @@ pub struct Sampled {
     sent: [i32; 16],
     /// The keys held, a bit each: Brightness's filter follows the highest
     held: u128,
+    /// The pitch wheel (#5372), and the 14-bit bend last sent to the SoundFont player's channels
+    pitch_wheel: WheelBend,
+    sent_bend: i32,
 }
 
 /// A channel's starting Expression (127, 0): what a channel at full gain is given back
 const FULL: i32 = 127 << 7;
+/// A pitch bend message's no bend
+const CENTRE: i32 = 8192;
 
 impl Sampled {
     /// drums: the SoundFont's drum bank on MIDI channel 10, program = the kit; else a melodic program on channel 1, and
@@ -123,6 +129,8 @@ impl Sampled {
             shaper: Shaper::new(sr),
             sent: [FULL; 16],
             held: 0,
+            pitch_wheel: WheelBend::default(),
+            sent_bend: CENTRE,
         }
     }
 
@@ -160,6 +168,19 @@ impl Sampled {
             self.sent[ch as usize] = v;
             self.synth.process_midi_message(ch, 0xB0, 0x0B, v >> 7);
             self.synth.process_midi_message(ch, 0xB0, 0x2B, v & 0x7F);
+        }
+    }
+
+    /// The pitch wheel's bend, glided (WheelBend), as pitch bend on every melodic channel: the player's range is
+    /// General MIDI's ±2 semitones, dsp::PITCH_WHEEL_SEMIS
+    fn send_bend(&mut self, n: usize) {
+        let semis = self.pitch_wheel.next(n, self.sr);
+        let v = (CENTRE as f32 + semis / PITCH_WHEEL_SEMIS * 8192.0).round().clamp(0.0, 16383.0) as i32;
+        if v != self.sent_bend {
+            self.sent_bend = v;
+            for ch in std::iter::once(0).chain(CHANNELS) {
+                self.synth.process_midi_message(ch, 0xE0, v & 0x7F, v >> 7);
+            }
         }
     }
 
@@ -240,6 +261,7 @@ impl Instrument for Sampled {
             self.env.clear();
             // A hard stop is also the engine's reset after a sample that wasn't a number: nothing of it stays
             self.shaper.reset();
+            self.pitch_wheel.reset();
         } else {
             // Only channel 1 let go here: the notes on channels of their own go through Release below, where
             // letting go of every voice at once would cut their fades short to the instrument's own release
@@ -257,6 +279,7 @@ impl Instrument for Sampled {
     }
     fn render(&mut self, l: &mut [f32], r: &mut [f32]) {
         if !self.drums {
+            self.send_bend(l.len());
             let synth = &mut self.synth;
             self.env.advance(l.len(), self.attack, |ch, key| synth.note_off(ch, key as i32));
             for i in 0..self.env.slots.len() {
@@ -274,6 +297,12 @@ impl Instrument for Sampled {
         }
         if !self.drums {
             self.shaper.process(&self.sound, l, r);
+        }
+    }
+    /// A drum kit doesn't bend: its sounds are each a key's of their own
+    fn bend(&mut self, semis: f32) {
+        if !self.drums {
+            self.pitch_wheel.set(semis);
         }
     }
     fn set_sound(&mut self, p: &SoundParams) {

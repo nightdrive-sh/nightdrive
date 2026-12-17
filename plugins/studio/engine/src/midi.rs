@@ -90,7 +90,18 @@ pub enum MidiMsg {
         value: u8,
         knob: u8,
     },
+    /// The pitch wheel: 0–16383, 8192 its centre (#5372)
+    Bend {
+        ch: u8,
+        value: u16,
+    },
     Button(Button),
+}
+
+/// A pitch wheel's value (0–16383) in semitones: ±dsp::PITCH_WHEEL_SEMIS at its ends, none at its centre (8192)
+pub fn bend_semis(value: u16) -> f32 {
+    let d = value.min(16383) as f32 - 8192.0;
+    d / if d > 0.0 { 8191.0 } else { 8192.0 } * crate::dsp::PITCH_WHEEL_SEMIS
 }
 
 /// The Launchkeys put in DAW mode, so that release() can take them out of it from any thread
@@ -143,7 +154,7 @@ pub fn knob(cc: u8, low: bool) -> Option<u8> {
     }
 }
 
-/// A message from an input; `pads`: whether that input has pads (has_pads), `low`: whether its knobs send CC 1–8. Program changes, pitch bend and the rest
+/// A message from an input; `pads`: whether that input has pads (has_pads), `low`: whether its knobs send CC 1–8. Program changes and the rest
 /// are left out: a keyboard's preset button sends a program change, and it mustn't change the track's sound.
 pub fn parse(bytes: &[u8], pads: bool, low: bool) -> Option<MidiMsg> {
     let (&status, rest) = bytes.split_first()?;
@@ -154,6 +165,7 @@ pub fn parse(bytes: &[u8], pads: bool, low: bool) -> Option<MidiMsg> {
         (0x90, [key, vel, ..]) => Some(MidiMsg::NoteOn { ch, key: *key, vel: *vel, pad }),
         (0x80, [key, ..]) => Some(MidiMsg::NoteOff { ch, key: *key, pad }),
         (0xb0, [cc, value, ..]) => Some(MidiMsg::Cc { ch, cc: *cc, value: *value, knob: knob(*cc, low) }),
+        (0xe0, [lsb, msb, ..]) => Some(MidiMsg::Bend { ch, value: (*lsb as u16 & 0x7f) | (*msb as u16 & 0x7f) << 7 }),
         _ => None,
     }
 }
@@ -267,6 +279,18 @@ mod tests {
     fn program_change_is_left_out() {
         assert!(parse(&[0xc0, 5], false, false).is_none());
         assert!(parse(&[0xc9, 5], true, false).is_none());
+    }
+
+    #[test]
+    fn the_pitch_wheel_is_read_in_semitones() {
+        let bend = |lsb: u8, msb: u8| match parse(&[0xe3, lsb, msb], false, false) {
+            Some(MidiMsg::Bend { ch: 3, value }) => bend_semis(value),
+            m => panic!("{m:?}"),
+        };
+        assert_eq!(bend(0, 64), 0.0, "the centre bends nothing");
+        assert_eq!(bend(127, 127), 2.0);
+        assert_eq!(bend(0, 0), -2.0);
+        assert!((bend(0, 96) - 1.0).abs() < 0.001, "half way up, a semitone");
     }
 
     #[test]

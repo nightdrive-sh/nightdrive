@@ -1,6 +1,6 @@
 // Studio's FM synth: up to 16 voices of four sine operators in two stacks (fm_map.rs says what its controls do to
 // them). Electric pianos, bells, FM basses and brass come from the same few controls; this file only plays them.
-use crate::dsp::{self, Env};
+use crate::dsp::{self, Env, WheelBend};
 use crate::fm_map::{self, Mapped};
 use crate::instrument::Instrument;
 use crate::project::FmParams;
@@ -55,6 +55,7 @@ pub struct Fm {
     m: Mapped,
     voices: [Voice; VOICES],
     lfo_phase: f32,
+    pitch_wheel: WheelBend,
     clock: u64,
     /// Mono: the keys held, newest last, so letting go of one goes back to the one before
     held: Vec<u8>,
@@ -67,6 +68,7 @@ impl Fm {
             m: fm_map::map(p),
             voices: [Voice::default(); VOICES],
             lfo_phase: 0.0,
+            pitch_wheel: WheelBend::default(),
             clock: 0,
             // Every MIDI key, so holding many never grows it on the audio thread
             held: Vec::with_capacity(128),
@@ -128,10 +130,20 @@ impl Fm {
         v.tine.gate_off();
     }
 
-    /// One block of one voice: pitch, vibrato and tremolo hold for the block (the engine's are 32 samples)
-    fn render_voice(v: &mut Voice, m: &Mapped, sr: f32, lfo: (f32, f32), glide: f32, l: &mut [f32], r: &mut [f32]) {
+    /// One block of one voice: pitch, vibrato and tremolo hold for the block (the engine's are 32 samples). `glide`:
+    /// the glide's coefficient for the block and the pitch wheel's bend (semitones)
+    fn render_voice(
+        v: &mut Voice,
+        m: &Mapped,
+        sr: f32,
+        lfo: (f32, f32),
+        glide: (f32, f32),
+        l: &mut [f32],
+        r: &mut [f32],
+    ) {
+        let (glide, wheel) = glide;
         v.pitch = v.target + (v.pitch - v.target) * glide;
-        let hz = dsp::key_hz(v.pitch) * 2f32.powf(lfo.0 * m.vibrato_cents / 1200.0);
+        let hz = dsp::key_hz(v.pitch + wheel) * 2f32.powf(lfo.0 * m.vibrato_cents / 1200.0);
         let det = 2f32.powf(m.detune_cents / 1200.0);
         let (ha, hb) = (hz / det, hz * det);
         let dt = [ha / sr, ha * m.ratio_a / sr, hb * m.ratio_bc / sr, hb * m.ratio_bm / sr];
@@ -237,6 +249,7 @@ impl Instrument for Fm {
             }
         }
         if hard {
+            self.pitch_wheel.reset();
             self.apply_envs();
         }
     }
@@ -250,9 +263,14 @@ impl Instrument for Fm {
         self.lfo_phase = (self.lfo_phase + self.m.lfo_hz * n / self.sr).fract();
         let glide = if self.m.glide > 0.0 { dsp::fall_coef(self.m.glide, self.sr).powf(n) } else { 0.0 };
         let (m, sr) = (self.m, self.sr);
+        let wheel = self.pitch_wheel.next(l.len(), sr);
         for v in self.voices.iter_mut().filter(|v| !v.amp.idle()) {
-            Self::render_voice(v, &m, sr, lfo, glide, l, r);
+            Self::render_voice(v, &m, sr, lfo, (glide, wheel), l, r);
         }
+    }
+
+    fn bend(&mut self, semis: f32) {
+        self.pitch_wheel.set(semis);
     }
 
     fn set_fm(&mut self, p: &FmParams) {

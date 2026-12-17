@@ -215,3 +215,39 @@ pub fn pan_gains(pan: f32) -> (f32, f32) {
     let a = (pan.clamp(-1.0, 1.0) + 1.0) * 0.25 * PI;
     (a.cos(), a.sin())
 }
+
+/// How far a keyboard's pitch wheel bends at either end, in semitones: General MIDI's default, which the SoundFont
+/// player uses too (#5372)
+pub const PITCH_WHEEL_SEMIS: f32 = 2.0;
+/// The time a wheel's move takes to be heard in full. Many keyboards send it in 7-bit steps, 3 cents each, heard as a
+/// staircase if taken at once
+const PITCH_WHEEL_GLIDE: f32 = 0.03;
+
+/// A pitch wheel's bend (semitones), the sound following where the wheel is a block at a time (#5372)
+#[derive(Clone, Copy, Default)]
+pub struct WheelBend {
+    target: f32,
+    now: f32,
+}
+
+impl WheelBend {
+    pub fn set(&mut self, semis: f32) {
+        self.target = semis.clamp(-PITCH_WHEEL_SEMIS, PITCH_WHEEL_SEMIS);
+    }
+
+    /// Back to no bend at once (a hard stop)
+    pub fn reset(&mut self) {
+        *self = WheelBend::default();
+    }
+
+    /// The bend for the next `n` samples
+    pub fn next(&mut self, n: usize, sr: f32) -> f32 {
+        if self.now != self.target {
+            self.now = self.target + (self.now - self.target) * fall_coef(PITCH_WHEEL_GLIDE, sr).powi(n as i32);
+            if (self.now - self.target).abs() < 1e-4 {
+                self.now = self.target;
+            }
+        }
+        self.now
+    }
+}

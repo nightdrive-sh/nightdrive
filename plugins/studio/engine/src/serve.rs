@@ -237,7 +237,7 @@ fn restart(why: &str) -> ! {
 }
 
 /// The keys down, by input, channel and key: the track each went down on and whether it was a pad
-type Held = HashMap<(u32, u8, u8), (Option<u32>, bool)>;
+pub(crate) type Held = HashMap<(u32, u8, u8), (Option<u32>, bool)>;
 
 /// The note-offs for the keys an input still holds down, lowest first
 fn unplugged(held: &Held, port: u32) -> Vec<MidiMsg> {
@@ -255,7 +255,7 @@ fn unplugged(held: &Held, port: u32) -> Vec<MidiMsg> {
 
 /// A MIDI message's note for the engine, straight for no delay, and its event for the window, which records the notes
 /// while recording, turns the picked track's knobs and acts on a control surface's buttons (Recorder.qml)
-fn on_midi(
+pub(crate) fn on_midi(
     port: u32,
     m: MidiMsg,
     target: Option<u32>,
@@ -286,6 +286,11 @@ fn on_midi(
                 .flatten();
             (wheel, json!({"ev": "midi", "type": "cc", "ch": ch, "cc": cc, "value": value, "knob": knob}))
         }
+        // The pitch wheel bends the track the keys play, not the pads' drums (#5372)
+        MidiMsg::Bend { ch, value } => (
+            to(false).map(|track| Cmd::Bend { track, semis: midi::bend_semis(value) }),
+            json!({"ev": "midi", "type": "bend", "ch": ch, "value": value, "track": to(false)}),
+        ),
         MidiMsg::Mix { ch, cc, value, knob } => {
             (None, json!({"ev": "midi", "type": "mix", "ch": ch, "cc": cc, "value": value, "knob": knob}))
         }
@@ -402,11 +407,12 @@ fn handle(
             lights.recording = v.get("recording").and_then(Value::as_bool).unwrap_or(false);
         }
         "midiTarget" => {
-            // The mod wheel is the keys' (#5364): the track they leave lets it go, or its notes would keep a vibrato
-            // nothing on screen shows
+            // The mod and pitch wheels are the keys' (#5364, #5372): the track they leave lets them go, or its notes
+            // would keep a vibrato or a bend nothing on screen shows
             let next = id("track");
             if let Some(old) = target.filter(|&t| Some(t) != next) {
                 control.send(Cmd::Wheel { track: old, value: 0.0 });
+                control.send(Cmd::Bend { track: old, semis: 0.0 });
             }
             *target = next;
             *drum_target = id("drums");

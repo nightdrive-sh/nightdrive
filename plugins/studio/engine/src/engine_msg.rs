@@ -49,6 +49,11 @@ pub enum Cmd {
         track: u32,
         value: f32,
     },
+    /// A keyboard's pitch wheel, in semitones (±2), to the track it plays (#5372)
+    Bend {
+        track: u32,
+        semis: f32,
+    },
     /// The metronome (#5300): a click on each beat while playing, at a volume 0–1. Only the live engine is sent it, so
     /// an export (render.rs) never has one.
     Metronome {

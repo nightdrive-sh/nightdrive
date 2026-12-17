@@ -48,6 +48,8 @@ mod lights;
 mod meter_test;
 mod midi;
 mod mix_glide;
+#[cfg(test)]
+mod pitch_wheel_test;
 mod project;
 mod render;
 #[cfg(test)]
