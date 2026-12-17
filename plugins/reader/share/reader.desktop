@@ -1,0 +1,13 @@
+[Desktop Entry]
+# `reader enable` copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH
+# may not have ~/.local/bin), and the icon to ~/.local/share/icons/hicolor/scalable/apps.
+Type=Application
+Name=Reader
+GenericName=Nightdrive Reader
+Comment=Your RSS and Atom feeds, read like a magazine
+Keywords=rss;atom;feeds;news;reader;magazine;articles;
+Icon=nightdrive-reader
+Exec=reader
+Terminal=false
+Categories=Network;News;Feed;
+StartupNotify=false

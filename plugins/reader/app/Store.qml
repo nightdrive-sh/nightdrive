@@ -1,0 +1,109 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// Reader's side of lib/reader.py: the feeds and articles (view), fetching, adding and removing feeds, an article's text,
+// and the marks (read, saved), which go one at a time in the order they were made.
+Item {
+    id: s
+    readonly property string helper: Quickshell.shellDir + "/../lib/reader.py"
+    property var feeds: []          // [{ id, url, title, site, error, fetched, unread, count }]
+    property var items: []          // newest first: [{ id, feed, title, link, author, published, summary, image, words, read, saved, score }]
+    property bool loaded: false
+    property bool fetching: false
+    property bool adding: false
+    property double lastFetch: 0
+    signal reloaded()
+    signal added(var feed)
+    signal addFailed(string message)
+    signal articleLoaded(string id, var data)
+
+    function load() { viewProc.running = true }
+    Process {
+        id: viewProc
+        command: ["python3", s.helper, "view"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let d
+                try { d = JSON.parse(text) } catch (e) { console.warn("reader.py view: " + e); return }
+                s.feeds = d.feeds
+                s.items = d.items
+                s.loaded = true
+                s.reloaded()
+            }
+        }
+    }
+
+    function fetch() {
+        if (fetching) return
+        fetching = true
+        fetchProc.running = true
+    }
+    Process {
+        id: fetchProc
+        command: ["python3", s.helper, "fetch"]
+        onExited: { s.fetching = false; s.lastFetch = Date.now(); s.load() }
+    }
+
+    // url: what was pasted, a feed's or a site's address
+    function add(url) {
+        if (adding || !url.trim()) return
+        adding = true
+        addProc.command = ["python3", s.helper, "add", url.trim()]
+        addProc.running = true
+    }
+    Process {
+        id: addProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                s.adding = false
+                let d = null
+                try { d = JSON.parse(text) } catch (e) {}
+                if (!d) s.addFailed("Couldn't add it")
+                else if (d.error) s.addFailed(d.error)
+                else { s.added(d); s.load() }
+            }
+        }
+    }
+
+    // An article's text: the last one asked for wins (paging quickly through articles doesn't queue their pages)
+    property string wantArticle: ""
+    function article(id) {
+        wantArticle = id
+        if (!articleProc.running) { articleProc.command = ["python3", s.helper, "article", id]; articleProc.running = true }
+    }
+    Process {
+        id: articleProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const asked = articleProc.command[3]
+                let d = null
+                try { d = JSON.parse(text) } catch (e) {}
+                if (asked === s.wantArticle) s.articleLoaded(asked, d || { blocks: [], error: "Couldn't read the article" })
+                else s.article(s.wantArticle)
+            }
+        }
+    }
+
+    // The marks: `reader.py seen ID`, `save ID`…, run one after another
+    property var queue: []
+    function run(args) {
+        queue = queue.concat([args])
+        if (!markProc.running) next()
+    }
+    function next() {
+        if (!queue.length) return
+        markProc.command = ["python3", s.helper].concat(queue[0])
+        queue = queue.slice(1)
+        markProc.running = true
+    }
+    Process { id: markProc; onExited: s.next() }
+
+    function opened(id) { run(["opened", id]) }
+    function setRead(id, on) { run([on ? "seen" : "unseen", id]) }
+    function setSaved(id, on) { run([on ? "save" : "unsave", id]) }
+    function readFeed(id) { run(["seen-feed", id]) }
+    function remove(id) { run(["remove", id]); removeTimer.restart() }
+    // The view after a removal, once the queue has run it
+    Timer { id: removeTimer; interval: 600; onTriggered: if (markProc.running) restart(); else s.load() }
+}

@@ -1,0 +1,101 @@
+"""Reader's files: the feeds (config), the articles and what was read or saved (data), images and articles (cache).
+
+Every write goes through a temporary file and a rename, under one lock, so the fetch running in the background and a
+click in the window (marking an article read) never lose each other's change.
+"""
+import contextlib
+import fcntl
+import hashlib
+import json
+import os
+import time
+
+HOME = os.path.expanduser("~")
+CONFIG_DIR = os.path.join(os.environ.get("XDG_CONFIG_HOME") or HOME + "/.config", "reader")
+DATA_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share", "reader")
+CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache", "reader")
+
+FEEDS = os.path.join(CONFIG_DIR, "feeds.json")      # [{ url, title }]: the user's, by hand too
+ITEMS = os.path.join(DATA_DIR, "items.json")        # { id: article without its text }
+STATE = os.path.join(DATA_DIR, "state.json")        # { read: {id: t}, saved: {id: t}, opens: {feed: n} }
+FEED_STATE = os.path.join(DATA_DIR, "feeds-state.json")  # { feed id: { etag, modified, fetched, error, site } }
+CONTENT_DIR = os.path.join(DATA_DIR, "content")     # an article's text as blocks, one file each (article.py)
+IMAGE_DIR = os.path.join(CACHE_DIR, "images")
+LOCK = os.path.join(DATA_DIR, ".lock")
+
+KEEP_DAYS = 45          # older articles go, unless saved
+KEEP_PER_FEED = 300     # and a feed keeps at most this many
+
+
+def feed_id(url):
+    return hashlib.sha1(url.encode()).hexdigest()[:10]
+
+
+def item_id(feed, key):
+    return hashlib.sha1((feed + "\n" + key).encode()).hexdigest()[:16]
+
+
+def load(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def save(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp%d" % os.getpid()
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, path)
+
+
+@contextlib.contextmanager
+def locked():
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(LOCK, "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
+
+
+def feeds():
+    data = load(FEEDS, {"feeds": []})
+    out = []
+    for f in data.get("feeds", []):
+        if isinstance(f, str):
+            f = {"url": f}
+        if f.get("url"):
+            out.append({"id": feed_id(f["url"]), "url": f["url"], "title": f.get("title", "")})
+    return out
+
+
+def save_feeds(rows):
+    save(FEEDS, {"feeds": [{"url": f["url"], "title": f.get("title", "")} for f in rows]})
+
+
+def content_path(iid):
+    return os.path.join(CONTENT_DIR, iid + ".json")
+
+
+def prune(items, state):
+    """Drops what is too old or too many, unless saved, with its text and its read mark."""
+    saved = state.get("saved", {})
+    cutoff = time.time() - KEEP_DAYS * 86400
+    by_feed = {}
+    for iid, it in items.items():
+        by_feed.setdefault(it["feed"], []).append(it)
+    keep = {}
+    for rows in by_feed.values():
+        rows.sort(key=lambda x: x.get("published", 0), reverse=True)
+        for n, it in enumerate(rows):
+            if it["id"] in saved or (n < KEEP_PER_FEED and it.get("published", 0) >= cutoff):
+                keep[it["id"]] = it
+    for iid in set(items) - set(keep):
+        with contextlib.suppress(OSError):
+            os.remove(content_path(iid))
+    state["read"] = {k: v for k, v in state.get("read", {}).items() if k in keep}
+    return keep

@@ -1,0 +1,134 @@
+import QtQuick
+import qs
+
+// A story on the front page, in its slot's style (FrontLayout.js): cover (the picture fills the slot, the headline over
+// it), side (the picture on the left half), top (the picture above) or text (a headline in big type and the excerpt).
+// The headline takes the biggest size that fits (Text.Fit), so a short one stands large and a long one still fits.
+Rectangle {
+    id: card
+    required property QtObject c
+    required property QtObject t
+    required property var app               // the window: feedName(), ago()
+    property var story: ({})
+    property string kind: "text"            // cover, side, top, text
+    property int cells: 1                   // the slot's area in cells
+    property bool tall: false
+    property bool current: false            // the keyboard's story (a frame while the keys are in use)
+    signal open()
+
+    readonly property bool hasImage: kind !== "text" && !!story.image
+    readonly property int pad: cells >= 4 ? 26 : 18
+    readonly property int headMax: kind === "cover" ? (cells >= 6 ? 50 : cells >= 4 ? 40 : 30)
+                                 : kind === "text" ? (cells >= 4 ? 42 : cells >= 2 ? 31 : 23)
+                                 : kind === "side" ? 25 : (tall ? 25 : 21)
+    color: hover.hovered ? Qt.rgba(1, 1, 1, 0.065) : Qt.rgba(1, 1, 1, 0.035)
+    opacity: story.read && app.dimRead ? 0.5 : 1
+    border.color: current ? c.frame : "transparent"
+    border.width: 2
+    clip: true
+    HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
+    TapHandler { onTapped: card.open() }
+
+    // The picture: the whole card (cover), its left half (side) or its top (top)
+    Image {
+        id: pic
+        visible: card.hasImage
+        x: 0; y: 0
+        width: card.kind === "side" ? Math.round(card.width / 2) : card.width
+        height: card.kind === "cover" ? card.height : card.kind === "side" ? card.height
+              : Math.round(card.height * (card.tall ? 0.42 : 0.52))
+        source: card.hasImage ? "file://" + card.story.image.path : ""
+        sourceSize.width: Math.min(1600, Math.round(width * 1.6))
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        cache: true
+        opacity: status === Image.Ready ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 180 } }
+    }
+    // Over a cover: dark from the bottom, so a white headline reads on any picture
+    Rectangle {
+        visible: card.kind === "cover" && card.hasImage
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        height: Math.max(text.height + 2 * card.pad + 40, card.height * 0.62)
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: "transparent" }
+            GradientStop { position: 0.45; color: Qt.rgba(0, 0, 0, 0.55) }
+            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.88) }
+        }
+    }
+
+    // The words: kicker, headline, excerpt
+    Item {
+        id: text
+        readonly property real topY: card.kind === "top" ? pic.height : 0
+        readonly property real leftX: card.kind === "side" ? pic.width : 0
+        x: leftX + card.pad
+        width: card.width - leftX - 2 * card.pad
+        // A cover's words sit at its bottom, as high as they need; the others fill what the picture leaves
+        height: card.kind === "cover" ? Math.min(card.height * 0.6, kicker.height + 10 + head.contentHeight + (excerpt.visible ? 10 + excerpt.height : 0))
+                                      : card.height - topY - 2 * card.pad + (card.kind === "top" ? 6 : 0)
+        y: card.kind === "cover" ? card.height - height - card.pad : topY + card.pad - (card.kind === "top" ? 6 : 0)
+
+        // A short bar in the theme's colour over a story without a picture, as a section mark in print
+        Rectangle {
+            visible: card.kind === "text"
+            y: -10; width: 28; height: 3; color: c.primary
+        }
+        Text {
+            id: kicker
+            width: parent.width
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            text: (card.app.feedName(card.story.feed) + "  ·  " + card.app.ago(card.story.published)).toUpperCase()
+            font.family: c.font; font.pixelSize: 10; font.letterSpacing: 1.2; font.weight: Font.Medium
+            color: card.kind === "cover" ? Qt.rgba(1, 1, 1, 0.78) : c.primary
+        }
+        Text {
+            id: head
+            y: kicker.height + 8
+            width: parent.width
+            height: card.kind === "cover" ? card.height * 0.5
+                  : Math.max(30, parent.height - y - (card.kind === "text" ? Math.min(parent.height * 0.35, 90) : 0))
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            elide: Text.ElideRight
+            fontSizeMode: Text.Fit
+            minimumPixelSize: 15
+            font.pixelSize: card.headMax
+            font.family: card.t.display
+            font.weight: card.kind === "cover" && card.cells >= 4 ? Font.DemiBold : Font.Medium
+            lineHeight: 1.06
+            verticalAlignment: Text.AlignTop
+            text: card.story.title || ""
+            color: card.kind === "cover" ? "#ffffff" : c.title
+        }
+        // The excerpt, as many lines as are left
+        Text {
+            id: excerpt
+            readonly property int lineH: Math.round(font.pixelSize * 1.45)
+            readonly property real room: card.kind === "cover" ? (card.cells >= 6 ? lineH * 2 : 0)
+                                                              : parent.height - y
+            visible: room >= lineH && text !== ""
+            y: head.y + head.contentHeight + 12
+            width: parent.width
+            height: Math.floor(room / lineH) * lineH
+            maximumLineCount: Math.max(1, Math.floor(room / lineH))
+            textFormat: Text.PlainText
+            wrapMode: Text.WordWrap
+            elide: Text.ElideRight
+            lineHeightMode: Text.FixedHeight
+            lineHeight: lineH
+            text: card.story.summary || ""
+            font.family: card.t.text
+            font.pixelSize: card.cells >= 4 && card.kind === "text" ? 17 : 15
+            color: card.kind === "cover" ? Qt.rgba(1, 1, 1, 0.82) : c.dim
+        }
+    }
+    // Saved
+    Text {
+        visible: !!card.story.saved
+        anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 12
+        text: Icons.g("bookmark"); font.family: Icons.family; font.pixelSize: 15
+        color: card.kind === "cover" || card.kind === "top" ? "#ffffff" : c.accent
+    }
+}
