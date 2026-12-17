@@ -48,6 +48,8 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
   pieces of a split at different gains each fade their edge. Its `input` (`{node, stereo, channel}`) is the
   window's, sent with `arm`.
 - Keys the engine doesn't know (the window's `scale`) are kept as they are, so a song saved through the engine keeps them.
+- A track's `patterns` and `regions` are the window's linked copies of notes (#5323, `app/regions.js`): its `notes` are
+  still every note heard, the copies' included, so the engine plays them as any and never reads the two (kept as above).
 
 ## Commands
 

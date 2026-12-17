@@ -2,12 +2,16 @@
 """Linked copies of notes (#5323, regions.js): ⌘V of the track's own notes makes them a pattern heard where they were
 (its source) and where pasted (a copy); an edit in any of them is in all; Unlink makes one the track's own; deleting
 a region's every note takes that region away; a song from before them stays as it was; and a song's notes are always
-every note heard, so the engine and an export play them as they are (engine/src/regions_test.rs renders that).
-regions.js is QML's JavaScript (.pragma library); it runs here in node, its pragma line left out.
+every note heard, so the engine and an export play them as they are (engine/src/regions_test.rs renders that, run
+here when cargo is there). regions.js is QML's JavaScript (.pragma library); it runs here in node, its pragma line
+left out. Song.qml runs in Quickshell offscreen with a stub engine that keeps what is sent: a song opened as saved,
+an edit in its source, undo and Unlink, as the roll makes them.
 
     .github/ci/check.py --test plugins/studio/app/regions_test.py
 """
 import json
+import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -15,7 +19,10 @@ import unittest
 from pathlib import Path
 
 NODE = shutil.which("node")
-JS = Path(__file__).resolve().parent / "regions.js"
+QS = shutil.which("qs")
+CARGO = shutil.which("cargo")
+HERE = Path(__file__).resolve().parent
+JS = HERE / "regions.js"
 
 
 def run(prog):
@@ -203,6 +210,91 @@ tag(saved)""")
 
     def test_unlink_key_finds_the_selections_regions(self):
         self.assertEqual(run(SETUP + "ofNotes(t.notes, [0, 4, b.sel[0]])"), [1, 3])
+
+
+# A song as the engine saves it: the notes without their tags, a pattern heard at 0 (its source), 4 and 8
+SAVED_PATTERN = [n(0, 57, 1), n(1, 60, 1)]
+SAVED = {"version": 1, "name": "Loop", "tempo": 120, "bars": 4, "beatsPerBar": 4, "tracks": [{
+    "id": 1, "kind": "synth", "name": "Keys",
+    "notes": [n(14, 72)] + at(SAVED_PATTERN, 0) + at(SAVED_PATTERN, 4) + at(SAVED_PATTERN, 8),
+    "patterns": [{"id": 1, "len": 4, "notes": SAVED_PATTERN}],
+    "regions": [{"id": 1, "pattern": 1, "start": 0}, {"id": 2, "pattern": 1, "start": 4},
+                {"id": 3, "pattern": 1, "start": 8}]}]}
+
+SHELL = r'''
+import QtQuick
+import Quickshell
+import "regions.js" as Regions
+ShellRoot {
+    id: root
+    property var sent: []
+    QtObject { id: eng; function send(o) { root.sent.push(JSON.parse(JSON.stringify(o))) } }
+    Song { id: song; engine: eng }
+    property var out: ({})
+    // The notes the engine was last given for the track, without the window's tags, in time order
+    function heard() {
+        const m = sent[sent.length - 1]
+        const t = m.cmd === "track" ? m.track : m.project.tracks[0]
+        return t.notes.map(x => [x.t, x.key]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+    }
+    Timer {
+        interval: 50; running: true
+        onTriggered: {
+            song.open(JSON.parse(Quickshell.env("SAVED")), "/nonexistent/x.studio")
+            out.tagged = song.track.notes.map(x => x.r)
+            // The roll's edit: the source's second note up a tone
+            const w = song.track.notes.slice()
+            const k = w.findIndex(x => x.r === 1 && x.t === 1)
+            w[k] = Object.assign({}, w[k], { key: 62 })
+            song.setNotes(0, w, true)
+            out.edited = heard()
+            out.editSent = sent[sent.length - 1].cmd
+            song.undo()
+            out.undone = heard()
+            // Unlink the first copy, then change it: the others stay
+            song.setLinked(0, Regions.unlink(song.track, [2]))
+            const u = song.track.notes.slice()
+            const j = u.findIndex(x => x.t === 4)
+            u[j] = Object.assign({}, u[j], { key: 45 })
+            song.setNotes(0, u, true)
+            out.unlinked = heard()
+            out.regions = song.track.regions.map(g => g.id)
+            console.warn("RESULT " + JSON.stringify(out))
+            Qt.exit(0)
+        }
+    }
+}
+'''
+
+
+@unittest.skipUnless(QS, "needs quickshell (qs)")
+class InTheSong(unittest.TestCase):
+    def test_an_edit_reaches_the_engine_in_every_copy(self):
+        with tempfile.TemporaryDirectory() as d:
+            for f in ("Song.qml", "fm_presets.js", "effects.js", "clips.js", "regions.js"):
+                shutil.copy(HERE / f, d)
+            (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", SAVED=json.dumps(SAVED))
+            env.pop("WAYLAND_DISPLAY", None)
+            p = subprocess.run([QS, "-p", str(Path(d) / "shell.qml")], env=env, capture_output=True, text=True,
+                               timeout=30)
+            m = re.search(r"RESULT (\{.*\})", p.stdout + p.stderr)
+            self.assertIsNotNone(m, p.stdout + p.stderr)
+            out = json.loads(m.group(1))
+        self.assertEqual(out["tagged"], [0, 1, 1, 2, 2, 3, 3])
+        self.assertEqual(out["editSent"], "track", "the track alone, as any edit of notes")
+        self.assertEqual(out["edited"], [[0, 57], [1, 62], [4, 57], [5, 62], [8, 57], [9, 62], [14, 72]])
+        self.assertEqual(out["undone"], [[0, 57], [1, 60], [4, 57], [5, 60], [8, 57], [9, 60], [14, 72]])
+        self.assertEqual(out["unlinked"], [[0, 57], [1, 60], [4, 45], [5, 60], [8, 57], [9, 60], [14, 72]])
+        self.assertEqual(out["regions"], [1, 3])
+
+
+@unittest.skipUnless(CARGO, "needs cargo")
+class Engine(unittest.TestCase):
+    def test_an_export_plays_the_notes_as_they_are(self):
+        p = subprocess.run([CARGO, "test", "--release", "--quiet", "--", "regions_test::"],
+                           cwd=HERE.parent / "engine", capture_output=True, text=True, timeout=600)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
 
 if __name__ == "__main__":

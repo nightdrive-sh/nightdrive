@@ -2,6 +2,7 @@ import QtQuick
 import "fm_presets.js" as FmPresets
 import "effects.js" as Effects
 import "clips.js" as Clips
+import "regions.js" as Regions
 
 // The song being made: its data (the project as the engine reads it, engine/docs/protocol.md), which track is picked, undo and
 // redo, and every change to it. A change goes to the engine at once (the whole song, or one track while a control is
@@ -90,6 +91,8 @@ QtObject {
     // ---- The song as a whole
 
     function open(p, file) {
+        // Linked copies' notes told whose they are (#5323): the engine saves them without it
+        if (p && p.tracks) p.tracks = p.tracks.map(t => Regions.tag(t))
         project = p
         era++
         opens++
@@ -308,9 +311,19 @@ QtObject {
         apply(p, i)
     }
 
-    function setNotes(i, notes) {
+    // The notes as an edit left them; with linked copies (#5323, regions.js) what changed in one is changed in all. join:
+    // a new note inside a copy is the copy's (the pencil), else the track's own (a recording)
+    function setNotes(i, notes, join) {
         const p = withTrack(i)
-        p.tracks[i].notes = notes
+        p.tracks[i] = Regions.fold(p.tracks[i], notes, join === true)
+        apply(p, i)
+    }
+    // The track's notes, patterns and regions at once: a linked paste, Unlink, a region deleted (regions.js)
+    function setLinked(i, t) {
+        const p = withTrack(i)
+        p.tracks[i].notes = t.notes
+        if (t.regions) { p.tracks[i].patterns = t.patterns; p.tracks[i].regions = t.regions }
+        else { delete p.tracks[i].patterns; delete p.tracks[i].regions }
         apply(p, i)
     }
 

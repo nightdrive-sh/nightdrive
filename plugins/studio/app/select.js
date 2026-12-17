@@ -7,7 +7,12 @@
 
 var EPS = 1e-6
 
-function copyNote(n) { return { t: n.t, len: n.len, key: n.key, vel: n.vel === undefined ? 100 : n.vel } }
+// A note's copy keeps whose it is (`r`, a linked copy's region: regions.js), so a note moved stays in its copy
+function copyNote(n) {
+    var m = { t: n.t, len: n.len, key: n.key, vel: n.vel === undefined ? 100 : n.vel }
+    if (n.r !== undefined) m.r = n.r
+    return m
+}
 
 function sorted(sel) { return sel.slice().sort(function (a, b) { return a - b }) }
 
@@ -80,6 +85,7 @@ function copy(notes, sel) {
         if (!n) continue
         var m = copyNote(n)
         m.t = n.t - first
+        delete m.r                  // the clipboard's are nobody's: pasted, they are new notes
         out.push(m)
     }
     return out

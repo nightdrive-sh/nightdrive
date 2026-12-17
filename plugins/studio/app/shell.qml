@@ -57,6 +57,11 @@ ShellRoot {
             // A Shift drag's repeated note on key's row from beat t0 to t1, let go when done (#5326): false when it can't
             function repeat(t0: real, t1: real, key: int, done: bool): bool { return studio.pianoRoll.testRepeat(t0, t1, key, done) }
             function selected(): string { return JSON.stringify(studio.pianoRoll.sel) }
+            // Linked copies (#5323): ⌘C, ⌘V (linked) and ⌘⇧V (plain) at the marker, u, and a region's menu
+            function copyNotes(): void { studio.pianoRoll.copySelected() }
+            function pasteAt(beat: real, linked: bool): void { studio.marker = beat; linked ? studio.pianoRoll.paste() : studio.pianoRoll.pastePlain() }
+            function unlink(): bool { return studio.pianoRoll.unlinkSelected() }
+            function regionMenu(n: int): bool { return studio.pianoRoll.regionMenu(n) }
             // For checks and pictures of the zoom buttons (#5314): "in" or "out" pressed as a click does (nothing at the
             // zoom's limit); the zoom, the grid's width and the view after
             function zoomButton(which: string): string {

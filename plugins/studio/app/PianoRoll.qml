@@ -1,6 +1,7 @@
 import QtQuick
 import "music.js" as Music
 import "select.js" as Select
+import "regions.js" as Regions
 
 // The pencil: where notes are drawn. A press on an empty cell makes a note (as long as the last one), dragging right
 // makes it longer and up or down changes its pitch; a press on a note moves it, on its right end resizes it. On a drum
@@ -11,7 +12,8 @@ import "select.js" as Select
 // A Ctrl drag, or a middle-button drag, draws a selection box (#5278); a Ctrl or middle click puts a note in it or takes
 // it out. An Alt click draws a triad from the scale on the clicked key (#5325, music.js chord), selected. Dragging a
 // selected note moves them all; the keys (Studio.qml) move, delete, copy and duplicate them through
-// the functions at the end, each one undo step (select.js does the arithmetic).
+// the functions at the end, each one undo step (select.js does the arithmetic). ⌘V pastes a copy linked to the notes
+// copied, ⌘⇧V one of their own (#5323, RollRegions.qml).
 Item {
     id: roll
     required property QtObject c
@@ -38,7 +40,10 @@ Item {
     property real marker: 0                 // where ⌘V pastes
     property var sel: []                    // the selected notes: indices into work, sorted (select.js)
     property var clip: []                   // what ⌘C copied, from beat 0 (select.js copy): kept across tracks
+    property var clipFrom: null             // where it came from, for a linked paste (regions.js pasteLinked)
+    readonly property var spans: Regions.spans(track)   // the linked copies' regions, drawn and given tabs
     signal commit(var notes)
+    signal commitLinked(var track)          // the track's notes, patterns and regions at once (RollRegions)
     signal audition(int key, int vel)
     signal seek(real beat)
     signal setLoop(real start, real end)
@@ -57,17 +62,19 @@ Item {
     property var work: track ? track.notes : []
     property int active: -1
     property real lastLen: 1
-    // The selection is indices into work: notes that aren't the ones it was made on (an undo, another track, a
-    // recording) let it go, while the roll's own commit, which comes back as the same notes, keeps it
+    // The selection is indices into work: notes that aren't the ones it was made on (an undo, a recording) let it go,
+    // while the roll's own commit, which comes back with the selected notes where they were (a linked copy's others
+    // changed with them, regions.js fold), keeps it
     onTrackChanged: if (mode === "") {
         const next = track ? track.notes : []
-        if (sel.length && JSON.stringify(next) !== JSON.stringify(work)) sel = []
+        if (sel.length && !sel.every(i => same(next[i], work[i]))) sel = []
         work = next
     }
+    function same(a, b) { return !!a && !!b && a.t === b.t && a.len === b.len && a.key === b.key && a.vel === b.vel }
     // Scrolled to the notes only when another track is picked: an edit gives the same track anew, and the view
     // jumping under the pencil after each note would lose the place
     readonly property int trackId: track ? track.id : -1
-    onTrackIdChanged: scrollToNotes()
+    onTrackIdChanged: { sel = []; scrollToNotes() }
 
     property string mode: ""                // draw, move, resize, paint, repeat, erase, box, moveSel
     property real grab: 0                   // move: where in the note it was taken, in beats
@@ -136,6 +143,7 @@ Item {
             rows: roll.rows; rowH: roll.rowH; ppb: roll.ppb
             beats: roll.beats; beatsPerBar: roll.beatsPerBar; grid: roll.grid
             notes: roll.work; ghosts: roll.ghosts; noteColor: roll.noteColor; active: roll.active
+            regions: roll.spans; colorOf: regionTabs.colorOf
             selected: roll.sel
             loopStart: roll.loopStart; loopEnd: roll.loopEnd
             viewX: flick.contentX; viewY: flick.contentY
@@ -315,6 +323,15 @@ Item {
                 changed = false
             }
             onWheel: w => roll.wheelAt(w.x, w.y, w.angleDelta, w.modifiers)
+        }
+
+        // The linked copies' tabs, over the pencil so a click on one is the tab's
+        RollRegions {
+            id: regionTabs
+            width: flick.contentWidth; height: flick.contentHeight
+            c: roll.c
+            roll: roll
+            viewY: flick.contentY
         }
     }
 
@@ -498,12 +515,16 @@ Item {
         return r.sel[0]
     }
     function deleteSelected() { if (sel.length) edit(Select.remove(work, sel), []) }
-    function copySelected() { if (sel.length) clip = Select.copy(work, sel) }
-    function paste() {
-        if (!clip.length) return
-        const r = Select.paste(work, clip, Math.min(marker, beats - grid), beats, drums ? rows.map(x => x.key) : null)
-        edit(r.notes, r.sel)
+    function copySelected() {
+        if (!sel.length) return
+        clip = Select.copy(work, sel)
+        clipFrom = { track: track.id, src: sel.map(i => ({ t: work[i].t, len: work[i].len, key: work[i].key, vel: work[i].vel })),
+                     link: null }
     }
+    function paste() { if (clip.length) regionTabs.paste() }
+    function pastePlain() { regionTabs.pastePlain() }
+    function unlinkSelected() { return regionTabs.unlinkSelected() }
+    function regionMenu(n) { return regionTabs.testMenu(n) }
     function duplicateSelected() {
         if (!sel.length) return
         const r = Select.duplicate(work, sel, grid, beats)

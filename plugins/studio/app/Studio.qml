@@ -311,7 +311,9 @@ Item {
     }
     Shortcut { sequences: ["Ctrl+A", "Meta+A"]; enabled: !studio.panelOpen; onActivated: roll.selectAll() }
     Shortcut { sequences: ["Ctrl+C", "Meta+C"]; enabled: !studio.panelOpen && roll.sel.length > 0; onActivated: roll.copySelected() }
+    // ⌘V pastes a copy linked to the notes copied, ⌘⇧V one of their own (#5323)
     Shortcut { sequences: ["Ctrl+V", "Meta+V"]; enabled: !studio.panelOpen && roll.clip.length > 0; onActivated: roll.paste() }
+    Shortcut { sequences: ["Ctrl+Shift+V", "Meta+Shift+V"]; enabled: !studio.panelOpen && roll.clip.length > 0; onActivated: roll.pastePlain() }
     Shortcut { sequences: ["Ctrl+Backspace", "Meta+Backspace"]; enabled: !studio.panelOpen; onActivated: song.removeTrack(song.picked) }
 
     Keys.onPressed: e => {
@@ -350,6 +352,7 @@ Item {
         else if (k === Qt.Key_Up || k === Qt.Key_Down) roll.transpose(k === Qt.Key_Up ? 1 : -1, shift)
         else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) roll.deleteSelected()
         else if (k === Qt.Key_Escape) roll.clearSelection()
+        else if (e.text === "u") { if (!roll.unlinkSelected()) say("No linked copy selected") }
         else return false
         return true
     }
@@ -444,7 +447,8 @@ Item {
                     playBeat: studio.engine.playing ? studio.engine.beat : studio.marker
                     playing: studio.engine.playing
                     marker: studio.marker
-                    onCommit: notes => song.setNotes(song.picked, notes)
+                    onCommit: notes => song.setNotes(song.picked, notes, true)
+                    onCommitLinked: t => song.setLinked(song.picked, t)
                     onAudition: (key, vel) => studio.audition(key, vel)
                     onSeek: b => { studio.marker = b; if (studio.engine.playing) studio.engine.send({ cmd: "locate", beat: b }) }
                     onSetLoop: (s, e) => song.setSong({ loopStart: s, loopEnd: e })

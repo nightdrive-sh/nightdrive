@@ -1,7 +1,7 @@
 import QtQuick
 
 // What the roll shows, painted: the rows (black keys and keys outside the scale darker), the grid, the loop, the other
-// tracks' notes faintly and this track's notes on top. It is only as big as the view and paints the part scrolled to
+// tracks' notes faintly, the linked copies' regions (#5323) and this track's notes on top, a copy's dimmed. It is only as big as the view and paints the part scrolled to
 // (viewX, viewY), so a long song costs no more than a short one.
 Canvas {
     id: cv
@@ -22,12 +22,15 @@ Canvas {
     property real viewY: 0
     property bool drums: false
     property color noteColor: c.primary
+    property var regions: []            // linked copies' spans (regions.js spans), tinted in their pattern's colour
+    property var colorOf: null          // a pattern's colour (RollRegions)
     readonly property real ghostAlpha: 0.08
 
     renderStrategy: Canvas.Cooperative
     onRowsChanged: requestPaint()
     onNotesChanged: requestPaint()
     onGhostsChanged: requestPaint()
+    onRegionsChanged: requestPaint()
     onNoteColorChanged: requestPaint()
     onActiveChanged: requestPaint()
     onSelectedChanged: requestPaint()
@@ -93,6 +96,20 @@ Canvas {
             ctx.fillRect(Math.round(b * ppb), y0, 1, h)
         }
 
+        // Linked copies: each region's span tinted in its pattern's colour, edged on both sides (the source more)
+        const copies = {}
+        for (const g of regions) {
+            const gx = g.start * ppb, gw = g.len * ppb
+            if (!g.source) copies[g.id] = true
+            if (gx > x1 || gx + gw < x0 || !colorOf) continue
+            const col = colorOf(g.pattern)
+            ctx.fillStyle = shade(col, g.source ? 0.09 : 0.06)
+            ctx.fillRect(gx, y0, gw, h)
+            ctx.fillStyle = shade(col, g.source ? 0.7 : 0.45)
+            ctx.fillRect(gx, y0, g.source ? 2 : 1, h)
+            ctx.fillRect(gx + gw - 1, y0, 1, h)
+        }
+
         // The other tracks' notes, filled faintly in their own colours: which track a note behind is can be told
         for (const g of ghosts) {
             ctx.fillStyle = shade(g.color, ghostAlpha)
@@ -118,7 +135,9 @@ Canvas {
             if (x > x1 || x + nw < x0 || y > y1 || y + rowH < y0) continue
             const vel = (n.vel === undefined ? 100 : n.vel) / 127
             const on = picked[i] === true
-            ctx.fillStyle = i === active || on ? c.accent : shade(noteColor, 0.45 + 0.55 * vel)
+            // A linked copy's notes a little dimmer than the source's, which are the ones it plays
+            const dim = n.r && copies[n.r] ? 0.7 : 1
+            ctx.fillStyle = i === active || on ? c.accent : shade(noteColor, (0.45 + 0.55 * vel) * dim)
             const rad = Math.min(4, nw / 2, (rowH - 2) / 2)
             ctx.beginPath()
             ctx.roundedRect(x, y, nw, rowH - 2, rad, rad)
