@@ -261,7 +261,9 @@ pub fn peaks(path: &Path) -> Result<Value, String> {
         .zip(right.chunks(every))
         .map(|(l, r)| {
             let p = l.iter().chain(r.iter()).fold(0f32, |m, v| m.max(v.abs()));
-            (p.min(1.0) as f64 * 1000.0).round() / 1000.0
+            // Rounded up, never down, and a float take's sample past full level kept: Normalize reads the clip's peak
+            // from these (#5319) and must not take it for quieter than it is
+            (p as f64 * 1000.0).ceil() / 1000.0
         })
         .collect();
     Ok(json!({"secs": a.secs(), "rate": a.rate, "every": every as f64 / a.rate as f64, "peaks": peaks}))
@@ -281,5 +283,23 @@ mod tests {
         std::fs::write(dir.join("Song - Vocal 2.wav"), b"x").unwrap();
         assert_eq!(free_path(&p), dir.join("Song - Vocal 3.wav"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_waveforms_peaks_are_never_quieter_than_the_take() {
+        // Normalize reads a clip's peak from them (#5319): 0.0665 must not come out as 0.066, nor 1.5 as 1
+        let dir = std::env::temp_dir().join(format!("nightstudio-peaks-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("peaks.wav");
+        let mut w = wav::Writer::create(&p, 1, 48000).unwrap();
+        let mut x = vec![0f32; 960];
+        x[100] = -0.0665;
+        x[700] = 1.5;
+        w.write(&x).unwrap();
+        w.finish().unwrap();
+        let v = peaks(&p).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        let got: Vec<f64> = v["peaks"].as_array().unwrap().iter().map(|p| p.as_f64().unwrap()).collect();
+        assert_eq!(got, vec![0.067, 1.5]);
     }
 }

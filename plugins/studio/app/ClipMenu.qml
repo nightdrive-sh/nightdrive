@@ -11,13 +11,13 @@ Item {
     required property QtObject c
     required property Item lane
 
-    property int clip: -1
+    property var clip: null                 // which clip, by its place (AudioLane.clipKey), not its index
 
     // At the pointer: pos in item's coordinates, as TrackMenu's
     function openAt(item, pos, i) {
         const cl = lane.clips[i]
         if (!cl) return
-        clip = i
+        clip = lane.clipKey(cl)
         spot.parent = item
         spot.x = pos.x - 24
         spot.y = pos.y
@@ -32,12 +32,16 @@ Item {
     }
 
     function act(id) {
-        const i = clip
+        // Found again: the clips may have changed while the menu was open (a take landing)
+        const i = lane.indexOf(clip)
+        if (i < 0) return
         if (id === "normalize") lane.normalize(i)
         else if (id === "reset") lane.setGain(i, 0)
         else if (id === "split") lane.splitMarker(i)
         else if (id === "delete") { lane.sel = i; lane.deleteSelected() }
     }
+
+    function close() { menu.close() }
 
     Item { id: spot; width: 1; height: 0 }
 

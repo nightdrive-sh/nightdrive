@@ -50,7 +50,9 @@ Item {
     property var work: null
     readonly property var shown: work || clips
     readonly property int trackId: track ? track.id : -1
-    onTrackIdChanged: sel = -1
+    // Another track: a gain drag under way ends (its gesture closed) and the clip's menu closes, so neither acts on
+    // this track's clip of the same index
+    onTrackIdChanged: { sel = -1; pen.endGain(); clipMenu.close() }
     onClipsChanged: if (sel >= clips.length) sel = -1
 
     function snap(b, free) { return free ? Math.max(0, b) : Math.max(0, Math.round(b / grid) * grid) }
@@ -140,6 +142,7 @@ Item {
             // A gain handle being dragged: its clip, its gain when taken, where; the gesture begun once it moves, so
             // a click or a double click on it makes no undo step of its own
             property int gainClip: -1
+            property var gainKey: null          // which clip that is (clipKey): found again on each step, by place
             property real gainFrom: 0
             property real pressY: 0
             property bool gesture: false
@@ -154,6 +157,9 @@ Item {
                     if (!gesture) { gesture = true; lane.gestureBegin() }
                     // 0.2 dB a pixel, ⇧ a quarter of that: 6 dB in 30 px, a tenth of a dB still within reach
                     const per = (m.modifiers & Qt.ShiftModifier) ? 0.05 : 0.2
+                    // The clips may have changed under the drag (a take landing): the same clip, or the drag ends
+                    gainClip = lane.indexOf(gainKey)
+                    if (gainClip < 0) { endGain(); return }
                     lane.setGain(gainClip, gainFrom + (pressY - m.y) * per)
                     return
                 }
@@ -178,6 +184,7 @@ Item {
                 if (chip >= 0) {
                     lane.sel = chip
                     gainClip = chip
+                    gainKey = lane.clipKey(lane.clips[chip])
                     gainFrom = Clips.gainOf(lane.clips[chip])
                     pressY = m.y
                     canvas.chipHot = true
@@ -200,10 +207,7 @@ Item {
             }
             onReleased: {
                 if (gainClip >= 0) {
-                    if (gesture) lane.gestureEnd()
-                    gesture = false
-                    gainClip = -1
-                    canvas.chipHot = chipUnder >= 0
+                    endGain()
                     return
                 }
                 if (grabbed >= 0 && moved && lane.work) {
@@ -217,10 +221,15 @@ Item {
                 grabbed = -1
                 moved = false
             }
-            onCanceled: {
+            function endGain() {
                 if (gesture) lane.gestureEnd()
                 gesture = false
                 gainClip = -1
+                gainKey = null
+                canvas.chipHot = chipUnder >= 0
+            }
+            onCanceled: {
+                endGain()
                 lane.work = null
                 grabbed = -1
                 moved = false
@@ -283,12 +292,20 @@ Item {
         const next = Clips.setGain(clips, i, db)
         if (Clips.gainOf(next[i]) !== Clips.gainOf(clips[i])) commit(next)
     }
+    // A clip by its place (file, where in it, where on the lane), which a gain change keeps: what a drag or the menu
+    // holds on to rather than an index, which a take landing or an undo can give to another clip
+    function clipKey(c) { return c ? { file: c.file, offset: c.offset, start: c.start } : null }
+    function indexOf(k) { return k ? clips.findIndex(c => c.file === k.file && c.offset === k.offset && c.start === k.start) : -1 }
+
     // Its loudest sample to −1 dBFS, from its waveform
     function normalize(i) {
         const cl = clips[i]
         if (!cl) return
-        const g = Clips.normalizeGain(Clips.peakOf(cl, takes.wave(cl.file)))
-        if (g === null) told(Clips.peakOf(cl, takes.wave(cl.file)) === 0 ? "The clip is silent" : "Its waveform hasn't come yet: try again in a moment")
+        const wave = takes.wave(cl.file)
+        if (wave && wave.error) { told("Can't read the clip's file: " + wave.error); return }
+        const peak = Clips.peakOf(cl, wave)
+        const g = Clips.normalizeGain(peak)
+        if (g === null) told(peak === 0 ? "The clip is silent" : "Its waveform hasn't come yet: try again in a moment")
         else setGain(i, g)
     }
     // Clip i's menu at its middle, as a right click opens it there (shell.qml's clipMenu, for checks)
