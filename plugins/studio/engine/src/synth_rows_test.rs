@@ -77,7 +77,9 @@ fn the_knobs_stand_where_the_fixture_says() {
     }
     if update {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/src/synth_rows_fixture.json");
-        std::fs::write(path, serde_json::to_string_pretty(&all).unwrap() + "\n").unwrap();
+        // One preset a line: generated data, kept short
+        let lines: Vec<String> = all.iter().map(|e| serde_json::to_string(e).unwrap()).collect();
+        std::fs::write(path, format!("[\n{}\n]\n", lines.join(",\n"))).unwrap();
     }
 }
 
