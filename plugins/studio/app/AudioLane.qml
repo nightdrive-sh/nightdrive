@@ -58,13 +58,16 @@ Item {
 
     function snap(b, free) { return free ? Math.max(0, b) : Math.max(0, Math.round(b / grid) * grid) }
 
+    // The playhead drawn between the engine's pos events, at the screen's rate (#5324)
+    SmoothBeat { id: shownBeat; beat: lane.playBeat; playing: lane.playing; active: lane.visible }
+
     RollRuler {
         x: lane.gutterW; width: parent.width - lane.gutterW; height: lane.rulerH
         c: lane.c
         ppb: lane.ppb; beats: lane.beats; beatsPerBar: lane.beatsPerBar; grid: lane.grid
         viewX: flick.contentX
         loopStart: lane.loopStart; loopEnd: lane.loopEnd
-        playBeat: lane.playBeat
+        playBeat: shownBeat.value
         onSeek: b => lane.seek(b)
         onSetLoop: (s, e) => lane.setLoop(s, e)
     }
@@ -125,7 +128,7 @@ Item {
         }
 
         Rectangle {
-            x: lane.playBeat * lane.ppb
+            x: shownBeat.value * lane.ppb
             width: 2; height: flick.height
             color: lane.c.accent
             opacity: lane.playing ? 0.9 : 0.45

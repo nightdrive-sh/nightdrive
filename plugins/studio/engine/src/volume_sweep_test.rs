@@ -46,7 +46,7 @@ fn render(kind: Kind, volume: &dyn Fn(usize) -> Option<f32>, blocks: usize) -> V
     for b in 0..blocks {
         if let Some(v) = volume(b) {
             json["volume"] = serde_json::json!(v);
-            control.set_track(&serde_json::from_value(json.clone()).unwrap());
+            control.set_track(&serde_json::from_value(json.clone()).unwrap(), false);
         }
         engine.render(&mut l, &mut r);
         out.extend_from_slice(&l);
@@ -137,7 +137,7 @@ fn a_volume_or_pan_changed_at_once_glides_instead_of_clicking() {
     for (volume, pan) in changes {
         t.volume = volume;
         t.pan = pan;
-        control.set_track(&t);
+        control.set_track(&t, false);
         let mut worst = 0f32;
         // ~80 ms: the glide is there long before
         for _ in 0..15 {

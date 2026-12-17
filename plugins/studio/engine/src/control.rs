@@ -44,6 +44,7 @@ pub fn mix_of(t: &Track) -> TrackMix {
         effects: fx_chain::settings_of(&t.effects),
         chain: None,
         clips: Vec::new(),
+        keep_notes: false,
     }
 }
 
@@ -170,7 +171,8 @@ impl Control {
         self.send_tracks(Cmd::Tracks { list, room });
     }
 
-    pub fn set_track(&mut self, t: &Track) {
+    /// `keep_notes`: sent without them (#5324), the track plays the notes it has
+    pub fn set_track(&mut self, t: &Track, keep_notes: bool) {
         if !self.keys.contains_key(&t.id) {
             return;
         }
@@ -182,6 +184,7 @@ impl Control {
             i
         });
         let mut mix = self.mix_with_clips(t);
+        mix.keep_notes = keep_notes;
         mix.chain = self.chain_for(t.id, &mix, false);
         self.send_tracks(Cmd::Track(Box::new(mix), inst));
     }
@@ -236,5 +239,26 @@ mod tests {
         control.set_bank(None);
         control.set_project(&p);
         assert_eq!(news(&rx), vec![true, true]);
+    }
+
+    #[test]
+    fn a_track_sent_without_notes_keeps_them() {
+        // A knob's step (#5324): the window leaves the notes out, and the track plays on with the ones it has
+        let (ce, ee) = engine::link();
+        let mut engine = Engine::new(48000.0, ee, Arc::new(Shared::default()));
+        let mut control = Control::new(ce, 48000.0, None);
+        let notes = (0..8).map(|i| crate::project::Note { t: i as f64, len: 0.5, key: 60, vel: 100 }).collect();
+        let t = Track { id: 1, notes, ..Track::default() };
+        control.set_project(&Project { tracks: vec![t.clone()], ..Project::default() });
+        let (mut l, mut r) = (vec![0f32; 64], vec![0f32; 64]);
+        engine.render(&mut l, &mut r);
+        assert_eq!(engine.note_count(1), 8);
+        control.set_track(&Track { volume: 0.3, notes: Vec::new(), ..t.clone() }, true);
+        engine.render(&mut l, &mut r);
+        assert_eq!(engine.note_count(1), 8, "kept");
+        // Sent with notes, even none, they are the track's
+        control.set_track(&Track { notes: Vec::new(), ..t }, false);
+        engine.render(&mut l, &mut r);
+        assert_eq!(engine.note_count(1), 0);
     }
 }

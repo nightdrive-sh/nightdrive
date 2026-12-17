@@ -77,3 +77,14 @@ bitcrusher's step moved on as if they had run. The bench song plays every track 
 | The same, E | 459 µs (570) | 97 µs (511) |
 | Each track in one quarter of a 32-bar song, P | 226 µs (359) | 130 µs (272) |
 | The same, E | 578 µs (1122) | 333 µs (705) |
+
+The window draws the playhead every frame of the screen while playing, between the engine's `pos` events (30 a second),
+where the song is by the pace those events show (app/smoothbeat.js): on a 120 Hz screen it glides rather than step every
+fourth frame, for a frame drawn each refresh. A knob's step sends the track without its notes while the engine already
+has them (`track` without `notes`, protocol 9). `bench_window.py 6`, on the 30 Hz test screen:
+
+| The window | Before (e1154d36) | After |
+| --- | --- | --- |
+| Playing: frames, a frame's sync + render, qs CPU | 30/s, 0.01 ms (worst 1), 6.3 % | 30/s, 0.03 ms (worst 2), 7.7 % |
+| Track of 128 notes picked | 30/s, 0.07 ms (worst 5), 8.5 % | 30/s, 0.04 ms (worst 3), 9.0 % |
+| A knob's step on that track | 0.73 ms, 5844 bytes to the engine | 0.39 ms, 882 bytes |

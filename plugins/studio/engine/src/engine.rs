@@ -48,6 +48,8 @@ pub struct TrackMix {
     pub chain: Option<Box<FxChain>>,
     /// An audio track's clips, their files read on the control side (#5318)
     pub clips: Vec<ClipPlay>,
+    /// Sent without its notes (a knob's step, #5324): the track keeps the ones it has
+    pub keep_notes: bool,
 }
 
 pub struct Global {
@@ -148,6 +150,11 @@ impl Engine {
     #[cfg(test)]
     pub fn track_ids(&self) -> Vec<u32> {
         self.tracks.iter().map(|t| t.mix.id).collect()
+    }
+
+    #[cfg(test)]
+    pub fn note_count(&self, id: u32) -> usize {
+        self.tracks.iter().find(|t| t.mix.id == id).map_or(0, |t| t.mix.notes.len())
     }
 
     #[cfg(test)]
@@ -271,6 +278,10 @@ impl Engine {
 
     /// Swaps the new mix in: `mix` holds the old one after, its notes not freed here
     fn update(t: &mut Track, mix: &mut TrackMix) {
+        if mix.keep_notes {
+            // Moved, not copied: the empty list sent goes back with the old mix
+            std::mem::swap(&mut mix.notes, &mut t.mix.notes);
+        }
         if mix.synth != t.mix.synth {
             t.inst.set_synth(&mix.synth);
         }

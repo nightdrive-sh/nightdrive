@@ -359,13 +359,13 @@ fn adding_an_effect_while_playing_keeps_the_track_and_plays_through_it() {
         engine.render(&mut l, &mut r);
     }
     p.tracks[0].effects = vec![effect(FxKind::Bitcrusher, "Crushed", true), effect(FxKind::Reverb, "Hall", true)];
-    control.set_track(&p.tracks[0]);
+    control.set_track(&p.tracks[0], false);
     engine.render(&mut l, &mut r);
     assert_eq!(engine.track_ids(), vec![1, 2]);
     assert_eq!(engine.chain_kinds(1), vec![FxKind::Bitcrusher, FxKind::Reverb]);
     // The same shape with a knob turned: the chain kept, not rebuilt (its memory, the reverb's tail, goes on)
     p.tracks[0].effects[1].params.insert("mix".into(), json!(0.8));
-    control.set_track(&p.tracks[0]);
+    control.set_track(&p.tracks[0], false);
     engine.render(&mut l, &mut r);
     assert!(l.iter().all(|v| v.is_finite()));
     assert_eq!(engine.chain_kinds(1), vec![FxKind::Bitcrusher, FxKind::Reverb]);
@@ -447,7 +447,7 @@ fn swap(before: Vec<Effect>, after: Vec<Effect>, stop_notes: bool) -> (Vec<f32>,
     }
     let at = out.len();
     t.effects = after;
-    control.set_track(&t);
+    control.set_track(&t, false);
     for _ in 0..40 {
         engine.render(&mut l, &mut r);
         out.extend_from_slice(&l);

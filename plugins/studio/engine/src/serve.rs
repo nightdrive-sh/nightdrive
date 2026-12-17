@@ -17,7 +17,7 @@ use serde_json::{json, Value};
 
 // The protocol's version (docs/protocol.md), in `ready`: the window (app/Engine.qml) holds the same number and warns when
 // they differ, as an engine built before an update would misread its commands. Raised with any change either side needs.
-pub const PROTOCOL: u32 = 8;
+pub const PROTOCOL: u32 = 9;
 use std::collections::HashMap;
 use std::io::BufRead;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -344,10 +344,16 @@ fn handle(
             }
             Err(e) => error(format!("Bad project: {e}")),
         },
+        // Without `notes` (a knob's step, #5324): the track keeps the notes it has, a lighter message
         "track" => match serde_json::from_value::<Track>(v["track"].clone()) {
             Ok(t) => {
-                control.set_track(&t);
-                song.set_track(&t);
+                let keep = v["track"].get("notes").is_none();
+                control.set_track(&t, keep);
+                if keep {
+                    song.set_mix(&t);
+                } else {
+                    song.set_track(&t);
+                }
             }
             Err(e) => error(format!("Bad track: {e}")),
         },

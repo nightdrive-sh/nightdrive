@@ -177,7 +177,7 @@ fn a_clips_gain_changed_while_it_plays_glides_with_no_step() {
         if b == 40 || b == 100 {
             c.gain = if b == 40 { 12.0 } else { 0.0 };
             song.tracks[0].clips = vec![c.clone()];
-            control.set_track(&song.tracks[0]);
+            control.set_track(&song.tracks[0], false);
         }
         engine.render(&mut l, &mut r);
         out.extend_from_slice(&l);

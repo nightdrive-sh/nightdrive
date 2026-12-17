@@ -58,7 +58,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | Command | What it does |
 | --- | --- |
 | `{"cmd": "project", "project": SONG}` | The song to play. Instruments are built only for tracks that are new or whose kind, kit or program changed |
-| `{"cmd": "track", "track": TRACK}` | One track changed (its notes, mix, synth, sound or effects): cheaper than the whole song, for a control being dragged. A new effect chain is built only when its kinds or order changed |
+| `{"cmd": "track", "track": TRACK}` | One track changed (its notes, mix, synth, sound or effects): cheaper than the whole song, for a control being dragged. A new effect chain is built only when its kinds or order changed. Without `notes` the track keeps the ones it has: a knob's step sends none (nor `patterns` and `regions`), a few hundred bytes rather than kilobytes |
 | `{"cmd": "play", "from": BEAT}` | Play from a beat. Notes play round the loop until stopped |
 | `{"cmd": "stop"}` | Stop; the notes fade as if let go. A stop while stopped silences everything at once |
 | `{"cmd": "locate", "beat": BEAT}` | Jump while playing |
@@ -130,7 +130,7 @@ records a real source under the null output instead.
 
 ## Its version
 
-`protocol` in `ready` is a number, now 8 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`; 7: a track's `effects`; 8: audio tracks and recording), raised whenever a command or event changes in a way the other side needs
+`protocol` in `ready` is a number, now 9 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`; 7: a track's `effects`; 8: audio tracks and recording; 9: `track` without `notes`), raised whenever a command or event changes in a way the other side needs
 (`PROTOCOL` in `src/serve.rs` and `protocol` in `app/Engine.qml`, together). The window says so when the engine's
 differs: an engine built before an update, which `nightstudio install` builds anew. `nightdrive update` rebuilds it by
 itself when `engine/` changed (`nightstudio update`, which compares `engine/`'s git tree with the one it was built from).

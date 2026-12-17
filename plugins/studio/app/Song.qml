@@ -54,11 +54,33 @@ QtObject {
         redoStack = []
     }
 
+    // Each track's notes as last sent to the engine, by its id: while they are still those, a track goes without them
+    // (and without its linked copies' lists, which the engine never reads), so a knob's step on a track of 128 notes is a
+    // few hundred bytes rather than 5.8 kB (#5324). A list is never changed in place (withTrack), so the same list is the
+    // same notes; a song sent whole (here, or by Studio to a restarted engine) gives the engine every track's.
+    property var sentNotes: ({})
+    function sendTrack(t) {
+        if (sentNotes[t.id] === t.notes) {
+            const light = Object.assign({}, t)
+            delete light.notes; delete light.patterns; delete light.regions
+            engine.send({ cmd: "track", track: light })
+        } else {
+            sentNotes[t.id] = t.notes
+            engine.send({ cmd: "track", track: t })
+        }
+    }
+    function sendProject() {
+        const sent = {}
+        for (const t of project.tracks) sent[t.id] = t.notes
+        sentNotes = sent
+        engine.send({ cmd: "project", project: project })
+    }
+
     // The song changed: tell the engine (onlyTrack: just that track, which is cheap while a control is dragged)
     function changed(onlyTrack) {
         rev++
-        if (onlyTrack !== undefined && onlyTrack !== null) engine.send({ cmd: "track", track: project.tracks[onlyTrack] })
-        else engine.send({ cmd: "project", project: project })
+        if (onlyTrack !== undefined && onlyTrack !== null) sendTrack(project.tracks[onlyTrack])
+        else sendProject()
         saveTimer.restart()
     }
 
@@ -102,7 +124,7 @@ QtObject {
         redoStack = []
         opened = JSON.stringify(p)
         rev++
-        engine.send({ cmd: "project", project: project })
+        sendProject()
     }
 
     // Back to the song as it was opened: one undo step, so ⌘Z takes it back, and saved as any change. The name stays the

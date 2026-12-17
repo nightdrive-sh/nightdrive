@@ -181,6 +181,12 @@ impl Song {
         self.tracks.insert(t.id, (notes, t.mute, t.solo));
     }
 
+    /// Its mute and solo, its notes kept (a track sent without them, #5324)
+    pub fn set_mix(&mut self, t: &Track) {
+        let e = self.tracks.entry(t.id).or_insert_with(|| (Vec::new(), false, false));
+        (e.1, e.2) = (t.mute, t.solo);
+    }
+
     /// A track's notes, none while it is muted or another track is soloed: a pad lights for what is heard
     pub fn heard(&self, id: u32) -> &[(f64, u8)] {
         let soloed = self.tracks.values().any(|t| t.2);

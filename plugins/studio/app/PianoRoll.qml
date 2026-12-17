@@ -109,13 +109,16 @@ Item {
         })
     }
 
+    // The playhead drawn between the engine's pos events, at the screen's rate (#5324)
+    SmoothBeat { id: shownBeat; beat: roll.playBeat; playing: roll.playing; active: roll.visible }
+
     RollRuler {
         x: roll.keysW; width: parent.width - roll.keysW; height: roll.rulerH
         c: roll.c
         ppb: roll.ppb; beats: roll.beats; beatsPerBar: roll.beatsPerBar; grid: roll.grid
         viewX: flick.contentX
         loopStart: roll.loopStart; loopEnd: roll.loopEnd
-        playBeat: roll.playBeat
+        playBeat: shownBeat.value
         onSeek: b => roll.seek(b)
         onSetLoop: (s, e) => roll.setLoop(s, e)
     }
@@ -154,7 +157,7 @@ Item {
 
         Rectangle {
             id: playhead
-            x: roll.playBeat * roll.ppb
+            x: shownBeat.value * roll.ppb
             y: flick.contentY
             width: 2; height: flick.height
             color: roll.c.accent

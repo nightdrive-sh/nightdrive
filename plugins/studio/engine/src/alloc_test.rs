@@ -52,6 +52,8 @@ fn edits_reach_the_audio_thread_without_allocating_there() {
     a3.notes.push(Note { t: 1.75, len: 0.2, key: 74, vel: 90 });
     let mut a4 = a3.clone();
     a4.kind = Kind::Drums;
+    // A knob's step sent without the notes (#5324)
+    let a5 = Track { volume: 0.4, notes: Vec::new(), ..a4.clone() };
 
     let edits: Vec<(&str, Edit)> = vec![
         ("notes edited", Box::new(|c: &mut Control| c.set_project(&song(vec![a2.clone(), b.clone()])))),
@@ -59,8 +61,9 @@ fn edits_reach_the_audio_thread_without_allocating_there() {
             "a track removed, a kit changed",
             Box::new(|c: &mut Control| c.set_project(&song(vec![a2.clone(), b2.clone()]))),
         ),
-        ("a slider dragged", Box::new(|c: &mut Control| c.set_track(&a3))),
-        ("an instrument replaced", Box::new(|c: &mut Control| c.set_track(&a4))),
+        ("a slider dragged", Box::new(|c: &mut Control| c.set_track(&a3, false))),
+        ("an instrument replaced", Box::new(|c: &mut Control| c.set_track(&a4, false))),
+        ("a knob's step without the notes", Box::new(|c: &mut Control| c.set_track(&a5, true))),
     ];
     let mut swept = 0;
     for (what, edit) in edits {
@@ -121,7 +124,7 @@ fn a_sampled_tracks_knobs_turn_and_play_without_allocating() {
             "drive" => t.sound.drive = v,
             _ => t.sound.tune = v,
         }
-        control.set_track(&t);
+        control.set_track(&t, false);
         let (allocs, frees) = count(|| {
             for _ in 0..40 {
                 engine.render(&mut l, &mut r)
@@ -165,7 +168,7 @@ fn fm_voices_play_and_turn_without_allocating() {
             "motion" => t.fm.motion = v,
             _ => t.fm.mono = true,
         }
-        control.set_track(&t);
+        control.set_track(&t, false);
         let (allocs, frees) = count(|| {
             for _ in 0..40 {
                 engine.render(&mut l, &mut r)
@@ -209,7 +212,7 @@ fn effects_added_turned_and_taken_away_without_allocating_there() {
     ];
     for (what, effects) in steps {
         t.effects = effects;
-        control.set_track(&t);
+        control.set_track(&t, false);
         let (allocs, frees) = count(|| {
             for _ in 0..20 {
                 engine.render(&mut l, &mut r)
