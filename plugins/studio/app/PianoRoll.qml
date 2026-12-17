@@ -44,6 +44,7 @@ Item {
     readonly property var spans: Regions.spans(track)   // the linked copies' regions, drawn and given tabs
     signal commit(var notes)
     signal commitLinked(var track)          // the track's notes, patterns and regions at once (RollRegions)
+    signal message(string text)             // a word for the window's message line (a linked paste that can't go there)
     signal audition(int key, int vel)
     signal seek(real beat)
     signal setLoop(real start, real end)

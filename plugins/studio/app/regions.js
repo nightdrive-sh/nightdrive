@@ -63,19 +63,29 @@ function regionAt(regions, pats, t) {
     return best ? best.id : 0
 }
 
-// A song's track as opened: each note told whose it is. Its notes are matched to what its regions play; a region's note
-// an older Studio took away is put back, and one it changed is the track's own.
+// A song's track as opened: each note told whose it is, by matching its notes to what its regions play. A region whose
+// notes aren't all there (changed or deleted by an older Studio) is unlinked: its notes as they are, the track's own.
 function tag(track) {
     if (!linked(track)) return track
     var pats = byId(track.patterns || [])
-    var regions = track.regions.filter(function (g) { return pats[g.pattern] })
-    var want = {}, order = []
-    for (var i = 0; i < regions.length; i++) {
-        var ex = expansion(pats[regions[i].pattern], regions[i])
-        for (var j = 0; j < ex.length; j++) {
-            var s = sig(ex[j].t, ex[j])
-            if (!want[s]) { want[s] = []; order.push(s) }
-            want[s].push(ex[j])
+    var left = {}
+    for (var i = 0; i < track.notes.length; i++) {
+        var s = sig(track.notes[i].t, track.notes[i])
+        left[s] = (left[s] || 0) + 1
+    }
+    var regions = [], want = {}
+    for (i = 0; i < track.regions.length; i++) {
+        var g = track.regions[i], p = pats[g.pattern]
+        if (!p) continue
+        var ex = expansion(p, g), need = {}, whole = true
+        for (var j = 0; j < ex.length; j++) { s = sig(ex[j].t, ex[j]); need[s] = (need[s] || 0) + 1 }
+        for (s in need) if ((left[s] || 0) < need[s]) whole = false
+        if (!whole) continue
+        regions.push(g)
+        for (j = 0; j < ex.length; j++) {
+            s = sig(ex[j].t, ex[j])
+            left[s]--
+            ;(want[s] = want[s] || []).push(ex[j])
         }
     }
     var notes = []
@@ -83,8 +93,28 @@ function tag(track) {
         var n = track.notes[i], w = want[sig(n.t, n)]
         notes.push(w && w.length ? w.shift() : tagged(n, 0))
     }
-    for (i = 0; i < order.length; i++) notes = notes.concat(want[order[i]])
     return tidy(make(track, notes, track.patterns, regions))
+}
+
+// How far region g moved, when the edit moved every one of its notes (tagged its) by the same beats and changed nothing
+// else in them: a copy dragged or nudged whole. 0 otherwise.
+function movedBy(g, pat, notes) {
+    if (!pat || !pat.notes.length) return 0
+    var mine = notes.filter(function (n) { return n.r === g.id })
+    if (mine.length !== pat.notes.length) return 0
+    var first = Infinity, pfirst = Infinity
+    for (var i = 0; i < mine.length; i++) first = Math.min(first, mine[i].t)
+    for (i = 0; i < pat.notes.length; i++) pfirst = Math.min(pfirst, pat.notes[i].t)
+    var dt = first - g.start - pfirst
+    if (Math.abs(dt) < EPS) return 0
+    var want = {}
+    for (i = 0; i < pat.notes.length; i++) { var s = sig(pat.notes[i].t, pat.notes[i]); want[s] = (want[s] || 0) + 1 }
+    for (i = 0; i < mine.length; i++) {
+        s = sig(mine[i].t - g.start - dt, mine[i])
+        if (!want[s]) return 0
+        want[s]--
+    }
+    return dt
 }
 
 // Patterns with fewer than two regions let go: the one left's notes are the track's own again, as are those of a
@@ -105,19 +135,38 @@ function tidy(track) {
 // one dragged out is the track's own. A new note (no `r`) drawn inside a region joins it when join (the pencil); else
 // (a recording) it is the track's own. Then each pattern takes what changed in any of its regions: a note added, taken
 // away, moved or made longer in one is so in all. A region whose every note was taken away is gone itself (a copy deleted),
-// the others as they were. The notes keep their order where they can, so the roll's selection still points at them.
+// the others as they were; one whose every note moved the same way in time moved itself (a copy moved), its pattern as
+// it was. A note put where a region's note was, the same key at the same beat (a recording over it, a paste), takes its
+// place in the region rather than taking it out of every copy. The notes keep their order where they can, so the roll's
+// selection still points at them.
 function fold(track, notes, join) {
     if (!linked(track)) {
         if (!notes.some(function (n) { return n.r !== undefined })) return make(track, notes, [], [])
         return make(track, notes.map(bare), [], [])
     }
-    var pats = byId(track.patterns), regs = byId(track.regions)
+    var pats = byId(track.patterns)
+    var regionsIn = track.regions.map(function (g) {
+        var dt = movedBy(g, pats[g.pattern], notes)
+        return dt ? { id: g.id, pattern: g.pattern, start: g.start + dt } : g
+    })
+    track = Object.assign({}, track, { regions: regionsIn })
+    var regs = byId(track.regions)
+    // Where a region's note was before the edit (key and beat), unless a note of the track's own was there too
+    var place = function (n) { return n.key + "@" + Math.round(n.t * 1e6) }
+    var was = {}, own = {}, still = {}
+    for (var i = 0; i < track.notes.length; i++) {
+        var o = track.notes[i]
+        if (o.r) was[place(o)] = o.r
+        else own[place(o)] = true
+    }
+    for (i = 0; i < notes.length; i++) if (notes[i].r) still[place(notes[i]) + "#" + notes[i].r] = true
     // Whose each note is now, and each region's notes from its own start
     var owner = [], now = {}
-    for (var i = 0; i < track.regions.length; i++) now[track.regions[i].id] = {}
+    for (i = 0; i < track.regions.length; i++) now[track.regions[i].id] = {}
     for (i = 0; i < notes.length; i++) {
-        var n = notes[i], r = n.r
-        if (r === undefined) r = join ? regionAt(track.regions, pats, n.t) : 0
+        var n = notes[i], r = n.r, at = place(n)
+        if (!r && was[at] && !own[at] && regs[was[at]] && !still[at + "#" + was[at]]) r = was[at]
+        else if (r === undefined) r = join ? regionAt(track.regions, pats, n.t) : 0
         else if (r !== 0) {
             var g = regs[r]
             if (!g || n.t < g.start - EPS || n.t >= g.start + pats[g.pattern].len - EPS) r = 0
@@ -188,16 +237,30 @@ function fold(track, notes, join) {
 }
 
 // The notes ⌘V pastes as a linked copy at beat `at`, the copy's notes selected: { track, sel, link } (link: the
-// pattern, for the next ⌘V of the same notes), or null when they can't be linked and are pasted as a copy of their own
-// (another track's notes, notes since changed or gone, or part of a region). clip: { notes, track, src, link } as the roll
-// keeps what ⌘C copied (src: the notes as they were on the track). The first linked paste of the track's own notes
-// makes them a pattern, where they are its source; its span reaches as far as they do, rounded up to the grid.
-function pasteLinked(track, clip, at, grid) {
+// pattern's uid, for the next ⌘V of the same notes), { error } when the copy can't go there (over another region of the
+// same pattern, which would double its notes; past the song's end, `beats`), or null when they can't be linked and are
+// pasted as a copy of their own (another track's notes, notes since changed or gone, or part of a region). clip: { notes,
+// track, src, link } as the roll keeps what ⌘C copied (src: the notes as they were on the track). The first linked paste
+// of the track's own notes makes them a pattern, where they are its source; its span reaches as far as they do, rounded
+// up to the grid. A pattern's uid is its own across songs and undo, where ids come again.
+function pasteLinked(track, clip, at, grid, beats) {
     if (!clip || !track || clip.track !== track.id || !clip.src || !clip.src.length) return null
     var notes = track.notes.map(function (n) { return n.r === undefined ? tagged(n, 0) : n })
     var patterns = (track.patterns || []).slice(), regions = (track.regions || []).slice()
     var pats = byId(patterns)
-    var pat = clip.link && pats[clip.link] ? pats[clip.link] : null
+    var pat = clip.link ? patterns.find(function (p) { return p.uid === clip.link }) || null : null
+    at = Math.max(0, at)
+    var room = function (p, start) {
+        var end = 0
+        for (var i = 0; i < p.notes.length; i++) end = Math.max(end, p.notes[i].t + p.notes[i].len)
+        if (beats !== undefined && start + end > beats + EPS) return "No room for the copy before the song's end"
+        for (i = 0; i < regions.length; i++) {
+            var o = regions[i]
+            if (o.pattern === p.id && o.start < start + p.len - EPS && start < o.start + p.len - EPS)
+                return "A linked copy can't overlap another of the same notes"
+        }
+        return ""
+    }
     if (!pat) {
         // The notes copied, found on the track
         var used = {}, found = []
@@ -216,12 +279,19 @@ function pasteLinked(track, clip, at, grid) {
             if (!reg || pats[reg.pattern].notes.length !== found.length) return null
             pat = pats[reg.pattern]
         } else {
+            // Over its own notes, nothing is made: the same checks as a copy's, the source not yet there
+            var first0 = Infinity, end0 = 0
+            for (i = 0; i < found.length; i++) first0 = Math.min(first0, notes[found[i]].t)
+            for (i = 0; i < found.length; i++) end0 = Math.max(end0, notes[found[i]].t - first0 + notes[found[i]].len)
+            var g0 = Math.max(grid || 0.25, EPS), len0 = Math.max(g0, Math.ceil(end0 / g0 - EPS) * g0)
+            if (at < first0 + len0 - EPS && first0 < at + len0 - EPS) return { error: "A linked copy can't overlap another of the same notes" }
             // The track's own: a pattern now, its first region where they are
             var first = Infinity, end = 0
             for (i = 0; i < found.length; i++) first = Math.min(first, notes[found[i]].t)
             var pn = found.map(function (k) { var m = bare(notes[k]); m.t -= first; end = Math.max(end, m.t + m.len); return m })
             var g = Math.max(grid || 0.25, EPS)
-            pat = { id: nextId(patterns), len: Math.max(g, Math.ceil(end / g - EPS) * g), notes: pn }
+            pat = { id: nextId(patterns), uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
+                    len: Math.max(g, Math.ceil(end / g - EPS) * g), notes: pn }
             patterns.push(pat)
             var src = { id: nextId(regions), pattern: pat.id, start: first }
             regions.push(src)
@@ -229,7 +299,9 @@ function pasteLinked(track, clip, at, grid) {
             for (i = 0; i < found.length; i++) notes[found[i]] = tagged(notes[found[i]], src.id)
         }
     }
-    var copy = { id: nextId(regions), pattern: pat.id, start: Math.max(0, at) }
+    var why = room(pat, at)
+    if (why) return { error: why }
+    var copy = { id: nextId(regions), pattern: pat.id, start: at }
     regions.push(copy)
     var add = expansion(pat, copy)
     // A note of the track's own already where the copy puts the same is replaced, not doubled (as select.js paste)
@@ -238,7 +310,7 @@ function pasteLinked(track, clip, at, grid) {
     })
     var sel = []
     for (i = 0; i < add.length; i++) sel.push(keep.length + i)
-    return { track: make(track, keep.concat(add), patterns, regions), sel: sel, link: pat.id }
+    return { track: make(track, keep.concat(add), patterns, regions), sel: sel, link: pat.uid || null }
 }
 
 // Regions made the track's own notes (Unlink): heard as they were, changed from now on by themselves

@@ -449,6 +449,7 @@ Item {
                     marker: studio.marker
                     onCommit: notes => song.setNotes(song.picked, notes, true)
                     onCommitLinked: t => song.setLinked(song.picked, t)
+                    onMessage: text => studio.say(text)
                     onAudition: (key, vel) => studio.audition(key, vel)
                     onSeek: b => { studio.marker = b; if (studio.engine.playing) studio.engine.send({ cmd: "locate", beat: b }) }
                     onSetLoop: (s, e) => song.setSong({ loopStart: s, loopEnd: e })

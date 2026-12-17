@@ -26,8 +26,9 @@ Item {
     function paste() {
         const cl = roll.clipFrom
         if (!cl || roll.mode !== "" || !roll.track) return pastePlain()
-        const r = Regions.pasteLinked(roll.track, cl, Math.min(roll.marker, roll.beats - roll.grid), roll.grid)
+        const r = Regions.pasteLinked(roll.track, cl, Math.min(roll.marker, roll.beats - roll.grid), roll.grid, roll.beats)
         if (!r) return pastePlain()
+        if (r.error) { roll.message(r.error); return false }
         cl.link = r.link                    // the next ⌘V links the same pattern, whatever it has become
         roll.work = r.track.notes
         roll.sel = r.sel

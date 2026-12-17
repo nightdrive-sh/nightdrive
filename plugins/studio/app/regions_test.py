@@ -80,7 +80,9 @@ def at(chords, start):
 class Linked(unittest.TestCase):
     def test_paste_links_to_the_notes_copied(self):
         t = run(SETUP + "t")
-        self.assertEqual(t["patterns"], [{"id": 1, "len": 4, "notes": CHORDS}])
+        self.assertEqual([{k: v for k, v in p.items() if k != "uid"} for p in t["patterns"]],
+                         [{"id": 1, "len": 4, "notes": CHORDS}])
+        self.assertTrue(t["patterns"][0]["uid"], "its own across songs, for the clipboard's link")
         self.assertEqual(t["regions"], [{"id": 1, "pattern": 1, "start": 0}, {"id": 2, "pattern": 1, "start": 8},
                                         {"id": 3, "pattern": 1, "start": 16}])
         self.assertEqual(heard(t), sorted(CHORDS + [n(6, 69)] + at(CHORDS, 8) + at(CHORDS, 16),
@@ -187,13 +189,61 @@ var saved = Object.assign({}, t, { notes: t.notes.map(x => ({ t: x.t, len: x.len
         self.assertEqual(sorted(json.dumps(x, sort_keys=True) for x in again["notes"]),
                          sorted(json.dumps(x, sort_keys=True) for x in t["notes"]))
 
-    def test_an_older_studios_edit_is_mended(self):
-        # A copy's note taken away elsewhere comes back; a note changed there stays as the track's own
-        t = run(SETUP + """
-var saved = Object.assign({}, t, { notes: t.notes.filter(x => !(x.t === 8 && x.key === 57)) })
-tag(saved)""")
-        self.assertIn(n(8, 57, 1), heard(t))
+    def test_a_copy_changed_elsewhere_is_unlinked(self):
+        # An older Studio changed a copy's note: opened here, that copy is the track's own notes as they were saved,
+        # nothing put back or doubled; the others stay linked
+        saved, t = run(SETUP + """
+var notes = t.notes.map(x => ({ t: x.t, len: x.len, key: x.key, vel: x.vel }))
+notes[notes.findIndex(x => x.t === 9)].key = 62
+var saved = Object.assign({}, t, { notes: notes })
+[saved, tag(saved)]""")
+        self.assertEqual(heard(t), heard(saved))
+        self.assertEqual([g["id"] for g in t["regions"]], [1, 3])
         self.assertEqual(heard(t), expanded(t))
+
+    def test_a_note_put_in_a_copys_notes_place_takes_it(self):
+        # A recording (no join) or ⌘⇧V (r 0) over a copy's note, the same key at the same beat: the pattern keeps the
+        # note, now as played there, rather than losing it in every copy
+        for tag_ in ("", ", r: 0"):
+            t = run(SETUP + """
+var w = t.notes.filter(x => !(x.t === 9 && x.key === 60))
+w.push({ t: 9, len: 0.5, key: 60, vel: 70%s })
+fold(t, w, false)""" % tag_)
+            for start in (0, 8, 16):
+                self.assertIn(n(start + 1, 60, 0.5, 70), heard(t))
+            self.assertEqual(heard(t), expanded(t))
+
+    def test_a_whole_copy_moved_moves_itself(self):
+        # Its tab clicked (every note selected) and → : the copy starts a beat later, the source and pattern as they were
+        t = run(SETUP + """
+var w = t.notes.map(x => x.r === 2 ? Object.assign({}, x, { t: x.t + 1 }) : x)
+fold(t, w, true)""")
+        self.assertEqual(t["regions"][1], {"id": 2, "pattern": 1, "start": 9})
+        self.assertEqual(t["patterns"][0]["notes"], CHORDS)
+        self.assertIn(n(0, 57, 1), heard(t))
+        self.assertIn(n(12, 53, 1), heard(t))
+        self.assertEqual(heard(t), expanded(t))
+
+    def test_a_copy_cant_go_over_its_own_or_past_the_end(self):
+        # Over the notes copied (the marker still on them), over a copy of the same, or not fitting before the end: a
+        # word, and nothing pasted (no note doubled)
+        self.assertEqual(run("pasteLinked(%s, %s, 2, 1, 32)" % (json.dumps(TRACK), json.dumps(CLIP))),
+                         {"error": "A linked copy can't overlap another of the same notes"})
+        self.assertEqual(run(SETUP + "pasteLinked(t, clip, 18, 1, 32)"),
+                         {"error": "A linked copy can't overlap another of the same notes"})
+        self.assertEqual(run(SETUP + "pasteLinked(t, clip, 29, 1, 32)"),
+                         {"error": "No room for the copy before the song's end"})
+        self.assertEqual(run(SETUP + "pasteLinked(t, clip, 28, 1, 32).sel.length"), 4)
+
+    def test_a_stale_link_isnt_followed(self):
+        # The clipboard's link from another song (or a pattern undone): another track's pattern of the same id isn't
+        # it; the notes copied are looked for instead
+        t = run(SETUP + """
+var other = Object.assign({}, t, { patterns: t.patterns.map(p => Object.assign({}, p, { uid: "elsewhere" })) })
+var r = pasteLinked(other, { notes: [], track: 1, src: [{ t: 6, len: 0.5, key: 69, vel: 100 }], link: clip.link }, 24, 1, 32)
+r.track""")
+        self.assertIn(n(24, 69), heard(t))
+        self.assertNotIn(n(24, 57, 1), heard(t))
 
     def test_another_tracks_notes_or_changed_ones_paste_unlinked(self):
         self.assertIsNone(run("pasteLinked(%s, %s, 8, 1)" % (json.dumps(TRACK), json.dumps(dict(CLIP, track=2)))))
