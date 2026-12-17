@@ -23,6 +23,10 @@ Item {
     readonly property int picked: effects.length ? Math.max(0, Math.min(current, effects.length - 1)) : -1
     readonly property var fx: picked >= 0 ? effects[picked] : null
     readonly property var def: fx ? Effects.byType(fx.type) : null
+    // In a narrow window the lists give way (#5350), then the knobs wrap into a column that scrolls; its narrowest:
+    // both lists' and room for the effect's name, On and its bin
+    readonly property bool narrow: width < 620
+    readonly property int minWidth: 120 + 25 + 100 + 12 + 146
 
     // Another track: its first effect
     readonly property int trackId: track ? track.id : -1
@@ -76,11 +80,11 @@ Item {
 
     RowLayout {
         anchors.fill: parent
-        spacing: 16
+        spacing: panel.narrow ? 12 : 16
 
         EffectChain {
             id: chainList
-            Layout.preferredWidth: 160
+            Layout.preferredWidth: panel.narrow ? 120 : 160
             Layout.fillHeight: true
             c: panel.c
             effects: panel.effects
@@ -105,7 +109,7 @@ Item {
 
         PresetList {
             visible: panel.def !== null
-            Layout.preferredWidth: 150
+            Layout.preferredWidth: panel.narrow ? 100 : 150
             Layout.fillHeight: true
             label: "effect"
             c: panel.c
@@ -122,10 +126,12 @@ Item {
             spacing: 4
 
             RowLayout {
+                id: header
                 Layout.fillWidth: true
                 spacing: 6
                 Text {
-                    Layout.maximumWidth: 220
+                    // Its whole name up to 220 px, less in a narrow window: On and the bin stay whole beside it
+                    Layout.preferredWidth: Math.max(30, Math.min(implicitWidth, 220, header.width - 8 - 52 - 30 - 12))
                     Layout.rightMargin: 8
                     elide: Text.ElideRight
                     text: panel.def ? panel.def.name : panel.fx ? panel.fx.type + " (from a newer Studio)" : ""
@@ -148,31 +154,44 @@ Item {
                 Item { Layout.fillWidth: true }
             }
 
-            // Its knobs, one size, as the sound's (#5311); the value in units over the one turned
-            Row {
-                spacing: 6
-                opacity: panel.fx && panel.fx.on ? 1 : 0.5
-                Repeater {
-                    model: panel.def ? panel.def.knobs : []
-                    delegate: Knob {
-                        required property var modelData
-                        readonly property real defaultValue: panel.def.presets[0].params[modelData.k]
-                        readonly property real raw: panel.fx && panel.fx.params[modelData.k] !== undefined
-                                                    ? panel.fx.params[modelData.k] : defaultValue
-                        width: 86
-                        c: panel.c
-                        label: modelData.label
-                        reset: defaultValue
-                        value: raw
-                        ghost: panel.ghosts[modelData.k] !== undefined ? panel.ghosts[modelData.k] : -1
-                        tip: Effects.show(panel.fx.type, modelData.k, raw)
-                        onStarted: panel.song.beginGesture()
-                        onFinished: panel.song.endGesture()
-                        onMoved: v => panel.song.setEffectParam(panel.song.picked, panel.picked, modelData.k, v)
+            // Its knobs, one size, as the sound's (#5311); the value in units over the one turned. In a narrow window
+            // they wrap, and past the panel's height scroll
+            VScroll {
+                id: knobBox
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                c: panel.c
+                Flow {
+                    id: fxKnobs
+                    width: knobBox.contentWidth
+                    spacing: 6
+                    // As many whole knobs a row as fit, 86 px each while they do, else sharing the row
+                    readonly property int count: panel.def ? panel.def.knobs.length : 1
+                    readonly property int perRow: Math.max(1, Math.min(count, Math.floor((width + spacing) / (66 + spacing))))
+                    readonly property real knobWidth: Math.floor(Math.min(86, (width - spacing * (perRow - 1)) / perRow))
+                    opacity: panel.fx && panel.fx.on ? 1 : 0.5
+                    Repeater {
+                        model: panel.def ? panel.def.knobs : []
+                        delegate: Knob {
+                            required property var modelData
+                            readonly property real defaultValue: panel.def.presets[0].params[modelData.k]
+                            readonly property real raw: panel.fx && panel.fx.params[modelData.k] !== undefined
+                                                        ? panel.fx.params[modelData.k] : defaultValue
+                            width: fxKnobs.knobWidth
+                            wheel: !knobBox.canScroll
+                            c: panel.c
+                            label: modelData.label
+                            reset: defaultValue
+                            value: raw
+                            ghost: panel.ghosts[modelData.k] !== undefined ? panel.ghosts[modelData.k] : -1
+                            tip: Effects.show(panel.fx.type, modelData.k, raw)
+                            onStarted: panel.song.beginGesture()
+                            onFinished: panel.song.endGesture()
+                            onMoved: v => panel.song.setEffectParam(panel.song.picked, panel.picked, modelData.k, v)
+                        }
                     }
                 }
             }
-            Item { Layout.fillHeight: true }
         }
     }
 }

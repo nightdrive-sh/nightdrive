@@ -33,11 +33,20 @@ Item {
         anchors.fill: parent; anchors.margins: 10; anchors.topMargin: 22; anchors.bottomMargin: 22
         opacity: 0.55
     }
-    // What each way does, along the edges, clear of the picture: up and down on the left, dark and bright at the foot
+    // What each way does, along the edges, clear of the picture: up and down on the left, dark and bright at the foot.
+    // A narrow pad (a narrow window, #5350) has the across shortened to its right end ("→ Bright"), then none, rather
+    // than the two at the foot over each other
+    TextMetrics { id: fullAcross; font.family: pad.c.font; font.pixelSize: Theme.size.body; text: pad.across }
+    TextMetrics { id: shortAcross; font.family: pad.c.font; font.pixelSize: Theme.size.body; text: pad.acrossShort }
+    TextMetrics { id: downText; font.family: pad.c.font; font.pixelSize: Theme.size.body; text: pad.down }
+    readonly property string acrossShort: "→ " + across.split(" ").pop()
+    readonly property real footRoom: width - 16 - 12 - downText.advanceWidth
+    readonly property string acrossShown: fullAcross.advanceWidth <= footRoom ? across
+                                         : shortAcross.advanceWidth <= footRoom ? acrossShort : ""
     Repeater {
         model: [
             { t: pad.up, left: true, top: true }, { t: pad.down, left: true, top: false },
-            { t: pad.across, left: false, top: false }
+            { t: pad.acrossShown, left: false, top: false }
         ]
         delegate: Text {
             required property var modelData

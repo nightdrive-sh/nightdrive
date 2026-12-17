@@ -25,6 +25,12 @@ Item {
     readonly property var families: ["Piano", "Chromatic", "Organ", "Guitar", "Bass", "Strings", "Ensemble", "Brass",
         "Reed", "Pipe", "Synth Lead", "Synth Pad", "Synth FX", "Ethnic", "Percussive", "Effects"]
     property int family: track && !drums ? Math.floor(track.program / 8) : 0
+    // In a narrow window the list gives way first, then the knobs wrap into a column that scrolls (#5350); its
+    // narrowest: the list's and one knob's (BottomPanel scrolls sideways under that)
+    readonly property int listWidth: width >= 540 ? 180 : width >= 400 ? 150 : 120
+    // Our better SoundFont is on offer (BetterSounds.qml's own test, read here as its column hides with it)
+    readonly property bool offer: engine !== null && engine.ready && !engine.soundfontOwn
+    readonly property int minWidth: drums ? (!soundfont || offer ? 120 + 33 + 140 : 120) : programs.length ? 120 + 33 + 94 : 220
     SoundfontDownload { id: download; engine: picker.engine }
     Timer { id: hearSoon; interval: 60; onTriggered: picker.audition() }
 
@@ -36,7 +42,7 @@ Item {
         visible: picker.drums
 
         PresetList {
-            Layout.preferredWidth: 180
+            Layout.preferredWidth: picker.listWidth
             Layout.fillHeight: true
             label: "kit"
             c: picker.c
@@ -98,7 +104,7 @@ Item {
             id: drill
             visible: picker.programs.length > 0
             objectName: "instrumentList"          // shell.qml's showFamilies (pictures over IPC)
-            Layout.preferredWidth: 180
+            Layout.preferredWidth: picker.listWidth
             Layout.fillHeight: true
             clip: true
             property bool families: false
@@ -133,28 +139,30 @@ Item {
             }
         }
         Rectangle { visible: picker.programs.length > 0; Layout.fillHeight: true; width: 1; color: picker.c.divider }
-        // The instrument's knobs, and under them the offer of better sounds while the system's SoundFont plays
-        ColumnLayout {
-            id: right
+        // The instrument's knobs, and under them the offer of better sounds while the system's SoundFont plays; in a
+        // narrow window the knobs wrap, and past the panel's height the column scrolls
+        VScroll {
+            id: knobBox
             visible: picker.programs.length > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 10
+            c: picker.c
             SoundKnobs {
-                Layout.fillWidth: true
+                width: knobBox.contentWidth
                 c: picker.c
                 sound: picker.track ? picker.track.sound || null : null
                 ghosts: picker.ghosts
                 playing: picker.playing
-                // Whole pixels, so six of them never round over the row and wrap
-                knobWidth: Math.floor(Math.max(70, Math.min(84, (right.width - spacing * 5) / 6)))
+                wheel: !knobBox.canScroll
+                // As many whole knobs a row as fit, sharing the row (whole pixels, so they never round over and wrap)
+                readonly property int perRow: Math.max(1, Math.min(6, Math.floor((knobBox.contentWidth + spacing) / (70 + spacing))))
+                knobWidth: Math.floor(Math.min(84, (knobBox.contentWidth - spacing * (perRow - 1)) / perRow))
                 onEdit: changes => picker.editSound(changes)
                 onStarted: picker.started()
                 onFinished: picker.finished()
                 onAudition: picker.audition()
             }
-            BetterSounds { Layout.fillWidth: true; Layout.maximumWidth: 420; c: picker.c; engine: picker.engine; job: download }
-            Item { Layout.fillHeight: true }
+            BetterSounds { width: Math.min(420, knobBox.contentWidth); c: picker.c; engine: picker.engine; job: download }
         }
     }
 }

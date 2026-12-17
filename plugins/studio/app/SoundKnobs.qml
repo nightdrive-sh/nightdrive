@@ -10,6 +10,7 @@ Flow {
     property var sound: null               // the track's `sound`, or null for one saved before it (all defaults)
     property bool playing: false
     property real knobWidth: 78
+    property bool wheel: true              // the knobs turn with the wheel (not in a column that scrolls: VScroll.qml)
     property var ghosts: ({})              // where a MIDI keyboard's uncaught knobs are, by control (Recorder.qml)
     spacing: 8
     objectName: "soundKnobs"
@@ -37,6 +38,7 @@ Flow {
         delegate: Knob {
             required property var modelData
             width: knobs.knobWidth
+            wheel: knobs.wheel
             // Resonance rings at Brightness's cutoff: with Brightness all the way open there is no filter to ring, so
             // it shows as resting until Brightness comes down
             opacity: modelData.k === "resonance" && knobs.valueOf("bright") >= 1 ? 0.45 : 1

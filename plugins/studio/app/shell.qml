@@ -105,7 +105,6 @@ ShellRoot {
             function transportLayout(): string { const t = win.findNamed(studio, "transport"); return t ? JSON.stringify(t.layout()) : "{}" }
             // The transport's grid menu opened, for pictures of it (#5312)
             function gridMenu(): void { const t = win.findNamed(studio, "transport"); if (t) t.openGrid() }
-            // The bottom panel scrolled to x in a window too narrow for it, for pictures of its right side
             // The visible offer of better sounds clicked (#5290), for checks and pictures: false with none on show
             function getSounds(): bool { const o = win.findNamed(studio, "betterSounds"); if (o) o.start(); return o !== null }
             // A track's effects (#5299): the page, + Effect's menu, an effect added (its preset by name, "" its first) or a
@@ -173,7 +172,8 @@ ShellRoot {
                     inputs: e.inputs.length, peak: e.inputPeak, take: e.takeSecs, sel: studio.audioLane.sel,
                     clips: t && t.clips ? t.clips : [] })
             }
-            function scrollPanel(x: real): void { const p = win.findNamed(studio, "bottomPanel"); if (p) { p.contentX = 0; p.scrollBy(x) } }
+            // The bottom panel scrolled to x in a window too narrow for it, for pictures of its right side
+            function scrollPanel(x: real): void { const p = win.findNamed(studio, "bottomPanel"); if (p) p.scrollTo(x) }
         }
         function findNamed(item, name) {
             if (item.objectName === name && item.visible) return item

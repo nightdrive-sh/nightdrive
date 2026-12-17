@@ -31,10 +31,13 @@ RowLayout {
     }
     readonly property int picked: Math.max(0, sources.findIndex(s => s.node === input.node))
     readonly property int channels: Math.max(1, Math.min(8, sources[picked] ? sources[picked].channels : 2))
+    // The inputs' list gives way in a narrow window (#5350), and the controls wrap; its narrowest: a narrow list, and Arm
+    // and a short meter
+    readonly property int minWidth: 150 + spacing + 200
     function set(changes) { edit({ input: Object.assign({}, input, changes) }) }
 
     ColumnLayout {
-        Layout.preferredWidth: 300
+        Layout.preferredWidth: panel.width >= 640 ? 300 : 150
         Layout.fillHeight: true
         spacing: 6
         Text {
@@ -52,31 +55,40 @@ RowLayout {
     }
 
     ColumnLayout {
+        id: controls
         Layout.alignment: Qt.AlignTop
         Layout.fillWidth: true
         spacing: 12
-        RowLayout {
+        // Mono and Stereo, then the channel: on a line of their own in a narrow window, where they don't fit beside them
+        Flow {
+            Layout.fillWidth: true
             spacing: 6
             Chip { c: panel.c; text: "Mono"; on: !panel.input.stereo; onClicked: panel.set({ stereo: false }) }
             Chip { c: panel.c; text: "Stereo"; on: panel.input.stereo === true; onClicked: panel.set({ stereo: true }) }
-            Item { implicitWidth: 10 }
-            Text {
-                visible: !panel.input.stereo && panel.channels > 1
-                text: "Channel"
-                font.family: panel.c.font; font.pixelSize: Theme.size.small; color: panel.c.faint
-            }
-            Repeater {
-                model: !panel.input.stereo && panel.channels > 1 ? panel.channels : 0
-                delegate: Chip {
-                    required property int index
-                    c: panel.c
-                    text: String(index + 1)
-                    on: (panel.input.channel || 1) === index + 1
-                    onClicked: panel.set({ channel: index + 1 })
+            Item { width: 10; height: 1 }
+            // The channel and its chips together, onto the next line as one
+            Row {
+                spacing: 6
+                Text {
+                    visible: !panel.input.stereo && panel.channels > 1
+                    height: 26; verticalAlignment: Text.AlignVCenter
+                    text: "Channel"
+                    font.family: panel.c.font; font.pixelSize: Theme.size.small; color: panel.c.faint
+                }
+                Repeater {
+                    model: !panel.input.stereo && panel.channels > 1 ? panel.channels : 0
+                    delegate: Chip {
+                        required property int index
+                        c: panel.c
+                        text: String(index + 1)
+                        on: (panel.input.channel || 1) === index + 1
+                        onClicked: panel.set({ channel: index + 1 })
+                    }
                 }
             }
         }
         RowLayout {
+            Layout.fillWidth: true
             spacing: 12
             Chip {
                 objectName: "arm"
@@ -87,7 +99,9 @@ RowLayout {
                 onClicked: if (panel.track) panel.takes.toggle(panel.track.id)
             }
             MixMeter {
-                Layout.preferredWidth: 220
+                Layout.fillWidth: true
+                Layout.minimumWidth: 60
+                Layout.maximumWidth: 220
                 Layout.preferredHeight: 6
                 c: panel.c
                 peak: panel.open ? panel.engine.inputPeak : 0

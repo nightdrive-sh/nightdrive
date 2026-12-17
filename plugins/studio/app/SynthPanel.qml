@@ -60,6 +60,11 @@ Item {
     }
     // The pad's across: the synth's Brightness, the FM synth's Tone (how hard its modulators drive)
     readonly property string xKey: fm ? "tone" : "bright"
+    // In a narrow window the presets and the pad give way (#5350), down to room for two knobs (and a scroll bar) beside
+    // them, and then the knobs wrap into a column that scrolls; its narrowest: the presets', the pad's and one knob's
+    readonly property int presetsWidth: width >= 640 ? 130 : 100
+    readonly property int padWidth: Math.max(110, Math.min(260, height * 1.35, width - presetsWidth - 36 - 160))
+    readonly property int minWidth: 100 + 18 + 110 + 18 + 80
 
     RowLayout {
         anchors.fill: parent
@@ -67,7 +72,7 @@ Item {
 
         // The presets first, a list of rows at the left as an instrument track's (PresetList.qml)
         PresetList {
-            Layout.preferredWidth: 130
+            Layout.preferredWidth: panel.presetsWidth
             Layout.fillHeight: true
             label: panel.fm ? "fm" : "synth"
             c: panel.c
@@ -85,7 +90,7 @@ Item {
         }
 
         XYPad {
-            Layout.preferredWidth: Math.min(260, panel.height * 1.35)
+            Layout.preferredWidth: panel.padWidth
             Layout.fillHeight: true
             c: panel.c
             xValue: panel.synth ? panel.synth[panel.xKey] : 0.5
@@ -107,23 +112,28 @@ Item {
             FmPreview { anchors.fill: parent; visible: panel.fm; c: panel.c; fm: panel.fm ? panel.synth : null }
         }
 
-        ColumnLayout {
+        // The knobs, and under them at the foot the octave and mono, and Vary: one column, which scrolls once the
+        // knobs have wrapped past the panel's height
+        VScroll {
+            id: knobBox
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 10
+            c: panel.c
 
             Flow {
                 id: knobs
-                Layout.fillWidth: true
+                width: knobBox.contentWidth
                 spacing: 8
-                // Each knob's share of the row, so all of them fit on one line in a wide window; else they wrap
+                // As many whole knobs a row as fit, sharing the row: all on one line in a wide window, else they wrap
                 readonly property int count: panel.knobList.length
-                readonly property real knobWidth: Math.max(72, Math.min(84, (width - spacing * (count - 1)) / count))
+                readonly property int perRow: Math.max(1, Math.min(count, Math.floor((width + spacing) / (68 + spacing))))
+                readonly property real knobWidth: Math.floor(Math.min(84, (width - spacing * (perRow - 1)) / perRow))
                 Repeater {
                     model: panel.knobList
                     delegate: Knob {
                         required property var modelData
                         width: knobs.knobWidth
+                        wheel: !knobBox.canScroll
                         c: panel.c
                         label: modelData.label; reset: modelData.reset
                         value: panel.synth ? panel.synth[modelData.k] : 0
@@ -134,28 +144,36 @@ Item {
                     }
                 }
             }
-            Item { Layout.fillHeight: true }
-            // The foot: the octave and mono, and Vary
-            RowLayout {
-                Layout.fillWidth: true
+            // The foot at the bottom while everything fits
+            Item { width: 1; height: Math.max(0, knobBox.height - knobs.height - foot.height - knobBox.spacing * 2) }
+            // The foot: the octave and mono, and Vary at the right, or on a line of its own when there's no room
+            Flow {
+                id: foot
+                width: knobBox.contentWidth
                 spacing: 6
-                Chip { c: panel.c; text: "−"; onClicked: panel.change("octave", Math.max(-3, panel.synth.octave - 1)) }
+                Chip { id: down; c: panel.c; text: "−"; onClicked: panel.change("octave", Math.max(-3, panel.synth.octave - 1)) }
                 Text {
-                    Layout.preferredWidth: 76
-                    horizontalAlignment: Text.AlignHCenter
+                    id: octave
+                    width: 76; height: down.height
+                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                     text: "Octave " + (panel.synth && panel.synth.octave > 0 ? "+" : "") + (panel.synth ? panel.synth.octave : 0)
                     font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.text
                 }
-                Chip { c: panel.c; text: "+"; onClicked: panel.change("octave", Math.min(3, panel.synth.octave + 1)) }
+                Chip { id: up; c: panel.c; text: "+"; onClicked: panel.change("octave", Math.min(3, panel.synth.octave + 1)) }
                 Chip {
+                    id: mono
                     c: panel.c
                     text: panel.synth && panel.synth.mono ? "Mono" : "Poly"
                     on: panel.synth ? panel.synth.mono : false
                     onClicked: panel.change("mono", !panel.synth.mono)
                 }
-                Item { Layout.fillWidth: true }
+                Item {
+                    width: Math.max(0, foot.width - down.width - octave.width - up.width - mono.width - vary.width - foot.spacing * 5)
+                    height: 1
+                }
                 // Vary at the right: a nudge to the setting as it is, not a preset of its own
                 Chip {
+                    id: vary
                     c: panel.c
                     text: "⚄ Vary"
                     onClicked: {

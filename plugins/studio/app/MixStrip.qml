@@ -11,6 +11,7 @@ RowLayout {
     id: strip
     required property QtObject c
     property var track: null
+    property bool narrow: false             // a narrow window: the knobs as narrow as their names (#5350)
     signal edit(var changes)
     signal started()
     signal finished()
@@ -33,7 +34,7 @@ RowLayout {
                 required property var modelData
                 readonly property real span: modelData.max - modelData.min
                 readonly property real raw: strip.track ? strip.track[modelData.k] : modelData.reset
-                Layout.preferredWidth: 86
+                Layout.preferredWidth: strip.narrow ? 74 : 86
                 c: strip.c
                 fill: strip.c.dim
                 centred: modelData.centred === true

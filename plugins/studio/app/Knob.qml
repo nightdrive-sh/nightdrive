@@ -25,6 +25,8 @@ Item {
     property string valueText: Math.round(value * 100)   // shown in the middle while the pointer is on it
     property string tip: ""                // the value in its units over the knob, while it is under the pointer or
                                            // turned (an effect's "+4.8 dB", "1/8 dotted": #5299); none when empty
+    // Turned by the wheel's up and down: off in a column that scrolls (VScroll.qml), whose wheel it would take (#5350)
+    property bool wheel: true
     signal moved(real v)
     signal started()
     signal finished()
@@ -145,9 +147,12 @@ Item {
         onCanceled: knob.end()
         onDoubleClicked: { knob.started(); knob.moved(knob.reset); knob.finished() }
         onWheel: w => {
-            const step = (w.modifiers & Qt.ShiftModifier) ? 0.01 : 0.03
-            const d = w.angleDelta.y || w.angleDelta.x      // ⇧ turns a wheel's y into x on some systems
-            if (!d) return
+            const shift = (w.modifiers & Qt.ShiftModifier) !== 0
+            const step = shift ? 0.01 : 0.03
+            // ⇧ turns a wheel's y into x on some systems; else a sideways swipe isn't a turn but the panel's scroll
+            // (HScroll.qml, #5350), and passes on to it, as the wheel does where the knobs leave it to their column
+            const d = knob.wheel ? w.angleDelta.y || (shift ? w.angleDelta.x : 0) : 0
+            if (!d) { w.accepted = false; return }
             knob.started()
             knob.moved(knob.clamp(knob.value + (d > 0 ? step : -step)))
             knob.finished()

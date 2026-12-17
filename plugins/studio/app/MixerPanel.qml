@@ -5,7 +5,8 @@ import qs
 // (with the shared reverb and delay, #5339),
 // so the whole song's balance is set with the roll still in sight above. The columns change the track as the track
 // panel's mix does (Song.setTrack, one undo step a turn). Too many to fit scroll sideways with the wheel or a drag; the
-// picked track's column is scrolled into sight.
+// picked track's column is scrolled into sight. The wheel, a touchpad and the bar under them scroll them (HScroll.qml,
+// #5350), the bar only shown when they don't all fit.
 Item {
     id: panel
     required property QtObject c
@@ -28,19 +29,14 @@ Item {
 
     Flickable {
         id: flick
+        // Room under the columns for the bar while there is one: the bottom panel clips what's past its edge
         anchors.fill: parent
+        anchors.bottomMargin: hbar.canScroll ? 14 : 0
         contentWidth: row.width
         contentHeight: height
         clip: true
-        interactive: contentWidth > width
-        flickableDirection: Flickable.HorizontalFlick
-        boundsBehavior: Flickable.StopAtBounds
-        // Only sideways: the bottom panel's own wheel handler isn't reached over the columns, so it is taken here
-        WheelHandler {
-            enabled: flick.interactive
-            onWheel: e => flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width,
-                                                                flick.contentX - (e.angleDelta.x || e.angleDelta.y) / 2))
-        }
+        // Moved by HScroll's wheel and bar: a drag here is the knobs'
+        interactive: false
 
         Row {
             id: row
@@ -83,13 +79,21 @@ Item {
         }
     }
 
+    HScroll {
+        id: hbar
+        c: panel.c
+        view: flick
+        area: panel
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+    }
+
     // The picked column in sight: picked with ↑ ↓ or Track ◀ ▶ past the panel's edge
     function reveal() {
         const it = cols.itemAt(picked)
-        if (!it || !flick.interactive) return
+        if (!it || !hbar.canScroll) return
         if (it.x < flick.contentX) flick.contentX = it.x
         else if (it.x + it.width > flick.contentX + flick.width) flick.contentX = it.x + it.width - flick.width
     }
     onPickedChanged: reveal()
-    function toEnd() { if (flick.interactive) flick.contentX = flick.contentWidth - flick.width }
+    function toEnd() { hbar.scrollTo(hbar.room) }
 }
