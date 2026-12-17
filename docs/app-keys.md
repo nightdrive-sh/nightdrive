@@ -42,4 +42,5 @@ session.
 | Displays | ← → ↑ ↓ move a screen |
 | Claude access | ← → `h` `l` go between Read, Modify and Delete |
 | Soundlane | `r` records, `l` takes the loop away, `s` solos a track, as in a DAW |
+| Reader | ← → turn the page (on the shelf, the book before or after), `s` saves a story |
 | Ask Claude's window | ⏎ sends, and on Claude's card in it allows; `Esc` denies |

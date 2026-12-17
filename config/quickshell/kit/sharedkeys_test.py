@@ -47,6 +47,7 @@ APPS = {
     "displays": ["config/displays/KeyHelp.qml", "config/displays/shell.qml"],
     "claude-access": ["config/claude-access/KeyHelp.qml", "config/claude-access/shell.qml"],
     "soundlane": ["plugins/soundlane/app/KeyHelp.qml", "plugins/soundlane/app/Studio.qml"],
+    "reader": ["plugins/reader/app/KeyHelp.qml", "plugins/reader/app/shell.qml"],
 }
 # Apps whose sheets don't take the shared rows yet, with the task that converts them (#4245's plan)
 PENDING = {}

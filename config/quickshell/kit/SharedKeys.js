@@ -97,7 +97,9 @@ const DATA = (
     { "app": "claude-access", "key": "l", "what": "The area's next column (the details last)", "why": "the areas are a grid: hjkl, as Calendar's" },
     { "app": "soundlane", "key": "r",  "what": "Record the MIDI keyboard into the track", "why": "a DAW's record key; a track is renamed by a click on its name" },
     { "app": "soundlane", "key": "l",  "what": "Take the loop away",      "why": "a roll has nothing to open: l for loop" },
-    { "app": "soundlane", "key": "s",  "what": "Solo the track (m mutes)", "why": "a mixer's mute and solo; notes are marked with the mouse" }
+    { "app": "soundlane", "key": "s",  "what": "Solo the track (m mutes)", "why": "a mixer's mute and solo; notes are marked with the mouse" },
+    { "app": "reader",   "key": "←",  "what": "Turn the page back (→ on); on the shelf, the book before", "why": "its pages turn sideways like a magazine's; h and Esc go back" },
+    { "app": "reader",   "key": "s",  "what": "Save the story, or no longer", "why": "nothing is marked among stories: s saves, as in feed readers" }
   ]
 }
 // shared-keys-json-end

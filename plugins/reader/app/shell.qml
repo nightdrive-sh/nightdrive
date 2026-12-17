@@ -5,9 +5,11 @@ import Quickshell.Io
 import qs
 import qs.kit
 
-// Nightdrive Reader: feeds read like a magazine. The sidebar has New (the unread stories of the last days, the most
-// important first: lib/rank.py), Saved and the feeds; a source opens as a front page turned a page at a time (Front.qml),
-// and a story as an article in columns, also turned a page at a time (ArticleView.qml). lib/reader.py does the work.
+// Nightdrive Reader: feeds read like a magazine, and the books and magazines of a folder. The sidebar has New (the
+// unread stories of the last days, the most important first: lib/rank.py), Saved, the feeds, and the library's Books and
+// Magazines. A source opens as a front page turned a page at a time (Front.qml) and a story as an article in columns
+// (ArticleView.qml); the library as a shelf (Library.qml), a book set in the same columns a part at a time
+// (BookView.qml), a magazine as its own pages (PdfView.qml). lib/reader.py does the work.
 ShellRoot {
     id: shell
     FloatingWindow {
@@ -18,24 +20,27 @@ ShellRoot {
         color: c.bg
         onClosed: Qt.quit()
 
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         AppLook { id: c }
         Type { id: type; scale: win.settings.scale || 1.0 }
+        KeyHelp { id: keyHelp }
         readonly property QtObject look: c
         readonly property alias store: store
 
         IpcHandler {
             target: "reader"
-            function refresh(): void { store.load() }
+            function refresh(): void { win.refresh() }
             function fetch(): void { store.fetch() }
             function add(url: string): void { addPanel.open(false); addPanel.fill(url) }
             function openSettings(): void { feedsPanel.open() }
             function source(i: int): void { win.pickSource(i) }
             function openStory(i: int): void { win.open(i) }
-            function turn(d: int): void { if (win.reading) article.turn(d); else front.turn(d) }
-            function back(): void { win.closeArticle() }
+            function openBook(i: int): void { win.openBook(win.shelf[i]) }
+            function turn(d: int): void { win.turn(d) }
+            function back(): void { win.closeAll() }
         }
 
-        // Settings: the text size; kept in ~/.config/reader/settings.json
+        // Settings: the text size; kept in ~/.config/reader/settings.json (lib/books.py reads its "library" there)
         property var settings: ({ scale: 1.0 })
         FileView {
             id: settingsFile
@@ -54,42 +59,45 @@ ShellRoot {
             onReloaded: win.filter()
             onAdded: feed => { win.wantFeed = feed.id }
         }
+        LibraryStore { id: library; onBooksChanged: Qt.callLater(win.filter) }   // once the sidebar's rows have them
         property string wantFeed: ""        // a feed just added: its front page once the view has it
         // At start, what was fetched last shows at once and a fetch runs; then every FETCH_MINUTES while open
         readonly property int fetchMinutes: 30
-        Component.onCompleted: { store.load(); store.fetch(); front.forceActiveFocus() }
+        Component.onCompleted: { store.load(); store.fetch(); library.scan(); front.forceActiveFocus() }
         Timer { interval: win.fetchMinutes * 60000; running: true; repeat: true; onTriggered: store.fetch() }
+        function refresh() { store.fetch(); library.scan() }
 
-        // The sidebar's rows: New, Saved, then the feeds
+        // The sidebar's rows: New, Saved, the feeds, then the library's Books (always: it says where they go) and
+        // Magazines (once there are any)
+        readonly property var books: library.books.filter(b => b.kind !== "magazine")
+        readonly property var magazines: library.books.filter(b => b.kind === "magazine")
         readonly property var sources: {
             const rows = [{ kind: "new", key: "new", name: "New", glyph: "newspaper", count: newCount },
                           { kind: "saved", key: "saved", name: "Saved", glyph: "bookmark", count: savedCount }]
             for (const f of store.feeds)
                 rows.push({ kind: "feed", key: f.id, id: f.id, name: f.title, glyph: f.error ? "circle-alert" : "rss",
                             count: f.error ? "!" : f.unread || "", error: f.error })
+            rows.push({ kind: "books", key: "books", name: "Books", glyph: "library-big", count: "" })
+            if (magazines.length) rows.push({ kind: "magazines", key: "magazines", name: "Magazines", glyph: "book-image", count: "" })
             return rows
         }
         property int newCount: 0
         property int savedCount: 0
         property int source: 0
+        readonly property string sourceKind: (sources[source] || {}).kind || "new"
+        readonly property bool shelving: sourceKind === "books" || sourceKind === "magazines"
         property var stories: []            // the source's, in the order its front page shows them
         property var readNow: ({})          // read in this session: they stay on New, dimmed, until the next fetch
-        readonly property bool dimRead: (sources[source] || {}).kind !== "saved"
+        // The shelf's books: the ones being read first, the last opened first; then the newest files
+        readonly property var shelf: (sourceKind === "magazines" ? magazines : books).slice().sort((a, b) =>
+            ((b.progress > 0 && b.progress < 0.995) - (a.progress > 0 && a.progress < 0.995)) || (b.opened || 0) - (a.opened || 0) || b.added - a.added)
 
         function feedName(id) {
             const f = store.feeds.find(x => x.id === id)
             return f ? f.title : ""
         }
-        // A story's time on its card: 40 min, 3 h, yesterday, 12 Dec
-        function ago(t) {
-            if (!t) return ""
-            const s = Date.now() / 1000 - t
-            if (s < 3600) return Math.max(1, Math.round(s / 60)) + " min"
-            if (s < 86400) return Math.round(s / 3600) + " h"
-            const d = new Date(t * 1000), y = new Date(); y.setDate(y.getDate() - 1)
-            if (d.toDateString() === y.toDateString()) return "yesterday"
-            return Qt.formatDate(d, d.getFullYear() === new Date().getFullYear() ? "d MMM" : "d MMM yyyy")
-        }
+        // A story's time on its card: 40 min, 3 h, yesterday, the day (Regional, the user's way)
+        function ago(t) { return t ? Regional.age(new Date(t * 1000)) : "" }
 
         function filter() {
             const items = store.items
@@ -102,20 +110,20 @@ ShellRoot {
             }
             source = Math.min(source, sources.length - 1)
             const s = sources[source]
-            let list
+            let list = []
             if (s.kind === "new") list = items.filter(x => x.score > 0 || readNow[x.id]).sort((a, b) => b.score - a.score)
             else if (s.kind === "saved") list = items.filter(x => x.saved)
-            else list = items.filter(x => x.feed === s.id)
+            else if (s.kind === "feed") list = items.filter(x => x.feed === s.id)
             stories = list.map(x => readNow[x.id] ? Object.assign({}, x, { read: true }) : x)
         }
         function pickSource(i) {
             if (i < 0 || i >= sources.length) return
-            closeArticle()
+            closeAll()
             source = i
             readNow = ({})
             filter()
-            front.first()
-            front.forceActiveFocus()
+            if (shelving) { library.scan(); shelfView.current = 0; shelfView.forceActiveFocus() }
+            else { front.first(); front.forceActiveFocus() }
         }
         readonly property string subtitle: {
             const s = sources[source] || {}
@@ -125,9 +133,10 @@ ShellRoot {
             return stories.length + " stories" + (s.count ? "  ·  " + s.count + " unread" : "")
         }
 
-        // Reading: the story open as an article over the front page
+        // Reading: a story open as an article over the front page, or a book or magazine over the shelf
         property var reading: null
         property int readingIndex: -1
+        property var book: null
         function open(i) {
             const st = stories[i]
             if (!st) return
@@ -142,10 +151,21 @@ ShellRoot {
             article.show(st)
             article.forceActiveFocus()
         }
-        function closeArticle() {
-            if (!reading) return
-            reading = null
-            front.forceActiveFocus()
+        function openBook(b) {
+            if (!b || b.error) return
+            book = b
+            if (b.format === "pdf") { pdfView.open(b); pdfView.forceActiveFocus() }
+            else { bookView.open(b); bookView.forceActiveFocus() }
+        }
+        function closeAll() {
+            if (reading) { reading = null; front.forceActiveFocus() }
+            if (book) { book = null; shelfView.forceActiveFocus() }
+        }
+        function turn(d) {
+            if (reading) article.turn(d)
+            else if (book && book.format === "pdf") pdfView.turn(d)
+            else if (book) bookView.turn(d)
+            else front.turn(d)
         }
         // [ ]: the story before or after in the source's order
         function openNext(d) { if (readingIndex + d >= 0 && readingIndex + d < stories.length) open(readingIndex + d) }
@@ -163,6 +183,8 @@ ShellRoot {
         // own) would open something on this computer at its word
         function openUrl(url) { if (/^https?:\/\//i.test(url)) Qt.openUrlExternally(url) }
         function addFeed() { addPanel.open(true) }
+        function openFeeds() { feedsPanel.open() }
+        function openContents() { toc.open() }
         function toggleSheet() { sheet.shown = !sheet.shown }
         function openLink(st) {
             if (st && /^https?:\/\//.test(st.link)) Qt.openUrlExternally(st.link)
@@ -180,12 +202,12 @@ ShellRoot {
 
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: addPanel.open(false) }  // an empty field
         Shortcut { sequences: ["Ctrl+V", "Meta+V"]; enabled: !addPanel.visible; onActivated: addPanel.open(true) }
-        Shortcut { sequences: ["Ctrl+R", "Meta+R"]; onActivated: store.fetch() }
+        Shortcut { sequences: ["Ctrl+R", "Meta+R"]; onActivated: win.refresh() }
         Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: feedsPanel.visible ? feedsPanel.close() : feedsPanel.open() }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
         Shortcut { sequences: ["Ctrl++", "Ctrl+=", "Meta++", "Meta+="]; onActivated: win.textSize(1) }
         Shortcut { sequences: ["Ctrl+-", "Meta+-"]; onActivated: win.textSize(-1) }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
+        Shortcut { sequences: ["Ctrl+Q", "Meta+Q"]; onActivated: Qt.quit() }
 
         readonly property int sidebarMin: 900
         property var sidebarChoice: null
@@ -198,48 +220,11 @@ ShellRoot {
             AppPointer { c: win.look }
             Keys.onPressed: e => sheet.pressed(e)
 
-            AppSidebar {
+            ReaderSidebar {
                 Layout.preferredWidth: 212
                 visible: win.sidebarShown
                 c: win.look
-                title: "Reader"
-                headerHeight: 74
-                contentTop: 92
-                bottomMargin: 18
-                Repeater {
-                    model: win.sources
-                    delegate: AppNavRow {
-                        required property var modelData
-                        required property int index
-                        Layout.topMargin: index === 2 ? 18 : 0      // the feeds apart from New and Saved
-                        c: win.look
-                        glyph: modelData.glyph
-                        label: modelData.name
-                        count: String(modelData.count || "")
-                        countColor: modelData.error ? c.danger : c.faint
-                        selected: index === win.source
-                        onClicked: win.pickSource(index)
-                    }
-                }
-                Item { Layout.fillHeight: true }
-                // How the feeds are: fetching, when they were last fetched, or what went wrong
-                Text {
-                    Layout.fillWidth: true
-                    Layout.leftMargin: 28; Layout.rightMargin: 16
-                    textFormat: Text.PlainText
-                    wrapMode: Text.Wrap
-                    text: win.note !== "" ? win.note
-                        : store.fetching ? "Fetching…"
-                        : store.lastFetch ? "Fetched at " + Qt.formatTime(new Date(store.lastFetch), "hh:mm") : ""
-                    color: c.faint; font.family: c.font; font.pixelSize: 11
-                }
-                RowLayout {
-                    Layout.leftMargin: 22; Layout.topMargin: 6
-                    spacing: 2
-                    AppIconButton { c: win.look; glyph: "plus"; tip: "Add a feed"; keys: "⌘N  ⌘V"; tipSide: "above"; onClicked: addPanel.open(true) }
-                    AppIconButton { c: win.look; glyph: "refresh-cw"; tip: "Fetch now"; keys: "⌘R"; tipSide: "above"; onClicked: store.fetch() }
-                    AppIconButton { c: win.look; glyph: "settings-2"; tip: "Feeds"; keys: "⌘,"; tipSide: "above"; onClicked: feedsPanel.open() }
-                }
+                app: win
             }
 
             Item {
@@ -248,15 +233,15 @@ ShellRoot {
                 Front {
                     id: front
                     anchors.fill: parent
-                    visible: !win.reading
+                    visible: !win.shelving && !win.reading
                     c: win.look; t: type; app: win
                     title: (win.sources[win.source] || {}).name || ""
                     subtitle: win.subtitle
                     stories: win.stories
                     empty: !store.loaded ? ""
                          : store.feeds.length === 0 ? "Paste a feed's address, or a site's, to begin.\n⌘V"
-                         : (win.sources[win.source] || {}).kind === "new" ? "Nothing new. The feeds are fetched every half hour."
-                         : (win.sources[win.source] || {}).kind === "saved" ? "Nothing saved yet: s saves a story." : "No stories here yet."
+                         : win.sourceKind === "new" ? "Nothing new. The feeds are fetched every half hour."
+                         : win.sourceKind === "saved" ? "Nothing saved yet: s saves a story." : "No stories here yet."
                     onOpen: i => win.open(i)
                     Keys.onPressed: e => win.frontKey(e)
                 }
@@ -265,28 +250,62 @@ ShellRoot {
                     anchors.fill: parent
                     visible: !!win.reading
                     c: win.look; t: type; app: win
-                    onBack: win.closeArticle()
+                    onBack: win.closeAll()
+                }
+                Library {
+                    id: shelfView
+                    anchors.fill: parent
+                    visible: win.shelving && !win.book
+                    c: win.look; t: type; app: win
+                    title: win.sourceKind === "magazines" ? "Magazines" : "Books"
+                    kind: win.sourceKind === "magazines" ? "magazine" : "book"
+                    books: win.shelf
+                    dir: library.dir
+                    loaded: library.loaded
+                    onOpen: b => win.openBook(b)
+                }
+                BookView {
+                    id: bookView
+                    anchors.fill: parent
+                    visible: !!win.book && win.book.format !== "pdf"
+                    c: win.look; t: type; app: win; library: library
+                    onBack: win.closeAll()
+                }
+                PdfView {
+                    id: pdfView
+                    anchors.fill: parent
+                    visible: !!win.book && win.book.format === "pdf"
+                    c: win.look; t: type; app: win; library: library
+                    onBack: win.closeAll()
                 }
             }
         }
 
+        // The keys of the front page, then the window's (windowKey: the shelf's too)
         function frontKey(e) {
-            const k = e.key, ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier), shift = e.modifiers & Qt.ShiftModifier
+            const k = e.key, shift = e.modifiers & Qt.ShiftModifier
+            if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { windowKey(e); return }
             c.moved(e)
-            if (sheet.shown && k !== Qt.Key_Question) sheet.shown = false
             const cur = stories[front.current]
-            if (ctrl && k === Qt.Key_Down) pickSource(source + 1)
-            else if (ctrl && k === Qt.Key_Up) pickSource(source - 1)
-            else if (ctrl) return
-            else if (k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift)) front.turn(1)
-            else if (k === Qt.Key_Left || k === Qt.Key_H || k === Qt.Key_PageUp || (k === Qt.Key_Space && shift)) front.turn(-1)
+            if (k === Qt.Key_Right || k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift)) front.turn(1)
+            else if (k === Qt.Key_Left || k === Qt.Key_PageUp || (k === Qt.Key_Space && shift)) front.turn(-1)
             else if (k === Qt.Key_Down || k === Qt.Key_J || k === Qt.Key_Tab) front.step(1)
             else if (k === Qt.Key_Up || k === Qt.Key_K || k === Qt.Key_Backtab) front.step(-1)
             else if (k === Qt.Key_Home) front.first()
-            else if (k === Qt.Key_Return || k === Qt.Key_Enter) open(front.current)
+            else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_L) open(front.current)
             else if (k === Qt.Key_S) toggleSaved(cur)
             else if (k === Qt.Key_O) openLink(cur)
-            else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) askRemove(source)
+            else if (k === Qt.Key_D || k === Qt.Key_Delete) askRemove(source)
+            else { windowKey(e); return }
+            e.accepted = true
+        }
+        function windowKey(e) {
+            const k = e.key, ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
+            if (sheet.shown && k !== Qt.Key_Question) sheet.shown = false
+            if (ctrl && k === Qt.Key_Down) pickSource(source + 1)
+            else if (ctrl && k === Qt.Key_Up) pickSource(source - 1)
+            else if (ctrl) return
+            else if (k === Qt.Key_N) addPanel.open(false)
             else if (k >= Qt.Key_1 && k <= Qt.Key_9) pickSource(k - Qt.Key_1)
             else if (k === Qt.Key_Question) sheet.shown = !sheet.shown
             else return
@@ -296,16 +315,18 @@ ShellRoot {
         AddFeedPanel { id: addPanel; behind: content; c: win.look; app: win; onClosed: front.forceActiveFocus() }
         FeedsPanel { id: feedsPanel; behind: content; c: win.look; app: win; onClosed: front.forceActiveFocus() }
         ConfirmPanel { id: confirm; behind: content; c: win.look; onClosed: front.forceActiveFocus() }
-
-        KeySheet {
-            id: sheet
+        TocPanel {
+            id: toc
+            behind: content
             c: win.look
-            groups: [
-                { title: "Front page", keys: [["← →  Space", "Turn the page"], ["↑ ↓  j k", "Previous, next story"], ["⏎", "Read it"], ["s", "Save, or no longer"], ["o", "Open in the browser"],
-                                              ["Ctrl ↑ ↓  1–9", "A row of the sidebar"], ["Delete", "Remove the feed"]] },
-                { title: "Article", keys: [["← →  Space", "Turn the page"], ["Home End", "First, last page"], ["[  ]", "Story before, after"], ["⌘+  ⌘−", "Text size"], ["s", "Save"], ["o", "Open in the browser"], ["Esc", "Back to the front page"]] },
-                { title: "Window", keys: [["⌘N  ⌘V", "Add a feed (⌘V pastes its address)"], ["⌘R", "Fetch now"], ["⌘,", "Feeds"], ["⌘B", "Hide or show the sidebar"], ["?", "These keys"]] }
-            ]
+            titles: bookView.part.titles || []
+            opens: bookView.part.opens || []
+            current: bookView.part.n || 0
+            onPicked: n => bookView.load(n, null)
+            onClosed: bookView.forceActiveFocus()
         }
+        KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
     }
+    // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
+    AppReload {}
 }

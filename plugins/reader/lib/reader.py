@@ -10,6 +10,10 @@
   article ID        an article's text as blocks (JSON); read from its page if the fetch didn't keep it
   seen ID… | unseen ID… | seen-feed ID|all | opened ID | save ID | unsave ID
   import FILE.opml | export
+  library           the books and magazines in the library's folder (JSON; books.py)
+  chapter ID N      an EPUB's part N as blocks (JSON)
+  pages ID HEIGHT N…  a PDF's pages rendered at HEIGHT pixels (JSON: their files)
+  position ID JSON PROGRESS   where a book was left
 """
 import json
 import sys
@@ -229,6 +233,11 @@ def main(argv):
         import_opml(args[0])
     elif cmd == "export":
         export_opml()
+    elif cmd in ("library", "chapter", "pages", "position"):
+        import books                # only here: the feeds' commands start without the library's modules
+        got = books.cli(cmd, args)
+        if got is not None:
+            out(got)
     else:
         raise SystemExit("Unknown command: %s (reader help)" % " ".join(argv))
 

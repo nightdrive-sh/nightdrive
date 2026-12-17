@@ -1,24 +1,20 @@
 import QtQuick
 import qs
 
-// One page of an article (ArticleView.qml's pages): on the first, the hero; then each column's pieces where
-// Paginate.js put them. A piece of a paragraph is the whole paragraph set again, clipped to its lines.
+// One page of text (Pages.qml's): on the first, the opening; then each column's pieces where Paginate.js put them.
+// A piece of a paragraph is the whole paragraph set again, clipped to its lines.
 Item {
     id: pg
     required property var view
     required property int index
     readonly property var page: view.pages[index] || { cols: [] }
 
-    ArticleHero {
-        visible: pg.index === 0
+    // The opening (an article's headline, a chapter's name), the view's own
+    Loader {
+        active: pg.index === 0 && !!view.hero
         x: view.spreadX; y: 0
         width: view.spreadW
-        c: view.c; t: view.t; app: view.app
-        story: view.story
-        pageH: view.pageH
-        showStandfirst: view.standfirst
-        showImage: !view.portrait
-        minutes: view.minutes
+        sourceComponent: view.hero
     }
 
     Repeater {
