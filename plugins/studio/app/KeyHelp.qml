@@ -1,7 +1,7 @@
 import QtQuick
 import "kit/SharedKeys.js" as Shared
 
-// The window's keys for its key sheet (? and Ctrl+?, kit/KeySheet.qml). Studio.qml does what they say: change a key
+// The window's keys for its key sheet (? and Ctrl+?, kit/KeySheet.qml). StudioKeys.qml does what they say: change a key
 // there, and its line here. r, l and s are a DAW's (record, loop, solo), and with notes selected the arrows move them:
 // kit/SharedKeys.js lists them as exceptions.
 QtObject {

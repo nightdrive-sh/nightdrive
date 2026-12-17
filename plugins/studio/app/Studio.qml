@@ -2,8 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import qs.kit
-import "TrackColors.js" as TrackColors
-import "playhead.js" as Playhead
 import "sections.js" as Sections
 
 // Studio's window, inside: the tracks on the left, the transport over the pencil's roll, and the picked track's sound
@@ -14,11 +12,11 @@ Item {
     required property QtObject engine
     required property string folder           // where songs are kept (~/Music/Studio)
     readonly property QtObject look: c
-    readonly property Item pianoRoll: roll   // for shell.qml's checks over IPC
+    readonly property Item pianoRoll: editView.roll   // for shell.qml's checks over IPC
     readonly property QtObject knobs: recorder   // the same: a MIDI keyboard's knob turned without one
     readonly property QtObject songModel: song   // the same: FramePerf's measured edits (#5317)
     readonly property QtObject audioTakes: takes // the same: arming and the takes (#5318)
-    readonly property Item audioLane: lane
+    readonly property Item audioLane: editView.lane
     readonly property Item sections: sectionStrip   // the same: the song's sections (#5329)
     focus: true
 
@@ -159,7 +157,6 @@ Item {
         onTriggered: if (!studio.engine.ready) studio.say("The sound engine isn't running: is Studio installed? (nightstudio install)", true)
     }
 
-
     // ---- Doing
 
     function play() {
@@ -193,7 +190,7 @@ Item {
     function toggleArm() { if (audioTrack) takes.toggle(track.id) }
     // b: the clip under the playhead (the marker when stopped) cut there
     function splitClip() {
-        if (audioTrack && !lane.splitHere(engine.playing ? engine.beat : marker)) say("No clip at the marker to split")
+        if (audioTrack && !editView.lane.splitHere(engine.playing ? engine.beat : marker)) say("No clip at the marker to split")
     }
     function audition(key, vel) {
         if (track) engine.send({ cmd: "noteOn", track: track.id, key: key, vel: vel || 100, secs: 0.3 })
@@ -287,99 +284,14 @@ Item {
         onPick: path => songsPanel.pick(path)
     }
 
-    // ---- Keys (KeyHelp.qml lists them)
-
-    // With the songs open, ⌘Z takes back a song moved to the trash while its Undo shows (as Files' does)
-    Shortcut { sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: if (!(studio.showSongs && toastCard.act())) song.undo() }
-    Shortcut { sequences: ["Ctrl+Shift+Z", "Meta+Shift+Z", "Ctrl+Y"]; onActivated: song.redo() }
-    Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: studio.newSong() }
-    Shortcut { sequences: ["Ctrl+O", "Meta+O"]; onActivated: studio.openSongs() }
-    Shortcut { sequences: ["Ctrl+E", "Meta+E"]; onActivated: studio.exportSong() }
-    Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: studio.showSettings = !studio.showSettings }
-    // ⌘D duplicates the selected notes when there are some (#5278), else the track, as before
-    Shortcut {
-        sequences: ["Ctrl+D", "Meta+D"]; enabled: !studio.panelOpen
-        onActivated: roll.sel.length ? roll.duplicateSelected() : song.duplicateTrack(song.picked)
-    }
-    Shortcut { sequences: ["Ctrl+A", "Meta+A"]; enabled: !studio.panelOpen; onActivated: roll.selectAll() }
-    // ⌘C and ⌘V come as Ctrl+Insert and Shift+Insert (hypr/bindings.lua: copy and paste in every app), Ctrl+C and
-    // Ctrl+V as themselves
-    Shortcut { sequences: ["Ctrl+C", "Meta+C", "Ctrl+Ins"]; enabled: !studio.panelOpen && roll.sel.length > 0; onActivated: roll.copySelected() }
-    // ⌘V pastes a copy linked to the notes copied, ⌘⌥V one of their own (#5323; ⌘⇧V is the desktop's clipboard history)
-    Shortcut { sequences: ["Ctrl+V", "Meta+V", "Shift+Ins"]; enabled: !studio.panelOpen && roll.clip.length > 0; onActivated: roll.paste() }
-    Shortcut { sequences: ["Ctrl+Alt+V", "Meta+Alt+V"]; enabled: !studio.panelOpen && roll.clip.length > 0; onActivated: roll.pastePlain() }
-    Shortcut { sequences: ["Ctrl+Backspace", "Meta+Backspace"]; enabled: !studio.panelOpen; onActivated: song.removeTrack(song.picked) }
-
-    Keys.onPressed: e => {
-        c.moved(e)
-        if (sheet.shown) { sheet.shown = false; e.accepted = true; return }
-        const k = e.key, t = e.text
-        // Ctrl ← →: the marker a bar along, from one bar number to the next, selected notes or not (#5354; ⌘ ← → are
-        // the desktop's, a window's focus)
-        if ((e.modifiers & Qt.ControlModifier) && (k === Qt.Key_Left || k === Qt.Key_Right)) {
-            stepMarker(k === Qt.Key_Right ? 1 : -1, true); e.accepted = true; return
-        }
-        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { sheet.pressed(e); return }
-        if (roll.sel.length && selectionKey(e)) { e.accepted = true; return }
-        if (audioTrack && lane.sel >= 0 && clipKey(e)) { e.accepted = true; return }
-        if (k === Qt.Key_Space) play()
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter) restart()   // a field with focus (a name) takes it first
-        else if (k === Qt.Key_Home) { marker = 0; if (!engine.playing) engine.send({ cmd: "locate", beat: 0 }) }
-        else if (k === Qt.Key_Left || k === Qt.Key_Right) stepMarker(k === Qt.Key_Right ? 1 : -1, (e.modifiers & Qt.ShiftModifier) !== 0)
-        else if (k === Qt.Key_Up || t === "k") song.pick(song.picked - 1)
-        else if (k === Qt.Key_Down || t === "j") song.pick(song.picked + 1)
-        else if (t === "r" || t === "R") record()
-        else if (t === "c") toggleMetronome()
-        else if (t === "a") toggleArm()
-        else if (t === "b") splitClip()
-        else if (t === "e") showPage(effectsPage ? "sound" : "effects")
-        else if (t === "x") toggleMixer()
-        else if (t === "m" && track) song.setTrack(song.picked, { mute: !track.mute })
-        else if (t === "s" && track) song.setTrack(song.picked, { solo: !track.solo })
-        else if (t === "h" && track) toggleHidden(song.picked)
-        else if (t === "l") song.setSong({ loopStart: 0, loopEnd: 0 })
-        else if (t === "L") sectionStrip.loopAt(engine.playing ? engine.beat : marker)
-        else if (t === "n") newSong()               // the apps' shared n (kit/SharedKeys.js), as ⌘N
-        else if (t >= "1" && t <= "4") grid = [1, 0.5, 0.25, 0.125][parseInt(t) - 1]
-        else if (t === "+" || t === "=") roll.zoomBy(1)
-        else if (t === "-") roll.zoomBy(-1)
-        else { sheet.pressed(e); return }
-        e.accepted = true
-    }
-
-    // With notes selected, the arrows move them instead of picking a track, and Delete, ⌫ and Esc are theirs (#5278)
-    function selectionKey(e) {
-        const k = e.key, shift = (e.modifiers & Qt.ShiftModifier) !== 0
-        if (k === Qt.Key_Left || k === Qt.Key_Right) roll.nudge(k === Qt.Key_Right ? 1 : -1)
-        else if (k === Qt.Key_Up || k === Qt.Key_Down) roll.transpose(k === Qt.Key_Up ? 1 : -1, shift)
-        else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) roll.deleteSelected()
-        else if (k === Qt.Key_Escape) roll.clearSelection()
-        else if (e.text === "u") { if (!roll.unlinkSelected()) say("No linked copy selected") }
-        else return false
-        return true
-    }
-
-    // ← → with nothing selected (#5354): the marker a grid step along (⇧: a bar), kept in sight; playing, playback jumps
-    function stepMarker(dir, bar) {
-        const p = project, size = bar ? (p ? p.beatsPerBar : 4) : grid
-        marker = Playhead.step(engine.playing ? engine.beat : marker, dir, size, song.beats)
-        if (engine.playing) engine.send({ cmd: "locate", beat: marker })
-        const view = audioTrack ? lane : roll
-        view.reveal(marker)
-    }
+    // ---- Keys (StudioKeys.qml; KeyHelp.qml lists them)
+    StudioKeys { id: keys; studio: studio; song: song; roll: editView.roll; lane: editView.lane; sheet: sheet; sections: sectionStrip }
+    Keys.onPressed: e => keys.pressed(e)
 
     // h, the track's menu and the eye on its row (#5348): the track's notes out of the faint background behind the
     // others', or back. Nothing is said: the crossed-out eye on the track's row shows it (#5357).
     function toggleHidden(i) {
         if (project && project.tracks[i]) song.toggleHidden(i)
-    }
-
-    // A picked clip on an audio track's lane: Delete and ⌫ delete it, Esc lets it go (#5318)
-    function clipKey(e) {
-        if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) lane.deleteSelected()
-        else if (e.key === Qt.Key_Escape) lane.sel = -1
-        else return false
-        return true
     }
 
     // ---- The window
@@ -445,96 +357,22 @@ Item {
                 Layout.preferredHeight: 26
                 c: studio.look
                 song: song
-                view: studio.audioTrack ? lane : roll
-                leftW: studio.audioTrack ? lane.gutterW : roll.keysW
-                onPicked: (s, e) => { studio.seek(s); if (!studio.audioTrack) roll.selectRange(s, e); studio.forceActiveFocus() }
+                view: studio.audioTrack ? editView.lane : editView.roll
+                leftW: studio.audioTrack ? editView.lane.gutterW : editView.roll.keysW
+                onPicked: (s, e) => { studio.seek(s); if (!studio.audioTrack) editView.roll.selectRange(s, e); studio.forceActiveFocus() }
                 onTold: text => studio.say(text)
                 onLoopSet: (s, e) => song.setSong({ loopStart: s, loopEnd: e })
                 // A clip picked by its index would be another after a move cut and sorted the clips
-                onArranged: lane.sel = -1
+                onArranged: editView.lane.sel = -1
                 onFinished: studio.forceActiveFocus()
             }
 
-            // The pencil's roll, or an audio track's lane: the message line over either
-            Item {
+            // The pencil's roll, or an audio track's lane, and the message line (EditView.qml)
+            EditView {
+                id: editView
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-
-                PianoRoll {
-                    id: roll
-                    anchors.fill: parent
-                    visible: !studio.audioTrack
-                    c: studio.look
-                    track: studio.track
-                    // The other melodic tracks' notes, faint behind this one's: a melody drawn against the bass and chords
-                    ghosts: studio.track && studio.track.kind !== "drums"
-                            ? song.background("drums").map(t => ({ notes: t.notes, color: TrackColors.of(c.primary, t.id) })) : []
-                    noteColor: studio.track ? TrackColors.of(c.primary, studio.track.id) : c.primary
-                    drumList: studio.engine.drumRows
-                    root: studio.project && studio.project.scale ? studio.project.scale.root : 0
-                    scale: studio.project && studio.project.scale ? studio.project.scale.mode : "chromatic"
-                    grid: studio.grid
-                    beats: song.beats
-                    beatsPerBar: studio.project ? studio.project.beatsPerBar : 4
-                    loopStart: studio.project ? studio.project.loopStart : 0
-                    loopEnd: studio.project ? studio.project.loopEnd : 0
-                    playBeat: studio.engine.playing ? studio.engine.beat : studio.marker
-                    playing: studio.engine.playing
-                    marker: studio.marker
-                    onCommit: notes => song.setNotes(song.picked, notes, true)
-                    onCommitLinked: t => song.setLinked(song.picked, t)
-                    onMessage: text => studio.say(text)
-                    onAudition: (key, vel) => studio.audition(key, vel)
-                    onSeek: b => studio.seek(b)
-                    onSetLoop: (s, e) => song.setSong({ loopStart: s, loopEnd: e })
-                }
-
-                // An audio track's clips and their waveforms, in the roll's place (#5318)
-                AudioLane {
-                    id: lane
-                    anchors.fill: parent
-                    visible: studio.audioTrack
-                    c: studio.look
-                    takes: takes
-                    track: studio.audioTrack ? studio.track : null
-                    tempo: studio.project ? studio.project.tempo : 110
-                    tint: studio.track ? TrackColors.of(c.primary, studio.track.id) : c.primary
-                    // Every other track's notes, the drums' too: a take is sung or played against all of them
-                    ghosts: studio.audioTrack
-                            ? song.background("audio").map(t => ({ notes: t.notes || [], color: TrackColors.of(c.primary, t.id) })) : []
-                    grid: studio.grid
-                    beats: song.beats
-                    beatsPerBar: studio.project ? studio.project.beatsPerBar : 4
-                    loopStart: studio.project ? studio.project.loopStart : 0
-                    loopEnd: studio.project ? studio.project.loopEnd : 0
-                    playBeat: studio.engine.playing ? studio.engine.beat : studio.marker
-                    playing: studio.engine.playing
-                    marker: studio.marker
-                    armed: studio.track !== null && takes.armed === studio.track.id && studio.engine.armed === takes.armed
-                    inputPeak: armed ? studio.engine.inputPeak : 0
-                    onCommit: clips => song.setClips(song.picked, clips)
-                    onGestureBegin: song.beginGesture()
-                    onGestureEnd: song.endGesture()
-                    onTold: text => studio.say(text)
-                    onSeek: b => studio.seek(b)
-                    onSetLoop: (s, e) => song.setSong({ loopStart: s, loopEnd: e })
-                }
-
-                Text {
-                    visible: studio.message !== "" || studio.engine.mismatch || (studio.engine.ready && !studio.engine.audioOk)
-                    anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 12
-                    anchors.rightMargin: roll.cornerWidth - roll.cornerMargin + 12   // left of the zoom buttons (#5314)
-                    anchors.bottomMargin: roll.cornerMargin + 7                      // on their middle's line
-                    // Within the roll's grid (not over the key column), wrapped: the engine's errors can be long (ALSA's)
-                    width: Math.min(implicitWidth, parent.width - 24 - roll.cornerWidth - roll.keysW)
-                    wrapMode: Text.Wrap; horizontalAlignment: Text.AlignRight
-                    // A message passes; an engine of another protocol stays said until it is rebuilt (#5184)
-                    text: studio.message !== "" ? studio.message
-                        : studio.engine.mismatch ? "The sound engine is from another version: run nightstudio install to build it again"
-                        : "No sound output: " + studio.engine.audioError
-                    font.family: c.font; font.pixelSize: Theme.size.body
-                    color: studio.messageBad || studio.message === "" ? c.danger : c.accent
-                }
+                studio: studio; song: song; takes: takes
             }
 
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: c.divider }

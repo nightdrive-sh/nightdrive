@@ -354,7 +354,7 @@ class Keys(unittest.TestCase):
     def test_copy_and_paste_take_the_desktops_keys(self):
         # Hyprland sends ⌘C and ⌘V as Ctrl+Insert and Shift+Insert (config/hypr/bindings.lua), and ⌘⇧V opens the
         # desktop's clipboard history: Studio's copy and paste took neither, and ⌘V did nothing (#5323)
-        src = (HERE / "Studio.qml").read_text(encoding="utf-8")
+        src = (HERE / "StudioKeys.qml").read_text(encoding="utf-8")
 
         def seqs(call):
             line = next(x for x in src.splitlines() if "Shortcut {" in x and call in x)
