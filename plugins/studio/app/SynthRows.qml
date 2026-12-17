@@ -18,7 +18,7 @@ Item {
     property var synth: null
     property bool playing: false
     property var ghosts: ({})               // where a MIDI keyboard's uncaught knobs are, by control (Recorder.qml)
-    property int row: 0                     // the picked row
+    property int row: 0                     // the picked tile (Recorder.qml synthRow)
     objectName: "synthRows"
     clip: true
     signal edit(var changes)
