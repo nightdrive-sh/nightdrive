@@ -2,8 +2,9 @@
 """A MIDI keyboard's knobs on the Mixer page (#5322): knob n turns track n's volume, whichever track is picked, picking
 up as the other knobs do (#5297, its marker the track's column's: "mix:volume:<id>"); a knob past the last track turns nothing; turns
 in one burst are one undo step; off the page the knobs turn the picked sound's again; two turned at once wait together
-for the throttle. With a Launchkey's Capture MIDI held (#5368) knobs 1–4 turn the picked track's Volume, Pan, Reverb
-and Delay on any page, picking up the same way (marker "mix:<control>:<id>"), and say what they set.
+for the throttle. With a Launchkey's Capture MIDI held (#5368) knobs 1–2 turn the picked track's Volume and Pan on any
+page, picking up the same way (marker "mix:<control>:<id>"), and say what they set; knobs 3–4, its Reverb and Delay sends
+until #5382 took them away, turn nothing.
 
 Song.qml and Recorder.qml run in Quickshell offscreen with a stub engine.
 
@@ -85,8 +86,8 @@ ShellRoot {
             song.projectChanged.disconnect(count)
             out.bothAfterFlush = [vol(0), vol(1)]
 
-            // Capture MIDI + knobs 1–4 off the Mixer, the second track picked: its Pan (centred, 63.5) caught at 64 and
-            // turned full right; Reverb (unset: 0.15, 19) far off waits with a marker, then caught; knob 5 turns nothing
+            // Capture MIDI + knobs 1–2 off the Mixer, the second track picked: its Pan (centred, 63.5) caught at 64 and
+            // turned full right; Volume far off waits with a marker; knobs 3 and 5 turn nothing (#5382: no sends)
             rec.mixerShown = false
             song.pick(1)
             mix(1, 64)
@@ -94,11 +95,11 @@ ShellRoot {
             mix(1, 127)
             out.pan = song.project.tracks[1].pan
             out.pan0 = song.project.tracks[0].pan === undefined
-            mix(2, 90)
-            out.revUncaught = song.project.tracks[1].reverb === undefined
-            out.revGhost = rec.ghosts["mix:reverb:22"] !== undefined
+            mix(0, 0)
+            out.volGhost = rec.ghosts["mix:volume:22"] !== undefined
             mix(2, 19); mix(2, 127)
-            out.rev = song.project.tracks[1].reverb
+            out.noSends = song.project.tracks[1].reverb === undefined && song.project.tracks[1].delay === undefined
+                          && Object.keys(rec.ghosts).every(k => k.indexOf("reverb") < 0)
             mix(4, 0); mix(4, 127)
             out.turned = turned.slice()
             // On the Mixer too it is the picked track's, not knob n's track
@@ -145,14 +146,13 @@ class MixerKnobs(unittest.TestCase):
         self.assertEqual(out["panCentre"], 0)
         self.assertEqual(out["pan"], 1)
         self.assertTrue(out["pan0"])
-        self.assertTrue(out["revUncaught"])
-        self.assertTrue(out["revGhost"])
-        self.assertEqual(out["rev"], 1)
+        self.assertTrue(out["volGhost"])
+        self.assertTrue(out["noSends"])
         self.assertEqual(out["turned"][0], [22, "pan", 0, True], "64 is the centre, not R1")
         self.assertEqual(out["turned"][1], [22, "pan", 100, True])
-        self.assertEqual(out["turned"][2], [22, "reverb", 15, False])
-        self.assertEqual(out["turned"][-1], [22, "reverb", 100, True])
-        self.assertEqual(len(out["turned"]), 5, "knob 5 says nothing")
+        self.assertEqual(out["turned"][2][:2], [22, "volume"])
+        self.assertFalse(out["turned"][2][3], "volume far off waits")
+        self.assertEqual(len(out["turned"]), 3, "knobs 3 and 5 say nothing")
         self.assertEqual(out["mixVol"], [73, 0])
 
 

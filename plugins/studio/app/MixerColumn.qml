@@ -2,12 +2,13 @@ import QtQuick
 import QtQuick.Layouts
 import qs
 import "mix.js" as Mix
+import "effects.js" as Effects
 import "TrackColors.js" as TrackColors
 
-// One track on the Mixer page (#5322, Jari's pick B of four mockups): its name in its colour, its meter, Volume, Pan,
-// Reverb and Delay two by two (the track panel's knobs, mix.js) and Mute and Solo; its effects' count opens its Effects
-// page. A click on the column picks the track. `master` is the song's own column: its meter and the shared reverb and
-// delay every track sends to (MasterFx.qml, #5339), as the song has no volume of its own.
+// One track on the Mixer page (#5322, Jari's pick B of four mockups): its name in its colour, its meter, Volume and Pan
+// (the track panel's knobs, mix.js) and Mute and Solo; its effects' count opens its Effects page. A click on the column
+// picks the track. `master` is the song's own column: its meter and its effects over the whole mix (#5382), listed by
+// name, which open the Master's page (the Effects page for them), as the song has no volume of its own.
 Rectangle {
     id: col
     required property QtObject c
@@ -16,23 +17,24 @@ Rectangle {
     property bool master: false
     property real peak: 0
     property var ghosts: ({})               // where uncaught MIDI knobs are, by "mix:<control>:<id>" (Recorder.qml)
-    property var project: null              // the master's: the song, for its reverb and delay
+    property var project: null              // the master's: the song, for its effects
     // An audio track's (#5318): Arm beside Mute and Solo, and its input's meter under its own while armed
     readonly property bool audio: !master && track !== null && track.kind === "audio"
     property bool armed: false
     property real inputPeak: 0
     signal arm()
     signal pick()
-    signal edit(var changes)                // a track's mix, or the master's song changes (reverb, delay)
+    signal edit(var changes)                // a track's mix
     signal started()
     signal finished()
     signal effects()
     readonly property color tint: master ? c.title : TrackColors.of(c.primary, track ? track.id : 1)
     readonly property bool muted: !master && track !== null && track.mute
-    readonly property int fxCount: track && track.effects ? track.effects.filter(f => f.on !== false).length : 0
+    readonly property var fxList: master ? (project && project.effects ? project.effects : []) : track && track.effects ? track.effects : []
+    readonly property int fxCount: fxList.filter(f => f.on !== false).length
     objectName: master ? "mixer:master" : "mixer:" + (track ? track.name : "")
-    // The master's fits its effects; an audio track's is wider: three chips under its knobs (Arm too)
-    implicitWidth: master ? masterFx.implicitWidth + 16 : audio ? 172 : 150
+    // An audio track's is wider: three chips under its knobs (Arm too)
+    implicitWidth: audio ? 172 : 150
     radius: 10
     // The theme's selection colour, as the kit's picked rows and sidebar have it (#5340), not a grey of its own
     color: picked ? c.sel : hover.hovered ? c.hover : "transparent"
@@ -55,7 +57,7 @@ Rectangle {
                 color: col.muted ? col.c.faint : col.c.title
             }
             Text {
-                visible: !col.master && col.fxCount > 0
+                visible: col.fxCount > 0
                 text: col.fxCount + " fx"
                 font.family: col.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
                 color: fxHover.hovered ? col.c.title : col.c.accent
@@ -81,7 +83,7 @@ Rectangle {
         Grid {
             visible: !col.master
             Layout.alignment: Qt.AlignHCenter
-            columns: 2; columnSpacing: -6; rowSpacing: 2
+            columns: 2; columnSpacing: -6
             Repeater {
                 model: Mix.LIST
                 delegate: Knob {
@@ -109,15 +111,27 @@ Rectangle {
                 }
             }
         }
-        MasterFx {
-            id: masterFx
+        // The master's effects by name, in the order the mix goes through them (an Off one faint), and the button to
+        // its page, where they are added and turned: a column has no room for an effect's knobs
+        Repeater {
+            model: col.master ? col.fxList : []
+            delegate: Text {
+                required property var modelData
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                text: { const d = Effects.byType(modelData.type); return d ? d.name : modelData.type }
+                font.family: col.c.font; font.pixelSize: Theme.size.body
+                color: modelData.on === false ? col.c.faint : col.c.text
+            }
+        }
+        Chip {
+            objectName: "masterEffects"
             visible: col.master
-            Layout.fillWidth: true; Layout.topMargin: 2
+            Layout.alignment: Qt.AlignHCenter; Layout.topMargin: col.fxList.length ? 6 : 0
             c: col.c
-            project: col.project
-            onEdit: changes => col.edit(changes)
-            onStarted: col.started()
-            onFinished: col.finished()
+            text: col.fxList.length ? "Effects" : "+ Effect"
+            width: 96
+            onClicked: col.effects()
         }
         Row {
             visible: !col.master

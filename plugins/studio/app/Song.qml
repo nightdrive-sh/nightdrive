@@ -80,10 +80,12 @@ QtObject {
         engine.send({ cmd: "project", project: project })
     }
 
-    // The song changed: tell the engine (onlyTrack: just that track, which is cheap while a control is dragged)
+    // The song changed: tell the engine (onlyTrack: just that track, which is cheap while a control is dragged; the
+    // master's effects alone for `master`)
     function changed(onlyTrack) {
         rev++
-        if (onlyTrack !== undefined && onlyTrack !== null) sendTrack(project.tracks[onlyTrack])
+        if (onlyTrack === master) engine.send({ cmd: "master", effects: project.effects || [] })
+        else if (onlyTrack !== undefined && onlyTrack !== null) sendTrack(project.tracks[onlyTrack])
         else sendProject()
         saveTimer.restart()
     }
@@ -119,6 +121,12 @@ QtObject {
     function open(p, file) {
         // Linked copies' notes told whose they are (#5323): the engine saves them without it
         if (p && p.tracks) p.tracks = p.tracks.map(t => Regions.tag(t))
+        // The shared reverb and delay, and each track's sends to them, are gone (#5382): a song from before loses the
+        // keys, which nothing reads, so they don't ride along in it for ever (nor make Revert think it changed)
+        if (p) {
+            delete p.reverb; delete p.delay
+            for (const t of p.tracks || []) { delete t.reverb; delete t.delay }
+        }
         project = p
         era++
         opens++
@@ -195,25 +203,25 @@ QtObject {
                      sub: 0, resonance: 0.2, glide: 0, octave: 0, mono: false },
             sound: soundDefaults(),
             fm: FmPresets.full({}),
-            volume: 0.8, pan: 0, reverb: 0.15, delay: 0, mute: false, solo: false, notes: []
+            volume: 0.8, pan: 0, mute: false, solo: false, notes: []
         }
     }
 
     // A new song's tracks and settings (Studio's ⌘N, which gives it its frame): drums, bass, keys (the SoundFont's piano
     // when there is one) and a lead, 8 bars at 110
     function blank(name, sampled) {
-        const keys = sampled ? Object.assign(newTrack("sampled", "Keys"), { program: 0, reverb: 0.25 }) : newTrack("synth", "Keys")
+        const keys = sampled ? Object.assign(newTrack("sampled", "Keys"), { program: 0 }) : newTrack("synth", "Keys")
         const tracks = [
-            Object.assign(newTrack("drums", "Drums"), { reverb: 0.08 }),
+            newTrack("drums", "Drums"),
             Object.assign(newTrack("synth", "Bass"), {
                 synth: { wave: 0.67, bright: 0.3, shape: 0.35, length: 0.35, width: 0.1, motion: 0, bite: 0.55,
-                         sub: 0.5, resonance: 0.2, glide: 0.2, octave: -1, mono: true }, reverb: 0.02 }),
+                         sub: 0.5, resonance: 0.2, glide: 0.2, octave: -1, mono: true } }),
             keys,
-            Object.assign(newTrack("synth", "Lead"), { delay: 0.25, reverb: 0.3 })
+            // Its echoes and room its own effects, as the sends to the shared ones were (#5382)
+            Object.assign(newTrack("synth", "Lead"), { effects: [Effects.make("delay"), Effects.make("reverb")] })
         ]
         tracks.forEach((t, i) => t.id = i + 1)
         return { version: 1, name: name, tempo: 110, bars: 8, beatsPerBar: 4, loopStart: 0, loopEnd: 0,
-                 reverb: { size: 0.6, tone: 0.5 }, delay: { time: 0.75, feedback: 0.35, tone: 0.5 },
                  scale: { root: 9, mode: "minor" }, tracks: tracks }
     }
 
@@ -222,7 +230,7 @@ QtObject {
         const names = { synth: "Synth", drums: "Drums", sampled: "Instrument", fm: "FM", audio: "Audio" }
         const t = newTrack(kind, names[kind])
         // Recorded sound (#5318): its input (the system's default source, mono from its first channel) and its clips
-        if (kind === "audio") { t.input = { node: "", stereo: false, channel: 1 }; t.clips = []; t.reverb = 0.1 }
+        if (kind === "audio") { t.input = { node: "", stereo: false, channel: 1 }; t.clips = [] }
         t.id = nextId()
         p.tracks.push(t)
         apply(p)
@@ -304,17 +312,28 @@ QtObject {
     // with none loses the key, so a song whose effects were all taken away is again as it was without them (Revert).
     // With a note-effect group's tab open (noteFx), its chain is the one they edit, as the track's would be; `own`
     // names the track's chain whatever is open (a MIDI knob's change, throttled from the Effects page: Recorder)
+    // Track MASTER is the master's chain (#5382), the song's own `effects`, over the whole mix: the same functions
+    // edit it, and it alone goes to the engine ({cmd: "master"}).
+    readonly property int master: -1
     function groupOf(i, own) { return !own && noteFx && i === picked && project.tracks[i] && NoteFx.byId(project.tracks[i], noteFx) ? noteFx : 0 }
     function effectsOf(i, own) {
+        if (i === master) return project.effects || []
         const t = project.tracks[i], g = groupOf(i, own)
         return !t ? [] : g ? NoteFx.byId(t, g).effects : t.effects || []
     }
     function editEffects(i, fn, own) {
-        const p = withTrack(i)
-        const t = p.tracks[i], g = groupOf(i, own)
         // The effects are changed in place: a copy of their own
         const list = clone(effectsOf(i, own))
         const result = fn(list)
+        if (i === master) {
+            const p = Object.assign({}, project)
+            if (list.length) p.effects = list
+            else delete p.effects
+            apply(p, master)
+            return result
+        }
+        const p = withTrack(i)
+        const t = p.tracks[i], g = groupOf(i, own)
         if (g) p.tracks[i] = NoteFx.setEffects(t, g, list)
         else if (list.length) t.effects = list
         else delete t.effects

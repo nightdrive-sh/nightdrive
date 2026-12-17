@@ -135,13 +135,16 @@ ShellRoot {
             function effectsPage(on: bool): void { studio.showPage(on ? "effects" : "sound") }
             // The bottom panel's Mixer page (#5322), or back to the page before
             function mixer(on: bool): void { if (on !== studio.mixerPage) studio.toggleMixer() }
+            // The Master's page (#5382): the Effects page for the master's chain, or back to the Mixer
+            function master(on: bool): void { studio.showPage(on ? "master" : "mixer") }
             // Scrolled to its end, the Master column in sight at a narrow width (pictures, #5339)
             function mixerEnd(): void { const p = win.findNamed(studio, "mixerPanel"); if (p) p.toEnd() }
             // For checks: each track's mix as the Mixer page shows it, and the meters' levels by track id
             function mixerState(): string {
                 return JSON.stringify({ page: studio.panelPage, levels: studio.engine.levels,
+                    master: (studio.project && studio.project.effects || []).map(f => ({ type: f.type, on: f.on })),
                     tracks: (studio.project ? studio.project.tracks : []).map(t => ({ id: t.id, name: t.name,
-                        volume: t.volume, pan: t.pan, reverb: t.reverb, delay: t.delay, mute: t.mute, solo: t.solo })) })
+                        volume: t.volume, pan: t.pan, mute: t.mute, solo: t.solo })) })
             }
             function effectMenu(chains: bool): void {
                 const p = win.findNamed(studio, "effectsPanel"), a = win.findNamed(studio, "addEffect")

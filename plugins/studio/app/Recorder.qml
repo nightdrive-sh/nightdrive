@@ -68,6 +68,10 @@ QtObject {
     property int effect: -1
     // The Mixer page shown: the knobs turn the tracks' volumes (#5322)
     property bool mixerShown: false
+    // The Master's page shown (#5382): the knobs turn the master's picked effect, `effect` its place there
+    property bool masterShown: false
+    // The master's chain as a track's for the knobs: Song's track `master`, id −1 (no track has it)
+    function masterTrack() { return { id: -1, effects: song.project && song.project.effects ? song.project.effects : [] } }
 
     signal transport(string button)
     // ▶ by the pads: the bottom panel's next page (#5374)
@@ -142,12 +146,12 @@ QtObject {
         if (name === "prevTrack") song.pick(song.picked - 1)
         else if (name === "nextTrack") song.pick(song.picked + 1)
         // On the Sound page, where no effect is picked, Shift + Track steps the tracks as Track alone does
-        else if (name === "prevEffect") effectsShown ? stepEffect(-1) : song.pick(song.picked - 1)
-        else if (name === "nextEffect") effectsShown ? stepEffect(1) : song.pick(song.picked + 1)
+        else if (name === "prevEffect") effectsShown || masterShown ? stepEffect(-1) : song.pick(song.picked - 1)
+        else if (name === "nextEffect") effectsShown || masterShown ? stepEffect(1) : song.pick(song.picked + 1)
         // ▲ ▼ by the pads: the synth's row above or below, or a drum track's kit, where its Sound page is shown
-        else if ((name === "rowUp" || name === "rowDown") && song.track && song.track.kind === "synth" && !effectsShown && !mixerShown)
+        else if ((name === "rowUp" || name === "rowDown") && song.track && song.track.kind === "synth" && !effectsShown && !mixerShown && !masterShown)
             stepRow(name === "rowUp" ? -1 : 1)
-        else if ((name === "rowUp" || name === "rowDown") && song.track && song.track.kind === "drums" && !effectsShown && !mixerShown)
+        else if ((name === "rowUp" || name === "rowDown") && song.track && song.track.kind === "drums" && !effectsShown && !mixerShown && !masterShown)
             stepKit(name === "rowUp" ? -1 : 1)
         else if (name === "nextPage") nextPage()
         // Stop/Solo/Mute (Capture MIDI held: solo), the picked track's as m and s are
@@ -194,10 +198,12 @@ QtObject {
     }
     // The sound's knobs and an effect's are on different pages: the markers of one aren't left on the other
     // nor an effect's on another's (another picked, or the picked one removed or replaced by a chain in its place)
-    readonly property string shownEffect: effectsShown && effect >= 0 && song.track && song.track.effects
-                                          && song.track.effects[effect] ? effect + ":" + song.track.effects[effect].type : ""
+    readonly property var shownChain: masterShown ? masterTrack().effects : effectsShown && song.track && song.track.effects ? song.track.effects : []
+    readonly property string shownEffect: (effectsShown || masterShown) && effect >= 0 && shownChain[effect]
+                                          ? (masterShown ? "master:" : "") + effect + ":" + shownChain[effect].type : ""
     onEffectsShownChanged: ghosts = {}
     onMixerShownChanged: ghosts = {}
+    onMasterShownChanged: ghosts = {}
     onShownEffectChanged: ghosts = {}
 
     function controlName(t, n) {
@@ -209,18 +215,20 @@ QtObject {
     // What knob n turns now on the picked track t, as { kind, k }, or null: on the Effects page the picked effect's
     // knob n (its kind naming the effect's place and type, so one moved or replaced meanwhile isn't turned for it)
     // On the Mixer page knob n turns track n's volume, whichever is picked: `track` is the one it turns then
-    // `mix`: Capture MIDI held, knobs 1–4 the picked track's mix (mix.js's order: Volume, Pan, Reverb, Delay)
+    // `mix`: Capture MIDI held, knobs 1–2 the picked track's mix (mix.js's order: Volume, Pan)
+    // On the Master's page (#5382) the master's picked effect's, as a track's (`track` the master's, masterTrack())
     function target(t, n, mix) {
         if (mix) return t && n < Mix.LIST.length ? { kind: "mix", k: Mix.LIST[n].k, track: t } : null
         if (mixerShown) {
             const tr = song.project ? song.project.tracks[n] : null
             return tr ? { kind: "mix", k: "volume", track: tr } : null
         }
+        if (masterShown) t = masterTrack()
         if (!t) return null
-        if (effectsShown) {
+        if (effectsShown || masterShown) {
             const fx = t.effects && effect >= 0 ? t.effects[effect] : null
             const d = fx ? Effects.byType(fx.type) : null
-            return d && n < d.knobs.length ? { kind: "fx:" + effect + ":" + fx.type, k: d.knobs[n].k } : null
+            return d && n < d.knobs.length ? { kind: "fx:" + effect + ":" + fx.type, k: d.knobs[n].k, track: t } : null
         }
         const k = controlName(t, n)
         return k ? { kind: t.kind, k: k } : null
@@ -332,9 +340,10 @@ QtObject {
             }
             return
         }
-        const i = trackIndex(p.id)
-        if (i < 0) return
-        const t = song.project.tracks[i]
+        // The master's (#5382): Song's track `master`
+        const i = p.id === -1 ? song.master : trackIndex(p.id)
+        if (i < 0 && i !== song.master) return
+        const t = i === song.master ? masterTrack() : song.project.tracks[i]
         if (p.kind.indexOf("fx:") === 0) {
             const j = parseInt(p.kind.split(":")[1]), type = p.kind.split(":")[2]
             // The track's own chain, which it was turned on, even if a note effect's tab opened meanwhile (#5367)

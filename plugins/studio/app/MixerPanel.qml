@@ -2,8 +2,7 @@ import QtQuick
 import qs
 
 // The bottom panel's Mixer page (#5322): every track's column (MixerColumn.qml) side by side, the master's after them
-// (with the shared reverb and delay, #5339),
-// so the whole song's balance is set with the roll still in sight above. The columns change the track as the track
+// (with its effects, #5382), so the whole song's balance is set with the roll still in sight above. The columns change the track as the track
 // panel's mix does (Song.setTrack, one undo step a turn). Too many to fit scroll sideways with the wheel or a drag; the
 // picked track's column is scrolled into sight. The wheel, a touchpad and the bar under them scroll them (HScroll.qml,
 // #5350), the bar only shown when they don't all fit.
@@ -11,7 +10,7 @@ Item {
     id: panel
     required property QtObject c
     property var tracks: []
-    property var project: null              // the song: the master's shared reverb and delay
+    property var project: null              // the song: the master's effects
     property int picked: 0
     property var levels: ({})               // the engine's peaks by track id (Engine.qml)
     property real peak: 0                   // the song's
@@ -21,7 +20,7 @@ Item {
     signal pick(int i)
     signal arm(int i)
     signal edit(int i, var changes)
-    signal editSong(var changes)            // the master's reverb and delay (Song.setSong)
+    signal masterEffects()                  // the master's page asked for (#5382)
     signal started()
     signal finished()
     signal effects(int i)
@@ -72,9 +71,7 @@ Item {
                 master: true
                 peak: panel.peak
                 project: panel.project
-                onEdit: changes => panel.editSong(changes)
-                onStarted: panel.started()
-                onFinished: panel.finished()
+                onEffects: panel.masterEffects()
             }
         }
     }

@@ -3,9 +3,8 @@ import qs
 import "mix.js" as Mix
 
 // The picked track's volume and pan in the bottom panel's tabs' line (#5365): two slim sliders, the volume's groove
-// showing the track's level as it plays, so how loud it is set and how loud it sounds read together. The rest of its mix
-// (Reverb and Delay, which are sends to the song's shared reverb and delay, Mute and Solo) is on the Mixer page, and
-// Mute and Solo in the track list (m, s). Drag or scroll either; a double click puts it back to its default. The same
+// showing the track's level as it plays, so how loud it is set and how loud it sounds read together. Its Mute and Solo
+// are on the Mixer page and in the track list (m, s). Drag or scroll either; a double click puts it back to its default. The same
 // values and ranges as the Mixer's knobs (mix.js). A Launchkey's Capture MIDI + knob 1 or 2 turns them (#5368): until the
 // knob reaches the value, a ring on the groove shows where it is, as on a knob (Recorder.qml's ghosts).
 Row {

@@ -40,7 +40,7 @@ Item {
             spacing: 26
             height: parent.height
             Row {
-                visible: !bottom.narrow && studio.track !== null
+                visible: !bottom.narrow && studio.track !== null && !studio.masterPage
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
                 Rectangle {
@@ -71,10 +71,16 @@ Item {
                 onClosed: studio.showPage("effects")
                 onRemoved: bottom.song.removeNoteFx(bottom.song.picked, studio.noteGroup.id)
             }
+            // The master's effects (#5382), the Effects page's while it shows
+            MasterTab {
+                c: bottom.c
+                shown: studio.masterPage
+                onClosed: studio.showPage("mixer")
+            }
         }
         TrackLevel {
             anchors.right: parent.right
-            visible: !studio.mixerPage && studio.track !== null
+            visible: !studio.mixerPage && !studio.masterPage && studio.track !== null
             c: bottom.c
             narrow: bottom.narrow
             track: studio.track
@@ -117,20 +123,23 @@ Item {
                 onArm: i => bottom.takes.toggle(studio.project.tracks[i].id)
                 onPick: i => bottom.song.pick(i)
                 onEdit: (i, changes) => bottom.song.setTrack(i, changes)
-                onEditSong: changes => bottom.song.setSong(changes)
+                onMasterEffects: studio.showPage("master")
                 onStarted: bottom.song.beginGesture()
                 onFinished: bottom.song.endGesture()
                 onEffects: i => { bottom.song.pick(i); studio.showPage("effects") }
             }
             EffectsPanel {
                 id: effectsPanel
-                visible: studio.track !== null && (studio.effectsPage || studio.noteGroup !== null)
+                visible: studio.masterPage ? studio.project !== null : studio.track !== null && (studio.effectsPage || studio.noteGroup !== null)
                 Layout.fillWidth: true; Layout.fillHeight: true
                 c: studio.look
                 song: bottom.song
                 // A note group's chain (#5367) under an id of its own, so another group starts at its first effect
                 notes: studio.noteGroup !== null
-                track: notes ? { id: -(studio.track.id * 1000 + studio.noteGroup.id), effects: studio.noteGroup.effects } : studio.track
+                // The master's chain (#5382): the song's own effects, edited as Song's track `master`
+                master: studio.masterPage
+                track: master ? { id: -1, effects: studio.project ? studio.project.effects || [] : [] }
+                       : notes ? { id: -(studio.track.id * 1000 + studio.noteGroup.id), effects: studio.noteGroup.effects } : studio.track
                 ghosts: notes ? ({}) : bottom.recorder.ghosts
             }
             // The synth: its rows (#5364), the picked one's knobs the keyboard's

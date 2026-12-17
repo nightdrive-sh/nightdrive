@@ -4,7 +4,7 @@ import qs
 import qs.kit
 
 // The song's own settings (⌘,): its name (the file's too), Revert, its length and tempo (a slider: its length reads as
-// the range). The two effects every track sends to are the Mixer's Master column's (MasterFx.qml, #5339). At the kit's
+// the range). The master's effects are the Mixer's Master column's (#5382). At the kit's
 // larger sizes, as the transport bar (#5316): labels of the main text's size, large chips, a taller name field.
 AppPanel {
     id: panel

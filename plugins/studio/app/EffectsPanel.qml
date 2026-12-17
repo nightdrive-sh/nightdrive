@@ -8,7 +8,8 @@ import "effects.js" as Effects
 // (EffectChain.qml: pick one, switch it on or off, + Effect), the picked effect's presets beside it (PresetList.qml,
 // as the synth's), and its knobs (Knob.qml, one size) under its name, with switching it on or off and taking it away.
 // It moves in the chain by a drag in the list (#5349); a right click there opens its menu (EffectMenu.qml, #5363). A preset sets every knob, which can then be turned; a knob's units show over it as it is turned.
-// "+ Effect" lists the effects, and under Chains a few that go together, which take the place of the track's.
+// "+ Effect" lists the effects, and under Chains a few that go together, which take the place of the track's. The
+// master's chain (#5382) is edited here the same way, the song's own effects over the whole mix.
 Item {
     id: panel
     required property QtObject c
@@ -17,6 +18,10 @@ Item {
     // A note-effect group's chain (#5367) rather than the track's: `track` is then the group, as { id, effects }, and
     // Song's effect functions edit it (Song.noteFx)
     property bool notes: false
+    // The master's chain (#5382): `track` is then { id: -1, effects } and the edits go to Song's track `master`
+    property bool master: false
+    // Which of Song's tracks the edits go to
+    readonly property int target: master ? song.master : song.picked
     property int current: 0
     property var ghosts: ({})              // where a MIDI keyboard's uncaught knobs are, by knob (Recorder.qml, #5321)
     objectName: "effectsPanel"
@@ -38,19 +43,19 @@ Item {
     onVisibleChanged: if (!visible) { if (menu.shown) menu.close(); rowMenu.close() }
 
     function add(type, preset) {
-        const j = song.addEffect(song.picked, type, preset)
+        const j = song.addEffect(target, type, preset)
         if (j >= 0) current = j
     }
-    function chain(name) { song.setChain(song.picked, name); current = 0 }
+    function chain(name) { song.setChain(target, name); current = 0 }
     // The picked one (its bin), or effect j (the list's menu): the picked stays on the same effect where it can
     function remove(j) {
         if (j === undefined) j = picked
         const was = picked
-        song.removeEffect(song.picked, j)
+        song.removeEffect(target, j)
         current = was > j ? was - 1 : was === j ? Math.max(0, j - 1) : was
     }
     // The effect at `from` dragged to index `to`: it is the one picked after, where it landed
-    function move(from, to) { current = song.moveEffect(song.picked, from, to) }
+    function move(from, to) { current = song.moveEffect(target, from, to) }
     // The effect before or after (a Launchkey's Shift + Track ◀ ▶), stopping at the ends
     function step(d) { if (effects.length) current = Math.max(0, Math.min(effects.length - 1, picked + d)) }
 
@@ -66,7 +71,8 @@ Item {
         if (item.id === "chains") {
             menu.backable = true
             menu.title = "Chains"
-            menu.hint = panel.notes ? "In place of these notes' effects" : "In place of this track's effects"
+            menu.hint = panel.notes ? "In place of these notes' effects" : panel.master ? "In place of the master's effects"
+                      : "In place of this track's effects"
             menu.menuWidth = 380
             menu.turn(Effects.CHAINS.map(ch => ({ id: "chain:" + ch.name, text: ch.name, glyph: "layers",
                 detail: ch.effects.map(e => Effects.byType(e.type).name).join(" · ") })))
@@ -101,7 +107,7 @@ Item {
             effects: panel.effects
             current: panel.picked
             onPicked: j => panel.current = j
-            onToggled: j => panel.song.setEffectOn(panel.song.picked, j, !panel.effects[j].on)
+            onToggled: j => panel.song.setEffectOn(panel.target, j, !panel.effects[j].on)
             onAddAsked: from => panel.openMenu(from)
             onMenuAsked: (j, item, pos) => { if (j >= 0) panel.current = j; rowMenu.openAt(item, pos, j) }
             onMoved: (from, to) => panel.move(from, to)
@@ -115,7 +121,9 @@ Item {
             Layout.alignment: Qt.AlignTop
             Layout.topMargin: 6
             wrapMode: Text.Wrap
-            text: panel.notes
+            text: panel.master
+                  ? "No effects on the master yet. + Effect adds one, or a chain of a few that go together: the whole mix goes through them in order, after every track's own and its volume and pan, before the limiter. A Compressor or an EQ to finish the song, a Reverb to put it all in one room."
+                  : panel.notes
                   ? "No effects on these notes yet. + Effect adds one, or a chain of a few that go together: only these notes go through them, before the track's own effects, and a Delay's or Reverb's tail rings on past them."
                   : "No effects on this track yet. + Effect adds one: EQ, Compressor, Drive, Chorus, Phaser, Flanger, Filter, Bitcrusher, its own Delay or Reverb, or a chain of a few that go together. The sound goes through them in order, before the mix."
             font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.dim
@@ -130,7 +138,7 @@ Item {
             names: panel.def ? panel.def.presets.map(p => p.name) : []
             current: panel.fx ? Effects.presetIndex(panel.fx) : -1
             near: panel.fx && Effects.presetIndex(panel.fx) < 0 ? Effects.nearestPreset(panel.fx) : -1
-            onPicked: i => panel.song.setEffectPreset(panel.song.picked, panel.picked, panel.def.presets[i].name)
+            onPicked: i => panel.song.setEffectPreset(panel.target, panel.picked, panel.def.presets[i].name)
         }
 
         ColumnLayout {
@@ -158,7 +166,7 @@ Item {
                     text: panel.fx && panel.fx.on ? "On" : "Off"
                     width: 52
                     on: panel.fx ? panel.fx.on : false
-                    onClicked: panel.song.setEffectOn(panel.song.picked, panel.picked, !panel.fx.on)
+                    onClicked: panel.song.setEffectOn(panel.target, panel.picked, !panel.fx.on)
                 }
                 AppIconButton {
                     objectName: "removeEffect"
@@ -201,7 +209,7 @@ Item {
                             tip: Effects.show(panel.fx.type, modelData.k, raw)
                             onStarted: panel.song.beginGesture()
                             onFinished: panel.song.endGesture()
-                            onMoved: v => panel.song.setEffectParam(panel.song.picked, panel.picked, modelData.k, v)
+                            onMoved: v => panel.song.setEffectParam(panel.target, panel.picked, modelData.k, v)
                         }
                     }
                 }

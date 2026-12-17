@@ -39,7 +39,7 @@ Item {
     }
 
     function act(id) {
-        const i = song.picked, list = panel.effects, j = effect
+        const i = panel.target, list = panel.effects, j = effect
         if (!list[j] || list[j].type !== type) return
         if (id === "toggle") song.setEffectOn(i, j, !wasOn)
         else if (id === "duplicate") panel.current = song.duplicateEffect(i, j)

@@ -34,6 +34,8 @@ Item {
         id: recorder; song: song; engine: studio.engine; grid: studio.grid; counting: studio.counting
         // On the Effects page the hardware's knobs turn the picked effect's, Shift + Track ◀ ▶ pick another (#5321)
         effectsShown: studio.effectsPage && studio.track !== null
+        // On the Master's page they turn the master's picked effect (#5382)
+        masterShown: studio.masterPage
         // On the Mixer page knob n turns track n's volume (#5322)
         mixerShown: studio.mixerPage
         effect: bottomPanel.effectsPanel.picked
@@ -84,9 +86,11 @@ Item {
     readonly property int panelHeight: Math.round(Math.max(330, Math.min(520, height * 0.52)))
     readonly property bool effectsPage: panelPage === "effects"
     readonly property bool mixerPage: panelPage === "mixer"
+    // The master's effects (#5382): the Effects page for the song's own chain, opened from the Mixer's Master column
+    readonly property bool masterPage: panelPage === "master"
     property string pageBeforeMixer: "sound"  // where x goes back to from the Mixer
     function showPage(p) {
-        if (p === "mixer" && panelPage !== "mixer") pageBeforeMixer = notesPage ? "effects" : panelPage
+        if (p === "mixer" && panelPage !== "mixer" && !masterPage) pageBeforeMixer = notesPage ? "effects" : panelPage
         // Another page: the effect functions edit the track's own chain again
         if (p !== "notes") song.noteFx = 0
         panelPage = p

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""The shared reverb and delay in the Mixer's Master column (#5339; they were in the song's settings): a turn of a
-Master knob changes the song (reverb.size, delay.feedback, delay.time in its note values) and the engine gets the
-song with the new value, one undo step a turn; a turn too small to reach the next delay time changes nothing, but
-the turns add up; undoing them puts the old values back, for the engine too.
+"""The master's effects (#5382), in place of the shared reverb and delay every track sent to: the Mixer's Master column
+lists them and its button asks for the Master's page; the Effects page there adds and turns them as a track's, each
+change one undo step that sends the engine the master's effects alone ({cmd: "master"}), never a track; a MIDI
+keyboard's knobs turn the master's picked effect there; undo takes them back, for the engine too. A song from before
+loses its shared reverb and delay and its tracks' sends on open, and isn't changed by that (Revert).
 
-MixerPanel.qml and Song.qml run in Quickshell offscreen with a stub engine that keeps what it is sent, in a copy of
-the app with its links followed (the kit, the theme).
+MixerPanel.qml, EffectsPanel.qml, Song.qml and Recorder.qml run in Quickshell offscreen with a stub engine that keeps
+what it is sent, in a copy of the app with its links followed (the kit, the theme).
 
     .github/ci/check.py --test plugins/studio/app/master_fx_test.py
 """
@@ -26,27 +27,43 @@ import QtQuick
 import Quickshell
 import qs.kit
 ShellRoot {
-    // The engine as the window talks to it: the last project it was sent
+    // The engine as the window talks to it: the last song and the master's messages it was sent, and any track's
     QtObject {
         id: eng
         property bool playing: false
         property var last: null
-        function send(o) { if (o.cmd === "project") last = JSON.parse(JSON.stringify(o.project)) }
+        property var masters: []
+        property int tracks: 0
+        function send(o) {
+            if (o.cmd === "project") last = JSON.parse(JSON.stringify(o.project))
+            if (o.cmd === "master") masters.push(JSON.parse(JSON.stringify(o.effects)))
+            if (o.cmd === "track") tracks++
+        }
     }
     Song { id: song; engine: eng }
+    Recorder { id: rec; song: song; engine: eng; masterShown: true }
+    property bool asked: false
     FloatingWindow {
-        implicitWidth: 1000; implicitHeight: 240
+        implicitWidth: 1000; implicitHeight: 560
         AppLook { id: look }
-        MixerPanel {
-            id: mixer
+        Column {
             anchors.fill: parent
-            c: look
-            tracks: song.project ? song.project.tracks : []
-            project: song.project
-            onEdit: (i, changes) => song.setTrack(i, changes)
-            onEditSong: changes => song.setSong(changes)
-            onStarted: song.beginGesture()
-            onFinished: song.endGesture()
+            MixerPanel {
+                id: mixer
+                width: parent.width; height: 240
+                c: look
+                tracks: song.project ? song.project.tracks : []
+                project: song.project
+                onMasterEffects: asked = true
+            }
+            EffectsPanel {
+                id: panel
+                width: parent.width; height: 300
+                c: look
+                song: song
+                master: true
+                track: ({ id: -1, effects: song.project ? song.project.effects || [] : [] })
+            }
         }
     }
     property var out: ({})
@@ -55,32 +72,43 @@ ShellRoot {
         for (let i = 0; i < item.children.length; i++) { const f = find(item.children[i], name); if (f) return f }
         return null
     }
-    function knob(name) { return find(find(mixer, "mixer:master"), "knob:" + name) }
+    function types(list) { return (list || []).map(f => f.type) }
+    function turn(n, v) { rec.midi({ type: "cc", ch: 15, cc: 21 + n, value: v, knob: n }); rec.flushKnobs() }
     Timer {
         interval: 200; running: true
         onTriggered: {
-            song.open({ tracks: [{ id: 1, kind: "synth", synth: { wave: 0.5 }, volume: 0.8, notes: [] }],
+            // A song from before: the shared reverb and delay, and its track's sends to them
+            song.open({ tracks: [{ id: 1, kind: "synth", synth: { wave: 0.5 }, volume: 0.8, reverb: 0.3, delay: 0.2, notes: [] }],
                         reverb: { size: 0.2, tone: 0.5 }, delay: { time: 0.5, feedback: 0.3, tone: 0.5 } },
                       "/nonexistent/x.studio")
-            out.found = ["Room", "Reverb tone", "Time", "Repeats", "Delay tone"].map(n => knob(n) !== null)
+            out.oldKeys = ["reverb", "delay"].filter(k => k in song.project || k in song.project.tracks[0] || k in eng.last)
+            out.differs = song.differsFromOpened()
+            const master = find(find(mixer, "mixer:master"), "masterEffects")
+            out.emptyButton = master ? master.text : ""
+            master.clicked()
+            out.asked = asked
             const undo0 = song.undoStack.length
-            // 80 px up: half the knob's turn
-            knob("Room").turn(80, false)
-            out.room = song.project.reverb.size
-            out.roomEngine = eng.last ? eng.last.reverb.size : -1
-            out.undoRoom = song.undoStack.length - undo0
-            knob("Repeats").turn(-40, false)
-            out.repeats = song.project.delay.feedback
-            out.repeatsEngine = eng.last.delay.feedback
-            // A step of Time is a quarter of the turn (40 px): 10 px alone stays on 1/8, three more pass to 1/8 dotted
-            knob("Time").turn(10, false)
-            out.timeSmall = song.project.delay.time
-            for (let i = 0; i < 3; i++) knob("Time").turn(10, false)
-            out.time = song.project.delay.time
-            out.timeEngine = eng.last.delay.time
-            out.undoAll = song.undoStack.length - undo0
+            panel.add("compressor")
+            panel.add("reverb")
+            out.added = types(song.project.effects)
+            out.sent = eng.masters.map(types)
+            out.trackFx = song.project.tracks[0].effects === undefined
+            out.button = master.text
+            out.listed = find(mixer, "mixer:master").fxList.length
+            // The Reverb picked: its fourth knob (Mix) caught at its value, then turned all the way
+            rec.effect = panel.picked
+            const mix = Math.round(song.project.effects[1].params.mix * 127)
+            turn(3, mix); turn(3, 127)
+            out.midiMix = song.project.effects[1].params.mix
+            out.midiSent = eng.masters[eng.masters.length - 1][1].params.mix
+            // The turn's gesture over, as Recorder's knobIdle ends it a moment later
+            song.endGesture()
+            panel.song.setEffectOn(panel.target, 0, false)
+            out.off = song.project.effects[0].on
+            out.tracksSent = eng.tracks
+            out.steps = song.undoStack.length - undo0
             while (song.undoStack.length > undo0) song.undo()
-            out.undone = [song.project.reverb.size, eng.last.reverb.size, song.project.delay.time]
+            out.undone = [song.project.effects === undefined, eng.last.effects === undefined]
             console.warn("RESULT " + JSON.stringify(out))
             Qt.exit(0)
         }
@@ -91,7 +119,7 @@ ShellRoot {
 
 @unittest.skipUnless(QS, "needs quickshell (qs)")
 class MasterFx(unittest.TestCase):
-    def test_master_knobs_reach_the_engine(self):
+    def test_master_effects_reach_the_engine(self):
         with tempfile.TemporaryDirectory() as d:
             app = Path(d) / "app"
             shutil.copytree(HERE, app, symlinks=False,
@@ -103,19 +131,22 @@ class MasterFx(unittest.TestCase):
             m = re.search(r"RESULT (\{.*\})", p.stdout + p.stderr)
             self.assertIsNotNone(m, p.stdout + p.stderr)
             out = json.loads(m.group(1))
-        self.assertEqual(out["found"], [True] * 5)
-        self.assertAlmostEqual(out["room"], 0.7, places=5)
-        self.assertAlmostEqual(out["roomEngine"], 0.7, places=5, msg="the engine didn't get the new room")
-        self.assertEqual(out["undoRoom"], 1)
-        # 0.3 is 1/3 of the turn (× 0.9); 40 px down takes a quarter off
-        self.assertAlmostEqual(out["repeats"], 0.9 * (1 / 3 - 0.25), places=5)
-        self.assertAlmostEqual(out["repeatsEngine"], out["repeats"], places=5)
-        self.assertEqual(out["timeSmall"], 0.5, "a small turn jumped a step")
-        self.assertEqual(out["time"], 0.75, "small turns didn't add up to the next time")
-        self.assertEqual(out["timeEngine"], 0.75)
-        # A step a turn (Room, Repeats, Time's four), as every knob's
-        self.assertEqual(out["undoAll"], 6)
-        self.assertEqual(out["undone"], [0.2, 0.2, 0.5])
+        self.assertEqual(out["oldKeys"], [], "an old song's sends and shared reverb stay")
+        self.assertFalse(out["differs"], "dropping them made the song differ from the one opened")
+        self.assertEqual(out["emptyButton"], "+ Effect")
+        self.assertTrue(out["asked"])
+        self.assertEqual(out["added"], ["compressor", "reverb"])
+        self.assertEqual(out["sent"], [["compressor"], ["compressor", "reverb"]], "the engine got the master's effects")
+        self.assertTrue(out["trackFx"], "a track got the master's effects")
+        self.assertEqual(out["button"], "Effects")
+        self.assertEqual(out["listed"], 2)
+        self.assertAlmostEqual(out["midiMix"], 1.0, places=5)
+        self.assertAlmostEqual(out["midiSent"], 1.0, places=5)
+        self.assertFalse(out["off"])
+        self.assertEqual(out["tracksSent"], 0, "a track was sent for the master's change")
+        # Two added, the knob's turn (one gesture), Off
+        self.assertEqual(out["steps"], 4)
+        self.assertEqual(out["undone"], [True, True])
 
 
 if __name__ == "__main__":

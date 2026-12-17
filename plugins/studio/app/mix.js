@@ -5,10 +5,9 @@
 // little headroom).
 const LIST = [
     { k: "volume", label: "Volume", reset: 0.8, min: 0, max: 1.2 },
-    { k: "pan", label: "Pan", reset: 0, min: -1, max: 1, centred: true },
-    { k: "reverb", label: "Reverb", reset: 0.15, min: 0, max: 1 },
-    { k: "delay", label: "Delay", reset: 0, min: 0, max: 1 }
+    { k: "pan", label: "Pan", reset: 0, min: -1, max: 1, centred: true }
 ]
+// No Reverb or Delay sends (#5382): a track's room and echoes are effects of its own, or the master's
 
 // What a knob shows in its middle while the pointer is on it
 function shown(k, v) {
