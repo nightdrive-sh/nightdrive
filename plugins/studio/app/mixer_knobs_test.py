@@ -89,7 +89,9 @@ ShellRoot {
             // turned full right; Reverb (unset: 0.15, 19) far off waits with a marker, then caught; knob 5 turns nothing
             rec.mixerShown = false
             song.pick(1)
-            mix(1, 64); mix(1, 127)
+            mix(1, 64)
+            out.panCentre = song.project.tracks[1].pan
+            mix(1, 127)
             out.pan = song.project.tracks[1].pan
             out.pan0 = song.project.tracks[0].pan === undefined
             mix(2, 90)
@@ -140,12 +142,13 @@ class MixerKnobs(unittest.TestCase):
         self.assertLessEqual(out["changesWhileTurning"], 1)
         self.assertEqual(out["bothAfterFlush"], [73, 111])
         # Capture MIDI held (#5368)
+        self.assertEqual(out["panCentre"], 0)
         self.assertEqual(out["pan"], 1)
         self.assertTrue(out["pan0"])
         self.assertTrue(out["revUncaught"])
         self.assertTrue(out["revGhost"])
         self.assertEqual(out["rev"], 1)
-        self.assertEqual(out["turned"][0], [22, "pan", 1, True])
+        self.assertEqual(out["turned"][0], [22, "pan", 0, True], "64 is the centre, not R1")
         self.assertEqual(out["turned"][1], [22, "pan", 100, True])
         self.assertEqual(out["turned"][2], [22, "reverb", 15, False])
         self.assertEqual(out["turned"][-1], [22, "reverb", 100, True])

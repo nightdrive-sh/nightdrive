@@ -209,7 +209,11 @@ QtObject {
         const d = mixDef(k), raw = t[k] !== undefined ? t[k] : d.reset
         return (raw - d.min) / (d.max - d.min)
     }
-    function mixRaw(k, v) { const d = mixDef(k); return d.min + v * (d.max - d.min) }
+    // A knob's 128 steps have no middle one: on Pan, 63 and 64 would be L1 and R1, so both are the centre
+    function mixRaw(k, v) {
+        const d = mixDef(k), raw = d.min + v * (d.max - d.min)
+        return d.centred && Math.abs(raw) < (d.max - d.min) / 127 ? 0 : raw
+    }
     function catches(key, t, kind, k, v, prev) {
         if (!pickup) return true
         const cur = valueOf(t, kind, k)
@@ -250,7 +254,9 @@ QtObject {
             ghostIdle.restart()
             return
         }
-        owner[key] = { id: t.id, kind: kind, k: k, v: v }
+        // What the control is set to, which the owner must match: Pan's middle steps are its centre
+        const set = kind === "mix" ? mixPos({ [k]: mixRaw(k, v) }, k) : v
+        owner[key] = { id: t.id, kind: kind, k: k, v: set }
         setGhost(ghostKey, null)
         // One undo step for a turn, however many messages it sends
         if (!rec.on) { song.beginGesture(); knobIdle.restart() }
@@ -259,7 +265,7 @@ QtObject {
         // at once still go through the throttle
         if (pending && (pending.kind !== kind || (kind !== "mix" && pending.id !== t.id))) flushKnobs()
         if (!pending) pending = { id: t.id, era: song.era, kind: kind, changes: {} }
-        pending.changes[kind === "mix" ? t.id + ":" + k : k] = v
+        pending.changes[kind === "mix" ? t.id + ":" + k : k] = set
         if (!knobThrottle.running) { flushKnobs(); knobThrottle.start() }
     }
 
