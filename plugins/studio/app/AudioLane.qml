@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.kit
 import "clips.js" as Clips
 import "mix.js" as Mix
 
@@ -167,15 +168,13 @@ Item {
             onWheel: w => lane.wheelAt(w.x, w.angleDelta, w.modifiers)
         }
 
-        Text {
+        // The keys as caps, as the apps' hints have them (KeyCap): what arms the track, then what records
+        KeyCap {
             visible: lane.clips.length === 0 && !lane.takes.recording
             x: flick.contentX + 24; y: 24
-            width: flick.width - 48
-            wrapMode: Text.Wrap
-            text: lane.armed ? "Armed: press r to record from the marker (Space stops)"
-                             : "No takes yet: arm the track (a, or Arm in its panel below), then r records"
-            font.family: lane.c.font; font.pixelSize: Theme.size.body
-            color: lane.c.faint
+            c: lane.c
+            keys: lane.armed ? "{Armed:}  r {records from the marker}  Space {stops}"
+                             : "{No takes yet:}  a {arms the track}  r {records}"
         }
     }
 

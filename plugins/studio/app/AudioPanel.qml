@@ -94,13 +94,5 @@ RowLayout {
                 opacity: panel.open ? 1 : 0.4
             }
         }
-        Text {
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-            text: panel.armed
-                ? "r records from the marker; takes go to Studio's Audio folder. Hear yourself through your interface or headphones: through Studio it would come late."
-                : "Arm the track (a) to hear its input on the meter, then r records a take onto it."
-            font.family: panel.c.font; font.pixelSize: Theme.size.small; color: panel.c.faint
-        }
     }
 }
