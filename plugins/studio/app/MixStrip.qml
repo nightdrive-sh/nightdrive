@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs
+import "mix.js" as Mix
 
 // The picked track in the mix: how loud, where left to right, how much of the song's reverb and delay it gets, and
 // mute and solo. All four are knobs (Knob.qml), as the sound's controls beside them are (#5311), always two by two:
@@ -15,18 +16,9 @@ RowLayout {
     signal finished()
     spacing: 12
 
-    // Each knob's 0–1 is mapped onto its value's own range (volume goes past 1 for a little headroom)
-    readonly property var list: [
-        { k: "volume", label: "Volume", reset: 0.8, min: 0, max: 1.2 },
-        { k: "pan", label: "Pan", reset: 0, min: -1, max: 1, centred: true },
-        { k: "reverb", label: "Reverb", reset: 0.15, min: 0, max: 1 },
-        { k: "delay", label: "Delay", reset: 0, min: 0, max: 1 }
-    ]
-    function shown(k, v) {
-        if (k !== "pan") return String(Math.round(v * 100))
-        if (Math.abs(v) < 0.005) return "C"
-        return (v < 0 ? "L" : "R") + Math.round(Math.abs(v) * 100)
-    }
+    // The controls and their ranges, the same as the Mixer page's (mix.js)
+    readonly property var list: Mix.LIST
+    function shown(k, v) { return Mix.shown(k, v) }
 
     // The knobs the size of the sound's beside them, their tops on one line with the sound's (Knob's own topPad), and
     // room between the rows (#5311)

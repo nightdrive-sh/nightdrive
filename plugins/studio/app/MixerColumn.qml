@@ -1,0 +1,110 @@
+import QtQuick
+import QtQuick.Layouts
+import qs
+import "mix.js" as Mix
+import "TrackColors.js" as TrackColors
+
+// One track on the Mixer page (#5322, Jari's pick B of four mockups): its name in its colour, its meter, Volume, Pan,
+// Reverb and Delay two by two (the track panel's knobs, mix.js) and Mute and Solo; its effects' count opens its Effects
+// page. A click on the column picks the track. `master` is the song's own column: its meter only, as the song has no
+// volume of its own, and its shared room and echo are set in the song's settings (⌘,).
+Rectangle {
+    id: col
+    required property QtObject c
+    property var track: null
+    property bool picked: false
+    property bool master: false
+    property real peak: 0
+    property var ghosts: ({})               // where uncaught MIDI knobs are, by "mix:<id>" (Recorder.qml)
+    signal pick()
+    signal edit(var changes)
+    signal started()
+    signal finished()
+    signal effects()
+    readonly property color tint: master ? c.title : TrackColors.of(c.primary, track ? track.id : 1)
+    readonly property bool muted: !master && track !== null && track.mute
+    readonly property int fxCount: track && track.effects ? track.effects.filter(f => f.on !== false).length : 0
+    objectName: master ? "mixer:master" : "mixer:" + (track ? track.name : "")
+    implicitWidth: 150
+    radius: 10
+    color: picked ? Qt.rgba(1, 1, 1, 0.05) : hover.hovered ? Qt.rgba(1, 1, 1, 0.025) : "transparent"
+
+    HoverHandler { id: hover }
+    TapHandler { enabled: !col.master; onTapped: col.pick() }
+
+    ColumnLayout {
+        anchors.fill: parent; anchors.margins: 8
+        spacing: 4
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 7
+            Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 4; color: col.tint; opacity: col.muted ? 0.35 : 1 }
+            Text {
+                Layout.fillWidth: true
+                text: col.master ? "Master" : col.track ? col.track.name : ""
+                elide: Text.ElideRight
+                font.family: col.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
+                color: col.muted ? col.c.faint : col.c.title
+            }
+            Text {
+                visible: !col.master && col.fxCount > 0
+                text: col.fxCount + " fx"
+                font.family: col.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.medium
+                color: fxHover.hovered ? col.c.title : col.c.accent
+                HoverHandler { id: fxHover; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: col.effects() }
+            }
+        }
+        MixMeter {
+            Layout.fillWidth: true; Layout.preferredHeight: 5; Layout.topMargin: 2
+            c: col.c
+            peak: col.peak
+        }
+        Grid {
+            visible: !col.master
+            Layout.alignment: Qt.AlignHCenter
+            columns: 2; columnSpacing: -6; rowSpacing: 2
+            Repeater {
+                model: Mix.LIST
+                delegate: Knob {
+                    required property var modelData
+                    readonly property real span: modelData.max - modelData.min
+                    readonly property real raw: col.track ? col.track[modelData.k] : modelData.reset
+                    readonly property string ghostKey: "mix:" + (col.track ? col.track.id : 0)
+                    c: col.c
+                    size: 34; topPad: 4
+                    fill: col.c.dim
+                    centred: modelData.centred === true
+                    label: modelData.label
+                    reset: (modelData.reset - modelData.min) / span
+                    value: (raw - modelData.min) / span
+                    valueText: Mix.shown(modelData.k, raw)
+                    // Only Volume has a MIDI knob here (knob n turns track n's)
+                    ghost: modelData.k === "volume" && col.ghosts[ghostKey] !== undefined ? col.ghosts[ghostKey] : -1
+                    onStarted: col.started()
+                    onFinished: col.finished()
+                    onMoved: v => {
+                        const o = {}
+                        o[modelData.k] = modelData.min + v * span
+                        col.edit(o)
+                    }
+                }
+            }
+        }
+        Text {
+            visible: col.master
+            Layout.fillWidth: true; Layout.topMargin: 8
+            text: "The shared reverb and delay: the song's settings (⌘,)"
+            wrapMode: Text.Wrap
+            font.family: col.c.font; font.pixelSize: Theme.size.small; color: col.c.faint
+        }
+        Row {
+            visible: !col.master
+            Layout.alignment: Qt.AlignHCenter; Layout.topMargin: 6
+            spacing: 6
+            Chip { c: col.c; text: "Mute"; width: 56; on: col.muted; onClicked: col.edit({ mute: !col.track.mute }) }
+            Chip { c: col.c; text: "Solo"; width: 56; on: col.track ? col.track.solo : false; onClicked: col.edit({ solo: !col.track.solo }) }
+        }
+        Item { Layout.fillHeight: true }
+    }
+}

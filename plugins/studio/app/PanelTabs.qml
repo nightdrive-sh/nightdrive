@@ -1,27 +1,27 @@
 import QtQuick
 import qs
 
-// The bottom panel's two pages (#5299): the picked track's Sound (its synth, kit or instrument) and its Effects, as
-// two rows at the panel's left, the sidebar's way a size smaller (PresetList's rows), the shown one filled. Upright
+// The bottom panel's pages (#5299): the picked track's Sound (its synth, kit or instrument) and its Effects, and the
+// Mixer, every track's mix (#5322), as rows at the panel's left, the sidebar's way a size smaller (PresetList's rows), the shown one filled. Upright
 // rather than a segmented switch over the panel: the panel's height is all taken by its lists and knobs, and every
 // page starts with a list at its left, so the pages read as the level above it. Effects counts the track's effects,
-// so they show from the Sound page too. `e` switches between them (Studio.qml).
+// so they show from the Sound page too. `e` switches between Sound and Effects, `x` to the Mixer and back (Studio.qml).
 Column {
     id: tabs
     required property QtObject c
-    property bool effects: false
+    property string page: "sound"           // sound, effects or mixer
     property int count: 0
-    signal picked(bool effects)
+    signal picked(string page)
     objectName: "panelTabs"
     spacing: 2
     width: 92
 
     Repeater {
-        model: [{ label: "Sound", fx: false }, { label: "Effects", fx: true }]
+        model: [{ label: "Sound", page: "sound" }, { label: "Effects", page: "effects" }, { label: "Mixer", page: "mixer" }]
         delegate: Rectangle {
             id: row
             required property var modelData
-            readonly property bool on: modelData.fx === tabs.effects
+            readonly property bool on: modelData.page === tabs.page
             objectName: "tab:" + modelData.label
             width: tabs.width
             height: 30
@@ -36,7 +36,7 @@ Column {
                 color: row.on ? tabs.c.title : tabs.c.text
             }
             Text {
-                visible: row.modelData.fx && tabs.count > 0
+                visible: row.modelData.page === "effects" && tabs.count > 0
                 anchors.right: parent.right; anchors.rightMargin: 9
                 anchors.verticalCenter: parent.verticalCenter
                 text: tabs.count
@@ -44,7 +44,7 @@ Column {
                 color: tabs.c.accent
             }
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: tabs.picked(row.modelData.fx) }
+            TapHandler { onTapped: tabs.picked(row.modelData.page) }
         }
     }
 }

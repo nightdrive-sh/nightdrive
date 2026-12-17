@@ -27,8 +27,10 @@ Item {
         id: recorder; song: song; engine: studio.engine; grid: studio.grid
         // On the Effects page the hardware's knobs turn the picked effect's, Shift + Track ◀ ▶ pick another (#5321)
         effectsShown: studio.effectsPage && studio.track !== null
-        effect: effectsPanel.picked
-        onStepEffect: d => effectsPanel.step(d)
+        // On the Mixer page knob n turns track n's volume (#5322)
+        mixerShown: studio.mixerPage
+        effect: bottomPanel.effectsPanel.picked
+        onStepEffect: d => bottomPanel.effectsPanel.step(d)
         // A Launchkey's buttons (#5288): Play as Space, Stop only stops (twice: silence), Shift+Play as Enter
         onTransport: button => {
             if (button === "play") studio.play()
@@ -47,7 +49,16 @@ Item {
     property bool showSettings: false
     property bool showScale: false
     property bool showSongs: false
-    property bool effectsPage: false          // the bottom panel shows the track's effects, not its sound (#5299)
+    // The bottom panel's page: the picked track's sound, its effects (#5299), or every track's mix (#5322)
+    property string panelPage: "sound"
+    readonly property bool effectsPage: panelPage === "effects"
+    readonly property bool mixerPage: panelPage === "mixer"
+    property string pageBeforeMixer: "sound"  // where x goes back to from the Mixer
+    function showPage(p) {
+        if (p === "mixer" && panelPage !== "mixer") pageBeforeMixer = panelPage
+        panelPage = p
+    }
+    function toggleMixer() { showPage(mixerPage ? pageBeforeMixer : "mixer") }
     property bool keepSongs: false            // the next song loaded leaves the songs open: one opened for a deleted one
     // However the songs close (a song opened, a new one), the keys come back to the window: a hidden panel kept them,
     // and its d would have moved a song to the trash unseen
@@ -281,7 +292,8 @@ Item {
         else if (k === Qt.Key_Down || t === "j") song.pick(song.picked + 1)
         else if (t === "r" || t === "R") record()
         else if (t === "c") toggleMetronome()
-        else if (t === "e") effectsPage = !effectsPage
+        else if (t === "e") showPage(effectsPage ? "sound" : "effects")
+        else if (t === "x") toggleMixer()
         else if (t === "m" && track) song.setTrack(song.picked, { mute: !track.mute })
         else if (t === "s" && track) song.setTrack(song.picked, { solo: !track.solo })
         else if (t === "l") song.setSong({ loopStart: 0, loopEnd: 0 })
@@ -404,129 +416,16 @@ Item {
 
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: c.divider }
 
-            // The picked track's sound, and its place in the mix. In a window too narrow for them (under ~1260 px; 1280 is its default)
-            // they keep their width and scroll sideways, by the wheel, a drag or the bar under them, rather than
-            // piling up on each other
-            Flickable {
-                id: bottom
-                objectName: "bottomPanel"         // shell.qml's scrollPanel (pictures over IPC)
+            BottomPanel {
+                id: bottomPanel
                 Layout.fillWidth: true
                 Layout.fillHeight: false
                 Layout.preferredHeight: 236
                 Layout.maximumHeight: 236
                 Layout.margins: 16
-                // An instrument's families and programs (two blocks of rows) and its six knobs in one row beside the mix,
-                // and the synth's five knobs in one row beside its pad and presets
-                readonly property int minWidth: 1120
-                contentWidth: Math.max(width, minWidth)
-                contentHeight: height
-                clip: true
-                interactive: contentWidth > width
-                flickableDirection: Flickable.HorizontalFlick
-                boundsBehavior: Flickable.StopAtBounds
-                function scrollBy(dx) { contentX = Math.max(0, Math.min(contentWidth - width, contentX + dx)) }
-                // A knob under the pointer takes the wheel first (it turns); elsewhere the wheel scrolls
-                WheelHandler {
-                    enabled: bottom.interactive
-                    onWheel: e => bottom.scrollBy(-(e.angleDelta.x || e.angleDelta.y) / 2)
-                }
-
-                RowLayout {
-                    width: bottom.contentWidth
-                    height: bottom.height
-                    spacing: 22
-
-                    // Sound | Effects (#5299)
-                    PanelTabs {
-                        Layout.alignment: Qt.AlignTop
-                        c: studio.look
-                        effects: studio.effectsPage
-                        count: studio.track && studio.track.effects ? studio.track.effects.length : 0
-                        onPicked: fx => studio.effectsPage = fx
-                    }
-                    EffectsPanel {
-                        id: effectsPanel
-                        visible: studio.track !== null && studio.effectsPage
-                        Layout.fillWidth: true; Layout.fillHeight: true
-                        c: studio.look
-                        song: song
-                        track: studio.track
-                        ghosts: recorder.ghosts
-                    }
-                    SynthPanel {
-                        visible: studio.track !== null && studio.track.kind === "synth" && !studio.effectsPage
-                        Layout.fillWidth: true; Layout.fillHeight: true
-                        c: studio.look
-                        synth: studio.track ? studio.track.synth : null
-                        ghosts: recorder.ghosts
-                        playing: studio.engine.playing
-                        onEdit: changes => song.setSynth(song.picked, changes)
-                        onStarted: song.beginGesture()
-                        onFinished: song.endGesture()
-                        onAudition: studio.audition(60, 100)
-                    }
-                    // The FM synth: the same panel, its own controls (#5289)
-                    SynthPanel {
-                        visible: studio.track !== null && studio.track.kind === "fm" && !studio.effectsPage
-                        fm: true
-                        Layout.fillWidth: true; Layout.fillHeight: true
-                        c: studio.look
-                        synth: studio.track ? studio.track.fm || null : null
-                        ghosts: recorder.ghosts
-                        playing: studio.engine.playing
-                        onEdit: changes => song.setFm(song.picked, changes)
-                        onStarted: song.beginGesture()
-                        onFinished: song.endGesture()
-                        onAudition: studio.audition(60, 100)
-                    }
-                    SoundPicker {
-                        visible: studio.track !== null && (studio.track.kind === "drums" || studio.track.kind === "sampled") && !studio.effectsPage
-                        Layout.fillWidth: true; Layout.fillHeight: true
-                        c: studio.look
-                        track: studio.track
-                        kits: studio.engine.kits
-                        programs: studio.engine.programs
-                        soundfont: studio.engine.soundfont
-                        ghosts: recorder.ghosts
-                        engine: studio.engine
-                        playing: studio.engine.playing
-                        onEdit: changes => song.setTrack(song.picked, changes)
-                        onEditSound: changes => song.setSound(song.picked, changes)
-                        onStarted: song.beginGesture()
-                        onFinished: song.endGesture()
-                        onAudition: studio.audition(studio.track.kind === "drums" ? 36 : 60, 100)
-                    }
-                    Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: c.divider }
-                    MixStrip {
-                        Layout.fillWidth: false
-                        Layout.preferredWidth: implicitWidth
-                        // At the top, so its knobs' tops are on one line with the sound's (a layout of no filling
-                        // child is only its own height, and was centred)
-                        Layout.alignment: Qt.AlignTop
-                        c: studio.look
-                        track: studio.track
-                        onEdit: changes => song.setTrack(song.picked, changes)
-                        onStarted: song.beginGesture()
-                        onFinished: song.endGesture()
-                    }
-                }
-                // Where the view is along the row, and a handle to drag it by
-                Rectangle {
-                    visible: bottom.interactive
-                    x: bottom.contentX + bottom.contentX / bottom.contentWidth * bottom.width
-                    y: bottom.height - height
-                    width: bottom.width * bottom.width / bottom.contentWidth
-                    height: 4; radius: 2
-                    color: barDrag.pressed ? c.dim : c.line
-                    MouseArea {
-                        id: barDrag
-                        anchors.fill: parent; anchors.margins: -4
-                        preventStealing: true
-                        property real from: 0
-                        onPressed: m => from = m.x
-                        onPositionChanged: m => bottom.scrollBy((m.x - from) * bottom.contentWidth / bottom.width)
-                    }
-                }
+                studio: studio
+                song: song
+                recorder: recorder
             }
         }
     }

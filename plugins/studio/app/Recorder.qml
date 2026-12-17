@@ -12,6 +12,8 @@ import "effects.js" as Effects
 // eight knobs a control change is (an Akai MPK Mini's CC 70–77, or 1–8 on an mk2, where another keyboard's mod wheel is
 // CC 1: #5286), in the order the panel shows. A control surface's buttons (a Launchkey MK3's in its DAW mode, #5288) pick the track before or after,
 // and its transport goes to the window as transport(): play (Play and Stop as Space), stop, record, restart, click (the metronome).
+// On the Mixer page (#5322) knob n turns track n's volume, the first eight tracks as the page shows them, as a DAW's
+// mixer mode does: every column's Volume is on screen, and the knobs fall on them in order.
 // The knobs pick up (#5297): a keyboard's knobs are absolute pots, and one whose position isn't the sound's value takes
 // over only once it reaches that value, so touching it doesn't make the value jump; until then `ghosts` says where it is.
 QtObject {
@@ -33,6 +35,9 @@ QtObject {
     // The track's Effects page shown, and which of its effects is picked there (EffectsPanel.qml)
     property bool effectsShown: false
     property int effect: -1
+    // The Mixer page shown: the knobs turn the tracks' volumes (#5322)
+    property bool mixerShown: false
+    readonly property real volumeMax: 1.2   // a track's volume range (mix.js), the knob's 0–1 mapped onto it
 
     signal transport(string button)
     // Shift + Track ◀ ▶ on the Effects page: the effect before (−1) or after (+1)
@@ -132,6 +137,7 @@ QtObject {
     readonly property string shownEffect: effectsShown && effect >= 0 && song.track && song.track.effects
                                           && song.track.effects[effect] ? effect + ":" + song.track.effects[effect].type : ""
     onEffectsShownChanged: ghosts = {}
+    onMixerShownChanged: ghosts = {}
     onShownEffectChanged: ghosts = {}
 
     function controlName(t, n) {
@@ -142,7 +148,12 @@ QtObject {
     }
     // What knob n turns now on the picked track t, as { kind, k }, or null: on the Effects page the picked effect's
     // knob n (its kind naming the effect's place and type, so one moved or replaced meanwhile isn't turned for it)
+    // On the Mixer page knob n turns track n's volume, whichever is picked: `track` is the one it turns then
     function target(t, n) {
+        if (mixerShown) {
+            const tr = song.project ? song.project.tracks[n] : null
+            return tr ? { kind: "mix", k: "volume", track: tr } : null
+        }
         if (!t) return null
         if (effectsShown) {
             const fx = t.effects && effect >= 0 ? t.effects[effect] : null
@@ -156,6 +167,7 @@ QtObject {
     function valueOf(t, kind, k) {
         if (pending && pending.era === song.era && pending.id === t.id && pending.kind === kind && pending.changes[k] !== undefined)
             return pending.changes[k]
+        if (kind === "mix") return t.volume / volumeMax
         if (kind.indexOf("fx:") === 0) {
             const fx = t.effects[effect], d = Effects.byType(fx.type)
             return fx.params[k] !== undefined ? fx.params[k] : d.presets[0].params[k]
@@ -191,21 +203,23 @@ QtObject {
         phys[key] = v
         // A turn waiting from before the song was replaced (undo, open) is dropped, and doesn't count as the value
         if (pending && pending.era !== song.era) pending = null
-        const t = song.track
-        const tg = target(t, n)
+        const tg = target(song.track, n)
+        const t = tg && tg.track ? tg.track : song.track
         const k = tg ? tg.k : null
         const kind = tg ? tg.kind : ""
+        // A mixer knob's marker is its track's (a column's Volume), as all eight turn "volume"
+        const ghostKey = kind === "mix" ? "mix:" + t.id : k
         const caught = k && catches(key, t, kind, k, v, prev)
         // A knob that moved without setting its control has left the value it set
         if (!caught) delete owner[key]
         if (!k) return
         if (!caught) {
-            setGhost(k, v)
+            setGhost(ghostKey, v)
             ghostIdle.restart()
             return
         }
         owner[key] = { id: t.id, kind: kind, k: k, v: v }
-        setGhost(k, null)
+        setGhost(ghostKey, null)
         // One undo step for a turn, however many messages it sends
         if (!rec.on) { song.beginGesture(); knobIdle.restart() }
         // Another track picked meanwhile (Track ◀ ▶): what was waiting goes to the track it was turned on
@@ -230,6 +244,7 @@ QtObject {
             if (t.effects && t.effects[j] && t.effects[j].type === type) song.setEffectParams(i, j, p.changes)
             return
         }
+        if (p.kind === "mix") { song.setTrack(i, { volume: p.changes.volume * volumeMax }); return }
         if (t.kind !== p.kind) return
         if (p.kind === "sampled") song.setSound(i, p.changes)
         else if (p.kind === "fm") song.setFm(i, p.changes)

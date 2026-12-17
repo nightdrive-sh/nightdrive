@@ -130,12 +130,23 @@ pub fn link() -> (ControlEnds, EngineEnds) {
     (ControlEnds { tx, trash: trx }, EngineEnds { rx, trash: ttx })
 }
 
-/// What the control side reads back: the play position and a level meter
+/// Tracks with a level meter of their own (the window's mixer, #5322): the first ones in the song's order
+pub const METERS: usize = 32;
+
+/// A track's meter: its id (0: no track in that place) and its loudest sample since the control side last took it
+#[derive(Default)]
+pub struct Meter {
+    pub id: AtomicU32,
+    pub peak: AtomicU32,
+}
+
+/// What the control side reads back: the play position, the song's level meter and the tracks'
 #[derive(Default)]
 pub struct Shared {
     pub beat: AtomicU64,
     pub playing: AtomicBool,
     pub peak: AtomicU32,
+    pub meters: [Meter; METERS],
 }
 
 pub struct Track {
@@ -437,7 +448,7 @@ impl Engine {
         }
         l.fill(0.0);
         r.fill(0.0);
-        for t in self.tracks.iter_mut() {
+        for (j, t) in self.tracks.iter_mut().enumerate() {
             let mut k = 0;
             while k < t.timed.len() {
                 if t.timed[k].1 <= n {
@@ -474,15 +485,26 @@ impl Engine {
             // Volume, Pan and the sends glide to a new setting rather than step there, which clicked (#5315)
             let to = mix_glide::targets(&t.mix);
             let settled = t.levels.settled(&to);
+            let mut peak = 0f32;
             for i in 0..n {
                 let [gl, gr, rv, dl] = if settled { to } else { t.levels.step(&to, glide) };
                 let (a, b) = (tl[i] * gl, tr[i] * gr);
+                peak = peak.max(a.abs()).max(b.abs());
                 l[i] += a;
                 r[i] += b;
                 rvl[i] += a * rv;
                 rvr[i] += b * rv;
                 dll[i] += a * dl;
                 dlr[i] += b * dl;
+            }
+            // Its meter, after volume and pan (the sends' room and echo are the master's); one writer, so a load
+            // and a store keep the highest until the control side swaps it out
+            if let Some(m) = self.shared.meters.get(j) {
+                m.id.store(t.mix.id, Ordering::Relaxed);
+                let old = f32::from_bits(m.peak.load(Ordering::Relaxed));
+                if peak > old {
+                    m.peak.store(peak.to_bits(), Ordering::Relaxed);
+                }
             }
         }
         // The delay's echoes go into the reverb too, so they sit in the same room
@@ -533,6 +555,10 @@ impl Engine {
         }
         self.shared.beat.store(self.beat.to_bits(), Ordering::Relaxed);
         self.shared.playing.store(self.playing, Ordering::Relaxed);
+        // The places past the last track hold none (taken away): their meters are left out
+        for m in self.shared.meters.iter().skip(self.tracks.len()) {
+            m.id.store(0, Ordering::Relaxed);
+        }
         let old = f32::from_bits(self.shared.peak.load(Ordering::Relaxed));
         self.shared.peak.store(old.max(peak).to_bits(), Ordering::Relaxed);
     }

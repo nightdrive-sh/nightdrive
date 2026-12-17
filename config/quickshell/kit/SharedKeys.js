@@ -97,6 +97,7 @@ const DATA = (
     { "app": "claude-access", "key": "l", "what": "The area's next column (the details last)", "why": "the areas are a grid: hjkl, as Calendar's" },
     { "app": "studio", "key": "r",  "what": "Record the MIDI keyboard into the track", "why": "a DAW's record key; a track is renamed by a click on its name" },
     { "app": "studio", "key": "l",  "what": "Take the loop away",      "why": "a roll has nothing to open: l for loop" },
+    { "app": "studio", "key": "x",  "what": "The Mixer page, or back",  "why": "x for mixer; notes are cut with ⌘X, and only selected ones" },
     { "app": "studio", "key": "c",  "what": "Metronome on or off",     "why": "a DAW's click; notes are copied with ⌘C, and only selected ones" },
     { "app": "studio", "key": "s",  "what": "Solo the track (m mutes)", "why": "a mixer's mute and solo; notes are marked with the mouse" },
     { "app": "studio", "key": "⏎",  "what": "Play from the start, or the loop's start", "why": "a DAW's return to zero (Logic's); a roll has nothing to open" },

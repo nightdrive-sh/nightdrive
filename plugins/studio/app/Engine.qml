@@ -34,6 +34,9 @@ Item {
     property real beat: 0
     property bool playing: false
     property real peak: 0
+    // Each track's loudest sample since the last pos, by its id (the mixer's meters, #5322); emptied once pos events
+    // stop coming (stopped and silent), so no meter stays lit
+    property var levels: ({})
     // Messages and their bytes each way, for FramePerf's measurement (#5317)
     property int sent: 0
     property int sentBytes: 0
@@ -81,7 +84,11 @@ Item {
         let m
         try { m = JSON.parse(line) } catch (e) { return }
         switch (m.ev) {
-        case "pos": beat = m.beat; playing = m.playing; peak = m.peak; break
+        case "pos":
+            beat = m.beat; playing = m.playing; peak = m.peak
+            levels = m.levels || {}
+            quiet.restart()
+            break
         case "midi": eng.midi(m); break
         case "midiPorts": midiPorts = m.ports; break
         case "ready":
@@ -101,6 +108,8 @@ Item {
         case "error": eng.failed(m.message); break
         }
     }
+
+    Timer { id: quiet; interval: 250; onTriggered: { eng.levels = {}; eng.peak = 0 } }
 
     Process {
         id: proc

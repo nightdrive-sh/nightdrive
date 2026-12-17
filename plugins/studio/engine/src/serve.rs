@@ -172,7 +172,16 @@ pub fn run() {
                 let peak = f32::from_bits(shared.peak.swap(0, Ordering::Relaxed));
                 if playing || was_playing || (peak > 0.001 && last_peak.elapsed() > POS_EVERY) {
                     let beat = f64::from_bits(shared.beat.load(Ordering::Relaxed));
-                    emit(json!({"ev": "pos", "beat": beat, "playing": playing, "peak": peak}));
+                    // Each track's loudest sample since the last, by its id (the window's mixer, #5322)
+                    let mut levels = serde_json::Map::new();
+                    for m in shared.meters.iter() {
+                        let id = m.id.load(Ordering::Relaxed);
+                        let p = f32::from_bits(m.peak.swap(0, Ordering::Relaxed));
+                        if id != 0 {
+                            levels.insert(id.to_string(), json!((p as f64 * 1000.0).round() / 1000.0));
+                        }
+                    }
+                    emit(json!({"ev": "pos", "beat": beat, "playing": playing, "peak": peak, "levels": levels}));
                     last_peak = Instant::now();
                 }
                 let beat = f64::from_bits(shared.beat.load(Ordering::Relaxed));

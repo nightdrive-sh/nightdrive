@@ -93,7 +93,15 @@ ShellRoot {
             function getSounds(): bool { const o = win.findNamed(studio, "betterSounds"); if (o) o.start(); return o !== null }
             // A track's effects (#5299): the page, + Effect's menu, an effect added (its preset by name, "" its first) or a
             // chain, one picked, and an effect's preset list as the pictures want it
-            function effectsPage(on: bool): void { studio.effectsPage = on }
+            function effectsPage(on: bool): void { studio.showPage(on ? "effects" : "sound") }
+            // The bottom panel's Mixer page (#5322), or back to the page before
+            function mixer(on: bool): void { if (on !== studio.mixerPage) studio.toggleMixer() }
+            // For checks: each track's mix as the Mixer page shows it, and the meters' levels by track id
+            function mixerState(): string {
+                return JSON.stringify({ page: studio.panelPage, levels: studio.engine.levels,
+                    tracks: (studio.project ? studio.project.tracks : []).map(t => ({ id: t.id, name: t.name,
+                        volume: t.volume, pan: t.pan, reverb: t.reverb, delay: t.delay, mute: t.mute, solo: t.solo })) })
+            }
             function effectMenu(chains: bool): void {
                 const p = win.findNamed(studio, "effectsPanel"), a = win.findNamed(studio, "addEffect")
                 if (!p || !a) return

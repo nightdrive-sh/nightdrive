@@ -37,6 +37,8 @@ mod knob_sweep_test;
 mod launchkey;
 mod lights;
 mod midi;
+#[cfg(test)]
+mod meter_test;
 mod mix_glide;
 mod project;
 mod render;
