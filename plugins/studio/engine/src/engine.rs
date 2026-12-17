@@ -190,10 +190,15 @@ impl Engine {
             }
             Cmd::CountIn { from, to } => {
                 self.release_song_notes();
-                self.beat = from.min(to);
+                // A start the song never reaches (at or past where it plays round) would count forever: the count
+                // leads to the loop's start instead, as far before it
+                let (ls, le) = self.loop_range;
+                let lead = (to - from).max(0.0);
+                let to = if to >= le { ls } else { to.max(0.0) };
+                self.beat = to - lead;
                 self.playing = true;
                 self.heard_from = 0;
-                self.count_to = Some(to.max(0.0));
+                self.count_to = Some(to);
             }
             Cmd::Stop => {
                 // Stop while stopped is the panic button: everything silent at once, the echoes too
@@ -222,7 +227,10 @@ impl Engine {
             }
             Cmd::Locate(b) => {
                 self.release_song_notes();
-                self.count_to = None;
+                // A count cut short: the take's stretch begins now, not when the count would have ended
+                if self.count_to.take().is_some() {
+                    self.heard_from = 0;
+                }
                 self.beat = b.max(0.0);
             }
             Cmd::NoteOn { track, key, vel, secs } => {

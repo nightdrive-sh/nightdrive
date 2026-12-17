@@ -97,7 +97,7 @@ Item {
         if (!open) song.flush()
         const keep = open ? [] : filesInUse()
         if (open) {
-            if (studio.recording) studio.stop()
+            if (studio.recording || studio.counting) studio.stop()
             song.saveTimer.stop()
             song.path = ""
         }

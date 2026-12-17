@@ -116,6 +116,13 @@ ShellRoot {
                 // Past the loop's end: to the loop's start
                 () => { studio.songModel.setSong({ loopStart: 8, loopEnd: 16 }) },
                 () => { studio.marker = 20; studio.record(); o.loopPlay = root.lastPlay(); studio.stop() },
+                // Past the song's end with no loop (a song made shorter keeps the marker): to the song's start
+                () => { studio.songModel.setSong({ loopStart: 0, loopEnd: 0 }) },
+                () => { studio.marker = 40; studio.record(); o.endPlay = root.lastPlay(); studio.stop() },
+                // The open song moved to the trash during the count: stopped, the keyboard no longer recording
+                () => { studio.marker = 0; studio.record(); eng.playing = true; eng.counting = true
+                        findNamed(studio, "songFiles").trash(studio.songModel.path)
+                        o.trashed = { counting: studio.counting, recorderOn: studio.knobs.on, stopped: !eng.playing } },
             ]
             tick.start()
         }
@@ -177,6 +184,12 @@ class CountIn(unittest.TestCase):
     def test_the_setting_is_kept(self):
         self.assertEqual(self.out["twoPlay"]["countIn"], 8)
         self.assertEqual(self.saved.get("countIn"), 2)
+
+    def test_past_the_songs_end_it_leads_to_its_start(self):
+        self.assertEqual(self.out["endPlay"], {"cmd": "play", "from": 0, "countIn": 8})
+
+    def test_trashing_the_open_song_in_the_count_stops_it(self):
+        self.assertEqual(self.out["trashed"], {"counting": False, "recorderOn": False, "stopped": True})
 
     def test_past_the_loop_it_leads_to_the_loops_start(self):
         self.assertEqual(self.out["loopPlay"], {"cmd": "play", "from": 8, "countIn": 8})

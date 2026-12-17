@@ -124,8 +124,10 @@ Item {
             selected: lane.sel
             tint: lane.tint
             ghosts: lane.ghosts
-            liveFrom: lane.takes.recording && lane.armed ? lane.takes.from : -1
-            liveTo: lane.takes.recording && lane.armed ? lane.playBeat : -1
+            // Not during a count-in (#5378), where the playhead is still before the take's start
+            readonly property bool live: lane.takes.recording && lane.armed && lane.playBeat >= lane.takes.from
+            liveFrom: live ? lane.takes.from : -1
+            liveTo: live ? lane.playBeat : -1
         }
 
         Rectangle {

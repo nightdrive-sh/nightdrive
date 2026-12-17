@@ -109,3 +109,27 @@ fn stop_ends_the_count() {
     assert!(!shared.counting.load(Ordering::Relaxed));
     assert!(f64::from_bits(shared.beat.load(Ordering::Relaxed)) > 0.0);
 }
+
+#[test]
+fn a_locate_in_the_count_starts_the_take_there() {
+    let (mut e, control, shared) = engine(false);
+    control.send(Cmd::CountIn { from: 4.0, to: 8.0 });
+    let first = run(&mut e, 0.5, 0);
+    // A second beat of the count: the marker moved, the song plays on from there, recording at once
+    control.send(Cmd::Locate(2.0));
+    run(&mut e, 0.1, first.len());
+    assert!(!shared.counting.load(Ordering::Relaxed));
+    let c = shared.clock.read().unwrap();
+    assert!((c.from_ns as f64 - 0.5e9).abs() < 0.01e9, "from {} ns, not the count's end at 2 s", c.from_ns);
+}
+
+#[test]
+fn a_start_past_where_the_song_plays_round_counts_to_its_start() {
+    let (mut e, control, shared) = engine(false);
+    // A 16-beat song without a loop: beat 20 is never reached, so the bar's count leads to beat 0
+    control.send(Cmd::CountIn { from: 16.0, to: 20.0 });
+    run(&mut e, 2.2, 0);
+    assert!(!shared.counting.load(Ordering::Relaxed), "the count ended");
+    let beat = f64::from_bits(shared.beat.load(Ordering::Relaxed));
+    assert!((0.0..1.0).contains(&beat), "beat {beat}");
+}

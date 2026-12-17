@@ -251,8 +251,11 @@ Item {
             return
         }
         const p = project
+        // Where the engine plays round (Project::loop_range): the loop, else the whole song. A marker at or past its end
+        // (a song made shorter keeps the marker) would never be reached: the count leads to its start instead
         const looped = p && p.loopEnd > p.loopStart + 0.01 && p.loopEnd <= p.bars * p.beatsPerBar
-        countTo = looped && marker >= p.loopEnd ? p.loopStart : marker
+        const [ls, le] = looped ? [p.loopStart, p.loopEnd] : [0, p ? p.bars * p.beatsPerBar : 0]
+        countTo = marker >= le ? ls : marker
         counting = true
         takes.start(countTo)
         recorder.start(countTo)
@@ -362,7 +365,7 @@ Item {
         engine.send({ cmd: "demo", path: folder + "/" + demoName + ".studio" })
     }
     SongFiles {
-        id: songFiles
+        id: songFiles; objectName: "songFiles"
         engine: studio.engine; song: song; studio: studio; folder: studio.folder
         onFailed: text => toastCard.show(text, { danger: true })
         onPick: path => songsPanel.pick(path)
