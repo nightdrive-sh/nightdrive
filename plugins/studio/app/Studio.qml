@@ -39,7 +39,7 @@ Item {
         effect: bottomPanel.effectsPanel.picked
         onStepEffect: d => bottomPanel.effectsPanel.step(d)
         // The Launchkey's ▲ ▼ picked another of the synth's rows: its name a moment (#5364)
-        onRowShown: (name, n, of) => studio.say(name + " " + n + "/" + of + ": the keyboard's knobs turn its row")
+        onRowShown: (name, n, of) => studio.say(name + " " + n + "/" + of + ": the keyboard's knobs turn its tile")
         // ▲ ▼ on a drum track: the kit picked, named and heard as a pick from its list is (#5374)
         // ▶ by the pads: Sound, Effects, Mixer and round; a note group's tab counts as Effects
         onNextPage: studio.showPage(studio.panelPage === "sound" ? "effects" : studio.mixerPage ? "sound" : "mixer")

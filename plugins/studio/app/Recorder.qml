@@ -27,7 +27,7 @@ QtObject {
     property bool on: false
     property real grid: 0.25
     property var held: ({})                 // key → { beat, vel, track } of notes down while recording
-    // A synth's: the picked row's knobs (#5364, SynthRows.qml), numbered 1–8 on screen as the keyboard's; a Launchkey's
+    // A synth's: the picked tile's knobs (#5364, SynthRows.qml), numbered 1–8 on screen as the keyboard's; a Launchkey's
     // ▲ ▼ pick the row above or below, and rowShown says so
     property int synthRow: 0
     readonly property var knobs: SynthRows.rowKeys(synthRow)

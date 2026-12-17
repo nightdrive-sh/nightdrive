@@ -2,9 +2,10 @@
 """The bottom panel fits the window's width (#5350), which it takes whole (#5365): at the width of a 1000 px window every
 Sound page (synth, FM, instrument, drums, audio) and the Effects page fit without a sideways scroll, the track's volume
 and pan whole in the tabs' line, and knobs wrapped past the panel's height scroll up and down with the wheel, which then
-doesn't turn them. In a 560 px window the synth's page (#5364) scrolls sideways: the wheel over a spot of no knob or
+doesn't turn them. In a 560 px window the synth's tiles (#5364) wrap and scroll up and down, and a click on one
+picks it for the keyboard's knobs. In a 470 px window its page scrolls sideways: the wheel over a spot of no knob or
 list, a sideways swipe even over a knob (which then doesn't turn), and a drag of the bar, all of them moving it, and its
-end shows its Playing column whole; a knob's up and down still turns it. A panel that fits shows no bar. The Mixer
+end shows its Playing column whole; a knob's up and down scrolls its tiles. A panel that fits shows no bar. The Mixer
 page's columns scroll the same way. Real wheel and mouse events (QtTest) on BottomPanel.qml with Song.qml and a stub
 engine, in a Quickshell window, offscreen.
 
@@ -132,13 +133,25 @@ ShellRoot {
                 mousePress(all, v0.x, v0.y); mouseMove(all, v0.x, v0.y + 200, 10, Qt.LeftButton); mouseRelease(all, v0.x, v0.y + 200); settle()
                 out.vdrag = Math.abs(box.flick.contentY - (box.flick.contentHeight - box.flick.height)) < 1
 
-                // A 560 px window's panel: the synth's page scrolls sideways
-                panel.width = 528
+                // In a 560 px window the synth's tiles wrap, one under another, and scroll up and down, the page whole;
+                // a click on a tile picks it for the keyboard's knobs
+                page("synth")
+                const tiles = find(find(panel, "synthRows"), "vscroll")
+                out.synthTiles = [bar() === null, tiles.canScroll]
+                const tone = find(panel, "tile:Tone")
+                tiles.flick.contentY = tone.mapToItem(tiles.flick.contentItem, 0, 0).y; settle()
+                const tp = pt(tone, tone.width - 6, 12)
+                mouseClick(all, tp.x, tp.y); settle()
+                out.pickTile = rec.synthRow === 3
+                tiles.flick.contentY = 0; settle()
+
+                // A 470 px window's panel: the synth's page scrolls sideways
+                panel.width = 440
                 page("synth")
                 out.narrowBar = bar() !== null && panel.flick.contentX === 0
-                // The wheel over the picked row's name under the rows, no knob or list: sideways
-                const rows = find(panel, "synthRows")
-                const spot = pt(rows, 100 + 14 + 30, rows.height - 30)
+                // The wheel over the sound's picture, no knob or list: sideways
+                const rows = find(panel, "synthRows"), sound = find(rows, "theSound")
+                const spot = pt(sound, 30, sound.height / 2)
                 mouseWheel(all, spot.x, spot.y, 0, -120); settle()
                 out.wheel = panel.flick.contentX > 0
                 // At its end the Playing column is whole; a sideways swipe over a knob scrolls back, the knob unturned
@@ -148,10 +161,10 @@ ShellRoot {
                 const v1 = song.track.synth.ampRise, x1 = panel.flick.contentX
                 mouseWheel(all, pt(rise).x, pt(rise).y, 120, 0); settle()
                 out.swipe = [panel.flick.contentX < x1, song.track.synth.ampRise === v1]
-                // Its up and down turns it
-                const rise2 = find(rows, "knob:Rise")
-                mouseWheel(all, pt(rise2).x, pt(rise2).y, 0, 120); settle()
-                out.turn = song.track.synth.ampRise !== v1
+                // Its up and down scrolls the tiles, as they scroll, and leaves the knob alone
+                const box2 = find(rows, "vscroll"), rise2 = find(rows, "knob:Rise")
+                mouseWheel(all, pt(rise2).x, pt(rise2).y, 0, -120); settle()
+                out.turn = [box2.flick.contentY > 0, song.track.synth.ampRise === v1]
                 // The bar's handle dragged to the start, then a click at the bar's end jumps there
                 const h = find(panel, "hscrollHandle"), hp = pt(h)
                 mousePress(all, hp.x, hp.y); mouseMove(all, hp.x - 400, hp.y, 10, Qt.LeftButton); mouseRelease(all, hp.x - 400, hp.y); settle()
@@ -227,7 +240,9 @@ class BottomFit(unittest.TestCase):
             "wheel": True,
             "endWhole": True,
             "swipe": [True, True],
-            "turn": True,
+            "turn": [True, True],
+            "synthTiles": [True, True],
+            "pickTile": True,
             "barStart": True,
             "barEnd": True,
             "barWheel": True,

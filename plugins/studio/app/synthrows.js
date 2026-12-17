@@ -110,6 +110,10 @@ function knobsOf(m) {
     }
 }
 
+// A tile's knobs in two lines (SynthRows.qml): its columns, at most four, and all the tiles' side by side
+function tileColumns(row) { return Math.min(4, Math.ceil(row.knobs.length / 2)) }
+function allColumns() { return ROWS.reduce((a, r) => a + tileColumns(r), 0) }
+
 // Every row knob's key that the song keeps only once it is turned (the rest, wave, sub and glide, it always has)
 var ROW_KEYS = ["ampRise", "ampFall", "ampHold", "ampTail", "ampWobble", "ampSpeed", "cutRest", "cutEdge", "cutPeak",
                 "cutRise", "cutFall", "cutWobble", "cutSpeed", "cutFollow", "pitchBend", "pitchSlide", "pitchWobble",
