@@ -6,13 +6,15 @@ import "mix.js" as Mix
 // showing the track's level as it plays, so how loud it is set and how loud it sounds read together. The rest of its mix
 // (Reverb and Delay, which are sends to the song's shared reverb and delay, Mute and Solo) is on the Mixer page, and
 // Mute and Solo in the track list (m, s). Drag or scroll either; a double click puts it back to its default. The same
-// values and ranges as the Mixer's knobs (mix.js).
+// values and ranges as the Mixer's knobs (mix.js). A Launchkey's Capture MIDI + knob 1 or 2 turns them (#5368): until the
+// knob reaches the value, a ring on the groove shows where it is, as on a knob (Recorder.qml's ghosts).
 Row {
     id: lv
     required property QtObject c
     property var track: null
     property real peak: 0                   // the track's peak now (the engine's levels), 0 when silent
     property bool narrow: false             // a narrow window: shorter grooves, no values
+    property var ghosts: ({})               // where uncaught MIDI knobs are, by "mix:<control>:<id>" (Recorder.qml)
     signal edit(var changes)
     signal started()
     signal finished()
@@ -35,6 +37,8 @@ Row {
         property var d
         property real meter: -1             // 0–1 drawn in the groove, -1 none
         readonly property real value: lv.pos(d)
+        readonly property string ghostKey: "mix:" + d.k + ":" + (lv.track ? lv.track.id : 0)
+        readonly property real ghost: lv.ghosts[ghostKey] !== undefined ? lv.ghosts[ghostKey] : -1
         objectName: "level:" + d.label
         anchors.verticalCenter: parent.verticalCenter
         height: 20
@@ -61,6 +65,17 @@ Row {
             x: groove.width * g.value - width / 2; anchors.verticalCenter: parent.verticalCenter
             width: 12; height: 12; radius: 6
             color: lv.c.title
+        }
+        // The keyboard's knob, not caught yet: a ring where it is, so it shows which way to turn it
+        Rectangle {
+            objectName: "ghost"
+            visible: g.ghost >= 0
+            x: groove.width * g.ghost - width / 2; anchors.verticalCenter: parent.verticalCenter
+            width: 12; height: 12; radius: 6
+            color: "transparent"
+            // Bolder than a knob's: it may sit on the groove's fill
+            border.color: lv.c.title; border.width: 2
+            opacity: 0.85
         }
         MouseArea {
             id: area

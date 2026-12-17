@@ -68,6 +68,7 @@ Item {
             c: bottom.c
             narrow: bottom.narrow
             track: studio.track
+            ghosts: bottom.recorder.ghosts
             peak: visible && studio.track ? studio.engine.levels[studio.track.id] || 0 : 0
             onEdit: changes => bottom.song.setTrack(bottom.song.picked, changes)
             onStarted: bottom.song.beginGesture()
