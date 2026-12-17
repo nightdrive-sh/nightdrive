@@ -77,6 +77,7 @@ FloatingWindow {
             else if (k === Qt.Key_Space) mw.scroll((e.modifiers & Qt.ShiftModifier ? -1 : 1) * (thread.height - 80))
             else if (k === Qt.Key_H && e.modifiers & Qt.ShiftModifier) win.openBrowser(mw.msgs)
             else if (k === Qt.Key_T) mw.htmlMode = (mw.htmlMode + 1) % 3
+            else if (k === Qt.Key_Period) thread.toggleQuotes()
             else if (k === Qt.Key_R) win.compose(e.modifiers & Qt.ShiftModifier ? "reply" : "all", mw.msgs)
             else if (k === Qt.Key_F) win.compose("forward", mw.msgs)
             else return
@@ -90,7 +91,7 @@ FloatingWindow {
         id: keys
         c: win.look
         groups: [
-            { title: "Read", keys: [Shared.like("move", "↑ ↓", "Scroll"), ["Space ⇧Space", "Page down, up"], ["t", "HTML or text"], ["⇧H", "HTML in the browser"], ["⌘⌥U", "The message's source, all its headers"], Shared.like("close", "Esc  ⌘W", "Close the window")] },
+            { title: "Read", keys: [Shared.like("move", "↑ ↓", "Scroll"), ["Space ⇧Space", "Page down, up"], ["t", "HTML or text"], [".", "Show or hide earlier messages quoted in a reply"], ["⇧H", "HTML in the browser"], ["⌘⌥U", "The message's source, all its headers"], Shared.like("close", "Esc  ⌘W", "Close the window")] },
             { title: "Write", keys: [["r", "Reply to all"], ["⇧R", "Reply to the sender only"], ["f", "Forward"], ["⌘⇧C", "Reply with Claude"]] }
         ]
     }

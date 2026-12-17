@@ -102,6 +102,8 @@ QtObject {
         // t: the message as HTML or text (⇧H in the browser); h is left for the sidebar, as in the other apps (#4097)
         else if (k === Qt.Key_H && shift) win.openBrowser()
         else if (k === Qt.Key_T && !ctrl) win.htmlMode = (win.htmlMode + 1) % 3
+        // .: the open thread's quoted history (an Outlook reply's earlier messages) shown or folded again (#5359)
+        else if (k === Qt.Key_Period && !ctrl) reader.toggleQuotes()
         // ⌘C copies the text selected in the message (Thread.copy), and never starts a new message; with none selected,
         // the threads' lines, as the right-click menu's Copy Message ID (RowMenu.qml, #4296)
         else if (reader.isCopy(e)) { if (reader.selecting && reader.selecting.selectedText) reader.copy(); else if (win.targets().length) win.threadMenu.copy(win.targets()) }

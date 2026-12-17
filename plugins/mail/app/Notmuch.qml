@@ -6,6 +6,7 @@ import "flowed.js" as Flowed
 import "html.js" as Html
 import "order.js" as Order
 import "parts.js" as Parts
+import "quotes.js" as Quotes
 
 // The only part that talks to notmuch, and the only Quickshell import besides the window:
 // a later native host replaces this file and keeps the same functions.
@@ -124,7 +125,7 @@ QtObject {
             let r = {}
             try { r = JSON.parse(t) } catch (e) {}
             for (const m of maybe)
-                if (r[m.id] !== undefined) m.body = Blanks.tidy(plainText(Flowed.unflow(m.plain, r[m.id])))
+                if (r[m.id] !== undefined) { m.body = Blanks.tidy(plainText(Flowed.unflow(m.plain, r[m.id]))); m.textCut = Quotes.cut(m.body) }
             for (const m of maybe) { delete m.plain; delete m.file }
             done(list)
         } })
@@ -238,6 +239,8 @@ QtObject {
         const parts = collect(m.body || [])
         const file = Array.isArray(m.filename) ? m.filename[0] : m.filename
         const flowable = parts.plain !== "" && !parts.joined && !!file && Flowed.maybe(parts.plain)
+        const body = Blanks.tidy(parts.plain !== "" ? plainText(parts.plain) : htmlToText(parts.html))
+        const htmlCut = parts.html !== "" ? Quotes.cutHtml(parts.html, Html.text) : null
         return {
             id: m.id,
             from: m.headers.From || "",
@@ -253,8 +256,13 @@ QtObject {
             sent: (m.filename || []).some(f => /\/Sent\/(cur|new)\//.test(f)),
             gone: Order.deletedDraft(m.tags, m.filename),   // for order(), which leaves it out and takes this off
             // Blank lines tidied for reading (blanks.js): a newsletter's runs of empty and NBSP lines become one
-            body: Blanks.tidy(parts.plain !== "" ? plainText(parts.plain) : htmlToText(parts.html)),
+            body: body,
             html: parts.html !== "" ? safeHtml(parts.html) : "",
+            // The quoted history (quotes.js, #5359), folded in the read view: { own, quote } of the text, and of the
+            // HTML (cut before cleaning, as the marks are classes and ids the cleaning leaves out), or null
+            textCut: parts.plain === "" && htmlCut ? { own: Blanks.tidy(htmlToText(htmlCut.own)), quote: Blanks.tidy(htmlToText(htmlCut.quote)) }
+                                                   : Quotes.cut(body),
+            htmlCut: htmlCut ? { own: safeHtml(htmlCut.own), quote: safeHtml(htmlCut.quote) } : null,
             files: parts.files,     // attachments: { part, name, size } (size in bytes, or -1)
             invite: parts.invite,   // a calendar invitation in it: Invitation.qml reads it by Calendar
             // For unflow() only, which takes them off: the raw text and its file, when it may be format=flowed
