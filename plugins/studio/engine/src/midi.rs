@@ -45,6 +45,10 @@ pub enum Button {
     /// The picked track muted or back, or (with the mix button held) soloed or back: the Launchkey's Stop/Solo/Mute
     Mute,
     Solo,
+    /// The picked track's notes (its selected ones) to the grid, half way and then all the way, or (with the mix button
+    /// held) a little off it: the Launchkey's Quantise, as q and ⇧Q (#5371)
+    Quantize,
+    Humanize,
 }
 
 impl Button {
@@ -65,6 +69,8 @@ impl Button {
             Button::NextPage => "nextPage",
             Button::Mute => "mute",
             Button::Solo => "solo",
+            Button::Quantize => "quantize",
+            Button::Humanize => "humanize",
         }
     }
 }

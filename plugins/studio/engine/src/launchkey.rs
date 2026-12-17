@@ -42,6 +42,9 @@ const CAPTURE: u8 = 74;
 /// The guide's function buttons are Capture MIDI 74 (read from a 25), Quantise 75, Click 76 and Undo 77; Click wasn't
 /// read from the device yet (the task's step). Studio sends it no light: the window's button shows the state.
 const CLICK: u8 = 76;
+/// Quantise (#5371): the picked track's notes (its selected ones) to the grid as q does, with Capture MIDI held
+/// humanized as ⇧Q. The guide's number; not read from a device yet (the task's step).
+const QUANTISE: u8 = 75;
 /// ▶ beside the pads (Scene Launch): the bottom panel's next page (Sound, Effects, Mixer), while its light shows play and
 /// record (Play has none). It comes on channel 1; on channel 16 the same number is ▲'s second message (ARROW_UP), never
 /// a ▶: read so, ▲ played and stopped in turn (#5374)
@@ -120,6 +123,8 @@ impl DawPort {
                 PLAY => Button::Play,
                 STOP => Button::Stop,
                 CLICK => Button::Click,
+                QUANTISE if self.capture => Button::Humanize,
+                QUANTISE => Button::Quantize,
                 RECORD => Button::Record,
                 // With Shift: the effect before or after, whose knobs the hardware's turn on the Effects page (#5321)
                 TRACK_LEFT if self.shift => Button::PrevEffect,
@@ -489,6 +494,12 @@ mod tests {
         let with_capture = [[0xbf, 0x4a, 0x7f], [0xb0, 0x69, 0x7f], [0xb0, 0x69, 0x00], [0xbf, 0x4a, 0x00]];
         assert_eq!(names(buttons(&with_capture)), [Button::Solo]);
         assert_eq!(names(buttons(&stop_solo_mute)), [Button::Mute], "Capture let go");
+        // Quantise quantizes, and with Capture MIDI held humanizes (#5371)
+        let quantise = [[0xbf, 0x4b, 0x7f], [0xbf, 0x4b, 0x00]];
+        assert_eq!(names(buttons(&quantise)), [Button::Quantize]);
+        let with_capture = [[0xbf, 0x4a, 0x7f], [0xbf, 0x4b, 0x7f], [0xbf, 0x4b, 0x00], [0xbf, 0x4a, 0x00]];
+        assert_eq!(names(buttons(&with_capture)), [Button::Humanize]);
+        assert_eq!(names(buttons(&quantise)), [Button::Quantize], "Capture let go");
     }
 
     #[test]

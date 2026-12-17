@@ -56,6 +56,8 @@ Item {
             else if (button === "record") studio.record()
             else if (button === "restart") studio.restart()
             else if (button === "click") studio.toggleMetronome()
+            else if (button === "quantize") keys.quantize()       // Quantise, as q (#5371)
+            else if (button === "humanize") keys.humanize()       // with Capture MIDI held, as ⇧Q
         }
     }
 

@@ -147,7 +147,8 @@ QtObject {
         // Stop/Solo/Mute (Capture MIDI held: solo), the picked track's as m and s are
         else if (name === "mute" && song.track) song.setTrack(song.picked, { mute: !song.track.mute })
         else if (name === "solo" && song.track) song.setTrack(song.picked, { solo: !song.track.solo })
-        else if (["play", "stop", "record", "restart", "click"].indexOf(name) >= 0) transport(name)
+        // Quantise (Capture MIDI held: humanize, #5371), as q and ⇧Q: the window does them, through transport
+        else if (["play", "stop", "record", "restart", "click", "quantize", "humanize"].indexOf(name) >= 0) transport(name)
     }
 
     // ---- Knobs

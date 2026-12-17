@@ -66,8 +66,8 @@ Item {
         else if (t === "l") song.setSong({ loopStart: 0, loopEnd: 0 })
         else if (t === "L") sections.loopAt(engine.playing ? engine.beat : s.marker)
         else if (t === "n") s.newSong()               // the apps' shared n (kit/SharedKeys.js), as ⌘N
-        else if (t === "q" && s.track && !s.audioTrack) quantize()
-        else if (t === "Q" && s.track && !s.audioTrack) humanize()
+        else if (t === "q") quantize()
+        else if (t === "Q") humanize()
         else if (t >= "1" && t <= "4") s.grid = [1, 0.5, 0.25, 0.125][parseInt(t) - 1]
         else if (t === "+" || t === "=") roll.zoomBy(1)
         else if (t === "-") roll.zoomBy(-1)
@@ -88,11 +88,12 @@ Item {
         return true
     }
 
-    // q, ⇧Q (#5371): the selected notes, or with none the track's, to the grid or a little off it
+    // q, ⇧Q (#5371): the selected notes, or with none the track's, to the grid or a little off it; a Launchkey's Quantise
+    // too (Studio.qml). Nothing on an audio track, which has clips, not notes.
     // Not while the mouse is at work on the notes: the roll refuses a key's edit then (PianoRoll.edit), and it isn't
     // that the notes are on the grid or that there are none
     function quantize() {
-        if (roll.mode !== "") return
+        if (roll.mode !== "" || !studio.track || studio.audioTrack) return
         const scope = roll.sel.length ? "selected notes" : "track's notes"
         const r = roll.quantize()
         if (r === "half") studio.say("The " + scope + " half way to the grid: q again for all the way")
@@ -100,7 +101,7 @@ Item {
         else studio.say(roll.work.length ? "On the grid already" : "No notes to quantize")
     }
     function humanize() {
-        if (roll.mode !== "") return
+        if (roll.mode !== "" || !studio.track || studio.audioTrack) return
         const p = studio.project, n = roll.humanize(60 / (p && p.tempo ? p.tempo : 120))
         studio.say(n ? n + (n === 1 ? " note" : " notes") + " humanized: a little off the grid, softer or louder" : "No notes to humanize")
     }

@@ -41,7 +41,7 @@ ShellRoot {
             song.open({ tracks: [{ id: 11, kind: "drums", notes: [] },
                                  { id: 12, kind: "sampled", program: 0, notes: [] },
                                  { id: 13, kind: "synth", synth: { wave: 0 }, notes: [] }] }, "/nonexistent/x.studio")
-            ev("play"); ev("stop"); ev("record"); ev("restart")
+            ev("play"); ev("stop"); ev("record"); ev("restart"); ev("quantize"); ev("humanize")
             ev("nextTrack"); out.next = song.track.id
             // The first knob, CC 21 on channel 16, on the sampled track: Brightness
             rec.midi({ type: "cc", ch: 15, cc: 21, value: 0, knob: 0 })
@@ -139,7 +139,7 @@ class Window(unittest.TestCase):
             m = re.search(r"RESULT (\{.*\})", p.stdout + p.stderr)
             self.assertIsNotNone(m, p.stdout + p.stderr)
             out = json.loads(m.group(1))
-        self.assertEqual(out["transport"], ["play", "stop", "record", "restart"])
+        self.assertEqual(out["transport"], ["play", "stop", "record", "restart", "quantize", "humanize"])
         self.assertEqual(out["next"], 12)
         self.assertEqual(out["bright"], 0)
         self.assertEqual(out["last"], 13)
