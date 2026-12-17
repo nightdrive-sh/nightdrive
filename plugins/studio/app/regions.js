@@ -236,6 +236,13 @@ function fold(track, notes, join) {
     return tidy(make(track, out, patterns, regions))
 }
 
+// A pattern's span from how far its notes reach: whole beats (a bar's hi-hats ending on its last 16th still span the
+// bar), or the grid's steps for a phrase shorter than a beat
+function spanOf(end, grid) {
+    var g = end >= 1 - EPS ? 1 : Math.max(grid || 0.25, EPS)
+    return Math.max(g, Math.ceil(end / g - EPS) * g)
+}
+
 // The notes ⌘V pastes as a linked copy at beat `at`, the copy's notes selected: { track, sel, link } (link: the
 // pattern's uid, for the next ⌘V of the same notes), { error } when the copy can't go there (over another region of the
 // same pattern, which would double its notes; past the song's end, `beats`), or null when they can't be linked and are
@@ -250,13 +257,18 @@ function pasteLinked(track, clip, at, grid, beats) {
     var pats = byId(patterns)
     var pat = clip.link ? patterns.find(function (p) { return p.uid === clip.link }) || null : null
     at = Math.max(0, at)
+    // Where a copy can't go: past the song's end, or where its notes would sound over another copy's of the same
+    // pattern (by the notes' own reach, not the span, so copies may follow each other at the phrase's length)
     var room = function (p, start) {
-        var end = 0
-        for (var i = 0; i < p.notes.length; i++) end = Math.max(end, p.notes[i].t + p.notes[i].len)
+        var lo = Infinity, end = 0
+        for (var i = 0; i < p.notes.length; i++) {
+            lo = Math.min(lo, p.notes[i].t)
+            end = Math.max(end, p.notes[i].t + p.notes[i].len)
+        }
         if (beats !== undefined && start + end > beats + EPS) return "No room for the copy before the song's end"
         for (i = 0; i < regions.length; i++) {
             var o = regions[i]
-            if (o.pattern === p.id && o.start < start + p.len - EPS && start < o.start + p.len - EPS)
+            if (o.pattern === p.id && o.start + lo < start + end - EPS && start + lo < o.start + end - EPS)
                 return "A linked copy can't overlap another of the same notes"
         }
         return ""
@@ -283,15 +295,13 @@ function pasteLinked(track, clip, at, grid, beats) {
             var first0 = Infinity, end0 = 0
             for (i = 0; i < found.length; i++) first0 = Math.min(first0, notes[found[i]].t)
             for (i = 0; i < found.length; i++) end0 = Math.max(end0, notes[found[i]].t - first0 + notes[found[i]].len)
-            var g0 = Math.max(grid || 0.25, EPS), len0 = Math.max(g0, Math.ceil(end0 / g0 - EPS) * g0)
-            if (at < first0 + len0 - EPS && first0 < at + len0 - EPS) return { error: "A linked copy can't overlap another of the same notes" }
+            if (at < first0 + end0 - EPS && first0 < at + end0 - EPS) return { error: "A linked copy can't overlap another of the same notes" }
             // The track's own: a pattern now, its first region where they are
             var first = Infinity, end = 0
             for (i = 0; i < found.length; i++) first = Math.min(first, notes[found[i]].t)
             var pn = found.map(function (k) { var m = bare(notes[k]); m.t -= first; end = Math.max(end, m.t + m.len); return m })
-            var g = Math.max(grid || 0.25, EPS)
             pat = { id: nextId(patterns), uid: Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-                    len: Math.max(g, Math.ceil(end / g - EPS) * g), notes: pn }
+                    len: spanOf(end, grid), notes: pn }
             patterns.push(pat)
             var src = { id: nextId(regions), pattern: pat.id, start: first }
             regions.push(src)
@@ -349,7 +359,7 @@ function spans(track) {
         if (!p) continue
         var k = track.patterns.indexOf(p)
         out.push({ id: g.id, pattern: p.id, start: g.start, len: p.len, source: !seen[p.id],
-                   label: String.fromCharCode(65 + k % 26) })
+                   label: String.fromCharCode(65 + k % 26), keys: p.notes.map(function (n) { return n.key }) })
         seen[p.id] = true
     }
     return out

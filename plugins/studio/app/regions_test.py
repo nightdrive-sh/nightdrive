@@ -235,6 +235,17 @@ fold(t, w, true)""")
                          {"error": "No room for the copy before the song's end"})
         self.assertEqual(run(SETUP + "pasteLinked(t, clip, 28, 1, 32).sel.length"), 4)
 
+    def test_a_bars_hats_span_the_bar(self):
+        # Hi-hats on a bar's 16ths, the last ending at 3.75: the copy spans the bar (whole beats), framed over the hats'
+        # rows only (spans' keys), and the next copy can follow right after at the bar
+        hats = [n(i * 0.5, 42, 0.25) for i in range(7)] + [n(3.5, 46, 0.25)]
+        tr = {"id": 1, "kind": "drums", "notes": hats + [n(0, 36, 0.25), n(1, 38, 0.25)]}
+        clip = {"notes": [], "track": 1, "src": hats, "link": None}
+        out = run("""var a = pasteLinked(%s, %s, 4, 0.25, 32)
+[a.track.patterns[0].len, spans(a.track)[0].keys.filter((k, i, l) => l.indexOf(k) === i).sort(), !!pasteLinked(a.track, Object.assign(%s, { link: a.link }), 8, 0.25, 32).track]"""
+                  % (json.dumps(tr), json.dumps(clip), json.dumps(clip)))
+        self.assertEqual(out, [4, [42, 46], True])
+
     def test_a_stale_link_isnt_followed(self):
         # The clipboard's link from another song (or a pattern undone): another track's pattern of the same id isn't
         # it; the notes copied are looked for instead

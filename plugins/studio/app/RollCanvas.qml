@@ -24,6 +24,7 @@ Canvas {
     property color noteColor: c.primary
     property var regions: []            // linked copies' spans (regions.js spans), tinted in their pattern's colour
     property var colorOf: null          // a pattern's colour (RollRegions)
+    property var bandOf: null           // a region's rows, { y, h } (RollRegions): only they are tinted
     readonly property real ghostAlpha: 0.08
 
     renderStrategy: Canvas.Cooperative
@@ -96,18 +97,22 @@ Canvas {
             ctx.fillRect(Math.round(b * ppb), y0, 1, h)
         }
 
-        // Linked copies: each region's span tinted in its pattern's colour, edged on both sides (the source more)
+        // Linked copies: each region's span tinted in its pattern's colour over its own rows, edged on both sides (the
+        // source more)
         const copies = {}
         for (const g of regions) {
             const gx = g.start * ppb, gw = g.len * ppb
             if (!g.source) copies[g.id] = true
             if (gx > x1 || gx + gw < x0 || !colorOf) continue
             const col = colorOf(g.pattern)
-            ctx.fillStyle = shade(col, g.source ? 0.09 : 0.06)
-            ctx.fillRect(gx, y0, gw, h)
+            const band = bandOf ? bandOf(g) : null
+            const by = band ? band.y : y0, bh = band ? band.h : h
+            ctx.fillStyle = shade(col, g.source ? 0.12 : 0.08)
+            ctx.fillRect(gx, by, gw, bh)
             ctx.fillStyle = shade(col, g.source ? 0.7 : 0.45)
-            ctx.fillRect(gx, y0, g.source ? 2 : 1, h)
-            ctx.fillRect(gx + gw - 1, y0, 1, h)
+            ctx.fillRect(gx, by, g.source ? 2 : 1, bh)
+            ctx.fillRect(gx + gw - 1, by, 1, bh)
+            if (band) { ctx.fillRect(gx, by, gw, 1); ctx.fillRect(gx, by + bh - 1, gw, 1) }
         }
 
         // The other tracks' notes, filled faintly in their own colours: which track a note behind is can be told

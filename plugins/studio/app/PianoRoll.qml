@@ -144,7 +144,7 @@ Item {
             rows: roll.rows; rowH: roll.rowH; ppb: roll.ppb
             beats: roll.beats; beatsPerBar: roll.beatsPerBar; grid: roll.grid
             notes: roll.work; ghosts: roll.ghosts; noteColor: roll.noteColor; active: roll.active
-            regions: roll.spans; colorOf: regionTabs.colorOf
+            regions: roll.spans; colorOf: regionTabs.colorOf; bandOf: regionTabs.bandOf
             selected: roll.sel
             loopStart: roll.loopStart; loopEnd: roll.loopEnd
             viewX: flick.contentX; viewY: flick.contentY

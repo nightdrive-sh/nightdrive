@@ -6,7 +6,7 @@ import "select.js" as Select
 import "TrackColors.js" as TrackColors
 
 // The roll's linked copies (#5323, regions.js): ⌘V of the track's own notes pastes a copy linked to them, an edit in any
-// copy is in all of them, and Unlink makes one the track's own. Over the grid, at the top of the view, each region has a
+// copy is in all of them, and Unlink makes one the track's own. Above its rows (bandOf) each region has a
 // tab with its pattern's letter in the pattern's colour (the source's tab filled, a copy's outlined, its notes dimmed by
 // RollCanvas): a click selects its notes, a right click gives its menu. Lives in the roll's Flickable, in content
 // coordinates; the roll calls paste(), pastePlain() and unlinkSelected().
@@ -20,6 +20,18 @@ Item {
     // A pattern's colour: the track's turned round the wheel by the pattern's id (TrackColors), the same on its source
     // and every copy, so what is linked to what shows at a glance
     function colorOf(pattern) { return TrackColors.of(roll.noteColor, pattern + 1) }
+
+    // A region's rows: from its highest note's row to its lowest, in content pixels ({ y, h }), so a copy of the hi-hats
+    // doesn't look as if the kick and snare under them were in it. null when none of its keys has a row (the whole height)
+    function bandOf(span) {
+        let r0 = -1, r1 = -1
+        for (let i = 0; i < roll.rows.length; i++) {
+            if (span.keys.indexOf(roll.rows[i].key) < 0) continue
+            if (r0 < 0) r0 = i
+            r1 = i
+        }
+        return r0 < 0 ? null : { y: r0 * roll.rowH, h: (r1 - r0 + 1) * roll.rowH }
+    }
 
     // ⌘V: a linked copy at the marker when the notes copied can be linked (this track's own notes, or a whole region's),
     // else a copy of their own. The copy's notes selected.
@@ -65,8 +77,10 @@ Item {
             id: tab
             required property var modelData
             readonly property color tint: rr.colorOf(modelData.pattern)
+            // Above its rows, or under them when that is out of sight
+            readonly property var band: rr.bandOf(modelData)
             x: modelData.start * rr.roll.ppb + 1
-            y: rr.viewY + 3
+            y: !band ? rr.viewY + 3 : band.y - rr.tabH - 2 >= rr.viewY ? band.y - rr.tabH - 2 : band.y + band.h + 2
             width: Math.max(20, Math.min(label.implicitWidth + 12, modelData.len * rr.roll.ppb - 3))
             height: rr.tabH
             radius: 4
