@@ -1,4 +1,6 @@
 import QtQuick
+import qs
+import qs.kit
 
 // The top of an article's first page: its picture across the spread, the kicker (the feed), the headline in the display
 // face, the standfirst (the feed's summary, when it isn't the text's own first lines), a grey line of who, when and how
@@ -17,6 +19,8 @@ Column {
     spacing: 0
 
     readonly property bool hasImage: showImage && !!(story && story.image && story.image.w)
+    // The day and time the user's way (Settings › Region)
+    function when(d) { return Regional.format(d, "long") + " " + Regional.time(Qt.formatTime(d, "hh:mm")) }
     readonly property int headSize: width >= 900 ? 50 : width >= 600 ? 42 : 34
 
     Image {
@@ -34,7 +38,7 @@ Column {
         textFormat: Text.PlainText
         elide: Text.ElideRight
         text: hero.app.feedName(hero.story.feed).toUpperCase()
-        font.family: c.font; font.pixelSize: 11; font.letterSpacing: 1.4; font.weight: Font.Medium
+        font.family: c.font; font.pixelSize: Theme.size.caption; font.letterSpacing: 1.4; font.weight: Theme.weight.medium
         color: c.primary
     }
     Item { width: 1; height: 16 }
@@ -70,9 +74,9 @@ Column {
         width: hero.width
         textFormat: Text.PlainText
         elide: Text.ElideRight
-        text: [hero.story.author || "", hero.story.published ? Qt.formatDateTime(new Date(hero.story.published * 1000), "d MMMM yyyy hh:mm") : "",
+        text: [hero.story.author || "", hero.story.published ? hero.when(new Date(hero.story.published * 1000)) : "",
                hero.minutes ? hero.minutes + " min read" : ""].filter(x => x).join("  ·  ")
-        font.family: c.font; font.pixelSize: 11; color: c.dim
+        font.family: c.font; font.pixelSize: Theme.size.caption; color: c.dim
     }
     Item { width: 1; height: 20 }
     Rectangle { width: hero.width; height: 1; color: c.divider }

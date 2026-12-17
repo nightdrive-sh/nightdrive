@@ -21,7 +21,7 @@ Text {
     wrapMode: Text.Wrap
     lineHeightMode: Text.FixedHeight
     lineHeight: lineH
-    font.family: kind === "h" ? t.display : kind === "pre" ? c.font : t.text
+    font.family: kind === "h" ? t.display : kind === "pre" ? c.mono : t.text
     font.pixelSize: kind === "h" ? t.sub : kind === "pre" ? t.pre : kind === "q" ? t.quote : t.body
     font.italic: kind === "q"
     font.weight: kind === "h" ? Font.DemiBold : Font.Normal

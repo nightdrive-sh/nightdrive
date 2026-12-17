@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.kit
 
 // A question before what can't be undone (removing a feed): Return does it, Esc or a click outside doesn't. ask()
@@ -31,12 +32,12 @@ AppPanel {
         else if (e.key === Qt.Key_Escape) answer(false)
         e.accepted = true
     }
-    Text { textFormat: Text.PlainText; width: parent.width; wrapMode: Text.Wrap; text: root.title; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.Medium }
+    Text { textFormat: Text.PlainText; width: parent.width; wrapMode: Text.Wrap; text: root.title; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
     Text {
         textFormat: Text.PlainText
         visible: root.text !== ""
         width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2
-        text: root.text; color: c.dim; font.family: c.font; font.pixelSize: 12
+        text: root.text; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
     }
     Row {
         spacing: 24

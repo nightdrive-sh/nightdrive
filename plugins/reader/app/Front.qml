@@ -78,7 +78,7 @@ FocusScope {
         Text {
             textFormat: Text.PlainText
             text: front.subtitle.toUpperCase()
-            font.family: c.font; font.pixelSize: 10; font.letterSpacing: 1.4
+            font.family: c.font; font.pixelSize: Theme.size.caption; font.letterSpacing: 1.4
             color: c.faint
         }
     }
@@ -157,7 +157,7 @@ FocusScope {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom; anchors.bottomMargin: 14
         text: (front.page + 1) + " / " + front.pages.length
-        font.family: c.font; font.pixelSize: 11; color: c.faint
+        font.family: c.font; font.pixelSize: Theme.size.caption; color: c.faint
     }
 
     Text {

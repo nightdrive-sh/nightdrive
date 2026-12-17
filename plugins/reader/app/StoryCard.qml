@@ -80,7 +80,7 @@ Rectangle {
             textFormat: Text.PlainText
             elide: Text.ElideRight
             text: (card.app.feedName(card.story.feed) + "  ·  " + card.app.ago(card.story.published)).toUpperCase()
-            font.family: c.font; font.pixelSize: 10; font.letterSpacing: 1.2; font.weight: Font.Medium
+            font.family: c.font; font.pixelSize: Theme.size.caption; font.letterSpacing: 1.2; font.weight: Theme.weight.medium
             color: card.kind === "cover" ? Qt.rgba(1, 1, 1, 0.78) : c.primary
         }
         Text {

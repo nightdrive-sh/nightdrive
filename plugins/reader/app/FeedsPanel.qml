@@ -36,13 +36,13 @@ AppPanel {
 
     Row {
         width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Feeds"; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.Medium }
+        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Feeds"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
         KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc"; tint: root.c.faint }
     }
     Text {
         visible: root.feeds.length === 0
         text: "No feeds yet."
-        color: c.dim; font.family: c.font; font.pixelSize: 12
+        color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
     }
     // The list scrolls past ten feeds
     Flickable {
@@ -73,12 +73,12 @@ AppPanel {
                         Text {
                             width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText
                             text: row.modelData.title + (row.modelData.unread ? "   " + row.modelData.unread + " unread" : "")
-                            color: c.title; font.family: c.font; font.pixelSize: 12
+                            color: c.title; font.family: c.font; font.pixelSize: Theme.size.small
                         }
                         Text {
                             width: parent.width; elide: Text.ElideMiddle; textFormat: Text.PlainText
                             text: row.modelData.error ? "Didn't load: " + row.modelData.error : row.modelData.url
-                            color: row.modelData.error ? c.danger : c.faint; font.family: c.font; font.pixelSize: 11
+                            color: row.modelData.error ? c.danger : c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
                         }
                     }
                     AppIconButton {
@@ -97,7 +97,7 @@ AppPanel {
         AppKeyAction { c: root.c; keys: "R"; label: root.app.store.fetching ? "Fetching…" : "Fetch now"; onClicked: root.app.store.fetch() }
     }
     Text {
-        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.faint; font.family: c.font; font.pixelSize: 11
+        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
         text: "Fetched when Reader opens and every half hour while it is open. In a terminal: reader import FILE.opml, reader export."
     }
 }

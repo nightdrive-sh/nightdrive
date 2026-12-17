@@ -35,11 +35,11 @@ AppPanel {
 
     Row {
         width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Add a feed"; color: c.title; font.family: c.font; font.pixelSize: 15; font.weight: Font.Medium }
+        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Add a feed"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
         KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc"; tint: root.c.faint }
     }
     Text {
-        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.dim; font.family: c.font; font.pixelSize: 12
+        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
         text: "Paste a feed's address, or a site's: Reader finds its feed."
     }
     Rectangle {
@@ -57,8 +57,8 @@ AppPanel {
             anchors.verticalCenter: parent.verticalCenter
             clip: true
             readOnly: root.app.store.adding
-            font.family: c.font; font.pixelSize: 13; color: c.title
-            selectionColor: c.sel; selectedTextColor: c.title
+            font.family: c.font; font.pixelSize: Theme.size.body; color: c.title
+            selectionColor: c.textSel; selectedTextColor: c.textSelText
             Keys.onPressed: e => {
                 if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { root.submit(); e.accepted = true }
                 else if (e.key === Qt.Key_Escape) { if (!root.app.store.adding) root.close(); e.accepted = true }
@@ -75,14 +75,14 @@ AppPanel {
         visible: text !== ""
         text: root.app.store.adding ? "Looking for the feed…" : root.error
         color: root.app.store.adding ? c.dim : c.danger
-        font.family: c.font; font.pixelSize: 12
+        font.family: c.font; font.pixelSize: Theme.size.small
     }
     AppKeyAction {
         c: root.c; keys: "⏎"; label: "Add"; color: c.primary; hoverColor: c.title
         onClicked: root.submit()
     }
     Text {
-        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.faint; font.family: c.font; font.pixelSize: 11
+        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
         text: "From another reader: export its feeds as OPML, then reader import FILE.opml in a terminal."
     }
 }
