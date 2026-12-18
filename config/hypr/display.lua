@@ -265,16 +265,23 @@ return function(machine)
     -- The focus back on the desk when it has landed on one of those screens, which nobody sees: when the focused screen
     -- goes (the lid closed turns the built-in one off), Hyprland gives the focus to the first screen in its list, and a
     -- test screen made before the external display was plugged in comes first. Under the lock the password prompt and
-    -- the keyboard then went there, and only opening the lid brought them back (#5393). The first desk screen there is.
+    -- the keyboard then went there, and only opening the lid brought them back (#5393). The gone screen's workspaces
+    -- went there too: a numbered one there is a stray (a test screen has only its named one), so it comes to the desk
+    -- first, or focusing it (scripts/lid focuses the laptop's) would take the focus back out of sight.
+    -- The first desk screen there is.
     function NightdriveFocusDesk()
-        local f = hl.get_active_monitor()
-        if f and not apart(f) then return end
+        local desk
         for _, m in ipairs(hl.get_monitors()) do
-            if m.enabled ~= false and not apart(m) then
-                hl.dispatch(hl.dsp.focus({ monitor = m.name }))
-                return
+            if m.enabled ~= false and not apart(m) then desk = m; break end
+        end
+        if not desk then return end
+        for _, w in ipairs(hl.get_workspaces()) do
+            if w.id and w.id >= 1 and w.monitor and apart(w.monitor) then
+                hl.dispatch(hl.dsp.workspace.move({ workspace = w.id, monitor = desk.name }))
             end
         end
+        local f = hl.get_active_monitor()
+        if f and apart(f) then hl.dispatch(hl.dsp.focus({ monitor = desk.name })) end
     end
     -- A screen that comes or goes: the rules again (reload), then the workspaces. Not for these two: each has its
     -- rules before it comes, and the reload and the arranging moved the desk's focus. The reload waits while the lock is

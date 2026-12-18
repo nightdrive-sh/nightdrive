@@ -105,12 +105,14 @@ ShellRoot {
     // arrived or if it names none of them, so there's always one. By name: monitorFor() gave another object than
     // focusedMonitor, and no screen had the prompt. Not through Quickshell.Hyprland, whose IPC client crashed the lock
     // under Hyprland 0.57 (FocusedScreen.qml).
-    // The fallback is never a test screen out of sight (HEADLESS-AGENT-*, as saverShown), which may come first (#5393).
+    // The fallback is never a screen out of sight, a test screen (HEADLESS-AGENT-*) or one made for another computer's
+    // window (HEADLESS-CONNECT-*), which may come first in the list (#5393).
     FocusedScreen { id: focused }
     readonly property string promptScreen: {
         const f = focused.name
         if (Quickshell.screens.some(s => s.name === f)) return f
-        const seen = saverShown.length > 0 ? saverShown : Quickshell.screens
+        const desk = Quickshell.screens.filter(s => !/^HEADLESS-(AGENT|CONNECT)-/.test(s.name))
+        const seen = desk.length > 0 ? desk : Quickshell.screens
         return seen.length > 0 ? seen[0].name : ""
     }
     property string pending: ""     // typed password, waiting for PAM's prompt
