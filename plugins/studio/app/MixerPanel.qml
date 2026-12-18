@@ -136,12 +136,16 @@ Item {
     }
 
     // The picked column in sight: picked with ↑ ↓ or Track ◀ ▶ past the panel's edge
+    // Not while the page is hidden: its width there isn't the shown one, and a track picked on the Sound page scrolled
+    // the columns by it, the picked one half out of sight once the Mixer opened (#5384)
     function reveal() {
         const it = cols.itemAt(picked)
-        if (!it || !hbar.canScroll) return
+        if (!it || !visible || !hbar.canScroll) return
         if (it.x < flick.contentX) flick.contentX = it.x
         else if (it.x + it.width > flick.contentX + flick.width) flick.contentX = it.x + it.width - flick.width
     }
     onPickedChanged: reveal()
+    onVisibleChanged: Qt.callLater(reveal)   // once laid out at its shown width
+    onWidthChanged: Qt.callLater(reveal)
     function toEnd() { hbar.scrollTo(hbar.room) }
 }

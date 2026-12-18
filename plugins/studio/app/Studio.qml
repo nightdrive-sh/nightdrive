@@ -88,8 +88,13 @@ Item {
     // The bottom panel's page: the picked track's sound, its effects (#5299), or every track's mix (#5322)
     property string panelPage: "sound"
     // The bottom panel's height: what the synth's rows need (#5364), a little more in a tall window, the roll keeping
-    // the rest
-    readonly property int panelHeight: Math.round(Math.max(330, Math.min(520, height * 0.52)))
+    // the rest. A short window gives the panel less (its pages scroll), so the transport, the sections and a few of the
+    // roll's rows stay over it (#5384): at 330 the panel took a 440 px window whole, the roll and its zoom buttons
+    // squeezed under the transport
+    readonly property int topMin: 220          // the transport, the sections, the ruler and a few rows
+    readonly property int panelMin: 216        // its tabs and a Mixer column whole, with the bar under the columns
+    readonly property int panelHeight: Math.round(Math.max(panelMin, Math.min(Math.max(330, Math.min(520, height * 0.52)),
+                                                                              height - topMin - 25)))   // 25: its margins
     readonly property bool effectsPage: panelPage === "effects"
     readonly property bool mixerPage: panelPage === "mixer"
     // The master's effects (#5382): the Effects page for the song's own chain, opened from the Mixer's Master column
