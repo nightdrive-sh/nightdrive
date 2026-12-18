@@ -99,6 +99,25 @@ class Curate(Home):
         curate.submit(self.ALBUMS, dry_run=False)
         self.assertEqual(Path(f"{seen}.args").read_text().strip(), "curate submit")
 
+    def test_a_card_in_decks_own_conversation(self):
+        """The list written is a card in Deck's conversation, by its created time (#5471); from any other Claude none"""
+        sys.path.append(str(HERE.parent / "app" / "kit"))
+        import claude_chat
+        data = self.home / ".local/share/deck"
+        self.deck(f"mkdir -p {data}; echo '{{\"created\": \"2026-12-18T22:00:00+02:00\", \"albums\": [{{}}, {{}}]}}' "
+                  f"> {data}/curated.json; echo '{{}}'")
+        with mock.patch.object(claude_chat, "added", return_value=True) as added:
+            with mock.patch.dict(os.environ, {"NIGHTDRIVE_CHAT": "deck"}):
+                curate.submit(self.ALBUMS, dry_run=True)        # a check writes nothing: no card
+                curate.submit(self.ALBUMS, dry_run=False)
+            added.assert_called_once_with("deck", [("curated:2026-12-18T22:00:00+02:00", "Curated list · 2 albums")])
+            added.reset_mock()
+            with mock.patch.dict(os.environ, {"NIGHTDRIVE_CHAT": "notes"}):
+                curate.submit(self.ALBUMS, dry_run=False)
+            os.environ.pop("NIGHTDRIVE_CHAT", None)
+            curate.submit(self.ALBUMS, dry_run=False)
+            added.assert_not_called()
+
     def test_refuses_bad_candidates(self):
         for bad in ({}, {"albums": []}, {"albums": [{"artist": "Ride", "album": "Nowhere", "reason": ""}]},
                     {"albums": [{"artist": "R", "album": "N", "reason": "r", "genre": 3}]},

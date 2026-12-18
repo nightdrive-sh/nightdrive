@@ -21,5 +21,16 @@ ClaudeChat {
     emptyText: "Paste or tell the bands and albums you love: Claude keeps them in taste.md, which Curated reads. Ask for a "
                + "new Curated list or a themed one, or more like what's in the queue. It only adds to the queue, and a "
                + "change can be undone from its notification."
+    // A Curated list the conversation wrote (lib/curate.py's told, #5471), by its created time: the list there now
+    // shows its albums and the first artists, with the first album's cover; one replaced since is no longer here
+    itemLook: ref => {
+        if (!win.lib.curatedLoaded) return undefined
+        const lib = win.lib
+        if (ref !== "curated:" + lib.curatedCreated || !lib.curated.length) return null
+        const artists = lib.curated.map(a => a.artist).filter((a, i, all) => all.indexOf(a) === i)
+        return { name: "Curated list", glyph: "sparkles", picture: win.covers.cover(lib.curated[0].uri),
+                 facts: [lib.curated.length + " albums", artists.slice(0, 3).join(", ") + (artists.length > 3 ? "…" : "")] }
+    }
+    onOpenItem: ref => win.nav.pickSection("curated")
     startHint: win.setup.hasNotes ? "More like what's in the queue…" : "My favourites: Slowdive, Talk Talk, Broadcast…"
 }

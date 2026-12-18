@@ -10,6 +10,8 @@ Item {
 
     property var shelf: []
     property var curated: []
+    property string curatedCreated: ""      // which list it is: Claude's card of one (DeckClaude.itemLook, #5471)
+    property bool curatedLoaded: false
     DeckFile {
         home: root.win.home
         name: "shelf.json"
@@ -18,7 +20,11 @@ Item {
     DeckFile {
         home: root.win.home
         name: "curated.json"
-        onLoaded: { try { root.curated = JSON.parse(text()).albums || [] } catch (e) { root.curated = [] } }
+        onLoaded: {
+            try { const d = JSON.parse(text()); root.curated = d.albums || []; root.curatedCreated = d.created || "" }
+            catch (e) { root.curated = []; root.curatedCreated = "" }
+            root.curatedLoaded = true
+        }
     }
     // What you have listened to in Deck: a track halfway counts, an album with half its tracks is listened
     property var listened: ({})

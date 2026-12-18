@@ -30,6 +30,10 @@ SUBMIT_TIMEOUT = 240      # seconds: each new candidate is a Spotify search
 SNAPSHOT_AGE = 6 * 3600   # seconds; the undo log offers Undo for an hour
 
 
+CHAT_KEY = "deck"         # deck_chat.KEY: Deck's one conversation
+CARD = "curated:"         # a card's ref: this and the list's created time
+
+
 class Failed(Exception):
     pass
 
@@ -89,8 +93,25 @@ def submit(given, dry_run):
         report = {"report": report}
     if not dry_run:
         # Which list this wrote, for the undo: it takes back only this one, not a newer list made since
-        report["list_created"] = (load(data_dir() / "curated.json") or {}).get("created", "")
+        written = load(data_dir() / "curated.json") or {}
+        report["list_created"] = written.get("created", "")
+        told(written)
     return report
+
+
+def told(written):
+    """The list a card in Deck's own conversation (#5471), by its created time: once another list takes its place the
+    card says it is no longer here. Only from that conversation (claude_chat.added_here); only a card, never an error"""
+    created = written.get("created", "") if isinstance(written, dict) else ""
+    if not created:
+        return
+    try:
+        sys.path.append(str(Path(__file__).resolve().parents[1] / "app" / "kit"))
+        import claude_chat
+        albums = written.get("albums") or []
+        claude_chat.added_here(CHAT_KEY, [(CARD + created, f"Curated list · {len(albums)} albums")])
+    except Exception:       # noqa: BLE001  (the list is written, and the report says so)
+        pass
 
 
 def load(path):
