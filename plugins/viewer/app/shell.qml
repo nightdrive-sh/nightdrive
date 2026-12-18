@@ -17,6 +17,7 @@ ShellRoot {
     FloatingWindow {
         id: win
         AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
+        onClosed: win.quit()    // the place in the open file is written before the process ends (review)
         title: "Viewer"
         implicitWidth: 900
         implicitHeight: 1000
@@ -35,7 +36,7 @@ ShellRoot {
         // ⌘P: the open PDF to a printer, the panel Files' ⌘P has; ⌘S ⇧⌘S: a copy of it, where the file dialog says
         function printDoc() {
             if (!doc.ready || prompt.done || printPanel.visible) return
-            printPanel.open([{ name: doc.name, path: doc.path, dir: false }])
+            printPanel.open([{ name: doc.name, path: doc.path, dir: false, pdf: true }])   // read as one, whatever its name
         }
         function saveCopy(given) {
             if (!doc.path || prompt.done || printPanel.visible) return
@@ -140,6 +141,7 @@ ShellRoot {
                     if (p < 0 && r && r.page < doc.sizes.length) pages.restore(r.page, r.y || 0)
                     else pages.goTo(Math.max(0, p))
                     win.placing = false
+                    places.touch(doc.path)      // opened again: among the newest, moved or not (review)
                     // A search left open searches the new file, from its first page
                     if (win.searching && bar.find.text) finder.find(bar.find.text, pages.page)
                 })

@@ -17,6 +17,8 @@ QtObject {
     readonly property FileView file: FileView {
         path: root.dir + "/viewer.json"
         blockLoading: true                  // read before the first file opens, so it comes back where it was
+        blockWrites: true                   // the last write, on quitting, is on the disk before the process ends
+        atomicWrites: true                  // one cut short leaves the old file, not a half one that reads as none
         printErrors: false                  // none on a first start
     }
     Component.onCompleted: {
@@ -40,6 +42,14 @@ QtObject {
         // The newest KEEP stay
         const all = Object.keys(next).sort((a, b) => (next[b].at || 0) - (next[a].at || 0))
         for (const k of all.slice(keep)) delete next[k]
+        files = next
+        saver.restart()
+    }
+    // Opened again without moving: its place stays, but it counts as one of the newest (the last KEEP are by opening)
+    function touch(path) {
+        if (!files[path]) return
+        const next = Object.assign({}, files)
+        next[path] = Object.assign({}, files[path], { at: Date.now() })
         files = next
         saver.restart()
     }

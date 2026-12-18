@@ -63,7 +63,11 @@ class Files(unittest.TestCase):
         self.call("zoom", "width")
 
     def test_keeps_the_last_fifty(self):
-        for i in range(KEEP + 2):
+        # The last 50 opened: n00 opened again (not moved) stays, the two opened longest ago go (review)
+        for i in range(KEEP):
+            self.open_ready(self.many / ("n%02d.pdf" % i))
+        self.open_ready(self.many / "n00.pdf")
+        for i in (KEEP, KEEP + 1):
             self.open_ready(self.many / ("n%02d.pdf" % i))
         self.open_ready(self.dir / "book.pdf")
         end = time.time() + 5
@@ -72,7 +76,9 @@ class Files(unittest.TestCase):
         files = self.kept["files"]
         self.assertEqual(len(files), KEEP)
         self.assertIn(str(self.many / "n51.pdf"), files)
-        self.assertNotIn(str(self.many / "n00.pdf"), files)
+        self.assertIn(str(self.many / "n00.pdf"), files)
+        self.assertNotIn(str(self.many / "n01.pdf"), files)
+        self.assertNotIn(str(self.many / "n02.pdf"), files)
 
     def test_save_as(self):
         src = self.dir / "sample.pdf"
@@ -90,6 +96,12 @@ class Files(unittest.TestCase):
         time.sleep(0.5)
         self.assertEqual(self.state()["saved"], str(to))
         self.assertIn("couldn't be saved", self.state()["saveSaid"])
+        # A name ending in a space is that name: the copy without it isn't replaced (review)
+        spaced = out / "copy of it.pdf "
+        self.call("saveAs", spaced)
+        self.until(lambda s: s["saved"] == str(spaced))
+        self.assertTrue(spaced.exists())
+        self.assertEqual(to.read_bytes(), src.read_bytes())
 
     def test_print_panel(self):
         src = self.dir / "book.pdf"
@@ -99,6 +111,13 @@ class Files(unittest.TestCase):
         self.assertEqual((s["printing"], s["printFiles"]), (True, [str(src)]))
         self.call("closePrint")
         self.assertFalse(self.until(lambda s: not s["printing"])["printing"])
+        # A PDF whose name ends in something else is still one to print (review)
+        odd = self.dir / "scan.2024"
+        odd.write_bytes((self.dir / "sample.pdf").read_bytes())
+        self.open_ready(odd)
+        self.call("printDoc")
+        self.assertEqual(self.until(lambda s: s["printing"])["printFiles"], [str(odd)])
+        self.call("closePrint")
 
 
 if __name__ == "__main__":

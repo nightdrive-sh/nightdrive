@@ -28,7 +28,9 @@ QtObject {
         dialog.running = true
     }
     function copy(dest) {
-        dest = dest.trim()
+        // Only zenity's newline: a name typed with a space at its end is that name (trimming it would replace a
+        // file the dialog never asked about, review)
+        dest = dest.replace(/\r?\n$/, "")
         if (!dest) return
         if (dest === from) { said("That is the file itself", false); return }
         to = dest

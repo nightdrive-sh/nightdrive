@@ -23,11 +23,12 @@ function kind(name) {
     return ""
 }
 
-// The rows that can go: files of a printable kind; Office ones only with LibreOffice there
+// The rows that can go: files of a printable kind; Office ones only with LibreOffice there. A row with pdf: true is one
+// the app has read as a PDF whatever its name ends in (Viewer's scan.2024): the command tells it by its content too
 function split(rows, hasOffice) {
     const ok = [], left = []
     for (const r of rows) {
-        const k = r.dir ? "" : kind(r.name)
+        const k = r.dir ? "" : r.pdf ? "direct" : kind(r.name)
         if (k === "direct" || (k === "office" && hasOffice)) ok.push(r)
         else left.push(r)
     }

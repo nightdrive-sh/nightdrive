@@ -10,7 +10,7 @@ import "Printable.js" as Printable
 // installed; what can't be printed (a folder, a sound, an archive) is left out with a word. ⏎ prints, Esc doesn't.
 // AppPrintJobs does the sending; what it says comes out as said(), for the app's toast. Kit parts only (#4927): the
 // printer's trouble an AppNote, the answers AppButtons with their keys as caps, as Claude's card has them (#4917).
-//   open(rows): rows [{ name, path, dir }]; sent() once they went, ended() when it closes (the app takes its keys back)
+//   open(rows): rows [{ name, path, dir, pdf? }] (pdf: read as one, whatever the name ends in); sent() once they went, ended() when it closes (the app takes its keys back)
 AppPanel {
     id: root
     property bool duplex: false           // two-sided, as last chosen
@@ -49,7 +49,7 @@ AppPanel {
     function open(rs) {
         if (!rs.length) return
         // Office documents count as printable here: whether LibreOffice is there is known once the panel asks
-        if (!Printable.split(rs, true).ok.length) {
+        if (!Printable.split(rs, true).ok.length) {     // the same rule as parts
             said(rs.length === 1 ? (rs[0].dir ? "A folder can't be printed: open it and pick the files"
                                               : "“" + rs[0].name + "” isn't something to print: PDFs, pictures, texts and Office documents are")
                                  : "None of these can be printed: PDFs, pictures, texts and Office documents can", true)
