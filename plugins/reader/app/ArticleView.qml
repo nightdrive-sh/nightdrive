@@ -50,6 +50,9 @@ FocusScope {
             if (id !== view.story.id) return
             view.loading = false
             view.error = data.error || ""
+            // The text's bigger copy of the picture became the story's (lib/samepic.py, #5413): the top shows it now
+            if (data.image && view.story.image && data.image.path !== view.story.image.path)
+                view.story = Object.assign({}, view.story, { image: data.image })
             if (data.blocks && data.blocks.length) { text.openAt(null); view.blocks = view.withHero(data.blocks) }
         }
     }

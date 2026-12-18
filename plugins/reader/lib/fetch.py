@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 import article
 import feedparse
 import images
+import samepic
 import net
 import store
 
@@ -179,6 +180,7 @@ def article_text(it):
         if not data["blocks"] and it.get("summary"):
             data["blocks"] = [{"t": "p", "h": article.esc(it["summary"])}]
             data["partial"] = True
+    changed = False
     if not data.get("imaged"):
         keep = []
         for b in data["blocks"]:
@@ -188,14 +190,27 @@ def article_text(it):
                     continue
                 b.update(path=got["path"], iw=got["w"], ih=got["h"])     # "h" is a text block's words
             keep.append(b)
-        # The article's own picture again at its top is the window's (the page shows it above the headline)
-        hero = (it.get("image") or {}).get("path")
-        if keep and keep[0]["t"] == "img" and hero and keep[0].get("path") == hero:
-            keep = keep[1:]
         data["blocks"], data["imaged"] = keep, True
-        if data.get("source"):
-            store.save(path, data)
+        changed = True
+    if not data.get("deduped"):     # texts imaged before #5413 get it too, once
+        # The article's own picture again in its text, in any size, is the window's (shown above the headline), and the
+        # bigger of the two becomes that one
+        data["blocks"], better = samepic.drop_hero(data["blocks"], it.get("image"))
+        data["deduped"] = changed = True
+        if better:
+            it["image"] = better
+            set_image(it["id"], better)
+    if changed and data.get("source"):
+        store.save(path, data)
     return data
+
+
+def set_image(iid, image):
+    with _merge, store.locked():
+        items = store.load(store.ITEMS, {})
+        if iid in items:
+            items[iid]["image"] = image
+            store.save(store.ITEMS, items)
 
 
 if __name__ == "__main__":

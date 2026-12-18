@@ -225,7 +225,9 @@ def article_cmd(iid):
     if not it:
         raise SystemExit("No such article: " + iid)
     data = fetch.article_text(it)
-    out({"id": iid, "blocks": data["blocks"], "partial": bool(data.get("partial")), "error": data.get("error", "")})
+    # Its picture too: article_text may have taken a bigger copy of it from the text (#5413)
+    out({"id": iid, "blocks": data["blocks"], "partial": bool(data.get("partial")), "error": data.get("error", ""),
+         "image": it.get("image")})
 
 
 def import_opml(path):

@@ -55,7 +55,7 @@ def path_for(url):
 
 
 def fetch(url, referer="", local=False):
-    """{ path, w, h } of the picture at url, fetched once into the cache; None if it isn't one worth showing."""
+    """{ path, w, h, url } of the picture at url, fetched once into the cache; None if it isn't one worth showing."""
     if not url or not url.startswith(("http://", "https://")):
         return None
     base = path_for(url)
@@ -64,7 +64,7 @@ def fetch(url, referer="", local=False):
         if os.path.exists(p):
             with open(p, "rb") as f:
                 wh = size(f.read(65536))
-            return {"path": p, "w": wh[0], "h": wh[1]} if wh else None
+            return {"path": p, "w": wh[0], "h": wh[1], "url": url} if wh else None
     if os.path.exists(base + ".none"):          # tried before: not a picture, or too small
         return None
     try:
@@ -79,4 +79,5 @@ def fetch(url, referer="", local=False):
         return None
     with open(base + ext, "wb") as f:
         f.write(data)
-    return {"path": base + ext, "w": wh[0], "h": wh[1]}
+    # Its address too: samepic.py knows the hero again in the text by it (#5413)
+    return {"path": base + ext, "w": wh[0], "h": wh[1], "url": url}
