@@ -71,9 +71,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #threadWrap.scrolls { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 #thread { padding: 18px 20px 16px; }
 .turn + .turn { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .05); }
-.q { color: var(--dim); font-size: 14px; line-height: 1.45; margin: 0 0 12px 34px; animation: qIn .45s ease both; }
+.q { color: var(--dim); font-size: 14px; line-height: 1.45; margin: 0 0 12px 34px; }
+.q.landing { visibility: hidden; }
+/* The question's words on their way from the field down into the card (submit) */
+.fly { position: fixed; z-index: 3; margin: 0; pointer-events: none; font-family: var(--font); line-height: 1.45;
+       white-space: pre-wrap; overflow-wrap: break-word; }
 .q .chip { margin: 6px 6px 0 0; }
-@keyframes qIn { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
 .a { display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; }
 .a > .bot { width: 22px; height: 22px; color: var(--accent); margin-top: 1px;
             animation: botIn .6s cubic-bezier(.25, 1.6, .45, 1) both; }
@@ -98,15 +101,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .hint .k { display: inline-block; padding: 0 5px; border-radius: 4px; background: var(--card); color: var(--text); }
 
 /* The field: the text at the top, the send arrow at the bottom right */
-.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .34s cubic-bezier(.3, .8, .3, 1), opacity .25s; }
+.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .34s cubic-bezier(.3, .8, .3, 1); }
 .fold > div { min-height: 0; overflow: hidden; }
-.fold.shut { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+.fold.shut { grid-template-rows: 0fr; pointer-events: none; }
+/* Folding, the field's black stays and only what is in it fades: the field turns into the card rather than leaving */
+#field > * { transition: opacity .2s; }
+.fold.shut #field > * { opacity: 0; }
+/* While the field folds into the card, the card is one black: no notch of the wallpaper between their corners */
+#card.morph { background: var(--field-bg); border-radius: var(--radius); }
+#card.morph #input::placeholder { color: transparent; }   /* the flying words pass over it */
 #field { position: relative; min-height: 92px; padding: 15px 18px 0; }
 #input { display: block; width: 100%; border: 0; outline: 0; resize: none; background: transparent; padding: 0; margin: 0;
          font: 400 17px/1.45 var(--font); color: var(--text); caret-color: var(--primary); max-height: calc(17px * 1.45 * 8);
          user-select: text; }
 #input::placeholder { color: var(--dim); opacity: .75; }
-#input.ghost { transition: opacity .22s, transform .3s; opacity: 0; transform: translateY(-10px); }
 #tools { display: flex; align-items: flex-end; gap: 6px; padding: 8px 0 10px; margin: 0 -8px 0 -8px; }
 #chips { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 32px; }
 #send { flex: none; width: 32px; height: 32px; border: 0; border-radius: 10px;
@@ -165,11 +173,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 "use strict";
 // --- Tunables (ms, at Normal speed) ---
 const T = {
-  botFirst: 500,      // the robot alone, before its first step
+  botFirst: 450,      // the robot alone, before its first step
   stepRun: 1100,      // a step's spinner before its check
   stepGap: 250,       // a done step to the next
   wordEvery: 70,      // one word of the answer after another: slow on purpose, so it reads as it comes
   wordFade: 420,
+  qFly: 460,          // the question from the field down into the card, smaller and grey
   sampleType: 22,     // a sample question's letters
 };
 // Canned turns, in order (then again from the start)
@@ -293,20 +302,35 @@ async function submit() {
   const canned = TURNS[s.turn % TURNS.length];
   s.turn++; s.busy = true; s.replying = false;
 
-  // The text lifts out of the field as the field folds away
-  input.classList.add("ghost");
-  await new Promise(r => setTimeout(r, 160));
-  input.value = ""; autoGrow(); input.classList.remove("ghost"); input.blur();
-
+  // The words fly from the field down into the card's question line, getting smaller and grey, as the field folds
+  // into the card. Only the question for now: Claude's part comes after it, from below, as the card grows upward.
+  const from = input.getBoundingClientRect(), box = ask.getBoundingClientRect();
   const turn = document.createElement("div");
   turn.className = "turn";
-  turn.innerHTML = `<div class="q"></div><div class="a">${BOT.replace('class="bot"', 'class="bot running"')}`
-                 + `<div><div class="steps"></div><div class="text"></div></div>`
-                 + `<div class="hint">Type to go on · <span class="k">Esc</span> closes</div></div>`;
-  turn.querySelector(".q").textContent = text;
-  files.forEach(f => turn.querySelector(".q").insertAdjacentHTML("beforeend", `<br><span class="chip">📎 ${f}</span>`));
+  turn.innerHTML = `<div class="q landing"></div>`;
+  const q = turn.firstChild;
+  q.textContent = text;
+  files.forEach(f => q.insertAdjacentHTML("beforeend", `<br><span class="chip">📎 ${f}</span>`));
   thread.appendChild(turn);
+  input.value = ""; autoGrow();
+  card.classList.add("morph");
   layout();
+  // Where it lands: the card's bottom is the box's (the field folded away), less the thread's padding and q's margin
+  const qLeft = box.left + 20 + 34, qTop = box.bottom - 16 - 12 - q.offsetHeight;
+  const fly = document.createElement("div");
+  fly.className = "fly";
+  fly.textContent = text;
+  document.body.appendChild(fly);
+  await fly.animate([
+    { left: from.left + "px", top: from.top + "px", width: from.width + "px", fontSize: "17px", color: "#c9bdd3" },
+    { left: qLeft + "px", top: qTop + "px", width: (box.width - 74) + "px", fontSize: "14px", color: "#9486a3" },
+  ], { duration: ms(T.qFly), easing: "cubic-bezier(.45, 0, .25, 1)", fill: "forwards" }).finished;
+  q.classList.remove("landing"); fly.remove(); card.classList.remove("morph");
+  if (run !== s.run) return;
+
+  turn.insertAdjacentHTML("beforeend", `<div class="a">${BOT.replace('class="bot"', 'class="bot running"')}`
+                 + `<div><div class="steps"></div><div class="text"></div></div>`
+                 + `<div class="hint">Type to go on · <span class="k">Esc</span> closes</div></div>`);
   await play(turn, canned, run);
 }
 
