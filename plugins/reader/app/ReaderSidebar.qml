@@ -9,8 +9,11 @@ AppSidebar {
     id: root
     required property var app               // the window: sources, source, pickSource(), feedMenu(), store
     title: "Reader"
-    headerHeight: 74
-    contentTop: 92
+    // The name and the rows where Tasks has them (#5443), as Notes, Files and Deck: the name 19 px, the rows as at 17
+    titleSize: 19
+    titleY: c.top - (c.compact ? 0 : 2) - 2
+    FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
+    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
     bottomMargin: 18
 
     readonly property var sources: app.sources
@@ -35,8 +38,8 @@ AppSidebar {
     }
 
     Repeater { model: root.rowsOf(["new", "later", "saved"]); delegate: Row {} }
+    // The headings with the kit's own room over them, as Tasks' Projects (#5443)
     AppNavSection {
-        Layout.topMargin: 14
         c: root.c
         text: "Feeds"
         glyph: "plus"; tip: "Add a feed"; keys: "n  ⌘V"
@@ -44,7 +47,6 @@ AppSidebar {
     }
     Repeater { model: root.rowsOf(["feed"]); delegate: Row {} }
     AppNavSection {
-        Layout.topMargin: 14
         visible: root.rowsOf(["books", "magazines"]).length > 0
         c: root.c
         text: "Library"
