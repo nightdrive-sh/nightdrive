@@ -3,6 +3,7 @@ import "fm_presets.js" as FmPresets
 import "effects.js" as Effects
 import "synthrows.js" as SynthRows
 import "mix.js" as Mix
+import "pieces.js" as Pieces
 
 // What a MIDI keyboard does beyond playing (the engine plays its keys by itself, straight to the sound): while
 // recording, its notes are written into the track they played, snapped to the grid; its knobs turn the picked synth's
@@ -17,6 +18,7 @@ import "mix.js" as Mix
 // alone: recording on or off as the song plays on, #5428), restart, click (the metronome).
 // On the Mixer page knobs 1–2 turn the picked track's Volume and Pan (#5423), knobs 3–8 nothing: track n's volume on
 // knob n (#5322) was hard to use, as a knob's track had to be counted, and the picked track is the one being worked on.
+// With a piece of a drum track's kit picked there (#5431, Song.piece) they turn that piece's Volume and Pan instead.
 // With a Launchkey's Capture MIDI held (#5368) knobs 1–4 turn the picked track's Volume, Pan, Reverb and Delay on any
 // page, as a quick mix without going to the Mixer; mixTurned says what they set, as it may not be on screen.
 // The knobs pick up (#5297): a keyboard's knobs are absolute pots, and one whose position isn't the sound's value takes
@@ -247,6 +249,7 @@ QtObject {
     property Connections songWatch: Connections {
         target: rec.song
         function onPickedChanged() { rec.ghosts = {} }
+        function onPieceChanged() { rec.ghosts = {} }
         function onEraChanged() { rec.ghosts = {} }
     }
     // The sound's knobs and an effect's are on different pages: the markers of one aren't left on the other
@@ -260,9 +263,10 @@ QtObject {
         const t = song.track
         const fx = shownEffect ? shownChain[effect] : null
         const d = fx ? Effects.byType(fx.type) : null
-        const top = pageShown ? "Page: " + pageShown : masterShown ? "Master" : t ? (song.picked + 1) + " " + (t.name || t.kind) : "No track"
+        const pc = piecePicked() ? " › " + Pieces.name(song.piece, engine.drumRows) : ""
+        const top = pageShown ? "Page: " + pageShown : masterShown ? "Master" : t ? (song.picked + 1) + " " + (t.name || t.kind) + pc : "No track"
         let what = "Sound"
-        if (mixerShown) what = "Mixer: 1 Volume 2 Pan"
+        if (mixerShown) what = pc ? "Piece: 1 Volume 2 Pan" : "Mixer: 1 Volume 2 Pan"
         else if (effectsShown || masterShown)
             what = fx ? "FX " + (effect + 1) + "/" + shownChain.length + " " + (d ? d.name : fx.type) : "No effects"
         else if (t && t.kind === "synth") what = "Sound: " + SynthRows.ROWS[synthRow].name
@@ -298,7 +302,7 @@ QtObject {
         const out = {}
         for (const n in touching) {
             const tg = target(song.track, parseInt(n), touching[n])
-            if (tg) out[tg.kind === "mix" ? "mix:" + tg.k + ":" + tg.track.id : tg.k] = true
+            if (tg) out[markKey(tg.kind, tg.k, tg.track)] = true
         }
         return out
     }
@@ -314,6 +318,8 @@ QtObject {
     // `mix` (Capture MIDI held) or the Mixer page (#5423): knobs 1–2 the picked track's mix (mix.js's order: Volume, Pan)
     // On the Master's page (#5382) the master's picked effect's, as a track's (`track` the master's, masterTrack())
     function target(t, n, mix) {
+        if (!mix && mixerShown && piecePicked())
+            return n < Pieces.LIST.length ? { kind: "piece:" + song.piece, k: Pieces.LIST[n].k, track: t } : null
         if (mix || mixerShown) return t && n < Mix.LIST.length ? { kind: "mix", k: Mix.LIST[n].k, track: t } : null
         if (masterShown) t = masterTrack()
         if (!t) return null
@@ -325,6 +331,26 @@ QtObject {
         const k = controlName(t, n)
         return k ? { kind: t.kind, k: k } : null
     }
+    // A drum track's kit piece picked on the Mixer page (#5431)
+    function piecePicked() { return song.piece >= 0 && song.track !== null && song.track.kind === "drums" && song.track.piecesOpen === true }
+    // The key a control's marker (ghost, touch ring) goes by on screen: a mix knob's its track's column's (every track
+    // has a "volume"), a piece's its column's, the rest the control's own name
+    function markKey(kind, k, t) {
+        if (kind === "mix") return "mix:" + k + ":" + t.id
+        if (kind.indexOf("piece:") === 0) return "piece:" + k + ":" + t.id + ":" + kind.split(":")[1]
+        return k
+    }
+    // A piece's control as a knob's 0–1, and back (pieces.js's ranges; Pan's middle steps its centre, as mixRaw's)
+    function pieceDef(k) { return Pieces.LIST.find(d => d.k === k) }
+    function piecePos(t, key, k) {
+        const d = pieceDef(k)
+        return (Pieces.get(t, key)[k] - d.min) / (d.max - d.min)
+    }
+    function pieceRaw(k, v) {
+        const d = pieceDef(k), raw = d.min + v * (d.max - d.min)
+        return Math.abs(raw - d.reset) < (d.max - d.min) / 127 ? d.reset : raw
+    }
+
     // The value the control has now: a change waiting for the throttle first, as it is the newest
     function valueOf(t, kind, k) {
         if (kind === "mix") {
@@ -333,6 +359,7 @@ QtObject {
         }
         if (pending && pending.era === song.era && pending.id === t.id && pending.kind === kind && pending.changes[k] !== undefined)
             return pending.changes[k]
+        if (kind.indexOf("piece:") === 0) return piecePos(t, parseInt(kind.split(":")[1]), k)
         if (kind.indexOf("fx:") === 0) {
             const fx = t.effects[effect], d = Effects.byType(fx.type)
             return fx.params[k] !== undefined ? fx.params[k] : d.presets[0].params[k]
@@ -396,8 +423,7 @@ QtObject {
         const t = tg && tg.track ? tg.track : song.track
         const k = tg ? tg.k : null
         const kind = tg ? tg.kind : ""
-        // A mix knob's marker is its track's column's control on the Mixer page, as every track has a "volume"
-        const ghostKey = kind === "mix" ? "mix:" + k + ":" + t.id : k
+        const ghostKey = k ? markKey(kind, k, t) : k
         const caught = k && (endless || catches(key, t, kind, k, v, prev))
         // A knob that moved without setting its control has left the value it set
         if (!caught) delete owner[key]
@@ -409,7 +435,9 @@ QtObject {
             return
         }
         // What the control is set to, which the owner must match: Pan's middle steps are its centre
-        const set = kind === "mix" ? mixPos({ [k]: mixRaw(k, v) }, k) : v
+        const piece = kind.indexOf("piece:") === 0
+        const set = kind === "mix" ? mixPos({ [k]: mixRaw(k, v) }, k)
+                  : piece ? (pieceRaw(k, v) - pieceDef(k).min) / (pieceDef(k).max - pieceDef(k).min) : v
         owner[key] = { id: t.id, kind: kind, k: k, v: set }
         setGhost(ghostKey, null)
         // One undo step for a turn, however many messages it sends; while recording a pass's step is open, it joins that
@@ -449,6 +477,14 @@ QtObject {
         const i = p.id === -1 ? song.master : trackIndex(p.id)
         if (p.id !== -1 && i < 0) return
         const t = i === song.master ? masterTrack() : song.project.tracks[i]
+        if (p.kind.indexOf("piece:") === 0) {
+            // A piece's Volume and Pan, on a track that is still a drum track (#5431)
+            if (t.kind !== "drums") return
+            const raw = {}
+            for (const k in p.changes) raw[k] = pieceRaw(k, p.changes[k])
+            song.setPiece(i, parseInt(p.kind.split(":")[1]), raw)
+            return
+        }
         if (p.kind.indexOf("fx:") === 0) {
             const j = parseInt(p.kind.split(":")[1]), type = p.kind.split(":")[2]
             // The track's own chain, which it was turned on, even if a note effect's tab opened meanwhile (#5367)

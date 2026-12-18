@@ -150,8 +150,14 @@ Item {
                 armed: bottom.takes.armed
                 inputPeak: visible && studio.engine.armed === bottom.takes.armed ? studio.engine.inputPeak : 0
                 onArm: i => bottom.takes.toggle(studio.project.tracks[i].id)
-                onPick: i => bottom.song.pick(i)
+                piece: bottom.song.piece
+                rows: studio.engine.drumRows
+                // The track's own column picks it rather than a piece of it (#5431)
+                onPick: i => { bottom.song.pick(i); bottom.song.piece = -1 }
                 onEdit: (i, changes) => bottom.song.setTrack(i, changes)
+                onPickPiece: (i, key) => bottom.song.pickPiece(i, key)
+                onEditPiece: (i, key, changes) => bottom.song.setPiece(i, key, changes)
+                onTogglePieces: i => bottom.song.setPiecesOpen(i, !studio.project.tracks[i].piecesOpen)
                 onMasterEffects: studio.showPage("master")
                 onStarted: bottom.song.beginGesture()
                 onFinished: bottom.song.endGesture()

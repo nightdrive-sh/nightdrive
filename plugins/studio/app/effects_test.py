@@ -78,7 +78,7 @@ ShellRoot {
 class Edits(unittest.TestCase):
     def test_edits_reach_the_track_and_undo(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "fm_presets.js", "effects.js", "clips.js", "regions.js", "notefx.js"):
+            for f in ("Song.qml", "fm_presets.js", "effects.js", "clips.js", "regions.js", "notefx.js", "pieces.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen")

@@ -4,6 +4,7 @@ import "effects.js" as Effects
 import "clips.js" as Clips
 import "regions.js" as Regions
 import "notefx.js" as NoteFx
+import "pieces.js" as Pieces
 
 // The song being made: its data (the project as the engine reads it, engine/docs/protocol.md), which track is picked, undo and
 // redo, and every change to it. A change goes to the engine at once (the whole song, or one track while a control is
@@ -18,6 +19,9 @@ QtObject {
     // The picked track's note-effect group (#5367) whose chain the effect functions below edit, its tab open; 0: the
     // track's own effects
     property int noteFx: 0
+    // The picked track's kit piece picked on the Mixer page (#5431), its key: a MIDI keyboard's knobs 1 and 2 turn its
+    // Volume and Pan there. −1 for none; another track picked (or the same one by its own column) lets it go.
+    property int piece: -1
     property int rev: 0                       // bumped on every change, for views that draw from the project
     property int era: 0                       // bumped when the song is replaced whole (open, undo, redo): a change
                                               // made for the one before must not land on it (Recorder's knobs)
@@ -310,6 +314,23 @@ QtObject {
         apply(p, i)
     }
 
+    // A drum track's kit piece's Volume (dB) and Pan (#5431, pieces.js): the track alone sent, as a mix knob's step
+    function setPiece(i, key, changes) {
+        const p = withTrack(i)
+        p.tracks[i].pieces = Pieces.set(p.tracks[i].pieces, key, changes)
+        if (!p.tracks[i].pieces.length) delete p.tracks[i].pieces
+        apply(p, i)
+    }
+    function pickPiece(i, key) { pick(i); piece = key }
+    // Its pieces' columns shown or folded away (the track's `piecesOpen`, saved with the song): folded with its picked
+    // piece, the track is what the knobs turn again
+    function setPiecesOpen(i, on) {
+        const t = project ? project.tracks[i] : null
+        if (!t || !!t.piecesOpen === on) return
+        setTrack(i, { piecesOpen: on })
+        if (!on && i === picked) piece = -1
+    }
+
     // ---- A track's own effects (#5299; effects.js): each change one undo step (a knob's turn one gesture), the track
     // alone sent to the engine, which builds a new chain only when the effects' kinds or order changed. A track left
     // with none loses the key, so a song whose effects were all taken away is again as it was without them (Revert).
@@ -486,6 +507,6 @@ QtObject {
         midiTargetSent = key
         engine.send(msg)
     }
-    onPickedChanged: sendMidiTarget()
+    onPickedChanged: { piece = -1; sendMidiTarget() }
     onProjectChanged: sendMidiTarget()
 }

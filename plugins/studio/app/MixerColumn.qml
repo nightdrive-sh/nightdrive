@@ -8,7 +8,8 @@ import "TrackColors.js" as TrackColors
 
 // One track on the Mixer page (#5322, Jari's pick B of four mockups): its name in its colour, its meter, Volume and Pan
 // (the track panel's knobs, mix.js) and Mute and Solo; its effects' count opens its Effects page. A click on the column's
-// name or an empty spot picks the track; its controls leave the pick as it is (#5430). `master` is the song's own
+// name or an empty spot picks the track; its controls leave the pick as it is (#5430). A drum track's ▸ opens its kit's
+// pieces beside it (#5431, PieceColumn.qml). `master` is the song's own
 // column: its meter and its effects over the whole mix (#5382), listed by name, which open
 // the Master's page (the Effects page for them), as the song has no volume of its own.
 Rectangle {
@@ -31,6 +32,10 @@ Rectangle {
     signal started()
     signal finished()
     signal effects()
+    // A drum track's kit pieces beside it (#5431, PieceColumn.qml): shown or not, the song's `piecesOpen`
+    readonly property bool drums: !master && track !== null && track.kind === "drums"
+    property bool open: false
+    signal togglePieces()
     readonly property color tint: master ? c.title : TrackColors.of(c.primary, track ? track.id : 1)
     readonly property bool muted: !master && track !== null && track.mute
     readonly property var fxList: master ? (project && project.effects ? project.effects : []) : track && track.effects ? track.effects : []
@@ -66,7 +71,7 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             // As high with the badge as without, so every column's name and knobs stay level
-            Layout.preferredHeight: fxBadge.implicitHeight
+            Layout.preferredHeight: Math.max(fxBadge.implicitHeight, 20)
             spacing: 7
             Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 4; color: col.tint; opacity: col.muted ? 0.35 : 1 }
             Text {
@@ -77,6 +82,18 @@ Rectangle {
                 color: col.muted ? col.c.faint : col.c.title
             }
             // Its effects' count in a badge, as the Effects tab has it (#5425): filled on the picked column
+            // The kit's pieces beside the column, or folded away again
+            AppIconButton {
+                id: piecesButton
+                objectName: "piecesButton"
+                visible: col.drums
+                Layout.preferredWidth: 20; Layout.preferredHeight: 20
+                c: col.c
+                glyph: col.open ? "chevron-left" : "chevron-right"
+                glyphColor: col.open ? col.c.text : col.c.dim
+                tip: col.open ? "Hide the kit's pieces" : "The kit's pieces: Volume and Pan of each"
+                onClicked: col.togglePieces()
+            }
             AppBadge {
                 id: fxBadge
                 c: col.c

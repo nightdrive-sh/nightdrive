@@ -142,13 +142,19 @@ ShellRoot {
             function master(on: bool): void { studio.showPage(on ? "master" : "mixer") }
             // Scrolled to its end, the Master column in sight at a narrow width (pictures, #5339)
             function mixerEnd(): void { const p = win.findNamed(studio, "mixerPanel"); if (p) p.toEnd() }
-            // For checks: each track's mix as the Mixer page shows it, and the meters' levels by track id
+            // For checks: each track's mix as the Mixer page shows it, and the meters' levels by track id; a drum
+            // track's kit pieces open or not and those turned, and the piece picked (#5431)
             function mixerState(): string {
-                return JSON.stringify({ page: studio.panelPage, levels: studio.engine.levels,
+                return JSON.stringify({ page: studio.panelPage, levels: studio.engine.levels, piece: studio.songModel.piece,
                     master: (studio.project && studio.project.effects || []).map(f => ({ type: f.type, on: f.on })),
                     tracks: (studio.project ? studio.project.tracks : []).map(t => ({ id: t.id, name: t.name,
-                        volume: t.volume, pan: t.pan, mute: t.mute, solo: t.solo })) })
+                        volume: t.volume, pan: t.pan, mute: t.mute, solo: t.solo, piecesOpen: !!t.piecesOpen,
+                        pieces: t.pieces || [] })) })
             }
+            // A drum track's kit pieces opened or folded away on the Mixer page, as its ▸ does (#5431)
+            function pieces(i: int, on: bool): void { studio.songModel.setPiecesOpen(i, on) }
+            // A kit piece picked on the Mixer page, as a click on its column does (#5431)
+            function pickPiece(i: int, key: int): void { studio.songModel.pickPiece(i, key) }
             function effectMenu(chains: bool): void {
                 const p = win.findNamed(studio, "effectsPanel"), a = win.findNamed(studio, "addEffect")
                 if (!p || !a) return
