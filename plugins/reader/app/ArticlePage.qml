@@ -105,13 +105,11 @@ Item {
                     }
                     // The drop cap: the paragraph's first letter, from the first line's capitals down to the third
                     // line's baseline
-                    Text {
-                        id: cap
+                    DropCap {
                         visible: piece.modelData.b === view.capBlock && piece.modelData.start === 0
-                        x: -1
-                        y: words.baselineOffset + (words.capLines - 1) * words.lineH - baselineOffset
-                        text: piece.block.h ? piece.block.h.charAt(0) : ""
-                        font.family: view.t.display; font.pixelSize: view.capSize; font.weight: Font.Medium
+                        t: view.t
+                        paragraph: words
+                        letter: piece.block.h ? piece.block.h.charAt(0) : ""
                         color: view.c.title
                     }
                 }

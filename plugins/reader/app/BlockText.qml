@@ -39,6 +39,14 @@ TextEdit {
         const r = positionToRectangle(length)
         lines = Math.max(1, Math.floor((r.y + 1 - topPadding) / lineH) + 1)
     }
+    // The first line's baseline, where the drop cap's capitals line up (DropCap.qml). Not baselineOffset: Qt sets a
+    // fixed-height line's words at its foot, which baselineOffset doesn't know, so it was some 10 px high (#5436).
+    // The line's place from the layout, read again whenever the lines may have moved.
+    FontMetrics { id: metrics; font: b.font }
+    readonly property real firstBaseline: {
+        lines; width; lineH; contentHeight; text
+        return positionToRectangle(base).y + metrics.ascent
+    }
     onLineCountChanged: count()
     onContentHeightChanged: count()
     onWidthChanged: count()

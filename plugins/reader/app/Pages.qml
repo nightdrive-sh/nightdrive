@@ -71,13 +71,9 @@ Item {
         const i = blocks.findIndex(b => b.t !== "img")
         return i >= 0 && blocks[i].t === "p" && /^[A-Za-zÀ-ÿ0-9"“‘']/.test(blocks[i].h) && blocks[i].h.length > 200 ? i : -1
     }
-    // Its size: its capital as high as two lines and a capital of the text (the letters' own heights, measured)
-    TextMetrics { id: bodyCap; font.family: view.t.text; font.pixelSize: view.t.body; text: "H" }
-    TextMetrics { id: displayCap; font.family: view.t.display; font.pixelSize: 100; font.weight: Font.Medium; text: "H" }
-    readonly property int capSize: displayCap.tightBoundingRect.height > 0
-        ? Math.round((2 * unit + bodyCap.tightBoundingRect.height) / displayCap.tightBoundingRect.height * 100) : unit * 3
-    TextMetrics { id: capMetrics; font.family: view.t.display; font.pixelSize: view.capSize; font.weight: Font.Medium; text: view.capBlock >= 0 ? view.blocks[view.capBlock].h.charAt(0) : "" }
-    readonly property real capWidth: capBlock >= 0 ? Math.ceil(capMetrics.advanceWidth) + 10 : 0
+    // The room it takes beside the text: its ink and the gap after it (DropCap.qml sizes it), measured out of sight
+    DropCap { id: capMeasure; visible: false; t: view.t; letter: view.capBlock >= 0 ? view.blocks[view.capBlock].h.charAt(0) : "" }
+    readonly property real capWidth: capBlock >= 0 ? capMeasure.room : 0
     // What goes beside the cap when its paragraph is shorter (Flow.capFlow), from its lines as measured: set while
     // paginating, and only when it changes, as the paragraph beside it is measured again with it
     property var capFlow: ({ pad: 0, wrap: -1, lines: 0 })
