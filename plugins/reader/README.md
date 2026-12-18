@@ -24,6 +24,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | ⌘R | Fetch now, and look in the library again |
 | ⌘, | The feeds: remove one, see which didn't load |
 | `1`–`9` or Ctrl+↑ Ctrl+↓ | A row of the sidebar |
+| `r` or `F2` | Rename the feed the sidebar is on (a right click on it: Rename, Remove) |
 | `Delete` or `d` | Remove the feed the sidebar is on, after asking |
 | ⌘B | Hide or show the sidebar |
 
@@ -31,6 +32,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 - Read later is a queue: `a` or a right click puts a story there, the newest on top, and it leaves by itself once you have read it to its last page. Saved keeps a story for good.
 - Each front page is laid out for the stories on it: the most important one with a picture gets the big slot, a portrait picture a tall one, and a story without a picture a slot in big type. The list shows them a row each instead, as Inbox's messages, and where the window has room the story picked beside it, in the article's type, one column scrolled down: picking a story there marks it read, and `Enter` or a double click opens it in the whole window. Reader remembers which you chose.
 - When a feed gives only an excerpt, Reader reads the article's own page for its text, without the menus and share buttons around it. The text of new stories is kept as they are fetched, so they open at once and offline too. A page that won't open, or has no text Reader can find, shows the feed's summary with the reason, and `o` the page itself.
+- A feed is named for its site when you add it: its own title without endings such as "- All Stories" or a tagline after the site's name ("MacRumors: Mac News and Rumors" is MacRumors). `r` gives it a name of your own, in the sidebar and on its stories; an empty one gives back the feed's own.
 - Reader fetches when it opens and every half hour while it is open. The feeds are in `~/.config/reader/feeds.json`, the stories in `~/.local/share/reader` (kept 45 days; saved ones, and those in Read later, for good) and their pictures in `~/.cache/reader` (gone with their stories).
 - Only the public web: a feed's stories, pictures and redirects never lead to this computer or your local network. A feed you add on the local network yourself (a NAS's) is read, with what it links to.
 
@@ -48,7 +50,8 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | --- | --- |
 | `reader` | Opens Reader, or brings it forward |
 | `reader add URL` | Adds a feed: its address, or a site's |
-| `reader remove ID` | Removes a feed (`reader feeds` lists the ids); its saved stories stay, and those in Read later |
+| `reader remove ID` | Removes a feed (`reader feeds` lists the ids, `--json` with each one's own title); its saved stories stay, and those in Read later |
+| `reader rename ID NAME` | A feed's name in Reader; `""` gives back the feed's own |
 | `reader saved`, `reader read-later` | The saved stories, or Read later's, the newest first (`--json`) |
 | `reader later ID`, `unlater ID` | Puts a story in Read later, or takes it out (`save`, `unsave` for Saved) |
 | `reader fetch` | Fetches every feed now |

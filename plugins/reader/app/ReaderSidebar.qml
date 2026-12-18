@@ -7,7 +7,7 @@ import qs.kit
 // theirs; at the foot a note while it fetches or has something to say, Fetch now and the feeds' settings.
 AppSidebar {
     id: root
-    required property var app               // the window: sources, source, pickSource(), store
+    required property var app               // the window: sources, source, pickSource(), feedMenu(), store
     title: "Reader"
     headerHeight: 74
     contentTop: 92
@@ -17,6 +17,7 @@ AppSidebar {
     function rowsOf(kinds) { return sources.map((s, i) => Object.assign({ index: i }, s)).filter(s => kinds.indexOf(s.kind) >= 0) }
 
     component Row: AppNavRow {
+        id: navRow
         required property var modelData
         c: root.c
         glyph: modelData.glyph
@@ -25,6 +26,12 @@ AppSidebar {
         countColor: modelData.error ? root.c.danger : root.c.faint
         selected: modelData.index === root.app.source
         onClicked: root.app.pickSource(modelData.index)
+        // A feed's menu: Rename, Remove (FeedMenu.qml)
+        TapHandler {
+            acceptedButtons: Qt.RightButton
+            enabled: navRow.modelData.kind === "feed"
+            onTapped: p => root.app.feedMenu(navRow.modelData.index, navRow, p.position)
+        }
     }
 
     Repeater { model: root.rowsOf(["new", "later", "saved"]); delegate: Row {} }

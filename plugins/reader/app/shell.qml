@@ -36,7 +36,10 @@ ShellRoot {
             function openSettings(): void { feedsPanel.open() }
             function source(i: int): void { win.pickSource(i) }
             function openStory(i: int): void { win.open(i) }
-            // A story's right-click menu, at the front page's middle (a test's way to it: testwin has no right click)
+            function rename(i: int): void { win.askRename(i) }
+            // A feed's right-click menu, by the sidebar (a test's way to it: testwin has no right click)
+            function feedMenu(i: int): void { win.feedMenu(i, content, Qt.point(120, 200)) }
+            // A story's right-click menu, at the front page's middle (the same)
             function storyMenu(i: int): void { win.storyMenu(i, front, Qt.point(front.width / 2, front.height / 3)) }
             function openBook(i: int): void { win.openBook(win.shelf[i]) }
             function turn(d: int): void { win.turn(d) }
@@ -248,6 +251,17 @@ ShellRoot {
         function openLink(st) {
             if (st && /^https?:\/\//.test(st.link)) Qt.openUrlExternally(st.link)
         }
+        // r F2 or the feed's menu: its name in a prompt; empty gives back the feed's own, tidied (lib/feedname.py)
+        function askRename(i) {
+            const s = sources[i]
+            if (!s || s.kind !== "feed") return
+            namePrompt.ask("Rename the feed", s.name, t => {
+                if (t === s.name) return
+                store.rename(s.id, t)
+                win.say(t ? "Renamed " + t : "The feed's own name again")
+            }, -1, "Empty: the feed's own name.")
+        }
+        function feedMenu(i, item, pos) { feedMenuItem.openFor(i, item, pos) }
         function askRemove(i) {
             const s = sources[i]
             if (!s || s.kind !== "feed") return
@@ -378,6 +392,7 @@ ShellRoot {
             else if (k === Qt.Key_A) toggleLater(cur)
             else if (k === Qt.Key_O) openLink(cur)
             else if (k === Qt.Key_D || k === Qt.Key_Delete) askRemove(source)
+            else if (k === Qt.Key_R || k === Qt.Key_F2) askRename(source)
             else { windowKey(e); return }
             e.accepted = true
         }
@@ -397,6 +412,8 @@ ShellRoot {
         AddFeedPanel { id: addPanel; behind: content; c: win.look; app: win; onClosed: front.forceActiveFocus() }
         FeedsPanel { id: feedsPanel; behind: content; c: win.look; app: win; onClosed: front.forceActiveFocus() }
         StoryMenu { id: storyMenuItem; c: win.look; app: win }
+        FeedMenu { id: feedMenuItem; c: win.look; app: win }
+        AppPrompt { id: namePrompt; behind: content; c: win.look; okLabel: "Rename"; onClosed: front.forceActiveFocus() }
         ConfirmPanel { id: confirm; behind: content; c: win.look; onClosed: front.forceActiveFocus() }
         TocPanel {
             id: toc

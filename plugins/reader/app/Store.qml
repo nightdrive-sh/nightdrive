@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Reader's side of lib/reader.py: the feeds and articles (view), fetching, adding and removing feeds, an article's text,
+// Reader's side of lib/reader.py: the feeds and articles (view), fetching, adding, renaming and removing feeds, an article's text,
 // and the marks (read, saved, read later), which go one at a time in the order they were made.
 Item {
     id: s
@@ -104,7 +104,13 @@ Item {
     function setSaved(id, on) { run([on ? "save" : "unsave", id]) }
     function setLater(id, on) { run([on ? "later" : "unlater", id]) }
     function readFeed(id) { run(["seen-feed", id]) }
-    function remove(id) { run(["remove", id]); removeTimer.restart() }
-    // The view after a removal, once the queue has run it
-    Timer { id: removeTimer; interval: 600; onTriggered: if (markProc.running) restart(); else s.load() }
+    function remove(id) { run(["remove", id]); reloadTimer.restart() }
+    // A feed's name ("" for its own, tidied by reader.py): shown at once, and the view read again for the name it got
+    function rename(id, name) {
+        run(["rename", id, name])
+        if (name) feeds = feeds.map(f => f.id === id ? Object.assign({}, f, { title: name }) : f)
+        reloadTimer.restart()
+    }
+    // The view after a removal or a rename, once the queue has run it
+    Timer { id: reloadTimer; interval: 600; onTriggered: if (markProc.running) restart(); else s.load() }
 }

@@ -17,6 +17,7 @@ QtObject {
             Shared.like("open", "o", "Open in the browser"),
             ["s", "Save, or no longer"],
             ["a", "Read later, or no longer (a right click: both)"],
+            Shared.like("rename", "r  F2", "Rename the feed (a right click on it: both)"),
             Shared.like("delete", "d  Del", "Remove the feed, after asking")] },
         { title: "Article", keys: [
             ["← →  Space", "Turn the page; ← on the first, back to the list"],

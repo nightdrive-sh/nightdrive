@@ -3,8 +3,8 @@
 
   add URL           a feed, or a site's page (its feed is found); fetches it at once
   remove ID|URL     a feed and its articles (saved ones and those in Read later stay)
-  rename ID TITLE   the name the sidebar shows ("" for the feed's own)
-  feeds             the feeds, one a line
+  rename ID|URL NAME   the feed's name in the window ("" for its own, tidied as when added)
+  feeds [--json]    the feeds, one a line: id, address, name
   fetch [ID…]       new articles of every feed (or these)
   view              feeds and articles as the window shows them (JSON)
   article ID        an article's text as blocks (JSON); read from its page if the fetch didn't keep it
@@ -26,6 +26,7 @@ import xml.etree.ElementTree as ET
 from urllib.parse import urlparse
 from xml.sax.saxutils import quoteattr
 
+import feedname
 import feedparse
 import fetch
 import net
@@ -79,11 +80,14 @@ def add(url):
     feed_url, parsed = find_feed(url)
     feeds = store.feeds()
     fid = store.feed_id(feed_url)
-    if not any(f["id"] == fid for f in feeds):
-        feeds.append({"url": feed_url, "title": parsed["title"]})
+    # The feed's own title without its "- All Stories" or tagline (feedname.py); one already there keeps its name
+    have = next((f for f in feeds if f["id"] == fid), None)
+    title = have["title"] if have else feedname.tidy(parsed["title"])
+    if not have:
+        feeds.append({"url": feed_url, "title": title})
         store.save_feeds(feeds)
     state = fetch.fetch_all({fid}).get(fid, {})
-    out({"id": fid, "url": feed_url, "title": parsed["title"], "new": state.get("new", 0), "error": state.get("error", "")})
+    out({"id": fid, "url": feed_url, "title": title, "new": state.get("new", 0), "error": state.get("error", "")})
 
 
 def remove(which):
@@ -110,12 +114,34 @@ def remove(which):
     print("Removed " + ", ".join(f["title"] or f["url"] for f in gone))
 
 
-def rename(fid, title):
+def rename(which, title):
+    """The name the window shows for a feed; "" stores none, and the feed's own title shows, tidied (shown_name)."""
     feeds = store.feeds()
-    for f in feeds:
-        if f["id"] == fid:
-            f["title"] = title
+    hit = [f for f in feeds if which in (f["id"], f["url"])]
+    if not hit:
+        raise SystemExit("No such feed: " + which)
+    for f in hit:
+        f["title"] = " ".join(title.split())
     store.save_feeds(feeds)
+    own = store.load(store.FEED_STATE, {})
+    print("Renamed: " + shown_name(hit[0], own.get(hit[0]["id"], {})))
+
+
+def shown_name(f, st):
+    """The feed's name: the user's (or the one it got when added), else its own title tidied, else its site."""
+    return f["title"] or feedname.tidy(st.get("title", "")) or urlparse(f["url"]).netloc
+
+
+def list_feeds(as_json):
+    states = store.load(store.FEED_STATE, {})
+    rows = [{"id": f["id"], "url": f["url"], "name": shown_name(f, states.get(f["id"], {})),
+             "own": states.get(f["id"], {}).get("title", ""), "error": states.get(f["id"], {}).get("error", "")}
+            for f in store.feeds()]
+    if as_json:
+        out(rows)
+        return
+    for r in rows:
+        print("%s  %s  %s" % (r["id"], r["url"], r["name"]))
 
 
 def view():
@@ -135,7 +161,7 @@ def view():
     for f in feeds:
         st = states.get(f["id"], {})
         mine = sorted(by_feed.get(f["id"], []), key=lambda x: x["published"], reverse=True)
-        feed_rows.append({"id": f["id"], "url": f["url"], "title": f["title"] or st.get("title") or urlparse(f["url"]).netloc,
+        feed_rows.append({"id": f["id"], "url": f["url"], "title": shown_name(f, st),
                           "site": st.get("site", ""), "error": st.get("error", ""), "fetched": st.get("fetched", 0),
                           "unread": sum(1 for x in mine if x["id"] not in read), "count": len(mine)})
         rows += [x for n, x in enumerate(mine) if n < VIEW_PER_FEED or x["id"] in kept]
@@ -170,7 +196,8 @@ def listing(key, as_json):
     if as_json:
         out([{k: x.get(k) for k in ("id", "feed", "title", "link", "author", "published", "added")} for x in rows])
         return
-    names = {f["id"]: f["title"] or f["url"] for f in store.feeds()}
+    states = store.load(store.FEED_STATE, {})
+    names = {f["id"]: shown_name(f, states.get(f["id"], {})) for f in store.feeds()}
     for x in rows:
         print("%s  %s  %s  %s" % (x["id"], names.get(x["feed"], "-"), x.get("title", ""), x.get("link", "")))
 
@@ -238,8 +265,7 @@ def main(argv):
     elif cmd == "rename" and len(args) == 2:
         rename(*args)
     elif cmd == "feeds":
-        for f in store.feeds():
-            print("%s  %s  %s" % (f["id"], f["url"], f["title"]))
+        list_feeds("--json" in args)
     elif cmd == "fetch":
         done = fetch.fetch_all(set(args) or None)
         for fid, st in done.items():
