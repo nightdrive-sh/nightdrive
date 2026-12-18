@@ -9,7 +9,7 @@ import Quickshell
 // A connect runs with --detach: the session goes on by itself, so a menu closing or Quickshell restarting never ends it,
 // and its "Connecting" and error come as notifications. Here it is only waited on, for the button's dots.
 // A computer has one window (#5059): open() again brings it forward, and close() ends it (`connect close NAME`); the list
-// says which are open here (open), for Close beside Screen.
+// says which are open here (open), for the ✕ on Screen (#5402).
 Singleton {
     id: c
 
@@ -59,7 +59,7 @@ Singleton {
                 try { r = JSON.parse(text.trim().split("\n").pop()) } catch (e) {}
                 c.setConnecting(machine, false)
                 if (r.opened) c.opened(machine)
-                c.read()   // open now: Close beside Screen
+                c.read()   // open now: the ✕ on Screen
                 destroy()
             }
         }
