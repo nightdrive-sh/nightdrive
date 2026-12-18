@@ -87,6 +87,8 @@ ShellRoot {
                 rec.mixerShown = false
                 // The drums: nothing
                 song.pick(0); touch(0, true); out.drums = rec.display.length
+                // The rows' signs the font lacks, in its own letters (review)
+                out.plain = KnobWords.plain("\u2212" + "2.0 oct \u00b11 \u2192 Saw")
                 out.long = KnobWords.line(2, "A very long name indeed", "1.2 kHz")
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.exit(0)
@@ -132,6 +134,7 @@ class KnobDisplay(unittest.TestCase):
         self.assertEqual(out["pan"], line(2, "Pan", "C"))
         self.assertEqual(out["restarted"], 2)
         self.assertEqual(out["drums"], 2)
+        self.assertEqual(out["plain"], "-2.0 oct +-1 > Saw")
         self.assertEqual(len(out["long"]), 21)
         self.assertTrue(out["long"].startswith("3 A very long ") and out["long"].endswith(" 1.2 kHz"), out["long"])
 

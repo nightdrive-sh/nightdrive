@@ -35,7 +35,12 @@ function words(tg, t, v, row) {
     // The row's words come from the whole setting, with this knob where it is now (maybe still waiting to be sent)
     const s = Object.assign({}, t.synth || {})
     s[tg.k] = v
-    return { label: kn.label, value: kn.text(SynthRows.mapped(s)) }
+    return { label: kn.label, value: plain(kn.text(SynthRows.mapped(s))) }
+}
+
+// The rows' signs the keyboard's font lacks (a49_display.rs), in letters it has: − as -, ± as +-, → as >
+function plain(text) {
+    return text.replace(/\u2212/g, "-").replace(/\u00b1/g, "+-").replace(/\u2192/g, ">")
 }
 
 // Knob n's line: "3 Cutoff" on the left, its value on the right, cut to fit
