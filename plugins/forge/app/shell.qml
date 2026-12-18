@@ -126,7 +126,7 @@ ShellRoot {
         property bool inSidebar: false
         function toList() { inSidebar = false; listOpen = false; content.forceActiveFocus() }
         function toSidebar() { inSidebar = true; if (onePane) listOpen = true; else sidebarChoice = null; content.forceActiveFocus() }
-        function toSearch() { show("library"); library.search.forceActiveFocus() }
+        function toSearch() { show("library"); store.closeGroup(); library.search.forceActiveFocus() }
 
         // Below onePaneMax the sidebar and the page take turns, as in Garage; ⌘B shows and hides it, in a wide one too
         readonly property int onePaneMax: 640

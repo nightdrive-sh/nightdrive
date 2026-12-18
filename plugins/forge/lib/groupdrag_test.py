@@ -70,10 +70,13 @@ ShellRoot {
                 out.inside = store.shown.map(p => p.id)
                 mouseClick(view.back, 20, 10)
                 out.back = store.group
+                // A drag cut short (its row made anew) left the clip behind: the next drag carries only its own
+                view.drag.over(store.find("clip"), Qt.point(0, 0))
                 // The hook dragged onto the group's row
                 drag(index("hook"), row(index("group:Case")))
                 out.moved = settle(() => (store.find("hook") || {}).group === "Case")
                 out.toast = toast.text
+                out.clipStays = !(store.find("clip") || {}).group
                 // In the group, the hook dragged onto ‹ Library
                 store.openGroup("Case"); wait(100)
                 drag(index("hook"), view.back)
@@ -143,6 +146,7 @@ class GroupsInTheWindow(unittest.TestCase):
     def test_a_drag_moves_a_print_in_and_out(self):
         self.assertTrue(self.r["moved"], self.r)
         self.assertEqual(self.r["toast"], "Moved Hook to Case")
+        self.assertTrue(self.r["clipStays"])
         self.assertTrue(self.r["out"], self.r)
 
     def test_the_name_offered(self):

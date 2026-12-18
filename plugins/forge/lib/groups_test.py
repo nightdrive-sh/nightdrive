@@ -113,6 +113,15 @@ class Groups(unittest.TestCase):
         self.assertEqual(forge("ungroup", "--print", "lid", "--json")["was"], {self.lid.id: "Alch Case"})
         self.assertEqual(forge("ungroup", "Alch Case", "--json")["groups"], ["Alch Case"])
         self.assertEqual(forge("groups", "--json"), [])
+        # A name no group has any more is an error, not a print found by a part of its name (the review's #1)
+        forge("group", "Hooks", "hook", "--json")
+        r = subprocess.run([COMMAND, "ungroup", "Hoo", "--json"], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+        self.assertIn("no such group", r.stderr)
+        self.assertEqual(forge("groups", "--json")[0]["name"], "Hooks")
+        # The window's ids are exact: one gone doesn't match another print by its name
+        r = subprocess.run([COMMAND, "group", "--id", "Case", "lid-2", "--json"], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+        self.assertIn("no such print", r.stderr)
+        self.assertEqual(forge("group", "--id", "--json", "--", "Case", self.lid.id)["parts"], [self.lid.id])
 
 
 if __name__ == "__main__":

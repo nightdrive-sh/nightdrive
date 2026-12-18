@@ -57,9 +57,10 @@ AppRow {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         target: null
         onCentroidChanged: if (active) row.library.drag.over(row.p, centroid.scenePosition)
-        onActiveChanged: if (!active) Qt.callLater(row.library.drag.drop)
+        onActiveChanged: if (active) row.library.drag.begin(); else Qt.callLater(row.library.drag.drop)
         onCanceled: row.library.drag.leave()
     }
+    Component.onDestruction: if (library && !isGroup) library.drag.gone(p)
     // Ctrl-click marks one, ⇧-click up to it (Ctrl+⇧: beside the marks before), as in Recorder and Files. Not ⌘-click,
     // which is Hyprland's window drag
     TapHandler {

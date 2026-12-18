@@ -125,6 +125,19 @@ def out(args, data, lines):
     print(json.dumps(data, ensure_ascii=False) if args.json else "\n".join(lines))
 
 
+def prints(args, texts):
+    """Prints by name, or with --id by their folders exactly: the window's ids, where one gone since must not match another
+    print loosely (library.find takes a part of a name)."""
+    if not args.id:
+        return [library.find(t) for t in texts]
+    out_ = []
+    for t in texts:
+        if "/" in t or t.startswith("."):
+            raise library.LibraryError("no such print: %s" % t)
+        out_.append(library.load(os.path.join(library.root(), t)))
+    return out_
+
+
 def group_cmd(args):
     if args.name_to is not None:
         if args.prints:
@@ -133,23 +146,22 @@ def group_cmd(args):
         return out(args, {"name": now, "was": was}, ["%s is now %s" % (was, now)])
     if not args.prints:
         raise library.LibraryError("which prints? nightforge group NAME PRINT…")
-    projects = [library.find(t) for t in args.prints]
+    projects = prints(args, args.prints)
     name, was = put(projects, args.group)
     out(args, {"name": name, "parts": [p.id for p in projects], "was": was},
             ["%s: %s" % (name, ", ".join(p.data["name"] for p in projects))])
 
 
 def ungroup_cmd(args):
-    """Groups by their names; a print's name (or --print) takes that print out of its group instead."""
+    """Groups by their names; with --print, prints taken out of their groups instead. A name that is no group's is an
+    error, not a print's: a group just taken apart would else match some print by a part of its name."""
     gone, taken = [], {}
-    for text in args.names:
-        g = None if args.print else find(text)
-        if g:
-            name, was = ungroup(g["name"])
-            gone.append(name)
-            taken.update(was)
-        else:
-            taken.update(take_out([library.find(text)]))
+    if args.print:
+        taken.update(take_out(prints(args, args.names)))
+    for text in [] if args.print else args.names:
+        name, was = ungroup(text)
+        gone.append(name)
+        taken.update(was)
     lines = ["%s is taken apart" % n for n in gone] + ["%s out of %s" % (pid, g) for pid, g in taken.items() if g not in gone]
     out(args, {"groups": gone, "was": taken}, lines or ["Nothing was in a group"])
 
@@ -174,7 +186,9 @@ def commands(command):
     c = command("group", group_cmd, "prints into a group (made if there is none), or the group renamed with --name", "group")
     c.add_argument("prints", nargs="*", metavar="print")
     c.add_argument("--name", dest="name_to", metavar="NEW", help="the group's new name")
+    c.add_argument("--id", action="store_true", help="the prints by their folders' names exactly")
     c = command("ungroup", ungroup_cmd, "a group taken apart (its prints stay), or a print out of its group")
     c.add_argument("names", nargs="+", metavar="name")
     c.add_argument("--print", action="store_true", help="the names are prints', each taken out of its group")
+    c.add_argument("--id", action="store_true", help="with --print: the prints by their folders' names exactly")
     command("groups", groups_cmd, "the groups, their parts and how many are printed")

@@ -14,11 +14,13 @@ Item {
     required property ListView list
     required property Item backLink         // the group list's ‹ Library: out of the group
     property var dragged: []                // the prints on their way
+    property string source: ""              // the row's print the drag began on
     property point pointer                  // the window's coordinates
     property string target: ""              // a group's name, or "-" for out of the group
-    // The library read again under the drag may make the rows anew: what was dragged is looked for again at the drop
+    // Each drag afresh: one whose row went (the library read again under it) never said it ended
+    function begin() { dragged = []; target = ""; source = "" }
     function over(p, scenePos) {
-        if (!dragged.length) dragged = marks.count && marks.has(p) ? marks.prints : [p]
+        if (!dragged.length) { dragged = marks.count && marks.has(p) ? marks.prints : [p]; source = p.id }
         pointer = scenePos
         look()
     }
@@ -36,7 +38,9 @@ Item {
         if (t === "-") groups.takeOut(ps)
         else if (t) groups.moveTo(ps, t, false)
     }
-    function leave() { dragged = []; target = "" }
+    function leave() { dragged = []; target = ""; source = "" }
+    // A row made anew under the drag: its handler won't tell the end, so the drag ends here, nothing moved (as Home's rooms)
+    function gone(p) { if (source !== "" && p.id === source) leave() }
 
     // What follows the pointer: the name, or how many
     Rectangle {

@@ -18,7 +18,7 @@ QtObject {
     function undo(was) {
         const by = {}
         for (const id in was) (by[was[id]] = by[was[id]] || []).push(id)
-        for (const g in by) store.act(g ? ["group", "--", g].concat(by[g]) : ["ungroup", "--print", "--"].concat(by[g]))
+        for (const g in by) store.act(g ? ["group", "--id", "--", g].concat(by[g]) : ["ungroup", "--print", "--id", "--"].concat(by[g]))
     }
     function said(text, was) { toast.show(text, { action: "Undo", run: () => undo(was) }) }
 
@@ -32,7 +32,7 @@ QtObject {
     function moveTo(rows, name, made) {
         const ps = prints(rows).filter(p => p.group !== name)
         if (!ps.length) return
-        store.act(["group", "--", name].concat(ids(ps)), d => {
+        store.act(["group", "--id", "--", name].concat(ids(ps)), d => {
             marks.clear()
             // A group just made is picked where it is, in the library's list
             if (made && !store.group) store.picked = "group:" + d.name
@@ -42,7 +42,7 @@ QtObject {
     function takeOut(rows) {
         const ps = prints(rows).filter(p => p.group)
         if (!ps.length) return
-        store.act(["ungroup", "--print", "--"].concat(ids(ps)), d => {
+        store.act(["ungroup", "--print", "--id", "--"].concat(ids(ps)), d => {
             marks.clear()
             said(ps.length === 1 ? "Took " + ps[0].name + " out of " + ps[0].group : "Took " + ps.length + " prints out of their group", d.was)
         })
