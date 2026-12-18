@@ -18,7 +18,7 @@ Item {
     AppIconButton {
         id: glyph
         visible: !root.asks
-        c: root.c; glyph: "bot"; glyphSize: 16   // the robot is drawn smaller in its box than the pencil and the bin
+        c: root.c; glyph: "bot"; glyphSize: 20   // its neighbours are 18 (#5466); the robot is drawn smaller in its box than they
         tip: root.tip; keys: "⌘J"; tipAlign: "right"
         onClicked: root.clicked()
     }

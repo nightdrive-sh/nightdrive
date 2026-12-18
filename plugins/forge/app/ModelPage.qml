@@ -44,8 +44,10 @@ Item {
         c: page.c
         title: page.row ? page.row.name : ""
         subtitle: page.item ? [page.several ? page.store.amount(page.item, 1) : page.draft.model, page.item.size.map(n => Math.round(n)).join(" × ") + " mm"].join("  ·  ") : ""
-        AppIconButton { c: page.c; glyph: "pencil"; tip: "Rename"; keys: "r"; tipAlign: "right"; onClicked: page.actions.rename(page.row) }
-        AppIconButton { c: page.c; glyph: "trash-2"; tip: "To the trash"; keys: "d"; tipAlign: "right"; onClicked: page.actions.trash(page.row) }
+        // 18 as the full-screen square beside them, whose bare corners read smaller at the kit's 14: all four look one
+        // size (#5466)
+        AppIconButton { c: page.c; glyph: "pencil"; glyphSize: 18; tip: "Rename"; keys: "r"; tipAlign: "right"; onClicked: page.actions.rename(page.row) }
+        AppIconButton { c: page.c; glyph: "trash-2"; glyphSize: 18; tip: "To the trash"; keys: "d"; tipAlign: "right"; onClicked: page.actions.trash(page.row) }
         AppIconButton {
             c: page.c; visible: page.preview !== null && stage.shows
             glyph: "maximize"; glyphSize: 18; tip: "Full screen: the model alone"; keys: "f"; tipAlign: "right"
