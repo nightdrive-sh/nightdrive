@@ -31,6 +31,7 @@ TextEdit {
     // Too many lines: cut at the last line's end, a word back at a time until the ellipsis fits on it
     onFullChanged: { shown = full; Qt.callLater(fit) }
     onWidthChanged: { shown = full; Qt.callLater(fit) }
+    onFontChanged: { shown = full; Qt.callLater(fit) }          // the text size (⌘+ ⌘−)
     function fit() {
         for (let n = 0; n < 12 && maxLines > 0 && lineCount > maxLines; n++) {
             // The middle of the last line kept: its lines are all one height

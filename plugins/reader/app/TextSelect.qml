@@ -60,12 +60,17 @@ Item {
 
     // The text at pt (in item's coordinates) and its place: the one under it, else the nearest one shown (between
     // paragraphs, past a column's end), its place where pt would be inside it. Only texts on the item's own area: a
-    // page beside this one (the pages' ListView keeps the next made) isn't. null where none is.
+    // page beside this one (the pages' ListView keeps the next made) isn't, nor one drawn unseen (opacity 0: the
+    // opening Pages.qml measures, at the area's top). null where none is.
+    function seen(t) {
+        for (let i = t; i; i = i.parent) if (i.opacity <= 0) return false
+        return true
+    }
     function at(item, pt) {
         let best = null, dist = Infinity
         for (const t of texts) {
             const h = t.hit
-            if (t.measure || !t.visible || !h || !h.visible || h.width <= 0 || h.height <= 0) continue
+            if (t.measure || !t.visible || !h || !h.visible || h.width <= 0 || h.height <= 0 || !seen(t)) continue
             const r = h.mapToItem(item, 0, 0)
             if (r.x + h.width <= 0 || r.x >= item.width || r.y + h.height <= 0 || r.y >= item.height) continue
             const dx = Math.max(r.x - pt.x, 0, pt.x - (r.x + h.width))

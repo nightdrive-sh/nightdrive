@@ -35,6 +35,8 @@ FloatingWindow {
         id: page
         width: 900; height: 900
         SelectArea { id: area; anchors.fill: parent; z: 1; sel: sel; c: lk; app: app }
+        // The opening as Pages.qml measures it, unseen at the same place: the pointer finds the one shown
+        Item { opacity: 0; HeroText { id: unseen; x: 450; y: 800; width: 300; c: lk; sel: sel; key: -1; full: "Unseen copy"; font.pixelSize: 40 } }
         HeroText { id: head; x: 20; width: 600; c: lk; sel: sel; key: -1; full: "The headline"; font.pixelSize: 40 }
         BlockText { id: b0; x: 20; y: 80; width: 400; t: ty; c: lk; sel: sel; key: 0; dropCap: true; capWidth: 50
                     block: ({ t: "p", h: "Selecting text, %(lorem)s" }) }
@@ -57,6 +59,7 @@ FloatingWindow {
         function at(t, pos) { const r = t.positionToRectangle(pos); return t.mapToItem(area, r.x + 2, r.y + 6) }
         function run() {
             const out = {}
+            out.unseenFound = sel.at(area, Qt.point(460, 815)).t === unseen
             out.capLines = b0.lines; out.capBase = b0.base; out.capStart = b0.plain(0, 8)
             out.shortLines = short.lines
             const r0 = beside.positionToRectangle(beside.base), r3 = beside.positionToRectangle(beside.posAt(0, 2.5 * beside.lineH) + beside.base)
@@ -86,9 +89,13 @@ FloatingWindow {
             area.pressAt(q.x, q.y, false); area.releaseAt(q.x, q.y); area.pressAt(q.x, q.y, false); area.doubleAt(q.x, q.y); area.releaseAt(q.x, q.y)
             out.word = sel.selectedText
             console.warn("RESULT " + JSON.stringify(out))
+            cut.font.pixelSize = 30         // ⌘+: cut again to its lines, after it is laid out (quit's)
         }
     }
-    Timer { id: quit; interval: 800; onTriggered: Qt.quit() }      // wl-copy's stand-in writes meanwhile
+    Timer {
+        id: quit; interval: 800                                     // wl-copy's stand-in writes meanwhile
+        onTriggered: { console.warn("BIGGER " + JSON.stringify({ lines: cut.lineCount, shown: cut.shown })); Qt.quit() }
+    }
 }
 }
 """
@@ -117,6 +124,7 @@ class TextSelectTest(unittest.TestCase):
         if not found or "FAILED" in log:
             raise AssertionError("the components didn't run:\n" + log)
         cls.out = json.loads(found.group(1))
+        cls.bigger = json.loads(re.search(r"BIGGER (\{.*\})", log).group(1))
 
     def test_the_lines_go_beside_the_cap_as_before(self):
         o = self.out
@@ -130,6 +138,14 @@ class TextSelectTest(unittest.TestCase):
     def test_a_long_line_is_cut_with_an_ellipsis(self):
         self.assertTrue(self.out["cut"].endswith("…"))
         self.assertEqual(self.out["cutLines"], 2)
+
+    def test_an_unseen_copy_is_passed_over(self):
+        self.assertFalse(self.out["unseenFound"])
+
+    def test_a_bigger_text_is_cut_again(self):
+        self.assertEqual(self.bigger["lines"], 2)
+        self.assertTrue(self.bigger["shown"].endswith("…"))
+        self.assertLess(len(self.bigger["shown"]), len(self.out["cut"]))
 
     def test_a_drag_selects_from_the_headline_into_the_text(self):
         got = self.out["dragged"]
