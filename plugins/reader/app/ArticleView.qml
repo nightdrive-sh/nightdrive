@@ -147,7 +147,13 @@ FocusScope {
         else if (k === Qt.Key_S) app.toggleSaved(story)
         else if (k === Qt.Key_A) app.toggleLater(story)
         else if (k === Qt.Key_O) app.openLink(story)
-        else { app.windowKey(e); return }
+        else {
+            app.windowKey(e)
+            // Beside the list a key of its own would go on to the list's (d would ask to remove the feed): only ⇧F ⇧L,
+            // the view's switch, do
+            if (preview && !(shift && (k === Qt.Key_F || k === Qt.Key_L))) e.accepted = true
+            return
+        }
         e.accepted = true
     }
 }

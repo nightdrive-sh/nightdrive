@@ -196,6 +196,8 @@ FocusScope {
         onExpand: front.open(front.current)
         // → or Tab from the list brings the keys here to turn its pages; ← on the first, Esc, h or ⇧Tab back to the list
         onBack: front.takeKeys()
+        // Hidden (⇧F, a narrower window, a source without stories) it would keep the keys, and turn pages no one sees
+        onVisibleChanged: if (!visible && focus) front.takeKeys()
         onNext: d => { front.step(d) }
     }
 
@@ -215,6 +217,11 @@ FocusScope {
         model: front.pages.length
         spacing: front.sideMargin * 2
         cacheBuffer: Math.max(0, width)
+        // A page turned by a dot or a drag: the keyboard's story on it, so Enter, s and a act on what shows
+        onCurrentIndexChanged: {
+            const p = front.pages[currentIndex]
+            if (p && p.slots.length && !Layout.slotOf(p.slots, front.current)) front.current = front.pageOrder(currentIndex)[0]
+        }
         delegate: Item {
             id: pageItem
             required property int index
