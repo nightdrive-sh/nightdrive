@@ -353,8 +353,16 @@ def trash(args):
         s = named(printer.status())
         if s["busy"] and s["project"] == p.id:
             raise Stop("%s is being printed" % p.data["name"])
+    import printlog
+    printlog.keep_trashed(p)             # its prints stay in `history`, as deleted
     out(args, {"id": p.id, "name": p.data["name"], "trashed": library.trash(p)},
         ["%s is in the trash" % p.data["name"]])
+
+
+def history_(args):
+    import printlog
+    rows = printlog.gather(args.limit)
+    out(args, rows, [printlog.line(r) for r in rows] or ["Nothing printed yet"])
 
 
 def restore(args):
@@ -491,6 +499,8 @@ def parser():
     command("list", list_, "the library, the latest added first")
     c = command("show", show, "one print: its size, what was changed, its history", "print")
     c.add_argument("--copies", type=int, help="with --json: where this many would lie, without choosing them")
+    c = command("history", history_, "every print there has been, the latest first, a deleted model's too")
+    c.add_argument("--limit", type=int, metavar="N", help="only the latest N")
     command("rename", rename, "another name for a print", "print", "name")
     command("trash", trash, "a print and its files to the trash", "print")
     command("restore", restore, "back from the trash, by the name trash --json gave", "name")

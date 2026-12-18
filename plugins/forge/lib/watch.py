@@ -19,6 +19,7 @@ import sys
 import time
 
 import ends
+import printlog      # every print, for the window's History (#5441)
 import library
 import printer
 import tell
@@ -153,7 +154,11 @@ class Watch:
         path = self.project.path("thumb.jpg")
         if self.seen is not None and self.wall() - self.seen < FRESH_PICTURE:
             try:
-                library.write_bytes(path, self.driver.camera())
+                shot = self.driver.camera()
+                library.write_bytes(path, shot)
+                # Each print's own too, for the history (#5441): thumb.jpg is the next one's once it ends
+                os.makedirs(self.project.path(printlog.PHOTOS), exist_ok=True)
+                library.write_bytes(printlog.photo_path(self.project, self.at), shot)
             except (printer.PrinterError, OSError) as e:
                 print("forge: no picture: %s" % e, flush=True)
         return path if os.path.exists(path) else library.cached_picture(self.project)

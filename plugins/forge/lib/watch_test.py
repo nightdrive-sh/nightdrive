@@ -124,6 +124,9 @@ class Watch(Base):
         self.assertEqual((done["id"], done["copies"], done["took"], done["grams"]), ("pipe-hook", 2, "10 min", 12.5))
         with open(done["picture"], "rb") as f:
             self.assertEqual((done["picture"], f.read()), (self.p.path("thumb.jpg"), PICTURE))
+        # The print's own, for the history (#5441): thumb.jpg becomes the next one's
+        with open(self.p.path("photos", "%d.jpg" % w.at), "rb") as f:
+            self.assertEqual(f.read(), PICTURE)
         self.assertEqual(self.told.messages, [])
 
     def test_away_gets_a_message(self):
