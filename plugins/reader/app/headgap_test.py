@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The space under a heading (#5438): some 25 px at the usual text size between a heading's ink and the next line's
-(15 less than it had), scaling with the text, clearly less than the space above it, and the text after it on the
+"""The space under a heading (#5438): some 30 px at the usual text size between a heading's ink and the next line's
+(10 less than it had), scaling with the text, clearly less than the space above it, and the text after it on the
 body's line grid.
 
 A paragraph, a heading and a paragraph are placed as the pages place them (Flow.js, Paginate.js, the drop
@@ -127,16 +127,16 @@ class HeadingGap(unittest.TestCase):
         self.assertEqual([x[2] for x in b], ["green", "red", "green"], b)
         return b[1][0] - b[0][1] - 1, b[2][0] - b[1][1] - 1
 
-    def test_some_25_px_under_a_heading_scaled_with_the_text(self):
+    def test_some_30_px_under_a_heading_scaled_with_the_text(self):
         for scale in SCALES:
             _, below = self.gaps(scale)
-            self.assertGreaterEqual(below, 22 * scale, scale)
-            self.assertLessEqual(below, 28 * scale, scale)
+            self.assertGreaterEqual(below, 27 * scale, scale)
+            self.assertLessEqual(below, 33 * scale, scale)
 
     def test_more_above_it_than_under_it(self):
         for scale in SCALES:
             above, below = self.gaps(scale)
-            self.assertGreaterEqual(above, 1.6 * below, (scale, above, below))
+            self.assertGreaterEqual(above, 1.3 * below, (scale, above, below))
 
     def test_the_text_after_it_stays_on_the_line_grid(self):
         for scale in SCALES:

@@ -31,12 +31,12 @@ function before(blocks, i, unit) {
 function headH(textH, unit) {
     return (Math.max(1, Math.round(textH / unit)) + 1) * unit
 }
-// And it is drawn half a line lower in it: some 25 px at the usual size between its ink and the next line's, 15 less
-// than at its top, and the more above it, so it reads as the next paragraph's (#5438). On the grid the space above and
+// And it is drawn a third of a line lower in it: some 30 px at the usual size between its ink and the next line's, 10
+// less than at its top, and the more above it, so it reads as the next paragraph's (#5438). On the grid the space above and
 // under it can only move a line at a time, so what goes from under it comes above it. The pages and the scrolled pane
 // give it the same
 function headDrop(unit) {
-    return Math.round(unit / 2)
+    return Math.round(unit / 3)
 }
 // Beside the drop cap when its paragraph is shorter than the cap (capLinesSet: the lines it is set in, beside it):
 // the next paragraph runs on around the cap, as in print, its first `lines` lines beside it (and padded to them, if
