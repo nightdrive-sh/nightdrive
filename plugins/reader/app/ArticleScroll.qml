@@ -76,9 +76,9 @@ Flickable {
                 readonly property bool image: modelData.t === "img"
                 readonly property real gap: Flow.before(view.blocks, index, view.unit)
                 width: body.width
-                // A heading keeps a little air under it, as the pages give it (Pages.qml)
+                // A heading as tall as the pages make it (Flow.headH), so the same space comes under it
                 height: gap + (image ? pic.height + (caption.visible ? 8 + caption.height : 0) + view.unit / 2
-                               : words.height + (modelData.t === "h" ? Math.round(view.unit * 0.35) : 0))
+                               : modelData.t === "h" ? Flow.headH(words.height, view.unit) : words.height)
 
                 Image {
                     id: pic
@@ -127,7 +127,8 @@ Flickable {
                 BlockText {
                     id: words
                     visible: !block.image
-                    y: block.gap
+                    // A heading a little higher, as on the pages (Flow.headLift)
+                    y: block.gap - (block.modelData.t === "h" && block.gap > 0 ? Flow.headLift(view.unit) : 0)
                     width: parent.width
                     height: block.image ? 0 : implicitHeight
                     block: block.image ? null : block.modelData

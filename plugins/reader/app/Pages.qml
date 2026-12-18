@@ -144,7 +144,7 @@ Item {
             let lines = m ? m.lines : 1
             if (i === capBlock) lines = Math.max(lines, flow.pad)
             if (i === flow.wrap) lines = Math.max(lines, flow.lines)
-            if (b.t === "h") spec.push({ split: false, lines: lines, height: Pager.snap(lines * t.subLine + unit * 0.35, unit), before: before(i), keepNext: true })
+            if (b.t === "h") spec.push({ split: false, lines: lines, height: Flow.headH(lines * t.subLine, unit), before: before(i), keepNext: true })
             else spec.push({ split: true, lines: lines, lineH: m ? m.lineH : unit, before: before(i),
                              keep: i === capBlock ? Flow.CAP_LINES : 0, stay: i === flow.wrap ? flow.lines : 0 })
         }

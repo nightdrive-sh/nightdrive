@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import "Flow.js" as Flow
 
 // One page of text (Pages.qml's): on the first, the opening; then each column's pieces where Paginate.js put them.
 // A piece of a paragraph is the whole paragraph set again, clipped to its lines.
@@ -33,7 +34,8 @@ Item {
                     required property var modelData
                     readonly property var block: view.blocks[modelData.b] || ({ t: "p", h: "" })
                     readonly property bool image: block.t === "img"
-                    y: modelData.y
+                    // A heading sits a little higher than its place, nearer the text it opens (Flow.headLift)
+                    y: modelData.y - (block.t === "h" && modelData.y > 0 ? Flow.headLift(view.unit) : 0)
                     width: col.width
                     height: modelData.h
 
