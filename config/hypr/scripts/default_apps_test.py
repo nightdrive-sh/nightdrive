@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""default-apps (#3273): a file opens in the same app whichever way it is opened. `python3 config/hypr/scripts/default_apps_test.py`.
+"""default-apps (#3273): a file opens in the same app whichever way it is opened. `.github/ci/check.py --test config/hypr/scripts/default_apps_test.py`.
 
 Under Hyprland xdg-open knows no desktop: it reads a file's type with xdg-mime (mimetype, from perl-File-MimeInfo) and
 its app from mimeapps.list, while Files and gio open ask GIO. Nothing is opened here: the types and apps are only
@@ -120,6 +120,74 @@ class Follow(unittest.TestCase):
         own = self.set_text_if_unset()
         self.assertEqual(own["text/plain"], "writer.desktop")
         self.assertNotIn("text/csv", own)
+
+
+class PdfFollowsBrowser(unittest.TestCase):
+    """#5444: with no PDF app chosen, PDFs open in the browser chosen in Default apps. Unchosen, the type fell to
+    sync-apps' hidden Chromium copy (~/.local/share/applications' mimeinfo.cache), Mail's PDFs to Chromium beside Brave."""
+
+    APPS = {"brave-browser.desktop": {"Name": "Brave", "Exec": "/usr/bin/brave-browser %U", "Categories": "Network;WebBrowser;",
+                                      "MimeType": "text/html;application/pdf;x-scheme-handler/https;"},
+            "chromium-browser.desktop": {"Name": "Chromium", "Exec": "/usr/bin/chromium-browser %U",
+                                         "Categories": "Network;WebBrowser;", "MimeType": "text/html;application/pdf;"},
+            "firefox.desktop": {"Name": "Firefox", "Exec": "firefox %u", "Categories": "Network;WebBrowser;",
+                                "MimeType": "text/html;application/pdf;"},
+            "lynx.desktop": {"Name": "Lynx", "Exec": "lynx %u", "Categories": "Network;WebBrowser;", "MimeType": "text/html;"},
+            "evince.desktop": {"Name": "Evince", "Exec": "evince %U", "Categories": "Office;Viewer;",
+                               "MimeType": "application/pdf;"}}
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        d = self.dir.name
+        self.mimeapps = os.path.join(d, "mimeapps.list")
+        self.gio = {"application/pdf": "chromium-browser.desktop"}   # what the caches give an unchosen type
+        self.patches = [mock.patch.object(da, "MIMEAPPS", self.mimeapps),
+                        mock.patch.object(da, "PDF_FOLLOWED", os.path.join(d, "state", "pdf-follows-browser")),
+                        mock.patch.object(da, "FOLLOWED", os.path.join(d, "state", "code-follows-text")),
+                        mock.patch.dict(os.environ, {"XDG_DATA_HOME": os.path.join(d, "data")}),
+                        mock.patch.object(da, "entries", lambda: dict(self.APPS)),
+                        mock.patch.object(da, "current", self.current)]
+        for p in self.patches: p.start()
+
+    def tearDown(self):
+        for p in self.patches: p.stop()
+        self.dir.cleanup()
+
+    def current(self, mime):
+        return da.unwrap(da.defaults(da.read_mimeapps()).get(mime, "").split(";")[0]) or self.gio.get(mime, "")
+
+    def set(self, kind, app):
+        da.set_default(kind, app)
+        return da.defaults(da.read_mimeapps())
+
+    def test_follows_browser(self):
+        own = self.set("browser", "brave-browser.desktop")
+        self.assertEqual(own["application/pdf"], "nightdrive-newwindow-brave-browser.desktop")   # its new-window entry
+        self.assertEqual(self.current("application/pdf"), "brave-browser.desktop")
+        own = self.set("browser", "firefox.desktop")   # moved along with the next browser
+        self.assertEqual(own["application/pdf"], "firefox.desktop")
+        da.refresh_browser()   # every update: nothing changes
+        self.assertEqual(da.defaults(da.read_mimeapps())["application/pdf"], "firefox.desktop")
+
+    def test_chosen_pdf_app_stays(self):
+        self.set("browser", "brave-browser.desktop")
+        self.set("pdf", "evince.desktop")
+        own = self.set("browser", "firefox.desktop")
+        self.assertEqual(own["application/pdf"], "evince.desktop")
+        # Chosen before Nightdrive followed anything: left alone too
+        Path(self.mimeapps).write_text("[Default Applications]\napplication/pdf=chromium-browser.desktop\n")
+        self.assertFalse(os.path.exists(da.PDF_FOLLOWED))   # set pdf forgot what was followed
+        own = self.set("browser", "brave-browser.desktop")
+        self.assertEqual(own["application/pdf"], "chromium-browser.desktop")
+
+    def test_installed_reader_stays(self):
+        self.gio = {"application/pdf": "evince.desktop"}   # unchosen, but a reader registered the type
+        own = self.set("browser", "brave-browser.desktop")
+        self.assertNotIn("application/pdf", own)
+
+    def test_browser_without_pdf(self):
+        own = self.set("browser", "lynx.desktop")
+        self.assertNotIn("application/pdf", own)
 
 
 if __name__ == "__main__":

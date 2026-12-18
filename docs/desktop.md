@@ -25,6 +25,7 @@ WezTerm. Hyper B, F and E open the browser, Files and Email you chose.
   you choose a code editor.
 - **A link from another app** opens in a new window, not as a tab. Settings › Apps › Firefox changes it for Firefox;
   Brave, Chromium and Chrome always do it.
+- **PDFs** open in the browser you chose until you choose a PDF app (or install a reader that takes them).
 - **A document no installed app opens** (an .xlsx, an .epub) says so, with an app to install where one is known.
 - **The terminal** opens in `~/Projects`. Ctrl+click there opens a link, or a path in the output: a file in the
   code editor at its line.

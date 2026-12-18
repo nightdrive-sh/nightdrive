@@ -12,6 +12,8 @@
   default-apps follow               write down text/plain's app for the source code types no code editor was chosen
                                     for (setup-user.sh, at every update; set text does it too): see follow()
 
+A browser chosen here (set browser, refresh) opens PDFs too while no PDF app is chosen: see follow_pdf().
+
 A choice is written to ~/.config/mimeapps.list for every type of the kind. Left unwritten, the default can come from
 whatever registers the type last (mimeinfo.cache): that is how aerc's copy in ~/.local/share/applications took over
 mailto links (19.10.2026).
@@ -34,6 +36,8 @@ SCRIPTS = os.path.dirname(os.path.realpath(__file__))
 TERMINALS = os.environ.get("XDG_CONFIG_HOME", HOME + "/.config") + "/xdg-terminals.list"
 # The app follow() last wrote for the source code types (text/plain's then)
 FOLLOWED = os.environ.get("XDG_STATE_HOME", HOME + "/.local/state") + "/nightdrive/code-follows-text"
+# The app follow_pdf() last wrote for PDFs (the browser's then)
+PDF_FOLLOWED = os.environ.get("XDG_STATE_HOME", HOME + "/.local/state") + "/nightdrive/pdf-follows-browser"
 
 # key, name, glyph, where Install › Software has more (a search, or cat:<category> where its most installed are the right
 # ones: the categories are broad, PDF readers are in Utilities, and the search matches the words as one phrase), types
@@ -295,8 +299,12 @@ def set_default(kind, app_id, if_unset=False):
     write_mimeapps(lines, {t: app_id for t in types})
     if kind == "code":
         forget_followed()   # the user's own choice now: follow() leaves it alone
+    elif kind == "pdf":
+        forget_followed(PDF_FOLLOWED)
     elif kind == "text":
         follow()
+    elif kind == "browser":
+        follow_pdf()
 
 
 def write_mimeapps(lines, values):
@@ -327,11 +335,49 @@ def defaults(lines):
     return out
 
 
-def forget_followed():
+def forget_followed(path=None):
     try:
-        os.remove(FOLLOWED)
+        os.remove(path or FOLLOWED)
     except FileNotFoundError:
         pass
+
+
+def read_followed(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+    except FileNotFoundError:
+        return ""
+
+
+def write_followed(path, app_id):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(app_id + "\n")
+
+
+def follow_pdf():
+    """PDFs open in the browser chosen here (#5444) while no PDF app is: unchosen, application/pdf fell to whatever the
+    highest mimeinfo.cache lists, and fuzzel/sync-apps' hiding copies in ~/.local/share/applications make that
+    directory's cache, read before the system's, list only the hidden apps: Chromium (hidden, but a PDF viewer) opened
+    Mail's PDFs while Brave was the browser. The browser's link entry (its new-window one) is written for the type, as
+    follow() does for the code types. A PDF app the user chose, or one that took the type itself (a reader installed:
+    GIO's default isn't a browser), stays; PDF_FOLLOWED keeps the app written, so the next browser moves it along."""
+    lines = read_mimeapps()
+    own = defaults(lines)
+    link = own.get("x-scheme-handler/https", "").split(";")[0]
+    apps = entries()
+    browser = apps.get(unwrap(link))
+    if not browser or "application/pdf" not in browser.get("MimeType", "").split(";"): return
+    last = read_followed(PDF_FOLLOWED)
+    mine = own.get("application/pdf", "").split(";")[0]
+    if mine:
+        if mine != last or mine == link: return
+    else:
+        cur = apps.get(current("application/pdf"))
+        if cur and "WebBrowser" not in cur.get("Categories", "").split(";"): return
+    write_mimeapps(lines, {"application/pdf": link})
+    write_followed(PDF_FOLLOWED, link)
 
 
 def follow():
