@@ -27,6 +27,7 @@ ShellRoot {
         Actions { id: actions; app: win; store: store; toast: toast; prompt: namePanel; stopper: stopPanel }
         Designs { id: designs; app: win; store: store; form: form; toast: toast; prompt: namePanel }
         LibraryMarks { id: marks; store: store }
+        GroupActions { id: groups; store: store; marks: marks; toast: toast; prompt: namePanel }
         Together { id: together; c: win.look; app: win; store: store; marks: marks; actions: actions; toast: toast }
         Camera { id: camera; store: store; wanted: readyPanel.visible || printingView.visible }
         Connections { target: store; function onPrintsChanged() { actions.lookForFinished() } function onLoadedChanged() { actions.lookForFinished() } }
@@ -34,7 +35,7 @@ ShellRoot {
         readonly property bool atEase: content.activeFocus
         onAtEaseChanged: Qt.callLater(actions.lookForFinished)
         KeyHelp { id: keyHelp }
-        WindowKeys { id: keys; app: win; store: store; draft: draft; actions: actions; marks: marks; library: library; history: history; page: page; templates: templates; templatePage: desk.page; designs: designs }
+        WindowKeys { id: keys; app: win; store: store; draft: draft; actions: actions; marks: marks; library: library; history: history; page: page; templates: templates; templatePage: desk.page; designs: designs; groups: groups }
 
         // --- What shows: a view of the sidebar, and over the library one print's page ---
         readonly property var views: [{ id: "library", label: "Library", glyph: "library" }, { id: "templates", label: "Templates", glyph: "shapes" },
@@ -78,7 +79,7 @@ ShellRoot {
             if (printIt) actions.printIt(store.find(p.id), draft)
             else toast.show(changed ? (p.changed ? "Changed " + p.name : "Nothing to change") : p.new ? "Added " + p.name : p.name + " was in the library already")
         }
-        function openPrint(id) { store.picked = id; draft.open(id); view = "library"; pageOpen = true; pageFrom = ""; toList() }
+        function openPrint(id) { store.show(id); draft.open(id); view = "library"; pageOpen = true; pageFrom = ""; toList() }
         // From History (#5441) a print's page goes back there; a deleted model has no page to open
         property string pageFrom: ""
         function openFromHistory(h) {
@@ -101,6 +102,7 @@ ShellRoot {
             toList()
         }
         function closePage() { pageOpen = false; if (pageFrom) view = pageFrom; pageFrom = ""; toList() }
+        function say(text) { toast.show(text) }
         // A print went to the trash: its page goes too, and the list picks the next
         function gone(id) { if (draft.printId === id) closePage() }
 
@@ -205,6 +207,7 @@ ShellRoot {
                     actions: actions
                     marks: marks
                     together: together
+                    groups: groups
                 }
                 ModelPage {
                     id: page
@@ -341,10 +344,11 @@ ShellRoot {
     // Where the window is, kept over a reload on save: the print picked, its page, the search
     AppKeep {
         name: "forge"
-        state: ({ picked: store.picked, page: win.pageOpen, view: win.view, template: win.templateOpen ? designs.id : "", query: store.query, marks: Object.keys(marks.ids), sidebar: win.sidebarChoice, claude: win.modelClaude })
+        state: ({ picked: store.picked, group: store.group, page: win.pageOpen, view: win.view, template: win.templateOpen ? designs.id : "", query: store.query, marks: Object.keys(marks.ids), sidebar: win.sidebarChoice, claude: win.modelClaude })
         onLoaded: k => {
             if (!k) return
             store.query = k.query || ""
+            store.group = k.group || ""
             store.picked = k.picked || ""
             marks.only(k.marks || [])
             win.sidebarChoice = k.sidebar === undefined ? null : k.sidebar

@@ -38,7 +38,8 @@ ClaudeChat {
         if (files.length) return ["--file"].concat(files)
         if (app.pageOpen && draft.printId) return [draft.printId]
         if (marks.count > 1) return marks.prints.map(p => p.id)
-        return store.current ? [store.current.id] : []
+        // A group's row: its parts together (#5455)
+        return marks.idsOf(store.current)
     }
     readonly property string wants: visible ? JSON.stringify(wanted()) : ""
     onWantsChanged: follow.restart()

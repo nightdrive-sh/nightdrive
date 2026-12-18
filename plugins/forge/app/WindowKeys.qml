@@ -15,6 +15,7 @@ QtObject {
     required property var templates         // TemplatesView
     required property var templatePage      // TemplatePage
     required property var designs           // Designs
+    required property var groups            // GroupActions
 
     property bool gPending: false           // g starts a pair, as in every app: gg the first
     property Timer gTimer: Timer { interval: 800; onTriggered: keys.gPending = false }
@@ -41,7 +42,7 @@ QtObject {
             if (enter && app.view === "templates" && app.templateOpen && !app.inSidebar) { if (!e.isAutoRepeat) templatePage.save(false) }
             else if (k === Qt.Key_Backspace && app.view === "templates" && !app.templateOpen && !app.inSidebar) designs.trash(templates.picked)
             else if (k === Qt.Key_Backspace && marked) actions.trashAll(marks.prints)
-            else if (k === Qt.Key_Backspace && p && !app.inSidebar) actions.trash(p)
+            else if (k === Qt.Key_Backspace && p && p.kind !== "group" && !app.inSidebar) actions.trash(p)
             else if (k === Qt.Key_A && inList) marks.all()
             else e.accepted = false
             return
@@ -59,9 +60,13 @@ QtObject {
         else if (marked && (t === "d" || k === Qt.Key_Delete)) { if (!e.isAutoRepeat) actions.trashAll(marks.prints) }
         else if (marked && t === "p") { if (!e.isAutoRepeat) library.printMarked() }
         else if (marked && k === Qt.Key_Escape) marks.clear()
+        else if (inList && (k === Qt.Key_Menu || k === Qt.Key_F10 && shift)) openMenu()
         else if (inList && t === "s") marks.toggle()
         else if (inList && (t === "J" || k === Qt.Key_Down && shift)) marks.markMove(1)
         else if (inList && (t === "K" || k === Qt.Key_Up && shift)) marks.markMove(-1)
+        // A group's row (#5455): r renames the group; what is done to its prints is done in its list
+        else if (inList && p && p.kind === "group" && (t === "r" || k === Qt.Key_F2)) { if (!e.isAutoRepeat) groups.rename(p.name) }
+        else if (inList && p && p.kind === "group" && (t === "d" || t === "p" || k === Qt.Key_Delete)) app.say("Open " + p.name + " for its prints, or Ungroup it from its menu")
         else if (t === "r" || k === Qt.Key_F2) { if (!e.isAutoRepeat) actions.rename(p) }
         else if (t === "d" || k === Qt.Key_Delete) { if (!e.isAutoRepeat) actions.trash(p) }
         else if (app.pageOpen) onPage(e, d, enter, back)
@@ -69,11 +74,17 @@ QtObject {
         else if (gg || k === Qt.Key_Home) store.pickAt(0)
         else if (t === "g") { gPending = true; gTimer.restart() }
         else if (t === "G" || k === Qt.Key_End) store.pickAt(store.shown.length - 1)
-        else if (on) { if (p) app.openPrint(p.id) }
+        else if (on) { if (p && p.kind === "group") store.openGroup(p.name); else if (p) app.openPrint(p.id) }
         else if (t === "p") actions.printIt(p, null)
         else if (k === Qt.Key_Escape && store.query) store.search("")
+        else if (back && store.group) store.closeGroup()
         else if (back && k !== Qt.Key_Escape) app.toSidebar()
         else e.accepted = false
+    }
+    // The Menu key or ⇧F10: the right click's menu, under the picked row
+    function openMenu() {
+        const row = store.index >= 0 ? library.list.itemAtIndex(store.index) : null
+        if (row) library.menu.at(row, store.current, Qt.point(40, row.height))
     }
     function sidebar(d, on, back) {
         const i = app.views.findIndex(v => v.id === app.view)

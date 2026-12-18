@@ -11,11 +11,14 @@ QtObject {
     readonly property var prints: store.prints.filter(p => ids[p.id] === true)      // in the library's order; one gone isn't there
     readonly property int count: prints.length
 
-    function has(p) { return !!p && ids[p.id] === true }
+    // A group's row (#5455) stands for its parts: marked when they all are, and marking it marks them
+    function idsOf(p) { return !p ? [] : p.kind === "group" ? p.parts.map(x => x.id) : [p.id] }
+    function flat(rows) { return rows.reduce((a, p) => a.concat(idsOf(p)), []) }
+    function has(p) { const list = idsOf(p); return list.length > 0 && list.every(id => ids[id] === true) }
     function set(p, on) {
         if (!p) return
         const m = Object.assign({}, ids)
-        if (on) m[p.id] = true; else delete m[p.id]
+        for (const id of idsOf(p)) { if (on) m[id] = true; else delete m[id] }
         ids = m
     }
     function only(list) { const m = {}; for (const id of list) m[id] = true; ids = m }
@@ -27,8 +30,8 @@ QtObject {
     }
     function markTo(i, add) {
         const a = Math.max(0, store.index)
-        only((add ? Object.keys(ids) : []).concat(store.shown.slice(Math.min(a, i), Math.max(a, i) + 1).map(p => p.id)))
+        only((add ? Object.keys(ids) : []).concat(flat(store.shown.slice(Math.min(a, i), Math.max(a, i) + 1))))
     }
-    function all() { only(Object.keys(ids).concat(store.shown.map(p => p.id))) }
+    function all() { only(Object.keys(ids).concat(flat(store.shown))) }
     function clear() { if (Object.keys(ids).length) ids = ({}) }
 }

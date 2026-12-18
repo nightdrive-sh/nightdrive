@@ -36,6 +36,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | `t` before it prints | When it is to be ready: `7`, `7:30` |
 | ⇧S | Cancel the print that waits for its time |
 | `r`, `d` | Rename, or to the trash (⌘Z undoes) |
+| Right click, Menu or ⇧F10 | Group…, Move to group, Ungroup: see [Groups](#groups) |
 | Space, ⇧S | While it prints: pause or go on, and stop for good |
 | ⌘, | The printer, the library's folder and the quiet hours |
 
@@ -52,6 +53,15 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 - History lists every print, the latest first: the finished print's photo (or the model's picture), when and how long, material and copies, how it ended (Done, Stopped, Failed, Printing) and what you said of it. A model sent to the trash in Forge (or with `nightforge trash`) stays there as deleted. A print from before Forge kept a photo of each shows the model's picture, but its latest finished one the last photo.
 - A print's page lists its latest few prints under Printed (the day, how long, how it ended and the photo); All in History shows only its own there.
 - Type a print's name in the Launcher to print it again or open it.
+
+### Groups
+
+The parts of one whole (a case's lid and base halves, its locks) can be one row in the library: mark them, right-click and Group…. The name offered is the beginning their names share.
+
+- The group's row shows how many parts it has, how many have been printed and the time they all take. A click, `l`, → or ⏎ opens a list of only its parts; ‹ Library, `h`, ← or Esc goes back.
+- Move to group in the menu, or a drag onto the group's row, adds a print to it; Take out, or a drag onto ‹ Library, takes one out. Ungroup takes the group apart and its prints stay. `r` renames a group. ⌘Z undoes each.
+- A search finds the parts inside groups too, each with its group's name.
+- The group is kept in each part's own folder, so it goes along when the library is copied or backed up.
 - Your prints are in ~/Prints, a folder each: the model, the plate (`plate.3mf`, which any slicer opens) and the history. They stay there if you remove Forge, and so do the printer's address and key.
 
 ### Ready at a time
@@ -95,6 +105,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge chat open NAME…`, `--file FILE…` | Claude beside prints, or files before they are added: its id, for `chat ID say -- TEXT`, `show`, `offers`, `accept OFFER` |
 | `nightforge make name-tag text=Anna size=14` | A print from a template; `change NAME size=20` changes it later |
 | `nightforge list`, `show NAME` | The library, or one print with its history |
+| `nightforge group GROUP NAME…`, `ungroup GROUP`, `groups` | Prints into a group (`--name NEW` renames it), the group taken apart (`--print NAME` takes one print out), and the groups with how many parts are printed |
 | `nightforge history [--json] [--limit N] [--print NAME]` | Every print there has been, the latest first, a deleted model's too; `--print`: one model's |
 | `nightforge print NAME [--copies N] [--material pla]` | Prints it; asks about the bed first (`--yes`: it is empty). `--infill 30`, `--supports on`, `--down left` choose them (`auto`: Forge's own), as `slice` does |
 | `nightforge print NAME --ready 7` | The same, started later so that it is ready at 7; `cancel` cancels it |
@@ -105,7 +116,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge install`, `uninstall` | Forge among your apps, or out of them (your prints stay) |
 | `nightforge help` | Everything else |
 
-`status`, `list`, `show`, `plate`, `templates`, `design`, `chat`, `make` and `change` take `--json`.
+`status`, `list`, `show`, `plate`, `templates`, `design`, `chat`, `make`, `change`, `group`, `ungroup` and `groups` take `--json`; `list --json` gives each print's `group`.
 
 ## A template of your own
 

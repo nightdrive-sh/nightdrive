@@ -16,10 +16,42 @@ Item {
     property bool loaded: false
     property string error: ""
     property string query: ""
+    // The library's rows: a group's parts as one row where its latest part is (#5455), and in a group opened, only its
+    // parts; a search finds the parts themselves, a group's too, each row saying its group
+    property string group: ""                   // the group open, "" for the library
     readonly property var shown: {
         const words = query.toLowerCase().split(/\s+/).filter(w => w)
-        return prints.filter(p => words.every(w => (p.name + " " + p.model + " " + p.material).toLowerCase().indexOf(w) >= 0))
+        if (words.length)
+            return prints.filter(p => words.every(w => (p.name + " " + p.model + " " + p.material + " " + (p.group || "")).toLowerCase().indexOf(w) >= 0))
+        if (group) return prints.filter(p => p.group === group)
+        const out = [], seen = {}
+        for (const p of prints) {
+            if (!p.group) out.push(p)
+            else if (!seen[p.group]) { seen[p.group] = true; out.push(groupRow(p.group)) }
+        }
+        return out
     }
+    readonly property var groupNames: { const seen = []; for (const p of prints) if (p.group && seen.indexOf(p.group) < 0) seen.push(p.group); return seen }
+    // A group's row: its parts, how many have come out, the time they all take (those not sliced yet left out)
+    function groupRow(name) {
+        const parts = prints.filter(p => p.group === name)
+        const timed = parts.filter(p => p.estimate)
+        return { id: "group:" + name, kind: "group", name: name, parts: parts,
+                 printed: parts.filter(p => p.printed || p.on_plate && p.on_plate.result === "done").length,
+                 seconds: timed.length ? timed.reduce((n, p) => n + p.estimate.seconds, 0) : null, unsliced: parts.length - timed.length }
+    }
+    function openGroup(name) { query = ""; group = name; place = 0; const first = shown[0]; if (first) picked = first.id }
+    // A print to show in the library: in its group's list when it is in one, unless a search shows it
+    function show(id) { const p = find(id); if (p && !query) group = p.group || ""; picked = id }
+    function closeGroup() { if (!group) return; const was = group; group = ""; picked = "group:" + was }
+    // The open group renamed: its parts here at once, so the list doesn't empty until the library is read again
+    function renamedGroup(was, now) {
+        prints = prints.map(p => p.group === was ? Object.assign({}, p, { group: now }) : p)
+        if (group === was) group = now
+        if (picked === "group:" + was) picked = "group:" + now
+    }
+    // The open group taken apart or emptied (a shell, Claude): back to the library
+    onPrintsChanged: if (group && !prints.some(p => p.group === group)) group = ""
     property string picked: ""                  // a print's id (its folder)
     readonly property int index: shown.findIndex(p => p.id === picked)
     readonly property var current: index >= 0 ? shown[index] : null
@@ -32,7 +64,7 @@ Item {
     property int place: 0
     onIndexChanged: if (index >= 0) place = index
     onShownChanged: if (!shown.some(p => p.id === picked)) pickAt(place)
-    function search(text) { place = 0; query = text }
+    function search(text) { place = 0; if (text) group = ""; query = text }
 
     // --- The printer ---
     property var printer: ({ state: "", busy: false, printer: "" })
@@ -63,6 +95,7 @@ Item {
         return ({ done: { text: "Done", tint: c.ok }, stopped: { text: "Stopped", tint: c.dim }, failed: { text: "Failed", tint: c.danger },
                   running: { text: "Printing", tint: c.primary }, unknown: { text: "Not known", tint: c.faint } })[ended(h)] || { text: "", tint: c.primary }
     }
+    function parts(n) { return n === 1 ? "1 part" : n + " parts" }
     function copies(n) { return n === 1 ? "1 copy" : n + " copies" }
     // A print's copies, or how many models a plate has (#4585)
     function amount(p, n) { const m = p && p.parts ? p.parts.length : 0; return m ? m + (m === 1 ? " model" : " models") : copies(n) }

@@ -61,7 +61,7 @@ Item {
             trashed(p.id)
             app.gone(p.id)
             toast.show("Moved " + d.name + " to the trash", { action: "Undo", run: () =>
-                store.act(["restore", d.trashed], () => store.picked = p.id) })
+                store.act(["restore", d.trashed], () => store.show(p.id)) })
         }, () => delete trashing[p.id])
     }
 
