@@ -109,6 +109,38 @@ class Hero(unittest.TestCase):
         self.assertTrue(store.load(store.content_path("a4"), {}).get("deduped"))
 
 
+    def test_a_copy_further_on_is_the_texts_own(self):
+        big = dict(draw("big3.jpg", 480, 320, "sunset"), url=WP + "quay.jpg")
+        self.pics[WP + "quay-300x200.jpg"] = draw("small3.jpg", 300, 200, "sunset")
+        blocks = [para(1), para(2), para(3), {"t": "img", "src": WP + "quay-300x200.jpg"}, para(4)]
+        data, _ = self.article("a5", big, blocks)
+        self.assertEqual(self.srcs(data["blocks"]), [WP + "quay-300x200.jpg"])
+
+    def test_screenshots_of_one_app_are_not_one_picture(self):
+        # Mostly flat and light, a dark toolbar, lines of text of other lengths: a 9×8 hash called these the same
+        import random
+        import samepic
+        hashes = []
+        for seed in range(3):
+            rnd = random.Random(seed)
+            lines = [(40 + 36 * i, rnd.randint(300, 1400)) for i in range(20)]
+            w, h = 800, 450
+            px = bytearray()
+            for y in range(h):
+                for x in range(w):
+                    dark = y < 40 or any(y0 + 40 <= y * 2 < y0 + 52 and x * 2 < x1 for y0, x1 in lines)
+                    px += bytes((40, 40, 48) if dark else (238, 238, 240))
+            pb = GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(bytes(px)), GdkPixbuf.Colorspace.RGB, False, 8, w, h,
+                                                 w * 3)
+            path = str(PIC / ("shot%d.png" % seed))
+            PIC.mkdir(exist_ok=True)
+            pb.savev(path, "png", [], [])
+            hashes.append(samepic.dhash(path))
+        for a in range(3):
+            for b in range(a + 1, 3):
+                self.assertGreater(bin(hashes[a] ^ hashes[b]).count("1"), samepic.HASH_BITS)
+
+
 class Key(unittest.TestCase):
     def test_sizes_and_proxies_come_down_to_one_name(self):
         import samepic
@@ -120,6 +152,15 @@ class Key(unittest.TestCase):
                 "https://example.com/_next/image?url=%2Fuploads%2Flake-at-dusk%402x.png&w=1080&q=75"]
         self.assertEqual({samepic.key(u) for u in same}, {"lake-at-dusk"})
         self.assertNotEqual(samepic.key("https://a.com/x/1/image.jpg"), samepic.key("https://a.com/x/2/image.jpg"))
+
+    def test_a_generic_name_needs_its_folder_and_query(self):
+        import samepic
+        sq = "https://images.squarespace-cdn.com/content/v1/5b1a/%s/image-asset.jpeg?format=%s"
+        self.assertNotEqual(samepic.key(sq % ("1590000000000-ABC", "1500w")), samepic.key(sq % ("1590000099999-XYZ", "750w")))
+        self.assertEqual(samepic.key(sq % ("1590000000000-ABC", "1500w")), samepic.key(sq % ("1590000000000-ABC", "300w")))
+        self.assertNotEqual(samepic.key("https://a.com/photos/111/original.jpg"), samepic.key("https://a.com/photos/222/original.jpg"))
+        self.assertNotEqual(samepic.key("https://a.com/getimage.ashx?id=1&w=300"), samepic.key("https://a.com/getimage.ashx?id=2&w=300"))
+        self.assertEqual(samepic.key("https://a.com/getimage.ashx?id=1&w=300"), samepic.key("https://a.com/getimage.ashx?id=1&w=900"))
 
 
 if __name__ == "__main__":
