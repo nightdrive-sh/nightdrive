@@ -158,7 +158,7 @@ def study(cid, item):
 
 def file_facts(cid, n, item):
     found = study(cid, item)
-    there = library.same_source(found["sha256"]) if found.get("in_library") else None   # its group now, not when studied
+    there = library.same_source(found["sha256"])        # now: study() keeps what it found when the file was first studied
     return {"n": n, "name": library.title(item["file"]), "file_name": os.path.basename(item["file"]),
             **{k: v for k, v in found.items() if k not in ("sha256", "picture")},
             **({"group": there.data.get("group") or None} if there else {})}

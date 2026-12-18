@@ -93,6 +93,15 @@ Rectangle {
                     text: "In the library already, as " + (item.modelData.existing || "") + ": this changes it"
                     font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.warning
                 }
+                // A print in another group leaves it (#5456): said, as that group loses a part
+                Text {
+                    readonly property string from: (item.modelData.was || {}).group || ""
+                    visible: !!root.offer.group && from !== "" && from.toLowerCase() !== root.offer.group.name.toLowerCase()
+                    width: parent.width
+                    wrapMode: Text.Wrap; textFormat: Text.PlainText
+                    text: "Out of the group " + from
+                    font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.warning
+                }
                 Text {
                     visible: root.files && !item.modelData.existing && root.lines(item.modelData).length === 0
                     text: "As Forge makes it"

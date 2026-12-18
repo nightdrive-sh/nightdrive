@@ -154,7 +154,8 @@ def grouped(name, items):
     except library.LibraryError as e:
         raise ChatError(str(e)) from None
     there = groups.find(name)
-    if not there and len(items) < 2:
+    # Distinct prints: two dropped files of the same contents are one print once added
+    if not there and len({i.get("print") or i.get("sha256") for i in items}) < 2:
         raise ChatError("a new group is for two or more parts of one whole: one part alone gets no group (or give the "
                         "name of a group it joins, of forge_model_look's groups). Nothing proposed.")
     return {"name": there["name"] if there else name, "joins": bool(there)}
@@ -210,13 +211,17 @@ def accept(cid, oid):
         raise ChatError("That proposal isn't waiting any more")
     made, ids, left, notes = [], [], [], []
     try:
+        g = offer.get("group")
+        if g and g["joins"] and not groups.find(g["name"]):
+            # Renamed or taken apart since Claude proposed it: the part would make a group of one under the old name
+            raise ChatError("The group %s isn't there any more: ask Claude again" % g["name"])
         for item in offer["items"]:
             pid, note = apply(item)
             made.append(item["name"])
             ids.append(pid)
             notes += [note] if note else []
         opened = ids[0] if len(ids) == 1 else None
-        if offer.get("group"):
+        if offer.get("group"):              # the group was checked for before anything was made, above
             groups.put([library.load(os.path.join(library.root(), pid)) for pid in ids], offer["group"]["name"])
         if offer.get("together"):
             import together

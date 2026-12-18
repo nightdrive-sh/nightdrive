@@ -66,6 +66,44 @@ class ModelGroups(unittest.TestCase):
         self.assertIn("it is so already", self.forge("chat", "propose", chat=chat["key"], fails=True,
                                                      stdin=json.dumps({"group": "Desk Set", "changes": [{"model": 1}]})))
 
+    def test_the_card_says_a_print_leaves_its_group(self):
+        """Review: a print in another group left it, the card silent"""
+        self.forge("group", "Pencil Case", self.hook, "--json")
+        chat = self.forge("chat", "open", "--json", self.hook, self.tall)
+        self.propose(chat, group="Desk Set", changes=[{"model": 1}, {"model": 2}])
+        offer = self.forge("chat", chat["id"], "offers")["offers"][0]
+        self.assertEqual({i["name"]: i["was"]["group"] for i in offer["items"]}[self.project(self.hook)["name"]], "Pencil Case")
+
+    def test_a_group_gone_before_accept_is_not_made_anew(self):
+        """Review: one part joining a group renamed meanwhile made a group of one under the old name"""
+        self.forge("group", "Pencil Case", self.hook, self.tall, "--json")
+        chat = self.files("case-lock.stl")
+        self.propose(chat, group="Pencil Case", changes=[{"model": 1}])
+        self.forge("group", "Pencil Case", "--name", "Pen Box", "--json")
+        offer = self.forge("chat", chat["id"], "offers")["offers"][0]
+        self.assertIn("isn't there any more", self.forge("chat", chat["id"], "accept", offer["id"], fails=True))
+        self.assertEqual([g["name"] for g in self.forge("groups", "--json")], ["Pen Box"])
+        self.assertFalse(os.path.exists(self.file("Prints/case-lock")))
+        self.assertEqual(len(self.forge("chat", chat["id"], "offers")["offers"]), 1)      # open again
+
+    def test_the_same_file_twice_is_one_part(self):
+        """Review: two files of the same contents are one print, a group of one"""
+        shapes.write_stl(self.file("a.stl"), shapes.box(20, 20, 10))
+        shapes.write_stl(self.file("b.stl"), shapes.box(20, 20, 10))
+        chat = self.forge("chat", "open", "--json", "--file", self.file("a.stl"), self.file("b.stl"))
+        self.assertIn("one part alone", self.forge("chat", "propose", chat=chat["key"], fails=True,
+                                                   stdin=json.dumps({"group": "Twin", "changes": [{"model": 1}, {"model": 2}]})))
+
+    def test_a_file_added_since_shows_its_group(self):
+        """Review: study() keeps in_library as first found, so a file added later showed no group"""
+        chat = self.files("left.stl", "right.stl")
+        self.forge("chat", "look", stdin="{}", chat=chat["key"])         # studied before they are added
+        self.propose(chat, changes=[{"model": 1}, {"model": 2}])
+        _, out = self.accept(chat)
+        self.forge("group", "Pair", *out["prints"], "--json")
+        look = self.forge("chat", "look", stdin="{}", chat=chat["key"])
+        self.assertEqual([i.get("group") for i in look["items"]], ["Pair", "Pair"])
+
 
 if __name__ == "__main__":
     unittest.main()
