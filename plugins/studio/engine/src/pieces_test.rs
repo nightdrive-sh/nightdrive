@@ -283,3 +283,30 @@ fn a_piece_turned_while_the_song_plays_is_heard_at_once() {
         assert!((l - r).abs() < 0.02 * l, "{k}: back in the middle, {l} {r}");
     }
 }
+
+/// A piece set back while its note rings (review): its voice, left on the channel it had, is let go then, rather than
+/// ringing on (GeneralUser's open hat, which a note-off shortens) because its note-off now goes to the drum channel
+#[test]
+fn a_piece_set_back_while_it_rings_lets_its_note_go() {
+    let Some(bank) = bank() else { return };
+    let tail = |reset: bool, off: bool| {
+        let mut s = kit(&bank, Some(&with(OPEN_HAT, -3.0, 0.5)));
+        let _ = play(&mut s, &[OPEN_HAT], 0.2);
+        if reset {
+            s.set_pieces(&Pieces::default());
+        }
+        // The note's end, as the song sends it
+        if off {
+            s.note_off(OPEN_HAT);
+        }
+        let (l, _) = play(&mut s, &[], 3.0);
+        energy(&l[(1.0 * SR) as usize..])
+    };
+    let (rings, let_go) = (tail(false, false), tail(false, true));
+    if let_go > 0.8 * rings {
+        eprintln!("this SoundFont's open hat doesn't answer a note-off: nothing to tell");
+        return;
+    }
+    let reset = tail(true, true);
+    assert!(reset < 0.8 * rings, "set back: {reset}, let go on its own channel {let_go}, ringing {rings}");
+}

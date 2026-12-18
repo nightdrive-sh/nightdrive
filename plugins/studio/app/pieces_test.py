@@ -150,6 +150,13 @@ ShellRoot {
                 song.pickPiece(0, 36)
                 click(btn("Drums"), 10, 10)
                 out.folded = [track("Drums").piecesOpen, song.piece, pieceNames()]
+                // A song replaced whole keeps no piece picked, though the track's index is the same (review)
+                song.pickPiece(2, 36); song.undo(); wait(50)
+                out.undoPick = [song.picked, song.piece]
+                song.pickPiece(0, 36)
+                song.open({ tracks: [{ id: 9, kind: "drums", kit: "808", name: "Other", piecesOpen: true, notes: [] }] }, "/nonexistent/y.studio")
+                wait(50)
+                out.openPick = [song.picked, song.piece]
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.quit()
             }
@@ -205,6 +212,8 @@ class KitPieces(unittest.TestCase):
         self.assertEqual(out["track"], [0, -1, True])
         self.assertEqual(out["kit"], ["Kick", "Ride"])
         self.assertEqual(out["folded"], [False, -1, ["Kick", "Ride"]])
+        self.assertEqual(out["undoPick"], [2, -1])
+        self.assertEqual(out["openPick"], [0, -1])
         self.assertNotRegex(log, r"binding loop|TypeError|ReferenceError")
 
 

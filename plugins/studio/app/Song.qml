@@ -508,5 +508,8 @@ QtObject {
         engine.send(msg)
     }
     onPickedChanged: { piece = -1; sendMidiTarget() }
+    // A song replaced whole (open, undo, redo, revert) keeps no piece picked: the index may be the same, but not the
+    // piece the user picked (review)
+    onEraChanged: piece = -1
     onProjectChanged: sendMidiTarget()
 }

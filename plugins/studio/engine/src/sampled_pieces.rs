@@ -29,6 +29,9 @@ pub struct KitPieces {
     owner: [i32; 16],
     /// Volume and Pan last sent to each channel
     sent: [(i32, i32); 16],
+    /// Where the search for a free channel starts: after the last one taken, so one just freed (its tail still
+    /// fading) is the last to take another key's settings
+    next: usize,
     /// Each key's choke groups in the kit (the SoundFont's exclusive classes, a bit each): a key can be in more than
     /// one, a layer each (GeneralUser's open hat)
     class: [u64; 128],
@@ -47,6 +50,7 @@ impl KitPieces {
             chan: [DRUM_CHANNEL; 128],
             owner: [-1; 16],
             sent: [(base, CENTRE_PAN); 16],
+            next: 0,
             class: classes(font, program),
         }
     }
@@ -69,13 +73,18 @@ impl KitPieces {
             if k >= 0 && !self.own(p, k as u8) {
                 self.owner[ch] = -1;
                 self.chan[k as usize] = DRUM_CHANNEL;
+                // Its voices let go now: their key's next note-off goes to the drum channel, and a looped sample (a
+                // GeneralUser tom) would ring out its whole length; a choke on the drum channel wouldn't reach them
+                synth.note_off_all_channel(ch as i32, false);
             }
         }
         for key in 0..128u8 {
             if self.chan[key as usize] != DRUM_CHANNEL || !self.own(p, key) {
                 continue;
             }
-            let Some(ch) = (0..16).find(|&c| c != DRUM_CHANNEL as usize && self.owner[c] < 0) else { break };
+            let free = |c: &usize| *c != DRUM_CHANNEL as usize && self.owner[*c] < 0;
+            let Some(ch) = (0..16).map(|i| (self.next + i) % 16).find(free) else { break };
+            self.next = (ch + 1) % 16;
             self.owner[ch] = key as i32;
             self.chan[key as usize] = ch as i32;
         }
