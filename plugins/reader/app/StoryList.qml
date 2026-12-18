@@ -4,8 +4,9 @@ import qs
 import qs.kit
 
 // The stories as a list, as Inbox's messages (its MessageList): a row each, its picture small at the left, the headline,
-// and under it in grey the feed, how long ago and the start of its summary (#5401); an unread one with a dot and a
-// brighter headline. The front page's other face (Front.qml's list): the same stories, the same keys. Beside the
+// and under it in grey the feed, how long ago and the start of its summary (#5401). No dot marks an unread one: its
+// headline is bold and bright and its feed in the theme's colour, as on the front page; a read one's headline is plain
+// grey and its picture dimmer (#5406). The front page's other face (Front.qml's list): the same stories, the same keys. Beside the
 // story being read (split, Front's pane at the right) a click picks a story and a double click opens it in the whole
 // window, as in Inbox; alone a click opens it, as the cards do.
 ListView {
@@ -48,18 +49,10 @@ ListView {
         }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: p => list.menu(row.index, row, p.position) }
 
-        Rectangle {
-            visible: row.unread
-            width: 6; height: 6; radius: 3
-            x: list.c.rowPad + list.c.dotPad + list.c.dotX
-            y: rowCol.y + titleText.y + Math.round(titleMetrics.height / 2) - 3     // level with the first line
-            color: list.c.primary
-        }
-        FontMetrics { id: titleMetrics; font: titleText.font }
         // The picture, small and with the kit's corners; a story without one keeps its place, so the headlines line up
         Rectangle {
             id: thumb
-            x: list.c.rowPad + list.c.dotPad
+            x: list.c.rowPad
             anchors.verticalCenter: parent.verticalCenter
             width: 52; height: 52; radius: list.c.radius
             color: list.c.hover
@@ -94,7 +87,7 @@ ListView {
             anchors.left: thumb.right; anchors.leftMargin: 14
             anchors.right: parent.right; anchors.rightMargin: list.c.rowPad
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 5
+            spacing: 3
             // Plain text: a headline is the feed's, which Qt would read as HTML if it held a tag
             Text {
                 id: titleText
@@ -103,6 +96,7 @@ ListView {
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
+                lineHeight: 1.1         // a two-line headline breathes a little; the line under it comes closer instead
                 text: row.modelData.title || ""
                 font.family: list.c.font; font.pixelSize: Theme.size.text
                 font.weight: row.unread ? Theme.weight.demibold : Theme.weight.normal
@@ -121,12 +115,25 @@ ListView {
                     font.family: Icons.family; font.pixelSize: 12
                     color: list.c.accent
                 }
+                // The feed apart, in the theme's colour while unread; at most half the line, the rest for the time
+                // and the summary
                 Text {
-                    width: parent.width - (marks.visible ? marks.width + parent.spacing : 0)
+                    id: feedText
+                    readonly property real room: parent.width - (marks.visible ? marks.width + parent.spacing : 0)
+                    width: Math.min(implicitWidth, room / 2)
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    text: [list.app.feedName(row.modelData.feed), list.app.ago(row.modelData.published),
-                           (row.modelData.summary || "").replace(/\s+/g, " ").trim()].filter(x => x).join("  ·  ")
+                    text: list.app.feedName(row.modelData.feed)
+                    font.family: list.c.font; font.pixelSize: Theme.size.small
+                    color: row.unread ? list.c.primary : list.c.faint
+                }
+                Text {
+                    width: feedText.room - feedText.width - parent.spacing
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    // The row's spacing stands for the two spaces before the first dot
+                    text: "·  " + [list.app.ago(row.modelData.published),
+                                   (row.modelData.summary || "").replace(/\s+/g, " ").trim()].filter(x => x).join("  ·  ")
                     font.family: list.c.font; font.pixelSize: Theme.size.small; color: list.c.faint
                 }
             }
