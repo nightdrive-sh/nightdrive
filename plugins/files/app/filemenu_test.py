@@ -4,7 +4,7 @@ plugins/files/app/filemenu_test.py`. A file, a folder, several, an archive, the 
 picker each get only the rows that apply; the free space gets New File, Paste only with files on the clipboard, the
 order and Hidden Files. Every row's id is one FileMenu.qml runs.
 
-The .js is QML's JavaScript, so it runs in Quickshell (offscreen), as printable_test.py does."""
+The .js is QML's JavaScript, so it runs in Quickshell (offscreen), as the kit's printable_test.py does."""
 
 import json
 import os

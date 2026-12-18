@@ -158,6 +158,7 @@ gets](claude.md#what-claude-never-gets)).
 | `nightdrive software search gimp` | Fedora's packages and Flathub's apps; `info dnf ID` (or `flatpak`, `plugin`), `installed` and `plugins` tell more |
 | `nightdrive software install dnf ID` | Installs one (or `flatpak ID`), `remove` removes it, `preview install …` shows first what would change. dnf asks for the password in the system's own dialog |
 | `nightdrive chat` | [Chat](../plugins/chat/README.md), a prototype not offered yet: the window (`chat open NETWORK TARGET`, `restart`, `log`) |
+| `viewer FILE.pdf` | Opens a PDF in [Viewer](../plugins/viewer/README.md); `viewer install` makes it the PDF app unless you chose one |
 | `nightdrive games` | Your games, Steam's too (`--all` adds those you own but haven't installed); `games launch ID` starts one, or switches to it when it runs |
 
 ## Claude

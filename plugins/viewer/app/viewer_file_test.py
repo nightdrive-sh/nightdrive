@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Viewer 3 (#5448): `.github/ci/check.py --test plugins/viewer/app/viewer_file_test.py`.
+
+The window (viewer_test.py's copy of the app, offscreen in a throwaway home) driven over its IPC: a PDF opened again
+comes back on its page and zoom, the place kept for the last 50 files in ~/.local/state/nightdrive/viewer.json; Save as
+copies the file's bytes where the dialog said (its answer given over IPC, no dialog), not onto itself, and says why
+when it can't; ⌘P opens the kit's print panel (Files' Print) with the open file."""
+
+import json
+import sys
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import viewer_test as vt  # noqa: E402
+
+KEEP = 50
+
+
+@unittest.skipUnless(vt.cairo, "needs pycairo to make PDFs")
+class Files(unittest.TestCase):
+    # viewer_test.Window's window and helpers, without its tests
+    call, state, until = vt.Window.call, vt.Window.state, vt.Window.until
+    tearDownClass = classmethod(vt.Window.tearDownClass.__func__)
+
+    @classmethod
+    def setUpClass(cls):
+        vt.Window.setUpClass.__func__(cls)
+        cls.many = cls.dir / "many"
+        cls.many.mkdir()
+        for i in range(KEEP + 2):
+            vt.make_pdf(cls.many / ("n%02d.pdf" % i), 1)
+
+    @property
+    def kept(self):
+        f = self.dir / "home/.local/state/nightdrive/viewer.json"
+        return json.loads(f.read_text()) if f.exists() else {}
+
+    def open_ready(self, path):
+        self.call("open", path)
+        s = self.until(lambda s: s["path"] == str(path) and s["pages"] > 0)
+        time.sleep(0.15)                  # its place is put back a frame after its pages are read
+        return s
+
+    def test_place_kept(self):
+        sample = self.dir / "sample.pdf"
+        self.open_ready(sample)
+        self.call("goTo", 7)
+        self.call("zoom", "150")
+        self.until(lambda s: s["page"] == 7)
+        self.open_ready(self.dir / "book.pdf")          # leaving it keeps its place
+        s = self.state()
+        self.assertEqual((s["page"], s["own"]), (1, 0))  # a file never opened starts at its top, fitting
+        s = self.open_ready(sample)
+        s = self.until(lambda s: s["page"] == 7)
+        self.assertEqual((s["page"], s["zoom"], s["fit"]), (7, 1.5, ""))
+        # Written to the state file a moment later
+        end = time.time() + 5
+        while time.time() < end and str(sample) not in self.kept.get("files", {}):
+            time.sleep(0.1)
+        self.assertEqual(self.kept["files"][str(sample)]["page"], 6)   # from 0
+        self.call("zoom", "width")
+
+    def test_keeps_the_last_fifty(self):
+        for i in range(KEEP + 2):
+            self.open_ready(self.many / ("n%02d.pdf" % i))
+        self.open_ready(self.dir / "book.pdf")
+        end = time.time() + 5
+        while time.time() < end and str(self.many / "n51.pdf") not in self.kept.get("files", {}):
+            time.sleep(0.1)
+        files = self.kept["files"]
+        self.assertEqual(len(files), KEEP)
+        self.assertIn(str(self.many / "n51.pdf"), files)
+        self.assertNotIn(str(self.many / "n00.pdf"), files)
+
+    def test_save_as(self):
+        src = self.dir / "sample.pdf"
+        self.open_ready(src)
+        out = self.dir / "saved"
+        out.mkdir(exist_ok=True)
+        to = out / "copy of it.pdf"
+        self.call("saveAs", to)
+        s = self.until(lambda s: s["saved"] == str(to))
+        self.assertEqual(s["saved"], str(to))
+        self.assertEqual(to.read_bytes(), src.read_bytes())
+        # Onto itself: nothing written; to a folder that isn't there: it says so, the last copy stays the last
+        self.call("saveAs", src)
+        self.call("saveAs", self.dir / "nowhere/x.pdf")
+        time.sleep(0.5)
+        self.assertEqual(self.state()["saved"], str(to))
+        self.assertIn("couldn't be saved", self.state()["saveSaid"])
+
+    def test_print_panel(self):
+        src = self.dir / "book.pdf"
+        self.open_ready(src)
+        self.call("printDoc")
+        s = self.until(lambda s: s["printing"])
+        self.assertEqual((s["printing"], s["printFiles"]), (True, [str(src)]))
+        self.call("closePrint")
+        self.assertFalse(self.until(lambda s: not s["printing"])["printing"])
+
+
+if __name__ == "__main__":
+    unittest.main()

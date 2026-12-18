@@ -181,6 +181,12 @@ ListView {
         const it = itemAtIndex(page)
         if (it && y > 0) { contentY = clampY(it.y + y * it.ppt - Z.GAP); settle() }
     }
+    // A place kept (Places.qml): page i with y points of it at the view's top third, where pageY measures it
+    function restore(i, y) {
+        goTo(i)
+        const it = itemAtIndex(page)
+        if (it && y > 0) { contentY = clampY(it.y + y * it.ppt - height / 3); settle() }
+    }
     // The search's current match into sight, a third down the view, where it isn't in sight already (r in points)
     function reveal(i, r) {
         if (count < 1 || i < 0) return

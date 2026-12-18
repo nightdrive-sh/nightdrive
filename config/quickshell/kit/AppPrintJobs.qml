@@ -1,16 +1,16 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "Format.js" as Format
 
-// PrintPanel's side that talks to CUPS, through `nightdrive printers` (config/printers/cli.py, docs/printing.md), the
+// AppPrintPanel's side that talks to CUPS, through `nightdrive printers` (config/printers/cli.py, docs/printing.md), the
 // same command Settings, the top bar and Claude use: which printers are here now (list --json: only those on this
 // network, the default for it marked) and the files sent one after another (print FILE … --json). Whether LibreOffice
-// is there decides if Office documents may go (the command turns them into PDFs with it).
+// is there decides if Office documents may go (the command turns them into PDFs with it). What it has to say (sending,
+// sent, failed) comes out as said(), for the app's toast.
 QtObject {
     id: root
-    required property var app             // FilesWindow: say()
-    // The repo's own command, not ~/.local/bin's: a worktree's Files then runs its own printers' code
+    signal said(string text, bool danger)
+    // The repo's own command, not ~/.local/bin's (every app is plugins/<id>/app): a worktree's app then runs its own printers' code
     readonly property string nightdrive: Quickshell.shellDir + "/../../../bin/nightdrive"
 
     property var printers: []             // list --json's rows
@@ -20,6 +20,13 @@ QtObject {
     readonly property bool sending: queue.length > 0 || printer.running
 
     function label(p) { return p.dnssd_name || p.info || p.name }
+    function base(p) { return p.slice(p.lastIndexOf("/") + 1) }
+    // A path as `nightdrive printers --wire` reads it (Files' Format.wire): "%" as "%25", and a byte that isn't UTF-8
+    // (Python's surrogateescape, U+DC80–U+DCFF, which Qt drops from argv) as "%XX" (#4895)
+    function wire(s) {
+        return String(s).replace(/%|[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uDC80-\uDCFF]/g, m =>
+            m === "%" ? "%25" : m.length === 1 && m.charCodeAt(0) >= 0xDC80 ? "%" + (m.charCodeAt(0) - 0xDC00).toString(16).toUpperCase() : m)
+    }
 
     function refresh() {
         loading = true
@@ -64,8 +71,8 @@ QtObject {
         sent = 0
         failed = []
         queue = paths.map(p => ({ path: p, args: args }))
-        app.say(paths.length === 1 ? "Printing “" + Format.base(paths[0]) + "” on " + to + "…"
-                                   : "Printing " + paths.length + " files on " + to + "…")
+        said(paths.length === 1 ? "Printing “" + base(paths[0]) + "” on " + to + "…"
+                                   : "Printing " + paths.length + " files on " + to + "…", false)
         next()
     }
     function next() {
@@ -74,16 +81,16 @@ QtObject {
         queue = queue.slice(1)
         printer.file = job.path
         // --wire, every argument so: a Latin-1 name keeps the byte Qt drops from argv (#4895)
-        printer.command = [nightdrive, "printers", "--wire", "print", Format.wire(job.path)].concat(job.args.map(Format.wire)).concat(["--json"])
+        printer.command = [nightdrive, "printers", "--wire", "print", wire(job.path)].concat(job.args.map(wire)).concat(["--json"])
         printer.running = true
     }
     function done() {
         if (!failed.length) {
-            app.say(sent === 1 ? "Sent to " + to + ": the printer tells when it's done" : "Sent " + sent + " files to " + to)
+            said(sent === 1 ? "Sent to " + to + ": the printer tells when it's done" : "Sent " + sent + " files to " + to, false)
             return
         }
         const f = failed[0]
-        app.say(failed.length === 1 ? f.why : failed.length + " files weren't printed: " + f.why, true)
+        said(failed.length === 1 ? f.why : failed.length + " files weren't printed: " + f.why, true)
     }
     readonly property Process printer: Process {
         property string file: ""
@@ -93,7 +100,7 @@ QtObject {
             let d = null
             try { d = JSON.parse(printOut.text) } catch (e) {}
             if (code === 0 && d && d.job !== undefined) root.sent++
-            else root.failed = root.failed.concat([{ file: file, why: (d && d.error) || printErr.text.trim() || "“" + Format.base(file) + "” couldn't be printed" }])
+            else root.failed = root.failed.concat([{ file: file, why: (d && d.error) || printErr.text.trim() || "“" + root.base(file) + "” couldn't be printed" }])
             root.next()
         }
     }

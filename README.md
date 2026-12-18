@@ -68,6 +68,7 @@ but Reader, Garage, Forge and Home come with every install.
 - **[Deck](plugins/deck/README.md)**: Spotify (Premium) with your albums on a shelf
 - **[Ferry](plugins/ferry/README.md)**: a mailbox over Tailscale between your computers and your phone
 - **[Games](plugins/games/README.md)**: your games with their covers, Steam's too, played with a controller
+- **[Viewer](plugins/viewer/README.md)**: PDFs from Files, Mail or a link, with the pages small in a sidebar, search, printing and Save as
 - **[Disk Usage](plugins/disk-usage/README.md)**: what takes up the space, and the caches to clean up
 - **[Reader](plugins/reader/README.md)** (optional): your feeds as a magazine's front page, articles and books turned a page at a time, magazines' PDFs as spreads
 - **[Garage](plugins/garage/README.md)** (optional): virtual machines, with snapshots to go back to

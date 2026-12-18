@@ -6,7 +6,8 @@ import "Zoom.js" as Z
 
 // The bar over the pages: the file's name and folder, the page ("3 / 12", the number a field to type another into: a
 // digit typed anywhere, or ⌘L, starts it), and the zoom: − its percentage +, and whether it follows the window's width
-// or shows the whole page. A narrow window drops the folder, then the fit's words. While the search is open (⌘F, /), it
+// or shows the whole page; Print (⌘P) and Save a copy (⌘S) at its end. A narrow window drops the folder, then the fit's
+// words. While the search is open (⌘F, /), it
 // takes the name's place (FindBar.qml).
 Item {
     id: root
@@ -25,6 +26,8 @@ Item {
     signal zoomIn()
     signal zoomOut()
     signal fitTo(string how)
+    signal printDoc()
+    signal saveCopy()
     signal done()                           // the page field let go of the keys
     height: 64
 
@@ -165,6 +168,23 @@ Item {
                 { label: "Width", glyph: "move-horizontal", tip: "Fit the width", keys: root.fit === "width" ? "⌘0" : "z" },
                 { label: "Page", glyph: "file", tip: "Show the whole page", keys: root.fit === "page" ? "⌘0" : "z" }]
             onPicked: i => root.fitTo(i === 1 ? "page" : "width")
+        }
+
+        // What can be done with the file: printed, or a copy saved (Mail's attachment is a temporary file)
+        Row {
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
+            visible: !root.cramped
+            AppIconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                c: root.c; glyph: "printer"; tip: "Print"; keys: "⌘P"; tipAlign: "right"
+                onClicked: root.printDoc()
+            }
+            AppIconButton {
+                anchors.verticalCenter: parent.verticalCenter
+                c: root.c; glyph: "download"; tip: "Save a copy"; keys: "⌘S"; tipAlign: "right"
+                onClicked: root.saveCopy()
+            }
         }
     }
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: root.c.divider }

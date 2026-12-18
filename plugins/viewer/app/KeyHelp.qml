@@ -24,6 +24,9 @@ QtObject {
             ["⌘+  ⌘−", "Larger, smaller (or pinch, or Ctrl and the wheel)"],
             ["⌘0", "Fit again, as picked"],
             ["z", "Fit the width, or the whole page"]] },
+        { title: "File", keys: [
+            ["⌘P", "Print: the printer, copies, pages, two-sided"],
+            ["⌘S  ⇧⌘S", "Save a copy (a PDF from Mail is a temporary file)"]] },
         Shared.group("Window", ["help", "quit"])
     ]
 }

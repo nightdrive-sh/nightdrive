@@ -3,7 +3,8 @@
 Nightdrive's PDF viewer: a PDF from Files, Mail or a link opens here once Viewer is the PDF app (its install makes it
 that, unless you chose another one in Launcher › Settings › Apps › Default apps). The pages scroll one under another,
 as wide as the window until you zoom. The sidebar has them small, and the document's contents where it has them; the
-text can be searched, selected and copied, and its links followed.
+text can be searched, selected and copied, and its links followed. It prints, saves a copy, and opens a PDF again
+where you left it.
 
 ## Using it
 
@@ -21,6 +22,8 @@ text can be searched, selected and copied, and its links followed.
 | ⌘F, / | Search the text: ⏎ ⇧⏎ (or n ⇧N on the pages) the next match, the one before; Esc closes it |
 | ⌘A | Select the page's text |
 | ⌘C, c | Copy the selected text |
+| ⌘P | Print: the printer, copies, pages, two-sided |
+| ⌘S, ⇧⌘S | Save a copy |
 | ? | Viewer's keys |
 
 - The bar shows the page you're on ("3 / 12"): click its number to type another.
@@ -32,7 +35,10 @@ text can be searched, selected and copied, and its links followed.
 - Pages are rendered as they come into sight, at the zoom they're shown, so a long PDF opens at once and stays sharp up to 400 %.
 - A PDF locked with a password asks for it. One that isn't a PDF, or is damaged, says so.
 - One document at a time: opening another takes its place.
-- For reading only: no forms, no notes on the pages. Printing and Save as are still to come.
+- A PDF opened again comes back on the page and at the zoom you left it, for the last 50 files.
+- ⌘P prints as Files' Print does: a printer on this network, the copies, the pages ("1-3, 5"), two-sided where it can.
+- ⌘S saves a copy where you choose, starting in Downloads. A PDF opened from Mail is a temporary file that goes: save it to keep it.
+- For reading only: no forms to fill in, no notes or highlights on the pages.
 
 ## Commands
 

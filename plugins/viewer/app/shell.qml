@@ -11,6 +11,8 @@ import "Zoom.js" as Z
 // until one is picked, the keys every app shares. Reading only: no forms, no notes on the pages. #5445 has the plan.
 // The sidebar has the pages small and the contents (Sidebar.qml); the text can be searched (Search.qml, FindBar.qml),
 // selected with the mouse and copied, and links go to their page or open in the browser (PageSlot.qml, #5447).
+// ⌘P prints through the kit's AppPrintPanel (Files' Print), ⌘S saves a copy (SaveCopy.qml), and each file opens where it
+// was left (Places.qml, #5448).
 ShellRoot {
     FloatingWindow {
         id: win
@@ -27,6 +29,36 @@ ShellRoot {
         Document { id: doc }
         Search { id: finder; document: doc; onMoved: pages.reveal(currentResultLink.page, currentResultBoundingRect) }
         ClipCopy { id: clip }
+        Places { id: places }
+        SaveCopy { id: saver; onSaid: (t, danger) => toast.show(t, { danger: danger }) }
+
+        // ⌘P: the open PDF to a printer, the panel Files' ⌘P has; ⌘S ⇧⌘S: a copy of it, where the file dialog says
+        function printDoc() {
+            if (!doc.ready || prompt.done || printPanel.visible) return
+            printPanel.open([{ name: doc.name, path: doc.path, dir: false }])
+        }
+        function saveCopy(given) {
+            if (!doc.path || prompt.done || printPanel.visible) return
+            saver.ask(doc.path, given)
+        }
+
+        // The place in the open file (Places.qml): kept a moment after it moves, and as another file opens or the
+        // window goes. Not while a file is being opened and put back where it was
+        property bool placing: false
+        function keepPlace() {
+            if (placing || !doc.ready || !doc.path) return
+            places.remember(doc.path, { page: pages.page, y: Math.round(pages.pageY), fit: pages.fit,
+                                        own: Math.round(pages.own * 1000) / 1000 })
+        }
+        Timer { id: placeLater; interval: 400; onTriggered: win.keepPlace() }
+        Connections {
+            target: pages
+            function onPageChanged() { placeLater.restart() }
+            function onPageYChanged() { placeLater.restart() }
+            function onOwnChanged() { placeLater.restart() }
+            function onFitChanged() { placeLater.restart() }
+        }
+        function quit() { keepPlace(); places.save(); Qt.quit() }
 
         // The sidebar shows in a window wide enough for it, until ⌘B or ⇧F chooses (kept over a reload)
         property var sidebarChoice: null
@@ -77,13 +109,19 @@ ShellRoot {
         }
         // A page to go to once the document is read: after a reload, the one it was on
         property int resumePage: -1
+        property var recalled: null             // where this file was left, the last time it was open
 
         function open(path) {
             // A prompt still up for the last file goes (as Esc): its answer would be tried on this one
             if (prompt.done) prompt.answer(false)
             gave = false
+            placeLater.stop()
+            keepPlace()
+            placing = true
             resumePage = -1
-            pages.own = 0
+            recalled = places.recall(path)
+            pages.fit = recalled && recalled.fit === "page" ? "page" : recalled ? "width" : pages.fit
+            pages.own = recalled && recalled.own > 0 ? Z.clamp(recalled.own) : 0
             // The last file's selection and search go with it: its page numbers mean nothing in this one (review)
             pages.clearSelection()
             finder.query = ""
@@ -94,10 +132,14 @@ ShellRoot {
             target: doc
             function onSizesChanged() {
                 if (!doc.sizes.length) return
-                const p = win.resumePage
+                const p = win.resumePage, r = win.recalled
                 win.resumePage = -1
+                win.recalled = null
                 Qt.callLater(() => {
-                    pages.goTo(Math.max(0, p))
+                    // After a reload, the page it was on; else where the file was left, the last time
+                    if (p < 0 && r && r.page < doc.sizes.length) pages.restore(r.page, r.y || 0)
+                    else pages.goTo(Math.max(0, p))
+                    win.placing = false
                     // A search left open searches the new file, from its first page
                     if (win.searching && bar.find.text) finder.find(bar.find.text, pages.page)
                 })
@@ -162,6 +204,10 @@ ShellRoot {
                 return win.slotAt(page, s => win.menuAt(s, x * s.ppt, y * s.ppt)) || ""
             }
             function closeMenu(): void { pageMenu.close() }
+            // ⌘P's panel; ⌘S with the file dialog's answer given (no dialog), "" for the dialog itself
+            function printDoc(): void { win.printDoc() }
+            function closePrint(): void { printPanel.close() }
+            function saveAs(to: string): void { win.saveCopy(to) }
             // The sidebar: "on", "off" or "toggle" (⌘B); its list: "pages" or "contents"; an entry of the contents
             function sidebar(how: string): void {
                 if (how === "toggle") win.toggleSidebar(); else win.sidebarChoice = how === "on"
@@ -171,7 +217,8 @@ ShellRoot {
             function thumb(page: int): void { pages.goToPoint(page - 1, 0) }
             function state(): string {
                 return JSON.stringify({ sidebar: win.sidebarShown, tab: side.shown, outline: doc.outline.map(o => [o.level, o.title, o.page + 1]),
-                                        outlineAt: side.outlineAt, query: finder.query, matches: finder.found,
+                                        outlineAt: side.outlineAt, printing: printPanel.visible, printFiles: printPanel.rows.map(r => r.path),
+                                        saved: saver.last, saveSaid: saver.told, pageY: Math.round(pages.pageY), own: Math.round(pages.own * 1000) / 1000, query: finder.query, matches: finder.found,
                                         match: finder.shown, matchPage: finder.shown ? finder.currentPage + 1 : 0,
                                         selected: pages.selText.replace(/\r\n?/g, "\n"), selPage: pages.selPage + 1,
                                         opened: win.lastOpened, top: Math.round(pages.contentY), searching: win.searching, path: doc.path, status: doc.status, pages: doc.pageCount, page: pages.page + 1,
@@ -181,7 +228,7 @@ ShellRoot {
             }
         }
         // `viewer quit` and `restart` (the kit's app.sh) ask this first; there is nothing to save
-        IpcHandler { target: "leave"; function quit(): void { Qt.quit() } }
+        IpcHandler { target: "leave"; function quit(): void { win.quit() } }
 
         Shortcut { sequences: ["Ctrl+=", "Ctrl++", "Ctrl+Shift+=", "Meta+=", "Meta++"]; enabled: !prompt.done; onActivated: pages.zoomIn() }
         Shortcut { sequences: ["Ctrl+-", "Meta+-"]; enabled: !prompt.done; onActivated: pages.zoomOut() }
@@ -192,7 +239,9 @@ ShellRoot {
         // A text field with the keys copies and selects its own text (it takes ⌘C ⌘A before a Shortcut)
         Shortcut { sequences: ["Ctrl+C", "Meta+C"]; enabled: !prompt.done; onActivated: win.copySelection() }
         Shortcut { sequences: ["Ctrl+A", "Meta+A"]; enabled: !prompt.done && pages.count > 0; onActivated: pages.selectPage(pages.page) }
-        Shortcut { sequences: ["Ctrl+Q", "Meta+Q"]; onActivated: Qt.quit() }
+        Shortcut { sequences: ["Ctrl+P", "Meta+P"]; enabled: !prompt.done; onActivated: win.printDoc() }
+        Shortcut { sequences: ["Ctrl+S", "Meta+S", "Ctrl+Shift+S", "Meta+Shift+S"]; enabled: !prompt.done; onActivated: win.saveCopy() }
+        Shortcut { sequences: ["Ctrl+Q", "Meta+Q"]; onActivated: win.quit() }
         Shortcut { sequences: ["Ctrl+?", "Ctrl+Shift+/"]; onActivated: sheet.shown = !sheet.shown }
 
         RowLayout {
@@ -232,6 +281,8 @@ ShellRoot {
                     onZoomIn: pages.zoomIn()
                     onZoomOut: pages.zoomOut()
                     onFitTo: how => pages.fitTo(how)
+                    onPrintDoc: win.printDoc()
+                    onSaveCopy: win.saveCopy()
                     onDone: pageKeys.forceActiveFocus()
                 }
                 Connections {
@@ -325,6 +376,15 @@ ShellRoot {
                 win.gave = false
                 pageKeys.forceActiveFocus()
             }
+        }
+        AppPrintPanel {
+            id: printPanel
+            c: win.look
+            behind: content
+            duplex: places.duplex
+            onDuplexChosen: on => places.setDuplex(on)
+            onSaid: (t, danger) => toast.show(t, { danger: danger })
+            onEnded: pageKeys.forceActiveFocus()
         }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }

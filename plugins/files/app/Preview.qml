@@ -4,7 +4,7 @@ import Quickshell.Io
 import qs
 import qs.kit
 import "Format.js" as Format
-import "Printable.js" as Printable
+import "kit/Printable.js" as Printable
 import "Video.js" as Video
 
 // The pane at the right: the picked file's picture, or the start of its text, then what it is (type, size, when it

@@ -1,6 +1,6 @@
 .pragma library
 
-// What Files offers to print (⌘P, the preview's Print): the same kinds `nightdrive printers print` takes
+// What can be printed (Files' ⌘P and its preview's Print, AppPrintPanel): the same kinds `nightdrive printers print` takes
 // (config/printers/send.py: DIRECT_TYPES and OFFICE_EXT), told here by the name alone, so the panel can say at once
 // what it leaves out. A name without an ending is let through: the command looks at its content (a README, a script).
 // GIF, BMP, WebP, HEIC and AVIF go too: the command turns them into a PNG first, as CUPS has no filter for them (HEIC

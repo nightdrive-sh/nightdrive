@@ -1,6 +1,6 @@
 .pragma library
 .import "Format.js" as Format
-.import "Printable.js" as Printable
+.import "kit/Printable.js" as Printable
 
 // Which rows Files' right-click menu (FileMenu.qml, #4324) offers, told by what was clicked and where the window is:
 // only the rows that apply, each with the key that does the same (FileKeys), so the menu teaches the keys. The ids are

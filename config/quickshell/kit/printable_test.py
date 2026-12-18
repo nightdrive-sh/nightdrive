@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What Files offers to print (Printable.js, #3689): `python3 plugins/files/app/printable_test.py`.
+"""What Files and Viewer offer to print (Printable.js, #3689): `.github/ci/check.py --test config/quickshell/kit/printable_test.py`.
 PDFs, pictures and texts go as they are, Office documents only with LibreOffice there, folders and what isn't a
 document (a sound, an archive) never; a name without an ending is left to `nightdrive printers print`, which looks at
 its content. The Office endings must be the ones the command turns into PDFs (config/printers/send.py).
