@@ -234,10 +234,11 @@ Singleton {
     // The buttons a card shows. Not "default" (the click on the card is that), nor Chromium's own Settings on every site's
     // notification: its notification permissions page, beside a site's own buttons (Salli, Kiellä) only noise.
     // Waits for an answer as Claude's permission requests do, so it is pinned (Needs you): blueman's Bluetooth agent
-    // asking to confirm a pairing or a service (Confirm / Deny, Accept / Always accept / Deny), which it sends as a
-    // normal one that never expires. A mouse being paired is often the only one: ⌘Esc starts on it (#5391)
+    // asking to confirm a pairing (Confirm / Deny), which it sends as a normal one that never expires. A mouse being
+    // paired is often the only one: ⌘Esc starts on it (#5391). Not its service requests (Accept / Always accept): it
+    // doesn't close those when BlueZ gives up on them, and a pinned one would then stay for good
     function asks(n) {
-        return n.appName === "blueman" && n.actions.some(a => ["confirm", "accept"].includes(a.identifier))
+        return n.appName === "blueman" && n.actions.some(a => a.identifier === "confirm")
     }
     function buttons(n) {
         return n.actions.filter(a => a.identifier !== "default" && !(a.identifier === "settings" && chromium(n)))

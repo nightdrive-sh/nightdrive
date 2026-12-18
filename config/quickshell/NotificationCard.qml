@@ -70,7 +70,9 @@ Rectangle {
         return true
     }
     onNavSelectedChanged: navButton = -1
-    onButtonsChanged: if (navButton >= buttons.length) navButton = -1
+    // The buttons changed (the app closed it: its actions went): the picked place may be another button now, so ⏎
+    // would press that one. Back to the card
+    onButtonsChanged: navButton = -1
     // What shell.qml's IPC navkey reports as the selected row (tests, scripts)
     readonly property string label: (row.summary || row.app || "Notification") + (navButton >= 0 && buttons[navButton] ? " › " + buttons[navButton].text : "")
 
