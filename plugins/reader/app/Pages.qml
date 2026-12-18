@@ -13,6 +13,7 @@ Item {
     required property QtObject c
     required property QtObject t
     required property var app
+    property var story: null                // the article's, for its text's Copy Link (SelectArea); a book has none
 
     property var blocks: []
     property bool loading: false
@@ -206,6 +207,7 @@ Item {
         x: view.spreadX; width: view.spreadW
         height: view.pageH
         sel: view.sel; c: view.c; app: view.app
+        story: view.story
     }
 
     // The margins turn the page too: a click beside the text, with a chevron under the pointer

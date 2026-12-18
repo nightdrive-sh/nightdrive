@@ -139,6 +139,7 @@ FocusScope {
         loading: view.loading
         footer: pages.length > 1
         hero: view.preview ? null : opening
+        story: view.story
     }
     ArticleScroll {
         id: scroller
@@ -149,6 +150,7 @@ FocusScope {
         c: view.c; t: view.t; app: view.app
         blocks: view.preview ? view.blocks : []
         hero: view.preview ? opening : null
+        story: view.story
     }
 
     Keys.onPressed: e => {

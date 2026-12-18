@@ -4,7 +4,8 @@ import qs.kit
 
 // The mouse over an article's or a book's text (#5411): a drag selects (TextSelect.qml), a double click a word, ⇧ and a
 // click carries the selection on; a click on a link opens it, anywhere else lets the selection go. A right click on a
-// link gives the link's menu (AppLinkMenu, #5398), elsewhere Copy while there is a selection.
+// link gives the link's menu (AppLinkMenu, #5398), elsewhere Copy while there is a selection and Copy Link, the
+// article's own address on the web (#5412; a book's chapter has none).
 // It lies over the text (Pages.qml: over the spread only, so the margins still turn the page). A touch isn't taken:
 // a finger's swipe still turns the page or scrolls; the wheel and the touchpad pass through as before.
 // pressAt, moveTo, releaseAt and doubleAt are the mouse's steps, in this item's coordinates, so a test can take them
@@ -13,7 +14,8 @@ MouseArea {
     id: area
     required property TextSelect sel
     required property QtObject c
-    required property var app               // openUrl(), say()
+    required property var app               // openUrl(), say(), hasLink(), copyLink()
+    property var story: null                // the article's, for Copy Link; a book's text has none
     property Flickable flick: null          // a scrolled view, scrolled on by a drag held past its top or bottom
 
     hoverEnabled: true
@@ -65,13 +67,17 @@ MouseArea {
         worded = true
         sel.word(hit)
     }
-    // A right click: the link's menu, or Copy
+    // A right click: the link's menu, or Copy and Copy Link (each where it has something to copy); the rows' names
     function menuAt(x, y) {
         const hit = sel.at(area, Qt.point(x, y))
-        if (linkOf(hit) && linkMenu.at(hit.t, hit.local)) return
-        if (!sel.selectedText) return
+        if (linkOf(hit) && linkMenu.at(hit.t, hit.local)) return "link"
+        const rows = []
+        if (sel.selectedText) rows.push({ act: "copy", text: "Copy", glyph: "copy", keys: "⌘C" })
+        if (app.hasLink(story)) rows.push({ act: "link", text: "Copy Link", glyph: "link" })
+        if (!rows.length) return ""
         spot.x = x - 24; spot.y = y
-        copyMenu.open(spot, [{ text: "Copy", glyph: "copy", keys: "⌘C" }])
+        copyMenu.open(spot, rows)
+        return rows.map(r => r.text).join(", ")
     }
 
     onPressed: mouse => {
@@ -117,7 +123,7 @@ MouseArea {
         c: area.c
         search: false
         menuWidth: 200
-        onPicked: area.sel.copy()
+        onPicked: item => { if (item.act === "link") area.app.copyLink(area.story); else area.sel.copy() }
     }
     AppLinkMenu {
         id: linkMenu

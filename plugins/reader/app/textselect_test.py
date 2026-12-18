@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Selecting an article's text with the mouse and copying it (#5411): BlockText is a TextEdit set as the Text was (the
 lines beside the drop cap, the indent), TextSelect runs a selection across blocks and the opening (HeroText), and
-SelectArea turns the mouse's steps into it, a click on a link still opening the link.
+SelectArea turns the mouse's steps into it, a click on a link still opening the link. A right click's menus have
+Copy Link where there is a link to copy (#5412).
 
 The components run in Quickshell (offscreen) from a copy of the app, their answers read back; wl-copy is a stand-in
 that writes what it is given to a file, so the clipboard's contents are checked without touching the real one."""
@@ -29,12 +30,14 @@ FloatingWindow {
     implicitWidth: 900; implicitHeight: 900
     AppLook { id: lk }
     Type { id: ty }
-    QtObject { id: app; property var opened: []; function openUrl(u) { opened.push(u) } function say(t) {} }
+    QtObject { id: app; property var opened: []; function openUrl(u) { opened.push(u) } function say(t) {}
+               function hasLink(st) { return !!st && /^https?:/.test(st.link || "") } }
+    StoryMenu { id: storyMenu; c: lk; app: app }
     TextSelect { id: sel; app: app }
     Item {
         id: page
         width: 900; height: 900
-        SelectArea { id: area; anchors.fill: parent; z: 1; sel: sel; c: lk; app: app }
+        SelectArea { id: area; anchors.fill: parent; z: 1; sel: sel; c: lk; app: app; story: ({ link: "https://example.invalid/story" }) }
         // The opening as Pages.qml measures it, unseen at the same place: the pointer finds the one shown
         Item { opacity: 0; HeroText { id: unseen; x: 450; y: 800; width: 300; c: lk; sel: sel; key: -1; full: "Unseen copy"; font.pixelSize: 40 } }
         HeroText { id: head; x: 20; width: 600; c: lk; sel: sel; key: -1; full: "The headline"; font.pixelSize: 40 }
@@ -88,6 +91,15 @@ FloatingWindow {
             q = at(b1, 3)
             area.pressAt(q.x, q.y, false); area.releaseAt(q.x, q.y); area.pressAt(q.x, q.y, false); area.doubleAt(q.x, q.y); area.releaseAt(q.x, q.y)
             out.word = sel.selectedText
+            // A right click on the words: Copy for the selection, Copy Link for the article (#5412); a book has no link
+            out.menuSelected = area.menuAt(q.x, q.y)
+            sel.deselect()
+            out.menuArticle = area.menuAt(q.x, q.y)
+            area.story = null
+            out.menuBook = area.menuAt(q.x, q.y)
+            // A story's menu on the front page and the list: Copy Link with Read later and Save, where it has a link
+            out.storyMenu = storyMenu.openFor({ link: "https://example.invalid/s" }, page, Qt.point(10, 10))
+            out.storyMenuNoLink = storyMenu.openFor({ link: "" }, page, Qt.point(10, 10))
             console.warn("RESULT " + JSON.stringify(out))
             cut.font.pixelSize = 30         // ⌘+: cut again to its lines, after it is laid out (quit's)
         }
@@ -171,6 +183,13 @@ class TextSelectTest(unittest.TestCase):
 
     def test_a_double_click_picks_the_word(self):
         self.assertEqual(self.out["word"], "Second")
+
+    def test_a_right_click_gives_copy_link(self):
+        self.assertEqual(self.out["menuSelected"], "Copy, Copy Link")
+        self.assertEqual(self.out["menuArticle"], "Copy Link")
+        self.assertEqual(self.out["menuBook"], "")
+        self.assertEqual(self.out["storyMenu"], "Read later, Save, Copy Link")
+        self.assertEqual(self.out["storyMenuNoLink"], "Read later, Save")
 
 
 if __name__ == "__main__":

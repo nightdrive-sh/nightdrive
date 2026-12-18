@@ -18,9 +18,9 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | ⇧F ⇧L | The stories as a front page or a list (the switch at the header's right) |
 | ⌘+ ⌘− | Text size |
 | `s` | Save the story, or no longer |
-| `a` | Put the story in Read later, or take it out (a right click on a story gives both) |
+| `a` | Put the story in Read later, or take it out (a right click on a story gives both, and Copy Link) |
 | `o` | Open it in the browser |
-| ⌘C | Copy the text selected with the mouse: drag over an article's or a book's text, headline too, on one page at a time (a double click takes a word, ⇧ and a click carry it on); a right click gives Copy, or on a link Open Link and Copy URL |
+| ⌘C | Copy the text selected with the mouse: drag over an article's or a book's text, headline too, on one page at a time (a double click takes a word, ⇧ and a click carry it on); a right click gives Copy and Copy Link (the article's address on the web), or on a link Open Link and Copy URL |
 | ⌘V, ⌘N or `n` | Add a feed: ⌘V pastes the address |
 | ⌘R | Fetch now, and look in the library again |
 | ⌘, | The feeds: remove one, see which didn't load |

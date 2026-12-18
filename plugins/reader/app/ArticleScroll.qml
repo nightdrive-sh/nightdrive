@@ -10,6 +10,7 @@ Flickable {
     required property QtObject c
     required property QtObject t
     required property var app
+    property var story: null                // the article's, for its text's Copy Link (SelectArea); a book has none
     property var blocks: []
     property Component hero: null
 
@@ -51,6 +52,7 @@ Flickable {
         z: 1
         width: view.contentWidth; height: view.contentHeight
         sel: view.sel; c: view.c; app: view.app
+        story: view.story
         flick: view
     }
 

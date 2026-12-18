@@ -39,8 +39,8 @@ ShellRoot {
             function rename(i: int): void { win.askRename(i) }
             // A feed's right-click menu, by the sidebar (a test's way to it: testwin has no right click)
             function feedMenu(i: int): void { win.feedMenu(i, content, Qt.point(120, 200)) }
-            // A story's right-click menu, at the front page's middle (the same)
-            function storyMenu(i: int): void { win.storyMenu(i, front, Qt.point(front.width / 2, front.height / 3)) }
+            // A story's right-click menu, at the front page's middle (the same); its rows' names come back
+            function storyMenu(i: int): string { return win.storyMenu(i, front, Qt.point(front.width / 2, front.height / 3)) }
             function openBook(i: int): void { win.openBook(win.shelf[i]) }
             function turn(d: int): void { win.turn(d) }
             function back(): void { win.closeAll() }
@@ -59,6 +59,8 @@ ShellRoot {
                                                 a.pressAt(a.p.x, a.p.y, false); a.doubleAt(a.p.x, a.p.y)
                                                 a.releaseAt(a.p.x, a.p.y); return a.sel.selectedText })
             }
+            // A right click on the text: its menu opens, and the rows' names come back ("" when none opened)
+            function textMenu(x: real, y: real): string { return win.pointer(x, y, a => a.menuAt(a.p.x, a.p.y)) }
         }
         // `reader quit` and `restart` (the kit's app.sh) ask this first: the book's place is written before it goes,
         // where `qs kill` would lose the last turns (LibraryStore writes a place 1.5 s after a turn)
@@ -253,8 +255,8 @@ ShellRoot {
             setMark(st, "later", false)
             say("Read: out of Read later")
         }
-        // Right click on a story, on the cards or the list: Read later and Save (StoryMenu.qml)
-        function storyMenu(i, item, pos) { if (stories[i]) storyMenuItem.openFor(stories[i], item, pos) }
+        // Right click on a story, on the cards or the list: Read later, Save, Copy Link (StoryMenu.qml); the rows' names
+        function storyMenu(i, item, pos) { return stories[i] ? storyMenuItem.openFor(stories[i], item, pos) : "" }
 
         // The selection's area under the window's x, y (the article's, the list's pane's or the book's), f's answer
         function pointer(x, y, f) {
@@ -274,6 +276,10 @@ ShellRoot {
         function openLink(st) {
             if (st && /^https?:\/\//.test(st.link)) Qt.openUrlExternally(st.link)
         }
+        // Copy Link in a story's or an article's right-click menu (#5412): the story's own address on the web, as Open in
+        // the browser would open it; a book's chapter has none, and its menu no such row (hasLink)
+        function hasLink(st) { return !!st && /^https?:\/\//i.test(st.link || "") }
+        function copyLink(st) { if (hasLink(st)) { clip.copy(st.link); say("Link copied") } }
         // r F2 or the feed's menu: its name in a prompt; empty gives back the feed's own, tidied (lib/feedname.py)
         function askRename(i) {
             const s = sources[i]
@@ -437,6 +443,7 @@ ShellRoot {
         AddFeedPanel { id: addPanel; behind: content; c: win.look; app: win; onClosed: front.forceActiveFocus() }
         FeedsPanel { id: feedsPanel; behind: content; c: win.look; app: win; onClosed: front.forceActiveFocus() }
         StoryMenu { id: storyMenuItem; c: win.look; app: win }
+        ClipCopy { id: clip }
         FeedMenu { id: feedMenuItem; c: win.look; app: win }
         AppPrompt { id: namePrompt; behind: content; c: win.look; okLabel: "Rename"; onClosed: front.forceActiveFocus() }
         ConfirmPanel { id: confirm; behind: content; c: win.look; onClosed: front.forceActiveFocus() }
