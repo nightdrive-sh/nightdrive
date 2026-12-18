@@ -41,6 +41,7 @@ fn glyph(c: char) -> [u8; 5] {
         'é' | 'è' | 'ê' | 'É' => 'E',
         'ü' | 'ú' | 'Ü' => 'U',
         '·' | '–' | '—' | '−' => '-',
+        '›' | '→' => '>',
         c => c.to_ascii_uppercase(),
     };
     let i = (plain as u32).wrapping_sub(0x20) as usize;

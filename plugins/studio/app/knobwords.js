@@ -2,6 +2,7 @@
 .import "synthrows.js" as SynthRows
 .import "effects.js" as Effects
 .import "mix.js" as Mix
+.import "pieces.js" as Pieces
 
 // A Komplete Kontrol A's display while a knob is touched or turned (#5417): its number, its name and its value in the
 // words the screen gives it, then a bar of where it stands. The keyboard's screen is 21 letters a line (a49_display.rs),
@@ -17,10 +18,20 @@ var FM = { bell: "Bell", length: "Length", width: "Width", motion: "Motion", bit
 // What target `tg` (Recorder.target's { kind, k }) is called, and its value v (0–1) in words, on track t; `row` the
 // synth's row shown, whose knobs are named in its own words
 function words(tg, t, v, row) {
+    const w = rawWords(tg, t, v, row)
+    return { label: w.label, value: plain(w.value) }
+}
+function rawWords(tg, t, v, row) {
     const pct = String(Math.round(v * 100))
     if (tg.kind === "mix") {
         const d = Mix.LIST.find(x => x.k === tg.k)
         return { label: d.label, value: Mix.shown(tg.k, d.min + v * (d.max - d.min)) }
+    }
+    // A drum kit's piece (#5431): Volume in dB, Pan as a track's
+    if (tg.kind.indexOf("piece:") === 0) {
+        const d = Pieces.LIST.find(x => x.k === tg.k)
+        const shown = Pieces.shown(tg.k, d.min + v * (d.max - d.min))
+        return { label: d.label, value: tg.k === "gain" ? shown + " dB" : shown }
     }
     if (tg.kind.indexOf("fx:") === 0) {
         const d = Effects.byType(tg.kind.split(":")[2])
@@ -35,10 +46,10 @@ function words(tg, t, v, row) {
     // The row's words come from the whole setting, with this knob where it is now (maybe still waiting to be sent)
     const s = Object.assign({}, t.synth || {})
     s[tg.k] = v
-    return { label: kn.label, value: plain(kn.text(SynthRows.mapped(s))) }
+    return { label: kn.label, value: kn.text(SynthRows.mapped(s)) }
 }
 
-// The rows' signs the keyboard's font lacks (a49_display.rs), in letters it has: − as -, ± as +-, → as >
+// The signs the keyboard's font lacks (a49_display.rs), in letters it has: − as -, ± as +-, → as >
 function plain(text) {
     return text.replace(/\u2212/g, "-").replace(/\u00b1/g, "+-").replace(/\u2192/g, ">")
 }

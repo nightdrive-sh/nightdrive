@@ -89,6 +89,9 @@ ShellRoot {
                 song.pick(0); touch(0, true); out.drums = rec.display.length
                 // The rows' signs the font lacks, in its own letters (review)
                 out.plain = KnobWords.plain("\u2212" + "2.0 oct \u00b11 \u2192 Saw")
+                // A drum kit's piece (#5431): Volume in dB, the font's minus; Pan as a track's
+                out.pieceGain = KnobWords.words({ kind: "piece:38", k: "gain" }, null, 27 / 34, 0)
+                out.piecePan = KnobWords.words({ kind: "piece:38", k: "pan" }, null, 0.75, 0)
                 out.long = KnobWords.line(2, "A very long name indeed", "1.2 kHz")
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.exit(0)
@@ -107,7 +110,7 @@ def line(n, label, value):
 class KnobDisplay(unittest.TestCase):
     def test_a_knobs_name_value_and_bar(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "Recorder.qml", "knobwords.js", "mix.js", "synthrows.js", "fm_presets.js",
+            for f in ("Song.qml", "Recorder.qml", "knobwords.js", "pieces.js", "mix.js", "synthrows.js", "fm_presets.js",
                       "effects.js", "clips.js", "regions.js", "notefx.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")
@@ -135,6 +138,8 @@ class KnobDisplay(unittest.TestCase):
         self.assertEqual(out["restarted"], 2)
         self.assertEqual(out["drums"], 2)
         self.assertEqual(out["plain"], "-2.0 oct +-1 > Saw")
+        self.assertEqual(out["pieceGain"], {"label": "Volume", "value": "-3 dB"})
+        self.assertEqual(out["piecePan"], {"label": "Pan", "value": "R50"})
         self.assertEqual(len(out["long"]), 21)
         self.assertTrue(out["long"].startswith("3 A very long ") and out["long"].endswith(" 1.2 kHz"), out["long"])
 

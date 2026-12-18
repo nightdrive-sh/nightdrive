@@ -209,6 +209,10 @@ fn the_display_draws_its_lines() {
     assert_eq!(long[0][126..], [0, 0]);
     assert_eq!(long[1][..5], [0x7c, 0x12, 0x11, 0x12, 0x7c]);
     assert_eq!(long[1][6..11], [0x02, 0x01, 0x59, 0x09, 0x06]);
+    // #5431's "›" between a track and its piece, and a minus, in letters the font has (> and -)
+    let signs = frame(&["›−".into()]);
+    assert_eq!(signs[0][..5], [0x00, 0x41, 0x22, 0x14, 0x08]);
+    assert_eq!(signs[0][6..11], [0x08; 5]);
     // The reports: the header, then the two pages' 256 bytes with the bits turned (a set bit is dark)
     let top = report(&fb, 0);
     assert_eq!(top[..9], [0xe0, 0, 0, 0, 0, 0x80, 0, 2, 0]);
