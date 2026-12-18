@@ -172,6 +172,8 @@ def article_text(it):
                 page = read_page(it["link"], local=local)
                 if article.words(page["blocks"]) > 40:
                     data = {"blocks": page["blocks"], "source": "page"}
+                else:       # it opened, but nothing on it read as the article: say so, or the summary looks like it
+                    data["error"] = "no article text on it"
             except net.Error as e:
                 data["error"] = str(e)
         if not data["blocks"] and it.get("summary"):

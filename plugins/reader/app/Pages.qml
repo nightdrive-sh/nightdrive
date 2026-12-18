@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import "Paginate.js" as Pager
+import "Flow.js" as Flow
 
 // Text set in pages and turned like a magazine's: the columns (two side by side in a wide window, one in a narrow one),
 // the turn with a swipe, the wheel or a click in the margin, and a line under them that fills as the text goes on.
@@ -23,6 +24,9 @@ Item {
     property bool hasAfter: false
     property string footerText: pages.length > 1 ? (page + 1) + " / " + pages.length : ""
     property real progress: pages.length > 1 ? (page + 1) / pages.length : 1
+    // The line and the page under the text; an article of one page has nowhere to go, and a full line under it read
+    // as a stray rule (#5408). Its room stays: a page more or less mustn't change the height the text is paginated in
+    property bool footer: true
     signal ranOut(int d)                    // turned past the first or the last page
     signal turned()                         // the reader turned (not a new pagination)
 
@@ -73,22 +77,8 @@ Item {
         ? Math.round((2 * unit + bodyCap.tightBoundingRect.height) / displayCap.tightBoundingRect.height * 100) : unit * 3
     TextMetrics { id: capMetrics; font.family: view.t.display; font.pixelSize: view.capSize; font.weight: Font.Medium; text: view.capBlock >= 0 ? view.blocks[view.capBlock].h.charAt(0) : "" }
     readonly property real capWidth: capBlock >= 0 ? Math.ceil(capMetrics.advanceWidth) + 10 : 0
-    // The block before, past pictures: a picture may float to the next column (Paginate.js), so the text runs on
-    // as if it weren't there
-    function prevKind(i) {
-        let j = i - 1
-        while (j >= 0 && blocks[j].t === "img") j--
-        return j >= 0 ? blocks[j].t : ""
-    }
-    // (pages paginated for the blocks before may ask for one that is gone, until the new ones are paginated)
-    function indented(i) { return i > 0 && !!blocks[i] && blocks[i].t === "p" && prevKind(i) === "p" && i !== capBlock }
-    function before(i) {
-        const k = blocks[i].t, prev = prevKind(i)
-        if (k === "h" || k === "q" || k === "img" || k === "pre") return unit
-        if (prev === "q" || prev === "pre") return unit
-        if ((k === "li") !== (prev === "li")) return unit
-        return 0
-    }
+    function indented(i) { return Flow.indented(blocks, i, capBlock) }
+    function before(i) { return Flow.before(blocks, i, unit) }
 
     // Measured at the column's width, out of sight: the opening and every block's lines
     Item {
@@ -214,6 +204,7 @@ Item {
 
     // Where we are: a line that fills as the text goes on, and the page
     Item {
+        visible: view.footer
         y: parent.height - view.footerH
         width: parent.width; height: view.footerH
         Rectangle {

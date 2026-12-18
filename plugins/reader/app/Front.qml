@@ -127,7 +127,7 @@ FocusScope {
         else current = order[i + d]
     }
     function pageOrder(p) { return (pages[p] || { slots: [] }).slots.slice().sort((a, b) => a.x - b.x || a.y - b.y).map(s => s.story) }
-    // The keys to the pane beside the list, to turn the story's pages there; narrower, the story opens in the window
+    // The keys to the pane beside the list, to scroll the story there; narrower, the story opens in the window
     function enter() {
         if (!stories.length) return
         if (split && previewView.visible) previewView.forceActiveFocus(); else open(current)
@@ -194,9 +194,9 @@ FocusScope {
         c: front.c; t: front.t; app: front.app
         preview: true
         onExpand: front.open(front.current)
-        // → or Tab from the list brings the keys here to turn its pages; ← on the first, Esc, h or ⇧Tab back to the list
+        // → or Tab from the list brings the keys here to scroll it; ←, Esc, h or ⇧Tab back to the list
         onBack: front.takeKeys()
-        // Hidden (⇧F, a narrower window, a source without stories) it would keep the keys, and turn pages no one sees
+        // Hidden (⇧F, a narrower window, a source without stories) it would keep the keys, and scroll what no one sees
         onVisibleChanged: if (!visible && focus) front.takeKeys()
         onNext: d => { front.step(d) }
     }

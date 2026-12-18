@@ -4,7 +4,7 @@ import qs.kit
 
 // An article read like a magazine: its headline, picture and standfirst over the first page, the text in columns turned
 // a page at a time (Pages.qml) with ← → or a swipe instead of scrolled. The list's pane beside the stories (preview,
-// Front.qml, #5401) is one too: the same type and pages, in one column at its width, with Open where Back is.
+// Front.qml, #5401) is one too, with Open where Back is: the same type in one column, scrolled (ArticleScroll.qml, #5408).
 FocusScope {
     id: view
     required property QtObject c
@@ -30,6 +30,7 @@ FocusScope {
         blocks = withHero(st.summary ? [{ t: "p", h: esc(st.summary) }] : [])
         loading = true
         text.goTo(0)
+        scroller.toTop()
         app.store.article(st.id)
     }
     // A portrait picture cut to a strip across the top would lose what it shows: it goes in the column instead, after
@@ -95,8 +96,10 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: tools.left; anchors.rightMargin: 12
             textFormat: Text.PlainText; elide: Text.ElideRight
+            // The page not read (or nothing on it read as the text): why, and the key to read it there instead
             text: view.loading ? "Loading the article…"
-                  : view.error ? "The article's page didn't open (" + view.error + "): the feed's summary" : ""
+                  : view.error ? "Only the feed's summary: " + (/^no /.test(view.error) ? "the page had " + view.error
+                                 : "the page didn't open (" + view.error + ")") + "  ·  o opens it" : ""
             font.family: c.font; font.pixelSize: Theme.size.small; color: c.dim
         }
         Row {
@@ -111,28 +114,52 @@ FocusScope {
         }
     }
 
+    Component {
+        id: opening
+        ArticleHero {
+            c: view.c; t: view.t; app: view.app
+            story: view.story; pageH: view.preview ? scroller.height : text.pageH; showStandfirst: view.standfirst
+            minutes: view.minutes; showImage: !view.portrait
+        }
+    }
+    // In the window the pages; beside the list one column scrolled. Each gets the blocks only where it shows
     Pages {
         id: text
+        visible: !view.preview
         y: view.toolbarH
         width: parent.width
         height: parent.height - view.toolbarH
         c: view.c; t: view.t; app: view.app
-        blocks: view.blocks
+        blocks: view.preview ? [] : view.blocks
         loading: view.loading
-        hero: Component {
-            ArticleHero {
-                c: view.c; t: view.t; app: view.app
-                story: view.story; pageH: text.pageH; showStandfirst: view.standfirst; minutes: view.minutes
-                showImage: !view.portrait
-            }
-        }
+        footer: pages.length > 1
+        hero: view.preview ? null : opening
+    }
+    ArticleScroll {
+        id: scroller
+        visible: view.preview
+        y: view.toolbarH
+        width: parent.width
+        height: parent.height - view.toolbarH
+        c: view.c; t: view.t; app: view.app
+        blocks: view.preview ? view.blocks : []
+        hero: view.preview ? opening : null
     }
 
     Keys.onPressed: e => {
         const k = e.key, shift = e.modifiers & Qt.ShiftModifier
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
         view.app.look.moved(e)
-        if (k === Qt.Key_Right || k === Qt.Key_PageDown || k === Qt.Key_Down || k === Qt.Key_J || (k === Qt.Key_Space && !shift)) turn(1)
+        // Beside the list the column scrolls: ↓ ↑ j k a little, Space ⇧Space PgDn PgUp a screen; ← back to the list
+        if (preview && (k === Qt.Key_Down || k === Qt.Key_J)) scroller.lines(1)
+        else if (preview && (k === Qt.Key_Up || k === Qt.Key_K)) scroller.lines(-1)
+        else if (preview && (k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift))) scroller.screens(1)
+        else if (preview && (k === Qt.Key_PageUp || (k === Qt.Key_Space && shift))) scroller.screens(-1)
+        else if (preview && k === Qt.Key_Home) scroller.toTop()
+        else if (preview && k === Qt.Key_End) scroller.toEnd()
+        else if (preview && k === Qt.Key_Left) { if (!e.isAutoRepeat) back() }
+        else if (preview && k === Qt.Key_Right) {}
+        else if (k === Qt.Key_Right || k === Qt.Key_PageDown || k === Qt.Key_Down || k === Qt.Key_J || (k === Qt.Key_Space && !shift)) turn(1)
         // ← on the first page goes back to the list, as h and Esc do; a held one stops at the first page
         else if (k === Qt.Key_Left && text.page === 0) { if (!e.isAutoRepeat) back() }
         else if (k === Qt.Key_Left || k === Qt.Key_PageUp || k === Qt.Key_Up || k === Qt.Key_K || (k === Qt.Key_Space && shift)) turn(-1)

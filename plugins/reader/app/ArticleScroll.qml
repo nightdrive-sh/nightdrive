@@ -1,0 +1,122 @@
+import QtQuick
+import qs
+import "Flow.js" as Flow
+
+// An article in one column scrolled down, for the pane beside the list (ArticleView's preview, #5408): a narrow pane
+// turned a page at a time showed a page bar under a column that seldom filled one. The same opening (hero) and type
+// as the pages (BlockText, Flow.js), without the drop cap. The wheel, the touchpad and the keys (ArticleView) scroll it.
+Flickable {
+    id: view
+    required property QtObject c
+    required property QtObject t
+    required property var app
+    property var blocks: []
+    property Component hero: null
+
+    readonly property int sideMargin: width >= 1000 ? 64 : 32
+    readonly property real colW: Math.floor(Math.min(width - 2 * sideMargin, 680))
+    readonly property real colX: Math.round((width - colW) / 2)
+    readonly property int unit: t.bodyLine
+    // The pages' height for the opening's picture (ArticleHero takes a share of it)
+    readonly property real pageH: height
+
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+    contentWidth: width
+    contentHeight: body.y + body.height + 3 * unit
+    TouchScroll { view: view }
+
+    // ↓ j a line or two, Space and PgDn a screen less a few lines, so the line read last stays in sight
+    function scroll(dy) {
+        contentY = Math.max(0, Math.min(Math.max(0, contentHeight - height), contentY + dy))
+    }
+    function lines(d) { scroll(d * unit * 2) }
+    function screens(d) { scroll(d * Math.max(unit, height - 3 * unit)) }
+    function toTop() { contentY = 0 }
+    function toEnd() { scroll(contentHeight) }
+    Behavior on contentY { enabled: !view.moving; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+
+    Loader {
+        id: opening
+        x: view.colX
+        width: view.colW
+        sourceComponent: view.hero
+    }
+    Column {
+        id: body
+        x: view.colX
+        y: opening.height
+        width: view.colW
+        Repeater {
+            model: view.blocks
+            delegate: Item {
+                id: block
+                required property var modelData
+                required property int index
+                readonly property bool image: modelData.t === "img"
+                readonly property real gap: Flow.before(view.blocks, index, view.unit)
+                width: body.width
+                // A heading keeps a little air under it, as the pages give it (Pages.qml)
+                height: gap + (image ? pic.height + (caption.visible ? 8 + caption.height : 0) + view.unit / 2
+                               : words.height + (modelData.t === "h" ? Math.round(view.unit * 0.35) : 0))
+
+                Image {
+                    id: pic
+                    visible: block.image
+                    y: block.gap
+                    x: Math.round((parent.width - width) / 2)
+                    // As wide as the column, no taller than most of the pane: a tall picture shouldn't fill it alone
+                    width: block.image ? Math.min(parent.width, view.height * 0.7 * (block.modelData.iw || 4) / (block.modelData.ih || 3)) : 0
+                    height: block.image ? width * (block.modelData.ih || 3) / (block.modelData.iw || 4) : 0
+                    source: block.image && block.modelData.path ? "file://" + block.modelData.path : ""
+                    sourceSize.width: Math.min(1800, Math.round(width * 1.5))
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                }
+                Text {
+                    id: caption
+                    visible: block.image && text !== ""
+                    y: pic.y + pic.height + 8
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    wrapMode: Text.WordWrap
+                    lineHeightMode: Text.FixedHeight
+                    lineHeight: view.t.captionLine
+                    maximumLineCount: 3
+                    elide: Text.ElideRight
+                    text: block.image ? block.modelData.cap || "" : ""
+                    font.family: view.c.font; font.pixelSize: view.t.caption
+                    color: view.c.dim
+                }
+                // A quote's rule in the theme's colour, down its lines
+                Rectangle {
+                    visible: block.modelData.t === "q"
+                    x: 2; y: block.gap; width: 2; height: words.height
+                    color: view.c.primary
+                }
+                // A list item's mark on its first line
+                Text {
+                    visible: block.modelData.t === "li"
+                    x: 6; y: block.gap
+                    height: view.t.bodyLine
+                    verticalAlignment: Text.AlignVCenter
+                    text: block.modelData.n || "•"
+                    font.family: view.t.text; font.pixelSize: view.t.body
+                    color: view.c.primary
+                }
+                BlockText {
+                    id: words
+                    visible: !block.image
+                    y: block.gap
+                    width: parent.width
+                    height: block.image ? 0 : implicitHeight
+                    block: block.image ? null : block.modelData
+                    t: view.t; c: view.c
+                    indent: Flow.indented(view.blocks, block.index, -1)
+                    onLinkActivated: link => view.app.openUrl(link)
+                    HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                }
+            }
+        }
+    }
+}

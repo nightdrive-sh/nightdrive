@@ -4,7 +4,7 @@ import qs
 import qs.kit
 
 // The stories as a list, as Inbox's messages (its MessageList): a row each, its picture small at the left, the headline,
-// and under it in grey the feed, how long ago and the start of its summary (#5401). No dot marks an unread one: its
+// and under it in grey the feed and how long ago (#5401; the summary's start went, #5408: it seldom fit). No dot marks an unread one: its
 // headline is bold and bright and its feed in the theme's colour, as on the front page; a read one's headline is plain
 // grey and its picture dimmer (#5406). The front page's other face (Front.qml's list): the same stories, the same keys. Beside the
 // story being read (split, Front's pane at the right) a click picks a story and a double click opens it in the whole
@@ -102,8 +102,7 @@ ListView {
                 font.weight: row.unread ? Theme.weight.demibold : Theme.weight.normal
                 color: row.selected || row.unread ? list.c.title : list.c.dim
             }
-            // The feed, how long ago, the summary's start: one grey line. Saved and Read later before it, as the
-            // cards show them
+            // The feed and how long ago: one grey line. Saved and Read later before it, as the cards show them
             Row {
                 width: parent.width
                 spacing: 6
@@ -115,12 +114,11 @@ ListView {
                     font.family: Icons.family; font.pixelSize: 12
                     color: list.c.accent
                 }
-                // The feed apart, in the theme's colour while unread; at most half the line, the rest for the time
-                // and the summary
+                // The feed apart, in the theme's colour while unread; what the time leaves it
                 Text {
                     id: feedText
                     readonly property real room: parent.width - (marks.visible ? marks.width + parent.spacing : 0)
-                    width: Math.min(implicitWidth, room / 2)
+                    width: Math.max(0, Math.min(implicitWidth, room - ago.implicitWidth - parent.spacing))
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     text: list.app.feedName(row.modelData.feed)
@@ -128,12 +126,10 @@ ListView {
                     color: row.unread ? list.c.primary : list.c.faint
                 }
                 Text {
-                    width: feedText.room - feedText.width - parent.spacing
+                    id: ago
                     textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    // The row's spacing stands for the two spaces before the first dot
-                    text: "·  " + [list.app.ago(row.modelData.published),
-                                   (row.modelData.summary || "").replace(/\s+/g, " ").trim()].filter(x => x).join("  ·  ")
+                    // The row's spacing stands for the two spaces before the dot
+                    text: "·  " + list.app.ago(row.modelData.published)
                     font.family: list.c.font; font.pixelSize: Theme.size.small; color: list.c.faint
                 }
             }
