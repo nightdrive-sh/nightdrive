@@ -5,7 +5,7 @@ Each file opens in a window of its own (viewer_test.py's copy of the app, offscr
 IPC): a second file doesn't take the first's place, each window keeps its own page, a file already open brings its
 window back instead of a second one, the window that opened with nothing takes the first file, one that only says what
 went wrong takes the next, two files of the same name get titles of their own (bin/viewer raises a window by its
-title), the sidebar's choice is a window's own, closing a window keeps its place, and closing the last ends Viewer.
+title), a file rewritten under its path is read again in its window, the sidebar's choice is a window's own, closing a window keeps its place, and closing the last ends Viewer.
 Quickshell's reload opens every window again on its file and page."""
 
 import json
@@ -65,6 +65,17 @@ class Windows(unittest.TestCase):
         self.assertEqual(self.open(sample), "sample.pdf")
         self.assertEqual(len(self.windows()), 2)
         self.assertEqual((self.state()["path"], self.state()["page"]), (str(sample), 5))
+
+    def test_rewritten_read_again(self):
+        # Mail writes two attachments of one name to the same file: opened again, its window reads it again (review)
+        f = self.dir / "a/invoice.pdf"
+        self.open(f)
+        self.assertEqual(self.state()["pages"], 3)
+        self.open(self.dir / "sample.pdf")
+        vt.make_pdf(f, 5)
+        self.open(f)
+        s = self.until(lambda s: s["path"] == str(f) and s["pages"] == 5)
+        self.assertEqual((s["pages"], len(self.windows())), (5, 2))
 
     def test_same_name_titles(self):
         a, b = self.dir / "a/invoice.pdf", self.dir / "b/invoice.pdf"

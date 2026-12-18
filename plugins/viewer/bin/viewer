@@ -22,11 +22,15 @@ window_titled() {
   hyprctl -j clients | jq -r --argjson pid "$1" --arg t "$2" \
     '[.[] | select(.pid == $pid and .title == $t)] | first | .address // empty'
 }
+# Between two engine generations (a reload, its popup) Viewer can't say: then any of its windows, rather than none,
+# which would make the kit's focus restart it and close them all (review)
 app_window() {
-  local t
-  t=$(timeout 2 qs ipc -p "$QS_DIR" call viewer title 2>/dev/null) || return 0
-  [[ $t == *"Not ready"* ]] && return 0
-  window_titled "$1" "$t"
+  local t addr=
+  t=$(timeout 2 qs ipc -p "$QS_DIR" call viewer title 2>/dev/null)
+  [[ -n $t && $t != *"Not ready"* ]] && addr=$(window_titled "$1" "$t")
+  [[ -z $addr ]] && addr=$(hyprctl -j clients | jq -r --argjson pid "$1" \
+    '[.[] | select(.pid == $pid)] | sort_by(.focusHistoryID) | first | .address // empty')
+  printf '%s' "$addr"
 }
 
 # The file to its window, by its absolute path (a file:// URL from a browser or GIO taken as its path): the window it
@@ -39,6 +43,7 @@ _open_file() {
     start && ready || return 1
     p=$(pid)
   fi
+  settle    # mid-reload it answers "Not ready", and the file would be lost (review)
   t=$(qs ipc -p "$QS_DIR" call viewer open "$1") || return 1
   [[ $t == *"Not ready"* ]] && return 1
   command -v hyprctl >/dev/null && [[ -n $p ]] || return 0

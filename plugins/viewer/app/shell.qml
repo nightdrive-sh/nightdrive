@@ -29,15 +29,13 @@ ShellRoot {
         current = w
         return w
     }
-    // The file in its window: the one it is open in (read again when it couldn't be: a password refused, a file
-    // that wasn't there), else one showing nothing, else a new one. Its title comes back, for bin/viewer to raise it.
+    // The file in its window: the one it is open in, else one showing nothing, else a new one. Its title comes back,
+    // for bin/viewer to raise it. Read again in its own window (review): the file may have changed under the same path
+    // (Mail writes two attachments of one name to the same file, a report is built again), and PDFium reads its pages
+    // lazily from it; the window goes back to where it was (Places), as for any file opened again.
     function open(path) {
-        let w = windows.find(x => x.path === path)
-        if (w && w.idle) w.open(path)
-        if (!w) {
-            w = windows.find(x => x.idle) || make()
-            w.open(path)
-        }
+        const w = windows.find(x => x.path === path) || windows.find(x => x.idle) || make()
+        w.open(path)
         current = w
         return w.title
     }

@@ -411,7 +411,7 @@ class Window(unittest.TestCase):
 
     def test_another_file(self):
         # Another file opens in a window of its own (#5452): the last one's search and selection stay with it, and the
-        # new one has neither; opened again, the first comes back as it was
+        # new one has neither
         self.open("long.pdf")
         self.call("search", "Page")
         self.assertEqual(self.until(lambda s: s["matches"] == 640)["matches"], 640)
@@ -419,8 +419,9 @@ class Window(unittest.TestCase):
         self.call("selectPage")
         s = self.open("big book.pdf")
         self.assertEqual((s["selected"], s["selPage"], s["query"], s["searching"]), ("", 0, "", False))
-        s = self.open("long.pdf")
-        self.assertEqual((s["query"], s["matches"], s["selPage"]), ("Page", 640, 3))
+        self.assertEqual(len(json.loads(self.call("windows"))), len({w["path"] for w in json.loads(self.call("windows"))}))
+        s = self.open("long.pdf")                       # its window again, read again, on its page
+        self.assertEqual(self.until(lambda s: s["page"] == 3)["page"], 3)
         self.call("closeSearch")
 
     def test_links(self):
