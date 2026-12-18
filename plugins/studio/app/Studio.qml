@@ -60,6 +60,8 @@ Item {
             else if (button === "click") studio.toggleMetronome()
             else if (button === "quantize") keys.quantize()       // Quantise, as q (#5371)
             else if (button === "humanize") keys.humanize()       // with Capture MIDI held, as ⇧Q
+            else if (button === "undo") song.undo()                // a Komplete Kontrol A's Undo, with Shift redo (#5416)
+            else if (button === "redo") song.redo()
         }
     }
 
@@ -134,12 +136,13 @@ Item {
 
     // ---- The engine
 
-    // A Launchkey's lights (#5298): its pads in the theme's accent and ▶ pulsing red while recording. Sent again when
-    // either changes and to an engine started again.
+    // A Launchkey's lights (#5298): its pads in the theme's accent and ▶ pulsing red while recording; a Komplete Kontrol
+    // A's display (#5416). Sent again when any changes and to an engine started again.
     function sendSurface() {
-        studio.engine.send({ cmd: "surface", accent: String(studio.look.accent), recording: recorder.on })
+        studio.engine.send({ cmd: "surface", accent: String(studio.look.accent), recording: recorder.on,
+                             display: recorder.display })
     }
-    readonly property var surfaceNow: [String(look.accent), recorder.on]
+    readonly property var surfaceNow: [String(look.accent), recorder.on, JSON.stringify(recorder.display)]
     onSurfaceNowChanged: sendSurface()
 
     // The metronome (#5300): a click on each beat while playing (and recording), never in an export

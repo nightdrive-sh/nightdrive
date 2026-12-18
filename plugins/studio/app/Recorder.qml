@@ -20,6 +20,8 @@ import "mix.js" as Mix
 // page, as a quick mix without going to the Mixer; mixTurned says what they set, as it may not be on screen.
 // The knobs pick up (#5297): a keyboard's knobs are absolute pots, and one whose position isn't the sound's value takes
 // over only once it reaches that value, so touching it doesn't make the value jump; until then `ghosts` says where it is.
+// A Komplete Kontrol A's knobs (#5416) are endless and say how far they turned (`turn`): they move the value from
+// where it is, so they need no pick-up; its Shift is the mix button, and `display` is what its screen shows.
 QtObject {
     id: rec
     required property QtObject song
@@ -107,6 +109,7 @@ QtObject {
     function midi(m) {
         if (m.type === "cc") { knob(m.knob, m.value, m.ch + ":" + m.cc); return }
         if (m.type === "mix") { knob(m.knob, m.value, m.ch + ":" + m.cc, true); return }
+        if (m.type === "turn") { turn(m.knob, m.delta, m.mix); return }
         if (m.type === "button") { button(m.button); return }
         // The pitch wheel is played by the engine and not recorded (#5372)
         if (m.type === "bend") return
@@ -158,7 +161,7 @@ QtObject {
         else if (name === "mute" && song.track) song.setTrack(song.picked, { mute: !song.track.mute })
         else if (name === "solo" && song.track) song.setTrack(song.picked, { solo: !song.track.solo })
         // Quantise (Capture MIDI held: humanize, #5371), as q and ⇧Q: the window does them, through transport
-        else if (["play", "stop", "record", "restart", "click", "quantize", "humanize"].indexOf(name) >= 0) transport(name)
+        else if (["play", "stop", "record", "restart", "click", "quantize", "humanize", "undo", "redo"].indexOf(name) >= 0) transport(name)
     }
 
     // ---- Knobs
@@ -201,6 +204,20 @@ QtObject {
     readonly property var shownChain: masterShown ? masterTrack().effects : effectsShown && song.track && song.track.effects ? song.track.effects : []
     readonly property string shownEffect: (effectsShown || masterShown) && effect >= 0 && shownChain[effect]
                                           ? (masterShown ? "master:" : "") + effect + ":" + shownChain[effect].type : ""
+    // A Komplete Kontrol A's display (#5416): the picked track, and what the knobs turn now (a synth's row, the picked
+    // effect, the Mixer's volumes); the engine draws them, 21 letters a line
+    readonly property var display: {
+        const t = song.track
+        const fx = shownEffect ? shownChain[effect] : null
+        const d = fx ? Effects.byType(fx.type) : null
+        const top = masterShown ? "Master" : t ? (song.picked + 1) + " " + (t.name || t.kind) : "No track"
+        let what = "Sound"
+        if (mixerShown) what = "Mixer: volumes"
+        else if (effectsShown || masterShown)
+            what = fx ? "FX " + (effect + 1) + "/" + shownChain.length + " " + (d ? d.name : fx.type) : "No effects"
+        else if (t && t.kind === "synth") what = "Sound: " + SynthRows.ROWS[synthRow].name
+        return [top, what]
+    }
     onEffectsShownChanged: ghosts = {}
     onMixerShownChanged: ghosts = {}
     onMasterShownChanged: ghosts = {}
@@ -279,7 +296,19 @@ QtObject {
         ghosts = g
     }
 
-    function knob(n, value, physical, mix) {
+    // An endless knob turned by delta (a share of the range): what it turns now moved from its value, clamped to 0–1.
+    // It is always caught, as it starts from the value rather than from a position of its own.
+    function turn(n, delta, mix) {
+        if (n === null || n === undefined || n < 0 || n > 7 || !delta) return
+        if (pending && pending.era !== song.era) pending = null
+        const tg = target(song.track, n, mix)
+        if (!tg) return
+        const cur = valueOf(tg.track || song.track, tg.kind, tg.k)
+        const v = Math.max(0, Math.min(1, (typeof cur === "number" ? cur : 0) + delta))
+        knob(n, v * 127, "turn:" + n, mix, true)
+    }
+
+    function knob(n, value, physical, mix, endless) {
         if (n === null || n === undefined || n < 0 || n > 7) return
         const v = value / 127
         // Where the knob is, whatever it turns: a turn on a drum track still moves it, and must uncatch it
@@ -294,7 +323,7 @@ QtObject {
         const kind = tg ? tg.kind : ""
         // A mix knob's marker is its track's column's control on the Mixer page, as eight tracks share "volume"
         const ghostKey = kind === "mix" ? "mix:" + k + ":" + t.id : k
-        const caught = k && catches(key, t, kind, k, v, prev)
+        const caught = k && (endless || catches(key, t, kind, k, v, prev))
         // A knob that moved without setting its control has left the value it set
         if (!caught) delete owner[key]
         if (!k) return

@@ -3,7 +3,7 @@ use super::*;
 
 // What a note from each input plays, with track 2 picked and track 1 the first drum track (#5283)
 fn plays(port: &str, ch: u8) -> Option<u32> {
-    match midi::parse(&[0x90 | ch, 60, 100], midi::has_pads(port), false) {
+    match midi::parse(&[0x90 | ch, 60, 100], midi::has_pads(port), None) {
         Some(MidiMsg::NoteOn { pad, .. }) => route(pad, Some(2), Some(1)),
         _ => None,
     }

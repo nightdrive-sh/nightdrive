@@ -41,7 +41,7 @@ impl Rig {
 
     /// The bytes as an input sends them, to the picked track as the engine's MIDI path sends them
     fn midi(&mut self, bytes: &[u8]) {
-        let m = midi::parse(bytes, false, false).expect("a message Studio reads");
+        let m = midi::parse(bytes, false, None).expect("a message Studio reads");
         let (cmd, _) = on_midi(0, m, Some(PICKED), None, &mut self.held, 0.0);
         if let Some(cmd) = cmd {
             self.control.send(cmd);

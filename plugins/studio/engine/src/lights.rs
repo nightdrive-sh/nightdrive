@@ -105,13 +105,25 @@ pub struct Lights {
     flash: [Option<Instant>; PADS],
     pub playing: bool,
     pub recording: bool,
+    /// A Komplete Kontrol A's Metro light (#5416), and its display's lines, which the window words
+    pub metronome: bool,
+    pub display: Vec<String>,
 }
 
 impl Default for Lights {
     fn default() -> Self {
         // Nightdrive's default accent (Theme.qml), until the window says which it is
         let (rest, hit) = colours(0xe0, 0xbf, 0xf2);
-        Lights { rest, hit, held: [false; PADS], flash: [None; PADS], playing: false, recording: false }
+        Lights {
+            rest,
+            hit,
+            held: [false; PADS],
+            flash: [None; PADS],
+            playing: false,
+            recording: false,
+            metronome: false,
+            display: Vec::new(),
+        }
     }
 }
 
@@ -154,6 +166,16 @@ impl Lights {
             Scene::Off
         };
         Surface { pads, scene }
+    }
+
+    /// What a Komplete Kontrol A shows (a49.rs): its transport's lights and the display's lines
+    pub fn panel(&self) -> crate::a49::Panel {
+        crate::a49::Panel {
+            playing: self.playing,
+            recording: self.recording,
+            metronome: self.metronome,
+            lines: self.display.clone(),
+        }
     }
 }
 

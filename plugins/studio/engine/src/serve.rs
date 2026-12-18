@@ -82,6 +82,8 @@ pub fn run() {
     });
     let (mtx, mrx) = mpsc::channel();
     crate::signals::on_exit(midi::release);
+    // A Komplete Kontrol A's buttons and knobs over HID (#5416), as messages from an input of their own
+    crate::a49_hid::watch(mtx.clone());
     midi::watch(mtx);
     let t = tx.clone();
     thread::spawn(move || {
@@ -157,7 +159,7 @@ pub fn run() {
                     MidiMsg::NoteOff { key, pad: true, .. } => lights.press(key, false),
                     _ => {}
                 }
-                midi::paint(&lights.surface(Instant::now()));
+                paint(&lights, Instant::now());
                 emit(ev);
             }
             // A keyboard unplugged with keys down: they go up, as if let go, on the tracks they played, so no note
@@ -219,12 +221,19 @@ pub fn run() {
                     }
                 }
                 last_beat = beat;
-                midi::paint(&lights.surface(now));
+                paint(&lights, now);
                 was_playing = playing;
             }
         }
     }
     drop(output);
+}
+
+/// Every control surface's lights (a Launchkey's pads, a Komplete Kontrol A's buttons and display), each sending only
+/// what changed
+fn paint(lights: &Lights, now: Instant) {
+    midi::paint(&lights.surface(now));
+    crate::a49_hid::paint(&lights.panel());
 }
 
 /// Exports rendering now (`export`, each on a thread of its own): the engine isn't started again under one, which needs
@@ -293,6 +302,9 @@ pub(crate) fn on_midi(
             to(false).map(|track| Cmd::Bend { track, semis: midi::bend_semis(value) }),
             json!({"ev": "midi", "type": "bend", "ch": ch, "value": value, "track": to(false)}),
         ),
+        MidiMsg::Turn { knob, delta, mix } => {
+            (None, json!({"ev": "midi", "type": "turn", "knob": knob, "delta": delta, "mix": mix}))
+        }
         MidiMsg::Mix { ch, cc, value, knob } => {
             (None, json!({"ev": "midi", "type": "mix", "ch": ch, "cc": cc, "value": value, "knob": knob}))
         }
@@ -407,18 +419,24 @@ fn handle(
         "metronome" => {
             let on = v.get("on").and_then(Value::as_bool).unwrap_or(false);
             control.send(Cmd::Metronome { on, volume: num("volume").unwrap_or(0.6) as f32 });
+            lights.metronome = on;
         }
         "noteOff" => {
             if let Some(track) = id("track") {
                 control.send(Cmd::NoteOff { track, key: byte("key", 60) });
             }
         }
-        // What a Launchkey's lights show that only the window knows: the theme's accent and whether it is recording
+        // What a control surface shows that only the window knows: the theme's accent, whether it is recording and the
+        // display's lines
         "surface" => {
             if let Some(rgb) = v.get("accent").and_then(Value::as_str).and_then(lights::parse_hex) {
                 lights.set_accent(rgb);
             }
             lights.recording = v.get("recording").and_then(Value::as_bool).unwrap_or(false);
+            // A Komplete Kontrol A's display (#5416): the picked track and what the knobs turn, as the window words it
+            if let Some(lines) = v.get("display").and_then(Value::as_array) {
+                lights.display = lines.iter().map(|l| l.as_str().unwrap_or("").to_string()).collect();
+            }
         }
         "midiTarget" => {
             // The mod and pitch wheels are the keys' (#5364, #5372): the track they leave lets them go, or its notes

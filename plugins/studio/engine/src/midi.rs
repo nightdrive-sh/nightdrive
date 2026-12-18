@@ -1,6 +1,7 @@
 // MIDI keyboards and pads (an Akai MPK Mini, say): every input there is, connected as it appears and dropped as it
 // goes, its messages handed on as MidiMsg. Plugged in while Studio runs, a keyboard works within a couple of seconds.
-// A Launchkey MK3 is put in its DAW mode as it comes and out of it as Studio goes (launchkey.rs).
+// A Launchkey MK3 is put in its DAW mode as it comes and out of it as Studio goes (launchkey.rs); a Komplete Kontrol
+// A-series keyboard's buttons and knobs come over HID instead (a49.rs), its keys here.
 use crate::launchkey::{self, Daw, DawPort};
 use midir::{Ignore, MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 use std::collections::HashMap;
@@ -18,10 +19,11 @@ const PAD_CHANNEL: u8 = 9;
 const PAD_DEVICES: [&str; 6] = ["MPK", "MPD", "Launchkey", "MiniLab", "nanoPAD", "LPD"];
 /// The synth's eight knobs: CC 70–77 (the "sound controllers", an MPK Mini mk3's knobs) from any input
 const KNOBS: u8 = 70;
-/// Inputs whose knobs send CC 1–8 instead (an MPK Mini mk2), by their port's name with only its letters and digits,
-/// lowercased. Elsewhere CC 1 is a mod wheel and 2–8 breath, foot, volume and the like, so a keyboard playing mustn't
-/// turn the synth with them (#5286).
-const LOW_KNOB_DEVICES: [&str; 2] = ["mpkmini2", "mpkminimkii"];
+/// Inputs whose knobs send other CCs (eight in a row from the first), by their port's name with only its letters and
+/// digits, lowercased: an MPK Mini mk2's CC 1–8, and a Komplete Kontrol A25/A49/A61's CC 14–21 in its MIDI mode, as
+/// it is without the HID (a49.rs) and absolute there, so they pick up. Elsewhere CC 1 is a mod wheel and 2–8 breath,
+/// foot, volume and the like, so a keyboard playing mustn't turn the synth with them (#5286).
+const OTHER_KNOB_DEVICES: [(&str, u8); 3] = [("mpkmini2", 1), ("mpkminimkii", 1), ("kompletekontrola", 14)];
 
 /// A control surface's transport and track buttons (a Launchkey MK3's, launchkey.rs)
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +51,9 @@ pub enum Button {
     /// held) a little off it: the Launchkey's Quantise, as q and ⇧Q (#5371)
     Quantize,
     Humanize,
+    /// Undo and redo, as ⌘Z and ⌘⇧Z (a Komplete Kontrol A's Undo, with Shift redo, #5416)
+    Undo,
+    Redo,
 }
 
 impl Button {
@@ -71,6 +76,8 @@ impl Button {
             Button::Solo => "solo",
             Button::Quantize => "quantize",
             Button::Humanize => "humanize",
+            Button::Undo => "undo",
+            Button::Redo => "redo",
         }
     }
 }
@@ -104,6 +111,13 @@ pub enum MidiMsg {
         value: u8,
         knob: u8,
     },
+    /// One of a control surface's eight endless knobs (0–7) turned by `delta`, a share of its control's range (+
+    /// clockwise): a Komplete Kontrol A's in host mode (#5416), which need no pick-up. `mix`: its mix button held.
+    Turn {
+        knob: u8,
+        delta: f32,
+        mix: bool,
+    },
     /// The pitch wheel: 0–16383, 8192 its centre (#5372)
     Bend {
         ch: u8,
@@ -128,11 +142,13 @@ pub fn paint(want: &crate::lights::Surface) {
     }
 }
 
-/// Studio is quitting: every Launchkey dark and back to its standalone mode. Called before the engine exits.
+/// Studio is quitting: every Launchkey dark and back to its standalone mode, and a Komplete Kontrol A to its MIDI
+/// mode. Called before the engine exits.
 pub fn release() {
     if let Ok(mut daw) = DAW.lock() {
         daw.release();
     }
+    crate::a49_hid::release();
 }
 
 /// An output port by its name, for DAW mode's messages
@@ -154,23 +170,23 @@ pub fn has_pads(port: &str) -> bool {
     PAD_DEVICES.iter().any(|w| port.to_lowercase().contains(&w.to_lowercase()))
 }
 
-pub fn has_low_knobs(port: &str) -> bool {
+/// The first of the eight CCs an input's knobs send, where it isn't CC 70 (OTHER_KNOB_DEVICES)
+pub fn other_knobs(port: &str) -> Option<u8> {
     let name: String = port.chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_lowercase();
-    LOW_KNOB_DEVICES.iter().any(|w| name.contains(w))
+    OTHER_KNOB_DEVICES.iter().find(|(w, _)| name.contains(w)).map(|&(_, first)| first)
 }
 
-/// Which knob a control change turns, if any; `low`: the input's knobs send CC 1–8 (has_low_knobs)
-pub fn knob(cc: u8, low: bool) -> Option<u8> {
+/// Which knob a control change turns, if any; `other`: the first CC of the input's own knobs (other_knobs)
+pub fn knob(cc: u8, other: Option<u8>) -> Option<u8> {
     match cc {
         c if (KNOBS..KNOBS + 8).contains(&c) => Some(c - KNOBS),
-        c if low && (1..=8).contains(&c) => Some(c - 1),
-        _ => None,
+        c => other.filter(|&f| (f..f.saturating_add(8)).contains(&c)).map(|f| c - f),
     }
 }
 
-/// A message from an input; `pads`: whether that input has pads (has_pads), `low`: whether its knobs send CC 1–8. Program changes and the rest
+/// A message from an input; `pads`: whether that input has pads (has_pads), `other`: the first CC of its own knobs (other_knobs). Program changes and the rest
 /// are left out: a keyboard's preset button sends a program change, and it mustn't change the track's sound.
-pub fn parse(bytes: &[u8], pads: bool, low: bool) -> Option<MidiMsg> {
+pub fn parse(bytes: &[u8], pads: bool, other: Option<u8>) -> Option<MidiMsg> {
     let (&status, rest) = bytes.split_first()?;
     let ch = status & 0x0f;
     let pad = pads && ch == PAD_CHANNEL;
@@ -178,7 +194,7 @@ pub fn parse(bytes: &[u8], pads: bool, low: bool) -> Option<MidiMsg> {
         (0x90, [key, 0, ..]) => Some(MidiMsg::NoteOff { ch, key: *key, pad }),
         (0x90, [key, vel, ..]) => Some(MidiMsg::NoteOn { ch, key: *key, vel: *vel, pad }),
         (0x80, [key, ..]) => Some(MidiMsg::NoteOff { ch, key: *key, pad }),
-        (0xb0, [cc, value, ..]) => Some(MidiMsg::Cc { ch, cc: *cc, value: *value, knob: knob(*cc, low) }),
+        (0xb0, [cc, value, ..]) => Some(MidiMsg::Cc { ch, cc: *cc, value: *value, knob: knob(*cc, other) }),
         (0xe0, [lsb, msb, ..]) => Some(MidiMsg::Bend { ch, value: (*lsb as u16 & 0x7f) | (*msb as u16 & 0x7f) << 7 }),
         _ => None,
     }
@@ -224,7 +240,7 @@ pub fn watch(tx: Sender<MidiEvent>) {
                 let tx = tx.clone();
                 let id = next_id;
                 let pads = has_pads(name);
-                let low = has_low_knobs(name);
+                let other = other_knobs(name);
                 // A Launchkey's DAW port has a reader of its own: its notes are pads, never keys
                 let mut daw_port = launchkey::is_daw_port(name).then(DawPort::default);
                 let port_name = name.clone();
@@ -242,7 +258,7 @@ pub fn watch(tx: Sender<MidiEvent>) {
                         }
                         let m = match daw_port.as_mut() {
                             Some(d) => d.parse(bytes),
-                            None => parse(bytes, pads, low),
+                            None => parse(bytes, pads, other),
                         };
                         if let Some(m) = m {
                             let _ = tx.send(MidiEvent::Msg(id, m));
@@ -281,23 +297,23 @@ mod tests {
     fn pads_only_on_a_device_that_has_them() {
         assert!(has_pads("MPK mini 3:MPK mini 3 MIDI 1 20:0"));
         assert!(!has_pads("LPK25 mk2:LPK25 mk2 MIDI 1 24:0"));
-        let on = |ch: u8, pads| parse(&[0x90 | ch, 60, 100], pads, false);
+        let on = |ch: u8, pads| parse(&[0x90 | ch, 60, 100], pads, None);
         assert!(matches!(on(9, true), Some(MidiMsg::NoteOn { pad: true, .. })));
         for ch in [0, 1, 9, 15] {
             assert!(matches!(on(ch, false), Some(MidiMsg::NoteOn { pad: false, key: 60, vel: 100, .. })));
         }
-        assert!(matches!(parse(&[0x99, 60, 0], true, false), Some(MidiMsg::NoteOff { pad: true, .. })));
+        assert!(matches!(parse(&[0x99, 60, 0], true, None), Some(MidiMsg::NoteOff { pad: true, .. })));
     }
 
     #[test]
     fn program_change_is_left_out() {
-        assert!(parse(&[0xc0, 5], false, false).is_none());
-        assert!(parse(&[0xc9, 5], true, false).is_none());
+        assert!(parse(&[0xc0, 5], false, None).is_none());
+        assert!(parse(&[0xc9, 5], true, None).is_none());
     }
 
     #[test]
     fn the_pitch_wheel_is_read_in_semitones() {
-        let bend = |lsb: u8, msb: u8| match parse(&[0xe3, lsb, msb], false, false) {
+        let bend = |lsb: u8, msb: u8| match parse(&[0xe3, lsb, msb], false, None) {
             Some(MidiMsg::Bend { ch: 3, value }) => bend_semis(value),
             m => panic!("{m:?}"),
         };
@@ -312,9 +328,10 @@ mod tests {
         let lpk = "LPK25 mk2:LPK25 mk2 MIDI 1 24:0";
         let mk3 = "MPK mini 3:MPK mini 3 MIDI 1 20:0";
         let mk2 = "MPKmini2:MPKmini2 MIDI 1 20:0";
-        assert!(!has_low_knobs(lpk) && !has_low_knobs(mk3));
-        assert!(has_low_knobs(mk2) && has_low_knobs("MPK Mini Mk II:MPK Mini Mk II MIDI 1 28:0"));
-        let turn = |cc: u8, port: &str| match parse(&[0xb0, cc, 64], has_pads(port), has_low_knobs(port)) {
+        assert!(other_knobs(lpk).is_none() && other_knobs(mk3).is_none());
+        assert_eq!(other_knobs(mk2), Some(1));
+        assert_eq!(other_knobs("MPK Mini Mk II:MPK Mini Mk II MIDI 1 28:0"), Some(1));
+        let turn = |cc: u8, port: &str| match parse(&[0xb0, cc, 64], has_pads(port), other_knobs(port)) {
             Some(MidiMsg::Cc { knob, value: 64, .. }) => knob,
             m => panic!("{m:?}"),
         };
@@ -329,5 +346,14 @@ mod tests {
         assert_eq!(turn(8, mk2), Some(7));
         assert_eq!(turn(9, mk2), None);
         assert_eq!(turn(78, mk2), None);
+        // A Komplete Kontrol A49 without its HID (#5416): CC 14–21 in its MIDI mode, its mod wheel CC 1 as ever
+        let a49 = "KOMPLETE KONTROL A49:KOMPLETE KONTROL A49 MIDI 1 24:0";
+        assert!(!has_pads(a49));
+        assert_eq!(turn(14, a49), Some(0));
+        assert_eq!(turn(21, a49), Some(7));
+        assert_eq!(turn(1, a49), None);
+        assert_eq!(turn(22, a49), None);
+        assert_eq!(turn(13, a49), None);
+        assert_eq!(turn(14, mk3), None, "CC 14 is no knob on another keyboard");
     }
 }

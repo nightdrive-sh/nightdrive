@@ -4,6 +4,9 @@
 //   nightstudio-engine render SONG WAV     a .studio song to a WAV file
 //   nightstudio-engine demo SONG           writes the demo song (also the window's first song)
 //   nightstudio-engine bench [SONG]        the audio thread's time per buffer against its budget, and an export's speed
+mod a49;
+mod a49_display;
+mod a49_hid;
 mod alloc_count;
 #[cfg(test)]
 mod alloc_test;
