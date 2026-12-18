@@ -99,6 +99,10 @@ nightforge history [--limit N]           every print there has been, the latest 
 nightforge show NAME                     one print: its size, what was changed to print it, its history
 nightforge rename NAME NEW               another name for it
 nightforge trash NAME                    the print and its files to the trash, where Files puts them back
+nightforge group GROUP NAME…             prints that make one whole into a group (made if there is none)
+nightforge group GROUP --name NEW        the group renamed
+nightforge ungroup GROUP… | --print NAME…    the group taken apart (its prints stay), or a print out of its group
+nightforge groups                        the groups, their parts, how many are printed and the time they take
 nightforge materials                     what it can be printed with
 nightforge slice NAME [--material pla|petg] [--copies N] [--model FILE] [--infill PCT|auto] [--supports auto|on|off]
                                          [--down auto|bottom|top|front|back|left|right]    the time and filament it takes
@@ -124,7 +128,7 @@ EOF2
 }
 
 case ${1:-open} in
-  add|plate|templates|make|change|list|history|show|rename|trash|restore|materials|slice|print|cancel|quiet|rate|watch|keep-awake|status|pause|resume|stop|camera|printer|library|config)
+  add|plate|templates|make|change|list|history|show|rename|trash|restore|group|ungroup|groups|materials|slice|print|cancel|quiet|rate|watch|keep-awake|status|pause|resume|stop|camera|printer|library|config)
     exec python3 -I "$APP_DIR/lib/cli.py" "$@" ;;
   design) exec python3 -I "$APP_DIR/lib/design_cli.py" "${@:2}" ;;
   chat)   exec python3 -I "$APP_DIR/lib/model_chat.py" "${@:2}" ;;

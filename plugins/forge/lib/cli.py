@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))          # python
 
 import choices  # noqa: E402
 import clock  # noqa: E402
+import groups  # noqa: E402
 import later  # noqa: E402
 import layers  # noqa: E402
 import library  # noqa: E402
@@ -88,7 +89,8 @@ def public(p, drawn=None):
             "template": made_from(p),
             "estimate": {k: s[k] for k in ("seconds", "grams", "layers", "warnings")} if s else None,
             "plate": p.path("plate.3mf"), "picture": picture(p) or drawn, **choices.now(d),
-            "prints": len(history), "last": history[-1] if history else None}
+            "prints": len(history), "last": history[-1] if history else None, "group": d.get("group") or None,
+            "printed": any(h.get("result") == "done" for h in history)}
 
 
 def estimate_line(p):
@@ -102,6 +104,8 @@ def about(p):
     lines = ["%s  (%s)" % (d["name"], p.id), "  %g × %g × %g mm, " % tuple(d["size"])
              + ("together: " + ", ".join(times(part["name"], part["copies"]) for part in d["parts"]) if d.get("parts")
                 else "at most %s on the bed" % copies_text(d["max_copies"]))]
+    if d.get("group"):
+        lines.append("  in the group " + d["group"])
     lines += ["  " + c for c in d["changes"]]
     if len(d["models"]) > 1:
         lines.append("  %s, of %d models in it (--model): %s" % (d["model"], len(d["models"]), ", ".join(d["models"])))
@@ -179,10 +183,20 @@ def list_(args):
         return print(json.dumps([{**public(p), "on_plate": beside.get(p.id)} for p in projects], ensure_ascii=False))
     if not projects:
         print("Nothing in the library yet: nightforge add MODEL")
+    # A group's parts under its name, where its latest part is (groups.py)
+    shown = set()
     for p in projects:
-        d, s = p.data, p.data.get("slice")
-        print("%-32s %-5s %-10s %-11s %s" % (p.id, d["material"].upper(), amount(d),
-                                             duration(s["seconds"]) if s else "not sliced", last_text(p, beside.get(p.id))))
+        g = p.data.get("group")
+        if g and g in shown:
+            continue
+        mine = [q for q in projects if q.data.get("group") == g] if g else [p]
+        if g:
+            shown.add(g)
+            print(g + ":")
+        for q in mine:
+            d, s = q.data, q.data.get("slice")
+            print("%s%-32s %-5s %-10s %-11s %s" % ("  " if g else "", q.id, d["material"].upper(), amount(d),
+                                                   duration(s["seconds"]) if s else "not sliced", last_text(q, beside.get(q.id))))
 
 
 def result_text(h):
@@ -514,6 +528,7 @@ def parser():
     command("rename", rename, "another name for a print", "print", "name")
     command("trash", trash, "a print and its files to the trash", "print")
     command("restore", restore, "back from the trash, by the name trash --json gave", "name")
+    groups.commands(command)
     command("materials", materials, "the materials there are profiles for")
     for name, run, text in (("slice", slice_, "the time and filament it takes"), ("print", print_, "print it")):
         c = command(name, run, text, "print")
