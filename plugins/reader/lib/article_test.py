@@ -3,7 +3,9 @@
 Technica's) is the article, not a list of tags to drop (#5408); a real list of tags still goes. A block of the site's
 own links with no word of its own (MacRumors' "Google favorites" and newsletter callout) goes, a paragraph with links in
 its text stays (#5437). 9to5Mac's "preferred source on Google" picture buttons and its "Check out 9to5Mac on YouTube"
-line after the article go, a real picture with a link, a caption and a line of the text like it stay (#5449). And fetch.article_text
+line after the article go, a real picture with a link, a caption and a line of the text like it stay (#5449). Its
+categories, headline and author line over the text and its shop links after it go, a shop link in the text stays, and
+a picture inside a link leaves no "</a>" in the text (#5450). And fetch.article_text
 says why only the feed's summary shows when the page opened but held no article text.
 On a throwaway home."""
 
@@ -73,6 +75,25 @@ NINE = """<html><body><main><article class="post">%s%s
   class="fluid-width-video-wrapper wp-block-embed is-type-video"><iframe data-src="https://www.youtube.com/embed/QJ2"></iframe></div></div></div>
 </article></main></body></html>""" % ("<p>%s</p>" % PARA * 5, REAL_PIC, BADGE)
 
+# 9to5Mac's top and end as on 18.12.2026: its guides (categories), the headline (og:title is another one), the author
+# line with the author's picture in a link, and after the text a bold line over amzn.to links
+TOP = """<html><head><meta property="og:title" content="Another headline"></head><body><main id="main" role="main">
+ <div class="container"><div class="container med left">
+ <ul class="article__meta-guides fs-xs"><li class="meta__guide"><a href="https://9to5mac.com/guides/apps/">Apps</a></li>
+  <li class="meta__guide"><a href="https://9to5mac.com/guides/mac/">Mac</a></li></ul>
+ <h1 class="h1">OpenAI rolls out ChatGPT for Apple Watch</h1>
+ <div class="post-meta flex fs-sm"><a class="plain author-image flex center" href="https://9to5mac.com/author/z/"><img
+  alt="Avatar for Zac Hall" src="https://example.com/a.jpg" width="30" /></a> <span class="author-name"><a
+  href="https://9to5mac.com/author/z/" rel="author">Zac Hall</a></span>&nbsp;|&nbsp;Dec 17 2026 - 6:58 pm PT</div>
+ %s
+ <p>Get it <a href="https://amzn.to/in">on Amazon</a> today.</p>
+ <p><a href="https://amzn.to/mid">AirPods 5 | in the text</a></p>
+ <p>%s</p>
+ <div class="wp-block-group"><hr/><p id="h-do-more"><em><strong>Do more with your Apple products</strong></em></p>
+ <p><a href="https://amzn.to/1">AirPods 5 | Apple&#8217;s newest wireless headphones</a></p>
+ <p><a href="https://www.amazon.com/dp/B1?tag=x-20">AirTag 2 | Add Find My tracking</a></p></div>
+</div></div></main></body></html>""" % ("<p>%s</p>" % PARA * 5, PARA)
+
 
 class Page(unittest.TestCase):
     def test_wordpress_tag_classes_keep_the_article(self):
@@ -107,13 +128,32 @@ class Page(unittest.TestCase):
         got = article.from_page(NINE, "https://9to5mac.com/a/", "")["blocks"]
         self.assertIn({"t": "img", "src": "https://example.com/m.jpg", "cap": "Sales by year"}, got)
         self.assertIn({"t": "p", "h": "Check out the full review on YouTube."}, got)
-        self.assertEqual(got[-1]["h"], '<a href="https://amzn.to/x">AirPods 5 | Apple\'s newest wireless headphones</a>')
-        self.assertEqual(len(got), 8, got)
+        self.assertEqual(got[-1]["h"], "Check out the full review on YouTube.")    # its shop link at the end goes
+        self.assertEqual(len(got), 7, got)
 
     def test_an_ask_inside_the_text_stays(self):
         line = '<p><a href="https://youtube.com/c/x">Check out 9to5Mac on YouTube</a></p>'
         got = article.from_html(line + "<p>%s</p>" % PARA, "https://9to5mac.com/a/")
         self.assertEqual(len(got), 2, got)
+
+    def test_the_top_goes(self):
+        got = article.from_page(TOP, "https://9to5mac.com/a/", "")["blocks"]
+        self.assertEqual(got[0], {"t": "p", "h": PARA.strip()}, got)
+
+    def test_shop_links_after_the_text_go(self):
+        got = article.from_page(TOP, "https://9to5mac.com/a/", "")["blocks"]
+        self.assertEqual(got[-1], {"t": "p", "h": PARA.strip()}, got)
+        self.assertIn({"t": "p", "h": 'Get it <a href="https://amzn.to/in">on Amazon</a> today.'}, got)
+        self.assertIn({"t": "p", "h": '<a href="https://amzn.to/mid">AirPods 5 | in the text</a>'}, got)
+        self.assertEqual(len(got), 8, got)
+
+    def test_a_picture_in_a_link_leaves_no_tag_as_text(self):
+        got = article.from_html('<p><a href="https://example.com/z">Zac <img src="https://example.com/p.jpg"> Hall</a> '
+                                'wrote it</p>', "https://example.com/")
+        self.assertEqual([b.get("h") for b in got], ['<a href="https://example.com/z">Zac</a>', None,
+                                                     '<a href="https://example.com/z">Hall</a> wrote it'], got)
+        self.assertEqual(article.balance("</a> <b>x <i>y</b> z"), (" <b>x <i>y</i></b> z", ""))
+        self.assertEqual(article.balance('<b>x <a href="u">y'), ('<b>x <a href="u">y</a></b>', '<b><a href="u">'))
 
 
 class Summary(unittest.TestCase):

@@ -17,7 +17,10 @@ VOID = {"br", "img", "hr", "meta", "link", "input", "source", "wbr", "area", "ba
 # Classes and ids of what sits around an article rather than in it
 NOISE = re.compile(r"comment|share|social|related|promo|advert|\bads?\b|ad-|newsletter|subscri|sidebar|footer|"
                    r"\bnav|menu|cookie|consent|popup|modal|breadcrumb|recommend|paywall|signup|sponsor|outbrain|"
-                   r"taboola|toolbar|tags?\b|byline|author-bio|more-stories|read-more|skip", re.I)
+                   r"taboola|toolbar|tags?\b|byline|author-bio|more-stories|read-more|skip|"
+                   # the line over or under a headline: its categories, author and date (9to5Mac's article__meta-guides
+                   # and post-meta, WordPress's entry-meta), the window's to show (#5450)
+                   r"(post|entry|article)[-_]+meta\b", re.I)
 TAXONOMY = re.compile(r"(?<!\S)(?:tag|category)-\S+")
 GOOD = re.compile(r"article|content|entry|post|story|body|text|main|prose", re.I)
 BLOCKS = {"p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "li", "pre", "figure", "img", "table",
@@ -205,6 +208,7 @@ def esc(s):
 class Blocks:
     def __init__(self, base, max_images=MAX_IMAGES):
         self.base, self.out, self.buf, self.images, self.max_images = base, [], [], 0, max_images
+        self.h1 = None      # the first <h1>'s block, the page's headline when it opens the text
 
     def inline(self, n):
         for k in n.kids:
@@ -240,8 +244,11 @@ class Blocks:
     def flush(self, t, **extra):
         h = "".join(self.buf).strip()
         h = re.sub(r"^(<br>\s*)+|(\s*<br>)+$", "", h)
-        h = re.sub(r"<(b|i)>\s*</\1>", "", h)
-        self.buf = []
+        h, still = balance(h)
+        h = re.sub(r"^((?:<(?:a|b|i)\b[^>]*>)+)\s+", r"\1", h)    # a reopened link's text begins with its space
+        h = re.sub(r'<(b|i|a)( href="[^"]*")?>\s*</\1>', "", h)
+        # What was still open (a link around a picture) goes on in the next block, closed there by its own end tag
+        self.buf = [still] if still else []
         if re.sub(r"<[^>]+>", "", h).strip():
             self.out.append(dict(t=t, h=h, **extra))
 
@@ -262,6 +269,8 @@ class Blocks:
             self.flush("p")
             self.inline(n)
             self.flush("h")
+            if tag == "h1" and self.h1 is None and self.out and self.out[-1]["t"] == "h":
+                self.h1 = len(self.out) - 1
         elif tag == "blockquote":
             self.flush("p")
             self.inline(n)
@@ -305,20 +314,68 @@ def blocks_of(node, base, title=""):
     b.walk(node)
     b.flush("p")
     out = b.out
-    # The page's own headline, byline lines and the feed's title again are the window's to show
+    # The page's own headline, byline lines and the feed's title again are the window's to show. A page's <h1> opening
+    # the text is its headline even when it differs from the title given (9to5Mac's og:title is another one, #5450)
     norm = lambda s: re.sub(r"\W+", "", re.sub(r"<[^>]+>", "", s)).lower()
-    if out and title and out[0].get("h") and norm(out[0]["h"]) == norm(title):
+    if out and (b.h1 == 0 or title and out[0].get("h") and norm(out[0]["h"]) == norm(title)):
         out = out[1:]
     # The site's ask to follow it elsewhere, a lone link after the article ("Check out 9to5Mac on YouTube for more
-    # Apple news:", its video an iframe already gone): only at the end, so a sentence like it in the text stays (#5449)
-    while out and out[-1]["t"] == "p" and ask_line(out[-1]["h"]):
+    # Apple news:", its video an iframe already gone), and its shop links there ("Do more with your Apple products" over
+    # lone amzn.to links): only at the end, so a sentence or link like it in the text stays (#5449, #5450)
+    shop = False
+    while out and out[-1]["t"] == "p" and (ask_line(out[-1]["h"]) or shop_line(out[-1]["h"])):
+        shop |= shop_line(out[-1]["h"])
+        out = out[:-1]
+    if shop and out and out[-1]["t"] in ("p", "h") and lead_in(out[-1]["h"]):
         out = out[:-1]
     return out
 
 
+def lone_link(h):
+    """(href, text) of a block that is one link and nothing else, else None."""
+    m = re.fullmatch(r'<a href="([^"]*)">([^<]*)</a>', h.strip())
+    return m and (html.unescape(m.group(1)), html.unescape(m.group(2)))
+
+
 def ask_line(h):
-    m = re.fullmatch(r'<a href="[^"]*">([^<]*)</a>', h.strip())
-    return bool(m) and ASK_LINE.match(html.unescape(m.group(1))) is not None
+    m = lone_link(h)
+    return bool(m) and ASK_LINE.match(m[1]) is not None
+
+
+# Shops' affiliate links: Amazon's short links and tagged ones, and the link services sites use for them
+SHOP_HREF = re.compile(r"^https?://(amzn\.to|a\.co|geni\.us|howl\.me|go\.skimresources\.com|(www\.)?amazon\.[a-z.]+/\S*[?&]tag=)/?", re.I)
+
+
+def shop_line(h):
+    m = lone_link(h)
+    return bool(m) and SHOP_HREF.match(m[0]) is not None
+
+
+def lead_in(h):
+    """The short bold or italic line over the shop links ("Do more with your Apple products"), no link of its own."""
+    text = re.sub(r"<[^>]+>", "", h).strip()
+    return "<a " not in h and 0 < len(text) <= 60 and re.fullmatch(r"(<(b|i)>)+.*?(</(b|i)>)+", h.strip()) is not None
+
+
+def balance(h):
+    """(h with every <a> <b> <i> closed and no stray closing tag, the tags it closed at its end to open again): a block
+    flushed at a picture inside a link ended with the link open, and the next one began with its "</a>", shown as text
+    (9to5Mac's author picture, #5450)."""
+    out, open_ = [], []
+    for part in re.split(r'(</?(?:a|b|i)(?: href="[^"]*")?>)', h):
+        m = re.fullmatch(r'<(/?)(a|b|i)\b[^>]*>', part)
+        if not m:
+            out.append(part)
+        elif not m.group(1):
+            open_.append((m.group(2), part))
+            out.append(part)
+        elif m.group(2) in [t for t, _ in open_]:
+            while open_:
+                t, _ = open_.pop()
+                out.append("</%s>" % t)
+                if t == m.group(2):
+                    break
+    return "".join(out) + "".join("</%s>" % t for t, _ in reversed(open_)), "".join(o for _, o in open_)
 
 
 def from_html(fragment, base, title=""):
