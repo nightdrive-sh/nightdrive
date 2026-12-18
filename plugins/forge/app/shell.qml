@@ -82,6 +82,19 @@ ShellRoot {
         // A print went to the trash: its page goes too, and the list picks the next
         function gone(id) { if (draft.printId === id) closePage() }
 
+        // Claude beside the library and a print's page (#5403): ⌘J there, the template's own on the templates (TemplateDesk)
+        property bool modelClaude: false
+        readonly property bool claudeBeside: modelClaude && modelChat.can && view === "library"
+        function showModelClaude(on) {
+            modelClaude = on
+            if (on) { view = "library"; Qt.callLater(modelChat.focusForward) }
+            else toList()
+        }
+        function turnClaude() {
+            if (view === "templates") desk.turn()
+            else modelChat.turn(claudeBeside, on => showModelClaude(on))
+        }
+
         // One panel at a time: what was asked is let go, and a finished print is asked about again after
         function openSettings() { actions.answered(false); actions.stopping = false; actions.finished = null; settingsPanel.open() }
 
@@ -118,9 +131,17 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+F", "Meta+F"]; onActivated: win.toSearch() }
         Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: win.openSettings() }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
-        Shortcut { sequences: ["Ctrl+J", "Meta+J"]; onActivated: desk.turn() }
+        Shortcut { sequences: ["Ctrl+J", "Meta+J"]; onActivated: win.turnClaude() }
         Shortcut { sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: toast.act() }      // the toast's Undo
 
+        // Under the content, so Claude's pane takes what is dropped on it: a DropArea above would take it all
+        DropArea {
+            id: dropper
+            anchors.fill: parent
+            enabled: !namePanel.visible && !readyPanel.visible && !stopPanel.visible && !donePanel.visible && !settingsPanel.visible
+            keys: ["text/uri-list"]
+            onDropped: e => actions.drop(e)
+        }
         RowLayout {
             id: content          // what a panel turns off while it shows (AppPanel.behind)
             anchors.fill: parent
@@ -145,10 +166,17 @@ ShellRoot {
                 visible: !(win.onePane && win.listOpen)
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                // Beside Claude where both have room, else Claude alone (#5403)
+                readonly property bool both: width >= 620
+                readonly property real besideWidth: win.claudeBeside && both ? Math.round(width * 0.56) : width
                 LibraryView {
                     id: library
-                    visible: win.view === "library" && !win.pageOpen
-                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: bar.top
+                    visible: win.view === "library" && !win.pageOpen && (parent.both || !win.claudeBeside)
+                    anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: bar.top
+                    width: parent.besideWidth
+                    claudeButton: modelChat.can && !win.claudeBeside
+                    asks: modelChat.ask !== null
+                    onToClaude: win.showModelClaude(true)
                     c: win.look
                     app: win
                     store: store
@@ -158,8 +186,12 @@ ShellRoot {
                 }
                 ModelPage {
                     id: page
-                    visible: win.view === "library" && win.pageOpen
-                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: bar.top
+                    visible: win.view === "library" && win.pageOpen && (parent.both || !win.claudeBeside)
+                    anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: bar.top
+                    width: parent.besideWidth
+                    claudeButton: modelChat.can && !win.claudeBeside
+                    asks: modelChat.ask !== null
+                    onToClaude: win.showModelClaude(true)
                     c: win.look
                     store: store
                     draft: draft
@@ -169,6 +201,22 @@ ShellRoot {
                     onBack: win.closePage()
                     onLeave: win.toList()
                     onChange: win.changeFields(store.find(draft.printId))
+                }
+                // A card with room around it, as the template's
+                ModelChat {
+                    id: modelChat
+                    visible: win.claudeBeside
+                    anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: bar.top
+                    anchors.topMargin: 14; anchors.bottomMargin: 14; anchors.rightMargin: 14
+                    width: (parent.both ? parent.width - parent.besideWidth : parent.width) - (parent.both ? 14 : 28)
+                    c: win.look
+                    app: win
+                    store: store
+                    draft: draft
+                    marks: marks
+                    toast: toast
+                    onHide: win.showModelClaude(false)
+                    onLeave: win.toList()
                 }
                 TemplatesView {
                     id: templates
@@ -222,25 +270,18 @@ ShellRoot {
             }
         }
 
-        // A model dropped anywhere on the window is added
-        DropArea {
-            id: dropper
-            anchors.fill: parent
-            enabled: !namePanel.visible && !readyPanel.visible && !stopPanel.visible && !donePanel.visible && !settingsPanel.visible
-            keys: ["text/uri-list"]
-            onDropped: e => actions.drop(e)
-            Rectangle {
-                anchors.fill: parent; anchors.margins: 8
-                visible: dropper.containsDrag
-                radius: 14
-                color: c.scrim
-                border.width: 2; border.color: c.primary
-                Text {
-                    anchors.centerIn: parent
-                    text: "Add it to the library"
-                    font.family: c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
-                    color: c.title
-                }
+        // A model dropped anywhere on the window is added; on Claude, it is talked over first (ModelChat's own drop)
+        Rectangle {
+            anchors.fill: parent; anchors.margins: 8
+            visible: dropper.containsDrag
+            radius: 14
+            color: c.scrim
+            border.width: 2; border.color: c.primary
+            Text {
+                anchors.centerIn: parent
+                text: "Add it to the library"
+                font.family: c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
+                color: c.title
             }
         }
 
@@ -269,13 +310,14 @@ ShellRoot {
     // Where the window is, kept over a reload on save: the print picked, its page, the search
     AppKeep {
         name: "forge"
-        state: ({ picked: store.picked, page: win.pageOpen, view: win.view, template: win.templateOpen ? designs.id : "", query: store.query, marks: Object.keys(marks.ids), sidebar: win.sidebarChoice })
+        state: ({ picked: store.picked, page: win.pageOpen, view: win.view, template: win.templateOpen ? designs.id : "", query: store.query, marks: Object.keys(marks.ids), sidebar: win.sidebarChoice, claude: win.modelClaude })
         onLoaded: k => {
             if (!k) return
             store.query = k.query || ""
             store.picked = k.picked || ""
             marks.only(k.marks || [])
             win.sidebarChoice = k.sidebar === undefined ? null : k.sidebar
+            win.modelClaude = !!k.claude
             if (k.page && k.picked) win.openPrint(k.picked)
             win.view = k.view || "library"
             if (k.template) form.read(() => win.openTemplate(k.template, null))
@@ -287,6 +329,13 @@ ShellRoot {
         name: "forge"
         value: desk.chat.unsent
         put: saved => { desk.chat.putBack(saved); return true }
+        onFailed: why => toast.show(why, { danger: true })
+    }
+    // …and to Claude beside the models
+    AppDraft {
+        name: "forge-models"
+        value: modelChat.unsent
+        put: saved => { modelChat.putBack(saved); return true }
         onFailed: why => toast.show(why, { danger: true })
     }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)

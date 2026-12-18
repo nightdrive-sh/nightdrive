@@ -24,7 +24,8 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | `?` | Forge's keys |
 | `n`, ⌘N or a drop on the window | Add a model |
 | `Enter` | Open a print; on its page, print it |
-| `j` `k`, `+` `-` | On its page: the material, and how many |
+| `j` `k`, `+` `-` | On its page: the material, and how many; its infill, supports and way up are under them |
+| ⌘J in the library or on a page | Talk it over with Claude before printing: see [Claude beside your models](#claude-beside-your-models) |
 | `f` | On a print's or template's page: the model alone, full screen. Drag or the arrows turn it, `w` `a` `s` `d` fly (`q` `e` down and up, ⇧ faster), `0` looks at all of it, Esc goes back |
 | `p` | Print again with the same settings |
 | `s`, ⇧↑ ⇧↓, ⌘A, then `p` | Mark several and print them together |
@@ -40,6 +41,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 - Forge turns a model the right way up, makes one that doesn't fit smaller, and adds a brim or supports where it needs them. The print's page says what was changed.
 - Without a model of your own, press `t`: a name tag, a box with a lid, a hook and a cable holder are made from a few fields: Settings (`e`) opens them over the model, and the 3D view follows as you type. Enter prints it, ⌘Enter only puts it in the library. The models are made by [OpenSCAD](https://openscad.org), which Forge's installer puts in; if Forge was installed before it had templates: `sudo dnf install openscad`.
 - For what no template is, say it to Claude: see [Your own model with Claude](#your-own-model-with-claude).
+- Infill, supports and way up are Forge's own until you choose them on the page: the designer's or the profile's infill, supports where parts hang in the air, and the way that leaves the least hanging. A way up you choose is a side of the model as its file has it.
 - Marked models go on one plate, each with its own copies, brim and supports, in one material (Forge asks when theirs differ). One that has no room stays marked for the next plate. The plate is a print of its own in the library, so `p` prints it again, also when its models are gone.
 - Nothing is sent before Forge has asked whether the bed is empty and the filament the right one: only you can see it.
 - It says when the print finishes, and you can choose that instead of the start: see [Ready at a time](#ready-at-a-time).
@@ -68,6 +70,15 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 - They are under Yours in the templates, each with its conversation. `r` renames one (going back skips a version that differs only in its name), and `d` puts it in the trash; one asked for again afterwards begins a conversation of its own.
 - It needs [Claude Code](../../docs/claude.md) with its sandbox (bubblewrap and socat), signed in, and uses your Claude plan. Claude never starts a print: its commands run in the sandbox, with no network and no keyring, writing only in the template's folder, and anything else it wants to change is asked in the pane. `d` waits for a running answer to stop.
 
+## Claude beside your models
+
+⌘J, or the robot in the corner, in the library or on a print's page opens Claude beside it, about the print picked or open, or about all the marked ones together. Ask what you would ask someone who prints: "will it fit", "will PLA hold this in a car", "which way up", "does it need supports", "can these go on one plate". Claude sees each model's size, pieces, choices, the ways it could lie with their overhangs, what Forge changed, its picture, and your printer's bed and materials.
+
+- What it would change (material, infill, supports, way up, copies, or a plate of the marked ones) comes as a card that shows each value now and after. One press takes it to the print's page, where you still press Print. Nothing changes before that.
+- Drop model files on Claude, or press ⌘O there, to talk them over before they are added; its card then adds them with their settings.
+- Each print, each set of marked ones and each set of files has its own conversation, kept until ⋯ New conversation. A print renamed keeps it; one put in the trash and added again starts afresh.
+- Claude has only these: reading the models and proposing. No commands, files or web, so it can't print or change anything itself. Settings › Claude › Access › Forge turns it off. It needs [Claude Code](../../docs/claude.md), signed in, and uses your Claude plan.
+
 ## In a terminal
 
 | Command | What it does |
@@ -77,9 +88,10 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge plate NAME NAME… [--material pla]` | Several on one plate, as a print of its own; `print` prints it |
 | `nightforge templates` | The templates and their fields |
 | `nightforge design` | What the window does with Claude: `new`, `check`, `versions`, `back`, `rename`, `trash`, `chat` |
+| `nightforge chat open NAME…`, `--file FILE…` | Claude beside prints, or files before they are added: its id, for `chat ID say -- TEXT`, `show`, `offers`, `accept OFFER` |
 | `nightforge make name-tag text=Anna size=14` | A print from a template; `change NAME size=20` changes it later |
 | `nightforge list`, `show NAME` | The library, or one print with its history |
-| `nightforge print NAME [--copies N] [--material pla]` | Prints it; asks about the bed first (`--yes`: it is empty) |
+| `nightforge print NAME [--copies N] [--material pla]` | Prints it; asks about the bed first (`--yes`: it is empty). `--infill 30`, `--supports on`, `--down left` choose them (`auto`: Forge's own), as `slice` does |
 | `nightforge print NAME --ready 7` | The same, started later so that it is ready at 7; `cancel` cancels it |
 | `nightforge quiet 23-7`, `quiet off` | The hours in which no print finishes without asking |
 | `nightforge status`, `pause`, `resume`, `stop` | What the printer does, and the print on it |
@@ -88,7 +100,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge install`, `uninstall` | Forge among your apps, or out of them (your prints stay) |
 | `nightforge help` | Everything else |
 
-`status`, `list`, `show`, `plate`, `templates`, `design`, `make` and `change` take `--json`.
+`status`, `list`, `show`, `plate`, `templates`, `design`, `chat`, `make` and `change` take `--json`.
 
 ## A template of your own
 

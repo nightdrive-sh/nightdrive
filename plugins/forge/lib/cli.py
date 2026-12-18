@@ -14,6 +14,7 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))          # python3 -I leaves it out
 
+import choices  # noqa: E402
 import clock  # noqa: E402
 import later  # noqa: E402
 import layers  # noqa: E402
@@ -86,7 +87,7 @@ def public(p, drawn=None):
             "parts": [{k: part[k] for k in ("id", "name", "copies")} for part in d.get("parts", [])],
             "template": made_from(p),
             "estimate": {k: s[k] for k in ("seconds", "grams", "layers", "warnings")} if s else None,
-            "plate": p.path("plate.3mf"), "picture": picture(p) or drawn,
+            "plate": p.path("plate.3mf"), "picture": picture(p) or drawn, **choices.now(d),
             "prints": len(history), "last": history[-1] if history else None}
 
 
@@ -215,10 +216,15 @@ def show(args):
     out(args, {**drawn(prepare, p, args.copies), "history": p.history()}, about(p) + history + ["  " + p.folder])
 
 
+def chosen(args):
+    """--infill, --supports and --down, those given (choices.py)"""
+    return {k: getattr(args, k) for k in ("infill", "supports", "down") if getattr(args, k) is not None}
+
+
 def slice_(args):
     prepare = engine()
     p = library.find(args.print)
-    prepare.slice_project(p, args.material, args.copies, args.model)
+    prepare.slice_project(p, args.material, args.copies, args.model, **chosen(args))
     out(args, drawn(prepare, p),
         about(p) + ["  PrusaSlicer: " + w for w in p.data["slice"]["warnings"]])
 
@@ -237,7 +243,7 @@ def print_(args):
         raise Stop("OctoPrint doesn't answer at %s" % printer.address())
     driver = printer.driver()
     prepare = engine()
-    prepare.slice_project(p, args.material, args.copies, args.model)
+    prepare.slice_project(p, args.material, args.copies, args.model, **chosen(args))
     d = p.data
     if not args.yes:
         print("\n".join(about(p)))
@@ -494,6 +500,9 @@ def parser():
         c.add_argument("--material", type=str.lower)
         c.add_argument("--copies", type=int)
         c.add_argument("--model")
+        c.add_argument("--infill", help="a percentage, or auto: the designer's or the profile's")
+        c.add_argument("--supports", choices=choices.SUPPORTS, help="auto: where parts of it hang in the air")
+        c.add_argument("--down", choices=["auto", *choices.SIDES], help="the side on the bed, of the file's own way up; auto: Forge's way")
     c.add_argument("--yes", action="store_true", help="the bed is empty and the filament the right one: don't ask")
     c.add_argument("--ready", metavar="TIME", help="begin it later, so that it is ready at TIME: 7, 7:30")
     command("cancel", cancel, "don't print the one that waits for its time")
@@ -517,7 +526,7 @@ def parser():
 
 def errors():
     """What is told in a line, not as a traceback. mesh's only when it is loaded: see engine()."""
-    kinds = [Stop, library.LibraryError, printer.PrinterError, later.LaterError, clock.TimeError, OSError,
+    kinds = [Stop, choices.ChoiceError, library.LibraryError, printer.PrinterError, later.LaterError, clock.TimeError, OSError,
              zlib.error, lzma.LZMAError]          # a damaged zip or 3MF read anywhere (#4792)
     for module, names in (("mesh", ["ModelError"]), ("slicer", ["SliceError"]), ("prepare", ["PlateError"]),
                           ("together", ["TogetherError"]), ("templates", ["TemplateError"])):

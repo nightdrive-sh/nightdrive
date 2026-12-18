@@ -1,0 +1,200 @@
+"""What Claude beside the models sees (#5403, model_chat.py): each model's size, bodies, choices and what Forge changed to
+make it print, each way down it could lie with its size and overhang, the printer, its bed and the materials; and a
+model's picture. Files not in the library are studied as `add` would make them (importer's and threemf's limits, #4788),
+in a folder of their own that is gone afterwards: only what was found is kept, by the file's sha256, with its picture
+in Forge's cache.
+
+Nothing here changes the library: model_offer.py proposes, the user's press makes."""
+import base64
+import os
+import tempfile
+
+import numpy as np
+
+import choices
+import importer
+import library
+import mesh
+import model_chat
+import orient
+import plate
+import prepare
+import rules
+import slicer
+import together
+from model_chat import ChatError
+
+
+BODIES_MOST = 300_000       # faces counted without scipy, a point at a time; more: not counted (None)
+
+
+def bodies(m):
+    """How many separate pieces it has: faces that share no point are another piece"""
+    try:
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+    except ImportError:
+        coo_matrix = None
+    used = np.unique(m.f)
+    if coo_matrix is not None:
+        a, b = np.concatenate([m.f[:, 0], m.f[:, 1]]), np.concatenate([m.f[:, 1], m.f[:, 2]])
+        graph = coo_matrix((np.ones(len(a)), (a, b)), shape=(len(m.v), len(m.v)))
+        labels = connected_components(graph, directed=False)[1]
+        return len(np.unique(labels[used]))
+    if len(m.f) > BODIES_MOST:
+        return None
+    parent = np.arange(len(m.v))
+
+    def root(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for a, b, c in m.f:
+        for x, y in ((a, b), (b, c)):
+            rx, ry = root(x), root(y)
+            if rx != ry:
+                parent[rx] = ry
+    return len({root(i) for i in used})
+
+
+def shape(path):
+    """The model of a source file as its designer drew it, repaired as Forge repairs it"""
+    read, _, _ = importer.read(path)
+    return mesh.repair(read)[0]
+
+
+def ways(model, bed, brim):
+    """Each side it could lie on: its size, the overhang nothing would hold, its footprint on the bed, and the copies
+    that fit. The sides are of the file as drawn (choices.SIDES); Forge's own way up may be another (now)"""
+    out = []
+    for side in choices.SIDES:
+        m = choices.turn(model, side).on_bed()
+        normals, areas = orient.faces(m)
+        size = [round(float(x), 1) for x in m.size()]
+        out.append({"side": side, "size_mm": size, "overhang_mm2": round(rules.hanging(m)),
+                    "base_mm2": round(float(areas[orient.lying(m, normals)[0]].sum())),
+                    "fits": rules.best_spin(m, bed)[0] >= 1, "max_copies": plate.most(size, bed, brim)})
+    return out
+
+
+def shaped(cid, d, path, bed):
+    """Its volume, bodies and ways down, kept by the file and its brim: repairing a big model takes seconds, and Claude
+    looks at every message"""
+    brim = float(d["settings"].get("brim_width", 0))
+    key = "%s:%s:%g" % (d["sha256"], d["model"], brim)
+    with model_chat.alone(cid):
+        kept = model_chat.load(cid, "shapes").get(key)
+    if kept:
+        return kept
+    model = shape(path)
+    found = {"volume_cm3": round(abs(model.volume()) / 1000, 1), "bodies": bodies(model), "ways_down": ways(model, bed, brim)}
+    with model_chat.alone(cid):
+        all_ = model_chat.load(cid, "shapes")
+        all_[key] = found
+        model_chat.store(cid, "shapes", all_)
+    return found
+
+
+def facts(d, shape_facts):
+    """What both kinds share: of project.json's fields (a print's, or a file's as it would be added)"""
+    now = choices.now(d)
+    s = d.get("slice")
+    return {"file": d["model"], "files_in_it": d["models"], "size_mm": d["size"], "material": d["material"],
+            "copies": d["copies"], "max_copies": d["max_copies"],
+            "infill_percent": {"now": now["infill_now"], "chosen": now["infill"]},
+            "supports": {"now": "on" if now["supports_now"] else "off", "chosen": now["supports"]},
+            "side_down": d.get("down") or "Forge's own way", "laid_by_its_designer": bool(d.get("from_designer")),
+            "brim_mm": float(d["settings"].get("brim_width", 0)),
+            "changes_by_forge": d["changes"],
+            "estimate": {"minutes": round(s["seconds"] / 60), "grams": s["grams"], "warnings": s["warnings"]} if s else None,
+            **shape_facts}
+
+
+def print_facts(cid, n, item, bed):
+    p = model_chat.same(library.load(os.path.join(library.root(), item["print"])), item)
+    d = p.data
+    history = p.history()
+    out = {"n": n, "name": d["name"], "in_library": True, "prints_so_far": len(history),
+           "last_print": {k: history[-1].get(k) for k in ("result", "rating", "note", "material", "copies")} if history else None}
+    if d.get("parts"):
+        return {**out, "plate_of": [{"name": x["name"], "copies": x["copies"]} for x in d["parts"]],
+                "size_mm": d["size"], "material": d["material"], "changes_by_forge": d["changes"],
+                "note": "A plate of several models: only its material can be changed here"}
+    return {**out, **facts(d, shaped(cid, d, p.path("source", d["model"]), bed))}
+
+
+def study(cid, item):
+    """A file as `add` would make it, by its sha256: studied once"""
+    path = item["file"]
+    if not os.path.isfile(path):
+        raise ChatError("%s isn't there any more" % path)
+    sha = library.digest(path)
+    with model_chat.alone(cid):
+        kept = model_chat.load(cid, "studied").get(sha)
+    if kept:
+        return kept
+    with tempfile.TemporaryDirectory(prefix=".study-", dir=model_chat.folder(cid)) as tmp:
+        os.mkdir(os.path.join(tmp, "source"))
+        models = importer.bring(path, os.path.join(tmp, "source"))
+        p = library.Project(tmp, {"version": 1, "name": library.title(path), "sha256": sha, "models": models,
+                                  "printer": slicer.PRINTER, "material": prepare.MATERIAL, "copies": 1})
+        prepare.make_printable(p, models[0])
+        bed = slicer.bed(slicer.PRINTER)
+        there = library.same_source(sha)
+        found = {"sha256": sha, "picture": p.data["picture"],
+                 **facts(p.data, shaped(cid, p.data, p.path("source", models[0]), bed)),
+                 "in_library": bool(there), **({"in_library_as": there.data["name"]} if there else {})}
+    with model_chat.alone(cid):
+        all_ = model_chat.load(cid, "studied")
+        all_[sha] = found
+        model_chat.store(cid, "studied", all_)
+    return found
+
+
+def file_facts(cid, n, item):
+    found = study(cid, item)
+    return {"n": n, "name": library.title(item["file"]), "file_name": os.path.basename(item["file"]),
+            **{k: v for k, v in found.items() if k not in ("sha256", "picture")}}
+
+
+def look(cid, s):
+    bed = slicer.bed(slicer.PRINTER)
+    files = s["key"].startswith(model_chat.FILES)
+    items = [file_facts(cid, n, i) if files else print_facts(cid, n, i, bed) for n, i in enumerate(s["items"], 1)]
+    out = {"kind": "files" if files else "models", "printer": slicer.printer_name(), "bed_mm": list(bed),
+           "materials": [slicer.material(m) for m in slicer.materials()], "items": items}
+    if not files and len(items) > 1:
+        out["together"] = on_one_plate(s)
+    import model_offer
+    out["proposals"] = model_offer.summary(cid)
+    return out
+
+
+def on_one_plate(s):
+    """Whether the prints fit on one plate as they are (together.py's layout), and what would be left for the next"""
+    import pack
+    projects = [library.load(os.path.join(library.root(), i["print"])) for i in s["items"]]
+    found = together.collect(projects)
+    places = pack.lay([(p["size"], together.brim(p), p["copies"]) for p, _ in found], slicer.bed(slicer.PRINTER))
+    left = [{"name": p["name"], "copies_left": p["copies"] - len(at)} for (p, _), at in zip(found, places) if len(at) < p["copies"]]
+    return {"all_fit": not left, "left_for_another_plate": left, "materials": together.materials(projects)}
+
+
+def picture(cid, s, n):
+    """A model's picture as Forge drew it, laid on the bed, for Claude to look at"""
+    try:
+        item = s["items"][int(n) - 1]
+    except (ValueError, TypeError, IndexError):
+        raise ChatError("n is from 1 to %d" % len(s["items"])) from None
+    if "file" in item:
+        path = os.path.join(library.cache(), study(cid, item)["picture"])
+    else:
+        path = prepare.ensure_picture(library.load(os.path.join(library.root(), item["print"])))
+    if not path or not os.path.isfile(path):
+        raise ChatError("its picture can't be drawn")
+    with open(path, "rb") as f:
+        data = base64.b64encode(f.read()).decode()
+    names = s.get("names") or []
+    name = names[int(n) - 1] if int(n) <= len(names) else ""
+    return {"n": int(n), "name": name, "image": {"mimeType": "image/png", "data": data}}

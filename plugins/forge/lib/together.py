@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 
+import choices
 import glb
 import library
 import mesh
@@ -36,7 +37,7 @@ def parts_of(project):
             return [({k: v for k, v in part.items() if k != "places"}, threemf.read_object(path, n))
                     for n, part in enumerate(d["parts"], 1)]
         # The skirt goes around them all: the plate's
-        settings = {k: v for k, v in d["settings"].items() if k != "skirts"}
+        settings = {k: v for k, v in choices.settings(d).items() if k != "skirts"}      # its infill and supports too (#5403)
         return [({"id": project.id, "name": d["name"], "sha256": d["sha256"], "model": d["model"], "size": d["size"],
                   "settings": settings, "changes": d["changes"], "copies": d["copies"], "picture": d["picture"]},
                  threemf.read_object(path))]

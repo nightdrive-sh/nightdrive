@@ -16,6 +16,9 @@ Item {
     signal back()
     signal leave()                              // the copies field is done: the keys back to the window
     signal change()                             // the fields of one made from a template
+    property bool claudeButton: false           // Claude can talk about it, and isn't beside it (#5403)
+    property bool asks: false                   // Claude waits for an answer there
+    signal toClaude()
     readonly property bool several: item !== null && !!item.parts && item.parts.length > 0      // a plate of them (#4585)
     readonly property var item: draft.item
     readonly property var row: store.find(draft.printId)        // its name, which may change under the page
@@ -46,6 +49,8 @@ Item {
             glyph: "maximize"; glyphSize: 18; tip: "Full screen: the model alone"; keys: "f"; tipAlign: "right"
             onClicked: stage.enlarge()
         }
+        // Last: the window's corner, as in every app (#5131)
+        ClaudeButton { c: page.c; visible: page.claudeButton; asks: page.asks; tip: "Talk about it with Claude"; onClicked: page.toClaude() }
     }
     PageBack { id: backButton; c: page.c; head: head; keys: "h"; onClicked: page.back() }
 
@@ -159,6 +164,8 @@ Item {
                         font.family: page.c.font; font.pixelSize: Theme.size.small; color: page.c.dim
                     }
                 }
+                Item { width: 1; height: 4; visible: !page.several }
+                MoreChoices { visible: !page.several; width: choices.width; c: page.c; draft: page.draft }
                 Item { width: 1; height: 4; visible: modelHead.visible }
                 Head { id: modelHead; visible: page.item !== null && page.item.models.length > 1; text: "Model" }
                 AppButton {

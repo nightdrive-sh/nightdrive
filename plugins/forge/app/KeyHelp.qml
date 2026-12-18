@@ -18,6 +18,7 @@ QtObject {
             Shared.line("delete", "To the trash (the marked ones)"),
             Shared.line("undo", "Undo a rename or the trash"),
             Shared.line("search", "Search your prints"),
+            Shared.line("claude", "Claude about the picked one, or the marked ones together; in its field, hide it"),
             Shared.line("back", "To the sidebar")] },
         { title: "A print's page", keys: [
             ["⏎", "Print (asks first about the bed and the filament)"],
@@ -27,7 +28,12 @@ QtObject {
             ["e", "Change the text or sizes of one made from a template"],
             ["0", "Look at the whole bed again"],
             ["f", "The model alone, full screen"],
+            Shared.line("claude", "Claude about it: does it fit, will it hold, which way up"),
             Shared.like(["back", "close"], "h  ←  Esc", "Back to the library")] },
+        { title: "Claude beside the models", keys: [
+            ["⇧Tab", "From the field to the card of what it proposes; ⏎ takes it to the page"],
+            ["⌘O", "Files to talk over before they are added (or drop them on it)"],
+            Shared.line("claude", "Hide it")] },
         { title: "Templates", keys: [
             Shared.line("new", "Design your own with Claude"),
             Shared.line("rename", "Rename one of yours"),

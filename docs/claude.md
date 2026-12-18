@@ -138,7 +138,9 @@ you are doing, with that app's tools only. In Mail it searches, reads and propos
 Access › Mail › Read is Ask, one yes there covers what it reads for the message you just wrote, and the next message asks
 again ([Mail](../plugins/mail/README.md#claude-beside-the-list)). In Files the open folder and the selected files go with
 each message, and moves, renames and the trash are proposals you accept; a file you select outside the folders Claude
-can use goes as an attachment would ([Files](../plugins/files/README.md#claude-beside-the-files)).
+can use goes as an attachment would ([Files](../plugins/files/README.md#claude-beside-the-files)). In Forge it talks
+over the models before you print them and proposes their settings, which one press takes to the print's page
+([Forge](../plugins/forge/README.md#claude-beside-your-models)).
 
 ## Signing in again
 

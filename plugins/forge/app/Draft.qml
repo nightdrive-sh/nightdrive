@@ -1,7 +1,7 @@
 import QtQuick
 import qs.kit
 
-// The open print's choices (material, copies, which model of a zip) and what they give: where the copies lie, the time
+// The open print's choices (material, copies, which model of a zip; infill, supports and the side down, #5403) and what they give: where the copies lie, the time
 // and the filament. A choice shows at once; its layout comes from `show --copies` in a moment, and it is sliced once
 // the keys have rested (`slice`, which also keeps the choices in the library). Only the latest choice counts: one made
 // while another is sliced is sliced after it, and an answer for a print no longer open is dropped.
@@ -13,6 +13,9 @@ Item {
     property string material: ""
     property int copies: 1
     property string model: ""
+    property var infill: null                   // a percentage, null: Forge's own (lib/choices.py)
+    property string supports: "auto"            // auto, on, off
+    property string down: "auto"                // the side on the bed: auto (Forge's own way), bottom, top, front …
     property var layout: null                   // { copies, bed: [x, y, z], brim, places: [[x, y]] }
     property string error: ""
     property bool touched: false                // a choice was made since it was opened
@@ -21,6 +24,8 @@ Item {
     // The estimate is of the choices on show
     readonly property bool fresh: item !== null && !!item.estimate && item.material === material
                                   && item.copies === copies && item.model === model
+                                  && (item.infill === undefined ? null : item.infill) === infill
+                                  && (item.supports || "auto") === supports && (item.down || "auto") === down
 
     function open(id) {
         rest.stop()
@@ -43,6 +48,7 @@ Item {
         item = d
         if (!d) return
         material = d.material; copies = d.copies; model = d.model
+        infill = d.infill === undefined ? null : d.infill; supports = d.supports || "auto"; down = d.down || "auto"
         if (d.layout) layout = d.layout
     }
 
@@ -58,6 +64,10 @@ Item {
         lay()
         rest.restart()
     }
+    function setInfill(v) { if (item && v !== infill) { touched = true; infill = v; rest.restart() } }
+    function setSupports(v) { if (item && v !== supports) { touched = true; supports = v; rest.restart() } }
+    // Another side down is another shape, as another model is: how many fit is known once it is sliced
+    function setDown(v) { if (item && v !== down) { touched = true; down = v; rest.stop(); slice() } }
     // Another model is another shape: how many of it fit is known only once it is read, so it is sliced at once
     function setModel(name) { if (item && name !== model) { touched = true; model = name; rest.stop(); slice() } }
 
@@ -75,14 +85,14 @@ Item {
     function slice() {
         error = ""
         if (slicer.job) { again = true; return }
-        const id = printId, m = material, n = copies, which = model
+        const id = printId, m = material, n = copies, which = model, chosen = own()
         const other = item && which !== item.model
-        slicer.run(["slice", id, "--material", m].concat(other ? ["--model=" + which] : ["--copies", String(n)], ["--json"]), (d, e) => {
+        slicer.run(["slice", id, "--material", m].concat(other ? ["--model=" + which] : ["--copies", String(n)], chosen, ["--json"]), (d, e) => {
             store.refresh()
             const more = again
             again = false
             if (printId !== id) { if (more) slice(); return }
-            if (material !== m || copies !== n || model !== which) {
+            if (material !== m || copies !== n || model !== which || JSON.stringify(own()) !== JSON.stringify(chosen)) {
                 if (d) { item = d; copies = Math.min(copies, d.max_copies) }
                 if (more) slice()               // else the choice's own rest is still running
             }
@@ -94,7 +104,12 @@ Item {
 
     // What `print` is given, so what is printed is what is on show, sliced yet or not. --model=: a model's file name may
     // start with "-", which argparse would take for an option (#4790)
-    readonly property var args: ["--material", material, "--copies", String(copies), "--model=" + model]
+    readonly property var args: ["--material", material, "--copies", String(copies), "--model=" + model].concat(own())
+    // A plate of several models has none of these: each model on it keeps its own
+    function own() {
+        return item && item.parts && item.parts.length ? []
+            : ["--infill", infill === null ? "auto" : String(infill), "--supports", supports, "--down", down]
+    }
 
     AppCli { id: looker; command: draft.store.command; failure: draft.store.failure }
     AppCli { id: slicer; command: draft.store.command; failure: draft.store.failure }

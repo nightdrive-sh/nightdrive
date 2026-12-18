@@ -1,0 +1,125 @@
+import QtQuick
+import qs
+import qs.kit
+
+// What Claude beside the models proposes (#5403), in the kit's ClaudeOfferCards: each model with what changes, its value
+// now and after, as lib/model_offer.py read it from the library (not as Claude tells it), Claude's why under it, and the
+// plate they go on together. One press takes it all to the model's page (or adds the files with it); Print is still
+// the user's, there. No rows of their own for the keys: ⏎ presses the button the keys are on.
+Rectangle {
+    id: root
+    required property QtObject c
+    required property var store
+    property var offer: ({ items: [] })     // { id, kind, items: [{ n, name, was, to, why }], together }
+    property bool busy: false
+    property int keyRow: -2                 // -1: the keys on its buttons (ClaudeOfferCards), -2 elsewhere
+    property int keyAt: 0
+    readonly property var rows: []
+    signal accept(var items)
+    signal drop(var which)
+    function press() { buttons.press() }
+    function dropKey() { drop("all") }
+
+    readonly property bool files: offer.kind === "files"
+    readonly property var sides: ({ auto: "Forge's own", bottom: "As its file has it", top: "Upside down", front: "On its front",
+                                    back: "On its back", left: "On its left side", right: "On its right side" })
+    function material(id) { const m = store.materials.find(x => x.id === id); return m ? m.name : String(id).toUpperCase() }
+    // A value as the page says it; was: the one now, with what Forge's own comes to
+    function said(field, v, was) {
+        if (field === "material") return material(v)
+        if (field === "copies") return String(v)
+        if (field === "infill") return v === null ? "Forge's own" + (was ? " (" + was.infill_now + " %)" : "") : v + " %"
+        if (field === "supports") return v === "auto" || v === null ? "Auto" + (was ? (was.supports_now ? " (on)" : " (off)") : "") : v === "on" ? "On" : "Off"
+        return sides[v === null || v === undefined ? "auto" : v] || v
+    }
+    readonly property var names: ({ material: "Material", infill: "Infill", supports: "Supports", down: "Way up", copies: "Copies" })
+    function lines(i) {
+        return ["material", "infill", "supports", "down", "copies"].filter(f => f in i.to)
+            .map(f => ({ name: names[f], text: (root.files ? "" : said(f, i.was[f], i.was) + "  →  ") + said(f, i.to[f], null) }))
+    }
+
+    implicitHeight: col.implicitHeight + 26
+    radius: 12
+    color: c.solid
+    border.width: 1
+    border.color: c.divider
+    Column {
+        id: col
+        x: 14; y: 13
+        width: parent.width - 28
+        spacing: 6
+        Text {
+            width: parent.width
+            text: root.files ? "Add to the library" : root.offer.together ? "Change and lay on one plate" : "Change before printing"
+            font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
+            color: root.c.dim
+        }
+        Repeater {
+            model: root.offer.items
+            Column {
+                id: item
+                required property var modelData
+                width: col.width
+                spacing: 3
+                Text {
+                    width: parent.width
+                    elide: Text.ElideRight; textFormat: Text.PlainText
+                    text: item.modelData.name
+                    font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
+                    color: root.c.title
+                }
+                Repeater {
+                    model: root.lines(item.modelData)
+                    Row {
+                        required property var modelData
+                        spacing: 10
+                        Text {
+                            width: 74
+                            text: modelData.name
+                            font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
+                        }
+                        Text {
+                            width: item.width - 84
+                            elide: Text.ElideRight; textFormat: Text.PlainText
+                            text: modelData.text
+                            font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
+                        }
+                    }
+                }
+                Text {
+                    visible: root.files && root.lines(item.modelData).length === 0
+                    text: "As Forge makes it"
+                    font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
+                }
+                Text {
+                    visible: text !== ""
+                    width: parent.width
+                    wrapMode: Text.Wrap; textFormat: Text.PlainText
+                    text: item.modelData.why || ""
+                    font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.dim
+                }
+            }
+        }
+        Text {
+            visible: !!root.offer.together
+            width: parent.width
+            wrapMode: Text.Wrap; textFormat: Text.PlainText
+            text: root.offer.together ? "Together on one plate, in " + root.material(root.offer.together.material)
+                                        + (root.offer.together.why ? ": " + root.offer.together.why : "") : ""
+            font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
+        }
+        Item { width: 1; height: 4 }
+        ClaudeOfferButtons {
+            id: buttons
+            c: root.c
+            width: parent.width
+            glyph: root.files ? "plus" : root.offer.together ? "layout-grid" : "check"
+            label: root.files ? "Add to the library" : root.offer.together ? "Make the plate" : "Take to the page"
+            dismissLabel: "Not now"
+            busy: root.busy
+            keyAt: root.keyRow === -1 ? root.keyAt : -1
+            onAccept: root.accept(root.offer.items)
+            onDismiss: root.drop("all")
+        }
+    }
+}

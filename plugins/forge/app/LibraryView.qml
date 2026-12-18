@@ -16,6 +16,9 @@ Item {
     readonly property alias list: list
     function printMarked() { together.start(printButton) }
     readonly property bool empty: store.loaded && store.prints.length === 0
+    property bool claudeButton: false       // Claude can talk about the picked or marked ones, and isn't beside them (#5403)
+    property bool asks: false
+    signal toClaude()
 
     AppPageHeader {
         id: head
@@ -39,6 +42,12 @@ Item {
             glyph: "plus"; label: view.width < 420 ? "Add" : "Add a model"
             tip: "STL, 3MF, OBJ, STEP or a zip of them"; keys: "n"
             onClicked: view.actions.choose()
+        }
+        // Last: the window's corner, as in every app (#5131)
+        ClaudeButton {
+            c: view.c; visible: view.claudeButton; asks: view.asks
+            tip: view.marks.count > 1 ? "Talk about the marked ones with Claude" : "Talk about it with Claude"
+            onClicked: view.toClaude()
         }
     }
     AppSearchField {

@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 
+import choices
 import glb
 import importer
 import library
@@ -49,10 +50,12 @@ def make_printable(project, name, brim=0):
     if fixed["open"]:
         changes.append("The model isn't quite whole: check the result")
     # Saved in a slicer: its designer chose the way up. A template's lies the way it is meant to (templates.py)
-    turned = None if designer or d.get("template") else orient.best(model)
+    # The side the user chose to lie on the bed, of the model as its file has it (#5403), else Forge's own way
+    turned = (choices.turn(model, d["down"]) if d.get("down")
+              else None if designer or d.get("template") else orient.best(model))
     if turned is not None:
         model = turned
-        changes.append("Turned to print with less hanging in the air")
+        changes.append(choices.SAID[d["down"]] if d.get("down") else "Turned to print with less hanging in the air")
     bed = slicer.bed(d["printer"])
     model, lines = rules.fit(model, bed)
     changes += lines
@@ -130,36 +133,51 @@ def add(path, name=None, url=None, model=None):
 
 def slice_key(d):
     """What the G-code depends on: a change in any of it, a profile's too, and it is sliced again."""
-    h = hashlib.sha256(json.dumps([d["sha256"], d["model"], d["size"], d["settings"], d["material"], d["copies"]],
-                                  sort_keys=True).encode())
+    h = hashlib.sha256(json.dumps([d["sha256"], d["model"], d["size"], d["settings"], d["material"], d["copies"],
+                                   *choices.key(d)], sort_keys=True).encode())
     for p in (("printer", d["printer"]), ("print", slicer.QUALITY), ("filament", d["material"])):
         with open(slicer.profile(*p), "rb") as f:
             h.update(f.read())
     return h.hexdigest()
 
 
-def slice_project(project, material=None, copies=None, model=None):
-    """plate.gcode for these choices, which the project then keeps. Sliced only when something changed."""
+def choose(project, material=None, copies=None, model=None, **chosen):
+    """The choices into project.data (saved by the caller, under project.locked()), without slicing: the window slices
+    them, as Print does. chosen: infill, supports, down (choices.py), each only when given; "auto" gives it back to
+    Forge. Another side down is another shape, as another model is: made printable again, and fewer copies may fit."""
+    d = project.data
     if material and material not in slicer.materials():
         raise PlateError("no such material: %s (there are %s)" % (material, ", ".join(slicer.materials())))
+    given = {k: getattr(choices, k)(v) for k, v in chosen.items() if v is not None}
+    if d.get("parts") and (any(v != d.get(k) for k, v in given.items()) or copies is not None and copies != d["copies"]):
+        raise PlateError("a plate of several models has no copies or choices of its own: choose each model's, and lay them out again")
+    for k in ("infill", "supports"):
+        if k in given:
+            d[k] = given[k]
+    if model and model != d["model"]:
+        if model not in d["models"]:
+            raise PlateError("no model %s in it: there are %s" % (model, ", ".join(d["models"])))
+        d["down"] = None                # of another shape
+        make_printable(project, model)
+    if "down" in given and given["down"] != d.get("down"):
+        d["down"] = given["down"]
+        make_printable(project, d["model"])
+    d["material"] = material or d["material"]
+    if copies is not None and copies != d["copies"]:
+        lay_out(project, threemf.read_object(project.path("plate.3mf")), copies)
+        d["copies"] = copies
+
+
+def slice_project(project, material=None, copies=None, model=None, **chosen):
+    """plate.gcode for these choices, which the project then keeps. Sliced only when something changed."""
     with project.locked():
         d = project.data
-        if model and model != d["model"]:
-            if model not in d["models"]:
-                raise PlateError("no model %s in it: there are %s" % (model, ", ".join(d["models"])))
-            make_printable(project, model)
-            project.save()          # plate.3mf is the new model's now
-        d["material"] = material or d["material"]
-        if copies is not None and copies != d["copies"]:
-            if d.get("parts"):
-                raise PlateError("a plate of several models has no copies: choose each model's own, and lay them out again")
-            lay_out(project, threemf.read_object(project.path("plate.3mf")), copies)
-            d["copies"] = copies
+        choose(project, material, copies, model, **chosen)
         key, gcode = slice_key(d), project.path("plate.gcode")
         if not d.get("slice") or d["slice"]["key"] != key or not os.path.exists(gcode):
             d["slice"] = None
             project.save()          # the choices stay even if slicing fails
-            d["slice"] = {"key": key, **slicer.slice_plate(project.path("plate.3mf"), gcode, d["material"], d["settings"],
-                                                           d["printer"])}
+            d["slice"] = {"key": key, **slicer.slice_plate(project.path("plate.3mf"), gcode, d["material"],
+                                                           choices.settings(d), d["printer"])}
         project.save()
     return d["slice"]
