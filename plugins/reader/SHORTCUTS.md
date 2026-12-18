@@ -1,2 +1,2 @@
 ## Reader
-  Hyper R            Feeds (Reader)
+  Hyper R            Feeds and books (Reader)

@@ -6,7 +6,7 @@ Record from a microphone into `~/Recordings`: pause and go on as often as you li
 
 ## The window
 
-Hyper R opens it: the recordings, newest first, under the microphone's level and Record. While it records, the window is a low strip (the time, the level, the microphone, Pause, Save, New) and grows back once saved; `Tab` shows the recordings meanwhile. When it isn't recording, the level listens to the microphone only while the window has the keyboard.
+Its launcher row opens it, and Launcher › Settings › Apps › App shortcuts gives it a Hyper key of your own ([App shortcuts](../../docs/desktop.md#app-shortcuts)); Hyper R is Reader's. It shows the recordings, newest first, under the microphone's level and Record. While it records, the window is a low strip (the time, the level, the microphone, Pause, Save, New) and grows back once saved; `Tab` shows the recordings meanwhile. When it isn't recording, the level listens to the microphone only while the window has the keyboard.
 
 | Key | What it does |
 | --- | --- |
@@ -82,4 +82,3 @@ In Settings › Claude › Access, the Recorder row lets Claude list your record
 Each takes `--json`; after `--` every word is a name (`recorder trash -- -x`). A saved name is never overwritten: the new one is `NAME (2)`, and a new name can't begin with `--`. If a recording is cut off (a crash, a power cut), the next `recorder` command saves what it had as `NAME (recovered)`. `RECORDINGS_DIR` points the commands at another folder.
 
 Needs: nothing to set up (PipeWire's `pw-record` and `pactl`, and ffmpeg, which Nightdrive has); for transcripts, Voxtype as for Dictation
-Keys: Hyper R
