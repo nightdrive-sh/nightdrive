@@ -122,8 +122,34 @@ def noisy(n):
     return bool(label.strip()) and NOISE.search(label) is not None and not GOOD.search(n.attrs.get("id", ""))
 
 
+def _texts(n, in_link=False):
+    """(text outside links, the links with text of their own, whether it holds a list) under n."""
+    out, links, lists = "", 0, False
+    for k in n.kids:
+        if isinstance(k, str):
+            out += "" if in_link else k
+        elif k.tag == "a" and not in_link:
+            links += bool(k.text().strip())
+            lists |= _texts(k, True)[2]
+        else:
+            o, l, s = _texts(k, in_link)
+            out, links, lists = out + o, links + l, lists or s or k.tag in ("ul", "ol")
+    return out, links, lists
+
+
+def link_run(n):
+    """A block of the site's own links and nothing else, which reads as words run together: MacRumors' "Google
+    favoritesSee more MacRumors in SearchWeekly newsletterTop stories in your inbox" after the article (#5437). Two
+    links at least and not a word outside them, so a paragraph with a link in its text stays; a list of links is left
+    to the classes, as an article's own list of sources is one too."""
+    if n.tag not in ("div", "section", "p", "span"):
+        return False
+    out, links, lists = _texts(n)
+    return links >= 2 and not out.strip() and not lists
+
+
 def clean(n):
-    n.kids = [k for k in n.kids if isinstance(k, str) or not noisy(k)]
+    n.kids = [k for k in n.kids if isinstance(k, str) or not (noisy(k) or link_run(k))]
     for k in n.kids:
         if isinstance(k, Node):
             clean(k)

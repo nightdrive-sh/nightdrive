@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """article.py on a saved page, no network: a WordPress article whose own classes name its tags (tag-tiktok, as Ars
-Technica's) is the article, not a list of tags to drop (#5408); a real list of tags still goes. And fetch.article_text
+Technica's) is the article, not a list of tags to drop (#5408); a real list of tags still goes. A block of the site's
+own links with no word of its own (MacRumors' "Google favorites" and newsletter callout) goes, a paragraph with links in
+its text stays (#5437). And fetch.article_text
 says why only the feed's summary shows when the page opened but held no article text.
 On a throwaway home."""
 
@@ -35,6 +37,20 @@ WORDPRESS = """<html><head><meta property="og:title" content="A fine"></head><bo
  </article>
 </main></div></body></html>""" % ("<p>%s</p>" % PARA * 4, "<p>%s</p>" % PARA * 3, "<p>%s</p>" % PARA * 3)
 
+# Laid out as MacRumors' page was on 18.12.2026: the callout's two links after the <article>, each a title and a line in
+# spans with no space between them, inside a <main> that also holds a paragraph of its own, so <main> is the article
+LINKS = ('<p>Apple will ship it, <a href="/r">says Ross Young</a>.</p>'
+         '<p><a href="/a">Gurman</a> and <a href="/b">Kuo</a> agree.</p>')
+CALLOUT = """<html><body><main class="main--3s50rdtq">
+ <article class="article--2pJwZBkO js-article">%s%s</article>
+ <div class="storyCallout--2ePp9-Ko"><a class="row--3S9EduvP" href="https://www.google.com/preferences/favorites"><span
+  class="icon--2UnEb39F"><svg></svg></span><span class="text--2OBClbFL"><span class="title--3u23w-RP">Google favorites</span><span
+  class="sub--2915kwGo">See more MacRumors in Search</span></span></a><a class="row--3S9EduvP" href="https://x.list-manage.com/"><span
+  class="text--2OBClbFL"><span class="title--3u23w-RP">Weekly newsletter</span><span class="sub--2915kwGo">Top stories in
+  your inbox</span></span></a></div>
+ <p>%s</p>
+</main></body></html>""" % ("<p>%s</p>" % PARA * 5, LINKS, PARA)
+
 
 class Page(unittest.TestCase):
     def test_wordpress_tag_classes_keep_the_article(self):
@@ -47,6 +63,18 @@ class Page(unittest.TestCase):
     def test_a_list_of_tags_still_goes(self):
         got = article.from_page(WORDPRESS, "https://example.com/a/", "A fine")
         self.assertFalse(any("TikTok" in b.get("h", "") for b in got["blocks"]), got["blocks"])
+
+    def test_a_run_of_site_links_goes(self):
+        got = article.from_page(CALLOUT, "https://example.com/a/", "")["blocks"]
+        self.assertFalse(any("favorites" in b.get("h", "") or "newsletter" in b.get("h", "") for b in got), got)
+        self.assertEqual(len(got), 8, got)
+
+    def test_links_in_a_paragraph_stay(self):
+        got = article.from_page(CALLOUT, "https://example.com/a/", "")["blocks"]
+        hs = [b["h"] for b in got]
+        self.assertIn('Apple will ship it, <a href="https://example.com/r">says Ross Young</a>.', hs)
+        self.assertIn('<a href="https://example.com/a">Gurman</a> and <a href="https://example.com/b">Kuo</a> agree.', hs)
+        self.assertEqual(article.from_html(LINKS, "https://example.com/a/"), [{"t": "p", "h": h} for h in hs[5:7]])
 
 
 class Summary(unittest.TestCase):
