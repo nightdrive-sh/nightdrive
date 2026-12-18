@@ -8,10 +8,12 @@ Item {
     required property QtObject c
     required property var app               // the window: askRename(), askRemove()
     property int source: -1                 // the feed's row among the window's sources
+    property string key: ""                 // and its key, which the rows' order doesn't change
 
     // item: the row clicked; pos: the pointer in it
     function openFor(i, item, pos) {
         source = i
+        key = (app.sources[i] || {}).key || ""
         // As StoryMenu: a spot of no height 24 px left of the pointer puts the menu's corner at the pointer
         const at = item.mapToItem(root, pos.x, pos.y)
         spot.x = at.x - 24
@@ -28,9 +30,11 @@ Item {
         c: root.c
         search: false
         menuWidth: 240
+        // By the feed's key, not the row it had: a reload while the menu is open may move the rows
         onPicked: item => {
-            if (item.act === "rename") root.app.askRename(root.source)
-            else root.app.askRemove(root.source)
+            const i = root.app.sources.findIndex(s => s.key === root.key)
+            if (item.act === "rename") root.app.askRename(i)
+            else root.app.askRemove(i)
         }
     }
 }

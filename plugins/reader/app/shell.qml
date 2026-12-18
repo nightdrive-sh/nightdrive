@@ -37,11 +37,19 @@ ShellRoot {
             function add(url: string): void { addPanel.open(false); addPanel.fill(url) }
             function openSettings(): void { win.openFeeds() }
             function source(i: int): void { win.pickSource(i) }
+            // A key on the Feeds page, as its handler takes it ("j", "s", "Delete", "Escape"): a test's keys offscreen
+            function feedsKey(name: string): void {
+                const named = { Return: Qt.Key_Return, Escape: Qt.Key_Escape, Delete: Qt.Key_Delete, Down: Qt.Key_Down, Up: Qt.Key_Up }
+                const k = named[name] || (name.length === 1 ? name.toUpperCase().charCodeAt(0) : 0)
+                feedsView.key({ key: k, text: name.length === 1 ? name : "", modifiers: Qt.NoModifier, accepted: false })
+            }
+            // The open question's answer (ConfirmPanel), as Return or Esc gives it
+            function answer(ok: bool): void { if (confirm.visible) confirm.answered(ok) }
             // The sidebar's feeds and how many are behind More, and the Feeds page's: a test's look at them (#5457)
             function feeds(): string {
                 return JSON.stringify({ sidebar: win.sideFeeds.ids.map(id => win.feedName(id)), more: win.sideFeeds.left,
                                         page: win.feedsPage, all: win.feedList.map(f => f.title),
-                                        current: feedsView.current, marked: feedsView.markedIds.map(id => win.feedName(id)),
+                                        current: feedsView.current, picked: win.feedName(feedsView.currentId), asking: confirm.visible ? confirm.question + " " + confirm.detail : "", marked: feedsView.markedIds.map(id => win.feedName(id)),
                                         source: win.sourceName, fromFeeds: win.fromFeeds })
             }
             function openStory(i: int): void { win.open(i) }
@@ -358,7 +366,10 @@ ShellRoot {
         // d on the Feeds page: the marked feeds, or the picked one, after asking
         function askRemoveFeeds(ids) {
             if (ids.length === 1) { askRemove(sourceOf(ids[0])); return }
-            confirm.ask("Remove " + ids.length + " feeds?", "Their stories go too; the ones you saved stay in Saved.", "Remove",
+            // The names, so what goes can be checked: the first few, then how many more
+            const names = ids.map(id => feedName(id))
+            const listed = names.slice(0, 4).join(", ") + (names.length > 4 ? " and " + (names.length - 4) + " more" : "")
+            confirm.ask("Remove " + ids.length + " feeds?", listed + ". Their stories go too; the ones you saved stay in Saved.", "Remove",
                         () => { for (const id of ids) store.remove(id); win.say("Removed " + ids.length + " feeds") })
         }
 

@@ -104,7 +104,9 @@ Item {
     function setSaved(id, on) { run([on ? "save" : "unsave", id]) }
     function setLater(id, on) { run([on ? "later" : "unlater", id]) }
     function readFeed(id) { run(["seen-feed", id]) }
-    function remove(id) { run(["remove", id]); reloadTimer.restart() }
+    // Gone from the feeds at once (the Feeds page, the sidebar), as rename shows its name: the view read again comes
+    // only once the queue has run, seconds for many, and meanwhile they could be opened or asked about again
+    function remove(id) { run(["remove", id]); feeds = feeds.filter(f => f.id !== id); reloadTimer.restart() }
     // A feed's name ("" for its own, tidied by reader.py): shown at once, and the view read again for the name it got
     function rename(id, name) {
         run(["rename", id, name])

@@ -13,15 +13,21 @@ FocusScope {
     required property var app               // the window: feedList, openFeed(), back from the page, ask*()
     readonly property var feeds: app.feedList
     property int current: 0
+    // The pick by its feed: a fetch or a removal reorders the list, and the keys stay on the feed, not on its row
+    property string currentId: ""
+    onCurrentChanged: currentId = feeds[current] ? feeds[current].id : ""
     property var marked: ({})               // {feed id: true}: kept by id, so a reload or a new order keeps them
     readonly property var markedIds: feeds.filter(f => marked[f.id] === true).map(f => f.id)
     readonly property int sideMargin: width >= 880 ? 40 : 24
     property bool gPending: false
 
-    // The page opened again: on the feed it went to (from), else on the first
+    // The page opened: back from the feed it opened (from), on that feed with the marks as they were; else afresh,
+    // on the first with none marked, so d never takes marks made long before and out of mind
     function show(fromId) {
         const i = fromId ? feeds.findIndex(f => f.id === fromId) : -1
+        if (i < 0) clearMarks()
         current = Math.max(0, i)
+        currentId = feeds[current] ? feeds[current].id : ""
         Qt.callLater(() => view.positionViewAtIndex(current, ListView.Contain))
     }
     function pick(i) {
@@ -47,7 +53,10 @@ FocusScope {
         let gone = false
         for (const id in marked) { if (feeds.some(f => f.id === id)) m[id] = true; else gone = true }
         if (gone) marked = m
-        if (current >= feeds.length) current = Math.max(0, feeds.length - 1)
+        const at = feeds.findIndex(f => f.id === currentId)
+        if (at >= 0) current = at
+        else current = Math.max(0, Math.min(current, feeds.length - 1))
+        currentId = feeds[current] ? feeds[current].id : ""
     }
     // d: the marked feeds, else the picked one; the window asks first (ConfirmPanel)
     function remove() {
@@ -55,7 +64,9 @@ FocusScope {
         if (ids.length) app.askRemoveFeeds(ids)
     }
 
-    Keys.onPressed: e => {
+    Keys.onPressed: e => key(e)
+    // The page's keys; the window's IPC feedsKey hands a test's here too
+    function key(e) {
         const k = e.key
         const ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
         const shift = (e.modifiers & Qt.ShiftModifier) !== 0
