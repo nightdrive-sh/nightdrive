@@ -9,6 +9,8 @@ Row {
     id: tab
     required property QtObject c
     property bool shown: false
+    // A narrow window leaves out the words beside the name, for the picked track's volume and pan at the right (#5427)
+    property bool narrow: false
     signal closed()
     objectName: "masterTab"
     visible: shown
@@ -32,6 +34,7 @@ Row {
         }
     }
     Text {
+        visible: !tab.narrow
         anchors.verticalCenter: parent.verticalCenter
         text: "the whole mix, before the limiter"
         font.family: tab.c.font; font.pixelSize: Theme.size.body; color: tab.c.dim

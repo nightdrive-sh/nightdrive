@@ -6,7 +6,7 @@ import "notefx.js" as NoteFx
 
 // The picked track's sound, its effects and every track's mix, under the roll and the track list: the window's whole
 // width (#5365). Its pages are tabs over it (PanelTabs.qml), beside the picked track's name, and at the right of that
-// line the track's volume and pan (TrackLevel.qml); the rest of the track's mix is on the Mixer page. Fitted to the
+// line the track's volume and pan (TrackLevel.qml), on the Master's page too (#5427); the rest of the track's mix is on the Mixer page. Fitted to the
 // window's width (#5350): the page gives way, its lists narrower and its knobs wrapping into a column that scrolls up
 // and down (VScroll.qml), and only when even the narrowest page doesn't fit does it scroll sideways, by the wheel, a
 // touchpad or the bar under it (HScroll.qml). The Mixer page scrolls by itself. Its own file (#5322), out of
@@ -75,21 +75,48 @@ Item {
             MasterTab {
                 c: bottom.c
                 shown: studio.masterPage
+                narrow: bottom.narrow
                 onClosed: studio.showPage("mixer")
             }
         }
-        TrackLevel {
+        // On the Master's page too (#5427): a keyboard's mix button + knob 1–2 turns the picked track's Volume and Pan on
+        // any page, and the Master's page has no column of it, so its ring and marker would show nowhere. The Master's
+        // tab hides the track's name at the left, so it stands here beside them, to say whose they are.
+        Row {
             anchors.right: parent.right
-            visible: !studio.mixerPage && !studio.masterPage && studio.track !== null
-            c: bottom.c
-            narrow: bottom.narrow
-            track: studio.track
-            ghosts: bottom.recorder.ghosts
-            touched: bottom.recorder.touched
-            peak: visible && studio.track ? studio.engine.levels[studio.track.id] || 0 : 0
-            onEdit: changes => bottom.song.setTrack(bottom.song.picked, changes)
-            onStarted: bottom.song.beginGesture()
-            onFinished: bottom.song.endGesture()
+            height: parent.height
+            spacing: 10
+            visible: !studio.mixerPage && studio.track !== null
+            Row {
+                objectName: "masterTrackName"
+                visible: studio.masterPage && !bottom.narrow
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 8
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 10; height: 10; radius: 5
+                    color: studio.track ? TrackColors.of(bottom.c.primary, studio.track.id) : "transparent"
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, 120); elide: Text.ElideRight
+                    text: studio.track ? studio.track.name : ""
+                    font.family: bottom.c.font; font.pixelSize: Theme.size.body
+                    color: bottom.c.text
+                }
+            }
+            TrackLevel {
+                visible: !studio.mixerPage && studio.track !== null
+                c: bottom.c
+                narrow: bottom.narrow
+                track: studio.track
+                ghosts: bottom.recorder.ghosts
+                touched: bottom.recorder.touched
+                peak: visible && studio.track ? studio.engine.levels[studio.track.id] || 0 : 0
+                onEdit: changes => bottom.song.setTrack(bottom.song.picked, changes)
+                onStarted: bottom.song.beginGesture()
+                onFinished: bottom.song.endGesture()
+            }
         }
     }
 
