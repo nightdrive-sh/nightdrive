@@ -97,9 +97,11 @@ function queue() {
   const q = p?.queue || [];
   if (q.length) {
     out.push(`<div class="af-day dk-sech">Next in the queue<button class="dk-link" data-clear>Clear</button></div>`);
-    q.forEach((t, i) => out.push(`<div class="af-item dk-row dv-qrow">${art(t.album_uri)}
+    // A tap plays it now, as Enter on it in the desktop's queue (#5434): the tracks before it are skipped
+    q.forEach((t, i) => out.push(`<div class="af-item dk-row dv-song dv-qrow">
+      <button class="dk-tap" data-jump="${i}" data-track="${esc(t.uri)}">${art(t.album_uri)}
       <span class="af-t"><b>${esc(t.title)}</b><span>${esc(t.artist)}</span></span>
-      <span class="dk-r">${t.duration_ms ? clock(t.duration_ms) : ""}</span>
+      <span class="dk-r">${t.duration_ms ? clock(t.duration_ms) : ""}</span></button>
       <button class="dk-icon" data-unqueue="${i}" aria-label="Remove from the queue">${glyph("x")}</button></div>`));
   }
   if (!q.length) out.push(empty(p?.title ? "Nothing queued: + on a song or Add to queue on an album puts it here" : "Nothing plays"));

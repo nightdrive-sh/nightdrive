@@ -12,7 +12,7 @@ import deckview_demo
 
 GETS = ("library", "playing", "search", "album", "artist", "speakers", "art")
 OFF = {"error": "Deck isn't on this computer"}
-POSTS = ("play", "queue", "unqueue", "clear", "seek", "speaker", "volume")
+POSTS = ("play", "queue", "unqueue", "jump", "clear", "seek", "speaker", "volume")
 
 
 class Deck:

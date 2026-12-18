@@ -8,7 +8,8 @@ and what its buttons do, through Deck's own commands (protocol.md › Deck).
   --json`: each a request that counts toward Spotify's limit (too many block Deck for hours), so an answer is kept
   (KEEP) and the page searches only when asked to, never per key.
 - Playing, queueing, a radio and Pick for me go through plugins/deck/lib/playback.py, as Claude's tools do: it starts
-  Deck's player when none runs and waits for the new track. Seek, unqueue and clear are `deck ctl`.
+  Deck's player when none runs and waits for the new track. Seek, unqueue and clear are `deck ctl`; a tap on a queued
+  track (jump) is the desktop's Enter on it (plugins/deck/app/Player.qml playQueued, #5434).
 - The speaker and the volume are the desktop's sound output (`nightdrive sound`, as the Sound menu and sound_output):
   Deck plays through it.
 Every value from the page is checked before it reaches a command line (URI, ARTIST, GENRE, a listed output's name).
@@ -41,6 +42,8 @@ PLAY_TIMEOUT = 60       # … and for a play, which may start Deck and waits for
 KEEP = 64               # Spotify's answers kept (albums, artists, searches)
 SEARCH_AGE = 600        # seconds a search's answer is good for
 GENRES_AGE = 3600
+JUMP_WAIT = 4.0         # seconds a jump waits for Deck to play the track, so the answer shows it playing
+JUMP_STEP = 0.2
 
 
 class Failed(Exception):
@@ -178,7 +181,7 @@ class Library:
         return uri
 
     def act(self, what, body):
-        """POST /api/deck/WHAT: play (album, song, radio, pick), queue (album, song), unqueue, clear, seek"""
+        """POST /api/deck/WHAT: play (album, song, radio, pick), queue (album, song), unqueue, jump, clear, seek"""
         body = body if isinstance(body, dict) else {}
         if what == "play":
             if body.get("genre") is not None:
@@ -204,6 +207,8 @@ class Library:
             if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n < 10000:
                 raise ValueError("Not a place in the queue")
             got = self._run([self.deck, "ctl", "unqueue", str(n)])
+        elif what == "jump":
+            got = self._jump(body)
         elif what == "clear":
             got = self._run([self.deck, "ctl", "queue-clear"])
         elif what == "seek":
@@ -214,6 +219,28 @@ class Library:
         else:
             raise LookupError("No such request")
         self.changed()
+        return got
+
+    def _jump(self, body):
+        """A queued track played now, as the desktop's Enter on it: Deck has no command to jump into its queue, so the
+        tracks before it leave the queue (skipped, as in Spotify) and Next takes it, playing even from a pause; what was
+        queued after it and the album or radio go on after it. The page names the track by its place and URI: a queue
+        changed meanwhile (the desktop, another phone) is refused rather than playing another track."""
+        n, uri = body.get("index"), body.get("track")
+        if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n < 10000:
+            raise ValueError("Not a place in the queue")
+        self._uri(body, "track")
+        queue = self.playing().get("queue")
+        queue = queue if isinstance(queue, list) else []
+        if n >= len(queue) or not isinstance(queue[n], dict) or queue[n].get("uri") != uri:
+            raise LookupError("The queue changed: look again")
+        for _ in range(n):
+            self._run([self.deck, "ctl", "unqueue", "0"])
+        got = self._run([self.deck, "ctl", "next"])
+        # The answer's `playing` is what the page shows: wait a moment for Deck to be on the track
+        end = time.monotonic() + JUMP_WAIT
+        while time.monotonic() < end and self.playing().get("track_uri") != uri:
+            time.sleep(JUMP_STEP)
         return got
 
     # MARK: The speaker

@@ -150,6 +150,14 @@ class Demo:
             if not isinstance(n, int) or not 0 <= n < len(self.queue):
                 raise ValueError("Not a place in the queue")
             del self.queue[n]
+        elif what == "jump":
+            n = body.get("index")
+            if not isinstance(n, int) or not 0 <= n < len(self.queue) or self.queue[n]["uri"] != body.get("track"):
+                raise LookupError("The queue changed: look again")
+            t = self.queue[n]
+            del self.queue[:n + 1]
+            a = BY_URI[t["album_uri"]]
+            self._play(a, next(i for i, x in enumerate(a["tracks"]) if x["uri"] == t["uri"]))
         elif what == "clear":
             self.queue = []
         elif what == "seek":

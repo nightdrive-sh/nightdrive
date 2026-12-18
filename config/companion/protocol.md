@@ -395,6 +395,7 @@ runs). `404` for all of them without the Deck plugin. The demo has a made-up lib
 | `POST /api/deck/play` | `{ album }`, `{ track, album }` (the song, then its album on), `{ genre }` (its radio) or `{ pick: any\|shelf\|curated }` (Pick for me): `{ ok, playing }` |
 | `POST /api/deck/queue` | `{ album }` or `{ track, album }`: at the end of the queue |
 | `POST /api/deck/unqueue` `{ index }`, `/clear` | `deck ctl unqueue N`, `deck ctl queue-clear` |
+| `POST /api/deck/jump` `{ index, track }` | a queued track now (a tap in Queue, as Enter on the desktop): `deck ctl unqueue 0` for each track before it, then `deck ctl next`; `404` when the queue no longer has `track` at `index` |
 | `POST /api/deck/seek` `{ ms }` | `deck ctl seek MS` |
 | `POST /api/deck/speaker` `{ name }` | the computer's sound output (`nightdrive sound output NAME`, one `speakers` lists): the speakers after |
 | `POST /api/deck/volume` `{ volume }` | the output's volume, 0–100: the speakers after |

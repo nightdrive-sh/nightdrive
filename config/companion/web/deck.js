@@ -217,6 +217,7 @@ function click(e) {
   if ((b = q("[data-play-track]"))) return send("play", { track: b.dataset.playTrack, album: b.dataset.of });
   if ((b = q("[data-queue-track]"))) return send("queue", { track: b.dataset.queueTrack, album: b.dataset.of }).then(ok => ok && note("Added to the queue"));
   if ((b = q("[data-unqueue]"))) return send("unqueue", { index: +b.dataset.unqueue });
+  if ((b = q("[data-jump]"))) return send("jump", { index: +b.dataset.jump, track: b.dataset.track }).then(ok => ok || loadPlaying());
   if ((b = q("[data-clear]"))) return send("clear", {});
   if ((b = q("[data-radio]"))) return send("play", { genre: b.dataset.radio });
   if ((b = q("[data-artist]"))) return openArtist(b.dataset.artist, b.dataset.name, !!b.dataset.shelf || !b.dataset.artist);

@@ -164,6 +164,34 @@ class Lib(unittest.TestCase):
                                         "ctl unqueue 2", "ctl queue-clear", "ctl seek 61000"])
         self.assertEqual(self.changed, 9)
 
+    def test_a_tap_on_a_queued_track_plays_it_now(self):
+        # As the desktop's Enter on it (#5434): the tracks before it leave the queue, then Next takes it
+        other = "spotify:track:" + "O" * 22
+        self.answer("deck", "status", {"track_uri": TRACK, "queue": [{"uri": other}, {"uri": other}, {"uri": TRACK}]})
+        self.lib.act("jump", {"index": 2, "track": TRACK})
+        self.assertEqual([c for c in self.calls() if c.startswith("ctl")], ["ctl unqueue 0", "ctl unqueue 0", "ctl next"])
+        self.assertEqual(self.changed, 1)
+        decklib.JUMP_WAIT, wait = 0.3, decklib.JUMP_WAIT     # the fake never plays `other`: don't wait for it
+        try:
+            got = deckapi.post(self.lib, ["jump"], {"index": 0, "track": other})
+        finally:
+            decklib.JUMP_WAIT = wait
+        self.assertEqual(got[0], 200)
+        # A queue changed meanwhile isn't played into: nothing is unqueued
+        self.log.unlink()
+        self.assertEqual(deckapi.post(self.lib, ["jump"], {"index": 1, "track": TRACK})[0], 404)
+        self.assertEqual(deckapi.post(self.lib, ["jump"], {"index": 5, "track": TRACK})[0], 404)
+        self.assertEqual(deckapi.post(self.lib, ["jump"], {"index": "0", "track": TRACK})[0], 400)
+        self.assertEqual(deckapi.post(self.lib, ["jump"], {"index": 0, "track": "--help"})[0], 400)
+        self.assertFalse([c for c in self.calls() if c.startswith("ctl")])
+
+    def test_the_demo_jumps_in_its_queue(self):
+        demo = decklib_demo.Demo(deckview_demo.Demo())
+        second = demo.queue[1]
+        self.assertEqual(deckapi.post(demo, ["jump"], {"index": 1, "track": second["uri"]})[0], 200)
+        p = demo.playing()
+        self.assertEqual((p["track_uri"], p["queue"]), (second["uri"], []))
+
     def test_speaker_and_volume(self):
         self.assertEqual(self.lib.speakers()["output"]["name"], "alsa.a")
         self.lib.speaker("raop_sink.room")
