@@ -23,7 +23,9 @@ Rectangle {
                                  : kind === "text" ? (cells >= 4 ? 42 : cells >= 2 ? 31 : 23)
                                  : kind === "side" ? 25 : (tall ? 25 : 21)
     color: hover.hovered ? Qt.rgba(1, 1, 1, 0.065) : Qt.rgba(1, 1, 1, 0.035)
-    opacity: story.read && app.dimRead ? 0.5 : 1
+    // Read (#5439): it keeps its place, its picture and headline a little dimmer, as the list's read row (#5406), and a
+    // green check at its top right corner
+    readonly property bool read: !!story.read
     clip: true
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: card.open() }
@@ -42,7 +44,7 @@ Rectangle {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: true
-        opacity: status === Image.Ready ? 1 : 0
+        opacity: status !== Image.Ready ? 0 : card.read ? 0.6 : 1
         Behavior on opacity { NumberAnimation { duration: 180 } }
     }
     // Over a cover: dark from the bottom, so a white headline reads on any picture
@@ -103,6 +105,7 @@ Rectangle {
             verticalAlignment: Text.AlignTop
             text: card.story.title || ""
             color: card.kind === "cover" ? "#ffffff" : c.title
+            opacity: card.read ? 0.62 : 1
         }
         // The excerpt, as many lines as are left
         Text {
@@ -126,10 +129,27 @@ Rectangle {
             color: card.kind === "cover" ? Qt.rgba(1, 1, 1, 0.82) : c.dim
         }
     }
-    // Read later and Saved
+    // Read: a small green check in the corner, on a dark disc so it shows over a picture too
+    Rectangle {
+        id: readMark
+        visible: card.read
+        anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 10
+        width: 24; height: 24; radius: 12
+        color: Qt.rgba(0, 0, 0, 0.62)
+        Text {
+            anchors.centerIn: parent
+            text: Icons.g("check")
+            font.family: Icons.family; font.pixelSize: 15
+            color: c.ok
+        }
+    }
+    // Read later and Saved, left of the check when there is one
     Text {
         visible: !!card.story.saved || !!card.story.later
-        anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 12
+        anchors.top: readMark.visible ? undefined : parent.top; anchors.topMargin: 12
+        anchors.right: readMark.visible ? readMark.left : parent.right
+        anchors.rightMargin: readMark.visible ? 8 : 12
+        anchors.verticalCenter: readMark.visible ? readMark.verticalCenter : undefined
         text: [card.story.later ? Icons.g("clock") : "", card.story.saved ? Icons.g("bookmark") : ""].filter(x => x).join("  ")
         font.family: Icons.family; font.pixelSize: 15
         color: card.kind === "cover" || card.kind === "top" ? "#ffffff" : c.accent

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
+import "ReadMarks.js" as ReadMarks
 
 // Nightdrive Reader: feeds read like a magazine, and the books and magazines of a folder. The sidebar has New (the
 // unread stories of the last days, the most important first: lib/rank.py), Read later (a queue: a story leaves it once read to its end), Saved, the feeds, and the library's Books and
@@ -143,7 +144,7 @@ ShellRoot {
 
         function filter() {
             const items = store.items
-            newCount = items.filter(x => x.score > 0).length
+            newCount = ReadMarks.newCount(items)
             savedCount = items.filter(x => x.saved).length
             laterCount = items.filter(x => x.later).length
             if (wantFeed) {
@@ -172,7 +173,7 @@ ShellRoot {
         }
         readonly property string subtitle: {
             const s = sources[source] || {}
-            if (s.kind === "new") return Qt.formatDate(new Date(), "dddd d MMMM") + (stories.length ? "  ·  " + stories.length + " unread" : "")
+            if (s.kind === "new") return Qt.formatDate(new Date(), "dddd d MMMM") + (newCount ? "  ·  " + newCount + " unread" : "")
             if (s.kind === "saved") return stories.length + " saved"
             if (s.kind === "later") return stories.length + " to read"
             if (s.error) return "Didn't load: " + s.error
@@ -194,11 +195,15 @@ ShellRoot {
             article.forceActiveFocus()
         }
         // Opened, or picked in the list beside the story's pane (Front.qml): read, and it stays on New dimmed. Only an
-        // open counts for its feed in New's ranking (`opened`); a pick, where the keyboard merely rests, is `seen`
+        // open counts for its feed in New's ranking (`opened`); a pick, where the keyboard merely rests, is `seen`.
+        // New's count and the feed's go down at once (#5439): the store's items and feeds take the read as the next
+        // view will give them, so a filter() meanwhile keeps it
         function markRead(st, opened) {
             if (!st.read) {
                 const r = Object.assign({}, readNow); r[st.id] = true; readNow = r
                 stories = stories.map(x => x.id === st.id ? Object.assign({}, x, { read: true }) : x)
+                const next = ReadMarks.markRead(store.items, store.feeds, st.id)
+                if (next) { store.items = next.items; store.feeds = next.feeds; newCount = ReadMarks.newCount(next.items) }
             }
             if (opened) store.opened(st.id)
             else if (!st.read) store.setRead(st.id, true)
