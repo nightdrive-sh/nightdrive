@@ -317,5 +317,30 @@ class Changes(Case):
         self.assertEqual((status, self.plan.read_text()), (0, PLAN), err)
 
 
+
+class Cards(Case):
+    """A note Claude makes in Notes' own conversation is a card there (#5471): notes_create, by the note's id. The
+    window's own create (--md5, --untitled) and the same tool from another Claude add none"""
+    def create(self, *argv, text="Some words.\n"):
+        stdin = io.TextIOWrapper(io.BytesIO(text.encode()), encoding="utf-8")
+        with mock.patch.object(sys, "stdin", stdin), contextlib.redirect_stdout(io.StringIO()):
+            notes.main(["create", "--json", *argv])
+
+    def test_a_card_for_its_note(self):
+        with mock.patch.object(note_chat.claude_chat, "added", return_value=True) as added:
+            with mock.patch.dict(os.environ, {"NIGHTDRIVE_CHAT": "notes"}):
+                self.create("--folder", "Ideas", "Trip")
+                self.create("--md5", md5("# Kept\n"), "Kept", text="# Kept\n")
+                self.create("--untitled")
+            added.assert_called_once_with("notes", [("Ideas/Trip.md", "Trip")])
+            added.reset_mock()
+            with mock.patch.dict(os.environ, {"NIGHTDRIVE_CHAT": "deck"}):
+                self.create("Elsewhere")
+            with mock.patch.dict(os.environ, {}, clear=False):
+                os.environ.pop("NIGHTDRIVE_CHAT", None)
+                self.create("A terminal's")
+            added.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -393,7 +393,10 @@ def main(argv):
             raise NoteError(f"{arg} wasn't made: its text didn't arrive whole.")
         if md5:         # the window's note kept aside: create's heading is instead of its own, not above it (#4782)
             text = renaming.split_head(text)[3].lstrip("\r\n")
-        out(create(arg, text, folder=folder, once=bool(md5)), as_json, lambda n: f"Created {n['path']}")
+        made = create(arg, text, folder=folder, once=bool(md5))
+        out(made, as_json, lambda n: f"Created {n['path']}")
+        if not md5:     # Claude's notes_create in Notes' own conversation: its card there (#5471); the window's has md5
+            note_chat.claude_chat.added_here(note_chat.KEY, [(made["id"], made["title"])])
     elif command == "append":
         out(append(arg, stdin_text()), as_json, lambda n: f"Added to {n['id']}")
     elif command == "unappend":

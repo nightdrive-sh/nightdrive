@@ -27,6 +27,18 @@ ClaudeChat {
     hint: selected ? "About the selected text…" : "Message Claude…"
     onOpenRef: id => openNote(id)
 
+    // A note the conversation made (notes_create, #5471), as its card shows it: its title, folder and when it was last
+    // changed; before the list is read its title alone, and null once it is gone. A note's id is its path, so one renamed
+    // or moved since is "No longer here" too: its new name isn't known from the old
+    itemLook: ref => {
+        if (!store.loaded) return undefined
+        const n = store.notes.find(x => x.id === ref)
+        if (!n) return null
+        return { name: n.title, glyph: "file-text",
+                 facts: [n.folder || "Notes", n.modified ? Regional.age(new Date(n.modified)) : ""] }
+    }
+    onOpenItem: ref => openNote(ref)
+
     // The note on show, for the command. Places as whole characters: Python counts an emoji as one, JavaScript as two
     function about() {
         if (!ed.open) return []

@@ -45,6 +45,7 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 
 - Its change shows in the note at once, and ⌘Z in the note takes it back as one step. What you haven't saved is never written over: if you wrote meanwhile, Claude reads the note again first.
 - It has only Notes' own tools and adding a task: no commands, files or web, and it can't delete a note. Passwords and codes in a note are hidden from it.
+- A note or a task Claude makes shows as a card in the conversation; a click opens it (the task in Tasks). A note renamed or moved since says it is no longer there.
 - The note you have open goes to Claude when you ask about it. Your other notes it reads, and any note it changes, only as Access allows (below).
 - There is one conversation for all your notes, kept when you close Notes; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md); without it the robot isn't there.
 
