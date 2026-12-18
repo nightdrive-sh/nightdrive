@@ -117,6 +117,20 @@ function paste(notes, clip, at, beats, keys) {
     return { notes: keep.concat(add), sel: sel }
 }
 
+// Where the marker goes after ⌘V or ⌘⌥V (#5421): the end of the pasted notes `sel`, on to the next bar's start when it
+// isn't one, so ⌘V ⌘V ⌘V lays copies of a phrase one after another. Never past the song's end (`beats`); `at` when
+// nothing was pasted.
+function afterPaste(notes, sel, at, beatsPerBar, beats) {
+    var end = -Infinity
+    for (var j = 0; j < sel.length; j++) {
+        var n = notes[sel[j]]
+        if (n) end = Math.max(end, n.t + n.len)
+    }
+    if (end === -Infinity) return at
+    var bar = beatsPerBar > 0 ? beatsPerBar : 4
+    return Math.min(beats, Math.ceil(end / bar - EPS) * bar)
+}
+
 // The selected notes again right after themselves: as far on as they reach from the first one's start, rounded up to
 // the grid, so a bar's phrase lands on the next bar. sel: the copies.
 function duplicate(notes, sel, grid, beats) {

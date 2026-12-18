@@ -55,6 +55,7 @@ Item {
     signal gestureBegin()                   // a wheel's turn of velocities is one undo step (VelocityWheel, Song.beginGesture)
     signal gestureEnd()
     signal seek(real beat)
+    signal moveMarker(real beat)            // the marker after a paste (RollRegions.markerAfter, #5421)
     signal setLoop(real start, real end)
 
     readonly property bool drums: track !== null && track.kind === "drums"

@@ -82,6 +82,27 @@ class Select(unittest.TestCase):
         self.assertEqual(out["notes"], [n(0, 36)])
         self.assertEqual(out["sel"], [0])
 
+    def test_marker_after_paste_goes_to_the_next_bar(self):
+        # #5421: a four-bar phrase pasted three times from bar 5 lands at bars 5, 9 and 13, the marker then at bar 17
+        phrase = [n(0, 60, 1), n(6, 64, 2), n(15, 67, 1)]
+        notes, at = [], 16
+        for start in (16, 32, 48):
+            self.assertEqual(at, start)
+            out = run("paste(%s, %s, %s, 128)" % (json.dumps(notes), json.dumps(phrase), at))
+            notes = out["notes"]
+            at = run("afterPaste(%s, %s, %s, 4, 128)" % (json.dumps(notes), json.dumps(out["sel"]), at))
+        self.assertEqual(at, 64)
+        # A phrase ending mid-bar goes on at the next bar's start
+        self.assertEqual(run("afterPaste(%s, [0, 1], 4, 4, 128)" % json.dumps([n(4, 60, 1), n(5.5, 62, 0.5)])), 8)
+        # In 3/4 the bars are three beats
+        self.assertEqual(run("afterPaste(%s, [0], 3, 3, 128)" % json.dumps([n(3, 60, 4)])), 9)
+
+    def test_marker_after_paste_stays_in_the_song(self):
+        # Notes cut at the song's end (32) leave the marker there, not past it; nothing pasted leaves it where it was
+        self.assertEqual(run("afterPaste(%s, [0], 30, 4, 32)" % json.dumps([n(30, 60, 2)])), 32)
+        self.assertEqual(run("afterPaste(%s, [0], 30, 4, 34)" % json.dumps([n(30, 60, 3)])), 34)
+        self.assertEqual(run("afterPaste([], [], 12, 4, 32)"), 12)
+
     def test_duplicate_right_after_on_the_grid(self):
         # Notes 0.5–1.5 and 1–1.25: a span of 1, so the copies start at 1.5
         out = run("duplicate(%s, [1, 2], 0.25, 32)" % json.dumps(NOTES))

@@ -50,6 +50,7 @@ Item {
         onMessage: text => view.studio.say(text)
         onAudition: (key, vel) => view.studio.audition(key, vel)
         onSeek: b => view.studio.seek(b)
+        onMoveMarker: b => view.studio.marker = b
         onSetLoop: (s, e) => view.song.setSong({ loopStart: s, loopEnd: e })
     }
 

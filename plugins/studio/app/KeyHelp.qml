@@ -30,7 +30,7 @@ QtObject {
             ["⇧↑ ⇧↓", "Move them an octave"],
             Shared.like("delete", "Del  ⌫", "Delete them"),
             Shared.like("copy", "⌘C", "Copy them"),
-            Shared.like("paste", "⌘V", "Paste at the marker, linked: an edit in the notes or any copy is in all"),
+            Shared.like("paste", "⌘V", "Paste at the marker, linked: an edit in the notes or any copy is in all. The marker goes on to the next bar after it"),
             ["⌘⌥V", "Paste a copy of their own"],
             ["u", "Unlink their copies: the track's own notes again"],
             ["{Click a copy's tab}", "Select its notes (right click: its menu)"],

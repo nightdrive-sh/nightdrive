@@ -39,13 +39,15 @@ Item {
     function paste() {
         const cl = roll.clipFrom
         if (!cl || roll.mode !== "" || !roll.track) return pastePlain()
-        const r = Regions.pasteLinked(roll.track, cl, Math.min(roll.marker, roll.beats - roll.grid), roll.grid, roll.beats)
+        const at = Math.min(roll.marker, roll.beats - roll.grid)
+        const r = Regions.pasteLinked(roll.track, cl, at, roll.grid, roll.beats)
         if (!r) return pastePlain()
         if (r.error) { roll.message(r.error); return false }
         cl.link = r.link                    // the next ⌘V links the same pattern, whatever it has become
         roll.work = r.track.notes
         roll.sel = r.sel
         roll.commitLinked(r.track)
+        markerAfter(at)
         return true
     }
 
@@ -56,10 +58,20 @@ Item {
         // group's (notefx.js forPaste); the commit's carry (EditView) adds what the track lacks
         const cl = roll.clipFrom, f = NoteFx.forPaste(roll.clip, cl ? cl.fx : null, roll.track)
         if (cl) cl.pasted = { track: roll.track.id, fx: f.carry }
-        const r = Select.paste(roll.work, f.clip, Math.min(roll.marker, roll.beats - roll.grid), roll.beats,
-                               roll.drums ? roll.rows.map(x => x.key) : null)
+        const at = Math.min(roll.marker, roll.beats - roll.grid)
+        const r = Select.paste(roll.work, f.clip, at, roll.beats, roll.drums ? roll.rows.map(x => x.key) : null)
         if (Regions.linked(roll.track)) for (const i of r.sel) r.notes[i] = Object.assign({}, r.notes[i], { r: 0 })
-        return roll.edit(r.notes, r.sel)
+        if (!roll.edit(r.notes, r.sel)) return false
+        markerAfter(at)
+        return true
+    }
+
+    // The marker to the pasted copy's end, the next bar's start (#5421, Select.afterPaste), and in sight, so the next
+    // ⌘V goes on right after it. Not an undo step, as no move of the marker is.
+    function markerAfter(at) {
+        const b = Select.afterPaste(roll.work, roll.sel, at, roll.beatsPerBar, roll.beats)
+        roll.moveMarker(b)
+        roll.reveal(b)
     }
 
     // u: the selected notes' copies made the track's own
