@@ -59,6 +59,22 @@ class Command(unittest.TestCase):
         listed = self.p("drafts", "--json")[1]
         self.assertEqual([(d["id"], d["file"], d["lines"]) for d in listed], [("d1", "Dialogue.md", 3)])
 
+    def test_a_draft_its_claude_wrote_is_a_card(self):
+        """#5471: a new draft is a card in the story's conversation, by its id, when the story's Claude wrote it; one
+        replaced is the same draft, and another Claude's (no NIGHTDRIVE_CHAT of this story's) is none"""
+        import chat
+        with mock.patch.object(chat.claude_chat, "added", return_value=True) as added:
+            with mock.patch.dict(os.environ, {"NIGHTDRIVE_CHAT": chat.key(self.root)}):
+                self.p("draft", "Dialogue.md", "--title", "Jack and Darlene meet", stdin=LINES)
+                self.p("draft", "Dialogue.md", stdin="Untitled")
+                self.p("draft", "--replace", "d1", stdin="Shorter")
+            added.assert_has_calls([mock.call(chat.key(self.root), [("d1", "Jack and Darlene meet")]),
+                                    mock.call(chat.key(self.root), [("d2", "d2")])])
+            self.assertEqual(added.call_count, 2)
+            with mock.patch.dict(os.environ, {"NIGHTDRIVE_CHAT": "story:/elsewhere"}):
+                self.p("draft", "Dialogue.md", stdin="Three")
+            self.assertEqual(added.call_count, 2)
+
     def test_after_a_line_with_blank_lines_around_it(self):
         self.p("draft", "Dialogue.md", "--after-line", "1", stdin="Two")
         self.assertEqual(self.file.read_text(), "# Dialogue\n\n<!-- draft d1 -->\nTwo\n<!-- /draft d1 -->\n\n"

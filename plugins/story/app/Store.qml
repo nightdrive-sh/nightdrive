@@ -21,6 +21,7 @@ Item {
     property var rows: []                   // { id, title, kind (file, group), depth, parent, children, doc }
     property string picked: ""              // the row the tree's keys are on, and the file open when it is a file
     property var drafts: []                 // Claude's drafts in the story (`drafts`): { id, title, file, line, … }
+    readonly property bool draftsRead: drafter.raw !== ""     // until then none doesn't mean there are none
     property bool loaded: false
     property string error: ""
     readonly property var row: rows.find(r => r.id === picked) || null

@@ -16,4 +16,16 @@ ClaudeChat {
     emptyText: store.project ? "It reads the overview and the characters before it answers: who someone is, "
                                + "what fits the story. It writes only when you ask." : ""
     startHint: "Ask about the story…"
+
+    // A draft its Claude wrote, a card in the conversation (#5471): its title, the file and line it is at and how long;
+    // a click shows it there (shell.qml's onOpenItem, as a draft's id in a reply). Accepted or rejected, it is a draft
+    // no more: null, "No longer here". Before the drafts are read, its title alone
+    itemLook: ref => {
+        if (!store.draftsRead) return undefined
+        const d = store.drafts.find(x => x.id === ref)
+        if (!d) return null
+        const file = d.file.slice(d.file.lastIndexOf("/") + 1).replace(/\.md$/, "")
+        return { name: d.title || "Draft " + d.id, glyph: "pen-line",
+                 facts: [file + ", line " + d.line, d.lines === 1 ? "1 line" : d.lines + " lines"] }
+    }
 }

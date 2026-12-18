@@ -367,6 +367,7 @@ ShellRoot {
                     toast: toast
                     onHide: win.showClaude(false)
                     onLeave: win.toTree()
+                    onOpenItem: ref => win.openDraft(ref)
                     onActiveFocusChanged: if (activeFocus) panes.go("claude")
                     onAskChanged: if (ask && !panes.claude) toast.show("Claude asks you something", { action: "Answer", run: () => win.toClaude(), duration: 8000 })
                     refs: win.draftIds.length ? new RegExp("\\b(" + win.draftIds.join("|") + ")\\b", "g") : null

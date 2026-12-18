@@ -118,6 +118,9 @@ def draft(name, root, args):
         did = drafts.next_id(root)
         text = drafts.added(old, did, args.title, given, args.after_line)
     write(root, nid, text)
+    if not args.replace:
+        # A card in the story's conversation when its Claude wrote it (#5471): a draft replaced is the same draft
+        chat.claude_chat.added_here(chat.key(root), [(did, drafts.clean_title(args.title) or did)])
     d = next(p for p in drafts.parts(text) if p["id"] == did)
     out = dict(brief(name, root, nid, text), draft=did, line=d["open"] + 1)
     return out, f"{'Replaced' if args.replace else 'Wrote'} draft {did} in {nid}, line {d['open'] + 1}"
