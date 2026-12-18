@@ -44,7 +44,7 @@ ClaudeChat {
     readonly property string wants: visible ? JSON.stringify(wanted()) : ""
     onWantsChanged: follow.restart()
     property string held: ""                // a page opened by an accept: the conversation stays until the user moves on
-    property bool holding: false
+    property bool holding: false            // the next wants is the accept's own: held, not opened
     Timer {
         id: follow
         interval: 200
@@ -64,7 +64,29 @@ ClaudeChat {
         })
     }
     function talkAbout(paths) { files = paths; held = ""; follow.restart() }
-    onShownChanged: if (!shown && files.length) { files = []; subject = null }
+    // Shown again, it opens what the window shows then: a hold from before it hid would keep it on nothing (#5464)
+    onShownChanged: {
+        if (shown) return
+        holding = false; held = ""
+        if (files.length) { files = []; subject = null }
+    }
+    // Written while it is about nothing (#5464): the kit's ClaudeChat asks the app to begin. It goes to what the window
+    // shows, opened now (follow's 200 ms may not have come yet); with nothing there, the words come back to the field
+    // and a line says why, never lost without a word
+    onBegin: text => {
+        const w = wanted()
+        const back = () => Qt.callLater(() => putBack({ drafts: { [where]: { text: text, files: [] } } }))
+        if (!w.length) {
+            back()
+            if (toast) toast.show("Pick a model first: Claude talks about the print picked or open on its page")
+            return
+        }
+        opener.run(["chat", "open", "--json"].concat(w), d => {
+            if (!d) { back(); return }
+            subject = d
+            send(text)
+        })
+    }
     AppCli { id: opener; command: pane.command; failure: pane.failure }
 
     // The proposals that wait, asked again as the conversation goes on
@@ -85,14 +107,20 @@ ClaudeChat {
         function accept(offer) {
             if (pane.accepting) return
             pane.accepting = offer.id
-            const id = pane.subject.id
+            const id = pane.subject.id, wasFiles = pane.subject.kind === "files"
             cli.run(["chat", id, "accept", offer.id], (d, err) => {
                 pane.accepting = ""
                 pane.readOffers()
                 if (!d) { if (pane.toast) pane.toast.show(err, { danger: true }); return }
                 pane.store.refresh()
+                // Files once added are prints: no longer the subject for good, which kept it on them whatever the
+                // window showed. The conversation stays theirs until the user moves on (#5464)
+                if (wasFiles) { pane.files = []; pane.holding = true }
                 if (d.open && pane.app.pageOpen && pane.draft.printId === d.open) pane.draft.open(d.open)
                 else if (d.open) { pane.holding = true; pane.app.openPrint(d.open) }
+                // What it wants now may be what it wanted already (the row picked was the one opened): the hold takes
+                // it anyway, never left to swallow the user's next move, or a later show of the pane (#5464)
+                if (pane.holding) follow.restart()
                 if (pane.toast) pane.toast.show(d.notes.length ? d.notes.join(". ")
                     : offer.kind === "files" ? (d.prints.length === 1 ? "Added to the library" : "Added " + d.prints.length + " to the library")
                     : d.left && d.left.length ? "Left for the next plate: " + d.left.join(", ")
