@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ask Claude – demo (#5478)</title>
+<!--
+  A design demo for the new Ask Claude (#5477, #5478): the field at the bottom centre, the robot and the answer
+  animating in, and three ways to go on to the next turn. Nothing here is wired to the real Ask Claude; it is a
+  mockup to agree the look and the motion before the Quickshell work (#5479).
+  Open it full screen (F11) for 1:1 with the desk. ?wall=URL sets the wallpaper, ?v=1|2|3 the variant.
+-->
+<style>
+:root {
+  /* Theme.qml's colours (violet, the default theme) */
+  --bg: #0b0b0d; --hover: #1f1528; --card: #16121b; --sel: #35253d; --border: #3a2f45;
+  --text: #c9bdd3; --dim: #9486a3; --accent: #e0bff2; --primary: #c071eb; --danger: #f7768e; --ok: #9ece6a;
+  --font: "Inter Variable", "Inter", system-ui, sans-serif;
+  /* Tunables */
+  --bar-h: 36px;            /* Theme.barHeight */
+  --field-w: 600px;
+  --field-lift: 18px;       /* the field's gap above the bottom bar */
+  --radius: 16px;
+  --field-bg: #0b0b0d;
+  --edge: rgba(255, 255, 255, .07);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: var(--font); color: var(--text);
+             -webkit-font-smoothing: antialiased; user-select: none; }
+#desk { position: fixed; inset: 0 0 var(--bar-h) 0; background: #1a1328 center / cover no-repeat; }
+
+/* --- The bottom bar: black, only Ask Claude at its right end (SessionsAsk.qml) --- */
+#bar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar-h); background: #000; display: flex;
+       justify-content: flex-end; align-items: center; padding-right: 6px; }
+#barBtn { height: 26px; padding: 0 9px; border-radius: 6px; display: flex; align-items: center; gap: 7px; cursor: pointer;
+          color: var(--text); font-size: 13px; font-weight: 500; transition: background .2s; }
+#barBtn:hover { background: var(--hover); }
+#barBtn .bot { width: 19px; height: 19px; color: var(--dim); margin-top: -1px; }
+#barBtn.viewing { background: var(--sel); color: var(--accent); }
+#barBtn.viewing .bot, #barBtn.working .bot { color: var(--accent); }
+#barBtn.working { color: var(--dim); font-weight: 400; }
+#barBtn.answered { color: var(--accent); }
+#barBtn.answered .bot { color: var(--danger); animation: knock 6s infinite; }
+@keyframes knock { 0% { transform: none } 2% { transform: translateY(-3px) } 4.3% { transform: none }
+                   6.3% { transform: translateY(-3px) } 10%, 100% { transform: none } }
+
+/* --- The robot (AskClaudeGlyph.qml: Lucide's bot, eyes that look about and blink while it works) --- */
+.bot { display: block; overflow: visible; }
+.bot path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bot rect { fill: currentColor; transform-box: fill-box; transform-origin: center; }
+.bot.running .eyes { animation: look 3.4s infinite; }
+.bot.running rect { animation: blink 3.4s infinite; }
+@keyframes look { 0% { transform: none } 4% { transform: translateX(-2px) } 30% { transform: translateX(-2px) }
+                  36% { transform: translateX(2px) } 62% { transform: translateX(2px) } 66%, 100% { transform: none } }
+@keyframes blink { 0%, 80% { transform: none } 82.5% { transform: scaleY(.5) } 85%, 100% { transform: none } }
+
+/* --- Ask Claude: #ask carries the drag, #pop the opening and closing --- */
+#ask { position: fixed; left: 50%; bottom: calc(var(--bar-h) + var(--field-lift)); width: var(--field-w);
+       margin-left: calc(var(--field-w) / -2); }
+#pop { transition: opacity .22s ease, transform .32s cubic-bezier(.2, .9, .3, 1.15); transform-origin: 50% 100%; }
+#ask.closed #pop { opacity: 0; transform: translateY(14px) scale(.97); pointer-events: none;
+                   transition: opacity .16s ease, transform .2s ease-in; }
+/* The shadow on the whole: the boxes' own would be cut by the folds' clip */
+#card { cursor: grab; filter: drop-shadow(0 14px 28px rgba(0, 0, 0, .5)) drop-shadow(0 2px 6px rgba(0, 0, 0, .35)); }
+#ask.dragging #card { cursor: grabbing; }
+.box { background: var(--field-bg); border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--edge); }
+
+/* The thread: the turns, its height following its content (set in JS so that it animates) */
+#threadWrap { height: 0; overflow: hidden; transition: height .34s cubic-bezier(.3, .8, .3, 1), margin .34s; }
+#threadWrap.scrolls { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+#thread { padding: 18px 20px 16px; }
+.turn + .turn { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .05); }
+.q { color: var(--dim); font-size: 14px; line-height: 1.45; margin: 0 0 12px 34px; animation: qIn .45s ease both; }
+.q .chip { margin: 6px 6px 0 0; }
+@keyframes qIn { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+.a { display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; }
+.a > .bot { width: 22px; height: 22px; color: var(--accent); margin-top: 1px;
+            animation: botIn .6s cubic-bezier(.25, 1.6, .45, 1) both; }
+@keyframes botIn { 0% { opacity: 0; transform: translateY(12px) scale(.3) rotate(-18deg) }
+                   100% { opacity: 1; transform: none } }
+.steps { display: flex; flex-direction: column; gap: 6px; }
+.steps:empty { display: none; }
+.text:not(:empty) { margin-top: 10px; }
+.steps:empty + .text { margin-top: 0; }
+.step { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); animation: stepIn .35s ease both; }
+@keyframes stepIn { from { opacity: 0; transform: translateX(-6px) } to { opacity: 1; transform: none } }
+.step .mark { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1.5px solid var(--border);
+              border-top-color: var(--primary); animation: spin .8s linear infinite; }
+.step.done .mark { border: 0; animation: none; background: none; color: var(--ok); }
+.step.done .mark::before { content: "✓"; font-size: 12px; line-height: 12px; display: block; }
+@keyframes spin { to { transform: rotate(360deg) } }
+.text { font-size: 15px; line-height: 1.55; color: var(--text); user-select: text; }
+.text b { color: var(--accent); font-weight: 600; }
+.text .w { animation: wIn var(--word-ms, 420ms) ease both; }
+@keyframes wIn { from { opacity: 0; filter: blur(3px) } to { opacity: 1; filter: none } }
+.hint { display: none; grid-column: 2; margin-top: 12px; font-size: 12px; color: var(--dim); opacity: 0; transition: opacity .4s; }
+.hint .k { display: inline-block; padding: 0 5px; border-radius: 4px; background: var(--card); color: var(--text); }
+
+/* The field: the text at the top, the send arrow at the bottom right */
+.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .34s cubic-bezier(.3, .8, .3, 1), opacity .25s; }
+.fold > div { min-height: 0; overflow: hidden; }
+.fold.shut { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+#field { position: relative; min-height: 92px; padding: 15px 18px 50px; }
+#input { display: block; width: 100%; border: 0; outline: 0; resize: none; background: transparent; padding: 0; margin: 0;
+         font: 400 17px/1.45 var(--font); color: var(--text); caret-color: var(--primary); max-height: calc(17px * 1.45 * 8);
+         user-select: text; }
+#input::placeholder { color: var(--dim); opacity: .75; }
+#input.ghost { transition: opacity .22s, transform .3s; opacity: 0; transform: translateY(-10px); }
+#send { position: absolute; right: 10px; bottom: 10px; width: 32px; height: 32px; border: 0; border-radius: 10px;
+        display: grid; place-items: center; cursor: pointer; background: var(--sel); color: var(--dim);
+        transition: background .2s, color .2s, transform .15s; }
+#send.ready { background: var(--primary); color: #120c18; }
+#send:active { transform: scale(.92); }
+#send svg { width: 17px; height: 17px; }
+#send path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#belowWrap > div { padding-top: 8px; }
+#below { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#plus { width: 30px; height: 30px; border: 0; border-radius: 50%; cursor: pointer; background: rgba(11, 11, 13, .88);
+        color: var(--dim); font: 300 21px/1 var(--font); box-shadow: inset 0 0 0 1px var(--edge); transition: color .2s, background .2s; }
+#plus:hover { color: var(--accent); background: var(--hover); }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 6px 0 9px; border-radius: 13px;
+        background: rgba(22, 18, 27, .92); box-shadow: inset 0 0 0 1px var(--border); font-size: 12px; color: var(--text);
+        animation: chipIn .3s cubic-bezier(.3, 1.4, .5, 1) both; }
+.chip .x { cursor: pointer; color: var(--dim); padding: 0 4px; }
+.chip .x:hover { color: var(--danger); }
+.q .chip { height: 22px; padding-right: 9px; font-size: 11px; }
+@keyframes chipIn { from { opacity: 0; transform: scale(.7) } to { opacity: 1; transform: none } }
+
+/* Variant 1: the answer a card of its own above the field */
+#ask.v1 #threadWrap { border-radius: var(--radius); }
+#ask.v1 #threadWrap.has { background: var(--field-bg); box-shadow: inset 0 0 0 1px var(--edge); }
+#ask.v1 #threadWrap.has.withField { margin-bottom: 8px; }
+#ask.v1 #field { border-radius: var(--radius); }
+/* Variants 2 and 3: one card, the field at its foot */
+#ask:not(.v1) #card { background: var(--field-bg); border-radius: var(--radius); box-shadow: inset 0 0 0 1px var(--edge); }
+#ask:not(.v1) #field { background: transparent; box-shadow: none; }
+#ask.v2 #threadWrap.has + #fieldWrap:not(.shut) #field { border-top: 1px solid rgba(255, 255, 255, .06); }
+/* Variant 3: only the last turn; the answer turns into the field */
+#ask.v3 .turn:not(:last-child) { display: none; }
+#ask.v3 .hint { display: block; }
+#ask.v3 .turn.done .hint { opacity: 1; }
+#ask.v3 .turn.done { cursor: text; }
+#ask.v3 #threadWrap.has + #fieldWrap:not(.shut) #field { border-top: 1px solid rgba(255, 255, 255, .06); }
+
+/* Edge looks (the panel's Edge) */
+body.edge-none { --edge: transparent; }
+body.edge-accent { --edge: rgba(192, 113, 235, .85); }
+
+/* --- The demo's own controls, not part of the design --- */
+#panel { position: fixed; top: 14px; left: 14px; width: 340px; padding: 12px 14px; border-radius: 12px; font-size: 12px;
+         line-height: 1.5; color: #ddd; background: rgba(0, 0, 0, .6); backdrop-filter: blur(10px); z-index: 5; }
+#panel.hidden { display: none; }
+#panel h1 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: #fff; }
+#panel .row { display: flex; align-items: center; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+#panel .row > span { width: 64px; color: #aaa; }
+#panel button { font: 500 11px var(--font); color: #ddd; background: rgba(255, 255, 255, .08); border: 0; border-radius: 6px;
+                padding: 4px 7px; cursor: pointer; }
+#panel button.on { background: var(--primary); color: #120c18; }
+#panel p { margin: 0; color: #aaa; }
+</style>
+</head>
+<body>
+<div id="desk"></div>
+
+<div id="ask" class="closed v1">
+  <div id="pop">
+    <div id="card">
+      <div id="threadWrap"><div id="thread"></div></div>
+      <div id="fieldWrap" class="fold"><div>
+        <div id="field" class="box">
+          <textarea id="input" rows="1" placeholder="Ask Claude…" spellcheck="false"></textarea>
+          <button id="send" title="Send (Enter)"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        </div>
+      </div></div>
+    </div>
+    <div id="belowWrap" class="fold"><div><div id="below">
+      <button id="plus" title="Attach files">+</button>
+    </div></div></div>
+  </div>
+</div>
+
+<div id="bar"><div id="barBtn"><span id="barBot"></span><span id="barLabel">Ask Claude</span></div></div>
+
+<div id="panel">
+  <h1>Ask Claude · demo (#5478)</h1>
+  <p>Space opens (Hyper Space) · Enter sends · Esc closes · drag the frame to move it, double-click puts it back.
+     Enter in an empty field types a sample question. H hides this.</p>
+  <div class="row"><span>Next turn</span>
+    <button data-v="1">1 Card above</button><button data-v="2">2 Field at foot</button><button data-v="3">3 Into field</button></div>
+  <div class="row"><span>Edge</span>
+    <button data-edge="none">None</button><button data-edge="subtle">Subtle</button><button data-edge="accent">Accent</button></div>
+  <div class="row"><span>Speed</span>
+    <button data-speed="1.8">Slow</button><button data-speed="1">Normal</button><button data-speed="0.5">Fast</button></div>
+  <div class="row"><span></span><button id="reset">New conversation</button></div>
+</div>
+
+<script>
+"use strict";
+// --- Tunables (ms, at Normal speed) ---
+const T = {
+  botFirst: 500,      // the robot alone, before its first step
+  stepRun: 1100,      // a step's spinner before its check
+  stepGap: 250,       // a done step to the next
+  wordEvery: 70,      // one word of the answer after another: slow on purpose, so it reads as it comes
+  wordFade: 420,
+  sampleType: 22,     // a sample question's letters
+  fieldBack: 350,     // the answer done to the field coming back (variants 1, 2)
+};
+// Canned turns, in order (then again from the start)
+const TURNS = [
+  { q: "Make the pictures I marked smaller for the web, and put them in a new folder",
+    steps: ["Read Files’ window: 3 pictures marked", "Resized them to 1600 px into Pictures/Web"],
+    a: "Done. The three pictures you marked are now 1600 px wide, in a new folder, **Pictures/Web**. Together they went from 358 kB to 142 kB, and the originals are as they were." },
+  { q: "Nice. Could you send them to Anna?",
+    steps: ["Found Anna Lindqvist in Contacts", "Wrote a draft in Mail with the 3 pictures"],
+    a: "I wrote Anna a short mail with the three pictures attached. It is in your **Drafts**, so you can read it before it goes: say send and I’ll send it." },
+  { q: "What’s on my calendar tomorrow?",
+    steps: ["Read your calendar for Saturday"],
+    a: "Saturday is quiet: **Lunch with Mikko** at 12:00, and the **sauna** you booked at 18:00. Nothing before noon." },
+];
+const FILES = ["IMG_0415.jpg", "IMG_0416.jpg", "Budget 2027.pdf", "notes.md"];
+const MAX_THREAD = () => Math.round(window.innerHeight * 0.55);
+
+const $ = id => document.getElementById(id);
+const ask = $("ask"), card = $("card"), threadWrap = $("threadWrap"), thread = $("thread"), input = $("input");
+const fieldWrap = $("fieldWrap"), belowWrap = $("belowWrap"), send = $("send"), below = $("below");
+const barBtn = $("barBtn"), barLabel = $("barLabel");
+
+const BOT = '<svg class="bot" viewBox="0 0 24 24"><path d="M12 8V4H8M6 8H18A2 2 0 0 1 20 10V18A2 2 0 0 1 18 20H6A2 2 0 0 1 4 18V10A2 2 0 0 1 6 8ZM2 14H4M20 14H22"/>'
+          + '<g class="eyes"><rect x="8" y="12" width="2" height="4" rx="1"/><rect x="14" y="12" width="2" height="4" rx="1"/></g></svg>';
+$("barBot").outerHTML = BOT.replace('class="bot"', 'class="bot" id="barBotSvg"');
+const barBot = $("barBotSvg");
+
+const params = new URLSearchParams(location.search);
+$("desk").style.backgroundImage = `url("${params.get("wall") || "../../../wallpapers/nightdrive.jpg"}")`;
+
+const s = { open: false, busy: false, unseen: false, variant: +(params.get("v") || 1), speed: 1, edge: "subtle",
+            turn: 0, files: [], drag: { x: 0, y: 0 }, replying: false, run: 0 };
+const ms = n => n * s.speed;
+const wait = n => new Promise(r => setTimeout(r, ms(n)));
+
+// --- The bottom bar's button ---
+function renderBar() {
+  const working = s.busy, answered = s.unseen && !s.busy && !s.open;
+  barBtn.className = working ? "working" : answered ? "answered" : "";
+  barBtn.classList.toggle("viewing", s.open);
+  barBot.classList.toggle("running", working);
+  barLabel.textContent = working ? "Working" : "Ask Claude";
+}
+
+// --- Layout: which of thread and field show, the thread's height ---
+const lastTurn = () => thread.lastElementChild;
+function fieldShows() {
+  if (!thread.children.length) return true
+  if (s.busy) return false
+  return s.variant !== 3 || s.replying
+}
+function layout() {
+  ask.classList.toggle("closed", !s.open);
+  [1, 2, 3].forEach(v => ask.classList.toggle("v" + v, v === s.variant));
+  const showField = fieldShows();
+  fieldWrap.classList.toggle("shut", !showField);
+  belowWrap.classList.toggle("shut", !showField);
+  // A folded field keeps no focus: the keys go to the answer (variant 3) and the page
+  if (!showField && document.activeElement === input) input.blur();
+  const threadHidden = s.variant === 3 && s.replying;
+  const h = thread.children.length && !threadHidden ? Math.min(thread.scrollHeight, MAX_THREAD()) : 0;
+  threadWrap.style.height = h + "px";
+  threadWrap.classList.toggle("has", h > 0);
+  threadWrap.classList.toggle("withField", showField);
+  threadWrap.classList.toggle("scrolls", thread.scrollHeight > MAX_THREAD());
+  threadWrap.scrollTop = threadWrap.scrollHeight;
+  renderBar();
+}
+new ResizeObserver(layout).observe(thread);
+window.addEventListener("resize", layout);
+
+// --- Opening and closing ---
+function open() {
+  if (s.open) return;
+  s.open = true; s.unseen = false;
+  layout();
+  if (fieldShows()) setTimeout(() => input.focus(), 30);
+}
+function close() {
+  if (!s.open) return;
+  s.open = false; input.blur();
+  layout();
+}
+
+// --- The field ---
+function autoGrow() {
+  input.style.height = "auto";
+  input.style.height = input.scrollHeight + "px";
+  send.classList.toggle("ready", input.value.trim() !== "");
+}
+input.addEventListener("input", autoGrow);
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
+});
+send.addEventListener("click", () => submit());
+
+function addFile() {
+  const name = FILES[s.files.length % FILES.length];
+  s.files.push(name);
+  const c = document.createElement("span");
+  c.className = "chip";
+  c.innerHTML = `<span>📎</span><span>${name}</span><span class="x" title="Remove">×</span>`;
+  c.querySelector(".x").addEventListener("click", () => { s.files.splice(s.files.indexOf(name), 1); c.remove(); input.focus(); });
+  below.appendChild(c);
+  input.focus();
+}
+$("plus").addEventListener("click", addFile);
+
+async function typeSample() {
+  const q = TURNS[s.turn % TURNS.length].q;
+  for (const ch of q) { input.value += ch; autoGrow(); await new Promise(r => setTimeout(r, T.sampleType)); }
+  await new Promise(r => setTimeout(r, 250));
+}
+
+// --- A turn: the field empties, the robot comes, its steps, then the answer word by word ---
+async function submit() {
+  if (s.busy) return;
+  const run = s.run;
+  if (!input.value.trim()) await typeSample();
+  if (run !== s.run) return;
+  const text = input.value.trim(), files = s.files.splice(0);
+  below.querySelectorAll(".chip").forEach(c => c.remove());
+  const canned = TURNS[s.turn % TURNS.length];
+  s.turn++; s.busy = true; s.replying = false;
+
+  // The text lifts out of the field as the field folds away
+  input.classList.add("ghost");
+  await new Promise(r => setTimeout(r, 160));
+  input.value = ""; autoGrow(); input.classList.remove("ghost"); input.blur();
+
+  const turn = document.createElement("div");
+  turn.className = "turn";
+  turn.innerHTML = `<div class="q"></div><div class="a">${BOT.replace('class="bot"', 'class="bot running"')}`
+                 + `<div><div class="steps"></div><div class="text"></div></div>`
+                 + `<div class="hint">Type to go on · <span class="k">Esc</span> closes</div></div>`;
+  turn.querySelector(".q").textContent = text;
+  files.forEach(f => turn.querySelector(".q").insertAdjacentHTML("beforeend", `<br><span class="chip">📎 ${f}</span>`));
+  thread.appendChild(turn);
+  layout();
+  await play(turn, canned, run);
+}
+
+async function play(turn, canned, run) {
+  const bot = turn.querySelector(".a > .bot"), steps = turn.querySelector(".steps"), out = turn.querySelector(".text");
+  await wait(T.botFirst); if (run !== s.run) return;
+  for (const label of canned.steps) {
+    const st = document.createElement("div");
+    st.className = "step";
+    st.innerHTML = `<span class="mark"></span><span></span>`;
+    st.lastChild.textContent = label;
+    steps.appendChild(st);
+    await wait(T.stepRun); if (run !== s.run) return;
+    st.classList.add("done");
+    await wait(T.stepGap); if (run !== s.run) return;
+  }
+  // **bold** spans, then words, each fading in after the one before
+  const parts = canned.a.split(/(\*\*[^*]+\*\*)/).filter(Boolean);
+  out.style.setProperty("--word-ms", ms(T.wordFade) + "ms");
+  for (const p of parts) {
+    const bold = p.startsWith("**");
+    const host = bold ? out.appendChild(document.createElement("b")) : out;
+    for (const w of (bold ? p.slice(2, -2) : p).split(/(?<=\s)/)) {
+      const sp = document.createElement("span");
+      sp.className = "w"; sp.textContent = w;
+      host.appendChild(sp);
+      await wait(T.wordEvery); if (run !== s.run) return;
+    }
+  }
+  bot.classList.remove("running");
+  turn.classList.add("done");
+  s.busy = false;
+  if (!s.open) s.unseen = true;
+  if (s.variant !== 3) await wait(T.fieldBack);
+  if (run !== s.run) return;
+  layout();
+  if (s.open && fieldShows()) input.focus();
+}
+
+// Variant 3: a key or a click on the answer turns it into the field, the key's letter in it
+function reply(ch) {
+  s.replying = true;
+  layout();
+  if (ch) { input.value = ch; autoGrow(); }
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
+}
+thread.addEventListener("click", () => {
+  if (s.variant === 3 && !s.busy && !s.replying && !ask.classList.contains("moved-now")) reply("");
+});
+
+// --- Dragging by the frame; a double-click puts it back ---
+card.addEventListener("pointerdown", e => {
+  if (e.target.closest("textarea, button, .chip, .text")) return;
+  const start = { x: e.clientX, y: e.clientY, dx: s.drag.x, dy: s.drag.y };
+  let moved = false;
+  ask.classList.add("dragging");
+  const move = ev => {
+    if (Math.abs(ev.clientX - start.x) + Math.abs(ev.clientY - start.y) > 3) moved = true;
+    s.drag.x = start.dx + ev.clientX - start.x; s.drag.y = start.dy + ev.clientY - start.y;
+    ask.style.transform = `translate(${s.drag.x}px, ${s.drag.y}px)`;
+  };
+  const up = () => {
+    ask.classList.remove("dragging");
+    if (moved) { ask.classList.add("moved-now"); setTimeout(() => ask.classList.remove("moved-now"), 0); }
+    window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up);
+    if (fieldShows()) input.focus();
+  };
+  window.addEventListener("pointermove", move); window.addEventListener("pointerup", up);
+});
+card.addEventListener("dblclick", e => {
+  if (e.target.closest("textarea, .text")) return;
+  s.drag = { x: 0, y: 0 };
+  ask.style.transition = "transform .3s ease"; ask.style.transform = "";
+  setTimeout(() => ask.style.transition = "", 320);
+});
+
+// --- Keys ---
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { e.preventDefault(); close(); return; }
+  const typing = document.activeElement === input;
+  if (!s.open) {
+    if (e.key === " ") { e.preventDefault(); open(); }
+    else if ("123".includes(e.key) && e.key.length === 1) setVariant(+e.key);
+    else if (e.key === "h" || e.key === "H") $("panel").classList.toggle("hidden");
+    else if (e.key === "n" || e.key === "N") reset();
+    return;
+  }
+  if (typing) return;
+  // Open, the field away: variant 3's answer takes a letter as the start of a reply
+  if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey || s.busy) return;
+  if (s.variant === 3 && thread.children.length && !s.replying) { e.preventDefault(); reply(e.key); }
+  // A key while the field shows but has lost the focus (a click on the answer) goes on in the field
+  else if (fieldShows()) { e.preventDefault(); input.focus(); input.value += e.key; autoGrow(); }
+});
+barBtn.addEventListener("click", () => s.open ? close() : open());
+
+// --- The demo's panel ---
+function mark(attr, val) {
+  document.querySelectorAll(`#panel [data-${attr}]`).forEach(b => b.classList.toggle("on", b.dataset[attr] === String(val)));
+}
+function setVariant(v) { s.variant = v; s.replying = false; mark("v", v); layout(); if (s.open && fieldShows()) input.focus(); }
+function setEdge(v) { s.edge = v; document.body.className = "edge-" + v; mark("edge", v); }
+function setSpeed(v) { s.speed = v; mark("speed", v); }
+function reset() {
+  s.run++; s.busy = false; s.unseen = false; s.turn = 0; s.replying = false;
+  thread.innerHTML = ""; input.value = ""; autoGrow(); layout();
+  if (s.open) input.focus();
+}
+document.querySelectorAll("#panel [data-v]").forEach(b => b.addEventListener("click", () => setVariant(+b.dataset.v)));
+document.querySelectorAll("#panel [data-edge]").forEach(b => b.addEventListener("click", () => setEdge(b.dataset.edge)));
+document.querySelectorAll("#panel [data-speed]").forEach(b => b.addEventListener("click", () => setSpeed(+b.dataset.speed)));
+$("reset").addEventListener("click", reset);
+// The panel's buttons don't keep the focus from the field
+$("panel").addEventListener("mousedown", e => e.preventDefault());
+
+setVariant(s.variant); setEdge(s.edge); setSpeed(1); autoGrow(); layout();
+</script>
+</body>
+</html>
