@@ -43,6 +43,9 @@ FocusScope {
         current = i >= 0 ? i : 0
         pager.positionViewAtIndex(Layout.pageOf(pages, current), ListView.Beginning)
         pager.currentIndex = Layout.pageOf(pages, current)
+        // The list resets to its top when the number of stories changes (a fetch), its current binding unmoved: back
+        // to the keyboard's story
+        if (listMode) storyList.positionViewAtIndex(current, ListView.Contain)
     }
     // Once things have settled: new stories, the window's size (two columns or four, and the cells' shape, which
     // decides a little which picture fits where)

@@ -12,7 +12,12 @@ AppPanel {
     signal picked(int n)
     signal closed()
     visible: false
-    cardWidth: 560
+    // The kit's current panel (AppPrompt's room), as Reader's other panels
+    cardWidth: Math.min(560, width - 80)
+    padX: width < 480 ? 20 : 32
+    padY: 32
+    footerGap: 10
+    spacing: 14
 
     // The parts that open a chapter, and the one the reader is in (the last opening at or before the current part)
     readonly property var rows: {
@@ -48,11 +53,7 @@ AppPanel {
         e.accepted = true
     }
 
-    Row {
-        width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Contents"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
-        KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc"; tint: root.c.faint }
-    }
+    Text { width: parent.width; text: "Contents"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
     ListView {
         id: list
         width: parent.width
@@ -88,5 +89,11 @@ AppPanel {
                 color: c.primary; font.family: root.c.font; font.pixelSize: Theme.size.caption
             }
         }
+    }
+    Flow {
+        width: parent.width
+        spacing: 8
+        AppButton { c: root.c; large: true; strong: true; panelAnswer: true; label: "Open"; cap: "⏎"; onClicked: root.pick(root.sel) }
+        AppButton { c: root.c; large: true; quiet: true; panelAnswer: true; label: "Close"; cap: "Esc"; onClicked: root.close() }
     }
 }
