@@ -101,6 +101,7 @@ ShellRoot {
         property int savedCount: 0
         property int source: 0
         readonly property string sourceKind: (sources[source] || {}).kind || "new"
+        readonly property string sourceName: (sources[source] || {}).name || ""     // an open story's or book's Back says it
         readonly property bool shelving: sourceKind === "books" || sourceKind === "magazines"
         property var stories: []            // the source's, in the order its front page shows them
         property var readNow: ({})          // read in this session: they stay on New, dimmed, until the next fetch
@@ -254,8 +255,13 @@ ShellRoot {
                     title: (win.sources[win.source] || {}).name || ""
                     subtitle: win.subtitle
                     stories: win.stories
+                    listMode: win.settings.layout === "list"
+                    onModePicked: list => win.setting("layout", list ? "list" : "front")
+                    offerAdd: store.loaded && store.feeds.length === 0
+                    onAddFeed: addPanel.open(true)
+                    emptyTitle: !store.loaded ? "" : store.feeds.length === 0 ? "No feeds yet" : ""
                     empty: !store.loaded ? ""
-                         : store.feeds.length === 0 ? "Paste a feed's address, or a site's, to begin.\n⌘V"
+                         : store.feeds.length === 0 ? "Paste a feed's address, or a site's: Reader finds its feed."
                          : win.sourceKind === "new" ? "Nothing new. The feeds are fetched every half hour."
                          : win.sourceKind === "saved" ? "Nothing saved yet: s saves a story." : "No stories here yet."
                     onOpen: i => win.open(i)
@@ -303,7 +309,10 @@ ShellRoot {
             if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { windowKey(e); return }
             c.moved(e)
             const cur = stories[front.current]
-            if (k === Qt.Key_Right || k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift)) front.turn(1)
+            // ⇧F ⇧L: the front page or the list (as Calendar's ⇧D ⇧W pick its view)
+            if (shift && k === Qt.Key_F) setting("layout", "front")
+            else if (shift && k === Qt.Key_L) setting("layout", "list")
+            else if (k === Qt.Key_Right || k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift)) front.turn(1)
             else if (k === Qt.Key_Left || k === Qt.Key_PageUp || (k === Qt.Key_Space && shift)) front.turn(-1)
             else if (k === Qt.Key_Down || k === Qt.Key_J || k === Qt.Key_Tab) front.step(1)
             else if (k === Qt.Key_Up || k === Qt.Key_K || k === Qt.Key_Backtab) front.step(-1)

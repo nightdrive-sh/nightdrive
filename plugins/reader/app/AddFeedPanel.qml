@@ -2,16 +2,24 @@ import QtQuick
 import qs
 import qs.kit
 
-// Adding a feed (⌘N, ⌘V, the + button): paste a feed's address or just the site's, and Reader finds its feed
-// (lib/reader.py add). What the clipboard holds is pasted in at once when it looks like an address.
+// Adding a feed (⌘N, ⌘V, the + button, the empty front page's Add a feed): paste a feed's address or just the site's,
+// and Reader finds its feed (lib/reader.py add). What the clipboard holds is pasted in at once when it looks like an
+// address. Laid out as the kit's AppPrompt (a demibold heading, a big field, the answers as large pills with their keys),
+// as the other apps' panels are; its own, as it waits for the feed to be found and says what went wrong.
 AppPanel {
     id: root
     required property var app           // the window: store
     signal closed()
     visible: false
-    cardWidth: 560
+    cardWidth: Math.min(560, width - 80)
+    cardTop: 0.22
+    padX: width < 480 ? 20 : 32
+    padY: 32
+    footerGap: 10
+    spacing: 14
 
     property string error: ""
+    readonly property bool adding: app.store.adding
     function open(paste) {
         error = ""
         field.text = ""
@@ -24,65 +32,71 @@ AppPanel {
     }
     function close() { visible = false; closed() }
     function fill(url) { field.text = url; submit() }       // `reader add URL` with the window open
-    function submit() { error = ""; app.store.add(field.text) }
+    function submit() { if (!adding && field.text.trim()) { error = ""; app.store.add(field.text) } }
 
     Connections {
         target: root.app.store
         function onAdded(feed) { if (root.visible) root.close() }
         function onAddFailed(message) { root.error = message }
     }
-    onOutsideTapped: if (!app.store.adding) close()
+    onOutsideTapped: if (!adding) close()
 
-    Row {
-        width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Add a feed"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
-        KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc"; tint: root.c.faint }
-    }
     Text {
-        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
-        text: "Paste a feed's address, or a site's: Reader finds its feed."
+        width: parent.width
+        textFormat: Text.PlainText
+        text: "Add a feed"
+        font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
+        color: root.c.title
     }
     Rectangle {
-        width: parent.width; height: 40; radius: 8
-        color: Qt.rgba(1, 1, 1, 0.05)
-        border.color: field.activeFocus ? Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.5) : c.line
-        Text {
-            id: glyph
-            anchors.left: parent.left; anchors.leftMargin: 14; anchors.verticalCenter: parent.verticalCenter
-            text: Icons.g("rss"); font.family: Icons.family; font.pixelSize: 15; color: c.dim
-        }
+        width: parent.width
+        height: 40
+        radius: 8
+        color: "transparent"
+        border.color: field.activeFocus ? root.c.primary : root.c.line
         TextInput {
             id: field
-            anchors.left: glyph.right; anchors.leftMargin: 12; anchors.right: parent.right; anchors.rightMargin: 14
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.fill: parent
+            anchors.leftMargin: 12; anchors.rightMargin: 12
+            verticalAlignment: TextInput.AlignVCenter
             clip: true
-            readOnly: root.app.store.adding
-            font.family: c.font; font.pixelSize: Theme.size.body; color: c.title
-            selectionColor: c.textSel; selectedTextColor: c.textSelText
+            selectByMouse: true
+            readOnly: root.adding
+            font.family: root.c.font; font.pixelSize: Theme.size.lead
+            color: root.c.title
+            selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText
             Keys.onPressed: e => {
-                if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { root.submit(); e.accepted = true }
-                else if (e.key === Qt.Key_Escape) { if (!root.app.store.adding) root.close(); e.accepted = true }
+                if (TextKeys.key(e, field)) return
+                if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) root.submit() }
+                else if (e.key === Qt.Key_Escape) { if (!root.adding) root.close() }
+                else return
+                e.accepted = true
             }
             Text {
                 visible: !field.text
+                anchors.verticalCenter: parent.verticalCenter
                 text: "example.com/feed"
-                font: field.font; color: c.faint
+                font: field.font; color: root.c.faint
             }
         }
     }
     Text {
-        width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
-        visible: text !== ""
-        text: root.app.store.adding ? "Looking for the feed…" : root.error
-        color: root.app.store.adding ? c.dim : c.danger
-        font.family: c.font; font.pixelSize: Theme.size.small
+        width: parent.width
+        wrapMode: Text.WordWrap
+        textFormat: Text.PlainText
+        text: root.adding ? "Looking for the feed…"
+            : root.error || "A feed's address, or a site's: Reader finds its feed. From another reader, export its feeds as OPML and run reader import FILE.opml in a terminal."
+        font.family: root.c.font; font.pixelSize: Theme.size.body
+        color: root.error && !root.adding ? root.c.danger : root.c.dim
     }
-    AppKeyAction {
-        c: root.c; keys: "⏎"; label: "Add"; color: c.primary; hoverColor: c.title
-        onClicked: root.submit()
-    }
-    Text {
-        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
-        text: "From another reader: export its feeds as OPML, then reader import FILE.opml in a terminal."
+    Flow {
+        width: parent.width
+        spacing: 8
+        AppButton {
+            c: root.c; large: true; strong: true; panelAnswer: true; glyph: "rss"; label: "Add"; cap: "⏎"
+            busy: root.adding
+            onClicked: root.submit()
+        }
+        AppButton { c: root.c; large: true; quiet: true; panelAnswer: true; label: "Cancel"; cap: "Esc"; onClicked: if (!root.adding) root.close() }
     }
 }

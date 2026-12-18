@@ -9,7 +9,11 @@ AppPanel {
     required property var app           // the window: store, askRemove(), sources
     signal closed()
     visible: false
-    cardWidth: 620
+    cardWidth: Math.min(620, width - 80)
+    padX: width < 480 ? 20 : 32
+    padY: 32
+    footerGap: 10
+    spacing: 14
 
     property int current: 0
     readonly property var feeds: app.store.feeds
@@ -34,11 +38,7 @@ AppPanel {
         e.accepted = true
     }
 
-    Row {
-        width: parent.width
-        Text { anchors.verticalCenter: parent.verticalCenter; width: parent.width - escHint.width; text: "Feeds"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.medium }
-        KeyCap { id: escHint; anchors.verticalCenter: parent.verticalCenter; c: root.c; keys: "esc"; tint: root.c.faint }
-    }
+    Text { width: parent.width; text: "Feeds"; color: c.title; font.family: c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold }
     Text {
         visible: root.feeds.length === 0
         text: "No feeds yet."
@@ -91,13 +91,16 @@ AppPanel {
             }
         }
     }
-    Row {
-        spacing: 24
-        AppKeyAction { c: root.c; keys: "A"; label: "Add a feed"; color: c.primary; hoverColor: c.title; onClicked: { root.close(); root.app.addFeed() } }
-        AppKeyAction { c: root.c; keys: "R"; label: root.app.store.fetching ? "Fetching…" : "Fetch now"; onClicked: root.app.store.fetch() }
-    }
     Text {
-        width: parent.width; wrapMode: Text.Wrap; lineHeight: 1.2; color: c.faint; font.family: c.font; font.pixelSize: Theme.size.caption
+        width: parent.width; wrapMode: Text.Wrap; color: c.dim; font.family: c.font; font.pixelSize: Theme.size.small
         text: "Fetched when Reader opens and every half hour while it is open. In a terminal: reader import FILE.opml, reader export."
+    }
+    // The answers as the kit's panels have them (AppPrompt, AppConfirm): large pills with their keys as caps
+    Flow {
+        width: parent.width
+        spacing: 8
+        AppButton { c: root.c; large: true; strong: true; panelAnswer: true; glyph: "plus"; label: "Add a feed"; cap: "A"; onClicked: { root.close(); root.app.addFeed() } }
+        AppButton { c: root.c; large: true; panelAnswer: true; glyph: "refresh-cw"; label: root.app.store.fetching ? "Fetching…" : "Fetch now"; cap: "R"; busy: root.app.store.fetching; onClicked: root.app.store.fetch() }
+        AppButton { c: root.c; large: true; quiet: true; panelAnswer: true; label: "Close"; cap: "Esc"; onClicked: root.close() }
     }
 }

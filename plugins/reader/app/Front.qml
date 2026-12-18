@@ -5,7 +5,10 @@ import qs.kit
 import "FrontLayout.js" as Layout
 
 // The front page of a source (New, Saved, a feed): its stories laid out a page at a time (FrontLayout.js), turned left
-// and right like a magazine's. The keyboard's story (current) has a frame while the keys are in use; ← → turn the page.
+// and right like a magazine's, or as a list (StoryList.qml, listMode), picked at the header's right (⇧F ⇧L). The
+// keyboard's story (current) has a frame while the keys are in use; ← → turn the page. The header and what an empty
+// page says are the kit's (AppPageHeader, AppEmpty), in the UI's font as in the other apps; only an article's own text
+// is set in Newsreader.
 FocusScope {
     id: front
     required property QtObject c
@@ -15,8 +18,13 @@ FocusScope {
     property string subtitle: ""
     property var stories: []
     property int current: 0                 // the keyboard's story, an index into stories
-    property string empty: ""               // what shows when there are no stories
+    property string emptyTitle: ""          // what shows when there are no stories
+    property string empty: ""
+    property bool offerAdd: false           // no feeds yet: Add a feed under it
+    property bool listMode: false
     signal open(int index)
+    signal modePicked(bool list)
+    signal addFeed()
 
     readonly property int cols: width >= 880 ? 4 : 2
     readonly property int gap: 18
@@ -42,15 +50,18 @@ FocusScope {
     onColsChanged: relayoutTimer.restart()
     onCellHChanged: relayoutTimer.restart()
     onCellWChanged: relayoutTimer.restart()
+    onListModeChanged: relayoutTimer.restart()      // back to the pages: the one with the list's story
     Timer { id: relayoutTimer; interval: 60; onTriggered: front.relayout() }
 
     function turn(d) {
+        if (listMode) { current = Math.max(0, Math.min(stories.length - 1, current + d * storyList.perPage)); return }
         const p = Math.max(0, Math.min(pages.length - 1, page + d))
         pager.currentIndex = p
         if (pages[p] && Layout.pageOf(pages, current) !== p) current = pages[p].slots[0].story
     }
     // j k / ↑ ↓: the stories in their order on the page, then on to the next page
     function step(d) {
+        if (listMode) { current = Math.max(0, Math.min(stories.length - 1, current + d)); return }
         const slots = (pages[page] || { slots: [] }).slots.slice().sort((a, b) => a.x - b.x || a.y - b.y)
         const order = slots.map(s => s.story)
         const i = order.indexOf(current)
@@ -60,34 +71,50 @@ FocusScope {
         else current = order[i + d]
     }
     function pageOrder(p) { return (pages[p] || { slots: [] }).slots.slice().sort((a, b) => a.x - b.x || a.y - b.y).map(s => s.story) }
-    function first() { pager.currentIndex = 0; if (pages.length) current = pageOrder(0)[0] }
+    function first() {
+        if (listMode) { current = 0; storyList.positionViewAtBeginning(); return }
+        pager.currentIndex = 0; if (pages.length) current = pageOrder(0)[0]
+    }
 
-    // The header: the source's name in the headline face, and under it the date or what it holds
-    Column {
+    // The header: the source's name and under it the date or what it holds; at its right the page or the list
+    AppPageHeader {
         id: header
-        x: front.sideMargin; y: 22
-        width: front.gridW
-        spacing: 2
-        Text {
-            textFormat: Text.PlainText
-            width: parent.width - 120; elide: Text.ElideRight
-            text: front.title
-            font.family: front.t.display; font.pixelSize: 34; font.weight: Font.Medium
-            color: c.title
-        }
-        Text {
-            textFormat: Text.PlainText
-            text: front.subtitle.toUpperCase()
-            font.family: c.font; font.pixelSize: Theme.size.caption; font.letterSpacing: 1.4
-            color: c.faint
+        width: front.width
+        indent: front.sideMargin
+        c: front.c
+        title: front.title
+        subtitle: front.subtitle
+        subtitleShort: true
+        AppSegments {
+            c: front.c; compact: true; tipAlign: "right"
+            options: [{ label: "Front page", glyph: "layout-dashboard", tip: "Front page", keys: "⇧F" },
+                      { label: "List", glyph: "list", tip: "List", keys: "⇧L" }]
+            current: front.listMode ? 1 : 0
+            onPicked: i => front.modePicked(i === 1)
         }
     }
-    Rectangle { x: front.sideMargin; y: header.y + header.height + 14; width: front.gridW; height: 1; color: c.divider }
+    Rectangle { x: front.sideMargin; y: header.height + 18; width: front.gridW; height: 1; color: c.divider }
+
+    StoryList {
+        id: storyList
+        visible: front.listMode
+        // The rows' text where the header's is, their dot in the margin before it (as Inbox's)
+        x: front.sideMargin - front.c.rowPad - front.c.dotPad
+        y: header.height + 26
+        width: front.gridW + 2 * front.c.rowPad + front.c.dotPad
+        height: front.height - y - 12
+        c: front.c; app: front.app
+        stories: front.stories
+        current: front.current
+        active: front.activeFocus
+        onOpen: i => { front.current = i; front.open(i) }
+    }
 
     ListView {
         id: pager
+        visible: !front.listMode
         x: front.sideMargin
-        y: header.y + header.height + 32
+        y: header.height + 36
         width: front.gridW
         height: front.height - y - 44
         orientation: ListView.Horizontal
@@ -141,7 +168,7 @@ FocusScope {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom; anchors.bottomMargin: 18
         spacing: 8
-        visible: front.pages.length > 1 && front.pages.length <= 20
+        visible: !front.listMode && front.pages.length > 1 && front.pages.length <= 20
         Repeater {
             model: front.pages.length
             delegate: Rectangle {
@@ -153,22 +180,23 @@ FocusScope {
         }
     }
     Text {
-        visible: front.pages.length > 20
+        visible: !front.listMode && front.pages.length > 20
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom; anchors.bottomMargin: 14
         text: (front.page + 1) + " / " + front.pages.length
         font.family: c.font; font.pixelSize: Theme.size.caption; color: c.faint
     }
 
-    Text {
-        visible: front.stories.length === 0 && front.empty !== ""
+    Column {
+        visible: front.stories.length === 0 && (front.empty !== "" || front.emptyTitle !== "")
         anchors.centerIn: pager
-        width: Math.min(460, pager.width)
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        text: front.empty
-        font.family: front.t.display; font.pixelSize: 24; lineHeight: 1.15
-        color: c.dim
+        spacing: 20
+        AppEmpty { c: front.c; room: pager.width; title: front.emptyTitle; text: front.empty }
+        AppButton {
+            visible: front.offerAdd
+            anchors.horizontalCenter: parent.horizontalCenter
+            c: front.c; large: true; strong: true; glyph: "plus"; label: "Add a feed"; cap: "⌘V"
+            onClicked: front.addFeed()
+        }
     }
 }

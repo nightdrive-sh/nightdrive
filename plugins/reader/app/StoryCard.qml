@@ -95,9 +95,11 @@ Rectangle {
             fontSizeMode: Text.Fit
             minimumPixelSize: 15
             font.pixelSize: card.headMax
-            font.family: card.t.display
-            font.weight: card.kind === "cover" && card.cells >= 4 ? Font.DemiBold : Font.Medium
-            lineHeight: 1.06
+            // The UI's font, as the other apps' (Jari, #5395): Newsreader is the article's own text
+            font.family: c.font
+            font.weight: Theme.weight.demibold
+            font.letterSpacing: -0.2
+            lineHeight: 1.1
             verticalAlignment: Text.AlignTop
             text: card.story.title || ""
             color: card.kind === "cover" ? "#ffffff" : c.title
@@ -119,8 +121,8 @@ Rectangle {
             lineHeightMode: Text.FixedHeight
             lineHeight: lineH
             text: card.story.summary || ""
-            font.family: card.t.text
-            font.pixelSize: card.cells >= 4 && card.kind === "text" ? 17 : 15
+            font.family: c.font
+            font.pixelSize: card.cells >= 4 && card.kind === "text" ? 16 : 14
             color: card.kind === "cover" ? Qt.rgba(1, 1, 1, 0.82) : c.dim
         }
     }

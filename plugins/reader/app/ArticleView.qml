@@ -64,18 +64,23 @@ FocusScope {
     Item {
         id: toolbar
         width: parent.width; height: view.toolbarH
-        AppIconButton {
+        // Back as Tasks has it (TaskPageBar): a quiet pill, the chevron and where it goes back to (the source's name)
+        AppButton {
             id: backButton
-            x: 20; anchors.verticalCenter: parent.verticalCenter
-            c: view.c; glyph: "arrow-left"; glyphSize: 16; tip: "Back"; keys: "Esc"
+            x: 8; anchors.verticalCenter: parent.verticalCenter
+            c: view.c; large: true; quiet: true
+            glyph: "chevron-left"; glyphSize: 15
+            label: view.app.sourceName
+            maxWidth: 260
+            tip: "Back to the list"; keys: "Esc  h"; tipAlign: "left"
             onClicked: view.back()
         }
         Text {
             anchors.left: backButton.right; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
             anchors.right: tools.left; anchors.rightMargin: 12
             textFormat: Text.PlainText; elide: Text.ElideRight
-            text: view.app.feedName(view.story.feed) + (view.loading ? "   ·   loading the article…"
-                  : view.error ? "   ·   the article's page didn't open (" + view.error + "): the feed's summary" : "")
+            text: view.loading ? "Loading the article…"
+                  : view.error ? "The article's page didn't open (" + view.error + "): the feed's summary" : ""
             font.family: c.font; font.pixelSize: Theme.size.small; color: c.dim
         }
         Row {

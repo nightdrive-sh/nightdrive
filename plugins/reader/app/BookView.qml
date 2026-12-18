@@ -69,10 +69,15 @@ FocusScope {
     Item {
         id: toolbar
         width: parent.width; height: view.toolbarH
-        AppIconButton {
+        // Back as Tasks has it (TaskPageBar): a quiet pill, the chevron and where it goes back to (the source's name)
+        AppButton {
             id: backButton
-            x: 20; anchors.verticalCenter: parent.verticalCenter
-            c: view.c; glyph: "arrow-left"; glyphSize: 16; tip: "Library"; keys: "Esc"
+            x: 8; anchors.verticalCenter: parent.verticalCenter
+            c: view.c; large: true; quiet: true
+            glyph: "chevron-left"; glyphSize: 15
+            label: view.app.sourceName
+            maxWidth: 260
+            tip: "Back to the shelf"; keys: "Esc  h"; tipAlign: "left"
             onClicked: view.close()
         }
         Text {

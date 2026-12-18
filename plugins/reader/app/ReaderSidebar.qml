@@ -4,7 +4,7 @@ import qs
 import qs.kit
 
 // The sidebar: New and Saved, the feeds under their heading (its + adds one), the library's Books and Magazines under
-// theirs; at the foot how the feeds are (fetching, when last fetched, a note), Fetch now and the feeds' settings.
+// theirs; at the foot a note while it fetches or has something to say, Fetch now and the feeds' settings.
 AppSidebar {
     id: root
     required property var app               // the window: sources, source, pickSource(), store
@@ -45,15 +45,15 @@ AppSidebar {
     Repeater { model: root.rowsOf(["books", "magazines"]); delegate: Row {} }
     Item { Layout.fillHeight: true }
 
-    // How the feeds are: fetching, when they were last fetched, or what went wrong
+    // Fetching, or a note (Saved, Removed): when they were last fetched said little (Jari, #5395)
     Text {
+        visible: text !== ""
         Layout.fillWidth: true
         Layout.leftMargin: 28; Layout.rightMargin: 16
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         text: root.app.note !== "" ? root.app.note
-            : root.app.store.fetching ? "Fetching…"
-            : root.app.store.lastFetch ? "Fetched at " + Qt.formatTime(new Date(root.app.store.lastFetch), "hh:mm") : ""
+            : root.app.store.fetching ? "Fetching…" : ""
         color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
     }
     RowLayout {

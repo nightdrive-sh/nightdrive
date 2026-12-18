@@ -14,6 +14,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | `[` `]` | In an article: the story before or after; in a book, the chapter |
 | `t` | A book's contents |
 | `z` | A magazine's page bigger (or a double click), and back |
+| ⇧F ⇧L | The stories as a front page or a list (the switch at the header's right) |
 | ⌘+ ⌘− | Text size |
 | `s` | Save the story, or no longer |
 | `o` | Open it in the browser |
@@ -25,7 +26,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | ⌘B | Hide or show the sidebar |
 
 - New has the unread stories of the last three days, the most important first. Important means fresh; from a feed that posts rarely rather than one that posts fifty times a day; told by several of your feeds at once; from the feeds you read most; and with a picture. A story you read stays there, dimmed, until the next fetch.
-- Each front page is laid out for the stories on it: the most important one with a picture gets the big slot, a portrait picture a tall one, and a story without a picture a slot in big type.
+- Each front page is laid out for the stories on it: the most important one with a picture gets the big slot, a portrait picture a tall one, and a story without a picture a slot in big type. The list shows them a row each instead, as Inbox's messages; Reader remembers which you chose.
 - When a feed gives only an excerpt, Reader reads the article's own page for its text, without the menus and share buttons around it. The text of new stories is kept as they are fetched, so they open at once and offline too. A page that won't open shows the feed's summary, and `o` the page itself.
 - Reader fetches when it opens and every half hour while it is open. The feeds are in `~/.config/reader/feeds.json`, the stories in `~/.local/share/reader` (kept 45 days, saved ones for good) and their pictures in `~/.cache/reader` (gone with their stories).
 - Only the public web: a feed's stories, pictures and redirects never lead to this computer or your local network. A feed you add on the local network yourself (a NAS's) is read, with what it links to.

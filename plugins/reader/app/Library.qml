@@ -25,33 +25,22 @@ FocusScope {
     function step(d) { current = Math.max(0, Math.min(books.length - 1, current + d)); grid.positionViewAtIndex(current, GridView.Contain) }
     function row(d) { step(d * Math.max(1, Math.floor(grid.width / grid.cellWidth))) }
 
-    Column {
+    // The kit's page header, as the front page's: the shelf's name, and how many and where under it
+    AppPageHeader {
         id: header
-        x: shelf.sideMargin; y: 22
-        width: shelf.width - 2 * shelf.sideMargin
-        spacing: 2
-        Text {
-            textFormat: Text.PlainText
-            text: shelf.title
-            font.family: shelf.t.display; font.pixelSize: 34; font.weight: Font.Medium
-            color: c.title
-        }
-        Text {
-            width: parent.width
-            textFormat: Text.PlainText
-            elide: Text.ElideMiddle
-            text: ((shelf.books.length ? shelf.books.length + (shelf.kind === "magazine" ? " magazine" : " book") + (shelf.books.length === 1 ? "" : "s") + "  ·  " : "")
-                   + shelf.dir.replace(Quickshell.env("HOME"), "~")).toUpperCase()
-            font.family: c.font; font.pixelSize: Theme.size.caption; font.letterSpacing: 1.4
-            color: c.faint
-        }
+        width: shelf.width
+        indent: shelf.sideMargin
+        c: shelf.c
+        title: shelf.title
+        subtitle: (shelf.books.length ? shelf.books.length + (shelf.kind === "magazine" ? " magazine" : " book") + (shelf.books.length === 1 ? "" : "s") + "  ·  " : "")
+                  + shelf.dir.replace(Quickshell.env("HOME"), "~")
     }
-    Rectangle { x: shelf.sideMargin; y: header.y + header.height + 14; width: header.width; height: 1; color: c.divider }
+    Rectangle { x: shelf.sideMargin; y: header.height + 18; width: shelf.width - 2 * shelf.sideMargin; height: 1; color: c.divider }
 
     GridView {
         id: grid
         x: shelf.sideMargin - 12
-        y: header.y + header.height + 34
+        y: header.height + 36
         width: shelf.width - 2 * shelf.sideMargin + 24
         height: shelf.height - y
         clip: true
@@ -99,8 +88,8 @@ FocusScope {
                     maximumLineCount: 2
                     elide: Text.ElideRight
                     text: cell.book.title || ""
-                    font.family: shelf.t.display; font.pixelSize: 17; font.weight: Font.Medium
-                    lineHeight: 1.05
+                    font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.demibold
+                    lineHeight: 1.1
                     color: c.title
                 }
                 Text {
@@ -117,17 +106,14 @@ FocusScope {
         }
     }
 
-    Text {
+    AppEmpty {
         visible: shelf.loaded && shelf.books.length === 0
         anchors.centerIn: grid
-        width: Math.min(480, grid.width)
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
+        c: shelf.c
+        room: grid.width
+        title: shelf.kind === "magazine" ? "No magazines yet" : "No books yet"
         text: (shelf.kind === "magazine" ? "Magazines are the PDFs of a magazine's size in " : "Put EPUB and PDF files in ")
               + shelf.dir.replace(Quickshell.env("HOME"), "~") + "."
-        font.family: shelf.t.display; font.pixelSize: 24; lineHeight: 1.15
-        color: c.dim
     }
 
     Keys.onPressed: e => {

@@ -9,6 +9,7 @@ QtObject {
             ["← →  Space", "Turn the page"],
             Shared.line("move", "Previous, next story"),
             Shared.like("ends", "Home", "The first page"),
+            ["⇧F  ⇧L", "Front page or list"],
             Shared.like("open", "⏎  l", "Read it"),
             Shared.like("open", "o", "Open in the browser"),
             ["s", "Save, or no longer"],
