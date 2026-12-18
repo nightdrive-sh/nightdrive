@@ -85,9 +85,13 @@ fn button(bit: u32, shift: bool) -> Option<Button> {
         QUANTIZE => Button::Quantize,
         UNDO if shift => Button::Redo,
         UNDO => Button::Undo,
+        // Shift + ◀M S▶: the bottom panel's page before or after (#5426), as the tabs show them; the effect stays the
+        // 4-way knob's, turned or tilted with Shift
+        LEFT if shift => Button::PrevPage,
+        RIGHT if shift => Button::NextPage,
         // ◀ ▶ and the 4-way knob's: the track before or after; with Shift the effect (on the Effects page)
-        LEFT | STICK_LEFT if shift => Button::PrevEffect,
-        RIGHT | STICK_RIGHT if shift => Button::NextEffect,
+        STICK_LEFT if shift => Button::PrevEffect,
+        STICK_RIGHT if shift => Button::NextEffect,
         LEFT | STICK_LEFT => Button::PrevTrack,
         RIGHT | STICK_RIGHT => Button::NextTrack,
         // The synth's row above or below, a drum track's kit, as the Launchkey's ▲ ▼
@@ -113,7 +117,7 @@ pub struct Reader {
 impl Reader {
     /// One report's buttons pressed and knobs turned. A knob's turn is a share of the control's range (a step 0.008),
     /// with Shift held the track's mix (Volume, Pan …) as the Launchkey's with Capture MIDI. Turning the 4-way knob
-    /// steps the effect on the Effects page and the track elsewhere, as Shift + ◀ ▶ do (Recorder.qml).
+    /// steps the effect on the Effects page and the track elsewhere, as Shift + the 4-way knob tilted does (Recorder.qml).
     pub fn parse(&mut self, r: &[u8]) -> Vec<MidiMsg> {
         let mut out = Vec::new();
         if r.len() < INPUT_LEN || r[0] != INPUT {

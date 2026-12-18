@@ -43,8 +43,8 @@ Item {
         // The Launchkey's ▲ ▼ picked another of the synth's rows: its name a moment (#5364)
         onRowShown: (name, n, of) => studio.say(name + " " + n + "/" + of + ": the keyboard's knobs turn its tile")
         // ▲ ▼ on a drum track: the kit picked, named and heard as a pick from its list is (#5374)
-        // ▶ by the pads: Sound, Effects, Mixer and round; a note group's tab counts as Effects
-        onNextPage: studio.showPage(studio.panelPage === "sound" ? "effects" : studio.mixerPage ? "sound" : "mixer")
+        // ▶ by the pads, Shift + ◀ ▶ on a Komplete Kontrol A: the page before or after, in the tabs' order
+        onStepPage: d => studio.stepPage(d)
         onKitShown: (name, n, of) => { studio.say("Kit " + name + " " + n + "/" + of); studio.hearChange(36) }
         // Capture MIDI + knobs 1–4 (#5368): the track's mix, which may not be on screen, said as it turns
         onMixTurned: (t, k, raw, caught) => {
@@ -96,6 +96,16 @@ Item {
         // Another page: the effect functions edit the track's own chain again
         if (p !== "notes") song.noteFx = 0
         panelPage = p
+    }
+    // The bottom panel's pages as its tabs show them (#5426): Sound, Effects, Mixer, then the one open on its own (a note
+    // group's, the Master's), which is there only while it shows, so a step from it leaves it for good. Round at the
+    // ends, as the Launchkey's ▶ always went. The page turned to is named a moment on the keyboard's display.
+    readonly property var pageOrder: ["sound", "effects", "mixer"].concat(notesPage || masterPage ? [panelPage] : [])
+    function stepPage(d) {
+        const n = pageOrder.length
+        const p = pageOrder[((pageOrder.indexOf(panelPage) + d) % n + n) % n]
+        showPage(p)
+        recorder.showPageName(p.charAt(0).toUpperCase() + p.slice(1))
     }
     // ---- The notes' own effects (#5367, notefx.js): a group's tab, the "notes" page, shows its chain as the Effects
     // page does the track's. It goes when another track is picked, or the group does (its notes deleted, an undo).

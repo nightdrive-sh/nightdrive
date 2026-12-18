@@ -78,8 +78,9 @@ QtObject {
     function masterTrack() { return { id: -1, effects: song.project && song.project.effects ? song.project.effects : [] } }
 
     signal transport(string button)
-    // ▶ by the pads: the bottom panel's next page (#5374)
-    signal nextPage()
+    // ▶ by the pads: the bottom panel's next page (#5374, +1); a Komplete Kontrol A's Shift + ◀M S▶ the one before or
+    // after (#5426)
+    signal stepPage(int d)
     // Shift + Track ◀ ▶ on the Effects page: the effect before (−1) or after (+1)
     signal stepEffect(int d)
     // Capture MIDI + a knob turned the picked track's mix control k (mix.js) to raw, or (caught false) not yet: the knob
@@ -203,7 +204,8 @@ QtObject {
             stepRow(name === "rowUp" ? -1 : 1)
         else if ((name === "rowUp" || name === "rowDown") && song.track && song.track.kind === "drums" && !effectsShown && !mixerShown && !masterShown)
             stepKit(name === "rowUp" ? -1 : 1)
-        else if (name === "nextPage") nextPage()
+        else if (name === "nextPage") stepPage(1)
+        else if (name === "prevPage") stepPage(-1)
         // Stop/Solo/Mute (Capture MIDI held: solo), the picked track's as m and s are
         else if (name === "mute" && song.track) song.setTrack(song.picked, { mute: !song.track.mute })
         else if (name === "solo" && song.track) song.setTrack(song.picked, { solo: !song.track.solo })
@@ -257,7 +259,7 @@ QtObject {
         const t = song.track
         const fx = shownEffect ? shownChain[effect] : null
         const d = fx ? Effects.byType(fx.type) : null
-        const top = masterShown ? "Master" : t ? (song.picked + 1) + " " + (t.name || t.kind) : "No track"
+        const top = pageShown ? "Page: " + pageShown : masterShown ? "Master" : t ? (song.picked + 1) + " " + (t.name || t.kind) : "No track"
         let what = "Sound"
         if (mixerShown) what = "Mixer: 1 Volume 2 Pan"
         else if (effectsShown || masterShown)
@@ -265,6 +267,11 @@ QtObject {
         else if (t && t.kind === "synth") what = "Sound: " + SynthRows.ROWS[synthRow].name
         return [top, what]
     }
+    // The page Shift + ◀ ▶ turned to, named a moment on the display's top line (#5426): the keyboard's own screen is
+    // where the hand's eyes are
+    property string pageShown: ""
+    property Timer pageIdle: Timer { interval: 1500; onTriggered: rec.pageShown = "" }
+    function showPageName(name) { pageShown = name; pageIdle.restart() }
     onEffectsShownChanged: ghosts = {}
     onMixerShownChanged: ghosts = {}
     onMasterShownChanged: ghosts = {}

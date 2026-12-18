@@ -32,7 +32,7 @@ ShellRoot {
                property var kits: [{ id: "tr808", name: "808" }, { id: "tr909", name: "909" }, { id: "gm", name: "Studio" }] }
     Song { id: song; engine: eng }
     property int pages: 0
-    Recorder { id: rec; song: song; engine: eng; onTransport: b => root.transport.push(b); onNextPage: root.pages++; pickup: false }   // the knobs as they map; pick-up: pickup_test.py
+    Recorder { id: rec; song: song; engine: eng; onTransport: b => root.transport.push(b); onStepPage: d => root.pages += d; pickup: false }   // the knobs as they map; pick-up: pickup_test.py
     property var out: ({})
     function ev(button) { rec.midi({ type: "button", button: button }) }
     Timer {

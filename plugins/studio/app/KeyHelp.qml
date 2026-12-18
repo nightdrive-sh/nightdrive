@@ -73,7 +73,7 @@ QtObject {
             ["x", "The Mixer: every track's volume, pan, sends, mute and solo"],
             ["{MIDI knobs}", "The sound's knobs (a synth: the picked tile's, Launchkey ▲ ▼: another tile; on drums ▲ ▼ the kit, ▶ by the pads the next page, Stop/Solo/Mute mute, with Capture MIDI solo; Quantise as q, with Capture MIDI as ⇧Q); on Effects the picked effect's (Launchkey ⇧ Track ◀ ▶: another); on the Mixer knobs 1–2 the picked track's Volume and Pan"],
             ["{Capture MIDI + knobs 1–2}", "On a Launchkey, on any page: the picked track's volume and pan"],
-            ["{Komplete Kontrol A}", "Its knobs as above, from the value (endless), ⇧ + knobs 1–2 volume and pan; ◀ ▶ or the 4-way knob the track (turned on Effects: the effect), Undo, ⇧ Undo redo"],
+            ["{Komplete Kontrol A}", "Its knobs as above, from the value (endless), ⇧ + knobs 1–2 volume and pan; ◀ ▶ or the 4-way knob the track (turned on Effects: the effect), ⇧ ◀ ▶ the panel's page, Undo, ⇧ Undo redo"],
             ["{Mod wheel}", "A synth's vibrato, brightness or width, as its Playing column says"],
             ["{Pitch wheel}", "Bends the picked track's notes up to 2 semitones (not drums)"],
             ["{Right click a track}", "Its menu: mute, solo, hide, rename, duplicate, move, delete"],

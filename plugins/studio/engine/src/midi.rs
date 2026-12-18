@@ -42,8 +42,10 @@ pub enum Button {
     /// The synth's row above or below, whose knobs the hardware's turn (the Launchkey's ▲ ▼ by the pads, #5364)
     RowUp,
     RowDown,
-    /// The bottom panel's next page: Sound, Effects, Mixer and round (the Launchkey's ▶ by the pads, #5374)
+    /// The bottom panel's next page: Sound, Effects, Mixer and round (the Launchkey's ▶ by the pads, #5374), or the one
+    /// before (a Komplete Kontrol A's Shift + ◀M, #5426)
     NextPage,
+    PrevPage,
     /// The picked track muted or back, or (with the mix button held) soloed or back: the Launchkey's Stop/Solo/Mute
     Mute,
     Solo,
@@ -72,6 +74,7 @@ impl Button {
             Button::RowUp => "rowUp",
             Button::RowDown => "rowDown",
             Button::NextPage => "nextPage",
+            Button::PrevPage => "prevPage",
             Button::Mute => "mute",
             Button::Solo => "solo",
             Button::Quantize => "quantize",
