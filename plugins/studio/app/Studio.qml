@@ -36,7 +36,7 @@ Item {
         effectsShown: studio.effectsPage && studio.track !== null
         // On the Master's page they turn the master's picked effect (#5382)
         masterShown: studio.masterPage
-        // On the Mixer page knob n turns track n's volume (#5322)
+        // On the Mixer page knobs 1–2 turn the picked track's Volume and Pan (#5423)
         mixerShown: studio.mixerPage
         effect: bottomPanel.effectsPanel.picked
         onStepEffect: d => bottomPanel.effectsPanel.step(d)

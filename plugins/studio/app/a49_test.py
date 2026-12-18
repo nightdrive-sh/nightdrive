@@ -107,7 +107,7 @@ class Window(unittest.TestCase):
         self.assertEqual(out["synth"], ["3 Bass", "Sound: Loudness"])
         self.assertEqual(out["row"], "Sound: Brightness")
         self.assertEqual(out["effect"], ["3 Bass", "FX 2/2 Delay"])
-        self.assertEqual(out["mixer"], "Mixer: volumes")
+        self.assertEqual(out["mixer"], "Mixer: 1 Volume 2 Pan")
 
 
 @unittest.skipUnless(CARGO, "needs cargo")

@@ -14,8 +14,8 @@ import "mix.js" as Mix
 // eight knobs a control change is (an Akai MPK Mini's CC 70–77, or 1–8 on an mk2, where another keyboard's mod wheel is
 // CC 1: #5286), in the order the panel shows. A control surface's buttons (a Launchkey MK3's in its DAW mode, #5288) pick the track before or after,
 // and its transport goes to the window as transport(): play (Play and Stop as Space), stop, record, restart, click (the metronome).
-// On the Mixer page (#5322) knob n turns track n's volume, the first eight tracks as the page shows them, as a DAW's
-// mixer mode does: every column's Volume is on screen, and the knobs fall on them in order.
+// On the Mixer page knobs 1–2 turn the picked track's Volume and Pan (#5423), knobs 3–8 nothing: track n's volume on
+// knob n (#5322) was hard to use, as a knob's track had to be counted, and the picked track is the one being worked on.
 // With a Launchkey's Capture MIDI held (#5368) knobs 1–4 turn the picked track's Volume, Pan, Reverb and Delay on any
 // page, as a quick mix without going to the Mixer; mixTurned says what they set, as it may not be on screen.
 // The knobs pick up (#5297): a keyboard's knobs are absolute pots, and one whose position isn't the sound's value takes
@@ -68,7 +68,7 @@ QtObject {
     // The track's Effects page shown, and which of its effects is picked there (EffectsPanel.qml)
     property bool effectsShown: false
     property int effect: -1
-    // The Mixer page shown: the knobs turn the tracks' volumes (#5322)
+    // The Mixer page shown: knobs 1–2 turn the picked track's Volume and Pan (#5423)
     property bool mixerShown: false
     // The Master's page shown (#5382): the knobs turn the master's picked effect, `effect` its place there
     property bool masterShown: false
@@ -212,7 +212,7 @@ QtObject {
         const d = fx ? Effects.byType(fx.type) : null
         const top = masterShown ? "Master" : t ? (song.picked + 1) + " " + (t.name || t.kind) : "No track"
         let what = "Sound"
-        if (mixerShown) what = "Mixer: volumes"
+        if (mixerShown) what = "Mixer: 1 Volume 2 Pan"
         else if (effectsShown || masterShown)
             what = fx ? "FX " + (effect + 1) + "/" + shownChain.length + " " + (d ? d.name : fx.type) : "No effects"
         else if (t && t.kind === "synth") what = "Sound: " + SynthRows.ROWS[synthRow].name
@@ -231,15 +231,10 @@ QtObject {
     }
     // What knob n turns now on the picked track t, as { kind, k }, or null: on the Effects page the picked effect's
     // knob n (its kind naming the effect's place and type, so one moved or replaced meanwhile isn't turned for it)
-    // On the Mixer page knob n turns track n's volume, whichever is picked: `track` is the one it turns then
-    // `mix`: Capture MIDI held, knobs 1–2 the picked track's mix (mix.js's order: Volume, Pan)
+    // `mix` (Capture MIDI held) or the Mixer page (#5423): knobs 1–2 the picked track's mix (mix.js's order: Volume, Pan)
     // On the Master's page (#5382) the master's picked effect's, as a track's (`track` the master's, masterTrack())
     function target(t, n, mix) {
-        if (mix) return t && n < Mix.LIST.length ? { kind: "mix", k: Mix.LIST[n].k, track: t } : null
-        if (mixerShown) {
-            const tr = song.project ? song.project.tracks[n] : null
-            return tr ? { kind: "mix", k: "volume", track: tr } : null
-        }
+        if (mix || mixerShown) return t && n < Mix.LIST.length ? { kind: "mix", k: Mix.LIST[n].k, track: t } : null
         if (masterShown) t = masterTrack()
         if (!t) return null
         if (effectsShown || masterShown) {
@@ -321,7 +316,7 @@ QtObject {
         const t = tg && tg.track ? tg.track : song.track
         const k = tg ? tg.k : null
         const kind = tg ? tg.kind : ""
-        // A mix knob's marker is its track's column's control on the Mixer page, as eight tracks share "volume"
+        // A mix knob's marker is its track's column's control on the Mixer page, as every track has a "volume"
         const ghostKey = kind === "mix" ? "mix:" + k + ":" + t.id : k
         const caught = k && (endless || catches(key, t, kind, k, v, prev))
         // A knob that moved without setting its control has left the value it set
@@ -340,8 +335,8 @@ QtObject {
         // One undo step for a turn, however many messages it sends
         if (!rec.on) { song.beginGesture(); knobIdle.restart() }
         // Another track picked meanwhile (Track ◀ ▶): what was waiting goes to the track it was turned on
-        // On the Mixer each knob turns its own track: they wait together, each track's volume by its id, so two turned
-        // at once still go through the throttle
+        // Mix controls wait together by track id and control, so Volume and Pan turned at once still go through the
+        // throttle, and a turn on a track picked before still goes to that track
         if (pending && (pending.kind !== kind || (kind !== "mix" && pending.id !== t.id))) flushKnobs()
         if (!pending) pending = { id: t.id, era: song.era, kind: kind, changes: {} }
         pending.changes[kind === "mix" ? t.id + ":" + k : k] = set
