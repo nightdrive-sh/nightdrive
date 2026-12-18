@@ -15,6 +15,13 @@ import article
 # A part longer than this is cut in two (at a heading where there is one): the window measures every block of the part
 # it shows, and a book in one file (Project Gutenberg's often are) would be thousands of them at once
 PART_BLOCKS = 360
+# A file in the zip bigger than this unpacked isn't read: a few kilobytes of zip can unpack to gigabytes (a zip bomb).
+# A whole book's text is a few megabytes, its biggest picture rarely more than ten.
+MEMBER_LIMIT = 64 * 1024 * 1024
+
+
+class TooBig(Exception):
+    pass
 
 
 def _local(tag):
@@ -34,9 +41,9 @@ def _join(base, href):
 class Book:
     def __init__(self, path):
         self.zip = zipfile.ZipFile(path)
-        container = ET.fromstring(self.zip.read("META-INF/container.xml"))
+        container = ET.fromstring(self.read("META-INF/container.xml"))
         self.opf = next(r.get("full-path") for r in _find(container, "rootfile"))
-        pkg = ET.fromstring(self.zip.read(self.opf))
+        pkg = ET.fromstring(self.read(self.opf))
         meta = next(iter(_find(pkg, "metadata")), pkg)
         text = lambda name: next((x.text.strip() for x in _find(meta, name) if x.text and x.text.strip()), "")
         self.title = text("title")
@@ -56,14 +63,22 @@ class Book:
         self.toc = self._toc()
 
     def read(self, path):
-        return self.zip.read(path)
+        """A file's bytes; KeyError when the zip hasn't it, TooBig past MEMBER_LIMIT (read in that much at most: the
+        size the zip states may lie)."""
+        if self.zip.getinfo(path).file_size > MEMBER_LIMIT:
+            raise TooBig(path)
+        with self.zip.open(path) as f:
+            data = f.read(MEMBER_LIMIT + 1)
+        if len(data) > MEMBER_LIMIT:
+            raise TooBig(path)
+        return data
 
     def _toc(self):
         """{ file in the spine: title } from the nav document or the NCX: a chapter's name where the book gives one."""
         names = {}
         nav = next((p for p, t, props in self.items.values() if "nav" in props.split()), "")
         if nav:
-            t = article.tree(self.zip.read(nav).decode("utf-8", "replace"))
+            t = article.tree(self.read(nav).decode("utf-8", "replace"))
             for n in t.root.find_all("nav"):
                 kind = n.attrs.get("epub:type", "") + n.attrs.get("role", "")
                 if "toc" not in kind and names:
@@ -76,7 +91,7 @@ class Book:
         if not names:
             ncx = next((p for p, t, _ in self.items.values() if t == "application/x-dtbncx+xml"), "")
             if ncx:
-                root = ET.fromstring(self.zip.read(ncx))
+                root = ET.fromstring(self.read(ncx))
                 for point in _find(root, "navPoint"):
                     label = next((x.text for x in _find(point, "text") if x.text), "")
                     src = next((c.get("src") for c in _find(point, "content")), "")
@@ -154,7 +169,7 @@ def chapters(book):
     for path in book.spine:
         try:
             blocks = _chapter_blocks(book, path)
-        except (KeyError, zipfile.BadZipFile):
+        except Exception:       # a part that doesn't read (missing, damaged, too big) is left out, not the whole book
             continue
         if not blocks:
             continue

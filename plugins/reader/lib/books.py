@@ -79,7 +79,10 @@ def _read(path, root, bid):
         b = epub.Book(path)
         entry.update(title=b.title, author=b.author, language=b.language)
         if b.cover:
-            data = b.read(b.cover)
+            try:
+                data = b.read(b.cover)
+            except (KeyError, epub.TooBig):     # a cover named but not there, or a bomb: the book without one
+                data = b""
             wh = images.size(data)
             if wh:
                 out = os.path.join(d, "cover" + os.path.splitext(b.cover)[1].lower())
@@ -191,7 +194,7 @@ def _picture(book, src, d):
     src = unquote(src)          # article.Blocks keeps an href as written ("my%20pic.png"), the zip has its name
     try:
         data = book.read(src)
-    except KeyError:
+    except (KeyError, epub.TooBig):
         return None
     wh = images.size(data)
     if not wh:

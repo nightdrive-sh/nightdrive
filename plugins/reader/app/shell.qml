@@ -39,6 +39,9 @@ ShellRoot {
             function turn(d: int): void { win.turn(d) }
             function back(): void { win.closeAll() }
         }
+        // `reader quit` and `restart` (the kit's app.sh) ask this first: the book's place is written before it goes,
+        // where `qs kill` would lose the last turns (LibraryStore writes a place 1.5 s after a turn)
+        IpcHandler { target: "leave"; function quit(): void { win.quit() } }
 
         // Settings: the text size; kept in ~/.config/reader/settings.json (lib/books.py reads its "library" there)
         // The user edits it by hand too: it is read again when it changes, and one that doesn't parse isn't written over

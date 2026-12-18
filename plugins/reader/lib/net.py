@@ -1,12 +1,24 @@
 """HTTP for Reader: a GET with a timeout, a size limit, gzip, and the feed's ETag / Last-Modified, so a feed that hasn't
-changed costs the server (and us) only a 304."""
+changed costs the server (and us) only a 304.
+
+Only the public web: a feed's links and pictures, and every redirect on the way, are refused when they lead to this
+machine or the local network (a router's page, a service on 127.0.0.1), checked on the connection's own address, so a
+name that resolves once to a public address and then to a local one gets no further. A feed the user added on the
+local network themselves is theirs to read, with what it points at (get's local=True: is_local of the feed's address).
+"""
+import functools
 import http.client
+import ipaddress
 import re
+import socket
+import threading
 import urllib.error
 import urllib.request
 import zlib
+from urllib.parse import urlsplit
 
-TIMEOUT = 20                    # seconds for a server to answer
+TIMEOUT = 20                    # seconds for a server to answer a read
+DEADLINE = 45                   # seconds for the whole request: a server dripping a byte at a time is cut off then
 UA = "Mozilla/5.0 (X11; Linux) NightdriveReader/0.1 (+https://nightdrive.sh)"
 PAGE_LIMIT = 4 * 1024 * 1024    # a feed or a page bigger than this is cut
 
@@ -19,11 +31,105 @@ class NotModified(Exception):
     pass
 
 
-def get(url, limit=PAGE_LIMIT, etag="", modified="", referer="", accept="*/*"):
-    """(body bytes, final url, headers dict). Raises NotModified on a 304, Error on anything else that fails."""
+def public(ip):
+    """Whether an address is on the internet: not this machine, the local network, link-local, CGNAT (Tailscale's
+    100.64/10) or multicast."""
+    try:
+        a = ipaddress.ip_address(ip.split("%", 1)[0])
+    except ValueError:
+        return False
+    if a.version == 6 and a.ipv4_mapped:
+        a = a.ipv4_mapped
+    return a.is_global and not a.is_multicast
+
+
+def _addresses(host):
+    try:
+        return {i[4][0] for i in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)}
+    except (OSError, UnicodeError):
+        return set()
+
+
+def is_local(url):
+    """Whether url's host is on this machine or the local network (a feed the user chose there)."""
+    host = urlsplit(url).hostname or ""
+    return any(not public(ip) for ip in _addresses(host))
+
+
+def _check(url, local):
     # Only the web: a feed's link may say file:// (or ftp:, data:), and urlopen would read the user's own files for it
     if not re.match(r"https?://", url, re.I):
         raise Error("Not a web address")
+    if not local and is_local(url):
+        raise Error("A local address")
+
+
+class _Request:
+    """One get's sockets, checked as they connect and cut when the deadline passes."""
+
+    def __init__(self, local):
+        self.local, self.socks, self.late = local, [], False
+        # Through a proxy the socket's address is the proxy's: then the names are checked (_check), not the socket
+        self.proxied = bool(urllib.request.getproxies())
+
+    def connect(self, address, *args, **kw):
+        sock = socket.create_connection(address, *args, **kw)
+        self.socks.append(sock)
+        if not self.local and not self.proxied and not public(sock.getpeername()[0]):
+            sock.close()
+            raise Error("A local address")
+        return sock
+
+    def cut(self):
+        self.late = True
+        for sock in self.socks:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+
+
+def _conn(cls, req, host, **kw):
+    c = cls(host, **kw)
+    c._create_connection = req.connect     # http.client's own hook: before TLS and before a proxy's tunnel
+    return c
+
+
+class _HTTP(urllib.request.HTTPHandler):
+    def __init__(self, req):
+        super().__init__()
+        self.req = req
+
+    def http_open(self, r):
+        return self.do_open(functools.partial(_conn, http.client.HTTPConnection, self.req), r)
+
+
+class _HTTPS(urllib.request.HTTPSHandler):
+    def __init__(self, req):
+        super().__init__()
+        self.req = req
+
+    def https_open(self, r):
+        return self.do_open(functools.partial(_conn, http.client.HTTPSConnection, self.req), r,
+                            context=self._context)
+
+
+class _Redirect(urllib.request.HTTPRedirectHandler):
+    """A redirect goes only where the first address could: the web (not ftp:, which urllib follows), and not in."""
+
+    def __init__(self, req):
+        super().__init__()
+        self.req = req
+
+    def redirect_request(self, r, fp, code, msg, headers, newurl):
+        _check(newurl, self.req.local)
+        return super().redirect_request(r, fp, code, msg, headers, newurl)
+
+
+def get(url, limit=PAGE_LIMIT, etag="", modified="", referer="", accept="*/*", local=False):
+    """(body bytes, final url, headers dict). Raises NotModified on a 304, Error on anything else that fails.
+    local: the address may be on this machine or the local network (a feed the user added there), redirects too."""
+    _check(url, local)
     h = {"User-Agent": UA, "Accept": accept, "Accept-Encoding": "gzip, deflate"}
     if etag:
         h["If-None-Match"] = etag
@@ -31,19 +137,30 @@ def get(url, limit=PAGE_LIMIT, etag="", modified="", referer="", accept="*/*"):
         h["If-Modified-Since"] = modified
     if referer:
         h["Referer"] = referer
-    req = urllib.request.Request(url, headers=h)
+    rq = _Request(local)
+    opener = urllib.request.build_opener(_HTTP(rq), _HTTPS(rq), _Redirect(rq))
+    timer = threading.Timer(DEADLINE, rq.cut)
+    timer.daemon = True
+    timer.start()
     try:
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        with opener.open(urllib.request.Request(url, headers=h), timeout=TIMEOUT) as r:
             data = r.read(limit + 1)
             headers = {k.lower(): v for k, v in r.headers.items()}
             final = r.geturl()
     except urllib.error.HTTPError as e:
+        e.close()
         if e.code == 304:
             raise NotModified()
         raise Error("HTTP %d" % e.code)
     except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as e:
         # HTTPException: a server's broken reply (no status line, a header too long) fails this feed, not the fetch
+        if rq.late:
+            raise Error("Too slow")
         raise Error(str(getattr(e, "reason", e)) or type(e).__name__)
+    finally:
+        timer.cancel()
+    if rq.late:                 # cut off: what came may be only a part
+        raise Error("Too slow")
     enc = headers.get("content-encoding", "")
     if enc == "gzip" or data[:2] == b"\x1f\x8b":
         data = unpack(data, zlib.MAX_WBITS | 16, limit)

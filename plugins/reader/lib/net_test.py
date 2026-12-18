@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """net.py and fetch.py against what a feed or its server may send: a link to the user's own files isn't read, a broken
 HTTP reply fails that feed only (the others are fetched and every feed's state kept), and a small gzip reply that
-unpacks to gigabytes is cut at the limit. reader.py remove takes a feed's stories with their text, saved ones apart.
-On a throwaway home, with servers on 127.0.0.1 only."""
+unpacks to gigabytes is cut at the limit. A public feed's links, pictures and redirects never reach this machine or the
+local network (one the user added there may), and a server that drips its reply is cut off at the deadline.
+reader.py remove takes a feed's stories with their text, saved ones apart.
+On a throwaway home, with servers on 127.0.0.1 and 127.0.0.2 only."""
 
 import gzip
 import http.server
@@ -12,12 +14,15 @@ import socketserver
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 
 HOME = tempfile.mkdtemp(prefix="reader-net-test-")
 os.environ.update(HOME=HOME, XDG_CONFIG_HOME=HOME + "/.config", XDG_DATA_HOME=HOME + "/.local/share",
                   XDG_CACHE_HOME=HOME + "/.cache")
+for k in [k for k in os.environ if k.lower().endswith("_proxy")]:      # the socket's own address is what is checked
+    del os.environ[k]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fetch  # noqa: E402
 import net  # noqa: E402
@@ -33,8 +38,40 @@ def tearDownModule():
     shutil.rmtree(HOME, ignore_errors=True)
 
 
+HITS = []          # paths asked of 127.0.0.2, the "local network" in Inward
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        HITS.append((self.server.server_address[0], self.path))
+        if self.path.startswith("/to/"):     # a redirect to what follows
+            self.send_response(302)
+            self.send_header("Location", self.path[4:].replace("_", "/"))
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if self.path == "/drip":            # headers, then a byte every half second for a minute
+            self.send_response(200)
+            self.send_header("Content-Length", "120")
+            self.end_headers()
+            for _ in range(120):
+                try:
+                    self.wfile.write(b"x")
+                    self.wfile.flush()
+                except OSError:
+                    return
+                time.sleep(0.5)
+            return
+        if self.path == "/linked":          # a feed whose story and picture are on the "local network"
+            inner = "http://127.0.0.2:%d" % self.server.inner_port
+            body = ("<?xml version='1.0'?><rss version='2.0'><channel><title>L</title><item><title>In</title>"
+                    "<guid>in</guid><link>%s/page</link><enclosure url='%s/pic.jpg' type='image/jpeg'/>"
+                    "<description>Short.</description></item></channel></rss>" % (inner, inner)).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path == "/broken":          # no status line at all
             self.wfile.write(b"garbage\r\n\r\n")
             return
@@ -85,8 +122,81 @@ class Server(unittest.TestCase):
         self.assertEqual(set(store.load(store.FEED_STATE, {})), {good, broken})
 
     def test_bomb_cut_at_the_limit(self):
-        data = net.get(self.base + "/bomb", limit=1 << 20)[0]
+        data = net.get(self.base + "/bomb", limit=1 << 20, local=True)[0]
         self.assertEqual(len(data), 1 << 20)
+
+
+class Inward(unittest.TestCase):
+    """127.0.0.1 plays a public server (net.public says so here), 127.0.0.2 the local network."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.servers = []
+        for host in ("127.0.0.2", "127.0.0.1"):
+            s = socketserver.ThreadingTCPServer((host, 0), Handler)
+            s.daemon_threads = True
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+            cls.servers.append(s)
+        cls.servers[1].inner_port = cls.servers[0].server_address[1]
+        cls.outer = "http://127.0.0.1:%d" % cls.servers[1].server_address[1]
+        cls.inner = "http://127.0.0.2:%d" % cls.servers[0].server_address[1]
+        cls.real_public = net.public
+        net.public = lambda ip: ip == "127.0.0.1" or cls.real_public(ip)
+
+    @classmethod
+    def tearDownClass(cls):
+        net.public = cls.real_public
+        for s in cls.servers:
+            s.shutdown()
+            s.server_close()
+
+    def setUp(self):
+        HITS.clear()
+
+    def inner_hits(self):
+        return [p for host, p in HITS if host == "127.0.0.2"]
+
+    def test_not_in(self):
+        with self.assertRaisesRegex(net.Error, "local address"):
+            net.get(self.inner + "/x")
+        for to in (self.inner + "/x", "ftp://127.0.0.2/x", "file:///etc/passwd"):
+            with self.assertRaises(net.Error):
+                net.get(self.outer + "/to/" + to.replace("/", "_"))
+        self.assertEqual(self.inner_hits(), [])
+
+    def test_checked_where_it_connects(self):
+        # A name that looked public when checked and leads in when connected (DNS rebinding): the socket's address
+        real = net.is_local
+        net.is_local = lambda url: False
+        try:
+            with self.assertRaisesRegex(net.Error, "local address"):
+                net.get(self.inner + "/x")
+        finally:
+            net.is_local = real
+        self.assertEqual(self.inner_hits(), [])
+
+    def test_feeds_links_not_followed_in(self):
+        store.save_feeds([{"url": self.outer + "/linked", "title": ""}])
+        fetch.fetch_all()
+        self.assertEqual(self.inner_hits(), [])
+        self.assertTrue(store.load(store.ITEMS, {}))            # the story is there, without its page and picture
+        store.save_feeds([])
+
+    def test_users_own_local_feed(self):
+        # One the user added on the local network is theirs: it and what it points at are read
+        self.assertEqual(net.get(self.inner + "/good", local=True)[0][:5], b"<?xml")
+        self.assertTrue(net.is_local(self.inner + "/good"))
+        self.assertFalse(net.is_local(self.outer + "/good"))
+
+    def test_dripping_server_cut_off(self):
+        real, net.DEADLINE = net.DEADLINE, 1.5
+        try:
+            start = time.monotonic()
+            with self.assertRaisesRegex(net.Error, "Too slow"):
+                net.get(self.outer + "/drip")
+            self.assertLess(time.monotonic() - start, 5)
+        finally:
+            net.DEADLINE = real
 
 
 class Remove(unittest.TestCase):

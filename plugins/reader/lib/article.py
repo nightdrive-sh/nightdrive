@@ -22,6 +22,9 @@ GOOD = re.compile(r"article|content|entry|post|story|body|text|main|prose", re.I
 BLOCKS = {"p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "li", "pre", "figure", "img", "table",
           "div", "section", "article", "main", "dl", "dd", "dt", "figcaption", "picture", "hr"}
 MAX_IMAGES = 12
+# Deeper elements are laid flat into the one at this depth: every walk over the tree (text(), find_all, clean, the
+# blocks) recurses a frame or two per level, and a page nested thousands deep would hit Python's recursion limit
+MAX_DEPTH = 120
 
 
 class Node:
@@ -51,9 +54,12 @@ class _Tree(HTMLParser):
         self.meta = {}
         self.title = ""
         self._in_title = False
+        self.depth = 0          # of self.cur
+        self._went_in = False   # the last start tag became self.cur (not at MAX_DEPTH)
 
     def handle_starttag(self, tag, attrs):
         a = {k: (v or "") for k, v in attrs}
+        self._went_in = False
         if tag == "meta":
             key = (a.get("property") or a.get("name") or "").lower()
             if key and a.get("content"):
@@ -63,24 +69,29 @@ class _Tree(HTMLParser):
             self._in_title = True
         if tag == "p" and self.cur.tag == "p":     # <p> closes an open <p>
             self.cur = self.cur.parent
+            self.depth -= 1
         n = Node(tag, a, self.cur)
         self.cur.kids.append(n)
-        if tag not in VOID:
+        self._went_in = tag not in VOID and self.depth < MAX_DEPTH
+        if self._went_in:
             self.cur = n
+            self.depth += 1
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
-        if tag not in VOID and self.cur.tag == tag:
+        if self._went_in:
             self.cur = self.cur.parent
+            self.depth -= 1
 
     def handle_endtag(self, tag):
         if tag == "title":
             self._in_title = False
-        n = self.cur
+        n, up = self.cur, 1
         while n is not self.root and n.tag != tag:
-            n = n.parent
+            n, up = n.parent, up + 1
         if n is not self.root:
             self.cur = n.parent
+            self.depth -= up
 
     def handle_data(self, data):
         if self._in_title:

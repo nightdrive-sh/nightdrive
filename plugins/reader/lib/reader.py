@@ -46,8 +46,10 @@ def find_feed(url):
     tried = []
     # Without a scheme, https first, then http (a small site, a feed on the local network)
     for u in [url] if "://" in url else ["https://" + url, "http://" + url]:
+        # An address the user gave on the local network is theirs to read; a public one may not lead in (net.py)
+        local = net.is_local(u)
         try:
-            data, final, headers = net.get(u)
+            data, final, headers = net.get(u, local=local)
             break
         except net.Error as e:
             err = e
@@ -64,7 +66,7 @@ def find_feed(url):
             continue
         tried.append(cand)
         try:
-            return cand, fetch.load_feed(cand)[0]
+            return cand, fetch.load_feed(cand, local=local)[0]
         except (net.Error, net.NotModified, feedparse.NotAFeed):
             continue
     raise SystemExit("No feed found at %s" % url)

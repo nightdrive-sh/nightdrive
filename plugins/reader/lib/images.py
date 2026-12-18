@@ -54,7 +54,7 @@ def path_for(url):
     return os.path.join(store.IMAGE_DIR, hashlib.sha1(url.encode()).hexdigest()[:20])
 
 
-def fetch(url, referer=""):
+def fetch(url, referer="", local=False):
     """{ path, w, h } of the picture at url, fetched once into the cache; None if it isn't one worth showing."""
     if not url or not url.startswith(("http://", "https://")):
         return None
@@ -68,7 +68,7 @@ def fetch(url, referer=""):
     if os.path.exists(base + ".none"):          # tried before: not a picture, or too small
         return None
     try:
-        data = net.get(url, limit=MAX_BYTES, referer=referer)[0]
+        data = net.get(url, limit=MAX_BYTES, referer=referer, local=local)[0]
     except net.Error:
         return None
     ext = TYPES.get(data[:2])

@@ -22,9 +22,12 @@ FEED_STATE = os.path.join(DATA_DIR, "feeds-state.json")  # { feed id: { etag, mo
 CONTENT_DIR = os.path.join(DATA_DIR, "content")     # an article's text as blocks, one file each (article.py)
 IMAGE_DIR = os.path.join(CACHE_DIR, "images")
 LOCK = os.path.join(DATA_DIR, ".lock")
+SWEPT = os.path.join(DATA_DIR, ".swept")             # when sweep last went through the cache
 
 KEEP_DAYS = 45          # older articles go, unless saved
 KEEP_PER_FEED = 300     # and a feed keeps at most this many
+SWEEP_EVERY = 86400     # seconds between two sweeps of the pictures and texts no story has any more
+SPARE = 86400           # and one younger than this stays: a fetch running meanwhile keeps its own before it merges
 
 
 def feed_id(url):
@@ -99,3 +102,44 @@ def prune(items, state):
             os.remove(content_path(iid))
     state["read"] = {k: v for k, v in state.get("read", {}).items() if k in keep}
     return keep
+
+
+def sweep(now=None):
+    """The pictures and texts no story has any more go, once a day: prune drops a story's text with it, but its pictures
+    and the texts of stories that never got in (a feed removed meanwhile) stayed in the cache for good."""
+    now = now or time.time()
+    last = load(SWEPT, 0)
+    if isinstance(last, (int, float)) and 0 <= now - last < SWEEP_EVERY:
+        return
+    with locked():
+        items = load(ITEMS, {})
+        used = {(it.get("image") or {}).get("path") for it in items.values()}
+        for path, age in _files(CONTENT_DIR, now):
+            iid = os.path.basename(path)[:-len(".json")]
+            if iid in items:
+                used.update(b.get("path") for b in load(path, {}).get("blocks", []) if b.get("t") == "img")
+            elif age > SPARE:       # a story gone, or a write cut off (its .tmp)
+                _remove(path)
+        for path, age in _files(IMAGE_DIR, now):
+            # A ".none" marks a picture not worth fetching again; past KEEP_DAYS no story that had it is fetched again
+            if path not in used and age > (KEEP_DAYS * 86400 if path.endswith(".none") else SPARE):
+                _remove(path)
+        save(SWEPT, now)
+
+
+def _files(d, now):
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return
+    for name in names:
+        p = os.path.join(d, name)
+        try:
+            yield p, now - os.path.getmtime(p)
+        except OSError:
+            pass
+
+
+def _remove(path):
+    with contextlib.suppress(OSError):
+        os.remove(path)

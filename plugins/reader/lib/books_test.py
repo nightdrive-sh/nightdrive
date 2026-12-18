@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """books.py and epub.py: the library's folder read (titles, covers, books apart from magazines), an EPUB's parts in
 reading order with their names (from the contents, else their headings, taken off the text), a part's title page, a
-long part cut in even pieces, its pictures out of the zip, and where a book was left. On a throwaway home."""
+long part cut in even pieces, its pictures out of the zip, and where a book was left; a part nested too deep or too
+big to unpack (a zip bomb) leaves only itself out. On a throwaway home."""
 
+import contextlib
 import io
 import os
 import shutil
@@ -90,6 +92,53 @@ class Epub(unittest.TestCase):
         self.assertTrue(all(len(p["blocks"]) <= epub.PART_BLOCKS for p in parts))
         self.assertEqual([bool(p["title"]) for p in parts], [True, False, False])
         self.assertEqual(parts[1]["cont"], "II")
+
+
+class Limits(unittest.TestCase):
+    """What a book's file may hold that no book should: a part nested thousands deep, a part or a cover that unpacks to
+    more than MEMBER_LIMIT (a zip bomb). That part is left out, or the book has no cover: the rest reads."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(dir=HOME)
+
+    def rewrite(self, path, name, body):
+        """The epub with one file's text replaced (zipfile can't replace a member in place)."""
+        src = zipfile.ZipFile(path)
+        members = [(i.filename, src.read(i)) for i in src.infolist()]
+        src.close()
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+            for n, data in members:
+                z.writestr(n, body if n == name else data)
+
+    def test_deep_part_reads(self):
+        path = os.path.join(self.dir, "deep.epub")
+        make_epub(path)
+        self.rewrite(path, "OPS/c2.xhtml", "<html><body><h2>II</h2>" + "<div>" * 30000 + "<p>Down here.</p>" +
+                     "</div>" * 30000 + "</body></html>")
+        parts = epub.chapters(epub.Book(path))
+        self.assertEqual(parts[-1]["title"], "II")
+        self.assertIn("Down here.", parts[-1]["blocks"][-1]["h"])
+
+    def test_bomb_left_out(self):
+        path = os.path.join(self.dir, "bomb.epub")
+        make_epub(path)
+        limit, epub.MEMBER_LIMIT = epub.MEMBER_LIMIT, 64 * 1024
+        try:
+            self.rewrite(path, "OPS/c2.xhtml", "<html><body><p>" + "x" * (200 * 1024) + "</p></body></html>")
+            self.rewrite(path, "OPS/img/cover.png", png(200, 300) + b"\0" * (200 * 1024))
+            b = epub.Book(path)
+            with self.assertRaises(epub.TooBig):
+                b.read("OPS/c2.xhtml")
+            self.assertEqual([p["title"] for p in epub.chapters(b)], ["Part One", "The River"])
+            os.makedirs(LIBRARY, exist_ok=True)
+            shutil.copy(path, os.path.join(LIBRARY, "bomb.epub"))
+            entry = next(x for x in books.scan()["books"] if x["path"].endswith("bomb.epub"))
+            self.assertNotIn("error", entry)                    # listed as a book, only without its cover
+            self.assertIsNone(entry["cover"])
+        finally:
+            epub.MEMBER_LIMIT = limit
+            with contextlib.suppress(OSError):
+                os.remove(os.path.join(LIBRARY, "bomb.epub"))
 
 
 class Pictures(unittest.TestCase):

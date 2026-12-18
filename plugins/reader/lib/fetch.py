@@ -4,7 +4,9 @@ no picture) its page, read once: the text is kept for reading offline and the pa
 Feeds are fetched side by side; the network work happens outside the lock, and each feed's articles are merged in
 under it, so marking articles read in the window meanwhile is never lost.
 """
+import contextlib
 import json
+import os
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -18,12 +20,13 @@ import store
 WORKERS = 6             # feeds fetched at once
 PAGES_PER_FEED = 10     # article pages read per feed and fetch, newest first (the first fetch of a feed has many)
 FULL_WORDS = 150        # a feed's content with fewer words is an excerpt, and the page is read for the text
+FEED_BUDGET = 120       # seconds a feed's pages and pictures may take: then its stories are kept as they are
 _merge = threading.Lock()
 
 
-def load_feed(url, etag="", modified=""):
+def load_feed(url, etag="", modified="", local=False):
     """(parsed feed, headers). Raises net.NotModified, net.Error, feedparse.NotAFeed."""
-    data, final, headers = net.get(url, etag=etag, modified=modified,
+    data, final, headers = net.get(url, etag=etag, modified=modified, local=local,
                                    accept="application/rss+xml, application/atom+xml, application/xml, text/xml, */*")
     return feedparse.parse(data, final), headers
 
@@ -32,13 +35,26 @@ def save_content(iid, blocks, source):
     store.save(store.content_path(iid), {"blocks": blocks, "source": source})
 
 
-def read_page(link):
-    data, final, headers = net.get(link, accept="text/html,*/*")
-    return article.from_page(net.text(data, headers), final)
+def read_page(link, local=False):
+    """The page's { blocks, image, … }; raises net.Error, also for a page that can't be read (article.py failing)."""
+    data, final, headers = net.get(link, accept="text/html,*/*", local=local)
+    try:
+        return article.from_page(net.text(data, headers), final)
+    except Exception as e:      # a page no reader expected: that story without its page, not the whole fetch gone
+        raise net.Error("The page didn't read: %s" % (str(e) or type(e).__name__))
+
+
+def feed_local(fid):
+    """Whether the feed (by id) is one the user added on the local network: then what it points at may be there too."""
+    return any(f["id"] == fid and net.is_local(f["url"]) for f in store.feeds())
+
+
+def raw_id(feed, raw):
+    return store.item_id(feed["id"], raw["key"] or raw["link"] or raw["title"])
 
 
 def new_article(feed, raw, now):
-    iid = store.item_id(feed["id"], raw["key"] or raw["link"] or raw["title"])
+    iid = raw_id(feed, raw)
     rec = {"id": iid, "feed": feed["id"], "title": raw["title"] or "(untitled)", "link": raw["link"],
            "author": raw["author"], "published": raw["published"] or now, "summary": raw["summary"],
            "fetched": now, "image": None, "words": 0, "partial": True}
@@ -52,12 +68,22 @@ def new_article(feed, raw, now):
 
 
 def fetch_feed(feed, fstate):
-    """The feed's new articles merged into the store; returns its new state ({ etag, modified, error, … })."""
+    """The feed's new articles merged into the store; returns its new state ({ etag, modified, error, … }).
+    Whatever goes wrong in it is this feed's error: the other feeds are fetched and every feed's state saved."""
     st = dict(fstate)
     st["fetched"] = int(time.time())
     st["new"] = 0
     try:
-        parsed, headers = load_feed(feed["url"], st.get("etag", ""), st.get("modified", ""))
+        return _fetch_feed(feed, st)
+    except Exception as e:
+        st["error"] = "%s: %s" % (type(e).__name__, e)
+        return st
+
+
+def _fetch_feed(feed, st):
+    local = net.is_local(feed["url"])
+    try:
+        parsed, headers = load_feed(feed["url"], st.get("etag", ""), st.get("modified", ""), local=local)
     except net.NotModified:
         st["error"] = ""
         return st
@@ -68,28 +94,41 @@ def fetch_feed(feed, fstate):
               title=parsed["title"], site=parsed["site"])
     known = store.load(store.ITEMS, {})
     now = int(time.time())
+    # What prune would drop at once is no new story: without this an old one in the feed was new at every fetch,
+    # its page and pictures fetched again each time
+    cutoff = now - store.KEEP_DAYS * 86400
     fresh = []
     for raw in parsed["items"]:
-        rec, image_url = new_article(feed, raw, now)
-        if rec["id"] not in known:
-            fresh.append((rec, image_url))
+        if raw_id(feed, raw) in known or (raw["published"] or now) < cutoff:
+            continue
+        fresh.append(new_article(feed, raw, now))
     fresh.sort(key=lambda x: x[0]["published"], reverse=True)
+    del fresh[store.KEEP_PER_FEED:]
+    until = time.monotonic() + FEED_BUDGET
     for n, (rec, image_url) in enumerate(fresh):
+        if time.monotonic() > until:        # a slow site: the rest without their pictures, their pages read when opened
+            break
         if image_url:
-            rec["image"] = images.fetch(image_url, referer=rec["link"])
+            rec["image"] = images.fetch(image_url, referer=rec["link"], local=local)
         if (rec["partial"] or not rec["image"]) and rec["link"] and n < PAGES_PER_FEED:
             try:
-                page = read_page(rec["link"])
+                page = read_page(rec["link"], local=local)
             except net.Error:
                 page = None
             if page:
                 if not rec["image"] and page["image"]:
-                    rec["image"] = images.fetch(page["image"], referer=rec["link"])
+                    rec["image"] = images.fetch(page["image"], referer=rec["link"], local=local)
                 words = article.words(page["blocks"])
                 if rec["partial"] and words > max(rec["words"], 60):
                     save_content(rec["id"], page["blocks"], "page")
                     rec["words"], rec["partial"] = words, False
     with _merge, store.locked():
+        # Removed while it was fetched (reader.py remove): its stories don't come back as orphans
+        if not any(f["id"] == feed["id"] for f in store.feeds()):
+            for rec, _ in fresh:
+                with contextlib.suppress(OSError):
+                    os.remove(store.content_path(rec["id"]))
+            return st
         items = store.load(store.ITEMS, {})
         for rec, _ in fresh:
             items.setdefault(rec["id"], rec)
@@ -111,6 +150,7 @@ def fetch_all(only=None):
         states.update(done)
         ids = {f["id"] for f in store.feeds()}
         store.save(store.FEED_STATE, {k: v for k, v in states.items() if k in ids})
+    store.sweep()
     return done
 
 
@@ -118,11 +158,12 @@ def article_text(it):
     """{ blocks, partial } of an article, read from its page now if the fetch didn't keep its text, with its pictures."""
     path = store.content_path(it["id"])
     data = store.load(path, None)
+    local = feed_local(it.get("feed"))
     if data is None:
         data = {"blocks": [], "source": ""}
         if it.get("link"):
             try:
-                page = read_page(it["link"])
+                page = read_page(it["link"], local=local)
                 if article.words(page["blocks"]) > 40:
                     data = {"blocks": page["blocks"], "source": "page"}
             except net.Error as e:
@@ -134,7 +175,7 @@ def article_text(it):
         keep = []
         for b in data["blocks"]:
             if b["t"] == "img" and "path" not in b:
-                got = images.fetch(b["src"], referer=it.get("link", ""))
+                got = images.fetch(b["src"], referer=it.get("link", ""), local=local)
                 if not got:
                     continue
                 b.update(path=got["path"], iw=got["w"], ih=got["h"])     # "h" is a text block's words
