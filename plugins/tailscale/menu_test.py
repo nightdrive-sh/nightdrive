@@ -46,7 +46,7 @@ MACHINES = [learned("server", True), learned("desk-pc", via="helper"), learned("
             learned("far-nas"), learned("sams-pc", True)]
 
 # `nightdrive connect --json`: studio runs Nightdrive's desktop; server is on and Linux, but a server
-# den's screen has a window here already (#5059): Close beside Screen
+# den's screen has a window here already (#5059): Screen with its ✕ (#5402)
 CONNECT = {"machines": [{"name": "studio", "online": True, "connect": True, "desktop": True},
                         {"name": "den", "online": True, "connect": True, "desktop": True, "open": True},
                         {"name": "server", "online": True, "connect": True, "desktop": False}]}
@@ -95,6 +95,8 @@ FloatingWindow {
                                     clickable: p[k].mainRow.interactive, shown: Object.keys(buttons(p[k])) }
         return r
     }
+    // The keys' stops inside an item, as shell.qml's navRows finds them, by their labels
+    function menuNavLabels(p) { const r = []; walk(p, it => { if (it !== p && typeof it.navActivate === "function" && it.navEnabled !== false && it.visible && it.label) r.push(it.label) }); return r }
     function opened() { const p = peers(); return Object.keys(p).filter(k => p[k].open) }
     // A mouse click at an item's middle, or at a point of the window (a double click's second press, after a move)
     function click(it) { const c = it.mapToItem(bg, it.width / 2, it.height / 2); clickAt(c.x, c.y); return c }
@@ -162,10 +164,17 @@ FloatingWindow {
         () => { w.closes = 0; menu.active = true },
         () => { menu.item.toggleRow(peers()["den"].key) },
         () => shot("close"),
+        () => { walk(buttons(peers()["den"]).screen, it => { if (it.label === "Disconnect" && it.navActivate) it.navSelected = true }) },
+        () => shot("close-x-selected"),
         () => { const bs = buttons(peers()["den"]), p = peers()["den"]
                 // every button inside the menu's width (Close came out past its edge, #5059)
                 out.denInside = Object.keys(bs).every(k => bs[k].mapToItem(p, bs[k].width, 0).x <= p.width)
-                out.denShown = Object.keys(bs); bs.close.navActivate() },
+                out.denShown = Object.keys(bs); out.denLabel = bs.screen.label
+                out.denOneLine = Object.keys(bs).every(k => bs[k].y === bs.ssh.y)   // one line, no Close below (#5402)
+                // Screen's ✕: its own stop for the keys (named Disconnect), and its own place for the mouse
+                let x = null; walk(bs.screen, it => { if (it.label === "Disconnect" && it.navActivate) x = it })
+                out.denStops = menuNavLabels(p)
+                click(x) },
         () => { out.denClosed = w.closes },
         () => { menu.active = true },
         () => { menu.item.toggleRow(peers()["server"].key) },
@@ -238,7 +247,7 @@ class Menu(unittest.TestCase):
     def test_each_machine_has_the_buttons_it_can_use(self):
         s = self.r["start"]
         self.assertEqual({k: v["actions"] for k, v in s.items()},
-                         {"server": ["ssh"], "studio": ["ssh", "screen"], "den": ["ssh", "screen", "close"], "Desk-PC": ["wake"], "workstation-upstairs": ["wake"], "far-nas": [],
+                         {"server": ["ssh"], "studio": ["ssh", "screen"], "den": ["ssh", "screen"], "Desk-PC": ["wake"], "workstation-upstairs": ["wake"], "far-nas": [],
                           "phone": [], "sams-pc": []}, s)
         self.assertEqual({k for k, v in s.items() if v["clickable"]}, {"server", "studio", "den", "Desk-PC", "workstation-upstairs"},
                          "a row with nothing to do isn't clickable")
@@ -273,8 +282,11 @@ class Menu(unittest.TestCase):
         self.assertEqual((sc["busy"], sc["label"], sc["closes"]), (True, "", 0), sc)
         self.assertEqual((sc["after"], sc["closed"]), (False, 1), sc)
 
-    def test_an_open_screen_has_close_which_ends_it_and_closes_the_menu(self):
-        self.assertEqual(self.r["denShown"], ["ssh", "screen", "close"])
+    def test_an_open_screen_has_its_x_which_ends_it_and_closes_the_menu(self):
+        self.assertEqual(self.r["denShown"], ["ssh", "screen"])
+        self.assertEqual(self.r["denLabel"], "Screen")
+        self.assertEqual(self.r["denStops"], ["den", "Terminal", "Screen", "Disconnect"], "the ✕ is a stop of its own")
+        self.assertTrue(self.r["denOneLine"], "Terminal and Disconnect on one line")
         self.assertEqual(self.r["denClosed"], 1)
         self.assertTrue(self.r["denInside"], "a button past the menu's edge")
 

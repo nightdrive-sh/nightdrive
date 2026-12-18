@@ -31,9 +31,9 @@ Rectangle {
     readonly property var actions: {
         const a = []
         if (canSsh) a.push({ id: "ssh", icon: "terminal", label: "Terminal" })
-        if (screenName !== "") a.push({ id: "screen", icon: "monitor", label: "Screen" })
-        // Its window open here (#5059): Screen brings it forward, Close ends it, as ⌘W over it goes to that computer
-        if (screenName !== "" && ConnectScreens.isOpen(screenName)) a.push({ id: "close", icon: "x", label: "Close" })
+        // Its window open here (#5059): "Screen ✕", the name bringing it forward and ✕ ending it, as ⌘W over it goes to
+        // that computer. One pill, so the buttons stay on one line (a Close of its own took a second, #5402)
+        if (screenName !== "") a.push({ id: "screen", icon: "monitor", label: "Screen", trail: ConnectScreens.isOpen(screenName) })
         if (wakeName !== "") a.push({ id: "wake", icon: "power", label: "Wake" })
         return a
     }
@@ -81,9 +81,9 @@ Rectangle {
     }
 
     // The buttons under the open row: small pills as wide as their text, in line with its name. A press closes nothing:
-    // Terminal closes the menu itself, and Wake and Screen stay on their dots, in the button's place, so nothing moves
-    // (Screen's window closes the menu once it opens). They wrap onto a second line when they don't fit the menu's width
-    // (Terminal, Screen and Close, #5059)
+    // Terminal and Screen's ✕ close the menu themselves, and Wake and Screen stay on their dots, in the button's place,
+    // so nothing moves (Screen's window closes the menu once it opens). They wrap onto a second line when they don't fit the menu's width
+    // (a long name's)
     Flow {
         id: buttons
         visible: peer.open
@@ -109,6 +109,10 @@ Rectangle {
                 usable: !busy
                 function navActivate() { if (usable) peer.act(modelData.id) }   // a key: no wait (mouseOk)
                 onClicked: if (peer.menu.mouseOk()) peer.act(modelData.id)
+                trailIcon: modelData.trail ? "x" : ""
+                trailLabel: "Disconnect"
+                function trailNavActivate() { if (usable) peer.act("close") }
+                onTrailClicked: if (peer.menu.mouseOk()) peer.act("close")
             }
         }
     }

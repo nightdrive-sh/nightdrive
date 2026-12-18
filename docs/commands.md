@@ -73,7 +73,7 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 | `nightdrive printers testpage` | Prints CUPS's test page |
 | `nightdrive connect NAME` | Another computer's desktop in a window here, over ssh, on a screen as large as the window; `--output SCREEN` (or `own`, the focused one) shows its own screen instead. `--scale auto\|N`: how large its apps are (remembered per computer). Closing the window ends it on both computers. `--wake` wakes a computer that is off without asking, `--stats` says each second how fast the picture is |
 | `nightdrive connect` | Your computers in Tailscale and which are on, Nightdrive's desktops first (`--json`) |
-| `nightdrive connect close NAME` | Closes NAME's screen window here, ending the share on both computers (Close in Tailscale's menu and the Launcher) |
+| `nightdrive connect close NAME` | Closes NAME's screen window here, ending the share on both computers (Screen's ✕ in Tailscale's menu, Close in the Launcher) |
 | `nightdrive connect viewers` | Who is looking at this computer's screen from another now (`--json`); `connect stop [ID]` ends it, every one without ID |
 | `nightdrive wake learn NAME` | While NAME is on: reads over ssh its wired card and network and says how to turn Wake-on-LAN on if it is off. `--via HOST` adds a helper for waking it from away |
 | `nightdrive wake NAME` | Starts NAME: the magic packet from here on its network, else through the helper; waits until its ssh answers (`--timeout S`, `--no-wait`, `--json`). `wake list`, `wake forget NAME` |
@@ -104,7 +104,7 @@ its Hyprland can't make a screen, and with TigerVNC's viewer.
 
 While the pointer is over the window the ⌘ keys go to the other computer, as over a VM's window;
 moving the pointer away gives them back. A computer has one window: connecting to it again brings
-that one forward, and *Close* beside *Screen* in Tailscale's menu (or `connect close NAME`) ends it. The keys that move between windows always stay here: ⌘ + a number or an arrow (with ⇧ too), ⌘⇧F (full
+that one forward, and the ✕ on *Screen* in Tailscale's menu (or `connect close NAME`) ends it. The keys that move between windows always stay here: ⌘ + a number or an arrow (with ⇧ too), ⌘⇧F (full
 screen), ⌘⇧T, ⌘⌥− / ⌘⌥+ and dragging with ⌘. The other computer needs wayvnc
 (`nightdrive update` installs it).
 

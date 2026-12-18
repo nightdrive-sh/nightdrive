@@ -170,7 +170,8 @@ calendar's grid, Ferry's drop zone and QR code are all fine).
   `false` when it has none). A menu's `function navStart()` returns the row the keys start on (or `null`: the top).
 - **Buttons are `MenuButton`** (Open …, Settings…, Send): a round-ended pill, `icon`, `label`, `onClicked`; `usable:
   false` dims it, `busy` adds animated dots, `danger` makes it red and `gap` gives it more room above (10 where no
-  `Divider` sets it apart). Keyboard navigation comes with it too.
+  `Divider` sets it apart), and `trailIcon` a small second button at its right end (`onTrailClicked`; Tailscale's
+  *Screen ✕*). Keyboard navigation comes with it too, the trail a stop of its own.
 - **Section titles are `MenuSection`**: `title`, and an optional `subtitle` on the right (what the numbers below mean).
 - **Hint, error and empty-state lines are `MenuNote`**: `variant` `"dim"` (default), `"warning"` or `"danger"`; it
   wraps, and an empty one takes no room. Not a `Text` of your own.
