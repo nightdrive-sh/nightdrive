@@ -1,0 +1,201 @@
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import qs
+import qs.kit
+import "Zoom.js" as Z
+
+// Viewer, Nightdrive's PDF viewer: what opens a PDF from Files, Mail or a link once it is the PDF app (Settings › Apps ›
+// Default apps). One document at a time, its pages one under another (Pages.qml), the zoom fitting the window's width
+// until one is picked, the keys every app shares. Reading only: no forms, no notes on the pages. #5445 has the plan.
+ShellRoot {
+    FloatingWindow {
+        id: win
+        AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
+        title: "Viewer"
+        implicitWidth: 900
+        implicitHeight: 1000
+        color: c.bg
+
+        AppLook { id: c }
+        KeyHelp { id: keyHelp }
+        readonly property QtObject look: c
+
+        Document { id: doc }
+        // A page to go to once the document is read: after a reload, the one it was on
+        property int resumePage: -1
+
+        function open(path) {
+            resumePage = -1
+            pages.own = 0
+            doc.open(path)
+            pageKeys.forceActiveFocus()
+        }
+        Connections {
+            target: doc
+            function onSizesChanged() {
+                if (!doc.sizes.length) return
+                const p = win.resumePage
+                win.resumePage = -1
+                Qt.callLater(() => pages.goTo(Math.max(0, p)))
+            }
+        }
+
+        // The password, asked while the file is locked; Esc leaves it locked, saying so
+        property bool gave: false               // the prompt was answered, not cancelled
+        function askPassword() {
+            if (!doc.locked || doc.refused || prompt.done) return
+            prompt.ask(doc.wrong ? "That wasn't the password of " + doc.name : doc.name + " is locked",
+                       "", pw => { win.gave = true; if (pw) doc.unlock(pw); else doc.refused = true },
+                       -1, "It opens with its password.")
+        }
+        Connections { target: doc; function onLockedChanged() { Qt.callLater(win.askPassword) } }
+
+        function zoomBy(how) {
+            if (how === "in") pages.zoomIn()
+            else if (how === "out") pages.zoomOut()
+            else if (how === "width" || how === "page") pages.fitTo(how)
+            else if (how === "fit") pages.fitTo(pages.fit)
+            else if (how === "toggle") pages.fitTo(pages.fit === "width" ? "page" : "width")
+            else if (Number(how) > 0) pages.zoomTo(Number(how) / 100)
+        }
+
+        IpcHandler {
+            target: "viewer"
+            function open(path: string): void { win.open(path) }
+            function goTo(page: int): void { pages.goTo(page - 1) }
+            // in, out, width, page, fit (⌘0), toggle (z), or a percentage
+            function zoom(how: string): void { win.zoomBy(how) }
+            // The password prompt answered as typed and ⏎ ("" as Esc), for tests
+            function password(pw: string): void {
+                if (!prompt.done) return
+                if (!pw) { prompt.answer(false); return }
+                prompt.input.text = pw
+                prompt.answer(true)
+            }
+            // Where it is, for tests and scripts: the page from 1, the zoom as a share, what went wrong
+            function state(): string {
+                return JSON.stringify({ path: doc.path, status: doc.status, pages: doc.pageCount, page: pages.page + 1,
+                                        label: Z.label(pages.page, pages.count), zoom: Math.round(pages.zoom * 1000) / 1000,
+                                        fit: pages.own > 0 ? "" : pages.fit, locked: doc.locked, wrong: doc.wrong,
+                                        asking: !!prompt.done, problem: doc.problem })
+            }
+        }
+        // `viewer quit` and `restart` (the kit's app.sh) ask this first; there is nothing to save
+        IpcHandler { target: "leave"; function quit(): void { Qt.quit() } }
+
+        Shortcut { sequences: ["Ctrl+=", "Ctrl++", "Ctrl+Shift+=", "Meta+=", "Meta++"]; enabled: !prompt.done; onActivated: pages.zoomIn() }
+        Shortcut { sequences: ["Ctrl+-", "Meta+-"]; enabled: !prompt.done; onActivated: pages.zoomOut() }
+        Shortcut { sequences: ["Ctrl+0", "Meta+0"]; enabled: !prompt.done; onActivated: pages.fitTo(pages.fit) }
+        Shortcut { sequences: ["Ctrl+L", "Meta+L"]; enabled: !prompt.done && pages.count > 0; onActivated: bar.startTyping() }
+        Shortcut { sequences: ["Ctrl+Q", "Meta+Q"]; onActivated: Qt.quit() }
+        Shortcut { sequences: ["Ctrl+?", "Ctrl+Shift+/"]; onActivated: sheet.shown = !sheet.shown }
+
+        ColumnLayout {
+            id: content
+            anchors.fill: parent
+            spacing: 0
+
+            ViewerBar {
+                id: bar
+                Layout.fillWidth: true
+                c: win.look
+                doc: doc
+                page: pages.page
+                count: pages.count
+                zoom: pages.zoom
+                fit: pages.fit
+                fitting: pages.own === 0
+                onGoTo: i => pages.goTo(i)
+                onZoomIn: pages.zoomIn()
+                onZoomOut: pages.zoomOut()
+                onFitTo: how => pages.fitTo(how)
+                onDone: pageKeys.forceActiveFocus()
+            }
+
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+
+                Pages {
+                    id: pages
+                    anchors.fill: parent
+                    c: win.look
+                    doc: doc
+                    visible: doc.ready
+                }
+
+                // The keys on the pages (the field in the bar has them while a page number is typed)
+                Item {
+                    id: pageKeys
+                    focus: true
+                    property double gAt: 0              // the first g of gg
+                    readonly property real line: 60     // j k's step
+                    Keys.onPressed: e => {
+                        sheet.pressed(e)
+                        if (e.accepted || prompt.done) return
+                        const mods = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)
+                        if (mods) return
+                        const shift = (e.modifiers & Qt.ShiftModifier) !== 0
+                        const k = e.key
+                        let done = true
+                        if (k === Qt.Key_J || k === Qt.Key_Down) pages.scrollBy(line)
+                        else if (k === Qt.Key_K || k === Qt.Key_Up) pages.scrollBy(-line)
+                        else if (k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift)) pages.stepPage(1)
+                        else if (k === Qt.Key_PageUp || (k === Qt.Key_Space && shift)) pages.stepPage(-1)
+                        else if (k === Qt.Key_Home) pages.goTo(0)
+                        else if (k === Qt.Key_End || (k === Qt.Key_G && shift)) pages.goTo(pages.count - 1)
+                        else if (k === Qt.Key_G) {
+                            if (Date.now() - gAt < 600) { pages.goTo(0); gAt = 0 } else gAt = Date.now()
+                        }
+                        else if (k === Qt.Key_Z) win.zoomBy("toggle")
+                        else if (k >= Qt.Key_0 && k <= Qt.Key_9 && pages.count > 0) bar.startTyping(e.text)
+                        else done = false
+                        if (done) { c.moved(e); e.accepted = true }
+                    }
+                    Component.onCompleted: forceActiveFocus()
+                }
+
+                // Nothing open, the file not read yet, or what went wrong
+                AppEmpty {
+                    anchors.centerIn: parent
+                    c: win.look
+                    visible: !doc.ready
+                    danger: !!doc.problem
+                    title: doc.problem ? doc.problem.title : !doc.path ? "No PDF open" : doc.locked ? doc.name + " is locked" : ""
+                    text: doc.problem ? doc.problem.text : !doc.path ? "Open one from Files or Mail, or with viewer FILE." : ""
+                }
+            }
+        }
+
+        AppPrompt {
+            id: prompt
+            behind: content
+            c: win.look
+            okLabel: "Open"
+            input.echoMode: TextInput.Password
+            onClosed: {
+                if (!win.gave && doc.locked) doc.refused = true
+                win.gave = false
+                pageKeys.forceActiveFocus()
+            }
+        }
+        KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
+    }
+
+    // Over Quickshell's reload (an update, a change to the app) the same file stays open on the same page and zoom
+    AppKeep {
+        name: "viewer"
+        state: ({ path: doc.path, page: pages.page, fit: pages.fit, own: pages.own })
+        onLoaded: kept => {
+            if (!kept || !kept.path) return
+            pages.fit = kept.fit === "page" ? "page" : "width"
+            win.open(kept.path)
+            pages.own = kept.own > 0 ? Z.clamp(kept.own) : 0
+            win.resumePage = kept.page || 0
+        }
+    }
+    // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
+    AppReload {}
+}

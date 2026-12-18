@@ -6,13 +6,17 @@
   default-apps set KIND APP.desktop [--if-unset]
                                     APP opens all of the kind's types; --if-unset leaves a kind the user has chosen alone
                                     (setup-user.sh's own defaults, run again at every update)
+  default-apps forget KIND APP.desktop
+                                    APP is going away (its uninstall): the types it opens lose it (PDFs: the browser's
+                                    again)
   default-apps open KIND [--focus]  start the kind's app (Hyper B / F / E); --focus brings an open window up instead
   default-apps refresh              rewrite the browser's new-window entry for the chosen browser (setup-user.sh, at
                                     every update: a Chromium browser chosen before it existed gets one)
   default-apps follow               write down text/plain's app for the source code types no code editor was chosen
                                     for (setup-user.sh, at every update; set text does it too): see follow()
 
-A browser chosen here (set browser, refresh) opens PDFs too while no PDF app is chosen: see follow_pdf().
+A browser chosen here (set browser, refresh) opens PDFs too while no PDF app is chosen: see follow_pdf(). A PDF app
+installed later (Viewer) takes them from it with set --if-unset: only_followed().
 
 A choice is written to ~/.config/mimeapps.list for every type of the kind. Left unwritten, the default can come from
 whatever registers the type last (mimeinfo.cache): that is how aerc's copy in ~/.local/share/applications took over
@@ -291,7 +295,7 @@ def set_default(kind, app_id, if_unset=False):
         return
     types = k[4]
     lines = read_mimeapps()
-    if if_unset and chosen(lines, types): return
+    if if_unset and chosen(lines, types) and not only_followed(kind, lines): return
     if kind == "browser":
         exe = new_window_exec(app_id, apps[app_id])
         app_id = write_wrapper(app_id, apps[app_id], exe, types) if exe else app_id
@@ -304,6 +308,46 @@ def set_default(kind, app_id, if_unset=False):
     elif kind == "text":
         follow()
     elif kind == "browser":
+        follow_pdf()
+
+
+def only_followed(kind, lines):
+    """PDFs whose app is only the browser follow_pdf() wrote, not the user's choice: a PDF app installed later (Viewer,
+    #5446) takes them with --if-unset as if none were chosen."""
+    if kind != "pdf": return False
+    mine = defaults(lines).get("application/pdf", "").split(";")[0]
+    return bool(mine) and mine == read_followed(PDF_FOLLOWED)
+
+
+def forget(kind, app_id):
+    """An app going away (its uninstall): the kind's types it opened lose it, as their default and among their apps, so
+    they go back to what they had without it, PDFs to the browser again (follow_pdf). Another app's stays."""
+    k = next((k for k in KINDS if k[0] == kind), None)
+    if k is None: sys.exit(f"Unknown kind: {kind} ({', '.join(k[0] for k in KINDS)})")
+    if not app_id.endswith(".desktop"): app_id += ".desktop"
+    lines = read_mimeapps()
+    own, also = defaults(lines), associations(lines)
+    gone = {t for t in k[4] if own.get(t, "").split(";")[0] == app_id}
+    if gone:
+        out, section = [], ""
+        for line in lines:
+            if line.startswith("["):
+                section = line.strip()
+            elif "=" in line and line.split("=", 1)[0].strip() in gone:
+                t = line.split("=", 1)[0].strip()
+                if section == "[Default Applications]":
+                    continue
+                if section == "[Added Associations]":
+                    rest = [a for a in also.get(t, "").split(";") if a and a != app_id]
+                    if not rest: continue
+                    line = f"{t}={';'.join(rest)};"
+            out.append(line)
+        os.makedirs(os.path.dirname(MIMEAPPS), exist_ok=True)
+        tmp = MIMEAPPS + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write("\n".join(out) + "\n")
+        os.replace(tmp, MIMEAPPS)
+    if kind == "pdf":
         follow_pdf()
 
 
@@ -448,6 +492,8 @@ def launch(app_id, keys, focus=False):
 def main(args):
     if args[:1] == ["set"] and len(args) >= 3:
         set_default(args[1], args[2], "--if-unset" in args[3:])
+    elif args[:1] == ["forget"] and len(args) == 3:
+        forget(args[1], args[2])
     elif args[:1] == ["open"] and len(args) >= 2:
         open_kind(args[1], "--focus" in args[2:])
     elif args == ["refresh"]:

@@ -1,0 +1,15 @@
+[Desktop Entry]
+# `viewer install` copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH
+# may not have ~/.local/bin), and the icon to ~/.local/share/icons/hicolor/scalable/apps. MimeType makes it a PDF app,
+# in Files' Open with and Settings › Apps › Default apps.
+Type=Application
+Name=Viewer
+GenericName=PDF Viewer
+Comment=Read PDF documents
+Keywords=pdf;document;viewer;reader;
+Icon=nightdrive-viewer
+Exec=viewer %f
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;
+StartupNotify=false

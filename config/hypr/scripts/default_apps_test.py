@@ -190,5 +190,48 @@ class PdfFollowsBrowser(unittest.TestCase):
         self.assertNotIn("application/pdf", own)
 
 
+class ViewerTakesPdf(PdfFollowsBrowser):
+    """#5446: Viewer's install (set pdf --if-unset) takes PDFs from the browser follow_pdf() wrote, not from an app the
+    user chose; its uninstall (forget) gives them back to the browser."""
+
+    APPS = dict(PdfFollowsBrowser.APPS, **{
+        "nightdrive-viewer.desktop": {"Name": "Viewer", "Exec": "viewer %f", "Categories": "Office;Viewer;",
+                                      "MimeType": "application/pdf;"}})
+
+    def test_takes_followed_browser(self):
+        self.set("browser", "brave-browser.desktop")
+        da.set_default("pdf", "nightdrive-viewer.desktop", if_unset=True)
+        own = da.defaults(da.read_mimeapps())
+        self.assertEqual(own["application/pdf"], "nightdrive-viewer.desktop")
+        own = self.set("browser", "firefox.desktop")   # a new browser doesn't take it back
+        self.assertEqual(own["application/pdf"], "nightdrive-viewer.desktop")
+
+    def test_takes_unchosen(self):
+        da.set_default("pdf", "nightdrive-viewer.desktop", if_unset=True)
+        self.assertEqual(da.defaults(da.read_mimeapps())["application/pdf"], "nightdrive-viewer.desktop")
+
+    def test_chosen_app_stays(self):
+        self.set("browser", "brave-browser.desktop")
+        self.set("pdf", "evince.desktop")
+        da.set_default("pdf", "nightdrive-viewer.desktop", if_unset=True)
+        self.assertEqual(da.defaults(da.read_mimeapps())["application/pdf"], "evince.desktop")
+        # The browser chosen as the PDF app by hand is a choice too
+        self.set("pdf", "brave-browser.desktop")
+        da.set_default("pdf", "nightdrive-viewer.desktop", if_unset=True)
+        self.assertEqual(da.defaults(da.read_mimeapps())["application/pdf"], "brave-browser.desktop")
+
+    def test_forget_gives_back_to_browser(self):
+        self.set("browser", "brave-browser.desktop")
+        da.set_default("pdf", "nightdrive-viewer.desktop", if_unset=True)
+        da.forget("pdf", "nightdrive-viewer.desktop")
+        lines = da.read_mimeapps()
+        self.assertEqual(da.defaults(lines)["application/pdf"], "nightdrive-newwindow-brave-browser.desktop")
+        self.assertNotIn("nightdrive-viewer.desktop", "\n".join(lines))
+        # Another app's choice isn't Viewer's to forget
+        self.set("pdf", "evince.desktop")
+        da.forget("pdf", "nightdrive-viewer.desktop")
+        self.assertEqual(da.defaults(da.read_mimeapps())["application/pdf"], "evince.desktop")
+
+
 if __name__ == "__main__":
     unittest.main()

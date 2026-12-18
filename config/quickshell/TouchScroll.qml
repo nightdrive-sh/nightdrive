@@ -11,6 +11,7 @@ WheelHandler {
     id: h
     required property Flickable view
     property real step: Scroll.TUNING.step   // px per wheel notch when the touchpad sends no pixel distance (a row)
+    property bool sideways: false   // the fingers move the content across too (a view wider than its window)
     property var samples: []        // [time ms, content dy] of the current swipe, the last releaseWindow
     property var raw: []            // [time ms, touchpad dy × touchScale]: the finger's speed, for the gain
     property double lastT: 0
@@ -72,6 +73,11 @@ WheelHandler {
         }
         stop()
         view.cancelFlick()
+        // Sideways, for a view wider than its window (Viewer's page zoomed in): the fingers' own distance, no glide
+        if (sideways && e.pixelDelta.x !== 0) {
+            const maxX = Math.max(view.originX, view.originX + view.contentWidth - view.width)
+            view.contentX = Math.max(view.originX, Math.min(maxX, view.contentX - e.pixelDelta.x * t.touchScale))
+        }
         let dy
         if (e.pixelDelta.y !== 0) {
             const r = e.pixelDelta.y * t.touchScale
