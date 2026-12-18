@@ -128,14 +128,7 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         highlightMoveDuration: 0
         delegate: FeedRow { c: root.c; page: root }
-        footer: Text {
-            width: view.width
-            visible: root.feeds.length > 0
-            topPadding: 18; bottomPadding: 24; leftPadding: 16
-            wrapMode: Text.Wrap
-            text: "In a terminal: reader import FILE.opml, reader export."
-            color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
-        }
+        footer: Item { width: view.width; height: 24 }     // room under the last row; the README has import and export
     }
 
     AppEmpty {
