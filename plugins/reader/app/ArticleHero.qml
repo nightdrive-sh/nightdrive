@@ -5,7 +5,8 @@ import qs.kit
 // The top of an article's first page: its picture across the spread, the kicker (the feed), the headline in the display
 // face, the standfirst (the feed's summary, when it isn't the text's own first lines), a grey line of who, when and how
 // long, and a rule.
-// The columns start under it (ArticleView.qml measures its height).
+// The columns start under it (ArticleView.qml measures its height). The headline and the standfirst select with the
+// text (sel, the view's TextSelect: HeroText.qml).
 Column {
     id: hero
     required property QtObject c
@@ -16,6 +17,7 @@ Column {
     property bool showStandfirst: true
     property bool showImage: true           // a portrait picture goes in the column instead (ArticleView.qml)
     property int minutes: 0
+    property var sel: null
     spacing: 0
 
     readonly property bool hasImage: showImage && !!(story && story.image && story.image.w)
@@ -42,28 +44,24 @@ Column {
         color: c.primary
     }
     Item { width: 1; height: 16 }
-    Text {
+    HeroText {
         id: head
         width: hero.width
-        textFormat: Text.PlainText
-        wrapMode: Text.WordWrap
-        maximumLineCount: 5
-        elide: Text.ElideRight
-        text: hero.story.title || ""
+        c: hero.c; sel: hero.sel; key: -2
+        maxLines: 5
+        full: hero.story.title || ""
         font.family: hero.t.display; font.pixelSize: hero.headSize; font.weight: Font.Medium
         lineHeight: 1.04
         color: c.title
     }
     Item { width: 1; height: standfirst.visible ? 14 : 0 }
-    Text {
+    HeroText {
         id: standfirst
-        visible: hero.showStandfirst && text !== ""
+        visible: hero.showStandfirst && full !== ""
         width: Math.min(hero.width, 780)
-        textFormat: Text.PlainText
-        wrapMode: Text.WordWrap
-        maximumLineCount: 3
-        elide: Text.ElideRight
-        text: hero.story.summary || ""
+        c: hero.c; sel: hero.sel; key: -1
+        maxLines: 3
+        full: hero.story.summary || ""
         font.family: hero.t.text; font.italic: true; font.pixelSize: hero.t.standfirst
         lineHeight: 1.3
         color: c.text

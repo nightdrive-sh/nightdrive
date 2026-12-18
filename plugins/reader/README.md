@@ -20,6 +20,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | `s` | Save the story, or no longer |
 | `a` | Put the story in Read later, or take it out (a right click on a story gives both) |
 | `o` | Open it in the browser |
+| ⌘C | Copy the text selected with the mouse: drag over an article's or a book's text, headline too, on one page at a time (a double click takes a word, ⇧ and a click carry it on); a right click gives Copy, or on a link Open Link and Copy URL |
 | ⌘V, ⌘N or `n` | Add a feed: ⌘V pastes the address |
 | ⌘R | Fetch now, and look in the library again |
 | ⌘, | The feeds: remove one, see which didn't load |
@@ -42,7 +43,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 - Books are EPUBs (without DRM). A PDF is a magazine when it sits in a folder named like `Magazines` or `Lehdet` (`magazin`, `lehti`, `lehdet`, `zine` in the name), or when its pages are wide, magazine-sized, and there are at most 260 of them; any other PDF is a book, and its pages are shown as they are. A folder named like `Books` or `Kirjat` keeps its PDFs among the books.
 - A book opens where you left it, a chapter at a time in the article's columns, its pictures as large as a page allows. Reader keeps the place in `~/.local/share/reader/books.json`, and the parsed chapters and drawn pages in `~/.cache/reader/books` (the pages at most 700 MB, the oldest go first).
 - A magazine shows two pages side by side when the window is wide enough, the cover alone on the right. Its pages are drawn by poppler (`pdftoppm`), sharp for the window's size.
-- A PDF is shown as pictures of its pages: its text isn't set anew in Reader's columns.
+- A PDF is shown as pictures of its pages: its text isn't set anew in Reader's columns, nor selected.
 
 ## In a terminal
 

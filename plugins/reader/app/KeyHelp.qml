@@ -27,6 +27,7 @@ QtObject {
             ["s", "Save"],
             ["a", "Read later"],
             Shared.like("open", "o", "Open in the browser"),
+            Shared.like("copy", "⌘C", "Copy the text selected with the mouse"),
             Shared.like(["close", "back"], "Esc  h", "Back to the front page")] },
         { title: "Books and magazines", keys: [
             ["← →  Space", "Turn the page (← on the first, back to the shelf); on the shelf, the book before, after"],

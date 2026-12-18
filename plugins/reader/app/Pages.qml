@@ -108,7 +108,10 @@ Item {
                 indent: view.indented(index)
                 capWidth: view.capWidth
                 capRoom: view.capRoom(index)
-                onLineCountChanged: view.schedule()
+                sel: modelData.t === "img" ? null : view.sel
+                key: index
+                measure: true
+                onLinesChanged: view.schedule()
             }
         }
     }
@@ -116,7 +119,7 @@ Item {
     Timer { id: pageTimer; interval: 30; onTriggered: view.paginate() }
     onColWChanged: schedule()
     onPageHChanged: schedule()
-    onBlocksChanged: schedule()
+    onBlocksChanged: { sel.deselect(); schedule() }
     onCapBlockChanged: schedule()
     Connections { target: view.t; function onScaleChanged() { view.schedule() } }
 
@@ -128,7 +131,7 @@ Item {
         const at = held || anchor()
         held = at
         const cm = capBlock >= 0 ? measures.itemAt(capBlock) : null
-        const flow = Flow.capFlow(blocks, capBlock, cm ? cm.lineCount : 0)
+        const flow = Flow.capFlow(blocks, capBlock, cm ? cm.lines : 0)
         if (JSON.stringify(flow) !== JSON.stringify(capFlow)) capFlow = flow
         const spec = []
         for (let i = 0; i < blocks.length; i++) {
@@ -141,7 +144,7 @@ Item {
                 continue
             }
             const m = measures.itemAt(i)
-            let lines = m ? Math.max(1, m.lineCount) : 1
+            let lines = m ? m.lines : 1
             if (i === capBlock) lines = Math.max(lines, flow.pad)
             if (i === flow.wrap) lines = Math.max(lines, flow.lines)
             if (b.t === "h") spec.push({ split: false, lines: lines, height: Pager.snap(lines * t.subLine + unit * 0.35, unit), before: before(i), keepNext: true })
@@ -192,6 +195,17 @@ Item {
             }
         }
         Timer { id: cool; interval: 280 }
+    }
+
+    // The mouse selects the text (#5411), over the spread only: the margins are the turn's. A selection runs over one
+    // page's columns; a drag doesn't turn the page on (the margin's click does, and the selection stays)
+    readonly property TextSelect sel: TextSelect { app: view.app }
+    readonly property alias selectArea: area
+    SelectArea {
+        id: area
+        x: view.spreadX; width: view.spreadW
+        height: view.pageH
+        sel: view.sel; c: view.c; app: view.app
     }
 
     // The margins turn the page too: a click beside the text, with a chevron under the pointer

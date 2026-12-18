@@ -42,6 +42,18 @@ Flickable {
     function toTop() { keyGlide.stop(); contentY = 0 }
     function toEnd() { scroll(contentHeight) }
 
+    // The mouse selects the text, from the headline on (#5411); a drag held at the top or the bottom scrolls on
+    readonly property TextSelect sel: TextSelect { app: view.app }
+    onBlocksChanged: sel.deselect()
+    readonly property alias selectArea: area
+    SelectArea {
+        id: area
+        z: 1
+        width: view.contentWidth; height: view.contentHeight
+        sel: view.sel; c: view.c; app: view.app
+        flick: view
+    }
+
     Loader {
         id: opening
         x: view.colX
@@ -119,8 +131,8 @@ Flickable {
                     block: block.image ? null : block.modelData
                     t: view.t; c: view.c
                     indent: Flow.indented(view.blocks, block.index, -1)
-                    onLinkActivated: link => view.app.openUrl(link)
-                    HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                    sel: block.image ? null : view.sel
+                    key: block.index
                 }
             }
         }

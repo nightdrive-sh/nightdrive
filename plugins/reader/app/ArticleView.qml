@@ -21,6 +21,7 @@ FocusScope {
     property string error: ""
     readonly property alias pages: text.pages
     readonly property alias page: text.page
+    readonly property var selectArea: preview ? scroller.selectArea : text.selectArea
 
     function show(st) {
         story = st
@@ -120,6 +121,7 @@ FocusScope {
             c: view.c; t: view.t; app: view.app
             story: view.story; pageH: view.preview ? scroller.height : text.pageH; showStandfirst: view.standfirst
             minutes: view.minutes; showImage: !view.portrait
+            sel: view.preview ? scroller.sel : text.sel
         }
     }
     // In the window the pages; beside the list one column scrolled. Each gets the blocks only where it shows

@@ -12,6 +12,7 @@ Column {
     property string title: ""
     property bool titlePage: false
     property real pageH: 600
+    property var sel: null                  // the pages' TextSelect: the chapter's name selects with its text
     spacing: 0
 
     Item { width: 1; height: hero.titlePage ? Math.round(hero.pageH * 0.3) : 56 }
@@ -25,14 +26,12 @@ Column {
         color: c.primary
     }
     Item { width: 1; height: 16 }
-    Text {
+    HeroText {
         width: hero.width
-        horizontalAlignment: hero.titlePage ? Text.AlignHCenter : Text.AlignLeft
-        textFormat: Text.PlainText
-        wrapMode: Text.WordWrap
-        maximumLineCount: 4
-        elide: Text.ElideRight
-        text: hero.title
+        horizontalAlignment: hero.titlePage ? TextEdit.AlignHCenter : TextEdit.AlignLeft
+        c: hero.c; sel: hero.sel; key: -1
+        maxLines: 4
+        full: hero.title
         font.family: hero.t.display; font.weight: Font.Medium
         font.pixelSize: hero.titlePage ? (hero.width >= 900 ? 60 : 46) : (hero.width >= 900 ? 46 : 38)
         lineHeight: 1.04

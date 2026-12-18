@@ -97,6 +97,7 @@ FocusScope {
         }
     }
 
+    readonly property var selectArea: text.selectArea
     Pages {
         id: text
         y: view.toolbarH
@@ -125,6 +126,7 @@ FocusScope {
             title: view.part.title || ""
             titlePage: view.blocks.length === 0
             pageH: text.pageH
+            sel: text.sel
         }
     }
 

@@ -44,6 +44,21 @@ ShellRoot {
             function openBook(i: int): void { win.openBook(win.shelf[i]) }
             function turn(d: int): void { win.turn(d) }
             function back(): void { win.closeAll() }
+            // The text's mouse for a test (testwin has no mouse; SelectArea.qml): a drag from one place in the window
+            // to another returns what it selected, a click the link it opened, a double click the word
+            function selectDrag(x1: real, y1: real, x2: real, y2: real): string {
+                return win.pointer(x1, y1, a => { a.pressAt(a.p.x, a.p.y, false); const q = a.mapFromItem(null, x2, y2)
+                                                  a.moveTo((a.p.x + q.x) / 2, (a.p.y + q.y) / 2); a.moveTo(q.x, q.y)
+                                                  a.releaseAt(q.x, q.y); return a.sel.selectedText })
+            }
+            function click(x: real, y: real): string {
+                return win.pointer(x, y, a => { a.pressAt(a.p.x, a.p.y, false); return a.releaseAt(a.p.x, a.p.y) })
+            }
+            function doubleClick(x: real, y: real): string {
+                return win.pointer(x, y, a => { a.pressAt(a.p.x, a.p.y, false); a.releaseAt(a.p.x, a.p.y)
+                                                a.pressAt(a.p.x, a.p.y, false); a.doubleAt(a.p.x, a.p.y)
+                                                a.releaseAt(a.p.x, a.p.y); return a.sel.selectedText })
+            }
         }
         // `reader quit` and `restart` (the kit's app.sh) ask this first: the book's place is written before it goes,
         // where `qs kill` would lose the last turns (LibraryStore writes a place 1.5 s after a turn)
@@ -241,6 +256,14 @@ ShellRoot {
         // Right click on a story, on the cards or the list: Read later and Save (StoryMenu.qml)
         function storyMenu(i, item, pos) { if (stories[i]) storyMenuItem.openFor(stories[i], item, pos) }
 
+        // The selection's area under the window's x, y (the article's, the list's pane's or the book's), f's answer
+        function pointer(x, y, f) {
+            const a = [article.selectArea, front.preview.selectArea, bookView.selectArea].find(s => s && s.visible)
+            if (!a) return ""
+            a.p = a.mapFromItem(null, x, y)
+            return f(a) || ""
+        }
+
         // A link in an article opens on the web: an article can come from anyone, and another scheme (file:, an app's
         // own) would open something on this computer at its word
         function openUrl(url) { if (/^https?:\/\//i.test(url)) Qt.openUrlExternally(url) }
@@ -281,6 +304,8 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl++", "Ctrl+=", "Meta++", "Meta+="]; onActivated: win.textSize(1) }
         Shortcut { sequences: ["Ctrl+-", "Meta+-"]; onActivated: win.textSize(-1) }
         Shortcut { sequences: ["Ctrl+Q", "Meta+Q"]; onActivated: win.quit() }
+        // The text selected with the mouse (TextSelect.qml); Hyprland sends ⌘C as Ctrl+Insert (AppSelection.isCopy)
+        Shortcut { sequences: ["Ctrl+C", "Meta+C", "Ctrl+Insert"]; enabled: AppSelection.text !== ""; onActivated: AppSelection.copy() }
 
         readonly property int sidebarMin: 900
         property var sidebarChoice: null

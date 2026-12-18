@@ -81,8 +81,10 @@ Item {
                         font.family: view.t.text; font.pixelSize: view.t.body
                         color: view.c.primary
                     }
-                    // The paragraph set whole, clipped to this piece's lines
+                    // The paragraph set whole, clipped to this piece's lines; the clip is what the selection's
+                    // pointer finds it by (TextSelect.qml)
                     Item {
+                        id: lines
                         visible: !piece.image
                         width: parent.width; height: parent.height
                         clip: true
@@ -96,8 +98,9 @@ Item {
                             indent: view.indented(piece.modelData.b)
                             capWidth: view.capWidth
                             capRoom: view.capRoom(piece.modelData.b)
-                            onLinkActivated: link => view.app.openUrl(link)
-                            HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                            sel: piece.image ? null : view.sel
+                            key: piece.modelData.b
+                            hit: lines
                         }
                     }
                     // The drop cap: the paragraph's first letter, from the first line's capitals down to the third
