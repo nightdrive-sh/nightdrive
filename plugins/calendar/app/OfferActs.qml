@@ -16,8 +16,10 @@ Item {
     signal done()
     AppCli { id: cli; command: acts.command }
 
-    function settle(offer, which, state, then) {
-        cli.run(["chat", "settle", offer.id, String(which), state], (d, why) => { if (!d) win.say(why, false, true); if (then) then() })
+    // made: the event an add made ({calendar, uid}, as `calendar add` answered), its card in the conversation (#5471)
+    function settle(offer, which, state, then, made) {
+        const event = made && made.calendar && made.uid ? [made.calendar, made.uid] : []
+        cli.run(["chat", "settle", offer.id, String(which), state].concat(event), (d, why) => { if (!d) win.say(why, false, true); if (then) then() })
     }
     function drop(offer, which) { settle(offer, which, "dropped", () => acts.done()) }
 
@@ -51,7 +53,7 @@ Item {
                     if (r.synced === false) unsynced = true
                     const u = undoOf(it, r)
                     if (u) undos.unshift(u)
-                    settle(offer, it.n, "accepted", () => go(i + 1))
+                    settle(offer, it.n, "accepted", () => go(i + 1), it.action === "add" ? r : null)
                 }, JSON.stringify(it.run.stdin))
             })
         }

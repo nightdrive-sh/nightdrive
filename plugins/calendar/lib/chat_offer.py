@@ -11,6 +11,7 @@ event's change says which times (scope), never left to guess. And a change is ma
 showed it (edit's `was`, delete's --check): one the phone changed since is left alone."""
 
 import datetime as dt
+import json
 import secrets
 import time
 
@@ -231,12 +232,15 @@ def window():
         return {"offers": [o for o in cal_chat.load("offers").get("offers", []) if o["state"] == "open"]}
 
 
-def settle(oid, which, state):
+def settle(oid, which, state, calendar="", uid=""):
     """The user's answer to one change (its n) or to all that still wait. The window claims a change (accepting) before
     it makes it, and only one that still waits in a proposal that still waits: one replaced, dropped or being made
-    meanwhile is made by no one (settled false). Then accepted once made, or open again when it couldn't be; dropped"""
+    meanwhile is made by no one (settled false). Then accepted once made, or open again when it couldn't be; dropped.
+    An event added is accepted with its calendar and uid, as `calendar add` answered: its card in the conversation"""
     if state not in ("accepting", "accepted", "open", "dropped"):
         raise ChatError("accepting, accepted, open or dropped")
+    if (calendar or uid) and state != "accepted":
+        raise ChatError("the event made goes with accepted")
     was = {"accepting": "open", "accepted": "accepting", "open": "accepting", "dropped": "open"}[state]
     if state != "dropped" and which == "all":
         raise ChatError("one change at a time")
@@ -254,4 +258,15 @@ def settle(oid, which, state):
             hit["state"] = "accepted" if any(i["state"] == "accepted" for i in hit["items"]) else "dropped"
             offers[offers.index(hit)] = brief(hit)
         cal_chat.store("offers", {"offers": offers})
+    told([i for i in found if i["action"] == "add"], calendar, uid)
     return {"settled": True}
+
+
+def told(added, calendar, uid):
+    """An event the accept added, a card where it was accepted (#5471): its ref finds it again in the window (its
+    calendar, uid and day, CalendarClaude.itemLook). A move or a removal changes one that was there: no card, as
+    Forge's change to a print already in its library (#5469)"""
+    if len(added) != 1 or not calendar or not uid:
+        return
+    ref = json.dumps([calendar, uid, added[0]["start"]], ensure_ascii=False)
+    cal_chat.claude_chat.added(cal_chat.KEY, [(ref, added[0]["title"])])    # only a card: the event is made either way

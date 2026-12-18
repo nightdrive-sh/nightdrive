@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "Dates.js" as Dates
 import qs.kit
 
 // Claude beside the calendar (#5132): the kit's ClaudeChat over `calendar chat` (lib/cal_chat.py), one conversation for
@@ -31,6 +32,39 @@ ClaudeChat {
     readonly property bool inFront: visible && Window.active
     onVisibleChanged: if (visible) look()
     onInFrontChanged: if (inFront) look()
+
+    // An event an accepted proposal added, its card here (#5471): ref is [calendar, uid, start] (lib/chat_offer.told).
+    // As the window has it while it is among the events read; null once it isn't where it was (the days read hold
+    // its day, and it is in none of them); out of them, the day it was added on, which a click opens all the same
+    itemLook: ref => {
+        const r = cardRef(ref)
+        if (!r) return undefined
+        const e = found(r)
+        const cal = (win.calendars.find(x => x.id === r.calendar) || {}).name || ""
+        if (e) return { name: e.title, facts: [Dates.brief(e.start, e.end, e.all_day, Regional), cal], glyph: "calendar" }
+        const read = win.eventsRange.split(" ")
+        if (read.length === 2 && r.day >= read[0] && r.day < read[1]) return null
+        return { facts: [Dates.brief(r.start, "", r.start.length === 10, Regional), cal], glyph: "calendar" }
+    }
+    // Its panel, on the day it is on now (showEvent says so when it is gone by then); the calendar is uncovered first
+    onOpenItem: ref => {
+        const r = cardRef(ref)
+        if (!r) return
+        const e = found(r)
+        if (win.claudeCovers) win.showClaude(false)
+        win.showEvent(r.calendar, r.uid, e ? e.start.slice(0, 10) : r.day)
+    }
+    function cardRef(ref) {
+        let r
+        try { r = JSON.parse(ref) } catch (e) { return null }
+        if (!Array.isArray(r) || r.length !== 3 || !r.every(x => typeof x === "string" && x)) return null
+        return { calendar: r[0], uid: r[1], start: r[2], day: r[2].slice(0, 10) }
+    }
+    // Among the events read: the time it was added at first (a repeating one), else any of its times
+    function found(r) {
+        const its = win.events.filter(x => x.calendar === r.calendar && x.uid === r.uid)
+        return its.find(x => x.start === r.start) || its[0] || null
+    }
 
     function about() {
         const r = win.range.split(" ")

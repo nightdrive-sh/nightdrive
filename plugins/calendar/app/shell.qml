@@ -71,6 +71,7 @@ ShellRoot {
         property string day: Dates.iso(new Date())
         property var events: []             // the range's, every calendar's
         property string range: ""           // "FROM TO" of events, or of the read under way
+        property string eventsRange: ""     // "FROM TO" of events as read: Claude's cards know a gone one by it
         // What the views draw: the events, with Claude's proposals that wait in place (Proposals.js, #5132)
         readonly property var shown: Proposals.apply(events, claude.proposed, calendars)
         // The events by day, of the picked calendar: { "YYYY-MM-DD": [event] }, a multi-day event on each of its days
@@ -142,7 +143,7 @@ ShellRoot {
                     let d
                     try { d = JSON.parse(text) } catch (e) { return }
                     // Only the range asked last: a quick ‹ › ‹ mustn't leave an older month's events on screen
-                    if (d.from + " " + d.to === win.range) { win.events = d.events; win.openPending() }
+                    if (d.from + " " + d.to === win.range) { win.events = d.events; win.eventsRange = win.range; win.openPending() }
                 }
             }
             stderr: StdioCollector { onStreamFinished: if (text.trim()) win.say(text.trim().split("\n").pop(), false, true) }

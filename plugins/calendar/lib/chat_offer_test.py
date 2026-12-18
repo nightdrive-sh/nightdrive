@@ -85,6 +85,19 @@ class Proposals(unittest.TestCase):
         self.run_cal("delete", "--json", "--check", added["calendar"], added["uid"], stdin={"title": added["title"], "start": added["start"]})
         self.assertEqual(files(self.home), before)
 
+    def test_an_event_added_is_a_card(self):
+        """#5471: the event an accept added is a card in the conversation, by its calendar, uid and start, which the
+        window finds it again by; a move changes one that was there and is none"""
+        chat_fixture.said(self.home, "calendar", [("user", "Find time"), ("assistant", "Proposed.")])
+        r = self.propose({"action": "add", "title": "Focus", "calendar": "Work", "start": self.d(1, "13:00")},
+                         {"action": "move", "calendar": "icloud/home", "uid": "dentist", "start": self.d(2, "10:00"), "to_start": self.d(9, "10:00")})
+        made = chat_fixture.accept(self.home, r["proposal"], 0)
+        chat_fixture.accept(self.home, r["proposal"], 1)
+        thread = self.run_cal("chat", "show", "--json")["thread"]
+        cards = [l["from"]["items"] for l in thread if l.get("kind") == "added"]
+        self.assertEqual(cards, [[{"ref": json.dumps([made["calendar"], made["uid"], self.d(1, "13:00")]), "title": "Focus"}]])
+        self.assertIn("goes with accepted", self.fails("chat", "settle", r["proposal"], "1", "dropped", "Work", "x"))
+
     def test_read_only_takes_no_change(self):
         self.assertIn("read-only", self.fails("chat", "propose", stdin={"changes": [
             {"action": "add", "title": "x", "calendar": "Holidays", "start": self.d(1, "10:00")}]}))

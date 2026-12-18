@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "Dates.js" as Dates
 
 // One proposal of Claude's (#5132): each change on a row, what it does and when, as lib/chat_offer.py read it from the
 // calendar (not as Claude tells it), with what it means beyond this calendar in the warning colour: the invited people
@@ -24,12 +25,7 @@ Rectangle {
     function dropKey() { if (keyRow >= 0 && keyRow < open.length) drop(open[keyRow].n) }
 
     // "Tue 15 Dec 13:00 – 15:00", "Fri 18 Dec, all day"
-    function when(start, end, allDay) {
-        const d = new Date(start.slice(0, 4), start.slice(5, 7) - 1, start.slice(8, 10))
-        const day = Regional.dayName(d.getDay(), true) + " " + Regional.format(d, "day").replace(/^\S+,?\s+/, "")
-        if (allDay) return day + (end && end !== start ? " – " + end.slice(8, 10) + "." + end.slice(5, 7) + "." : ", all day")
-        return day + " " + Regional.time(start.slice(11, 16)) + " – " + Regional.time(end.slice(11, 16))
-    }
+    function when(start, end, allDay) { return Dates.brief(start, end, allDay, Regional) }
     function line(i) {
         if (i.action === "move") {
             const to = i.to

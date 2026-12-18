@@ -19,6 +19,7 @@ limits are in those tools (chat_look.py, chat_offer.py) and in the window, not i
                                                     covers one (mcp.json's asks_once)
     calendar chat offers                            for the window: the proposals that wait
     calendar chat settle ID N|all accepted|dropped  the user's answer to a proposal's change, or to all of them
+    calendar chat settle ID N accepted CAL UID      an event added: its card in the conversation (chat_offer.told)
 """
 
 import fcntl
@@ -193,7 +194,7 @@ def answer(action, rest):
         return chat_offer.propose(given())
     if action == "offers":
         return chat_offer.window()
-    if action == "settle" and len(rest) == 3:
+    if action == "settle" and len(rest) in (3, 5):
         return chat_offer.settle(*rest)
     return None
 

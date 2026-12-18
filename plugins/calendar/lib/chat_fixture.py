@@ -2,8 +2,10 @@
 """A made-up calendar for Claude's proposals (#5132): its tests (chat_offer_test.py) and its pictures, laid out as a home
 that `nightdrive testwin --fill` takes.
 
-    chat_fixture.py HOME [--proposals]   the calendars into HOME, this week's events in them; --proposals also has
-                                         Claude's tools propose a plan over them (needs khal), as the pictures show
+    chat_fixture.py HOME [--proposals|--added]   the calendars into HOME, this week's events in them; --proposals also
+                                         has Claude's tools propose a plan over them (needs khal), as the pictures show;
+                                         --added has a conversation too, where the plan's first event was accepted: its
+                                         card (#5471; the window with NIGHTDRIVE_CLAUDE=/bin/true)
 
 The calendars: Home and Work (an iCloud account's), Family (shared: others see it) and Holidays (an ICS address: read
 only). This week: a dentist on Wednesday, a review with three invited, a stand-up every weekday (repeating), a swim on
@@ -125,9 +127,43 @@ def plan(home, today=None):
         {"action": "remove", "calendar": "icloud/work", "uid": "standup", "start": d(3, "09:00"), "scope": "this"}]})
 
 
+def said(home, key, lines):
+    """A conversation as Claude Code leaves it (Forge's chat_fixture.said): its session in Tasks' chats.json, its
+    transcript among Claude's"""
+    import uuid
+    sid = str(uuid.uuid4())
+    chats = Path(home) / ".config/nightdrive/tasks/chats.json"
+    chats.parent.mkdir(parents=True, exist_ok=True)
+    kept = json.loads(chats.read_text(encoding="utf-8")) if chats.exists() else {}
+    kept[key] = {"session": sid}
+    chats.write_text(json.dumps(kept), encoding="utf-8")
+    folder = Path(home) / ".claude/projects/-calendar-fixture"
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / f"{sid}.jsonl", "w", encoding="utf-8") as f:
+        for role, text in lines:
+            content = text if role == "user" else [{"type": "text", "text": text}]
+            f.write(json.dumps({"type": role, "message": {"role": role, "content": content}}) + "\n")
+    return sid
+
+
+def accept(home, offer, n):
+    """What the window's Accept does for one change (OfferActs.qml): claimed, made, accepted with the event it made"""
+    item = next(i for i in run(home, "chat", "offers")["offers"][0]["items"] if i["n"] == n)
+    run(home, "chat", "settle", offer, str(n), "accepting")
+    made = run(home, *item["run"]["argv"], stdin=item["run"]["stdin"])
+    extra = [made["calendar"], made["uid"]] if item["action"] == "add" else []
+    run(home, "chat", "settle", offer, str(n), "accepted", *extra)
+    return made
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     build(sys.argv[1])
     if "--proposals" in sys.argv[2:]:
         print(json.dumps(plan(sys.argv[1])))
+    if "--added" in sys.argv[2:]:
+        said(sys.argv[1], "calendar", [("user", "Find me two hours for the report this week"),
+                                       ("assistant", "Tuesday 13–15 is free in Work: I proposed Focus: report there, "
+                                                     "with two more times.")])
+        accept(sys.argv[1], plan(sys.argv[1])["proposal"], 0)

@@ -96,3 +96,12 @@ function when(e, day, R, withEnd) {
     const t = R.time(e.start.slice(11, 16))
     return withEnd && last === day ? t + " – " + R.time(e.end.slice(11, 16)) : t
 }
+
+// A change's or a card's when, short (R is the kit's Regional): "Tue 15 Dec 13:00 – 15:00", "Fri 18 Dec, all day";
+// without an end, the start alone ("Tue 15 Dec 13:00": a card's event the window hasn't read)
+function brief(start, end, allDay, R) {
+    const d = new Date(start.slice(0, 4), start.slice(5, 7) - 1, start.slice(8, 10))
+    const day = R.dayName(d.getDay(), true) + " " + R.format(d, "day").replace(/^\S+,?\s+/, "")
+    if (allDay) return day + (end && end !== start ? " – " + end.slice(8, 10) + "." + end.slice(5, 7) + "." : ", all day")
+    return day + " " + R.time(start.slice(11, 16)) + (end ? " – " + R.time(end.slice(11, 16)) : "")
+}
