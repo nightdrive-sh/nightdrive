@@ -33,10 +33,11 @@ var BLOCKS = {
     3: NARROW
 }
 
-// The rows under the lead's three cut into bands of one to three: four as two and two, not a band of one under three
-function bands(n) {
+// The rows under the lead's three cut into bands of one to most (three, or two): four as two and two, not a band of one
+// under three
+function bands(n, most) {
     var out = []
-    while (n > 0) { var h = n === 4 ? 2 : Math.min(3, n); out.push(h); n -= h }
+    while (n > 0) { var h = n === 4 || most < 3 ? Math.min(2, n) : Math.min(3, n); out.push(h); n -= h }
     return out
 }
 
@@ -47,7 +48,8 @@ function plan(cols, rows) {
     var out = [{ x: 0, y: 0, tpls: cols >= 4 ? WIDE : NARROW, key: "lead" }]
     for (var x = lead; x + 2 <= cols; x += 2) out.push({ x: x, y: 0, tpls: NARROW, key: "3" })
     var y = 3
-    var bs = bands(rows - 3)
+    // A narrow page's lead may be only two cells, a row across it: no band of three under it, whose 2 × 2 would outgrow it
+    var bs = bands(rows - 3, cols >= 4 ? 3 : 2)
     for (var b = 0; b < bs.length; b++) {
         for (x = 0; x + 2 <= cols; x += 2) out.push({ x: x, y: y, tpls: BLOCKS[bs[b]], key: String(bs[b]) })
         y += bs[b]
@@ -107,7 +109,7 @@ function fill(tpl, queue, stories, cellAspect) {
 }
 
 // stories: [{ title, image: { w, h } | null }] in the order they should come; cols: 2, 4 or more (even); cellAspect: a
-// cell's width / height in pixels; rows: 3 or more. Returns [{ slots: [{ x, y, w, h, story, style }], template }]
+// cell's width / height in pixels; rows: 3 or more. Returns [{ slots: [{ x, y, w, h, story, style, block }], template }]
 // (template: the lead block's).
 function pages(stories, cols, cellAspect, rows) {
     cols = cols >= 4 ? cols - cols % 2 : 2
@@ -136,7 +138,7 @@ function pages(stories, cols, cellAspect, rows) {
             if (!best || !best.fill.used.length) break      // can't happen, but never loop for ever
             for (var s = 0; s < best.fill.slots.length; s++) {
                 var sl = best.fill.slots[s]
-                sl.x += blk.x; sl.y += blk.y
+                sl.x += blk.x; sl.y += blk.y; sl.block = b
                 slots.push(sl)
             }
             last[blk.key] = bestT
@@ -147,6 +149,13 @@ function pages(stories, cols, cellAspect, rows) {
         out.push({ slots: slots, template: lead })
     }
     return out
+}
+
+// The stories of a page in reading order (Tab): block by block as plan() lays them out (the lead's, those beside it,
+// the bands under it), and within a block by column, then row
+function order(slots) {
+    return slots.slice().sort(function (a, b) { return (a.block || 0) - (b.block || 0) || a.x - b.x || a.y - b.y })
+                .map(function (s) { return s.story })
 }
 
 // The page a story is on

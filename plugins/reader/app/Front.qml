@@ -121,18 +121,17 @@ FocusScope {
         pager.currentIndex = page + d
         current = Layout.edge(pages[page].slots, d > 0 ? "left" : "right", from)
     }
-    // Tab ⇧Tab: the stories in their order on the page, then on to the next page
+    // Tab ⇧Tab: the stories in their order on the page (FrontLayout.order), then on to the next page
     function step(d) {
         if (listMode) { current = Math.max(0, Math.min(stories.length - 1, current + d)); return }
-        const slots = (pages[page] || { slots: [] }).slots.slice().sort((a, b) => a.x - b.x || a.y - b.y)
-        const order = slots.map(s => s.story)
+        const order = pageOrder(page)
         const i = order.indexOf(current)
         if (i < 0) { if (order.length) current = order[0]; return }
         if (i + d >= order.length) { if (page < pages.length - 1) { turn(1); const n = pageOrder(page); current = n[0] } }
         else if (i + d < 0) { if (page > 0) { turn(-1); const n = pageOrder(page); current = n[n.length - 1] } }
         else current = order[i + d]
     }
-    function pageOrder(p) { return (pages[p] || { slots: [] }).slots.slice().sort((a, b) => a.x - b.x || a.y - b.y).map(s => s.story) }
+    function pageOrder(p) { return Layout.order((pages[p] || { slots: [] }).slots) }
     // The keys to the pane beside the list, to scroll the story there; narrower, the story opens in the window
     function enter() {
         if (!stories.length) return

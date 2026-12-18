@@ -42,11 +42,11 @@ ShellRoot {
             // Bigger grids: the pages of 60 stories, each page's slots with their neighbours and edges as above
             const many = []
             for (let i = 0; i < 60; i++) many.push({ title: "Story " + i, image: i %% 4 ? { w: 1200, h: i %% 5 ? 800 : 1500 } : null })
-            const grids = [[4, 3], [2, 3], [4, 4], [4, 5], [4, 6], [6, 3], [6, 6], [8, 4], [2, 5], [5, 7]].map(g => {
+            const grids = [[4, 3], [2, 3], [4, 4], [4, 5], [4, 6], [6, 3], [6, 6], [8, 4], [2, 5], [2, 6], [2, 9], [5, 7]].map(g => {
                 const ps = Layout.pages(many, g[0], 1.3, g[1])
                 return { cols: g[0], rows: g[1], pages: ps.map(p => {
                     const slots = p.slots
-                    return { slots: slots, nb: slots.map(s => dirs.map(d => Layout.neighbour(slots, s.story, d))),
+                    return { slots: slots, order: Layout.order(slots), nb: slots.map(s => dirs.map(d => Layout.neighbour(slots, s.story, d))),
                              rows: Array.from({ length: g[1] }, (_, r) => [Layout.edge(slots, "left", { y: r, h: 1 }),
                                                                             Layout.edge(slots, "right", { y: r, h: 1 })]) }
                 }) }
@@ -211,6 +211,18 @@ class FrontKeys(unittest.TestCase):
                 self.assertEqual(b["x"] + b["w"], cols, name)
                 self.assertTrue(a["y"] <= r < a["y"] + a["h"], "%s: row %d came in at %s" % (name, r, a))
                 self.assertTrue(b["y"] <= r < b["y"] + b["h"], "%s: row %d came in at %s" % (name, r, b))
+
+    def test_tab_reads_block_by_block(self):
+        # The lead's block first, then those beside it, then the bands under it: no jumping back up from a band
+        for name, cols, rows, p, last in self.grid_pages():
+            by = {s["story"]: s for s in p["slots"]}
+            order = p["order"]
+            self.assertEqual(sorted(order), sorted(by), name)
+            blocks = [by[s]["block"] for s in order]
+            self.assertEqual(blocks, sorted(blocks), name)
+            ys = [by[s]["y"] for s in order]
+            top = [i for i, s in enumerate(order) if by[s]["y"] < 3]
+            self.assertEqual(top, list(range(len(top))), "%s: %s" % (name, ys))
 
 
 if __name__ == "__main__":
