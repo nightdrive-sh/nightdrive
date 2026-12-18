@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs
 
 // A Claude session's conversation and the field under it, the kit's (#4117): Tasks' task page and project manager
@@ -60,6 +61,13 @@ Rectangle {
     // ref => {name, facts, picture, glyph} or null once it is gone; a click on one, openItem(ref)
     property var itemLook: null
     signal openItem(string ref)
+    // The tasks it added (tasks_add) as cards too, opening Tasks at the task; Tasks' own thread draws them itself
+    property bool taskCards: true
+    function openTask(ref) {
+        const n = String(ref).replace(/^#/, "")
+        // The repo's own command (every app is plugins/<id>/app), as AppPrintJobs' nightdrive
+        if (/^[0-9]+$/.test(n)) Quickshell.execDetached([Quickshell.shellDir + "/../../tasks/bin/tasks", "task", n])
+    }
     property bool refsOnly: false     // ClaudeReply's: no link but refs, in your lines and a question too, and no files named
     property alias over: overSlot.data     // an app's own between the thread and the field (Mail: what Claude proposes, #5133)
     property alias draft: field.text  // what is written, kept over a reload (ViewKeep, #4011)

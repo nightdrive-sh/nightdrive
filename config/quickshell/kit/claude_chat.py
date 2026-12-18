@@ -71,6 +71,14 @@ def added(key, things):
     return done.returncode == 0
 
 
+def added_here(key, things):
+    """added() from a tool, only where it runs in that conversation (its environment's NIGHTDRIVE_CHAT is key, #5471):
+    the same tool called by another Claude (a terminal's, Ask Claude) has no thread of the app's to show it in"""
+    if os.environ.get("NIGHTDRIVE_CHAT", "") != key:
+        return False
+    return added(key, things)
+
+
 def begun(key):
     """Whether the conversation has a session (a line was written in it and it wasn't ended with new): None when
     Tasks can't be asked, which a caller takes as not known, never as empty"""

@@ -16,6 +16,7 @@ from pathlib import Path
 NIGHTDRIVE = Path(__file__).resolve().parents[3] / "bin/nightdrive"     # this checkout's: a worktree's own tools
 NAME = re.compile(r"[a-z][a-z0-9_]{0,63}\Z")       # as registry.NAME
 ONLY = "NIGHTDRIVE_MCP_ONLY"                       # registry.ONLY
+CHAT = "NIGHTDRIVE_CHAT"                           # chat.CHAT_VAR
 ASK = "AskUserQuestion"
 
 
@@ -27,9 +28,12 @@ def names(text):
     return out
 
 
-def servers(only):
-    """The MCP servers of such a conversation (runs.launch's mcp): Nightdrive's, with the tools named"""
-    return {"nightdrive": {"command": str(NIGHTDRIVE), "args": ["mcp"], "env": {ONLY: ",".join(only)}}}
+def servers(only, key=""):
+    """The MCP servers of such a conversation (runs.launch's mcp): Nightdrive's, with the tools named. Its tools are
+    told the conversation's key as a shell's are (NIGHTDRIVE_CHAT), named here rather than left to the environment
+    Claude Code passes on: what a tool adds there is a card in that conversation (claude_chat.added, #5471)"""
+    env = {ONLY: ",".join(only), **({CHAT: key} if key else {})}
+    return {"nightdrive": {"command": str(NIGHTDRIVE), "args": ["mcp"], "env": env}}
 
 
 def args(only, config_dir):

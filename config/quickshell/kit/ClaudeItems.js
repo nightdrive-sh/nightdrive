@@ -4,12 +4,22 @@
 // (Tasks' added_card.things): {role: "assistant", kind: "added", text, from: {kind: "items", items: [{ref, title}]}}.
 // ClaudeSaid draws each as a ClaudeItemCard, with what the app's itemLook(ref) gives of it now.
 
-// The things a line added, [{ref, title}]; [] for any other line (a task's card, from.kind "added", is Tasks' own)
-function items(line) {
+// The things a line added, [{ref, title}]; [] for any other line. The tasks a conversation added (from.kind "added",
+// tasks_add in Notes' Claude, #5471) are cards too where tasks is true, each {ref: "#N", title, task: true}: Tasks
+// draws them itself (AddedCard, with Do task and Undo), and turns this off (ClaudeThread.taskCards)
+function items(line, tasks) {
     const from = line && line.kind === "added" ? line.from : null
+    if (from && tasks && from.kind === "added" && Array.isArray(from.tasks))
+        return from.tasks.filter(t => t && t.number > 0)
+                         .map(t => ({ ref: "#" + t.number, title: typeof t.title === "string" ? t.title : "", task: true }))
     if (!from || from.kind !== "items" || !Array.isArray(from.items)) return []
     return from.items.filter(i => i && typeof i.ref === "string" && i.ref !== "")
                      .map(i => ({ ref: i.ref, title: typeof i.title === "string" ? i.title : "" }))
+}
+
+// A task's card outside Tasks: its title and number as the line has them (the app has no list of tasks to read)
+function taskLook(item) {
+    return { name: item.title || item.ref, facts: ["Task " + item.ref], glyph: "list-checks" }
 }
 
 // A line of facts: the app's list joined, the empty ones left out ("88 × 44 × 18 mm  ·  1 h 23 min")

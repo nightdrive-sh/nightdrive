@@ -152,7 +152,7 @@ def _start(key, text, folder, name, system, deny=(), sandbox=False, only=()):
     try:
         how = runs.launch(sid, 0, kept.get("name") or name, where, "do", said, kept.get("model", ""),
                           kept.get("effort", ""), system=system, config=conf, deny=list(deny), sandbox=sandbox,
-                          only=list(only), mcp=only_tools.servers(only) if only else {} if sandbox else None,
+                          only=list(only), mcp=only_tools.servers(only, key) if only else {} if sandbox else None,
                           env={pm.COMPACT_VAR: pm.COMPACT_WINDOW, CHAT_VAR: key})
     except BaseException:
         runs.put_back(sid, left)        # its turn didn't come: they wait on

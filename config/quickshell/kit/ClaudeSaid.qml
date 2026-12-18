@@ -20,7 +20,7 @@ Item {
     readonly property bool mine: modelData.role === "user" && !from
     readonly property bool tool: modelData.kind === "tools"
     // What the app added here (ClaudeItems.js): a card each, in place of the line's words
-    readonly property var things: Items.items(modelData)
+    readonly property var things: Items.items(modelData, pane.taskCards)
     readonly property bool open: tool && !!pane.opened[modelData.key]
     readonly property string pending: mine ? modelData.pending || "" : ""
     readonly property bool failed: pending === "failed"
@@ -142,8 +142,8 @@ Item {
                 required property var modelData
                 c: pane.c
                 item: modelData
-                itemLook: pane.itemLook
-                onOpened: ref => pane.openItem(ref)
+                itemLook: modelData.task ? (() => Items.taskLook(modelData)) : pane.itemLook
+                onOpened: ref => modelData.task ? pane.openTask(ref) : pane.openItem(ref)
             }
         }
     }

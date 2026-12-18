@@ -102,7 +102,8 @@ class Chat(unittest.TestCase):
             self.assertEqual(a[a.index("--permission-mode") + 1], "default")
             self.assertEqual(a[a.index("--model") + 1], "opus")             # --restricted leaves the settings out
             self.assertEqual(sorted(call["mcp"]["mcpServers"]), ["nightdrive", "tasks"])
-            self.assertEqual(call["mcp"]["mcpServers"]["nightdrive"]["env"], {"NIGHTDRIVE_MCP_ONLY": "home_layout,home_layout_set"})
+            self.assertEqual(call["mcp"]["mcpServers"]["nightdrive"]["env"], {"NIGHTDRIVE_MCP_ONLY": "home_layout,home_layout_set",
+                             "NIGHTDRIVE_CHAT": "home:pages"})
         for wrong in ("", ",", "home_layout,*", "Bash(ls)"):
             self.assertIn("names of Nightdrive's tools", self.tasks("chat", "--dir", str(self.home), "--only-tools", wrong,
                                                                      "say", "home:other", "Hi", ok=False).stderr)

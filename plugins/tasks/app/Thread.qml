@@ -69,6 +69,7 @@ ClaudeThread {
     // and Undo the page or the PM pane carry out
     signal doNumber(int n)
     signal undoAdded(var sids)
+    taskCards: false      // its own AddedCard, with Do task and Undo (fromReply below)
     fromReply: Component {
         Item {
             id: fromItem

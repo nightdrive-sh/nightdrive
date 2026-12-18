@@ -9,6 +9,8 @@
   is over (Tasks' task done, #5470), the line's title alone without a look.
 - In a ClaudeThread the line is a ClaudeItemCard (not the line's words), with what itemLook gives, and a click on it is
   openItem(ref).
+- The tasks a conversation added (tasks_add in Notes' Claude, #5471) are cards outside Tasks too: "#N", the title and
+  Task #N, never asked of the app's itemLook; Tasks' own thread (taskCards false) draws them itself.
 
 ClaudeItems.js is QML's JavaScript, so it runs in Quickshell (offscreen), as dates_age_test.py runs Dates.js."""
 
@@ -39,6 +41,9 @@ ShellRoot {
         onTriggered: {
             const lines = %s, out = {}
             for (const [name, line] of Object.entries(lines)) out[name] = Items.items(line)
+            out.taskCards = Items.items(lines.task, true)
+            out.thingWithTasks = Items.items(lines.thing, true)
+            out.taskLook = Items.taskLook({ ref: "#5", title: "Milk", task: true })
             out.facts = Items.facts(["88 × 44 × 18 mm", "", null, "1 h 23 min"])
             out.factsLine = Items.facts("PLA")
             out.factsNone = Items.facts(undefined)
@@ -144,6 +149,11 @@ class Parse(unittest.TestCase):
                 self.assertEqual(self.out[name], [])
         self.assertEqual(self.out["noTitle"], [{"ref": "r", "title": ""}])
 
+    def test_tasks_where_asked(self):
+        self.assertEqual(self.out["taskCards"], [{"ref": "#5", "title": "Milk", "task": True}])
+        self.assertEqual(self.out["thingWithTasks"], [{"ref": "fidget-clicker", "title": "Fidget clicker"}])
+        self.assertEqual(self.out["taskLook"], {"name": "Milk", "facts": ["Task #5"], "glyph": "list-checks"})
+
     def test_facts_and_picture(self):
         self.assertEqual(self.out["facts"], "88 × 44 × 18 mm  ·  1 h 23 min")
         self.assertEqual(self.out["factsLine"], "PLA")
@@ -181,6 +191,18 @@ class InTheThread(unittest.TestCase):
         self.assertGreater(out["height"], 40)
         self.assertEqual(out["opened"], ["fidget-clicker"])
         self.assertNotRegex(log, r"ClaudeItemCard\.qml:\d+|ClaudeSaid\.qml:\d+")
+
+    def test_a_task_outside_tasks(self):
+        # Not clicked: it would start `tasks task 5` (here a path that isn't there, but never on a desktop)
+        out, log = run(THREAD.replace("card.opened(card.item.ref)", "") % json.dumps(TASK))
+        self.assertTrue(out["found"], log)
+        self.assertEqual((out["shown"]["name"], out["shown"]["facts"], out["shown"]["glyph"]), ("Milk", "Task #5", "list-checks"))
+        self.assertTrue(out["shown"]["opens"], "not the app's itemLook, which knows no #5")
+        self.assertNotRegex(log, r"ClaudeItemCard\.qml:\d+|ClaudeSaid\.qml:\d+|ClaudeThread\.qml:\d+")
+
+    def test_not_in_tasks_own_thread(self):
+        out, log = run(THREAD.replace("where: \"a\"", "where: \"a\"; taskCards: false") % json.dumps(TASK))
+        self.assertFalse(out["found"], "Tasks' AddedCard draws them")
 
 
 if __name__ == "__main__":
