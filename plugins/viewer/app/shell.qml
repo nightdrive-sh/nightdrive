@@ -84,6 +84,9 @@ ShellRoot {
             gave = false
             resumePage = -1
             pages.own = 0
+            // The last file's selection and search go with it: its page numbers mean nothing in this one (review)
+            pages.clearSelection()
+            finder.query = ""
             doc.open(path)
             pageKeys.forceActiveFocus()
         }
@@ -93,7 +96,11 @@ ShellRoot {
                 if (!doc.sizes.length) return
                 const p = win.resumePage
                 win.resumePage = -1
-                Qt.callLater(() => pages.goTo(Math.max(0, p)))
+                Qt.callLater(() => {
+                    pages.goTo(Math.max(0, p))
+                    // A search left open searches the new file, from its first page
+                    if (win.searching && bar.find.text) finder.find(bar.find.text, pages.page)
+                })
             }
         }
 

@@ -407,6 +407,22 @@ class Window(unittest.TestCase):
         s = self.state()
         self.assertEqual((s["selected"], s["selPage"]), ("", 0))
 
+    def test_another_file(self):
+        # A search left open and a selection don't stay with the last file (review): the new one is searched afresh,
+        # from its start, and nothing is selected in it
+        self.open("long.pdf")
+        self.call("search", "Page")
+        self.assertEqual(self.until(lambda s: s["matches"] == 640)["matches"], 640)
+        self.call("goTo", 3)
+        self.call("selectPage")
+        s = self.open("big book.pdf")
+        self.assertEqual((s["selected"], s["selPage"]), ("", 0))
+        started = time.time()
+        s = self.until(lambda s: s["matches"] == 320 and s["match"])
+        self.assertLess(time.time() - started, 4)
+        self.assertEqual((s["query"], s["matches"], s["match"], s["matchPage"]), ("Page", 320, 1, 1))
+        self.call("closeSearch")
+
     def test_links(self):
         self.open("book.pdf")
         self.call("click", 1, 80, 395, "false")         # "Go to page five"
