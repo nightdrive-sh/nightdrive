@@ -262,6 +262,20 @@ return function(machine)
     local ConnectDisplay = require("connect-display")
     ConnectDisplay.apply()
     local function apart(m) return TestDisplay.is(m and m.name) or ConnectDisplay.is(m and m.name) end
+    -- The focus back on the desk when it has landed on one of those screens, which nobody sees: when the focused screen
+    -- goes (the lid closed turns the built-in one off), Hyprland gives the focus to the first screen in its list, and a
+    -- test screen made before the external display was plugged in comes first. Under the lock the password prompt and
+    -- the keyboard then went there, and only opening the lid brought them back (#5393). The first desk screen there is.
+    function NightdriveFocusDesk()
+        local f = hl.get_active_monitor()
+        if f and not apart(f) then return end
+        for _, m in ipairs(hl.get_monitors()) do
+            if m.enabled ~= false and not apart(m) then
+                hl.dispatch(hl.dsp.focus({ monitor = m.name }))
+                return
+            end
+        end
+    end
     -- A screen that comes or goes: the rules again (reload), then the workspaces. Not for these two: each has its
     -- rules before it comes, and the reload and the arranging moved the desk's focus. The reload waits while the lock is
     -- being replaced (scripts/lid reload): one then left a screen on "lockscreen app died" (#2342, #3363)
@@ -271,6 +285,6 @@ return function(machine)
     end)
     hl.on("monitor.removed", function (m)
         if apart(m) then return end
-        hl.exec_cmd(HOME .. "/.config/hypr/scripts/lid reload")
+        hl.exec_cmd(HOME .. "/.config/hypr/scripts/lid reload; hyprctl eval 'NightdriveFocusDesk()'")
     end)
 end

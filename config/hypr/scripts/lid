@@ -57,6 +57,9 @@ apply() {
   log "lid $state (built-in screen on workspace ${ws:-none})"
   hyprctl reload >/dev/null
   sleep 1
+  # The built-in screen off took the focus to the first screen left, which may be a test screen out of sight: the lock's
+  # prompt and the keyboard followed it there (#5393). Back to the desk (display.lua)
+  hyprctl eval 'NightdriveFocusDesk()' >/dev/null
   [[ $state == closed && $ws =~ ^[0-9]+$ ]] && hyprctl dispatch "hl.dsp.focus({ workspace = $ws })" >/dev/null
   # Back on: the laptop's workspace to its screen, 1–9 to the external one (display.lua)
   [[ $state == open ]] && hyprctl eval 'NightdriveArrangeWorkspaces()' >/dev/null

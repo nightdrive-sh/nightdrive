@@ -134,6 +134,23 @@ class LidGuardTest(unittest.TestCase):
         with open(os.path.join(self.fake, "grim")) as f:
             self.assertEqual(f.read(), "-t ppm -o eDP-1 -\n-t ppm -o DP-1 -\n")
 
+    def test_closing_brings_the_focus_back_to_the_desk(self):
+        # The built-in screen off gave the focus to testwin's screen, and the lock's prompt and keyboard went with it
+        # (#5393): right after the reload, display.lua's NightdriveFocusDesk
+        for name, body in {
+            "hyprctl": '#!/bin/sh\necho "$*" >> "$FAKE/hyprctl"\necho "[]"\n',
+            "grim": "#!/bin/sh\n",
+        }.items():
+            path = os.path.join(self.dir, "bin", name)
+            with open(path, "w") as f:
+                f.write(body)
+            os.chmod(path, 0o755)
+        self.assertEqual(self.call("apply closed"), 0)
+        with open(os.path.join(self.fake, "hyprctl")) as f:
+            calls = f.read().splitlines()
+        self.assertIn("eval NightdriveFocusDesk()", calls)
+        self.assertEqual(calls.index("eval NightdriveFocusDesk()"), calls.index("reload") + 1)
+
     def test_a_relock_due_is_not_even_with_a_secure_lock(self):
         # The case of #3363: after a resume the old lock is the only one and secure, but relock may replace it
         self.lock(100)

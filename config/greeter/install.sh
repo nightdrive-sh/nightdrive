@@ -33,7 +33,7 @@ sed "s|@SWITCH@|${here/#$HOME/\~}/switch.sh|" "$here/greeter.sh" | sudo install 
 sed "s/@USER@/${SUDO_USER:-$USER}/" "$here/shell.qml" | sudo install -m 0644 /dev/stdin /etc/greetd/greeter/shell.qml
 # A VM's screen follows its window at the login screen too (hyprland-greeter.lua)
 sudo install -m 0644 "$here/../hypr/vm-display.lua" "$here/../hypr/scripts/vm-display" /etc/greetd/
-sudo install -m 0644 "$here/LoginView.qml" "$here/NightdriveLogo.qml" "$here/background.jpg" /etc/greetd/greeter/
+sudo install -m 0644 "$here/LoginView.qml" "$here/NightdriveLogo.qml" "$here/FocusedScreen.qml" "$here/background.jpg" /etc/greetd/greeter/
 sudo install -m 0644 -D -t /etc/greetd/greeter/sounds "$here"/sounds/*.wav
 # greetd waits at boot for the graphics driver (NVIDIA's may load after it starts: wait-gpu.sh)
 sudo install -m 0644 "$here/wait-gpu.sh" /etc/greetd/

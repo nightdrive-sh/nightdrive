@@ -39,7 +39,11 @@ ShellRoot {
     // Preview without greetd: shows an error
     Timer { id: demo; interval: 600; onTriggered: { root.busy = false; root.pending = ""; root.message = "Preview mode: no login" } }
 
+    // On the focused screen, and after it as screens come and go: the lid closed with an external display turns the
+    // laptop's off (hyprland-greeter.lua), and the login screen then moves to the external one (#5393)
+    FocusedScreen { id: focused }
     PanelWindow {
+        screen: Quickshell.screens.find(s => s.name === focused.name) || Quickshell.screens[0] || null
         anchors { top: true; bottom: true; left: true; right: true }
         color: "#1a1b26"
         exclusionMode: ExclusionMode.Ignore
