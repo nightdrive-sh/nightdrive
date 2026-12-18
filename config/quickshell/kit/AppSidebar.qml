@@ -3,7 +3,7 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import qs
 
-// The sidebar on the window's left: the app's name (AppTitle) centred in the header's height, what it holds (AppNavRow
+// The sidebar on the window's left (or its right, atRight: Viewer's, #5458): the app's name (AppTitle) centred in the header's height, what it holds (AppNavRow
 // rows and AppNavSection headings, typically) in a column from contentTop down, on a ground a step up from the window's
 // (Tasks', #3885). Put it first in the window's RowLayout and give it a Layout.preferredWidth. The title's line takes a
 // few small things at its right (titleItems: a spinner, a badge, a button that shows only while the pointer is on the
@@ -31,6 +31,8 @@ Rectangle {
     default property alias content: column.data
     property alias foot: footColumn.data
     property bool ownList: false
+    // At the window's right edge, last in its RowLayout: the line goes on the sidebar's left side
+    property bool atRight: false
     readonly property bool overflows: flick.interactive
     readonly property alias scrolledTo: flick.contentY   // a drag over the rows looks again when they move under it
     property alias titleItems: titleRow.data
@@ -86,7 +88,8 @@ Rectangle {
         // foot only the rows' gap
         readonly property real under: footed ? column.spacing : root.bottomMargin
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: footed ? footColumn.top : parent.bottom }
-        anchors.rightMargin: 1      // left of the line
+        anchors.rightMargin: root.atRight ? 0 : 1      // beside the line
+        anchors.leftMargin: root.atRight ? 1 : 0
         anchors.topMargin: root.contentTop - rise
         contentWidth: width
         contentHeight: rise + column.height + under
@@ -117,7 +120,8 @@ Rectangle {
     ColumnLayout {
         id: footColumn
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        anchors.rightMargin: 1
+        anchors.rightMargin: root.atRight ? 0 : 1
+        anchors.leftMargin: root.atRight ? 1 : 0
         anchors.bottomMargin: implicitHeight > 0 ? root.bottomMargin : 0
         spacing: column.spacing
     }
@@ -162,5 +166,5 @@ Rectangle {
         else if (flick.rise + end > flick.contentY + flick.height) flick.contentY = bottom - flick.height
     }
     Rectangle { visible: root.headerLine; y: root.headerHeight - 1; width: parent.width; height: 1; color: root.c.divider }
-    Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: root.c.divider }
+    Rectangle { x: root.atRight ? 0 : parent.width - 1; width: 1; height: parent.height; color: root.c.divider }
 }

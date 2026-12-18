@@ -18,7 +18,7 @@ where you left it.
 | ⌘+ ⌘−, a pinch, Ctrl and the wheel | Larger, smaller |
 | ⌘0 | Fit again: the width, or the whole page |
 | z | Fit the width, or the whole page |
-| ⌘B, ⇧F | Show or hide the sidebar |
+| ⌘B, ⇧F | Show or hide the sidebar (or the button at the top right) |
 | ⌘F, / | Search the text: ⏎ ⇧⏎ (or n ⇧N on the pages) the next match, the one before; Esc closes it |
 | ⌘A | Select the page's text |
 | ⌘C, c | Copy the selected text |
@@ -27,7 +27,7 @@ where you left it.
 | ? | Viewer's keys |
 
 - The bar shows the page you're on ("3 / 12"): click its number to type another.
-- The sidebar shows the pages small, the one you're on framed: click one to go to it. A PDF with contents (chapters, sections) has them there too, under Contents, the one you're in lit. A narrow window starts without the sidebar.
+- The sidebar, at the right, shows the pages small, the one you're on framed: click one to go to it. A PDF with contents (chapters, sections) has them there too, under Contents, the one you're in lit. A narrow window starts without it, until you show or hide it: that choice is kept.
 - The search marks every match on the pages and counts them ("3 / 12"); it starts from the page you're on.
 - Drag over the text to select it, on one page at a time (a drag from the margin takes whole lines). A right click gives Copy, and on a link Open Link and Copy Link (Go to Page on a link inside the document).
 - A link inside the document goes to its page; a web or mail link opens in your browser or mail app. Other kinds (a file on the disk) aren't opened.

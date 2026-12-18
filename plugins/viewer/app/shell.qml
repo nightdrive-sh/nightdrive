@@ -61,11 +61,12 @@ ShellRoot {
         }
         function quit() { keepPlace(); places.save(); Qt.quit() }
 
-        // The sidebar shows in a window wide enough for it, until ⌘B or ⇧F chooses (kept over a reload)
-        property var sidebarChoice: null
+        // The sidebar, at the right (#5458), shows in a window wide enough for it, until ⌘B, ⇧F or its button at the
+        // top right chooses: the choice is kept (Places.qml), for the next window too
+        readonly property var sidebarChoice: places.sidebar
         readonly property int sidebarMin: 760
         readonly property bool sidebarShown: sidebarChoice !== null ? sidebarChoice : width >= sidebarMin
-        function toggleSidebar() { sidebarChoice = !sidebarShown }
+        function toggleSidebar() { places.setSidebar(!sidebarShown) }
 
         // The search: ⌘F or / opens it in the bar, Esc (or ×) closes it and its marks go
         property bool searching: false
@@ -212,13 +213,13 @@ ShellRoot {
             function saveAs(to: string): void { win.saveCopy(to) }
             // The sidebar: "on", "off" or "toggle" (⌘B); its list: "pages" or "contents"; an entry of the contents
             function sidebar(how: string): void {
-                if (how === "toggle") win.toggleSidebar(); else win.sidebarChoice = how === "on"
+                if (how === "toggle") win.toggleSidebar(); else places.setSidebar(how === "on")
             }
             function sidebarTab(tab: string): void { side.tab = tab }
             function contents(i: int): void { const o = doc.outline[i]; if (o) pages.goToPoint(o.page, o.y) }
             function thumb(page: int): void { pages.goToPoint(page - 1, 0) }
             function state(): string {
-                return JSON.stringify({ sidebar: win.sidebarShown, tab: side.shown, outline: doc.outline.map(o => [o.level, o.title, o.page + 1]),
+                return JSON.stringify({ sidebar: win.sidebarShown, tab: side.shown, sideX: Math.round(side.x), width: Math.round(content.width), pagesW: Math.round(pages.width), outline: doc.outline.map(o => [o.level, o.title, o.page + 1]),
                                         outlineAt: side.outlineAt, printing: printPanel.visible, printFiles: printPanel.rows.map(r => r.path),
                                         saved: saver.last, saveSaid: saver.told, pageY: Math.round(pages.pageY), own: Math.round(pages.own * 1000) / 1000, query: finder.query, matches: finder.found,
                                         match: finder.shown, matchPage: finder.shown ? finder.currentPage + 1 : 0,
@@ -251,17 +252,6 @@ ShellRoot {
             anchors.fill: parent
             spacing: 0
 
-            Sidebar {
-                id: side
-                Layout.preferredWidth: 236
-                visible: win.sidebarShown
-                c: win.look
-                doc: doc
-                page: pages.page
-                pageY: pages.pageY
-                onGoTo: (i, y) => { pages.goToPoint(i, y); pageKeys.forceActiveFocus() }
-            }
-
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -285,6 +275,7 @@ ShellRoot {
                     onFitTo: how => pages.fitTo(how)
                     onPrintDoc: win.printDoc()
                     onSaveCopy: win.saveCopy()
+                    endRoom: win.sidebarShown ? 0 : sideButton.width + 6
                     onDone: pageKeys.forceActiveFocus()
                 }
                 Connections {
@@ -358,6 +349,31 @@ ShellRoot {
                     }
                 }
             }
+
+            Sidebar {
+                id: side
+                Layout.preferredWidth: 236
+                visible: win.sidebarShown
+                atRight: true
+                c: win.look
+                doc: doc
+                page: pages.page
+                pageY: pages.pageY
+                onGoTo: (i, y) => { pages.goToPoint(i, y); pageKeys.forceActiveFocus() }
+            }
+        }
+        // Shows and hides the sidebar, at the window's top right: in the sidebar's header beside its title, or at the
+        // bar's end (which keeps room for it) while the sidebar is hidden
+        AppIconButton {
+            id: sideButton
+            anchors.right: content.right; anchors.rightMargin: 12
+            y: (bar.height - height) / 2
+            c: win.look
+            glyph: win.sidebarShown ? "panel-right-close" : "panel-right-open"
+            tip: win.sidebarShown ? "Hide the sidebar" : "Show the sidebar: the pages small, the contents"
+            keys: "⌘B"
+            tipAlign: "right"
+            onClicked: { win.toggleSidebar(); pageKeys.forceActiveFocus() }
         }
 
         PageMenu {
@@ -398,7 +414,7 @@ ShellRoot {
         state: ({ path: doc.path, page: pages.page, fit: pages.fit, own: pages.own, sidebar: win.sidebarChoice, tab: side.tab })
         onLoaded: kept => {
             if (!kept) return
-            if (kept.sidebar === true || kept.sidebar === false) win.sidebarChoice = kept.sidebar
+            if (kept.sidebar === true || kept.sidebar === false) places.setSidebar(kept.sidebar)
             if (kept.tab) side.tab = kept.tab
             if (!kept.path) return
             pages.fit = kept.fit === "page" ? "page" : "width"

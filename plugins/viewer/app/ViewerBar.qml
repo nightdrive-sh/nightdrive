@@ -22,6 +22,7 @@ Item {
     property bool searching: false          // the search is open
     readonly property alias find: findBar
     readonly property bool cramped: searching && width < 640
+    property int endRoom: 0                 // kept free at the right end: the sidebar's button over it (shell.qml)
     signal goTo(int index)
     signal zoomIn()
     signal zoomOut()
@@ -81,7 +82,7 @@ Item {
 
     Row {
         id: tools
-        anchors.right: parent.right; anchors.rightMargin: 16
+        anchors.right: parent.right; anchors.rightMargin: 16 + root.endRoom
         anchors.verticalCenter: parent.verticalCenter
         spacing: 14
         visible: root.count > 0

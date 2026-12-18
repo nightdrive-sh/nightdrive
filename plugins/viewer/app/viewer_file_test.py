@@ -4,7 +4,8 @@
 The window (viewer_test.py's copy of the app, offscreen in a throwaway home) driven over its IPC: a PDF opened again
 comes back on its page and zoom, the place kept for the last 50 files in ~/.local/state/nightdrive/viewer.json; Save as
 copies the file's bytes where the dialog said (its answer given over IPC, no dialog), not onto itself, and says why
-when it can't; ⌘P opens the kit's print panel (Files' Print) with the open file."""
+when it can't; ⌘P opens the kit's print panel (Files' Print) with the open file. The sidebar is at the right, and
+whether it shows is kept there too (#5458)."""
 
 import json
 import sys
@@ -61,6 +62,26 @@ class Files(unittest.TestCase):
             time.sleep(0.1)
         self.assertEqual(self.kept["files"][str(sample)]["page"], 6)   # from 0
         self.call("zoom", "width")
+
+    def test_sidebar_at_right_kept(self):
+        # At the window's right edge; hidden (⌘B, its button), the pages take its room, and the choice is written
+        self.open_ready(self.dir / "sample.pdf")
+        self.call("sidebar", "on")
+        s = self.until(lambda s: s["sidebar"] and s["pagesW"] < s["width"])
+        self.assertEqual(s["sideX"] + 236, s["width"])
+        wide = s["pagesW"]
+        self.call("sidebar", "toggle")
+        s = self.until(lambda s: not s["sidebar"] and s["pagesW"] > wide)
+        self.assertEqual(s["pagesW"], s["width"])
+        end = time.time() + 5
+        while time.time() < end and self.kept.get("sidebar") is not False:
+            time.sleep(0.1)
+        self.assertIs(self.kept.get("sidebar"), False)
+        self.call("sidebar", "on")
+        end = time.time() + 5
+        while time.time() < end and self.kept.get("sidebar") is not True:
+            time.sleep(0.1)
+        self.assertIs(self.kept.get("sidebar"), True)
 
     def test_keeps_the_last_fifty(self):
         # The last 50 opened: n00 opened again (not moved) stays, the two opened longest ago go (review)

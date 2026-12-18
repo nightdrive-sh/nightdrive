@@ -5,9 +5,10 @@ import QtQuick.Window
 import qs
 import qs.kit
 
-// The sidebar (⌘B ⇧F hide it): the pages small, one under another, the one in sight framed; a click goes to it. A
-// document with contents (its outline) has them as well, a switch over the list choosing which shows: the chapters
-// indented by level, each with its page, the one the view is in lit.
+// The sidebar, at the window's right (⌘B ⇧F or the button at the top right hide it, #5458): the pages small, one under
+// another, the one in sight framed; a click goes to it. A document with contents (its outline) has them as well, a
+// switch over the list choosing which shows: the chapters indented by level, each with its page, the one the view is
+// in lit.
 AppSidebar {
     id: root
     required property PdfDocument doc
