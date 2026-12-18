@@ -156,6 +156,24 @@ class Proposes(chat_mailbox.Boxed):
         self.assertIn("Testi\n\nOn Thu 10 Dec 2026, 10:00, Maija Meri wrote:\n> Hi!", f["body"])
 
 
+    def test_a_reply_taken_is_a_card(self):
+        """#5471: a reply accepted into the writing window is a card in the conversation, by its thread and the message it
+        answers; threads archived add none"""
+        self.box.talked([("user", "Answer Maija"), ("assistant", "Proposed a reply.")])
+        got = self.found()
+        boat = got["Boat for the weekend"]["id"]
+        self.box.tool("read", ids=[boat])
+        self.box.tool("reply", message="boat@harbour.example", body="Yes, I'll take it.")
+        reply = self.box.window("offers")["offers"][0]["id"]
+        self.assertTrue(self.box.window("settle", reply, "accepted")["settled"])
+        archive = self.box.tool("propose", action="archive", ids=[got["Winter sale"]["id"]])["proposal"]
+        self.box.window("settle", archive, "accepted")
+        thread = self.box.window("show", "--json")["thread"]
+        cards = [line["from"]["items"] for line in thread if line.get("kind") == "added"]
+        ref = json.dumps(["reply", boat.removeprefix("thread:"), "boat@harbour.example"])
+        self.assertEqual(cards, [[{"ref": ref, "title": "Re: Boat for the weekend"}]])
+
+
 class Conversation(unittest.TestCase):
     def test_its_tools_and_nothing_else(self):
         with mock.patch.object(mail_chat.claude_chat, "why_not", return_value=""), \

@@ -112,6 +112,21 @@ class Mailbox:
                 "picked": ",".join(t.removeprefix("thread:") for t in picked), "search": search}
         subprocess.run(["python3", "-c", code, str(NIGHTMAIL.parents[1] / "lib"), json.dumps(show)], env=self.env, check=True)
 
+    def talked(self, lines):
+        """A conversation as Claude Code leaves it (Forge's chat_fixture.said): its session in Tasks' chats.json, its
+        transcript among Claude's, so a card can be written onto it (#5471)"""
+        import uuid
+        sid = str(uuid.uuid4())
+        chats = self.dir / ".config/nightdrive/tasks/chats.json"
+        chats.parent.mkdir(parents=True, exist_ok=True)
+        chats.write_text(json.dumps({"mail": {"session": sid}}), encoding="utf-8")
+        folder = self.dir / ".claude/projects/-mail-fixture"
+        folder.mkdir(parents=True, exist_ok=True)
+        with open(folder / f"{sid}.jsonl", "w", encoding="utf-8") as f:
+            for role, text in lines:
+                content = text if role == "user" else [{"type": "text", "text": text}]
+                f.write(json.dumps({"type": role, "message": {"role": role, "content": content}}) + "\n")
+
     def state(self):
         """Everything that could have changed in the mail: each file's folder, and each message's tags"""
         return (sorted(str(p.relative_to(self.root)).split(":2,")[0] for p in self.root.rglob("*") if p.is_file() and ".notmuch" not in str(p)),

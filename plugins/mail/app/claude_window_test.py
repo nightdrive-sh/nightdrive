@@ -170,6 +170,35 @@ class ClaudeBeside(unittest.TestCase):
         self.m.js("composeWin.composer.trySend()")
         self.m.wait(lambda: self.m.smtp.got, "a reply to the thread's own people goes at the first press")
 
+    def test_a_reply_taken_is_a_card_that_opens_its_draft(self):
+        """#5471: Open on a reply's card leaves a card of it in the conversation, its subject and whom it answers; a
+        click there opens the thread and its draft to write on"""
+        # Tasks reads the conversation's transcript with Companion's reader (work.reader)
+        shutil.copytree(writing_app.REPO / "config/companion", self.m.dir / "repo/config/companion", symlinks=True)
+        sid = "5471aaaa-0000-4000-8000-000000000001"
+        chats = self.m.home / ".config/nightdrive/tasks/chats.json"
+        chats.parent.mkdir(parents=True, exist_ok=True)
+        chats.write_text(json.dumps({"mail": {"session": sid}}))
+        said = self.m.home / f".claude/projects/-mail-test/{sid}.jsonl"
+        said.parent.mkdir(parents=True)
+        said.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": "Answer Maija"}}) + "\n")
+        self.start()
+        self.propose_reply()
+        self.press("Open")
+        self.m.until("composeWin.visible && claude.proposed.length === 0")
+        self.m.js("composeWin.composer.save(composeWin.composer.fields(), false)")
+        self.m.wait(lambda: self.files("Drafts"), "not saved")
+        self.m.js("composeWin.visible = false")
+        self.m.until("!composeWin.visible && composeWin.autosave.idle")
+        card = f"{FIND.strip()}.filter(o => o.visible && o.shown !== undefined && o.item !== undefined && o.opened)[0]"
+        self.m.js("claude.read()")
+        self.m.until(f"!!{card}")
+        self.assertEqual(self.m.js(f"[{card}.shown.name, {card}.shown.facts, {card}.shown.opens]"),
+                         ["Re: boat", "Reply to Maija", True])
+        self.m.js(f"{card}.opened({card}.item.ref)")
+        self.m.until("composeWin.visible && composeWin.composer.replyId === 'boat@harbour.example'")
+        self.assertTrue(self.m.js("composeWin.composer.bodyEdit.text").startswith("Yes, I take it."))
+
     def test_a_stranger_is_asked_about_once_more(self):
         self.start()
         self.propose_reply(add=[EVIL])

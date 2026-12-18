@@ -31,6 +31,29 @@ ClaudeChat {
         return t ? t.from.replace(/\s+/g, " ") + ": " + (t.subject || "(no subject)") : ""
     }
 
+    // A reply Claude wrote and you took into the writing window, its card here (#5471): ref is ["reply", thread, message]
+    // (lib/chat_offer.told). Its subject, and whom it answers while the conversation knows the thread; a click opens
+    // the thread and its draft to write on, when it has one (sent or thrown away, the thread alone)
+    itemLook: ref => {
+        const r = replyRef(ref)
+        if (!r) return undefined
+        const t = known[r.thread]
+        // The name alone where the sender has one ("Maija <maija@…>"): the card has room for little
+        const who = t ? t.from.replace(/\s+/g, " ").replace(/^(.+?)\s*<[^<>]*>$/, "$1") : ""
+        return { facts: [who ? "Reply to " + who : "Reply"], glyph: "reply" }
+    }
+    onOpenItem: ref => {
+        const r = replyRef(ref)
+        if (!r) return
+        openThread(r.thread)
+        win.mailReading.messagesOf({ thread: r.thread }, m => { if (writer.draft(m)) writer.compose("resume", m) })
+    }
+    function replyRef(ref) {
+        let r
+        try { r = JSON.parse(ref) } catch (e) { return null }
+        return Array.isArray(r) && r.length === 3 && r[0] === "reply" && /^[0-9a-f]+$/.test(r[1]) ? { thread: r[1], message: r[2] } : null
+    }
+
     // What Access says may have changed since (the intro sends the user there)
     readonly property bool inFront: visible && Window.active
     onVisibleChanged: if (visible) look()

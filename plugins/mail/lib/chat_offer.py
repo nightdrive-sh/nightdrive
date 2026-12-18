@@ -10,6 +10,7 @@ A reply's receivers are the mail's own. Any other is `outside`: one Claude adds,
 write into a thread, or put an address in its Cc, to have it there), and a Reply-To address nobody in the thread writes from.
 The card and the writing window show it as such, and sending asks once more (app/Strangers.qml)."""
 
+import json
 import re
 import secrets
 import sys
@@ -216,4 +217,15 @@ def settle(oid, state):
         if hit:
             offers[offers.index(hit)] = {"id": oid, "action": hit["action"], "state": state, "made": hit["made"]}
             mail_chat.store("offers", {"offers": offers})
+    if hit and state == "accepted":
+        told(hit)
     return {"settled": bool(hit)}
+
+
+def told(offer):
+    """A reply taken into the writing window, a card where it was accepted (#5471): its thread and the message it
+    answers, which the window opens it by (MailClaude.itemLook). Threads archived, moved or marked add nothing: none"""
+    if offer["action"] != "reply":
+        return
+    ref = json.dumps(["reply", offer["thread"], offer["message"]], ensure_ascii=False)
+    mail_chat.claude_chat.added(mail_chat.KEY, [(ref, offer["subject"] or "(no subject)")])     # only a card
