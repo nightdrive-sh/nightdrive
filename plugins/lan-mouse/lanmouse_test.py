@@ -56,6 +56,20 @@ class Status(unittest.TestCase):
         self.assertEqual(st.build(True, [], st.parse_state("lost=1"), {})["trouble"], "capture_lost")
         self.assertEqual(st.build(True, [], st.parse_state("lost=1\ngave_up=9"), {})["trouble"], "gave_up")
 
+    def test_release_keys(self):
+        """The way back from the other computer (#5404): upstream's default, or config.toml's own release_bind."""
+        self.assertEqual(st.release_keys(""), "left ⌃ ⇧ ⌘ ⌥")
+        self.assertEqual(st.release_keys('[[clients]]\nposition = "left"\n'), "left ⌃ ⇧ ⌘ ⌥")
+        self.assertEqual(st.release_keys('release_bind = ["KeyRightCtrl", "KeyRightShift"]'), "right ⌃ ⇧")
+        self.assertEqual(st.release_keys('release_bind = ["KeyLeftCtrl", "KeyF12"]'), "left ⌃ F12")
+        # A config it can't read, or a bind that isn't a list of names, is upstream's default
+        self.assertEqual(st.release_keys("release_bind = [1, 2"), "left ⌃ ⇧ ⌘ ⌥")
+        self.assertEqual(st.release_keys("release_bind = 3"), "left ⌃ ⇧ ⌘ ⌥")
+        s = st.build(True, st.parse_list(LIST), st.parse_state(""), {}, release="right ⌃ ⇧")
+        self.assertEqual(s["release_keys"], "right ⌃ ⇧")
+        self.assertIn("right ⌃ ⇧ together", st.text(s))
+        self.assertEqual(st.build(False, [], st.parse_state(""), {})["release_keys"], "left ⌃ ⇧ ⌘ ⌥")
+
 
 class StartAt(unittest.TestCase):
     def setUp(self):

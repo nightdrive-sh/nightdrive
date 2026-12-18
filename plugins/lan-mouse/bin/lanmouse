@@ -30,6 +30,8 @@ import status as st  # noqa: E402
 SERVICE = "nightdrive-lan-mouse.service"
 BINARY = os.environ.get("LANMOUSE_BIN", os.path.join(HOME, ".local", "lib", "nightdrive", "lan-mouse", "lan-mouse"))
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "")
+# Lan Mouse's own config, where it looks for it (src/config.rs): the release bind is read from it
+CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "lan-mouse", "config.toml")
 NIGHTDRIVE = os.path.join(os.path.dirname(os.path.dirname(PLUGIN)), "bin", "nightdrive")
 # This command as the rules run it: the link in ~/.local/bin, which outlives a worktree or a moved checkout
 COMMAND = os.path.join(HOME, ".local", "bin", "lanmouse")
@@ -69,7 +71,13 @@ def status():
         except OSError:
             pass
     choice = start_at.load(HOME)
-    return st.build(on, found, state, {"mode": choice["mode"], "place": choice["place"]}, plugin_off(), error)
+    try:
+        with open(CONFIG) as f:
+            release = st.release_keys(f.read())
+    except OSError:
+        release = st.release_keys("")
+    return st.build(on, found, state, {"mode": choice["mode"], "place": choice["place"]}, plugin_off(), error,
+                    release)
 
 
 def start():

@@ -62,6 +62,11 @@ Column {
     }
 
     MenuSection { title: "Computers"; visible: m.on && m.st.peers.length > 0 }
+    // The way back when the other side's edge doesn't send the pointer back (#5404): learnt here beforehand, as this
+    // menu can't be opened with the mouse and keyboard on the other computer
+    MenuNote {
+        text: m.on && m.st.peers.length ? "Pointer stuck over there? " + m.st.release_keys + " together on this keyboard brings it back." : ""
+    }
     Column {
         width: parent.width
         spacing: 2

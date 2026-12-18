@@ -10,13 +10,18 @@ One mouse and keyboard for this computer and another one beside it, a Mac, Windo
 - Open Lan Mouse (the launcher, or Open Lan Mouse… in the menu) and add the other computer: its name or address, and the side of the screen it is on. Add this computer on the other one the same way, on the opposite side.
 - The first connection asks each side to trust the other's fingerprint: both windows show it.
 - The window may be closed: sharing goes on until the menu's switch turns it off.
+- Moved the other computer to the other side? Change its side in Lan Mouse's window here and this computer's side on the other one.
+
+## Stuck on the other computer
+
+- The left ⌃ ⇧ ⌘ ⌥ pressed together on this computer's keyboard bring the pointer and keyboard back (Lan Mouse's release keys, `release_bind` in its config; the menu shows them).
+- A Mac keeps the edges of every display it has had since Lan Mouse started there: after unplugging one, the pointer may not come back over the side where it was. Quit Lan Mouse on the Mac and open it again after plugging in or unplugging a display.
 
 ## In the top bar
 
 - The mouse is dimmed while sharing is off and lit while the pointer is on the other computer. A click opens its menu; a right click turns sharing on or off.
 - The menu lists the computers, which side each is on, and when the pointer last crossed. A click on one turns it off or on until Lan Mouse restarts.
 - Start: manually, at login, or at a place you made with `nightdrive places add` (its Wi-Fi). At a place it starts on getting there and at login there, and stops on leaving: two rules in Launcher › Tools › Rules, which the menu takes away again when you pick another.
-- Lost the mouse to the other side? The switch (or `lanmouse stop` in a terminal) brings it back.
 
 ## What the plugin looks after
 
