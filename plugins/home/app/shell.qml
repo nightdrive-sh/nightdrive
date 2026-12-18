@@ -179,6 +179,7 @@ ShellRoot {
                 toast: toast
                 onHide: win.showClaude(false)
                 onLeave: keys.forceActiveFocus()
+                onOpenRoom: id => win.pickRoom(id)
                 undoes: true
                 // Asked while it is hidden: said once, and the page's button says it until it is answered
                 onAskChanged: if (ask && !win.claudeShown) toast.show("Claude asks you something", { action: "Answer", run: () => win.showClaude(true), duration: 8000 })

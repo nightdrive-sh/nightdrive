@@ -79,6 +79,7 @@ Home keeps the last 50 changes of your groups on this computer, yours and Claude
 
 Claude can arrange the groups for you: ⌘J, or the robot in the page's corner, opens it beside the page. Say "bring every room into the sidebar, the most important lights first"; it asks when your request leaves something open, such as which lights matter. It sees what your pages can have and how they are now, and changes groups, sections and what is in them; you see it in the window at once, and ⌘Z or the notification's Undo takes it back. Everything can be done by hand too.
 
+- A group it makes is a card in the conversation, with its icon, lights and sections; a click opens it. A group it changes gets none.
 - The conversation in the window can only read and change the pages: it has no commands, files, web or devices. It goes on from where you left it, until ⋯ › New conversation. It needs Claude Code; without it the button isn't there. Ask Claude and any Claude Code session can arrange the pages too.
 
 - Arranging switches nothing: that stays behind Nightdrive's card ([Home Assistant](../home-assistant/README.md)). Claude may put a lock or a door on a page, but opening it asks you all the same, and Claude can't take that question away.

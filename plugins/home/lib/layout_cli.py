@@ -78,9 +78,22 @@ def put(things, only_check):
         ids.update(new)
         return rooms
     rooms = layout.edit(change, base=start)
+    told(at["before"], rooms)
     # No version, no undo: Claude's answer then says so by itself (config/mcp/undo.py)
     say({"rev": history.rev(rooms), **({"version": history.made[-1]} if history.made else {}),
          "summary": history.words(*history.difference(at["before"], rooms)), **({"ids": ids} if ids else {}), **landing(at["before"], rooms)})
+
+
+def told(before, after):
+    """The pages the change made, a card each in Home's conversation when it is that conversation's tool (#5471); one
+    changed or moved is none, as a print changed in Forge is none. Only a card: nothing here fails the change"""
+    had = {r["id"] for r in before}
+    new = [(r["id"], r.get("name") or "") for r in after if r["id"] not in had]
+    if new:
+        try:
+            layout_chat.claude_chat.added_here(layout_chat.KEY, new)
+        except Exception:       # noqa: BLE001
+            pass
 
 
 def number(text):

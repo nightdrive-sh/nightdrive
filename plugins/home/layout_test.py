@@ -235,6 +235,24 @@ class Set(Base):
         self.assertEqual(self.names(), ["Kitchen", "Hall", "Study"])
         self.assertNotIn("sections", self.page("kitchen"))
 
+    def test_a_new_page_is_a_card(self):
+        """#5471: a page the change made is a card in Home's conversation, by its id; one changed or removed is none,
+        and the tool of another Claude (no NIGHTDRIVE_CHAT of Home's) adds none"""
+        import layout_chat
+        with mock.patch.object(layout_chat.claude_chat, "added", return_value=True) as added:
+            with mock.patch.dict(os.environ, {"NIGHTDRIVE_CHAT": layout_chat.KEY}):
+                said = self.set(pages=[{"id": "kitchen", "group": "Down"}, {"id": "new1", "name": "Evening", "lights": []}],
+                                remove=["study"])
+            added.assert_called_once_with(layout_chat.KEY, [(said["ids"]["new1"], "Evening")])
+            added.reset_mock()
+            with mock.patch.dict(os.environ, {"NIGHTDRIVE_CHAT": layout_chat.KEY}):
+                self.set(pages=[{"id": "kitchen", "group": "Up"}])
+            with mock.patch.dict(os.environ, {"NIGHTDRIVE_CHAT": "notes"}):
+                self.set(pages=[{"id": "new1", "name": "Late", "lights": []}])
+            os.environ.pop("NIGHTDRIVE_CHAT", None)
+            self.set(pages=[{"id": "new2", "name": "Night", "lights": []}])
+            added.assert_not_called()
+
     def test_a_cards_width(self):
         def put(*widths):
             self.set(pages=[{"id": "kitchen", "sections": [{"view": "cards", "blocks": [{"type": "lights", "width": w} for w in widths]}]}])
