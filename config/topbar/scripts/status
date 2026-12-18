@@ -128,17 +128,20 @@ case $kind in
     # Only while a job waits or prints, or a printer here has stopped with an error (a jam, a door open), from the
     # state file nightdrive-printers.service writes (config/printers/service.py). Red while a job's printer is in
     # trouble; the count when more than one job waits. A printer only out of toner or ink isn't shown without a job:
-    # it stays so for days, and the notification and Settings › Printers tell of it
+    # it stays so for days, and the notification and Settings › Printers tell of it. The icon breathes (busy) while a job
+    # prints, not while one only waits (#5385)
     f=${XDG_CACHE_HOME:-$HOME/.cache}/nightdrive/printers.json
     [[ -f $f ]] || { emit "" ""; exit; }
-    read -r n stuck idle < <(jq -r '
+    read -r n stuck idle printing < <(jq -r '
       def bad: .state == "stopped" or .state == "unreachable" or any(.reasons[]; .severity == "error");
       def supply: test("^(toner|marker)");
       ([.jobs[].printer] | unique) as $busy
       | "\(.jobs | length) \([.printers[] | select((.name | IN($busy[])) and bad)] | length) \(
-          [.printers[] | select(.state == "stopped" or any(.reasons[]; .severity == "error" and (.reason | supply | not)))] | length)"' "$f" 2>/dev/null)
+          [.printers[] | select(.state == "stopped" or any(.reasons[]; .severity == "error" and (.reason | supply | not)))] | length) \(
+          [.jobs[] | select(.state == "printing")] | length)"' "$f" 2>/dev/null)
     if (( ${n:-0} > 0 )); then
-      emit printer "$( (( n > 1 )) && echo "$n")" "$( (( stuck > 0 )) && echo critical)"
+      if (( stuck > 0 )); then class=critical; elif (( printing > 0 )); then class=busy; else class=; fi
+      emit printer "$( (( n > 1 )) && echo "$n")" "$class"
     elif (( ${idle:-0} > 0 )); then emit printer-x "" critical
     else emit "" ""; fi ;;
   screenshare)

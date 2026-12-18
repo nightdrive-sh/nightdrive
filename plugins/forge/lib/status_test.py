@@ -62,7 +62,7 @@ class Status(unittest.TestCase):
         for progress, left, text in ((43.9, 4229, "43% · 1 h 10 min"), (99.9, 20, "99% · 1 min"), (50, 7200, "50% · 2 h"),
                                      (0.0, None, "0%")):
             self.answer("printing", progress, left)
-            self.assertEqual(self.bar(), {"icon": "box", "text": text, "class": ""})
+            self.assertEqual(self.bar(), {"icon": "box", "text": text, "class": "busy"})   # breathes (#5385)
         self.assertEqual(self.asked(), 4)           # each time
 
     def test_paused(self):

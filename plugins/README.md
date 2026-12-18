@@ -131,7 +131,7 @@ explains every key), with a few differences:
 
 `status` is an executable script in the folder (the module runs it without a `status` key). It prints one line of JSON,
 `{"icon": "inbox", "text": "", "class": "active", "dot": 2}`: the icon is a Lucide name (or `pack:name` from Iconify, or the name
-of an SVG in the plugin's `icons/`, drawn in `currentColor`: Tailscale's shield), the text comes after it, and the class is one of `off` (dimmed), `warning`, `critical`, `active` (highlighted), `pulse` (highlighted, the icon fading in and out: something in progress) or `stale`.
+of an SVG in the plugin's `icons/`, drawn in `currentColor`: Tailscale's shield), the text comes after it, and the class is one of `off` (dimmed), `warning`, `critical`, `active` (highlighted), `pulse` (highlighted, the icon fading in and out: something in progress), `busy` (the icon breathing slowly in its own colour, with no more refreshes: something that runs a long while, a print) or `stale`.
 `"dot"` (`true`, or the count it stands for) puts the bar's small red dot on the icon's corner, for something that waits
 for you: unread messages, things from the phone (`BarDot.qml`). Use it rather than a count in the text, which widens the
 icon and moves every icon beside it; the count shows in the "…" menu when the module is tucked away there. No icon and no text hides the module. The shared helper prints that line:

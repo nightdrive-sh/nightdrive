@@ -1,8 +1,9 @@
 #!/bin/bash
-# Forge's top bar module (module.jsonc): how far the print is and the time left, dimmed while it is paused, hidden
-# otherwise. The printer is asked every 5 s only while it prints. Else once a minute, as each question starts Python, reads
-# the keyring and takes 3 s when the printer's server is off; `nightforge print` removes the answer kept here (lib/cli.py),
-# so a print shows at once, and one begun on OctoPrint's own page within the minute.
+# Forge's top bar module (module.jsonc): how far the print is and the time left, the icon breathing slowly while it
+# prints (busy, #5385), dimmed while it is paused, hidden otherwise. The printer is asked every 5 s only while it
+# prints. Else once a minute, as each question starts Python, reads the keyring and takes 3 s when the printer's server
+# is off; `nightforge print` removes the answer kept here (lib/cli.py), so a print shows at once, and one begun on
+# OctoPrint's own page within the minute.
 . ~/.config/topbar/scripts/emit
 IDLE=60         # seconds between questions while nothing prints
 SILENT=30       # a server that stops answering in the middle of a print keeps the last answer this long, faded
@@ -32,4 +33,5 @@ IFS=$'\t' read -r state text < <(jq -r '
   [.state, "\(.progress // 0 | floor)%" + (if .state == "paused" then " · paused" elif .left then " · \(.left | time)" else "" end)]
   | @tsv' "$kept")
 [[ -z $class && $state == paused ]] && class=off
+[[ -z $class && $state == printing ]] && class=busy
 emit box "$text" "$class"

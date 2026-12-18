@@ -24,7 +24,8 @@
 //          needle points at the value, bot-bar@<0-100> the bot over a bar filled that far (the Claude module);
 //          bot-left, bot-right and bot-blink the bot with its eyes so (Ask Claude's while Claude works)
 //   text   optional text after the icon (always the same font and size: the `text` row in adjust.conf)
-//   class  optional: off (dimmed), warning (orange), critical (red), active (highlighted background), stale (faded)
+//   class  optional: off (dimmed), warning (orange), critical (red), active (highlighted background), stale (faded),
+//          pulse (highlighted, fading in and out), busy (breathing slowly in its own colour: a print, #5385)
 //   dot    optional: true or a count = the bar's red dot on the icon's corner (quickshell/BarDot.qml), for something
 //          unread; a count in the text instead would widen the icon and move the icons beside it (#5281)
 // No icon and no text hides the module.

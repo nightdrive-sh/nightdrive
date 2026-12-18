@@ -51,9 +51,17 @@ class StatusPrinters(unittest.TestCase):
         # Low toner is a warning that lasts for days: not a reason to show the icon
         self.assertEqual(self.status([printer("idle", TONER_LOW)])["icon"], "")
 
-    def test_a_job(self):
+    def test_a_job_that_prints_breathes(self):
+        # busy: BarModule's slow fade while it prints (#5385)
         self.assertEqual(self.status([printer("printing", TONER_LOW)], [job(1, "printing")]),
-                         {"icon": "printer", "text": "", "class": ""})
+                         {"icon": "printer", "text": "", "class": "busy"})
+
+    def test_a_job_that_only_waits_stays_still(self):
+        self.assertEqual(self.status([printer()], [job(1)]), {"icon": "printer", "text": "", "class": ""})
+
+    def test_trouble_wins_over_printing(self):
+        got = self.status([printer("stopped", error("media-jam"))], [job(1, "printing")])
+        self.assertEqual(got["class"], "critical")
 
     def test_jobs_are_counted(self):
         self.assertEqual(self.status([printer()], [job(1), job(2), job(3)])["text"], "3")

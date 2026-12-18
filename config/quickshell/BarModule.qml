@@ -39,6 +39,16 @@ Item {
         NumberAnimation { to: 1; duration: 700; easing.type: Easing.InOutSine }
         onRunningChanged: if (!running) mod.pulse = 1
     }
+    // "busy": something that runs a long while (a print) breathes slowly in its own colour, without a highlight and
+    // without asking for its state more often (Forge asks its printer then, #5385): it moves, but quietly
+    readonly property bool busy: cls === "busy"
+    SequentialAnimation on pulse {
+        running: mod.busy && mod.visible
+        loops: Animation.Infinite
+        NumberAnimation { to: 0.5; duration: 1600; easing.type: Easing.InOutSine }
+        NumberAnimation { to: 1; duration: 1600; easing.type: Easing.InOutSine }
+        onRunningChanged: if (!running) mod.pulse = 1
+    }
     // present: it has something to show; tucked: it didn't fit and is in the "…" menu instead (Bar.qml lays out by
     // present, so tucking it away doesn't change the layout it came from)
     readonly property bool present: icon !== "" || label !== ""
