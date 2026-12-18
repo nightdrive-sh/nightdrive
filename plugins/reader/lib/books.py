@@ -136,6 +136,11 @@ def scan():
                 # Kept with the file's key, so it isn't read again until it changes, unless it should be
                 entry["key"] = None if entry.pop("retry", False) else key
                 store.save(meta_path, entry)
+            else:       # a WebP cover read before they were turned (#5453)
+                new = images.turned((entry.get("cover") or {}).get("path"))
+                if new:
+                    entry["cover"]["path"] = new
+                    store.save(meta_path, entry)
             entry = dict(entry, added=int(st.st_mtime), **positions.get(bid, {}))
             entry.pop("key", None)
             books.append(entry)
@@ -184,8 +189,17 @@ def chapter(bid, n):
         store.save(toc_path, toc)
     count = len(toc["titles"])
     n = max(0, min(count - 1, n))
+    part = os.path.join(d, "parts", "%d.json" % n)
+    blocks = store.load(part, [])
+    turned = False
+    for blk in blocks:          # a part's WebPs, read before they were turned (#5453)
+        new = images.turned(blk.get("path")) if blk.get("t") == "img" else None
+        if new:
+            blk["path"], turned = new, True
+    if turned:
+        store.save(part, blocks)
     return {"id": bid, "n": n, "count": count, "titles": toc["titles"], "opens": toc["opens"],
-            "title": toc["titles"][n] if count else "", "blocks": store.load(os.path.join(d, "parts", "%d.json" % n), [])}
+            "title": toc["titles"][n] if count else "", "blocks": blocks}
 
 
 def _picture(book, src, d):

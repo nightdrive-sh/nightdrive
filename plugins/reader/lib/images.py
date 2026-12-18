@@ -5,6 +5,7 @@ A WebP is kept as a JPEG (a PNG if it has see-through parts): Qt reads WebP only
 installed, as it would put some twenty readers into every Qt app, Mail's pictures from strangers too (#5153). GdkPixbuf's
 glycin loaders read it instead, in a sandbox of their own, as Files' preview does (#5453); about 0.1 s a picture, once.
 """
+import contextlib
 import hashlib
 import os
 import struct
@@ -15,6 +16,7 @@ import store
 
 MAX_BYTES = 6 * 1024 * 1024     # a bigger picture isn't fetched
 MIN_SIDE = 160                  # smaller ones are icons, avatars and tracking pixels, not an article's picture
+MAX_PIXELS = 40_000_000         # a WebP bigger than this isn't decoded: a few KB may claim 16383², a GB of pixels
 TYPES = {b"\xff\xd8": ".jpg", b"\x89P": ".png", b"GI": ".gif", b"RI": ".webp"}
 
 
@@ -73,7 +75,8 @@ def write(data, base):
     """data written to base + its extension, a WebP turned into a JPEG or PNG Qt can show; the path written. A WebP
     GdkPixbuf can't read is written as it came: Qt shows it where its plugin is installed."""
     ext = TYPES[data[:2]]
-    pb = _pixbuf(data) if ext == ".webp" else None
+    wh = size(data) if ext == ".webp" else None
+    pb = _pixbuf(data) if wh and wh[0] * wh[1] <= MAX_PIXELS else None
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(base), prefix=".part-")
     try:
         if pb:
@@ -116,7 +119,9 @@ def turned(path):
         return None
     if new == path:             # GdkPixbuf couldn't read it: kept
         return None
-    os.unlink(path)
+    # Another fetch, or the window opening an article, may have turned it meanwhile: the same picture either way
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(path)
     return new
 
 
@@ -133,8 +138,15 @@ def fetch(url, referer="", local=False):
         p = base + ext
         if os.path.exists(p):
             p = turned(p) or p
-            with open(p, "rb") as f:
-                wh = size(f.read(65536))
+            try:
+                with open(p, "rb") as f:
+                    wh = size(f.read(65536))
+            except FileNotFoundError:   # turned by another meanwhile: its JPEG or PNG
+                p = turned(p)
+                if not p:
+                    return None
+                with open(p, "rb") as f:
+                    wh = size(f.read(65536))
             return {"path": p, "w": wh[0], "h": wh[1], "url": url} if wh else None
     if os.path.exists(base + ".none"):          # tried before: not a picture, or too small
         return None

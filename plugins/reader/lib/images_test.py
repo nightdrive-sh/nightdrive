@@ -5,16 +5,20 @@ cached as .webp is turned when it is next asked for, and the stories that had it
 can't read is kept as it came, and other pictures are written as they came. On a throwaway home, with nothing fetched."""
 
 import base64
+import json
 import os
+import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HOME = tempfile.mkdtemp(prefix="reader-images-test-")
 os.environ.update(HOME=HOME, XDG_CONFIG_HOME=HOME + "/.config", XDG_DATA_HOME=HOME + "/.local/share",
                   XDG_CACHE_HOME=HOME + "/.cache")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import books  # noqa: E402
 import fetch  # noqa: E402
 import images  # noqa: E402
 import store  # noqa: E402
@@ -29,6 +33,8 @@ except (ImportError, ValueError):
 # 200 × 180, lossless, written by ImageMagick: one colour, and the same half see-through
 SOLID = base64.b64decode("UklGRiYAAABXRUJQVlA4TBkAAAAvx8AsAAdQs86Uuf8BIUHC//cmI/qf9r8JAA==")
 CLEAR = base64.b64decode("UklGRiYAAABXRUJQVlA4TBkAAAAvx8AsEAdQmSJXpoABIUHC//cmI/qf9r8JAA==")
+# Only a header: a lossless WebP of a few KB may claim 16383 × 16383, a GB of pixels decoded
+HUGE = b"RIFF\0\0\0\0WEBPVP8X" + (10).to_bytes(4, "little") + b"\0" * 4 + (16382).to_bytes(3, "little") * 2 + b"\0" * 32
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
 
 
@@ -98,6 +104,72 @@ class WebP(unittest.TestCase):
         self.assertFalse(os.path.exists(webp))
         self.assertEqual(info(jpg), (200, 180))
 
+    def test_turned_meanwhile_by_another(self):
+        # The window turned it while a fetch was at it: the same JPEG, no error
+        base = os.path.join(self.dir, "e")
+        with open(base + ".webp", "wb") as f:
+            f.write(SOLID)
+        real = images.write
+
+        def racing(data, b):
+            out = real(data, b)
+            os.unlink(base + ".webp")
+            return out
+        with mock.patch.object(images, "write", racing):
+            self.assertEqual(images.turned(base + ".webp"), base + ".jpg")
+        self.assertEqual(images.turned(base + ".webp"), base + ".jpg")     # found, though the WebP is gone
+
+    def test_sweep_keeps_what_an_old_text_names(self):
+        # Story A's picture was turned; B's text, not opened since, still names the WebP: its JPEG stays
+        os.makedirs(store.IMAGE_DIR, exist_ok=True)
+        os.makedirs(store.CONTENT_DIR, exist_ok=True)
+        base = images.path_for("https://example.invalid/in-text.webp")
+        with open(base + ".webp", "wb") as f:
+            f.write(SOLID)
+        jpg = images.turned(base + ".webp")
+        os.utime(jpg, (0, 0))
+        store.save(store.ITEMS, {"b": {"id": "b", "feed": "f", "image": None}})
+        store.save(store.content_path("b"), {"blocks": [{"t": "img", "path": base + ".webp"}]})
+        if os.path.exists(store.SWEPT):
+            os.remove(store.SWEPT)
+        store.sweep()
+        self.assertTrue(os.path.exists(jpg))
+
+    def test_book_read_before(self):
+        # A book's WebP cover and a part's WebP, cached before: turned when the library and the part are read
+        lib = os.path.join(HOME, "Books")
+        shutil.rmtree(lib, ignore_errors=True)
+        os.makedirs(lib)
+        epub = os.path.join(lib, "w.epub")
+        with mock.patch.object(books, "library_dir", return_value=lib):
+            import zipfile
+            with zipfile.ZipFile(epub, "w") as z:
+                z.writestr("mimetype", "application/epub+zip")
+                z.writestr("META-INF/container.xml", '<container><rootfiles><rootfile full-path="c.opf"/></rootfiles>'
+                           '</container>')
+                z.writestr("c.opf", '<package xmlns="http://www.idpf.org/2007/opf"><metadata/><manifest>'
+                           '<item id="p" href="p.xhtml" media-type="application/xhtml+xml"/></manifest>'
+                           '<spine><itemref idref="p"/></spine></package>')
+                z.writestr("p.xhtml", "<html><body><h1>One</h1><p>%s</p></body></html>" % ("Words here. " * 50))
+            bid = books.scan()["books"][0]["id"]
+            d = books.cache_dir(bid)
+            meta = os.path.join(d, "meta.json")
+            entry = store.load(meta, {})
+            with open(os.path.join(d, "cover.webp"), "wb") as f:
+                f.write(SOLID)
+            entry["cover"] = {"path": os.path.join(d, "cover.webp"), "w": 200, "h": 180}
+            store.save(meta, entry)
+            self.assertEqual(books.scan()["books"][0]["cover"]["path"], os.path.join(d, "cover.jpg"))
+            self.assertEqual(json.load(open(meta))["cover"]["path"], os.path.join(d, "cover.jpg"))
+            books.chapter(bid, 0)
+            part = os.path.join(d, "parts", "0.json")
+            pic = os.path.join(d, "img", "x.webp")
+            with open(pic, "wb") as f:
+                f.write(SOLID)
+            store.save(part, store.load(part, []) + [{"t": "img", "path": pic, "iw": 200, "ih": 180}])
+            img = [b for b in books.chapter(bid, 0)["blocks"] if b["t"] == "img"]
+            self.assertEqual(img[-1]["path"], os.path.join(d, "img", "x.jpg"))
+
 
 class AsItCame(unittest.TestCase):
     def setUp(self):
@@ -108,6 +180,12 @@ class AsItCame(unittest.TestCase):
         self.assertEqual(p, os.path.join(self.dir, "c.png"))
         with open(p, "rb") as f:
             self.assertEqual(f.read(), PNG)
+
+    def test_huge_webp_not_decoded(self):
+        with mock.patch.object(images, "_pixbuf") as decode:
+            p = images.write(HUGE, os.path.join(self.dir, "h"))
+        decode.assert_not_called()
+        self.assertEqual(p, os.path.join(self.dir, "h.webp"))
 
     def test_unreadable_webp_kept(self):
         bad = SOLID[:20] + b"\0" * 40

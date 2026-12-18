@@ -122,6 +122,8 @@ def sweep(now=None):
                 used.update(b.get("path") for b in load(path, {}).get("blocks", []) if b.get("t") == "img")
             elif age > SPARE:       # a story gone, or a write cut off (its .tmp)
                 _remove(path)
+        # A text kept before #5453 may still name a WebP turned for another story since: its JPEG or PNG is the one used
+        used.update(p[:-len(".webp")] + ext for p in list(used) if p and p.endswith(".webp") for ext in (".jpg", ".png"))
         for path, age in _files(IMAGE_DIR, now):
             # A ".none" marks a picture not worth fetching again; past KEEP_DAYS no story that had it is fetched again
             if path not in used and age > (KEEP_DAYS * 86400 if path.endswith(".none") else SPARE):
