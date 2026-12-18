@@ -1,6 +1,6 @@
 # The top bar
 
-Click an icon and its menu opens under it. ⌘⇧Space walks through the menus with the arrow keys, and ⌘+drag moves an icon.
+Click an icon and its menu opens under it. ⌘⇧Space walks through the menus with the arrow keys (or `h` `j` `k` `l`), and ⌘+drag moves an icon.
 Launcher › Settings › Top bar has the bar's look and which icons it shows.
 
 On a narrow screen the icons that don't fit go into a **…** menu, the ones farthest from the clock first. If that isn't
@@ -76,12 +76,14 @@ the Bluetooth menu and its Connected notification too say its battery only then.
 
 ≡ at the right end, or ⌘Esc. A click opens the app, a right click removes one, Clear removes all.
 
+- **Keys**: ↑ ↓ or `j` `k` go from one notification to the next, `h` `l` or Tab pick its buttons, ⏎ presses the one
+  picked (or opens the app). Opened with ⌘Esc, it starts on the first one under Needs you.
 - **Do Not Disturb** (the switch at the top, F6) hides the popups and their sounds; the list keeps them. It stays on over
   a restart and an update until you turn it off.
 - **Stacks**: popups from one app stack up, newest on top, and **+N more** opens the stack. The list stacks them too.
 - **Needs you**, in the list: what still waits for an answer.
-- **A critical one**, or one that waits for your answer (Claude's permission requests), stays on screen until you answer
-  or dismiss it. It gets through Do Not Disturb, without a sound. A low one goes straight to the list, without a popup.
+- **A critical one**, or one that waits for your answer (Claude's permission requests, a Bluetooth pairing to
+  confirm), stays on screen until you answer or dismiss it. It gets through Do Not Disturb, without a sound. A low one goes straight to the list, without a popup.
 - **Later** (with Tasks on) keeps it as a quick task in Tasks › Quick tasks and closes it. It opens the very mail, task
   or event later. A mail's goes by itself once you reply in its thread. If Tasks can't keep it, the notification stays
   and another says why.

@@ -53,6 +53,27 @@ Rectangle {
     signal viewed()                            // the preview was opened in the image viewer (double click)
     signal dismissed()                         // ×, right click or a two-finger swipe to the right
 
+    // Keyboard navigation in the menu (shell.qml: ⌘Esc or ⌘⇧Space, ↑ ↓ j k): the card is a row the menu selects, and
+    // h l or Tab pick its buttons (navSide), -1 = the card itself. ⏎ presses the picked button, or opens the app as a
+    // click does. The popups take no keys, so only the menu's cards are ever selected (#5391).
+    property bool navSelected: false
+    property int navButton: -1
+    function navActivate() {
+        const b = navButton >= 0 ? btnRep.itemAt(navButton) : null
+        if (b) b.press(); else card.activated()
+    }
+    // d: +1 the next button (after the last, back to the card), -1 the one before; false when the card has none
+    function navSide(d) {
+        const n = card.buttons.length
+        if (n === 0) return false
+        navButton = ((navButton + 1 + d) % (n + 1) + n + 1) % (n + 1) - 1
+        return true
+    }
+    onNavSelectedChanged: navButton = -1
+    onButtonsChanged: if (navButton >= buttons.length) navButton = -1
+    // What shell.qml's IPC navkey reports as the selected row (tests, scripts)
+    readonly property string label: (row.summary || row.app || "Notification") + (navButton >= 0 && buttons[navButton] ? " › " + buttons[navButton].text : "")
+
     // The popups slide the card in with these (NotificationPopups.qml); the swipe adds its own offset and fade
     property real enterX: 0
     property real appear: 1
@@ -62,6 +83,8 @@ Rectangle {
     width: 300
     height: body.implicitHeight + 28
     radius: 4                                  // the same as the windows' corners (decoration.rounding in hypr/appearance.lua)
+    // Selected with the keys: the menu rows' violet edge (MenuRow.qml), brighter while the card itself is picked
+    border { width: navSelected ? (navButton < 0 ? 2 : 1) : 0; color: Theme.primary }
     opacity: appear * (1 - swipeFade)
     transform: Translate { x: card.enterX + card.swipeX }
 
@@ -359,10 +382,14 @@ Rectangle {
             visible: card.buttons.length > 0
             spacing: 8
             Repeater {
+                id: btnRep
                 model: card.buttons
                 Rectangle {
                     id: btn
                     required property var modelData
+                    required property int index
+                    readonly property bool lit: btnArea.containsMouse || picked
+                    readonly property bool picked: card.navSelected && card.navButton === index
                     property bool copied: false        // "Copied" (or "Saved") for a moment after a copy button
                     property bool failed: false        // "Failed": the save copied nothing
                     // Text only, no glyphs: the apps' actions come as bare labels, so every button looks the same.
@@ -370,12 +397,13 @@ Rectangle {
                     width: label.advanceWidth + 20; height: 26
                     TextMetrics { id: label; font: btnText.font; text: btn.modelData.text }
                     radius: 7
-                    color: btnArea.containsMouse ? Theme.sel : Qt.rgba(1, 1, 1, 0.06)
+                    color: lit ? Theme.sel : Qt.rgba(1, 1, 1, 0.06)
+                    border { width: picked ? 1 : 0; color: Theme.primary }
                     Text {
                         id: btnText
                         anchors.centerIn: parent
                         text: btn.failed ? "Failed" : btn.copied ? btn.modelData.done || "Copied" : btn.modelData.text
-                        color: btnArea.containsMouse ? Theme.accent : Theme.text
+                        color: btn.lit ? Theme.accent : Theme.text
                         // The apps' buttons' size and weight (AppButton): 11 read small next to the 13 px text (#3977)
                         font { family: Theme.font; pixelSize: Theme.size.small; weight: Theme.weight.medium }
                     }
@@ -384,27 +412,29 @@ Rectangle {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        // invoke() itself closes a notification that isn't resident, and its popup and this card go with it
-                        // at once: nothing here may be read after it. The history row goes too: an app's own action
-                        // (Delete, Archive, Allow) finishes the notification, unlike a click on the card, which keeps
-                        // the row to come back to (a screenshot). A resident one stays: the app closes it when it's done.
-                        onClicked: {
-                            if (btn.modelData.later) { Notifs.later(card.row); return }     // the card goes with it
-                            if (btn.modelData.action) {
-                                const uid = card.row.uid
-                                const resident = card.n && card.n.resident
-                                btn.modelData.action.invoke()
-                                if (!resident) Notifs.forget(uid)
-                                return
-                            }
-                            if (btn.modelData.save) { saver.running = true; return }
-                            // Copy image: wl-copy finds the type from the bytes (Ferry's photos are JPEG, not PNG)
-                            Quickshell.execDetached(btn.modelData.copy === "image"
-                                ? ["sh", "-c", 'wl-copy < "$1"', "sh", card.filePath]
-                                : ["wl-copy", "--", card.filePath])
-                            btn.copied = true
-                            copiedTimer.restart()
+                        onClicked: btn.press()
+                    }
+                    // A click, or ⏎ on it picked with the keys (card.navActivate).
+                    // invoke() itself closes a notification that isn't resident, and its popup and this card go with it
+                    // at once: nothing here may be read after it. The history row goes too: an app's own action
+                    // (Delete, Archive, Allow) finishes the notification, unlike a click on the card, which keeps
+                    // the row to come back to (a screenshot). A resident one stays: the app closes it when it's done.
+                    function press() {
+                        if (btn.modelData.later) { Notifs.later(card.row); return }     // the card goes with it
+                        if (btn.modelData.action) {
+                            const uid = card.row.uid
+                            const resident = card.n && card.n.resident
+                            btn.modelData.action.invoke()
+                            if (!resident) Notifs.forget(uid)
+                            return
                         }
+                        if (btn.modelData.save) { saver.running = true; return }
+                        // Copy image: wl-copy finds the type from the bytes (Ferry's photos are JPEG, not PNG)
+                        Quickshell.execDetached(btn.modelData.copy === "image"
+                            ? ["sh", "-c", 'wl-copy < "$1"', "sh", card.filePath]
+                            : ["wl-copy", "--", card.filePath])
+                        btn.copied = true
+                        copiedTimer.restart()
                     }
                     // Save: named by when it was taken (the file's time), with the file's own extension. A file of
                     // that name already the same is this one saved before (a second click adds none); another one

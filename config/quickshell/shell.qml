@@ -44,6 +44,8 @@ ShellRoot {
         return (f && Quickshell.screens.find(s => s.name === f.name)) || Quickshell.screens[0]
     }
     property var navItem: null         // selected row / toggle
+    property var navLastY: null        // its place (navY) when selected: navMove goes on from there once it's gone
+                                       // (navItem reads null then)
 
     // Quickshell (0.3.2) gives each workspace switch (workspacev2) to the screen it takes as focused, and takes that both
     // from focusedmon and from the focused flag in each j/monitors reply. A reply asked for before a focusedmon (on a
@@ -63,6 +65,7 @@ ShellRoot {
 
     onCurrentChanged: {
         navItem = null
+        navLastY = null
         if (current === "") { navMode = false; MenuPointer.pointerAway = false }   // the next menu starts with the mouse's hover
         else if (navMode) keyItem.forceActiveFocus()
     }
@@ -126,16 +129,37 @@ ShellRoot {
         const rows = navRows()
         if (rows.length === 0) return
         let i = rows.indexOf(navItem)
-        i = i < 0 ? (d > 0 ? 0 : rows.length - 1) : (i + d + rows.length) % rows.length
-        if (navItem) navItem.navSelected = false
-        navItem = rows[i]
-        navItem.navSelected = true
-        navShow(navItem)
+        if (i < 0 && navItem) {
+            // The selected row hid (+N more opened the stack): on from where it is, the way the key goes
+            const y = navY(navItem)
+            const below = rows.findIndex(r => navY(r) > y)
+            i = d > 0 ? (below < 0 ? 0 : below) : (below < 0 ? rows.length - 1 : (below - 1 + rows.length) % rows.length)
+        } else if (i < 0 && navLastY !== null) {
+            // It went (a notification answered with ⏎, the titles around it maybe too): the row now nearest its place
+            i = 0
+            for (let j = 1; j < rows.length; j++)
+                if (Math.abs(navY(rows[j]) - navLastY) < Math.abs(navY(rows[i]) - navLastY)) i = j
+        } else i = i < 0 ? (d > 0 ? 0 : rows.length - 1) : (i + d + rows.length) % rows.length
+        navSelect(rows[i])
         if (i === 0) menuFlick.contentY = 0   // back at the first row: the header shows again
     }
-    function navAct(a) {     // a: left | right | up | down | enter
+    // Selects a row (null: none)
+    function navSelect(it) {
+        if (navItem) navItem.navSelected = false
+        navItem = it
+        navLastY = it ? navY(it) : null
+        if (it) { it.navSelected = true; navShow(it) }
+    }
+    // A row with buttons of its own (a notification's, NotificationCard.qml) picks them with h l and Tab: its
+    // navSide(d) moves along them and returns false when it has none, so h l are ← → there, and Tab the next row
+    function navSide(d) {
+        return !!navItem && typeof navItem.navSide === "function" && navItem.navSide(d)
+    }
+    function navAct(a) {     // a: left | right | up | down | enter | h | l | tab | backtab | esc
         if (!navMode) return false
-        if (a === "left")       openNav(bar.navIndex(current) - 1)
+        if (a === "h" || a === "l") { if (!navSide(a === "l" ? 1 : -1)) navAct(a === "l" ? "right" : "left") }
+        else if (a === "tab" || a === "backtab") { if (!navSide(a === "tab" ? 1 : -1)) navMove(a === "tab" ? 1 : -1) }
+        else if (a === "left")  openNav(bar.navIndex(current) - 1)
         else if (a === "right") openNav(bar.navIndex(current) + 1)
         else if (a === "up")    navMove(-1)
         else if (a === "down")  navMove(1)
@@ -150,13 +174,15 @@ ShellRoot {
         const back = loader.item && typeof loader.item.navEscape === "function" ? loader.item.navEscape() : false
         if (!back) { current = ""; return }
         if (navMode && typeof back === "object" && typeof back.navActivate === "function") {
-            if (navItem) navItem.navSelected = false
-            navItem = back
-            back.navSelected = true
+            navSelect(back)
         }
     }
     function navKey(event) {
-        const a = { [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down", [Qt.Key_Return]: "enter", [Qt.Key_Enter]: "enter", [Qt.Key_Escape]: "esc" }[event.key]
+        // j k as ↓ ↑, h l as ← → (kit/SharedKeys.js), but only bare: ⌘J and the like are the desktop's
+        const bare = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+        const a = { [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down", [Qt.Key_Return]: "enter", [Qt.Key_Enter]: "enter", [Qt.Key_Escape]: "esc",
+                    [Qt.Key_Tab]: "tab", [Qt.Key_Backtab]: "backtab" }[event.key]
+                  || (bare ? { [Qt.Key_J]: "down", [Qt.Key_K]: "up", [Qt.Key_H]: "h", [Qt.Key_L]: "l" }[event.key] : undefined)
         if (a && navAct(a)) event.accepted = true
     }
     IpcHandler {
@@ -376,6 +402,17 @@ ShellRoot {
                 ignoreUnknownSignals: true
                 function onClose() { root.current = "" }
                 function onOpenMenu(name) { root.current = name }   // the "…" menu (OverflowMenu): a module's, in its place
+            }
+            // Opened with the keys, a menu may start on a row of its own choosing (its navStart(), or null): the
+            // notifications' first one waiting for an answer, a pairing request's Confirm two keys away (#5391)
+            Connections {
+                target: loader
+                function onLoaded() {
+                    Qt.callLater(() => {
+                        const it = loader.item
+                        if (root.navMode && !root.navItem && it && typeof it.navStart === "function") root.navSelect(it.navStart())
+                    })
+                }
             }
         }
     }

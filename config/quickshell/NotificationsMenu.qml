@@ -8,6 +8,8 @@ import "NotifGroups.js" as Groups
 // (RemindMenuSection.qml, with Done and Later), then under Needs you the pinned
 // ones still waiting for an answer (critical, Claude's permission requests), then under Earlier a stack per app, newest
 // on top (NotificationStack.qml: "+N more" opens it).
+// Keys (shell.qml): ↑ ↓ j k go from row to row, a card is one; h l or Tab pick its buttons, ⏎ presses the one picked
+// (or opens the app). Opened with the keys, it starts on the first one under Needs you (navStart).
 // Click = open the app, ×, right click or a two-finger swipe right = remove it (a closed stack: all of it), Clear =
 // remove all (the stacks slide a little to the right and fade out one after another, NotificationStack.sweep()). A
 // screenshot's preview drags out as a file; the menu closes when it lands. A notification still open has its app's
@@ -64,6 +66,13 @@ Column {
     }
 
     signal close()
+
+    // Opened with the keys (shell.qml), the selection starts on the first notification that waits for an answer (a
+    // pairing request's Confirm is then Tab ⏎ away, with no mouse at hand), else at the top as in every menu (#5391)
+    function navStart() {
+        const first = rep.itemAt(0)
+        return first && first.unit.pinned ? first.stack.firstCard() : null
+    }
 
     Component.onCompleted: { Notifs.now = Date.now(); Notifs.menuOpen = true }     // fresh "min ago" when the menu opens
 

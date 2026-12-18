@@ -12,7 +12,7 @@ import "NotifSame.js" as Same
 // NotificationsMenu.qml the history. The app's icon comes from its .desktop file, so every notification shows one.
 // Like mako's ignore-timeout: every popup goes after `timeout` whatever the app asks (Chromium and nm-applet ask for never).
 // Priority (#1982): a pinned one (urgency critical, or hint x-nightdrive-pin: `-h boolean:x-nightdrive-pin:true`, Claude's
-// permission requests) stays until answered or dismissed and gets through do not disturb, without a sound; a low one
+// permission requests, or a Bluetooth pairing to confirm: asks()) stays until answered or dismissed and gets through do not disturb, without a sound; a low one
 // goes only to the history, without a popup. Do not disturb hides the other popups, the history keeps them.
 // The rest stack by app, newest on top (NotifGroups.js, NotificationStack.qml); a sender can keep its own stack apart
 // with hint x-nightdrive-group (`-h string:x-nightdrive-group:sessions`: Claude's sessions, apart from its changes).
@@ -233,6 +233,12 @@ Singleton {
     }
     // The buttons a card shows. Not "default" (the click on the card is that), nor Chromium's own Settings on every site's
     // notification: its notification permissions page, beside a site's own buttons (Salli, Kiellä) only noise.
+    // Waits for an answer as Claude's permission requests do, so it is pinned (Needs you): blueman's Bluetooth agent
+    // asking to confirm a pairing or a service (Confirm / Deny, Accept / Always accept / Deny), which it sends as a
+    // normal one that never expires. A mouse being paired is often the only one: ⌘Esc starts on it (#5391)
+    function asks(n) {
+        return n.appName === "blueman" && n.actions.some(a => ["confirm", "accept"].includes(a.identifier))
+    }
     function buttons(n) {
         return n.actions.filter(a => a.identifier !== "default" && !(a.identifier === "settings" && chromium(n)))
     }
@@ -369,7 +375,7 @@ Singleton {
                 wmclass: e ? e.startupClass : "",
                 time: same ? prev.time : Date.now(),
                 critical: n.urgency === NotificationUrgency.Critical,
-                pinned: n.urgency === NotificationUrgency.Critical || hints["x-nightdrive-pin"] === true,
+                pinned: n.urgency === NotificationUrgency.Critical || hints["x-nightdrive-pin"] === true || s.asks(n),
                 low: n.urgency === NotificationUrgency.Low,
                 // A level to show as a meter under the text, 0–100 (hint value: `-h int:value:N`; -1 = none)
                 value: typeof hints.value === "number" ? Math.max(0, Math.min(100, hints.value)) : -1,

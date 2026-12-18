@@ -48,6 +48,9 @@ Item {
 
     HoverHandler { id: hover }
 
+    // Its newest card (the menu's keys start there: NotificationsMenu.navStart)
+    function firstCard() { return cardRep.itemAt(0) }
+
     // The cards behind the newest, below it; a click on them opens the stack
     Repeater {
         model: st.behind
@@ -92,9 +95,14 @@ Item {
             }
             Text {
                 id: less
+                // a row the keys select (shell.qml), as +N more below
+                property bool navSelected: false
+                readonly property bool navEnabled: st.open
+                function navActivate() { st.expanded = false }
+                readonly property string label: text
                 anchors { right: all.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
                 text: "Show less"
-                color: lessArea.containsMouse ? Theme.accent : Theme.dim
+                color: lessArea.containsMouse || navSelected ? Theme.accent : Theme.dim
                 font { family: Theme.font; pixelSize: Theme.px(10) }
                 MouseArea {
                     id: lessArea
@@ -121,6 +129,7 @@ Item {
         }
 
         Repeater {
+            id: cardRep
             // ScriptModel keeps the cards that stay when one comes or goes
             model: ScriptModel { values: st.shown }
             NotificationCard {
@@ -138,12 +147,18 @@ Item {
                 onDismissed: st.open ? st.dismissed(modelData) : st.dismissedAll()
 
                 footer: Rectangle {
+                    // a row the keys select (shell.qml): ⏎ opens the stack, ↓ goes on to its second card
+                    property bool navSelected: false
+                    readonly property bool navEnabled: visible
+                    readonly property string label: moreText.text
+                    function navActivate() { st.expanded = true }
+                    readonly property bool lit: moreArea.containsMouse || navSelected
                     visible: !st.open && st.stacked && card.index === 0
                     width: visible ? moreText.implicitWidth + 18 : 0
                     height: visible ? 20 : 0
                     radius: 10
-                    color: moreArea.containsMouse ? Theme.sel : "transparent"
-                    border { width: 1; color: moreArea.containsMouse ? Theme.primary : Theme.border }
+                    color: lit ? Theme.sel : "transparent"
+                    border { width: 1; color: lit ? Theme.primary : Theme.border }
                     Text {
                         id: moreText
                         anchors.centerIn: parent
