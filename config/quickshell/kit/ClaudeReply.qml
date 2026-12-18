@@ -34,7 +34,8 @@ Column {
     }
     function html(md) {
         const rich = Markdown.html(Markdown.refLinks(md, refs), c)
-        return refsOnly ? Markdown.refsOnly(rich) : rich
+        // A bare address ("phoronix.com") a link as a whole one is (#5398); with refsOnly none is
+        return refsOnly ? Markdown.refsOnly(rich) : Markdown.domainLinks(rich, c)
     }
     // AppText.linkTip: a ref's own tip, none on an address
     function tip(link) {

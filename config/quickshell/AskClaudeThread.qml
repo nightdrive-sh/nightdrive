@@ -43,6 +43,9 @@ Item {
     // The result cards' one player: a sound started on one card stops another's (AskClaudeCardSound)
     Kit.AppAudio { id: player; app: "Ask Claude" }
     Kit.AppLook { id: look }   // the kit's colours, for a request's attachments (AppFileRefs)
+    // A right click on a link in an answer: Open Link, Copy URL, Copy Link Text (#5398), as Tasks' thread has
+    Kit.AppLinkMenu { id: linkMenu; c: look; openLink: link => t.openLink(link) }
+    function openLink(link) { if (/^https?:\/\//i.test(link)) Qt.openUrlExternally(link) }
     readonly property bool thinking: session.busy && session.live === "" && !session.entries.some(e => e.kind === "step" && e.state === "run")
     implicitHeight: Math.min(col.implicitHeight, maxHeight)
     clip: true
@@ -145,9 +148,13 @@ Item {
             text: parent.markdown ? Md.html(parent.text, Theme, t.fontSize - 2, parent.live) : parent.text
             color: parent.color
             font.pixelSize: t.fontSize - 2
-            // Links open in the browser; only the web's and mail's, as Markdown.js makes no others
-            onLinkActivated: link => Qt.openUrlExternally(link)
+            // Links open in the browser, the web's alone (#5398): a bare "lwn.net" is an https:// one too
+            onLinkActivated: link => t.openLink(link)
             HoverHandler { cursorShape: body.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
+            TapHandler {
+                acceptedButtons: Qt.RightButton
+                onTapped: point => linkMenu.at(body, point.position)
+            }
         }
     }
 

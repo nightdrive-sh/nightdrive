@@ -54,6 +54,11 @@ CASES = {
     "heading": "# Title\n\ntext",
     "fence": "```\ncode\n```",
     "tag": "on #dev now",
+    # Bare addresses are links (#5398); a file's name, code, a version, a mail address and a path are not
+    "domains": "Phoronix (phoronix.com), LWN.net and news.itsfoss.com/linux. See also arstechnica.com.",
+    "not_domains": "Edit config.lua, README.md, install.sh and Xcode.app; v1.2.3; me@example.com; kit/foo.com; foo.com.py",
+    "domain_in_code": "run `curl example.com` or\n```\nping lwn.net\n```",
+    "domain_in_link": "[phoronix.com](https://www.phoronix.com/news) and https://lwn.net/Articles/1/",
 }
 
 
@@ -111,6 +116,25 @@ class AskClaudeMarkdown(unittest.TestCase):
         self.assertIn('<p style="line-height:130%;">text</p>', html["heading"])
         self.assertRegex(html["list_star"], r'<li style="line-height:130%;')
         self.assertNotRegex(html["fence"], r'<pre style="[^"]*line-height')
+
+    def test_bare_addresses_are_links(self):
+        html = self.out["html"]["domains"]
+        for href, text in (("https://phoronix.com", "phoronix.com"), ("https://LWN.net", "LWN.net"),
+                           ("https://news.itsfoss.com/linux", "news.itsfoss.com/linux"),
+                           ("https://arstechnica.com", "arstechnica.com")):
+            self.assertIn(f'<a href="{href}" style="color:#0000ff; text-decoration:none">{text}</a>', html)
+        self.assertNotIn('arstechnica.com.</a>', html)    # the sentence's full stop stays out
+
+    def test_file_names_code_and_versions_are_not_links(self):
+        html = self.out["html"]
+        self.assertNotIn("<a ", html["not_domains"])
+        self.assertNotIn("<a ", html["domain_in_code"])
+
+    def test_a_link_already_made_is_not_linked_again(self):
+        html = self.out["html"]["domain_in_link"]
+        self.assertEqual(html.count("<a "), 2)
+        self.assertIn('href="https://www.phoronix.com/news"', html)
+        self.assertIn('href="https://lwn.net/Articles/1/"', html)
 
 
 if __name__ == "__main__":

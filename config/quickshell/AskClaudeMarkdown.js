@@ -53,6 +53,8 @@ var LINE_HEIGHT = 1.3
 // than running out of the card, which is as narrow as the screen on a small one (#3274); a note's blocks stay as they are.
 // TextEdit has no lineHeight: it goes into each paragraph's, item's and cell's style (LineHeight.js, as AppText's).
 function html(md, c, size, live) {
-    const out = Markdown.html(live ? ready(md) : md, look(c, size)).replace(/<pre style="/g, '<pre style="white-space:pre-wrap; ')
+    const shown = look(c, size)
+    // A bare address ("phoronix.com") is a link too, as a whole https:// one is (#5398)
+    const out = Markdown.domainLinks(Markdown.html(live ? ready(md) : md, shown), shown).replace(/<pre style="/g, '<pre style="white-space:pre-wrap; ')
     return LineHeight.styled(out, LINE_HEIGHT)
 }

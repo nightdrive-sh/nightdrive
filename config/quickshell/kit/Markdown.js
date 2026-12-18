@@ -1,6 +1,7 @@
 .pragma library
 .import "MarkdownTable.js" as Table
 .import "MarkdownSyntax.js" as Syntax
+.import "MarkdownDomains.js" as Domains
 
 // A note's Markdown as the HTML Qt's rich text shows (Notes' NoteView.qml, Inbox's MessageView.qml). Qt's own MarkdownText would do, but it colours links
 // its own blue whatever the theme, and it passes HTML in the note through, pictures from the web and all. This one knows
@@ -67,6 +68,9 @@ function refLinks(md, refs) {
     return md.split(REF_SKIP).map((piece, i) => i % 2 ? piece
         : piece.replace(refs, (all, id) => "[" + all + "](ref:" + encodeURIComponent(id) + ")")).join("")
 }
+
+// Bare web addresses ("phoronix.com") in html()'s output as https:// links: Claude's replies, not notes (MarkdownDomains.js, #5398)
+function domainLinks(rich, c) { return Domains.links(rich, c) }
 
 // html() with no link but an app's own (ref:): any other's address is shown after its text, as text (#5133). For a Claude
 // that reads what strangers write: an address it was talked into writing could carry what it has read away at a click,

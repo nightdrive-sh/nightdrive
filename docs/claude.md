@@ -29,6 +29,7 @@ the bar is off.
 | ⌘, | Settings › Ask Claude |
 | PgUp, PgDn | Scroll a long answer; text dragged over with the mouse is copied with ⌘C |
 | Esc, or a click beside it | Close the toast, without stopping Claude |
+| A click on a link | Open it in the browser (a site named bare, `lwn.net`, too); a right click: Open Link, Copy URL, Copy Link Text |
 
 - **A new conversation** starts with *Try*, a few things Claude can do here (as the apps you have allow: today's calendar,
   tasks due, unread mail, *About this window*: a screenshot of the window behind, its selection and clipboard in the
