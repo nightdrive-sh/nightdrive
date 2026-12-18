@@ -86,6 +86,7 @@ AppIcon 1.0 AppIcon.qml
 singleton IconFiles 1.0 IconFiles.qml
 RowCopy 1.0 RowCopy.qml
 WifiLevels 1.0 WifiLevels.qml
+WifiStuck 1.0 WifiStuck.qml
 BluetoothLevels 1.0 BluetoothLevels.qml
 PrintersLevels 1.0 PrintersLevels.qml
 SoundLevels 1.0 SoundLevels.qml

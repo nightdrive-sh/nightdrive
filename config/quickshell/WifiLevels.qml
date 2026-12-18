@@ -24,6 +24,7 @@ Item {
         const cur = launcher.results[launcher.selIndex] || {}
         if (cur.kind === "systoggle") return "Enter: on/off"
         if (cur.kind === "wifinet") return cur.active ? "" : "Enter: connect"
+        if (cur.kind === "wifireset") return stuckWatch.resetting ? "" : "Enter: reset (asks for your password)"
         if (cur.copy !== undefined) return "Enter: copy  ·  Cmd+C: copy"
         if (level === "wifipw") return query !== "" ? "Enter: connect  ·  Esc: back" : ""
         return ""
@@ -51,6 +52,7 @@ Item {
             return true
         }
         if (it.kind === "wifinet") { sel(); wifiActivate(it.net); return true }
+        if (it.kind === "wifireset") { sel(); stuckWatch.reset(); return true }
         if (it.kind === "wifidisconnect") { sel(); wifiActivate(activeNet); return true }
         if (it.kind === "wififorget") {
             if (!arm(it.armKey)) return true
@@ -148,6 +150,10 @@ Item {
     function wifiRows() {
         const r = [{ kind: "systoggle", key: "wifi", name: "Wi-Fi", glyph: wifiOn ? "wifi" : "wifi-off", switchOn: wifiOn }]
         if (!wifiOn) return r
+        // The firmware stopped answering (#5472): the toggle above can't bring it back, a reset can
+        if (stuckWatch.stuck)
+            r.push({ kind: "wifireset", name: "Reset Wi-Fi", glyph: "rotate-ccw",
+                     summary: stuckWatch.resetting ? "resetting…" : "the chip stopped answering" })
         const a = activeNet
         if (a) {
             r.push({ kind: "header", name: "Connected" },
@@ -185,6 +191,12 @@ Item {
         return r
     }
     Timer { interval: 3000; repeat: true; running: s.shown && s.level === "wifi"; onTriggered: s.wifiRefresh() }
+    WifiStuck {
+        id: stuckWatch
+        watching: s.shown && s.level === "wifi" && s.wifiOn && s.activeNet === null
+        onStuckChanged: s.sel()        // its row comes or goes: keep the selection on its row
+        onResettingChanged: s.sel()
+    }
     Timer { interval: 10000; repeat: true; running: s.shown && s.level === "wifi"; onTriggered: s.rescan() }
     Timer { interval: 60000; repeat: true; running: s.shown && s.level === "wifi" && s.activeSsid !== ""; onTriggered: ipProc.running = true }
     property var link: ({})          // without the ping: it changes every time, and the rows rebuild when `link` does

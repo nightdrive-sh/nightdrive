@@ -65,7 +65,7 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 
 | Command | What it does |
 |---|---|
-| `nightdrive network` | Wi-Fi and the network as JSON, with whether the internet answers; `network wifi off` (or `all`) turns it off, `on` again |
+| `nightdrive network` | Wi-Fi and the network as JSON, with whether the internet answers; `network wifi off` (or `all`) turns it off, `on` again; `network wifi reset` starts a Wi-Fi chip that stopped answering again |
 | `nightdrive printers` | The printers on this network: state, toner or ink left, two-sided and colour, the default |
 | `nightdrive printers print FILE` | Prints a PDF, an image, text or an Office document (with LibreOffice): `--printer NAME`, `--copies N`, `--duplex`, `--pages 1-3,5` |
 | `nightdrive printers jobs` | What is waiting, `--completed` what is done; `printers cancel ID` (or `--all`) cancels |

@@ -288,6 +288,23 @@ Column {
         }
     }
 
+    // A chip whose firmware stopped answering (#5472): the toggle above can't bring it back, a reset can
+    WifiStuck { id: stuckWatch; watching: m.wifiShown && m.wifiOn && !m.wifiUp }
+    MenuNote {
+        visible: stuckWatch.stuck
+        width: parent.width
+        variant: "warning"
+        text: "The Wi-Fi chip stopped answering, and turning Wi-Fi off and on won't help. A reset starts it again."
+    }
+    MenuButton {
+        visible: stuckWatch.stuck
+        width: parent.width
+        icon: "rotate-ccw"
+        label: "Reset Wi-Fi"
+        busy: stuckWatch.resetting
+        onClicked: stuckWatch.reset()
+    }
+
     // A cable in use first: Ethernet with its link speed, throughput, public and local IP. Wi-Fi below it is the standby.
     MenuRow {
         visible: m.onCable

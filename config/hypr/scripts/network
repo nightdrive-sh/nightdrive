@@ -11,6 +11,8 @@
 #                                   --keep then asks on Nightdrive's card whether to keep it, and turns it back on
 #                                   unless the user does (config/mcp/keep.py): the way to turn it off from Claude,
 #                                   whose own connection goes with it
+#   network wifi reset              starts a Wi-Fi chip whose firmware stopped answering again, as the Wi-Fi menu's
+#                                   Reset Wi-Fi does (wifi-reset; asks for the password)
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 repo=$(cd "$here/../../.." && pwd)
@@ -39,7 +41,9 @@ case ${1:-} in
       '{networking: $net, wifi: $w, connectivity: $cy, connections: $c,
         wifi_network: (if $wn == "" then null else ($wn | split("\t") | {ssid: .[1], signal: (.[0] | tonumber? // null)}) end),
         link: $l}' ;;
-  wifi|all)
+  wifi)
+    [[ ${2:-} == reset ]] && exec "$here/wifi-reset" reset ;&
+  all)
     what=$1 to=${2:-}; keep=${3:-}
     [[ $to == on || $to == off ]] || { echo "usage: network $what on|off [--keep]" >&2; exit 1; }
     was=$(state "$what")
@@ -52,5 +56,5 @@ case ${1:-} in
         --with "$out" -- "$here/network" "$what" "$was"
     fi
     echo "$out" ;;
-  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

@@ -8,7 +8,7 @@ enough, the logo and then the empty workspaces make room.
 
 | Menu | What it has |
 |---|---|
-| **Wi-Fi**, Ethernet | the networks, and your wired profiles |
+| **Wi-Fi**, Ethernet | the networks, and your wired profiles; **Reset Wi-Fi** when the chip stops answering ([below](#no-internet)) |
 | **Bluetooth** | your devices ([below](#bluetooth)) |
 | **Display** | brightness, night light, scale and refresh rate; Arrange displays is in Settings ([below](#displays)) |
 | **Battery** | time left, the battery's health and Low Power Mode ([below](#battery)) |
@@ -100,6 +100,10 @@ its own: click it to sign in.
 
 There is none when you turn Wi-Fi off, or right after waking up. It follows NetworkManager's own check, once a minute.
 Launcher › Settings › Notifications › Internet connection turns it off.
+
+When the Wi-Fi chip's firmware stops answering (seen on a Mac after moving between access points: no networks found,
+and turning Wi-Fi off and on doesn't help), the Wi-Fi menu and Settings › Wi-Fi offer **Reset Wi-Fi**. It starts the
+chip's driver again, which asks for your password, instead of a restart. `nightdrive network wifi reset` does the same.
 
 ## Sound
 
