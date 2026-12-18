@@ -387,6 +387,8 @@ Rectangle {
                 color: thread.c.title
                 selectionColor: thread.c.textSel; selectedTextColor: thread.c.textSelText
                 Text {
+                    width: field.width
+                    elide: Text.ElideRight          // a hint naming a long subject (Forge's "Ask about …", #5465)
                     textFormat: Text.PlainText
                     visible: !field.text && !field.activeFocus
                     // A question waiting: what is written answers it (the app's send)

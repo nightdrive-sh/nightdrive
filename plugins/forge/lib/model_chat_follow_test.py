@@ -7,7 +7,8 @@ app/ModelChat.qml runs in Quickshell offscreen against a stand-in for nightforge
 - Files added stay the conversation until the user moves on, and it then follows.
 - An accept that opens the print already picked doesn't swallow the next move: picking another row follows.
 - A message written before the pane has opened what the window shows goes to it once it is open.
-- A message with nothing to be about isn't lost: it comes back to the field, and a line says why."""
+- A message with nothing to be about isn't lost: it comes back to the field, and a line says why.
+- The field's hint names what it is about (#5465): the print, how many marked, a group's name, the files."""
 import json
 import os
 import re
@@ -64,7 +65,7 @@ ShellRoot {
         property bool pageOpen: false
         function openPrint(id) { store.current = { id: id }; draft.open(id); pageOpen = true }
     }
-    QtObject { id: marks; property int count: 0; property var prints: []; function idsOf(p) { return p ? [p.id] : [] } }
+    QtObject { id: marks; property int count: 0; property var prints: []; function idsOf(p) { return !p ? [] : p.kind === "group" ? p.parts.map(x => x.id) : [p.id] } }
     QtObject { id: toast; property var said: []; function show(text, how) { said = said.concat([text]) } }
     FloatingWindow {
         id: w
@@ -94,7 +95,7 @@ ShellRoot {
         onTriggered: {
             if (i < steps.length) { interval = Math.max(1, steps[i](m, app, store, w) || 1); i++; return }
             console.warn("RESULT " + JSON.stringify({ subject: m.subject ? m.subject.id : null, title: m.emptyTitle,
-                said: toast.said, field: w.field() }))
+                said: toast.said, field: w.field(), hint: m.startHint }))
             Qt.quit()
         }
     }
@@ -180,6 +181,18 @@ class ModelChatFollows(unittest.TestCase):
         out, calls = self.run_steps(("w.write('Hello?')", 500))
         self.assertEqual((out["subject"], self.said(calls), out["field"]), (None, [], "Hello?"))
         self.assertEqual(len(out["said"]), 1)
+
+    def test_the_hint_names_the_subject(self):
+        hints = {}
+        for name, step in (("one", "store.current = { id: 'fidget' }"),
+                           ("marked", "marks.count = 3; marks.prints = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]; store.current = { id: 'a' }"),
+                           ("group", "store.current = { id: 'g', kind: 'group', name: 'Desk set', parts: [{ id: 'a' }, { id: 'b' }] }"),
+                           ("files", "m.talkAbout(['/tmp/clicker.stl'])"),
+                           ("none", "0")):
+            out, _ = self.run_steps((step, 600))
+            hints[name] = out["hint"]
+        self.assertEqual(hints, {"one": "Ask about fidget", "marked": "Ask about 3 prints", "group": "Ask about Desk set",
+                                 "files": "Ask about clicker", "none": "Message Claude…"})
 
 
 if __name__ == "__main__":

@@ -24,6 +24,7 @@ ClaudeChat {
 
     property var files: []                  // paths dropped or chosen: the conversation is about them until it hides
     property var subject: null              // `chat open`'s answer: { id, key, kind, items: [{ n, name }] }
+    property string group: ""               // the group's name when the subject is a group's row (#5455)
     readonly property bool shown: visible
     readonly property var names: subject ? subject.items.map(i => i.name) : []
     emptyTitle: !subject ? "Pick a model" : subject.kind === "files" ? "Talk them over before they are added"
@@ -31,7 +32,11 @@ ClaudeChat {
     emptyText: !subject ? "Claude talks about the print picked in the library or open on its page, or the ones you mark."
              : subject.kind === "files" ? "Does it fit, which material, which way up, does it need supports. Claude then proposes how to add them; nothing is added before you accept."
              : "Does it fit, will PLA hold, which way up, does it need supports. What Claude proposes comes as a card; nothing changes before you accept it, and printing stays yours."
-    startHint: subject && names.length > 1 ? "Do they fit on one plate?" : "Will PLA hold this in a car?"
+    // The field names what it is about (#5465): a print's name, a group's, else how many; no line above it
+    readonly property string about: !subject ? "" : subject.kind === "files" ? (names.length > 1 ? names.length + " files" : names[0])
+                                   : group ? group : names.length > 1 ? names.length + " prints" : names[0]
+    startHint: about ? "Ask about " + about : "Message Claude…"
+    hint: startHint
 
     // What it should be about now, as `chat open` takes it
     function wanted() {
@@ -41,6 +46,12 @@ ClaudeChat {
         // A group's row: its parts together (#5455)
         return marks.idsOf(store.current)
     }
+    // The group whose row wanted() took, as `chat open` knows only its parts
+    function groupOf() {
+        const p = store.current
+        return files.length || (app.pageOpen && draft.printId) || marks.count > 1 || !p || p.kind !== "group" ? "" : p.name
+    }
+    function take(d, g) { group = g; subject = d }
     readonly property string wants: visible ? JSON.stringify(wanted()) : ""
     onWantsChanged: follow.restart()
     property string held: ""                // a page opened by an accept: the conversation stays until the user moves on
@@ -58,9 +69,10 @@ ClaudeChat {
     }
     function reopen() {
         const w = JSON.parse(wants || "[]")
-        if (!w.length) { subject = null; return }
+        if (!w.length) { take(null, ""); return }
+        const g = groupOf()
         opener.run(["chat", "open", "--json"].concat(w), d => {
-            if (d && JSON.stringify(wanted()) === JSON.stringify(w)) subject = d
+            if (d && JSON.stringify(wanted()) === JSON.stringify(w)) take(d, g)
         })
     }
     function talkAbout(paths) { files = paths; held = ""; follow.restart() }
@@ -68,13 +80,13 @@ ClaudeChat {
     onShownChanged: {
         if (shown) return
         holding = false; held = ""
-        if (files.length) { files = []; subject = null }
+        if (files.length) { files = []; take(null, "") }
     }
     // Written while it is about nothing (#5464): the kit's ClaudeChat asks the app to begin. It goes to what the window
     // shows, opened now (follow's 200 ms may not have come yet); with nothing there, the words come back to the field
     // and a line says why, never lost without a word
     onBegin: text => {
-        const w = wanted()
+        const w = wanted(), g = groupOf()
         const back = () => Qt.callLater(() => putBack({ drafts: { [where]: { text: text, files: [] } } }))
         if (!w.length) {
             back()
@@ -83,7 +95,7 @@ ClaudeChat {
         }
         opener.run(["chat", "open", "--json"].concat(w), d => {
             if (!d) { back(); return }
-            subject = d
+            take(d, g)
             send(text)
         })
     }
@@ -137,15 +149,6 @@ ClaudeChat {
     FilePicker { id: picker; onChosen: paths => pane.talkAbout(paths) }
 
     over: [
-        Text {
-            visible: pane.subject !== null
-            width: parent.width
-            leftPadding: 4; bottomPadding: 6
-            elide: Text.ElideRight; textFormat: Text.PlainText
-            text: pane.subject ? (pane.subject.kind === "files" ? "About the files: " : "About ") + pane.names.join(", ") : ""
-            font.family: pane.c.font; font.pixelSize: Theme.size.small
-            color: pane.c.dim
-        },
         ClaudeOfferCards {
             id: cards
             width: parent.width
