@@ -24,10 +24,10 @@ export async function load() {
     const got = await get("/api/reader" + (data.version ? `?since=${data.version}` : ""));
     if (got.error) throw new Error(got.error);
     data.fetching = !!got.fetching;
+    data.now = got.now || data.now;     // the computer's time now, with a same answer too: stale() compares with it
     if (!got.same) {
       data.feeds = got.feeds || [];
       data.items = got.items || [];
-      data.now = got.now || 0;
       data.version = got.version || "";
       // The feeds' order is taken when the list comes, not as stories are read: a feed doesn't move meanwhile
       data.order = FeedOrder ? FeedOrder.order(data.feeds) : data.feeds.map(f => f.id);

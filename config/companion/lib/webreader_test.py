@@ -1,7 +1,8 @@
 """Reader on the page (#5420): the home's Reader card says New's unread count and its lead headline; the view opens on
 New as a front page of cards (the most important story with a picture the big one), a tap opens a story over it in
 Reader's text, marks it read on the computer (and the card dims back on the front page); Read later from the story's
-bar reaches the computer; as a list on an iPad the story picked opens beside the rows, on a phone over them with ←.
+bar reaches the computer; as a list on an iPad the story picked opens beside the rows, on a phone over them with ←; a
+story in Read later whose page doesn't open stays there.
 The demo's server answers from made-up Reader data (readerview_test.fixture) through Reader's own commands, in a
 headless Chromium driven through DevTools; READER_SHOTS=DIR keeps its pictures.
 
@@ -96,6 +97,12 @@ out.split = await ev(`JSON.stringify({ list: !!document.querySelector('.reader .
   pane: !!document.querySelector('.reader .rd-pane').offsetParent, back: !!document.querySelector('.reader .ra-back'),
   picked: !!document.querySelector('.reader .rd-row.on') })`);
 await shot("list");
+// A story in Read later whose page doesn't open: its summary and the reason, and it stays in Read later (no read to its end)
+await ev(`document.querySelector('.reader .af-row[data-source="later"]').click()`);
+await until(`[...document.querySelectorAll('.reader .rd-row')].some(r => /ferry/.test(r.textContent))`);
+await ev(`[...document.querySelectorAll('.reader .rd-row')].find(r => /ferry/.test(r.textContent)).click()`);
+out.failed = await until(`!!document.querySelector('.reader .ra-note')`, 20000);
+await sleep(2500);
 await ev(`localStorage.removeItem('reader-mode')`);
 console.log(JSON.stringify(out));
 process.exit(0);
@@ -145,8 +152,12 @@ class ReaderPageTest(unittest.TestCase):
         # Each run from the same data: the marks of the one before undone
         state = Path(self.fx["env"]["XDG_DATA_HOME"]) / "reader/state.json"
         data = json.loads(state.read_text())
-        data.update(saved={}, later={}, opens={}, read={self.fx["ids"]["old"]: int(time.time())})
+        data.update(saved={}, later={self.fx["ids"]["ferry"]: int(time.time()) - 60}, opens={},
+                    read={self.fx["ids"]["old"]: int(time.time())})
         state.write_text(json.dumps(data))
+        # Its text not kept: read from its page, which doesn't open (.example doesn't resolve)
+        content = Path(self.fx["env"]["XDG_DATA_HOME"]) / "reader/content" / (self.fx["ids"]["ferry"] + ".json")
+        content.unlink(missing_ok=True)
 
     def drive(self, width, height):
         cdp = free_port()
@@ -188,7 +199,7 @@ class ReaderPageTest(unittest.TestCase):
         self.assertTrue(s["head"].startswith("New | "), s["head"])
         self.assertIn("4 unread", s["head"])
         # the feeds in the window's order: those with new stories, the newest story's first
-        self.assertEqual(["New 4", "Read later", "Saved", "Night Desk 2", "Field Notes 2"], json.loads(s["side"]))
+        self.assertEqual(["New 4", "Read later 1", "Saved", "Night Desk 2", "Field Notes 2"], json.loads(s["side"]))
         self.assertTrue(s["text"])
         art = json.loads(s["article"])
         self.assertEqual(lead[0]["title"], art["title"])
@@ -208,6 +219,8 @@ class ReaderPageTest(unittest.TestCase):
         self.assertTrue(split["pane"] and split["picked"] if wide else split["pane"])
         self.assertEqual(wide, split["list"])                       # beside it, or over it with ←
         self.assertEqual(not wide, split["back"])
+        self.assertTrue(s["failed"])
+        self.assertIn(ids["ferry"], self.state()["later"])          # not read to its end: still in Read later
 
     def test_ipad_landscape(self):
         self.check(self.drive(1180, 820), True)

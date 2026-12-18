@@ -433,7 +433,7 @@ state's `plugins`). The demo lists made-up stories without pictures.
 
 | Request | Answer |
 | --- | --- |
-| `GET /api/reader` | `{ now, feeds: [{ id, title, site, error, unread, count, newest, fetched }], items: [{ id, feed, title, link, author, published, summary, image: { url, w, h } \| null, words, read, saved, later, score }], version, fetching }`, newest first; `?since=VERSION` answers `{ same: true, version, fetching }` while nothing changed |
+| `GET /api/reader` | `{ now, feeds: [{ id, title, site, error, unread, count, newest, fetched }], items: [{ id, feed, title, link, author, published, summary, image: { url, w, h } \| null, words, read, saved, later, score }], version, fetching }`, newest first; `?since=VERSION` answers `{ same: true, version, now, fetching }` while nothing changed |
 | `GET /api/reader/article/ID` | `{ id, blocks, partial, error, image }`: the text as `{ t: p\|h\|q\|li\|pre, h }` (HTML with only `<b> <i> <br>` and `http(s)` links) and `{ t: img, src, w, h, cap }`; `502` when Reader failed |
 | `GET /api/reader/img/NAME` | a picture of Reader's cache (`~/.cache/reader/images`, a 20-hex name), `404` for anything else |
 | `POST /api/reader/MARK` `{ id }` | `MARK` is `opened`, `seen`, `unseen`, `save`, `unsave`, `later` or `unlater`, through `reader` (an open window reloads); `{ ok: true }` |

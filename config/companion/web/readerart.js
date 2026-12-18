@@ -72,7 +72,8 @@ export function showArticle(pane, st, { full = false } = {}) {
     pane.innerHTML = `${bar}<div class="ra-scroll"><div class="ra-page">${body}</div></div>`;
     pane.querySelector(".ra-scroll").scrollTop = top;
     shown.body = body;
-    if (art) watchEnd(pane, st);
+    // Only a text that came: one whose page didn't open is no read to its end (ArticleView's atEnd, !error)
+    if (art && !art.error && art.blocks.length) watchEnd(pane, st);
   } else if (shown.bar !== bar) {
     pane.querySelector(".ra-bar").outerHTML = bar;
   }

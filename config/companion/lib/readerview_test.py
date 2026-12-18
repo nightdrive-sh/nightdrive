@@ -122,7 +122,10 @@ class ReaderView(unittest.TestCase):
 
     def test_since_answers_same_until_a_change(self):
         first = readerview.view()
-        self.assertEqual({"same": True, "version": first["version"], "fetching": False}, readerview.view(first["version"]))
+        same = readerview.view(first["version"])
+        self.assertEqual({"same", "version", "now", "fetching"}, set(same))
+        self.assertEqual((True, first["version"], False), (same["same"], same["version"], same["fetching"]))
+        self.assertGreaterEqual(same["now"], first["now"])          # the page's stale() reads the time from it
         readerview.mark("later", self.fx["ids"]["walk"])
         again = readerview.view(first["version"])
         self.assertNotIn("same", again)

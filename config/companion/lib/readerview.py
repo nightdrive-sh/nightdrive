@@ -119,7 +119,7 @@ def slim(view):
 def view(since=None, run=_run):
     got = slim(run(["view"], VIEW_TIMEOUT))
     if since and since == got["version"]:
-        got = {"same": True, "version": got["version"]}
+        got = {"same": True, "version": got["version"], "now": got["now"]}    # now: for the page's stale()
     got["fetching"] = _fetcher is not None and _fetcher.is_alive()
     return got
 
@@ -265,7 +265,8 @@ def get(parts, query, demo=False, now=0):
             since = (query.get("since") or [None])[0]
             if demo:
                 got = demo_view(now)
-                return 200, {"same": True, "version": got["version"]} if since == got["version"] else got
+                same = since == got["version"]
+                return 200, {"same": True, "version": got["version"], "now": got["now"]} if same else got
             return 200, view(since)
         if len(parts) == 2 and parts[0] == "article":
             return 200, demo_article(parts[1]) if demo else article(parts[1])

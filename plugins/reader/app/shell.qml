@@ -231,6 +231,8 @@ ShellRoot {
             else if (s.kind === "later") list = items.filter(x => x.later).sort((a, b) => b.later - a.later)
             else if (s.kind === "feed") list = items.filter(x => x.feed === s.id)
             stories = list.map(x => readNow[x.id] ? Object.assign({}, x, { read: true }) : x)
+            // The story open keeps its place for [ ]: a story read elsewhere (Companion, #5420) left New meanwhile
+            if (reading) { const at = stories.findIndex(x => x.id === reading.id); if (at >= 0) readingIndex = at }
         }
         function pickSource(i) {
             if (i < 0 || i >= sources.length) return
