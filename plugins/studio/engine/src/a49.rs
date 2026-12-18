@@ -77,7 +77,9 @@ fn button(bit: u32, shift: bool) -> Option<Button> {
         PLAY if shift => Button::Restart,
         PLAY => Button::Play,
         STOP => Button::Stop,
-        RECORD => Button::Record,
+        // Rec punches in and out as the song plays on, and ⇧ Rec stops and counts in as the window's Record does (#5428)
+        RECORD if shift => Button::Record,
+        RECORD => Button::Punch,
         // Studio's loop is drawn on the ruler, so Loop plays from its start (or the song's), as the Launchkey's does
         LOOP => Button::Restart,
         METRO => Button::Click,

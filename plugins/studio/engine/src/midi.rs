@@ -30,7 +30,11 @@ const OTHER_KNOB_DEVICES: [(&str, u8); 3] = [("mpkmini2", 1), ("mpkminimkii", 1)
 pub enum Button {
     Play,
     Stop,
+    /// Recording from a stop, after the count-in (Shift + Rec, #5428), as the window's Record and r
     Record,
+    /// Recording on or off while the song plays on, from where it is (Rec alone, punch in and out, #5428); from a stop
+    /// it starts as Record does
+    Punch,
     Restart,
     PrevTrack,
     NextTrack,
@@ -65,6 +69,7 @@ impl Button {
             Button::Play => "play",
             Button::Stop => "stop",
             Button::Record => "record",
+            Button::Punch => "punch",
             Button::Restart => "restart",
             Button::PrevTrack => "prevTrack",
             Button::NextTrack => "nextTrack",

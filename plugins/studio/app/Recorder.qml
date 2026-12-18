@@ -13,7 +13,8 @@ import "mix.js" as Mix
 // than spreading the chain over the eight where a knob's effect would have to be guessed. The engine says which of the
 // eight knobs a control change is (an Akai MPK Mini's CC 70–77, or 1–8 on an mk2, where another keyboard's mod wheel is
 // CC 1: #5286), in the order the panel shows. A control surface's buttons (a Launchkey MK3's in its DAW mode, #5288) pick the track before or after,
-// and its transport goes to the window as transport(): play (Play and Stop as Space), stop, record, restart, click (the metronome).
+// and its transport goes to the window as transport(): play (Play and Stop as Space), stop, record (⇧ Rec), punch (Rec
+// alone: recording on or off as the song plays on, #5428), restart, click (the metronome).
 // On the Mixer page knobs 1–2 turn the picked track's Volume and Pan (#5423), knobs 3–8 nothing: track n's volume on
 // knob n (#5322) was hard to use, as a knob's track had to be counted, and the picked track is the one being worked on.
 // With a Launchkey's Capture MIDI held (#5368) knobs 1–4 turn the picked track's Volume, Pan, Reverb and Delay on any
@@ -210,7 +211,7 @@ QtObject {
         else if (name === "mute" && song.track) song.setTrack(song.picked, { mute: !song.track.mute })
         else if (name === "solo" && song.track) song.setTrack(song.picked, { solo: !song.track.solo })
         // Quantise (Capture MIDI held: humanize, #5371), as q and ⇧Q: the window does them, through transport
-        else if (["play", "stop", "record", "restart", "click", "quantize", "humanize", "undo", "redo"].indexOf(name) >= 0) transport(name)
+        else if (["play", "stop", "record", "punch", "restart", "click", "quantize", "humanize", "undo", "redo"].indexOf(name) >= 0) transport(name)
     }
 
     // ---- Knobs

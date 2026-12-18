@@ -125,7 +125,9 @@ impl DawPort {
                 CLICK => Button::Click,
                 QUANTISE if self.capture => Button::Humanize,
                 QUANTISE => Button::Quantize,
-                RECORD => Button::Record,
+                // Record punches in and out as the song plays on, ⇧ Record counts in as the window's does (#5428)
+                RECORD if self.shift => Button::Record,
+                RECORD => Button::Punch,
                 // With Shift: the effect before or after, whose knobs the hardware's turn on the Effects page (#5321)
                 TRACK_LEFT if self.shift => Button::PrevEffect,
                 TRACK_RIGHT if self.shift => Button::NextEffect,
@@ -425,7 +427,7 @@ mod tests {
         assert_eq!(button(&[0xbf, 115, 127]), Some(Button::Play));
         assert_eq!(button(&[0xbf, 115, 0]), None, "a button let go");
         assert_eq!(button(&[0xbf, 116, 127]), Some(Button::Stop));
-        assert_eq!(button(&[0xbf, 117, 127]), Some(Button::Record));
+        assert_eq!(button(&[0xbf, 117, 127]), Some(Button::Punch));
         assert_eq!(button(&[0xbf, 103, 127]), Some(Button::PrevTrack), "◀");
         assert_eq!(button(&[0xbf, 102, 127]), Some(Button::NextTrack), "▶");
         assert_eq!(button(&[0xbf, 118, 127]), Some(Button::Restart), "Loop");
@@ -443,6 +445,7 @@ mod tests {
         assert_eq!(button(&[0xbf, 106, 127]), Some(Button::RowUp), "▲ by the pads");
         assert_eq!(button(&[0xbf, 107, 127]), Some(Button::RowDown), "▼ by the pads");
         assert_eq!(button(&[0xbf, 102, 127]), Some(Button::NextEffect), "Shift ▶");
+        assert_eq!(button(&[0xbf, 117, 127]), Some(Button::Record), "Shift Record");
         assert_eq!(button(&[0xb0, 108, 0]), None, "Shift up");
         assert_eq!(button(&[0xbf, 115, 127]), Some(Button::Play));
 

@@ -38,7 +38,8 @@ fn each_button_as_pressed() {
     let cases: [(&[u32], &[Button]); 19] = [
         (&[9], &[Button::Play]),
         (&[11], &[Button::Stop]),
-        (&[10], &[Button::Record]),
+        // Rec alone punches in and out (#5428)
+        (&[10], &[Button::Punch]),
         (&[6], &[Button::Restart]),
         (&[7], &[Button::Click]),
         (&[4], &[Button::Quantize]),
@@ -75,6 +76,8 @@ fn shift_held_changes_what_they_do() {
         (22, Button::PrevEffect),
         (23, Button::NextEffect),
         (11, Button::Stop),
+        // ⇧ Rec: from a stop, after the count-in (#5428)
+        (10, Button::Record),
     ] {
         assert_eq!(buttons(r.parse(&input(&[0, bit], [0; 8], 0))), [want], "{bit}");
         r.parse(&input(&[0], [0; 8], 0));

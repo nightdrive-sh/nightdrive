@@ -55,7 +55,8 @@ Item {
         onTransport: button => {
             if (button === "play") studio.play()
             else if (button === "stop") studio.stop()
-            else if (button === "record") studio.record()
+            else if (button === "record") keyboardRec.again()     // ⇧ Rec: stop, and record after the count-in
+            else if (button === "punch") keyboardRec.punch()      // Rec alone: in or out as it plays (#5428)
             else if (button === "restart") studio.restart()
             else if (button === "click") studio.toggleMetronome()
             else if (button === "quantize") keys.quantize()       // Quantise, as q (#5371)
@@ -64,6 +65,9 @@ Item {
             else if (button === "redo") song.redo()
         }
     }
+
+    // A keyboard's Rec and ⇧ Rec (#5428): punch in and out as the song plays on, and a take again after the count-in
+    KeyboardRec { id: keyboardRec; studio: studio; engine: studio.engine; recorder: recorder; takes: takes }
 
     // Audio tracks' recording (#5318): the armed track, its takes, the clips' waveforms
     AudioTakes {
@@ -260,11 +264,17 @@ Item {
     // it onto the start (Recorder.qml). Stop or Esc during it records nothing.
     function record() {
         if (counting || recorder.on || takes.recording) { stop(); return }
+        if (engine.playing) { takes.start(engine.beat); recorder.start(-1); return }
+        recordFromMarker()
+    }
+    // Record's start from a stop: the count-in, or at once without one (a keyboard's ⇧ Rec while playing comes here
+    // once the song has stopped, KeyboardRec.qml)
+    function recordFromMarker() {
         // An engine older than the count-in (protocol 12) would play at once and never say the count is over
-        if (engine.playing || countIn === 0 || engine.engineProtocol < 12) {
-            takes.start(engine.playing ? engine.beat : marker)
+        if (countIn === 0 || engine.engineProtocol < 12) {
+            takes.start(marker)
             recorder.start(-1)
-            if (!engine.playing) engine.send({ cmd: "play", from: marker })
+            engine.send({ cmd: "play", from: marker })
             return
         }
         const p = project
