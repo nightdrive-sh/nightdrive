@@ -7,7 +7,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | Keys | |
 | --- | --- |
 | `?` | Reader's keys |
-| ← → or `Space` ⇧Space | Turn the page: the front page's or the article's (a sideways swipe or the wheel too, and a click in the article's margin) |
+| ← → or `Space` ⇧Space | Turn the page: the front page's or the article's (a sideways swipe or the wheel too, and a click in the article's margin); ← on an article's or a book's first page goes back to the list or the shelf |
 | ↑ ↓ or `j` `k` | The story before or after on the front page; in an article, the page |
 | `Enter` or `l` | Read the story, open the book |
 | `Esc` or `h` | Back to the front page or the shelf |

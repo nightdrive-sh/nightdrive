@@ -110,6 +110,8 @@ FocusScope {
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
         view.app.look.moved(e)
         if (k === Qt.Key_Right || k === Qt.Key_PageDown || k === Qt.Key_Down || k === Qt.Key_J || (k === Qt.Key_Space && !shift)) turn(1)
+        // ← on the first page goes back to the list, as h and Esc do; a held one stops at the first page
+        else if (k === Qt.Key_Left && text.page === 0) { if (!e.isAutoRepeat) back() }
         else if (k === Qt.Key_Left || k === Qt.Key_PageUp || k === Qt.Key_Up || k === Qt.Key_K || (k === Qt.Key_Space && shift)) turn(-1)
         else if (k === Qt.Key_Home) text.goTo(0)
         else if (k === Qt.Key_End) text.goTo(pages.length - 1)

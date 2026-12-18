@@ -208,6 +208,8 @@ FocusScope {
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
         view.app.look.moved(e)
         if (k === Qt.Key_Right || k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift && !zoomed)) turn(1)
+        // ← on the first spread goes back to the shelf, as h and Esc do; a held one stops there
+        else if (k === Qt.Key_Left && list.currentIndex === 0 && !zoomed) { if (!e.isAutoRepeat) close() }
         else if (k === Qt.Key_Left || k === Qt.Key_PageUp || (k === Qt.Key_Space && shift && !zoomed)) turn(-1)
         else if (zoomed && (k === Qt.Key_Down || k === Qt.Key_J || k === Qt.Key_Space)) scroll(shift ? -list.height * 0.8 : k === Qt.Key_Space ? list.height * 0.8 : 80)
         else if (zoomed && (k === Qt.Key_Up || k === Qt.Key_K)) scroll(-80)
