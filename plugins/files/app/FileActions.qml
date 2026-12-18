@@ -91,17 +91,19 @@ QtObject {
     // T: the desktop's terminal (Settings › Apps › Default apps) in the folder on show. In an archive, the folder it
     // is in: its inside isn't a folder a shell can cd to. The trash's files are kept elsewhere, so it has none.
     readonly property string terminal: app.home + "/.config/hypr/scripts/terminal"
-    function openTerminal() {
-        if (app.trashShown) { app.say("The trash has no folder to open a terminal in", true); return }
-        const dir = app.inArchive ? Format.parent(app.archive.file) : app.path
+    // at: a folder of its own (a part of the path, CrumbMenu), else the one on show
+    function openTerminal(at) {
+        if (!at && app.trashShown) { app.say("The trash has no folder to open a terminal in", true); return }
+        const dir = at || (app.inArchive ? Format.parent(app.archive.file) : app.path)
         // Through unwire.py: a folder named in Latin-1 keeps the byte Qt drops from argv (#4900)
         Quickshell.execDetached(["python3", "-I", app.helper.replace(/cli\.py$/, "unwire.py")].concat([terminal, "--dir", dir].map(Format.wire)))
     }
 
-    // b: the picked folder among the bookmarks, or out of them; with a file picked, the folder on show
-    function toggleBookmark() {
-        if (app.trashShown || app.readOnly()) return
-        const p = app.picked && app.picked.dir ? app.picked.path : app.path
+    // b: the picked folder among the bookmarks, or out of them; with a file picked, the folder on show. at: a folder of
+    // its own (a part of the path, CrumbMenu)
+    function toggleBookmark(at) {
+        if (!at && (app.trashShown || app.readOnly())) return
+        const p = at || (app.picked && app.picked.dir ? app.picked.path : app.path)
         const on = !app.places.bookmarked(p)
         app.ops.run([on ? "bookmark" : "unbookmark", p], (d, why) => {
             app.say(d ? (on ? "Bookmarked " : "Bookmark removed: ") + Format.base(p) : why, !d)

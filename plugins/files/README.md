@@ -53,7 +53,7 @@ found by a search for "files" or "nautilus" after Files.
 | ⌘N | A new window, in the same folder |
 | `T` | A terminal in the folder on show (the one chosen in Settings › Apps › Default apps); in an archive, the folder it is in |
 | ⌘B ⌘R | Hide the sidebar, read the folder again |
-| Right-click, Menu or ⇧F10 | A menu of what the keys do, each row with its key: on a file or folder Open, Open With…, Quick Look, Copy, Cut, Rename, Compress, Mail, Print, Bookmark, Copy Path, Previous Versions, Get Info, Move to Trash (only those that apply; on a marked one it acts on all the marked, on another it picks that one alone); on the free space under the rows or between tiles New File, New Folder, Paste, Previous Versions (the folder's), Open Terminal Here, the order and Hidden Files. In another app's Open or Save window, only New Folder |
+| Right-click, Menu or ⇧F10 | A menu of what the keys do, each row with its key: on a file or folder Open, Open With…, Quick Look, Copy, Cut, Rename, Compress, Mail, Print, Bookmark, Copy Path, Previous Versions, Get Info, Move to Trash (only those that apply; on a marked one it acts on all the marked, on another it picks that one alone); on the free space under the rows or between tiles New File, New Folder, Paste, Previous Versions (the folder's), Open Terminal Here, the order and Hidden Files. In another app's Open or Save window, only New Folder; on a part of the path at the top Copy Path (that folder's whole path), Open Terminal Here and Bookmark |
 | ⌘, | Settings (also the gear on the sidebar's title): Normal rows, taller and easy to click, or Compact |
 | ⌘J | Claude beside the files (also the robot at the top right); in its field, hides it ([below](#claude-beside-the-files)) |
 

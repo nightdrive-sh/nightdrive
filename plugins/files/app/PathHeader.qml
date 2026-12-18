@@ -5,7 +5,7 @@ import qs.kit
 import "Format.js" as Format
 
 // Over the list: back and forward, where the window is, as a path whose parts are clicked to go up to them (home is
-// its glyph) and take files dropped on them, centred over the header's line (FilesWindow's headerRoom), and the buttons: Filter, New folder, the list, grid or columns, the preview;
+// its glyph), right-clicked for Copy Path (CrumbMenu) and take files dropped on them, centred over the header's line (FilesWindow's headerRoom), and the buttons: Filter, New folder, the list, grid or columns, the preview;
 // in the trash, Put back and Empty. With the filter open (/ or ⌘F) the field takes the path's place: typing narrows
 // the list at once, ⏎ or ↓ go back to the rows with it kept, Esc ends it; its scope at its end turns it into a search of
 // all of home (Search). In a narrow window the buttons give up their
@@ -57,6 +57,8 @@ RowLayout {
         Layout.fillHeight: true
         clip: true
         visible: !root.app.filtering
+        // Here, not in the row: an item of its own there would take the row's spacing. The menu itself shows over the window
+        CrumbMenu { id: crumbMenu; app: root.app }
         Text {
             visible: root.app.trashShown
             anchors.verticalCenter: parent.verticalCenter
@@ -105,6 +107,11 @@ RowLayout {
                         topPadding: home ? 2 : 0         // centred, the glyph sat 1 px above the names' line
                         HoverHandler { id: crumbHover; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: root.app.go(modelData.path, "") }
+                        // A right click: Copy Path and the folder's own rows, for this part (CrumbMenu, #5405)
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: crumbMenu.show(parent, modelData.path)
+                        }
                         // Files dropped on a part of the path go into that folder, as onto a folder's row: moved or
                         // copied as there. A frame shows where they would land
                         Rectangle {
