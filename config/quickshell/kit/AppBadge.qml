@@ -10,6 +10,8 @@ Rectangle {
     required property QtObject c
     property string text: ""
     property bool strong: false
+    // Another colour than the theme's for what it says (#5441: Forge's History, a failed print's in c.danger)
+    property color tint: c.primary
     property int pixelSize: Theme.size.caption
     readonly property bool shown: text !== "" && text !== "0"
     visible: shown
@@ -17,7 +19,7 @@ Rectangle {
     implicitHeight: Math.round(pixelSize * 1.6)
     width: implicitWidth; height: implicitHeight
     radius: 5               // a rounded box, not a pill (#5425)
-    color: strong ? c.primary : Qt.rgba(c.primary.r, c.primary.g, c.primary.b, 0.22)
+    color: strong ? tint : Qt.rgba(tint.r, tint.g, tint.b, 0.22)
     Text {
         id: label
         anchors.centerIn: parent
@@ -26,6 +28,6 @@ Rectangle {
         font.family: badge.c.font; font.pixelSize: badge.pixelSize
         font.weight: badge.strong ? Theme.weight.bold : Theme.weight.demibold
         font.features: { "tnum": 1 }
-        color: badge.strong ? badge.c.solid : badge.c.accent
+        color: badge.strong ? badge.c.solid : Qt.colorEqual(badge.tint, badge.c.primary) ? badge.c.accent : badge.tint
     }
 }

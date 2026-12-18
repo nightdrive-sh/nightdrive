@@ -63,7 +63,7 @@ ShellRoot {
     WindowKeys {
         id: keys
         app: app; store: store; draft: null; actions: actions; marks: marks
-        library: null; page: null; templates: null; templatePage: null; designs: null
+        library: null; history: null; page: null; templates: null; templatePage: null; designs: null
     }
     function key(k, t, repeat) { keys.handle({ key: k, text: t, modifiers: Qt.NoModifier, isAutoRepeat: repeat, accepted: false }) }
     Timer {

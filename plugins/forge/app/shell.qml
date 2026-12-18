@@ -34,15 +34,16 @@ ShellRoot {
         readonly property bool atEase: content.activeFocus
         onAtEaseChanged: Qt.callLater(actions.lookForFinished)
         KeyHelp { id: keyHelp }
-        WindowKeys { id: keys; app: win; store: store; draft: draft; actions: actions; marks: marks; library: library; page: page; templates: templates; templatePage: desk.page; designs: designs }
+        WindowKeys { id: keys; app: win; store: store; draft: draft; actions: actions; marks: marks; library: library; history: history; page: page; templates: templates; templatePage: desk.page; designs: designs }
 
         // --- What shows: a view of the sidebar, and over the library one print's page ---
-        readonly property var views: [{ id: "library", label: "Library", glyph: "library" }, { id: "templates", label: "Templates", glyph: "shapes" }]
+        readonly property var views: [{ id: "library", label: "Library", glyph: "library" }, { id: "templates", label: "Templates", glyph: "shapes" },
+                                     { id: "history", label: "History", glyph: "history" }]
             .concat(store.printing ? [{ id: "printing", label: "Printing", glyph: "printer" }] : [])
         property string view: "library"
         property bool pageOpen: false
         Connections { target: store; function onPrintingChanged() { if (!store.printing) actions.stopping = false; if (!store.printing && win.view === "printing") win.view = "library" } }
-        function show(id) { view = id; pageOpen = false; templateOpen = false; toList() }
+        function show(id) { view = id; pageOpen = false; templateOpen = false; pageFrom = ""; toList() }
         onViewChanged: if (view === "templates") form.read()      // OpenSCAD may be there by now
 
         // A template's page, over the templates; p: the print whose fields they are, and which is gone back to
@@ -77,8 +78,21 @@ ShellRoot {
             if (printIt) actions.printIt(store.find(p.id), draft)
             else toast.show(changed ? (p.changed ? "Changed " + p.name : "Nothing to change") : p.new ? "Added " + p.name : p.name + " was in the library already")
         }
-        function openPrint(id) { store.picked = id; draft.open(id); view = "library"; pageOpen = true; toList() }
-        function closePage() { pageOpen = false; toList() }
+        function openPrint(id) { store.picked = id; draft.open(id); view = "library"; pageOpen = true; pageFrom = ""; toList() }
+        // From History (#5441) a print's page goes back there; a deleted model has no page to open
+        property string pageFrom: ""
+        function openFromHistory(h) {
+            if (!h) return
+            if (h.deleted || !store.find(h.id)) { toast.show(h.name + " was deleted"); return }
+            openPrint(h.id)
+            pageFrom = "history"
+        }
+        function againFromHistory(h) {
+            if (!h) return
+            if (h.deleted || !store.find(h.id)) toast.show(h.name + " was deleted", { danger: true })
+            else actions.printIt(store.find(h.id), null)
+        }
+        function closePage() { pageOpen = false; if (pageFrom) view = pageFrom; pageFrom = ""; toList() }
         // A print went to the trash: its page goes too, and the list picks the next
         function gone(id) { if (draft.printId === id) closePage() }
 
@@ -239,6 +253,14 @@ ShellRoot {
                     onLeave: win.toList()
                     onBack: win.closeTemplate()
                     onDone: (p, printIt) => win.templateDone(p, printIt)
+                }
+                HistoryView {
+                    id: history
+                    visible: win.view === "history"
+                    anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: bar.top
+                    c: win.look
+                    app: win
+                    store: store
                 }
                 PrintingView {
                     id: printingView

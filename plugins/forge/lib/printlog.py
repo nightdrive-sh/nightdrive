@@ -29,7 +29,7 @@ def keep_trashed(project):
     if not lines:
         return
     keep = {"id": project.id, "name": project.data.get("name", project.id),
-            "models": len(project.data.get("parts", [])) or None, "picture": library.cached_picture(project)}
+            "models": len(project.data.get("parts", [])) or None, "picture": project.data.get("picture")}
     with open(trashed_path(), "a", encoding="utf-8") as f:
         f.writelines(json.dumps({**e, **keep}, ensure_ascii=False) + "\n" for e in lines)
 
@@ -53,6 +53,12 @@ def state(entry, newest):
     return "running" if newest else "unknown"
 
 
+def trashed_picture(src):
+    """The model's picture, by its name in the cache: a cache moved (another home) still finds it."""
+    name = src.get("picture")
+    return os.path.join(library.cache(), os.path.basename(name)) if name else None
+
+
 def row(entry, project=None, deleted=None):
     """A line of a history as `history --json` gives it."""
     src = deleted or {}
@@ -65,7 +71,7 @@ def row(entry, project=None, deleted=None):
             "result": entry.get("result"), "why": entry.get("why"), "rating": entry.get("rating"), "note": entry.get("note"),
             "material": entry.get("material"), "copies": entry.get("copies"), "grams": entry.get("grams"),
             "models": (len(p.get("parts", [])) or None) if project else src.get("models"),
-            "photo": photo, "picture": library.cached_picture(project) if project else src.get("picture")}
+            "photo": photo, "picture": library.cached_picture(project) if project else trashed_picture(src)}
 
 
 def gather(limit=None):

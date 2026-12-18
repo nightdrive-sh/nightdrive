@@ -10,6 +10,7 @@ QtObject {
     required property var actions
     required property var marks             // LibraryMarks
     required property var library           // LibraryView
+    required property var history           // HistoryView
     required property var page              // ModelPage
     required property var templates         // TemplatesView
     required property var templatePage      // TemplatePage
@@ -53,6 +54,7 @@ QtObject {
         else if (app.inSidebar) sidebar(d, on, back)
         else if (app.view === "printing") onPrinting(e, back)
         else if (app.view === "templates") onTemplates(e, d, gg, enter, on, back)
+        else if (app.view === "history") onHistory(e, d, gg, on, back)
         // A held d trashes once: its repeats would trash the next prints as the list moves on, and lose the Undo (#4790)
         else if (marked && (t === "d" || k === Qt.Key_Delete)) { if (!e.isAutoRepeat) actions.trashAll(marks.prints) }
         else if (marked && t === "p") { if (!e.isAutoRepeat) library.printMarked() }
@@ -104,6 +106,17 @@ QtObject {
         else if (e.text === "r" || e.key === Qt.Key_F2) { if (!e.isAutoRepeat) designs.rename(templates.picked) }
         else if (e.text === "d" || e.key === Qt.Key_Delete) { if (!e.isAutoRepeat) designs.trash(templates.picked) }
         else if (e.key === Qt.Key_Escape) app.show("library")
+        else if (back) app.toSidebar()
+        else e.accepted = false
+    }
+    // History (#5441): ⏎ the model's page, p prints it again; nothing there is renamed or trashed
+    function onHistory(e, d, gg, on, back) {
+        if (d) history.pickAt(app.look.stepFrom(history.list, history.index, d))
+        else if (gg || e.key === Qt.Key_Home) history.pickAt(0)
+        else if (e.text === "g") { gPending = true; gTimer.restart() }
+        else if (e.text === "G" || e.key === Qt.Key_End) history.pickAt(history.rows.length - 1)
+        else if (on) { if (!e.isAutoRepeat) app.openFromHistory(history.current) }
+        else if (e.text === "p") { if (!e.isAutoRepeat) app.againFromHistory(history.current) }
         else if (back) app.toSidebar()
         else e.accepted = false
     }
