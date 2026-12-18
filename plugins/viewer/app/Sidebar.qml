@@ -38,7 +38,9 @@ AppSidebar {
         else if (shown === "contents" && outlineAt >= 0) contents.positionViewAtIndex(outlineAt, ListView.Contain)
     }
 
-    title: "Viewer"
+    // No app name: the file's name at the bar's left says what this is; the header's line holds only the button that
+    // hides the sidebar (shell.qml), on the raised ground a titled sidebar has
+    raised: true
     headerHeight: 64
     ownList: true
     spacing: 10

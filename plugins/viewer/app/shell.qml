@@ -362,7 +362,7 @@ ShellRoot {
                 onGoTo: (i, y) => { pages.goToPoint(i, y); pageKeys.forceActiveFocus() }
             }
         }
-        // Shows and hides the sidebar, at the window's top right: in the sidebar's header beside its title, or at the
+        // Shows and hides the sidebar, at the window's top right: in the sidebar's empty header, or at the
         // bar's end (which keeps room for it) while the sidebar is hidden
         AppIconButton {
             id: sideButton
