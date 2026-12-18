@@ -9,6 +9,8 @@ import "Zoom.js" as Z
 // Viewer, Nightdrive's PDF viewer: what opens a PDF from Files, Mail or a link once it is the PDF app (Settings › Apps ›
 // Default apps). One document at a time, its pages one under another (Pages.qml), the zoom fitting the window's width
 // until one is picked, the keys every app shares. Reading only: no forms, no notes on the pages. #5445 has the plan.
+// The sidebar has the pages small and the contents (Sidebar.qml); the text can be searched (Search.qml, FindBar.qml),
+// selected with the mouse and copied, and links go to their page or open in the browser (PageSlot.qml, #5447).
 ShellRoot {
     FloatingWindow {
         id: win
@@ -23,6 +25,56 @@ ShellRoot {
         readonly property QtObject look: c
 
         Document { id: doc }
+        Search { id: finder; document: doc; onMoved: pages.reveal(currentResultLink.page, currentResultBoundingRect) }
+        ClipCopy { id: clip }
+
+        // The sidebar shows in a window wide enough for it, until ⌘B or ⇧F chooses (kept over a reload)
+        property var sidebarChoice: null
+        readonly property int sidebarMin: 760
+        readonly property bool sidebarShown: sidebarChoice !== null ? sidebarChoice : width >= sidebarMin
+        function toggleSidebar() { sidebarChoice = !sidebarShown }
+
+        // The search: ⌘F or / opens it in the bar, Esc (or ×) closes it and its marks go
+        property bool searching: false
+        function openSearch() {
+            searching = true
+            bar.find.focusField()
+            if (bar.find.text) finder.find(bar.find.text, pages.page)     // the words of the last search, again
+        }
+        function closeSearch() {
+            searching = false
+            finder.query = ""
+            pageKeys.forceActiveFocus()
+        }
+
+        // ⌘C c, the menu's Copy: the selected text, its lines as the page has them
+        function copySelection() {
+            const t = pages.selText.replace(/\r\n?/g, "\n")
+            if (!t) return ""
+            clip.copy(t)
+            toast.show("Copied")
+            return t
+        }
+        // A link clicked or picked in the menu: one in the document goes to its page, a web or mail link to the default
+        // browser or mail app; any other kind (a file, a script) isn't opened at a document's word
+        property string lastOpened: ""          // for tests: the address handed to the browser
+        property bool dryLinks: false           // tests: say what would open, open nothing
+        function follow(l) {
+            if (!l) return
+            if (l.page >= 0) { pages.goToPoint(l.page, l.location ? l.location.y : 0); return }
+            if (!/^(https?|mailto):/i.test(l.url)) { toast.show("Viewer doesn't open this kind of link: " + l.url, { danger: true }); return }
+            lastOpened = l.url
+            if (!dryLinks) Qt.openUrlExternally(l.url)
+        }
+        function menuAt(slot, x, y) {
+            return pageMenu.openAt(slot, x + slot.paperX, y, slot.linkAt(x, y), pages.selText !== "")
+        }
+        // A page's point (in points) as the window's mouse would give it, for tests over IPC
+        function slotAt(page, f) {
+            pages.goTo(page - 1)
+            const s = pages.itemAtIndex(page - 1)
+            return s ? f(s) : null
+        }
         // A page to go to once the document is read: after a reload, the one it was on
         property int resumePage: -1
 
@@ -78,8 +130,44 @@ ShellRoot {
                 prompt.answer(true)
             }
             // Where it is, for tests and scripts: the page from 1, the zoom as a share, what went wrong
+            // The search as typed in its field; find(1) and find(-1) as ⏎ and ⇧⏎
+            function search(q: string): void { win.openSearch(); bar.find.text = q; finder.find(q, pages.page) }
+            function find(d: int): void { finder.step(d) }
+            function closeSearch(): void { win.closeSearch() }
+            // A drag with the mouse on page (from 1) from x1, y1 to x2, y2, in its points; the text selected comes back
+            function select(page: int, x1: real, y1: real, x2: real, y2: real): string {
+                return win.slotAt(page, s => {
+                    pages.selectFrom(page - 1, x1, y1)
+                    pages.selectTo(s, x2 * s.ppt, y2 * s.ppt)
+                    pages.dragging = null
+                    return pages.selText
+                }) || ""
+            }
+            function selectPage(): string { pages.selectPage(pages.page); return pages.selText }
+            function copy(): string { return win.copySelection() }
+            // A click on page at x, y (points): a link's page or address comes back in state (dry: none opens)
+            function click(page: int, x: real, y: real, dry: bool): void {
+                win.dryLinks = dry
+                win.slotAt(page, s => { const l = s.linkAt(x * s.ppt, y * s.ppt); if (l) win.follow(l); else pages.clearSelection(); return 1 })
+            }
+            // A right click there: its menu opens, its rows' names come back ("" when none opened)
+            function menu(page: int, x: real, y: real): string {
+                return win.slotAt(page, s => win.menuAt(s, x * s.ppt, y * s.ppt)) || ""
+            }
+            function closeMenu(): void { pageMenu.close() }
+            // The sidebar: "on", "off" or "toggle" (⌘B); its list: "pages" or "contents"; an entry of the contents
+            function sidebar(how: string): void {
+                if (how === "toggle") win.toggleSidebar(); else win.sidebarChoice = how === "on"
+            }
+            function sidebarTab(tab: string): void { side.tab = tab }
+            function contents(i: int): void { const o = doc.outline[i]; if (o) pages.goToPoint(o.page, o.y) }
+            function thumb(page: int): void { pages.goToPoint(page - 1, 0) }
             function state(): string {
-                return JSON.stringify({ path: doc.path, status: doc.status, pages: doc.pageCount, page: pages.page + 1,
+                return JSON.stringify({ sidebar: win.sidebarShown, tab: side.shown, outline: doc.outline.map(o => [o.level, o.title, o.page + 1]),
+                                        outlineAt: side.outlineAt, query: finder.query, matches: finder.found,
+                                        match: finder.shown, matchPage: finder.shown ? finder.currentPage + 1 : 0,
+                                        selected: pages.selText.replace(/\r\n?/g, "\n"), selPage: pages.selPage + 1,
+                                        opened: win.lastOpened, top: Math.round(pages.contentY), searching: win.searching, path: doc.path, status: doc.status, pages: doc.pageCount, page: pages.page + 1,
                                         label: Z.label(pages.page, pages.count), zoom: Math.round(pages.zoom * 1000) / 1000,
                                         fit: pages.own > 0 ? "" : pages.fit, locked: doc.locked, wrong: doc.wrong,
                                         asking: !!prompt.done, problem: doc.problem })
@@ -92,86 +180,133 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+-", "Meta+-"]; enabled: !prompt.done; onActivated: pages.zoomOut() }
         Shortcut { sequences: ["Ctrl+0", "Meta+0"]; enabled: !prompt.done; onActivated: pages.fitTo(pages.fit) }
         Shortcut { sequences: ["Ctrl+L", "Meta+L"]; enabled: !prompt.done && pages.count > 0; onActivated: bar.startTyping() }
+        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: !prompt.done && pages.count > 0; onActivated: win.openSearch() }
+        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
+        // A text field with the keys copies and selects its own text (it takes ⌘C ⌘A before a Shortcut)
+        Shortcut { sequences: ["Ctrl+C", "Meta+C"]; enabled: !prompt.done; onActivated: win.copySelection() }
+        Shortcut { sequences: ["Ctrl+A", "Meta+A"]; enabled: !prompt.done && pages.count > 0; onActivated: pages.selectPage(pages.page) }
         Shortcut { sequences: ["Ctrl+Q", "Meta+Q"]; onActivated: Qt.quit() }
         Shortcut { sequences: ["Ctrl+?", "Ctrl+Shift+/"]; onActivated: sheet.shown = !sheet.shown }
 
-        ColumnLayout {
+        RowLayout {
             id: content
             anchors.fill: parent
             spacing: 0
 
-            ViewerBar {
-                id: bar
-                Layout.fillWidth: true
+            Sidebar {
+                id: side
+                Layout.preferredWidth: 236
+                visible: win.sidebarShown
                 c: win.look
                 doc: doc
                 page: pages.page
-                count: pages.count
-                zoom: pages.zoom
-                fit: pages.fit
-                fitting: pages.own === 0
-                onGoTo: i => pages.goTo(i)
-                onZoomIn: pages.zoomIn()
-                onZoomOut: pages.zoomOut()
-                onFitTo: how => pages.fitTo(how)
-                onDone: pageKeys.forceActiveFocus()
+                pageY: pages.pageY
+                onGoTo: (i, y) => { pages.goToPoint(i, y); pageKeys.forceActiveFocus() }
             }
 
-            Item {
+            ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                spacing: 0
 
-                Pages {
-                    id: pages
-                    anchors.fill: parent
+                ViewerBar {
+                    id: bar
+                    Layout.fillWidth: true
                     c: win.look
                     doc: doc
-                    visible: doc.ready
+                    page: pages.page
+                    count: pages.count
+                    zoom: pages.zoom
+                    fit: pages.fit
+                    fitting: pages.own === 0
+                    search: finder
+                    searching: win.searching
+                    onGoTo: i => pages.goTo(i)
+                    onZoomIn: pages.zoomIn()
+                    onZoomOut: pages.zoomOut()
+                    onFitTo: how => pages.fitTo(how)
+                    onDone: pageKeys.forceActiveFocus()
+                }
+                Connections {
+                    target: bar.find
+                    function onEdited(t) { finder.find(t, pages.page) }
+                    function onStep(d) { finder.step(d) }
+                    function onClosed() { win.closeSearch() }
                 }
 
-                // The keys on the pages (the field in the bar has them while a page number is typed)
                 Item {
-                    id: pageKeys
-                    focus: true
-                    property double gAt: 0              // the first g of gg
-                    readonly property real line: 60     // j k's step
-                    Keys.onPressed: e => {
-                        sheet.pressed(e)
-                        if (e.accepted || prompt.done) return
-                        const mods = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)
-                        if (mods) return
-                        const shift = (e.modifiers & Qt.ShiftModifier) !== 0
-                        const k = e.key
-                        let done = true
-                        if (k === Qt.Key_J || k === Qt.Key_Down) pages.scrollBy(line)
-                        else if (k === Qt.Key_K || k === Qt.Key_Up) pages.scrollBy(-line)
-                        else if (k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift)) pages.stepPage(1)
-                        else if (k === Qt.Key_PageUp || (k === Qt.Key_Space && shift)) pages.stepPage(-1)
-                        else if (k === Qt.Key_Home) pages.goTo(0)
-                        else if (k === Qt.Key_End || (k === Qt.Key_G && shift)) pages.goTo(pages.count - 1)
-                        else if (k === Qt.Key_G) {
-                            if (Date.now() - gAt < 600) { pages.goTo(0); gAt = 0 } else gAt = Date.now()
-                        }
-                        else if (k === Qt.Key_Z) win.zoomBy("toggle")
-                        else if (k >= Qt.Key_0 && k <= Qt.Key_9 && pages.count > 0) bar.startTyping(e.text)
-                        else done = false
-                        if (done) { c.moved(e); e.accepted = true }
-                    }
-                    Component.onCompleted: forceActiveFocus()
-                }
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
 
-                // Nothing open, the file not read yet, or what went wrong
-                AppEmpty {
-                    anchors.centerIn: parent
-                    c: win.look
-                    visible: !doc.ready
-                    danger: !!doc.problem
-                    title: doc.problem ? doc.problem.title : !doc.path ? "No PDF open" : doc.locked ? doc.name + " is locked" : ""
-                    text: doc.problem ? doc.problem.text : !doc.path ? "Open one from Files or Mail, or with viewer FILE." : ""
+                    Pages {
+                        id: pages
+                        anchors.fill: parent
+                        c: win.look
+                        doc: doc
+                        search: finder
+                        visible: doc.ready
+                        onLinkClicked: l => win.follow(l)
+                        onMenuAsked: (s, x, y) => win.menuAt(s, x, y)
+                        onPressed: pageKeys.forceActiveFocus()
+                    }
+
+                    // The keys on the pages (the field in the bar has them while a page number is typed)
+                    Item {
+                        id: pageKeys
+                        focus: true
+                        property double gAt: 0              // the first g of gg
+                        readonly property real line: 60     // j k's step
+                        Keys.onPressed: e => {
+                            sheet.pressed(e)
+                            if (e.accepted || prompt.done) return
+                            const mods = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)
+                            if (mods) return
+                            const shift = (e.modifiers & Qt.ShiftModifier) !== 0
+                            const k = e.key
+                            let done = true
+                            if (k === Qt.Key_J || k === Qt.Key_Down) pages.scrollBy(line)
+                            else if (k === Qt.Key_K || k === Qt.Key_Up) pages.scrollBy(-line)
+                            else if (k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift)) pages.stepPage(1)
+                            else if (k === Qt.Key_PageUp || (k === Qt.Key_Space && shift)) pages.stepPage(-1)
+                            else if (k === Qt.Key_Home) pages.goTo(0)
+                            else if (k === Qt.Key_End || (k === Qt.Key_G && shift)) pages.goTo(pages.count - 1)
+                            else if (k === Qt.Key_G) {
+                                if (Date.now() - gAt < 600) { pages.goTo(0); gAt = 0 } else gAt = Date.now()
+                            }
+                            else if (k === Qt.Key_Z) win.zoomBy("toggle")
+                            else if (k === Qt.Key_Slash) win.openSearch()
+                            else if (k === Qt.Key_N && finder.query) finder.step(shift ? -1 : 1)
+                            else if (k === Qt.Key_F && shift) win.toggleSidebar()
+                            else if (k === Qt.Key_C && !shift) win.copySelection()
+                            else if (k === Qt.Key_Escape && pages.selPage >= 0) pages.clearSelection()
+                            else if (k === Qt.Key_Escape && win.searching) win.closeSearch()
+                            else if (k >= Qt.Key_0 && k <= Qt.Key_9 && pages.count > 0) bar.startTyping(e.text)
+                            else done = false
+                            if (done) { c.moved(e); e.accepted = true }
+                        }
+                        Component.onCompleted: forceActiveFocus()
+                    }
+
+                    // Nothing open, the file not read yet, or what went wrong
+                    AppEmpty {
+                        anchors.centerIn: parent
+                        c: win.look
+                        visible: !doc.ready
+                        danger: !!doc.problem
+                        title: doc.problem ? doc.problem.title : !doc.path ? "No PDF open" : doc.locked ? doc.name + " is locked" : ""
+                        text: doc.problem ? doc.problem.text : !doc.path ? "Open one from Files or Mail, or with viewer FILE." : ""
+                    }
                 }
             }
         }
 
+        PageMenu {
+            id: pageMenu
+            c: win.look
+            onCopy: win.copySelection()
+            onFollow: l => win.follow(l)
+            onCopyLink: url => { clip.copy(url); toast.show("Link copied") }
+        }
         AppPrompt {
             id: prompt
             behind: content
@@ -185,14 +320,18 @@ ShellRoot {
             }
         }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
+        AppToast { id: toast; c: win.look }
     }
 
     // Over Quickshell's reload (an update, a change to the app) the same file stays open on the same page and zoom
     AppKeep {
         name: "viewer"
-        state: ({ path: doc.path, page: pages.page, fit: pages.fit, own: pages.own })
+        state: ({ path: doc.path, page: pages.page, fit: pages.fit, own: pages.own, sidebar: win.sidebarChoice, tab: side.tab })
         onLoaded: kept => {
-            if (!kept || !kept.path) return
+            if (!kept) return
+            if (kept.sidebar === true || kept.sidebar === false) win.sidebarChoice = kept.sidebar
+            if (kept.tab) side.tab = kept.tab
+            if (!kept.path) return
             pages.fit = kept.fit === "page" ? "page" : "width"
             win.open(kept.path)
             pages.own = kept.own > 0 ? Z.clamp(kept.own) : 0

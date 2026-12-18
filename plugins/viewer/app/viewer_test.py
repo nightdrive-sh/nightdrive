@@ -5,7 +5,10 @@ Zoom.js's rules (fit, the steps of ⌘+ ⌘−, the pixels a page is rendered at
 Quickshell offscreen. Then the window itself, a copy of the app offscreen in a throwaway home, is driven over its IPC
 with PDFs made here (pycairo; ghostscript locks one): it opens one and counts its pages, a 320-page one at once, goes
 to a page, zooms by the rules, and says what is wrong with a file that isn't a PDF, one that is gone and one locked
-with a password, which it asks for."""
+with a password, which it asks for. Viewer 2 (#5447): the sidebar's contents and where they lead, the search (its
+count, the first match from the page in sight, round the matches, a 320-page book searched at once), the text selected
+by a drag (from the margin too) and by ⌘A, the right click's rows, and the links: one in the document goes to its
+page, a web link to the browser, a file: link nowhere."""
 
 import json
 import os
@@ -35,6 +38,49 @@ def make_pdf(path, pages, landscape=()):
         c.set_font_size(36)
         c.move_to(60, 100)
         c.show_text("Page %d" % (i + 1))
+        c.show_page()
+    s.finish()
+
+
+LINE = "The garden shed keeps its tools on the north wall"
+
+
+def make_book(path):
+    """Six pages of lines, an outline (two chapters, a section in the first), a link to page 5 and a web link on each
+    page, a file: link on page 2; "banana" twice on page 3 and once on page 6."""
+    s = cairo.PDFSurface(str(path), 595, 842)
+    c = cairo.Context(s)
+    one = s.add_outline(cairo.PDF_OUTLINE_ROOT, "Chapter One", "page=1", 0)
+    s.add_outline(one, "Section A", "page=2 pos=[0 400]", 0)
+    s.add_outline(cairo.PDF_OUTLINE_ROOT, "Chapter Two", "page=4", 0)
+    for i in range(6):
+        c.set_font_size(14)
+        for l in range(4):
+            c.move_to(60, 100 + 20 * l)
+            c.show_text("%s, page %d line %d" % (LINE, i + 1, l + 1))
+        if i == 2:
+            c.move_to(60, 300); c.show_text("A banana and another banana")
+        if i == 5:
+            c.move_to(60, 300); c.show_text("The last banana")
+        c.move_to(60, 400)
+        c.tag_begin(cairo.TAG_LINK, "page=5 pos=[0 100]"); c.show_text("Go to page five"); c.tag_end(cairo.TAG_LINK)
+        c.move_to(60, 440)
+        c.tag_begin(cairo.TAG_LINK, "uri='https://example.org/garden'"); c.show_text("The guide on the web"); c.tag_end(cairo.TAG_LINK)
+        if i == 1:
+            c.move_to(60, 480)
+            c.tag_begin(cairo.TAG_LINK, "uri='file:///etc/hostname'"); c.show_text("A file on disk"); c.tag_end(cairo.TAG_LINK)
+        c.show_page()
+    s.finish()
+
+
+def make_long(path, pages):
+    """A long book: "fox" twice on every page"""
+    s = cairo.PDFSurface(str(path), 595, 842)
+    c = cairo.Context(s)
+    for i in range(pages):
+        c.set_font_size(12)
+        for l in range(2):
+            c.move_to(60, 60 + 18 * l); c.show_text("Page %d: the quick brown fox" % (i + 1))
         c.show_page()
     s.finish()
 
@@ -146,6 +192,8 @@ class Window(unittest.TestCase):
         (tmp / "run").mkdir(mode=0o700)
         make_pdf(tmp / "sample.pdf", 12, landscape={4})
         make_pdf(tmp / "big book.pdf", 320)            # a space in its name: the URL takes it
+        make_book(tmp / "book.pdf")
+        make_long(tmp / "long.pdf", 320)
         (tmp / "garbage.pdf").write_bytes(b"%PDF-1.4 not really\n" + bytes(range(256)) * 8)
         cls.locked = None
         if shutil.which("gs"):
@@ -268,6 +316,120 @@ class Window(unittest.TestCase):
         self.call("password", "")
         s = self.until(lambda s: s["problem"])
         self.assertIn("locked.pdf is locked", s["problem"]["title"])
+
+
+    # Viewer 2 (#5447)
+
+    def test_contents(self):
+        s = self.open("book.pdf")
+        self.assertEqual(s["outline"], [[0, "Chapter One", 1], [1, "Section A", 2], [0, "Chapter Two", 4]])
+        self.assertEqual((s["tab"], s["outlineAt"]), ("pages", 0))
+        self.call("sidebarTab", "contents")
+        self.assertEqual(self.state()["tab"], "contents")
+        self.call("contents", 1)                        # Section A: page 2, 400 points down it
+        s = self.until(lambda s: s["page"] == 2)
+        self.assertEqual((s["page"], s["outlineAt"]), (2, 1))
+        self.call("contents", 2)
+        self.assertEqual(self.until(lambda s: s["page"] == 4)["outlineAt"], 2)
+        self.call("sidebarTab", "pages")
+        s = self.open("sample.pdf")                     # no contents: the pages only
+        self.assertEqual((s["outline"], s["tab"]), ([], "pages"))
+
+    def test_sidebar(self):
+        self.open("sample.pdf")
+        shown = self.state()["sidebar"]
+        self.call("sidebar", "toggle")                  # ⌘B, ⇧F
+        self.assertEqual(self.state()["sidebar"], not shown)
+        self.call("sidebar", "toggle")
+        self.assertEqual(self.state()["sidebar"], shown)
+        self.call("thumb", 7)                           # a page's thumbnail clicked
+        self.assertEqual(self.until(lambda s: s["page"] == 7)["page"], 7)
+
+    def test_search(self):
+        self.open("book.pdf")
+        self.call("search", "banana")
+        s = self.until(lambda s: s["matches"] == 3 and s["match"])
+        self.assertEqual((s["matches"], s["match"], s["matchPage"], s["searching"]), (3, 1, 3, True))
+        self.assertEqual(s["page"], 3)                  # the match brought into sight
+        self.call("find", 1)
+        self.assertEqual((self.state()["match"], self.state()["matchPage"]), (2, 3))
+        self.call("find", 1)
+        self.assertEqual(self.state()["matchPage"], 6)
+        self.call("find", 1)                            # past the last: the first again
+        self.assertEqual(self.state()["match"], 1)
+        self.call("find", -1)
+        self.assertEqual(self.until(lambda s: s["page"] == 6)["match"], 3)
+        self.call("search", "zzz")
+        s = self.until(lambda s: s["query"] == "zzz")
+        self.assertEqual((s["matches"], s["match"]), (0, 0))
+        self.call("closeSearch")
+        s = self.state()
+        self.assertEqual((s["searching"], s["query"], s["matches"]), (False, "", 0))
+
+    def test_search_from_here(self):
+        # A 320-page book searched at once, its first match the first from the page in sight; past the last from there,
+        # the document's first
+        self.open("long.pdf")
+        self.call("goTo", 200)
+        started = time.time()
+        self.call("search", "fox")
+        s = self.until(lambda s: s["matches"] == 640)
+        self.assertEqual(s["matches"], 640)
+        self.assertLess(time.time() - started, 4)       # Qt's own pace was a page each 100 ms: 32 s
+        self.assertEqual((s["match"], s["matchPage"]), (399, 200))
+        self.call("search", "Page 3:")                  # only on page 3, behind the page in sight
+        s = self.until(lambda s: s["query"] == "Page 3:" and s["match"])
+        self.assertEqual((s["matches"], s["matchPage"], s["page"]), (2, 3, 3))
+        self.call("closeSearch")
+
+    def test_select(self):
+        self.open("book.pdf")
+        # A drag over the first line (y 100 is its baseline, the text above it)
+        t = self.call("select", 1, 62, 96, 200, 96)
+        self.assertTrue(t and LINE.startswith(t), t)
+        # From the left margin down to the margin beside the third line: from the first line's start to the second's end
+        self.call("select", 1, 10, 96, 10, 136)
+        s = self.state()
+        self.assertTrue(s["selected"].startswith("The garden shed") and "line 2" in s["selected"], s["selected"])
+        self.assertNotIn("\r", s["selected"])
+        self.assertEqual(s["selPage"], 1)
+        # ⌘A: the page's text, all of it; Copy gives it with plain line ends
+        self.call("goTo", 3)
+        t = self.call("selectPage")
+        self.assertIn("line 1", t)
+        self.assertIn("another banana", t)
+        copied = json.loads(json.dumps(self.call("copy")))
+        self.assertIn("another banana", copied)
+        self.assertNotIn("\r", copied)
+        self.assertEqual(self.state()["selPage"], 3)
+        # A click elsewhere lets it go
+        self.call("click", 3, 300, 700, "true")
+        s = self.state()
+        self.assertEqual((s["selected"], s["selPage"]), ("", 0))
+
+    def test_links(self):
+        self.open("book.pdf")
+        self.call("click", 1, 80, 395, "false")         # "Go to page five"
+        s = self.until(lambda s: s["page"] == 5)
+        self.assertEqual(s["page"], 5)
+        self.call("click", 2, 80, 435, "true")          # the web link, to the browser (dry: nothing opens)
+        self.assertEqual(self.state()["opened"], "https://example.org/garden")
+        self.call("click", 2, 80, 475, "true")          # a file: link isn't opened at a document's word
+        self.assertEqual(self.state()["opened"], "https://example.org/garden")
+
+    def test_menu(self):
+        self.open("book.pdf")
+        self.call("click", 1, 300, 700, "true")         # nothing selected
+        self.assertEqual(self.call("menu", 1, 300, 700), "")
+        self.assertEqual(self.call("menu", 1, 80, 435), "Open Link, Copy Link")
+        self.call("closeMenu")
+        self.assertEqual(self.call("menu", 1, 80, 395), "Go to Page 5")
+        self.call("closeMenu")
+        self.call("select", 1, 62, 96, 200, 96)
+        self.assertEqual(self.call("menu", 1, 300, 700), "Copy")
+        self.call("closeMenu")
+        self.assertEqual(self.call("menu", 1, 80, 435), "Open Link, Copy, Copy Link")
+        self.call("closeMenu")
 
 
 if __name__ == "__main__":

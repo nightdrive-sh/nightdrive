@@ -111,7 +111,8 @@ const DATA = (
     { "app": "reader",   "key": "h",  "what": "On the front page: the story at the left (from the left edge, the page before)", "why": "the front page is a grid: hjkl, as Today's" },
     { "app": "reader",   "key": "l",  "what": "On the front page: the story at the right (from the right edge, the next page)", "why": "the front page is a grid: hjkl, as Today's; ⏎ opens" },
     { "app": "reader",   "key": "s",  "what": "Save the story, or no longer", "why": "nothing is marked among stories: s saves, as in feed readers" },
-    { "app": "viewer",   "key": "⏎",  "what": "After a page number: go to that page", "why": "a document has no rows to open; a number and ⏎ go to a page, as in every PDF viewer" }
+    { "app": "viewer",   "key": "⏎",  "what": "After a page number: go to that page", "why": "a document has no rows to open; a number and ⏎ go to a page, as in every PDF viewer" },
+    { "app": "viewer",   "key": "n",  "what": "The search's next match (⇧N the one before)", "why": "a viewer makes nothing new; n N step through matches, as in vim and less" }
   ]
 }
 // shared-keys-json-end

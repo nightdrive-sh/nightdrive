@@ -11,7 +11,15 @@ QtObject {
             ["⇧Space  PgUp", "This page's top, or the one before"],
             Shared.line("ends", "The first page, the last"),
             ["0–9 {then} ⏎", "Go to that page"],
-            ["⌘L", "Type a page to go to"]] },
+            ["⌘L", "Type a page to go to"],
+            ["⌘B  ⇧F", "Show or hide the sidebar: the pages small, the contents"]] },
+        { title: "Text", keys: [
+            Shared.line("search", "Search the text"),
+            ["⏎  ⇧⏎", "In the search: the next match, the one before"],
+            ["n  ⇧N", "The next match, the one before"],
+            Shared.like("close", "Esc", "Let the selection go, then close the search"),
+            Shared.like("select", "⌘A", "Select the page's text (or drag over it)"),
+            Shared.line("copy", "Copy the selected text")] },
         { title: "Zoom", keys: [
             ["⌘+  ⌘−", "Larger, smaller (or pinch, or Ctrl and the wheel)"],
             ["⌘0", "Fit again, as picked"],

@@ -6,7 +6,8 @@ import "Zoom.js" as Z
 
 // The bar over the pages: the file's name and folder, the page ("3 / 12", the number a field to type another into: a
 // digit typed anywhere, or ⌘L, starts it), and the zoom: − its percentage +, and whether it follows the window's width
-// or shows the whole page. A narrow window drops the folder, then the fit's words.
+// or shows the whole page. A narrow window drops the folder, then the fit's words. While the search is open (⌘F, /), it
+// takes the name's place (FindBar.qml).
 Item {
     id: root
     required property QtObject c
@@ -16,6 +17,10 @@ Item {
     property real zoom: 1
     property string fit: "width"
     property bool fitting: true             // the zoom follows the fit (no zoom of its own)
+    required property QtObject search       // Search.qml
+    property bool searching: false          // the search is open
+    readonly property alias find: findBar
+    readonly property bool cramped: searching && width < 640
     signal goTo(int index)
     signal zoomIn()
     signal zoomOut()
@@ -37,7 +42,17 @@ Item {
     readonly property string home: Quickshell.env("HOME") || ""
     function tilde(p) { return home && p.startsWith(home) ? "~" + p.slice(home.length) : p }
 
+    FindBar {
+        id: findBar
+        visible: root.searching
+        anchors.left: parent.left; anchors.leftMargin: 16
+        anchors.right: tools.left; anchors.rightMargin: 16
+        anchors.verticalCenter: parent.verticalCenter
+        c: root.c
+        search: root.search
+    }
     Column {
+        visible: !root.searching
         anchors.left: parent.left; anchors.leftMargin: 24
         anchors.right: tools.left; anchors.rightMargin: 16
         anchors.verticalCenter: parent.verticalCenter
@@ -113,10 +128,11 @@ Item {
             }
         }
 
-        // − 125 % +
+        // − 125 % +; a narrow bar leaves the zoom's room to the search while it is open
         Row {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
+            visible: !root.cramped
             AppIconButton {
                 anchors.verticalCenter: parent.verticalCenter
                 c: root.c; glyph: "minus"; tip: "Smaller"; keys: "⌘−"; tipAlign: "right"
@@ -140,6 +156,7 @@ Item {
         // What the zoom follows: picked while it does, neither once ⌘+ ⌘− or a pinch set a zoom of its own
         AppSegments {
             anchors.verticalCenter: parent.verticalCenter
+            visible: !root.cramped
             c: root.c
             compact: root.width < 720
             tipAlign: "right"

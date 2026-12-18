@@ -20,13 +20,38 @@ PdfDocument {
     readonly property bool locked: status === PdfDocument.Error && error === "incorrect password"
     readonly property bool wrong: locked && password !== ""    // the password given didn't open it
     property bool refused: false               // the user didn't give one: what stays is the message
+    // The document's contents (its outline, if it has one), flattened in order: [{ title, level, page, y }], y in points
+    // down the page (0: its top). The sidebar's Contents.
+    property var outline: []
+    readonly property PdfBookmarkModel marks: PdfBookmarkModel { document: doc }
+    function readOutline() {
+        const m = marks, out = []
+        const walk = (parent, level) => {
+            for (let r = 0; r < m.rowCount(parent) && out.length < 5000; r++) {
+                const i = m.index(r, 0, parent)
+                // QPdfBookmarkModel::Role: Title, Level, Page, Location from Qt.UserRole
+                const loc = m.data(i, 259)
+                out.push({ title: String(m.data(i, 256) || "").trim(), level: level, page: m.data(i, 258),
+                           y: loc ? Math.max(0, loc.y) : 0 })
+                walk(i, level + 1)
+            }
+        }
+        if (ready) walk(m.index(-1, -1), 0)
+        outline = out.filter(o => o.page >= 0 && o.page < pageCount)
+    }
+    // A PdfDocument has no children: its watchers are properties
+    readonly property Connections marksRead: Connections {
+        target: doc.marks
+        function onModelReset() { Qt.callLater(doc.readOutline) }
+        function onRowsInserted() { Qt.callLater(doc.readOutline) }
+    }
     readonly property var problem: status !== PdfDocument.Error || (locked && !refused) ? null : explain(error)
 
     // A file URL for any path: # % ? and spaces taken as the name's own characters
     function urlOf(p) { return "file://" + p.split("/").map(encodeURIComponent).join("/") }
 
     function open(p) {
-        sizes = []; maxW = 0; maxH = 0
+        sizes = []; maxW = 0; maxH = 0; outline = []
         refused = false
         source = ""                            // the same file again is read again (a locked one asks once more)
         password = ""
@@ -64,5 +89,6 @@ PdfDocument {
         }
         maxW = w; maxH = h
         sizes = s
+        Qt.callLater(readOutline)
     }
 }
