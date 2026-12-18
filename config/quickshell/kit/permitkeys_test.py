@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Claude's question card by the keys (#5392): `.github/ci/check.py --test config/quickshell/kit/permitkeys_test.py`.
+
+The kit's ClaudeThread with its ClaudePermit card runs in Quickshell offscreen, the keys given to the card's key():
+- ↓ j and ↑ k go from option to option; ↓ past the last button goes to the message field (Other), ↑ from the first
+  back to the window, and ↑ in the empty field comes back to the last button; a held ↓ stops at the last.
+- One question, one choice: ⏎ answers with the framed option.
+- A multiple choice: Space picks and unpicks the framed option, ⏎ answers with what is picked.
+- Two questions: ⏎ on the first picks it and goes on to the second's first option, ⏎ there answers both.
+- Allow and Deny: ⏎ presses nothing, Space does."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+QUICKSHELL = HERE.parent
+
+SHELL = r'''
+import QtQuick
+import Quickshell
+import qs.kit
+ShellRoot {
+    FloatingWindow {
+        id: w
+        implicitWidth: 620; implicitHeight: 600
+        AppLook { id: look }
+        ClaudeOutbox { id: box }
+        property var answers: []
+        property int leaves: 0
+        ClaudeThread {
+            id: t; anchors.fill: parent; c: look; hasSession: true; where: "a"; outbox: box
+            onAnswered: (allow, chosen, request) => w.answers = w.answers.concat([[allow, chosen]])
+            onLeave: w.leaves++
+        }
+        function find(it, test) {
+            for (const k of it.children) {
+                if (test(k)) return k
+                const f = find(k, test)
+                if (f) return f
+            }
+            return null
+        }
+        function ev(key, text) { return { key: key, text: text || "", modifiers: 0, isAutoRepeat: false } }
+        function press(card, key, text) { return card.key(ev(key, text)) }
+        function fresh(card, ask) { t.ask = null; t.ask = ask; card.failed(); w.answers = [] }
+        Timer {
+            running: true; interval: 50
+            onTriggered: {
+                const out = {}
+                const card = w.find(t, k => typeof k.reply === "function" && k.sending !== undefined)
+                const opts = (...l) => l.map(x => ({ label: x }))
+                let toField = 0
+                card.toField.connect(() => toField++)
+
+                // One question, three options
+                w.fresh(card, { tool: "AskUserQuestion", id: "1", input: { questions: [{ question: "Which?", options: opts("A", "B", "C") }] } })
+                out.took = t.focusCard()
+                const path = [card.keyAt]
+                w.press(card, Qt.Key_Down); path.push(card.keyAt)
+                w.press(card, 0, "j"); path.push(card.keyAt)
+                w.press(card, 0, "k"); path.push(card.keyAt)
+                w.press(card, Qt.Key_Up); path.push(card.keyAt)
+                out.path = path
+                w.press(card, Qt.Key_Up)
+                out.upFromFirst = w.leaves      // the window takes the keys back (offscreen has no active focus to watch)
+                t.focusCard()
+                w.press(card, Qt.Key_Down); w.press(card, Qt.Key_Down)
+                card.key({ key: 0, text: "j", modifiers: 0, isAutoRepeat: true })     // held: stays on the last
+                out.heldStays = { keyAt: card.keyAt, toField: toField }
+                w.press(card, Qt.Key_Down)
+                out.pastLast = { keyAt: card.keyAt, toField: toField }
+                // Back from the field: its last button (↑ in the empty field calls this)
+                out.backIn = card.takeKeys(true) ? card.keyAt : -1
+                t.focusCard(); w.press(card, Qt.Key_Down); w.press(card, Qt.Key_Return)
+                out.single = w.answers
+
+                // A multiple choice: Space picks two, ⏎ sends them
+                w.fresh(card, { tool: "AskUserQuestion", id: "2", input: { questions: [{ question: "Which?", multiSelect: true, options: opts("A", "B", "C") }] } })
+                t.focusCard()
+                w.press(card, Qt.Key_Space); w.press(card, Qt.Key_Down); w.press(card, Qt.Key_Down)
+                w.press(card, Qt.Key_Space); w.press(card, Qt.Key_Space); w.press(card, Qt.Key_Space)  // C picked, unpicked, picked
+                out.multiPicked = card.picked
+                out.multiBeforeEnter = w.answers.length
+                w.press(card, Qt.Key_Return)
+                out.multi = w.answers
+
+                // Two questions: ⏎ picks the first and goes on, ⏎ on the second answers both
+                w.fresh(card, { tool: "AskUserQuestion", id: "3", input: { questions: [
+                    { question: "One?", options: opts("A", "B") }, { question: "Two?", options: opts("X", "Y") }] } })
+                t.focusCard()
+                w.press(card, Qt.Key_Down); w.press(card, Qt.Key_Return)
+                out.twoAfterFirst = { keyAt: card.keyAt, answers: w.answers.length }
+                w.press(card, Qt.Key_Down); w.press(card, Qt.Key_Return)
+                out.two = w.answers
+
+                // Allow and Deny: ⏎ presses nothing; ↓ to Deny, Space denies
+                w.fresh(card, { tool: "Bash", id: "4", input: { command: "ls" } })
+                t.focusCard()
+                w.press(card, Qt.Key_Return)
+                out.permitEnter = w.answers.length
+                w.press(card, 0, "j"); w.press(card, Qt.Key_Space)
+                out.permit = w.answers
+                console.warn("RESULT " + JSON.stringify(out))
+                Qt.quit()
+            }
+        }
+    }
+}
+'''
+
+# The big preview is a layer over the screen, which offscreen has none of
+PREVIEW = "import QtQuick\nItem { property var c; signal dismissed(); function open(list, i) {} }\n"
+
+
+@unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
+class PermitKeys(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp)
+            (app / "kit").mkdir()
+            for f in HERE.iterdir():
+                if f.name != "AppImagePreview.qml":
+                    (app / "kit" / f.name).symlink_to(f)
+            (app / "kit" / "AppImagePreview.qml").write_text(PREVIEW)
+            for name in ("Theme.qml", "Icons.qml", "TouchScroll.qml", "ClipCopy.qml", "Spin.qml"):
+                (app / name).symlink_to(QUICKSHELL / name)
+            (app / "shell.qml").write_text(SHELL)
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
+            run = subprocess.run(["qs", "-p", str(app)], env=env, capture_output=True, text=True, timeout=100)
+        log = run.stdout + run.stderr
+        found = re.search(r"RESULT (\{.*\})", log)
+        if not found:
+            raise AssertionError("ClaudeThread didn't run:\n" + log[-4000:])
+        cls.r = json.loads(found.group(1))
+
+    def test_up_and_down_go_from_option_to_option(self):
+        self.assertTrue(self.r["took"])
+        self.assertEqual(self.r["path"], [0, 1, 2, 1, 0])
+
+    def test_up_from_the_first_goes_back_to_the_window(self):
+        self.assertEqual(self.r["upFromFirst"], 1)
+
+    def test_down_past_the_last_goes_to_the_field(self):
+        self.assertEqual(self.r["pastLast"], {"keyAt": -1, "toField": 1}, "the field has the keys, the card none")
+
+    def test_a_held_key_stops_at_the_last_button(self):
+        self.assertEqual(self.r["heldStays"], {"keyAt": 2, "toField": 0})
+
+    def test_the_card_takes_the_keys_back_at_its_last_button(self):
+        self.assertEqual(self.r["backIn"], 2)
+
+    def test_enter_answers_one_question(self):
+        self.assertEqual(self.r["single"], [[True, ["B"]]])
+
+    def test_space_picks_in_a_multiple_choice_and_enter_sends(self):
+        self.assertEqual(self.r["multiPicked"], [["A", "C"]])
+        self.assertEqual(self.r["multiBeforeEnter"], 0, "Space only picks")
+        self.assertEqual(self.r["multi"], [[True, ["A, C"]]])
+
+    def test_enter_goes_on_to_the_next_open_question(self):
+        self.assertEqual(self.r["twoAfterFirst"], {"keyAt": 2, "answers": 0})
+        self.assertEqual(self.r["two"], [[True, ["B", "Y"]]])
+
+    def test_allow_and_deny_take_space_only(self):
+        self.assertEqual(self.r["permitEnter"], 0)
+        self.assertEqual(self.r["permit"], [[False, []]])
+
+
+if __name__ == "__main__":
+    unittest.main()

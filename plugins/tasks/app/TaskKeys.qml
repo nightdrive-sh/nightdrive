@@ -239,7 +239,7 @@ QtObject {
     // For the key sheet (KeySheet in shell.qml)
     readonly property var groups: [
         { title: "Moving", keys: [Shared.line("move", "Previous, next task"), Shared.line("ends"),
-                                  Shared.like("open", "→ ⏎  l  o", "Open the task's page"), Shared.like("move", "↓ ↑  j k {on a page}", "The tasks inside it: ⏎ → l o open one, Esc lets go"), ["⇧O  double click", "The task in a window of its own"], Shared.like(["back", "close"], "← ⌫  h  Esc", "Back to the list"),
+                                  Shared.like("open", "→ ⏎  l  o", "Open the task's page"), Shared.like("move", "↓ ↑  j k {on a page}", "The tasks inside it: ⏎ → l o open one, Esc lets go (Claude's question first, while it asks)"), ["⇧O  double click", "The task in a window of its own"], Shared.like(["back", "close"], "← ⌫  h  Esc", "Back to the list"),
                                   Shared.like("back", "Tab  ←  h", "Sidebar, tasks (j k pick a view there)"), Shared.line("views", "Needs you, Quick tasks, Running, Today, Upcoming, the projects, Done (on a page too)"),
                                   ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it), or a task by its number"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings"]] },
         { title: "Several at once", keys: [Shared.like("select", "s", "Mark the task, or let it go (then the next)"), Shared.like("select", "⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"),
@@ -262,7 +262,10 @@ QtObject {
                                   ["a", "Ask: Create plan, or a question (Still relevant?, Next step? …); Edit… at its foot"],
                                   ["m  i", "Write to the session (Esc, or ← in an empty field: back to the keys)"],
                                   ["⇧Tab {on a page}", "Note or Claude, the keys into it: from the page, the note or the field"],
-                                  Shared.like("open", "→  l {on a page}", "To Claude's question (← → a button: Allow, Allow for this session, Deny; Space presses, ⏎ picks an option, ↓ the field, Esc back), else the field"), ["⇧T", "The session in a terminal of its own"],
+                                  Shared.like("open", "→  l {on a page}", "To Claude's question, else the field"),
+                                  Shared.like("move", "↓ ↑  j k {while Claude asks}", "Its options and buttons, one by one; ↓ past the last: the field, to answer in your own words (Other)"),
+                                  ["Space {on Claude's card}", "Pick the option (several in a multiple choice); Allow, Deny"],
+                                  ["⏎ {on Claude's card}", "Answer with what is picked; Esc back"], ["⇧T", "The session in a terminal of its own"],
                                   ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["⇧S {in a project}", "Start its Project Manager: it reviews where the project stands"],
                                   Shared.line("claude", "To the Project Manager beside its project; in its field, hide it"),
                                   ["⇧M", "Show or hide the Project Manager"],

@@ -8,9 +8,12 @@ import "PermitInput.js" as PermitInput
 // and what it would run, with Allow and Deny. A question with choices (AskUserQuestion, #3868): each question with
 // its options as buttons; one question is answered by its option's click, several by Send once each has one, or by
 // what is written in the message field (shell.qml send). The turn waits until one is pressed.
-// The keys reach its buttons too (#3947): → from a task's page (takeKeys) frames the first, ← → move between them,
-// ⏎ or Space presses the framed one, ↓ goes on to the message field, Esc or ← from the first back to the window.
-// On Allow and Deny only Space does (#4056): an Enter meant for something else allowed or denied a tool call.
+// The keys reach its buttons too (#3947): → from a task's page (takeKeys) frames the first, ↓ ↑ j k (and ← → h l Tab)
+// move between them (#5392), ↓ past the last goes on to the message field, where your own words answer (Other), and ↑
+// there comes back; Esc, or ↑ ← from the first, back to the window. Space presses the framed one: an option of a
+// multiple choice is picked or unpicked; ⏎ answers with what is picked (the framed option picked first when its question
+// has none; with questions still open, to the next one's first option instead). On Allow and Deny only Space does (#4056):
+// an Enter meant for something else allowed or denied a tool call.
 // Allow for this session (#4956), between them where the ask names a kind (its session, permit.py): the same kind goes
 // through for the rest of the session without a card, said under the input. Its answer is allow "session".
 // What Allow allows is all there to read (#4705): the whole input (PermitInput.js), six lines of it until Show all,
@@ -57,9 +60,10 @@ Rectangle {
     }
     function actionAt(act) { return keyButtons.findIndex(b => b.act === act) }
     // The keys to its first button; false when there is no card
-    function takeKeys() {
+    // last: its last button, as ↑ from the message field comes back to it (#5392)
+    function takeKeys(last) {
         if (!visible || !keyButtons.length) return false
-        keyAt = 0
+        keyAt = last ? keyButtons.length - 1 : 0
         keyItem.forceActiveFocus()
         return true
     }
@@ -73,21 +77,40 @@ Rectangle {
         else if (b.act === "deny") reply(false, [])
         else pick(b.q, b.label)
     }
+    // ⏎ (#5392): one question, one choice: the framed option, sent. Otherwise the framed option is picked when its
+    // question has nothing picked yet, and then the answers go once every question has one; while one has none, the
+    // keys go on to its first option rather than send half an answer. Send, Show all: pressed
+    function enterKey() {
+        const b = keyButtons[keyAt]
+        if (!b || sending) return
+        if (b.act !== undefined) { pressKey(); return }
+        if (questions.length === 1 && !questions[0].multiSelect) { pick(b.q, b.label); return }
+        if (!(picked[b.q] || []).length) pick(b.q, b.label)
+        if (ready()) { send(); return }
+        const open = picked.findIndex(p => !p.length)
+        if (open >= 0) keyAt = optionAt(open, 0)
+    }
     // Answered, the card goes: the keys go back to the window rather than nowhere
     onVisibleChanged: if (!visible && keyAt >= 0) { keyAt = -1; leave() }
     // A key while its buttons have the keys: true when it was one of these; the rest (x, ?, 1–9 …) go on to the window's
     function key(e) {
         const k = e.key, t = e.text
-        if (k === Qt.Key_Right || k === Qt.Key_Tab || t === "l") keyAt = Math.min(keyButtons.length - 1, keyAt + 1)
-        else if (k === Qt.Key_Left || k === Qt.Key_Backtab || t === "h") {
+        if (e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return false
+        // ↓ j past the last button: the message field, whose words are the answer of your own (Other, #5392)
+        if (k === Qt.Key_Down || t === "j") {
+            if (keyAt < keyButtons.length - 1) keyAt++
+            else if (!e.isAutoRepeat) toField()    // a held j stops at the last button, not typing j's in the field
+        }
+        else if (k === Qt.Key_Right || k === Qt.Key_Tab || t === "l") keyAt = Math.min(keyButtons.length - 1, keyAt + 1)
+        else if (k === Qt.Key_Left || k === Qt.Key_Backtab || k === Qt.Key_Up || t === "h" || t === "k") {
             if (keyAt > 0) keyAt--
             else leave()
         }
         else if (k === Qt.Key_Escape) leave()
         else if (k === Qt.Key_Space) pressKey()
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (questions.length) pressKey() }
-        else if (k === Qt.Key_Down || t === "m" || t === "i") toField()
-        else if (k !== Qt.Key_Up) return false     // ↑: nothing above to go to, kept from the list behind
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (questions.length && !e.isAutoRepeat) enterKey() }
+        else if (t === "m" || t === "i") toField()
+        else return false
         return true
     }
     Item {
@@ -247,7 +270,10 @@ Rectangle {
                             border.width: !strong && /\(Recommended\)/.test(modelData.label || "") ? 1.5 : 0
                             border.color: card.c.primary
                             // A one-question card sends on the click: the picked option spins as Send does
-                            glyph: card.sending && strong ? "loader-circle" : ""
+                            // A multiple choice's options are boxes, ticked when picked (#5392): which are picked
+                            // shows apart from the keys' frame
+                            glyph: card.sending && strong ? "loader-circle"
+                                 : q.modelData.multiSelect ? (strong ? "square-check-big" : "square") : ""
                             busy: card.sending && strong
                             enabled: !card.sending
                             onClicked: card.pick(q.index, modelData.label)
@@ -304,9 +330,22 @@ Rectangle {
             font.family: card.c.font; font.pixelSize: Theme.size.small
             color: card.c.dim
         }
+        // Other (#5392): what is written in the message field answers instead, said here as the field is the card's
+        // last stop for the keys
+        Text {
+            visible: card.questions.length > 0
+            width: parent.width
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: card.keyAt >= 0 ? "Other: ↓ from the last button to the field below, to answer in your own words"
+                                  : "Other: write your own answer in the field below"
+            font.family: card.c.font; font.pixelSize: Theme.size.small
+            color: card.c.dim
+        }
     }
 
-    // The keys' button: a ring of the theme's colour around it, a little apart, so a filled or tinted button shows it
+    // The keys' button: a ring around it, a little apart, so a filled or tinted button shows it. In the titles' bright
+    // colour, not the theme's: the recommended option's edge is the theme's, and two such rings read as two framed (#5392)
     component KeyFrame: Rectangle {
         property bool keyed: false
         visible: keyed
@@ -314,6 +353,6 @@ Rectangle {
         radius: height / 2
         color: "transparent"
         border.width: 2
-        border.color: parent.c.primary          // its button's look: an inline component doesn't see card
+        border.color: parent.c.title            // its button's look: an inline component doesn't see card
     }
 }

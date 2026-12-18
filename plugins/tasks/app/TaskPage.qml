@@ -109,7 +109,14 @@ Item {
     function letGo(scenePoint) { thread.letGo(scenePoint); noteWrite.letGo(scenePoint) }
     // ↓ ↑ j k among the tasks inside, ⏎ → l o open the picked one (InnerList.key, #4165); on a narrow page the note
     // comes forward for them. False when e isn't one of those keys, for the page's own
+    // While Claude asks, ↓ ↑ j k go to its card's buttons first (#5392): the question is what the task waits for. Not
+    // Allow and Deny's card, which only → reaches: a stray j and then Space (the note's key) would allow the tool call
     function innerKey(e) {
+        if (!writing && thread.ask && thread.ask.tool === "AskUserQuestion" && !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                && (e.key === Qt.Key_Down || e.key === Qt.Key_Up || e.text === "j" || e.text === "k")) {
+            pane = 1
+            if (thread.focusCard()) return true
+        }
         if (writing || !note.innerList.key(e)) return false
         pane = 0
         return true

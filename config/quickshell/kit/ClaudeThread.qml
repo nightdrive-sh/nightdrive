@@ -92,6 +92,8 @@ Rectangle {
     }
     // → from the page (#3947): the keys to the question card's first button when one waits, else into the field
     function focusForward() { if (!permit.takeKeys()) focusField() }
+    // ↓ ↑ j k from a task's page while Claude asks (#5392): the keys to the card's first button; false when none waits
+    function focusCard() { return permit.takeKeys() }
     // ⏎ or the arrow: the words and the pictures under the field, when there is either; while a queued message is
     // being changed, the new words in its place (emptied: it goes)
     function submit() {
@@ -576,6 +578,10 @@ Rectangle {
                     }
                     if (e.key === Qt.Key_Up && !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
                             && thread.editQueued()) { e.accepted = true; return }
+                    // ↑ in the empty field while Claude's card waits: back to its last button (#5392), as ↓ came here
+                    if (e.key === Qt.Key_Up && bare && field.length === 0 && !thread.editing && permit.takeKeys(true)) {
+                        e.accepted = true; return
+                    }
                     // ⌘V: the clipboard's picture under the field, or its text as before
                     // (none to keep it with, a task page being left: only text)
                     if (pastes.isPaste(e) && thread.pasteWhere.length && thread.pasteCli) { pastes.paste(field); e.accepted = true; return }
