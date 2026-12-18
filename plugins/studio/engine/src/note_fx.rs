@@ -62,6 +62,7 @@ pub fn build(t: &Track, groups: &[GroupMix], sr: f32, tempo: f64, bank: Option<&
             inst.set_synth(&t.synth);
             inst.set_sound(&t.sound);
             inst.set_fm(&t.fm);
+            inst.set_pieces(&crate::pieces::Pieces::of(t));
             Group { id: g.id, inst, chain: Box::new(FxChain::with_room(&g.effects, sr, tempo, room)) }
         })
         .collect()

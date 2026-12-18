@@ -3,6 +3,7 @@
 use crate::drums::{self, DrumMachine};
 use crate::fm::Fm;
 use crate::project::{FmParams, Kind, SoundParams, SynthParams, Track};
+use crate::pieces::Pieces;
 use crate::sampled::{Sampled, SoundBank};
 use crate::synth::Synth;
 
@@ -18,6 +19,8 @@ pub trait Instrument: Send {
     fn set_sound(&mut self, _p: &SoundParams) {}
     /// The FM synth's controls
     fn set_fm(&mut self, _p: &FmParams) {}
+    /// A drum kit's pieces' own levels and places (#5431); the other instruments have none
+    fn set_pieces(&mut self, _p: &Pieces) {}
     /// The mod wheel, 0–1 (only the synth does anything with it, #5364)
     fn wheel(&mut self, _v: f32) {}
     /// The pitch wheel, in semitones (±dsp::PITCH_WHEEL_SEMIS); a drum kit doesn't bend (#5372)

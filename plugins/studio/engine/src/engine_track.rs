@@ -6,6 +6,7 @@ use crate::fx_chain::{FxChain, FxSetting};
 use crate::instrument::Instrument;
 use crate::mix_glide::MixGlide;
 use crate::note_fx::{self, Group, GroupMix, NewGroups};
+use crate::pieces::Pieces;
 use crate::project::{FmParams, Note, SoundParams, SynthParams};
 
 /// Song notes a track can have sounding at once: every MIDI key on its own instrument and on a few groups' (a note past
@@ -22,6 +23,8 @@ pub struct TrackMix {
     pub synth: SynthParams,
     pub sound: SoundParams,
     pub fm: FmParams,
+    /// A drum track's pieces' levels and places (#5431)
+    pub pieces: Pieces,
     /// Sorted by start
     pub notes: Vec<Note>,
     /// Its effects' knobs and switches, in order (#5299)
@@ -80,6 +83,7 @@ impl Track {
         inst.set_synth(&mix.synth);
         inst.set_sound(&mix.sound);
         inst.set_fm(&mix.fm);
+        inst.set_pieces(&mix.pieces);
         let levels = MixGlide::at(&mix);
         let mut mix = mix;
         let mut chain = mix.chain.take().unwrap_or_else(|| Box::new(FxChain::empty()));
@@ -136,6 +140,10 @@ impl Track {
         if mix.fm != self.mix.fm {
             self.inst.set_fm(&mix.fm);
             self.groups.iter_mut().for_each(|g| g.inst.set_fm(&mix.fm));
+        }
+        if mix.pieces != self.mix.pieces {
+            self.inst.set_pieces(&mix.pieces);
+            self.groups.iter_mut().for_each(|g| g.inst.set_pieces(&mix.pieces));
         }
         if (mix.mute && !self.mix.mute) || mix.notes.len() < self.mix.notes.len() {
             // Muted, or notes taken away: let go of what sounds, so nothing hangs

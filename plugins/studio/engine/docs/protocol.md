@@ -62,6 +62,11 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
   (−60 to +24; left out at 0), before the track's effects and Volume; a new one glides there over a few ms, and two
   pieces of a split at different gains each fade their edge. Its `input` (`{node, stereo, channel}`) is the
   window's, sent with `arm`.
+- `pieces`, a drum track's kit's own mix (#5431): `[{ "key": 38, "gain": -3, "pan": 0.5 }]`, each piece's Volume in dB
+  (−30 to +4) and Pan (−1 left to 1 right), before the track's effects, so an export hears them. Only the pieces turned
+  are listed, a key left out (and either value left out) at 0: the kit as it plays without them, to the bit. On a
+  SoundFont kit a turned piece plays on a MIDI channel of its own (15 at most; past them a piece plays as the kit has
+  it), and every piece of its choke group with it (the hats), which still choke each other.
 - `effects` on the song itself (#5382) are the master's, the same as a track's: the whole mix goes through them before the
   limiter, and an export's tail is longer by theirs. They took the place of the shared reverb and delay every track
   sent to: a song from before has `reverb` and `delay` on the song and on each track, which nothing reads any more (it
@@ -154,8 +159,8 @@ records a real source under the null output instead.
 
 ## Its version
 
-`protocol` in `ready` is a number, now 13 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`; 7: a track's `effects`; 8: audio tracks and recording; 9: `track` without `notes`; 10: the synth's rows, `rowUp` and `rowDown`; 11: a track's `noteFx` and a note's `fx`; 12: `play`'s `countIn`, `pos`'s `counting`; 13: the song's `effects` (the master's) and `master`, no `reverb` and
-`delay` sends), raised whenever a command or event changes in a way the other side needs
+`protocol` in `ready` is a number, now 14 (2: a sampled track's `sound`; 3: `soundfont`; 4: the `fm` kind; 5: `surface`; 6: `metronome`; 7: a track's `effects`; 8: audio tracks and recording; 9: `track` without `notes`; 10: the synth's rows, `rowUp` and `rowDown`; 11: a track's `noteFx` and a note's `fx`; 12: `play`'s `countIn`, `pos`'s `counting`; 13: the song's `effects` (the master's) and `master`, no `reverb` and
+`delay` sends; 14: a drum track's `pieces`), raised whenever a command or event changes in a way the other side needs
 (`PROTOCOL` in `src/serve.rs` and `protocol` in `app/Engine.qml`, together). The window says so when the engine's
 differs: an engine built before an update, which `nightstudio install` builds anew. `nightdrive update` rebuilds it by
 itself when `engine/` changed (`nightstudio update`, which compares `engine/`'s git tree with the one it was built from).

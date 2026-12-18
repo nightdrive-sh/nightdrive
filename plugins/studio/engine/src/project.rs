@@ -113,6 +113,23 @@ pub struct Track {
     /// the track's own effects; none written out
     #[serde(rename = "noteFx", skip_serializing_if = "Vec::is_empty")]
     pub note_fx: Vec<NoteFx>,
+    /// Drums: its kit's pieces' own Volume and Pan (#5431, pieces.rs), only those turned; none written out
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pieces: Vec<Piece>,
+    #[serde(flatten)]
+    pub extra: BTreeMap<String, Value>,
+}
+
+/// One piece of a drum track's kit (#5431): its key, its Volume in dB (−30 to +4) and its Pan (−1 to 1), each 0 (as
+/// the kit has it) when left out
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Piece {
+    #[serde(deserialize_with = "int")]
+    pub key: u8,
+    #[serde(default)]
+    pub gain: f32,
+    #[serde(default)]
+    pub pan: f32,
     #[serde(flatten)]
     pub extra: BTreeMap<String, Value>,
 }
@@ -186,6 +203,7 @@ impl Default for Track {
             effects: Vec::new(),
             clips: Vec::new(),
             note_fx: Vec::new(),
+            pieces: Vec::new(),
             extra: BTreeMap::new(),
         }
     }

@@ -2,6 +2,7 @@
 // install and every hit can be tuned. The keys follow General MIDI's drum map, as the SoundFont kits and a MIDI pad do.
 use crate::dsp::{self, Noise, Svf};
 use crate::instrument::Instrument;
+use crate::pieces::Pieces;
 
 /// The kits a drum track can pick: (id, name). The "gm:" ones are the SoundFont's (sampled.rs).
 pub const KITS: &[(&str, &str)] = &[
@@ -133,6 +134,8 @@ const METAL: [f32; 6] = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0];
 #[derive(Clone, Copy)]
 struct Voice {
     hit: Hit,
+    /// The key it was struck with: its piece's level and place (#5431)
+    key: u8,
     on: bool,
     t: usize,
     gain: f32,
@@ -153,8 +156,14 @@ pub struct DrumMachine {
     voices: Vec<Voice>,
     noise: Noise,
     next: usize,
-    /// Lo-fi's sample-and-hold: samples left to hold, and the level held
-    held: (usize, f32),
+    /// Lo-fi's sample-and-hold: samples left to hold, and the levels held (left, right)
+    held: (usize, [f32; 2]),
+    /// Each key's left and right gain (#5431): where the pieces put them, and where the last block left them, so a
+    /// knob's step glides over a block rather than clicking on a ringing cymbal
+    sides: [[f32; 2]; 128],
+    was: [[f32; 2]; 128],
+    /// Every piece as the kit has it and still: the sound is summed as before them, to the bit
+    plain: bool,
 }
 
 const VOICES: usize = 24;
@@ -163,6 +172,7 @@ impl DrumMachine {
     pub fn new(id: &str, sr: f32) -> Self {
         let v = Voice {
             hit: Hit::Kick,
+            key: 36,
             on: false,
             t: 0,
             gain: 0.0,
@@ -176,7 +186,17 @@ impl DrumMachine {
             f1: Svf::default(),
             f2: Svf::default(),
         };
-        DrumMachine { sr, kit: kit(id), voices: vec![v; VOICES], noise: Noise::new(0x9e37), next: 0, held: (0, 0.0) }
+        DrumMachine {
+            sr,
+            kit: kit(id),
+            voices: vec![v; VOICES],
+            noise: Noise::new(0x9e37),
+            next: 0,
+            held: (0, [0.0; 2]),
+            sides: [[1.0; 2]; 128],
+            was: [[1.0; 2]; 128],
+            plain: true,
+        }
     }
 
     fn tick(v: &mut Voice, k: &Kit, sr: f32, noise: &mut Noise) -> f32 {
@@ -253,6 +273,7 @@ impl Instrument for DrumMachine {
         let c = |secs: f32| dsp::fall_coef(secs, sr);
         let mut v = self.voices[i];
         v.hit = hit;
+        v.key = key & 127;
         v.on = true;
         v.t = 0;
         v.gain = (vel as f32 / 127.0).powf(1.3);
@@ -323,21 +344,46 @@ impl Instrument for DrumMachine {
 
     fn render(&mut self, l: &mut [f32], r: &mut [f32]) {
         let (k, sr) = (self.kit, self.sr);
+        let n = l.len().max(1) as f32;
+        let plain = self.plain && self.was == self.sides;
         for i in 0..l.len() {
-            let mut s = 0.0;
+            let (mut sl, mut sr_) = (0.0, 0.0);
+            // How far through the block: a piece's gains go from where they were to where they are set
+            let t = (i + 1) as f32 / n;
             for v in self.voices.iter_mut().filter(|v| v.on) {
-                s += Self::tick(v, &k, sr, &mut self.noise);
+                let s = Self::tick(v, &k, sr, &mut self.noise);
+                if plain {
+                    sl += s;
+                    sr_ += s;
+                } else {
+                    let (a, b) = (self.was[v.key as usize], self.sides[v.key as usize]);
+                    sl += s * (a[0] + (b[0] - a[0]) * t);
+                    sr_ += s * (a[1] + (b[1] - a[1]) * t);
+                }
             }
             if let Some((hold, levels)) = k.crush {
                 let (count, held) = &mut self.held;
                 if *count == 0 {
-                    *held = (s * levels).round() / levels;
+                    *held = [(sl * levels).round() / levels, (sr_ * levels).round() / levels];
                 }
                 *count = (*count + 1) % hold;
-                s = *held;
+                [sl, sr_] = *held;
             }
-            l[i] = s * 0.4;
-            r[i] = s * 0.4;
+            l[i] = sl * 0.4;
+            r[i] = sr_ * 0.4;
         }
+        self.was = self.sides;
+    }
+
+    fn set_pieces(&mut self, p: &Pieces) {
+        // A key not ringing goes to its new place at once: only a ringing one needs the glide
+        let ringing = self.voices.iter().filter(|v| v.on).fold(0u128, |m, v| m | 1 << v.key);
+        for (key, s) in self.sides.iter_mut().enumerate() {
+            *s = p.sides(key as u8);
+            if ringing & (1 << key) == 0 {
+                self.was[key] = *s;
+            }
+        }
+        self.plain = p.flat();
     }
 }

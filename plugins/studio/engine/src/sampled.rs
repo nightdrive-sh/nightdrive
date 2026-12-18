@@ -2,7 +2,9 @@
 // rustysynth. The SoundFont is looked for where Fedora and Ubuntu put one, and in Studio's own folder for a better one.
 use crate::dsp::{WheelBend, PITCH_WHEEL_SEMIS};
 use crate::instrument::Instrument;
+use crate::pieces::Pieces;
 use crate::project::SoundParams;
+use crate::sampled_pieces::KitPieces;
 use crate::sampled_shape::{
     attack_samples, expression, rate_for_release, release_extra, Envelopes, Phase, Shaper, CHANNELS,
 };
@@ -93,6 +95,8 @@ pub struct Sampled {
     /// The pitch wheel (#5372), and the 14-bit bend last sent to the SoundFont player's channels
     pitch_wheel: WheelBend,
     sent_bend: i32,
+    /// A drum kit's pieces on channels of their own (#5431, sampled_pieces.rs)
+    pieces: Option<KitPieces>,
 }
 
 /// A channel's starting Expression (127, 0): what a channel at full gain is given back
@@ -117,6 +121,7 @@ impl Sampled {
                 synth.process_midi_message(ch, 0xC0, program as i32, 0);
             }
         }
+        let pieces = drums.then(|| KitPieces::new(&mut synth, &bank.font, program));
         Sampled {
             synth,
             channel,
@@ -132,6 +137,7 @@ impl Sampled {
             held: 0,
             pitch_wheel: WheelBend::default(),
             sent_bend: CENTRE,
+            pieces,
         }
     }
 
@@ -227,7 +233,12 @@ impl Instrument for Sampled {
             self.held |= 1 << (key & 127);
             self.follow();
         }
-        if self.drums || !self.per_note() {
+        if let Some(p) = &self.pieces {
+            p.choke(&mut self.synth, key);
+            self.synth.note_on(p.channel(key), key as i32, vel as i32);
+            return;
+        }
+        if !self.per_note() {
             self.synth.note_on(self.channel, key as i32, vel as i32);
             return;
         }
@@ -246,7 +257,12 @@ impl Instrument for Sampled {
     }
     fn note_off(&mut self, key: u8) {
         self.synth.note_off(self.channel, key as i32);
-        if self.drums {
+        if let Some(p) = &self.pieces {
+            // Struck on the drum channel before its piece moved to one of its own, or on that one
+            let ch = p.channel(key);
+            if ch != self.channel {
+                self.synth.note_off(ch, key as i32);
+            }
             return;
         }
         self.held &= !(1 << (key & 127));
@@ -304,6 +320,11 @@ impl Instrument for Sampled {
     fn bend(&mut self, semis: f32) {
         if !self.drums {
             self.pitch_wheel.set(semis);
+        }
+    }
+    fn set_pieces(&mut self, p: &Pieces) {
+        if let Some(k) = &mut self.pieces {
+            k.set(&mut self.synth, p);
         }
     }
     fn set_sound(&mut self, p: &SoundParams) {

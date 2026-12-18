@@ -62,6 +62,9 @@ mod mix_glide;
 mod note_fx;
 #[cfg(test)]
 mod note_fx_test;
+mod pieces;
+#[cfg(test)]
+mod pieces_test;
 #[cfg(test)]
 mod pitch_wheel_test;
 mod project;
@@ -71,6 +74,7 @@ mod regions_test;
 mod ring;
 mod rt;
 mod sampled;
+mod sampled_pieces;
 mod sampled_shape;
 #[cfg(test)]
 mod sampled_test;

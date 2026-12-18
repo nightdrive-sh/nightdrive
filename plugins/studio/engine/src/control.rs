@@ -6,6 +6,7 @@ use crate::engine::{Cmd, ControlEnds, Global, Incoming, MasterMix, TrackMix, Tra
 use crate::fx_chain::{self, FxChain};
 use crate::instrument;
 use crate::note_fx;
+use crate::pieces::Pieces;
 use crate::project::{Effect, Project, Track};
 use crate::sampled::SoundBank;
 use std::collections::HashMap;
@@ -43,6 +44,7 @@ pub fn mix_of(t: &Track) -> TrackMix {
         synth: t.synth.clone(),
         sound: t.sound.clone(),
         fm: t.fm.clone(),
+        pieces: Pieces::of(t),
         notes,
         effects: fx_chain::settings_of(&t.effects),
         chain: None,
@@ -223,6 +225,7 @@ impl Control {
             i.set_synth(&t.synth);
             i.set_sound(&t.sound);
             i.set_fm(&t.fm);
+            i.set_pieces(&Pieces::of(t));
             i
         });
         let new_inst = inst.is_some();
