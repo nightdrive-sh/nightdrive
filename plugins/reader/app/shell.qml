@@ -169,13 +169,17 @@ ShellRoot {
             reading = st
             readingIndex = i
             front.current = i
+            markRead(st)
+            article.show(st)
+            article.forceActiveFocus()
+        }
+        // Opened, or picked in the list beside the story's pane (Front.qml): read, and it stays on New dimmed
+        function markRead(st) {
             if (!st.read) {
                 const r = Object.assign({}, readNow); r[st.id] = true; readNow = r
                 stories = stories.map(x => x.id === st.id ? Object.assign({}, x, { read: true }) : x)
             }
             store.opened(st.id)
-            article.show(st)
-            article.forceActiveFocus()
         }
         function openBook(b) {
             if (!b || b.error) return
@@ -210,6 +214,7 @@ ShellRoot {
             if (key === "later") laterCount += on ? 1 : -1; else savedCount += on ? 1 : -1
             if (reading && reading.id === st.id) reading = put(reading)
             if (article.story.id === st.id) article.story = put(article.story)     // its toolbar's buttons
+            if (front.preview.story.id === st.id) front.preview.story = put(front.preview.story)
         }
         function toggleSaved(st) {
             if (!st) return

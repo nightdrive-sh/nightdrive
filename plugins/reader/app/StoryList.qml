@@ -1,10 +1,13 @@
 import QtQuick
+import QtQuick.Effects
 import qs
 import qs.kit
 
-// The stories as a list, as Inbox's messages (its MessageList): a row each, the headline and how long ago over the feed
-// and the start of its summary, an unread one with a dot and a brighter headline, its picture small at the right. The
-// front page's other face (Front.qml's list): the same stories, the same keys, a click opens one as the cards do.
+// The stories as a list, as Inbox's messages (its MessageList): a row each, its picture small at the left, the headline,
+// and under it in grey the feed, how long ago and the start of its summary (#5401); an unread one with a dot and a
+// brighter headline. The front page's other face (Front.qml's list): the same stories, the same keys. Beside the
+// story being read (split, Front's pane at the right) a click picks a story and a double click opens it in the whole
+// window, as in Inbox; alone a click opens it, as the cards do.
 ListView {
     id: list
     required property QtObject c
@@ -12,7 +15,9 @@ ListView {
     property var stories: []
     property int current: 0                 // the keyboard's story, an index into stories (Front's, which moves it)
     property bool active: false             // the keys are here: the current row has the kit's frame
+    property bool split: false              // the story shows beside the list: a click picks, a double click opens
     signal open(int index)
+    signal pick(int index)
     signal menu(int index, Item item, point pos)    // a right click on a row
 
     TouchScroll { view: list }
@@ -24,7 +29,7 @@ ListView {
     highlightFollowsCurrentItem: false
     onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
     // A page of rows for PgUp PgDn and ← →: as many as show
-    readonly property int perPage: Math.max(1, Math.floor(height / 84))
+    readonly property int perPage: Math.max(1, Math.floor(height / 80))
 
     delegate: AppRow {
         id: row
@@ -33,81 +38,97 @@ ListView {
         readonly property bool unread: !modelData.read
         readonly property var image: modelData.image || null
         width: ListView.view.width
-        implicitHeight: Math.max(rowCol.implicitHeight + 32, image ? 82 : 0)
+        implicitHeight: Math.max(rowCol.implicitHeight, thumb.height) + 28
         c: list.c
         selected: index === list.current
         active: list.active
-        TapHandler { onTapped: list.open(row.index) }
+        TapHandler {
+            onTapped: list.split ? list.pick(row.index) : list.open(row.index)
+            onDoubleTapped: if (list.split) list.open(row.index)
+        }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: p => list.menu(row.index, row, p.position) }
 
-        Column {
-            id: rowCol
-            anchors.left: parent.left; anchors.leftMargin: list.c.rowPad + list.c.dotPad     // the dot's column
-            anchors.right: thumb.visible ? thumb.left : parent.right
-            anchors.rightMargin: thumb.visible ? 16 : list.c.rowPad
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 7
-            Item {
-                width: parent.width; height: titleText.implicitHeight
-                // Plain text: a headline is the feed's, which Qt would read as HTML if it held a tag
-                Text {
-                    id: titleText
-                    textFormat: Text.PlainText
-                    anchors.left: parent.left; anchors.right: dateText.left; anchors.rightMargin: 12
-                    elide: Text.ElideRight
-                    text: row.modelData.title || ""
-                    font.family: list.c.font; font.pixelSize: Theme.size.text
-                    font.weight: row.unread ? Theme.weight.demibold : Theme.weight.normal
-                    color: row.selected || row.unread ? list.c.title : list.c.dim
-                }
-                Rectangle {
-                    visible: row.unread
-                    width: 6; height: 6; radius: 3
-                    x: list.c.dotX; anchors.verticalCenter: titleText.verticalCenter
-                    color: list.c.primary
-                }
-                Text {
-                    id: dateText
-                    anchors.right: parent.right; anchors.baseline: titleText.baseline
-                    text: list.app.ago(row.modelData.published)
-                    font.family: list.c.font; font.pixelSize: Theme.size.small
-                    color: row.unread ? list.c.title : list.c.faint
-                }
-            }
-            Text {
-                width: parent.width
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                text: [list.app.feedName(row.modelData.feed), (row.modelData.summary || "").replace(/\s+/g, " ").trim()]
-                      .filter(x => x).join("  ·  ")
-                font.family: list.c.font; font.pixelSize: Theme.size.body; color: list.c.faint
-            }
+        Rectangle {
+            visible: row.unread
+            width: 6; height: 6; radius: 3
+            x: list.c.rowPad + list.c.dotPad + list.c.dotX
+            y: rowCol.y + titleText.y + Math.round(titleMetrics.height / 2) - 3     // level with the first line
+            color: list.c.primary
         }
-        // Saved and Read later: the bookmark and the clock before the picture, as the cards show them
-        Text {
-            visible: !!row.modelData.saved || !!row.modelData.later
-            anchors.right: thumb.visible ? thumb.left : parent.right
-            anchors.rightMargin: thumb.visible ? 16 : list.c.rowPad
-            anchors.top: parent.top; anchors.topMargin: 8
-            text: [row.modelData.later ? Icons.g("clock") : "", row.modelData.saved ? Icons.g("bookmark") : ""].filter(x => x).join(" ")
-            font.family: Icons.family; font.pixelSize: 12
-            color: list.c.accent
-        }
+        FontMetrics { id: titleMetrics; font: titleText.font }
+        // The picture, small and with the kit's corners; a story without one keeps its place, so the headlines line up
         Rectangle {
             id: thumb
-            visible: !!row.image
-            anchors.right: parent.right; anchors.rightMargin: list.c.rowPad
+            x: list.c.rowPad + list.c.dotPad
             anchors.verticalCenter: parent.verticalCenter
-            width: 96; height: 58; radius: 6
+            width: 52; height: 52; radius: list.c.radius
             color: list.c.hover
-            clip: true
+            Text {
+                visible: !row.image
+                anchors.centerIn: parent
+                text: Icons.g("newspaper")
+                font.family: Icons.familyLight; font.pixelSize: 18
+                color: list.c.faint
+            }
             Image {
                 anchors.fill: parent
+                visible: !!row.image
                 source: row.image ? "file://" + row.image.path : ""
-                sourceSize.width: 192
+                sourceSize.width: 104; sourceSize.height: 104
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 opacity: row.modelData.read ? 0.6 : 1
+                // clip doesn't round a child's corners: the picture is cut to a rounded box of its own size
+                layer.enabled: true
+                layer.effect: MultiEffect { maskEnabled: true; maskSource: thumbMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
+            }
+            Rectangle {
+                id: thumbMask
+                width: thumb.width; height: thumb.height; radius: thumb.radius
+                visible: false
+                layer.enabled: true
+            }
+        }
+        Column {
+            id: rowCol
+            anchors.left: thumb.right; anchors.leftMargin: 14
+            anchors.right: parent.right; anchors.rightMargin: list.c.rowPad
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 5
+            // Plain text: a headline is the feed's, which Qt would read as HTML if it held a tag
+            Text {
+                id: titleText
+                width: parent.width
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                text: row.modelData.title || ""
+                font.family: list.c.font; font.pixelSize: Theme.size.text
+                font.weight: row.unread ? Theme.weight.demibold : Theme.weight.normal
+                color: row.selected || row.unread ? list.c.title : list.c.dim
+            }
+            // The feed, how long ago, the summary's start: one grey line. Saved and Read later before it, as the
+            // cards show them
+            Row {
+                width: parent.width
+                spacing: 6
+                Text {
+                    id: marks
+                    visible: text !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: [row.modelData.later ? Icons.g("clock") : "", row.modelData.saved ? Icons.g("bookmark") : ""].filter(x => x).join(" ")
+                    font.family: Icons.family; font.pixelSize: 12
+                    color: list.c.accent
+                }
+                Text {
+                    width: parent.width - (marks.visible ? marks.width + parent.spacing : 0)
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    text: [list.app.feedName(row.modelData.feed), list.app.ago(row.modelData.published),
+                           (row.modelData.summary || "").replace(/\s+/g, " ").trim()].filter(x => x).join("  ·  ")
+                    font.family: list.c.font; font.pixelSize: Theme.size.small; color: list.c.faint
+                }
             }
         }
     }

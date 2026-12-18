@@ -3,13 +3,16 @@ import qs
 import qs.kit
 
 // An article read like a magazine: its headline, picture and standfirst over the first page, the text in columns turned
-// a page at a time (Pages.qml) with ← → or a swipe instead of scrolled.
+// a page at a time (Pages.qml) with ← → or a swipe instead of scrolled. The list's pane beside the stories (preview,
+// Front.qml, #5401) is one too: the same type and pages, in one column at its width, with Open where Back is.
 FocusScope {
     id: view
     required property QtObject c
     required property QtObject t
     required property var app
+    property bool preview: false            // beside the list: no Back, an Open that shows it in the whole window
     signal back()
+    signal expand()
 
     property var story: ({})
     property var blocks: []
@@ -76,6 +79,7 @@ FocusScope {
         // Back as Tasks has it (TaskPageBar): a quiet pill, the chevron and where it goes back to (the source's name)
         AppButton {
             id: backButton
+            visible: !view.preview
             x: 8; anchors.verticalCenter: parent.verticalCenter
             c: view.c; large: true; quiet: true
             glyph: "chevron-left"; glyphSize: 15
@@ -85,7 +89,8 @@ FocusScope {
             onClicked: view.back()
         }
         Text {
-            anchors.left: backButton.right; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
+            anchors.left: view.preview ? parent.left : backButton.right; anchors.leftMargin: view.preview ? 20 : 12
+            anchors.verticalCenter: parent.verticalCenter
             anchors.right: tools.left; anchors.rightMargin: 12
             textFormat: Text.PlainText; elide: Text.ElideRight
             text: view.loading ? "Loading the article…"
@@ -96,6 +101,7 @@ FocusScope {
             id: tools
             anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
             spacing: 4
+            AppIconButton { visible: view.preview; c: view.c; glyph: "maximize-2"; glyphSize: 15; tip: "Open in the whole window"; keys: "Enter"; tipAlign: "right"; onClicked: view.expand() }
             AppIconButton { c: view.c; glyph: "a-large-small"; glyphSize: 15; tip: "Text size"; keys: "⌘+  ⌘−"; tipAlign: "right"; onClicked: view.app.textSize(view.t.scale >= 1.38 ? -9 : 1) }
             AppIconButton { c: view.c; glyph: view.story.later ? "clock-check" : "clock-plus"; glyphSize: 15; glyphColor: view.story.later ? c.accent : c.dim; tip: view.story.later ? "In Read later" : "Read later"; keys: "a"; tipAlign: "right"; onClicked: view.app.toggleLater(view.story) }
             AppIconButton { c: view.c; glyph: view.story.saved ? "bookmark-check" : "bookmark"; glyphSize: 15; glyphColor: view.story.saved ? c.accent : c.dim; tip: view.story.saved ? "Saved" : "Save"; keys: "s"; tipAlign: "right"; onClicked: view.app.toggleSaved(view.story) }

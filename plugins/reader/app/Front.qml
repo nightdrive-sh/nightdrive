@@ -6,7 +6,10 @@ import "FrontLayout.js" as Layout
 
 // The front page of a source (New, Saved, a feed): its stories laid out a page at a time (FrontLayout.js), turned left
 // and right like a magazine's, or as a list (StoryList.qml, listMode), picked at the header's right (⇧F ⇧L). The
-// keyboard's story (current) has a frame while the keys are in use; ← → turn the page. The header and what an empty
+// keyboard's story (current) has a frame while the keys are in use; ← → turn the page. The list, where there is room
+// (split), is a narrow column with the keyboard's story beside it in an article's type (ArticleView's preview), as
+// Inbox's messages: the story picked is read, and Enter or a double click opens it in the whole window (#5401). The
+// header and what an empty
 // page says are the kit's (AppPageHeader, AppEmpty), in the UI's font as in the other apps; only an article's own text
 // is set in Newsreader.
 FocusScope {
@@ -27,6 +30,13 @@ FocusScope {
     signal modePicked(bool list)
     signal addFeed()
 
+    // The list beside the story from this width (the window's 720 without the sidebar); narrower, the list alone and a
+    // story in the whole window, a turn each. The list as wide as Inbox's, a little wider for the pictures
+    readonly property int splitMin: 640
+    readonly property bool split: listMode && width >= splitMin
+    readonly property real listW: Math.round(Math.max(300, Math.min(460, width * 0.34)))
+    readonly property alias preview: previewView
+
     readonly property int cols: width >= 880 ? 4 : 2
     readonly property int gap: 18
     readonly property int sideMargin: width >= 880 ? 40 : 24
@@ -37,11 +47,15 @@ FocusScope {
     property var pages: []
     readonly property int page: pager.currentIndex
 
+    // The keyboard's story by its id: when new stories come (a fetch ranks New again) stories[current] is already
+    // another one, so the id is kept from before
+    property string currentId: ""
     function relayout() {
-        const keep = stories[current] ? stories[current].id : ""
+        const keep = currentId
         pages = Layout.pages(stories, cols, cellW / Math.max(1, cellH))
         const i = keep ? stories.findIndex(s => s.id === keep) : -1
         current = i >= 0 ? i : 0
+        currentId = stories[current] ? stories[current].id : ""
         pager.positionViewAtIndex(Layout.pageOf(pages, current), ListView.Beginning)
         pager.currentIndex = Layout.pageOf(pages, current)
         // The list resets to its top when the number of stories changes (a fetch), its current binding unmoved: back
@@ -56,6 +70,25 @@ FocusScope {
     onCellWChanged: relayoutTimer.restart()
     onListModeChanged: relayoutTimer.restart()      // back to the pages: the one with the list's story
     Timer { id: relayoutTimer; interval: 60; onTriggered: front.relayout() }
+
+    // The pane follows the keyboard's story once it rests a moment: a held j reads (and marks) only where it stops
+    onCurrentChanged: {
+        currentId = stories[current] ? stories[current].id : ""
+        if (split) previewTimer.restart()
+    }
+    onSplitChanged: if (split) previewTimer.restart()
+    onVisibleChanged: if (split && visible) previewTimer.restart()
+    Timer {
+        id: previewTimer
+        interval: 180
+        onTriggered: {
+            const st = front.stories[front.current]
+            if (!st || !front.split || !front.visible) return
+            if (previewView.story.id === st.id) return
+            previewView.show(st)
+            front.app.markRead(st)
+        }
+    }
 
     function turn(d) {
         if (listMode) { current = Math.max(0, Math.min(stories.length - 1, current + d * storyList.perPage)); return }
@@ -75,15 +108,18 @@ FocusScope {
         else current = order[i + d]
     }
     function pageOrder(p) { return (pages[p] || { slots: [] }).slots.slice().sort((a, b) => a.x - b.x || a.y - b.y).map(s => s.story) }
+    // A source picked: its top, not a story of the one before that it has too
     function first() {
-        if (listMode) { current = 0; storyList.positionViewAtBeginning(); return }
+        current = 0
+        currentId = stories.length ? stories[0].id : ""
+        if (listMode) { storyList.positionViewAtBeginning(); return }
         pager.currentIndex = 0; if (pages.length) current = pageOrder(0)[0]
     }
 
     // The header: the source's name and under it the date or what it holds; at its right the page or the list
     AppPageHeader {
         id: header
-        width: front.width
+        width: front.split ? front.listW : front.width
         indent: front.sideMargin
         c: front.c
         title: front.title
@@ -97,7 +133,7 @@ FocusScope {
             onPicked: i => front.modePicked(i === 1)
         }
     }
-    Rectangle { x: front.sideMargin; y: header.height + 18; width: front.gridW; height: 1; color: c.divider }
+    Rectangle { x: front.sideMargin; y: header.height + 18; width: header.width - 2 * front.sideMargin; height: 1; color: c.divider }
 
     StoryList {
         id: storyList
@@ -105,14 +141,29 @@ FocusScope {
         // The rows' text where the header's is, their dot in the margin before it (as Inbox's)
         x: front.sideMargin - front.c.rowPad - front.c.dotPad
         y: header.height + 26
-        width: front.gridW + 2 * front.c.rowPad + front.c.dotPad
+        width: header.width - 2 * front.sideMargin + 2 * front.c.rowPad + front.c.dotPad
         height: front.height - y - 12
         c: front.c; app: front.app
         stories: front.stories
         current: front.current
         active: front.activeFocus
+        split: front.split
         onOpen: i => { front.current = i; front.open(i) }
+        onPick: i => { front.current = i; front.forceActiveFocus() }
         onMenu: (i, item, pos) => { front.current = i; front.menu(i, item, pos) }
+    }
+
+    // The story beside the list, its own toolbar at the window's top; a line between them as Inbox has
+    Rectangle { visible: front.split; x: front.listW; width: 1; height: front.height; color: c.divider }
+    ArticleView {
+        id: previewView
+        visible: front.split && front.stories.length > 0
+        x: front.listW + 1
+        width: front.width - x
+        height: front.height
+        c: front.c; t: front.t; app: front.app
+        preview: true
+        onExpand: front.open(front.current)
     }
 
     ListView {

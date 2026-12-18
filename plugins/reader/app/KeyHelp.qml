@@ -10,7 +10,7 @@ QtObject {
             Shared.line("move", "Previous, next story"),
             Shared.like("ends", "Home", "The first page"),
             ["⇧F  ⇧L", "Front page or list"],
-            Shared.like("open", "⏎  l", "Read it"),
+            Shared.like("open", "⏎  l", "Read it, in the whole window"),
             Shared.like("open", "o", "Open in the browser"),
             ["s", "Save, or no longer"],
             ["a", "Read later, or no longer (a right click: both)"],
