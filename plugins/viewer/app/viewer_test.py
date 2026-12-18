@@ -8,7 +8,8 @@ to a page, zooms by the rules, and says what is wrong with a file that isn't a P
 with a password, which it asks for. Viewer 2 (#5447): the sidebar's contents and where they lead, the search (its
 count, the first match from the page in sight, round the matches, a 320-page book searched at once), the text selected
 by a drag (from the margin too) and by ⌘A, the right click's rows, and the links: one in the document goes to its
-page, a web link to the browser, a file: link nowhere."""
+page, a web link to the browser, a file: link nowhere. Each file has a window of its own (#5452): the calls go to the
+one last given a file, and viewer_windows_test.py tests the windows themselves."""
 
 import json
 import os
@@ -305,14 +306,15 @@ class Window(unittest.TestCase):
         self.call("password", "secret")
         s = self.until(lambda s: s["pages"] == 12)
         self.assertEqual((s["pages"], s["asking"]), (12, False))
-        # Another file opened while it asks: the prompt goes, and isn't tried on the new one (review)
-        self.open("locked.pdf")
+        self.call("close")                              # its window closed: opened again, it asks again
+        # Another file opened while it asks: in a window of its own (#5452), which the answer isn't tried on (review)
+        self.assertTrue(self.open("locked.pdf")["asking"])
         s = self.open("sample.pdf")
         self.assertEqual((s["pages"], s["asking"], s["problem"]), (12, False, None))
         self.call("password", "anything")
         self.assertEqual(self.state()["pages"], 12)
-        # Esc: locked, saying so
-        self.open("locked.pdf")
+        # Its window still asks; Esc: locked, saying so
+        self.assertTrue(self.open("locked.pdf")["asking"])
         self.call("password", "")
         s = self.until(lambda s: s["problem"])
         self.assertIn("locked.pdf is locked", s["problem"]["title"])
@@ -408,19 +410,17 @@ class Window(unittest.TestCase):
         self.assertEqual((s["selected"], s["selPage"]), ("", 0))
 
     def test_another_file(self):
-        # A search left open and a selection don't stay with the last file (review): the new one is searched afresh,
-        # from its start, and nothing is selected in it
+        # Another file opens in a window of its own (#5452): the last one's search and selection stay with it, and the
+        # new one has neither; opened again, the first comes back as it was
         self.open("long.pdf")
         self.call("search", "Page")
         self.assertEqual(self.until(lambda s: s["matches"] == 640)["matches"], 640)
         self.call("goTo", 3)
         self.call("selectPage")
         s = self.open("big book.pdf")
-        self.assertEqual((s["selected"], s["selPage"]), ("", 0))
-        started = time.time()
-        s = self.until(lambda s: s["matches"] == 320 and s["match"])
-        self.assertLess(time.time() - started, 4)
-        self.assertEqual((s["query"], s["matches"], s["match"], s["matchPage"]), ("Page", 320, 1, 1))
+        self.assertEqual((s["selected"], s["selPage"], s["query"], s["searching"]), ("", 0, "", False))
+        s = self.open("long.pdf")
+        self.assertEqual((s["query"], s["matches"], s["selPage"]), ("Page", 640, 3))
         self.call("closeSearch")
 
     def test_links(self):

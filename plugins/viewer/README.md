@@ -34,7 +34,7 @@ where you left it.
 - A scanned page is a picture: it has no text to search or select.
 - Pages are rendered as they come into sight, at the zoom they're shown, so a long PDF opens at once and stays sharp up to 400 %.
 - A PDF locked with a password asks for it. One that isn't a PDF, or is damaged, says so.
-- One document at a time: opening another takes its place.
+- Each PDF opens in a window of its own, so two attachments from Mail stay open side by side. One already open comes forward instead of opening twice; two of the same name are told apart in the title ("invoice.pdf (2)"). ⌘W closes a window, ⌘Q all of them.
 - A PDF opened again comes back on the page and at the zoom you left it, for the last 50 files.
 - ⌘P prints as Files' Print does: a printer on this network, the copies, the pages ("1-3, 5"), two-sided where it can.
 - ⌘S saves a copy where you choose, starting in Downloads. A PDF opened from Mail is a temporary file that goes: save it to keep it.
@@ -44,7 +44,7 @@ where you left it.
 
 | Command | |
 | --- | --- |
-| `viewer [FILE.pdf]` | Open Viewer, with the PDF in it |
+| `viewer [FILE.pdf…]` | Open Viewer (its last window forward), or each PDF in a window of its own |
 | `viewer install` | Viewer among the desktop's apps, and the PDF app unless you chose one (`uninstall` takes it out, and PDFs go back to the browser) |
 | `viewer restart`, `viewer quit`, `viewer log` | After a change to the app; quit; its log |
 

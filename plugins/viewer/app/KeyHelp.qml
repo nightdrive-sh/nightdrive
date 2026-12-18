@@ -27,6 +27,8 @@ QtObject {
         { title: "File", keys: [
             ["⌘P", "Print: the printer, copies, pages, two-sided"],
             ["⌘S  ⇧⌘S", "Save a copy (a PDF from Mail is a temporary file)"]] },
-        Shared.group("Window", ["help", "quit"])
+        // Each file has a window of its own (#5452): ⌘W (the desktop's) closes one, ⌘Q every one
+        { title: "Window", keys: [Shared.line("help", "These keys"), ["⌘W", "Close this window"],
+                                  Shared.line("quit", "Quit: every window")] }
     ]
 }

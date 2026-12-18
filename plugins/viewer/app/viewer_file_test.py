@@ -46,12 +46,15 @@ class Files(unittest.TestCase):
 
     def test_place_kept(self):
         sample = self.dir / "sample.pdf"
+        self.open_ready(self.dir / "book.pdf")          # another window, so closing sample's doesn't end Viewer
         self.open_ready(sample)
         self.call("goTo", 7)
         self.call("zoom", "150")
         self.until(lambda s: s["page"] == 7)
-        self.open_ready(self.dir / "book.pdf")          # leaving it keeps its place
-        s = self.state()
+        self.call("close")                              # closing its window keeps its place (#5452)
+        never = self.dir / "never.pdf"
+        never.write_bytes(sample.read_bytes())
+        s = self.open_ready(never)
         self.assertEqual((s["page"], s["own"]), (1, 0))  # a file never opened starts at its top, fitting
         s = self.open_ready(sample)
         s = self.until(lambda s: s["page"] == 7)
@@ -85,12 +88,16 @@ class Files(unittest.TestCase):
 
     def test_keeps_the_last_fifty(self):
         # The last 50 opened: n00 opened again (not moved) stays, the two opened longest ago go (review)
+        # Each in a window of its own (#5452): the last one's closed as the next opens, not 50 kept open
+        def one(path):
+            self.open_ready(path)
+            self.call("closeOthers")
         for i in range(KEEP):
-            self.open_ready(self.many / ("n%02d.pdf" % i))
-        self.open_ready(self.many / "n00.pdf")
+            one(self.many / ("n%02d.pdf" % i))
+        one(self.many / "n00.pdf")
         for i in (KEEP, KEEP + 1):
-            self.open_ready(self.many / ("n%02d.pdf" % i))
-        self.open_ready(self.dir / "book.pdf")
+            one(self.many / ("n%02d.pdf" % i))
+        one(self.dir / "book.pdf")
         end = time.time() + 5
         while time.time() < end and str(self.many / "n51.pdf") not in self.kept.get("files", {}):
             time.sleep(0.1)

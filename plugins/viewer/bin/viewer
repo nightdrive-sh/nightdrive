@@ -14,13 +14,47 @@ APP_TITLE=Viewer
 APP_IPC=viewer
 . "$QS_DIR/kit/app.sh"
 
-# The file to the window, by its absolute path (a file:// URL from a browser or GIO taken as its path). One document
-# at a time: a second one takes the first's place.
+# Each file has a window of its own (#5452), all titled by their file's name (shell.qml), so the kit's app_window
+# (the one titled APP_TITLE) would find none: the window Viewer means (the last one used) is asked for its title.
+# PID: Viewer's, as the kit gives it.
+window_titled() {
+  [[ -n $2 ]] || return 0
+  hyprctl -j clients | jq -r --argjson pid "$1" --arg t "$2" \
+    '[.[] | select(.pid == $pid and .title == $t)] | first | .address // empty'
+}
+app_window() {
+  local t
+  t=$(timeout 2 qs ipc -p "$QS_DIR" call viewer title 2>/dev/null) || return 0
+  [[ $t == *"Not ready"* ]] && return 0
+  window_titled "$1" "$t"
+}
+
+# The file to its window, by its absolute path (a file:// URL from a browser or GIO taken as its path): the window it
+# is open in already comes forward, else a new one opens (or the one showing nothing takes it). Viewer answers with
+# the window's title, and Hyprland's focus goes to it once it is mapped.
+_open_file() {
+  local p t addr
+  p=$(pid)
+  if [[ -z $p ]]; then
+    start && ready || return 1
+    p=$(pid)
+  fi
+  t=$(qs ipc -p "$QS_DIR" call viewer open "$1") || return 1
+  [[ $t == *"Not ready"* ]] && return 1
+  command -v hyprctl >/dev/null && [[ -n $p ]] || return 0
+  for _ in $(seq 30); do
+    addr=$(window_titled "$p" "$t")
+    [[ -n $addr ]] && break
+    sleep 0.1
+  done
+  [[ -n $addr ]] && app_raise "$addr"
+  return 0
+}
 open_file() {
   local f=$1
   [[ $f == file://* ]] && f=$(python3 -c 'import sys, urllib.parse as u; print(u.unquote(u.urlparse(sys.argv[1]).path))' "$f")
   f=$(realpath -s -- "$f")
-  open_ipc open "$f" || { echo "Viewer didn't start: viewer log says why" >&2; return 1; }
+  with_app_lock _open_file "$f" || { echo "Viewer didn't start: viewer log says why" >&2; return 1; }
 }
 
 # Puts Viewer among the desktop's apps (share/viewer.desktop), with Exec's full path filled in (the compositor's PATH
@@ -63,7 +97,7 @@ usage() {
 Usage: viewer [FILE.pdf] | viewer command
 
   (none), open     open Viewer, or bring it forward if it is open
-  FILE.pdf         open the PDF in it (in place of the one open)
+  FILE.pdf…        open each PDF in a window of its own (one open already comes forward)
   install          Viewer among the desktop's apps, and the PDF app unless you chose one
   uninstall        take it out again
   restart          close and open again (after a change to the app)
@@ -78,7 +112,7 @@ case ${1:-open} in
   uninstall) uninstall_app ;;
   help|-h|--help) usage ;;
   open|restart|quit|log) app_command "$@" ;;
-  --) [[ $# -ge 2 ]] && open_file "$2" ;;
+  --) shift; for f in "$@"; do open_file "$f" || exit 1; done ;;
   -*) usage >&2; exit 2 ;;
-  *)  open_file "$1" ;;
+  *)  for f in "$@"; do open_file "$f" || exit 1; done ;;
 esac
