@@ -12,6 +12,7 @@ import secrets
 import time
 
 import choices
+import groups
 import library
 import model_chat
 import prepare
@@ -28,7 +29,7 @@ def now_of(d):
     """Its choices as a proposal's are given (None: Forge's own), and what Forge's own come to now"""
     c = choices.now(d)
     return {"material": d["material"], "infill": d.get("infill"), "supports": d.get("supports"), "down": d.get("down"),
-            "copies": d["copies"], "infill_now": c["infill_now"], "supports_now": c["supports_now"]}
+            "copies": d["copies"], "infill_now": c["infill_now"], "supports_now": c["supports_now"], "group": d.get("group") or ""}
 
 
 def checked(field, value, most):
@@ -95,6 +96,9 @@ def propose(cid, s, args):
     if not isinstance(changes, list) or not 1 <= len(changes) <= len(s["items"]):
         raise ChatError("Give 1 to %d changes, one a model" % len(s["items"]))
     items = []
+    group = args.get("group")
+    if group is not None and not isinstance(group, str):
+        raise ChatError("group is the whole's name")
     for c in changes:
         if not isinstance(c, dict):
             raise ChatError("Each change is an object: model, and what changes")
@@ -113,12 +117,14 @@ def propose(cid, s, args):
                 v = checked("copies", c["copies"], most_copies(cid, s, item, d, item["to"].get("down", item["was"]["down"])))
                 if fresh or v != item["was"]["copies"]:
                     item["to"]["copies"] = v
-            if not item["to"] and not fresh:
+            if not item["to"] and not fresh and not group_news(group, item):
                 raise ChatError("it is so already")
         except ChatError as e:
             raise ChatError("Model %s: %s. Nothing proposed." % (c.get("model"), e)) from None
         item["why"] = str(c.get("why") or "").strip()[:WHY]
         items.append(item)
+    if group:
+        group = grouped(group, items)
     plate = args.get("together")
     if plate is not None:
         if files or len(s["items"]) < 2:
@@ -129,10 +135,29 @@ def propose(cid, s, args):
         plate = {"material": plate["material"], "why": str(plate.get("why") or "").strip()[:WHY],
                  "prints": [{"print": i["print"], "since": i["since"]} for i in s["items"]], "names": s["names"]}
     with model_chat.alone(cid):
-        oid = put(cid, {"kind": "files" if files else "models", "items": items, "together": plate},
+        oid = put(cid, {"kind": "files" if files else "models", "items": items, "together": plate, "group": group},
                   str(args.get("replaces") or ""))
     return {"proposal": oid, "note": "Nothing has changed: the user sees the card and accepts it, or not. They still print "
                                      "it themselves."}
+
+
+def group_news(group, item):
+    """Whether putting it in the group changes something: a print that isn't in it yet"""
+    return bool(group) and not groups.same(item["was"].get("group") or "", group)
+
+
+def grouped(name, items):
+    """The group a proposal's prints go in (#5456): {name, joins}. A new group is for two or more parts of one whole, so
+    one part alone gets none; one part may join a group the library has. An existing group's spelling is kept."""
+    try:
+        name = groups.clean(name)
+    except library.LibraryError as e:
+        raise ChatError(str(e)) from None
+    there = groups.find(name)
+    if not there and len(items) < 2:
+        raise ChatError("a new group is for two or more parts of one whole: one part alone gets no group (or give the "
+                        "name of a group it joins, of forge_model_look's groups). Nothing proposed.")
+    return {"name": there["name"] if there else name, "joins": bool(there)}
 
 
 def put(cid, offer, replaces=""):
@@ -154,7 +179,7 @@ def put(cid, offer, replaces=""):
 def summary(cid):
     """Claude's proposals so far, and what the user did with each"""
     return [{"id": o["id"], "state": o["state"], "models": [i["name"] for i in o["items"]], "changes": [i["to"] for i in o["items"]],
-             "together": o.get("together")} for o in model_chat.load(cid, "offers").get("offers", [])]
+             "together": o.get("together"), "group": (o.get("group") or {}).get("name")} for o in model_chat.load(cid, "offers").get("offers", [])]
 
 
 def waiting(cid):
@@ -191,6 +216,8 @@ def accept(cid, oid):
             ids.append(pid)
             notes += [note] if note else []
         opened = ids[0] if len(ids) == 1 else None
+        if offer.get("group"):
+            groups.put([library.load(os.path.join(library.root(), pid)) for pid in ids], offer["group"]["name"])
         if offer.get("together"):
             import together
             plate, _, left = together.make([model_chat.same(library.load(os.path.join(library.root(), i["print"])), i)

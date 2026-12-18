@@ -10,7 +10,7 @@ Rectangle {
     id: root
     required property QtObject c
     required property var store
-    property var offer: ({ items: [] })     // { id, kind, items: [{ n, name, was, to, why }], together }
+    property var offer: ({ items: [] })     // { id, kind, items: [{ n, name, was, to, why }], together, group: { name, joins } }
     property bool busy: false
     property int keyRow: -2                 // -1: the keys on its buttons (ClaudeOfferCards), -2 elsewhere
     property int keyAt: 0
@@ -113,6 +113,14 @@ Rectangle {
             wrapMode: Text.Wrap; textFormat: Text.PlainText
             text: root.offer.together ? "Together on one plate, in " + root.material(root.offer.together.material)
                                         + (root.offer.together.why ? ": " + root.offer.together.why : "") : ""
+            font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
+        }
+        // The whole they are parts of (#5456): one row in the library once accepted
+        Text {
+            visible: !!root.offer.group
+            width: parent.width
+            wrapMode: Text.Wrap; textFormat: Text.PlainText
+            text: root.offer.group ? (root.offer.group.joins ? "Into the group " : "As one group, ") + root.offer.group.name : ""
             font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
         }
         Item { width: 1; height: 4 }

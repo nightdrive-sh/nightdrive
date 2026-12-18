@@ -61,6 +61,7 @@ The parts of one whole (a case's lid and base halves, its locks) can be one row 
 - The group's row shows how many parts it has, how many have been printed and the time they all take. A click, `l`, → or ⏎ opens a list of only its parts; ‹ Library, `h`, ← or Esc goes back.
 - Move to group in the menu, or a drag onto the group's row, adds a print to it; Take out, or a drag onto ‹ Library, takes one out. Ungroup takes the group apart and its prints stay. `r` renames a group. ⌘Z undoes each.
 - A search finds the parts inside groups too, each with its group's name.
+- When files you drop on Claude are parts of one whole, its card adds them as one group named for the whole; a part of a whole that has a group goes in it. One part alone gets none.
 - The group is kept in each part's own folder, so it goes along when the library is copied or backed up.
 - Your prints are in ~/Prints, a folder each: the model, the plate (`plate.3mf`, which any slicer opens) and the history. They stay there if you remove Forge, and so do the printer's address and key.
 

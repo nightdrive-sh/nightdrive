@@ -25,6 +25,7 @@ import together
 from model_chat import ChatError
 
 
+GROUPS, GROUP_PARTS = 40, 12  # of the library's groups shown to Claude: enough to find the one a part belongs to
 BODIES_MOST = 300_000       # faces counted without scipy, a point at a time; more: not counted (None)
 
 
@@ -118,7 +119,7 @@ def print_facts(cid, n, item, bed):
     p = model_chat.same(library.load(os.path.join(library.root(), item["print"])), item)
     d = p.data
     history = p.history()
-    out = {"n": n, "name": d["name"], "in_library": True, "prints_so_far": len(history),
+    out = {"n": n, "name": d["name"], "in_library": True, "group": d.get("group") or None, "prints_so_far": len(history),
            "last_print": {k: history[-1].get(k) for k in ("result", "rating", "note", "material", "copies")} if history else None}
     if d.get("parts"):
         return {**out, "plate_of": [{"name": x["name"], "copies": x["copies"]} for x in d["parts"]],
@@ -157,8 +158,10 @@ def study(cid, item):
 
 def file_facts(cid, n, item):
     found = study(cid, item)
+    there = library.same_source(found["sha256"]) if found.get("in_library") else None   # its group now, not when studied
     return {"n": n, "name": library.title(item["file"]), "file_name": os.path.basename(item["file"]),
-            **{k: v for k, v in found.items() if k not in ("sha256", "picture")}}
+            **{k: v for k, v in found.items() if k not in ("sha256", "picture")},
+            **({"group": there.data.get("group") or None} if there else {})}
 
 
 def look(cid, s):
@@ -169,9 +172,19 @@ def look(cid, s):
            "materials": [slicer.material(m) for m in slicer.materials()], "items": items}
     if not files and len(items) > 1:
         out["together"] = on_one_plate(s)
+    out["groups"] = library_groups()
     import model_offer
     out["proposals"] = model_offer.summary(cid)
     return out
+
+
+def library_groups():
+    """The library's groups and their parts' names (#5456): a part made for a whole that has one joins it"""
+    import groups
+    projects = library.all_projects()
+    names = {p.id: p.data["name"] for p in projects}
+    return [{"name": g["name"], "parts": [names[pid] for pid in g["parts"]][:GROUP_PARTS]}
+            for g in groups.all_groups(projects)][:GROUPS]
 
 
 def on_one_plate(s):
