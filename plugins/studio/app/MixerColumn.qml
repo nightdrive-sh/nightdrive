@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs
+import qs.kit
 import "mix.js" as Mix
 import "effects.js" as Effects
 import "TrackColors.js" as TrackColors
@@ -47,6 +48,8 @@ Rectangle {
         spacing: 4
         RowLayout {
             Layout.fillWidth: true
+            // As high with the badge as without, so every column's name and knobs stay level
+            Layout.preferredHeight: fxBadge.implicitHeight
             spacing: 7
             Rectangle { implicitWidth: 8; implicitHeight: 8; radius: 4; color: col.tint; opacity: col.muted ? 0.35 : 1 }
             Text {
@@ -56,11 +59,12 @@ Rectangle {
                 font.family: col.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
                 color: col.muted ? col.c.faint : col.c.title
             }
-            Text {
-                visible: col.fxCount > 0
-                text: col.fxCount + " fx"
-                font.family: col.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.medium
-                color: fxHover.hovered ? col.c.title : col.c.accent
+            // Its effects' count in a badge, as the Effects tab has it (#5425): filled on the picked column
+            AppBadge {
+                id: fxBadge
+                c: col.c
+                text: col.fxCount > 0 ? col.fxCount + " fx" : ""
+                strong: col.picked || fxHover.hovered
                 HoverHandler { id: fxHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: col.effects() }
             }
