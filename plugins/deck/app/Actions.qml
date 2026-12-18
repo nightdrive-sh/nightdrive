@@ -20,14 +20,23 @@ Item {
         else if (row.kind === "song") player.ctl(["play-song", row.data.uri, row.data.album.uri])
         else if (row.kind === "christmas") playChristmas(row.data.uri)
         else if (row.kind === "queued") player.playQueued(row.index)
+        else if (row.kind === "radiotrack") playRadioTrack(row.data)
+    }
+    // Enter or a double click on a track of the playing radio (#5435): Deck plays the station from it, which goes on
+    // after it, the queue kept. `radio <genre> <uri>` would start a new station seeded from the track instead. The
+    // station view lists the radio's tracks only while its genre plays, so the radio is the one playing.
+    function playRadioTrack(t) {
+        if (player.radio) player.ctl(["radio-play", player.radio.genre, t.uri])
     }
     // l (#4129): opens as Enter does, but never plays a song: a letter that moves about the lists shouldn't start music
     function open(row) {
-        if (row && row.kind !== "track" && row.kind !== "song" && row.kind !== "christmas" && row.kind !== "queued") activate(row)
+        if (row && row.kind !== "track" && row.kind !== "song" && row.kind !== "christmas" && row.kind !== "queued"
+            && row.kind !== "radiotrack") activate(row)
     }
     function play(row) {
         const a = row && win.page.albumOf(row)
-        if (row && (row.kind === "track" || row.kind === "song" || row.kind === "christmas" || row.kind === "queued")) activate(row)
+        if (row && (row.kind === "track" || row.kind === "song" || row.kind === "christmas" || row.kind === "queued"
+            || row.kind === "radiotrack")) activate(row)
         else if (row && row.kind === "genre") playRadio(row.data)
         else if (nav.view.kind === "station" && (!row || row.kind === "radiotrack")) playRadio(nav.view.genre)
         else if (a) player.ctl(["play-album", a.uri])

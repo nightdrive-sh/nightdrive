@@ -17,7 +17,7 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 | `1`–`6`, ⌘1–6 or Ctrl+↑ Ctrl+↓ | Shelf, Curated, Radio, Search, Queue, History |
 | ↑ ↓ or `j` `k` | Move in the list; `gg` ⇧G or Home End to the first or last row |
 | `/` | Search Spotify |
-| `Enter` | Open an artist or an album, play a song; in the Queue, play that track now (the ones before it leave the queue) |
+| `Enter` | Open an artist or an album, play a song; in the Queue, play that track now (the ones before it leave the queue); in a playing radio, play from that track, the station going on after it (Deck 0.3.2 or newer) |
 | `l` | Open an artist, an album or a genre (never plays) |
 | `Esc` or ⌫ | Back |
 | Mouse back | Back to the view before, within a section |
