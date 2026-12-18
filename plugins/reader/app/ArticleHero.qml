@@ -51,7 +51,7 @@ Column {
         maxLines: 5
         full: hero.story.title || ""
         font.family: hero.t.display; font.pixelSize: hero.headSize; font.weight: Font.Medium
-        lineHeight: 1.04
+        lineHeight: 1.12        // a big headline over several lines: 1.04 felt cramped (#5418)
         color: c.title
     }
     Item { width: 1; height: standfirst.visible ? 14 : 0 }

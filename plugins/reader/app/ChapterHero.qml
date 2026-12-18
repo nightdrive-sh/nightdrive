@@ -34,7 +34,7 @@ Column {
         full: hero.title
         font.family: hero.t.display; font.weight: Font.Medium
         font.pixelSize: hero.titlePage ? (hero.width >= 900 ? 60 : 46) : (hero.width >= 900 ? 46 : 38)
-        lineHeight: 1.04
+        lineHeight: 1.12        // a big headline over several lines: 1.04 felt cramped (#5418)
         color: c.title
     }
     Item { width: 1; height: 24 }
