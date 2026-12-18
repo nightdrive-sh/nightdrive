@@ -206,6 +206,8 @@ ShellRoot {
         // at least ~520, which the list gives up (#4173)
         readonly property bool sideTight: pmShown && pmWide && width < 1400
         function togglePm() { pmChoice = !pmShown }
+        // The manager beside the list, not in its place: ↓ past the last task goes on to it (TaskKeys, #5397)
+        readonly property bool pmBeside: pmShown && pmWide && !sideOnly
         function focusPm() { if (view.kind !== "list") return; pmChoice = true; Qt.callLater(pmPane.focusForward) }
         // ⌘J, as in every app with a Claude beside its work (#5131): into the manager's field, or away when the keys are there
         function turnPm() {

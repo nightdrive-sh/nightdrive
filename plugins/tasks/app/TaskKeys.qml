@@ -128,6 +128,10 @@ QtObject {
             else if (t === "a") a.listOps.create()
             else if (t === "A") { a.toList(); a.openActions() }   // its Actions, whose button is the list's (#5013)
             else if (k === Qt.Key_Space) a.pinner.toggle()        // More, open or closed (#3908)
+            // A project picked here: m i to its Project Manager as from its list, ⇧M shows or hides it (#5397: the keys
+            // stay in the sidebar after a project is picked with j k or a click, and m did nothing)
+            else if ((t === "m" || t === "i") && a.view.kind === "list") a.focusPm()
+            else if (t === "M" && a.view.kind === "list") a.togglePm()
             else if (pick(k)) {}                                  // 1–9 as in the list; → l then go into it (#4434)
             else return false
             return true
@@ -161,6 +165,9 @@ QtObject {
         else if (marked && (t === "d" || k === Qt.Key_Delete)) a.edits.trashAll(a.marks.tasks)
         else if (k === Qt.Key_Escape && a.searching) a.closeSearch()
         else if (k === Qt.Key_Escape && a.clip.count) a.clip.clear()      // after the search's: a cut there goes on (#4125)
+        // ↓ j past the last task: on to the Project Manager beside it (#5397), its question's first button while it
+        // asks, else its field (↑ there comes back); a held key stops at the last task
+        else if ((k === Qt.Key_Down || t === "j") && !e.isAutoRepeat && a.pmBeside && (!a.shown.length || a.keys && a.current >= a.shown.length - 1)) a.focusPm()
         else if (k === Qt.Key_Down || t === "j") a.move(1)
         else if (k === Qt.Key_Up || t === "k") a.move(-1)
         else if (k === Qt.Key_PageDown) a.move(a.page())
@@ -266,7 +273,8 @@ QtObject {
                                   Shared.like("move", "↓ ↑  j k {while Claude asks}", "Its options and buttons, one by one; ↓ past the last: the field, to answer in your own words (Other)"),
                                   ["Space {on Claude's card}", "Pick the option (several in a multiple choice); Allow, Deny"],
                                   ["⏎ {on Claude's card}", "Answer with what is picked; Esc back"], ["⇧T", "The session in a terminal of its own"],
-                                  ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks)"], ["⇧S {in a project}", "Start its Project Manager: it reviews where the project stands"],
+                                  ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks), from the sidebar too"],
+                                  Shared.like("move", "↓  j {on the last task}", "On to the Project Manager beside it; ↑ in its empty field comes back"), ["⇧S {in a project}", "Start its Project Manager: it reviews where the project stands"],
                                   Shared.line("claude", "To the Project Manager beside its project; in its field, hide it"),
                                   ["⇧M", "Show or hide the Project Manager"],
                                   ["⌘End", "The conversation to its newest line, following it again (or its round ↓)"],

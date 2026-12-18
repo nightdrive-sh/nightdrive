@@ -295,6 +295,7 @@ Item {
         onSend: text => pane.send(text)
         onEdit: (old, text) => pane.edit(old, text)
         where: pane.listId
+        upLeaves: true                    // ↑ in its empty field: back to the list, as ↓ past its last task came (#5397)
         outbox: outbox
         onRetry: line => pane.retry(line)
         onDiscard: line => outbox.discard(pane.listId, line)

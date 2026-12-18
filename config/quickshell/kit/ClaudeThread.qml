@@ -40,6 +40,7 @@ Rectangle {
     property var pasteWhere: []       // where a pasted picture is kept (ClaudePaste.where): the task's, the project's
     signal pasted()
     signal leave()                    // Esc in the field
+    property bool upLeaves: false     // ↑ in the empty field, with no card or queued line to go to, leaves it too (#5397)
     // ⌘Z (back) or ⇧⌘Z in the empty field with nothing of its own to undo, for an app whose window has an undo (Home's,
     // #5070): a TextEdit takes the keys whether or not it can, so the window's Shortcut never had them
     property bool undoes: false
@@ -581,6 +582,10 @@ Rectangle {
                     // ↑ in the empty field while Claude's card waits: back to its last button (#5392), as ↓ came here
                     if (e.key === Qt.Key_Up && bare && field.length === 0 && !thread.editing && permit.takeKeys(true)) {
                         e.accepted = true; return
+                    }
+                    // Tasks' Project Manager (#5397): ↓ past the list's last task came here, so ↑ goes back to it
+                    if (e.key === Qt.Key_Up && bare && field.length === 0 && !thread.editing && thread.upLeaves) {
+                        field.focus = false; thread.leave(); e.accepted = true; return
                     }
                     // ⌘V: the clipboard's picture under the field, or its text as before
                     // (none to keep it with, a task page being left: only text)
