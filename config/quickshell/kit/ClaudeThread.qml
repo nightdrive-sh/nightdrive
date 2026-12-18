@@ -1,6 +1,5 @@
 import QtQuick
 import qs
-import "ClaudePasted.js" as Pasted
 
 // A Claude session's conversation and the field under it, the kit's (#4117): Tasks' task page and project manager
 // (its Thread.qml, PmPane), Story's Claude. Your prompts, Claude's replies, its tool calls folded into one faint line
