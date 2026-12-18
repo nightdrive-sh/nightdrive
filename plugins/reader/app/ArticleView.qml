@@ -57,7 +57,8 @@ FocusScope {
     // out of Read later (#5399). The moment lets the pagination settle, which goes through a few passes, and a page
     // turned past at once doesn't count; a story of one page is read once it has been open that long.
     readonly property bool atEnd: !loading && !error && pages.length > 0 && page === pages.length - 1
-    onAtEndChanged: if (atEnd && story.later) endTimer.restart(); else endTimer.stop()
+    // Not in the list's pane: resting on a short story there while going through the queue isn't reading it
+    onAtEndChanged: if (atEnd && story.later && !preview) endTimer.restart(); else endTimer.stop()
     onStoryChanged: endTimer.stop()
     Timer { id: endTimer; interval: 1500; onTriggered: if (view.atEnd && view.visible) view.app.finishedLater(view.story) }
 

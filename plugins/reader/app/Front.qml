@@ -56,6 +56,7 @@ FocusScope {
         const i = keep ? stories.findIndex(s => s.id === keep) : -1
         current = i >= 0 ? i : 0
         currentId = stories[current] ? stories[current].id : ""
+        if (split) previewTimer.restart()       // current may be the same index with another story at it
         pager.positionViewAtIndex(Layout.pageOf(pages, current), ListView.Beginning)
         pager.currentIndex = Layout.pageOf(pages, current)
         // The list resets to its top when the number of stories changes (a fetch), its current binding unmoved: back
@@ -84,9 +85,11 @@ FocusScope {
         onTriggered: {
             const st = front.stories[front.current]
             if (!st || !front.split || !front.visible) return
-            if (previewView.story.id === st.id) return
+            // The same story still loading: the full view may have asked for another meanwhile, and the store keeps
+            // only the last request (Store.article), so it is asked again
+            if (previewView.story.id === st.id) { if (previewView.loading) front.app.store.article(st.id); return }
             previewView.show(st)
-            front.app.markRead(st)
+            front.app.markRead(st, false)
         }
     }
 
@@ -112,6 +115,7 @@ FocusScope {
     function first() {
         current = 0
         currentId = stories.length ? stories[0].id : ""
+        if (split) previewTimer.restart()
         if (listMode) { storyList.positionViewAtBeginning(); return }
         pager.currentIndex = 0; if (pages.length) current = pageOrder(0)[0]
     }

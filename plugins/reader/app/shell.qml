@@ -169,17 +169,19 @@ ShellRoot {
             reading = st
             readingIndex = i
             front.current = i
-            markRead(st)
+            markRead(st, true)
             article.show(st)
             article.forceActiveFocus()
         }
-        // Opened, or picked in the list beside the story's pane (Front.qml): read, and it stays on New dimmed
-        function markRead(st) {
+        // Opened, or picked in the list beside the story's pane (Front.qml): read, and it stays on New dimmed. Only an
+        // open counts for its feed in New's ranking (`opened`); a pick, where the keyboard merely rests, is `seen`
+        function markRead(st, opened) {
             if (!st.read) {
                 const r = Object.assign({}, readNow); r[st.id] = true; readNow = r
                 stories = stories.map(x => x.id === st.id ? Object.assign({}, x, { read: true }) : x)
             }
-            store.opened(st.id)
+            if (opened) store.opened(st.id)
+            else if (!st.read) store.setRead(st.id, true)
         }
         function openBook(b) {
             if (!b || b.error) return
