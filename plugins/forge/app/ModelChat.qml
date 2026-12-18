@@ -103,8 +103,10 @@ ClaudeChat {
     }
     AppCli { id: opener; command: pane.command; failure: pane.failure }
 
-    // A print the conversation added, as its card shows it (ClaudeItemCard): null once it is gone from the library
+    // A print the conversation added, as its card shows it (ClaudeItemCard): null once it is gone from the library;
+    // before the library is read, its title alone (undefined), never "No longer here" for a print that is there
     itemLook: ref => {
+        if (!store.loaded) return undefined
         const p = store.find(ref)
         if (!p) return null
         return { name: p.name, picture: p.picture || "", glyph: "box",

@@ -185,6 +185,24 @@ class ModelChat(unittest.TestCase):
         self.forge("chat", models["id"], "accept", self.forge("chat", models["id"], "offers")["offers"][0]["id"])
         self.assertEqual([l["kind"] for l in self.forge("chat", models["id"], "show", "--json")["thread"]], ["text", "text"])
 
+    def test_an_accept_that_failed_midway_still_tells_what_it_added(self):
+        """Review (#5469): A added, then B changed since Claude looked: A's card at once, as the retry finds it in the
+        library already (not new), and B's on the retry"""
+        import chat_fixture
+        shapes.write_stl(self.file("a.stl"), shapes.box(20, 20, 8))
+        shapes.write_stl(self.file("b.stl"), shapes.box(15, 15, 8))
+        chat = self.forge("chat", "open", "--json", "--file", self.file("a.stl"), self.file("b.stl"))
+        chat_fixture.said(self.tmp.name, chat["key"], [("user", "Add them"), ("assistant", "Proposed.")])
+        self.propose(chat, changes=[{"model": 1, "material": "pla"}, {"model": 2, "material": "pla"}])
+        offer = self.forge("chat", chat["id"], "offers")["offers"][0]["id"]
+        shapes.write_stl(self.file("b.stl"), shapes.box(16, 15, 8))
+        self.assertIn("changed since Claude", self.forge("chat", chat["id"], "accept", offer, fails=True))
+        shapes.write_stl(self.file("b.stl"), shapes.box(15, 15, 8))
+        self.forge("chat", chat["id"], "accept", offer)
+        thread = self.forge("chat", chat["id"], "show", "--json")["thread"]
+        told = [i["title"] for l in thread if l["kind"] == "added" for i in l["from"]["items"]]
+        self.assertEqual(sorted(told), ["a", "b"])
+
     def plate_copies(self, pid):
         with zipfile.ZipFile(self.file("Prints/%s/plate.3mf" % pid)) as z:
             return z.read("3D/3dmodel.model").decode().count("<item ")

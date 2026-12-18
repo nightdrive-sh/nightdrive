@@ -234,6 +234,8 @@ def accept(cid, oid):
         # Open again, to be accepted once what failed is put right: what was made is made again the same (a print's
         # choices, a file that is in the library by then, the same plate), never twice
         settle(cid, oid, "accepting", "open")
+        # What was added before it failed stays added, and the retry finds it there (not new): its card now
+        told(cid, new)
         if made and isinstance(e, Exception):
             raise ChatError("%s changed, then: %s" % (", ".join(made), e)) from None
         raise
