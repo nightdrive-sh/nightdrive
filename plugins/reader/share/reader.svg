@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Reader's app icon: Lucide's newspaper as a neon sign, made like Mail's, Deck's and Garage's, in warm paper and
+       lamp light on ink, so it doesn't mix up with them side by side -->
+  <defs>
+    <linearGradient id="neon" gradientUnits="userSpaceOnUse" x1="2" y1="2" x2="22" y2="22"><stop offset="0" stop-color="#fff4d6"/><stop offset=".5" stop-color="#f0bd6a"/><stop offset="1" stop-color="#d9824a"/></linearGradient>
+    <filter id="glow" filterUnits="userSpaceOnUse" x="-8" y="-8" width="40" height="40"><feGaussianBlur stdDeviation="16"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="#1d1a17"/>
+  <g transform="translate(76 76) scale(15)" fill="none" stroke="url(#neon)" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke-width="2.2" filter="url(#glow)">
+      <path d="M15 18h-5"/><path d="M18 14h-8"/>
+      <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/>
+      <rect width="8" height="4" x="10" y="6" rx="1"/>
+    </g>
+    <g stroke-width="1.5">
+      <path d="M15 18h-5"/><path d="M18 14h-8"/>
+      <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/>
+      <rect width="8" height="4" x="10" y="6" rx="1"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,124 @@
+import QtQuick
+import qs
+import qs.kit
+
+// An article read like a magazine: its headline, picture and standfirst over the first page, the text in columns turned
+// a page at a time (Pages.qml) with ← → or a swipe instead of scrolled.
+FocusScope {
+    id: view
+    required property QtObject c
+    required property QtObject t
+    required property var app
+    signal back()
+
+    property var story: ({})
+    property var blocks: []
+    property bool loading: false
+    property string error: ""
+    readonly property alias pages: text.pages
+    readonly property alias page: text.page
+
+    function show(st) {
+        story = st
+        error = ""
+        // The feed's summary at once, the text when lib/reader.py has it (often at once too: the fetch kept it)
+        text.openAt(null)
+        blocks = withHero(st.summary ? [{ t: "p", h: esc(st.summary) }] : [])
+        loading = true
+        text.goTo(0)
+        app.store.article(st.id)
+    }
+    // A portrait picture cut to a strip across the top would lose what it shows: it goes in the column instead, after
+    // the first paragraph, as tall as a column lets it be
+    readonly property bool portrait: !!(story.image && story.image.w && story.image.h > story.image.w * 0.95)
+    function withHero(list) {
+        if (!portrait) return list
+        const i = list.findIndex(b => b.t === "p")
+        const pic = { t: "img", path: story.image.path, iw: story.image.w, ih: story.image.h, cap: "" }
+        return list.slice(0, i + 1).concat([pic], list.slice(i + 1))
+    }
+    function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
+    Connections {
+        target: view.app.store
+        function onArticleLoaded(id, data) {
+            if (id !== view.story.id) return
+            view.loading = false
+            view.error = data.error || ""
+            if (data.blocks && data.blocks.length) { text.openAt(null); view.blocks = view.withHero(data.blocks) }
+        }
+    }
+    function turn(d) { text.turn(d) }
+
+    readonly property int toolbarH: 58
+    readonly property int minutes: Math.max(1, Math.round((story.words || wordsHere) / 230))
+    readonly property int wordsHere: blocks.reduce((n, b) => n + (b.t !== "img" && b.h ? b.h.replace(/<[^>]+>/g, " ").split(/\s+/).length : 0), 0)
+    // The standfirst only when it says something the text doesn't open with
+    readonly property bool standfirst: {
+        const s = (story.summary || "").replace(/\W+/g, "").toLowerCase().slice(0, 60)
+        const first = blocks.find(b => b.t === "p")
+        const f = first ? first.h.replace(/<[^>]+>/g, "").replace(/\W+/g, "").toLowerCase().slice(0, 200) : ""
+        return s.length > 20 && f.indexOf(s) < 0 && !loading
+    }
+
+    // The toolbar: back, the feed, and on the right save and open in the browser
+    Item {
+        id: toolbar
+        width: parent.width; height: view.toolbarH
+        AppIconButton {
+            id: backButton
+            x: 20; anchors.verticalCenter: parent.verticalCenter
+            c: view.c; glyph: "arrow-left"; glyphSize: 16; tip: "Back"; keys: "Esc"
+            onClicked: view.back()
+        }
+        Text {
+            anchors.left: backButton.right; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
+            anchors.right: tools.left; anchors.rightMargin: 12
+            textFormat: Text.PlainText; elide: Text.ElideRight
+            text: view.app.feedName(view.story.feed) + (view.loading ? "   ·   loading the article…"
+                  : view.error ? "   ·   the article's page didn't open (" + view.error + "): the feed's summary" : "")
+            font.family: c.font; font.pixelSize: Theme.size.small; color: c.dim
+        }
+        Row {
+            id: tools
+            anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
+            spacing: 4
+            AppIconButton { c: view.c; glyph: "a-large-small"; glyphSize: 15; tip: "Text size"; keys: "⌘+  ⌘−"; tipAlign: "right"; onClicked: view.app.textSize(view.t.scale >= 1.38 ? -9 : 1) }
+            AppIconButton { c: view.c; glyph: view.story.saved ? "bookmark-check" : "bookmark"; glyphSize: 15; glyphColor: view.story.saved ? c.accent : c.dim; tip: view.story.saved ? "Saved" : "Save"; keys: "s"; tipAlign: "right"; onClicked: view.app.toggleSaved(view.story) }
+            AppIconButton { c: view.c; glyph: "external-link"; glyphSize: 15; tip: "Open in the browser"; keys: "o"; tipAlign: "right"; onClicked: view.app.openLink(view.story) }
+        }
+    }
+
+    Pages {
+        id: text
+        y: view.toolbarH
+        width: parent.width
+        height: parent.height - view.toolbarH
+        c: view.c; t: view.t; app: view.app
+        blocks: view.blocks
+        loading: view.loading
+        hero: Component {
+            ArticleHero {
+                c: view.c; t: view.t; app: view.app
+                story: view.story; pageH: text.pageH; showStandfirst: view.standfirst; minutes: view.minutes
+                showImage: !view.portrait
+            }
+        }
+    }
+
+    Keys.onPressed: e => {
+        const k = e.key, shift = e.modifiers & Qt.ShiftModifier
+        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
+        view.app.look.moved(e)
+        if (k === Qt.Key_Right || k === Qt.Key_PageDown || k === Qt.Key_Down || k === Qt.Key_J || (k === Qt.Key_Space && !shift)) turn(1)
+        else if (k === Qt.Key_Left || k === Qt.Key_PageUp || k === Qt.Key_Up || k === Qt.Key_K || (k === Qt.Key_Space && shift)) turn(-1)
+        else if (k === Qt.Key_Home) text.goTo(0)
+        else if (k === Qt.Key_End) text.goTo(pages.length - 1)
+        else if (k === Qt.Key_Escape || k === Qt.Key_Backspace || k === Qt.Key_H) back()
+        else if (k === Qt.Key_BracketRight) app.openNext(1)
+        else if (k === Qt.Key_BracketLeft) app.openNext(-1)
+        else if (k === Qt.Key_S) app.toggleSaved(story)
+        else if (k === Qt.Key_O) app.openLink(story)
+        else { app.windowKey(e); return }
+        e.accepted = true
+    }
+}

@@ -53,7 +53,7 @@ changes and keeps every version. `nightdrive hub setup` sets one up ([Hub](docs/
 ### Apps of its own
 
 They fit any window: tiled narrower, the sidebar steps aside; narrower still, the list and the message take turns. All
-but Garage, Forge and Home come with every install.
+but Reader, Garage, Forge and Home come with every install.
 
 - **[Files](plugins/files/README.md)**: your files and folders, with yazi's keys beside the ⌘ ones and a preview on Space
 - **[Mail](plugins/mail/README.md)**: any IMAP account, quiet reading, notifications you can answer from
@@ -69,6 +69,7 @@ but Garage, Forge and Home come with every install.
 - **[Ferry](plugins/ferry/README.md)**: a mailbox over Tailscale between your computers and your phone
 - **[Games](plugins/games/README.md)**: your games with their covers, Steam's too, played with a controller
 - **[Disk Usage](plugins/disk-usage/README.md)**: what takes up the space, and the caches to clean up
+- **[Reader](plugins/reader/README.md)** (optional): your feeds as a magazine's front page, articles and books turned a page at a time, magazines' PDFs as spreads
 - **[Garage](plugins/garage/README.md)** (optional): virtual machines, with snapshots to go back to
 - **[Forge](plugins/forge/README.md)** (optional): 3D printing without a slicer to learn, and your prints in a library
 - **[Home](plugins/home/README.md)** (optional): your rooms from Home Assistant, with the lights, scenes, heating, locks and sensors you choose

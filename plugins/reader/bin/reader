@@ -1,0 +1,74 @@
+#!/bin/bash
+# reader: open Nightdrive Reader and look after its feeds (plugins/reader, README.md).
+set -u
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+HELPER=$APP_DIR/lib/reader.py                           # does the work: feeds, fetching, articles
+QS_DIR=$APP_DIR/app                                     # Reader's own Quickshell config, apart from the desktop's shell
+
+# The window: started, brought forward, waited for and stopped by the apps' kit (app/kit/app.sh)
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Reader
+# shellcheck disable=SC2034  # the same
+APP_IPC=reader
+. "$QS_DIR/kit/app.sh"
+
+# Puts Reader among the desktop's apps (share/reader.desktop); link.sh has put `reader` in ~/.local/bin.
+enable() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
+  mkdir -p "$apps" "$icons"
+  cp "$APP_DIR/share/reader.svg" "$icons/nightdrive-reader.svg"
+  sed "s|^Exec=reader|Exec=$HOME/.local/bin/reader|" "$APP_DIR/share/reader.desktop" > "$apps/nightdrive-reader.desktop"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
+  echo "Installed: $apps/nightdrive-reader.desktop"
+}
+disable() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  rm -f "$data/applications/nightdrive-reader.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-reader.svg"
+  echo "Reader is out of the apps. Your feeds stay in ~/.config/reader, the stories in ~/.local/share/reader."
+}
+
+usage() {
+  cat <<USAGE
+Usage: reader [command]
+
+  (none), open   open Reader, or bring it forward if it is open
+  add URL        add a feed: its address, or a site's (its feed is found); fetched at once
+  remove ID|URL  remove a feed (its saved stories stay)
+  feeds          the feeds: id, address, name
+  fetch [ID…]    fetch the new stories of every feed (or these) now
+  import FILE    add the feeds of an OPML file (another reader's export)
+  export         the feeds as OPML
+  library        the books and magazines in ~/Documents/Books, as JSON
+  settings       open the feeds (launcher › Settings › Apps › Reader)
+  enable         Reader among the desktop's apps (the installer)
+  disable        take it away again (the feeds and stories stay)
+  restart        close and open again (after a change to the app)
+  quit           close Reader
+  log            follow the app's log (QML errors show up here)
+  help           this text
+USAGE
+}
+
+# After a change from here, an open window reads the feeds again
+refresh() { if running; then ipc refresh; fi; }
+
+case ${1:-open} in
+  add)       python3 "$HELPER" add "${2:?reader add URL}" >/dev/null && echo "Added." && refresh ;;
+  remove)    python3 "$HELPER" remove "${2:?reader remove ID}" && refresh ;;
+  feeds)     python3 "$HELPER" feeds ;;
+  fetch)     python3 "$HELPER" fetch "${@:2}"; status=$?; refresh; exit $status ;;
+  import)    python3 "$HELPER" import "${2:?reader import FILE.opml}" && python3 "$HELPER" fetch && refresh ;;
+  export)    python3 "$HELPER" export ;;
+  enable)    enable ;;
+  disable)   disable ;;
+  library)   python3 "$HELPER" library ;;
+  view|article|seen|unseen|save|unsave|opened|seen-feed|rename) python3 "$HELPER" "$@" ;;   # the window's (app/Store.qml)
+  help|-h|--help) usage ;;
+  *)
+    app_command "$@"; status=$?        # open (the default), settings, restart, quit, log
+    ((status == 2)) && { usage >&2; exit 2; }
+    exit $status
+    ;;
+esac

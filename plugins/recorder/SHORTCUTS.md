@@ -1,2 +1,0 @@
-## Recorder
-  Hyper R            Recorder
