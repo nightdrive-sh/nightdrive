@@ -29,6 +29,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | `f` | On a print's or template's page: the model alone, full screen. Drag or the arrows turn it, `w` `a` `s` `d` fly (`q` `e` down and up, ⇧ faster), `0` looks at all of it, Esc goes back |
 | `p` | Print again with the same settings |
 | `3`, or History in the sidebar | Every print there has been: Enter opens its model, `p` prints it again |
+| `H` on a print's page | Its own prints in History; Esc there shows them all |
 | `s`, ⇧↑ ⇧↓, ⌘A, then `p` | Mark several and print them together |
 | `t` | The templates; `e` on a print made from one changes its text or sizes |
 | `n` in the templates, ⌘J in one | Design your own with Claude, or have it change one |
@@ -49,6 +50,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 - The top bar shows how far the print is and the time left, only while there is one. Its menu has Pause and Stop. A print begun on OctoPrint's own page shows within a minute.
 - A print goes on with Forge closed, or with this computer asleep when the printer is on another one. When it is ready you get a notification that asks how it came out, and a message in Inbox if you were away.
 - History lists every print, the latest first: the finished print's photo (or the model's picture), when and how long, material and copies, how it ended (Done, Stopped, Failed, Printing) and what you said of it. A model sent to the trash in Forge (or with `nightforge trash`) stays there as deleted. A print from before Forge kept a photo of each shows the model's picture, but its latest finished one the last photo.
+- A print's page lists its latest few prints under Printed (the day, how long, how it ended and the photo); All in History shows only its own there.
 - Type a print's name in the Launcher to print it again or open it.
 - Your prints are in ~/Prints, a folder each: the model, the plate (`plate.3mf`, which any slicer opens) and the history. They stay there if you remove Forge, and so do the printer's address and key.
 
@@ -93,7 +95,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge chat open NAME…`, `--file FILE…` | Claude beside prints, or files before they are added: its id, for `chat ID say -- TEXT`, `show`, `offers`, `accept OFFER` |
 | `nightforge make name-tag text=Anna size=14` | A print from a template; `change NAME size=20` changes it later |
 | `nightforge list`, `show NAME` | The library, or one print with its history |
-| `nightforge history [--json] [--limit N]` | Every print there has been, the latest first, a deleted model's too |
+| `nightforge history [--json] [--limit N] [--print NAME]` | Every print there has been, the latest first, a deleted model's too; `--print`: one model's |
 | `nightforge print NAME [--copies N] [--material pla]` | Prints it; asks about the bed first (`--yes`: it is empty). `--infill 30`, `--supports on`, `--down left` choose them (`auto`: Forge's own), as `slice` does |
 | `nightforge print NAME --ready 7` | The same, started later so that it is ready at 7; `cancel` cancels it |
 | `nightforge quiet 23-7`, `quiet off` | The hours in which no print finishes without asking |

@@ -43,7 +43,7 @@ ShellRoot {
         property string view: "library"
         property bool pageOpen: false
         Connections { target: store; function onPrintingChanged() { if (!store.printing) actions.stopping = false; if (!store.printing && win.view === "printing") win.view = "library" } }
-        function show(id) { view = id; pageOpen = false; templateOpen = false; pageFrom = ""; toList() }
+        function show(id) { view = id; pageOpen = false; templateOpen = false; pageFrom = ""; history.showAll(); toList() }
         onViewChanged: if (view === "templates") form.read()      // OpenSCAD may be there by now
 
         // A template's page, over the templates; p: the print whose fields they are, and which is gone back to
@@ -91,6 +91,14 @@ ShellRoot {
             if (!h) return
             if (h.deleted || !store.find(h.id)) toast.show(h.name + " was deleted", { danger: true })
             else actions.printIt(store.find(h.id), null)
+        }
+        // From a model's page (#5442): History with only its prints, h's picked (null: the latest)
+        function historyOf(h) {
+            const p = store.find(draft.printId)
+            if (!p) return
+            view = "history"; pageOpen = false; templateOpen = false; pageFrom = ""
+            history.show(p.id, p.name, h ? h.at : 0)
+            toList()
         }
         function closePage() { pageOpen = false; if (pageFrom) view = pageFrom; pageFrom = ""; toList() }
         // A print went to the trash: its page goes too, and the list picks the next
@@ -215,6 +223,7 @@ ShellRoot {
                     onBack: win.closePage()
                     onLeave: win.toList()
                     onChange: win.changeFields(store.find(draft.printId))
+                    onHistory: h => win.historyOf(h)
                 }
                 // A card with room around it, as the template's
                 ModelChat {

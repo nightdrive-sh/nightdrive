@@ -46,6 +46,15 @@ class History(unittest.TestCase):
         self.assertIn("done: came loose", history.line(rows[3]))
         self.assertIn("PETG, 3 copies, 1 min", history.line(rows[2]))
 
+    def test_a_models_own(self):
+        # The model's page (#5442): its own prints only, their states told among all of them, so its open line under
+        # another's later print isn't under way
+        self.add("Hook", [{"at": 100, "result": "done"}, {"at": 300}])
+        self.add("Clamp", [{"at": 200, "result": "done"}, {"at": 400}])
+        self.assertEqual([(r["at"], r["state"]) for r in history.gather(only="hook")], [(300, "unknown"), (100, "done")])
+        self.assertEqual([r["at"] for r in history.gather(1, "clamp")], [400])
+        self.assertEqual(history.gather(only="nothing"), [])
+
     def test_an_old_one_left_open_isnt_under_way(self):
         # The watch follows only the latest: an older line without its end was never seen to end
         self.add("Hook", [{"at": 100}, {"at": 200, "result": "done"}])

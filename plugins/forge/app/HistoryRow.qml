@@ -18,12 +18,8 @@ AppRow {
 
     TapHandler { onTapped: row.picked(); onDoubleTapped: row.opened() }
 
-    // How it ended (lib/printlog.py's state); a line never seen to end is told as such, and one open that the printer
-    // isn't on (its end missed by the watch) too
-    readonly property string ended: h.state === "running" && !(store.printing && store.printer.project === h.id) && store.printer.state !== "" ? "unknown" : h.state
-    readonly property var badge: ({
-        done: { text: "Done", tint: c.ok }, stopped: { text: "Stopped", tint: c.dim }, failed: { text: "Failed", tint: c.danger },
-        running: { text: "Printing", tint: c.primary }, unknown: { text: "Not known", tint: c.faint } })[row.ended] || { text: "", tint: c.primary }
+    readonly property string ended: store.ended(h)
+    readonly property var badge: store.badge(h, c)
     // What the user said: their own words, else the answer picked; "came out right" too, as it is an answer
     readonly property string answer: h.state !== "done" ? (h.why || "")
         : h.note ? h.note : h.rating === "yes" ? "came out right" : store.flaws[h.rating] || ""

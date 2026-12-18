@@ -76,8 +76,9 @@ def row(entry, project=None, deleted=None):
             "photo": photo, "picture": library.cached_picture(project) if project else trashed_picture(src)}
 
 
-def gather(limit=None):
-    """Every print, the latest first; `limit` keeps that many."""
+def gather(limit=None, only=None):
+    """Every print, the latest first; `limit` keeps that many, `only` (a model's id) its own (#5442), a deleted one's
+    too. The states are told among all of them first: only the latest of all can be under way."""
     rows, seen = [], set()
     for project in library.all_projects():
         lines = project.history()
@@ -103,6 +104,8 @@ def gather(limit=None):
         if r["photo"] and not os.path.exists(r["photo"]):
             r["photo"] = None
         r["image"] = r["photo"] or (r["picture"] if r["picture"] and os.path.exists(r["picture"]) else None)
+    if only:
+        rows = [r for r in rows if r["id"] == only]
     return rows[:limit] if limit else rows
 
 

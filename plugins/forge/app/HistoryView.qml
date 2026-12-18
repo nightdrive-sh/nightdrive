@@ -4,7 +4,7 @@ import qs.kit
 
 // History (#5441): every print there has been, the latest first, as `nightforge history --json` gives it (lib/printlog.py),
 // a deleted model's too. Read while it shows, and again when the library or the printer changes. ⏎ opens the model's
-// page, p prints it again (WindowKeys.onHistory).
+// page, p prints it again (WindowKeys.onHistory). From a model's page (#5442) only that model's show, until Esc or ✕.
 Item {
     id: view
     required property QtObject c
@@ -12,7 +12,27 @@ Item {
     required property var store
     readonly property alias list: list
 
-    property var rows: []
+    property var all: []                // every print, as read
+    property string only: ""            // a model's id: only its own prints (show(), from its page)
+    property string onlyName: ""
+    readonly property var rows: only ? all.filter(r => r.id === only) : all
+    // Only a model's, its print at `at` picked (0: the latest): it shows as soon as it is read
+    property int wantAt: 0
+    function show(id, name, at) {
+        only = id; onlyName = name; wantAt = at || 0; index = 0
+        pickWanted()
+        read()
+    }
+    function showAll() {
+        const was = current
+        only = ""; onlyName = ""
+        if (was) index = Math.max(0, rows.findIndex(r => r.id === was.id && r.at === was.at))
+    }
+    function pickWanted() {
+        if (!wantAt) return
+        const i = rows.findIndex(r => r.at === wantAt)
+        if (i >= 0) { index = i; wantAt = 0 }
+    }
     property bool loaded: false
     property string error: ""
     property int index: 0
@@ -28,10 +48,11 @@ Item {
                 // The picked one stays picked as new ones come on top
                 const was = view.current ? view.current.id + " " + view.current.at : ""
                 view.text = t
-                view.rows = d
-                const i = d.findIndex(r => r.id + " " + r.at === was)
-                view.index = i >= 0 ? i : Math.min(view.index, Math.max(0, d.length - 1))
+                view.all = d
+                const i = view.rows.findIndex(r => r.id + " " + r.at === was)
+                view.index = i >= 0 ? i : Math.min(view.index, Math.max(0, view.rows.length - 1))
             }
+            if (d) view.pickWanted()
             if (!error) view.loaded = true
         })
     }
@@ -48,7 +69,8 @@ Item {
         width: parent.width
         c: view.c
         title: "History"
-        subtitle: !view.loaded ? "" : view.rows.length === 1 ? "1 print" : view.rows.length + " prints"
+        subtitle: (view.only ? view.onlyName + "  ·  " : "") + (!view.loaded ? "" : view.rows.length === 1 ? "1 print" : view.rows.length + " prints")
+        AppIconButton { c: view.c; visible: view.only !== ""; glyph: "x"; tip: "Every print, not only " + view.onlyName; keys: "Esc"; tipAlign: "right"; onClicked: view.showAll() }
     }
     ListView {
         id: list

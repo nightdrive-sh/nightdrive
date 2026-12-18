@@ -19,6 +19,8 @@ Item {
     property bool claudeButton: false           // Claude can talk about it, and isn't beside it (#5403)
     property bool asks: false                   // Claude waits for an answer there
     signal toClaude()
+    signal history(var h)                       // its prints in History (#5442); h: the one to pick there, or null
+    function toHistory() { if (printed.visible) page.history(null) }
     readonly property bool several: item !== null && !!item.parts && item.parts.length > 0      // a plate of them (#4585)
     readonly property var item: draft.item
     readonly property var row: store.find(draft.printId)        // its name, which may change under the page
@@ -198,6 +200,16 @@ Item {
                         text: modelData
                         font.family: page.c.font; font.pixelSize: Theme.size.body; color: page.c.text
                     }
+                }
+                // Its own prints, a few, and the rest in History; none for a model never printed
+                Item { width: 1; height: 4; visible: printed.visible }
+                PrintedList {
+                    id: printed
+                    width: choices.width
+                    c: page.c; store: page.store
+                    printId: page.draft.printId
+                    active: page.visible
+                    onAll: h => page.history(h)
                 }
             }
         }

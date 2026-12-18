@@ -117,6 +117,7 @@ QtObject {
         else if (e.text === "G" || e.key === Qt.Key_End) history.pickAt(history.rows.length - 1)
         else if (on) { if (!e.isAutoRepeat) app.openFromHistory(history.current) }
         else if (e.text === "p") { if (!e.isAutoRepeat) app.againFromHistory(history.current) }
+        else if (back && history.only) history.showAll()       // a model's only (#5442): Esc shows them all first
         else if (back) app.toSidebar()
         else e.accepted = false
     }
@@ -130,6 +131,7 @@ QtObject {
         else if (e.text === "e") app.changeFields(store.find(draft.printId))
         else if (e.text === "0") page.lookAgain()
         else if (e.text === "f") { if (!e.isAutoRepeat) page.enlarge() }
+        else if (e.text === "H") page.toHistory()
         else e.accepted = false
     }
 }

@@ -363,7 +363,16 @@ def history_(args):
     import printlog
     if args.limit is not None and args.limit < 1:
         raise Stop("--limit is 1 or more")
-    rows = printlog.gather(args.limit)
+    # A model's own (#5442): one in the library by its name, else a deleted one's id as `history --json` gives it
+    only = None
+    if args.print:
+        try:
+            only = library.find(args.print).id
+        except library.LibraryError:
+            if not any(i == args.print for i, _ in printlog.read_trashed()):
+                raise
+            only = args.print
+    rows = printlog.gather(args.limit, only)
     out(args, rows, [printlog.line(r) for r in rows] or ["Nothing printed yet"])
 
 
@@ -503,6 +512,7 @@ def parser():
     c.add_argument("--copies", type=int, help="with --json: where this many would lie, without choosing them")
     c = command("history", history_, "every print there has been, the latest first, a deleted model's too")
     c.add_argument("--limit", type=int, metavar="N", help="only the latest N")
+    c.add_argument("--print", metavar="NAME", help="only this print's, a deleted one's by its id")
     command("rename", rename, "another name for a print", "print", "name")
     command("trash", trash, "a print and its files to the trash", "print")
     command("restore", restore, "back from the trash, by the name trash --json gave", "name")

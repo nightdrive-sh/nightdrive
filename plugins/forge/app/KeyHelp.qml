@@ -28,6 +28,7 @@ QtObject {
             ["e", "Change the text or sizes of one made from a template"],
             ["0", "Look at the whole bed again"],
             ["f", "The model alone, full screen"],
+            ["H", "Its prints in History, once it was printed"],
             Shared.line("claude", "Claude about it: does it fit, will it hold, which way up"),
             Shared.like(["back", "close"], "h  ←  Esc", "Back to the library")] },
         { title: "History", keys: [
@@ -35,7 +36,7 @@ QtObject {
             Shared.line("ends"),
             Shared.like("open", "l  →  o  ⏎", "The model's page (not of a deleted one)"),
             ["p", "Print it again, with the model's settings now"],
-            Shared.line("back", "To the sidebar")] },
+            Shared.like(["back", "close"], "h  ←  Esc", "Every print, when only a model's show; then to the sidebar")] },
         { title: "Claude beside the models", keys: [
             ["⇧Tab", "From the field to the card of what it proposes; ⏎ takes it to the page"],
             ["⌘O", "Files to talk over before they are added (or drop them on it)"],

@@ -56,6 +56,13 @@ Item {
         return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "")
     }
     function grams(g) { return g === null || g === undefined ? "?" : g < 1 ? "under 1 g" : Math.round(g) + " g" }
+    // How a print of History ended (lib/printlog.py's state), for its badge (HistoryRow, PrintedList): a line never seen
+    // to end is told as such, and one open that the printer isn't on (its end missed by the watch) too
+    function ended(h) { return h.state === "running" && !(printing && printer.project === h.id) && printer.state !== "" ? "unknown" : h.state }
+    function badge(h, c) {
+        return ({ done: { text: "Done", tint: c.ok }, stopped: { text: "Stopped", tint: c.dim }, failed: { text: "Failed", tint: c.danger },
+                  running: { text: "Printing", tint: c.primary }, unknown: { text: "Not known", tint: c.faint } })[ended(h)] || { text: "", tint: c.primary }
+    }
     function copies(n) { return n === 1 ? "1 copy" : n + " copies" }
     // A print's copies, or how many models a plate has (#4585)
     function amount(p, n) { const m = p && p.parts ? p.parts.length : 0; return m ? m + (m === 1 ? " model" : " models") : copies(n) }
