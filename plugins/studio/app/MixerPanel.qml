@@ -61,7 +61,7 @@ Item {
                     onArm: panel.arm(index)
                     onPick: panel.pick(index)
                     onEdit: changes => panel.edit(index, changes)
-                    onStarted: { panel.pick(index); panel.started() }
+                    onStarted: panel.started()   // the turned track stays unpicked (#5430)
                     onFinished: panel.finished()
                     onEffects: panel.effects(index)
                 }

@@ -7,9 +7,10 @@ import "effects.js" as Effects
 import "TrackColors.js" as TrackColors
 
 // One track on the Mixer page (#5322, Jari's pick B of four mockups): its name in its colour, its meter, Volume and Pan
-// (the track panel's knobs, mix.js) and Mute and Solo; its effects' count opens its Effects page. A click on the column
-// picks the track. `master` is the song's own column: its meter and its effects over the whole mix (#5382), listed by
-// name, which open the Master's page (the Effects page for them), as the song has no volume of its own.
+// (the track panel's knobs, mix.js) and Mute and Solo; its effects' count opens its Effects page. A click on the column's
+// name or an empty spot picks the track; its controls leave the pick as it is (#5430). `master` is the song's own
+// column: its meter and its effects over the whole mix (#5382), listed by name, which open
+// the Master's page (the Effects page for them), as the song has no volume of its own.
 Rectangle {
     id: col
     required property QtObject c
@@ -42,7 +43,22 @@ Rectangle {
     color: picked ? c.sel : hover.hovered ? c.hover : "transparent"
 
     HoverHandler { id: hover }
-    TapHandler { enabled: !col.master; onTapped: col.pick() }
+    // A tap on its name or an empty spot picks the track; one on a knob, Mute, Solo, Arm or the effects' badge only
+    // does that (#5430): the chips' own TapHandler leaves the tap to this one too, which picked a track just muted
+    TapHandler { enabled: !col.master; onTapped: point => { if (!col.onControl(point.position)) col.pick() } }
+    // Whether (x, y) in the column is on a control: the item under it, down through the layouts, is a Knob, a Chip or
+    // the badge (each has its own signal)
+    function onControl(p) {
+        let it = col, x = p.x, y = p.y
+        while (it) {
+            if (it !== col && (it.moved !== undefined || it.clicked !== undefined || it === fxBadge)) return true
+            const next = it.childAt(x, y)
+            if (!next) return false
+            const q = it.mapToItem(next, x, y)
+            it = next; x = q.x; y = q.y
+        }
+        return false
+    }
 
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 8
