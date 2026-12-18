@@ -9,7 +9,8 @@ import qs.kit
 // only its own three tools, and changes nothing: what it proposes is a card (ChoiceCard), and one press takes it to the
 // page (`chat ID accept`), where Print is still the user's. What an accept added (files, a plate) is a card in the
 // conversation where it was proposed (#5469, the kit's ClaudeItemCard): its picture, name, size and print time, a click
-// opening its page.
+// opening its page. A print added by files talked over opens their conversation on its page, while it has none of its
+// own (#5475: `chat open` gives it).
 ClaudeChat {
     id: pane
     required property var app               // the window: pageOpen, openPrint()

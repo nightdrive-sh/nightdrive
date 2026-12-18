@@ -8,14 +8,22 @@ app/ModelChat.qml runs in Quickshell offscreen against a stand-in for nightforge
 - An accept that opens the print already picked doesn't swallow the next move: picking another row follows.
 - A message written before the pane has opened what the window shows goes to it once it is open.
 - A message with nothing to be about isn't lost: it comes back to the field, and a line says why.
-- The field's hint names what it is about (#5465): the print, how many marked, a group's name, the files."""
+- The field's hint names what it is about (#5465): the print, how many marked, a group's name, the files.
+- A print added by files talked over opens, with none of its own, their conversation with its words and card, also
+  after the window reopens (#5475): nightforge itself, with Tasks' conversations in a throwaway home."""
 import json
 import os
 import re
 import shutil
 import subprocess
 import tempfile
+import sys
 import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import chat_fixture  # noqa: E402
+import model_chat_test  # noqa: E402  (a module: its TestCase isn't run again from here)
+import shapes  # noqa: E402
 
 APP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app")
 # nightforge's chat commands, each call written down: `chat open` names a print's conversation M-<ids>, files' F
@@ -193,6 +201,53 @@ class ModelChatFollows(unittest.TestCase):
             hints[name] = out["hint"]
         self.assertEqual(hints, {"one": "Ask about fidget", "marked": "Ask about 3 prints", "group": "Ask about Desk set",
                                  "files": "Ask about clicker", "none": "Message Claude…"})
+
+
+class FilesConversationFromThePrint(unittest.TestCase):
+    """#5475: the print's page, once the pane has moved on or the window reopened, still finds the files conversation
+    that added it, until the print has one of its own"""
+    setUp, file, forge, propose = (model_chat_test.ModelChat.setUp, model_chat_test.ModelChat.file,
+                                   model_chat_test.ModelChat.forge, model_chat_test.ModelChat.propose)
+
+    def added(self, *names):
+        for name in names:          # each its own size: files of the same contents are one print
+            shapes.write_stl(self.file(name + ".stl"), shapes.box(12 + len(name) + 3 * ord(name[0]) % 17, 20, 8))
+        chat = self.forge("chat", "open", "--json", "--file", *[self.file(n + ".stl") for n in names])
+        chat_fixture.said(self.tmp.name, chat["key"], [("user", "Add them"), ("assistant", "Proposed: PLA.")])
+        self.propose(chat, changes=[{"model": n, "material": "pla"} for n in range(1, len(names) + 1)])
+        out = self.forge("chat", chat["id"], "accept", self.forge("chat", chat["id"], "offers")["offers"][0]["id"])
+        return chat, out["prints"]
+
+    def test_the_prints_page_resumes_the_files_conversation(self):
+        chat, (clicker,) = self.added("clicker")
+        # The window reopened: the page asks for the print's conversation, as ModelChat's wanted() does
+        opened = self.forge("chat", "open", "--json", clicker)
+        self.assertEqual((opened["id"], opened["key"], opened["kind"]), (chat["id"], chat["key"], "files"))
+        thread = self.forge("chat", opened["id"], "show", "--json")["thread"]
+        self.assertEqual([l["kind"] for l in thread], ["text", "text", "added"])
+        self.assertEqual(thread[-1]["from"]["items"], [{"ref": clicker, "title": "clicker"}])
+        # Each print the files added finds it
+        both, prints = self.added("lid", "base")
+        self.assertEqual({self.forge("chat", "open", "--json", p)["id"] for p in prints}, {both["id"]})
+
+    def test_its_own_conversation_or_none_to_resume(self):
+        chat, (clicker,) = self.added("clicker")
+        own = "forge:models:%s@" % clicker
+        # Begun on its own (from before this pointer, or the files ended): the print's own from then on
+        self.forge("chat", chat["id"], "new", "--json")
+        self.assertTrue(self.forge("chat", "open", "--json", clicker)["key"].startswith(own))
+        # With others marked, or a print added from a shell, it is never the files'
+        _, (lid,) = self.added("lid")
+        self.assertEqual(self.forge("chat", "open", "--json", lid, self.hook)["kind"], "models")
+        self.assertEqual(self.forge("chat", "open", "--json", self.hook)["kind"], "models")
+        # A print whose own conversation has words keeps it, though files added it
+        _, (base,) = self.added("base")
+        self.assertTrue(self.forge("chat", "open", "--json", base)["key"].startswith("forge:files:"))
+        folder = self.file("Prints/" + base)
+        with open(os.path.join(folder, "project.json"), encoding="utf-8") as f:
+            key = "forge:models:%s@%d.%d" % (base, json.load(f)["added"], os.stat(folder).st_ino)    # model_chat.since
+        chat_fixture.said(self.tmp.name, key, [("user", "PETG?"), ("assistant", "Yes.")])
+        self.assertEqual(self.forge("chat", "open", "--json", base)["key"], key)
 
 
 if __name__ == "__main__":

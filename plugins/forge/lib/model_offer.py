@@ -215,8 +215,9 @@ def accept(cid, oid):
         if g and g["joins"] and not groups.find(g["name"]):
             # Renamed or taken apart since Claude proposed it: the part would make a group of one under the old name
             raise ChatError("The group %s isn't there any more: ask Claude again" % g["name"])
+        key = model_chat.subject(cid)["key"]
         for item in offer["items"]:
-            pid, note, fresh = apply(item)
+            pid, note, fresh = apply(item, key)
             made.append(item["name"])
             ids.append(pid)
             new += [pid] if fresh else []
@@ -257,9 +258,10 @@ def told(cid, pids):
         pass
 
 
-def apply(item):
+def apply(item, key):
     """One change into the library: the print's choices, or the file added with them. (its id, a line when fewer
-    copies fit than were proposed, whether it is new to the library)"""
+    copies fit than were proposed, whether it is new to the library). A file new to the library keeps the key of the
+    conversation that added it (model_chat.TALKED): its page resumes that one while it has none of its own (#5475)"""
     to = item["to"]
     if "file" in item:
         if not os.path.isfile(item["file"]) or library.digest(item["file"]) != item["sha256"]:
@@ -277,5 +279,7 @@ def apply(item):
             if to["copies"] > p.data["max_copies"]:
                 note = "%s: only %d fit that way" % (p.data["name"], p.data["max_copies"])
         p.data["slice"] = None              # sliced again on its page, with what is on show
+        if "file" in item and new:
+            p.data[model_chat.TALKED] = key
         p.save()
     return p.id, note, new

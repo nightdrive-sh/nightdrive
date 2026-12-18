@@ -11,7 +11,8 @@ window, not in what it is told.
 
     nightforge chat can                          {can, why}: whether there is a Claude to talk to
     nightforge chat open [--json] PRINT…         the conversation about these prints: {id, key, items}; the same ones again
-                                                 are the same conversation, a print trashed and added again isn't
+                                                 are the same conversation, a print trashed and added again isn't; a
+                                                 print added by files talked over, with none of its own, gets theirs
     nightforge chat open [--json] --file FILE…   about model files not in the library yet
     nightforge chat ID ACTION [OPTION…] [-- TEXT…]    tasks chat ACTION: show, say, stop, permit, new
     nightforge chat ID offers|accept OFFER|drop OFFER    for the window: the proposals that wait, the user's answer
@@ -38,6 +39,7 @@ MODELS, FILES = "forge:models:", "forge:files:"
 TOOLS = ("forge_model_look", "forge_model_picture", "forge_model_propose")
 MOST = 12                   # models or files in one conversation
 AREA = "forge"              # its row in Settings › Claude › Access (mcp.json)
+TALKED = "talked_in"        # a print's own: the files conversation that added it (#5475)
 
 SYSTEM = """You help the user print models they already have, in Forge, Nightdrive's app for 3D printing, in a \
 conversation beside the model they picked (or the few they marked, or files they dropped here before adding them).
@@ -141,7 +143,28 @@ def open_models(names):
         raise ChatError("one to %d prints" % MOST)
     found.sort(key=lambda p: p.id)
     key = MODELS + ",".join("%s@%s" % (p.id, since(p)) for p in found)
+    earlier = len(found) == 1 and talked_in(found[0], key)
+    if earlier:
+        return earlier
     return begin(key, [{"print": p.id, "since": since(p)} for p in found], [p.data["name"] for p in found])
+
+
+def talked_in(p, key):
+    """The files conversation that added the print, while the print has none of its own (#5475): its words and the
+    card of what it added stay reachable from the print's page once the pane has moved on or the window reopened.
+    What the user writes there goes on in it, so the print's own never begins and the two never split. Its subject
+    stays the files (Claude's look reads them as they were proposed); one gone, or ended with new, is no pointer"""
+    was = p.data.get(TALKED)
+    if not isinstance(was, str) or not was.startswith(FILES):
+        return None
+    try:
+        s = subject(chat_id(was))
+    except ChatError:
+        return None
+    if s.get("key") != was or claude_chat.begun(key) is not False or not claude_chat.begun(was):
+        return None
+    return {"id": chat_id(was), "key": was, "kind": "files",
+            "items": [{"n": n, "name": name} for n, name in enumerate(s.get("names") or [], 1)]}
 
 
 def open_files(paths):

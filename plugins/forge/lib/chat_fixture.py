@@ -34,7 +34,10 @@ def said(home, key, lines):
     sid = str(uuid.uuid4())
     chats = os.path.join(home, ".config/nightdrive/tasks/chats.json")
     os.makedirs(os.path.dirname(chats), exist_ok=True)
-    kept = json.load(open(chats, encoding="utf-8")) if os.path.exists(chats) else {}
+    kept = {}
+    if os.path.exists(chats):
+        with open(chats, encoding="utf-8") as f:
+            kept = json.load(f)
     kept[key] = {"session": sid}
     with open(chats, "w", encoding="utf-8") as f:
         json.dump(kept, f)
