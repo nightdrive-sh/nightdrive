@@ -27,6 +27,9 @@ ShellRoot {
         property int resumePage: -1
 
         function open(path) {
+            // A prompt still up for the last file goes (as Esc): its answer would be tried on this one
+            if (prompt.done) prompt.answer(false)
+            gave = false
             resumePage = -1
             pages.own = 0
             doc.open(path)

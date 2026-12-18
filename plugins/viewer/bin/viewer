@@ -27,6 +27,15 @@ open_file() {
 # may not have ~/.local/bin), and makes it the PDF app unless the user chose one: a PDF from Mail opened in Chromium
 # (#5444), which until now stood in as the browser's. A PDF app the user picked stays (default-apps' --if-unset).
 install_app() {
+  # Qt's PDFium first: nothing else pulls qt6-qtpdf in, and a PDF app whose window can't load would leave PDFs opening
+  # nowhere (Mail's Open, Files) where the browser opened them before
+  if ! rpm -q qt6-qtpdf >/dev/null 2>&1; then
+    sudo dnf install -y qt6-qtpdf
+    if ! rpm -q qt6-qtpdf >/dev/null 2>&1; then
+      echo "Viewer needs qt6-qtpdf (Qt's PDFium), which didn't install: PDFs stay with the app they had." >&2
+      return 1
+    fi
+  fi
   local data=${XDG_DATA_HOME:-$HOME/.local/share}
   local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
   mkdir -p "$apps" "$icons"

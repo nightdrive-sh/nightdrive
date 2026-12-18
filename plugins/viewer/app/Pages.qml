@@ -21,7 +21,9 @@ ListView {
     // is rendered again once, at the end, not on every frame of it
     property bool pinching: false
     property real heldZoom: 1
-    readonly property real renderZoom: pinching ? heldZoom : zoom
+    readonly property real renderZoom: pinching || wheeling.running ? heldZoom : zoom
+    // Ctrl and the wheel hold it the same way, until the wheel has rested a moment
+    Timer { id: wheeling; interval: 250 }
     property int page: 0                           // the page at the view's top third, from 0
     readonly property real minY: originY - topMargin
     readonly property real maxY: Math.max(minY, originY + contentHeight + bottomMargin - height)
@@ -120,9 +122,14 @@ ListView {
     WheelHandler {
         target: null
         acceptedModifiers: Qt.ControlModifier
-        onWheel: e => list.zoomTo(list.zoom * Math.pow(1.0015, e.angleDelta.y), point.position.x, point.position.y)
+        onWheel: e => {
+            if (!list.pinching && !wheeling.running) list.heldZoom = list.zoom
+            wheeling.restart()
+            list.zoomTo(list.zoom * Math.pow(1.0015, e.angleDelta.y), point.position.x, point.position.y)
+        }
     }
-    TouchScroll { view: list; sideways: true }
+    // Not with Ctrl, which zooms (above): the view would scroll under the pointer as well
+    TouchScroll { view: list; sideways: true; acceptedModifiers: Qt.NoModifier }
 
     delegate: Item {
         id: slot

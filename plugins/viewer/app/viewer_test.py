@@ -257,6 +257,12 @@ class Window(unittest.TestCase):
         self.call("password", "secret")
         s = self.until(lambda s: s["pages"] == 12)
         self.assertEqual((s["pages"], s["asking"]), (12, False))
+        # Another file opened while it asks: the prompt goes, and isn't tried on the new one (review)
+        self.open("locked.pdf")
+        s = self.open("sample.pdf")
+        self.assertEqual((s["pages"], s["asking"], s["problem"]), (12, False, None))
+        self.call("password", "anything")
+        self.assertEqual(self.state()["pages"], 12)
         # Esc: locked, saying so
         self.open("locked.pdf")
         self.call("password", "")
