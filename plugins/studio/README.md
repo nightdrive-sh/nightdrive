@@ -38,7 +38,7 @@ Make music by drawing it. Pick a track, draw notes on it with the pencil and hea
 | Drag a clip's dB handle | Its own gain, up or down (⇧: finer); double-click for 0 dB. Right click a clip: Normalize (−1 dBFS peak) |
 | `e` | The picked track's effects, or its sound (the bottom panel's Sound and Effects tabs) |
 | `x` | The Mixer (the bottom panel's third page), or back to the page before |
-| Right click a track | Its menu: mute, solo, hide from the background, rename, duplicate, move up or down, delete |
+| Right click a track | Its menu, the picked track left as it is: mute, solo, hide from the background, rename, duplicate, move up or down, delete |
 | ⌘Z ⌘⇧Z | Undo, redo |
 | `n` ⌘N, ⌘O | New song, your songs |
 | In your songs (⌘O) | ↑ ↓ or `j` `k` pick one, `Enter` opens it, `r` or F2 renames it, ⌘D duplicates it, `d`, `Delete` or ⌘⌫ moves it to the trash (⌘Z or Undo: back). A right click gives the same. **Sync songs to Hub** under them (below) |

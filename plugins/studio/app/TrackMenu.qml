@@ -55,6 +55,7 @@ Item {
 
     AppMenu {
         id: menu
+        objectName: "trackRowMenu"
         c: tm.c
         search: false
         menuWidth: 240

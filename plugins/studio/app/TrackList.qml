@@ -31,7 +31,7 @@ AppSidebar {
     // The menu of track i as a right click on its row opens it (IPC trackMenu, for checks and screenshots)
     function openMenu(i) {
         const row = rowsRep.itemAt(i)
-        if (row) { pick(i); menu(row, Qt.point(row.width / 2, row.height / 2), i) }
+        if (row) menu(row, Qt.point(row.width / 2, row.height / 2), i)
     }
 
     // The rows by count, each reading its track: a new list each edit (Song.qml makes one) would otherwise build every
@@ -42,6 +42,7 @@ AppSidebar {
         delegate: AppNavRow {
             id: row
             required property int index
+            objectName: "trackRow" + index
             readonly property var modelData: side.tracks[index] || ({})
             c: side.c
             glyph: side.glyphs[modelData.kind] || "music"
@@ -58,7 +59,8 @@ AppSidebar {
             TapHandler { onDoubleTapped: side.editing = row.index }
             TapHandler {
                 acceptedButtons: Qt.RightButton
-                onTapped: ev => { side.pick(row.index); side.menu(row, ev.position, row.index) }
+                // Only the menu: the picked track, its roll and the panel's page stay as they were (#5422)
+                onTapped: ev => side.menu(row, ev.position, row.index)
             }
             Text {
                 objectName: "hiddenEye" + row.index

@@ -242,7 +242,8 @@ QtObject {
         const p = clone(project)
         p.tracks.splice(i, 1)
         apply(p)
-        picked = Math.min(picked, p.tracks.length - 1)
+        // A track deleted from its menu need not be the picked one (#5422): the picked track stays picked
+        picked = Math.min(i < picked ? picked - 1 : picked, p.tracks.length - 1)
     }
 
     function duplicateTrack(i) {
@@ -252,7 +253,8 @@ QtObject {
         t.name = t.name + " 2"
         p.tracks.splice(i + 1, 0, t)
         apply(p)
-        picked = i + 1
+        // The picked track's copy (⌘D) is picked; another's, from its menu, leaves the pick on the same track (#5422)
+        picked = i === picked ? i + 1 : i < picked ? picked + 1 : picked
     }
 
     function moveTrack(i, d) {
@@ -262,7 +264,8 @@ QtObject {
         const t = p.tracks.splice(i, 1)[0]
         p.tracks.splice(j, 0, t)
         apply(p)
-        picked = j
+        // The pick follows its track: the moved one, or the one it swapped places with (#5422)
+        picked = picked === i ? j : picked === j ? i : picked
     }
 
     // Changes to one track's own keys (volume, kit, name…). A change of kind, kit or program builds a new instrument,
