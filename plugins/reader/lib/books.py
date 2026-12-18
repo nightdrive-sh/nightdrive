@@ -277,6 +277,9 @@ def cli(cmd, args):
         return chapter(args[0], int(args[1]))
     if cmd == "pages":
         return pages(args[0], args[1], args[2:])
+    if cmd == "add-books":
+        import addbooks
+        return addbooks.add(args)
     if cmd == "position":
         position(args[0], json.loads(args[1]), args[2])
         return None

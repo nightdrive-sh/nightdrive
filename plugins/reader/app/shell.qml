@@ -59,6 +59,15 @@ ShellRoot {
             // A story's right-click menu, at the front page's middle (the same); its rows' names come back
             function storyMenu(i: int): string { return win.storyMenu(i, front, Qt.point(front.width / 2, front.height / 3)) }
             function openBook(i: int): void { win.openBook(win.shelf[i]) }
+            // Files as a drop gives them (testwin has no drag): paths split by newlines; and the library read again
+            function addBooks(paths: string): void { bookDrop.add(paths.split("\n").filter(p => p)) }
+            function rescan(): void { library.scan() }
+            function dropHint(on: bool): void { bookDrop.hinting = on }
+            // What the window shows now: the shelf's titles, the book open, the note (a test's look)
+            function shown(): string {
+                return JSON.stringify({ source: win.sourceName, shelf: win.shelf.map(b => b.title),
+                                        book: win.book ? win.book.title : "", toast: toast.text })
+            }
             function turn(d: int): void { win.turn(d) }
             function back(): void { win.closeAll() }
             // The text's mouse for a test (testwin has no mouse; SelectArea.qml): a drag from one place in the window
@@ -541,6 +550,17 @@ ShellRoot {
             onClosed: bookView.forceActiveFocus()
         }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
+        // Over it all, so a drop anywhere adds; under the note, which tells how it went
+        BookDrop {
+            id: bookDrop
+            anchors.fill: parent
+            c: win.look; library: library; toast: toast
+            onAdded: (id, kind) => {
+                if (id) { win.closeAll(); win.openBook(library.book(id)) }
+                else if (kind) win.pickSource(win.sourceOf(kind === "magazine" ? "magazines" : "books"))
+            }
+        }
+        AppToast { id: toast; c: win.look }
     }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}

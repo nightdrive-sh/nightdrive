@@ -45,6 +45,7 @@ Usage: reader [command]
   read-later [--json]  the stories in Read later, the newest put there first
   later ID…      put stories in Read later (unlater ID… takes them out); save ID…, unsave ID… the same for Saved
   library        the books and magazines in ~/Documents/Books, as JSON
+  add-books PATH…  copy EPUBs and PDFs (a folder's too, with its subfolders) into the library; JSON of what was done
   settings       open the feeds (launcher › Settings › Apps › Reader)
   enable         Reader among the desktop's apps (the installer)
   disable        take it away again (the feeds and stories stay)
@@ -71,6 +72,8 @@ case ${1:-open} in
   enable)    enable ;;
   disable)   disable ;;
   library)   python3 "$HELPER" library ;;
+  add-books) [ $# -ge 2 ] || { usage >&2; exit 2; }
+             python3 "$HELPER" add-books "${@:2}" && { if running; then ipc rescan; fi; } ;;
   saved|read-later) python3 "$HELPER" "$@" ;;
   later|unlater|save|unsave) [ $# -ge 2 ] || { usage >&2; exit 2; }; python3 "$HELPER" "$@" && reload ;;
   view|article|seen|unseen|opened|seen-feed) python3 "$HELPER" "$@" ;;   # the window's (app/Store.qml)

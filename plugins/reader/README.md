@@ -41,6 +41,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 ## Books and magazines
 
 - The library is `~/Documents/Books` (your Documents folder's, in another language too), or the folder named by `"library"` in `~/.config/reader/settings.json`. Reader looks in it, and in its subfolders, when it opens and on ⌘R.
+- Drop EPUBs, PDFs or a folder of them on the window to add them: they are copied into the library (the originals stay), a folder's with its subfolders and its name, so a `Magazines` folder's go to Magazines. A name the library already has gets " 2"; a file it already has, byte for byte, is skipped, and other files are left out. One book dropped opens.
 - Books are EPUBs (without DRM). A PDF is a magazine when it sits in a folder named like `Magazines` or `Lehdet` (`magazin`, `lehti`, `lehdet`, `zine` in the name), or when its pages are wide, magazine-sized, and there are at most 260 of them; any other PDF is a book, and its pages are shown as they are. A folder named like `Books` or `Kirjat` keeps its PDFs among the books.
 - A book opens where you left it, a chapter at a time in the article's columns, its pictures as large as a page allows. Reader keeps the place in `~/.local/share/reader/books.json`, and the parsed chapters and drawn pages in `~/.cache/reader/books` (the pages at most 700 MB, the oldest go first).
 - A magazine shows two pages side by side when the window is wide enough, the cover alone on the right. Its pages are drawn by poppler (`pdftoppm`), sharp for the window's size.
@@ -59,6 +60,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | `reader fetch` | Fetches every feed now |
 | `reader import FILE.opml`, `reader export` | Feeds from another reader, and to it |
 | `reader library` | The books and magazines Reader finds, as JSON |
+| `reader add-books PATH…` | Copies EPUBs and PDFs, and a folder's with its subfolders, into the library, as a drop on the window does (JSON of what was added and skipped) |
 | `reader restart`, `quit`, `log` | After a change to Reader, and its QML errors |
 
 The headlines and text are set in Newsreader (Production Type, SIL Open Font License), which comes with Reader.

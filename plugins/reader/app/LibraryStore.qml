@@ -12,12 +12,16 @@ Item {
     property bool loaded: false
     signal partLoaded(var data)     // { id, n, count, titles, opens, title, blocks }
 
-    function scan() { if (!scanProc.running) scanProc.running = true }
+    // One asked while a scan runs comes after it: that one may have begun before a drop's copies (BookDrop)
+    property bool scanAgain: false
+    function scan() { if (scanProc.running) scanAgain = true; else scanProc.running = true }
     Process {
         id: scanProc
         command: ["python3", s.helper, "library"]
         stdout: StdioCollector {
             onStreamFinished: {
+                // Its list may lack what was copied meanwhile: the next one's is taken instead
+                if (s.scanAgain) { s.scanAgain = false; againTimer.start(); return }
                 let d
                 try { d = JSON.parse(text) } catch (e) { console.warn("reader.py library: " + e); return }
                 s.books = d.books
@@ -26,6 +30,8 @@ Item {
             }
         }
     }
+    // The process may still count as running while its output ends
+    Timer { id: againTimer; interval: 50; onTriggered: if (scanProc.running) restart(); else scanProc.running = true }
     function book(id) { return books.find(b => b.id === id) || null }
 
     // An EPUB's part: the last one asked for wins

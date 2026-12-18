@@ -16,6 +16,7 @@
   chapter ID N      an EPUB's part N as blocks (JSON)
   pages ID HEIGHT N…  a PDF's pages rendered at HEIGHT pixels (JSON: their files)
   position ID JSON PROGRESS   where a book was left
+  add-books PATH…   EPUBs and PDFs (a folder's too) copied into the library (JSON; addbooks.py)
 """
 import contextlib
 import json
@@ -300,7 +301,7 @@ def main(argv):
         import_opml(args[0])
     elif cmd == "export":
         export_opml()
-    elif cmd in ("library", "chapter", "pages", "position"):
+    elif cmd in ("library", "chapter", "pages", "position", "add-books"):
         import books                # only here: the feeds' commands start without the library's modules
         got = books.cli(cmd, args)
         if got is not None:
