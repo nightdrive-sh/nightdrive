@@ -94,7 +94,7 @@ AppPanel {
         spacing: 8
         AppButton {
             c: root.c; large: true; strong: true; panelAnswer: true; glyph: "rss"; label: "Add"; cap: "⏎"
-            busy: root.adding
+            busy: root.adding; busySignal: true
             onClicked: root.submit()
         }
         AppButton { c: root.c; large: true; quiet: true; panelAnswer: true; label: "Cancel"; cap: "Esc"; onClicked: if (!root.adding) root.close() }

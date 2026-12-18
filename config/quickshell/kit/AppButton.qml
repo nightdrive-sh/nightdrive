@@ -8,6 +8,8 @@ import qs
 // (36 px, Tasks); else 28, a toolbar's, so a header keeps its height. on lights the glyph for a state that holds
 // (playing, on the shelf); busy turns it (a spinner glyph: Sending…). glyphRotation turns it by a clock of the app's own
 // (Tasks' Spin, 20 frames a second: Do task's starting mark, #4004) instead of an animation at the display's rate.
+// busySignal: while busy the feed glyph's parts light in turn instead (SignalGlyph: Reader's Add, #5451), as an rss
+// glyph turning reads as a spinner.
 //
 // The tip tells what it does and its key, below it and ending at its right edge, as such buttons sit at the window's right
 // (tipAlign "left" for one at its left: it starts at its left edge, so a clipping page doesn't cut it). Under the pointer
@@ -30,6 +32,7 @@ Rectangle {
     property bool tinted: false
     property bool on: false
     property bool busy: false
+    property bool busySignal: false
     property color hoverColor: c.hover      // under the pointer; a coloured card gives its own, which shows on it
     property int glyphSize: large ? 15 : 13
     property real glyphRotation: 0
@@ -77,13 +80,23 @@ Rectangle {
             visible: root.glyph !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.g(root.glyph); font.family: Icons.familyLight; font.pixelSize: root.glyphSize
-            color: root.strong ? root.c.solid : root.on ? root.c.primary : root.c.text
+            readonly property color tint: root.strong ? root.c.solid : root.on ? root.c.primary : root.c.text
+            // Clear, not hidden, while the signal shows in its place: it keeps the pill's width, and opacity would hide
+            // the signal too, its child
+            color: root.busy && root.busySignal ? "transparent" : tint
             // A transform, not rotation: busy's animation below owns that property
             transform: Rotation { origin.x: glyphText.width / 2; origin.y: glyphText.height / 2; angle: root.glyphRotation }
             // Turns while busy, and stands straight again after: a stopped animation leaves its angle where it was
             RotationAnimation on rotation {
-                running: root.busy; from: 0; to: 360; duration: 1100; loops: Animation.Infinite
+                running: root.busy && !root.busySignal; from: 0; to: 360; duration: 1100; loops: Animation.Infinite
                 onRunningChanged: if (!running) glyphText.rotation = 0
+            }
+            SignalGlyph {
+                visible: root.busy && root.busySignal
+                running: visible
+                anchors.centerIn: parent
+                size: root.glyphSize
+                tint: glyphText.tint
             }
         }
         Text {
