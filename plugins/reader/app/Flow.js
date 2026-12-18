@@ -18,9 +18,11 @@ function prevKind(blocks, i) {
 function indented(blocks, i, capBlock) {
     return i > 0 && !!blocks[i] && blocks[i].t === "p" && prevKind(blocks, i) === "p" && i !== capBlock
 }
-// A line's space (unit) before a heading, a quote, a picture, code, and where a list starts or ends
+// A line's space (unit) before a heading, a quote, a picture, code, and where a list starts or ends; none right
+// under a heading, which has its own space (headH): a list or a quote it opens follows it as a paragraph does (#5438)
 function before(blocks, i, unit) {
     var k = blocks[i].t, prev = prevKind(blocks, i)
+    if (prev === "h" && k !== "h") return 0
     if (k === "h" || k === "q" || k === "img" || k === "pre") return unit
     if (prev === "q" || prev === "pre") return unit
     if ((k === "li") !== (prev === "li")) return unit

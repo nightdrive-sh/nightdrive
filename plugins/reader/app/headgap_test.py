@@ -70,6 +70,9 @@ FloatingWindow {
                 running: true; interval: 800
                 onTriggered: probe.grabToImage(r => {
                     r.saveToFile("%(out)s/" + probe.modelData + ".ppm")
+                    const h = { t: "h", h: "x" }, k = t => ({ t: t, h: "x" })
+                    console.warn("BEFORE " + JSON.stringify(["li", "q", "pre", "p", "h"].map(t => Flow.before([k("p"), h, k(t)], 2, 30))
+                                 .concat([Flow.before([k("p"), k("li")], 1, 30), Flow.before([k("p"), k("h")], 1, 30)])))
                     console.warn("PIECES " + probe.modelData + " " + probe.unit + " " + JSON.stringify(probe.pieces))
                     if (--win.left === 0) Qt.quit()
                 })
@@ -119,6 +122,7 @@ class HeadingGap(unittest.TestCase):
             found = re.findall(r"PIECES (\S+) (\d+) (\[.*\])", log)
             if len(found) != len(SCALES):
                 raise AssertionError("the blocks weren't drawn:\n" + log)
+            cls.before = json.loads(re.search(r"BEFORE (\[.*\])", log).group(1))
             cls.probes = {float(s): {"unit": int(u), "pieces": json.loads(p),
                                      "bands": bands(Path(tmp) / (s + ".ppm"))} for s, u, p in found}
 
@@ -142,6 +146,12 @@ class HeadingGap(unittest.TestCase):
         for scale in SCALES:
             p = self.probes[scale]
             self.assertEqual(p["pieces"][2]["y"] % p["unit"], 0, p)
+
+    def test_what_a_heading_opens_follows_it_without_a_line_more(self):
+        # A list, quote, code or paragraph right under a heading; a heading under a heading keeps its line
+        self.assertEqual(self.before[:5], [0, 0, 0, 0, 30])
+        # Elsewhere a list and a heading still have a line before them
+        self.assertEqual(self.before[5:], [30, 30])
 
 
 if __name__ == "__main__":
