@@ -14,11 +14,11 @@ from urllib.parse import urljoin
 DROP = {"script", "style", "noscript", "nav", "header", "footer", "aside", "form", "button", "svg", "iframe", "select",
         "input", "textarea", "template", "canvas", "video", "audio", "object", "embed", "dialog", "menu"}
 VOID = {"br", "img", "hr", "meta", "link", "input", "source", "wbr", "area", "base", "col", "embed", "param", "track"}
-# Classes and ids of what sits around an article rather than in it. A list of tags is "tags", not WordPress's
-# "tag-tiktok" on the article itself: that took Ars Technica's whole text away (#5408)
+# Classes and ids of what sits around an article rather than in it
 NOISE = re.compile(r"comment|share|social|related|promo|advert|\bads?\b|ad-|newsletter|subscri|sidebar|footer|"
                    r"\bnav|menu|cookie|consent|popup|modal|breadcrumb|recommend|paywall|signup|sponsor|outbrain|"
-                   r"taboola|toolbar|\btags?\b(?!-)|byline|author-bio|more-stories|read-more|skip", re.I)
+                   r"taboola|toolbar|tags?\b|byline|author-bio|more-stories|read-more|skip", re.I)
+TAXONOMY = re.compile(r"(?<!\S)(?:tag|category)-\S+")
 GOOD = re.compile(r"article|content|entry|post|story|body|text|main|prose", re.I)
 BLOCKS = {"p", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "ul", "ol", "li", "pre", "figure", "img", "table",
           "div", "section", "article", "main", "dl", "dd", "dt", "figcaption", "picture", "hr"}
@@ -116,6 +116,9 @@ def noisy(n):
     if "hidden" in n.attrs or n.attrs.get("aria-hidden") == "true":
         return True
     label = n.attrs.get("class", "") + " " + n.attrs.get("id", "") + " " + n.attrs.get("role", "")
+    # WordPress names the article's own tags and categories in its classes (tag-social-media, category-ads): those say
+    # what it is about, not that it is noise, and took Ars Technica's whole text away (#5408)
+    label = TAXONOMY.sub(" ", label)
     return bool(label.strip()) and NOISE.search(label) is not None and not GOOD.search(n.attrs.get("id", ""))
 
 

@@ -27,14 +27,20 @@ Flickable {
     TouchScroll { view: view }
 
     // ↓ j a line or two, Space and PgDn a screen less a few lines, so the line read last stays in sight
+    // Only the keys' steps glide: the touchpad's TouchScroll sets contentY itself, and an animation under it would lag
+    // its fingers and stop its glide. A step taken during the last one goes on from where that one was going
     function scroll(dy) {
-        contentY = Math.max(0, Math.min(Math.max(0, contentHeight - height), contentY + dy))
+        const from = keyGlide.running ? keyGlide.to : contentY
+        keyGlide.stop()
+        keyGlide.from = contentY
+        keyGlide.to = Math.max(0, Math.min(Math.max(0, contentHeight - height), from + dy))
+        keyGlide.start()
     }
+    NumberAnimation { id: keyGlide; target: view; property: "contentY"; duration: 140; easing.type: Easing.OutCubic }
     function lines(d) { scroll(d * unit * 2) }
     function screens(d) { scroll(d * Math.max(unit, height - 3 * unit)) }
-    function toTop() { contentY = 0 }
+    function toTop() { keyGlide.stop(); contentY = 0 }
     function toEnd() { scroll(contentHeight) }
-    Behavior on contentY { enabled: !view.moving; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
     Loader {
         id: opening

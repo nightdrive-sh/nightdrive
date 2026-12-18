@@ -23,7 +23,7 @@ PARA = "The regulator found that the app's design kept people scrolling, and ord
 WORDPRESS = """<html><head><meta property="og:title" content="A fine"></head><body class="single tag-x">
 <div id="app"><a href="#main">Skip to content</a>
 <main id="main" class="main relative">
- <article class="double-column h-entry post-1 post type-post hentry category-tech-policy tag-bytedance tag-tiktok">
+ <article class="double-column h-entry post-1 post type-post hentry category-tech-policy category-ads tag-bytedance tag-social-media tag-cookies tag-tiktok">
   <header><h1>A fine</h1></header>
   <div class="mx-auto lg:grid"><div class="relative lg:col-span-2"><div class="post-content post-content-double">
    %s
@@ -31,7 +31,7 @@ WORDPRESS = """<html><head><meta property="og:title" content="A fine"></head><bo
    %s
   </div></div><div class="ad-wrapper is-rail"><div class="ad"></div></div></div>
   <div class="mx-auto lg:grid"><div class="relative"><div class="post-content">%s</div></div></div>
-  <div class="tags"><a href="/tag/tiktok">TikTok</a> <a href="/tag/eu">EU</a></div>
+  <div class="tags-list"><a href="/tag/tiktok">TikTok</a> <a href="/tag/eu">EU</a></div>
  </article>
 </main></div></body></html>""" % ("<p>%s</p>" % PARA * 4, "<p>%s</p>" % PARA * 3, "<p>%s</p>" % PARA * 3)
 
