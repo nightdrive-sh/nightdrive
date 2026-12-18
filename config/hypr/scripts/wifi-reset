@@ -1,22 +1,27 @@
 #!/bin/bash
 # A Wi-Fi chip whose firmware stopped answering, brought back without a restart (#5472):
 #   wifi-reset check     {"stuck": true|false, "iface", "driver", "device"}: stuck when the driver's own signs of a
-#                        wedged firmware came in the last minutes since it last loaded, and the Wi-Fi isn't connected.
-#                        For WifiMenu.qml and Settings › Wi-Fi, which then offer Reset Wi-Fi.
+#                        wedged firmware came in the last minutes since it last loaded and the Wi-Fi isn't connected,
+#                        or when a Wi-Fi PCI device this boot's reset touched has no driver (a reset that didn't take:
+#                        iface and driver empty). For WifiMenu.qml and Settings › Wi-Fi, which then offer Reset Wi-Fi.
 #   wifi-reset reset [--notify]
-#                        rebinds the Wi-Fi's PCI device to its driver, which loads the firmware again; if the bind is
-#                        refused, reloads the driver's module. Root through pkexec: the system's password prompt, once.
-#                        --notify says how it went in a notification (the menu starts it detached, as a menu closed
-#                        meanwhile would otherwise end it with the device unbound).
+#                        rebinds the Wi-Fi's PCI device to its driver, which loads the firmware again; if no interface
+#                        comes back, reloads the driver's module and probes the device again. Root through pkexec:
+#                        the system's password prompt, once. --notify says how it went in a notification.
 # Seen on a MacBook's BCM4388 (brcmfmac, Asahi), 18.12.2026: after a failed roam every firmware command returned -52
 # (EBADE), scans too. `nmcli radio wifi off/on`, the menu's toggle, only soft-blocks rfkill and leaves the firmware as
 # it was; only a restart helped. brcmfmac's "Set join_pref error (-52)" comes on every healthy start too, so it isn't
 # a sign. Other drivers have no signs listed: nothing is offered for them (`reset` still works by hand).
-# Exit: 0 done, 1 failed (one line on stderr), 2 cancelled at the password prompt.
+# Exit: 0 done, 1 failed (one line on stderr), 2 not authorized (the prompt dismissed or the password refused),
+# 3 refused before anything changed.
 
 SYS=${WIFI_RESET_SYS:-/sys}   # tests point it at a made-up tree
 RECENT=-15min                 # a wedged brcmfmac logs a sign every few minutes while NetworkManager retries
-COME_BACK=30                  # seconds to wait for the interface after the reset
+WAIT=${WIFI_RESET_WAIT:-20}   # seconds for the interface after a bind or a reload (pkexec clears the variable)
+WIFI_CLASS=0x0280             # PCI class: network controller, 802.11
+# The devices a reset touched this boot (gone at a restart): only those count as stuck without a driver, as a PC can
+# have a Wi-Fi card that never had one
+TOUCHED=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/nightdrive/wifi-reset-devices}
 
 # The driver's kernel lines that mean its firmware is wedged (journalctl -g, a PCRE), and the one it logs on loading
 # the firmware: signs before that belonged to the firmware a reset replaced.
@@ -25,32 +30,53 @@ declare -A LOADED=([brcmfmac]='brcmf_c_preinit_dcmds: Firmware')
 
 err() { echo "$1" >&2; exit "${2:-1}"; }
 
-# The root half, run by pkexec with the PCI address and the driver checked again here: pkexec clears the
-# environment, so nothing else reaches it.
+# The root half, run by pkexec with the PCI address (and the driver it is bound to, "" when none) checked again here:
+# pkexec clears the environment, so nothing else reaches it. Exits 3 when it changed nothing.
 if [[ $1 == --as-root ]]; then
   dev=$2 drv=$3
-  [[ $dev =~ ^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$ && $drv =~ ^[A-Za-z0-9_-]+$ ]] || err "bad device"
-  d=$SYS/bus/pci/drivers/$drv
-  [[ -e $d/$dev ]] || err "$dev isn't bound to $drv"
-  mod=$(basename "$(readlink "$d/module")")
-  echo "$dev" > "$d/unbind" || err "unbind failed"
-  sleep 1
-  echo "$dev" > "$d/bind" 2>/dev/null && exit 0
-  # The bind refused: the module from scratch, the modules holding it first (brcmfmac_wcc holds brcmfmac)
-  [[ -n $mod ]] || err "bind failed and $drv has no module"
-  mapfile -t holders < <(ls "$SYS/module/$mod/holders" 2>/dev/null)
-  modprobe -r "${holders[@]}" "$mod" && modprobe "$mod" && exit 0
-  err "bind and module reload failed"
+  [[ $dev =~ ^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$ && ($drv == "" || $drv =~ ^[A-Za-z0-9_-]+$) ]] || err "bad device" 3
+  p=$SYS/bus/pci/devices/$dev
+  [[ $(cat "$p/class" 2>/dev/null) == "$WIFI_CLASS"* ]] || err "$dev isn't a Wi-Fi device" 3
+  up() { local t; for (( t = 0; t < WAIT; t++ )); do compgen -G "$p/net/*" >/dev/null && return 0; sleep 1; done; return 1; }
+  if [[ -n $drv ]]; then
+    d=$SYS/bus/pci/drivers/$drv
+    [[ -e $d/$dev ]] || err "$dev isn't bound to $drv" 3
+    echo "$dev" > "$d/unbind" || err "unbind failed" 3
+    sleep 1
+    # brcmfmac's PCIe probe only asks for the firmware and returns, so a bind that succeeds can still end with the
+    # device let go a moment later: only an interface tells that it came back
+    echo "$dev" > "$d/bind" 2>/dev/null && up && exit 0
+    [[ -e $d/$dev ]] && echo "$dev" > "$d/unbind" 2>/dev/null
+  fi
+  # The module from scratch, the ones holding it first (brcmfmac_wcc holds brcmfmac), found by the device's modalias
+  # so that it works with the device unbound and the module gone too; then the bus finds its driver again
+  mod=$(modprobe -R "$(cat "$p/modalias" 2>/dev/null)" 2>/dev/null | head -n 1)
+  [[ -n $mod ]] || err "no module for $dev"
+  if [[ -d $SYS/module/$mod ]]; then
+    mapfile -t holders < <(ls "$SYS/module/$mod/holders" 2>/dev/null)
+    modprobe -r "${holders[@]}" "$mod" || err "the module $mod couldn't be unloaded"
+  fi
+  modprobe "$mod" || err "the module $mod didn't load"
+  [[ -e $p/driver ]] || echo "$dev" > "$SYS/bus/pci/drivers_probe" 2>/dev/null
+  up && exit 0
+  err "no interface after reloading $mod"
 fi
 
-# The first wireless interface: name, driver, PCI address (empty fields when it has none)
+# The Wi-Fi as iface, driver and PCI address apart by \x1f (a tab, as whitespace, read would drop when leading): the
+# first wireless interface on PCI, or else a Wi-Fi PCI device with no driver bound (iface and driver empty)
 wifi_dev() {
-  local w i
+  local w i c
   for w in "$SYS"/class/net/*/wireless; do
     [[ -e $w ]] || continue
     i=${w%/wireless}
     [[ $(basename "$(readlink "$i/device/subsystem")") == pci ]] || continue
-    printf '%s\t%s\t%s\n' "${i##*/}" "$(basename "$(readlink "$i/device/driver")")" "$(basename "$(readlink -f "$i/device")")"
+    printf '%s\x1f%s\x1f%s\n' "${i##*/}" "$(basename "$(readlink "$i/device/driver")")" "$(basename "$(readlink -f "$i/device")")"
+    return 0
+  done
+  for c in "$SYS"/bus/pci/devices/*/class; do
+    [[ $(cat "$c" 2>/dev/null) == "$WIFI_CLASS"* && ! -e ${c%/class}/driver ]] || continue
+    i=${c%/class}
+    printf '\x1f\x1f%s\n' "${i##*/}"
     return 0
   done
   return 1
@@ -65,29 +91,35 @@ signs_since_load() {
 case ${1:-} in
   check)
     stuck=false iface="" drv="" dev=""
-    if IFS=$'\t' read -r iface drv dev < <(wifi_dev) && [[ -n ${SIGNS[$drv]:-} ]] &&
-       [[ $(signs_since_load "$drv") == 1 ]] &&
-       [[ $(nmcli -t -f DEVICE,STATE device 2>/dev/null | awk -F: -v i="$iface" '$1 == i { print $2 }') != connected ]]; then
-      stuck=true
+    if IFS=$'\x1f' read -r iface drv dev < <(wifi_dev); then
+      if [[ -z $iface ]]; then
+        [[ -n $TOUCHED ]] && grep -qxF "$dev" "$TOUCHED" 2>/dev/null && stuck=true
+      elif [[ -n ${SIGNS[$drv]:-} && $(signs_since_load "$drv") == 1 &&
+              $(nmcli -t -f DEVICE,STATE device 2>/dev/null | awk -F: -v i="$iface" '$1 == i { print $2 }') != connected ]]; then
+        stuck=true
+      fi
     fi
     jq -nc --argjson s "$stuck" --arg i "$iface" --arg r "$drv" --arg d "$dev" '{stuck: $s, iface: $i, driver: $r, device: $d}'
     ;;
   reset)
     notify=0; [[ $2 == --notify ]] && notify=1
-    say() { (( notify )) && notify-send -a Wi-Fi -i lucide:wifi "$1" "$2"; :; }
-    IFS=$'\t' read -r iface drv dev < <(wifi_dev)
-    if [[ -z $dev || -z $drv ]]; then say "Wi-Fi wasn't reset" "No Wi-Fi device was found."; err "no Wi-Fi device"; fi
+    say() { (( notify )) && notify-send -a Wi-Fi -i lucide:wifi "Wi-Fi wasn't reset" "$1"; :; }
+    IFS=$'\x1f' read -r iface drv dev < <(wifi_dev)
+    [[ -n $dev ]] || { say "No Wi-Fi device was found."; err "no Wi-Fi device" 3; }
+    [[ -n $TOUCHED ]] && mkdir -p "${TOUCHED%/*}" && { grep -qxF "$dev" "$TOUCHED" 2>/dev/null || echo "$dev" >> "$TOUCHED"; }
     pkexec "$(realpath "$0")" --as-root "$dev" "$drv"
     rc=$?
-    # pkexec: 126 the prompt was dismissed or not allowed, 127 no polkit agent to ask
-    (( rc == 126 )) && err "cancelled" 2   # the user's own choice: no notification
-    if (( rc == 127 )); then say "Wi-Fi wasn't reset" "No password prompt could open (polkit agent)."; err "no polkit agent" 2; fi
-    if (( rc != 0 )); then say "Wi-Fi wasn't reset" "The driver didn't start again: restart the computer."; err "reset failed"; fi
-    # The interface comes back under a new kernel name (wlan0) and udev renames it; any wireless one will do
-    for (( t = 0; t < COME_BACK; t++ )); do wifi_dev >/dev/null && break; sleep 1; done
-    if ! wifi_dev >/dev/null; then say "Wi-Fi wasn't reset" "The Wi-Fi didn't come back: restart the computer."; err "no Wi-Fi after the reset"; fi
+    # pkexec: 126 the prompt was dismissed, the user's own choice (no notification); 127 not authorized (a wrong
+    # password, or no polkit agent to ask for one). Anything else is the root half's own exit.
+    (( rc == 126 )) && err "cancelled" 2
+    (( rc == 127 )) && { say "The password wasn't accepted, or no password prompt could open."; err "not authorized" 2; }
+    (( rc == 3 )) && { say "Its driver refused; nothing was changed."; err "refused" 3; }
+    (( rc != 0 )) && { say "Its driver didn't start again: restart the computer."; err "reset failed"; }
+    # udev renames the new wlan0 a moment after it appears; any wireless interface will do
+    for (( t = 0; t < 10; t++ )); do IFS=$'\x1f' read -r iface _ < <(wifi_dev); [[ -n $iface ]] && break; sleep 1; done
     nmcli device wifi rescan >/dev/null 2>&1
-    say "Wi-Fi was reset" "Its firmware was loaded again; it connects to your network by itself."
+    (( notify )) && notify-send -a Wi-Fi -i lucide:wifi "Wi-Fi was reset" "Its firmware was loaded again; it connects to your network by itself."
+    exit 0
     ;;
   *) err "usage: wifi-reset check | reset [--notify]" ;;
 esac

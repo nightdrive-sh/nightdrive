@@ -54,7 +54,7 @@ usage() {
   row "sound [COMMAND]"          "Volume and output as JSON: volume [PCT] [--mute on|off], output [NAME]"
   row "brightness [PCT]"         "Screen brightness in percent (JSON), set when given"
   row "screenshot [MODE]"        "region, window, full: saved and copied; clip, winclip, fullclip: copied; text: a region's text (OCR)"
-  row "network [COMMAND]"        "Wi-Fi and network state as JSON; wifi|all on|off [--keep]"
+  row "network [COMMAND]"        "Wi-Fi and network state as JSON; wifi|all on|off [--keep]; wifi reset (a chip that stopped answering)"
   row "connect [NAME]"           "Another computer's own screen in a window here, over ssh (--output SCREEN, --wake); without a name, your computers (--json)"
   row "wake NAME"                "Start another computer over the network (Wake-on-LAN), at home or through a helper there: learn NAME [--via HOST] first, list, forget (--json)"
   row "printers [COMMAND]"       "The printers on this network (--json): jobs, cancel ID|--all, print FILE, default [NAME], testpage"

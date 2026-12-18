@@ -193,7 +193,7 @@ Item {
     Timer { interval: 3000; repeat: true; running: s.shown && s.level === "wifi"; onTriggered: s.wifiRefresh() }
     WifiStuck {
         id: stuckWatch
-        watching: s.shown && s.level === "wifi" && s.wifiOn && s.activeNet === null
+        watching: s.shown && s.level === "wifi" && s.wifiOn && s.activeNet === null   // a chip left without its driver too: no network then
         onStuckChanged: s.sel()        // its row comes or goes: keep the selection on its row
         onResettingChanged: s.sel()
     }

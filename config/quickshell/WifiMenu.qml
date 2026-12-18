@@ -289,7 +289,8 @@ Column {
     }
 
     // A chip whose firmware stopped answering (#5472): the toggle above can't bring it back, a reset can
-    WifiStuck { id: stuckWatch; watching: m.wifiShown && m.wifiOn && !m.wifiUp }
+    // Also with no Wi-Fi device: a reset that didn't take leaves the chip without its driver, so without an interface
+    WifiStuck { id: stuckWatch; watching: wired.ready && (!m.hasWifi || (m.wifiOn && !m.wifiUp)) }
     MenuNote {
         visible: stuckWatch.stuck
         width: parent.width

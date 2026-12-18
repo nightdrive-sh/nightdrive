@@ -40,6 +40,14 @@ exec "$@"
 FAKE_LOGGER = """#!/bin/bash
 echo "$(basename "$0") $*" >> "$FAKE/log"
 """
+# modprobe: -R resolves the device's modalias to brcmfmac; a load brings the interface back when $FAKE/net_on_load
+# says where (a module reload that works)
+FAKE_MODPROBE = """#!/bin/bash
+[[ $1 == -R ]] && { [[ $2 == pci:v000014E4d00004433* ]] && echo brcmfmac; exit 0; }
+echo "modprobe $*" >> "$FAKE/log"
+[[ $1 != -r && -f $FAKE/net_on_load ]] && mkdir -p "$(cat "$FAKE/net_on_load")"
+exit 0
+"""
 
 
 class WifiResetTest(unittest.TestCase):
@@ -52,7 +60,7 @@ class WifiResetTest(unittest.TestCase):
         for d in (self.fake, bindir):
             os.makedirs(d)
         for name, body in (("journalctl", FAKE_JOURNALCTL), ("nmcli", FAKE_NMCLI), ("pkexec", FAKE_PKEXEC),
-                           ("modprobe", FAKE_LOGGER), ("notify-send", FAKE_LOGGER)):
+                           ("modprobe", FAKE_MODPROBE), ("notify-send", FAKE_LOGGER)):
             p = os.path.join(bindir, name)
             with open(p, "w") as f:
                 f.write(body)
@@ -60,7 +68,9 @@ class WifiResetTest(unittest.TestCase):
         self.build_sys()
         self.journal([FW, JOINPREF])
         self.device_state("disconnected")
-        self.env = {"PATH": bindir + ":/usr/bin:/bin", "FAKE": self.fake, "HOME": t, "WIFI_RESET_SYS": self.sys}
+        self.run_dir = os.path.join(t, "run")
+        self.env = {"PATH": bindir + ":/usr/bin:/bin", "FAKE": self.fake, "HOME": t, "WIFI_RESET_SYS": self.sys,
+                    "WIFI_RESET_WAIT": "1", "XDG_RUNTIME_DIR": self.run_dir}
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -71,8 +81,15 @@ class WifiResetTest(unittest.TestCase):
         dev = os.path.join(s, "devices/pci0000:00/0000:00:00.0", PCI)
         iface = os.path.join(s, "class/net/wld0")
         for d in (drv, dev, os.path.join(iface, "wireless"), os.path.join(s, "module/brcmfmac/holders/brcmfmac_wcc"),
-                  os.path.join(s, "class/net/lo")):
+                  os.path.join(s, "class/net/lo"), os.path.join(dev, "net/wld0"), os.path.join(s, "bus/pci/devices")):
             os.makedirs(d)
+        os.symlink(dev, os.path.join(s, "bus/pci/devices", PCI))
+        with open(os.path.join(dev, "class"), "w") as f:
+            f.write("0x028000\n")
+        with open(os.path.join(dev, "modalias"), "w") as f:
+            f.write("pci:v000014E4d00004433sv0000106Bsd00004433bc02sc80i00\n")
+        open(os.path.join(s, "bus/pci/drivers_probe"), "w").close()
+        self.dev = dev
         os.symlink(os.path.join(s, "bus/pci"), os.path.join(dev, "subsystem"))
         os.symlink(drv, os.path.join(dev, "driver"))
         os.symlink(dev, os.path.join(iface, "device"))
@@ -93,6 +110,14 @@ class WifiResetTest(unittest.TestCase):
     def log(self):
         p = os.path.join(self.fake, "log")
         return open(p).read() if os.path.exists(p) else ""
+
+    def unbind_all(self):
+        """As after a reset that didn't take: the device without its driver and interface."""
+        import shutil
+        shutil.rmtree(os.path.join(self.sys, "class/net/wld0"))
+        shutil.rmtree(os.path.join(self.dev, "net"))
+        os.remove(os.path.join(self.dev, "driver"))
+        os.remove(os.path.join(self.drv, PCI))
 
     def run_script(self, *args):
         return subprocess.run([SCRIPT, *args], env=self.env, capture_output=True, text=True, timeout=60)
@@ -143,7 +168,21 @@ class WifiResetTest(unittest.TestCase):
     def test_no_wifi(self):
         import shutil
         shutil.rmtree(os.path.join(self.sys, "class/net/wld0"))
+        shutil.rmtree(os.path.join(self.sys, "bus/pci/devices"))
         self.assertEqual(self.check(), {"stuck": False, "iface": "", "driver": "", "device": ""})
+
+    def test_device_left_without_driver_by_a_reset_is_stuck(self):
+        # a reset this boot touched it: the menu offers Reset again, though there is no interface
+        os.makedirs(os.path.join(self.run_dir, "nightdrive"))
+        with open(os.path.join(self.run_dir, "nightdrive/wifi-reset-devices"), "w") as f:
+            f.write(PCI + "\n")
+        self.unbind_all()
+        self.assertEqual(self.check(), {"stuck": True, "iface": "", "driver": "", "device": PCI})
+
+    def test_card_that_never_had_a_driver_is_not_stuck(self):
+        # a PC's unsupported Wi-Fi card: no reset touched it, so nothing to offer
+        self.unbind_all()
+        self.assertFalse(self.check()["stuck"])
 
     # reset
 
@@ -157,6 +196,38 @@ class WifiResetTest(unittest.TestCase):
         self.assertNotIn("modprobe", log)
         self.assertIn("nmcli device wifi rescan", log)
         self.assertIn("notify-send -a Wi-Fi -i lucide:wifi Wi-Fi was reset", log)
+        # remembered for this boot, in case it doesn't come back
+        self.assertEqual(open(os.path.join(self.run_dir, "nightdrive/wifi-reset-devices")).read(), PCI + "\n")
+
+    def test_bind_without_an_interface_reloads_the_module(self):
+        # brcmfmac's probe returns 0 and lets the device go when its firmware doesn't come up
+        import shutil
+        shutil.rmtree(os.path.join(self.dev, "net"))
+        with open(os.path.join(self.fake, "net_on_load"), "w") as f:
+            f.write(os.path.join(self.dev, "net/wlan0"))
+        r = self.run_script("reset", "--notify")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        log = self.log()
+        self.assertIn("modprobe -r brcmfmac_wcc brcmfmac", log)
+        self.assertIn("Wi-Fi was reset", log)
+
+    def test_nothing_comes_back_says_restart(self):
+        import shutil
+        shutil.rmtree(os.path.join(self.dev, "net"))
+        r = self.run_script("reset", "--notify")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("no interface after reloading brcmfmac", r.stderr)
+        self.assertIn("didn't start again: restart the computer", self.log())
+
+    def test_reset_of_a_device_without_driver_probes_it(self):
+        self.unbind_all()
+        with open(os.path.join(self.fake, "net_on_load"), "w") as f:
+            f.write(os.path.join(self.dev, "net/wlan0"))
+        r = self.run_script("reset")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn(f"--as-root {PCI} \n", self.log())          # no driver to name
+        self.assertEqual(open(os.path.join(self.sys, "bus/pci/drivers_probe")).read(), PCI + "\n")
+        self.assertEqual(open(os.path.join(self.drv, "unbind")).read(), "")
 
     def test_refused_bind_reloads_the_module_and_its_holders(self):
         os.remove(os.path.join(self.drv, "bind"))
@@ -167,6 +238,14 @@ class WifiResetTest(unittest.TestCase):
         self.assertIn("modprobe -r brcmfmac_wcc brcmfmac", log)
         self.assertIn("modprobe brcmfmac\n", log)
         self.assertNotIn("notify-send", log)          # only with --notify
+
+    def test_refused_wrong_password_and_refused_driver_say_so(self):
+        for rc, words, code in (("127", "password wasn't accepted", 2), ("3", "nothing was changed", 3)):
+            with open(os.path.join(self.fake, "pkexec.rc"), "w") as f:
+                f.write(rc)
+            r = self.run_script("reset", "--notify")
+            self.assertEqual(r.returncode, code, rc)
+            self.assertIn(words, self.log())
 
     def test_dismissed_prompt_changes_nothing(self):
         with open(os.path.join(self.fake, "pkexec.rc"), "w") as f:
@@ -179,7 +258,7 @@ class WifiResetTest(unittest.TestCase):
     def test_root_half_refuses_a_made_up_device(self):
         for dev, drv in (("../../../etc/passwd", "brcmfmac"), (PCI, "../x"), ("0000:02:00.0", "brcmfmac")):
             r = self.run_script("--as-root", dev, drv)
-            self.assertEqual(r.returncode, 1, (dev, drv))
+            self.assertEqual(r.returncode, 3, (dev, drv))
         self.assertEqual(open(os.path.join(self.drv, "unbind")).read(), "")
 
 
