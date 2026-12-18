@@ -2,7 +2,8 @@
 """article.py on a saved page, no network: a WordPress article whose own classes name its tags (tag-tiktok, as Ars
 Technica's) is the article, not a list of tags to drop (#5408); a real list of tags still goes. A block of the site's
 own links with no word of its own (MacRumors' "Google favorites" and newsletter callout) goes, a paragraph with links in
-its text stays (#5437). And fetch.article_text
+its text stays (#5437). 9to5Mac's "preferred source on Google" picture buttons and its "Check out 9to5Mac on YouTube"
+line after the article go, a real picture with a link, a caption and a line of the text like it stay (#5449). And fetch.article_text
 says why only the feed's summary shows when the page opened but held no article text.
 On a throwaway home."""
 
@@ -51,6 +52,27 @@ CALLOUT = """<html><body><main class="main--3s50rdtq">
  <p>%s</p>
 </main></body></html>""" % ("<p>%s</p>" % PARA * 5, LINKS, PARA)
 
+# Laid out as 9to5Mac's page was on 18.12.2026: the two badges (light and dark) in a link to Google, then the YouTube
+# line and its embed after the article's container. A real picture linked to its full size, one in a <figure> with its
+# caption, and a line of the text that asks the same way stay
+REAL_PIC = ('<figure><a href="https://example.com/full.jpg"><img src="https://example.com/m.jpg" alt="Follow the chart" '
+            'width="800"></a><figcaption>Sales by year</figcaption></figure>')
+BADGE = ('<figure><a href="https://apps.apple.com/app/id1"><img src="https://example.com/badge.png" alt="Get the app">'
+         '</a><figcaption>Download it</figcaption></figure>')
+NINE = """<html><body><main><article class="post">%s%s
+ <p>Check out the full review on YouTube.</p>
+ <p class="wp-block-paragraph"><a href="https://amzn.to/x">AirPods 5 | Apple's newest wireless headphones</a></p>
+ %s
+ <div class="google-preferred-source-badge"><a target="_blank" rel="nofollow" href="https://google.com/preferences/source?q=https://9to5mac.com"
+  aria-label="Add 9to5Mac as a preferred source on Google"><img class="google-preferred-source-badge-dark"
+  src="https://9to5mac.com/badge-dark.png" alt="Add 9to5Mac as a preferred source on Google" /><img
+  class="google-preferred-source-badge-light" src="https://9to5mac.com/badge-light.png" alt="Add 9to5Mac as a preferred source on Google" /></a></div>
+ <div class="container med left"><div class="article__youtube-video"><div class="youtube-video__content flex"><div
+  class="icon-play-button"><span class="icon"></span></div><p><a href="https://www.youtube.com/c/9to5mac?sub_confirmation=1"
+  rel="noopener" target="_blank">Check out 9to5Mac on YouTube for more Apple news:</a></p></div><div
+  class="fluid-width-video-wrapper wp-block-embed is-type-video"><iframe data-src="https://www.youtube.com/embed/QJ2"></iframe></div></div></div>
+</article></main></body></html>""" % ("<p>%s</p>" % PARA * 5, REAL_PIC, BADGE)
+
 
 class Page(unittest.TestCase):
     def test_wordpress_tag_classes_keep_the_article(self):
@@ -75,6 +97,23 @@ class Page(unittest.TestCase):
         self.assertIn('Apple will ship it, <a href="https://example.com/r">says Ross Young</a>.', hs)
         self.assertIn('<a href="https://example.com/a">Gurman</a> and <a href="https://example.com/b">Kuo</a> agree.', hs)
         self.assertEqual(article.from_html(LINKS, "https://example.com/a/"), [{"t": "p", "h": h} for h in hs[5:7]])
+
+    def test_site_asks_go(self):
+        got = article.from_page(NINE, "https://9to5mac.com/a/", "")["blocks"]
+        self.assertFalse(any("preferred source" in b.get("cap", "") or "badge" in b.get("src", "") or
+                             "Download it" in b.get("cap", "") or "9to5Mac on YouTube" in b.get("h", "") for b in got), got)
+
+    def test_real_pictures_and_text_stay(self):
+        got = article.from_page(NINE, "https://9to5mac.com/a/", "")["blocks"]
+        self.assertIn({"t": "img", "src": "https://example.com/m.jpg", "cap": "Sales by year"}, got)
+        self.assertIn({"t": "p", "h": "Check out the full review on YouTube."}, got)
+        self.assertEqual(got[-1]["h"], '<a href="https://amzn.to/x">AirPods 5 | Apple\'s newest wireless headphones</a>')
+        self.assertEqual(len(got), 8, got)
+
+    def test_an_ask_inside_the_text_stays(self):
+        line = '<p><a href="https://youtube.com/c/x">Check out 9to5Mac on YouTube</a></p>'
+        got = article.from_html(line + "<p>%s</p>" % PARA, "https://9to5mac.com/a/")
+        self.assertEqual(len(got), 2, got)
 
 
 class Summary(unittest.TestCase):

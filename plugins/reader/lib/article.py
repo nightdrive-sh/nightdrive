@@ -148,8 +148,29 @@ def link_run(n):
     return links >= 2 and not out.strip() and not lists
 
 
+# The site's own asks around a picture link or a lone link: 9to5Mac's "Add 9to5Mac as a preferred source on Google"
+# buttons and "Check out 9to5Mac on YouTube for more Apple news:" (#5449)
+ASK_HREF = re.compile(r"google\.[a-z.]+/preferences/(source|favorites)", re.I)
+ASK_ALT = re.compile(r"preferred source|^\s*(add|follow|subscribe|join)\b|^\s*(get|download) (the|our) app", re.I)
+ASK_LINE = re.compile(r"^\s*(check out|follow|subscribe to|find|join|watch) \S.{0,60}?\bon [\w .!+-]{2,30}[:.!]?\s*$", re.I)
+PICTURE_FILE = re.compile(r"\.(jpe?g|png|gif|webp|avif)(\?|#|$)", re.I)
+
+
+def ask_picture(n):
+    """A link that is only a picture of the site's ask (a store or follow badge), its caption with it. A picture linked
+    to its full size, or with an alt that only begins so, stays: the link has to lead elsewhere than a picture file."""
+    if n.tag != "a" or n.text().strip():
+        return False
+    imgs = list(n.find_all("img"))
+    href = n.attrs.get("href", "")
+    if not imgs or PICTURE_FILE.search(href):
+        return False
+    labels = [n.attrs.get("aria-label", "")] + [i.attrs.get("alt", "") for i in imgs]
+    return bool(ASK_HREF.search(href)) or any(ASK_ALT.search(l) for l in labels if l.strip())
+
+
 def clean(n):
-    n.kids = [k for k in n.kids if isinstance(k, str) or not (noisy(k) or link_run(k))]
+    n.kids = [k for k in n.kids if isinstance(k, str) or not (noisy(k) or link_run(k) or ask_picture(k))]
     for k in n.kids:
         if isinstance(k, Node):
             clean(k)
@@ -288,7 +309,16 @@ def blocks_of(node, base, title=""):
     norm = lambda s: re.sub(r"\W+", "", re.sub(r"<[^>]+>", "", s)).lower()
     if out and title and out[0].get("h") and norm(out[0]["h"]) == norm(title):
         out = out[1:]
+    # The site's ask to follow it elsewhere, a lone link after the article ("Check out 9to5Mac on YouTube for more
+    # Apple news:", its video an iframe already gone): only at the end, so a sentence like it in the text stays (#5449)
+    while out and out[-1]["t"] == "p" and ask_line(out[-1]["h"]):
+        out = out[:-1]
     return out
+
+
+def ask_line(h):
+    m = re.fullmatch(r'<a href="[^"]*">([^<]*)</a>', h.strip())
+    return bool(m) and ASK_LINE.match(html.unescape(m.group(1))) is not None
 
 
 def from_html(fragment, base, title=""):
