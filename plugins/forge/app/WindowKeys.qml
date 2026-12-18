@@ -44,6 +44,8 @@ QtObject {
             else if (k === Qt.Key_Backspace && marked) actions.trashAll(marks.prints)
             else if (k === Qt.Key_Backspace && p && p.kind !== "group" && !app.inSidebar) actions.trash(p)
             else if (k === Qt.Key_A && inList) marks.all()
+            // ⌘G groups, ⌘⇧G ungroups, as in Figma and Keynote (#5462); G alone and ⇧G are the shared keys' (gg, last)
+            else if (k === Qt.Key_G && inList) { if (!e.isAutoRepeat) groupKey(p, marked, shift) }
             else e.accepted = false
             return
         }
@@ -66,7 +68,7 @@ QtObject {
         else if (inList && (t === "K" || k === Qt.Key_Up && shift)) marks.markMove(-1)
         // A group's row (#5455): r renames the group; what is done to its prints is done in its list
         else if (inList && p && p.kind === "group" && (t === "r" || k === Qt.Key_F2)) { if (!e.isAutoRepeat) groups.rename(p.name) }
-        else if (inList && p && p.kind === "group" && (t === "d" || t === "p" || k === Qt.Key_Delete)) app.say("Open " + p.name + " for its prints, or Ungroup it from its menu")
+        else if (inList && p && p.kind === "group" && (t === "d" || t === "p" || k === Qt.Key_Delete)) app.say("Open " + p.name + " for its prints, or ⌘⇧G to ungroup it")
         else if (t === "r" || k === Qt.Key_F2) { if (!e.isAutoRepeat) actions.rename(p) }
         else if (t === "d" || k === Qt.Key_Delete) { if (!e.isAutoRepeat) actions.trash(p) }
         else if (app.pageOpen) onPage(e, d, enter, back)
@@ -80,6 +82,18 @@ QtObject {
         else if (back && store.group) store.closeGroup()
         else if (back && k !== Qt.Key_Escape) app.toSidebar()
         else e.accepted = false
+    }
+    // ⌘G: Group… for the marked ones, or the picked one. ⌘⇧G: a group's row taken apart; prints out of their group
+    function groupKey(p, marked, shift) {
+        const rows = marked ? marks.prints : p ? [p] : []
+        if (!rows.length) return
+        if (!shift) {
+            if (!marked && p.kind === "group") app.say(p.name + " is a group already: open it, or mark prints to group")
+            else groups.group(rows)
+        }
+        else if (!marked && p.kind === "group") groups.ungroup(p.name)
+        else if (groups.prints(rows).some(x => x.group)) groups.takeOut(rows)
+        else app.say(rows.length === 1 ? p.name + " is in no group" : "None of them is in a group")
     }
     // The Menu key or ⇧F10: the right click's menu, under the picked row
     function openMenu() {

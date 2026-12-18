@@ -33,15 +33,15 @@ Item {
         if (one && one.kind === "group") return [
             { id: "open", text: "Open", glyph: "folder-open", keys: "⏎" },
             { id: "rename-group", text: "Rename group", glyph: "pencil", keys: "r", line: true },
-            { id: "ungroup", text: "Ungroup", glyph: "ungroup", note: "Its " + one.parts.length + " prints stay in the library" }]
+            { id: "ungroup", text: "Ungroup", glyph: "ungroup", keys: "⌘⇧G", note: "Its " + one.parts.length + " prints stay in the library" }]
         const ps = groups.prints(rows)
         const inGroups = ps.filter(p => p.group).map(p => p.group)
         const others = store.groupNames.filter(g => ps.some(p => p.group !== g))
         return (one ? [{ id: "open", text: "Open", glyph: "file-box", keys: "⏎" }, { id: "print", text: "Print", glyph: "printer", keys: "p" }]
                     : [{ id: "print", text: "Print " + ps.length + " together", glyph: "printer", keys: "p" }])
-            .concat([{ id: "group", text: "Group…", glyph: "group", line: true }],
+            .concat([{ id: "group", text: "Group…", glyph: "group", keys: "⌘G", line: true }],
                     others.length ? [{ id: "move", text: "Move to group", glyph: "folder-input", opens: true }] : [],
-                    inGroups.length ? [{ id: "out", text: inGroups.every(g => g === inGroups[0]) ? "Take out of " + inGroups[0] : "Take out of their groups", glyph: "folder-output" }] : [],
+                    inGroups.length ? [{ id: "out", text: inGroups.every(g => g === inGroups[0]) ? "Take out of " + inGroups[0] : "Take out of their groups", glyph: "folder-output", keys: "⌘⇧G" }] : [],
                     one ? [{ id: "rename", text: "Rename", glyph: "pencil", keys: "r", line: true }] : [],
                     [{ id: "trash", text: "Move to the trash", glyph: "trash-2", keys: "d", line: !one }])
     }

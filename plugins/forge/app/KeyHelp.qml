@@ -16,6 +16,8 @@ QtObject {
             ["t", "The templates: a name tag, a box, a hook …, made from a few fields"],
             Shared.line("rename", "Rename, a group too"),
             Shared.line("delete", "To the trash (the marked ones)"),
+            ["⌘G", "Group… the marked ones, or the picked one: a name for them, their shared beginning offered"],
+            ["⌘⇧G", "Ungroup a group's row; on prints in a group, take them out"],
             ["Menu  ⇧F10", "Group…, Move to group, Ungroup (or a right click; drag a print onto a group)"],
             Shared.line("undo", "Undo a rename, a group or the trash"),
             Shared.line("search", "Search your prints"),
