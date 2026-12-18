@@ -114,6 +114,7 @@ FocusScope {
         footerText: [view.part.title || "", pages.length > 1 ? (page + 1) + " / " + pages.length : ""].filter(x => x).join("   ·   ")
         oneColumn: view.blocks.length > 0 && view.blocks.every(b => b.t === "img")
         progress: view.progress
+        bottomRoom: 2 * view.t.bodyLine     // two of the body's lines, so it grows with Aa (#5463)
         onRanOut: d => view.load(view.part.n + d, d < 0 ? { end: true } : null)
         onTurned: keepTimer.restart()
         onPagesChanged: keepTimer.restart()

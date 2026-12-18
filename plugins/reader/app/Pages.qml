@@ -28,6 +28,9 @@ Item {
     // The line and the page under the text; an article of one page has nowhere to go, and a full line under it read
     // as a stray rule (#5408). Its room stays: a page more or less mustn't change the height the text is paginated in
     property bool footer: true
+    // Room left empty between the text's last line and the line under it: a book's page ends two lines higher, so its
+    // text doesn't run down onto the line (#5463). Pagination counts it, as the page is that much shorter
+    property real bottomRoom: 0
     signal ranOut(int d)                    // turned past the first or the last page
     signal turned()                         // the reader turned (not a new pagination)
 
@@ -61,7 +64,7 @@ Item {
     readonly property real colW: Math.floor(perPage === 2 ? Math.min(540, (inner - colGap) / 2) : Math.min(inner, 680))
     readonly property real spreadW: perPage === 2 ? 2 * colW + colGap : colW
     readonly property real spreadX: Math.round((width - spreadW) / 2)
-    readonly property real pageH: height - footerH
+    readonly property real pageH: height - footerH - bottomRoom
     readonly property int unit: t.bodyLine
     readonly property real heroH: hero ? Pager.snap(heroMeasure.height, unit) : 0
 
@@ -212,7 +215,7 @@ Item {
         delegate: Item {
             required property int modelData
             x: modelData < 0 ? 0 : view.spreadX + view.spreadW
-            width: view.spreadX; height: view.pageH
+            width: view.spreadX; height: view.height - view.footerH     // down to the line, under a book's bottomRoom too
             visible: modelData < 0 ? view.page > 0 || view.hasBefore : view.page < view.pages.length - 1 || view.hasAfter
             HoverHandler { id: edge; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: view.turn(parent.modelData) }
