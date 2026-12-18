@@ -121,7 +121,7 @@ Column {
         }
     }
 
-    function refresh() { radioProc.running = true; knownProc.running = true; listProc.running = true; primaryProc.running = true }
+    function refresh() { radioProc.running = true; knownProc.running = true; primaryProc.running = true }
     function rescan() { Quickshell.execDetached(["nmcli", "device", "wifi", "rescan"]) }
     Component.onCompleted: { refresh(); rescan() }
 
@@ -165,12 +165,15 @@ Column {
     }
     Sh {
         id: knownProc
-        // By the SSID stored in each profile, not its name ("Home 1"), which listProc's SSIDs would miss (#4754)
+        // By the SSID stored in each profile, not its name ("Home 1"), which listProc's SSIDs would miss (#4754). listProc
+        // runs after it: started together, the list came first and marked a saved network new, so its password was
+        // asked and a duplicate profile added (#5473)
         command: [Quickshell.env("HOME") + "/.config/hypr/scripts/wifi-saved", "ssids"]
         onResult: text => {
             const set = {}
             for (const line of text.split("\n")) if (line !== "") set[line] = true
             m.knownSet = set
+            listProc.running = true
         }
     }
     Sh {
@@ -193,9 +196,10 @@ Column {
     }
     Sh {
         id: connectProc
-        // The password reaches nmcli on stdin (--ask), never as an argument: any user can read a process's argv in /proc.
-        // Its stdout (the prompt) is dropped; the errors shown below come on stderr.
-        script: 'if [ -n "$PW" ]; then printf "%s\\n" "$PW" | nmcli --ask --wait 20 device wifi connect "$SSID" >/dev/null; else nmcli --wait 20 device wifi connect "$SSID"; fi'
+        // wifi-saved uses the network's saved profile if it has one, its password updated, rather than adding "X 2"
+        // (#5473). The password reaches it on stdin, never as an argument: any user can read a process's argv in /proc.
+        // The errors shown below come on stderr.
+        script: 'if [ -n "$PW" ]; then printf "%s\\n" "$PW" | "$HOME/.config/hypr/scripts/wifi-saved" connect "$SSID" --password; else "$HOME/.config/hypr/scripts/wifi-saved" connect "$SSID"; fi'
         onResult: text => {
             m.connecting = ""
             if (connectProc.exitCode !== 0) {

@@ -119,7 +119,7 @@ Item {
         return bits >= 1e9 ? (bits / 1e9).toFixed(2) + " Gb/s" : bits >= 1e6 ? (bits / 1e6).toFixed(1) + " Mb/s"
              : bits >= 1e3 ? Math.round(bits / 1e3) + " kb/s" : Math.round(bits) + " b/s"
     }
-    function wifiRefresh() { radioProc.running = true; knownProc.running = true; listProc.running = true }
+    function wifiRefresh() { radioProc.running = true; knownProc.running = true }
     function rescan() { Quickshell.execDetached(["nmcli", "device", "wifi", "rescan"]) }
     // A failed disconnect or forget shows its last line, as a failed connect does: they used to fail silently (#4754)
     function failed(proc, text) {
@@ -211,12 +211,15 @@ Item {
     }
     Sh {
         id: knownProc
-        // By the SSID stored in each profile, not its name ("Home 1"), which listProc's SSIDs would miss (#4754)
+        // By the SSID stored in each profile, not its name ("Home 1"), which listProc's SSIDs would miss (#4754). listProc
+        // runs after it: started together, the list came first and marked a saved network new, so its password was
+        // asked and a duplicate profile added (#5473)
         command: [Quickshell.env("HOME") + "/.config/hypr/scripts/wifi-saved", "ssids"]
         onResult: text => {
             const set = {}
             for (const line of text.split("\n")) if (line !== "") set[line] = true
             if (JSON.stringify(set) !== JSON.stringify(s.knownSet)) s.knownSet = set
+            listProc.running = true
         }
     }
     Sh {
@@ -267,8 +270,8 @@ Item {
     }
     Sh {
         id: connectProc
-        script: 'if [ -n "$PW" ]; then printf "%s\\n" "$PW" | nmcli --ask --wait 20 device wifi connect "$SSID" >/dev/null; else nmcli --wait 20 device wifi connect "$SSID"; fi'
-        // ^ The password on nmcli's stdin (--ask), not in its arguments (as WifiMenu, #1740); the prompt on stdout dropped
+        script: 'if [ -n "$PW" ]; then printf "%s\\n" "$PW" | "$HOME/.config/hypr/scripts/wifi-saved" connect "$SSID" --password; else "$HOME/.config/hypr/scripts/wifi-saved" connect "$SSID"; fi'
+        // ^ A saved profile used, its password updated, as in WifiMenu (#5473); the password on stdin, never an argument (#1740)
         onResult: text => {
             s.sel()
             s.connecting = ""

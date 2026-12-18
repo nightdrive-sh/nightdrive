@@ -3,6 +3,10 @@
 #   wifi-saved ssids            the saved networks' SSIDs, one per line
 #   wifi-saved disconnect SSID  takes down the active connection(s) to SSID
 #   wifi-saved forget SSID      deletes every profile of SSID (its password too), which also disconnects
+#   wifi-saved connect SSID [--password]
+#                               activates SSID's saved profile (the one used last) by its UUID, or adds one if it has
+#                               none; with --password the password comes on stdin and replaces the saved one. Going
+#                               by the menu's "known" alone added "Home 2" beside "Home" and "Home 1" (#5473).
 # A profile's name can differ from its SSID (a second one for the same network is "Home 1"), so nothing here goes by
 # the name. `-e no`: with -g nmcli escapes ':' and '\' in a value ("Cafe\:Guest"), which then matches no SSID.
 # A failure exits 1 with one line on stderr, which the menus show.
@@ -17,12 +21,50 @@ profiles() {
   done < <(nmcli -t -f UUID,TYPE connection show "${active[@]}")
 }
 
+# The UUID of $1's profile used last (TIMESTAMP: when it was last active, 0 for never), empty if it has none
+newest() {
+  local uuid type ts best="" best_ts=-1
+  while IFS=: read -r uuid type ts; do
+    [[ $type == 802-11-wireless ]] || continue
+    [[ $(nmcli -e no -g 802-11-wireless.ssid connection show uuid "$uuid" 2>/dev/null) == "$1" ]] || continue
+    (( ${ts:-0} > best_ts )) && { best=$uuid; best_ts=${ts:-0}; }
+  done < <(nmcli -t -f UUID,TYPE,TIMESTAMP connection show)
+  echo "$best"
+}
+
+# Sets profile $1's password to $2 through nmcli's editor on stdin: `connection modify` would put it in nmcli's
+# arguments, which any user can read in /proc (#1740); printf is a builtin, so it isn't in one either. The editor
+# trims spaces around a value, and its exit status doesn't tell a failed save, so its (C locale) message does.
+set_psk() {
+  local out
+  out=$(printf 'set 802-11-wireless-security.psk %s\nsave persistent\nquit\n' "$2" |
+    LC_ALL=C nmcli connection edit uuid "$1" 2>&1)
+  [[ $out == *"successfully updated"* ]] && return 0
+  out=$(grep -o 'Error: .*' <<<"$out" | tail -n 1)
+  echo "${out:-Error: could not save the password}" >&2
+  return 1
+}
+
 case $1 in
   ssids)
     nmcli -t -f UUID,TYPE connection show | while IFS=: read -r uuid type; do
       [[ $type == 802-11-wireless ]] && nmcli -e no -g 802-11-wireless.ssid connection show uuid "$uuid" 2>/dev/null
     done
     exit 0 ;;
+  connect)
+    ssid=$2 pw=""
+    [[ -n $ssid ]] || { echo "Usage: wifi-saved connect SSID [--password]" >&2; exit 2; }
+    [[ $3 == --password ]] && IFS= read -r pw
+    uuid=$(newest "$ssid")
+    if [[ -z $uuid ]]; then
+      # A new network: nmcli makes its profile. The password on its stdin (--ask), its prompt on stdout dropped.
+      if [[ -n $pw ]]; then printf '%s\n' "$pw" | nmcli --ask --wait 20 device wifi connect "$ssid" >/dev/null
+      else nmcli --wait 20 device wifi connect "$ssid" >/dev/null; fi
+      exit $(( $? != 0 ))
+    fi
+    if [[ -n $pw ]]; then set_psk "$uuid" "$pw" || exit 1; fi
+    nmcli --wait 20 connection up uuid "$uuid" >/dev/null
+    exit $(( $? != 0 )) ;;
   disconnect|forget)
     ssid=$2
     [[ -n $ssid ]] || { echo "Usage: wifi-saved $1 SSID" >&2; exit 2; }
@@ -41,5 +83,5 @@ case $1 in
     done
     exit "$rc" ;;
   *)
-    echo "Usage: wifi-saved ssids | disconnect SSID | forget SSID" >&2; exit 2 ;;
+    echo "Usage: wifi-saved ssids | connect SSID [--password] | disconnect SSID | forget SSID" >&2; exit 2 ;;
 esac
