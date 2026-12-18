@@ -88,7 +88,10 @@ def shaped(cid, d, path, bed):
     if kept:
         return kept
     model = shape(path)
-    found = {"volume_cm3": round(abs(model.volume()) / 1000, 1), "bodies": bodies(model), "ways_down": ways(model, bed, brim)}
+    # Forge's own way up, as make_printable turns it: for a proposal that gives the way up back to Forge
+    own = None if d.get("from_designer") or d.get("template") else orient.best(model)
+    found = {"volume_cm3": round(abs(model.volume()) / 1000, 1), "bodies": bodies(model), "ways_down": ways(model, bed, brim),
+             "own_way_max_copies": plate.most([float(x) for x in (own or model).size()], bed, brim)}
     with model_chat.alone(cid):
         all_ = model_chat.load(cid, "shapes")
         all_[key] = found

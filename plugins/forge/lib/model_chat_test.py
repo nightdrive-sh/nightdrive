@@ -4,10 +4,12 @@ user's accept changes the prints' choices alone, never the printer; files are ad
 `.github/ci/check.py --test plugins/forge/lib/model_chat_test.py`."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -164,6 +166,77 @@ class ModelChat(unittest.TestCase):
         self.assertIn("changed since Claude", self.forge("chat", chat["id"], "accept", offer["id"], fails=True))
         self.assertFalse(os.path.exists(self.file("Prints/other")))
         self.assertEqual(len(self.forge("chat", chat["id"], "offers")["offers"]), 1)      # open again
+
+    def plate_copies(self, pid):
+        with zipfile.ZipFile(self.file("Prints/%s/plate.3mf" % pid)) as z:
+            return z.read("3D/3dmodel.model").decode().count("<item ")
+
+    def test_a_side_that_fits_fewer_copies(self):
+        """Review: a side down chosen with more copies than then fit left plate.3mf turned and project.json as it was"""
+        shapes.write_stl(self.file("plate.stl"), shapes.box(5, 100, 100))
+        pid = self.forge("add", self.file("plate.stl"), "--json")["id"]
+        for side in ("left", "front", "bottom", "top", "back", "right", "auto"):
+            most = self.project(pid)["max_copies"]
+            shown = self.forge("slice", pid, "--copies", str(most), "--down", side, "--json")
+            d = self.project(pid)
+            self.assertEqual((shown["copies"], d["copies"], d["down"]), (min(most, d["max_copies"]), shown["copies"], None if side == "auto" else side))
+            self.assertEqual(self.plate_copies(pid), d["copies"])
+
+    @unittest.skipUnless(shutil.which("openscad"), "needs OpenSCAD")
+    def test_a_templates_brim_stays(self):
+        """Review: another way up made it printable again without the brim its template gives"""
+        pid = self.forge("make", "cable-holder", "--json")["id"]
+        brim = self.project(pid)["settings"].get("brim_width")
+        self.assertTrue(brim)
+        for side in ("left", "auto"):
+            self.forge("slice", pid, "--down", side, "--json")
+            self.assertEqual(self.project(pid)["settings"].get("brim_width"), brim)
+
+    def test_a_file_in_the_library_already(self):
+        """Review: its card said Add, and accept changed the print that is there"""
+        chat = self.forge("chat", "open", "--json", "--file", self.file("tall.stl"))
+        self.assertIn("it is so already", self.forge("chat", "propose", chat=chat["key"], fails=True,
+                                                     stdin=json.dumps({"changes": [{"model": 1, "material": "pla"}]})))
+        self.propose(chat, changes=[{"model": 1, "infill": 20}])
+        item = self.forge("chat", chat["id"], "offers")["offers"][0]["items"][0]
+        self.assertEqual((item["existing"], item["was"]["infill"], item["to"]), ("tall", None, {"infill": 20}))
+        out = self.forge("chat", chat["id"], "accept", self.forge("chat", chat["id"], "offers")["offers"][0]["id"])
+        self.assertIn("in the library already", out["notes"][0])
+        self.assertEqual((out["prints"], self.project(self.tall)["infill"]), ([self.tall], 20))
+        self.assertEqual(sorted(os.listdir(self.file("Prints"))), sorted([self.hook, self.tall]))
+
+    def test_one_that_fails_partway_waits_again(self):
+        chat = self.forge("chat", "open", "--json", self.hook, self.tall)
+        n = {i["name"]: i["n"] for i in chat["items"]}
+        self.propose(chat, changes=[{"model": n["hook"], "infill": 20}, {"model": n["tall"], "infill": 30}])
+        offer = self.forge("chat", chat["id"], "offers")["offers"][0]["id"]
+        self.forge("trash", self.tall, "--json")
+        self.assertIn("hook changed, then", self.forge("chat", chat["id"], "accept", offer, fails=True))
+        self.assertEqual([o["id"] for o in self.forge("chat", chat["id"], "offers")["offers"]], [offer])
+
+    def test_nothing_to_change(self):
+        chat = self.forge("chat", "open", "--json", self.hook)
+        for same in ({"supports": "auto"}, {"down": "auto"}, {"infill": "auto"}, {"copies": 1}):
+            self.assertIn("it is so already", self.forge("chat", "propose", chat=chat["key"], fails=True,
+                                                         stdin=json.dumps({"changes": [{"model": 1, **same}]})))
+
+    def test_another_model_of_a_zip_has_forges_way_up(self):
+        with zipfile.ZipFile(self.file("two.zip"), "w") as z:
+            for name, box in (("a.stl", shapes.box(10, 20, 30)), ("b.stl", shapes.box(40, 10, 10))):
+                shapes.write_stl(self.file(name), box)
+                z.write(self.file(name), name)
+        pid = self.forge("add", self.file("two.zip"), "--json")["id"]
+        self.forge("slice", pid, "--down", "top", "--json")
+        other = next(m for m in self.project(pid)["models"] if m != self.project(pid)["model"])
+        self.forge("slice", pid, "--model=" + other, "--down", "top", "--json")
+        self.assertEqual((self.project(pid)["model"], self.project(pid)["down"]), (other, None))
+
+    def test_its_answers_not_from_a_conversation(self):
+        chat = self.forge("chat", "open", "--json", self.tall)
+        offer = self.propose(chat, changes=[{"model": 1, "infill": 20}])["proposal"]
+        for args in (("chat", chat["id"], "accept", offer), ("chat", chat["id"], "drop", offer), ("chat", "open", self.hook)):
+            self.assertIn("answered by the user", self.forge(*args, chat=chat["key"], fails=True))
+        self.assertEqual(len(self.forge("chat", chat["id"], "offers")["offers"]), 1)
 
     def test_printing_refused_in_its_conversation(self):
         chat = self.forge("chat", "open", "--json", self.tall)

@@ -25,8 +25,9 @@ SAID = {"material": "Material", "infill": "Infill", "supports": "Supports", "dow
 
 
 def now_of(d):
+    """Its choices as a proposal's are given (None: Forge's own), and what Forge's own come to now"""
     c = choices.now(d)
-    return {"material": d["material"], "infill": c["infill"], "supports": c["supports"], "down": d.get("down"),
+    return {"material": d["material"], "infill": d.get("infill"), "supports": d.get("supports"), "down": d.get("down"),
             "copies": d["copies"], "infill_now": c["infill_now"], "supports_now": c["supports_now"]}
 
 
@@ -54,11 +55,15 @@ def item_of(cid, s, change, files):
     if files:
         import model_look
         found = model_look.study(cid, subject)
-        d = {"material": found["material"], "infill": found["infill_percent"]["chosen"], "down": None,
-             "copies": found["copies"], "settings": {}, "max_copies": found["max_copies"]}
+        d = {"material": found["material"], "copies": found["copies"], "max_copies": found["max_copies"]}
         item = {"n": n, "name": s["names"][n - 1], "file": subject["file"], "sha256": found["sha256"],
-                "was": {"material": found["material"], "infill": None, "supports": "auto", "down": None, "copies": 1,
+                "was": {"material": found["material"], "infill": None, "supports": None, "down": None, "copies": 1,
                         "infill_now": found["infill_percent"]["now"], "supports_now": found["supports"]["now"] == "on"}}
+        # The same file added before: accepting changes that print (prepare.add gives it), and the card says so
+        there = library.same_source(found["sha256"])
+        if there:
+            d = there.data
+            item.update(existing=d["name"], print=there.id, was=now_of(d))
     else:
         p = model_chat.same(library.load(os.path.join(library.root(), subject["print"])), subject)
         d = p.data
@@ -69,14 +74,19 @@ def item_of(cid, s, change, files):
 
 
 def most_copies(cid, s, item, d, down):
-    """How many fit with the side down it will have: its own now, or that way's"""
-    if down is None or down == item["was"]["down"]:
-        return d["max_copies"]        # Forge's own way: the one it has, or it is laid out again as it was
+    """How many fit with the side down it will have: the one it has, that side's, or Forge's own way's. Near enough:
+    Forge may lay it a little otherwise, and accept gives as many as then fit (apply)"""
+    if down == item["was"]["down"]:
+        return d["max_copies"]
     import model_look
-    found = model_look.study(cid, s["items"][item["n"] - 1]) if "file" in item else None
-    found_ways = found.get("ways_down") if found else model_look.shaped(
-        cid, d, os.path.join(library.root(), item["print"], "source", d["model"]), slicer.bed(d["printer"]))["ways_down"]
-    return next(w["max_copies"] for w in found_ways if w["side"] == down)
+    if "print" in item:
+        found = model_look.shaped(cid, d, os.path.join(library.root(), item["print"], "source", d["model"]),
+                                  slicer.bed(d["printer"]))
+        own = found["own_way_max_copies"]
+    else:
+        found = model_look.study(cid, s["items"][item["n"] - 1])
+        own = found["max_copies"]               # a file's facts are of Forge's own way
+    return own if down is None else next(w["max_copies"] for w in found["ways_down"] if w["side"] == down)
 
 
 def propose(cid, s, args):
@@ -93,16 +103,17 @@ def propose(cid, s, args):
             if any(i["n"] == item["n"] for i in items):
                 raise ChatError("%s is in it twice: give it once" % item["name"])
             item["to"] = {}
+            fresh = files and "existing" not in item         # a file to add: all it is given, as it has nothing yet
             for f in ("material", "infill", "supports", "down"):
                 if f in c and c[f] is not None:
                     v = checked(f, c[f], 0)
-                    if files or v != item["was"][f]:
+                    if fresh or v != item["was"][f]:
                         item["to"][f] = v
             if c.get("copies") is not None:
                 v = checked("copies", c["copies"], most_copies(cid, s, item, d, item["to"].get("down", item["was"]["down"])))
-                if files or v != item["was"]["copies"]:
+                if fresh or v != item["was"]["copies"]:
                     item["to"]["copies"] = v
-            if not item["to"] and not files:
+            if not item["to"] and not fresh:
                 raise ChatError("it is so already")
         except ChatError as e:
             raise ChatError("Model %s: %s. Nothing proposed." % (c.get("model"), e)) from None
@@ -172,38 +183,50 @@ def accept(cid, oid):
     offer = settle(cid, oid, "open", "accepting")
     if not offer:
         raise ChatError("That proposal isn't waiting any more")
-    made, left = [], []
+    made, ids, left, notes = [], [], [], []
     try:
         for item in offer["items"]:
-            made.append(apply(item))
-        opened = made[0] if len(made) == 1 else None
+            pid, note = apply(item)
+            made.append(item["name"])
+            ids.append(pid)
+            notes += [note] if note else []
+        opened = ids[0] if len(ids) == 1 else None
         if offer.get("together"):
             import together
             plate, _, left = together.make([model_chat.same(library.load(os.path.join(library.root(), i["print"])), i)
                                          for i in offer["together"]["prints"]], offer["together"]["material"])
             opened = plate.id
-    except BaseException:
-        settle(cid, oid, "accepting", "accepted" if made else "open")      # what was made stays made
+    except BaseException as e:
+        # Open again, to be accepted once what failed is put right: what was made is made again the same (a print's
+        # choices, a file that is in the library by then, the same plate), never twice
+        settle(cid, oid, "accepting", "open")
+        if made and isinstance(e, Exception):
+            raise ChatError("%s changed, then: %s" % (", ".join(made), e)) from None
         raise
     settle(cid, oid, "accepting", "accepted")
-    return {"accepted": oid, "prints": made, "open": opened, "left": [x["name"] for x in left]}
+    return {"accepted": oid, "prints": ids, "open": opened, "left": [x["name"] for x in left],
+            "notes": notes}
 
 
 def apply(item):
-    """One change into the library: the print's choices, or the file added with them. Its id"""
+    """One change into the library: the print's choices, or the file added with them. (its id, a line when fewer
+    copies fit than were proposed)"""
     to = item["to"]
     if "file" in item:
         if not os.path.isfile(item["file"]) or library.digest(item["file"]) != item["sha256"]:
             raise ChatError("%s changed since Claude looked at it: nothing of it was added" % os.path.basename(item["file"]))
-        p, _ = prepare.add(item["file"])
+        p, new = prepare.add(item["file"])          # the print it is already, if it was added meanwhile or before
     else:
         p = model_chat.same(library.load(os.path.join(library.root(), item["print"])), item)
     with p.locked():
         chosen = {f: ("auto" if to[f] is None else to[f]) for f in ("infill", "supports", "down") if f in to}
         prepare.choose(p, to.get("material"), None, None, **chosen)
         # After the turn: Forge may lay it a little otherwise than the way Claude was shown, and fewer fit
+        note = "" if "file" not in item or new else "%s was in the library already: its settings changed" % p.data["name"]
         if "copies" in to:
             prepare.choose(p, None, min(to["copies"], p.data["max_copies"]))
+            if to["copies"] > p.data["max_copies"]:
+                note = "%s: only %d fit that way" % (p.data["name"], p.data["max_copies"])
         p.data["slice"] = None              # sliced again on its page, with what is on show
         p.save()
-    return p.id
+    return p.id, note

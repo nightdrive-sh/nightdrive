@@ -62,7 +62,7 @@ def make_printable(project, name, brim=0):
     model = model.on_bed()
     settings, lines = rules.settings(model, bed, designer, brim)
     size = [round(float(x), 2) for x in model.size()]
-    d.update(model=name, size=size, settings=settings, changes=changes + lines, from_designer=bool(designer),
+    d.update(model=name, size=size, settings=settings, changes=changes + lines, from_designer=bool(designer), brim=brim,
              max_copies=plate.most(size, bed, float(settings.get("brim_width", 0))), slice=None)
     d["copies"] = min(d["copies"], d["max_copies"])
     # Named for what it is made from, so a changed model gets a new one. Drawn before plate.3mf changes: a picture that
@@ -141,6 +141,18 @@ def slice_key(d):
     return h.hexdigest()
 
 
+def own_brim(d):
+    """The brim a template gives its prints whatever their base (make_printable's brim), kept since #5403; one made
+    before has it from its template, if that is still there"""
+    if "brim" in d or not d.get("template"):
+        return d.get("brim", 0)
+    import templates
+    try:
+        return templates.find(d["template"]["id"])["brim"]
+    except templates.TemplateError:
+        return 0
+
+
 def choose(project, material=None, copies=None, model=None, **chosen):
     """The choices into project.data (saved by the caller, under project.locked()), without slicing: the window slices
     them, as Print does. chosen: infill, supports, down (choices.py), each only when given; "auto" gives it back to
@@ -154,15 +166,23 @@ def choose(project, material=None, copies=None, model=None, **chosen):
     for k in ("infill", "supports"):
         if k in given:
             d[k] = given[k]
+    turned = False
     if model and model != d["model"]:
         if model not in d["models"]:
             raise PlateError("no model %s in it: there are %s" % (model, ", ".join(d["models"])))
-        d["down"] = None                # of another shape
-        make_printable(project, model)
+        d["down"] = None                # of another shape: a side of the one before isn't one of it
+        given.pop("down", None)
+        make_printable(project, model, own_brim(d))
+        turned = True
     if "down" in given and given["down"] != d.get("down"):
         d["down"] = given["down"]
-        make_printable(project, d["model"])
+        make_printable(project, d["model"], own_brim(d))
+        turned = True
     d["material"] = material or d["material"]
+    # Turned, fewer may fit than were asked for: as many as do, as the page then shows, never a plate that has
+    # another number of copies than project.json says (make_printable has laid out the ones that fit already)
+    if copies is not None and turned:
+        copies = min(copies, d["max_copies"])
     if copies is not None and copies != d["copies"]:
         lay_out(project, threemf.read_object(project.path("plate.3mf")), copies)
         d["copies"] = copies

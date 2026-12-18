@@ -252,6 +252,10 @@ def main(args):
         return print(json.dumps(can()))
     if action in ("look", "picture", "propose"):
         return print(json.dumps(tool(action), ensure_ascii=False))
+    # The user's answers and conversations: never from a Forge conversation's own commands (the design's has a shell,
+    # held to its folder: #4901), however it spells them
+    if os.environ.get("NIGHTDRIVE_CHAT", "").startswith("forge:"):
+        raise ChatError("a conversation's proposals are answered by the user, in Forge's window")
     if action == "open":
         rest = [a for a in args[1:] if a != "--json"]
         files = rest[:1] == ["--file"]

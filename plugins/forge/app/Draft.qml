@@ -69,7 +69,8 @@ Item {
     // Another side down is another shape, as another model is: how many fit is known once it is sliced
     function setDown(v) { if (item && v !== down) { touched = true; down = v; rest.stop(); slice() } }
     // Another model is another shape: how many of it fit is known only once it is read, so it is sliced at once
-    function setModel(name) { if (item && name !== model) { touched = true; model = name; rest.stop(); slice() } }
+    // and a side down of the one before isn't one of it: Forge's own way again
+    function setModel(name) { if (item && name !== model) { touched = true; model = name; down = "auto"; rest.stop(); slice() } }
 
     function lay() {
         if (looker.job) return                  // the answer on its way asks again if it is of an older number

@@ -92,7 +92,8 @@ ClaudeChat {
                 pane.store.refresh()
                 if (d.open && pane.app.pageOpen && pane.draft.printId === d.open) pane.draft.open(d.open)
                 else if (d.open) { pane.holding = true; pane.app.openPrint(d.open) }
-                if (pane.toast) pane.toast.show(offer.kind === "files" ? (d.prints.length === 1 ? "Added to the library" : "Added " + d.prints.length + " to the library")
+                if (pane.toast) pane.toast.show(d.notes.length ? d.notes.join(". ")
+                    : offer.kind === "files" ? (d.prints.length === 1 ? "Added to the library" : "Added " + d.prints.length + " to the library")
                     : d.left && d.left.length ? "Left for the next plate: " + d.left.join(", ")
                     : d.open ? "On its page: print it when you are ready" : "Changed " + d.prints.length + " prints")
             })

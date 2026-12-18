@@ -35,7 +35,7 @@ Rectangle {
     readonly property var names: ({ material: "Material", infill: "Infill", supports: "Supports", down: "Way up", copies: "Copies" })
     function lines(i) {
         return ["material", "infill", "supports", "down", "copies"].filter(f => f in i.to)
-            .map(f => ({ name: names[f], text: (root.files ? "" : said(f, i.was[f], i.was) + "  →  ") + said(f, i.to[f], null) }))
+            .map(f => ({ name: names[f], text: (root.files && !i.existing ? "" : said(f, i.was[f], i.was) + "  →  ") + said(f, i.to[f], null) }))
     }
 
     implicitHeight: col.implicitHeight + 26
@@ -87,7 +87,14 @@ Rectangle {
                     }
                 }
                 Text {
-                    visible: root.files && root.lines(item.modelData).length === 0
+                    visible: !!item.modelData.existing
+                    width: parent.width
+                    wrapMode: Text.Wrap; textFormat: Text.PlainText
+                    text: "In the library already, as " + (item.modelData.existing || "") + ": this changes it"
+                    font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.warning
+                }
+                Text {
+                    visible: root.files && !item.modelData.existing && root.lines(item.modelData).length === 0
                     text: "As Forge makes it"
                     font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
                 }
