@@ -18,10 +18,12 @@ AppRow {
 
     TapHandler { onTapped: row.picked(); onDoubleTapped: row.opened() }
 
-    // How it ended (lib/printlog.py's state); a line never seen to end is told as such
+    // How it ended (lib/printlog.py's state); a line never seen to end is told as such, and one open that the printer
+    // isn't on (its end missed by the watch) too
+    readonly property string ended: h.state === "running" && !(store.printing && store.printer.project === h.id) && store.printer.state !== "" ? "unknown" : h.state
     readonly property var badge: ({
         done: { text: "Done", tint: c.ok }, stopped: { text: "Stopped", tint: c.dim }, failed: { text: "Failed", tint: c.danger },
-        running: { text: "Printing", tint: c.primary }, unknown: { text: "Not known", tint: c.faint } })[h.state] || { text: "", tint: c.primary }
+        running: { text: "Printing", tint: c.primary }, unknown: { text: "Not known", tint: c.faint } })[row.ended] || { text: "", tint: c.primary }
     // What the user said: their own words, else the answer picked; "came out right" too, as it is an answer
     readonly property string answer: h.state !== "done" ? (h.why || "")
         : h.note ? h.note : h.rating === "yes" ? "came out right" : store.flaws[h.rating] || ""
@@ -85,7 +87,7 @@ AppRow {
             font.family: row.c.font; font.pixelSize: Theme.size.body
             color: row.c.dim
         }
-        AppBadge { visible: row.narrow && shown; c: row.c; text: row.badge.text; tint: row.badge.tint; strong: row.h.state === "running" }
+        AppBadge { visible: row.narrow && shown; c: row.c; text: row.badge.text; tint: row.badge.tint; strong: row.ended === "running" }
     }
     Column {
         id: right
@@ -95,7 +97,7 @@ AppRow {
         spacing: 5
         AppBadge {
             anchors.right: parent.right
-            c: row.c; text: row.badge.text; tint: row.badge.tint; strong: row.h.state === "running"
+            c: row.c; text: row.badge.text; tint: row.badge.tint; strong: row.ended === "running"
         }
         Text {
             visible: row.answer !== ""

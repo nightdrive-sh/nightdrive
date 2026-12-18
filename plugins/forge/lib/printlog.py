@@ -1,6 +1,7 @@
 """Every print there has been, the latest first (#5441): the lines of each print's history.jsonl, and of those that went to
 the trash, which keep their lines in the library's .history-trashed.jsonl so a deleted model's prints stay in it."""
 import contextlib
+import fcntl
 import json
 import os
 import time
@@ -31,6 +32,7 @@ def keep_trashed(project):
     keep = {"id": project.id, "name": project.data.get("name", project.id),
             "models": len(project.data.get("parts", [])) or None, "picture": project.data.get("picture")}
     with open(trashed_path(), "a", encoding="utf-8") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)          # the window trashes several at once (trashAll)
         f.writelines(json.dumps({**e, **keep}, ensure_ascii=False) + "\n" for e in lines)
 
 
@@ -45,12 +47,12 @@ def read_trashed():
     return out
 
 
-def state(entry, newest):
+def state(entry, newest, deleted=False):
     """done, stopped or failed as the watch wrote it; one without a result is under way only when it is the latest of
     all, as the watch follows only that one (library.latest): an older one left open never had its end seen."""
     if entry.get("result") in STATES:
         return STATES[entry["result"]]
-    return "running" if newest else "unknown"
+    return "running" if newest and not deleted else "unknown"     # a trashed one isn't printed (cli.trash asks)
 
 
 def trashed_picture(src):
@@ -86,14 +88,18 @@ def gather(limit=None):
                 rows.append(row(e, project))
         # Before #5441 only the latest got a photo: thumb.jpg, which is its latest finished print's
         done = [r for r in rows if r["id"] == project.id and r["result"] == "done"]
-        if done and not any(r["photo"] for r in done) and os.path.exists(project.path("thumb.jpg")):
-            max(done, key=lambda r: r["at"])["photo"] = project.path("thumb.jpg")
+        # A fresh picture only: one taken after it began, else an earlier print's still
+        thumb = project.path("thumb.jpg")
+        if done and not any(r["photo"] for r in done) and os.path.exists(thumb):
+            latest = max(done, key=lambda r: r["at"])
+            if os.path.getmtime(thumb) >= latest["at"]:
+                latest["photo"] = thumb
     for key, e in read_trashed().items():
         if key not in seen:                 # restored meanwhile: its own folder has it
             rows.append(row(e, deleted=e))
     rows.sort(key=lambda r: -r["at"])
     for i, r in enumerate(rows):
-        r["state"] = state(r, i == 0)
+        r["state"] = state(r, i == 0, r["deleted"])
         if r["photo"] and not os.path.exists(r["photo"]):
             r["photo"] = None
         r["image"] = r["photo"] or (r["picture"] if r["picture"] and os.path.exists(r["picture"]) else None)

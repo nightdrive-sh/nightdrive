@@ -361,6 +361,8 @@ def trash(args):
 
 def history_(args):
     import printlog
+    if args.limit is not None and args.limit < 1:
+        raise Stop("--limit is 1 or more")
     rows = printlog.gather(args.limit)
     out(args, rows, [printlog.line(r) for r in rows] or ["Nothing printed yet"])
 

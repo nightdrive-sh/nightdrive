@@ -60,12 +60,22 @@ class History(unittest.TestCase):
         self.assertEqual(rows[200]["image"], p.path("thumb.jpg"))
         self.assertIsNone(rows[100]["image"])
         self.assertIsNone(rows[300]["image"])
+        # Taken before the latest finished one began, it is an earlier print's: not that one's
+        os.utime(p.path("thumb.jpg"), (150, 150))
+        self.assertIsNone({r["at"]: r for r in history.gather()}[200]["image"])
         os.mkdir(p.path(history.PHOTOS))
         with open(history.photo_path(p, 100), "wb") as f:
             f.write(b"jpg")
         rows = {r["at"]: r for r in history.gather()}
         self.assertEqual(rows[100]["image"], history.photo_path(p, 100))
         self.assertIsNone(rows[200]["image"])
+
+    def test_a_trashed_one_isnt_printing(self):
+        # Its end missed by the watch, and trashed with the printer idle: not shown printing for good
+        p = self.add("Hook", [{"at": 100}])
+        history.keep_trashed(p)
+        shutil.rmtree(p.folder)
+        self.assertEqual([(r["deleted"], r["state"]) for r in history.gather()], [(True, "unknown")])
 
     def test_a_trashed_models_prints_stay(self):
         p = self.add("Hook", [{"at": 100, "result": "done"}], parts=[{"id": "a"}, {"id": "b"}])
@@ -99,6 +109,9 @@ class History(unittest.TestCase):
         self.assertEqual([(r["at"], r["state"]) for r in json.loads(forge("--json"))], [(200, "stopped"), (100, "done")])
         self.assertEqual(len(json.loads(forge("--json", "--limit", "1"))), 1)
         self.assertEqual(len(forge().splitlines()), 2)
+        r = subprocess.run([COMMAND, "history", "--limit", "0"], env=env, capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("--limit is 1 or more", r.stderr)
 
 
 if __name__ == "__main__":

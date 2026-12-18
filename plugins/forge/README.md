@@ -48,7 +48,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 - It says when the print finishes, and you can choose that instead of the start: see [Ready at a time](#ready-at-a-time).
 - The top bar shows how far the print is and the time left, only while there is one. Its menu has Pause and Stop. A print begun on OctoPrint's own page shows within a minute.
 - A print goes on with Forge closed, or with this computer asleep when the printer is on another one. When it is ready you get a notification that asks how it came out, and a message in Inbox if you were away.
-- History lists every print, the latest first: the finished print's photo (or the model's picture), when and how long, material and copies, how it ended (Done, Stopped, Failed, Printing) and what you said of it. A model sent to the trash stays there as deleted. A print from before Forge kept a photo of each shows the model's picture, but its latest finished one the last photo.
+- History lists every print, the latest first: the finished print's photo (or the model's picture), when and how long, material and copies, how it ended (Done, Stopped, Failed, Printing) and what you said of it. A model sent to the trash in Forge (or with `nightforge trash`) stays there as deleted. A print from before Forge kept a photo of each shows the model's picture, but its latest finished one the last photo.
 - Type a print's name in the Launcher to print it again or open it.
 - Your prints are in ~/Prints, a folder each: the model, the plate (`plate.3mf`, which any slicer opens) and the history. They stay there if you remove Forge, and so do the printer's address and key.
 
