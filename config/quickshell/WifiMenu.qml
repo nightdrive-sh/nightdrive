@@ -393,7 +393,7 @@ Column {
     }
 
     Item {      // the dots at the right edge, like the toggle above them
-        visible: m.wifiShown && m.wifiOn && m.nets.length === 0
+        visible: m.wifiShown && m.wifiOn && m.nets.length === 0 && !stuckWatch.stuck   // a wedged chip finds none
         width: parent.width
         height: searching.height
         MenuNote {

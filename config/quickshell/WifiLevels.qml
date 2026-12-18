@@ -180,7 +180,7 @@ Item {
         }
         const others = nets.filter(n => !n.active)
         r.push({ kind: "header", name: a ? "Other networks" : "Networks" })
-        if (others.length === 0) r.push({ kind: "hint", name: "Searching for networks…" })
+        if (others.length === 0 && !stuckWatch.stuck) r.push({ kind: "hint", name: "Searching for networks…" })   // a wedged chip finds none
         for (const n of others)
             r.push({ kind: "wifinet", name: n.ssid, glyph: sigIcon(n.signal), net: n, active: false,
                      summary: connecting === n.ssid ? "connecting…" : n.known ? "saved" : undefined,
