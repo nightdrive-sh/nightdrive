@@ -39,6 +39,8 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 - Reader fetches when it opens and every half hour while it is open. The feeds are in `~/.config/reader/feeds.json`, the stories in `~/.local/share/reader` (kept 45 days; saved ones, and those in Read later, for good) and their pictures in `~/.cache/reader` (gone with their stories). A WebP picture is kept there as a JPEG or PNG, read by GdkPixbuf's glycin loaders in a sandbox: Qt reads no WebP without qt6-qtimageformats, which Nightdrive leaves out of every Qt app.
 - Only the public web: a feed's stories, pictures and redirects never lead to this computer or your local network. A feed you add on the local network yourself (a NAS's) is read, with what it links to.
 
+- [Companion](../../docs/companion.md) has your feeds too, on an iPad or a phone, while the computer is on: New, Read later, Saved and each feed, as a front page or a list, and a story in the same type. What you read, save or put in Read later there is the window's too.
+
 ## Books and magazines
 
 - The library is `~/Documents/Books` (your Documents folder's, in another language too), or the folder named by `"library"` in `~/.config/reader/settings.json`. Reader looks in it, and in its subfolders, when it opens and on ⌘R.

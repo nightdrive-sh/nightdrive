@@ -1,0 +1,100 @@
+/* Nightdrive Reader on the page (reader.js, #5420): the apps' frame (appframe.css), the stories as cards or rows, and a
+   story in Reader's own type, Newsreader (plugins/reader/app/fonts, served as fonts/newsreader*: webfiles.py) */
+@font-face { font-family: "Newsreader"; font-weight: 400; font-style: normal; src: url(/fonts/newsreader); }
+@font-face { font-family: "Newsreader"; font-weight: 400; font-style: italic; src: url(/fonts/newsreader-italic); }
+@font-face { font-family: "Newsreader"; font-weight: 600; font-style: normal; src: url(/fonts/newsreader-semibold); }
+@font-face { font-family: "Newsreader Display"; font-weight: 500; src: url(/fonts/newsreader-display); }
+.reader { --serif: "Newsreader", Georgia, serif; --display: "Newsreader Display", "Newsreader", Georgia, serif; }
+
+/* The head's tools: Fetch now (turning while the computer fetches) and the front page / list switch */
+.rd-tool { flex: none; width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--accent);
+           display: inline-flex; align-items: center; justify-content: center; }
+.rd-tool .g { font-size: 19px; }
+.rd-tool:active { filter: brightness(1.4); }
+.rd-fetch.busy .g { animation: rd-turn 1s linear infinite; }
+@keyframes rd-turn { to { transform: rotate(360deg); } }
+.reader .af-row b.bad { color: var(--danger); }
+
+/* The front page (.rd-front): the list's column the whole width, cards in a grid. A card with a picture is two rows
+   high, a portrait one three; the lead two columns wide where there are three or more (a container query) */
+.reader.rd-front .af-split { grid-template-columns: minmax(0, 1fr); }
+.reader.rd-front:not(.reading) .af-pane { display: none; }
+.reader.rd-front.reading :is(.af-head, .af-split > section) { display: none; }
+.reader.rd-front.reading .af-pane { background: none; border: none; border-radius: 0; }
+.rd-col { container-type: inline-size; }
+.rd-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); grid-auto-rows: 150px;
+            grid-auto-flow: row dense; gap: 14px; padding: 2px 6px 24px; }
+.rd-card { grid-row: span 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow: hidden; padding: 0 0 12px;
+           text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.rd-card > :not(img) { padding: 0 14px; }
+.rd-card > :first-child:not(img) { padding-top: 14px; }
+.rd-card.pic { grid-row: span 2; }
+.rd-card.pic.tall { grid-row: span 3; }
+.rd-card img { width: 100%; flex: 1 1 0; min-height: 0; object-fit: cover; background: var(--hover); }
+.rd-card.pic img { margin-bottom: 4px; }
+.rd-from { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--dim); flex: none; }
+.rd-from > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rd-check { color: var(--ok); font-size: 14px; }
+.rd-title { flex: none; font: 500 19px/1.25 var(--display); color: var(--title); display: -webkit-box; -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3; overflow: hidden; }
+.rd-sum { flex: 0 1 auto; min-height: 0; font: 15px/1.4 var(--serif); color: var(--muted); display: -webkit-box;
+          -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.rd-card:not(.pic) .rd-title { -webkit-line-clamp: 3; }
+.rd-card.read { opacity: .5; }
+.rd-card:active { filter: brightness(1.25); }
+@container (min-width: 520px) {
+  .rd-card.lead { grid-column: span 2; grid-row: span 3; }
+  .rd-card.lead img { flex-basis: 0; flex-grow: 3; }
+  .rd-card.lead .rd-title { font-size: 28px; }
+}
+/* On a phone, one column: the cards lower, the lead's picture big anyway */
+@container (max-width: 519px) {
+  .rd-cards { grid-auto-rows: auto; }
+  .rd-card, .rd-card.pic, .rd-card.pic.tall { grid-row: auto; }
+  .rd-card img { flex: none; aspect-ratio: 16 / 9; height: auto; }
+  .rd-card.tall img { aspect-ratio: 4 / 3; }
+}
+
+/* The list: a row each, a small picture at its end; a read one dimmed */
+.rd-row { align-items: center; }
+.rd-row .af-t > b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+                    font: 500 17px/1.3 var(--display); }
+.rd-row.read .af-t > b { color: var(--muted); }
+.rd-row.read { opacity: .7; }
+.rd-thumb { flex: none; width: 64px; height: 64px; border-radius: 8px; object-fit: cover; background: var(--hover); }
+
+/* A story (readerart.js): its bar, then the page scrolled, at a reading width */
+.rd-pane { position: relative; }
+.ra-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.ra-from { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ra-from b { font-weight: 500; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ra-from span { font-size: var(--fs-small); color: var(--dim); }
+.ra-act { flex: none; width: 44px; height: 44px; border-radius: 10px; display: inline-flex; align-items: center;
+          justify-content: center; color: var(--dim); text-decoration: none; }
+.ra-act .g { font-size: 20px; }
+.ra-act.on { color: var(--accent); }
+.ra-act:active { background: var(--hover); }
+.ra-scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.ra-page { max-width: 38em; margin: 0 auto; padding: 20px 24px 64px; font: 20px/1.55 var(--serif); color: var(--text);
+           -webkit-user-select: text; user-select: text; overflow-wrap: break-word; }
+.ra-page h1 { font: 500 34px/1.15 var(--display); color: var(--title); margin: 18px 0 8px; }
+.ra-by { font-size: 16px; color: var(--dim); margin-bottom: 18px; }
+.ra-hero { display: block; width: 100%; padding: 0; margin: 0; cursor: zoom-in; }
+.ra-hero img { display: block; width: 100%; max-height: 60vh; object-fit: cover; border-radius: 12px; background: var(--hover); }
+.ra-text p { margin: 0 0 .9em; }
+.ra-text h3 { font: 600 22px/1.3 var(--serif); color: var(--title); margin: 1.4em 0 .5em; }
+.ra-text blockquote { margin: 0 0 .9em; padding-left: 16px; border-left: 3px solid var(--sel); font-style: italic; color: var(--muted); }
+.ra-text pre { font: 14px/1.5 var(--mono); white-space: pre-wrap; background: var(--bg); padding: 10px 12px; border-radius: 8px; }
+.ra-text a { color: var(--accent); }
+.ra-li { display: flex; gap: 10px; }
+.ra-li > span:first-child { flex: none; min-width: 1em; color: var(--dim); }
+.ra-text figure { margin: 1.2em 0; }
+.ra-pic { display: block; padding: 0; width: 100%; cursor: zoom-in; }
+.ra-text figure img { display: block; max-width: 100%; height: auto; margin: 0 auto; border-radius: 8px; background: var(--hover); }
+.ra-text figcaption { font: 15px/1.4 var(--font); color: var(--dim); margin-top: 6px; }
+.ra-wait, .ra-note { font: var(--fs-text)/1.45 var(--font); color: var(--dim); margin: 12px 0; }
+.ra-end { height: 1px; }
+@media (max-width: 600px) {
+  .ra-page { padding: 12px 6px 48px; font-size: 19px; }
+  .ra-page h1 { font-size: 28px; }
+}

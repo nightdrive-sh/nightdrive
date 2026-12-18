@@ -23,7 +23,13 @@ FONTS = {"inter": ("Inter Variable", "Regular"), "inter-italic": ("Inter Variabl
          "bold": ("JetBrains Mono", "Bold")}
 # The desktop's icon font, from this checkout (fonts/, as link.sh installs it), with the stroke the windows' rows use
 # (Icons.familyLight): the page's Tasks view draws its icons with it, by Icons.qml's code points (sharedjs.py, #4198)
-REPO_FONTS = {"lucide": os.path.join(sharedjs.REPO, "fonts/lucide-light.ttf")}
+# Reader's Newsreader (plugins/reader/app/fonts, SIL OFL): the Reader view's stories in the window's type (#5420)
+READER_FONTS = os.path.join(sharedjs.REPO, "plugins/reader/app/fonts")
+REPO_FONTS = {"lucide": os.path.join(sharedjs.REPO, "fonts/lucide-light.ttf"),
+              "newsreader": os.path.join(READER_FONTS, "NewsreaderText-Regular.ttf"),
+              "newsreader-italic": os.path.join(READER_FONTS, "NewsreaderText-Italic.ttf"),
+              "newsreader-semibold": os.path.join(READER_FONTS, "NewsreaderText-SemiBold.ttf"),
+              "newsreader-display": os.path.join(READER_FONTS, "NewsreaderDisplay-Medium.ttf")}
 
 
 def content_type(path):

@@ -1,5 +1,5 @@
 """The desktop's own code and icons, shared with the page as they are (#4198): Tasks' logic (plugins/tasks/app's
-Status.js, Kinds.js, NewTask.js), Ask Claude's reading of a conversation (config/quickshell's AskClaudeEvents.js,
+Status.js, Kinds.js, NewTask.js), Reader's feeds' order and read marks (FeedOrder.js, ReadMarks.js), Ask Claude's reading of a conversation (config/quickshell's AskClaudeEvents.js,
 AskClaudeTools.js, AskClaudeUnsure.js, AskClaudeCards.js: the page's Ask Claude view, #4397) and the icon font's code points
 (config/quickshell/Icons.qml), so the page orders, names and reads things as the window does without a copy to keep
 in step.
@@ -21,6 +21,7 @@ REPO = os.environ.get("COMPANION_SHARED_FROM") or \
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))))
 TASKS_APP = os.path.join(REPO, "plugins/tasks/app")
 QUICKSHELL = os.path.join(REPO, "config/quickshell")
+READER_APP = os.path.join(REPO, "plugins/reader/app")
 # name in the URL → the desktop's file; the modules' names are the files' own, so an import reads as the QML's does
 FILES = {
     "shared/Status.js": os.path.join(TASKS_APP, "Status.js"),
@@ -31,6 +32,9 @@ FILES = {
     "shared/AskClaudeTools.js": os.path.join(QUICKSHELL, "AskClaudeTools.js"),
     "shared/AskClaudeUnsure.js": os.path.join(QUICKSHELL, "AskClaudeUnsure.js"),
     "shared/AskClaudeCards.js": os.path.join(QUICKSHELL, "AskClaudeCards.js"),
+    # Reader's feeds' order and its read marks (the Reader view, #5420)
+    "shared/FeedOrder.js": os.path.join(READER_APP, "FeedOrder.js"),
+    "shared/ReadMarks.js": os.path.join(READER_APP, "ReadMarks.js"),
 }
 PRAGMA = re.compile(r"^\.pragma library\s*$", re.M)
 # QML's import of another library beside it; only a plain file name, which is one of FILES (served beside it)

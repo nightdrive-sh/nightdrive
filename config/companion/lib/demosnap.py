@@ -35,7 +35,7 @@ KEPT_HEADERS = ("Content-Type", "Content-Disposition", "Content-Security-Policy"
 # The page's own GETs that the lists don't name
 SEEDS = ["/", "/api/state", "/api/presets", "/api/push", "/api/tasks", "/api/tasks/live", "/api/inbox",
          "/api/inbox?archived=1", "/api/notes", "/api/calendar/today", "/api/deck/playing", "/api/deck/library",
-         "/api/deck/speakers", "/api/deck", "/api/ask/state", "/api/studio"]
+         "/api/deck/speakers", "/api/deck", "/api/ask/state", "/api/studio", "/api/reader"]
 LIMIT = 2000        # answers at most: a loop in the crawl stops here
 DATE = re.compile(r'(?<=")(20[2-5]\d)-(\d\d)-(\d\d)(?=[T"])')       # a whole text, or its date
 # Epoch seconds (10 digits, a fraction allowed) or ms (13) from 2020 to 2059, as a JSON number (after : [ or ,)
@@ -147,7 +147,7 @@ def _parse(raw):
 
 
 def _names(path, data):
-    """The GETs an answer names: each task, list, session, message, note, picture and Deck's albums, artists, art"""
+    """The GETs an answer names: each task, list, session, message, note, story, picture and Deck's albums, artists, art"""
     out = []
     def walk(v):
         if isinstance(v, dict):
@@ -186,6 +186,9 @@ def _names(path, data):
     elif path.startswith("/api/inbox/") and isinstance(data.get("attachments"), list):
         for f in data["attachments"]:
             out.append(f"/api/inbox/{data['id']}/files/{quote(f['name'], safe='')}")
+    elif path == "/api/reader":
+        for x in data.get("items") or []:
+            out.append("/api/reader/article/" + x["id"])
     elif path == "/api/notes":
         for n in data.get("notes") or []:
             out.append("/api/notes/note?id=" + n["id"])

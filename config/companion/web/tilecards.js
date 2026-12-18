@@ -1,8 +1,8 @@
-// The home's low cards for Sessions, Inbox, Notes and Studio (home.js, #4282; cards of their own since #4189): the app's name
+// The home's low cards for Sessions, Inbox, Notes, Studio and Reader (home.js, #4282; cards of their own since #4189): the app's name
 // and one short state, a tap opens it. Sessions dims with the computer off (off.js, #4071); Inbox (#4075) and Notes
 // work from the app's own copy then, so theirs don't. Inbox and Notes open over the whole screen (inbox.js, notes.js),
 // Desktop the app's own view over the page.
-import { store } from "./api.js";
+import { esc, store } from "./api.js";
 import { lowHtml, put } from "./tile.js";
 import { openInbox } from "./inbox.js";
 import { data as inbox, onInbox } from "./inboxdata.js";
@@ -10,6 +10,8 @@ import { data as notes, onNotes } from "./notedata.js";
 import { openNotes } from "./notes.js";
 import { openAsk } from "./ask.js";
 import { data as studio, onStudio, openStudio, load as loadStudio } from "./studio.js";
+import { openReader } from "./reader.js";
+import { data as reader, FeedOrder, lead, newCount, onReader } from "./readerdata.js";
 import { onAsk, onHub, shared as askShared, tileState as askState } from "./askdata.js";
 
 // What needs you: one that asks you something (a PM's too), or one that finished while you were away, not done with ✅
@@ -48,6 +50,14 @@ function studioState() {
   return `<span>${n ? `${n} song${n === 1 ? "" : "s"}` : "No songs yet"}</span>`;
 }
 
+// Reader (#5420): New's unread count and its most important story's headline, as the window's front page leads with it
+function readerState() {
+  if (!reader.loaded || reader.error) return "";
+  const n = newCount(), top = lead();
+  if (!n) return "<span>All read</span>";
+  return `<span class="due"><b>${n}</b> new</span>${top ? `<span class="sep">·</span><span class="rd-lead">${esc(top.title)}</span>` : ""}`;
+}
+
 // app: the view its tap opens; open: it opens over the page instead (Inbox, Notes)
 const card = (id, ic, name, state, more) => ({
   id, name, size: "low", app: id, html: () => lowHtml(ic, name), render: el => put(el, ".tile-state", state()), ...more,
@@ -56,11 +66,16 @@ const card = (id, ic, name, state, more) => ({
 export const sessions = card("sessions", "terminal", "Sessions", sessionsState, { computer: true });
 export const inboxCard = card("inbox", "inbox", "Inbox", inboxState, { open: openInbox, on: [onInbox] });
 export const notesCard = card("notes", "note", "Notes", notesState, { open: openNotes, on: [onNotes] });
-// Studio's songs (#5328), the last card: on the computer (its Hub folder), so dimmed with it off; only with the plugin
+// Studio's songs (#5328), Reader's card after it: on the computer (its Hub folder), so dimmed with it off; only with the plugin
 export const studioCard = card("studio", "keyboard-music", "Studio", studioState, {
   computer: true, plugin: "studio", open: openStudio, on: [onStudio],
 });
 if (store.state?.plugins?.includes("studio") || !store.state) loadStudio();
+// Reader's stories (#5420): on the computer, so dimmed with it off; only with the plugin, and the desktop's files
+// shared (readerdata.js FeedOrder: not in a copy of Companion without them). reader.js looks for the card's numbers
+export const readerCard = card("reader", "newspaper", "Reader", readerState, {
+  computer: true, plugin: "reader", when: () => !!FeedOrder, open: openReader, on: [onReader],
+});
 // Ask Claude (#4397): the desktop's conversation, on the computer, so dimmed with it off, unless the app has the Hub's
 // Ask Claude then (#4422, askdata.js onHub): it needs the computer only while there is none. Not drawn in a copy of
 // Companion without the desktop's files, which reads its events (askdata.js)

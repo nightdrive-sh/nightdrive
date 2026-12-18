@@ -26,6 +26,7 @@ import noteview
 import pictures
 import push
 import pushwatch
+import readerview
 import sharedjs
 import sleepwatch
 import state
@@ -147,6 +148,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, studioview.demo(time.time()) if self.state.demo else studioview.songs())
             path = studioview.file(parts[2:])
             return media.send(self, path, "audio/mp4") if path else self._send(404, {"error": "No such song"})
+        if parts[:2] == ["api", "reader"]:
+            # the Reader view's stories, an article's text, a picture from Reader's cache (readerview.py, #5420)
+            code, body = readerview.get(parts[2:], parse_qs(self.path.partition("?")[2]), self.state.demo, time.time())
+            return media.send(self, *body) if isinstance(body, tuple) else self._send(code, body)
         if parts == ["api", "tasks"] and self.state.taskview:
             # the Tasks view's (taskview.py); ?since=VERSION answers {same: true} when nothing changed
             since = (parse_qs(self.path.partition("?")[2]).get("since") or [None])[0]
@@ -339,6 +344,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": str(e)})
             except (OSError, subprocess.SubprocessError) as e:
                 return self._send(500, {"error": f"It didn't work: {e}"})
+        if len(parts) == 2 and parts[0] == "reader":
+            # a story's mark from the Reader view: read, Saved, Read later (readerview.py, #5420)
+            return self._send(*readerview.post(parts[1], body, self.state.demo))
         if len(parts) == 2 and parts[0] == "notes":
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
         if parts == ["push", "subscribe"]:

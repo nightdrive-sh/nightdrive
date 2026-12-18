@@ -1,4 +1,4 @@
-"""Studio on the page (#5328): the home's Studio card, last among the low ones, and the home's grid with more than six
+"""Studio on the page (#5328): the home's Studio card, among the last of the low ones, and the home's grid with more than six
 of them (the app's Desktop card too) three in a row on an iPad, with as many rows as six and all of it on one screen;
 the Studio view lists the songs newest first with their length, a tap plays one (its button turns to pause, a position
 bar under it) and a second tap pauses it. The demo's server serves a made-up Hub folder of two songs (one a real
@@ -172,12 +172,12 @@ class StudioPageTest(unittest.TestCase):
         s = self.drive(1180, 820)
         home = json.loads(s["home"])
         low = home["low"]
-        self.assertEqual("studio", low[-1]["id"])                   # the last card
+        self.assertEqual(["studio", "reader"], [t["id"] for t in low[-2:]])     # the last cards (Reader's: #5420)
         self.assertEqual("2 songs", home["state"])
-        self.assertEqual(7, len(low))                               # Now playing … Desktop, Studio
-        # Three rows, as six made: 2 + 2 + 3, Now playing in a half row
+        self.assertEqual(8, len(low))                               # Now playing … Desktop, Studio, Reader
+        # Three rows, as six made: 2 + 3 + 3, Now playing in a half row
         self.assertEqual(3, len({t["top"] for t in low}))
-        self.assertEqual([2, 2, 3], [sum(1 for t in low if t["top"] == top) for top in sorted({t["top"] for t in low})])
+        self.assertEqual([2, 3, 3], [sum(1 for t in low if t["top"] == top) for top in sorted({t["top"] for t in low})])
         self.assertGreater(low[0]["width"], low[-1]["width"])
         self.assertFalse(home["scrolls"])                           # all of it on one screen
         self.assertLessEqual(max(t["bottom"] for t in low), home["height"])
@@ -186,9 +186,9 @@ class StudioPageTest(unittest.TestCase):
     def test_phone(self):
         s = self.drive(390, 844)
         low = json.loads(s["home"])["low"]
-        self.assertEqual("studio", low[-1]["id"])
-        # A phone keeps two in a row: Now playing across, the six others three rows of two
-        self.assertEqual([1, 2, 2, 2], [sum(1 for t in low if t["top"] == top) for top in sorted({t["top"] for t in low})])
+        self.assertEqual(["studio", "reader"], [t["id"] for t in low[-2:]])
+        # A phone keeps two in a row: Now playing across, the seven others three rows of two and the last across
+        self.assertEqual([1, 2, 2, 2, 1], [sum(1 for t in low if t["top"] == top) for top in sorted({t["top"] for t in low})])
         self.check_view(s)
 
 

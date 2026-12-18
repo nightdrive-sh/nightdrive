@@ -49,7 +49,7 @@ USAGE = os.path.expanduser("~/.config/topbar/scripts/claude-usage")
 # The installed plugins that are on, a line each (`nightdrive plugins installed` writes it): the home draws a tile only
 # for an app the computer has (web/home.js, #4282). Only these are told, not the whole list.
 PLUGINS = os.path.expanduser("~/.cache/nightdrive/plugins")
-TILE_PLUGINS = ("calendar", "deck", "studio")
+TILE_PLUGINS = ("calendar", "deck", "studio", "reader")
 DEMO_USAGE = [{"account": "default", "windows": [{"key": "session", "percent": 62}, {"key": "weekly", "percent": 31}]},
               {"account": "work", "windows": [{"key": "session", "percent": 8}, {"key": "weekly", "percent": 74}]}]
 

@@ -76,7 +76,9 @@ case ${1:-open} in
              python3 "$HELPER" add-books "${@:2}" && { if running; then ipc rescan; fi; } ;;
   saved|read-later) python3 "$HELPER" "$@" ;;
   later|unlater|save|unsave) [ $# -ge 2 ] || { usage >&2; exit 2; }; python3 "$HELPER" "$@" && reload ;;
-  view|article|seen|unseen|opened|seen-feed) python3 "$HELPER" "$@" ;;   # the window's (app/Store.qml)
+  view|article) python3 "$HELPER" "$@" ;;   # the window's (app/Store.qml) and Companion's Reader view
+  # Read from elsewhere (Companion's Reader view, #5420): an open window shows it at once. The window runs lib/reader.py itself
+  seen|unseen|opened|seen-feed) [ $# -ge 2 ] || { usage >&2; exit 2; }; python3 "$HELPER" "$@" && reload ;;
   help|-h|--help) usage ;;
   *)
     app_command "$@"; status=$?        # open (the default), settings, restart, quit, log

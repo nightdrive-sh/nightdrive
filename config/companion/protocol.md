@@ -423,6 +423,27 @@ The home's Studio card is there with the Studio plugin on (the state's `plugins`
 - A song is listed by its `NAME.json` and only with its `.m4a` beside it; names are checked (no dots first, no `/`,
   no link out of the folder), as any device of the person's may write there.
 
+## Reader
+
+The Reader view (`web/reader.js`, #5420) has the computer's [Reader](../../plugins/reader/README.md) feeds and stories
+(`lib/readerview.py`), read through Reader's own commands (`plugins/reader/lib/reader.py view`, `article ID`), so its
+lists, their order (lib/rank.py's score) and the marks are the window's; the window's FeedOrder.js and ReadMarks.js are
+shared with the page (`shared/`, lib/sharedjs.py). The home's Reader card is there with the Reader plugin on (the
+state's `plugins`). The demo lists made-up stories without pictures.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/reader` | `{ now, feeds: [{ id, title, site, error, unread, count, newest, fetched }], items: [{ id, feed, title, link, author, published, summary, image: { url, w, h } \| null, words, read, saved, later, score }], version, fetching }`, newest first; `?since=VERSION` answers `{ same: true, version, fetching }` while nothing changed |
+| `GET /api/reader/article/ID` | `{ id, blocks, partial, error, image }`: the text as `{ t: p\|h\|q\|li\|pre, h }` (HTML with only `<b> <i> <br>` and `http(s)` links) and `{ t: img, src, w, h, cap }`; `502` when Reader failed |
+| `GET /api/reader/img/NAME` | a picture of Reader's cache (`~/.cache/reader/images`, a 20-hex name), `404` for anything else |
+| `POST /api/reader/MARK` `{ id }` | `MARK` is `opened`, `seen`, `unseen`, `save`, `unsave`, `later` or `unlater`, through `reader` (an open window reloads); `{ ok: true }` |
+| `POST /api/reader/fetch` | `reader fetch` started in the background (`{ fetching: true }`); the view's `fetching` says while it runs |
+
+- Pictures come only from Reader's cache, never from the stories' sites: the page's CSP allows only its own, and the
+  sites learn nothing of the device. A story's text is rebuilt from Reader's StyledText here, every other tag escaped.
+- Reader fetches only while its window is open; the page asks for a fetch on opening the view when the newest is older
+  than the window's half hour.
+
 ## Ask Claude
 
 The desktop's Ask Claude (`hypr/scripts/ask-claude`, docs/claude.md), in the home's Ask Claude tile and its view
