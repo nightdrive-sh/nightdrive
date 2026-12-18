@@ -5,6 +5,7 @@ rules as the system prompt; later lines resume it there; it stays out of the ses
 line starts another. Claude Code is work_test.py's fake."""
 
 import json
+import os
 import sys
 import time
 import unittest
@@ -243,6 +244,22 @@ class Chat(unittest.TestCase):
                                                                          {"ref": "p2", "title": "Lid"}]})
         self.assertEqual(thread[-1]["text"], "Added 2: Pipe hook, Lid")
         self.assertTrue(self.tasks("chat", "show", KEY).rstrip().endswith("[Added 2: Pipe hook, Lid]"))
+        # A name that isn't UTF-8 (a file Files moved, #5471) is kept, and so is what comes after it
+        odd = os.fsdecode(b"/x/caf\xe9")
+        self.assertEqual(self.tasks("chat", "--json", "added", KEY, "--", odd, "cafe", "p4", "After")["added"], 2)
+        items = self.tasks("chat", "--json", "show", KEY)["thread"][-1]["from"]["items"]
+        self.assertEqual([i["ref"] for i in items][-2:], [odd, "p4"])
+
+    def test_a_card_never_fails_its_app(self):
+        """claude_chat.added is only a card: a NUL in a title (argv can't hold one) is False, never an error that would
+        tell the user an accept failed that was made (#5471)"""
+        sys.path.append(str(HERE.parents[2] / "config" / "quickshell" / "kit"))
+        import claude_chat
+        os.environ["NIGHTDRIVE_CLAUDE"] = sys.executable
+        try:
+            self.assertFalse(claude_chat.added(KEY, [("p1", "Hook\0")]))
+        finally:
+            del os.environ["NIGHTDRIVE_CLAUDE"]
 
     def test_answer_names_its_ask(self):
         """The card's Allow names the ask it showed (#4705): with no turn waiting it is refused, and the option goes

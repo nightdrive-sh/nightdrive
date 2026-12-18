@@ -72,7 +72,8 @@ def to_thread(sid, it):
     path = runs.files(sid)["added"]
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(it, ensure_ascii=False) + "\n")
+        # ASCII: a path whose name isn't UTF-8 (Files' card, #5471) is a lone surrogate, which a UTF-8 file refuses
+        f.write(json.dumps(it) + "\n")
 
 
 def read(sid):

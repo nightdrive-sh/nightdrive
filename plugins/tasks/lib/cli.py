@@ -607,9 +607,20 @@ def main(argv):
     except (ValueError, store.NotFound) as e:
         sys.exit(str(e))
     if a.json and isinstance(out, brief.Compact):
-        print(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+        print(as_json(out, separators=(",", ":")))
     else:
-        print(json.dumps(out, ensure_ascii=False, indent=1) if a.json else out)
+        print(as_json(out, indent=1) if a.json else out)
+
+
+def as_json(out, **how):
+    """--json's text, UTF-8, but ASCII (\\uXXXX) when it holds a name that isn't UTF-8 (a lone surrogate: a path an
+    app's card names, #5471), which UTF-8 can't carry: the window then reads it as Files' own JSON gives it"""
+    text = json.dumps(out, ensure_ascii=False, **how)
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        text = json.dumps(out, **how)
+    return text
 
 
 if __name__ == "__main__":

@@ -66,7 +66,7 @@ def added(key, things):
         return False
     try:
         done = subprocess.run(command([], "added", key, pairs), capture_output=True, text=True, timeout=30)
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, subprocess.SubprocessError, ValueError):     # ValueError: a NUL in a title, which argv can't hold
         return False
     return done.returncode == 0
 
