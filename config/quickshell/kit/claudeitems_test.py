@@ -5,7 +5,8 @@
 - ClaudeItems.js reads the thing a line added (Tasks' added_card.things: kind "added", from.kind "items") and nothing
   from any other line: a task's card (from.kind "added"), a reply, a malformed one. The card's facts join the app's
   list without its empty ones, a picture's path becomes an Image's source, and what it shows follows the app's look:
-  its name and facts, "No longer here" once the app has it no more, the line's title alone without a look.
+  its name and facts, "No longer here" once the app has it no more, struck through but opening when the app says it
+  is over (Tasks' task done, #5470), the line's title alone without a look.
 - In a ClaudeThread the line is a ClaudeItemCard (not the line's words), with what itemLook gives, and a click on it is
   openItem(ref).
 
@@ -47,6 +48,7 @@ ShellRoot {
             const it = { ref: "x", title: "Hook" }
             out.looked = Items.shown(it, { name: "Pipe hook", facts: ["30 × 20 × 10 mm"], picture: "/p.png" }, "box")
             out.gone = Items.shown(it, null, "box")
+            out.struck = Items.shown(it, { name: "Milk", struck: true }, "")
             out.unknown = Items.shown(it, undefined, "")
             console.warn("RESULT " + JSON.stringify(out))
             Qt.quit()
@@ -160,6 +162,11 @@ class Parse(unittest.TestCase):
         self.assertEqual((gone["name"], gone["facts"], gone["picture"]), ("Hook", "No longer here", ""))
         self.assertTrue(gone["gone"])
         self.assertFalse(gone["opens"])
+        self.assertTrue(gone["struck"])
+        self.assertFalse(looked["struck"])
+        struck = self.out["struck"]
+        self.assertTrue(struck["struck"] and struck["opens"], "over (a task done), still there")
+        self.assertFalse(struck["gone"])
         unknown = self.out["unknown"]
         self.assertEqual((unknown["name"], unknown["facts"], unknown["glyph"]), ("Hook", "", "package"))
         self.assertFalse(unknown["opens"] or unknown["gone"])

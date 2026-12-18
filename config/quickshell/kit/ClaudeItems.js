@@ -25,8 +25,9 @@ function source(picture) {
     return "file://" + picture.split("/").map(encodeURIComponent).join("/")
 }
 
-// What the card shows of one: look is the app's itemLook(ref) ({name, facts, picture, glyph}; null: gone from the app),
-// undefined when the app gives no itemLook (its title from the line, and nothing to open)
+// What the card shows of one: look is the app's itemLook(ref) ({name, facts, picture, glyph, struck}; null: gone from
+// the app), undefined when the app gives no itemLook (its title from the line, and nothing to open). struck: still
+// there and opens, but over (Tasks' task done, #5470), its name struck through as a gone one's
 function shown(item, look, glyph) {
     const known = look !== undefined
     const gone = known && !look
@@ -38,6 +39,7 @@ function shown(item, look, glyph) {
         picture: gone ? "" : source(l.picture),
         glyph: l.glyph || glyph || "package",
         gone: gone,
+        struck: gone || !!l.struck,
         opens: known && !gone
     }
 }
