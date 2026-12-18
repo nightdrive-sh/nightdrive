@@ -281,7 +281,13 @@ Item {
     function splitClip() {
         if (audioTrack && !editView.lane.splitHere(engine.playing ? engine.beat : marker)) say("No clip at the marker to split")
     }
+    // A preview note of an edit (a note drawn, clicked, dragged or stretched in the roll; a sound's change): none while
+    // the song plays or records, which already lets you hear it, and a short note over it only muddles it (#5432)
     function audition(key, vel) {
+        if (track && !engine.playing) playKey(key, vel)
+    }
+    // A key of the roll's own keyboard clicked: played as a MIDI keyboard's key is, playing or not
+    function playKey(key, vel) {
         if (track) engine.send({ cmd: "noteOn", track: track.id, key: key, vel: vel || 100, secs: 0.3 })
     }
     // A sound's change heard (a knob, a preset, a kit, a page of it): a preview note, but not while a MIDI keyboard's

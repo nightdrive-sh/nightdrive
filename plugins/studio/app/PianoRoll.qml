@@ -52,6 +52,7 @@ Item {
     signal commitLinked(var track)          // the track's notes, patterns and regions at once (RollRegions)
     signal message(string text)             // a word for the window's message line (a linked paste that can't go there)
     signal audition(int key, int vel)
+    signal playKey(int key)
     signal gestureBegin()                   // a wheel's turn of velocities is one undo step (VelocityWheel, Song.beginGesture)
     signal gestureEnd()
     signal seek(real beat)
@@ -138,7 +139,7 @@ Item {
         y: roll.rulerH; width: roll.keysW; height: parent.height - roll.rulerH
         c: roll.c
         rows: roll.rows; rowH: roll.rowH; viewY: flick.contentY; drums: roll.drums
-        onAudition: key => roll.audition(key, 100)
+        onAudition: key => roll.playKey(key)
     }
 
     Flickable {

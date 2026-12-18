@@ -49,6 +49,7 @@ Item {
         onGestureEnd: view.song.endGesture()
         onMessage: text => view.studio.say(text)
         onAudition: (key, vel) => view.studio.audition(key, vel)
+        onPlayKey: key => view.studio.playKey(key, 100)
         onSeek: b => view.studio.seek(b)
         onMoveMarker: b => view.studio.marker = b
         onSetLoop: (s, e) => view.song.setSong({ loopStart: s, loopEnd: e })
