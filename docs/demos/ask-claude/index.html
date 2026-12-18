@@ -9,6 +9,9 @@
   here is wired to the real Ask Claude; it is the look and the motion agreed with Jari (18.12.2026) for the Quickshell
   work (#5479).
   Open it full screen (F11) for 1:1 with the desk. ?wall=URL sets the wallpaper.
+  Two motions for the turn, to choose between (the switch at the top left, or 1 / 2 while closed; remembered):
+  1 Pop, the first one: the words fade up out of the field, the question rises into the card and the robot pops in.
+  2 Drop: the words fly down into the question line, smaller and grey, and the robot falls in from the card's top.
   Keys: Space opens (Hyper Space), Enter sends (in an empty field it types a sample question), Esc closes, N (closed)
   starts a new conversation. The frame drags; a double-click puts it back.
 -->
@@ -96,6 +99,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .steps:empty + .text { margin-top: 0; }
 .step { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); animation: stepIn .3s ease both; }
 @keyframes stepIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+/* Motion 1, Pop (the first version): the question rises in, the robot pops up spinning, the steps slide from the left,
+   the field fades as it folds */
+#ask.pop .q.rise { animation: qIn .45s ease both; }
+@keyframes qIn { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+.a > .bot.pop { opacity: 1; transform-origin: 50% 50%; animation: botIn .6s cubic-bezier(.25, 1.6, .45, 1) both; }
+@keyframes botIn { 0% { opacity: 0; transform: translateY(12px) scale(.3) rotate(-18deg) }
+                   100% { opacity: 1; transform: none } }
+#ask.pop .step { animation-name: stepInX; }
+@keyframes stepInX { from { opacity: 0; transform: translateX(-6px) } to { opacity: 1; transform: none } }
+#ask.pop .fold { transition: grid-template-rows .28s cubic-bezier(.3, .8, .3, 1), opacity .21s; }
+#ask.pop .fold.shut { opacity: 0; }
+#input.ghost { transition: opacity .18s, transform .25s; opacity: 0; transform: translateY(-10px); }
 .step .mark { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1.5px solid var(--border);
               border-top-color: var(--primary); animation: spin .8s linear infinite; }
 .step.done .mark { border: 0; animation: none; background: none; color: var(--ok); }
@@ -152,6 +167,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #ask:not(.withField) .turn.done:last-child { cursor: text; }
 @keyframes chipIn { from { opacity: 0; transform: scale(.7) } to { opacity: 1; transform: none } }
 
+/* The switch between the two motions: the demo's own, not part of the design */
+#motion { position: fixed; top: 12px; left: 12px; display: flex; gap: 2px; padding: 3px; border-radius: 9px;
+          background: rgba(0, 0, 0, .55); backdrop-filter: blur(8px); font: 500 11px var(--font); z-index: 5; }
+#motion button { font: inherit; color: #ccc; background: none; border: 0; border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+#motion button.on { background: var(--sel); color: var(--accent); }
 </style>
 </head>
 <body>
@@ -175,6 +195,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
   </div>
 </div>
 
+<div id="motion"><button data-m="pop">1 Pop</button><button data-m="drop">2 Drop</button></div>
 <div id="bar"><div id="barBtn"><span id="barBot"></span><span id="barLabel">Ask Claude</span></div></div>
 
 <script>
@@ -218,7 +239,7 @@ const barBot = $("barBotSvg");
 const params = new URLSearchParams(location.search);
 $("desk").style.backgroundImage = `url("${params.get("wall") || "../../../wallpapers/nightdrive.jpg"}")`;
 
-const s = { open: false, busy: false, unseen: false, speed: 1, turn: 0, files: [], drag: { x: 0, y: 0 },
+const s = { open: false, busy: false, unseen: false, speed: 1, motion: "drop", turn: 0, files: [], drag: { x: 0, y: 0 },
             replying: false, run: 0 };
 const ms = n => n * s.speed;
 const wait = n => new Promise(r => setTimeout(r, ms(n)));
@@ -311,6 +332,8 @@ async function submit() {
   const canned = TURNS[s.turn % TURNS.length];
   s.turn++; s.busy = true; s.replying = false;
 
+  if (s.motion === "pop") return submitPop(text, files, canned, run);
+
   // The words fly from the field down into the card's question line, getting smaller and grey, as the field folds
   // into the card. The robot's row is there from the start, so the card has its size as the words land and the robot
   // drops into it from above; its steps and answer come after, from below, as the card grows upward.
@@ -340,6 +363,26 @@ async function submit() {
   ], { duration: ms(T.qFly), easing: "cubic-bezier(.45, 0, .25, 1)", fill: "forwards" }).finished;
   q.classList.remove("landing"); fly.remove(); card.classList.remove("morph");
   if (run !== s.run) return;
+  await play(turn, canned, run);
+}
+
+// Motion 1, Pop: the words fade up out of the field as it folds away, then the question rises into the card and the
+// robot pops in beside where its answer comes
+async function submitPop(text, files, canned, run) {
+  input.classList.add("ghost");
+  await wait(130);
+  input.value = ""; autoGrow(); input.classList.remove("ghost");
+  if (run !== s.run) return;
+  const turn = document.createElement("div");
+  turn.className = "turn";
+  turn.innerHTML = `<div class="q rise"></div><div class="a">${BOT.replace('class="bot"', 'class="bot running pop"')}`
+                 + `<div><div class="steps"></div><div class="text"></div></div>`
+                 + `<div class="hint">Type to go on · <span class="k">Esc</span> closes</div></div>`;
+  const q = turn.firstChild;
+  q.textContent = text;
+  files.forEach(f => q.insertAdjacentHTML("beforeend", `<br><span class="chip">📎 ${f}</span>`));
+  thread.appendChild(turn);
+  layout();
   await play(turn, canned, run);
 }
 
@@ -421,6 +464,7 @@ document.addEventListener("keydown", e => {
   if (!s.open) {
     if (e.key === " ") { e.preventDefault(); open(); }
     else if (e.key === "n" || e.key === "N") reset();
+    else if (e.key === "1" || e.key === "2") setMotion(e.key === "1" ? "pop" : "drop");
     return;
   }
   if (typing) return;
@@ -437,6 +481,22 @@ function reset() {
   thread.innerHTML = ""; input.value = ""; autoGrow(); layout();
   if (s.open) input.focus();
 }
+// --- The motion switch, remembered for the next visit ---
+function setMotion(m) {
+  s.motion = m;
+  ask.classList.toggle("pop", m === "pop");
+  document.querySelectorAll("#motion button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+  try { localStorage.setItem("askClaudeDemoMotion", m); } catch (e) {}
+}
+document.querySelectorAll("#motion button").forEach(b => b.addEventListener("click", () => {
+  setMotion(b.dataset.m);
+  if (s.open && fieldShows()) input.focus();
+}));
+$("motion").addEventListener("mousedown", e => e.preventDefault());   // the field keeps the focus
+let saved = params.get("motion");
+try { saved = saved || localStorage.getItem("askClaudeDemoMotion"); } catch (e) {}
+setMotion(saved === "pop" ? "pop" : "drop");
+
 autoGrow(); layout();
 </script>
 </body>
