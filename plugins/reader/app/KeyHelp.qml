@@ -55,6 +55,7 @@ QtObject {
             ["⌘+  ⌘−", "Text size"],
             ["⌘,", "Feeds: every feed, on a page of their own"],
             ["⌘B", "Hide or show the sidebar"],
+            ["Mouse back, forward", "Back as Esc, forward to where it came from"],
             Shared.line("help"),
             Shared.line("quit")] }
     ]

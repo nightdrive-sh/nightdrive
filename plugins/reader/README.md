@@ -12,6 +12,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | ← → ↑ ↓ | In an article, the page; ← on an article's or a book's first page goes back to the list or the shelf |
 | `Enter` | Read the story (in the whole window, from the list's pane too), open the book (`l` too on the shelf) |
 | `Esc` or `h` | Back to the front page or the shelf |
+| Mouse back, forward | Back as `Esc` (from an article, a feed opened on the Feeds page, the page, a book); forward goes again to where the last back came from, until something else is opened |
 | `[` `]` | In an article: the story before or after; in a book, the chapter |
 | `t` | A book's contents |
 | `z` | A magazine's page bigger (or a double click), and back |

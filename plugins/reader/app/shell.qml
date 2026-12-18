@@ -533,6 +533,11 @@ ShellRoot {
             e.accepted = true
         }
 
+        // The mouse's back and forward buttons: back as Esc, forward again to where it came from (#5461)
+        MouseNav {
+            enabled: content.enabled           // off while a panel or question is open over the window (behind: content)
+            app: win; epub: bookView; pdf: pdfView; shelf: library
+        }
         AddFeedPanel { id: addPanel; behind: content; c: win.look; app: win; onClosed: win.refocus() }
         StoryMenu { id: storyMenuItem; c: win.look; app: win }
         ClipCopy { id: clip }
