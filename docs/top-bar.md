@@ -26,6 +26,9 @@ Plugins add menus of their own.
 
 ## Bluetooth
 
+- **The list keeps its order** while it is open, so a row picked with the keys stays put: paired mice, keyboards and
+  controllers first, then sound, then the rest, by name; connecting only changes a row's check. Devices a scan finds
+  come below, each new one last. The launcher's Bluetooth page is the same.
 - **A device that connects** shows a notification with **Disconnect**, for headphones that join every computer they
   know. It disconnects them from this one and keeps them paired.
 - **A keyboard's code** to type shows in the menu, or as a notification while the menu is closed.

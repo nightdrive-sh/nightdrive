@@ -5,8 +5,8 @@
 // How long Scan for devices looks. 20 s was too short: an Xbox controller put in pairing mode after pressing Scan showed
 // up a few seconds before the scan ended, and BlueZ drops a device nobody paired as soon as the scan stops (#3527)
 var SCAN_SECONDS = 60
-// A device this strong (dBm) is near the computer, most likely the one in the user's hand: it goes first among the
-// devices not paired, ahead of a busy street's TVs and laptops, which otherwise pushed it past the menu's 8 rows
+// A device this strong (dBm) is near the computer, most likely the one in the user's hand: among the devices a refresh
+// finds at once it goes first, ahead of a busy street's TVs and laptops found with it. It never moves a row already shown
 var NEAR_RSSI = -65
 
 // One line per device: mac|connected|paired|bonded|battery|named|rssi|icon|name (the name last: it may hold a "|").
@@ -27,22 +27,49 @@ var LIST_SCRIPT =
     '  echo "$mac|$c|$p|$o|$b|$n|$r|$i|$name"\n' +
     'done'
 
-// The script's output → [{ mac, connected, paired, bonded, battery, named, near, icon, name }], in the menu's order.
-// seen: { mac: true } of the devices found near during this scan, kept by the caller, so a device stays near once its
-// signal was strong: BlueZ reports RSSI only while the device advertises, and a list that reorders itself every
-// refresh would move the row under the pointer
-function parse(text, seen) {
-    const arr = []
+// The paired devices' groups, in the menu's order: what is used with the computer (a mouse, keyboard, controller,
+// tablet) first, then sound (headphones, speakers), then the rest (a phone). By iconFor, which guesses from the name
+// where BlueZ gives no Icon
+var INPUT_ICONS = ["mouse", "keyboard", "gamepad-2", "pen-tool"]
+var AUDIO_ICONS = ["headphones", "speaker"]
+function group(d) {
+    const i = iconFor(d)
+    return INPUT_ICONS.indexOf(i) >= 0 ? 0 : AUDIO_ICONS.indexOf(i) >= 0 ? 1 : 2
+}
+
+// The script's output → [{ mac, connected, paired, bonded, battery, named, icon, name }], in the menu's order, which
+// keeps every row in its place while the menu is open, so a row picked with the keys is still the one Enter acts on
+// (#5390; before, connecting moved a device to the top and a scan's find pushed the rest down):
+// - the paired ones first, by group, then name: connecting or disconnecting only changes the row's state
+// - then the devices not paired, in the order they were found: a new one goes last, near ones (NEAR_RSSI) first
+//   among those found in the same refresh, then by name
+// order: { mac: n }, the caller's, kept for as long as its list is shown (not reset by a scan): when each device not
+// paired was first listed. A device gone from the list loses its place and comes back last
+function parse(text, order) {
+    const arr = [], fresh = [], rssi = {}
     for (const line of text.split("\n")) {
         const f = line.split("|")
         if (f.length < 9) continue
-        const rssi = f[6] !== "" ? parseInt(f[6]) : NaN
-        if (rssi >= NEAR_RSSI) seen[f[0]] = true
+        rssi[f[0]] = f[6] !== "" ? parseInt(f[6]) : NaN
         arr.push({ mac: f[0], connected: f[1] !== "0", paired: f[2] !== "0", bonded: f[3] !== "0", battery: f[4],
-                   named: f[5] !== "0", near: seen[f[0]] === true, icon: f[7], name: f.slice(8).join("|") })
+                   named: f[5] !== "0", icon: f[7], name: f.slice(8).join("|") })
     }
-    arr.sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || (b.near - a.near) || a.name.localeCompare(b.name))
-    return arr
+    const listed = {}
+    for (const d of arr) listed[d.mac] = true
+    for (const mac in order) if (!listed[mac]) delete order[mac]
+    const paired = arr.filter(d => d.paired), others = arr.filter(d => !d.paired)
+    // A device just paired leaves the list below: its place there is given up, so unpairing it later puts it last
+    for (const d of paired) delete order[d.mac]
+    const near = d => rssi[d.mac] >= NEAR_RSSI
+    const byName = (a, b) => a.name.localeCompare(b.name)
+    for (const d of others) if (!(d.mac in order)) fresh.push(d)
+    fresh.sort((a, b) => (near(b) - near(a)) || byName(a, b))
+    let next = 0
+    for (const mac in order) next = Math.max(next, order[mac] + 1)
+    for (const d of fresh) order[d.mac] = next++
+    paired.sort((a, b) => (group(a) - group(b)) || byName(a, b))
+    others.sort((a, b) => order[a.mac] - order[b.mac])
+    return paired.concat(others)
 }
 
 // What a row says of the battery: "80%", "Low", "" for a device that tells nothing

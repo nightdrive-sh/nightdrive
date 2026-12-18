@@ -11,8 +11,8 @@ Column {
 
     property bool powered: LastState.bluetooth
     onPoweredChanged: LastState.bluetooth = powered
-    property var devices: []         // [{ mac, connected, paired, bonded, battery, named, near, icon, name }] (BluetoothDevices.js)
-    property var seen: ({})          // the devices found near the computer, which go first (Bt.parse)
+    property var devices: []         // [{ mac, connected, paired, bonded, battery, named, icon, name }] (BluetoothDevices.js)
+    property var order: ({})         // when each device not paired was first listed, which keeps its row in place (Bt.parse)
     // Nameless devices (Bt.isHidden) are listed only with "Show hidden devices"
     property bool showHidden: false
     readonly property var hidden: devices.filter(Bt.isHidden)
@@ -32,7 +32,6 @@ Column {
     function scan() {
         if (m.scanning || !m.powered) return
         m.scanning = true
-        m.seen = {}
         scanProc.running = true
     }
     function activate(d) {
@@ -73,7 +72,7 @@ Column {
         id: listProc
         script: Bt.LIST_SCRIPT
         onResult: text => {
-            const arr = Bt.parse(text, m.seen)
+            const arr = Bt.parse(text, m.order)
             m.devices = arr
             // e.g. connecting failed while the headphones were off, and they connected by themselves once switched on
             if (m.message !== "" && arr.some(d => d.mac === m.messageMac && d.connected)) m.message = ""

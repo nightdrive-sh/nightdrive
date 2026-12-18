@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """BluetoothDevices.js (#4763), the list the Bluetooth menu and launcher level share: parse's fields and order (a name
-with "|", a device with no RSSI, near once seen), isHidden, needsRepair, and LIST_SCRIPT run against a stand-in
+with "|"; the paired by group and name, the rest as found, no row moving as devices connect or are found, #5390),
+isHidden, needsRepair, and LIST_SCRIPT run against a stand-in
 bluetoothctl, where a device whose driver has only steps shows Low or Critical, never BlueZ's percentage.
 
 The library is QML's JavaScript with no QML in it, so node runs it.
@@ -36,36 +37,72 @@ def node(body, data=None):
 
 @unittest.skipUnless(NODE, "needs node to run the library")
 class Parse(unittest.TestCase):
-    def parse(self, lines, seen=None):
-        return node("const seen = input.seen; const out = B.parse(input.text, seen)\n"
-                    "console.log(JSON.stringify({ out, seen }))", {"text": "\n".join(lines), "seen": seen or {}})
+    def parse(self, lines, order=None):
+        return node("const order = input.order; const out = B.parse(input.text, order)\n"
+                    "console.log(JSON.stringify({ out, order }))", {"text": "\n".join(lines), "order": order or {}})
+
+    def names(self, lines, order):
+        """parse's names; order is changed in place as the caller's is"""
+        got = self.parse(lines, order)
+        order.clear()
+        order.update(got["order"])
+        return [d["name"] for d in got["out"]]
 
     def test_fields(self):
         got = self.parse(["AA:01|1|1|1|80|1|-50|input-mouse|MX Master"])["out"]
         self.assertEqual(got, [{"mac": "AA:01", "connected": True, "paired": True, "bonded": True, "battery": "80",
-                                "named": True, "near": True, "icon": "input-mouse", "name": "MX Master"}])
+                                "named": True, "icon": "input-mouse", "name": "MX Master"}])
 
     def test_a_name_with_a_bar_and_no_rssi(self):
         got = self.parse(["AA:02|0|0|0||1||phone|Jo's | phone", "", "too|short"])
         self.assertEqual(len(got["out"]), 1, "an empty or short line is no device")
         d = got["out"][0]
         self.assertEqual(d["name"], "Jo's | phone")
-        self.assertFalse(d["near"], "no RSSI is not near")
         self.assertEqual(d["icon"], "phone")
-        self.assertEqual(got["seen"], {})
 
-    def test_order_and_near_once_seen(self):
-        lines = ["AA:10|0|0|0||1|-90||Zeta far", "AA:11|0|0|0||1|-40||Yonder near",
-                 "AA:12|0|1|1||1|||Paired", "AA:13|1|1|1||1|||Connected", "AA:14|0|0|0||1|||Alpha seen before"]
-        got = self.parse(lines, {"AA:14": True})
-        self.assertEqual([d["name"] for d in got["out"]],
-                         ["Connected", "Paired", "Alpha seen before", "Yonder near", "Zeta far"])
-        self.assertEqual(got["seen"], {"AA:14": True, "AA:11": True})
+    def test_paired_by_group_then_name(self):
+        lines = ["AA:01|0|1|1||1||phone|Pixel", "AA:02|1|1|1||1||audio-headset|Buds",
+                 "AA:03|0|1|1||1||input-mouse|Mouse", "AA:04|1|1|1||1||input-keyboard|Keys",
+                 "AA:05|0|1|1||1|||Xbox Wireless Controller", "AA:06|0|1|1||1||audio-card|Amp",
+                 "AA:07|0|0|0||1|-40|input-mouse|Unpaired mouse"]
+        self.assertEqual(self.names(lines, {}),
+                         ["Keys", "Mouse", "Xbox Wireless Controller", "Amp", "Buds", "Pixel", "Unpaired mouse"],
+                         "input (a controller by its name too), then sound, then the rest; the unpaired after them")
 
-    def test_the_near_line_is_inclusive(self):
-        rssi = node("console.log(B.NEAR_RSSI)")
-        got = self.parse([f"AA:20|0|0|0||1|{rssi}||Edge"])["out"][0]
-        self.assertTrue(got["near"])
+    def test_connecting_moves_no_row(self):
+        before = ["AA:01|1|1|1||1||input-keyboard|Keys", "AA:02|0|1|1||1||audio-headset|Buds",
+                  "AA:03|0|0|0||1|-80||TV"]
+        after = ["AA:01|0|1|1||1||input-keyboard|Keys", "AA:02|1|1|1||1||audio-headset|Buds",
+                 "AA:03|0|0|0||1|-80||TV"]
+        order = {}
+        self.assertEqual(self.names(before, order), self.names(after, order))
+
+    def test_found_devices_go_last_in_the_order_found(self):
+        order = {}
+        first = ["AA:10|0|0|0||1|-90||Zeta far", "AA:11|0|0|0||1|-40||Yonder near", "AA:12|0|0|0||1|||Alpha",
+                 "AA:13|0|1|1||1||input-mouse|Mouse"]
+        self.assertEqual(self.names(first, order), ["Mouse", "Yonder near", "Alpha", "Zeta far"],
+                         "found at once: near ones first, then by name")
+        later = first + ["AA:14|0|0|0||1|-30||Aardvark very near"]
+        self.assertEqual(self.names(later, order), ["Mouse", "Yonder near", "Alpha", "Zeta far", "Aardvark very near"],
+                         "a new find goes last, however near and whatever its name")
+        signal = [line.replace("|-90|", "|-30|") for line in later]
+        self.assertEqual(self.names(signal, order), ["Mouse", "Yonder near", "Alpha", "Zeta far", "Aardvark very near"],
+                         "a stronger signal later moves nothing")
+
+    def test_gone_and_back_goes_last(self):
+        order = {}
+        a, b, c = "AA:20|0|0|0||1|||A", "AA:21|0|0|0||1|||B", "AA:22|0|0|0||1|||C"
+        self.names([a, b, c], order)
+        self.names([b, c], order)
+        self.assertEqual(self.names([a, b, c], order), ["B", "C", "A"])
+
+    def test_pairing_takes_it_up_and_unpairing_puts_it_last(self):
+        order = {}
+        a, b = "AA:30|0|0|0||1|||Alpha", "AA:31|0|0|0||1|||Beta"
+        self.names([a, b], order)
+        self.assertEqual(self.names(["AA:30|1|1|1||1|||Alpha", b], order), ["Alpha", "Beta"])
+        self.assertEqual(self.names([a, b], order), ["Beta", "Alpha"])
 
 
 @unittest.skipUnless(NODE, "needs node to run the library")

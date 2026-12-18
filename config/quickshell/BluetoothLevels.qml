@@ -53,15 +53,15 @@ Item {
     // ================= Bluetooth (bluetoothctl; as in BluetoothMenu) =================
     property bool powered: LastState.bluetooth
     onPoweredChanged: LastState.bluetooth = powered
-    property var devices: []         // [{ mac, connected, paired, bonded, battery, named, near, icon, name }] (BluetoothDevices.js)
-    property var seen: ({})          // the devices found near the computer, which go first (Bt.parse)
+    property var devices: []         // [{ mac, connected, paired, bonded, battery, named, icon, name }] (BluetoothDevices.js)
+    property var order: ({})         // when each device not paired was first listed, which keeps its row in place (Bt.parse)
     property bool showHidden: false
     property bool scanning: false
     property string btBusy: ""
     property string btMessage: ""
     readonly property string pairScript: Quickshell.env("HOME") + "/.config/hypr/scripts/bt-pair"
     function btRefresh() { powerProc.running = true; btListProc.running = true }
-    function btScan() { if (!scanning && powered) { scanning = true; seen = {}; scanProc.running = true } }
+    function btScan() { if (!scanning && powered) { scanning = true; scanProc.running = true } }
     function btActivate(d) {
         if (btBusy !== "") return
         // A device paired without bonding is paired anew (bt-pair --again), as in the menu; meanwhile the hint says how
@@ -109,7 +109,7 @@ Item {
         id: btListProc
         script: Bt.LIST_SCRIPT
         onResult: text => {
-            const arr = Bt.parse(text, s.seen)
+            const arr = Bt.parse(text, s.order)
             if (JSON.stringify(arr) === JSON.stringify(s.devices)) return
             s.sel()
             s.devices = arr
