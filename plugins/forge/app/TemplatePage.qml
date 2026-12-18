@@ -49,8 +49,8 @@ Item {
             glyph: "maximize"; glyphSize: 18; tip: "Full screen: the model alone"; keys: "f"; tipAlign: "right"
             onClicked: stage.enlarge()
         }
-        // Last: the window's corner, as in every app (#5131)
-        ClaudeButton {
+        // Last: the window's corner, as in every app (#5131); a glyph as its neighbours (#5433)
+        ClaudeIconButton {
             c: page.c; visible: page.claudeButton
             asks: page.asks
             tip: page.empty ? "Design it with Claude" : page.t && page.t.own ? "Change it with Claude" : "Change a copy with Claude"
