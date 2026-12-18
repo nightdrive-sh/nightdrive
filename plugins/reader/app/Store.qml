@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 
 // Reader's side of lib/reader.py: the feeds and articles (view), fetching, adding and removing feeds, an article's text,
-// and the marks (read, saved), which go one at a time in the order they were made.
+// and the marks (read, saved, read later), which go one at a time in the order they were made.
 Item {
     id: s
     readonly property string helper: Quickshell.shellDir + "/../lib/reader.py"
@@ -102,6 +102,7 @@ Item {
     function opened(id) { run(["opened", id]) }
     function setRead(id, on) { run([on ? "seen" : "unseen", id]) }
     function setSaved(id, on) { run([on ? "save" : "unsave", id]) }
+    function setLater(id, on) { run([on ? "later" : "unlater", id]) }
     function readFeed(id) { run(["seen-feed", id]) }
     function remove(id) { run(["remove", id]); removeTimer.restart() }
     // The view after a removal, once the queue has run it

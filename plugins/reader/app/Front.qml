@@ -23,6 +23,7 @@ FocusScope {
     property bool offerAdd: false           // no feeds yet: Add a feed under it
     property bool listMode: false
     signal open(int index)
+    signal menu(int index, Item item, point pos)    // a right click on a story: at pos in item (StoryMenu.qml)
     signal modePicked(bool list)
     signal addFeed()
 
@@ -111,6 +112,7 @@ FocusScope {
         current: front.current
         active: front.activeFocus
         onOpen: i => { front.current = i; front.open(i) }
+        onMenu: (i, item, pos) => { front.current = i; front.menu(i, item, pos) }
     }
 
     ListView {
@@ -137,6 +139,7 @@ FocusScope {
             Repeater {
                 model: (front.pages[pageItem.index] || { slots: [] }).slots
                 delegate: StoryCard {
+                    id: storyCard
                     required property var modelData
                     x: modelData.x * (front.cellW + front.gap)
                     y: modelData.y * (front.cellH + front.gap)
@@ -149,6 +152,7 @@ FocusScope {
                     tall: modelData.h > modelData.w
                     current: modelData.story === front.current && front.activeFocus
                     onOpen: { front.current = modelData.story; front.open(modelData.story) }
+                    onMenu: pos => { front.current = modelData.story; front.menu(modelData.story, storyCard, pos) }
                 }
             }
         }

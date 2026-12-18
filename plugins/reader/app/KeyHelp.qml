@@ -13,6 +13,7 @@ QtObject {
             Shared.like("open", "⏎  l", "Read it"),
             Shared.like("open", "o", "Open in the browser"),
             ["s", "Save, or no longer"],
+            ["a", "Read later, or no longer (a right click: both)"],
             Shared.like("delete", "d  Del", "Remove the feed, after asking")] },
         { title: "Article", keys: [
             ["← →  Space", "Turn the page; ← on the first, back to the list"],
@@ -20,6 +21,7 @@ QtObject {
             Shared.like("ends", "Home  End", "First, last page"),
             ["[  ]", "Story before, after"],
             ["s", "Save"],
+            ["a", "Read later"],
             Shared.like("open", "o", "Open in the browser"),
             Shared.like(["close", "back"], "Esc  h", "Back to the front page")] },
         { title: "Books and magazines", keys: [

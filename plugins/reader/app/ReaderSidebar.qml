@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 
-// The sidebar: New and Saved, the feeds under their heading (its + adds one), the library's Books and Magazines under
+// The sidebar: New, Read later and Saved, the feeds under their heading (its + adds one), the library's Books and Magazines under
 // theirs; at the foot a note while it fetches or has something to say, Fetch now and the feeds' settings.
 AppSidebar {
     id: root
@@ -27,7 +27,7 @@ AppSidebar {
         onClicked: root.app.pickSource(modelData.index)
     }
 
-    Repeater { model: root.rowsOf(["new", "saved"]); delegate: Row {} }
+    Repeater { model: root.rowsOf(["new", "later", "saved"]); delegate: Row {} }
     AppNavSection {
         Layout.topMargin: 14
         c: root.c

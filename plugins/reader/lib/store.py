@@ -17,14 +17,14 @@ CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache", "
 
 FEEDS = os.path.join(CONFIG_DIR, "feeds.json")      # [{ url, title }]: the user's, by hand too
 ITEMS = os.path.join(DATA_DIR, "items.json")        # { id: article without its text }
-STATE = os.path.join(DATA_DIR, "state.json")        # { read: {id: t}, saved: {id: t}, opens: {feed: n}, gone: {id: feed} }
+STATE = os.path.join(DATA_DIR, "state.json")        # { read: {id: t}, saved: {id: t}, later: {id: t}, opens: {feed: n}, gone: {id: feed} }
 FEED_STATE = os.path.join(DATA_DIR, "feeds-state.json")  # { feed id: { etag, modified, fetched, error, site } }
 CONTENT_DIR = os.path.join(DATA_DIR, "content")     # an article's text as blocks, one file each (article.py)
 IMAGE_DIR = os.path.join(CACHE_DIR, "images")
 LOCK = os.path.join(DATA_DIR, ".lock")
 SWEPT = os.path.join(DATA_DIR, ".swept")             # when sweep last went through the cache
 
-KEEP_DAYS = 45          # older articles go, unless saved
+KEEP_DAYS = 45          # older articles go, unless saved or in Read later
 KEEP_PER_FEED = 300     # and a feed keeps at most this many
 SWEEP_EVERY = 86400     # seconds between two sweeps of the pictures and texts no story has any more
 SPARE = 86400           # and one younger than this stays: a fetch running meanwhile keeps its own before it merges
@@ -85,8 +85,8 @@ def content_path(iid):
 
 
 def prune(items, state):
-    """Drops what is too old or too many, unless saved, with its text and its read mark."""
-    saved = state.get("saved", {})
+    """Drops what is too old or too many, unless saved or in Read later, with its text and its read mark."""
+    kept = set(state.get("saved", {})) | set(state.get("later", {}))
     cutoff = time.time() - KEEP_DAYS * 86400
     by_feed = {}
     for iid, it in items.items():
@@ -95,7 +95,7 @@ def prune(items, state):
     for rows in by_feed.values():
         rows.sort(key=lambda x: x.get("published", 0), reverse=True)
         for n, it in enumerate(rows):
-            if it["id"] in saved or (n < KEEP_PER_FEED and it.get("published", 0) >= cutoff):
+            if it["id"] in kept or (n < KEEP_PER_FEED and it.get("published", 0) >= cutoff):
                 keep[it["id"]] = it
     gone = state.setdefault("gone", {})     # { id: feed }: fetch.py doesn't take them as new while the feed lists them
     for iid in set(items) - set(keep):

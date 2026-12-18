@@ -49,6 +49,15 @@ FocusScope {
     }
     function turn(d) { text.turn(d) }
 
+    // Read to its end: the last page in sight a moment, the text loaded (not the summary shown meanwhile, nor in its
+    // place when the page didn't open: offline, the queue's very case), takes a story
+    // out of Read later (#5399). The moment lets the pagination settle, which goes through a few passes, and a page
+    // turned past at once doesn't count; a story of one page is read once it has been open that long.
+    readonly property bool atEnd: !loading && !error && pages.length > 0 && page === pages.length - 1
+    onAtEndChanged: if (atEnd && story.later) endTimer.restart(); else endTimer.stop()
+    onStoryChanged: endTimer.stop()
+    Timer { id: endTimer; interval: 1500; onTriggered: if (view.atEnd && view.visible) view.app.finishedLater(view.story) }
+
     readonly property int toolbarH: 58
     readonly property int minutes: Math.max(1, Math.round((story.words || wordsHere) / 230))
     readonly property int wordsHere: blocks.reduce((n, b) => n + (b.t !== "img" && b.h ? b.h.replace(/<[^>]+>/g, " ").split(/\s+/).length : 0), 0)
@@ -60,7 +69,7 @@ FocusScope {
         return s.length > 20 && f.indexOf(s) < 0 && !loading
     }
 
-    // The toolbar: back, the feed, and on the right save and open in the browser
+    // The toolbar: back, the feed, and on the right read later, save and open in the browser
     Item {
         id: toolbar
         width: parent.width; height: view.toolbarH
@@ -88,6 +97,7 @@ FocusScope {
             anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
             spacing: 4
             AppIconButton { c: view.c; glyph: "a-large-small"; glyphSize: 15; tip: "Text size"; keys: "⌘+  ⌘−"; tipAlign: "right"; onClicked: view.app.textSize(view.t.scale >= 1.38 ? -9 : 1) }
+            AppIconButton { c: view.c; glyph: view.story.later ? "clock-check" : "clock-plus"; glyphSize: 15; glyphColor: view.story.later ? c.accent : c.dim; tip: view.story.later ? "In Read later" : "Read later"; keys: "a"; tipAlign: "right"; onClicked: view.app.toggleLater(view.story) }
             AppIconButton { c: view.c; glyph: view.story.saved ? "bookmark-check" : "bookmark"; glyphSize: 15; glyphColor: view.story.saved ? c.accent : c.dim; tip: view.story.saved ? "Saved" : "Save"; keys: "s"; tipAlign: "right"; onClicked: view.app.toggleSaved(view.story) }
             AppIconButton { c: view.c; glyph: "external-link"; glyphSize: 15; tip: "Open in the browser"; keys: "o"; tipAlign: "right"; onClicked: view.app.openLink(view.story) }
         }
@@ -124,6 +134,7 @@ FocusScope {
         else if (k === Qt.Key_BracketRight) app.openNext(1)
         else if (k === Qt.Key_BracketLeft) app.openNext(-1)
         else if (k === Qt.Key_S) app.toggleSaved(story)
+        else if (k === Qt.Key_A) app.toggleLater(story)
         else if (k === Qt.Key_O) app.openLink(story)
         else { app.windowKey(e); return }
         e.accepted = true

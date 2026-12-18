@@ -6,7 +6,7 @@ import qs
 import qs.kit
 
 // Nightdrive Reader: feeds read like a magazine, and the books and magazines of a folder. The sidebar has New (the
-// unread stories of the last days, the most important first: lib/rank.py), Saved, the feeds, and the library's Books and
+// unread stories of the last days, the most important first: lib/rank.py), Read later (a queue: a story leaves it once read to its end), Saved, the feeds, and the library's Books and
 // Magazines. A source opens as a front page turned a page at a time (Front.qml) and a story as an article in columns
 // (ArticleView.qml); the library as a shelf (Library.qml), a book set in the same columns a part at a time
 // (BookView.qml), a magazine as its own pages (PdfView.qml). lib/reader.py does the work.
@@ -30,11 +30,14 @@ ShellRoot {
         IpcHandler {
             target: "reader"
             function refresh(): void { win.refresh() }
+            function reload(): void { store.load() }      // a mark from `reader later`: the view again, no fetch
             function fetch(): void { store.fetch() }
             function add(url: string): void { addPanel.open(false); addPanel.fill(url) }
             function openSettings(): void { feedsPanel.open() }
             function source(i: int): void { win.pickSource(i) }
             function openStory(i: int): void { win.open(i) }
+            // A story's right-click menu, at the front page's middle (a test's way to it: testwin has no right click)
+            function storyMenu(i: int): void { win.storyMenu(i, front, Qt.point(front.width / 2, front.height / 3)) }
             function openBook(i: int): void { win.openBook(win.shelf[i]) }
             function turn(d: int): void { win.turn(d) }
             function back(): void { win.closeAll() }
@@ -83,12 +86,13 @@ ShellRoot {
         Timer { interval: win.fetchMinutes * 60000; running: true; repeat: true; onTriggered: store.fetch() }
         function refresh() { store.fetch(); library.scan() }
 
-        // The sidebar's rows: New, Saved, the feeds, then the library's Books (always: it says where they go) and
+        // The sidebar's rows: New, Read later, Saved, the feeds, then the library's Books (always: it says where they go) and
         // Magazines (once there are any)
         readonly property var books: library.books.filter(b => b.kind !== "magazine")
         readonly property var magazines: library.books.filter(b => b.kind === "magazine")
         readonly property var sources: {
             const rows = [{ kind: "new", key: "new", name: "New", glyph: "newspaper", count: newCount },
+                          { kind: "later", key: "later", name: "Read later", glyph: "clock", count: laterCount },
                           { kind: "saved", key: "saved", name: "Saved", glyph: "bookmark", count: savedCount }]
             for (const f of store.feeds)
                 rows.push({ kind: "feed", key: f.id, id: f.id, name: f.title, glyph: f.error ? "circle-alert" : "rss",
@@ -99,6 +103,7 @@ ShellRoot {
         }
         property int newCount: 0
         property int savedCount: 0
+        property int laterCount: 0
         property int source: 0
         readonly property string sourceKind: (sources[source] || {}).kind || "new"
         readonly property string sourceName: (sources[source] || {}).name || ""     // an open story's or book's Back says it
@@ -120,6 +125,7 @@ ShellRoot {
             const items = store.items
             newCount = items.filter(x => x.score > 0).length
             savedCount = items.filter(x => x.saved).length
+            laterCount = items.filter(x => x.later).length
             if (wantFeed) {
                 const i = sources.findIndex(s => s.key === wantFeed)
                 if (i >= 0) source = i
@@ -130,6 +136,8 @@ ShellRoot {
             let list = []
             if (s.kind === "new") list = items.filter(x => x.score > 0 || readNow[x.id]).sort((a, b) => b.score - a.score)
             else if (s.kind === "saved") list = items.filter(x => x.saved)
+            // Read later: the newest put there first, as the queue grows at its top (#5399)
+            else if (s.kind === "later") list = items.filter(x => x.later).sort((a, b) => b.later - a.later)
             else if (s.kind === "feed") list = items.filter(x => x.feed === s.id)
             stories = list.map(x => readNow[x.id] ? Object.assign({}, x, { read: true }) : x)
         }
@@ -146,6 +154,7 @@ ShellRoot {
             const s = sources[source] || {}
             if (s.kind === "new") return Qt.formatDate(new Date(), "dddd d MMMM") + (stories.length ? "  ·  " + stories.length + " unread" : "")
             if (s.kind === "saved") return stories.length + " saved"
+            if (s.kind === "later") return stories.length + " to read"
             if (s.error) return "Didn't load: " + s.error
             return stories.length + " stories" + (s.count ? "  ·  " + s.count + " unread" : "")
         }
@@ -175,7 +184,11 @@ ShellRoot {
             else { bookView.open(b); bookView.forceActiveFocus() }
         }
         function closeAll() {
-            if (reading) { reading = null; front.forceActiveFocus() }
+            if (reading) {
+                reading = null
+                if (sourceKind === "later") filter()    // what was read to its end leaves the list now
+                front.forceActiveFocus()
+            }
             if (book) { book = null; shelfView.forceActiveFocus() }
         }
         function turn(d) {
@@ -186,16 +199,38 @@ ShellRoot {
         }
         // [ ]: the story before or after in the source's order
         function openNext(d) { if (readingIndex + d >= 0 && readingIndex + d < stories.length) open(readingIndex + d) }
+        // A story's mark (saved, later) on or off, shown at once while lib/reader.py writes it. Read later keeps when it
+        // went in (its order there); off is 0, as `reader.py view` gives it
+        function setMark(st, key, on) {
+            const v = key === "later" ? (on ? Math.floor(Date.now() / 1000) : 0) : on
+            const put = x => { const y = Object.assign({}, x); y[key] = v; return y }
+            if (key === "later") store.setLater(st.id, on); else store.setSaved(st.id, on)
+            store.items = store.items.map(x => x.id === st.id ? put(x) : x)
+            stories = stories.map(x => x.id === st.id ? put(x) : x)
+            if (key === "later") laterCount += on ? 1 : -1; else savedCount += on ? 1 : -1
+            if (reading && reading.id === st.id) reading = put(reading)
+            if (article.story.id === st.id) article.story = put(article.story)     // its toolbar's buttons
+        }
         function toggleSaved(st) {
             if (!st) return
-            const on = !st.saved
-            store.setSaved(st.id, on)
-            store.items = store.items.map(x => x.id === st.id ? Object.assign({}, x, { saved: on }) : x)
-            stories = stories.map(x => x.id === st.id ? Object.assign({}, x, { saved: on }) : x)
-            savedCount += on ? 1 : -1
-            if (reading && reading.id === st.id) reading = Object.assign({}, reading, { saved: on })
-            say(on ? "Saved" : "No longer saved")
+            setMark(st, "saved", !st.saved)
+            say(st.saved ? "No longer saved" : "Saved")
         }
+        function toggleLater(st) {
+            if (!st) return
+            setMark(st, "later", !st.later)
+            say(st.later ? "Out of Read later" : "In Read later")
+        }
+        // Read to its end (ArticleView): out of the queue. It stays in Read later's list until the article closes, so
+        // [ ] still go through the list as it was
+        function finishedLater(st) {
+            if (!st || !st.later) return
+            setMark(st, "later", false)
+            say("Read: out of Read later")
+        }
+        // Right click on a story, on the cards or the list: Read later and Save (StoryMenu.qml)
+        function storyMenu(i, item, pos) { if (stories[i]) storyMenuItem.openFor(stories[i], item, pos) }
+
         // A link in an article opens on the web: an article can come from anyone, and another scheme (file:, an app's
         // own) would open something on this computer at its word
         function openUrl(url) { if (/^https?:\/\//i.test(url)) Qt.openUrlExternally(url) }
@@ -263,8 +298,11 @@ ShellRoot {
                     empty: !store.loaded ? ""
                          : store.feeds.length === 0 ? "Paste a feed's address, or a site's: Reader finds its feed."
                          : win.sourceKind === "new" ? "Nothing new. The feeds are fetched every half hour."
-                         : win.sourceKind === "saved" ? "Nothing saved yet: s saves a story." : "No stories here yet."
+                         : win.sourceKind === "saved" ? "Nothing saved yet: s saves a story."
+                         : win.sourceKind === "later" ? "Nothing to read later: a puts a story here, and it leaves once read to its end."
+                         : "No stories here yet."
                     onOpen: i => win.open(i)
+                    onMenu: (i, item, pos) => win.storyMenu(i, item, pos)
                     Keys.onPressed: e => win.frontKey(e)
                 }
                 ArticleView {
@@ -319,6 +357,7 @@ ShellRoot {
             else if (k === Qt.Key_Home) front.first()
             else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_L) open(front.current)
             else if (k === Qt.Key_S) toggleSaved(cur)
+            else if (k === Qt.Key_A) toggleLater(cur)
             else if (k === Qt.Key_O) openLink(cur)
             else if (k === Qt.Key_D || k === Qt.Key_Delete) askRemove(source)
             else { windowKey(e); return }
@@ -339,6 +378,7 @@ ShellRoot {
 
         AddFeedPanel { id: addPanel; behind: content; c: win.look; app: win; onClosed: front.forceActiveFocus() }
         FeedsPanel { id: feedsPanel; behind: content; c: win.look; app: win; onClosed: front.forceActiveFocus() }
+        StoryMenu { id: storyMenuItem; c: win.look; app: win }
         ConfirmPanel { id: confirm; behind: content; c: win.look; onClosed: front.forceActiveFocus() }
         TocPanel {
             id: toc

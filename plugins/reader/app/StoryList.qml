@@ -13,6 +13,7 @@ ListView {
     property int current: 0                 // the keyboard's story, an index into stories (Front's, which moves it)
     property bool active: false             // the keys are here: the current row has the kit's frame
     signal open(int index)
+    signal menu(int index, Item item, point pos)    // a right click on a row
 
     TouchScroll { view: list }
     clip: true
@@ -37,6 +38,7 @@ ListView {
         selected: index === list.current
         active: list.active
         TapHandler { onTapped: list.open(row.index) }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: p => list.menu(row.index, row, p.position) }
 
         Column {
             id: rowCol
@@ -81,13 +83,14 @@ ListView {
                 font.family: list.c.font; font.pixelSize: Theme.size.body; color: list.c.faint
             }
         }
-        // Saved: the bookmark before the picture, as the cards show it
+        // Saved and Read later: the bookmark and the clock before the picture, as the cards show them
         Text {
-            visible: !!row.modelData.saved
+            visible: !!row.modelData.saved || !!row.modelData.later
             anchors.right: thumb.visible ? thumb.left : parent.right
             anchors.rightMargin: thumb.visible ? 16 : list.c.rowPad
             anchors.top: parent.top; anchors.topMargin: 8
-            text: Icons.g("bookmark"); font.family: Icons.family; font.pixelSize: 12
+            text: [row.modelData.later ? Icons.g("clock") : "", row.modelData.saved ? Icons.g("bookmark") : ""].filter(x => x).join(" ")
+            font.family: Icons.family; font.pixelSize: 12
             color: list.c.accent
         }
         Rectangle {

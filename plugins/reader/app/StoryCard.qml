@@ -15,6 +15,7 @@ Rectangle {
     property bool tall: false
     property bool current: false            // the keyboard's story (a frame while the keys are in use)
     signal open()
+    signal menu(point pos)                  // a right click, at pos in the card
 
     readonly property bool hasImage: kind !== "text" && !!story.image
     readonly property int pad: cells >= 4 ? 26 : 18
@@ -28,6 +29,7 @@ Rectangle {
     clip: true
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: card.open() }
+    TapHandler { acceptedButtons: Qt.RightButton; onTapped: p => card.menu(p.position) }
 
     // The picture: the whole card (cover), its left half (side) or its top (top)
     Image {
@@ -126,11 +128,12 @@ Rectangle {
             color: card.kind === "cover" ? Qt.rgba(1, 1, 1, 0.82) : c.dim
         }
     }
-    // Saved
+    // Read later and Saved
     Text {
-        visible: !!card.story.saved
+        visible: !!card.story.saved || !!card.story.later
         anchors.right: parent.right; anchors.top: parent.top; anchors.margins: 12
-        text: Icons.g("bookmark"); font.family: Icons.family; font.pixelSize: 15
+        text: [card.story.later ? Icons.g("clock") : "", card.story.saved ? Icons.g("bookmark") : ""].filter(x => x).join("  ")
+        font.family: Icons.family; font.pixelSize: 15
         color: card.kind === "cover" || card.kind === "top" ? "#ffffff" : c.accent
     }
 }

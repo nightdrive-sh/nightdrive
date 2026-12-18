@@ -2,13 +2,15 @@
 """Reader's commands, for bin/reader and the window (app/Store.qml): JSON out where the window reads it.
 
   add URL           a feed, or a site's page (its feed is found); fetches it at once
-  remove ID|URL     a feed and its articles (saved ones stay)
+  remove ID|URL     a feed and its articles (saved ones and those in Read later stay)
   rename ID TITLE   the name the sidebar shows ("" for the feed's own)
   feeds             the feeds, one a line
   fetch [ID…]       new articles of every feed (or these)
   view              feeds and articles as the window shows them (JSON)
   article ID        an article's text as blocks (JSON); read from its page if the fetch didn't keep it
   seen ID… | unseen ID… | seen-feed ID|all | opened ID | save ID | unsave ID
+  later ID… | unlater ID…   into Read later, or out of it
+  saved [--json] | read-later [--json]   the saved articles, or Read later's (newest first)
   import FILE.opml | export
   library           the books and magazines in the library's folder (JSON; books.py)
   chapter ID N      an EPUB's part N as blocks (JSON)
@@ -94,8 +96,8 @@ def remove(which):
     with store.locked():
         items = store.load(store.ITEMS, {})
         state = store.load(store.STATE, {})
-        saved = state.get("saved", {})
-        # The feed's stories go with their text (prune removes only what it drops itself); saved ones stay
+        saved = set(state.get("saved", {})) | set(state.get("later", {}))
+        # The feed's stories go with their text (prune removes only what it drops itself); saved ones stay, and Read later's
         for k, v in items.items():
             if v["feed"] in ids and k not in saved:
                 with contextlib.suppress(OSError):
@@ -122,6 +124,8 @@ def view():
     items = store.load(store.ITEMS, {})
     state = store.load(store.STATE, {})
     read, saved, opens = state.get("read", {}), state.get("saved", {}), state.get("opens", {})
+    later = state.get("later", {})
+    kept = set(saved) | set(later)
     scores = rank.score_all(items, read, opens)
     by_feed = {}
     for it in items.values():
@@ -134,13 +138,14 @@ def view():
         feed_rows.append({"id": f["id"], "url": f["url"], "title": f["title"] or st.get("title") or urlparse(f["url"]).netloc,
                           "site": st.get("site", ""), "error": st.get("error", ""), "fetched": st.get("fetched", 0),
                           "unread": sum(1 for x in mine if x["id"] not in read), "count": len(mine)})
-        rows += [x for n, x in enumerate(mine) if n < VIEW_PER_FEED or x["id"] in saved]
+        rows += [x for n, x in enumerate(mine) if n < VIEW_PER_FEED or x["id"] in kept]
     known = {f["id"] for f in feeds}
-    rows += [x for x in items.values() if x["feed"] not in known and x["id"] in saved]   # saved from a removed feed
+    rows += [x for x in items.values() if x["feed"] not in known and x["id"] in kept]    # kept from a removed feed
     rows.sort(key=lambda x: x["published"], reverse=True)
     for x in rows:
         x["read"] = x["id"] in read
         x["saved"] = x["id"] in saved
+        x["later"] = later.get(x["id"], 0)      # when it went into Read later (0: not there); the newest first there
         x["score"] = scores.get(x["id"], 0)
     out({"now": int(time.time()), "feeds": feed_rows, "items": rows})
 
@@ -155,6 +160,19 @@ def mark(ids, key, on):
             else:
                 bag.pop(i, None)
         store.save(store.STATE, state)
+
+
+def listing(key, as_json):
+    """The saved articles, or Read later's, the newest put there first: as JSON, or one a line."""
+    items = store.load(store.ITEMS, {})
+    bag = store.load(store.STATE, {}).get(key, {})
+    rows = sorted((dict(items[i], added=t) for i, t in bag.items() if i in items), key=lambda x: x["added"], reverse=True)
+    if as_json:
+        out([{k: x.get(k) for k in ("id", "feed", "title", "link", "author", "published", "added")} for x in rows])
+        return
+    names = {f["id"]: f["title"] or f["url"] for f in store.feeds()}
+    for x in rows:
+        print("%s  %s  %s  %s" % (x["id"], names.get(x["feed"], "-"), x.get("title", ""), x.get("link", "")))
 
 
 def seen_feed(fid):
@@ -234,8 +252,15 @@ def main(argv):
         article_cmd(args[0])
     elif cmd in ("seen", "unseen") and args:
         mark(args, "read", cmd == "seen")
-    elif cmd in ("save", "unsave") and args:
-        mark(args, "saved", cmd == "save")
+    elif cmd in ("save", "unsave", "later", "unlater") and args:
+        if cmd in ("save", "later"):        # an id mistyped would stay in state.json for good, listed nowhere
+            items = store.load(store.ITEMS, {})
+            unknown = [i for i in args if i not in items]
+            if unknown:
+                raise SystemExit("No such article: " + ", ".join(unknown))
+        mark(args, "saved" if cmd in ("save", "unsave") else "later", cmd in ("save", "later"))
+    elif cmd in ("saved", "read-later"):
+        listing("saved" if cmd == "saved" else "later", "--json" in args)
     elif cmd == "seen-feed" and args:
         seen_feed(args[0])
     elif cmd == "opened" and args:

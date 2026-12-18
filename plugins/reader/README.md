@@ -17,6 +17,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | ⇧F ⇧L | The stories as a front page or a list (the switch at the header's right) |
 | ⌘+ ⌘− | Text size |
 | `s` | Save the story, or no longer |
+| `a` | Put the story in Read later, or take it out (a right click on a story gives both) |
 | `o` | Open it in the browser |
 | ⌘V, ⌘N or `n` | Add a feed: ⌘V pastes the address |
 | ⌘R | Fetch now, and look in the library again |
@@ -26,9 +27,10 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | ⌘B | Hide or show the sidebar |
 
 - New has the unread stories of the last three days, the most important first. Important means fresh; from a feed that posts rarely rather than one that posts fifty times a day; told by several of your feeds at once; from the feeds you read most; and with a picture. A story you read stays there, dimmed, until the next fetch.
+- Read later is a queue: `a` or a right click puts a story there, the newest on top, and it leaves by itself once you have read it to its last page. Saved keeps a story for good.
 - Each front page is laid out for the stories on it: the most important one with a picture gets the big slot, a portrait picture a tall one, and a story without a picture a slot in big type. The list shows them a row each instead, as Inbox's messages; Reader remembers which you chose.
 - When a feed gives only an excerpt, Reader reads the article's own page for its text, without the menus and share buttons around it. The text of new stories is kept as they are fetched, so they open at once and offline too. A page that won't open shows the feed's summary, and `o` the page itself.
-- Reader fetches when it opens and every half hour while it is open. The feeds are in `~/.config/reader/feeds.json`, the stories in `~/.local/share/reader` (kept 45 days, saved ones for good) and their pictures in `~/.cache/reader` (gone with their stories).
+- Reader fetches when it opens and every half hour while it is open. The feeds are in `~/.config/reader/feeds.json`, the stories in `~/.local/share/reader` (kept 45 days; saved ones, and those in Read later, for good) and their pictures in `~/.cache/reader` (gone with their stories).
 - Only the public web: a feed's stories, pictures and redirects never lead to this computer or your local network. A feed you add on the local network yourself (a NAS's) is read, with what it links to.
 
 ## Books and magazines
@@ -45,7 +47,9 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | --- | --- |
 | `reader` | Opens Reader, or brings it forward |
 | `reader add URL` | Adds a feed: its address, or a site's |
-| `reader remove ID` | Removes a feed (`reader feeds` lists the ids); its saved stories stay |
+| `reader remove ID` | Removes a feed (`reader feeds` lists the ids); its saved stories stay, and those in Read later |
+| `reader saved`, `reader read-later` | The saved stories, or Read later's, the newest first (`--json`) |
+| `reader later ID`, `unlater ID` | Puts a story in Read later, or takes it out (`save`, `unsave` for Saved) |
 | `reader fetch` | Fetches every feed now |
 | `reader import FILE.opml`, `reader export` | Feeds from another reader, and to it |
 | `reader library` | The books and magazines Reader finds, as JSON |
