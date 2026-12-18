@@ -73,7 +73,7 @@ export const studioCard = card("studio", "keyboard-music", "Studio", studioState
 if (store.state?.plugins?.includes("studio") || !store.state) loadStudio();
 // Reader's stories (#5420): on the computer, so dimmed with it off; only with the plugin, and the desktop's files
 // shared (readerdata.js FeedOrder: not in a copy of Companion without them). reader.js looks for the card's numbers
-export const readerCard = card("reader", "newspaper", "Reader", readerState, {
+export const readerCard = card("reader", "bookmark", "Reader", readerState, {
   computer: true, plugin: "reader", when: () => !!FeedOrder, open: openReader, on: [onReader],
 });
 // Ask Claude (#4397): the desktop's conversation, on the computer, so dimmed with it off, unless the app has the Hub's
