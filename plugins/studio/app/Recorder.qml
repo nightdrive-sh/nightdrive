@@ -93,13 +93,56 @@ QtObject {
     function start(at) {
         from = typeof at === "number" ? at : -1
         held = {}
-        song.beginGesture()
+        lastLoop = loopOf(song.project)
+        lastBeat = engine.beat
         on = true
     }
     function stop() {
         on = false
         held = {}
+        closeStep()
+    }
+
+    // ---- Undo steps while recording (#5429): a take was one gesture from Rec to Stop, so with Rec left on, one undo
+    // took back every pass played since, even across a loop moved between them. Now a pass is a step of its own: it
+    // opens with its first note written (no note, no step) and closes when the loop, the marker or the picked track
+    // changes, when the playhead comes round to the start again, and on undo or redo. Notes of the same pass stay one
+    // step. A change made while a step is open (the loop moved) joins it, as it did the take.
+    property bool stepOpen: false
+    property string lastLoop: ""
+    property real lastBeat: 0
+    property real marker: 0
+    function loopOf(p) { return p ? p.loopStart + ":" + p.loopEnd : "" }
+    function openStep() {
+        // A drag's gesture that ended meanwhile closed this one too: a new step for what comes next
+        if (stepOpen && song.gesture) return
+        song.beginGesture()
+        stepOpen = true
+    }
+    function closeStep() {
+        if (!stepOpen) return
+        stepOpen = false
         song.endGesture()
+    }
+    onMarkerChanged: closeStep()
+    property Connections stepWatch: Connections {
+        target: rec.song
+        function onPickedChanged() { rec.closeStep() }
+        function onEraChanged() { rec.closeStep() }
+        function onProjectChanged() {
+            const l = rec.loopOf(rec.song.project)
+            if (l !== rec.lastLoop) { rec.lastLoop = l; rec.closeStep() }
+        }
+    }
+    property Connections passWatch: Connections {
+        target: rec.engine
+        ignoreUnknownSignals: true
+        // The loop came round (or the playhead was put back): a new pass
+        function onBeatChanged() {
+            const b = rec.engine.beat
+            if (rec.engine.playing && b < rec.lastBeat - 1e-3) rec.closeStep()
+            rec.lastBeat = b
+        }
     }
 
     function trackIndex(id) {
@@ -145,6 +188,7 @@ QtObject {
         if (t >= le) return
         const notes = p.tracks[i].notes.filter(n => !(n.key === h.key && Math.abs(n.t - t) < 1e-6))
         notes.push({ t: t, len: Math.min(len, le - t), key: h.key, vel: h.vel })
+        openStep()
         song.setNotes(i, notes)
     }
 
@@ -360,8 +404,8 @@ QtObject {
         const set = kind === "mix" ? mixPos({ [k]: mixRaw(k, v) }, k) : v
         owner[key] = { id: t.id, kind: kind, k: k, v: set }
         setGhost(ghostKey, null)
-        // One undo step for a turn, however many messages it sends
-        if (!rec.on) { song.beginGesture(); knobIdle.restart() }
+        // One undo step for a turn, however many messages it sends; while recording a pass's step is open, it joins that
+        if (!stepOpen || !song.gesture) { song.beginGesture(); knobIdle.restart() }
         // Another track picked meanwhile (Track ◀ ▶): what was waiting goes to the track it was turned on
         // Mix controls wait together by track id and control, so Volume and Pan turned at once still go through the
         // throttle, and a turn on a track picked before still goes to that track

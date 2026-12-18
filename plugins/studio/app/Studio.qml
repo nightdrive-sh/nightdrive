@@ -31,7 +31,7 @@ Item {
     // Each song exported for the Hub a minute after its edits, for Companion's Studio view (#5328)
     HubSync { id: hubSync; objectName: "hubSync"; folder: studio.folder; prefs: prefs }
     Recorder {
-        id: recorder; song: song; engine: studio.engine; grid: studio.grid; counting: studio.counting
+        id: recorder; song: song; engine: studio.engine; grid: studio.grid; counting: studio.counting; marker: studio.marker
         // On the Effects page the hardware's knobs turn the picked effect's, Shift + Track ◀ ▶ pick another (#5321)
         effectsShown: studio.effectsPage && studio.track !== null
         // On the Master's page they turn the master's picked effect (#5382)
