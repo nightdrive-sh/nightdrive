@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """The front page's keys (FrontLayout.js, #5400): an arrow goes to the story that is that way on the page, by the
 slots' places and not their order, every story of every template is reached with the arrows alone, and the page's
-edge is where → goes on to the next page (← to the one before), coming in at the slot of the same rows.
+edge is where → goes on to the next page (← to the one before), coming in at the slot of the same rows. A bigger window
+gets more columns and rows of blocks, not bigger cards (#5419): every grid is tiled whole, the lead stays its biggest,
+and the keys work on those pages the same way.
 
 FrontLayout.js is QML's JavaScript, so it runs in Quickshell (offscreen) and its answers are read back here."""
 
@@ -37,8 +39,21 @@ ShellRoot {
             const stories = []
             for (let i = 0; i < 12; i++) stories.push({ title: "Story " + i, image: i %% 3 ? { w: 1200, h: 800 } : null })
             const pages = Layout.pages(stories, 4, 1.4)
+            // Bigger grids: the pages of 60 stories, each page's slots with their neighbours and edges as above
+            const many = []
+            for (let i = 0; i < 60; i++) many.push({ title: "Story " + i, image: i %% 4 ? { w: 1200, h: i %% 5 ? 800 : 1500 } : null })
+            const grids = [[4, 3], [2, 3], [4, 4], [4, 5], [4, 6], [6, 3], [6, 6], [8, 4], [2, 5], [5, 7]].map(g => {
+                const ps = Layout.pages(many, g[0], 1.3, g[1])
+                return { cols: g[0], rows: g[1], pages: ps.map(p => {
+                    const slots = p.slots
+                    return { slots: slots, nb: slots.map(s => dirs.map(d => Layout.neighbour(slots, s.story, d))),
+                             rows: Array.from({ length: g[1] }, (_, r) => [Layout.edge(slots, "left", { y: r, h: 1 }),
+                                                                            Layout.edge(slots, "right", { y: r, h: 1 })]) }
+                }) }
+            })
             console.warn("RESULT " + JSON.stringify({ wide: dump(Layout.WIDE), narrow: dump(Layout.NARROW),
-                                                      pages: pages, slotOf: Layout.slotOf(pages[0].slots, pages[0].slots[1].story) }))
+                                                      pages: pages, same: JSON.stringify(Layout.pages(stories, 4, 1.4, 3)) === JSON.stringify(pages),
+                                                      grids: grids, slotOf: Layout.slotOf(pages[0].slots, pages[0].slots[1].story) }))
             Qt.quit()
         }
     }
@@ -124,6 +139,78 @@ class FrontKeys(unittest.TestCase):
         stories = [s["story"] for p in self.out["pages"] for s in p["slots"]]
         self.assertEqual(sorted(stories), list(range(12)))
         self.assertEqual(self.out["slotOf"]["story"], self.out["pages"][0]["slots"][1]["story"])
+
+
+    def test_three_rows_as_before(self):
+        self.assertTrue(self.out["same"])
+
+    def grid_pages(self):
+        for g in self.out["grids"]:
+            cols = g["cols"] - g["cols"] % 2 if g["cols"] >= 4 else 2      # an odd count is cut to even
+            for n, p in enumerate(g["pages"]):
+                yield "%dx%d page %d" % (g["cols"], g["rows"], n), cols, g["rows"], p, n == len(g["pages"]) - 1
+
+    def test_bigger_grids_are_tiled_whole(self):
+        for name, cols, rows, p, last in self.grid_pages():
+            cells = {}
+            for s in p["slots"]:
+                self.assertTrue(s["x"] >= 0 and s["y"] >= 0 and s["x"] + s["w"] <= cols and s["y"] + s["h"] <= rows,
+                                "%s: %s outside" % (name, s))
+                for x in range(s["x"], s["x"] + s["w"]):
+                    for y in range(s["y"], s["y"] + s["h"]):
+                        self.assertNotIn((x, y), cells, "%s: %s overlaps" % (name, s))
+                        cells[(x, y)] = s["story"]
+            if not last:
+                self.assertEqual(len(cells), cols * rows, name)
+
+    def test_bigger_grids_hold_every_story_once(self):
+        for g in self.out["grids"]:
+            stories = [s["story"] for p in g["pages"] for s in p["slots"]]
+            self.assertEqual(sorted(stories), list(range(60)), "%dx%d" % (g["cols"], g["rows"]))
+
+    def test_more_room_more_stories_on_a_page(self):
+        per = {(g["cols"], g["rows"]): len(g["pages"][0]["slots"]) for g in self.out["grids"]}
+        self.assertLess(per[(4, 3)], per[(4, 6)])
+        self.assertLess(per[(4, 3)], per[(6, 3)])
+        self.assertLess(per[(4, 6)], per[(6, 6)])
+
+    def test_the_lead_stays_the_biggest(self):
+        for name, cols, rows, p, last in self.grid_pages():
+            if last:
+                continue
+            area = [s["w"] * s["h"] for s in p["slots"]]
+            self.assertEqual(area[0], max(area), name)
+            if cols >= 4:                       # a narrow page's lead may be a row across it, as before
+                self.assertGreaterEqual(area[0], 4, name)
+
+    def test_keys_on_bigger_grids(self):
+        for name, cols, rows, p, last in self.grid_pages():
+            slots = p["slots"]
+            n = len(slots)
+            for start in range(n):
+                seen, todo = {start}, [start]
+                while todo:
+                    for nxt in p["nb"][todo.pop()]:
+                        if nxt >= 0:
+                            i = next(k for k, s in enumerate(slots) if s["story"] == nxt)
+                            if i not in seen:
+                                seen.add(i)
+                                todo.append(i)
+                self.assertEqual(seen, set(range(n)), "%s: from slot %d" % (name, start))
+            if last:
+                continue
+            for s, (left, right, up, down) in zip(slots, p["nb"]):
+                self.assertEqual(right < 0, s["x"] + s["w"] == cols, "%s: %s" % (name, s))
+                self.assertEqual(left < 0, s["x"] == 0, "%s: %s" % (name, s))
+                self.assertEqual(up < 0, s["y"] == 0, "%s: %s" % (name, s))
+                self.assertEqual(down < 0, s["y"] + s["h"] == rows, "%s: %s" % (name, s))
+            by = {s["story"]: s for s in slots}
+            for r, (left, right) in enumerate(p["rows"]):
+                a, b = by[left], by[right]
+                self.assertEqual(a["x"], 0, name)
+                self.assertEqual(b["x"] + b["w"], cols, name)
+                self.assertTrue(a["y"] <= r < a["y"] + a["h"], "%s: row %d came in at %s" % (name, r, a))
+                self.assertTrue(b["y"] <= r < b["y"] + b["h"], "%s: row %d came in at %s" % (name, r, b))
 
 
 if __name__ == "__main__":

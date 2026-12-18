@@ -38,13 +38,18 @@ FocusScope {
     readonly property real listW: Math.round(Math.max(300, Math.min(460, width * 0.34)))
     readonly property alias preview: previewView
 
-    readonly property int cols: width >= 880 ? 4 : 2
+    // The page's grid: 4 × 3 cells in a wide window, 2 × 3 in a narrow one, and past a cell's biggest size more columns
+    // (two at a time) and rows rather than bigger cards, whose pictures and text would stretch into empty room (#5419)
+    readonly property int maxCellW: 440
+    readonly property int maxCellH: 320
     readonly property int gap: 18
     readonly property int sideMargin: width >= 880 ? 40 : 24
     readonly property real gridW: width - 2 * sideMargin
     readonly property real gridH: pager.height
+    readonly property int cols: width < 880 ? 2 : 2 * Math.max(2, Math.ceil((gridW + gap) / (maxCellW + gap) / 2))
+    readonly property int rows: Math.max(3, Math.ceil((gridH + gap) / (maxCellH + gap)))
     readonly property real cellW: (gridW - (cols - 1) * gap) / cols
-    readonly property real cellH: (gridH - 2 * gap) / 3
+    readonly property real cellH: (gridH - (rows - 1) * gap) / rows
     property var pages: []
     readonly property int page: pager.currentIndex
 
@@ -53,7 +58,7 @@ FocusScope {
     property string currentId: ""
     function relayout() {
         const keep = currentId
-        pages = Layout.pages(stories, cols, cellW / Math.max(1, cellH))
+        pages = Layout.pages(stories, cols, cellW / Math.max(1, cellH), rows)
         const i = keep ? stories.findIndex(s => s.id === keep) : -1
         current = i >= 0 ? i : 0
         currentId = stories[current] ? stories[current].id : ""
@@ -64,10 +69,11 @@ FocusScope {
         // to the keyboard's story
         if (listMode) storyList.positionViewAtIndex(current, ListView.Contain)
     }
-    // Once things have settled: new stories, the window's size (two columns or four, and the cells' shape, which
+    // Once things have settled: new stories, the window's size (how many columns and rows, and the cells' shape, which
     // decides a little which picture fits where)
     onStoriesChanged: relayoutTimer.restart()
     onColsChanged: relayoutTimer.restart()
+    onRowsChanged: relayoutTimer.restart()
     onCellHChanged: relayoutTimer.restart()
     onCellWChanged: relayoutTimer.restart()
     onListModeChanged: relayoutTimer.restart()      // back to the pages: the one with the list's story

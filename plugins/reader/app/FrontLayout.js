@@ -1,10 +1,13 @@
 .pragma library
 
-// The front page's pages: each is a grid (4 × 3 cells in a wide window, 2 × 3 in a narrow one) cut into slots by one of
-// a few templates. For every page the template is chosen that the next stories fit best: the biggest slot to the most
-// important story with a picture, a portrait picture to a tall slot, a story without one to a slot that suits type, and
-// never the same template twice running. Stories keep their order roughly: one is passed over only when a later one
-// fits the slot much better, and it comes on the next page.
+// The front page's pages: each is a grid of cells cut into slots by templates. A window up to a size has one block:
+// 4 × 3 cells (WIDE) in a wide window, 2 × 3 (NARROW) in a narrow one. A bigger one doesn't get bigger cells but more
+// of them (Front.qml caps a cell's size): blocks two columns wide beside the lead's block (NARROW, three rows) and
+// bands of them across the page under it (BLOCKS, one to three rows), so the lead stays the page's biggest story and a
+// big window holds more stories (#5419). For every block the template is chosen that the next stories fit best: the
+// biggest slot to the most important story with a picture, a portrait picture to a tall slot, a story without one to a
+// slot that suits type, and never the same template twice running in the same place. Stories keep their order
+// roughly: one is passed over only when a later one fits the slot much better, and it comes in the next block.
 
 // [x, y, w, h] in cells, the biggest first
 var WIDE = [
@@ -22,6 +25,35 @@ var NARROW = [
     [[0, 0, 1, 2], [1, 0, 1, 1], [1, 1, 1, 1], [0, 2, 2, 1]],
     [[0, 0, 2, 1], [0, 1, 2, 1], [0, 2, 1, 1], [1, 2, 1, 1]]
 ]
+// The blocks two columns wide that fill the rows under the lead's block, by their height in rows (three: NARROW's)
+var BLOCKS = {
+    1: [[[0, 0, 2, 1]], [[0, 0, 1, 1], [1, 0, 1, 1]]],
+    2: [[[0, 0, 1, 2], [1, 0, 1, 1], [1, 1, 1, 1]], [[0, 0, 2, 1], [0, 1, 1, 1], [1, 1, 1, 1]],
+        [[0, 0, 1, 2], [1, 0, 1, 2]], [[1, 0, 1, 2], [0, 0, 1, 1], [0, 1, 1, 1]]],
+    3: NARROW
+}
+
+// The rows under the lead's three cut into bands of one to three: four as two and two, not a band of one under three
+function bands(n) {
+    var out = []
+    while (n > 0) { var h = n === 4 ? 2 : Math.min(3, n); out.push(h); n -= h }
+    return out
+}
+
+// The blocks of a page cols × rows cells: [{ x, y, tpls, key }], the lead's first, then those beside it, then the bands
+// under it row by row. key names the place for variety (the same template not twice running there)
+function plan(cols, rows) {
+    var lead = cols >= 4 ? 4 : 2
+    var out = [{ x: 0, y: 0, tpls: cols >= 4 ? WIDE : NARROW, key: "lead" }]
+    for (var x = lead; x + 2 <= cols; x += 2) out.push({ x: x, y: 0, tpls: NARROW, key: "3" })
+    var y = 3
+    var bs = bands(rows - 3)
+    for (var b = 0; b < bs.length; b++) {
+        for (x = 0; x + 2 <= cols; x += 2) out.push({ x: x, y: y, tpls: BLOCKS[bs[b]], key: String(bs[b]) })
+        y += bs[b]
+    }
+    return out
+}
 
 // How a story shows in a slot: cover (the picture fills it, the headline over it), side (picture on the left half),
 // top (picture above the text), or text. Returns [style, the picture's aspect the slot gives it].
@@ -74,29 +106,45 @@ function fill(tpl, queue, stories, cellAspect) {
     return { cost: total / Math.max(1, slots.length), slots: slots, used: used }
 }
 
-// stories: [{ title, image: { w, h } | null }] in the order they should come; cols: 4 or 2; cellAspect: a cell's
-// width / height in pixels. Returns [{ slots: [{ x, y, w, h, story, style }] }].
-function pages(stories, cols, cellAspect) {
-    var tpls = cols >= 4 ? WIDE : NARROW
+// stories: [{ title, image: { w, h } | null }] in the order they should come; cols: 2, 4 or more (even); cellAspect: a
+// cell's width / height in pixels; rows: 3 or more. Returns [{ slots: [{ x, y, w, h, story, style }], template }]
+// (template: the lead block's).
+function pages(stories, cols, cellAspect, rows) {
+    cols = cols >= 4 ? cols - cols % 2 : 2
+    rows = Math.max(3, Math.floor(rows || 3))
     // Before the window has its size the cells have none: any shape will do until it has
     if (!(cellAspect > 0.1 && cellAspect < 10)) cellAspect = 1
+    var blocks = plan(cols, rows)
     var queue = []
     for (var i = 0; i < stories.length; i++) queue.push(i)
     var out = []
-    var last = -1
+    var last = {}                                   // the template last used at each kind of place
     while (queue.length) {
-        var best = null, bestT = -1
-        for (var t = 0; t < tpls.length; t++) {
-            if (tpls[t].length > queue.length && queue.length >= tpls[tpls.length - 1].length) continue
-            var f = fill(tpls[t], queue, stories, cellAspect)
-            // Variety: the template of the page before costs more, and a page that leaves a slot empty much more
-            var c = f.cost + (t === last ? 1.5 : 0) + (tpls[t].length - f.slots.length) * 3
-            if (!best || c < best.cost) { best = { cost: c, fill: f }; bestT = t }
+        var slots = [], lead = -1
+        for (var b = 0; b < blocks.length && queue.length; b++) {
+            var blk = blocks[b], tpls = blk.tpls
+            var fewest = 1e9
+            for (var m = 0; m < tpls.length; m++) fewest = Math.min(fewest, tpls[m].length)
+            var best = null, bestT = -1
+            for (var t = 0; t < tpls.length; t++) {
+                if (tpls[t].length > queue.length && queue.length >= fewest) continue
+                var f = fill(tpls[t], queue, stories, cellAspect)
+                // Variety: the template used here before costs more, and one that leaves a slot empty much more
+                var c = f.cost + (t === last[blk.key] ? 1.5 : 0) + (tpls[t].length - f.slots.length) * 3
+                if (!best || c < best.cost) { best = { cost: c, fill: f }; bestT = t }
+            }
+            if (!best || !best.fill.used.length) break      // can't happen, but never loop for ever
+            for (var s = 0; s < best.fill.slots.length; s++) {
+                var sl = best.fill.slots[s]
+                sl.x += blk.x; sl.y += blk.y
+                slots.push(sl)
+            }
+            last[blk.key] = bestT
+            if (b === 0) lead = bestT
+            queue = queue.filter(function (q) { return best.fill.used.indexOf(q) < 0 })
         }
-        if (!best.fill.used.length) break         // can't happen, but never loop for ever
-        out.push({ slots: best.fill.slots, template: bestT })
-        last = bestT
-        queue = queue.filter(function (q) { return best.fill.used.indexOf(q) < 0 })
+        if (!slots.length) break
+        out.push({ slots: slots, template: lead })
     }
     return out
 }
