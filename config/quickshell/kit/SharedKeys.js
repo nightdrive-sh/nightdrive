@@ -107,7 +107,9 @@ const DATA = (
     { "app": "studio", "key": "↓",  "what": "With notes selected: move them a step down in the scale", "why": "a DAW's arrows move the selected notes; without a selection ↓ picks a track as before" },
     { "app": "studio", "key": "⇧↑", "what": "With notes selected: move them an octave up", "why": "a DAW's octave key; notes are selected with the mouse, not on the way" },
     { "app": "studio", "key": "⇧↓", "what": "With notes selected: move them an octave down", "why": "a DAW's octave key; notes are selected with the mouse, not on the way" },
-    { "app": "reader",   "key": "←",  "what": "Turn the page back (→ on); on the shelf, the book before", "why": "its pages turn sideways like a magazine's; h and Esc go back" },
+    { "app": "reader",   "key": "←",  "what": "On the front page: the story at the left (from the left edge, the page before); in an article, turn the page back (→ on); on the shelf, the book before", "why": "its pages turn sideways like a magazine's, and the front page is a grid, as Today's; h and Esc go back" },
+    { "app": "reader",   "key": "h",  "what": "On the front page: the story at the left (from the left edge, the page before)", "why": "the front page is a grid: hjkl, as Today's" },
+    { "app": "reader",   "key": "l",  "what": "On the front page: the story at the right (from the right edge, the next page)", "why": "the front page is a grid: hjkl, as Today's; ⏎ opens" },
     { "app": "reader",   "key": "s",  "what": "Save the story, or no longer", "why": "nothing is marked among stories: s saves, as in feed readers" }
   ]
 }

@@ -24,8 +24,6 @@ Rectangle {
                                  : kind === "side" ? 25 : (tall ? 25 : 21)
     color: hover.hovered ? Qt.rgba(1, 1, 1, 0.065) : Qt.rgba(1, 1, 1, 0.035)
     opacity: story.read && app.dimRead ? 0.5 : 1
-    border.color: current ? c.frame : "transparent"
-    border.width: 2
     clip: true
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: card.open() }
@@ -135,5 +133,14 @@ Rectangle {
         text: [card.story.later ? Icons.g("clock") : "", card.story.saved ? Icons.g("bookmark") : ""].filter(x => x).join("  ")
         font.family: Icons.family; font.pixelSize: 15
         color: card.kind === "cover" || card.kind === "top" ? "#ffffff" : c.accent
+    }
+
+    // The keyboard's frame over the picture, which would hide a border of the card's own
+    Rectangle {
+        anchors.fill: parent
+        z: 10
+        color: "transparent"
+        border.color: card.current ? c.frame : "transparent"
+        border.width: 3
     }
 }

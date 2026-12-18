@@ -354,15 +354,26 @@ ShellRoot {
             if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { windowKey(e); return }
             c.moved(e)
             const cur = stories[front.current]
+            // ⇧Tab may come as Tab with Shift held
+            const tab = k === Qt.Key_Tab && !shift, backtab = k === Qt.Key_Backtab || (k === Qt.Key_Tab && shift)
             // ⇧F ⇧L: the front page or the list (as Calendar's ⇧D ⇧W pick its view)
             if (shift && k === Qt.Key_F) setting("layout", "front")
             else if (shift && k === Qt.Key_L) setting("layout", "list")
-            else if (k === Qt.Key_Right || k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift)) front.turn(1)
-            else if (k === Qt.Key_Left || k === Qt.Key_PageUp || (k === Qt.Key_Space && shift)) front.turn(-1)
-            else if (k === Qt.Key_Down || k === Qt.Key_J || k === Qt.Key_Tab) front.step(1)
-            else if (k === Qt.Key_Up || k === Qt.Key_K || k === Qt.Key_Backtab) front.step(-1)
+            // PgUp PgDn and Space turn the page (in the list, a screenful); the arrows and h j k l move the keyboard's
+            // story by where it is on the page, on to the next page at its edge (#5400). In the list → l or Tab bring
+            // the keys to the story beside it (narrower, open it)
+            else if (k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift)) front.turn(1)
+            else if (k === Qt.Key_PageUp || (k === Qt.Key_Space && shift)) front.turn(-1)
+            else if (front.listMode && (k === Qt.Key_Right || k === Qt.Key_L || tab)) front.enter()
+            else if (front.listMode && (k === Qt.Key_Left || k === Qt.Key_H)) { windowKey(e); return }
+            else if (k === Qt.Key_Right || k === Qt.Key_L) front.move("right")
+            else if (k === Qt.Key_Left || k === Qt.Key_H) front.move("left")
+            else if (k === Qt.Key_Down || k === Qt.Key_J) front.move("down")
+            else if (k === Qt.Key_Up || k === Qt.Key_K) front.move("up")
+            else if (tab) front.step(1)
+            else if (backtab) front.step(-1)
             else if (k === Qt.Key_Home) front.first()
-            else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_L) open(front.current)
+            else if (k === Qt.Key_Return || k === Qt.Key_Enter) open(front.current)
             else if (k === Qt.Key_S) toggleSaved(cur)
             else if (k === Qt.Key_A) toggleLater(cur)
             else if (k === Qt.Key_O) openLink(cur)

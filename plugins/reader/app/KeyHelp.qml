@@ -6,11 +6,14 @@ import "kit/SharedKeys.js" as Shared
 QtObject {
     readonly property var groups: [
         { title: "Front page", keys: [
-            ["← →  Space", "Turn the page"],
-            Shared.line("move", "Previous, next story"),
+            ["← →  h l", "The story at the left, right; at the edge, the page before, after"],
+            Shared.like("move", "↑ ↓  j k", "The story above, below; in the list, before, after"),
+            ["PgUp  PgDn  Space", "Turn the page"],
+            ["Tab  ⇧Tab", "The stories in order, page after page"],
             Shared.like("ends", "Home", "The first page"),
             ["⇧F  ⇧L", "Front page or list"],
-            Shared.like("open", "⏎  l", "Read it, in the whole window"),
+            Shared.like("open", "⏎", "Read it, in the whole window"),
+            ["→  l  Tab", "In the list: to the story beside it, to turn its pages (⇧Tab back)"],
             Shared.like("open", "o", "Open in the browser"),
             ["s", "Save, or no longer"],
             ["a", "Read later, or no longer (a right click: both)"],

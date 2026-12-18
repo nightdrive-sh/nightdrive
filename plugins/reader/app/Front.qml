@@ -6,7 +6,8 @@ import "FrontLayout.js" as Layout
 
 // The front page of a source (New, Saved, a feed): its stories laid out a page at a time (FrontLayout.js), turned left
 // and right like a magazine's, or as a list (StoryList.qml, listMode), picked at the header's right (⇧F ⇧L). The
-// keyboard's story (current) has a frame while the keys are in use; ← → turn the page. The list, where there is room
+// keyboard's story (current) has a frame while the keys are in use, and the arrows move it by where the stories
+// are (move), on to the next page at the edge. The list, where there is room
 // (split), is a narrow column with the keyboard's story beside it in an article's type (ArticleView's preview), as
 // Inbox's messages: the story picked is read, and Enter or a double click opens it in the whole window (#5401). The
 // header and what an empty
@@ -99,7 +100,22 @@ FocusScope {
         pager.currentIndex = p
         if (pages[p] && Layout.pageOf(pages, current) !== p) current = pages[p].slots[0].story
     }
-    // j k / ↑ ↓: the stories in their order on the page, then on to the next page
+    // The arrows and h j k l: the story that is that way on the page (FrontLayout.neighbour); from the page's right edge
+    // → goes on to the next page, coming in at its left edge in the same rows (← the other way). ↑ ↓ stop at the top and
+    // bottom. In the list, ↑ ↓ the row before or after
+    function move(dir) {
+        if (listMode) { if (dir === "up" || dir === "down") step(dir === "down" ? 1 : -1); return }
+        const slots = (pages[page] || { slots: [] }).slots
+        if (!Layout.slotOf(slots, current)) { if (slots.length) current = pageOrder(page)[0]; return }
+        const n = Layout.neighbour(slots, current, dir)
+        if (n >= 0) { current = n; return }
+        const d = dir === "right" ? 1 : dir === "left" ? -1 : 0
+        if (!d || !pages[page + d]) return
+        const from = Layout.slotOf(slots, current)
+        pager.currentIndex = page + d
+        current = Layout.edge(pages[page].slots, d > 0 ? "left" : "right", from)
+    }
+    // Tab ⇧Tab: the stories in their order on the page, then on to the next page
     function step(d) {
         if (listMode) { current = Math.max(0, Math.min(stories.length - 1, current + d)); return }
         const slots = (pages[page] || { slots: [] }).slots.slice().sort((a, b) => a.x - b.x || a.y - b.y)
@@ -111,6 +127,16 @@ FocusScope {
         else current = order[i + d]
     }
     function pageOrder(p) { return (pages[p] || { slots: [] }).slots.slice().sort((a, b) => a.x - b.x || a.y - b.y).map(s => s.story) }
+    // The keys to the pane beside the list, to turn the story's pages there; narrower, the story opens in the window
+    function enter() {
+        if (!stories.length) return
+        if (split && previewView.visible) previewView.forceActiveFocus(); else open(current)
+    }
+    // The keys back to the list or the page: the pane given up first, as the scope would hand them on to it again
+    function takeKeys() {
+        previewView.focus = false
+        front.forceActiveFocus()
+    }
     // A source picked: its top, not a story of the one before that it has too
     function first() {
         current = 0
@@ -150,10 +176,10 @@ FocusScope {
         c: front.c; app: front.app
         stories: front.stories
         current: front.current
-        active: front.activeFocus
+        active: front.activeFocus && !previewView.activeFocus
         split: front.split
         onOpen: i => { front.current = i; front.open(i) }
-        onPick: i => { front.current = i; front.forceActiveFocus() }
+        onPick: i => { front.current = i; front.takeKeys() }
         onMenu: (i, item, pos) => { front.current = i; front.menu(i, item, pos) }
     }
 
@@ -168,6 +194,9 @@ FocusScope {
         c: front.c; t: front.t; app: front.app
         preview: true
         onExpand: front.open(front.current)
+        // → or Tab from the list brings the keys here to turn its pages; ← on the first, Esc, h or ⇧Tab back to the list
+        onBack: front.takeKeys()
+        onNext: d => { front.step(d) }
     }
 
     ListView {

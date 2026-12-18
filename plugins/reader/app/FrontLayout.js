@@ -108,3 +108,54 @@ function pageOf(pagesList, story) {
             if (pagesList[p].slots[s].story === story) return p
     return 0
 }
+
+// How much two spans [a, a + al) and [b, b + bl) share
+function overlap(a, al, b, bl) { return Math.max(0, Math.min(a + al, b + bl) - Math.max(a, b)) }
+
+// The story the keys go to from story on a page, by where the slots are, not their order: dir is "left", "right", "up"
+// or "down". Of the slots beyond the current one's edge that way, one beside it (sharing rows or columns) first, then
+// the nearest, then the one lined up with its top or left edge (from a lead the story at its top right, as one reads).
+// -1 at the page's edge.
+function neighbour(slots, story, dir) {
+    var cur = null
+    for (var i = 0; i < slots.length; i++) if (slots[i].story === story) cur = slots[i]
+    if (!cur) return -1
+    var across = dir === "left" || dir === "right"
+    var best = -1, bestKey = null
+    for (var j = 0; j < slots.length; j++) {
+        var s = slots[j]
+        if (s === cur) continue
+        var gap = dir === "right" ? s.x - (cur.x + cur.w) : dir === "left" ? cur.x - (s.x + s.w)
+                : dir === "down" ? s.y - (cur.y + cur.h) : cur.y - (s.y + s.h)
+        if (gap < 0) continue
+        var shared = across ? overlap(s.y, s.h, cur.y, cur.h) : overlap(s.x, s.w, cur.x, cur.w)
+        var align = across ? Math.abs(s.y - cur.y) : Math.abs(s.x - cur.x)
+        var key = [shared > 0 ? 0 : 1, gap, align]
+        if (!bestKey || less(key, bestKey)) { bestKey = key; best = s.story }
+    }
+    return best
+}
+function less(a, b) {
+    for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]
+    return false
+}
+
+// Coming onto a page from its side ("left": in at its left edge, from the page before), the slot at that edge that
+// shares the most rows with from (the slot left on the other page: { y, h }), the top one of equals
+function edge(slots, side, from) {
+    var best = -1, bestKey = null
+    for (var i = 0; i < slots.length; i++) {
+        var s = slots[i]
+        var at = side === "left" ? s.x : -(s.x + s.w)
+        var shared = from ? overlap(s.y, s.h, from.y, from.h) : 0
+        var key = [at, -shared, s.y]
+        if (!bestKey || less(key, bestKey)) { bestKey = key; best = s.story }
+    }
+    return best
+}
+
+// The slot a story has on its page, or null
+function slotOf(slots, story) {
+    for (var i = 0; i < slots.length; i++) if (slots[i].story === story) return slots[i]
+    return null
+}

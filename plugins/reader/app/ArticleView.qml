@@ -13,6 +13,7 @@ FocusScope {
     property bool preview: false            // beside the list: no Back, an Open that shows it in the whole window
     signal back()
     signal expand()
+    signal next(int d)                      // [ ] in the pane: the list's story before or after
 
     property var story: ({})
     property var blocks: []
@@ -138,8 +139,11 @@ FocusScope {
         else if (k === Qt.Key_Home) text.goTo(0)
         else if (k === Qt.Key_End) text.goTo(pages.length - 1)
         else if (k === Qt.Key_Escape || k === Qt.Key_Backspace || k === Qt.Key_H) back()
-        else if (k === Qt.Key_BracketRight) app.openNext(1)
-        else if (k === Qt.Key_BracketLeft) app.openNext(-1)
+        // Beside the list (preview): ⇧Tab back to it, ⏎ the whole window, [ ] the list's story before or after
+        else if (preview && (k === Qt.Key_Backtab || (k === Qt.Key_Tab && shift))) back()
+        else if (preview && (k === Qt.Key_Return || k === Qt.Key_Enter)) expand()
+        else if (k === Qt.Key_BracketRight) { if (preview) next(1); else app.openNext(1) }
+        else if (k === Qt.Key_BracketLeft) { if (preview) next(-1); else app.openNext(-1) }
         else if (k === Qt.Key_S) app.toggleSaved(story)
         else if (k === Qt.Key_A) app.toggleLater(story)
         else if (k === Qt.Key_O) app.openLink(story)
