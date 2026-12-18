@@ -364,14 +364,12 @@ def history_(args):
     if args.limit is not None and args.limit < 1:
         raise Stop("--limit is 1 or more")
     # A model's own (#5442): one in the library by its name, else a deleted one's id as `history --json` gives it
-    only = None
-    if args.print:
-        try:
-            only = library.find(args.print).id
-        except library.LibraryError:
-            if not any(i == args.print for i, _ in printlog.read_trashed()):
-                raise
-            only = args.print
+    # The exact id first, a live or a deleted one's: find() also takes a part of an id, which a deleted "hook" would
+    # be of a live "hook-2"
+    only = args.print or None
+    if only and not any(p.id == only for p in library.all_projects()) \
+            and not any(i == only for i, _ in printlog.read_trashed()):
+        only = library.find(only).id
     rows = printlog.gather(args.limit, only)
     out(args, rows, [printlog.line(r) for r in rows] or ["Nothing printed yet"])
 

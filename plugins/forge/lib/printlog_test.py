@@ -55,6 +55,17 @@ class History(unittest.TestCase):
         self.assertEqual([r["at"] for r in history.gather(1, "clamp")], [400])
         self.assertEqual(history.gather(only="nothing"), [])
 
+    def test_a_deleted_ones_id_isnt_a_live_ones(self):
+        # `history --print hook`: the deleted hook's, not hook-2's, whose id begins with it
+        p = self.add("Hook", [{"at": 100, "result": "done"}])
+        history.keep_trashed(p)
+        shutil.rmtree(p.folder)
+        self.add("Hook 2", [{"at": 200, "result": "done"}])
+        env = dict(os.environ)
+        for name, ats in (("hook", [100]), ("Hook 2", [200])):
+            out = subprocess.run([COMMAND, "history", "--json", "--print", name], env=env, capture_output=True, text=True, check=True)
+            self.assertEqual([r["at"] for r in json.loads(out.stdout)], ats)
+
     def test_an_old_one_left_open_isnt_under_way(self):
         # The watch follows only the latest: an older line without its end was never seen to end
         self.add("Hook", [{"at": 100}, {"at": 200, "result": "done"}])
