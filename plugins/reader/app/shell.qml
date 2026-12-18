@@ -5,6 +5,7 @@ import Quickshell.Io
 import qs
 import qs.kit
 import "ReadMarks.js" as ReadMarks
+import "FeedOrder.js" as FeedOrder
 
 // Nightdrive Reader: feeds read like a magazine, and the books and magazines of a folder. The sidebar has New (the
 // unread stories of the last days, the most important first: lib/rank.py), Read later (a queue: a story leaves it once read to its end), Saved, the feeds, and the library's Books and
@@ -34,8 +35,15 @@ ShellRoot {
             function reload(): void { store.load() }      // a mark from `reader later`: the view again, no fetch
             function fetch(): void { store.fetch() }
             function add(url: string): void { addPanel.open(false); addPanel.fill(url) }
-            function openSettings(): void { feedsPanel.open() }
+            function openSettings(): void { win.openFeeds() }
             function source(i: int): void { win.pickSource(i) }
+            // The sidebar's feeds and how many are behind More, and the Feeds page's: a test's look at them (#5457)
+            function feeds(): string {
+                return JSON.stringify({ sidebar: win.sideFeeds.ids.map(id => win.feedName(id)), more: win.sideFeeds.left,
+                                        page: win.feedsPage, all: win.feedList.map(f => f.title),
+                                        current: feedsView.current, marked: feedsView.markedIds.map(id => win.feedName(id)),
+                                        source: win.sourceName, fromFeeds: win.fromFeeds })
+            }
             function openStory(i: int): void { win.open(i) }
             function rename(i: int): void { win.askRename(i) }
             // A feed's right-click menu, by the sidebar (a test's way to it: testwin has no right click)
@@ -96,7 +104,8 @@ ShellRoot {
 
         Store {
             id: store
-            onReloaded: win.filter()
+            // The feeds' order is taken here, not bound: a story read doesn't move its feed in the sidebar meanwhile
+            onReloaded: { win.feedOrder = FeedOrder.order(store.feeds); win.filter() }
             onAdded: feed => { win.wantFeed = feed.id }
         }
         LibraryStore { id: library; onBooksChanged: Qt.callLater(win.filter) }   // once the sidebar's rows have them
@@ -126,6 +135,50 @@ ShellRoot {
         property int savedCount: 0
         property int laterCount: 0
         property int source: 0
+        // The source by its key: a feed added or removed moves the rows after it, and the window stays on its own
+        property string sourceKey: "new"
+        onSourceChanged: sourceKey = (sources[source] || {}).key || sourceKey
+        onSourcesChanged: {
+            const at = sources.findIndex(s => s.key === sourceKey)
+            if (at !== source) { source = at >= 0 ? at : 0; Qt.callLater(filter) }
+        }
+        function sourceOf(id) { return sources.findIndex(s => s.key === id) }
+
+        // The feeds in the sidebar's order (FeedOrder.js, #5457): the sidebar shows a few, the Feeds page all of them
+        property var feedOrder: []
+        readonly property var feedList: {
+            const by = {}
+            for (const f of store.feeds) by[f.id] = f
+            const list = feedOrder.filter(id => by[id]).map(id => by[id])
+            return list.concat(store.feeds.filter(f => feedOrder.indexOf(f.id) < 0))   // one added since the order
+        }
+        readonly property var sideFeeds: FeedOrder.sidebar(feedList.map(f => f.id), sourceKind === "feed" ? sourceKey : "")
+        // The sidebar's rows as 1–9 and Ctrl ↑ ↓ go through them: sources' indexes, "more" for More (the Feeds page)
+        readonly property var sideOrder: {
+            const at = key => sources.findIndex(s => s.key === key)
+            return [at("new"), at("later"), at("saved")].concat(sideFeeds.ids.map(at), store.feeds.length ? ["more"] : [],
+                                                                [at("books"), at("magazines")]).filter(i => i === "more" || i >= 0)
+        }
+        function pickRow(i) { if (i === "more") openFeeds(); else if (i !== undefined) pickSource(i) }
+        // The Feeds page over the source, which stays picked below it: h ← go back to it
+        property bool feedsPage: false
+        property bool fromFeeds: false      // the feed open came from the page: Esc goes back there
+        function openFeeds() {
+            const from = fromFeeds && sourceKind === "feed" ? sourceKey : ""
+            reading = null; if (book) book = null
+            feedsPage = true; fromFeeds = false
+            feedsView.show(from)
+            feedsView.forceActiveFocus()
+        }
+        function leaveFeeds() { feedsPage = false; fromFeeds = false; refocus() }
+        function openFeed(id) { pickSource(sourceOf(id)); fromFeeds = true }
+        function refocus() {
+            if (feedsPage) feedsView.forceActiveFocus()
+            else if (reading) article.forceActiveFocus()
+            else if (book) (book.format === "pdf" ? pdfView : bookView).forceActiveFocus()
+            else if (shelving) shelfView.forceActiveFocus()
+            else front.forceActiveFocus()
+        }
         readonly property string sourceKind: (sources[source] || {}).kind || "new"
         readonly property string sourceName: (sources[source] || {}).name || ""     // an open story's or book's Back says it
         readonly property bool shelving: sourceKind === "books" || sourceKind === "magazines"
@@ -165,6 +218,7 @@ ShellRoot {
         function pickSource(i) {
             if (i < 0 || i >= sources.length) return
             closeAll()
+            feedsPage = false; fromFeeds = false
             source = i
             readNow = ({})
             filter()
@@ -275,7 +329,6 @@ ShellRoot {
         // own) would open something on this computer at its word
         function openUrl(url) { if (/^https?:\/\//i.test(url)) Qt.openUrlExternally(url) }
         function addFeed() { addPanel.open(true) }
-        function openFeeds() { feedsPanel.open() }
         function openContents() { toc.open() }
         function toggleSheet() { sheet.shown = !sheet.shown }
         function openLink(st) {
@@ -300,7 +353,13 @@ ShellRoot {
             const s = sources[i]
             if (!s || s.kind !== "feed") return
             confirm.ask("Remove " + s.name + "?", "Its stories go too; the ones you saved stay in Saved.", "Remove",
-                        () => { store.remove(s.id); win.source = 0; win.say("Removed " + s.name) })
+                        () => { store.remove(s.id); win.say("Removed " + s.name) })
+        }
+        // d on the Feeds page: the marked feeds, or the picked one, after asking
+        function askRemoveFeeds(ids) {
+            if (ids.length === 1) { askRemove(sourceOf(ids[0])); return }
+            confirm.ask("Remove " + ids.length + " feeds?", "Their stories go too; the ones you saved stay in Saved.", "Remove",
+                        () => { for (const id of ids) store.remove(id); win.say("Removed " + ids.length + " feeds") })
         }
 
         property string note: ""
@@ -310,7 +369,7 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: addPanel.open(false) }  // an empty field
         Shortcut { sequences: ["Ctrl+V", "Meta+V"]; enabled: !addPanel.visible; onActivated: addPanel.open(true) }
         Shortcut { sequences: ["Ctrl+R", "Meta+R"]; onActivated: win.refresh() }
-        Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: feedsPanel.visible ? feedsPanel.close() : feedsPanel.open() }
+        Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: win.feedsPage ? win.leaveFeeds() : win.openFeeds() }
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
         Shortcut { sequences: ["Ctrl++", "Ctrl+=", "Meta++", "Meta+="]; onActivated: win.textSize(1) }
         Shortcut { sequences: ["Ctrl+-", "Meta+-"]; onActivated: win.textSize(-1) }
@@ -342,7 +401,7 @@ ShellRoot {
                 Front {
                     id: front
                     anchors.fill: parent
-                    visible: !win.shelving && !win.reading
+                    visible: !win.shelving && !win.reading && !win.feedsPage
                     c: win.look; t: type; app: win
                     title: (win.sources[win.source] || {}).name || ""
                     subtitle: win.subtitle
@@ -372,7 +431,7 @@ ShellRoot {
                 Library {
                     id: shelfView
                     anchors.fill: parent
-                    visible: win.shelving && !win.book
+                    visible: win.shelving && !win.book && !win.feedsPage
                     c: win.look; t: type; app: win
                     title: win.sourceKind === "magazines" ? "Magazines" : "Books"
                     kind: win.sourceKind === "magazines" ? "magazine" : "book"
@@ -394,6 +453,12 @@ ShellRoot {
                     visible: !!win.book && win.book.format === "pdf"
                     c: win.look; t: type; app: win; library: library
                     onBack: win.closeAll()
+                }
+                FeedsPage {
+                    id: feedsView
+                    anchors.fill: parent
+                    visible: win.feedsPage
+                    c: win.look; app: win
                 }
             }
         }
@@ -429,29 +494,31 @@ ShellRoot {
             else if (k === Qt.Key_O) openLink(cur)
             else if (k === Qt.Key_D || k === Qt.Key_Delete) askRemove(source)
             else if (k === Qt.Key_R || k === Qt.Key_F2) askRename(source)
+            else if (k === Qt.Key_Escape && fromFeeds) openFeeds()
             else { windowKey(e); return }
             e.accepted = true
         }
         function windowKey(e) {
             const k = e.key, ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
             if (sheet.shown && k !== Qt.Key_Question) sheet.shown = false
-            if (ctrl && k === Qt.Key_Down) pickSource(source + 1)
-            else if (ctrl && k === Qt.Key_Up) pickSource(source - 1)
+            // The sidebar's rows as it shows them: More among them, the feeds behind it not
+            const at = sideOrder.indexOf(feedsPage ? "more" : source)
+            if (ctrl && k === Qt.Key_Down) pickRow(sideOrder[at + 1])
+            else if (ctrl && k === Qt.Key_Up) { if (at > 0) pickRow(sideOrder[at - 1]) }
             else if (ctrl) return
             else if (k === Qt.Key_N) addPanel.open(false)
-            else if (k >= Qt.Key_1 && k <= Qt.Key_9) pickSource(k - Qt.Key_1)
+            else if (k >= Qt.Key_1 && k <= Qt.Key_9) pickRow(sideOrder[k - Qt.Key_1])
             else if (k === Qt.Key_Question) sheet.shown = !sheet.shown
             else return
             e.accepted = true
         }
 
-        AddFeedPanel { id: addPanel; behind: content; c: win.look; app: win; onClosed: front.forceActiveFocus() }
-        FeedsPanel { id: feedsPanel; behind: content; c: win.look; app: win; onClosed: front.forceActiveFocus() }
+        AddFeedPanel { id: addPanel; behind: content; c: win.look; app: win; onClosed: win.refocus() }
         StoryMenu { id: storyMenuItem; c: win.look; app: win }
         ClipCopy { id: clip }
         FeedMenu { id: feedMenuItem; c: win.look; app: win }
-        AppPrompt { id: namePrompt; behind: content; c: win.look; okLabel: "Rename"; onClosed: front.forceActiveFocus() }
-        ConfirmPanel { id: confirm; behind: content; c: win.look; onClosed: front.forceActiveFocus() }
+        AppPrompt { id: namePrompt; behind: content; c: win.look; okLabel: "Rename"; onClosed: win.refocus() }
+        ConfirmPanel { id: confirm; behind: content; c: win.look; onClosed: win.refocus() }
         TocPanel {
             id: toc
             behind: content

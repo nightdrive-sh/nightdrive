@@ -18,7 +18,17 @@ QtObject {
             ["s", "Save, or no longer"],
             ["a", "Read later, or no longer (a right click: both)"],
             Shared.like("rename", "r  F2", "Rename the feed (a right click on it: both)"),
-            Shared.like("delete", "d  Del", "Remove the feed, after asking")] },
+            Shared.like("delete", "d  Del", "Remove the feed, after asking"),
+            Shared.like("close", "Esc", "Back to the Feeds page, when the feed was opened there")] },
+        { title: "Feeds page", keys: [
+            Shared.like("move", "↑ ↓  j k", "The feed above, below"),
+            Shared.line("ends", "First, last feed"),
+            Shared.like("open", "l  o  →  ⏎", "Its stories (Esc comes back)"),
+            Shared.like("back", "h  ←", "Back to what was open before"),
+            Shared.line("select", "Mark feeds; Ctrl-click too, ⇧-click from the picked one"),
+            Shared.line("delete", "Remove the marked feeds, or this one, after asking"),
+            Shared.line("rename", "Rename the feed"),
+            Shared.like("new", "n  +", "Add a feed")] },
         { title: "Article", keys: [
             ["← →  Space", "Turn the page; ← on the first, back to the list"],
             Shared.like("move", "↑ ↓  j k", "The page before, after"),
@@ -43,7 +53,7 @@ QtObject {
             ["Ctrl ↑ ↓", "The sidebar's row before, after"],
             ["⌘R", "Fetch the feeds, look in the library again"],
             ["⌘+  ⌘−", "Text size"],
-            ["⌘,", "Feeds"],
+            ["⌘,", "Feeds: every feed, on a page of their own"],
             ["⌘B", "Hide or show the sidebar"],
             Shared.line("help"),
             Shared.line("quit")] }

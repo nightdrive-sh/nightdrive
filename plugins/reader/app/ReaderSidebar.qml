@@ -4,7 +4,9 @@ import qs
 import qs.kit
 
 // The sidebar: New, Read later and Saved, the feeds under their heading (its + adds one), the library's Books and Magazines under
-// theirs; at the foot a note while it fetches or has something to say, Fetch now and the feeds' settings.
+// theirs; at the foot a note while it fetches or has something to say, and Fetch now. Of the feeds it shows eight at most,
+// those with new stories first (FeedOrder.js, #5457), and More opens the Feeds page with them all: tens of feed rows
+// pushed the library out of sight. The picked feed stays in sight even when it isn't among the eight.
 AppSidebar {
     id: root
     required property var app               // the window: sources, source, pickSource(), feedMenu(), store
@@ -27,7 +29,7 @@ AppSidebar {
         label: modelData.name
         count: String(modelData.count || "")
         countColor: modelData.error ? root.c.danger : root.c.faint
-        selected: modelData.index === root.app.source
+        selected: modelData.index === root.app.source && !root.app.feedsPage
         onClicked: root.app.pickSource(modelData.index)
         // A feed's menu: Rename, Remove (FeedMenu.qml)
         TapHandler {
@@ -45,7 +47,22 @@ AppSidebar {
         glyph: "plus"; tip: "Add a feed"; keys: "n  ⌘V"
         onClicked: root.app.addFeed()
     }
-    Repeater { model: root.rowsOf(["feed"]); delegate: Row {} }
+    Repeater {
+        model: root.app.sideFeeds.ids.map(id => root.sources.findIndex(s => s.key === id)).filter(i => i >= 0)
+                   .map(i => Object.assign({ index: i }, root.sources[i]))
+        delegate: Row {}
+    }
+    // Every feed, on a page of their own (FeedsPage.qml); its count, how many the rows above leave out
+    AppNavRow {
+        visible: root.app.store.feeds.length > 0
+        c: root.c
+        glyph: "ellipsis"
+        label: "More"
+        count: root.app.sideFeeds.left ? String(root.app.sideFeeds.left) : ""
+        countColor: root.c.faint
+        selected: root.app.feedsPage
+        onClicked: root.app.openFeeds()
+    }
     AppNavSection {
         visible: root.rowsOf(["books", "magazines"]).length > 0
         c: root.c
@@ -69,6 +86,5 @@ AppSidebar {
         Layout.leftMargin: 22; Layout.topMargin: 6
         spacing: 2
         AppIconButton { c: root.c; glyph: "refresh-cw"; tip: "Fetch now"; keys: "⌘R"; tipSide: "above"; onClicked: root.app.refresh() }
-        AppIconButton { c: root.c; glyph: "settings-2"; tip: "Feeds"; keys: "⌘,"; tipSide: "above"; onClicked: root.app.openFeeds() }
     }
 }

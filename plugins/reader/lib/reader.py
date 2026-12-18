@@ -165,7 +165,8 @@ def view():
         mine = sorted(by_feed.get(f["id"], []), key=lambda x: x["published"], reverse=True)
         feed_rows.append({"id": f["id"], "url": f["url"], "title": shown_name(f, st),
                           "site": st.get("site", ""), "error": st.get("error", ""), "fetched": st.get("fetched", 0),
-                          "unread": sum(1 for x in mine if x["id"] not in read), "count": len(mine)})
+                          "unread": sum(1 for x in mine if x["id"] not in read), "count": len(mine),
+                          "newest": mine[0]["published"] if mine else 0})     # the sidebar's order (#5457)
         rows += [x for n, x in enumerate(mine) if n < VIEW_PER_FEED or x["id"] in kept]
     known = {f["id"] for f in feeds}
     rows += [x for x in items.values() if x["feed"] not in known and x["id"] in kept]    # kept from a removed feed
