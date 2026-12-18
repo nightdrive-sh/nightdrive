@@ -16,7 +16,7 @@ import { clearQuick, quickHtml, quickTask } from "./taskquick.js";
 import { taskRow, projectTag } from "./taskrow.js";
 import { sideHtml } from "./taskside.js";
 import { frame, frameHtml } from "./appframe.js";
-import { openAdd } from "./tasksheet.js";
+import { openAdd } from "./tasknew.js";
 import { taskPage } from "./taskpage.js";
 import { pmPage } from "./taskpm.js";
 import { app, onApp, openApp } from "./home.js";

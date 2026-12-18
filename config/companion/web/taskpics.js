@@ -58,13 +58,14 @@ export async function prepare(file) {
   return { name: nameFor(file, ".jpg"), data: await base64(blob), url };
 }
 
-// The sheet's picture row in `el`, its paste in `sheetEl`. Returns { list() → the pictures ready, busy() → still
+// The sheet's picture row in `el`, its paste in `sheetEl`; `button` opens the device's pictures (New task's chip,
+// tasknew.js), else a Picture button of its own under the row. Returns { list() → the pictures ready, busy() → still
 // preparing some, free() → their thumbnails' memory back }
-export function picturePicker(el, sheetEl) {
+export function picturePicker(el, sheetEl, button = null) {
   const pics = [];
   let pending = 0;
   el.innerHTML = `<div class="tk-pics"></div>
-    <button type="button" class="tk-pic-add">${icon("image-plus", 16)}<span>Picture</span></button>
+    ${button ? "" : `<button type="button" class="tk-pic-add">${icon("image-plus", 16)}<span>Picture</span></button>`}
     <input type="file" accept="image/*" multiple hidden>`;
   const row = el.querySelector(".tk-pics"), input = el.querySelector("input");
   const draw = () => {
@@ -89,7 +90,7 @@ export function picturePicker(el, sheetEl) {
       draw();
     }
   };
-  el.querySelector(".tk-pic-add").onclick = () => input.click();
+  (button || el.querySelector(".tk-pic-add")).onclick = () => input.click();
   input.addEventListener("change", () => { take(input.files); input.value = ""; });
   row.addEventListener("click", e => {
     const b = e.target.closest("[data-drop]");
