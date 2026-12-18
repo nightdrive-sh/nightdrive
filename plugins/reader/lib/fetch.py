@@ -157,6 +157,7 @@ def fetch_all(only=None):
         states.update(done)
         ids = {f["id"] for f in store.feeds()}
         store.save(store.FEED_STATE, {k: v for k, v in states.items() if k in ids})
+    turn_webps()
     store.sweep()
     return done
 
@@ -192,6 +193,10 @@ def article_text(it):
             keep.append(b)
         data["blocks"], data["imaged"] = keep, True
         changed = True
+    for b in data["blocks"]:        # a text's WebPs, kept before they were turned (#5453)
+        new = images.turned(b.get("path")) if b["t"] == "img" else None
+        if new:
+            b["path"], changed = new, True
     if not data.get("deduped"):     # texts imaged before #5413 get it too, once
         # The article's own picture again in its text, in any size, is the window's (shown above the headline), and the
         # bigger of the two becomes that one
@@ -203,6 +208,25 @@ def article_text(it):
     if changed and data.get("source"):
         store.save(path, data)
     return data
+
+
+def turn_webps():
+    """The stories' WebP pictures fetched before #5453, which Qt can't show, turned into JPEGs or PNGs once: the
+    decoding outside the lock, as it takes a moment each, then their new paths in."""
+    turned = {}
+    for iid, it in store.load(store.ITEMS, {}).items():
+        new = images.turned((it.get("image") or {}).get("path"))
+        if new:
+            turned[iid] = new
+    if not turned:
+        return
+    with _merge, store.locked():
+        items = store.load(store.ITEMS, {})
+        for iid, new in turned.items():
+            image = (items.get(iid) or {}).get("image")
+            if image and image.get("path", "").endswith(".webp"):
+                image["path"] = new
+        store.save(store.ITEMS, items)
 
 
 def set_image(iid, image):

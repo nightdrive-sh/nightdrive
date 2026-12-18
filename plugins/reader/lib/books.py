@@ -85,9 +85,7 @@ def _read(path, root, bid):
                 data = b""
             wh = images.size(data)
             if wh:
-                out = os.path.join(d, "cover" + os.path.splitext(b.cover)[1].lower())
-                with open(out, "wb") as f:
-                    f.write(data)
+                out = images.write(data, os.path.join(d, "cover"))     # a WebP as a JPEG or PNG (#5453)
                 entry["cover"] = {"path": out, "w": wh[0], "h": wh[1]}
         entry["kind"] = "book"
     else:
@@ -199,9 +197,7 @@ def _picture(book, src, d):
     wh = images.size(data)
     if not wh:
         return None
-    out = os.path.join(d, "img", hashlib.sha1(src.encode()).hexdigest()[:16] + os.path.splitext(src)[1].lower())
-    with open(out, "wb") as f:
-        f.write(data)
+    out = images.write(data, os.path.join(d, "img", hashlib.sha1(src.encode()).hexdigest()[:16]))
     return {"path": out, "w": wh[0], "h": wh[1]}
 
 

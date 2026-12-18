@@ -1,9 +1,14 @@
 """Pictures into the cache, with their size: the front page lays its stories out by the pictures' shapes before it has
 loaded one. The size is read from the file's header (JPEG, PNG, GIF, WebP), so nothing beyond Python is needed.
+
+A WebP is kept as a JPEG (a PNG if it has see-through parts): Qt reads WebP only with qt6-qtimageformats, which isn't
+installed, as it would put some twenty readers into every Qt app, Mail's pictures from strangers too (#5153). GdkPixbuf's
+glycin loaders read it instead, in a sandbox of their own, as Files' preview does (#5453); about 0.1 s a picture, once.
 """
 import hashlib
 import os
 import struct
+import tempfile
 
 import net
 import store
@@ -50,6 +55,71 @@ def size(data):
     return None
 
 
+def _pixbuf(data):
+    """The picture decoded by GdkPixbuf (glycin), or None where it can't be read or GObject isn't there."""
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf
+        loader = GdkPixbuf.PixbufLoader()
+        loader.write(data)
+        loader.close()
+        return loader.get_pixbuf()
+    except Exception:           # ImportError, ValueError (no GdkPixbuf), GLib.Error (damaged, or no loader for it)
+        return None
+
+
+def write(data, base):
+    """data written to base + its extension, a WebP turned into a JPEG or PNG Qt can show; the path written. A WebP
+    GdkPixbuf can't read is written as it came: Qt shows it where its plugin is installed."""
+    ext = TYPES[data[:2]]
+    pb = _pixbuf(data) if ext == ".webp" else None
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(base), prefix=".part-")
+    try:
+        if pb:
+            ext = ".png" if pb.get_has_alpha() else ".jpg"
+            os.close(fd)
+            if ext == ".png":
+                pb.savev(tmp, "png", [], [])
+            else:
+                pb.savev(tmp, "jpeg", ["quality"], ["90"])
+        else:
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+        # Under a hidden name first: the window never loads a half-written picture
+        os.replace(tmp, base + ext)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    return base + ext
+
+
+def turned(path):
+    """A WebP in the cache, fetched before they were turned (#5453), as a JPEG or PNG: its new path, or None where it is
+    no WebP or can't be read. Another story with the same picture finds the one already turned."""
+    if not path or not path.endswith(".webp"):
+        return None
+    base = path[:-len(".webp")]
+    for ext in (".jpg", ".png"):
+        if os.path.exists(base + ext):
+            return base + ext
+    try:
+        with open(path, "rb") as f:
+            data = f.read(MAX_BYTES + 1)
+        if not size(data):
+            return None
+        new = write(data, base)
+    except OSError:
+        return None
+    if new == path:             # GdkPixbuf couldn't read it: kept
+        return None
+    os.unlink(path)
+    return new
+
+
 def path_for(url):
     return os.path.join(store.IMAGE_DIR, hashlib.sha1(url.encode()).hexdigest()[:20])
 
@@ -62,6 +132,7 @@ def fetch(url, referer="", local=False):
     for ext in TYPES.values():
         p = base + ext
         if os.path.exists(p):
+            p = turned(p) or p
             with open(p, "rb") as f:
                 wh = size(f.read(65536))
             return {"path": p, "w": wh[0], "h": wh[1], "url": url} if wh else None
@@ -77,7 +148,5 @@ def fetch(url, referer="", local=False):
     if not wh or min(wh) < MIN_SIDE:
         open(base + ".none", "w").close()
         return None
-    with open(base + ext, "wb") as f:
-        f.write(data)
     # Its address too: samepic.py knows the hero again in the text by it (#5413)
-    return {"path": base + ext, "w": wh[0], "h": wh[1], "url": url}
+    return {"path": write(data, base), "w": wh[0], "h": wh[1], "url": url}
