@@ -116,14 +116,15 @@ export function esc(s) {
 // ends on the dark, so the click doesn't fall through to the tile under it (closed on pointerdown, the New session
 // tile got the click and opened the box again), and a press that starts in the sheet (holding its mic) never does.
 // onClose runs however it closes; cls is the sheet's own class (small: a question's narrower box).
-export function sheet(html, { onClose = () => {}, cls = "" } = {}) {
+// hold(): true while a tap outside must not close it (New task while it adds: its answer may need the sheet back)
+export function sheet(html, { onClose = () => {}, cls = "", hold = () => false } = {}) {
   const scrim = document.createElement("div");
   scrim.className = "scrim";
   scrim.innerHTML = `<div class="sheet ${cls}" role="dialog">${html}</div>`;
   const close = () => { if (scrim.isConnected) { scrim.remove(); onClose(); } };
   let downOnScrim = false;
   scrim.addEventListener("pointerdown", e => { downOnScrim = e.target === scrim; });
-  scrim.addEventListener("click", e => { if (downOnScrim && e.target === scrim) close(); });
+  scrim.addEventListener("click", e => { if (downOnScrim && e.target === scrim && !hold()) close(); });
   document.body.append(scrim);
   return { el: scrim.firstElementChild, close };
 }

@@ -88,6 +88,10 @@ await click(".tk-new .yes");
 out.busy = JSON.parse(await ev(`JSON.stringify({ yes: ${q(".tk-new .yes")}.textContent.trim(), spin: !!document.querySelector('.tk-new .yes .spin'),
   inert: ${q(".tk-new")}.inert })`));
 await click(".tk-new .yes");          // a second tap meanwhile adds nothing more
+// …nor does a tap beside the sheet close it: a failed add needs it back
+await ev(`(() => { const s = document.querySelector('.scrim'); const o = { bubbles: true, clientX: 2, clientY: 2 };
+  s.dispatchEvent(new PointerEvent('pointerdown', o)); s.dispatchEvent(new MouseEvent('click', o)); })()`);
+out.heldOpen = await ev(`!!document.querySelector('.tk-new')`);
 await until(`!document.querySelector('.tk-new')`);
 out.toast = await ev(`document.querySelector('.toast')?.textContent ?? ''`);
 const tasks = await ev(`fetch('/api/tasks').then(r => r.json()).then(j => j.tasks)`);
@@ -163,6 +167,7 @@ class NewTaskSheetTest(unittest.TestCase):
         self.assertIn("Bug", s["kindPicked"]["chips"])
         self.assertTrue(s["kindPicked"]["oneRow"], s["kindPicked"]["chips"])
         self.assertEqual(s["busy"], {"yes": "Adding…", "spin": True, "inert": True})
+        self.assertTrue(s["heldOpen"])                    # a tap beside it while adding leaves it open
         self.assertEqual(s["toast"], "Added to Home")
         self.assertEqual(len(s["made"]), 1, s["made"])     # once, the second tap ignored; the title trimmed
         made = s["made"][0]

@@ -48,7 +48,8 @@ export function openAdd({ list = null, due = null, parent = null } = {}) {
     <div class="tk-panel tk-p-due" hidden></div>
     <div class="tk-panel tk-p-kind" hidden>${[["", "None", "circle-off"], ...KINDS.map(k => [k.id, k.label, k.icon])].map(([id, n, g]) =>
       `<button type="button" data-kind="${id}" class="${tint(id)}">${glyph(g)}<span>${n}</span></button>`).join("")}</div>
-    <div class="tk-f-pics"></div>`, { cls: "tk-sheet tk-new", onClose: () => pics.free() });
+    <div class="tk-f-pics"></div>`, { cls: "tk-sheet tk-new", onClose: () => pics.free(),
+                    hold: () => el.inert });     // adding: a tap beside it can't drop what a failed add gives back
   const el = s.el, $ = q => el.querySelector(q);
   const title = $(".tk-new-title"), yes = $(".yes"), select = $(".tk-c-list select");
   const duePanel = $(".tk-p-due"), kindPanel = $(".tk-p-kind");
