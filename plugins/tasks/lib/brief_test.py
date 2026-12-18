@@ -78,6 +78,7 @@ class Size(unittest.TestCase):
         self.assertNotIn("list", r, "one list listed: its name once, not on each row")
         self.assertNotIn("note", r)
         self.assertNotIn("id", r)
+        self.assertNotIn("overdue", rows[1], "due and now tell it: the size can't grow with the date (#5476)")
         self.assertEqual(rows[1]["waiting"], "a test on the Mac before it lands")
         self.assertEqual(rows[1]["priority"], "high")
         long = max(data["tasks"], key=lambda t: len(t["title"]))

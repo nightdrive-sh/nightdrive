@@ -6,13 +6,15 @@ couldn't read its own list.
 
 A short row keeps what shows where a task stands, what waits for the user (Needs you) and what runs:
 
-    number, title (cut), list (when the listing has more than one), parent (its number), due, overdue, priority, kind,
-    waiting, ready, plan_ready, accepted, waits_for, steps (the open steps' texts), land (the Land button's word: its
-    branch waits), uncommitted (how many files wait for a commit), run (its session inside Tasks: working, asks,
-    permission, queued; replied when its reply isn't read yet, failed, stopped), last (its last line, cut)
+    number, title (cut), list (when the listing has more than one), parent (its number), due, priority, kind, waiting,
+    ready, plan_ready, accepted, waits_for, steps (the open steps' texts), land (the Land button's word: its branch
+    waits), uncommitted (how many files wait for a commit), run (its session inside Tasks: working, asks, permission,
+    queued; replied when its reply isn't read yet, failed, stopped), last (its last line, cut)
 
 Only what is set: false, empty and none are left out, so a task with nothing going on is its number, title and due.
-The number names it to every other tool (tasks_get, tasks_edit, tasks_done …), so the row has no id."""
+The number names it to every other tool (tasks_get, tasks_edit, tasks_done …), so the row has no id. Nor overdue: due
+and the answer's now tell it (a day before today, or a time past now), and it cost 16 characters on each late task, a
+list's share growing by itself each day (#5476)."""
 
 TITLE_CHARS = 80        # most titles whole (the PM's list: 82 on average); tasks_get has a long one whole
 LAST_CHARS = 100        # the last line's start: enough to tell what the session did or asks
@@ -58,7 +60,6 @@ def row(r, numbers, states, last_chars=LAST_CHARS, with_list=True):
         "list": r.get("list") if with_list else "",
         "parent": numbers.get(parent, parent) if parent else "",
         "due": r.get("due") or "",
-        "overdue": r.get("overdue"),
         "priority": r.get("priority"),
         "kind": r.get("kind"),
         "done": r.get("done"),
