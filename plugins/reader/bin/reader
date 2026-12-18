@@ -7,7 +7,9 @@ HELPER=$APP_DIR/lib/reader.py                           # does the work: feeds, 
 QS_DIR=$APP_DIR/app                                     # Reader's own Quickshell config, apart from the desktop's shell
 
 # The window: started, brought forward, waited for and stopped by the apps' kit (app/kit/app.sh)
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
 APP_TITLE=Reader
+# shellcheck disable=SC2034  # the same
 APP_IPC=reader
 . "$QS_DIR/kit/app.sh"
 
