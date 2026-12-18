@@ -22,8 +22,11 @@ Item {
     }
 
     function take(e) {
-        const paths = (e.urls || []).map(u => u.toString()).filter(u => u.startsWith("file://"))
-                                    .map(u => decodeURIComponent(u.slice(7)))
+        let paths
+        // A name that isn't UTF-8 doesn't decode: said, rather than a drop that does nothing
+        try { paths = (e.urls || []).map(u => u.toString()).filter(u => u.startsWith("file://"))
+                                    .map(u => decodeURIComponent(u.slice(7))) }
+        catch (err) { toast.show("Couldn't read the dropped files' names", { danger: true }); return }
         if (!paths.length) { toast.show("Only files can be added: download the book first", { danger: true }); return }
         e.accept(Qt.CopyAction)         // never a move: the files stay where they were
         add(paths)
@@ -70,6 +73,13 @@ Item {
     property var pending: null
     Connections {
         target: drop.library
+        // The copies are made; only the list didn't come: the note says what was added all the same
+        function onScanFailed() {
+            const p = drop.pending
+            if (!p) return
+            drop.pending = null
+            drop.toast.show(drop.said(p.d), { danger: !p.d.added.length && !p.d.same.length })
+        }
         function onBooksChanged() {
             const p = drop.pending
             if (!p) return

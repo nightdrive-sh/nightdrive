@@ -8,6 +8,7 @@ same bytes as one already in it is skipped and named as the one it is. Other fil
 import filecmp
 import os
 import shutil
+import tempfile
 
 import books
 
@@ -33,7 +34,8 @@ def collect(paths, root):
     for p in paths:
         p = os.path.abspath(p)
         if os.path.isdir(p):
-            base = os.path.basename(p.rstrip(os.sep)) or "Books"
+            # A hidden folder's name loses its dot: the library doesn't look in hidden folders
+            base = os.path.basename(p.rstrip(os.sep)).lstrip(".") or "Books"
             for dirpath, dirs, files in os.walk(p):
                 # The library inside a dropped folder (~/Documents) is already in it; hidden folders aren't books
                 dirs[:] = sorted(x for x in dirs if not x.startswith(".") and not _inside(os.path.join(dirpath, x), root))
@@ -103,12 +105,21 @@ def add(paths):
                 same.append({"id": books.book_id(have), "path": have, "name": name})
                 continue
             os.makedirs(os.path.dirname(dest), exist_ok=True)
-            dest = free_name(dest)
-            tmp = os.path.join(os.path.dirname(dest), "." + os.path.basename(dest) + ".part")
-            # Copied under a hidden name and then named: the library's scan never lists half a file
+            # Copied under a hidden name of its own and then linked to a free name: the library's scan never lists
+            # half a file, and a name another writer took meanwhile isn't written over (link fails where rename wouldn't)
+            fd, tmp = tempfile.mkstemp(prefix=".", suffix=".part", dir=os.path.dirname(dest))
+            os.close(fd)
             shutil.copyfile(src, tmp)
             shutil.copystat(src, tmp)
-            os.replace(tmp, dest)
+            while True:
+                dest = free_name(dest)
+                try:
+                    os.link(tmp, dest)
+                    break
+                except FileExistsError:
+                    continue
+            os.remove(tmp)
+            tmp = None
             # Its time is now, so the library's newest-first puts it at the top
             os.utime(dest)
             sizes.setdefault(os.path.getsize(dest), []).append(dest)

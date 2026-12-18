@@ -99,10 +99,37 @@ class AddBooks(unittest.TestCase):
         self.assertEqual(listing(LIBRARY), ["Documents/Papers/p.pdf", "in.epub"])
         self.assertEqual(len(d["added"]), 1)
 
+    def test_hidden_folder_named_plainly(self):
+        write(self.src + "/.mybooks/a.epub", b"a")
+        addbooks.add([self.src + "/.mybooks"])
+        self.assertEqual(listing(LIBRARY), ["mybooks/a.epub"])
+        d = addbooks.add([self.src + "/.mybooks"])     # seen as the same the next time
+        self.assertEqual((len(d["added"]), len(d["same"])), (0, 1))
+
+    def test_name_taken_meanwhile_not_written_over(self):
+        # Another writer takes the free name while the copy runs: the link fails and the next number is taken
+        real = addbooks.free_name
+        calls = []
+
+        def racing(path):
+            got = real(path)
+            if not calls:
+                write(got, b"the other writer's")
+            calls.append(got)
+            return got
+        addbooks.free_name = racing
+        try:
+            d = addbooks.add([write(self.src + "/X.pdf", b"mine")])
+        finally:
+            addbooks.free_name = real
+        with open(LIBRARY + "/X.pdf", "rb") as f:
+            self.assertEqual(f.read(), b"the other writer's")
+        self.assertEqual(os.path.basename(d["added"][0]["path"]), "X 2.pdf")
+
     def test_no_partial_file_left(self):
         write(self.src + "/a.epub", b"a")
         addbooks.add([self.src + "/a.epub"])
-        self.assertFalse([n for n in os.listdir(LIBRARY) if n.endswith(".part")])
+        self.assertEqual(os.listdir(LIBRARY), ["a.epub"])
 
 
 if __name__ == "__main__":

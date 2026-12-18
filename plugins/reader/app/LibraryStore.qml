@@ -10,7 +10,8 @@ Item {
     property var books: []          // [{ id, kind: book | magazine, format: epub | pdf, title, author, cover, pages, pos, progress, opened }]
     property string dir: ""
     property bool loaded: false
-    signal partLoaded(var data)     // { id, n, count, titles, opens, title, blocks }
+    signal partLoaded(var data)
+    signal scanFailed()             // the library's list didn't come (BookDrop's note waits for it)     // { id, n, count, titles, opens, title, blocks }
 
     // One asked while a scan runs comes after it: that one may have begun before a drop's copies (BookDrop)
     property bool scanAgain: false
@@ -23,7 +24,7 @@ Item {
                 // Its list may lack what was copied meanwhile: the next one's is taken instead
                 if (s.scanAgain) { s.scanAgain = false; againTimer.start(); return }
                 let d
-                try { d = JSON.parse(text) } catch (e) { console.warn("reader.py library: " + e); return }
+                try { d = JSON.parse(text) } catch (e) { console.warn("reader.py library: " + e); s.scanFailed(); return }
                 s.books = d.books
                 s.dir = d.dir
                 s.loaded = true
