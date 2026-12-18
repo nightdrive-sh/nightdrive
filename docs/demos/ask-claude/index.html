@@ -67,7 +67,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .box { background: var(--field-bg); border-radius: var(--radius); }
 
 /* The thread: the turns, its height following its content (set in JS so that it animates) */
-#threadWrap { height: 0; overflow: hidden; transition: height .34s cubic-bezier(.3, .8, .3, 1), margin .34s; }
+#threadWrap { height: 0; overflow: hidden; transition: height .28s cubic-bezier(.3, .8, .3, 1), margin .28s; }
 #threadWrap.scrolls { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
 #thread { position: relative; padding: 18px 20px 16px; }   /* relative: q's offsetTop, for its landing */
 .turn + .turn { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .05); }
@@ -79,18 +79,22 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .q .chip { margin: 6px 6px 0 0; }
 .a { display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; }
 .a > .bot { width: 22px; height: 22px; color: var(--accent); margin-top: 1px; opacity: 0; transform-origin: 50% 100%; }
-/* The robot drops in from above as the question lands, with a bounce and a wobble */
-.a > .bot.drop { opacity: 1; animation: botDrop .8s cubic-bezier(.3, .7, .4, 1) both; }
-@keyframes botDrop { 0% { opacity: 0; transform: translateY(-34px) scale(.5) rotate(-14deg) }
-                     45% { opacity: 1; transform: translateY(3px) scale(1.12, .86) rotate(5deg) }
-                     65% { transform: translateY(-5px) scale(.95, 1.06) rotate(-3deg) }
-                     82% { transform: translateY(1px) scale(1.02, .98) rotate(1deg) }
-                     100% { opacity: 1; transform: none } }
+/* The robot drops in from the card's top as the question lands: full size, falling as with gravity, squashed as it
+   lands, one bounce and settled. Scaled from its foot, a robot growing from small read as popping up from below. */
+.a > .bot.drop { animation: botDrop .7s both; }
+@keyframes botDrop {
+  0%   { opacity: 0; transform: translateY(-48px) scale(.92, 1.12); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  10%  { opacity: 1; }
+  42%  { opacity: 1; transform: translateY(0) scale(1.2, .76); animation-timing-function: cubic-bezier(0, .55, .45, 1); }
+  62%  { transform: translateY(-9px) scale(.96, 1.06) rotate(-5deg); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+  80%  { transform: translateY(0) scale(1.07, .93) rotate(2deg); animation-timing-function: cubic-bezier(0, .55, .45, 1); }
+  90%  { transform: translateY(-2px) rotate(0); }
+  100% { opacity: 1; transform: none; } }
 .steps { display: flex; flex-direction: column; gap: 6px; }
 .steps:empty { display: none; }
 .text:not(:empty) { margin-top: 10px; }
 .steps:empty + .text { margin-top: 0; }
-.step { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); animation: stepIn .35s ease both; }
+.step { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); animation: stepIn .3s ease both; }
 @keyframes stepIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
 .step .mark { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1.5px solid var(--border);
               border-top-color: var(--primary); animation: spin .8s linear infinite; }
@@ -105,11 +109,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .hint .k { display: inline-block; padding: 0 5px; border-radius: 4px; background: var(--card); color: var(--text); }
 
 /* The field: the text at the top, the send arrow at the bottom right */
-.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .34s cubic-bezier(.3, .8, .3, 1); }
+.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .28s cubic-bezier(.3, .8, .3, 1); }
 .fold > div { min-height: 0; overflow: hidden; }
 .fold.shut { grid-template-rows: 0fr; pointer-events: none; }
 /* Folding, the field's black stays and only what is in it fades: the field turns into the card rather than leaving */
-#field > * { transition: opacity .2s; }
+#field > * { transition: opacity .17s; }
 .fold.shut #field > * { opacity: 0; }
 /* While the field folds into the card, the card is one black: no notch of the wallpaper between their corners */
 #card.morph { background: var(--field-bg); border-radius: var(--radius); }
@@ -177,13 +181,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 "use strict";
 // --- Tunables (ms, at Normal speed) ---
 const T = {
-  botFirst: 700,      // the robot alone, before its first step
-  stepRun: 1100,      // a step's spinner before its check
-  stepGap: 250,       // a done step to the next
-  wordEvery: 70,      // one word of the answer after another: slow on purpose, so it reads as it comes
-  wordFade: 420,
-  qFly: 460,          // the question from the field down into the card, smaller and grey
-  dropAt: 0.55,       // the robot starts its drop this far into the question's flight
+  botFirst: 580,      // the robot alone, before its first step
+  stepRun: 920,       // a step's spinner before its check
+  stepGap: 210,       // a done step to the next
+  wordEvery: 58,      // one word of the answer after another: slow on purpose, so it reads as it comes
+  wordFade: 350,
+  qFly: 380,          // the question from the field down into the card, smaller and grey
+  dropAt: 0.45,       // the robot starts its drop this far into the question's flight
   sampleType: 22,     // a sample question's letters
 };
 // Canned turns, in order (then again from the start)
