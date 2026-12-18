@@ -10,7 +10,8 @@ import qs
 // under the field until then and in your line after: only with pasteCli and pasteWhere, which are Tasks'.
 // An app gives it its own reply and another session's message (reply, fromReply: Components whose item takes text,
 // linkMenu, and from): Tasks' add the done card and the session's heading; without them a reply is the kit's
-// ClaudeReply, whose refs make an app's own names links (openRef). Each row of the conversation is a ClaudeSaid.
+// ClaudeReply, whose refs make an app's own names links (openRef). What the app added in it (tasks chat added) is a
+// card there (ClaudeItemCard: itemLook, openItem). Each row of the conversation is a ClaudeSaid.
 Rectangle {
     id: thread
     required property var c
@@ -55,6 +56,10 @@ Rectangle {
     property var refs: null           // ClaudeReply.refs, for the kit's own reply and your lines
     property var refTip: null         // ClaudeReply.refTip: a ref's tip (id => its words), the same in both
     signal openRef(string id)
+    // What the app added in the conversation, a card where it happened (ClaudeItemCard, #5469): how one looks now,
+    // ref => {name, facts, picture, glyph} or null once it is gone; a click on one, openItem(ref)
+    property var itemLook: null
+    signal openItem(string ref)
     property bool refsOnly: false     // ClaudeReply's: no link but refs, in your lines and a question too, and no files named
     property alias over: overSlot.data     // an app's own between the thread and the field (Mail: what Claude proposes, #5133)
     property alias draft: field.text  // what is written, kept over a reload (ViewKeep, #4011)

@@ -33,15 +33,21 @@ of its own ("story:<the story's id>") and says where it works and what it is tol
     cli.py chat [--json] new KEY             ends its session (kept among its earlier ones): the next line starts one
     cli.py chat [--json] list PREFIX         the conversations whose key begins so, and whether each runs a turn or
                                              holds commands: an app that can't trust its own record of the key (#4901)
+    cli.py chat [--json] added KEY REF TITLE [REF TITLE]...
+                                             what the app added in it, by its own ref (a print's id): a card in the
+                                             thread where it happened (added_card.py, #5469). The app says it, as it
+                                             adds (its tool, the window's accept), never Claude's words
 """
 
 import json
 import os
+import time
 import uuid
 from datetime import datetime
 from pathlib import Path
 
 import account
+import added
 import one_run
 import only_tools
 import pending
@@ -191,6 +197,18 @@ def under(prefix):
     return out
 
 
+def added_things(key, pairs):
+    """REF TITLE pairs onto its session's added file (added.py), the card's place found by their time as a task's is"""
+    if not pairs or len(pairs) % 2:
+        raise ValueError("added takes a ref and a title for each thing.")
+    sid = own(key)
+    now = round(time.time(), 3)
+    items = [{"ref": r, "title": t[:added.TITLE_MAX], "at": now} for r, t in zip(pairs[::2], pairs[1::2]) if r.strip()]
+    for it in items:
+        added.to_thread(sid, it)
+    return {"key": key, "session": sid, "added": len(items)}
+
+
 def own(key):
     sid = session(key)
     if not sid:
@@ -241,6 +259,9 @@ def cmd_chat(a):
         out = {"chats": under(a.key)}
         return out if a.json else ("\n".join(c["key"] + (" (running)" if c["running"] or c["background"] else "")
                                              for c in out["chats"]) or "None.")
+    if a.action == "added":
+        out = added_things(a.key, a.text)
+        return out if a.json else f"{out['added']} added to its thread."
     if a.action == "new":
         out = new(a.key)
         return out if a.json else "Its session ended: the next line written starts a new one."
@@ -271,6 +292,6 @@ def add_commands(command):
     c.add_argument("--answer", dest="chosen", action="append")
     c.add_argument("--say", dest="said")
     c.add_argument("--request", help="permit: the id of the ask answered, refused when it asks another (#4705)")
-    c.add_argument("action", choices=("show", "say", "stop", "permit", "new", "list"))
+    c.add_argument("action", choices=("show", "say", "stop", "permit", "new", "list", "added"))
     c.add_argument("key")
     c.add_argument("text", nargs="*")

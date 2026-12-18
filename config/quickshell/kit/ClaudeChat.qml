@@ -70,6 +70,10 @@ FocusScope {
     property var refs: null
     signal openRef(string id)
     property alias refTip: thread.refTip
+    // What the app added, a card in the thread (ClaudeItemCard, #5469): how one looks (ref => {name, facts, picture,
+    // glyph}, null once gone), and a click on it
+    property alias itemLook: thread.itemLook
+    signal openItem(string ref)
     property alias refsOnly: thread.refsOnly
     property alias over: thread.over
     property alias talks: thread.visible  // false: the conversation makes way for a page of the app's own (Mail's first time)
@@ -205,6 +209,7 @@ FocusScope {
         onUndoAsked: back => pane.undoAsked(back)
         refs: pane.refs
         onOpenRef: id => pane.openRef(id)
+        onOpenItem: ref => pane.openItem(ref)
     }
 
     // Stop while a turn runs, ⋯ and the robot on the heading's line, as the PM pane's

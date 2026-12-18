@@ -5,6 +5,9 @@ Tasks' machinery (`tasks chat`, plugins/tasks/lib/chat.py); an app gives it a ke
     <app> chat ACTION [OPTION…] [-- TEXT…]      tasks chat ACTION: show, say, stop, permit, new; say's own options are
                                                 the app's (Home: --room, Notes: --note), taken out with take()
 
+What the app adds in a conversation (a print, a note) it tells with added(): a card in the thread where it happened
+(ClaudeItemCard, #5469), from what the app did, not from what Claude remembers to write.
+
 Only functions: each app raises its own error where one is needed. An app's lib adds this folder to the END of its
 sys.path, as names here (drafts.py, region.py) are some apps' own too.
 """
@@ -51,6 +54,20 @@ def take(options, name):
 def command(options, action, key, words):
     """tasks chat's command line: options before the action and the key, the words after --"""
     return [sys.executable, TASKS_CLI, "chat", *options, action, key, "--", *words]
+
+
+def added(key, things):
+    """things [(ref, title)], the app's own refs, onto the conversation's thread as one card (tasks chat added). Only a
+    card: False when it couldn't be (no session yet, no Tasks), and what was added stays added all the same"""
+    import subprocess
+    pairs = [str(x) for ref, title in things for x in (ref, title)]
+    if not pairs or why_not("it"):
+        return False
+    try:
+        done = subprocess.run(command([], "added", key, pairs), capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return done.returncode == 0
 
 
 def become(argv):

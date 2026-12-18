@@ -6,7 +6,9 @@ line starts another. Claude Code is work_test.py's fake."""
 
 import json
 import sys
+import time
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -216,6 +218,30 @@ class Chat(unittest.TestCase):
         # Another key is another conversation
         other = self.tasks("chat", "--json", "show", "story:other")
         self.assertEqual(other["session"], "")
+
+    def test_what_the_app_added(self):
+        """The app's things added in it (#5469): a card at the end of what was said by then, by the app's refs, apart
+        from the tasks' card; none before a session, and a ref without its title is refused"""
+        self.assertIn("no session", self.tasks("chat", "added", KEY, "p1", "Hook", ok=False).stderr)
+        sid = self.say("Hi", folder=self.story())["session"]
+        self.ended(sid, 1)
+        # Its transcript as Claude Code leaves it, stamped: the card's place is found by the time
+        said = self.home / ".claude/projects/-chat" / f"{sid}.jsonl"
+        said.parent.mkdir(parents=True, exist_ok=True)
+        at = time.time()
+        with open(said, "w", encoding="utf-8") as f:
+            for n, (role, content) in enumerate([("user", "Hi"), ("assistant", [{"type": "text", "text": "Proposed."}])]):
+                stamp = datetime.fromtimestamp(at - 60 + n, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+                f.write(json.dumps({"type": role, "timestamp": stamp, "message": {"role": role, "content": content}}) + "\n")
+        out = self.tasks("chat", "--json", "added", KEY, "--", "p1", "Pipe hook", "p2", "Lid")
+        self.assertEqual((out["session"], out["added"]), (sid, 2))
+        self.assertIn("a ref and a title", self.tasks("chat", "added", KEY, "p3", ok=False).stderr)
+        thread = self.tasks("chat", "--json", "show", KEY)["thread"]
+        self.assertEqual([(l["role"], l["kind"]) for l in thread], [("user", "text"), ("assistant", "text"), ("assistant", "added")])
+        self.assertEqual(thread[-1]["from"], {"kind": "items", "items": [{"ref": "p1", "title": "Pipe hook"},
+                                                                         {"ref": "p2", "title": "Lid"}]})
+        self.assertEqual(thread[-1]["text"], "Added 2: Pipe hook, Lid")
+        self.assertTrue(self.tasks("chat", "show", KEY).rstrip().endswith("[Added 2: Pipe hook, Lid]"))
 
     def test_answer_names_its_ask(self):
         """The card's Allow names the ask it showed (#4705): with no turn waiting it is refused, and the option goes

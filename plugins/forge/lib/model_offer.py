@@ -209,25 +209,27 @@ def accept(cid, oid):
     offer = settle(cid, oid, "open", "accepting")
     if not offer:
         raise ChatError("That proposal isn't waiting any more")
-    made, ids, left, notes = [], [], [], []
+    made, ids, left, notes, new = [], [], [], [], []
     try:
         g = offer.get("group")
         if g and g["joins"] and not groups.find(g["name"]):
             # Renamed or taken apart since Claude proposed it: the part would make a group of one under the old name
             raise ChatError("The group %s isn't there any more: ask Claude again" % g["name"])
         for item in offer["items"]:
-            pid, note = apply(item)
+            pid, note, fresh = apply(item)
             made.append(item["name"])
             ids.append(pid)
+            new += [pid] if fresh else []
             notes += [note] if note else []
         opened = ids[0] if len(ids) == 1 else None
         if offer.get("group"):              # the group was checked for before anything was made, above
             groups.put([library.load(os.path.join(library.root(), pid)) for pid in ids], offer["group"]["name"])
         if offer.get("together"):
             import together
-            plate, _, left = together.make([model_chat.same(library.load(os.path.join(library.root(), i["print"])), i)
+            plate, fresh, left = together.make([model_chat.same(library.load(os.path.join(library.root(), i["print"])), i)
                                          for i in offer["together"]["prints"]], offer["together"]["material"])
             opened = plate.id
+            new += [plate.id] if fresh else []
     except BaseException as e:
         # Open again, to be accepted once what failed is put right: what was made is made again the same (a print's
         # choices, a file that is in the library by then, the same plate), never twice
@@ -236,20 +238,33 @@ def accept(cid, oid):
             raise ChatError("%s changed, then: %s" % (", ".join(made), e)) from None
         raise
     settle(cid, oid, "accepting", "accepted")
+    told(cid, new)
     return {"accepted": oid, "prints": ids, "open": opened, "left": [x["name"] for x in left],
             "notes": notes}
 
 
+def told(cid, pids):
+    """The prints the accept added (files, a plate), a card each in the conversation where it was proposed (#5469):
+    the thread shows them by their id with the library's picture, size and time"""
+    if not pids:
+        return
+    try:
+        named = [(pid, library.load(os.path.join(library.root(), pid)).data["name"]) for pid in pids]
+        model_chat.claude_chat.added(model_chat.subject(cid)["key"], named)
+    except Exception:       # noqa: BLE001  (only the card: the prints are added, and the accept said so)
+        pass
+
+
 def apply(item):
     """One change into the library: the print's choices, or the file added with them. (its id, a line when fewer
-    copies fit than were proposed)"""
+    copies fit than were proposed, whether it is new to the library)"""
     to = item["to"]
     if "file" in item:
         if not os.path.isfile(item["file"]) or library.digest(item["file"]) != item["sha256"]:
             raise ChatError("%s changed since Claude looked at it: nothing of it was added" % os.path.basename(item["file"]))
         p, new = prepare.add(item["file"])          # the print it is already, if it was added meanwhile or before
     else:
-        p = model_chat.same(library.load(os.path.join(library.root(), item["print"])), item)
+        p, new = model_chat.same(library.load(os.path.join(library.root(), item["print"])), item), False
     with p.locked():
         chosen = {f: ("auto" if to[f] is None else to[f]) for f in ("infill", "supports", "down") if f in to}
         prepare.choose(p, to.get("material"), None, None, **chosen)
@@ -261,4 +276,4 @@ def apply(item):
                 note = "%s: only %d fit that way" % (p.data["name"], p.data["max_copies"])
         p.data["slice"] = None              # sliced again on its page, with what is on show
         p.save()
-    return p.id, note
+    return p.id, note, new

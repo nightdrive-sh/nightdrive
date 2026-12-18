@@ -76,7 +76,8 @@ def to_thread(sid, it):
 
 
 def read(sid):
-    """The tasks a run added, oldest first; [] without any"""
+    """The tasks a run added, and the things an app's conversation added (its ref, chat.added), oldest first; [] without
+    any"""
     try:
         text = runs.files(sid)["added"].read_text(encoding="utf-8")
     except OSError:
@@ -87,7 +88,7 @@ def read(sid):
             it = json.loads(line)
         except ValueError:
             continue
-        if isinstance(it, dict) and it.get("id") and isinstance(it.get("at"), (int, float)):
+        if isinstance(it, dict) and (it.get("id") or it.get("ref")) and isinstance(it.get("at"), (int, float)):
             out.append(it)
     return out
 

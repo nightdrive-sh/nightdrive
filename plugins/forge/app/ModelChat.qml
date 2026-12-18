@@ -7,7 +7,9 @@ import qs.kit
 // before they are added. What it is about follows the window: the page's print, the marked ones (two or more), else the
 // picked row; files dropped here (or chosen with ⌘O while the keys are here) stay its subject until it is hidden. It has
 // only its own three tools, and changes nothing: what it proposes is a card (ChoiceCard), and one press takes it to the
-// page (`chat ID accept`), where Print is still the user's.
+// page (`chat ID accept`), where Print is still the user's. What an accept added (files, a plate) is a card in the
+// conversation where it was proposed (#5469, the kit's ClaudeItemCard): its picture, name, size and print time, a click
+// opening its page.
 ClaudeChat {
     id: pane
     required property var app               // the window: pageOpen, openPrint()
@@ -100,6 +102,22 @@ ClaudeChat {
         })
     }
     AppCli { id: opener; command: pane.command; failure: pane.failure }
+
+    // A print the conversation added, as its card shows it (ClaudeItemCard): null once it is gone from the library
+    itemLook: ref => {
+        const p = store.find(ref)
+        if (!p) return null
+        return { name: p.name, picture: p.picture || "", glyph: "box",
+                 facts: [p.size ? p.size.map(n => Math.round(n)).join(" × ") + " mm" : "",
+                         p.estimate ? store.duration(p.estimate.seconds) : ""] }
+    }
+    // Its page, the conversation staying here as after an accept: the card was clicked in it
+    onOpenItem: ref => {
+        if (!store.find(ref)) return
+        holding = true
+        app.openPrint(ref)
+        follow.restart()
+    }
 
     // The proposals that wait, asked again as the conversation goes on
     property var proposed: []

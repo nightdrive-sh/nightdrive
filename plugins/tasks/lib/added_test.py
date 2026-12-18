@@ -162,6 +162,20 @@ class Card(unittest.TestCase):
         self.assertEqual([l["kind"] for l in out], ["text", "added"])
         self.assertEqual(out[1]["text"], "Task added: #2 New")
 
+    def test_an_app_s_things_are_a_card_of_their_own(self):
+        """What an app added (chat.added_things, #5469) by its ref: a card apart from the tasks' at the same place"""
+        import added_card
+        lines = [{"role": "user", "kind": "text", "text": "Go", "ts": "2026-12-07T08:00:00.000Z"},
+                 {"role": "assistant", "kind": "text", "text": "Done", "ts": "2026-12-07T08:00:30.000Z"}]
+        first = added_card.stamp(lines[0]["ts"])
+        out = added_card.merge(lines, [{"id": "y", "number": 2, "title": "New", "at": first + 10},
+                                       {"ref": "hook", "title": "Pipe hook", "at": first + 11},
+                                       {"ref": "plate", "title": "Plate", "at": first + 40}])
+        self.assertEqual([(l["kind"], l.get("from", {}).get("kind")) for l in out],
+                         [("text", None), ("added", "added"), ("added", "items"), ("text", None), ("added", "items")])
+        self.assertEqual(out[2]["from"]["items"], [{"ref": "hook", "title": "Pipe hook"}])
+        self.assertEqual((out[2]["text"], out[4]["text"]), ("Added: Pipe hook", "Added: Plate"))
+
     def test_transcript_stamps(self):
         sys.path.insert(0, str(HERE.parents[2] / "config/companion/lib"))
         import transcript

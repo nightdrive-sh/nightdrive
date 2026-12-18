@@ -167,6 +167,24 @@ class ModelChat(unittest.TestCase):
         self.assertFalse(os.path.exists(self.file("Prints/other")))
         self.assertEqual(len(self.forge("chat", chat["id"], "offers")["offers"]), 1)      # open again
 
+    def test_what_an_accept_added_is_a_card(self):
+        """#5469: the prints an accept added are a card in the conversation where they were proposed, by their id, and
+        stay there (its session's file, read again by show); a change to prints already there is none"""
+        import chat_fixture
+        shapes.write_stl(self.file("clicker.stl"), shapes.box(20, 20, 8))
+        chat = self.forge("chat", "open", "--json", "--file", self.file("clicker.stl"))
+        chat_fixture.said(self.tmp.name, chat["key"], [("user", "Add it"), ("assistant", "Proposed: PLA, 15 %.")])
+        self.propose(chat, changes=[{"model": 1, "material": "pla"}])
+        out = self.forge("chat", chat["id"], "accept", self.forge("chat", chat["id"], "offers")["offers"][0]["id"])
+        thread = self.forge("chat", chat["id"], "show", "--json")["thread"]
+        self.assertEqual(thread[-1]["from"], {"kind": "items", "items": [{"ref": out["open"], "title": "clicker"}]})
+        # A change to a print in the library adds no card
+        models = self.forge("chat", "open", "--json", self.hook)
+        chat_fixture.said(self.tmp.name, models["key"], [("user", "PETG?"), ("assistant", "Yes.")])
+        self.propose(models, changes=[{"model": 1, "material": "petg"}])
+        self.forge("chat", models["id"], "accept", self.forge("chat", models["id"], "offers")["offers"][0]["id"])
+        self.assertEqual([l["kind"] for l in self.forge("chat", models["id"], "show", "--json")["thread"]], ["text", "text"])
+
     def plate_copies(self, pid):
         with zipfile.ZipFile(self.file("Prints/%s/plate.3mf" % pid)) as z:
             return z.read("3D/3dmodel.model").decode().count("<item ")

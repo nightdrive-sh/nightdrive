@@ -9,6 +9,11 @@ is taken off here: what the window gets is as before, with the cards.
 
 A card's line: {role: "assistant", kind: "added", text: its words, from: {kind: "added", tasks: [{id, number, title,
 undo}]}}. Its own kind, so nothing that looks for your lines or Claude's last words takes it for one.
+
+An app's own conversation (chat.py) gets the same for what the app added in it (#5469: a print in Forge, through
+`tasks chat added`), each by the app's own ref: {..., from: {kind: "items", items: [{ref, title}]}}, the kit's
+ClaudeItemCard in its ClaudeThread. A kind apart from the tasks' card, whose Undo and Do task such a thing hasn't; those
+that land before the same line as tasks are a card of their own after the tasks' one.
 """
 
 from datetime import datetime
@@ -32,6 +37,24 @@ def words(items):
     return f"{len(items)} tasks added: {added.numbers(items)}"
 
 
+def words_of_things(items):
+    """ "Added: Fidget clicker", "Added 3: Lid, Base, Lock" """
+    titles = [i.get("title") or "" for i in items]
+    return ("Added: " if len(items) == 1 else f"Added {len(items)}: ") + ", ".join(titles)
+
+
+def things(items):
+    kept = [{"ref": i["ref"], "title": i.get("title") or ""} for i in items]
+    return {"role": "assistant", "kind": "added", "text": words_of_things(items), "from": {"kind": "items", "items": kept}}
+
+
+def cards(items):
+    """The tasks' card and the app's things' card of those at one place, each only when it has any"""
+    tasks = [i for i in items if not i.get("ref")]
+    own = [i for i in items if i.get("ref")]
+    return ([card(tasks)] if tasks else []) + ([things(own)] if own else [])
+
+
 def card(items):
     tasks = [{k: i.get(k) for k in ("id", "number", "title", "undo")} for i in items]
     return {"role": "assistant", "kind": "added", "text": words(items), "from": {"kind": "added", "tasks": tasks}}
@@ -53,7 +76,7 @@ def merge(lines, items):
     out = []
     for n, line in enumerate(lines + [None]):
         if n in at:
-            out.append(card(at[n]))
+            out += cards(at[n])
         if line is not None:
             out.append({k: v for k, v in line.items() if k != "ts"})
     return out

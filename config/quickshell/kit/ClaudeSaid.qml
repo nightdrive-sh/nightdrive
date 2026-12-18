@@ -1,10 +1,12 @@
 import QtQuick
 import qs
 import "ClaudePasted.js" as Pasted
+import "ClaudeItems.js" as Items
 
 // One row of ClaudeThread's conversation (#5396, split from it): your message (its pictures and files, and Queued,
 // Sent or Not sent with Retry under a line on its way), Claude's reply (the app's reply Component, else ClaudeReply),
-// another session's message (fromReply), or a run of tool steps folded into one faint line that a click opens.
+// another session's message (fromReply), what the app added in the conversation as its cards (ClaudeItemCard, #5469),
+// or a run of tool steps folded into one faint line that a click opens.
 // pane is the ClaudeThread, view its ListView (rows, follow), menu its AppLinkMenu.
 Item {
     id: said
@@ -17,6 +19,8 @@ Item {
     readonly property var from: modelData.from || null
     readonly property bool mine: modelData.role === "user" && !from
     readonly property bool tool: modelData.kind === "tools"
+    // What the app added here (ClaudeItems.js): a card each, in place of the line's words
+    readonly property var things: Items.items(modelData)
     readonly property bool open: tool && !!pane.opened[modelData.key]
     readonly property string pending: mine ? modelData.pending || "" : ""
     readonly property bool failed: pending === "failed"
@@ -25,7 +29,7 @@ Item {
     width: view.width
     // Steps sit closer under the message they follow than the list's spacing: the row is 7 px lower than its
     // lines, which reach up into the gap (Jari, #3885); indented, as they belong to that message
-    height: tool ? steps.implicitHeight - 7 : from ? note.implicitHeight
+    height: tool ? steps.implicitHeight - 7 : things.length ? cards.implicitHeight : from ? note.implicitHeight
          : bubble.height + (mark.visible ? mark.height + 6 : 0)
     onHeightChanged: view.follow.hold()
     Column {
@@ -127,9 +131,25 @@ Item {
             text: said.mine || said.tool || said.from || pane.refsOnly ? "" : said.modelData.text || ""
         }
     }
+    Column {
+        id: cards
+        visible: said.things.length > 0
+        width: parent.width
+        spacing: 6
+        Repeater {
+            model: said.things
+            ClaudeItemCard {
+                required property var modelData
+                c: pane.c
+                item: modelData
+                itemLook: pane.itemLook
+                onOpened: ref => pane.openItem(ref)
+            }
+        }
+    }
     Loader {
         id: note
-        active: !!said.from
+        active: !!said.from && !said.things.length
         visible: active
         width: parent.width
         sourceComponent: pane.fromReply

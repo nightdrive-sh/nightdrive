@@ -92,6 +92,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 
 - What it would change (material, infill, supports, way up, copies, or a plate of the marked ones) comes as a card that shows each value now and after. One press takes it to the print's page, where you still press Print. Nothing changes before that.
 - Drop model files on Claude, or press ⌘O there, to talk them over before they are added; its card then adds them with their settings.
+- What a card added (files, a plate) stays in the conversation as a card of the print: its picture, size and print time. A click opens its page.
 - Each print, each set of marked ones and each set of files has its own conversation, kept until ⋯ New conversation. A print renamed keeps it; one put in the trash and added again starts afresh.
 - Claude has only these: reading the models and proposing. No commands, files or web, so it can't print or change anything itself. Settings › Claude › Access › Forge turns it off. It needs [Claude Code](../../docs/claude.md), signed in, and uses your Claude plan.
 
