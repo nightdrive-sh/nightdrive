@@ -121,9 +121,18 @@ fn current(era: u32) -> bool {
     HID.lock().is_ok_and(|h| h.open.as_ref().is_some_and(|o| o.era == era))
 }
 
-/// The keyboard's reports as MIDI messages, until it is unplugged or no longer the one in use
-fn read_reports(mut f: File, tx: Sender<MidiEvent>, era: u32) {
+/// The keyboard's reports as MIDI messages, until it is unplugged or no longer the one in use. As it stops, the knobs
+/// still touched are let go (#5424's review): the window would ring their controls until Studio restarts, as a reader
+/// opened again only says what changed since its own start.
+fn read_reports(f: File, tx: Sender<MidiEvent>, era: u32) {
     let mut reader = Reader::default();
+    read_until_gone(f, &tx, era, &mut reader);
+    for m in reader.let_go() {
+        let _ = tx.send(MidiEvent::Msg(PORT, m));
+    }
+}
+
+fn read_until_gone(mut f: File, tx: &Sender<MidiEvent>, era: u32, reader: &mut Reader) {
     let mut buf = [0u8; 64];
     loop {
         match f.read(&mut buf) {

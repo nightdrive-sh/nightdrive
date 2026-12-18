@@ -150,6 +150,10 @@ fn a_knob_touched_and_let_go() {
     assert_eq!(touches(r.parse(&input(&[], [0; 8], 0))), [(7, false, false)]);
     // Shift alone, nothing touched: nothing
     assert!(r.parse(&input(&[0], [0; 8], 0)).is_empty());
+    // The keyboard gone while knobs 2 and 4 are touched: both let go, once (#5424's review)
+    r.parse(&input(&[0, 26, 28], [0; 8], 0));
+    assert_eq!(touches(r.let_go()), [(1, false, false), (3, false, false)]);
+    assert!(r.let_go().is_empty());
 }
 
 #[test]

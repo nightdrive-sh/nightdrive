@@ -158,6 +158,18 @@ impl Reader {
     }
 }
 
+impl Reader {
+    /// The keyboard gone (unplugged, dropped): each knob still touched let go, and nothing held any more
+    pub fn let_go(&mut self) -> Vec<MidiMsg> {
+        let out = (0..8u32)
+            .filter(|k| self.held >> (TOUCH + k) & 1 == 1)
+            .map(|k| MidiMsg::Touch { knob: k as u8, on: false, mix: false })
+            .collect();
+        self.held = 0;
+        out
+    }
+}
+
 /// What the keyboard shows: the transport's lights and the display's lines
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Panel {
