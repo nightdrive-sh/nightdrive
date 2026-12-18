@@ -1,9 +1,10 @@
 import QtQuick
+import "Flow.js" as Flow
 
 // One block of an article's text, set the same way where it is measured and where a page shows a piece of it
 // (ArticleView.qml): its face, size and fixed line height by kind (p, h, q, li, pre). The first paragraph can open with
 // a drop cap three lines high: its first letter is left out here and drawn beside the first three lines, which
-// lineLaidOut moves aside.
+// lineLaidOut moves aside; when it is shorter, the next paragraph's first lines go beside the cap too (capRoom).
 Text {
     id: b
     required property var block
@@ -12,10 +13,11 @@ Text {
     property bool dropCap: false
     property bool indent: false             // a paragraph after a paragraph: its first line indented, as in print
     property real capWidth: 0
+    property int capRoom: 0                 // lines beside the drop cap of a short paragraph before (Flow.capFlow)
     property real indentWidth: Math.round(font.pixelSize * 1.4)
     readonly property string kind: block ? block.t : "p"
     readonly property int lineH: kind === "h" ? t.subLine : kind === "pre" ? t.preLine : t.bodyLine
-    readonly property int capLines: 3
+    readonly property int capLines: Flow.CAP_LINES
 
     textFormat: Text.StyledText
     wrapMode: Text.Wrap
@@ -31,7 +33,9 @@ Text {
     text: !block ? "" : dropCap ? block.h.slice(1) : block.h
     // StyledText drops leading spaces, so the indent and the drop cap's room are made here, a line at a time
     onLineLaidOut: line => {
-        if (dropCap && line.number < capLines) { line.x += capWidth; line.width -= capWidth }
-        else if (indent && line.number === 0) { line.x += indentWidth; line.width -= indentWidth }
+        let dx = 0
+        if (dropCap ? line.number < capLines : line.number < capRoom) dx += capWidth
+        if (indent && line.number === 0) dx += indentWidth
+        if (dx) { line.x += dx; line.width -= dx }
     }
 }

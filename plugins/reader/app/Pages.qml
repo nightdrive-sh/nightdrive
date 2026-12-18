@@ -77,6 +77,10 @@ Item {
         ? Math.round((2 * unit + bodyCap.tightBoundingRect.height) / displayCap.tightBoundingRect.height * 100) : unit * 3
     TextMetrics { id: capMetrics; font.family: view.t.display; font.pixelSize: view.capSize; font.weight: Font.Medium; text: view.capBlock >= 0 ? view.blocks[view.capBlock].h.charAt(0) : "" }
     readonly property real capWidth: capBlock >= 0 ? Math.ceil(capMetrics.advanceWidth) + 10 : 0
+    // What goes beside the cap when its paragraph is shorter (Flow.capFlow), from its lines as measured: set while
+    // paginating, and only when it changes, as the paragraph beside it is measured again with it
+    property var capFlow: ({ pad: 0, wrap: -1, lines: 0 })
+    function capRoom(i) { return i === capFlow.wrap ? capFlow.lines : 0 }
     function indented(i) { return Flow.indented(blocks, i, capBlock) }
     function before(i) { return Flow.before(blocks, i, unit) }
 
@@ -103,6 +107,7 @@ Item {
                 dropCap: index === view.capBlock
                 indent: view.indented(index)
                 capWidth: view.capWidth
+                capRoom: view.capRoom(index)
                 onLineCountChanged: view.schedule()
             }
         }
@@ -122,6 +127,9 @@ Item {
         // turns the page, or each pass would drift a few lines back
         const at = held || anchor()
         held = at
+        const cm = capBlock >= 0 ? measures.itemAt(capBlock) : null
+        const flow = Flow.capFlow(blocks, capBlock, cm ? cm.lineCount : 0)
+        if (JSON.stringify(flow) !== JSON.stringify(capFlow)) capFlow = flow
         const spec = []
         for (let i = 0; i < blocks.length; i++) {
             const b = blocks[i]
@@ -133,9 +141,12 @@ Item {
                 continue
             }
             const m = measures.itemAt(i)
-            const lines = m ? Math.max(1, m.lineCount) : 1
+            let lines = m ? Math.max(1, m.lineCount) : 1
+            if (i === capBlock) lines = Math.max(lines, flow.pad)
+            if (i === flow.wrap) lines = Math.max(lines, flow.lines)
             if (b.t === "h") spec.push({ split: false, lines: lines, height: Pager.snap(lines * t.subLine + unit * 0.35, unit), before: before(i), keepNext: true })
-            else spec.push({ split: true, lines: lines, lineH: m ? m.lineH : unit, before: before(i) })
+            else spec.push({ split: true, lines: lines, lineH: m ? m.lineH : unit, before: before(i),
+                             keep: i === capBlock ? Flow.CAP_LINES : 0, stay: i === flow.wrap ? flow.lines : 0 })
         }
         const first = Math.floor((pageH - heroH) / unit) * unit
         const all = Math.floor(pageH / unit) * unit

@@ -7,7 +7,11 @@
 // column whole (or shrinks to fit an empty one), and the text goes on under where it was meanwhile, so no column is left
 // half empty for it (a float, as in print).
 //
-// blocks: [{ split: bool, lines, lineH (split ones), height (whole ones, px), before (px), keepNext, float: bool }]
+// The drop cap's paragraph starts only where the cap's lines fit (keep), and the next paragraph's lines beside the cap
+// stay in its column, a single one at the foot too (stay).
+//
+// blocks: [{ split: bool, lines, lineH (split ones), height (whole ones, px), before (px), keepNext, float: bool,
+//            keep, stay (lines, split ones) }]
 // returns [{ cols: [[{ b, start, n, y, h }]] }]: b the block's index, start and n its lines in this piece, y its top
 
 function paginate(blocks, perPage, firstH, colH, unit) {
@@ -64,11 +68,13 @@ function paginate(blocks, perPage, firstH, colH, unit) {
         var guard = 0
         while (left > 0 && guard++ < 500) {
             var room = Math.floor((cap() - y - before) / b.lineH)
+            if (start === 0 && y > 0 && b.keep && room < b.keep) { nextCol(); before = 0; continue }
             var take = Math.min(room, left)
             if (take < left) {
                 if (take === 1 && y > 0) take = 0
                 else if (left - take === 1 && take > 1) take -= 1
             }
+            if (start === 0 && b.stay) take = Math.max(take, Math.min(b.stay, room, left))
             if (take <= 0) {
                 if (y === 0) take = Math.min(left, Math.max(1, room))
                 else { nextCol(); before = 0; continue }

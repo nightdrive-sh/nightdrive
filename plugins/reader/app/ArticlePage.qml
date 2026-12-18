@@ -95,6 +95,7 @@ Item {
                             dropCap: piece.modelData.b === view.capBlock
                             indent: view.indented(piece.modelData.b)
                             capWidth: view.capWidth
+                            capRoom: view.capRoom(piece.modelData.b)
                             onLinkActivated: link => view.app.openUrl(link)
                             HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
                         }
