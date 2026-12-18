@@ -81,7 +81,7 @@ def _read(path, root, bid):
         if b.cover:
             try:
                 data = b.read(b.cover)
-            except (KeyError, epub.TooBig):     # a cover named but not there, or a bomb: the book without one
+            except Exception:       # a cover named but not there, damaged, or a bomb: the book without one
                 data = b""
             wh = images.size(data)
             if wh:
@@ -194,7 +194,7 @@ def _picture(book, src, d):
     src = unquote(src)          # article.Blocks keeps an href as written ("my%20pic.png"), the zip has its name
     try:
         data = book.read(src)
-    except (KeyError, epub.TooBig):
+    except Exception:           # not there, damaged (a bad CRC, encrypted), or a bomb: the part without it
         return None
     wh = images.size(data)
     if not wh:

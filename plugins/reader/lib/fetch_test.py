@@ -30,11 +30,12 @@ HITS = []
 
 
 def rss(base, *items):
-    """items: (key, days old)"""
+    """items: (key, days old, or None for no date)"""
     out = ""
     for key, days in items:
-        date = time.strftime("%a, %d %b %Y %H:%M:%S +0000", time.gmtime(time.time() - days * 86400))
-        out += ("<item><title>%s</title><guid>%s</guid><link>%s/page/%s</link><pubDate>%s</pubDate>"
+        date = "" if days is None else "<pubDate>%s</pubDate>" % time.strftime(
+            "%a, %d %b %Y %H:%M:%S +0000", time.gmtime(time.time() - days * 86400))
+        out += ("<item><title>%s</title><guid>%s</guid><link>%s/page/%s</link>%s"
                 "<description>Short.</description></item>" % (key, key, base, key, date))
     return ("<?xml version='1.0'?><rss version='2.0'><channel><title>T</title><link>%s/</link>%s</channel></rss>"
             % (base, out)).encode()
@@ -46,6 +47,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         base = "http://127.0.0.1:%d" % self.server.server_address[1]
         if self.path == "/old":
             body, kind = rss(base, ("fresh", 1), ("old", 400)), "application/rss+xml"
+        elif self.path == "/many":
+            body, kind = rss(base, *[("m%d" % i, i) for i in range(5)], ("undated", None)), "application/rss+xml"
         elif self.path.startswith("/feed"):
             body, kind = rss(base, (self.path[1:], 1)), "application/rss+xml"
         elif self.path == "/page/feed-deep":
@@ -130,6 +133,28 @@ class Fetch(unittest.TestCase):
         self.assertEqual(HITS.count("/page/fresh"), 1)        # read once, at the first fetch
         self.assertNotIn("/page/old", HITS)                    # never: it is past what the store keeps
         self.assertEqual(sorted(os.listdir(store.CONTENT_DIR)), [next(iter(self.by_feed(BASE + "/old"))) + ".json"])
+
+    def test_dropped_not_new_again(self):
+        # Too many for the store (KEEP_PER_FEED, 3 here), and an undated story once its 45 days are up: dropped,
+        # and not new again while the feed still lists them
+        keep, store.KEEP_PER_FEED = store.KEEP_PER_FEED, 3
+        try:
+            store.save_feeds([{"url": BASE + "/many", "title": ""}])
+            fetch.fetch_all()
+            items = store.load(store.ITEMS, {})
+            self.assertEqual(sorted(v["title"] for v in items.values()), ["m0", "m1", "undated"])
+            undated = next(k for k, v in items.items() if v["title"] == "undated")
+            items[undated]["published"] = int(time.time()) - (store.KEEP_DAYS + 1) * 86400
+            store.save(store.ITEMS, items)
+            fetch.fetch_all()                       # nothing new: prune drops the undated one
+            HITS.clear()
+            fetch.fetch_all()
+            fetch.fetch_all()
+        finally:
+            store.KEEP_PER_FEED = keep
+        self.assertEqual(sorted(v["title"] for v in self.by_feed(BASE + "/many").values()), ["m0", "m1"])
+        self.assertEqual([h for h in HITS if h.startswith("/page/")], [])
+        self.assertIn(undated, store.load(store.STATE, {})["gone"])
 
     def test_removed_while_fetched(self):
         url = BASE + "/feed-gone"

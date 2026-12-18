@@ -51,9 +51,10 @@ def _addresses(host):
 
 
 def is_local(url):
-    """Whether url's host is on this machine or the local network (a feed the user chose there)."""
-    host = urlsplit(url).hostname or ""
-    return any(not public(ip) for ip in _addresses(host))
+    """Whether url's host is on this machine or the local network (a feed the user chose there): every address it has.
+    A name only claims it: get's pin then checks the server it reaches is there too."""
+    ips = _addresses(urlsplit(url).hostname or "")
+    return bool(ips) and not any(public(ip) for ip in ips)
 
 
 def _check(url, local):
@@ -67,17 +68,28 @@ def _check(url, local):
 class _Request:
     """One get's sockets, checked as they connect and cut when the deadline passes."""
 
-    def __init__(self, local):
-        self.local, self.socks, self.late = local, [], False
-        # Through a proxy the socket's address is the proxy's: then the names are checked (_check), not the socket
-        self.proxied = bool(urllib.request.getproxies())
+    def __init__(self, local, pin):
+        self.local, self.pin, self.socks, self.late = local, pin, [], False
+        # Through a proxy the socket's address is the proxy's: then the names are checked (_check), not the socket.
+        # Only a connection to the proxy itself: no_proxy's hosts ("no") are reached directly, and checked.
+        self.proxies = {urlsplit(v).hostname for k, v in urllib.request.getproxies().items() if k != "no"}
 
     def connect(self, address, *args, **kw):
+        if self.late:           # a redirect followed after the deadline: no new connection
+            raise Error("Too slow")
         sock = socket.create_connection(address, *args, **kw)
         self.socks.append(sock)
-        if not self.local and not self.proxied and not public(sock.getpeername()[0]):
+        if self.late:           # made while the deadline passed: cut() didn't see it
             sock.close()
-            raise Error("A local address")
+            raise Error("Too slow")
+        if address[0] not in self.proxies:
+            peer = sock.getpeername()[0]
+            if not self.local and not public(peer):
+                sock.close()
+                raise Error("A local address")
+            if self.pin and public(peer):
+                sock.close()
+                raise Error("Not on the local network")
         return sock
 
     def cut(self):
@@ -126,9 +138,11 @@ class _Redirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(r, fp, code, msg, headers, newurl)
 
 
-def get(url, limit=PAGE_LIMIT, etag="", modified="", referer="", accept="*/*", local=False):
+def get(url, limit=PAGE_LIMIT, etag="", modified="", referer="", accept="*/*", local=False, pin=False):
     """(body bytes, final url, headers dict). Raises NotModified on a 304, Error on anything else that fails.
-    local: the address may be on this machine or the local network (a feed the user added there), redirects too."""
+    local: the address may be on this machine or the local network (a feed the user added there), redirects too.
+    pin: the server must be there (a feed taken as local by is_local): a public feed whose name only says it is local
+    (its DNS, one answer then another) is refused, so it can't open the local network to its own links."""
     _check(url, local)
     h = {"User-Agent": UA, "Accept": accept, "Accept-Encoding": "gzip, deflate"}
     if etag:
@@ -137,7 +151,7 @@ def get(url, limit=PAGE_LIMIT, etag="", modified="", referer="", accept="*/*", l
         h["If-Modified-Since"] = modified
     if referer:
         h["Referer"] = referer
-    rq = _Request(local)
+    rq = _Request(local, pin)
     opener = urllib.request.build_opener(_HTTP(rq), _HTTPS(rq), _Redirect(rq))
     timer = threading.Timer(DEADLINE, rq.cut)
     timer.daemon = True

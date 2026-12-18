@@ -50,6 +50,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        if self.path == "/slowredir":       # a redirect whose headers drip on past the deadline (then /drip)
+            try:
+                self.wfile.write(b"HTTP/1.1 302 Found\r\nLocation: /drip\r\nContent-Length: 0\r\n")
+                for _ in range(20):
+                    self.wfile.write(b"X-Pad: y\r\n")
+                    self.wfile.flush()
+                    time.sleep(0.5)
+                self.wfile.write(b"\r\n")
+            except OSError:
+                pass
+            self.close_connection = True
+            return
         if self.path == "/drip":            # headers, then a byte every half second for a minute
             self.send_response(200)
             self.send_header("Content-Length", "120")
@@ -182,9 +194,33 @@ class Inward(unittest.TestCase):
         self.assertTrue(store.load(store.ITEMS, {}))            # the story is there, without its page and picture
         store.save_feeds([])
 
+    def test_checked_with_no_proxy_alone(self):
+        # no_proxy alone isn't a proxy: the connection is direct, and its address is checked
+        os.environ["no_proxy"] = "localhost"
+        try:
+            self.test_checked_where_it_connects()
+        finally:
+            del os.environ["no_proxy"]
+
+    def test_public_feed_cant_say_it_is_local(self):
+        # Its DNS may say local (every address, or one answer then another); the server it reaches is public: refused,
+        # and its links aren't read with the local network open
+        real = net.is_local
+        net.is_local = lambda url: True
+        try:
+            with self.assertRaisesRegex(net.Error, "Not on the local network"):
+                net.get(self.outer + "/good", local=True, pin=True)
+            store.save_feeds([{"url": self.outer + "/linked", "title": ""}])
+            done = fetch.fetch_all()
+            store.save_feeds([])
+        finally:
+            net.is_local = real
+        self.assertIn("Not on the local network", list(done.values())[0]["error"])
+        self.assertEqual(self.inner_hits(), [])
+
     def test_users_own_local_feed(self):
         # One the user added on the local network is theirs: it and what it points at are read
-        self.assertEqual(net.get(self.inner + "/good", local=True)[0][:5], b"<?xml")
+        self.assertEqual(net.get(self.inner + "/good", local=True, pin=True)[0][:5], b"<?xml")
         self.assertTrue(net.is_local(self.inner + "/good"))
         self.assertFalse(net.is_local(self.outer + "/good"))
 
@@ -194,6 +230,17 @@ class Inward(unittest.TestCase):
             start = time.monotonic()
             with self.assertRaisesRegex(net.Error, "Too slow"):
                 net.get(self.outer + "/drip")
+            self.assertLess(time.monotonic() - start, 5)
+        finally:
+            net.DEADLINE = real
+
+    def test_no_redirect_after_the_deadline(self):
+        # A redirect whose headers end after the deadline isn't followed to a server that drips on
+        real, net.DEADLINE = net.DEADLINE, 1.5
+        try:
+            start = time.monotonic()
+            with self.assertRaisesRegex(net.Error, "Too slow"):
+                net.get(self.outer + "/slowredir")
             self.assertLess(time.monotonic() - start, 5)
         finally:
             net.DEADLINE = real

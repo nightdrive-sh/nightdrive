@@ -122,13 +122,14 @@ class Limits(unittest.TestCase):
     def test_bomb_left_out(self):
         path = os.path.join(self.dir, "bomb.epub")
         make_epub(path)
-        limit, epub.MEMBER_LIMIT = epub.MEMBER_LIMIT, 64 * 1024
+        limits = epub.MEMBER_LIMIT, epub.TEXT_LIMIT
+        epub.MEMBER_LIMIT = epub.TEXT_LIMIT = 64 * 1024
         try:
             self.rewrite(path, "OPS/c2.xhtml", "<html><body><p>" + "x" * (200 * 1024) + "</p></body></html>")
             self.rewrite(path, "OPS/img/cover.png", png(200, 300) + b"\0" * (200 * 1024))
             b = epub.Book(path)
             with self.assertRaises(epub.TooBig):
-                b.read("OPS/c2.xhtml")
+                b.text("OPS/c2.xhtml")
             self.assertEqual([p["title"] for p in epub.chapters(b)], ["Part One", "The River"])
             os.makedirs(LIBRARY, exist_ok=True)
             shutil.copy(path, os.path.join(LIBRARY, "bomb.epub"))
@@ -136,9 +137,44 @@ class Limits(unittest.TestCase):
             self.assertNotIn("error", entry)                    # listed as a book, only without its cover
             self.assertIsNone(entry["cover"])
         finally:
-            epub.MEMBER_LIMIT = limit
+            epub.MEMBER_LIMIT, epub.TEXT_LIMIT = limits
             with contextlib.suppress(OSError):
                 os.remove(os.path.join(LIBRARY, "bomb.epub"))
+
+    def test_text_has_a_lower_limit(self):
+        # A part's text is parsed into a tree many times its size: one past TEXT_LIMIT, and the parts past the book's
+        # BOOK_TEXT_LIMIT, are left out
+        path = os.path.join(self.dir, "text.epub")
+        make_epub(path)
+        self.rewrite(path, "OPS/c1.xhtml", "<html><body><h1>The River</h1><p>" + "y" * 5000 + "</p></body></html>")
+        limits = epub.TEXT_LIMIT, epub.BOOK_TEXT_LIMIT
+        try:
+            epub.TEXT_LIMIT = 4000
+            self.assertEqual([p["title"] for p in epub.chapters(epub.Book(path))], ["Part One", "II"])
+            b = epub.Book(path)
+            size = lambda n: b.zip.getinfo("OPS/" + n).file_size
+            epub.TEXT_LIMIT, epub.BOOK_TEXT_LIMIT = 10 ** 6, b.text_read + size("part.xhtml") + size("c1.xhtml")
+            self.assertEqual([p["title"] for p in epub.chapters(epub.Book(path))], ["Part One", "The River"])
+        finally:
+            epub.TEXT_LIMIT, epub.BOOK_TEXT_LIMIT = limits
+
+    def test_damaged_picture_left_out(self):
+        # A picture whose bytes don't match the zip's CRC: the part opens without it
+        os.makedirs(LIBRARY, exist_ok=True)
+        path = os.path.join(LIBRARY, "damaged.epub")
+        make_epub(path)
+        data = bytearray(Path(path).read_bytes())
+        at = data.find(png(400, 250)) + 60          # inside the map's pixels (stored, not compressed)
+        data[at:at + 8] = b"\xff" * 8
+        Path(path).write_bytes(bytes(data))
+        try:
+            bid = books.book_id(path)
+            books.scan()
+            part = books.chapter(bid, 1)
+            self.assertEqual(part["title"], "The River")
+            self.assertEqual([b["t"] for b in part["blocks"]], ["p", "p"])
+        finally:
+            os.remove(path)
 
 
 class Pictures(unittest.TestCase):

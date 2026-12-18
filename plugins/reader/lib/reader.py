@@ -49,7 +49,7 @@ def find_feed(url):
         # An address the user gave on the local network is theirs to read; a public one may not lead in (net.py)
         local = net.is_local(u)
         try:
-            data, final, headers = net.get(u, local=local)
+            data, final, headers = net.get(u, local=local, pin=local)
             break
         except net.Error as e:
             err = e
@@ -66,7 +66,8 @@ def find_feed(url):
             continue
         tried.append(cand)
         try:
-            return cand, fetch.load_feed(cand, local=local)[0]
+            # A feed a local page names may be there too; one a public page names may not
+            return cand, fetch.load_feed(cand, local=local and net.is_local(cand))[0]
         except (net.Error, net.NotModified, feedparse.NotAFeed):
             continue
     raise SystemExit("No feed found at %s" % url)
@@ -102,6 +103,7 @@ def remove(which):
         items = {k: v for k, v in items.items() if v["feed"] not in ids or k in saved}
         store.save(store.ITEMS, store.prune(items, state))
         state["opens"] = {k: v for k, v in state.get("opens", {}).items() if k not in ids}
+        state["gone"] = {k: v for k, v in state.get("gone", {}).items() if v not in ids}
         store.save(store.STATE, state)
     print("Removed " + ", ".join(f["title"] or f["url"] for f in gone))
 

@@ -26,7 +26,7 @@ _merge = threading.Lock()
 
 def load_feed(url, etag="", modified="", local=False):
     """(parsed feed, headers). Raises net.NotModified, net.Error, feedparse.NotAFeed."""
-    data, final, headers = net.get(url, etag=etag, modified=modified, local=local,
+    data, final, headers = net.get(url, etag=etag, modified=modified, local=local, pin=local,
                                    accept="application/rss+xml, application/atom+xml, application/xml, text/xml, */*")
     return feedparse.parse(data, final), headers
 
@@ -42,11 +42,6 @@ def read_page(link, local=False):
         return article.from_page(net.text(data, headers), final)
     except Exception as e:      # a page no reader expected: that story without its page, not the whole fetch gone
         raise net.Error("The page didn't read: %s" % (str(e) or type(e).__name__))
-
-
-def feed_local(fid):
-    """Whether the feed (by id) is one the user added on the local network: then what it points at may be there too."""
-    return any(f["id"] == fid and net.is_local(f["url"]) for f in store.feeds())
 
 
 def raw_id(feed, raw):
@@ -81,6 +76,8 @@ def fetch_feed(feed, fstate):
 
 
 def _fetch_feed(feed, st):
+    # A feed on the local network (the user's own, a NAS's) may point there too; load_feed's pin makes sure its server
+    # is there, not only its name. Its stories keep that ("local"), for their pages read when opened.
     local = net.is_local(feed["url"])
     try:
         parsed, headers = load_feed(feed["url"], st.get("etag", ""), st.get("modified", ""), local=local)
@@ -93,17 +90,22 @@ def _fetch_feed(feed, st):
     st.update(error="", etag=headers.get("etag", ""), modified=headers.get("last-modified", ""),
               title=parsed["title"], site=parsed["site"])
     known = store.load(store.ITEMS, {})
+    gone = store.load(store.STATE, {}).get("gone", {})
     now = int(time.time())
-    # What prune would drop at once is no new story: without this an old one in the feed was new at every fetch,
-    # its page and pictures fetched again each time
+    # What prune would drop at once, or dropped already (store.prune's "gone": too many, or an undated story kept its
+    # 45 days) is no new story: without this one still in the feed was new again, its page and pictures fetched again
     cutoff = now - store.KEEP_DAYS * 86400
-    fresh = []
+    listed, cand = set(), []
     for raw in parsed["items"]:
-        if raw_id(feed, raw) in known or (raw["published"] or now) < cutoff:
-            continue
-        fresh.append(new_article(feed, raw, now))
-    fresh.sort(key=lambda x: x[0]["published"], reverse=True)
-    del fresh[store.KEEP_PER_FEED:]
+        iid = raw_id(feed, raw)
+        listed.add(iid)
+        if iid not in known and iid not in gone and (raw["published"] or now) >= cutoff:
+            cand.append((raw["published"] or now, iid, raw))
+    cand.sort(key=lambda x: x[0], reverse=True)
+    passed = [iid for _, iid, _ in cand[store.KEEP_PER_FEED:]]
+    fresh = [new_article(feed, raw, now) for _, _, raw in cand[:store.KEEP_PER_FEED]]
+    for rec, _ in fresh:
+        rec["local"] = local
     until = time.monotonic() + FEED_BUDGET
     for n, (rec, image_url) in enumerate(fresh):
         if time.monotonic() > until:        # a slow site: the rest without their pictures, their pages read when opened
@@ -133,6 +135,10 @@ def _fetch_feed(feed, st):
         for rec, _ in fresh:
             items.setdefault(rec["id"], rec)
         state = store.load(store.STATE, {})
+        g = state.setdefault("gone", {})
+        g.update((iid, feed["id"]) for iid in passed)
+        # Forgotten once the feed no longer lists it: the list stays as long as the feeds' own
+        state["gone"] = {k: v for k, v in g.items() if v != feed["id"] or k in listed}
         store.save(store.ITEMS, store.prune(items, state))
         store.save(store.STATE, state)
     st["new"] = len(fresh)
@@ -158,7 +164,7 @@ def article_text(it):
     """{ blocks, partial } of an article, read from its page now if the fetch didn't keep its text, with its pictures."""
     path = store.content_path(it["id"])
     data = store.load(path, None)
-    local = feed_local(it.get("feed"))
+    local = bool(it.get("local"))       # its feed's server was on the local network (_fetch_feed)
     if data is None:
         data = {"blocks": [], "source": ""}
         if it.get("link"):

@@ -17,7 +17,7 @@ CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or HOME + "/.cache", "
 
 FEEDS = os.path.join(CONFIG_DIR, "feeds.json")      # [{ url, title }]: the user's, by hand too
 ITEMS = os.path.join(DATA_DIR, "items.json")        # { id: article without its text }
-STATE = os.path.join(DATA_DIR, "state.json")        # { read: {id: t}, saved: {id: t}, opens: {feed: n} }
+STATE = os.path.join(DATA_DIR, "state.json")        # { read: {id: t}, saved: {id: t}, opens: {feed: n}, gone: {id: feed} }
 FEED_STATE = os.path.join(DATA_DIR, "feeds-state.json")  # { feed id: { etag, modified, fetched, error, site } }
 CONTENT_DIR = os.path.join(DATA_DIR, "content")     # an article's text as blocks, one file each (article.py)
 IMAGE_DIR = os.path.join(CACHE_DIR, "images")
@@ -97,7 +97,9 @@ def prune(items, state):
         for n, it in enumerate(rows):
             if it["id"] in saved or (n < KEEP_PER_FEED and it.get("published", 0) >= cutoff):
                 keep[it["id"]] = it
+    gone = state.setdefault("gone", {})     # { id: feed }: fetch.py doesn't take them as new while the feed lists them
     for iid in set(items) - set(keep):
+        gone[iid] = items[iid]["feed"]
         with contextlib.suppress(OSError):
             os.remove(content_path(iid))
     state["read"] = {k: v for k, v in state.get("read", {}).items() if k in keep}
