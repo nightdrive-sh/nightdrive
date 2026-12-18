@@ -55,6 +55,8 @@ Variants {
         WlrLayershell.namespace: "nightdrive-bar"
         readonly property real dpr: modelData.devicePixelRatio || 1
         readonly property int laptopWorkspace: 10   // hypr/display.lua: LAPTOP_WORKSPACE
+        // The laptop's screen in use: under a closed lid 10 is an ordinary workspace of the display, a number (#5394)
+        readonly property bool laptopShown: Quickshell.screens.some(s => s.name.startsWith("eDP"))
         // A second external display's own workspace (hypr/display.lua: SIDE_WORKSPACE, ⌘§): a monitor icon, first in the
         // row as § is left of 1, and the only one on that display's own bar
         readonly property int sideWorkspace: 11
@@ -82,7 +84,8 @@ Variants {
 
         // Workspaces 1–5 always, others while they exist; the screen's active one highlighted, empty ones dimmed.
         // The laptop's own workspace (hypr/display.lua: LAPTOP_WORKSPACE, ⌘0) is a laptop icon after them, there while an
-        // external display is connected or while it exists; the laptop's screen then shows only it. Number size: the `workspaces` row in adjust.conf.
+        // external display is connected or while it exists; the laptop's screen then shows only it. With the lid closed it
+        // is a number like the others. Number size: the `workspaces` row in adjust.conf.
         // What exists is read from the windows and the screens, not Hyprland.workspaces: a workspace given a new id
         // (⌘⌥⇧1–0, hypr/bindings.lua) stays there under its old id with its windows, as Hyprland sends no event for it.
         // On a screen too narrow even with the modules tucked away, the left side gives way too (layout's squeeze), and
@@ -149,7 +152,7 @@ Variants {
                         readonly property bool windows: Hyprland.toplevels.values.some(t => t.workspace && t.workspace.id === modelData)
                         readonly property bool active: { const m = Hyprland.monitorFor(win.modelData); return !!m && !!m.activeWorkspace && m.activeWorkspace.id === modelData }
                         // A device's own workspace is its icon: the laptop's screen, a virtual screen's tablet or phone
-                        readonly property string device: modelData === win.laptopWorkspace ? "laptop"
+                        readonly property string device: modelData === win.laptopWorkspace && win.laptopShown ? "laptop"
                             : win.sideScreen && modelData === win.sideWorkspace ? "monitor" : win.virtualWorkspaces[modelData] || ""
                         // Its name, once renamed (Launcher › Rename current space): a device's workspace then shows both
                         readonly property string label: { const w = Hyprland.workspaces.values.find(w => w.id === modelData); return w && w.name ? w.name : String(modelData) }

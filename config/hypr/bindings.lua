@@ -389,7 +389,7 @@ hl.bind("ALT + SHIFT + TAB", function () cycle_app_windows(-1) end)
 local function move_all_windows(i)
     local ws = hl.get_active_workspace()
     if not ws or ws.id == i then return end
-    if not hl.get_workspace(i) and ((ws.id ~= LAPTOP_WORKSPACE and ws.id ~= SIDE_WORKSPACE) or #hl.get_monitors() == 1) then
+    if not hl.get_workspace(i) and not NightdriveScreenWorkspace(ws.id) then
         hl.dispatch(hl.dsp.workspace.change_id({ workspace = ws.id, id = i }))
         hl.dispatch(hl.dsp.exec_cmd("qs ipc call bar workspaces"))   -- no event for the new id: the bar would keep the old one
         return
@@ -415,16 +415,19 @@ for i = 1, 10 do
 end
 -- ⌘§ / ⌘⇧§ / ⌘⌥⇧§: the second external display's own workspace (display.lua: SIDE_WORKSPACE), the key left of 1 as the
 -- display is usually left of the main one. By the symbol, not the keycode: Apple's and Keychron's ISO boards swap the §
--- and < keys' codes. grave is the same key on a US layout.
+-- and < keys' codes. grave is the same key on a US layout. Without a second display they do nothing: 11 was an empty
+-- workspace nobody had asked for (#5394)
 for _, key in ipairs({ "section", "grave" }) do
     local i = SIDE_WORKSPACE
+    local function side() return NightdriveScreenWorkspace(i) end
     hl.bind(mod .. " + " .. key, function()
+        if not side() then return end
         local special = hl.get_active_special_workspace()
         if special and special.name == "special:drawer" then hl.dispatch(hl.dsp.workspace.toggle_special("drawer")) end
         hl.dispatch(hl.dsp.focus({ workspace = i }))
     end, { dont_inhibit = true })
-    hl.bind(mod .. " + SHIFT + " .. key, function() NIGHTDRIVE_MOVE_TO_WORKSPACE(i) end, { dont_inhibit = true })
-    hl.bind(mod .. " + SHIFT + ALT + " .. key, function() move_all_windows(i) end, { dont_inhibit = true })
+    hl.bind(mod .. " + SHIFT + " .. key, function() if side() then NIGHTDRIVE_MOVE_TO_WORKSPACE(i) end end, { dont_inhibit = true })
+    hl.bind(mod .. " + SHIFT + ALT + " .. key, function() if side() then move_all_windows(i) end end, { dont_inhibit = true })
 end
 hl.bind(mod .. " + TAB",         hl.dsp.focus({ workspace = "e+1" }))
 hl.bind(mod .. " + SHIFT + TAB", hl.dsp.focus({ workspace = "e-1" }))

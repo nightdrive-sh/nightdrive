@@ -48,7 +48,8 @@ Two displays of one model without distinct serial numbers keep their places by t
 - **The main display** (Make main, or `m`) has workspaces 1–9, and shows the notifications, Ask Claude, volume,
   brightness and reminders. Unplugged, the next one takes over.
 - **The other screens** have a workspace each: ⌘0 the laptop's, ⌘§ (the key left of 1) a second display's. With the lid
-  closed only the displays are used.
+  closed only the displays are used, and ⌘0 is workspace 10 of the main display; opening the lid takes it, windows and
+  all, back to the laptop's screen. Without a second display ⌘§ does nothing.
 - **A display missing** (unplugged, dark after waking, the lid closed): the others move together so the pointer still
   crosses, and go back to their places when it returns. Arranged while it is missing, that set of displays keeps an
   arrangement of its own.

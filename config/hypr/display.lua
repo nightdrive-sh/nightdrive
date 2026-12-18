@@ -178,7 +178,10 @@ return function(machine)
         local list = Arrangement.ordered(hl.get_monitors() or {})
         if #list == 0 then list = connectedScreens() end   -- none in a headless sandbox either: then no rules at all
         for _, m in ipairs(list) do
-            if m.name == BUILTIN_DISPLAY then builtin = m
+            -- Under a closed lid the laptop's screen isn't one: it is still listed in the load that turns it off, and
+            -- 10's rule on it would send ⌘0 to a workspace nobody can see (#5394)
+            if m.name == BUILTIN_DISPLAY then
+                if not lidOff then builtin = m end
             elseif not isVirtual(m) then
                 if not ext then ext = m else others[#others + 1] = m.name end
             end
@@ -189,6 +192,11 @@ return function(machine)
         local builtin, ext, others = screens()
         if builtin and ext then
             hl.workspace_rule({ workspace = tostring(LAPTOP_WORKSPACE), monitor = BUILTIN_DISPLAY, default = true })
+        elseif ext then
+            -- Lid closed: 10 is an ordinary workspace of the main display, as 1–9 are, not one of the side display's
+            -- (Hyprland would open it on the focused screen). With the laptop's screen back it goes there, windows and
+            -- all (NightdriveArrangeWorkspaces): it is the laptop's again, as ⌘0 says (#5394)
+            hl.workspace_rule({ workspace = tostring(LAPTOP_WORKSPACE), monitor = ext.name })
         end
         if ext and (builtin or others[1]) then
             for i = 1, 9 do hl.workspace_rule({ workspace = tostring(i), monitor = ext.name, default = i == 1 }) end
@@ -202,6 +210,14 @@ return function(machine)
             -- kept for it and the real screen opened on 2
             hl.workspace_rule({ workspace = "1", monitor = (builtin or ext).name, default = true })
         end
+    end
+    -- Whether a workspace is a screen's own just now (bindings.lua): 10 with the laptop's screen beside a display, 11
+    -- with a second display. ⌘§ does nothing without that display, and ⌘⌥⇧ never renumbers such a workspace away.
+    function NightdriveScreenWorkspace(id)
+        local builtin, ext, others = screens()
+        if id == LAPTOP_WORKSPACE then return builtin ~= nil and ext ~= nil end
+        if id == SIDE_WORKSPACE then return ext ~= nil and others[1] ~= nil end
+        return false
     end
     -- The second external display's workspace on it and shown there, without the focus (set_workspace), as
     -- NightdriveArrangeVirtual does for a virtual screen. 1–9 that are on it go to the main one, as from the laptop's.
