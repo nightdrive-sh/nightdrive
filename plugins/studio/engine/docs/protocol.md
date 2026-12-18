@@ -91,7 +91,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"cmd": "noteOn", "track": ID, "key": K, "vel": V, "secs": S}` | Play a note on a track now; with `secs` it stops by itself |
 | `{"cmd": "noteOff", "track": ID, "key": K}` | Let it go |
 | `{"cmd": "midiTarget", "track": ID, "drums": ID}` | Which track a MIDI keyboard plays (any channel), and which a pad device's pads (its channel 10) play |
-| `{"cmd": "surface", "accent": "#rrggbb", "recording": bool, "display": [lines]}` | What a control surface shows that only the window knows: a Launchkey MK3's pads take the accent's nearest palette colour, and its ▶ pulses red while `recording`; a Komplete Kontrol A's Rec is lit while `recording`, and its display shows `display`'s lines (four at most, 21 letters each, in capitals) |
+| `{"cmd": "surface", "accent": "#rrggbb", "recording": bool, "display": [lines]}` | What a control surface shows that only the window knows: a Launchkey MK3's pads take the accent's nearest palette colour, and its ▶ pulses red while `recording`; a Komplete Kontrol A's Rec is lit while `recording`, and its display shows `display`'s lines (four at most, 21 letters each, in capitals; the block letters █, ▉ … ▏ and ░ draw a bar unbroken, filled, filled to that many eighths from the left, or empty) |
 | `{"cmd": "metronome", "on": bool, "volume": V}` | The metronome: a click on each beat while playing, the bar's first higher, at `volume` 0–1 (0.6 if left out). Off at start; an export never has it |
 | `{"cmd": "save", "path": P, "project": SONG}` | Write the song (written beside and moved over) |
 | `{"cmd": "load", "path": P}` | Read a song: answered by `loaded` |

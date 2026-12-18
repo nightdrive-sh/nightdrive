@@ -4,6 +4,7 @@ import "effects.js" as Effects
 import "synthrows.js" as SynthRows
 import "mix.js" as Mix
 import "pieces.js" as Pieces
+import "knobwords.js" as KnobWords
 
 // What a MIDI keyboard does beyond playing (the engine plays its keys by itself, straight to the sound): while
 // recording, its notes are written into the track they played, snapped to the grid; its knobs turn the picked synth's
@@ -270,7 +271,34 @@ QtObject {
         else if (effectsShown || masterShown)
             what = fx ? "FX " + (effect + 1) + "/" + shownChain.length + " " + (d ? d.name : fx.type) : "No effects"
         else if (t && t.kind === "synth") what = "Sound: " + SynthRows.ROWS[synthRow].name
-        return [top, what]
+        return [top, what].concat(knobLines)
+    }
+    // The knob touched or just turned (#5417): its name and value, and a bar of where it stands, on the bottom two
+    // lines; none with nothing to turn on the page. `turnTick` reads a turn still waiting for the throttle
+    readonly property var knobLines: {
+        void turnTick
+        if (!knobShown) return []
+        const tg = target(song.track, knobShown.n, knobShown.mix)
+        if (!tg) return []
+        const t = tg.track || song.track
+        const v = valueOf(t, tg.kind, tg.k)
+        if (typeof v !== "number") return []
+        const w = KnobWords.words(tg, t, v, synthRow)
+        return [KnobWords.line(knobShown.n, w.label, w.value), KnobWords.bar(v)]
+    }
+    // { n, mix }: the last knob touched or turned, kept while a finger is on it and a moment after the last turn
+    property var knobShown: null
+    property int turnTick: 0
+    property Timer knobShownIdle: Timer {
+        interval: 1500
+        onTriggered: {
+            const on = Object.keys(rec.touching)
+            rec.knobShown = on.length ? { n: parseInt(on[on.length - 1]), mix: rec.touching[on[on.length - 1]] } : null
+        }
+    }
+    function showKnob(n, mix) {
+        knobShown = { n: n, mix: !!mix }
+        if (touching[n] === undefined) knobShownIdle.restart(); else knobShownIdle.stop()
     }
     // The page Shift + ◀ ▶ turned to, named a moment on the display's top line (#5426): the keyboard's own screen is
     // where the hand's eyes are
@@ -291,12 +319,15 @@ QtObject {
         const o = Object.assign({}, touching)
         if (on) o[n] = !!mix; else delete o[n]
         touching = o
+        // Its name stays a moment after the finger lifts, as after a turn
+        if (on) showKnob(n, mix)
+        else if (knobShown && knobShown.n === n) knobShownIdle.restart()
     }
     // An engine started again never says the knobs it had touched were let go
     property Connections engineWatch: Connections {
         target: rec.engine
         ignoreUnknownSignals: true
-        function onStarted() { rec.touching = {} }
+        function onStarted() { rec.touching = {}; rec.knobShown = null }
     }
     readonly property var touched: {
         const out = {}
@@ -408,6 +439,8 @@ QtObject {
         const cur = valueOf(tg.track || song.track, tg.kind, tg.k)
         const v = Math.max(0, Math.min(1, (typeof cur === "number" ? cur : 0) + delta))
         knob(n, v * 127, "turn:" + n, mix, true)
+        showKnob(n, mix)
+        turnTick++
     }
 
     function knob(n, value, physical, mix, endless) {

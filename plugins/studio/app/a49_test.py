@@ -67,10 +67,10 @@ ShellRoot {
             // The synth: its row's name; on the Effects page the picked effect, and Shift ◀ ▶ (the 4-way knob turned)
             // the next one
             rec.midi({ type: "button", button: "nextTrack" })
-            out.synth = rec.display
+            out.synth = rec.display.slice(0, 2)   // the knob's lines under them: a49_knob_display_test.py
             rec.midi({ type: "button", button: "rowDown" }); out.row = rec.display[1]
             rec.effectsShown = true; rec.effect = 1
-            out.effect = rec.display
+            out.effect = rec.display.slice(0, 2)
             turn(4, 0.2); out.delayMix = Math.round(song.track.effects[1].params.mix * 100)
             rec.effectsShown = false; rec.mixerShown = true
             out.mixer = rec.display[1]
@@ -110,7 +110,7 @@ ShellRoot {
 class Window(unittest.TestCase):
     def test_knobs_buttons_and_display(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "Recorder.qml", "mix.js", "synthrows.js", "fm_presets.js", "effects.js", "clips.js",
+            for f in ("Song.qml", "Recorder.qml", "knobwords.js", "mix.js", "synthrows.js", "fm_presets.js", "effects.js", "clips.js",
                       "regions.js", "notefx.js", "pieces.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")

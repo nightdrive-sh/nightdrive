@@ -4,7 +4,9 @@
 // `e0 00 00 <page> 00 80 00 02 00` and 256 bytes, page 0 for rows 0–15 and page 2 for 16–31.
 //
 // Text is a 5×7 font (the classic one, ASCII's space to Z), 6 pixels a letter: four lines of 21, light on dark.
-// Lowercase is drawn as capitals and a letter the font lacks as its plain one (ä as A) or a '?'.
+// Lowercase is drawn as capitals and a letter the font lacks as its plain one (ä as A) or a '?'. A bar (a knob's value,
+// #5417) is drawn from block letters, which fill their whole 6 pixels so it is unbroken: █ full, ▉ … ▏ its eighths from
+// the left, ░ empty, each in an outline.
 
 pub const WIDTH: usize = 128;
 pub const LINES: usize = 4;
@@ -45,12 +47,32 @@ fn glyph(c: char) -> [u8; 5] {
     FONT[if i < FONT.len() { i } else { '?' as usize - 0x20 }]
 }
 
+/// A bar's outline, and its filled part (rows 1–6 of the 8)
+const BAR_EDGE: u8 = 0x42;
+const BAR_FILL: u8 = 0x7e;
+
+/// A block letter's six columns: how many eighths of it are filled, or None for any other letter
+fn block(c: char) -> Option<[u8; 6]> {
+    let eighths = match c {
+        '░' => 0,
+        '\u{2588}'..='\u{258f}' => 8 - (c as u32 - 0x2588) as usize,
+        _ => return None,
+    };
+    let lit = (eighths * 6 + 4) / 8;
+    let mut cols = [BAR_EDGE; 6];
+    cols[..lit].fill(BAR_FILL);
+    Some(cols)
+}
+
 /// The lines (the first four, 21 letters each) as the display's pages, a byte a column, a set bit lit
 pub fn frame(lines: &[String]) -> [[u8; WIDTH]; LINES] {
     let mut fb = [[0u8; WIDTH]; LINES];
     for (page, text) in fb.iter_mut().zip(lines) {
         for (i, c) in text.chars().take(CHARS).enumerate() {
-            page[i * 6..i * 6 + 5].copy_from_slice(&glyph(c));
+            match block(c) {
+                Some(cols) => page[i * 6..i * 6 + 6].copy_from_slice(&cols),
+                None => page[i * 6..i * 6 + 5].copy_from_slice(&glyph(c)),
+            }
         }
     }
     fb

@@ -220,6 +220,21 @@ fn the_display_draws_its_lines() {
     assert!(bottom[9..].iter().all(|&b| b == 0xff), "blank: all lit off");
 }
 
+#[test]
+fn a_knobs_bar_is_drawn_unbroken_from_block_letters() {
+    // Full, half and empty cells: the filled part rows 1–6, the empty part their outline, no gap between letters
+    let fb = frame(&["".into(), "".into(), "".into(), "██▌░".into()]);
+    assert_eq!(fb[3][..12], [0x7e; 12]);
+    assert_eq!(fb[3][12..18], [0x7e, 0x7e, 0x7e, 0x42, 0x42, 0x42]);
+    assert_eq!(fb[3][18..24], [0x42; 6]);
+    assert!(fb[3][24..].iter().all(|&b| b == 0));
+    // An eighth lights one column, seven eighths five
+    assert_eq!(
+        frame(&["\u{258f}\u{2589}".into()])[0][..12],
+        [0x7e, 0x42, 0x42, 0x42, 0x42, 0x42, 0x7e, 0x7e, 0x7e, 0x7e, 0x7e, 0x42]
+    );
+}
+
 /// What a surface wrote, each write a report
 #[derive(Default)]
 struct Log(Vec<Vec<u8>>);
@@ -255,6 +270,12 @@ fn host_mode_painting_only_what_changed_and_given_back() {
     s.paint(&p).unwrap();
     assert_eq!(s.out.0.len(), 1);
     assert_eq!(s.out.0[0][3], 0);
+    s.out.0.clear();
+    // A knob turned (#5417): its name and bar on the bottom half only, as they change many times a second
+    p.lines.extend(["3 Cutoff       1.2 KHZ".into(), "██████░░░░░░░░░░░░░░░".into()]);
+    s.paint(&p).unwrap();
+    assert_eq!(s.out.0.len(), 1);
+    assert_eq!(s.out.0[0][3], 2);
     s.out.0.clear();
     s.release();
     assert_eq!(s.out.0, [dark().to_vec(), HOST_OFF.to_vec()]);
