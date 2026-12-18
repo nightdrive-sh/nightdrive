@@ -34,8 +34,8 @@ Item {
                     required property var modelData
                     readonly property var block: view.blocks[modelData.b] || ({ t: "p", h: "" })
                     readonly property bool image: block.t === "img"
-                    // A heading sits a little higher than its place, nearer the text it opens (Flow.headLift)
-                    y: modelData.y - (block.t === "h" && modelData.y > 0 ? Flow.headLift(view.unit) : 0)
+                    // A heading sits lower in its place, nearer the text it opens (Flow.headDrop)
+                    y: modelData.y + (block.t === "h" ? Flow.headDrop(view.unit) : 0)
                     width: col.width
                     height: modelData.h
 

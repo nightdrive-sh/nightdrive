@@ -127,8 +127,8 @@ Flickable {
                 BlockText {
                     id: words
                     visible: !block.image
-                    // A heading a little higher, as on the pages (Flow.headLift)
-                    y: block.gap - (block.modelData.t === "h" && block.gap > 0 ? Flow.headLift(view.unit) : 0)
+                    // A heading lower in its place, as on the pages (Flow.headDrop)
+                    y: block.gap + (block.modelData.t === "h" ? Flow.headDrop(view.unit) : 0)
                     width: parent.width
                     height: block.image ? 0 : implicitHeight
                     block: block.image ? null : block.modelData

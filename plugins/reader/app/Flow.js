@@ -26,17 +26,17 @@ function before(blocks, i, unit) {
     if ((k === "li") !== (prev === "li")) return unit
     return 0
 }
-// A heading's height in the column: its lines (textH) rounded to the body's lines (unit), so the text after it stays
-// on the line grid; a heading's line is a little taller than the body's, so rounding (not ceiling) takes the line of
-// air the pages gave it under it (#5438). The pages and the scrolled pane give it the same
+// A heading's height in the column: its lines (textH) rounded to the body's lines (unit) and a line of air, so the text
+// after it stays on the line grid (a heading's line is a little taller than the body's: rounding, not ceiling)
 function headH(textH, unit) {
-    return Math.max(1, Math.round(textH / unit)) * unit
+    return (Math.max(1, Math.round(textH / unit)) + 1) * unit
 }
-// And it is drawn this much higher than its place, after a block (not at a column's top): some 15 px at the usual
-// size between its baseline and the next line's capitals, a little more than between two lines of the text, and
-// still about twice as much above it, so it reads as the next paragraph's (#5438)
-function headLift(unit) {
-    return Math.round(unit / 6)
+// And it is drawn half a line lower in it: some 25 px at the usual size between its ink and the next line's, 15 less
+// than at its top, and the more above it, so it reads as the next paragraph's (#5438). On the grid the space above and
+// under it can only move a line at a time, so what goes from under it comes above it. The pages and the scrolled pane
+// give it the same
+function headDrop(unit) {
+    return Math.round(unit / 2)
 }
 // Beside the drop cap when its paragraph is shorter than the cap (capLinesSet: the lines it is set in, beside it):
 // the next paragraph runs on around the cap, as in print, its first `lines` lines beside it (and padded to them, if
