@@ -106,7 +106,7 @@ def _chapter_blocks(book, path):
                 kids.append(k)
         n.kids = kids
     prune(body)
-    b = article.Blocks(path)
+    b = article.Blocks(path, max_images=10 ** 6)     # a web page's cap on pictures is no book's: keep them all
     b.walk(body)
     b.flush("p")
     return b.out

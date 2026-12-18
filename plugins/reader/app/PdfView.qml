@@ -139,6 +139,8 @@ FocusScope {
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
                             smooth: true; mipmap: true
+                            // The cache's cleanup took the file meanwhile: drawn again
+                            onStatusChanged: if (status === Image.Error) view.library.lost(view.library.key(view.book.id, view.renderH, page.modelData))
                         }
                     }
                 }

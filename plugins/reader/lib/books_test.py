@@ -22,6 +22,7 @@ import books  # noqa: E402
 import epub  # noqa: E402
 
 LIBRARY = os.path.join(HOME, "Documents", "Books")
+real_render = books.pdf.render
 
 
 def tearDownModule():
@@ -35,7 +36,7 @@ def png(w, h):
         chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
 
 
-def make_epub(path, long_part=0):
+def make_epub(path, long_part=0, gallery=0):
     z = zipfile.ZipFile(path, "w")
     z.writestr("mimetype", "application/epub+zip")
     z.writestr("META-INF/container.xml", '<container xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>'
@@ -49,6 +50,9 @@ def make_epub(path, long_part=0):
         "c2.xhtml": "<h2>II</h2>" + "<p>Line.</p>" * long_part if long_part else "<h2>II</h2><p>Short.</p>",
         "empty.xhtml": "",
     }
+    if gallery:     # a chapter of pictures, one of them with a space in its name
+        z.writestr("OPS/img/my pic.png", png(300, 200))
+        pages["gallery.xhtml"] = "<h2>Plates</h2>" + "<p><img src='img/my%20pic.png'/></p>" * gallery
     for name, body in pages.items():
         z.writestr("OPS/" + name, "<html xmlns='http://www.w3.org/1999/xhtml'><body>%s</body></html>" % body)
     z.writestr("OPS/nav.xhtml", "<html xmlns:epub='http://www.idpf.org/2007/ops'><body><nav epub:type='toc'><ol>"
@@ -88,6 +92,24 @@ class Epub(unittest.TestCase):
         self.assertEqual(parts[1]["cont"], "II")
 
 
+class Pictures(unittest.TestCase):
+    def test_every_picture_and_its_name(self):
+        # A web page keeps 12 pictures; a book all of them, and a picture's escaped name is found in the zip
+        path = os.path.join(LIBRARY, "plates.epub")
+        os.makedirs(LIBRARY, exist_ok=True)
+        make_epub(path, gallery=20)
+        try:
+            bid = books.book_id(path)
+            books.scan()
+            part = books.chapter(bid, 3)
+            self.assertEqual(part["title"], "Plates")
+            imgs = [b for b in part["blocks"] if b["t"] == "img"]
+            self.assertEqual(len(imgs), 20)
+            self.assertTrue(all(os.path.exists(b["path"]) for b in imgs))
+        finally:
+            os.remove(path)
+
+
 class Library(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -115,6 +137,38 @@ class Library(unittest.TestCase):
         books.position(bid, {"part": 1, "b": 2, "start": 0}, 0.5)
         entry = next(b for b in books.scan()["books"] if b["id"] == bid)
         self.assertEqual((entry["pos"]["part"], entry["progress"]), (1, 0.5))
+
+    def test_gone_book_forgotten(self):
+        path = os.path.join(LIBRARY, "gone.epub")
+        make_epub(path)
+        bid = books.book_id(path)
+        books.scan()
+        self.assertTrue(os.path.isdir(books.cache_dir(bid)))
+        os.remove(path)
+        books.scan()
+        self.assertFalse(os.path.exists(books.cache_dir(bid)))      # its cache goes with it
+
+    def test_passing_failure_tried_again(self):
+        # poppler missing when the library was read: not remembered as a broken file
+        path = os.path.join(LIBRARY, "Lehdet", "later.pdf")
+        Path(path).write_bytes(b"%PDF-1.4\n")
+        real = books.pdf.info
+
+        def missing(p):
+            raise books.pdf.Error("pdfinfo is missing (poppler-utils)")
+        books.pdf.info = missing
+        try:
+            first = next(b for b in books.scan()["books"] if b["path"] == path)
+            self.assertIn("missing", first["error"])
+            books.pdf.info = lambda p: {"pages": 12, "title": "", "author": "", "w": 595.0, "h": 842.0}
+            books.pdf.render = lambda *a: None
+            again = next(b for b in books.scan()["books"] if b["path"] == path)
+            self.assertNotIn("error", again)
+            self.assertEqual((again["kind"], again["pages"]), ("magazine", 12))
+        finally:
+            books.pdf.info = real
+            books.pdf.render = real_render
+            os.remove(path)
 
     def test_magazine_or_book(self):
         info = {"w": 595.0, "pages": 84}
@@ -148,6 +202,11 @@ class Pdf(unittest.TestCase):
         got = books.pages(entry["id"], 410, [1, 2])
         self.assertEqual(got["height"], 500)                          # in steps of 100
         self.assertTrue(all(os.path.exists(p) for p in got["pages"].values()))
+        # Another issue under the same name: its pages are drawn anew, not the old ones shown
+        old = got["pages"]["1"]
+        Path(path).write_bytes(out.getvalue() + b"\n")
+        books.scan()
+        self.assertFalse(os.path.exists(old))
 
 
 if __name__ == "__main__":

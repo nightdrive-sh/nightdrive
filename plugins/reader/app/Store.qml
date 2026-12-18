@@ -80,7 +80,7 @@ Item {
                 let d = null
                 try { d = JSON.parse(text) } catch (e) {}
                 if (asked === s.wantArticle) s.articleLoaded(asked, d || { blocks: [], error: "Couldn't read the article" })
-                else s.article(s.wantArticle)
+                else Qt.callLater(s.article, s.wantArticle)     // later: the process may still count as running
             }
         }
     }

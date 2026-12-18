@@ -141,8 +141,8 @@ def esc(s):
 
 
 class Blocks:
-    def __init__(self, base):
-        self.base, self.out, self.buf, self.images = base, [], [], 0
+    def __init__(self, base, max_images=MAX_IMAGES):
+        self.base, self.out, self.buf, self.images, self.max_images = base, [], [], 0, max_images
 
     def inline(self, n):
         for k in n.kids:
@@ -189,7 +189,7 @@ class Blocks:
             srcset = n.attrs.get("srcset") or n.attrs.get("data-srcset") or ""
             src = srcset.split(",")[-1].strip().split(" ")[0] if srcset else ""
         w = n.attrs.get("width", "")
-        if not src or src.startswith("data:") or (w.isdigit() and int(w) < 160) or self.images >= MAX_IMAGES:
+        if not src or src.startswith("data:") or (w.isdigit() and int(w) < 160) or self.images >= self.max_images:
             return
         self.images += 1
         self.out.append({"t": "img", "src": urljoin(self.base, src), "cap": re.sub(r"\s+", " ", n.attrs.get("alt", "")).strip()})

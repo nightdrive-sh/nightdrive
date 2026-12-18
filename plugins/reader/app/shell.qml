@@ -18,7 +18,7 @@ ShellRoot {
         implicitWidth: 1280
         implicitHeight: 860
         color: c.bg
-        onClosed: Qt.quit()
+        onClosed: win.quit()
 
         AppTestKeys {}   // `nightdrive testwin keys` reach it without the user's focus (#4266)
         AppLook { id: c }
@@ -41,16 +41,29 @@ ShellRoot {
         }
 
         // Settings: the text size; kept in ~/.config/reader/settings.json (lib/books.py reads its "library" there)
+        // The user edits it by hand too: it is read again when it changes, and one that doesn't parse isn't written over
         property var settings: ({ scale: 1.0 })
+        property bool settingsBroken: false
         FileView {
             id: settingsFile
-            path: Quickshell.env("HOME") + "/.config/reader/settings.json"
+            path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/reader/settings.json"
             printErrors: false
-            onLoaded: { try { win.settings = Object.assign({ scale: 1.0 }, JSON.parse(text())) } catch (e) {} }
+            watchChanges: true
+            onFileChanged: reload()
+            onLoaded: {
+                try { win.settings = Object.assign({ scale: 1.0 }, JSON.parse(text())); win.settingsBroken = false }
+                catch (e) { win.settingsBroken = true; console.warn("reader: settings.json doesn't parse, not written: " + e) }
+            }
         }
         function setting(key, value) {
             const s = Object.assign({}, settings); s[key] = value; settings = s
-            settingsFile.setText(JSON.stringify(s, null, 2) + "\n")
+            if (!settingsBroken) settingsFile.setText(JSON.stringify(s, null, 2) + "\n")
+        }
+        // A book's place, written a moment after a turn, is written before the window goes
+        function quit() {
+            if (book) (book.format === "pdf" ? pdfView : bookView).keep()
+            library.flushDetached()
+            Qt.quit()
         }
         function textSize(d) { if (d > 0) type.bigger(); else type.smaller(); setting("scale", type.scale) }
 
@@ -207,7 +220,7 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
         Shortcut { sequences: ["Ctrl++", "Ctrl+=", "Meta++", "Meta+="]; onActivated: win.textSize(1) }
         Shortcut { sequences: ["Ctrl+-", "Meta+-"]; onActivated: win.textSize(-1) }
-        Shortcut { sequences: ["Ctrl+Q", "Meta+Q"]; onActivated: Qt.quit() }
+        Shortcut { sequences: ["Ctrl+Q", "Meta+Q"]; onActivated: win.quit() }
 
         readonly property int sidebarMin: 900
         property var sidebarChoice: null

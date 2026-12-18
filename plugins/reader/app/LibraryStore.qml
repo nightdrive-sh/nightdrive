@@ -43,7 +43,8 @@ Item {
                 try { d = JSON.parse(text) } catch (e) {}
                 if (asked[0] === s.wantPart[0] && asked[1] === s.wantPart[1])
                     s.partLoaded(d || { id: asked[0], n: Number(asked[1]), count: 0, titles: [], blocks: [], error: "Couldn't read the book" })
-                else s.part(s.wantPart[0], s.wantPart[1])
+                // Later: the process may still count as running while its output ends
+                else Qt.callLater(s.part, s.wantPart[0], s.wantPart[1])
             }
         }
     }
@@ -55,6 +56,14 @@ Item {
     property string renderError: ""
     function bucket(h) { return Math.max(200, Math.min(4000, Math.ceil(h / 100) * 100)) }
     function key(id, height, n) { return id + ":" + bucket(height) + ":" + n }
+    // A page whose file is gone (the cache's cleanup) is drawn again, once: a file that won't load isn't asked forever
+    property var lostOnce: ({})
+    function lost(k) {
+        if (!rendered[k] || lostOnce[k]) return
+        const l = Object.assign({}, lostOnce); l[k] = true; lostOnce = l
+        const r = Object.assign({}, rendered); delete r[k]; rendered = r
+        pump()
+    }
     function render(id, height, numbers) { wantPages = { id: id, height: bucket(height), numbers: numbers }; pump() }
     function pump() {
         if (renderProc.running || !wantPages) return
@@ -96,6 +105,13 @@ Item {
         posTimer.restart()
     }
     function flush() { if (pendingPos) { posTimer.stop(); writePos() } }
+    // On quit: a Process would go with the window, so the place is written by a command of its own
+    function flushDetached() {
+        if (!pendingPos) return
+        posTimer.stop()
+        Quickshell.execDetached(["python3", s.helper, "position"].concat(pendingPos))
+        pendingPos = null
+    }
     function writePos() {
         if (posProc.running) { posTimer.restart(); return }
         posProc.command = ["python3", s.helper, "position"].concat(pendingPos)

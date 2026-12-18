@@ -1,6 +1,6 @@
 """HTTP for Reader: a GET with a timeout, a size limit, gzip, and the feed's ETag / Last-Modified, so a feed that hasn't
 changed costs the server (and us) only a 304."""
-import gzip
+import http.client
 import re
 import urllib.error
 import urllib.request
@@ -21,6 +21,9 @@ class NotModified(Exception):
 
 def get(url, limit=PAGE_LIMIT, etag="", modified="", referer="", accept="*/*"):
     """(body bytes, final url, headers dict). Raises NotModified on a 304, Error on anything else that fails."""
+    # Only the web: a feed's link may say file:// (or ftp:, data:), and urlopen would read the user's own files for it
+    if not re.match(r"https?://", url, re.I):
+        raise Error("Not a web address")
     h = {"User-Agent": UA, "Accept": accept, "Accept-Encoding": "gzip, deflate"}
     if etag:
         h["If-None-Match"] = etag
@@ -38,17 +41,24 @@ def get(url, limit=PAGE_LIMIT, etag="", modified="", referer="", accept="*/*"):
         if e.code == 304:
             raise NotModified()
         raise Error("HTTP %d" % e.code)
-    except (urllib.error.URLError, OSError, ValueError) as e:
-        raise Error(str(getattr(e, "reason", e)))
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as e:
+        # HTTPException: a server's broken reply (no status line, a header too long) fails this feed, not the fetch
+        raise Error(str(getattr(e, "reason", e)) or type(e).__name__)
     enc = headers.get("content-encoding", "")
-    try:
-        if enc == "gzip" or data[:2] == b"\x1f\x8b":
-            data = gzip.decompress(data)
-        elif enc == "deflate":
-            data = zlib.decompress(data)
-    except (OSError, zlib.error, EOFError):
-        pass
+    if enc == "gzip" or data[:2] == b"\x1f\x8b":
+        data = unpack(data, zlib.MAX_WBITS | 16, limit)
+    elif enc == "deflate":
+        data = unpack(data, zlib.MAX_WBITS, limit) or unpack(data, -zlib.MAX_WBITS, limit)
     return data[:limit], final, headers
+
+
+def unpack(data, wbits, limit):
+    """Compressed bytes unpacked to at most limit + 1 bytes: a small reply can unpack to gigabytes. The bytes as they
+    came when they don't unpack (b"" for deflate, which is tried raw next)."""
+    try:
+        return zlib.decompressobj(wbits).decompress(data, limit + 1)
+    except zlib.error:
+        return b"" if wbits == zlib.MAX_WBITS else data
 
 
 def text(data, headers):

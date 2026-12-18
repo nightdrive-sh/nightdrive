@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import time
+from urllib.parse import unquote
 
 import epub
 import images
@@ -87,13 +88,19 @@ def _read(path, root, bid):
                 entry["cover"] = {"path": out, "w": wh[0], "h": wh[1]}
         entry["kind"] = "book"
     else:
+        # Another file under the same name: its old cover and pages mustn't stand in for its own
+        for x in os.listdir(d):
+            if re.fullmatch(r"r\d+", x):
+                shutil.rmtree(os.path.join(d, x), ignore_errors=True)
+            elif x == "cover.jpg":
+                os.remove(os.path.join(d, x))
         info = pdf.info(path)
         entry.update(title=info["title"], author=info["author"], pages=info["pages"], pw=info["w"], ph=info["h"])
         entry["kind"] = _kind(path, root, info)
         try:
             entry["cover"] = pdf.render(path, 1, COVER_HEIGHT, os.path.join(d, "cover.jpg"))
         except pdf.Error:
-            pass
+            entry["retry"] = True       # read again next time: poppler may only have been slow
     entry["title"] = entry.get("title") or _title_from_name(path)
     return entry
 
@@ -122,13 +129,18 @@ def scan():
                     entry = _read(path, root, bid)
                 except Exception as e:      # a damaged file is listed with what went wrong, not left out unexplained
                     entry = {"id": bid, "path": path, "format": name.rsplit(".", 1)[-1].lower(), "kind": "book",
-                             "title": _title_from_name(path), "cover": None, "error": str(e) or type(e).__name__}
-                entry["key"] = key
+                             "title": _title_from_name(path), "cover": None, "error": str(e) or type(e).__name__,
+                             # poppler missing or slow passes: only a file that doesn't read stays known as broken
+                             "retry": isinstance(e, pdf.Error)}
+                # Kept with the file's key, so it isn't read again until it changes, unless it should be
+                entry["key"] = None if entry.pop("retry", False) else key
                 store.save(meta_path, entry)
             entry = dict(entry, added=int(st.st_mtime), **positions.get(bid, {}))
             entry.pop("key", None)
             books.append(entry)
     books.sort(key=lambda b: -b["added"])
+    if os.path.isdir(root):         # not while the folder is away (a drive not mounted): its books come back
+        _forget_gone({b["id"] for b in books})
     prune()
     return {"dir": root, "books": books}
 
@@ -176,6 +188,7 @@ def chapter(bid, n):
 
 
 def _picture(book, src, d):
+    src = unquote(src)          # article.Blocks keeps an href as written ("my%20pic.png"), the zip has its name
     try:
         data = book.read(src)
     except KeyError:
@@ -208,6 +221,17 @@ def position(bid, pos, progress):
         p = store.load(POSITIONS, {})
         p[bid] = {"pos": pos, "progress": max(0.0, min(1.0, float(progress))), "opened": int(time.time())}
         store.save(POSITIONS, p)
+
+
+def _forget_gone(ids):
+    """The cache of a book no longer in the library (removed, renamed, moved) goes: its place in books.json stays."""
+    try:
+        names = os.listdir(BOOKS_CACHE)
+    except OSError:
+        return
+    for name in names:
+        if name not in ids and re.fullmatch(r"[0-9a-f]{12}", name):
+            shutil.rmtree(os.path.join(BOOKS_CACHE, name), ignore_errors=True)
 
 
 def prune():

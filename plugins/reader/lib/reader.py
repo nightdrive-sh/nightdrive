@@ -15,7 +15,9 @@
   pages ID HEIGHT N…  a PDF's pages rendered at HEIGHT pixels (JSON: their files)
   position ID JSON PROGRESS   where a book was left
 """
+import contextlib
 import json
+import os
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -90,6 +92,11 @@ def remove(which):
         items = store.load(store.ITEMS, {})
         state = store.load(store.STATE, {})
         saved = state.get("saved", {})
+        # The feed's stories go with their text (prune removes only what it drops itself); saved ones stay
+        for k, v in items.items():
+            if v["feed"] in ids and k not in saved:
+                with contextlib.suppress(OSError):
+                    os.remove(store.content_path(k))
         items = {k: v for k, v in items.items() if v["feed"] not in ids or k in saved}
         store.save(store.ITEMS, store.prune(items, state))
         state["opens"] = {k: v for k, v in state.get("opens", {}).items() if k not in ids}
