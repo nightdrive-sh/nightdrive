@@ -107,6 +107,23 @@ def show(home, folder, selected=(), look=""):
                                                     "selected": [str(p) for p in selected], "more": 0, "look": look}))
 
 
+def said(home, lines, key="files"):
+    """A conversation as Claude Code leaves it (forge's chat_fixture.said): its session in Tasks' chats.json, its
+    transcript among Claude's, so `files chat show` has a thread for an accept's cards (#5471)"""
+    sid = str(uuid.uuid4())
+    chats = Path(home) / ".config/nightdrive/tasks/chats.json"
+    chats.parent.mkdir(parents=True, exist_ok=True)
+    kept = json.loads(chats.read_text()) if chats.exists() else {}
+    kept[key] = {"session": sid}
+    chats.write_text(json.dumps(kept))
+    folder = Path(home) / ".claude/projects/-files-fixture"
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / (sid + ".jsonl"), "w", encoding="utf-8") as f:
+        for role, text in lines:
+            content = text if role == "user" else [{"type": "text", "text": text}]
+            f.write(json.dumps({"type": role, "message": {"role": role, "content": content}}) + "\n")
+
+
 def plan(home):
     """The pictures' proposal: Downloads tidied into folders, the pictures named by date"""
     home = Path(home)

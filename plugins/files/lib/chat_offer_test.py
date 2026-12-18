@@ -90,6 +90,28 @@ class Proposals(unittest.TestCase):
         self.assertEqual({k: v for k, v in after.items() if k != "Downloads" and k != "Pictures"},
                          {k: v for k, v in before.items() if k != "Downloads" and k != "Pictures"})
 
+    def test_what_an_accept_made_is_a_card(self):
+        """#5471: a folder proposed, a file moved or renamed is a card in the conversation by its new path; the trash
+        none. A conversation with no session yet gets none, and the accept is made all the same"""
+        fx.said(self.home, [("user", "Tidy Downloads"), ("assistant", "Proposed.")])
+        self.propose({"action": "mkdir", "path": str(self.dl / "Contracts")},
+                     {"action": "rename", "path": str(self.home / "Pictures/IMG_4810.jpg"), "name": "2024-06-10.jpg"},
+                     {"action": "trash", "path": str(self.dl / "meeting-notes.md")})
+        out = fx.window(self.home, "offer-accept", self.offer()["id"], "all")
+        self.assertEqual(out["accepted"], 3)
+        thread = __import__("json").loads(fx.run(self.home, "show", "--json"))["thread"]
+        cards = [i for l in thread if l["kind"] == "added" for i in l["from"]["items"]]
+        self.assertEqual(cards, [{"ref": str(self.dl / "Contracts"), "title": "Contracts"},
+                                 {"ref": str(self.home / "Pictures/2024-06-10.jpg"), "title": "2024-06-10.jpg"}])
+
+    def test_many_moved_are_their_folder(self):
+        import chat_apply
+        items = [{"action": "move", "to": str(self.dl / "Receipts" / f"r{n}.txt")} for n in range(chat_apply.CARDS_MOST)]
+        items.append({"action": "mkdir", "path": str(self.dl / "Old")})
+        self.assertEqual(len(chat_apply.made_things(items[:-1], {"converted": []})), chat_apply.CARDS_MOST)
+        self.assertEqual(chat_apply.made_things(items, {"converted": []}),
+                         [(str(self.dl / "Receipts"), "Receipts"), (str(self.dl / "Old"), "Old")])
+
     def test_dropped_leaves_no_trace(self):
         before = tree(self.home)
         self.tidy()

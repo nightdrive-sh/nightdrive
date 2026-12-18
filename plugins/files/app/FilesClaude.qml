@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.kit
+import "Format.js" as Format
 
 // Claude beside the files (#5154): the kit's ClaudeChat over `files chat` (lib/files_chat.py), one conversation for
 // Files, which every window shows. What is written goes with what this window has open: its folder, what is selected
@@ -33,7 +34,7 @@ ClaudeChat {
 
     // What Access says may have changed since
     readonly property bool inFront: visible && Window.active
-    onVisibleChanged: if (visible) { look(); readOffers() }
+    onVisibleChanged: if (visible) { look(); readOffers(); looks.refresh() }
     onInFrontChanged: if (inFront) look()
 
     // The paths that go along: never from the trash or inside an archive, whose paths aren't files on the disk
@@ -83,5 +84,15 @@ ClaudeChat {
             home: pane.win.home
         }
     ]
-    FileOfferActs { id: acts; win: pane.win; command: pane.command; onDone: pane.readOffers() }
+    FileOfferActs { id: acts; win: pane.win; command: pane.command; onDone: { pane.readOffers(); looks.refresh() } }
+
+    // What an accept made, a card each in the conversation (#5471): a folder opens itself, a file its folder with it
+    // picked
+    itemLook: ref => looks.look(ref)
+    onOpenItem: ref => {
+        const i = looks.known[ref]
+        if (!i) return
+        if (i.dir) win.go(ref, ""); else win.go(Format.parent(ref), ref)
+    }
+    FilesClaudeLooks { id: looks; command: ["python3", "-I", pane.win.helper]; home: pane.win.home }
 }

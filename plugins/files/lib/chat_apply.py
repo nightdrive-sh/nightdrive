@@ -12,7 +12,10 @@ mkdir. A move stays on its disk. The trash is Files' own, which puts back.
 A conversion (#5169) is convert.py's, one picture after another with a progress line each, so a long one shows in the
 card and its toast and the toast's Stop ends it between pictures. One that fails is named and the rest go on. An
 original that was to go once converted goes right after its own new file is written and opens, never when it
-wasn't made. Undo removes the new files (only while each is the one made) and puts the originals back."""
+wasn't made. Undo removes the new files (only while each is the one made) and puts the originals back.
+
+What an accept made (a folder, a file moved, renamed or converted; not the trash) is a card in the conversation
+(claude_chat.added, #5471), by its new path: many are their folders instead, as a card each would fill the pane."""
 
 import errno
 import json
@@ -27,6 +30,9 @@ import trash
 import trash_signal
 from files_chat import ChatError
 from fsops import Refused, rename_noreplace
+
+CARDS_MOST = 6          # cards of an accept's own things; past this, the files' folders instead
+
 
 def unchanged(item):
     """Why the path isn't as the card showed it; "" when it is"""
@@ -152,6 +158,7 @@ def accept(oid, which, report=None):
             results.setdefault(item["n"], ("open", "stopped before it" if fsops.stopping() else "not made: try again"))
         chat_offer.settle(oid, results)
     done.pop("made_now")
+    told([i for i in order(items) if results[i["n"]][0] == "accepted"], done)
     accepted = sum(r[0] == "accepted" for r in results.values())
     out = {"accepted": accepted, "failed": failed, "moved": done["moved"], "made": done["made"],
            "trashed": done["trashed"], "converted": [c[0] for c in done["converted"]]}
@@ -164,6 +171,36 @@ def accept(oid, which, report=None):
     if done["moved"] or done["made"] or done["trashed"] or done["converted"]:
         out["undo"] = ["offer-back", json.dumps(done, ensure_ascii=True)]
     return out
+
+
+def made_things(items, done):
+    """[(path, its name)] of what the accepted items made, in their order: a folder proposed, a file where it went"""
+    converted = iter(c[0] for c in done["converted"])
+    out = []
+    for item in items:
+        if item["action"] == "mkdir":
+            out.append((item["path"], True))
+        elif item["action"] == "convert":
+            out.append((next(converted, ""), False))
+        elif item["action"] != "trash":
+            out.append((item["to"], False))
+    out = [(p, d) for p, d in out if p]
+    if len(out) > CARDS_MOST:
+        out = [(p if d else os.path.dirname(p), True) for p, d in out]
+    seen = set()
+    return [(p, Path(p).name) for p, _ in out if not (p in seen or seen.add(p))]
+
+
+def told(items, done):
+    """Their cards in the conversation; only a card, so nothing here fails the accept"""
+    things = made_things(items, done)
+    if not things:
+        return
+    try:
+        import files_chat
+        files_chat.claude_chat.added(files_chat.KEY, things)
+    except Exception:       # noqa: BLE001  (the changes are made, and the accept says so)
+        pass
 
 
 def back(step):
