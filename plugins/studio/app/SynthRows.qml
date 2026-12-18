@@ -17,6 +17,7 @@ Item {
     required property QtObject c
     property var synth: null
     property bool playing: false
+    property var touched: ({})              // the controls a touched hardware knob turns (Recorder.qml, #5424)
     property var ghosts: ({})               // where a MIDI keyboard's uncaught knobs are, by control (Recorder.qml)
     property int row: 0                     // the picked tile (Recorder.qml synthRow)
     objectName: "synthRows"
@@ -147,6 +148,7 @@ Item {
                             knobsAt: page.knobsAt
                             presetAt: page.presetAt
                             ghosts: page.ghosts
+                            touched: page.touched
                             picked: index === page.row
                             wheel: !tiles.canScroll
                             knobW: flow.knobW

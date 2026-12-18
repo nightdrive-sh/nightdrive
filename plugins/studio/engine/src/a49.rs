@@ -29,7 +29,8 @@ const INPUT: u8 = 0x01;
 const INPUT_LEN: usize = 30;
 
 // The buttons' bits (#5415's table); 16 Browser, 17 Plug-in, 18 Track, 1 Scale, 2 Arp, 5 Ideas and 8 Tempo do nothing
-// here, and Octave − + (19, 20) stay the keyboard's, which transposes its keys itself. 25–32 are the knobs touched.
+// here, and Octave − + (19, 20) stay the keyboard's, which transposes its keys itself. 25–32 are the knobs touched
+// (Touch, #5424).
 const SHIFT: u32 = 0;
 const UNDO: u32 = 3;
 const QUANTIZE: u32 = 4;
@@ -49,6 +50,8 @@ const STICK_LEFT: u32 = 22;
 const STICK_RIGHT: u32 = 23;
 const STICK_DOWN: u32 = 24;
 const STICK_PUSH: u32 = 33;
+/// Knob 1 touched; knobs 2–8 the bits after it (#5424)
+const TOUCH: u32 = 25;
 /// The buttons that do something here, lit dim so the hand finds them
 const LIT: [u32; 12] = [SHIFT, UNDO, QUANTIZE, LOOP, METRO, PLAY, RECORD, STOP, PRESET_UP, PRESET_DOWN, LEFT, RIGHT];
 
@@ -118,11 +121,22 @@ impl Reader {
         }
         let bits = r[1..6].iter().rev().fold(0u64, |a, &b| a << 8 | b as u64);
         let pressed = bits & !self.held;
+        let changed = bits ^ self.held;
         self.held = bits;
         let shift = bits >> SHIFT & 1 == 1;
         for bit in (0..40).filter(|b| pressed >> b & 1 == 1) {
             if let Some(b) = button(bit, shift) {
                 out.push(MidiMsg::Button(b));
+            }
+        }
+        // A knob touched or let go (#5424), so the window can show what it turns. Shift pressed or let go while one is
+        // touched says it again, as the knob then turns the track's mix (or no longer does).
+        let shift_changed = changed >> SHIFT & 1 == 1;
+        for k in 0..8u32 {
+            let bit = TOUCH + k;
+            let on = bits >> bit & 1 == 1;
+            if changed >> bit & 1 == 1 || (on && shift_changed) {
+                out.push(MidiMsg::Touch { knob: k as u8, on, mix: shift });
             }
         }
         let knobs: [i32; 8] = std::array::from_fn(|k| u16::from_le_bytes([r[6 + 2 * k], r[7 + 2 * k]]) as i32);

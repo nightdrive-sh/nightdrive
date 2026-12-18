@@ -21,7 +21,9 @@ import "mix.js" as Mix
 // The knobs pick up (#5297): a keyboard's knobs are absolute pots, and one whose position isn't the sound's value takes
 // over only once it reaches that value, so touching it doesn't make the value jump; until then `ghosts` says where it is.
 // A Komplete Kontrol A's knobs (#5416) are endless and say how far they turned (`turn`): they move the value from
-// where it is, so they need no pick-up; its Shift is the mix button, and `display` is what its screen shows.
+// where it is, so they need no pick-up; its Shift is the mix button, and `display` is what its screen shows. They also
+// feel a finger (#5424): `touched` names the controls the touched knobs turn now, by the same keys as `ghosts`, so the
+// one a hand is on is ringed on screen before it turns.
 QtObject {
     id: rec
     required property QtObject song
@@ -110,6 +112,7 @@ QtObject {
         if (m.type === "cc") { knob(m.knob, m.value, m.ch + ":" + m.cc); return }
         if (m.type === "mix") { knob(m.knob, m.value, m.ch + ":" + m.cc, true); return }
         if (m.type === "turn") { turn(m.knob, m.delta, m.mix); return }
+        if (m.type === "touch") { touch(m.knob, m.on, m.mix); return }
         if (m.type === "button") { button(m.button); return }
         // The pitch wheel is played by the engine and not recorded (#5372)
         if (m.type === "bend") return
@@ -222,6 +225,31 @@ QtObject {
     onMixerShownChanged: ghosts = {}
     onMasterShownChanged: ghosts = {}
     onShownEffectChanged: ghosts = {}
+
+    // ---- Touch (#5424): the knobs a finger is on, each with its mix button held then ({ 0: false }). `touched` is
+    // worked out from what they turn now, so another page, track, tile or effect moves the ring with them, and a knob
+    // with nothing to turn there rings nothing.
+    property var touching: ({})
+    function touch(n, on, mix) {
+        if (n === null || n === undefined || n < 0 || n > 7) return
+        const o = Object.assign({}, touching)
+        if (on) o[n] = !!mix; else delete o[n]
+        touching = o
+    }
+    // An engine started again never says the knobs it had touched were let go
+    property Connections engineWatch: Connections {
+        target: rec.engine
+        ignoreUnknownSignals: true
+        function onStarted() { rec.touching = {} }
+    }
+    readonly property var touched: {
+        const out = {}
+        for (const n in touching) {
+            const tg = target(song.track, parseInt(n), touching[n])
+            if (tg) out[tg.kind === "mix" ? "mix:" + tg.k + ":" + tg.track.id : tg.k] = true
+        }
+        return out
+    }
 
     function controlName(t, n) {
         if (t.kind === "sampled") return n < soundKnobs.length ? soundKnobs[n] : null

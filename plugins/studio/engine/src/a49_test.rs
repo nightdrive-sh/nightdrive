@@ -35,7 +35,7 @@ fn each_button_as_pressed() {
         assert!(r.parse(&input(&[], [0; 8], 0)).is_empty(), "let go: nothing");
         down
     };
-    let cases: [(&[u32], &[Button]); 20] = [
+    let cases: [(&[u32], &[Button]); 19] = [
         (&[9], &[Button::Play]),
         (&[11], &[Button::Stop]),
         (&[10], &[Button::Record]),
@@ -56,8 +56,6 @@ fn each_button_as_pressed() {
         (&[0], &[]),
         (&[19], &[]),
         (&[18], &[]),
-        // A knob touched
-        (&[25], &[]),
     ];
     for (bits, want) in cases {
         assert_eq!(press(bits), want, "{bits:?}");
@@ -127,6 +125,31 @@ fn the_knobs_turn_by_their_counters() {
     assert!(r.parse(&input(&[], k, 0)).is_empty());
     k[3] = 508;
     assert_eq!(turns(r.parse(&input(&[], k, 0))), [(3, 8, false)]);
+}
+
+fn touches(ms: Vec<MidiMsg>) -> Vec<(u8, bool, bool)> {
+    ms.into_iter()
+        .map(|m| match m {
+            MidiMsg::Touch { knob, on, mix } => (knob, on, mix),
+            m => panic!("{m:?}"),
+        })
+        .collect()
+}
+
+#[test]
+fn a_knob_touched_and_let_go() {
+    let mut r = Reader::default();
+    // Knob 1 touched (bit 25), then knob 8 (bit 32) as well, then knob 1 let go: each change once
+    assert_eq!(touches(r.parse(&input(&[25], [0; 8], 0))), [(0, true, false)]);
+    assert_eq!(touches(r.parse(&input(&[25, 32], [0; 8], 0))), [(7, true, false)]);
+    assert!(r.parse(&input(&[25, 32], [0; 8], 0)).is_empty(), "still touched: nothing");
+    assert_eq!(touches(r.parse(&input(&[32], [0; 8], 0))), [(0, false, false)]);
+    // Shift pressed while knob 8 is touched says it again, as the mix's; let go, as the knob's own
+    assert_eq!(touches(r.parse(&input(&[0, 32], [0; 8], 0))), [(7, true, true)]);
+    assert_eq!(touches(r.parse(&input(&[32], [0; 8], 0))), [(7, true, false)]);
+    assert_eq!(touches(r.parse(&input(&[], [0; 8], 0))), [(7, false, false)]);
+    // Shift alone, nothing touched: nothing
+    assert!(r.parse(&input(&[0], [0; 8], 0)).is_empty());
 }
 
 #[test]

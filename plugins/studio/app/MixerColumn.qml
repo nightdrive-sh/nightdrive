@@ -17,6 +17,7 @@ Rectangle {
     property bool picked: false
     property bool master: false
     property real peak: 0
+    property var touched: ({})              // the controls a touched hardware knob turns, by the same keys (#5424)
     property var ghosts: ({})               // where uncaught MIDI knobs are, by "mix:<control>:<id>" (Recorder.qml)
     property var project: null              // the master's: the song, for its effects
     // An audio track's (#5318): Arm beside Mute and Solo, and its input's meter under its own while armed
@@ -105,6 +106,7 @@ Rectangle {
                     valueText: Mix.shown(modelData.k, raw)
                     // Knob n turns track n's Volume here; with Capture MIDI held, knobs 1–4 the picked track's four (#5368)
                     ghost: col.ghosts[ghostKey] !== undefined ? col.ghosts[ghostKey] : -1
+                    touched: col.touched[ghostKey] === true
                     onStarted: col.started()
                     onFinished: col.finished()
                     onMoved: v => {

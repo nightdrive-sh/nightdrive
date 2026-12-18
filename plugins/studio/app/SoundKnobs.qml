@@ -11,6 +11,7 @@ Flow {
     property bool playing: false
     property real knobWidth: 78
     property bool wheel: true              // the knobs turn with the wheel (not in a column that scrolls: VScroll.qml)
+    property var touched: ({})             // the controls a touched hardware knob turns (Recorder.qml, #5424)
     property var ghosts: ({})              // where a MIDI keyboard's uncaught knobs are, by control (Recorder.qml)
     spacing: 8
     objectName: "soundKnobs"
@@ -47,6 +48,7 @@ Flow {
             reset: knobs.defaults[modelData.k]
             value: knobs.valueOf(modelData.k)
             ghost: knobs.ghosts[modelData.k] !== undefined ? knobs.ghosts[modelData.k] : -1
+            touched: knobs.touched[modelData.k] === true
             onStarted: knobs.started()
             onFinished: knobs.finished()
             onMoved: v => {

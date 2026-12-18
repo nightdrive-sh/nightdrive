@@ -62,7 +62,7 @@ ShellRoot {
             function showPage(p) { panelPage = p }
             function audition(k, v) {}
         }
-        QtObject { id: rec; property var ghosts: ({}); property int synthRow: 0 }
+        QtObject { id: rec; property var ghosts: ({}); property var touched: ({}); property int synthRow: 0 }
         QtObject { id: takes; property int armed: -1; function toggle(id) {} }
         Item {
             id: all

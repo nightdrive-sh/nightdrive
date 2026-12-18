@@ -305,6 +305,9 @@ pub(crate) fn on_midi(
         MidiMsg::Turn { knob, delta, mix } => {
             (None, json!({"ev": "midi", "type": "turn", "knob": knob, "delta": delta, "mix": mix}))
         }
+        MidiMsg::Touch { knob, on, mix } => {
+            (None, json!({"ev": "midi", "type": "touch", "knob": knob, "on": on, "mix": mix}))
+        }
         MidiMsg::Mix { ch, cc, value, knob } => {
             (None, json!({"ev": "midi", "type": "mix", "ch": ch, "cc": cc, "value": value, "knob": knob}))
         }

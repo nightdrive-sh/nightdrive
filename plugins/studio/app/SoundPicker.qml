@@ -14,6 +14,7 @@ Item {
     property string soundfont: ""
     property QtObject engine: null            // for the better SoundFont's offer (BetterSounds.qml)
     property bool playing: false
+    property var touched: ({})                // the controls a touched hardware knob turns (Recorder.qml, #5424)
     property var ghosts: ({})                 // where a MIDI keyboard's uncaught knobs are (Recorder.qml), for SoundKnobs
     signal edit(var changes)
     signal editSound(var changes)
@@ -152,6 +153,7 @@ Item {
                 c: picker.c
                 sound: picker.track ? picker.track.sound || null : null
                 ghosts: picker.ghosts
+                touched: picker.touched
                 playing: picker.playing
                 wheel: !knobBox.canScroll
                 // As many whole knobs a row as fit, sharing the row (whole pixels, so they never round over and wrap)

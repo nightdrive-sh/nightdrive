@@ -118,6 +118,13 @@ pub enum MidiMsg {
         delta: f32,
         mix: bool,
     },
+    /// One of a control surface's eight knobs (0–7) touched (`on`) or let go: a Komplete Kontrol A's (#5424), whose
+    /// knobs feel a finger. `mix`: its mix button held, so the knob turns the track's mix.
+    Touch {
+        knob: u8,
+        on: bool,
+        mix: bool,
+    },
     /// The pitch wheel: 0–16383, 8192 its centre (#5372)
     Bend {
         ch: u8,

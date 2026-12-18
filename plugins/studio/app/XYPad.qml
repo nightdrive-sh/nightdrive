@@ -13,6 +13,10 @@ Item {
     // Where a MIDI keyboard's knob for either way is while it hasn't caught the value (Recorder.qml), or -1: a faint line
     property real xGhost: -1
     property real yGhost: -1
+    // A Komplete Kontrol A's knob on either way touched (#5424): a line in the theme's colour through the point, along
+    // the way it moves it (across for x, up and down for y), as a knob's ring says which one a hand is on
+    property bool xTouched: false
+    property bool yTouched: false
     // What each way does, in words: up and down, left and right
     property string up: "↑ Swell"
     property string down: "↓ Struck"
@@ -70,6 +74,24 @@ Item {
         x: 10; y: (1 - pad.yGhost) * (pad.height - 20) + 10
         width: pad.width - 20; height: 1
         color: pad.c.text; opacity: 0.45
+    }
+    Rectangle {
+        objectName: "xTouch"
+        x: 10; y: (1 - pad.yValue) * (pad.height - 20) + 10 - height / 2
+        width: pad.width - 20; height: 2; radius: 1
+        color: pad.c.primary
+        opacity: pad.xTouched ? 0.6 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 120 } }
+    }
+    Rectangle {
+        objectName: "yTouch"
+        x: pad.xValue * (pad.width - 20) + 10 - width / 2; y: 10
+        width: 2; height: pad.height - 20; radius: 1
+        color: pad.c.primary
+        opacity: pad.yTouched ? 0.6 : 0
+        visible: opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 120 } }
     }
     Rectangle {
         x: pad.xValue * (pad.width - 20) + 10 - width / 2

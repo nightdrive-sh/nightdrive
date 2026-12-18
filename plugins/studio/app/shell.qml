@@ -117,6 +117,9 @@ ShellRoot {
                 studio.knobs.midi(JSON.parse(message))
                 return JSON.stringify(studio.knobs.ghosts)
             }
+            // The controls ringed for a Komplete Kontrol A's touched knobs (#5424; touched with midi's
+            // {"type": "touch", "knob": 0, "on": true})
+            function touched(): string { return JSON.stringify(studio.knobs.touched) }
             // The transport bar drawn as if playing at beat (or stopped), for pictures without a sound engine (#5308)
             function showPlaying(on: bool, beat: real): void {
                 const t = win.findNamed(studio, "transport")

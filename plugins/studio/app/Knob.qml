@@ -10,6 +10,8 @@ import qs.kit
 // press to start a drag jump the value (Reverb 8 → 98, #5334). The value shows in the middle while the pointer is on it. started and finished
 // frame a turn (one undo step), moved comes on every change, as MacroSlider's. `ghost` (0–1, or -1 for none) is where a
 // MIDI keyboard's knob is while it hasn't caught the value yet (Recorder.qml's pick-up): a faint ring on the arc there.
+// `touched`: a Komplete Kontrol A's knob that turns this one has a finger on it (#5424): a soft ring in the theme's
+// colour round the dial, so the hand sees what it is about to turn.
 // `centred` is for a value whose middle is its rest (Pan): the arc fills from 12 o'clock towards either side.
 Item {
     id: knob
@@ -21,6 +23,7 @@ Item {
     property real size: 50                 // the arc's outer diameter
     property real topPad: 8                // room above the arc, so a row of knobs doesn't sit on what's over it
     property real ghost: -1
+    property bool touched: false
     property bool centred: false
     property string valueText: Math.round(value * 100)   // shown in the middle while the pointer is on it
     property string tip: ""                // the value in its units over the knob, while it is under the pointer or
@@ -64,6 +67,18 @@ Item {
         y: knob.topPad
         width: knob.size; height: knob.size
 
+        // The keyboard's knob touched: a ring just outside the arc, faded in and out so a brush of the finger doesn't
+        // flash; under the ghost's, which sits on the arc
+        Rectangle {
+            objectName: "touchRing"
+            anchors.centerIn: parent
+            width: knob.size + 8; height: width; radius: width / 2
+            color: Qt.rgba(knob.c.primary.r, knob.c.primary.g, knob.c.primary.b, 0.08)
+            border.color: knob.c.primary; border.width: 1.5
+            opacity: knob.touched ? 0.7 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+        }
         Shape {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer

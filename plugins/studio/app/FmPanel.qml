@@ -15,6 +15,7 @@ Item {
     clip: true
     property var synth: null
     property bool playing: false
+    property var touched: ({})                 // the controls a touched hardware knob turns (Recorder.qml, #5424)
     property var ghosts: ({})                  // where a MIDI keyboard's uncaught knobs are, by control (Recorder.qml)
     objectName: "fmPanel"
     signal edit(var changes)
@@ -85,6 +86,8 @@ Item {
             yValue: panel.synth ? panel.synth.shape : 0.3
             xGhost: panel.ghosts[panel.xKey] !== undefined ? panel.ghosts[panel.xKey] : -1
             yGhost: panel.ghosts.shape !== undefined ? panel.ghosts.shape : -1
+            xTouched: panel.touched[panel.xKey] === true
+            yTouched: panel.touched.shape === true
             up: "↑ Swell"
             down: "↓ Struck"
             across: "Soft ← → Metallic"
@@ -125,6 +128,7 @@ Item {
                         label: modelData.label; reset: modelData.reset
                         value: panel.synth ? panel.synth[modelData.k] : 0
                         ghost: panel.ghosts[modelData.k] !== undefined ? panel.ghosts[modelData.k] : -1
+                        touched: panel.touched[modelData.k] === true
                         onStarted: panel.started()
                         onFinished: panel.finished()
                         onMoved: v => panel.change(modelData.k, v)

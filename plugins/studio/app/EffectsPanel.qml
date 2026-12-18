@@ -23,6 +23,7 @@ Item {
     // Which of Song's tracks the edits go to
     readonly property int target: master ? song.master : song.picked
     property int current: 0
+    property var touched: ({})             // the knobs a touched hardware knob turns (Recorder.qml, #5424)
     property var ghosts: ({})              // where a MIDI keyboard's uncaught knobs are, by knob (Recorder.qml, #5321)
     objectName: "effectsPanel"
     clip: true
@@ -206,6 +207,7 @@ Item {
                             reset: defaultValue
                             value: raw
                             ghost: panel.ghosts[modelData.k] !== undefined ? panel.ghosts[modelData.k] : -1
+                            touched: panel.touched[modelData.k] === true
                             tip: Effects.show(panel.fx.type, modelData.k, raw)
                             onStarted: panel.song.beginGesture()
                             onFinished: panel.song.endGesture()

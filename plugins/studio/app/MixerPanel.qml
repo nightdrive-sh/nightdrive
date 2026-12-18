@@ -14,6 +14,7 @@ Item {
     property int picked: 0
     property var levels: ({})               // the engine's peaks by track id (Engine.qml)
     property real peak: 0                   // the song's
+    property var touched: ({})              // the controls a touched hardware knob turns (Recorder.qml, #5424)
     property var ghosts: ({})
     property int armed: -1                  // the armed audio track's id, and its input's level (#5318)
     property real inputPeak: 0
@@ -54,6 +55,7 @@ Item {
                     picked: index === panel.picked
                     peak: track ? panel.levels[String(track.id)] || 0 : 0
                     ghosts: panel.ghosts
+                    touched: panel.touched
                     armed: track !== null && track.id === panel.armed
                     inputPeak: armed ? panel.inputPeak : 0
                     onArm: panel.arm(index)

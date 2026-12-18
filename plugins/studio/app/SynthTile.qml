@@ -14,6 +14,7 @@ Rectangle {
     property var m: null                    // the mapped setting, for the knobs' values in words
     property var knobsAt: ({})              // where each knob stands (synthrows.js knobsOf)
     property var presetAt: ({})             // where a double click puts it back (synthrows.js presetKnobs)
+    property var touched: ({})
     property var ghosts: ({})
     property bool picked: false
     property bool wheel: true               // the knobs take the wheel unless the tiles scroll
@@ -76,6 +77,7 @@ Rectangle {
                     fill: tile.row.colour
                     centred: cell.modelData.centred === true
                     ghost: tile.picked && tile.ghosts[cell.modelData.k] !== undefined ? tile.ghosts[cell.modelData.k] : -1
+                    touched: tile.picked && tile.touched[cell.modelData.k] === true
                     tip: tile.m ? cell.modelData.text(tile.m) : ""
                     onStarted: { tile.pick(); tile.started() }
                     onFinished: tile.finished()

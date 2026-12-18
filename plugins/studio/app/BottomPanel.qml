@@ -85,6 +85,7 @@ Item {
             narrow: bottom.narrow
             track: studio.track
             ghosts: bottom.recorder.ghosts
+            touched: bottom.recorder.touched
             peak: visible && studio.track ? studio.engine.levels[studio.track.id] || 0 : 0
             onEdit: changes => bottom.song.setTrack(bottom.song.picked, changes)
             onStarted: bottom.song.beginGesture()
@@ -118,6 +119,7 @@ Item {
                 levels: visible ? studio.engine.levels : ({})
                 peak: visible ? studio.engine.peak : 0
                 ghosts: bottom.recorder.ghosts
+                touched: bottom.recorder.touched
                 armed: bottom.takes.armed
                 inputPeak: visible && studio.engine.armed === bottom.takes.armed ? studio.engine.inputPeak : 0
                 onArm: i => bottom.takes.toggle(studio.project.tracks[i].id)
@@ -141,6 +143,7 @@ Item {
                 track: master ? { id: -1, effects: studio.project ? studio.project.effects || [] : [] }
                        : notes ? { id: -(studio.track.id * 1000 + studio.noteGroup.id), effects: studio.noteGroup.effects } : studio.track
                 ghosts: notes ? ({}) : bottom.recorder.ghosts
+                touched: notes ? ({}) : bottom.recorder.touched
             }
             // The synth: its rows (#5364), the picked one's knobs the keyboard's
             SynthRows {
@@ -150,6 +153,7 @@ Item {
                 c: studio.look
                 synth: studio.track ? studio.track.synth : null
                 ghosts: bottom.recorder.ghosts
+                touched: bottom.recorder.touched
                 playing: studio.engine.playing
                 row: bottom.recorder.synthRow
                 onPickRow: i => bottom.recorder.synthRow = i
@@ -166,6 +170,7 @@ Item {
                 c: studio.look
                 synth: studio.track ? studio.track.fm || null : null
                 ghosts: bottom.recorder.ghosts
+                touched: bottom.recorder.touched
                 playing: studio.engine.playing
                 onEdit: changes => bottom.song.setFm(bottom.song.picked, changes)
                 onStarted: bottom.song.beginGesture()
@@ -182,6 +187,7 @@ Item {
                 programs: studio.engine.programs
                 soundfont: studio.engine.soundfont
                 ghosts: bottom.recorder.ghosts
+                touched: bottom.recorder.touched
                 engine: studio.engine
                 playing: studio.engine.playing
                 onEdit: changes => bottom.song.setTrack(bottom.song.picked, changes)

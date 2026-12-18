@@ -6,13 +6,15 @@ import "mix.js" as Mix
 // showing the track's level as it plays, so how loud it is set and how loud it sounds read together. Its Mute and Solo
 // are on the Mixer page and in the track list (m, s). Drag or scroll either; a double click puts it back to its default. The same
 // values and ranges as the Mixer's knobs (mix.js). A Launchkey's Capture MIDI + knob 1 or 2 turns them (#5368): until the
-// knob reaches the value, a ring on the groove shows where it is, as on a knob (Recorder.qml's ghosts).
+// knob reaches the value, a ring on the groove shows where it is, as on a knob (Recorder.qml's ghosts); a Komplete
+// Kontrol A's knob touched with Shift rings the handle it turns (#5424).
 Row {
     id: lv
     required property QtObject c
     property var track: null
     property real peak: 0                   // the track's peak now (the engine's levels), 0 when silent
     property bool narrow: false             // a narrow window: shorter grooves, no values
+    property var touched: ({})              // the controls a touched hardware knob turns, by the same keys (#5424)
     property var ghosts: ({})               // where uncaught MIDI knobs are, by "mix:<control>:<id>" (Recorder.qml)
     signal edit(var changes)
     signal started()
@@ -38,6 +40,7 @@ Row {
         readonly property real value: lv.pos(d)
         readonly property string ghostKey: "mix:" + d.k + ":" + (lv.track ? lv.track.id : 0)
         readonly property real ghost: lv.ghosts[ghostKey] !== undefined ? lv.ghosts[ghostKey] : -1
+        readonly property bool touched: lv.touched[ghostKey] === true
         objectName: "level:" + d.label
         anchors.verticalCenter: parent.verticalCenter
         height: 20
@@ -59,6 +62,17 @@ Row {
                 y: 2; width: parent.width * Math.max(0, g.meter); height: 2; radius: 1
                 color: g.meter > 1 - 6 / Mix.FLOOR_DB ? lv.c.warning : lv.c.ok; opacity: 0.9
             }
+        }
+        // A Komplete Kontrol A's knob touched with Shift held (#5424): a ring in the theme's colour round the handle
+        Rectangle {
+            objectName: "touchRing"
+            x: groove.width * g.value - width / 2; anchors.verticalCenter: parent.verticalCenter
+            width: 20; height: 20; radius: 10
+            color: "transparent"
+            border.color: lv.c.primary; border.width: 1.5
+            opacity: g.touched ? 0.8 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 120 } }
         }
         Rectangle {
             x: groove.width * g.value - width / 2; anchors.verticalCenter: parent.verticalCenter
