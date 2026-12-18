@@ -106,8 +106,12 @@ fn turns(ms: Vec<MidiMsg>) -> Vec<(u8, i32, bool)> {
 fn the_knobs_turn_by_their_counters() {
     let mut r = Reader::default();
     let mut k = [0u16; 8];
-    // Knob 1 a step clockwise from host mode's 0, as the log's first (0 → 8)
-    k[0] = 8;
+    // The first report only says where the counters are, whatever they are and whatever else it says (#5416's review)
+    k[0] = 40;
+    assert_eq!(buttons(r.parse(&input(&[9], k, 0))), [Button::Play]);
+    r.parse(&input(&[], k, 0));
+    // Knob 1 a step clockwise, as the log's first (0 → 8 there)
+    k[0] = 48;
     assert_eq!(turns(r.parse(&input(&[], k, 0))), [(0, 8, false)]);
     // Knob 8 back over the wrap: 0 → 992 is a step anticlockwise, and 992 → 8 two steps clockwise
     k[7] = 992;
@@ -224,6 +228,15 @@ fn host_mode_painting_only_what_changed_and_given_back() {
     s.out.0.clear();
     s.release();
     assert_eq!(s.out.0, [dark().to_vec(), HOST_OFF.to_vec()]);
+}
+
+#[test]
+fn an_engine_kept_from_the_devices_leaves_the_keyboard_alone() {
+    use crate::a49_hid::wanted;
+    assert!(wanted(None), "the user's Studio");
+    // testwin's, the tests' and the bench's engines: an ALSA of their own, empty
+    assert!(!wanted(Some(std::ffi::OsStr::new("/tmp/x/alsa.conf"))));
+    assert!(!wanted(Some(std::ffi::OsStr::new(""))));
 }
 
 #[test]

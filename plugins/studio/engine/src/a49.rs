@@ -54,8 +54,7 @@ const LIT: [u32; 12] = [SHIFT, UNDO, QUANTIZE, LOOP, METRO, PLAY, RECORD, STOP, 
 
 /// A knob's counter (0–999) once round is a control's whole range: 125 encoder steps, about a pot's 128
 const KNOB_RANGE: i32 = 1000;
-/// A change bigger than this between two reports isn't a turn (the first report after host mode came on, should the
-/// counters not start at 0 as they did on the A49): it is taken as where the knob is
+/// A change bigger than this between two reports isn't a turn (a report lost, say): it is taken as where the knob is
 const KNOB_JUMP: i32 = 100;
 
 /// A counter's change from `old` to `new`, the short way round a wrap of `m`
@@ -102,9 +101,9 @@ fn button(bit: u32, shift: bool) -> Option<Button> {
 #[derive(Default)]
 pub struct Reader {
     held: u64,
-    /// Host mode starts the knobs' counters at 0 (read from an A49)
-    knobs: [i32; 8],
-    /// The 4-way knob's counter, not known until a first report
+    /// The knobs' counters and the 4-way knob's, not known until a first report: host mode started them at 0 on the
+    /// A49, but one put in it again (after an engine that couldn't give it back) keeps where they were (review)
+    knobs: Option<[i32; 8]>,
     stick: Option<i32>,
 }
 
@@ -126,12 +125,13 @@ impl Reader {
                 out.push(MidiMsg::Button(b));
             }
         }
-        for (k, old) in self.knobs.iter_mut().enumerate() {
-            let v = u16::from_le_bytes([r[6 + 2 * k], r[7 + 2 * k]]) as i32;
-            let d = wrapped(v, *old, KNOB_RANGE);
-            *old = v;
-            if d != 0 && d.abs() <= KNOB_JUMP {
-                out.push(MidiMsg::Turn { knob: k as u8, delta: d as f32 / KNOB_RANGE as f32, mix: shift });
+        let knobs: [i32; 8] = std::array::from_fn(|k| u16::from_le_bytes([r[6 + 2 * k], r[7 + 2 * k]]) as i32);
+        if let Some(old) = self.knobs.replace(knobs) {
+            for (k, (&v, o)) in knobs.iter().zip(old).enumerate() {
+                let d = wrapped(v, o, KNOB_RANGE);
+                if d != 0 && d.abs() <= KNOB_JUMP {
+                    out.push(MidiMsg::Turn { knob: k as u8, delta: d as f32 / KNOB_RANGE as f32, mix: shift });
+                }
             }
         }
         let stick = (r[28] & 0x0f) as i32;

@@ -4,9 +4,14 @@
 //
 // /dev/hidraw is root's unless a udev rule gives it to the user at the desk: Studio's install.sh adds one. Without it
 // the keyboard is read only as a MIDI keyboard (keys, wheels, its knobs' CC 14–21), and the log says why once.
+//
+// An engine kept away from the user's devices (a test window, the tests' and the bench's engines) is told so by
+// ALSA_CONFIG_PATH, its empty ALSA (#5294): it doesn't look for the keyboard either. Otherwise it would take the user's
+// keyboard from their own Studio, and as it ended give it back to its MIDI mode under that Studio (#5416's review).
 use crate::a49::{Panel, Reader, Surface, PRODUCTS, VENDOR};
 use crate::midi::MidiEvent;
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::fs::{File, OpenOptions};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -56,8 +61,17 @@ fn find() -> Option<PathBuf> {
     })
 }
 
+/// Whether this engine may use the keyboard: not with an ALSA of its own (ALSA_CONFIG_PATH set), which only an engine
+/// kept away from the user's devices has
+pub fn wanted(alsa_config: Option<&OsStr>) -> bool {
+    alsa_config.is_none()
+}
+
 /// Runs for the life of the engine
 pub fn watch(tx: Sender<MidiEvent>) {
+    if !wanted(std::env::var_os("ALSA_CONFIG_PATH").as_deref()) {
+        return;
+    }
     thread::spawn(move || loop {
         if !scan(&tx) {
             return;
@@ -100,13 +114,23 @@ fn scan(tx: &Sender<MidiEvent>) -> bool {
     true
 }
 
-/// The keyboard's reports as MIDI messages, until it is unplugged
+/// Whether the keyboard opened as `era` is still the one in use: a write that failed (paint) or Studio quitting drops
+/// it while its reader still runs on a handle of its own, and the next scan may open it anew with another reader, which
+/// would hear every report too (#5416's review)
+fn current(era: u32) -> bool {
+    HID.lock().is_ok_and(|h| h.open.as_ref().is_some_and(|o| o.era == era))
+}
+
+/// The keyboard's reports as MIDI messages, until it is unplugged or no longer the one in use
 fn read_reports(mut f: File, tx: Sender<MidiEvent>, era: u32) {
     let mut reader = Reader::default();
     let mut buf = [0u8; 64];
     loop {
         match f.read(&mut buf) {
             Ok(n) if n > 0 => {
+                if !current(era) {
+                    return;
+                }
                 for m in reader.parse(&buf[..n]) {
                     if tx.send(MidiEvent::Msg(PORT, m)).is_err() {
                         return;
