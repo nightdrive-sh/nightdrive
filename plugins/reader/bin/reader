@@ -63,7 +63,7 @@ reload() { if running; then ipc reload; fi; }
 case ${1:-open} in
   add)       python3 "$HELPER" add "${2:?reader add URL}" >/dev/null && echo "Added." && refresh ;;
   remove)    python3 "$HELPER" remove "${2:?reader remove ID}" && refresh ;;
-  rename)    [ $# -ge 2 ] || { usage >&2; exit 2; }; python3 "$HELPER" rename "$2" "${*:3}" && reload ;;
+  rename)    [ $# -ge 3 ] || { usage >&2; exit 2; }; python3 "$HELPER" rename "$2" "${*:3}" && reload ;;
   feeds)     python3 "$HELPER" feeds "${@:2}" ;;
   fetch)     python3 "$HELPER" fetch "${@:2}"; status=$?; refresh; exit $status ;;
   import)    python3 "$HELPER" import "${2:?reader import FILE.opml}" && python3 "$HELPER" fetch && refresh ;;

@@ -67,6 +67,15 @@ def tidy(title):
     return _rejoin(full, parts)
 
 
+def name_for(title, taken):
+    """The name a feed gets when added: tidy(title), unless another feed has that name already (a second section of
+    one site, "BBC News - Science & Environment" beside "BBC News - Home"): then its whole title, which tells them apart."""
+    name = tidy(title)
+    if name.lower() in {t.lower() for t in taken}:
+        return " ".join((title or "").split())
+    return name
+
+
 def _rejoin(full, parts):
     """full up to the end of its parts[-1] (the separators between the kept parts as they were)."""
     at = 0

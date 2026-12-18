@@ -82,7 +82,9 @@ def add(url):
     fid = store.feed_id(feed_url)
     # The feed's own title without its "- All Stories" or tagline (feedname.py); one already there keeps its name
     have = next((f for f in feeds if f["id"] == fid), None)
-    title = have["title"] if have else feedname.tidy(parsed["title"])
+    states = store.load(store.FEED_STATE, {})
+    taken = [shown_name(f, states.get(f["id"], {})) for f in feeds]
+    title = have["title"] if have else feedname.name_for(parsed["title"], taken)
     if not have:
         feeds.append({"url": feed_url, "title": title})
         store.save_feeds(feeds)

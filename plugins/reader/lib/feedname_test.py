@@ -67,5 +67,13 @@ class Tidy(unittest.TestCase):
         ])
 
 
+class NameFor(unittest.TestCase):
+    def test_a_name_taken_keeps_the_whole_title(self):
+        # Two sections of one site: the second would get the first one's name (review of #5409)
+        self.assertEqual(feedname.name_for("BBC News - Home", ["BBC News"]), "BBC News - Home")
+        self.assertEqual(feedname.name_for("Hacker News: Newest", ["hacker news"]), "Hacker News: Newest")
+        self.assertEqual(feedname.name_for("The Verge - All Posts", ["BBC News"]), "The Verge")
+
+
 if __name__ == "__main__":
     unittest.main()
