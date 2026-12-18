@@ -69,7 +69,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 /* The thread: the turns, its height following its content (set in JS so that it animates) */
 #threadWrap { height: 0; overflow: hidden; transition: height .34s cubic-bezier(.3, .8, .3, 1), margin .34s; }
 #threadWrap.scrolls { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
-#thread { padding: 18px 20px 16px; }
+#thread { position: relative; padding: 18px 20px 16px; }   /* relative: q's offsetTop, for its landing */
 .turn + .turn { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .05); }
 .q { color: var(--dim); font-size: 14px; line-height: 1.45; margin: 0 0 12px 34px; }
 .q.landing { visibility: hidden; }
@@ -78,16 +78,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
        white-space: pre-wrap; overflow-wrap: break-word; }
 .q .chip { margin: 6px 6px 0 0; }
 .a { display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; }
-.a > .bot { width: 22px; height: 22px; color: var(--accent); margin-top: 1px;
-            animation: botIn .6s cubic-bezier(.25, 1.6, .45, 1) both; }
-@keyframes botIn { 0% { opacity: 0; transform: translateY(12px) scale(.3) rotate(-18deg) }
-                   100% { opacity: 1; transform: none } }
+.a > .bot { width: 22px; height: 22px; color: var(--accent); margin-top: 1px; opacity: 0; transform-origin: 50% 100%; }
+/* The robot drops in from above as the question lands, with a bounce and a wobble */
+.a > .bot.drop { opacity: 1; animation: botDrop .8s cubic-bezier(.3, .7, .4, 1) both; }
+@keyframes botDrop { 0% { opacity: 0; transform: translateY(-34px) scale(.5) rotate(-14deg) }
+                     45% { opacity: 1; transform: translateY(3px) scale(1.12, .86) rotate(5deg) }
+                     65% { transform: translateY(-5px) scale(.95, 1.06) rotate(-3deg) }
+                     82% { transform: translateY(1px) scale(1.02, .98) rotate(1deg) }
+                     100% { opacity: 1; transform: none } }
 .steps { display: flex; flex-direction: column; gap: 6px; }
 .steps:empty { display: none; }
 .text:not(:empty) { margin-top: 10px; }
 .steps:empty + .text { margin-top: 0; }
 .step { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); animation: stepIn .35s ease both; }
-@keyframes stepIn { from { opacity: 0; transform: translateX(-6px) } to { opacity: 1; transform: none } }
+@keyframes stepIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
 .step .mark { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1.5px solid var(--border);
               border-top-color: var(--primary); animation: spin .8s linear infinite; }
 .step.done .mark { border: 0; animation: none; background: none; color: var(--ok); }
@@ -173,12 +177,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 "use strict";
 // --- Tunables (ms, at Normal speed) ---
 const T = {
-  botFirst: 450,      // the robot alone, before its first step
+  botFirst: 700,      // the robot alone, before its first step
   stepRun: 1100,      // a step's spinner before its check
   stepGap: 250,       // a done step to the next
   wordEvery: 70,      // one word of the answer after another: slow on purpose, so it reads as it comes
   wordFade: 420,
   qFly: 460,          // the question from the field down into the card, smaller and grey
+  dropAt: 0.55,       // the robot starts its drop this far into the question's flight
   sampleType: 22,     // a sample question's letters
 };
 // Canned turns, in order (then again from the start)
@@ -303,34 +308,34 @@ async function submit() {
   s.turn++; s.busy = true; s.replying = false;
 
   // The words fly from the field down into the card's question line, getting smaller and grey, as the field folds
-  // into the card. Only the question for now: Claude's part comes after it, from below, as the card grows upward.
+  // into the card. The robot's row is there from the start, so the card has its size as the words land and the robot
+  // drops into it from above; its steps and answer come after, from below, as the card grows upward.
   const from = input.getBoundingClientRect(), box = ask.getBoundingClientRect();
   const turn = document.createElement("div");
   turn.className = "turn";
-  turn.innerHTML = `<div class="q landing"></div>`;
-  const q = turn.firstChild;
+  turn.innerHTML = `<div class="q landing"></div><div class="a">${BOT.replace('class="bot"', 'class="bot running"')}`
+                 + `<div><div class="steps"></div><div class="text"></div></div>`
+                 + `<div class="hint">Type to go on · <span class="k">Esc</span> closes</div></div>`;
+  const q = turn.firstChild, bot = turn.querySelector(".a > .bot");
   q.textContent = text;
   files.forEach(f => q.insertAdjacentHTML("beforeend", `<br><span class="chip">📎 ${f}</span>`));
   thread.appendChild(turn);
   input.value = ""; autoGrow();
   card.classList.add("morph");
   layout();
-  // Where it lands: the card's bottom is the box's (the field folded away), less the thread's padding and q's margin
-  const qLeft = box.left + 20 + 34, qTop = box.bottom - 16 - 12 - q.offsetHeight;
+  // Where it lands: the card's bottom is the box's (the field folded away), the thread's bottom at it
+  const qLeft = box.left + 20 + 34, qTop = box.bottom - thread.offsetHeight + q.offsetTop;
   const fly = document.createElement("div");
   fly.className = "fly";
   fly.textContent = text;
   document.body.appendChild(fly);
+  setTimeout(() => bot.classList.add("drop"), ms(T.qFly * T.dropAt));
   await fly.animate([
     { left: from.left + "px", top: from.top + "px", width: from.width + "px", fontSize: "17px", color: "#c9bdd3" },
     { left: qLeft + "px", top: qTop + "px", width: (box.width - 74) + "px", fontSize: "14px", color: "#9486a3" },
   ], { duration: ms(T.qFly), easing: "cubic-bezier(.45, 0, .25, 1)", fill: "forwards" }).finished;
   q.classList.remove("landing"); fly.remove(); card.classList.remove("morph");
   if (run !== s.run) return;
-
-  turn.insertAdjacentHTML("beforeend", `<div class="a">${BOT.replace('class="bot"', 'class="bot running"')}`
-                 + `<div><div class="steps"></div><div class="text"></div></div>`
-                 + `<div class="hint">Type to go on · <span class="k">Esc</span> closes</div></div>`);
   await play(turn, canned, run);
 }
 
