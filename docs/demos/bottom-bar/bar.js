@@ -24,13 +24,14 @@
     return { key: x.id, cls: `item session s-${st}${stuck ? " stuck" : ""}`,
              html: I(st === "lead" ? "bot" : ICON[x.state]) + `<span class="name">${x.name}</span>` + (t ? `<span class="t">${t}</span>` : "") };
   }
-  // The right end, from the left: each quick task open, Forge, the paper print, the music, Ask Claude
+  // The right end, from the left: each quick task's icon, Forge (how far, no time), the paper print, the music, Ask Claude
   function rightItems() {
-    const out = s.quick.map(q => ({ key: q.id, cls: "item quick", html: `${I(q.icon)}<span class="name">${q.text}</span>` }));
+    // A quick task is its icon alone, as in the bar now (SessionsQuickIcon.qml); its line is the tooltip
+    const out = s.quick.map(q => ({ key: q.id, cls: "item quick", html: `<span title="${q.text}">${I(q.icon)}</span>` }));
     const f = s.forge, p = s.paper, m = s.music;
     if (f) out.push({ key: "forge", cls: `item forge${f.done ? " done" : ""}`, html: f.done
       ? `${I("circle-check-big")}<span>Printed</span>`
-      : `${I("box")}<span>${f.pct} %</span><span class="t">${f.left}</span>` });
+      : `${I("box")}<span>${f.pct} %</span>` });
     if (p) out.push({ key: "paper", cls: "item paper", html: `${I("printer")}<span>Page ${p.page}/${p.pages}</span>` });
     if (m) out.push({ key: "music", cls: `item music${m.playing ? " playing" : ""}`,
       html: `${I("music")}<span class="name">${m.song}</span><span class="t">${m.artist}</span>`

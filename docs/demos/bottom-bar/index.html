@@ -11,8 +11,8 @@
   sessions as dots listed on hover; in git history):
     - the sessions at the left, never folded or bundled: they share all the room the right end leaves, each as wide
       as its name and time; crowded, the times go first, then the widest are cut to an equal share (the name shortened)
-    - at the right, from the left: each quick task open, side by side; Forge's print; the paper print; the music;
-      Ask Claude at the end, as now
+    - at the right, from the left: each quick task's icon, side by side; Forge's print (how far, without the time);
+      the paper print; the music; Ask Claude at the end, as now
   Keys: E the next thing that comes or goes, A plays them by itself, R starts over. ?step=N plays N events (for shots).
   Open it full screen (F11) for 1:1 with the desk (`nightdrive demo bottom-bar`).
 -->
@@ -60,8 +60,8 @@
 .session .name { flex: 0 1 auto; min-width: 0; }
 .session .t { flex: none; }
 .session.notime .t { display: none; }
-/* A quick task open: its icon and its line, shorter than a session's */
-.quick .name { max-width: 170px; }
+/* A quick task: its icon alone (SessionsQuick.qml's pad 6) */
+.item.quick { padding: 0 6px; }
 
 /* The rest: a print breathes while it works (Forge's module), the music's icon is lit while it plays */
 .forge svg:first-child, .paper svg:first-child { animation: breathe 3.2s ease-in-out infinite; }
