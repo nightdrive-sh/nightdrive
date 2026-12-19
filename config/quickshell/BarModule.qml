@@ -8,10 +8,8 @@ Item {
     required property var def             // the module's entry in modules.jsonc
     property bool open: false               // its menu is open
     property bool hasMenu: false
-    property bool hasRightMenu: false       // "rightMenu": a menu of its own on a right click (Forge's what-it-shows)
     property real dpr: 1
     signal leftClicked(real centerX)
-    signal rightClicked(real centerX)
     signal dragOver(real centerX)           // files dragged over a module with "drop": its menu opens (Bar.qml)
     property real cmdAt: 0                  // when ⌘ was last pressed with the left button (Bar.qml)
     signal moveStarted(real pointerX)       // ⌘+drag moves the module (Bar.qml); x in the window
@@ -195,7 +193,6 @@ Item {
                 if (mod.def.click) TopBar.run(mod.def.click, mod.name)
                 else if (mod.hasMenu) mod.leftClicked(mod.mapToItem(null, mod.width / 2, 0).x)
             }
-            else if (mouse.button === Qt.RightButton && mod.hasRightMenu) mod.rightClicked(mod.mapToItem(null, mod.width / 2, 0).x)
             else if (mouse.button === Qt.RightButton && mod.def.right) TopBar.run(mod.def.right, mod.name)
             else if (mouse.button === Qt.MiddleButton && mod.def.middle) TopBar.run(mod.def.middle, mod.name)
         }

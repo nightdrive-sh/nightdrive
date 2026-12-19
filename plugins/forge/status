@@ -27,8 +27,8 @@ if busy "$kept" && (($(age) < SILENT)) && [[ $(jq -r .state "$new" 2>/dev/null) 
 else mv -f "$new" "$kept"; fi
 
 busy "$kept" || { emit "" ""; exit; }
-# What the text says (#5497): forge.json's "bar" in the shared settings, picked with a right click on the icon
-# (ForgeShowMenu.qml). both "13% · 1 h 49 min" (the default), percent "13%", time "1 h 49 min", halfhour "1½ h" (to the
+# What the text says (#5497): forge.json's "bar" in the shared settings, a right click on the icon going to the next
+# (./barmode). both "13% · 1 h 49 min" (the default), percent "13%", time "1 h 49 min", halfhour "1½ h" (to the
 # nearest half hour, "< 30 min" below it), icon nothing. Paused, the time modes say so instead of a time that stands still;
 # without a time yet, they show the percent.
 mode=$(python3 -I ~/.config/hypr/scripts/ndsettings.py get forge bar 2>/dev/null) || mode=both

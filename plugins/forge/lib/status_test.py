@@ -149,6 +149,18 @@ class Status(unittest.TestCase):
             self.answer("printing", 10, left)
             self.assertEqual(self.bar()["text"], text, left)
 
+    def test_a_right_click_goes_to_the_next(self):
+        self.mode("")
+        shutil.copy(os.path.join(HERE, "..", "barmode"), self.path("barmode"))
+        self.answer("printing", 13.4, 6540)
+        seen = []
+        for _ in range(6):
+            subprocess.run(["./barmode"], cwd=self.dir, env=self.env, check=True, capture_output=True)
+            seen.append(self.bar()["text"])
+        self.assertEqual(seen, ["13%", "1 h 49 min", "2 h", "", "13% · 1 h 49 min", "13%"])
+        with open(self.path(".config/nightdrive/settings/forge.json")) as f:
+            self.assertEqual(json.load(f), {"bar": "percent"})    # back at both it was unset, not written
+
     def test_no_printer_set_up(self):
         del self.env["FORGE_OCTOPRINT_URL"]
         self.assertEqual(self.bar(), HIDDEN)

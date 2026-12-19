@@ -1,0 +1,14 @@
+#!/bin/bash
+# What Forge's top bar module shows while a print runs (#5497): a right click on its icon goes to the next of these
+# (module.jsonc's right), as Claude's icon does. ./status reads it at each update and says how each looks. Kept in the
+# shared settings, forge.json's "bar" (the same on every machine); "both" is the default, so it is unset rather than
+# written, and a machine that never chose follows a new default.
+MODES=(both percent time halfhour icon)
+nd=~/.config/hypr/scripts/ndsettings.py
+cur=$(python3 -I "$nd" get forge bar 2>/dev/null) || cur=both
+next=${MODES[0]}
+for i in "${!MODES[@]}"; do
+  [[ ${MODES[i]} == "$cur" ]] && next=${MODES[(i + 1) % ${#MODES[@]}]}
+done
+[[ $next == both ]] && next=
+exec python3 -I "$nd" set forge "bar=$next"

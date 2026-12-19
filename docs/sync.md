@@ -175,7 +175,7 @@ key, else to the shared file. A write takes a lock and lands with a rename, so n
 | Contacts | `~/.config/contacts/accounts.conf` | `contacts/` | – |
 | Calendar | `~/.config/calendar/calendars.conf`, `colors.json` | `calendar/` | – (its next sync) |
 | Recorder | `~/.config/recorder/settings.json`, but the mic | `recorder/` | – |
-| Forge in the top bar | in `settings/` (what it shows, picked with a right click on its icon) | `forge.json` (`bar`) | – (read at each update) |
+| Forge in the top bar | in `settings/` (what it shows, changed with a right click on its icon) | `forge.json` (`bar`) | – (read at each update) |
 | Studio | in `settings/`: the metronome, on or off, its volume and the count-in | `studio.json` | – (watched) |
 | Deck | `~/.config/deck/config.toml` (`bitrate`) | `deck.json` | written to `config.toml` (Deck knows nothing of Nightdrive) |
 | Programs | in `settings/` (from now on, and what each machine had before: read once) | `programs.json` | the missing ones installed, asked first |
