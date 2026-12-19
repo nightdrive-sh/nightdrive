@@ -56,7 +56,8 @@ class RecordingDone(Env):
         self.assertEqual((started["t"], started["data"]), ("recording.started", {"name": "Standup", "resumed": False}))
         self.assertEqual((msg["t"], msg["kind"], msg["src"]), ("recording.done", "event", "recorder"))
         self.assertEqual(msg["data"], {"path": saved["path"], "name": "Standup", "seconds": saved["duration"],
-                                       "kind": "audio", "recovered": False, "transcribing": False})
+                                       "kind": "audio", "recovered": False, "transcribing": False,
+                                       "from": "computer"})
 
     def test_nothing_heard_sends_nothing(self):
         self.cap("save", ok=False)   # nothing is being recorded

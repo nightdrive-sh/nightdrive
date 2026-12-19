@@ -40,10 +40,12 @@ def send(topic, data):
         s.close()
 
 
-def done(rec, recovered=False, transcribing=False):
-    """recording.done for one saved recording (recordings.brief's dict)."""
+def done(rec, recovered=False, transcribing=False, source="computer"):
+    """recording.done for one saved recording (recordings.brief's dict); source: "phone" for one made in Companion and
+    taken in here (incoming.py)."""
     return send("recording.done", {"path": rec["path"], "name": rec["name"], "seconds": rec["duration"],
-                                   "kind": "audio", "recovered": recovered, "transcribing": bool(transcribing)})
+                                   "kind": "audio", "recovered": recovered, "transcribing": bool(transcribing),
+                                   "from": source})
 
 
 def started(name, resumed=False):

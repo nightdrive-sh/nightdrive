@@ -4,14 +4,15 @@
       "name": "recording.done",
       "kind": "event",
       "area": "recorder",
-      "summary": "A recording was saved in Recorder (Save, New, the top bar), or came back after a crash as \"NAME (recovered)\".",
+      "summary": "A recording was saved in Recorder (Save, New, the top bar), came back after a crash as \"NAME (recovered)\", or was made on the phone with Companion and taken in here.",
       "data": {
         "path": "the WAV",
         "name": "its name, as the recorder tools take it",
         "seconds": "how long it is",
         "kind": "audio (a microphone recording)",
         "recovered": "true when it came back after a crash",
-        "transcribing": "true when it is being transcribed now (Settings › Transcribe when saved)"
+        "transcribing": "true when it is being transcribed now (Settings › Transcribe when saved)",
+        "from": "computer, or phone for one recorded in Companion"
       },
       "examples": [
         "when the recording is saved, transcribe it",

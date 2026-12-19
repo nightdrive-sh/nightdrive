@@ -222,12 +222,13 @@ def plugin_module(lib, name):
 
 def rules():
     """{collection: rule} of the apps this computer has: Tasks (#3395) and Snippets (#4575) always, Notes (#3399), Inbox
-    (#3513), Recorder (#3400) and Deck (#3412) where they are on, the settings' bundles once `nightdrive sync join`
-    ran (#3359), Chat's shared files once Chat made their folder (#5164), and Studio's songs for listening (#5328)."""
+    (#3513), Recorder (#3400) with the phone's recordings (#5511) and Deck (#3412) where they are on, the settings'
+    bundles once `nightdrive sync join` ran (#3359), Chat's shared files once Chat made their folder (#5164), and Studio's songs for listening (#5328)."""
     import chat_rule
     import deck_rule
     import inbox_rule
     import notes_rule
+    import recorder_in_rule
     import recorder_rule
     import settings_rule
     import snippets_rule
@@ -235,8 +236,8 @@ def rules():
     import tasks_rule
     found = [tasks_rule.TasksRule(), snippets_rule.SnippetsRule()]
     for mod, cls in ((notes_rule, "NotesRule"), (inbox_rule, "InboxRule"), (recorder_rule, "RecorderRule"),
-                     (deck_rule, "DeckRule"), (settings_rule, "SettingsRule"), (chat_rule, "ChatRule"),
-                     (studio_rule, "StudioRule")):
+                     (recorder_in_rule, "RecorderInRule"), (deck_rule, "DeckRule"), (settings_rule, "SettingsRule"),
+                     (chat_rule, "ChatRule"), (studio_rule, "StudioRule")):
         if mod.wanted():
             found.append(getattr(mod, cls)())
     # A copy that isn't a person's computer names the apps it syncs at most (the Hub's Ask: config/hub/ask/turn.py):
