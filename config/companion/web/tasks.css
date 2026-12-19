@@ -86,10 +86,7 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 :is(.tk-app, .nt-rows) .primary { color: var(--primary); } :is(.tk-app, .nt-rows) .danger { color: var(--danger); }
 :is(.tk-app, .nt-rows) .caution { color: var(--caution); } :is(.tk-app, .nt-rows) .dim { color: var(--dim); }
 
-/* The sheets: a new task, a task opened. The title field stays 16 px: Safari on iOS zooms into a smaller one */
-.tk-sheet .tk-f-title { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; height: 46px; padding: 0 12px;
-                        font-size: 16px; }
-.tk-sheet .tk-f { display: flex; flex-direction: column; align-items: stretch; gap: 6px; color: var(--muted); font-size: var(--fs-small); }
+/* The sheets: a new task, a task's title, due and note. A field stays 16 px or more: Safari on iOS zooms into a smaller one */
 .tk-about { font-size: var(--fs-caption); color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tk-quick { display: flex; gap: 6px; flex-wrap: wrap; }
 .tk-quick button { height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid var(--line); color: var(--muted); }
@@ -98,16 +95,19 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-when input { height: 40px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 0 10px;
                  font-size: var(--fs-text); color-scheme: dark; }
 .tk-when input:disabled { opacity: .4; }
-/* New task (tasknew.js, #5387): Cancel, its name and Add on the head; the title large and bare; the chips under it,
-   one panel of choices at a time under them. It hangs from the top, so a phone's keyboard is under it and a panel
-   opened grows it downwards rather than moving it */
+/* New task (tasknew.js, #5387), and a task's page's sheets in its look (.tk-edit, tasksheet.js, #5483): Cancel, its
+   name and Add or Save on the head; the title large and bare; the chips under it, one panel of choices at a time under
+   them. It hangs from the top, so a phone's keyboard is under it and a panel opened grows it downwards rather than
+   moving it */
 .tk-new { gap: 12px; padding: 14px 16px 18px; }
 .scrim:has(> .tk-new) { align-items: flex-start; padding-top: max(16px, env(safe-area-inset-top)); }
 @media (min-width: 721px) { .scrim:has(> .tk-new) { padding-top: 12vh; } }
 .tk-new-head { display: flex; align-items: center; gap: 8px; }
 .tk-new-head .pill { height: 40px; padding: 0 16px; flex: none; }
 .tk-new-head .pill.main { min-width: 84px; gap: 8px; }
-.tk-new-name { flex: 1; text-align: center; font-size: var(--fs-lead); font-weight: 600; color: var(--title); }
+.tk-new-name { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center;
+               font-size: var(--fs-lead); font-weight: 600; color: var(--title); }
+.tk-new-name .tk-about { font-weight: 400; }
 .sheet .tk-new-title { min-height: 0; resize: none; overflow: hidden; background: transparent; border: none; border-radius: 0;
                        padding: 6px 2px; font-size: 20px; line-height: 1.35; font-weight: 500; color: var(--title); }
 .sheet .tk-new-title:focus { outline: none; }
@@ -150,6 +150,8 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-new.busy .no { opacity: .4; }
 .tk-new.busy .yes .spin svg { display: block; }
 .tk-new .tk-f-pics:has(.tk-pics[hidden]) { display: none; }
+/* A task's note under its title and due, on the panels' ground, as a field of the sheet's own rather than a form's */
+.tk-sheet.tk-edit .tk-f-note { min-height: 200px; border: none; border-radius: 12px; padding: 12px; resize: none; }
 /* A new task's pictures (taskpics.js, #4416): thumbnails with their ×, the Picture button under them */
 .tk-f-pics { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .tk-pics { display: flex; gap: 8px; flex-wrap: wrap; }

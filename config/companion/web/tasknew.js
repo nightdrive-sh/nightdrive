@@ -9,18 +9,16 @@
 // show it (Needs you, another project).
 import { esc, sheet, toast } from "./api.js";
 import { glyph } from "./glyph.js";
-import { icon } from "./icons.js";
 import { add, attach, data, dueLabel, listName } from "./taskdata.js";
 import { Kinds } from "./taskstatus.js";
 import { picturePicker } from "./taskpics.js";
-import { duePicker } from "./tasksheet.js";
+import { busy as busyIn, duePicker, growing, oneLine, sheetHead, titleField } from "./tasksheet.js";
 
 // Kinds.tint's theme roles as the page's classes of the same colours (taskrow.js's kindChip)
 const ROLES = { danger: "danger", primary: "primary", warning: "caution", faint: "dim" };
 const KINDS = Kinds?.all || [{ id: "bug", label: "Bug", icon: "bug" }, { id: "feature", label: "Feature", icon: "blocks" },
   { id: "idea", label: "Idea", icon: "lightbulb" }];
 const tint = id => Kinds ? Kinds.tint(ROLES, id) : "";
-const SPIN = `<span class="spin">${icon("loader", 16, 2.2)}</span>`;
 
 const chip = (cls, inner, label) => `<button type="button" class="tk-chip ${cls}" aria-label="${label}">${inner}</button>`;
 
@@ -30,12 +28,8 @@ export function openAdd({ list = null, due = null, parent = null } = {}) {
   if (!data.lists.length) return toast("No projects yet: make one in Tasks on the computer", true);
   const into = list || data.lists.find(l => l.name === "Tasks")?.id || data.lists[0].id;
   const up = parent && data.tasks.find(t => t.uid === parent);
-  const s = sheet(`<div class="tk-new-head">
-      <button type="button" class="pill quiet no">Cancel</button>
-      <span class="tk-new-name">${parent ? "Task inside" : "New task"}</span>
-      <button type="button" class="pill main yes">Add</button></div>
-    <textarea class="tk-new-title" rows="1" placeholder="What needs doing?" enterkeyhint="done" maxlength="500"
-      aria-label="Title"></textarea>
+  const s = sheet(`${sheetHead(parent ? "Task inside" : "New task", "Add")}
+    ${titleField("What needs doing?")}
     <div class="tk-chips">
       ${chip("tk-c-due", "", "Due")}
       ${up ? `<span class="tk-chip tk-c-in">${glyph("corner-down-right")}<span>${esc(up.number ? "#" + up.number : up.title)}</span></span>`
@@ -94,18 +88,12 @@ export function openAdd({ list = null, due = null, parent = null } = {}) {
     draw();
   });
   select?.addEventListener("change", draw);
-  // The title grows with what is written, a line at a time, rather than scrolling inside one line
-  const fit = () => { title.style.height = "auto"; title.style.height = title.scrollHeight + "px"; };
-  title.addEventListener("input", fit);
+  growing(title);
 
-  const busy = (on, text = "Adding…") => {
-    el.classList.toggle("busy", on);
-    el.inert = on;          // nothing typed or picked into what is on its way
-    yes.innerHTML = on ? `${SPIN}<span>${esc(text)}</span>` : "Add";
-  };
+  const busy = (on, text = "Adding…") => busyIn(el, on, text, "Add");
   const go = async () => {
     if (el.inert) return;
-    const name = title.value.replace(/\s+/g, " ").trim();
+    const name = oneLine(title.value);
     if (!name) return title.focus();
     if (pics.busy()) return toast("A picture is still being made ready");
     busy(true);

@@ -130,7 +130,8 @@ class NewTaskSheetTest(unittest.TestCase):
         self.httpd.shutdown()
         self.httpd.server_close()
 
-    def drive(self, width, height):
+    def drive(self, width, height, source=DRIVE, title=TITLE):
+        """source's JSON, run on the demo in Chromium of width × height (webedittask_test.py's too)"""
         cdp = free_port()
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             browser = subprocess.Popen([CHROMIUM, "--headless=new", "--disable-gpu", "--no-first-run",
@@ -139,8 +140,8 @@ class NewTaskSheetTest(unittest.TestCase):
             try:
                 script = os.path.join(tmp, "drive.mjs")
                 with open(script, "w") as f:
-                    f.write(DRIVE)
-                p = subprocess.run([NODE, script, str(server.Handler.port), str(cdp), str(width), str(height), TITLE],
+                    f.write(source)
+                p = subprocess.run([NODE, script, str(server.Handler.port), str(cdp), str(width), str(height), title],
                                    capture_output=True, text=True, timeout=90)
             finally:
                 browser.terminate()
