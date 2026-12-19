@@ -406,14 +406,6 @@ def restore(args):
     out(args, {"restored": args.name}, ["It is back in the library"])
 
 
-def materials(args):
-    import slicer
-    found = [tuning.material_info(m) for m in slicer.materials()]
-    out(args, found, ["%-6s %s, nozzle %d °C, bed %d °C%s" % (m["id"], m["name"], m["nozzle"], m["bed"],
-                                                           ", yours: " + ", ".join(m["changed"]) if m["changed"] else "")
-                      for m in found])
-
-
 def named(s):
     """A status with the print's name: the library's when Forge sent it (its file is named for its folder)."""
     s = dict(s, name=None, project=None, material=None, copies=None, models=None, picture=None, layer=None, layers=None)
@@ -546,7 +538,6 @@ def parser():
     groups.commands(command)
     split.commands(command)
     tuning_cli.commands(command)
-    command("materials", materials, "the materials there are profiles for")
     for name, run, text in (("slice", slice_, "the time and filament it takes"), ("print", print_, "print it")):
         c = command(name, run, text, "print")
         c.add_argument("--material", type=str.lower)

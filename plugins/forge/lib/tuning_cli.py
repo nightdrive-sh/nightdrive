@@ -1,4 +1,4 @@
-"""`nightforge set` and `nightforge material` (#5491): a print's settings and a material's, one key at a time, by the
+"""`nightforge set`, `nightforge material` and `nightforge materials` (#5491): a print's settings and a material's, one key at a time, by the
 names tuning.py lists. cli.py's parser gets them from commands(); tune() is also what accepting Claude's proposal runs
 (model_offer.apply), so the two change a print the same way.
 
@@ -117,8 +117,18 @@ def material_cmd(args):
     cli.out(args, {**info, "changed": changed}, lines)
 
 
+def materials_cmd(args):
+    import cli
+    import slicer
+    found = [tuning.material_info(m) for m in slicer.materials()]
+    cli.out(args, found, ["%-6s %s, nozzle %d °C, bed %d °C%s" % (m["id"], m["name"], m["nozzle"], m["bed"],
+                                                               ", yours: " + ", ".join(m["changed"]) if m["changed"] else "")
+                          for m in found])
+
+
 def commands(command):
-    """Adds set and material to cli.py's parser; command is its helper."""
+    """Adds set, material and materials to cli.py's parser; command is its helper."""
+    command("materials", materials_cmd, "the materials there are profiles for, with the values you changed")
     keys = ", ".join(list(CHOICES) + list(tuning.KEYS))
     c = command("set", set_cmd, "a print's settings, or one of them changed (VALUE default: back to it). Keys: " + keys, "print")
     c.add_argument("key", nargs="?")
