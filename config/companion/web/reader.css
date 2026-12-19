@@ -35,7 +35,7 @@
 .rd-from { display: flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--dim); flex: none; }
 .rd-from > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rd-check { color: var(--ok); font-size: 14px; }
-.rd-title { flex: none; font: 500 19px/1.25 var(--display); color: var(--title); display: -webkit-box; -webkit-box-orient: vertical;
+.rd-title { flex: none; font: 500 21px/1.25 var(--display); color: var(--title); display: -webkit-box; -webkit-box-orient: vertical;
             -webkit-line-clamp: 3; overflow: hidden; }
 .rd-sum { flex: 0 1 auto; min-height: 0; font: 15px/1.4 var(--serif); color: var(--muted); display: -webkit-box;
           -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
@@ -58,7 +58,7 @@
 /* The list: a row each, a small picture at its end; a read one dimmed */
 .rd-row { align-items: center; }
 .rd-row .af-t > b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-                    font: 500 17px/1.3 var(--display); }
+                    font: 500 18px/1.3 var(--display); }
 .rd-row.read .af-t > b { color: var(--muted); }
 .rd-row.read { opacity: .7; }
 .rd-thumb { flex: none; width: 64px; height: 64px; border-radius: 8px; object-fit: cover; background: var(--hover); }
