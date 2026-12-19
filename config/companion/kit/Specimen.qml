@@ -116,7 +116,9 @@ FloatingWindow {
     readonly property var parts: [["frame", frame], ["sidebar", sidebar], ["head", head], ["buttons", buttons], ["search", search]]
     function grab(i) {
         if (i >= parts.length) { Qt.quit(); return; }
-        parts[i][1].grabToImage(r => { r.saveToFile(out + "/desk-" + parts[i][0] + ".png"); grab(i + 1); });
+        // A part that fails is left out, and compare.py names it as not drawn
+        if (!parts[i][1].grabToImage(r => { r.saveToFile(out + "/desk-" + parts[i][0] + ".png"); grab(i + 1); }))
+            grab(i + 1);
     }
     Timer { interval: 1200; running: true; onTriggered: win.grab(0) }    // the fonts and the layout settled
 }

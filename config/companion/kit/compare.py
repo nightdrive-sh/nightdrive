@@ -33,6 +33,7 @@ PARTS = [("frame", "The whole: AppSidebar, AppPageHeader, AppButton, AppSearchFi
          ("head", "AppPageHeader ↔ appframe.js .af-head"),
          ("buttons", "AppButton (strong, plain, quiet) ↔ app.css .pill"),
          ("search", "AppSearchField ↔ floatsearch.js")]
+MARK = ".kit-compare"   # in an OUT this made: only such a folder is emptied again
 SCALE = "2"         # drive.mjs's deviceScaleFactor
 CHROMIUM = next((shutil.which(b) for b in ("chromium-browser", "chromium", "google-chrome") if shutil.which(b)), None)
 
@@ -89,6 +90,24 @@ def web(env, tmp, port, out, w, h):
     return json.loads(p.stdout.strip().splitlines()[-1])
 
 
+def prepare_out(out):
+    """OUT made ready: a new or empty folder, or one this made before (its MARK), whose pictures are drawn anew.
+    Anything else is refused, so a folder of the user's named by mistake loses nothing."""
+    if os.path.isdir(out) and os.listdir(out) and not os.path.exists(os.path.join(out, MARK)):
+        sys.exit(f"{out} has files compare.py didn't make: name a new or empty folder")
+    os.makedirs(out, exist_ok=True)
+    open(os.path.join(out, MARK), "w").close()
+    for name, _, _ in WIDTHS:
+        shutil.rmtree(os.path.join(out, name), ignore_errors=True)
+        os.makedirs(os.path.join(out, name))
+
+
+def missing(out):
+    """The pictures a side didn't draw: every part is drawn at every width (the web's drawer opened for it)"""
+    return [f"{n}/{side}-{part}.png" for n, _, _ in WIDTHS for part, _ in PARTS for side in ("desk", "web")
+            if not os.path.exists(os.path.join(out, n, f"{side}-{part}.png"))]
+
+
 def page(out, seen):
     """index.html: a row for each part, a pair of pictures (desktop, web) for each width"""
     head = "".join(f"<th colspan=2>{n} · {w} px</th>" for n, w, _ in WIDTHS)
@@ -100,7 +119,7 @@ def page(out, seen):
             for side in ("desk", "web"):
                 f = f"{n}/{side}-{part}.png"
                 cells.append(f'<td><a href="{f}"><img src="{f}" alt="{side} {part}"></a></td>'
-                             if os.path.exists(os.path.join(out, f)) else "<td class=none>not shown at this width</td>")
+                             if os.path.exists(os.path.join(out, f)) else "<td class=none>missing: not drawn</td>")
         rows.append(f"<tr><th class=part>{html.escape(what)}</th></tr><tr>{''.join(cells)}</tr>")
     narrow = ", ".join(n for n, _, _ in WIDTHS if seen.get(n, {}).get("narrow"))
     note = f"<p>The web's sidebar is a drawer at {narrow}: shown opened.</p>" if narrow else ""
@@ -115,6 +134,7 @@ img{{max-width:340px;height:auto;display:block;border:1px solid #333}} td.none{{
 
 def main():
     out = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else DEFAULT_OUT)
+    prepare_out(out)
     for tool in ("qs", "node"):
         if not shutil.which(tool):
             sys.exit(f"needs {tool}")
@@ -141,8 +161,6 @@ def main():
         try:
             for name, w, h in WIDTHS:
                 d = os.path.join(out, name)
-                shutil.rmtree(d, ignore_errors=True)
-                os.makedirs(d)
                 desk(env, tmp, d, w, h, data)
                 seen[name] = web(env, tmp, server.Handler.port, d, w, h)
         finally:
@@ -150,6 +168,9 @@ def main():
             time.sleep(0.2)
     page(out, seen)
     print(os.path.join(out, "index.html"))
+    lost = missing(out)
+    if lost:
+        sys.exit("not drawn (a part renamed or broken on that side): " + ", ".join(lost))
 
 
 if __name__ == "__main__":

@@ -42,11 +42,14 @@ Twins of one app's parts, not the kit's, name theirs in their first lines too: `
 
     python3 config/companion/kit/compare.py [OUT]
 
-draws each part with both kits, the same content (`specimen.json`), at a phone's (390), a tablet's (820) and a window's
-(1280 px) width, and prints the page to open (`OUT/index.html`, default `/tmp/nightdrive-kit-compare`): the desktop's
-from `Specimen.qml` in Quickshell offscreen, the web's over Companion's demo page in a headless Chromium (`drive.mjs`).
-No window opens and nothing of yours is used but the fonts. A new twin: its part in `Specimen.qml` and in `drive.mjs`
-under the same name, and in `PARTS` (`compare.py`).
+draws the frame's parts with both kits (AppSidebar with its rows and headings, AppPageHeader, AppButton and
+AppSearchField; the conversation's twins are not on it yet), the same content (`specimen.json`), at a phone's (390), a
+tablet's (820) and a window's (1280 px) width, and prints the page to open (`OUT/index.html`, default
+`/tmp/nightdrive-kit-compare`): the desktop's from `Specimen.qml` in Quickshell offscreen, the web's over Companion's
+demo page in a headless Chromium (`drive.mjs`). No window opens and nothing of yours is used but the fonts. It fails,
+naming them, when a picture wasn't drawn (a class renamed on one side), and it writes only into a new or empty folder,
+or one it made before. A new twin: its part in `Specimen.qml` and in `drive.mjs` under the same name, and in `PARTS`
+(`compare.py`).
 
 ## Building a view
 
