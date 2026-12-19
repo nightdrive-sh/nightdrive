@@ -61,6 +61,8 @@
 .tk-app.narrow .tp-title { font-size: 24px; }
 .tp-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: var(--fs-body); }
 .tk-num.big { font-size: 14px; line-height: 26px; padding: 0 10px; border-radius: 13px; }
+.tk-pend.big { height: 26px; padding: 0 13px; border-radius: 13px; gap: 5px; }
+.tk-pend.big i { width: 5px; height: 5px; border-radius: 3px; }
 /* The line's targets (TaskPage's Pick): a ground of their own under the finger */
 .tp-pick { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; margin: 0 -4px; border-radius: 6px; font-size: var(--fs-body); }
 button.tp-pick:active { background: var(--hover); }

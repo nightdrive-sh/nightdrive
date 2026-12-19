@@ -44,12 +44,21 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
    ground of their tint */
 .tk-num { flex: none; font-family: var(--mono); font-size: 12.5px; line-height: 22px; padding: 0 8px; border-radius: 11px; color: var(--accent);
           background: color-mix(in srgb, var(--primary) 14%, transparent); }
-.tk-new { flex: none; font-size: var(--fs-caption); color: var(--caution); border: 1px solid color-mix(in srgb, var(--caution) 50%, transparent);
-          border-radius: 11px; padding: 0 8px; line-height: 20px; }
+/* No number yet (#5482): the number's own pill with three dots pulsing softly in turn (app.css' nd), the number
+   fading in where they were. Its own class: tk-new is the New task sheet's */
+.tk-pend { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 11px; border-radius: 11px;
+           background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.tk-pend i { width: 4px; height: 4px; border-radius: 2px; background: var(--accent); opacity: .5; }
+@media (prefers-reduced-motion: no-preference) {
+  .tk-pend i { animation: nd 1.6s infinite ease-in-out; }
+  .tk-pend i:nth-child(2) { animation-delay: .2s; } .tk-pend i:nth-child(3) { animation-delay: .4s; }
+  .tk-num.came { animation: tk-came .4s ease-out; }
+}
+@keyframes tk-came { from { opacity: 0; } }
 .tk-kind { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-small); font-weight: 500; line-height: 22px;
            padding: 0 8px; border-radius: 11px; background: color-mix(in srgb, currentColor 14%, transparent); }
 .tk-kind .g { font-size: 12px; }
-.tk-meta > .tk-num, .tk-meta > .tk-new, .tk-meta > .tk-kind { margin-right: 8px; }
+.tk-meta > .tk-num, .tk-meta > .tk-pend, .tk-meta > .tk-kind { margin-right: 8px; }
 .tk-rep { color: var(--dim); font-size: 14px; }
 .tk-meta { display: flex; align-items: center; gap: 0; font-size: var(--fs-body); color: var(--dim); min-width: 0; white-space: nowrap; }
 .tk-meta > * { flex: none; }

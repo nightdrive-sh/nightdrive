@@ -74,6 +74,20 @@ function kindChip(id) {
   return k ? `<span class="tk-kind ${Kinds.tint(ROLES, id)}">${glyph(k.icon)}${esc(k.label)}</span>` : "";
 }
 
+// NumberChip: "#5482", or, for a task added on the phone that no computer has numbered yet, the same pill with three
+// softly pulsing dots (#5482), so the row keeps its shape when the number comes. A word ("new") read as a label of
+// its own rather than a number on its way. The number fades in once it comes, but only where the dots were drawn.
+const pending = new Set();
+export function numberChip(t, big) {
+  const cls = big ? " big" : "";
+  if (!t.number) {
+    pending.add(t.id);
+    return `<span class="tk-pend${cls}" role="img" aria-label="No number yet" title="Gets its number from the computer"><i></i><i></i><i></i></span>`;
+  }
+  const came = pending.delete(t.id) ? " came" : "";
+  return `<span class="tk-num${cls}${came}">#${t.number}</span>`;
+}
+
 // ProjectTag.qml: its own icon in its own colour, then its name
 export function projectTag(list) {
   if (!list) return "";
@@ -116,7 +130,7 @@ export function taskRow(t, st, { kind, showList, open, list, now, still }) {
   // the title has the top line to itself, as the desktop's
   const tail = [
     what({ ...t, inner }, st, chip, now),
-    t.number ? `<span class="tk-num">#${t.number}</span>` : `<span class="tk-new" title="Gets its number from the computer">new</span>`,
+    numberChip(t),
     kindChip(t.kind),
     chip ? `<button class="tk-inner${open ? " on" : ""}" aria-label="Tasks inside">${glyph(open ? "chevron-down" : "chevron-right")}${inner.done}/${inner.total}</button>` : "",
     sub ? `<span class="tk-sub">${esc(sub)}</span>` : "",

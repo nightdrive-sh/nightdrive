@@ -8,7 +8,7 @@ import { esc, post, store, toast } from "./api.js";
 import { glyph } from "./glyph.js";
 import { data, edit } from "./taskdata.js";
 import { Kinds, Status } from "./taskstatus.js";
-import { projectTag } from "./taskrow.js";
+import { numberChip, projectTag } from "./taskrow.js";
 import { openDue, openEdit, openNote, openTitle } from "./tasksheet.js";
 import { openAdd } from "./tasknew.js";
 import { toggledBox } from "./notebox.js";
@@ -55,7 +55,7 @@ export function taskPage(box, on) {
     const dueTint = t.overdue ? "danger" : /^Today/.test(t.due_label || "") ? "primary" : t.due_label ? "dim" : "faint";
     const k = Kinds?.of(t.kind || "");
     const parts = [
-      t.number ? `<span class="tk-num big">#${t.number}</span>` : `<span class="tk-new">new</span>`,
+      numberChip(t, true),
       list && list.name !== backTo ? projectTag(list) : "",
       t.due_label || !t.shownDone ? `<button class="tp-pick tp-due ${dueTint}">${esc(t.due_label || "Add a due")}${t.repeat && !t.shownDone ? " · " + esc(t.repeat_label || "repeats") : ""}</button>` : "",
       t.priority === "high" || t.priority === "low" ? `<span class="tp-pick ${t.priority === "high" ? "accent" : "dim"}">${t.priority === "high" ? "High priority" : "Low priority"}</span>` : "",
