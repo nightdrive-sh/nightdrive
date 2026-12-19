@@ -9,9 +9,8 @@
   here is wired to the real Ask Claude; it is the look and the motion agreed with Jari (18.12.2026) for the Quickshell
   work (#5479).
   Open it full screen (F11) for 1:1 with the desk. ?wall=URL sets the wallpaper.
-  Two motions for the turn, to choose between (the switch at the top left, or 1 / 2 while closed; remembered):
-  1 Pop, the first one: the words fade up out of the field, the question rises into the card and the robot pops in.
-  2 Drop: the words fly down into the question line, smaller and grey, and the robot falls in from the card's top.
+  The turn's motion is Pop (Jari 19.12.2026, over a Drop where the words flew down into the card and the robot fell
+  in from above): the words fade up out of the field, the question rises into the card and the robot pops in spinning.
   Keys: Space opens (Hyper Space), Enter sends (in an empty field it types a sample question), Esc closes, N (closed)
   starts a new conversation. The frame drags; a double-click puts it back.
 -->
@@ -72,45 +71,25 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 /* The thread: the turns, its height following its content (set in JS so that it animates) */
 #threadWrap { height: 0; overflow: hidden; transition: height .28s cubic-bezier(.3, .8, .3, 1), margin .28s; }
 #threadWrap.scrolls { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
-#thread { position: relative; padding: 18px 20px 16px; }   /* relative: q's offsetTop, for its landing */
+#thread { padding: 18px 20px 16px; }
 .turn + .turn { margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .05); }
 .q { color: var(--dim); font-size: 14px; line-height: 1.45; margin: 0 0 12px 34px; }
-.q.landing { visibility: hidden; }
-/* The question's words on their way from the field down into the card (submit) */
-.fly { position: fixed; z-index: 3; margin: 0; pointer-events: none; font-family: var(--font); line-height: 1.45;
-       white-space: pre-wrap; overflow-wrap: break-word; }
 .q .chip { margin: 6px 6px 0 0; }
 .a { display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; }
-.a > .bot { width: 22px; height: 22px; color: var(--accent); margin-top: 1px; opacity: 0; transform-origin: 50% 100%; }
-/* The robot drops in from the card's top as the question lands: full size, falling as with gravity, squashed as it
-   lands, one bounce and settled. Scaled from its foot, a robot growing from small read as popping up from below. */
-.a > .bot.drop { animation: botDrop .7s both; }
-@keyframes botDrop {
-  0%   { opacity: 0; transform: translateY(-48px) scale(.92, 1.12); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
-  10%  { opacity: 1; }
-  42%  { opacity: 1; transform: translateY(0) scale(1.2, .76); animation-timing-function: cubic-bezier(0, .55, .45, 1); }
-  62%  { transform: translateY(-9px) scale(.96, 1.06) rotate(-5deg); animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
-  80%  { transform: translateY(0) scale(1.07, .93) rotate(2deg); animation-timing-function: cubic-bezier(0, .55, .45, 1); }
-  90%  { transform: translateY(-2px) rotate(0); }
-  100% { opacity: 1; transform: none; } }
+.a > .bot { width: 22px; height: 22px; color: var(--accent); margin-top: 1px;
+            animation: botIn .6s cubic-bezier(.25, 1.6, .45, 1) both; }
+/* The robot pops up spinning beside where its answer comes: the part Jari liked most ("small touches that finish the
+   UI") */
+@keyframes botIn { 0% { opacity: 0; transform: translateY(12px) scale(.3) rotate(-18deg) }
+                   100% { opacity: 1; transform: none } }
 .steps { display: flex; flex-direction: column; gap: 6px; }
 .steps:empty { display: none; }
 .text:not(:empty) { margin-top: 10px; }
 .steps:empty + .text { margin-top: 0; }
 .step { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); animation: stepIn .3s ease both; }
-@keyframes stepIn { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
-/* Motion 1, Pop (the first version): the question rises in, the robot pops up spinning, the steps slide from the left,
-   the field fades as it folds */
-#ask.pop .q.rise { animation: qIn .45s ease both; }
+@keyframes stepIn { from { opacity: 0; transform: translateX(-6px) } to { opacity: 1; transform: none } }
+.q { animation: qIn .45s ease both; }   /* rises into the card */
 @keyframes qIn { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
-.a > .bot.pop { opacity: 1; transform-origin: 50% 50%; animation: botIn .6s cubic-bezier(.25, 1.6, .45, 1) both; }
-@keyframes botIn { 0% { opacity: 0; transform: translateY(12px) scale(.3) rotate(-18deg) }
-                   100% { opacity: 1; transform: none } }
-#ask.pop .step { animation-name: stepInX; }
-@keyframes stepInX { from { opacity: 0; transform: translateX(-6px) } to { opacity: 1; transform: none } }
-#ask.pop .fold { transition: grid-template-rows .28s cubic-bezier(.3, .8, .3, 1), opacity .21s; }
-#ask.pop .fold.shut { opacity: 0; }
-#input.ghost { transition: opacity .18s, transform .25s; opacity: 0; transform: translateY(-10px); }
 .step .mark { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1.5px solid var(--border);
               border-top-color: var(--primary); animation: spin .8s linear infinite; }
 .step.done .mark { border: 0; animation: none; background: none; color: var(--ok); }
@@ -124,15 +103,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 .hint .k { display: inline-block; padding: 0 5px; border-radius: 4px; background: var(--card); color: var(--text); }
 
 /* The field: the text at the top, the send arrow at the bottom right */
-.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .28s cubic-bezier(.3, .8, .3, 1); }
+.fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .28s cubic-bezier(.3, .8, .3, 1), opacity .21s; }
 .fold > div { min-height: 0; overflow: hidden; }
-.fold.shut { grid-template-rows: 0fr; pointer-events: none; }
-/* Folding, the field's black stays and only what is in it fades: the field turns into the card rather than leaving */
-#field > * { transition: opacity .17s; }
-.fold.shut #field > * { opacity: 0; }
-/* While the field folds into the card, the card is one black: no notch of the wallpaper between their corners */
-#card.morph { background: var(--field-bg); border-radius: var(--radius); }
-#card.morph #input::placeholder { color: transparent; }   /* the flying words pass over it */
+.fold.shut { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+/* On Enter the words fade up out of the field as it folds away */
+#input.ghost { transition: opacity .18s, transform .25s; opacity: 0; transform: translateY(-10px); }
 #field { position: relative; min-height: 92px; padding: 15px 18px 0; }
 #input { display: block; width: 100%; border: 0; outline: 0; resize: none; background: transparent; padding: 0; margin: 0;
          font: 400 17px/1.45 var(--font); color: var(--text); caret-color: var(--primary); max-height: calc(17px * 1.45 * 8);
@@ -167,11 +142,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 #ask:not(.withField) .turn.done:last-child { cursor: text; }
 @keyframes chipIn { from { opacity: 0; transform: scale(.7) } to { opacity: 1; transform: none } }
 
-/* The switch between the two motions: the demo's own, not part of the design */
-#motion { position: fixed; top: 12px; left: 12px; display: flex; gap: 2px; padding: 3px; border-radius: 9px;
-          background: rgba(0, 0, 0, .55); backdrop-filter: blur(8px); font: 500 11px var(--font); z-index: 5; }
-#motion button { font: inherit; color: #ccc; background: none; border: 0; border-radius: 6px; padding: 4px 9px; cursor: pointer; }
-#motion button.on { background: var(--sel); color: var(--accent); }
 </style>
 </head>
 <body>
@@ -195,7 +165,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
   </div>
 </div>
 
-<div id="motion"><button data-m="pop">1 Pop</button><button data-m="drop">2 Drop</button></div>
 <div id="bar"><div id="barBtn"><span id="barBot"></span><span id="barLabel">Ask Claude</span></div></div>
 
 <script>
@@ -207,8 +176,6 @@ const T = {
   stepGap: 210,       // a done step to the next
   wordEvery: 58,      // one word of the answer after another: slow on purpose, so it reads as it comes
   wordFade: 350,
-  qFly: 380,          // the question from the field down into the card, smaller and grey
-  dropAt: 0.45,       // the robot starts its drop this far into the question's flight
   sampleType: 22,     // a sample question's letters
 };
 // Canned turns, in order (then again from the start)
@@ -239,7 +206,7 @@ const barBot = $("barBotSvg");
 const params = new URLSearchParams(location.search);
 $("desk").style.backgroundImage = `url("${params.get("wall") || "../../../wallpapers/nightdrive.jpg"}")`;
 
-const s = { open: false, busy: false, unseen: false, speed: 1, motion: "drop", turn: 0, files: [], drag: { x: 0, y: 0 },
+const s = { open: false, busy: false, unseen: false, speed: 1, turn: 0, files: [], drag: { x: 0, y: 0 },
             replying: false, run: 0 };
 const ms = n => n * s.speed;
 const wait = n => new Promise(r => setTimeout(r, ms(n)));
@@ -332,50 +299,15 @@ async function submit() {
   const canned = TURNS[s.turn % TURNS.length];
   s.turn++; s.busy = true; s.replying = false;
 
-  if (s.motion === "pop") return submitPop(text, files, canned, run);
-
-  // The words fly from the field down into the card's question line, getting smaller and grey, as the field folds
-  // into the card. The robot's row is there from the start, so the card has its size as the words land and the robot
-  // drops into it from above; its steps and answer come after, from below, as the card grows upward.
-  const from = input.getBoundingClientRect(), box = ask.getBoundingClientRect();
-  const turn = document.createElement("div");
-  turn.className = "turn";
-  turn.innerHTML = `<div class="q landing"></div><div class="a">${BOT.replace('class="bot"', 'class="bot running"')}`
-                 + `<div><div class="steps"></div><div class="text"></div></div>`
-                 + `<div class="hint">Type to go on · <span class="k">Esc</span> closes</div></div>`;
-  const q = turn.firstChild, bot = turn.querySelector(".a > .bot");
-  q.textContent = text;
-  files.forEach(f => q.insertAdjacentHTML("beforeend", `<br><span class="chip">📎 ${f}</span>`));
-  thread.appendChild(turn);
-  input.value = ""; autoGrow();
-  card.classList.add("morph");
-  layout();
-  // Where it lands: the card's bottom is the box's (the field folded away), the thread's bottom at it
-  const qLeft = box.left + 20 + 34, qTop = box.bottom - thread.offsetHeight + q.offsetTop;
-  const fly = document.createElement("div");
-  fly.className = "fly";
-  fly.textContent = text;
-  document.body.appendChild(fly);
-  setTimeout(() => bot.classList.add("drop"), ms(T.qFly * T.dropAt));
-  await fly.animate([
-    { left: from.left + "px", top: from.top + "px", width: from.width + "px", fontSize: "17px", color: "#c9bdd3" },
-    { left: qLeft + "px", top: qTop + "px", width: (box.width - 74) + "px", fontSize: "14px", color: "#9486a3" },
-  ], { duration: ms(T.qFly), easing: "cubic-bezier(.45, 0, .25, 1)", fill: "forwards" }).finished;
-  q.classList.remove("landing"); fly.remove(); card.classList.remove("morph");
-  if (run !== s.run) return;
-  await play(turn, canned, run);
-}
-
-// Motion 1, Pop: the words fade up out of the field as it folds away, then the question rises into the card and the
-// robot pops in beside where its answer comes
-async function submitPop(text, files, canned, run) {
+  // The words fade up out of the field as it folds away; then the question rises into the card and the robot pops in
+  // beside where its answer comes
   input.classList.add("ghost");
   await wait(130);
   input.value = ""; autoGrow(); input.classList.remove("ghost");
   if (run !== s.run) return;
   const turn = document.createElement("div");
   turn.className = "turn";
-  turn.innerHTML = `<div class="q rise"></div><div class="a">${BOT.replace('class="bot"', 'class="bot running pop"')}`
+  turn.innerHTML = `<div class="q"></div><div class="a">${BOT.replace('class="bot"', 'class="bot running"')}`
                  + `<div><div class="steps"></div><div class="text"></div></div>`
                  + `<div class="hint">Type to go on · <span class="k">Esc</span> closes</div></div>`;
   const q = turn.firstChild;
@@ -464,7 +396,6 @@ document.addEventListener("keydown", e => {
   if (!s.open) {
     if (e.key === " ") { e.preventDefault(); open(); }
     else if (e.key === "n" || e.key === "N") reset();
-    else if (e.key === "1" || e.key === "2") setMotion(e.key === "1" ? "pop" : "drop");
     return;
   }
   if (typing) return;
@@ -481,22 +412,6 @@ function reset() {
   thread.innerHTML = ""; input.value = ""; autoGrow(); layout();
   if (s.open) input.focus();
 }
-// --- The motion switch, remembered for the next visit ---
-function setMotion(m) {
-  s.motion = m;
-  ask.classList.toggle("pop", m === "pop");
-  document.querySelectorAll("#motion button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
-  try { localStorage.setItem("askClaudeDemoMotion", m); } catch (e) {}
-}
-document.querySelectorAll("#motion button").forEach(b => b.addEventListener("click", () => {
-  setMotion(b.dataset.m);
-  if (s.open && fieldShows()) input.focus();
-}));
-$("motion").addEventListener("mousedown", e => e.preventDefault());   // the field keeps the focus
-let saved = params.get("motion");
-try { saved = saved || localStorage.getItem("askClaudeDemoMotion"); } catch (e) {}
-setMotion(saved === "pop" ? "pop" : "drop");
-
 autoGrow(); layout();
 </script>
 </body>
