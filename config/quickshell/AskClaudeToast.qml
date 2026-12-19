@@ -30,6 +30,7 @@ import "kit/Words.js" as Words
 //   qs ipc call askClaude offer DIR     opens it offering what hypr/scripts/send-capture --offer gathered in DIR
 //                                       (Hyper Space, #5156) beside the field's +, attached only once Tab or a click
 //                                       takes it (AskClaudeOffer.qml): "ok", or "nothing" when there's nothing to offer
+//   qs ipc call askClaude offerOpen DIR the same into the card open now, never opening it: "closed" when it isn't (#5508)
 //   qs ipc call askClaude attach DIR    opens it with what send-capture gathered in DIR (About this window) as a piece
 //                                       beside the + (#4440, AskClaudeCapture.qml): "ok", or "nothing" when it
 //                                       gathered nothing at all
@@ -233,6 +234,9 @@ Item {
             if (!toast.asking) toast.reopen()
             return panel.offer(dir)
         }
+        // The same into a card already open (send-capture opens it first, #5508): "closed" when it was closed meanwhile
+        // (Esc, a second Hyper Space), which the offer coming later mustn't undo (review)
+        function offerOpen(dir: string): string { return toast.asking ? panel.offer(dir) : "closed" }
         function history(): string { if (!toast.asking) toast.reopen(); panel.showHistory(); return "ok" }
         // ⌘O in the field (#4502): the conversation into a window of its own, the toast empty again. "nothing" without one
         function detach(): string {

@@ -197,6 +197,8 @@ Item {
                 fontSize: p.threadFontSize - 2
                 onBack: p.takeKeys()
                 onTyped: text => field.begin(field.text + text)
+                onRefused: p.refuse()
+                onSettings: field.settings()
                 // Done picking (a choice, Esc, ↓ past the last, a letter typed): the field is alone again
                 onPickingChanged: if (!picking) p.startOpen = false
             }
