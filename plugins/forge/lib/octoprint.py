@@ -219,29 +219,43 @@ class OctoPrint:
     def stop(self):
         self.job_command({"command": "cancel"}, "nothing is printing")
 
-    def camera_url(self):
-        """The still's address: OctoPrint 1.9+ lists its webcams, an older one has a snapshotUrl."""
+    def camera_urls(self):
+        """The still's addresses to try, in turn: OctoPrint 1.9+ lists its webcams, an older one has a snapshotUrl."""
         cam = self.call("GET", "/api/settings").get("webcam") or {}
         if cam.get("webcamEnabled") is False:
-            return None
+            return []
         urls = [c.get("snapshot") or (c.get("compat") or {}).get("snapshot") for c in cam.get("webcams") or []]
         url = next((u for u in urls if u), None) or cam.get("snapshotUrl")
         if not url:
-            return None
-        if urllib.parse.urlsplit(url).hostname in LOCAL and urllib.parse.urlsplit(self.url).hostname not in LOCAL:
-            # The server's own view of its camera: from here it is behind the server's address
-            return self.url + "/webcam/?action=snapshot"
-        return urllib.parse.urljoin(self.url + "/", url)
+            return []
+        said, server = urllib.parse.urlsplit(url), urllib.parse.urlsplit(self.url)
+        if said.hostname not in LOCAL or server.hostname in LOCAL:
+            return [urllib.parse.urljoin(self.url + "/", url)]
+        # The server's own view of its camera. OctoPi's haproxy puts it behind the server's address at /webcam/; a
+        # plain OctoPrint (pip, a venv) has no proxy, so then the camera's own port and path on the server's host (#5489).
+        host = "[%s]" % server.hostname if ":" in server.hostname else server.hostname
+        try:
+            port = said.port
+        except ValueError:
+            port = None
+        own = urllib.parse.urlunsplit((said.scheme, host + (":%d" % port if port else ""), said.path or "/",
+                                       said.query, ""))
+        proxied = self.url + "/webcam/?action=snapshot"
+        return [proxied] + ([own] if own != proxied else [])
 
     def camera(self):
-        url = self.camera_url()
-        if not url or not url.startswith(("http://", "https://")):
+        urls = [u for u in self.camera_urls() if u.startswith(("http://", "https://"))]
+        if not urls:
             raise PrinterError("the printer has no camera")
-        try:
-            with OPENER.open(url, timeout=10) as r:          # without the key: a camera takes none
-                data = r.read(MAX_PICTURE)
-        except (OSError, ValueError, http.client.HTTPException, socket.timeout):
-            raise PrinterError("the camera doesn't answer") from None
-        if not data.startswith((b"\xff\xd8", b"\x89PNG")):
-            raise PrinterError("the camera doesn't answer with a picture")
-        return data
+        problem = None
+        for url in urls:
+            try:
+                with OPENER.open(url, timeout=10) as r:      # without the key: a camera takes none
+                    data = r.read(MAX_PICTURE)
+            except (OSError, ValueError, http.client.HTTPException, socket.timeout):
+                problem = "the camera doesn't answer"
+                continue
+            if data.startswith((b"\xff\xd8", b"\x89PNG")):
+                return data
+            problem = "the camera doesn't answer with a picture"
+        raise PrinterError(problem)

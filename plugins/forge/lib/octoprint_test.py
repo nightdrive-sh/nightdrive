@@ -98,10 +98,32 @@ class OctoPrint(unittest.TestCase):
 
     def test_the_servers_own_camera_address_is_read_through_the_server(self):
         op = octoprint.OctoPrint("http://printer.example", KEY)
-        for said, url in (("http://127.0.0.1:8080/?action=snapshot", "http://printer.example/webcam/?action=snapshot"),
-                          ("/cam/still", "http://printer.example/cam/still"), ("http://cam.example/a.jpg", "http://cam.example/a.jpg")):
+        proxied = "http://printer.example/webcam/?action=snapshot"
+        for said, urls in (("http://127.0.0.1:8080/?action=snapshot", [proxied, "http://printer.example:8080/?action=snapshot"]),
+                           ("http://localhost/webcam/?action=snapshot", [proxied]),
+                           ("/cam/still", ["http://printer.example/cam/still"]), ("http://cam.example/a.jpg", ["http://cam.example/a.jpg"])):
             with mock.patch.object(op, "call", return_value={"webcam": {"snapshotUrl": said}}):
-                self.assertEqual(op.camera_url(), url)
+                self.assertEqual(op.camera_urls(), urls, said)
+
+    def test_a_plain_octoprint_without_octopis_proxy_has_its_camera_on_its_own_port(self):
+        """pip/venv OctoPrint has no /webcam/: the snapshot's port on the server's host answers instead (#5489)."""
+        op = octoprint.OctoPrint("http://printer.example:5000", KEY)
+        asked = []
+
+        def opener(url, timeout):
+            asked.append(url)
+            if url == "http://printer.example:8080/?action=snapshot":
+                return mock.MagicMock(**{"__enter__.return_value.read.return_value": PICTURE})
+            raise OSError("HTTP Error 404")
+
+        with mock.patch.object(op, "call", return_value={"webcam": {"snapshotUrl": "http://127.0.0.1:8080/?action=snapshot"}}), \
+                mock.patch.object(octoprint.OPENER, "open", side_effect=opener):
+            self.assertEqual(op.camera(), PICTURE)
+            self.assertEqual(asked, ["http://printer.example:5000/webcam/?action=snapshot", "http://printer.example:8080/?action=snapshot"])
+            asked.clear()
+            with mock.patch.object(op, "camera_urls", return_value=["http://printer.example:5000/webcam/?action=snapshot"]), \
+                    self.assertRaisesRegex(PrinterError, "doesn't answer"):
+                op.camera()
 
 
 class Status(unittest.TestCase):

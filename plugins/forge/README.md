@@ -14,6 +14,8 @@ Forge prints through [OctoPrint](https://octoprint.org/download/), which runs on
 
 A camera in OctoPrint is optional: with one, Forge shows the bed before and during a print, and keeps a picture of what came out.
 
+On an OctoPrint installed with pip rather than OctoPi (on Fedora, say), a USB camera needs a streamer: `sudo dnf install ustreamer`, then run `ustreamer --device=/dev/video0 --format=MJPEG --encoder=HW --host=0.0.0.0 --port=8080` as a systemd user service (`Restart=always`). In OctoPrint's Classic Webcam settings, give `http://127.0.0.1:8080/?action=snapshot` as the snapshot address: Forge on another computer asks the same port on OctoPrint's host.
+
 If OctoPrint runs on a computer with Nightdrive, install Forge on that one too and give it the same address and a key: it then keeps the computer from sleeping while the printer prints or a print waits for its time, whoever began it. The screen still turns off. [Keep Awake](../keep-awake/README.md)'s cup in the top bar tells why, if you have it.
 
 ## Using it
