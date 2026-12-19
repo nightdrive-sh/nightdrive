@@ -153,7 +153,10 @@ Item {
             property real pop: 1
             transform: [Scale { origin.x: card.width / 2; origin.y: card.height; xScale: card.pop; yScale: card.pop }, Translate { y: card.lift }]
             readonly property real footerPart: footer.visible ? p.footerGap + footer.height : 0
-            readonly property real fullH: p.pad + bodyH + footerPart + p.pad
+            // The start's rows (↑) sit nearer its top and foot, as far from them as their highlight is from its sides
+            // (Jari 19.12., #5508): the card is their list alone
+            readonly property real padV: p.startShown && !p.hasThread && !p.browsing ? p.pad - start.rowPad : p.pad
+            readonly property real fullH: padV + bodyH + footerPart + padV
             // A conversation's card grows to its content (from nothing, at its first request), as the demo's thread
             // does; the start and the history show at their height. Clipped meanwhile, its newest part in view
             property real grownH: p.hasThread && !thread.empty ? fullH : 0
@@ -189,7 +192,7 @@ Item {
             AskClaudeStart {
                 id: start
                 visible: p.startShown && !p.hasThread && !p.browsing
-                x: p.pad; y: p.pad
+                x: p.pad; y: card.padV
                 width: card.width - 2 * x
                 // Ask Claude's own: a window's conversation has no history of its own to start from, nor a start
                 session: AskClaudeSession
