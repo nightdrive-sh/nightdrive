@@ -5,11 +5,10 @@
 // the left; going back the page's picture slides off over the list coming back. Each page keeps the picture of what
 // was before it, hidden, so the swipe back (swipe.js) moves the page alone and shows that under it, the way back being
 // one step (Before, a swipe on a message slid the whole Inbox off and left it there, out of sight).
-import { MS, EASE, at, moves, underAt } from "./viewslide.js";
+import { MS, EASE, moves, painted, slideIn, uaSlid, underAt } from "./viewslide.js";
 
 const stacks = new WeakMap();      // a view's main column → [{ g: its copy, scrolls, back }], one for each page deep
 const opts = { duration: MS, easing: EASE };
-const IN = [at("100%"), at(0)];
 
 // The copy stands where main is, over it, at its size
 function place(g, main) {
@@ -86,16 +85,17 @@ export function pushPage(main, apply, { back = null } = {}) {
   const hide = () => { k.g.getAnimations().forEach(a => a.cancel()); k.g.remove(); lift(main, false); };
   mount(k, main);
   lift(main, true);
-  k.g.animate([underAt(0), underAt(1)], opts);
-  main.animate(IN, opts).finished.then(hide, hide);
+  const a = main.animate(slideIn(main), opts);
+  painted([k.g.animate([underAt(0), underAt(1)], opts), a]);     // once its first frame shows (viewslide.js)
+  a.finished.then(hide, hide);
 }
 
-// Back a page in main: apply() puts back what was before. A page the swipe took off (its transform still set) goes
-// at once, the list already showing in its picture
+// Back a page in main: apply() puts back what was before. A page the swipe took off (its transform still set), or the
+// browser's own swipe back (uaSlid), goes at once, the list already showing in its picture
 export function popPage(main, apply) {
   const k = (stacks.get(main) || []).pop();
   for (const a of main.getAnimations()) a.finish();      // one still coming in is in place first
-  if (!main?.isConnected || main.style.transform || !moves() || busy(main) || !main.offsetWidth) {
+  if (!main?.isConnected || main.style.transform || !moves() || busy(main) || !main.offsetWidth || uaSlid()) {
     k?.g?.remove();
     apply();
     main.style.transform = main.style.clipPath = "";
@@ -107,9 +107,10 @@ export function popPage(main, apply) {
   apply();
   mount(out, main);
   Object.assign(out.g.style, { zIndex: "2", boxShadow: "-12px 0 32px rgba(0, 0, 0, .5)" });
-  main.animate([underAt(1), underAt(0)], opts);
   const gone = () => out.g.remove();
-  out.g.animate([...IN].reverse(), { ...opts, fill: "forwards" }).finished.then(gone, gone);
+  const a = out.g.animate(slideIn(out.g).reverse(), { ...opts, fill: "forwards" });
+  painted([main.animate([underAt(1), underAt(0)], opts), a]);
+  a.finished.then(gone, gone);
 }
 
 // For a page that comes and goes with a render (a message's, a note's, a story's): on says whether one is open, was

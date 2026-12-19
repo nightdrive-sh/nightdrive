@@ -31,7 +31,49 @@ const opts = { duration: MS, easing: EASE };
 // A view at x px (or %) from its place, cut at where its right edge will be: it never draws over what is beside it (an
 // iPad's side panel, which a view ends at, viewbar.css). Its shadow and what hangs below it still show
 export const at = x => ({ transform: x ? `translateX(${x})` : "none", clipPath: `inset(-60px ${x || 0} -100vh -60px)` });
-const IN = [at("100%"), at(0)];
+// el's slide in, from the right edge into its place. Cut (at()) only where something stands beside it: a clip-path's
+// animation runs on the page's own thread, where WebKit may keep the transform animated with it, so the slide waits
+// on every frame the new view lays out (#5517); a transform alone runs beside the page, and nothing is beside a
+// phone's view
+export function slideIn(el) {
+  const m = getComputedStyle(el).transform;
+  const right = el.getBoundingClientRect().right - (m === "none" ? 0 : new DOMMatrix(m).m41);
+  return right < document.documentElement.clientWidth - 1 ? [at("100%"), at(0)]
+    : [{ transform: "translateX(100%)" }, { transform: "none" }];
+}
+// Animations made paused at their first frame play together once that frame has been painted. A new view's first frame
+// (its rows laid out, pictures decoded) can take a long while, and an animation's clock starts with the frame it is
+// made in: the slide was first seen where it had got to by then, near its end, as if it began in the middle of the
+// screen (#5517). One held (a test's), finished or cancelled meanwhile is left as it is
+export function painted(anims) {
+  for (const a of anims) a.pause();
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const a of anims) if (a.playState === "paused" && !a.currentTime) a.play();
+  }));
+  return anims;
+}
+
+// The browser's own swipe back (WKWebView's in the app, where the page's own is off, swipe.js; Safari's in a tab) has
+// already slid the view off over its picture of what was under when its step back comes: sliding it off again was a
+// second slide of the same (#5517). Such a step back closes at once: the popstate says so (hasUAVisualTransition) or,
+// where WebKit doesn't, a touch from the screen's left edge that the browser took (touchcancel) came before it
+const UA_EDGE_PX = 24;          // the system's edge gesture starts this close to the left edge
+const UA_TOUCH_MS = 10000;      // ... and its finger may stay down this long
+const UA_CLOSE_MS = 100;        // the views close within this of their popstate (some a turn after it: inbox.js)
+let edge = false, edgeAt = -Infinity, uaAt = -Infinity;
+const quiet = { capture: true, passive: true };
+addEventListener("touchstart", e => {
+  edge = e.touches.length === 1 && e.touches[0].clientX < UA_EDGE_PX;
+  edgeAt = -Infinity;
+}, quiet);
+addEventListener("touchend", () => { edge = false; }, quiet);
+addEventListener("touchcancel", () => { if (edge) edgeAt = performance.now(); edge = false; }, quiet);
+// capture, and made before the views' own listeners (this module is imported before theirs run): it has its say first
+addEventListener("popstate", e => {
+  if (e.hasUAVisualTransition || performance.now() - edgeAt < UA_TOUCH_MS) uaAt = performance.now();
+  edgeAt = -Infinity;
+}, true);
+export const uaSlid = () => performance.now() - uaAt < UA_CLOSE_MS;
 const done = a => a.finished.then(() => {}, () => {});     // cancelled counts as over too
 const list = x => (Array.isArray(x) ? x : [x]).filter(Boolean);
 // The slide each element is in now: one ending after another began on it (a view opened again while it went) lets go
@@ -47,8 +89,8 @@ export function push(els, under) {
   if (!moves() || !els.length) return Promise.resolve();
   const op = own(els);
   for (const el of els) { el.classList.add("swiping"); el.inert = false; }
-  for (const u of list(under)) u.animate([underAt(0), underAt(1)], opts);
-  const all = els.map(el => el.animate(IN, opts));
+  const all = els.map(el => el.animate(slideIn(el), opts));
+  painted([...all, ...list(under).map(u => u.animate([underAt(0), underAt(1)], opts))]);
   // not one leaving meanwhile (← right after opening): pop() holds it .swiping and inert till it has gone
   return Promise.all(all.map(done)).then(() => {
     for (const el of els) if (owner.get(el) === op) el.classList.remove("swiping");
@@ -56,16 +98,20 @@ export function push(els, under) {
 }
 
 // Slides els off to the right, under coming back; then() once they are gone (at once if nothing moves). A view the
-// swipe already took off (its transform still set, swipe.js) goes at once
+// swipe already took off (its transform still set, swipe.js), or the browser's own (uaSlid), goes at once
 export function pop(els, under, then = () => {}) {
   els = list(els);
-  if (!moves() || !els.length || els.some(el => !el.isConnected || el.style.transform)) { then(); return; }
+  if (!moves() || !els.length || uaSlid() || els.some(el => !el.isConnected || el.style.transform)) {
+    for (const x of [...els, ...list(under)]) for (const a of x.getAnimations()) a.finish();
+    then();
+    return;
+  }
   // one still coming in is in place first: the two would fight over its transform
   for (const x of [...els, ...list(under)]) for (const a of x.getAnimations()) a.finish();
   const op = own(els);
   for (const el of els) { el.classList.add("swiping"); el.inert = true; }
-  for (const u of list(under)) u.animate([underAt(1), underAt(0)], opts);
-  const all = els.map(el => el.animate([...IN].reverse(), { ...opts, fill: "forwards" }));
+  const all = els.map(el => el.animate(slideIn(el).reverse(), { ...opts, fill: "forwards" }));
+  painted([...all, ...list(under).map(u => u.animate([underAt(1), underAt(0)], opts))]);
   Promise.all(all.map(done)).then(() => {
     then();      // hidden or removed first: no frame back in its place once the animation lets go
     for (const a of all) a.cancel();

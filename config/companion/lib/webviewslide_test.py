@@ -6,8 +6,9 @@ the whole Inbox off and left it there, out of sight. On an iPad a view sliding i
 it, and with Reduce motion nothing moves. After review: a message open while the panes change (side by side, then
 one pane as the side panel opens) is still a page the swipe takes back one step, not the whole view left off the
 screen; a column view opened again while it slides off comes in whole; and a note closed with its ← slides off as
-the note, not an empty page. The demo's server in a headless Chromium with touch, driven through
-DevTools; each slide is held a moment into it (its animations paused) to be measured.
+the note, not an empty page. The browser's own swipe back (WKWebView's in the app, #5517) is followed by no slide of
+the page's own, and a view slow to paint its first frame slides in from the edge. The demo's server in a headless
+Chromium with touch, driven through DevTools; each slide is held a moment into it (its animations paused) to be measured.
 
     .github/ci/check.py --test config/companion/lib/webviewslide_test.py
 """
@@ -77,17 +78,61 @@ await cmd("Runtime.enable");
 await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, deviceScaleFactor: 1, mobile: +W < 700 });
 await cmd("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
 if (REDUCE === "reduce") await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+// The browser's own swipe back (WKWebView's, Safari's), as WebKit tells it: the real popstate replaced by one that says
+// the browser has slid the page already
+await cmd("Page.enable");
+await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `addEventListener("popstate", e => {
+  if (!window.__ua || e.__re) return;
+  e.stopImmediatePropagation();
+  const f = new PopStateEvent("popstate", { state: e.state });
+  Object.defineProperty(f, "hasUAVisualTransition", { value: true });
+  f.__re = true; window.__ua = false; dispatchEvent(f);
+}, true);` });
 await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
 await until(`!!document.querySelector('section.home .tile') && !!document.querySelector('.presence')`);
 await sleep(600);
 out.rest = await look();
 
-const tp = (type, x) => cmd("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: Math.round(H / 2) }] });
+const tp = (type, x) => cmd("Input.dispatchTouchEvent", { type, touchPoints: /End|Cancel/.test(type) ? [] : [{ x, y: Math.round(H / 2) }] });
 const swipeBack = async () => {
   await tp("touchStart", 4);
   for (let x = 20; x <= Math.round(W * 0.85); x += 30) { await tp("touchMove", x); await sleep(16); }
   await tp("touchEnd"); await sleep(1200);
 };
+// The view's x (its transform's) at each painted frame for ms after run
+const frames = (sel, ms, run) => ev(`new Promise(res => { const out = [], t0 = performance.now();
+  const x = () => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null;
+    const m = getComputedStyle(e).transform; return Math.round(m === "none" ? 0 : new DOMMatrix(m).m41); };
+  const tick = () => { const t = performance.now() - t0; out.push([Math.round(t), x()]);
+    if (t < ${ms}) requestAnimationFrame(tick); else res(JSON.stringify(out)); };
+  ${run}; tick(); })`).then(JSON.parse);
+if (REDUCE === "ua") {
+  const inbox = `document.querySelector('.tile[data-app=inbox]').click()`;
+  // Inbox opened with a heavy first frame, as a phone's new view has (its rows laid out, pictures decoded)
+  out.heavy = await frames(".detail.inbox", 700,
+    `${inbox}; requestAnimationFrame(() => { const e = performance.now() + 200; while (performance.now() < e); })`);
+  // the browser's swipe back has taken it off: what its popstate does
+  out.uaBack = await frames(".detail.inbox", 400, `window.__ua = true; history.back()`);
+  out.uaGone = await look();
+  // the same where WebKit doesn't say so: a touch from the left edge the browser took, then its step back
+  await ev(inbox); await sleep(900);
+  await tp("touchStart", 4); await tp("touchCancel", 4);
+  out.edgeBack = await frames(".detail.inbox", 400, `history.back()`);
+  out.edgeGone = await look();
+  // a message over Inbox's list on a phone: the browser's swipe back from it shows the list with no slide of its own
+  await ev(inbox); await sleep(900);
+  await until(`!!document.querySelector('.irows [data-id]')`);
+  await ev(`document.querySelector('.irows [data-id]').click()`);
+  await until(`!!document.querySelector('.detail.inbox.reading')`); await sleep(800);
+  await ev(`window.__ua = true; history.back()`); await sleep(60);
+  out.msgBack = await look();
+  // and ← a moment later still slides
+  await sleep(200); await ev(back); await sleep(60);
+  out.arrowSlides = (await look()).slides;
+  out.errors = errors;
+  console.log(JSON.stringify(out));
+  process.exit(0);
+}
 if (REDUCE === "edges") {
   // Tasks opened again while it slides off home
   await ev(`document.querySelector('.tile[data-app=tasks]').click()`); await sleep(800);
@@ -273,6 +318,35 @@ class ViewSlideTest(unittest.TestCase):
         # the note's ←: what slides off is the note, not the emptied page
         self.assertTrue(s["noteText"])
         self.assertIn(s["noteText"][:20], s["noteGhost"])
+
+    def test_browser_swipe_back_slides_once(self):
+        """The app's back swipe is WKWebView's own (#5517): it slides the view off with the finger, and its step back
+        closed the view with a slide of its own, the same slide a second time. Now the view goes at once, the popstate
+        saying the browser slid it (hasUAVisualTransition) or the edge touch the browser took (touchcancel) before it.
+        And a view whose first frame is slow to paint slides in from the right edge, not from part way across. Fails
+        before #5517 (the view slid off again after the browser's swipe)"""
+        s = self.drive(390, 844, "ua")
+        w = 390
+        for k in ("uaBack", "edgeBack"):
+            moved = [x for _, x in s[k][1:] if x is not None and 0 < x < w]
+            self.assertEqual(moved, [], (k, s[k]))                  # no frame of it sliding off
+            self.assertEqual(s[k][-1][1], None, k)                  # gone
+        for k in ("uaGone", "edgeGone"):
+            self.assertEqual(s[k]["details"], 0, k)
+            self.assertEqual(s[k]["slides"], 0, k)
+        m = s["msgBack"]
+        self.assertFalse(m["reading"])                              # back to the list
+        self.assertEqual(m["details"], 1)
+        self.assertEqual(m["slides"], 0)
+        self.assertEqual(m["ghost"], None)
+        self.assertGreater(s["arrowSlides"], 0)                     # ← slides as before
+        # the slow first frame: the first frame after it is the start (at the right edge), and it slides from there.
+        # Chromium starts an animation's clock after such a frame anyway, so this holds there before #5517 too: the
+        # failing case is WebKit's (Playwright WebKit's frames on the task, first seen at 31 of 390 px)
+        xs = [x for _, x in s["heavy"] if x is not None]
+        seen = next(i for i, x in enumerate(xs) if x < w)
+        self.assertGreater(xs[seen], w * 0.85, s["heavy"])
+        self.assertEqual(xs[-1], 0)
 
     def test_panes_changed_with_a_message_open(self):
         s = self.drive(1180, 820, "edges")
