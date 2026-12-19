@@ -21,6 +21,7 @@ import later  # noqa: E402
 import layers  # noqa: E402
 import library  # noqa: E402
 import printer  # noqa: E402
+import split  # noqa: E402
 from words import and_text, copies_text, duration  # noqa: E402
 
 
@@ -358,8 +359,8 @@ def rename(args):
     out(args, {"id": p.id, "name": p.data["name"], "was": was}, ["%s is now %s" % (was, p.data["name"])])
 
 
-def trash(args):
-    p = library.find(args.print)
+def may_trash(p):
+    """Refuses a print under way; one that waits for its time waits no more"""
     if (later.load() or {}).get("id") == p.id:
         nothing_waits()
     # Its history is written there when it ends. The printer is asked only when a print of it may be under way
@@ -367,10 +368,19 @@ def trash(args):
         s = named(printer.status())
         if s["busy"] and s["project"] == p.id:
             raise Stop("%s is being printed" % p.data["name"])
+
+
+def throw_away(p):
+    """To the trash, as the window's d does (split.py too): its name there, for restore"""
+    may_trash(p)
     import printlog
     printlog.keep_trashed(p)             # its prints stay in `history`, as deleted
-    out(args, {"id": p.id, "name": p.data["name"], "trashed": library.trash(p)},
-        ["%s is in the trash" % p.data["name"]])
+    return library.trash(p)
+
+
+def trash(args):
+    p = library.find(args.print)
+    out(args, {"id": p.id, "name": p.data["name"], "trashed": throw_away(p)}, ["%s is in the trash" % p.data["name"]])
 
 
 def history_(args):
@@ -529,6 +539,7 @@ def parser():
     command("trash", trash, "a print and its files to the trash", "print")
     command("restore", restore, "back from the trash, by the name trash --json gave", "name")
     groups.commands(command)
+    split.commands(command)
     command("materials", materials, "the materials there are profiles for")
     for name, run, text in (("slice", slice_, "the time and filament it takes"), ("print", print_, "print it")):
         c = command(name, run, text, "print")
@@ -561,7 +572,7 @@ def parser():
 
 def errors():
     """What is told in a line, not as a traceback. mesh's only when it is loaded: see engine()."""
-    kinds = [Stop, choices.ChoiceError, library.LibraryError, printer.PrinterError, later.LaterError, clock.TimeError, OSError,
+    kinds = [Stop, split.SplitError, choices.ChoiceError, library.LibraryError, printer.PrinterError, later.LaterError, clock.TimeError, OSError,
              zlib.error, lzma.LZMAError]          # a damaged zip or 3MF read anywhere (#4792)
     for module, names in (("mesh", ["ModelError"]), ("slicer", ["SliceError"]), ("prepare", ["PlateError"]),
                           ("together", ["TogetherError"]), ("templates", ["TemplateError"])):
@@ -591,4 +602,5 @@ def main():
 
 
 if __name__ == "__main__":
+    sys.modules["cli"] = sys.modules[__name__]      # split.py's import of it is this one, its Stop the one caught
     main()

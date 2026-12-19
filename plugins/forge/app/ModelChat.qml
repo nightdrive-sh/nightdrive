@@ -6,7 +6,7 @@ import qs.kit
 // (lib/model_chat.py), one conversation for each print, each set of marked ones, and each set of files dropped on it
 // before they are added. What it is about follows the window: the page's print, the marked ones (two or more), else the
 // picked row; files dropped here (or chosen with ⌘O while the keys are here) stay its subject until it is hidden. It has
-// only its own three tools, and changes nothing: what it proposes is a card (ChoiceCard), and one press takes it to the
+// only its own tools, and changes nothing: what it proposes is a card (ChoiceCard), and one press takes it to the
 // page (`chat ID accept`), where Print is still the user's. What an accept added (files, a plate) is a card in the
 // conversation where it was proposed (#5469, the kit's ClaudeItemCard): its picture, name, size and print time, a click
 // opening its page. A print added by files talked over opens their conversation on its page, while it has none of its

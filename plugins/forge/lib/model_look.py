@@ -83,7 +83,7 @@ def shaped(cid, d, path, bed):
     """Its volume, bodies and ways down, kept by the file and its brim: repairing a big model takes seconds, and Claude
     looks at every message"""
     brim = float(d["settings"].get("brim_width", 0))
-    key = "%s:%s:%g" % (d["sha256"], d["model"], brim)
+    key = "%s:%s:%g:pieces" % (d["sha256"], d["model"], brim)       # :pieces since #5490 told them
     with model_chat.alone(cid):
         kept = model_chat.load(cid, "shapes").get(key)
     if kept:
@@ -91,13 +91,24 @@ def shaped(cid, d, path, bed):
     model = shape(path)
     # Forge's own way up, as make_printable turns it: for a proposal that gives the way up back to Forge
     own = None if d.get("from_designer") or d.get("template") else orient.best(model)
-    found = {"volume_cm3": round(abs(model.volume()) / 1000, 1), "bodies": bodies(model), "ways_down": ways(model, bed, brim),
+    found = {"volume_cm3": round(abs(model.volume()) / 1000, 1), "bodies": bodies(model), "pieces": pieces(model),
+             "ways_down": ways(model, bed, brim),
              "own_way_max_copies": plate.most([float(x) for x in (own or model).size()], bed, brim)}
     with model_chat.alone(cid):
         all_ = model_chat.load(cid, "shapes")
         all_[key] = found
         model_chat.store(cid, "shapes", all_)
     return found
+
+
+def pieces(model):
+    """The pieces a split would make (#5490), by kind: one kind of one piece is nothing to split"""
+    import split
+    try:
+        found = split.shown(split.kinds(model))
+    except split.SplitError as e:
+        return str(e)
+    return found if len(found) > 1 or found[0]["count"] > 1 else None
 
 
 def facts(d, shape_facts):
@@ -116,7 +127,13 @@ def facts(d, shape_facts):
 
 
 def print_facts(cid, n, item, bed):
-    p = model_chat.same(library.load(os.path.join(library.root(), item["print"])), item)
+    try:
+        p = model_chat.same(library.load(os.path.join(library.root(), item["print"])), item)
+    except (library.LibraryError, ChatError):
+        # Split into its parts (#5490) or put in the trash: the conversation goes on about what is left
+        names = model_chat.load(cid, "subject").get("names") or []
+        return {"n": n, "name": names[n - 1] if n <= len(names) else item["print"], "in_library": False,
+                "note": "Not in the library any more: split into its parts, or put in the trash (the user can restore it)"}
     d = p.data
     history = p.history()
     out = {"n": n, "name": d["name"], "in_library": True, "group": d.get("group") or None, "prints_so_far": len(history),
@@ -170,7 +187,7 @@ def look(cid, s):
     items = [file_facts(cid, n, i) if files else print_facts(cid, n, i, bed) for n, i in enumerate(s["items"], 1)]
     out = {"kind": "files" if files else "models", "printer": slicer.printer_name(), "bed_mm": list(bed),
            "materials": [slicer.material(m) for m in slicer.materials()], "items": items}
-    if not files and len(items) > 1:
+    if not files and len(items) > 1 and all(i["in_library"] for i in items):
         out["together"] = on_one_plate(s)
     out["groups"] = library_groups()
     import model_offer

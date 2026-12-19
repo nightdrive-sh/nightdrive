@@ -179,7 +179,9 @@ def put(cid, offer, replaces=""):
 
 def summary(cid):
     """Claude's proposals so far, and what the user did with each"""
-    return [{"id": o["id"], "state": o["state"], "models": [i["name"] for i in o["items"]], "changes": [i["to"] for i in o["items"]],
+    import model_split
+    return [model_split.summary(o) if o.get("kind") == "split" else
+            {"id": o["id"], "state": o["state"], "models": [i["name"] for i in o["items"]], "changes": [i["to"] for i in o["items"]],
              "together": o.get("together"), "group": (o.get("group") or {}).get("name")} for o in model_chat.load(cid, "offers").get("offers", [])]
 
 
@@ -209,6 +211,8 @@ def accept(cid, oid):
     offer = settle(cid, oid, "open", "accepting")
     if not offer:
         raise ChatError("That proposal isn't waiting any more")
+    if offer.get("kind") == "split":
+        return accept_split(cid, oid, offer)
     made, ids, left, notes, new = [], [], [], [], []
     try:
         g = offer.get("group")
@@ -244,6 +248,21 @@ def accept(cid, oid):
     told(cid, new)
     return {"accepted": oid, "prints": ids, "open": opened, "left": [x["name"] for x in left],
             "notes": notes}
+
+
+def accept_split(cid, oid, offer):
+    """A split (model_split.py): its parts made and the whole in the trash, or nothing and the proposal open again"""
+    import model_split
+    try:
+        done, notes = model_split.accept(cid, offer)
+    except BaseException:
+        settle(cid, oid, "accepting", "open")
+        raise
+    settle(cid, oid, "accepting", "accepted")
+    ids = [x["id"] for x in done["prints"]]
+    told(cid, ids)
+    return {"accepted": oid, "prints": ids, "open": None, "left": [], "notes": notes,
+            "split": {"group": done["group"], "trashed": done["trashed"], "was": done["was"]}}
 
 
 def told(cid, pids):

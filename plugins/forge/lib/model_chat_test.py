@@ -64,7 +64,7 @@ class ModelChat(unittest.TestCase):
         with mock.patch.dict(os.environ, self.env, clear=True):
             import model_chat
             argv = model_chat.argv(chat["id"], "say", ["--", "will PLA hold?"])
-        self.assertEqual(argv[argv.index("--only-tools") + 1], "forge_model_look,forge_model_picture,forge_model_propose")
+        self.assertEqual(argv[argv.index("--only-tools") + 1], "forge_model_look,forge_model_picture,forge_model_propose,forge_model_split")
         self.assertNotIn("--sandbox", argv)
         self.assertTrue(argv[argv.index("say") + 1].startswith("forge:"))      # cli.py refuses the printer's commands to it
         self.assertEqual(argv[-1], "will PLA hold?")
@@ -79,11 +79,13 @@ class ModelChat(unittest.TestCase):
         self.forge("rename", self.hook, "Pipe hook", "--json")        # a rename keeps it
         self.assertEqual(self.forge("chat", "open", "--json", self.hook, self.tall)["id"], first["id"])
         self.forge("trash", self.hook, "--json")
-        self.assertIn("no such print", self.forge("chat", "look", stdin="{}", chat=first["key"], fails=True))
+        # The conversation goes on about what is left (#5490: a split puts the whole in the trash), told it is gone
+        gone = lambda: [i["in_library"] for i in self.forge("chat", "look", stdin="{}", chat=first["key"])["items"]]  # noqa: E731
+        self.assertEqual(sorted(gone()), [False, True])
         # In the same second too: the folder is another
         again = self.forge("add", self.file("hook.3mf"), "--name", "hook", "--json")
         self.assertEqual(again["id"], self.hook)
-        self.assertIn("isn't the print", self.forge("chat", "look", stdin="{}", chat=first["key"], fails=True))
+        self.assertEqual(sorted(gone()), [False, True])
         self.assertNotEqual(self.forge("chat", "open", "--json", self.hook, self.tall)["id"], first["id"])
 
     def test_tools_only_in_its_conversation(self):
