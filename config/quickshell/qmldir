@@ -44,6 +44,8 @@ SessionsQuickIcon 1.0 SessionsQuickIcon.qml
 SessionsQuickTip 1.0 SessionsQuickTip.qml
 CardArrow 1.0 CardArrow.qml
 AskClaudePanel 1.0 AskClaudePanel.qml
+AskClaudeFieldBox 1.0 AskClaudeFieldBox.qml
+AskClaudeStack 1.0 AskClaudeStack.qml
 DictationToast 1.0 DictationToast.qml
 AskClaudeGlyph 1.0 AskClaudeGlyph.qml
 SessionsAsk 1.0 SessionsAsk.qml

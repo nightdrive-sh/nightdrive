@@ -236,15 +236,10 @@ ShellRoot {
     // The "…" menu lists the modules that didn't fit on its screen's bar
     Binding { target: TopBar; property: "overflow"; value: bar.tuckedOf(root.menuScreen) }
 
-    // Toasts below the bar (ToastStack.qml), stacked in this order; Ask Claude's conversation at the bottom centre,
-    // grown out of the island (#3704). These on the main screen (#3741), as the notifications; the dictation's card
-    // and cleaning mode's countdown below on the focused one, where you type or clean
-    ToastStack {
-        id: toasts
-        onMain: true
-        bottomCards: AskClaudeToast {
+    // Ask Claude at the bottom centre of the focused screen, on a surface of its own (AskClaudeStack.qml, #5486)
+    AskClaudeStack {
+        AskClaudeToast {
             id: askToast
-            floating: toasts.floating
             // a password prompt or Claude's long card goes over it and takes the keys (a short card comes into it)
             stepAside: polkit.asking || (confirm.open && !confirm.inlined)
             // Both would want the keyboard, so the launcher closes, but only once the toast is on screen (drawn): closing
@@ -253,6 +248,12 @@ ShellRoot {
             onAskingChanged: if (asking && launcher.open) handOff.restart()
             onDrawn: if (handOff.running) { handOff.stop(); launcher.open = false }
         }
+    }
+    // Toasts below the bar (ToastStack.qml), stacked in this order. These on the main screen (#3741), as the
+    // notifications; the dictation's card and cleaning mode's countdown below on the focused one, where you type or clean
+    ToastStack {
+        id: toasts
+        onMain: true
         AlarmCard {}    // an alarm on the signal bus, until acknowledged (config/signals/alarms.py)
         Osd {}
         RemindToast {}  // a quick reminder that came due (hypr/scripts/remind, launcher › Tools › Remind)

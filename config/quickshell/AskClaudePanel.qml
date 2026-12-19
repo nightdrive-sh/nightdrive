@@ -1,39 +1,48 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
+import Quickshell.Io
 import qs.kit as Kit
 import "AskClaudeKeys.js" as Keys
 
-// Ask Claude's toast once it is written in (AskClaudeToast.qml, Dashboard #1895): the field (AskClaudeField), the conversation (AskClaudeThread, from AskClaudeSession) and its keys (KeyFooter). As in a chat,
-// the field is under the conversation, so the newest message is always just above it, where you wrote (the user's
-// choice, #1895); a new conversation is the field alone, so dictated text still appears where the wave was.
-// fieldOnTop puts it above instead. A new conversation has its start there instead (AskClaudeStart, #4945): a heading,
-// suggestions and your recent requests, which ↑ from the empty field picks from. While you dictate, a wave across the field (AskClaudeListening) stands in its place.
-// A long conversation scrolls inside it: the toast stays within maxHeight.
-// Above the field are the pieces that go with the next request (#4440, the kit's ClaudePaste): a picture pasted (⌘V),
-// files dropped anywhere on the card, and what was gathered from a window (attach: send-capture's folder,
-// AskClaudeCapture), each with its ×; the capture's has a ▾ too, its other parts. Under them, what Hyper Space found
+// Ask Claude once it is written in (AskClaudeToast.qml, Dashboard #1895), as the demo docs/demos/ask-claude/index.html
+// lays it out (#5486): the field in a black box of its own at the foot (AskClaudeFieldBox: the text, +, the pieces as
+// chips, the send arrow), and above it, once there is one, the conversation in a card of its own (AskClaudeThread, from
+// AskClaudeSession) with its keys (KeyFooter) at the card's foot. A new conversation is the field alone; ↑ from the empty
+// field opens its start above it (AskClaudeStart, #4945): suggestions and your recent requests to pick from.
+// While you dictate, a wave in the field (AskClaudeListening) stands in its place.
+// A long conversation scrolls inside its card: the whole stays within maxHeight.
+// The pieces that go with the next request sit beside the + (#4440, the kit's ClaudePaste): a picture pasted (⌘V),
+// files dropped anywhere on it or picked with +, and what was gathered from a window (attach: send-capture's folder,
+// AskClaudeCapture), each with its ×; the capture's has a ▾ too, its other parts. Above the field, what Hyper Space found
 // selected in the window waits as an offer until Tab or a click takes it (offer, AskClaudeOffer, #5156).
-// A window's whole content too (AskClaudeWindow, #4502): windowed, its own session, no history or new chat.
+// A window's whole content too (AskClaudeWindow, #4502): windowed, its own session, no history, new chat or dragging.
 // They wait there while Claude is busy, and go with Enter (ask-claude --attach; ask-claude.d/draft.py keeps them till then).
-// While Claude Code, its sign-in or Nightdrive's tools are missing, AskClaudeSetup is in the field's place (needs, #4568);
+// While Claude Code, its sign-in or Nightdrive's tools are missing, AskClaudeSetup is in the field's box (needs, #4568);
 // what was written waits in the field behind it.
+// The field's and the card's empty parts drag the whole (dragged, AskClaudeStack keeps the place); a double click there
+// centres it again (recentred).
 Item {
     id: p
     property int maxHeight: 600
-    property bool fieldOnTop: false
     property bool dictating: false
     property bool listenOnly: false       // opened to listen (#1996): no keys yet, so no footer either
     property var dictation: null          // Dictation, for the listening wave
-    readonly property alias field: field
-    // ⌘H: the earlier conversations in the card, where the conversation and the field were (AskClaudeHistory, #3713)
+    readonly property alias field: fieldBox.field
+    // ⌘H: the earlier conversations in the card, where the conversation was; the field goes meanwhile (AskClaudeHistory, #3713)
     property bool browsing: false
     property bool windowed: false
+    property color cardColor: Theme.bg            // the boxes' (a window's are on its own glass: transparent)
+    property color background: "transparent"      // behind the card, for the conversation's fade where the card has none
+    readonly property bool shadows: !windowed
     signal close()
+    signal dragged(real dx, real dy, bool done)
+    signal recentred()
 
     function showHistory() { if (!windowed) { browsing = true; history.start() } }
     function hideHistory() { browsing = false; takeKeys() }
     // The keys back, to the list or the field (from a card or prompt that had them)
-    function takeKeys() { if (browsing) history.forceActiveFocus(); else if (needs) setup.forceActiveFocus(); else field.edit.forceActiveFocus() }
+    function takeKeys() { if (browsing) history.forceActiveFocus(); else if (needs) fieldBox.setup.forceActiveFocus(); else field.edit.forceActiveFocus() }
     // Something Ask Claude needs is missing. Not over a running turn, nor a card of another Claude's, which Enter answers
     readonly property bool needs: AskClaudeReady.missing !== "" && !session.busy && !session.pendingCard
     onNeedsChanged: takeKeys()
@@ -46,134 +55,220 @@ Item {
     function refuse() { Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/sounds", "event", "error"]) }
 
     // --- Tunables ---
-    readonly property int pad: 18           // the card's edge to its content (10 till #3977: tight, Jari wanted more room)
-    readonly property int gap: 6            // between the field, the conversation and the footer
-    readonly property int footerGap: 11     // between the field and the keys under it, a little more (Jari, #3977)
-    readonly property int fieldFontSize: 12 // the field's base (its text is 2 px bigger: AskClaudeField.bigSize)
-    readonly property int fieldPad: 11      // above and below the field's text
-    // The field's one line: its big text's height and fieldPad on each side (the launcher's is 44)
-    readonly property int lineH: Math.ceil(fieldLine.height) + 2 * fieldPad
-    FontMetrics { id: fieldLine; font { family: Theme.font; pixelSize: p.fieldFontSize + 2 } }
+    readonly property int pad: 18           // the conversation's card's edge to its content
+    readonly property int boxGap: 8         // between the card, the offer and the field (the demo's)
+    readonly property int boxRadius: 16
+    readonly property int footerGap: 11     // between the conversation and the keys under it
     // The conversation's base: its messages are 2 px smaller, 14 as Tasks' (#3977), the steps 3 px smaller
     readonly property int threadFontSize: Theme.size.text + 2
-    readonly property int fieldAbove: 10    // more room between the conversation and the field
-    readonly property int startGap: 20      // and between the start's last line and the field
     readonly property real captureDelay: 0.3  // s from closing the card to About this window's capture: a frame or two
-    readonly property color fieldColor: Theme.sel   // your requests' bubbles: the theme's highlight, clear on the glass
-    readonly property int fieldSide: 6      // and on its left and right, inside the card's pad (the keys keep in line)
-    property color background: "transparent"   // the card's, for the conversation's fade
+    readonly property color fieldColor: Theme.sel   // your requests' bubbles: the theme's highlight
 
     property var session: AskClaudeSession
     // A card from another Claude (a terminal's) can come with no conversation here: it is shown all the same, as Enter in
     // the field answers it (Dashboard #1921)
     readonly property bool hasThread: session.entries.length > 0 || session.busy || session.pendingCard
-    // The field and its pieces above it
-    readonly property real piecesH: pieces.visible ? pieces.height + gap + 2 : 0
-    readonly property real offerH: offerChip.visible ? offerChip.height + gap + 2 : 0
-    readonly property real fieldH: needs ? setup.height : field.height + piecesH + offerH
-    readonly property real threadH: hasThread ? thread.height + gap + fieldAbove : 0
-    // A new conversation's start, where the conversation will be: not in a window (one conversation), nor while it only
-    // listens, nor over the history or what is missing
-    readonly property bool starting: !hasThread && !browsing && !needs && !windowed && !listenOnly
-    readonly property real startH: starting ? start.implicitHeight + startGap : 0
-    readonly property real aboveH: threadH + startH    // one of them at most
-    // The other keys under the field, which keeps the whole width (#3704)
-    readonly property real footerH: footer.visible ? footer.height + footerGap : 0
-    readonly property int topPad: pad + fieldSide   // above the first thing: as the field's sides, so they line up
-    implicitHeight: topPad + pad + (browsing ? history.implicitHeight : fieldH + aboveH) + footerH
+    // A new conversation's start, opened with ↑ from the empty field: not in a window (one conversation), nor while it
+    // only listens, nor over the history or what is missing
+    property bool startOpen: false
+    readonly property bool startable: !hasThread && !browsing && !needs && !windowed && !listenOnly
+    readonly property bool starting: startOpen && startable
+    readonly property bool cardShown: browsing || hasThread || starting
+    implicitHeight: col.implicitHeight
 
     // A selection in the conversation (#1904): ⌘C copies it, and the footer says so for a moment once it has
     property bool copied: false
     Timer { id: copiedTimer; interval: 1500; onTriggered: p.copied = false }
     readonly property string copyKey: copied ? "Cmd+C: copied" : thread.selectedText !== "" ? "Cmd+C: copy" : ""
-    // Enter's action is a small tile inside the field, at its right end (#3704); the other keys stay beside it, quiet
-    readonly property string sendKey: listenOnly || session.pendingCard || session.busy || needs ? "" : "Enter: send"
+    readonly property bool canSend: !listenOnly && !session.pendingCard && !session.busy && !needs
     readonly property string keys: Keys.footer({ listenOnly: listenOnly, browsing: browsing, windowed: windowed, card: session.pendingCard,
                                                  busy: session.busy, needs: needs ? AskClaudeReady.missing : "", talked: session.entries.length > 0, copy: copyKey,
-                                                 picking: start.picking, up: starting && field.text === "" ? start.upHint : "" })
+                                                 picking: start.picking, up: "" })
 
-    Item {
-        id: fieldRow
-        visible: !p.browsing && !p.needs
-        x: p.pad + p.fieldSide
-        y: (p.fieldOnTop ? p.topPad : p.topPad + p.aboveH) + p.piecesH + p.offerH
-        width: p.width - 2 * (p.pad + p.fieldSide)
-        height: field.height
+    // The demo's two shadows under each box: a wide soft one and a near one
+    component BoxShadow: Item {
+        id: sh
+        required property Item of
+        visible: p.shadows && of.visible
+        x: of.x; y: col.y + of.y; width: of.width; height: of.height
+        RectangularShadow { anchors.fill: parent; radius: p.boxRadius; blur: 28; offset.y: 14; color: Qt.rgba(0, 0, 0, 0.5) }
+        RectangularShadow { anchors.fill: parent; radius: p.boxRadius; blur: 6; offset.y: 2; color: Qt.rgba(0, 0, 0, 0.35) }
+    }
+    BoxShadow { of: card }
+    BoxShadow { of: fieldBox }
 
-        // The field in a box of its own with the send arrow at its right, as Tasks' message field (Jari, #3977): the
-        // "↵ Send" tile went, ⏎ still sends
+    Column {
+        id: col
+        width: p.width
+        spacing: p.boxGap
+
+        // The conversation's card: the conversation, the start or the history, and the keys at its foot
         Rectangle {
-            id: fieldBox
-            width: parent.width
-            height: field.height
-            radius: 12
-            color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.55)
-            border.width: 1
-            border.color: field.edit.activeFocus ? Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.6) : Theme.border
-        }
-        // On the field's last line, as Tasks' arrow: the theme's colour once there is something to send
-        Text {
-            id: sendArrow
-            visible: p.sendKey !== ""
-            anchors { right: fieldBox.right; rightMargin: 16 }
-            y: fieldBox.height - field.minHeight / 2 - height / 2
-            text: Icons.g("arrow-up")
-            font.family: Icons.familyMedium; font.pixelSize: 18
-            color: field.text.trim() ? Theme.primary : Qt.darker(Theme.dim, 1.4)
-            TapHandler { onTapped: p.send(field.text) }
-            HoverHandler { cursorShape: Qt.PointingHandCursor }
-        }
-        AskClaudeField {
-            id: field
-            x: 4           // the field keeps its own left room: its words 16 from the box's edge, as Tasks'
-            width: fieldBox.width - 4 - (sendArrow.visible ? 16 + sendArrow.width + 12 : 16)
-            baseSize: p.fieldFontSize
-            minHeight: p.lineH
-            // Claude asks about a dictation (#3155): write or dictate the answer
-            placeholder: p.session.look !== "" ? "Answer, or dictate…" : p.session.entries.length ? "Send message…" : "Ask Claude…"
-            opacity: p.dictating ? 0 : 1
-            // One still running: the text waits in the field
-            onSent: text => p.send(text)
-            pastes: pieces
-            offer: () => capture.takeOffer()
-            session: p.session
-            onNewChat: if (!p.windowed) { p.session.reset(); field.begin("") }
-            onHistory: p.showHistory()
-            // Into a window of its own (#4502), with what was written; the toast is empty again for a new one
-            onDetach: text => {
-                if (p.windowed || !AskClaudeSession.detach(text)) { p.refuse(); return }
-                field.begin("")
-                p.close()
+            id: card
+            visible: p.cardShown
+            width: col.width
+            radius: p.boxRadius
+            color: p.cardColor
+            readonly property real bodyH: p.browsing ? history.implicitHeight : p.starting ? start.implicitHeight : thread.height
+            height: p.pad + bodyH + (footer.visible ? p.footerGap + footer.height : 0) + p.pad
+            // Its empty parts drag the whole, as the field's (AskClaudeFieldBox); a click there is the conversation's
+            MouseArea {
+                anchors.fill: parent
+                enabled: !p.windowed
+                cursorShape: pressed && moved ? Qt.ClosedHandCursor : Qt.ArrowCursor
+                property point from
+                property bool moved: false
+                function scene(m) { return mapToItem(null, m.x, m.y) }
+                onPressed: m => { from = scene(m); moved = false }
+                onPositionChanged: m => {
+                    const q = scene(m)
+                    if (!moved && Math.abs(q.x - from.x) + Math.abs(q.y - from.y) <= 3) return
+                    moved = true
+                    p.dragged(q.x - from.x, q.y - from.y, false)
+                }
+                onReleased: m => { if (moved) { const q = scene(m); p.dragged(q.x - from.x, q.y - from.y, true) } }
+                onDoubleClicked: p.recentred()
             }
-            onLeaving: p.close()
-            // In the launcher, which closes the toast as it opens (shell.qml); what was written waits in the field
-            onSettings: Quickshell.execDetached(["qs", "ipc", "call", "launcher", "openLevel", "askclaudeprefs"])
-            onRefused: p.refuse()
-            onPaged: dir => thread.page(dir)
-            copyElsewhere: () => { if (!thread.copySelection()) return false; p.copied = true; copiedTimer.restart(); return true }
-            upward: () => p.starting && start.enter()
+
+            AskClaudeThread {
+                id: thread
+                visible: p.hasThread && !p.browsing
+                x: p.pad
+                y: p.pad
+                width: card.width - 2 * x
+                maxHeight: Math.max(120, p.maxHeight - fieldBox.height - p.offerH - p.boxGap - 2 * p.pad - p.footerH)
+                fontSize: p.threadFontSize
+                fadeColor: p.cardColor.a > 0 ? p.cardColor : p.background
+                youColor: p.fieldColor
+                session: p.session
+            }
+            AskClaudeStart {
+                id: start
+                visible: p.starting
+                x: p.pad; y: p.pad
+                width: card.width - 2 * x
+                // Ask Claude's own: a window's conversation has no history of its own to start from, nor a start
+                session: AskClaudeSession
+                selColor: p.fieldColor
+                onBack: p.takeKeys()
+                onTyped: text => field.begin(field.text + text)
+                // A suggestion goes alone: what was written and pasted for another request stays in the field for it (review)
+                onAsked: text => { if (!p.session.ask(text, false, [])) p.refuse() }
+                onRefused: p.refuse()
+                onSettings: field.settings()
+                // A capture with the window's screenshot as its piece (send-capture --shot): it gathers from the window
+                // behind and comes back here as a piece. The card closes first and the capture waits for it to be gone, or
+                // its screenshot would have the card over the window, and the window has the keyboard back for a file
+                // manager's copy (review); `attach` opens the card again
+                onCapture: {
+                    p.close()
+                    Quickshell.execDetached(["bash", "-c", 'sleep "$1" && exec "$2" "$3"', "_", String(p.captureDelay),
+                                             Quickshell.env("HOME") + "/.config/hypr/scripts/send-capture", "--shot"])
+                }
+                // Done picking (a choice, Esc, ↓ past the last, a letter typed): the field is alone again
+                onPickingChanged: if (!picking) p.startOpen = false
+            }
+            AskClaudeHistory {
+                id: history
+                visible: p.browsing
+                x: p.pad; y: p.pad
+                width: card.width - 2 * x
+                maxHeight: Math.max(120, p.maxHeight - 2 * p.pad - p.footerH)
+                fontSize: p.threadFontSize
+                selColor: p.fieldColor
+                onBack: p.hideHistory()
+                onOpened: p.hideHistory()
+                onRefused: p.refuse()
+            }
+            KeyFooter {
+                id: footer
+                visible: text !== ""
+                quiet: true
+                opacity: 0.7     // further back than the conversation: they're seldom what you want
+                capTint: 0.12    // the caps a little lighter than Kit.Key's 0.08, which the opacity darkens
+                capSize: 19
+                anchors { right: parent.right; rightMargin: p.pad }
+                y: card.height - p.pad - height
+                maxWidth: card.width - 2 * p.pad
+                text: p.keys
+            }
         }
-        AskClaudeListening {
-            visible: p.dictating && p.dictation !== null
-            width: field.width
+
+        // What Hyper Space gathered (askClaude offer, #5156): offered, not attached
+        AskClaudeOffer {
+            id: offerChip
+            visible: capture.offered !== "" && !p.browsing && !p.needs && !p.windowed
+            fill: p.cardColor
+            c: look
+            text: capture.offerText
+            glyph: capture.offerGlyph
+            hasMenu: capture.offered !== "" && capture.others().length > 0
+            onTaken: { capture.takeOffer(); field.edit.forceActiveFocus() }
+            onMenuRequested: anchor => capture.openMenu(-1, anchor)
+        }
+
+        AskClaudeFieldBox {
+            id: fieldBox
+            visible: !p.browsing
+            width: col.width
+            height: implicitHeight
+            color: p.windowed ? Theme.bg : p.cardColor
+            look: look
+            cli: draftCli
+            notice: notice
+            session: p.session
+            needs: p.needs
+            canSend: p.canSend
+            draggable: !p.windowed
+            dictating: p.dictating
             dictation: p.dictation
-            running: visible
-            anchors.verticalCenter: field.verticalCenter
+            onSend: text => p.send(text)
+            onPlus: p.pickFiles()
+            onDragged: (dx, dy, done) => p.dragged(dx, dy, done)
+            onRecentred: p.recentred()
         }
     }
+    readonly property real offerH: offerChip.visible ? offerChip.height + boxGap : 0
+    readonly property real footerH: footer.visible ? footer.height + footerGap : 0
 
-    AskClaudeSetup {
-        id: setup
-        visible: p.needs && !p.browsing
-        x: p.pad + p.fieldSide
-        y: p.fieldOnTop ? p.topPad : p.topPad + p.aboveH
-        width: p.width - 2 * x
-        height: implicitHeight
-        look: look
-        onLeaving: p.close()
+    // The field's keys and what they do here
+    Connections {
+        target: field
+        // Claude asks about a dictation (#3155): write or dictate the answer
+        function onSent(text) { p.send(text) }
+        function onNewChat() { if (!p.windowed) { p.session.reset(); field.begin("") } }
+        function onHistory() { p.showHistory() }
+        // Into a window of its own (#4502), with what was written; Ask Claude is empty again for a new one
+        function onDetach(text) {
+            if (p.windowed || !AskClaudeSession.detach(text)) { p.refuse(); return }
+            field.begin("")
+            p.close()
+        }
+        function onLeaving() { p.close() }
+        // In the launcher, which closes Ask Claude as it opens (shell.qml); what was written waits in the field
+        function onSettings() { Quickshell.execDetached(["qs", "ipc", "call", "launcher", "openLevel", "askclaudeprefs"]) }
+        function onRefused() { p.refuse() }
+        function onPaged(dir) { thread.page(dir) }
     }
+    Binding {
+        target: field
+        property: "placeholder"
+        value: p.session.look !== "" ? "Answer, or dictate…" : p.session.entries.length ? "Send message…" : "Ask Claude…"
+    }
+    Component.onCompleted: {
+        field.offer = () => capture.takeOffer()
+        field.copyElsewhere = () => { if (!thread.copySelection()) return false; p.copied = true; copiedTimer.restart(); return true }
+        // ↑ in the empty field: the start opens above it with the keys on its last item, nearest the field
+        field.upward = () => {
+            if (!p.startable || !start.items.length) return false
+            p.startOpen = true
+            if (!start.enter()) p.startOpen = false
+            return p.startOpen
+        }
+    }
+    readonly property alias pieces: fieldBox.pieces
 
-    // The pieces: the kit's ClaudePaste, with Ask Claude's draft folder (ask-claude draft) for Tasks' paste
+    // The pieces' draft folder (ask-claude draft), for Tasks' paste in the kit's ClaudePaste
     Kit.AppLook { id: look }
     Kit.AppCli {
         id: draftCli
@@ -187,22 +282,18 @@ Item {
             Quickshell.execDetached(["notify-send", "-a", "Ask Claude", "-i", "dialog-warning", "Not attached", text])
         }
     }
-    Kit.ClaudePaste {
-        id: pieces
-        visible: files.length > 0 && !p.browsing && !p.needs
-        x: p.pad + p.fieldSide
-        y: fieldRow.y - p.offerH - p.piecesH
-        width: fieldRow.width
-        c: look
-        cli: draftCli
-        toast: notice
-        onPasted: field.edit.forceActiveFocus()
-        onMenuRequested: (i, anchor) => capture.openMenu(i, anchor)
+    Connections {
+        target: fieldBox.pieces
+        function onMenuRequested(i, anchor) { capture.openMenu(i, anchor) }
+    }
+    Connections {
+        target: fieldBox.setup
+        function onLeaving() { p.close() }
     }
     Connections {
         target: p.session
         // The turn didn't start (an attachment too big, too many): they wait in the field again, before any added since
-        function onPiecesReturned(files) { pieces.files = files.concat(pieces.files) }
+        function onPiecesReturned(files) { p.pieces.files = files.concat(p.pieces.files) }
         // Nor did it without Claude Code or the tools: the words wait too, after any written there, until they're on
         function onNotReady(text) {
             const before = field.text.trim()
@@ -211,36 +302,46 @@ Item {
     }
     // One still running, or nothing written: the text and the pieces wait in the field
     function send(text) {
-        if (p.session.ask(text, false, pieces.files)) { pieces.files = []; field.begin("") }
+        if (p.session.ask(text, false, p.pieces.files)) { p.pieces.files = []; field.begin("") }
         else p.refuse()
     }
     // What hypr/scripts/send-capture gathered in dir (askClaude attach, About this window, #4441): the part that goes by default as a
     // piece, the rest in its menu (AskClaudeCapture). "nothing" when it gathered nothing at all
     AskClaudeCapture {
         id: capture
-        pieces: pieces
+        pieces: p.pieces
         cli: draftCli
         notice: notice
         look: look
-        anchorItem: fieldRow
+        anchorItem: fieldBox
     }
     function attach(dir) { return capture.attach(dir) }
     // What Hyper Space gathered (askClaude offer, #5156): offered, not attached. "nothing" when there is no offer
     function offer(dir) { return capture.offer(dir) }
-    function dropOffer() { capture.dropOffer() }
-    AskClaudeOffer {
-        id: offerChip
-        visible: capture.offered !== "" && !p.browsing && !p.needs && !p.windowed
-        x: p.pad + p.fieldSide
-        y: fieldRow.y - p.offerH
-        c: look
-        text: capture.offerText
-        glyph: capture.offerGlyph
-        hasMenu: capture.offered !== "" && capture.others().length > 0
-        onTaken: { capture.takeOffer(); field.edit.forceActiveFocus() }
-        onMenuRequested: anchor => capture.openMenu(-1, anchor)
+    function dropOffer() { capture.dropOffer(); startOpen = false }
+
+    // + : files from the desktop's picker (zenity, as Mail's Attach). Ask Claude closes meanwhile, as it holds the
+    // keyboard over every window, and opens again with them (AskClaudeSession.filesDropped, as the bottom bar's button's
+    // drop), or as it was when none were picked. A window of its own stays: the picker comes over it.
+    Process {
+        id: picker
+        command: ["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=Attach files"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const paths = text.split("\n").filter(f => f.startsWith("/"))
+                if (p.windowed) { if (paths.length) p.dropFiles(paths); return }
+                if (paths.length) p.session.filesDropped(paths)
+                else p.session.showRequested("", false)
+            }
+        }
     }
-    // Files dropped anywhere on the card go with the next request
+    function pickFiles() {
+        if (picker.running) return
+        if (!windowed) close()
+        picker.running = true
+    }
+
+    // Files dropped anywhere on it go with the next request
     DropArea {
         anchors.fill: parent
         keys: ["text/uri-list"]
@@ -250,76 +351,10 @@ Item {
             if (p.dropFiles(paths)) d.acceptProposedAction()
         }
     }
-    // The card's drop, and the bottom bar's button's (AskClaudeToast, #4999): the field takes the keys for the question
+    // The drop, and the bottom bar's button's (AskClaudeToast, #4999): the field takes the keys for the question
     function dropFiles(paths) {
-        if (!pieces.drop(paths)) return false
+        if (!p.pieces.drop(paths)) return false
         p.takeKeys()
         return true
-    }
-
-    AskClaudeThread {
-        id: thread
-        visible: p.hasThread && !p.browsing
-        x: p.pad
-        y: p.fieldOnTop ? p.topPad + p.fieldH + p.gap : p.topPad
-        width: p.width - 2 * x
-        maxHeight: Math.max(120, p.maxHeight - p.topPad - p.pad - p.fieldH - p.gap - p.fieldAbove - p.footerH)
-        fontSize: p.threadFontSize
-        fadeColor: p.background
-        youColor: p.fieldColor
-        youInset: p.fieldSide   // the bubbles end where the line and the field do
-        session: p.session
-    }
-
-    AskClaudeStart {
-        id: start
-        visible: p.starting
-        x: p.pad + p.fieldSide
-        y: p.fieldOnTop ? p.topPad + p.fieldH + p.startGap : p.topPad
-        width: p.width - 2 * x
-        session: p.session
-        selColor: p.fieldColor
-        onBack: p.takeKeys()
-        onTyped: text => field.begin(field.text + text)
-        // A suggestion goes alone: what was written and pasted for another request stays in the field for it (review)
-        onAsked: text => { if (!p.session.ask(text, false, [])) p.refuse() }
-        onRefused: p.refuse()
-        onSettings: field.settings()
-        // A capture with the window's screenshot as its piece (send-capture --shot): it gathers from the window behind and comes
-        // back here as a piece. The card
-        // closes first and the capture waits for it to be gone, or its screenshot would have the card over the window,
-        // and the window has the keyboard back for a file manager's copy (review); `attach` opens the card again
-        onCapture: {
-            p.close()
-            Quickshell.execDetached(["bash", "-c", 'sleep "$1" && exec "$2" "$3"', "_", String(p.captureDelay),
-                                     Quickshell.env("HOME") + "/.config/hypr/scripts/send-capture", "--shot"])
-        }
-    }
-
-    // No line between the conversation and the field (#3977): the field's own box sets it apart, as in Tasks
-    AskClaudeHistory {
-        id: history
-        visible: p.browsing
-        x: p.pad
-        y: p.topPad
-        width: p.width - 2 * x
-        maxHeight: Math.max(120, p.maxHeight - p.topPad - p.pad - p.footerH)
-        fontSize: p.threadFontSize
-        selColor: p.fieldColor
-        onBack: p.hideHistory()
-        onOpened: p.hideHistory()
-        onRefused: p.refuse()
-    }
-    KeyFooter {
-        id: footer
-        visible: text !== ""
-        quiet: true
-        opacity: 0.7     // further back than Send: they're seldom what you want
-        capTint: 0.12    // the caps a little lighter than Kit.Key's 0.08, which the opacity darkens
-        capSize: 19      // smaller than the launcher's: a quiet line under the field (Jari, #3977)
-        anchors { right: parent.right; rightMargin: p.pad + p.fieldSide }
-        y: p.height - p.pad - height
-        maxWidth: p.width - 2 * p.pad
-        text: p.keys
     }
 }

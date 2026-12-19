@@ -89,6 +89,7 @@ FloatingWindow {
             height: implicitHeight
             maxHeight: w.height - w.headH - w.foot
             background: w.color
+            cardColor: "transparent"   // the window is the conversation's card; its field keeps its black box
             onClose: sheet.shown = false    // Esc in the field: the window stays, as its own ⌘W closes it
         }
     }

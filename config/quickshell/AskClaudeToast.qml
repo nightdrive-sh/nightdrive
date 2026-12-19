@@ -4,7 +4,8 @@ import Quickshell
 import Quickshell.Io
 import "kit/Words.js" as Words
 
-// Dictation's toast, which grows into Ask Claude's (Dashboard #1895): one card in ToastStack.
+// Dictation's toast, which grows into Ask Claude's (Dashboard #1895): one card, on a surface of
+// its own (AskClaudeStack, #5486).
 // - While Voxtype records it is the dictation indicator (DictationIndicator.qml), and it never takes a key: what you
 //   say is typed into the window you're in.
 // - ⌘⌥ + the dictation key (hypr/scripts/dictate) makes the dictation Claude's (dictating), "say and forget" (Dashboard
@@ -42,9 +43,10 @@ Toast {
     property bool stepAside: false        // a password prompt or Claude's full card is up: they get the keys
 
     // --- Tunables ---
-    // As wide as the launcher's card, and as it does on a narrow screen (a phone's, a VM's window): edge px from each side
-    // (#3274). Its content wraps to it (AskClaudeThread's text, AskClaudeMarkdown's code blocks, the footer's lines).
-    readonly property int wideWidth: 660
+    // The demo's field (docs/demos/ask-claude/index.html, #5486), and as the launcher does on a narrow screen (a phone's, a
+    // VM's window): edge px from each side (#3274). Its content wraps to it (AskClaudeThread's text,
+    // AskClaudeMarkdown's code blocks, the footer's lines).
+    readonly property int wideWidth: 600
     readonly property int edge: 12                 // the launcher's
     readonly property int askWidth: Math.min(wideWidth, (Screen.width || wideWidth + 2 * edge) - 2 * edge)
     readonly property real screenShare: 0.6        // the most of the screen's height it grows to before it scrolls,
@@ -70,25 +72,16 @@ Toast {
     Binding { target: AskClaudeSession; property: "dictation"; value: vt }
     shown: asking
     takesKeys: asking && !stepAside && !listenOnly
-    // It sits in ToastStack's bottomCards (#3704): above the sessions bar's button, or at the bottom centre
+    // Its own surface (AskClaudeStack, #5486) puts it at the bottom centre of the focused screen and keeps where it was
+    // dragged. The toast itself draws nothing: its field and the conversation's card are black boxes of their own
+    // (AskClaudePanel), each with its shadow, so it doesn't clip them
     cardWidth: askWidth
     cardHeight: grown ? panel.implicitHeight : 48
-    // Its top corners rounded and its foot on the bar (or the screen's edge); no keys border (the user's choice, #3704):
-    // the field's caret says where the keys are.
-    // Glass, as the notifications' cards (the user's pick of three, #3704): translucent, what's behind blurred
-    // (hypr/rules.lua), and a hairline round it. Flat black read as a hole in the screen rather than a card over it.
-    readonly property real glassOpacity: 0.90
-    // The launcher's (and the terminals') shade, tinted towards the theme, at the glass's opacity
-    color: Qt.rgba(Theme.launcherBg.r, Theme.launcherBg.g, Theme.launcherBg.b, glassOpacity)
-    border { width: 2; color: Theme.primary }   // the launcher's edge (#3428)
-    // Rounder than the windows' 4 (Hyprland's rounding, hypr/appearance.lua): a card of its own over them, at the centre of
-    // the desktop (Jari picked it with the new start, #4945)
-    radius: 10
-    // Floating above the sessions bar's button (ToastStack.floating, #3704) it is a card of its own, rounded all round;
-    // else its foot stands on the bar or the screen's edge
-    property bool floating: false
-    bottomLeftRadius: floating ? radius : 0
-    bottomRightRadius: floating ? radius : 0
+    color: "transparent"
+    radius: 0
+    clip: false
+    signal dragged(real dx, real dy, bool done)
+    signal recentred()
     onOutsideClicked: close()
     // Opened with a key (Hyper Space) or from the launcher, its conversation lays itself out just after it shows: that first
     // growth isn't animated, as the card is meant to appear at its size (#3704). Later growth (an answer coming) is.
@@ -201,8 +194,7 @@ Toast {
     AskClaudePanel {
         id: panel
         visible: toast.grown
-        background: toast.color
-        // By its foot: as the card grows upwards out of the island, the field and the newest lines show first
+        // By its foot: as the card grows upwards, the field and the newest lines show first
         anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
         width: toast.askWidth
         maxHeight: Math.min(Math.round((Screen.height || 900) * toast.screenShare) + toast.extraHeight,
@@ -211,6 +203,8 @@ Toast {
         listenOnly: toast.listenOnly
         dictation: vt
         onClose: toast.close()
+        onDragged: (dx, dy, done) => toast.dragged(dx, dy, done)
+        onRecentred: toast.recentred()
     }
 
     IpcHandler {

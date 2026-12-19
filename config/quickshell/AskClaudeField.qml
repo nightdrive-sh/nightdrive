@@ -13,6 +13,7 @@ Item {
     property int fontWeight: Theme.weight.normal   // the launcher's (#3977: Light read thin in Inter)
     property int minHeight: 44                 // one line's height, as the launcher's search field
     property string placeholder: "Ask Claude…"
+    property real placeholderOpacity: 0.6
     readonly property alias text: edit.text
     readonly property alias edit: edit    // for ⌘⌫ / ⌥⌫ (Words.deleteBack, from Launcher.qml's IPC)
     signal sent(string text)
@@ -61,7 +62,7 @@ Item {
         anchors { left: view.left; top: view.top }
         text: f.placeholder
         color: Theme.dim
-        opacity: 0.6
+        opacity: f.placeholderOpacity
         font: edit.font
     }
 

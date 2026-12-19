@@ -13,6 +13,7 @@ Item {
     property string text: ""
     property string glyph: "paperclip"
     property bool hasMenu: false        // other parts to pick from
+    property color fill: "transparent"  // over the desktop rather than in a card (#5486): Ask Claude's black
     signal taken()
     signal menuRequested(Item anchor)
 
@@ -24,7 +25,7 @@ Item {
         width: Math.min(row.implicitWidth, 420) + 24 + (o.hasMenu ? 28 : 0)
         height: 36
         radius: 8
-        color: hover.hovered ? o.c.hover : "transparent"
+        color: hover.hovered ? o.c.hover : o.fill
         border.width: 1
         border.color: Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.55)
         Row {

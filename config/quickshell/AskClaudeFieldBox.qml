@@ -1,0 +1,159 @@
+import QtQuick
+import qs.kit as Kit
+
+// Ask Claude's field in its box (#5486, the demo docs/demos/ask-claude/index.html): black, no edge, the text at the top
+// (AskClaudeField), and under it a row with + (attach files) at the left, the attached pieces as chips beside it (the
+// kit's ClaudePaste) and the send arrow at the right in a rounded square, the theme's colour once there is something to
+// send. While you dictate, the listening wave (AskClaudeListening) stands where the text is; while something Ask
+// Claude needs is missing, AskClaudeSetup takes the box instead (needs).
+// Its empty parts drag the whole of Ask Claude (dragged, to AskClaudeStack), and a double click there brings it back
+// to the centre (recentred); a click there gives the field the keys.
+Rectangle {
+    id: b
+    required property var look            // Kit.AppLook
+    required property var cli             // Ask Claude's draft folder, for the pieces (ask-claude draft)
+    required property var notice          // what couldn't be attached
+    property var session: AskClaudeSession
+    property bool dictating: false
+    property var dictation: null
+    property bool needs: false            // AskClaudeSetup in the field's place
+    property bool canSend: true           // the arrow sends; not while Claude works or a card waits
+    property bool draggable: true         // not in a window of its own (AskClaudeWindow)
+    readonly property alias field: field
+    readonly property alias pieces: pieces
+    readonly property alias setup: setup
+    signal send(string text)
+    signal plus()
+    signal dragged(real dx, real dy, bool done)
+    signal recentred()
+
+    // --- Tunables: the demo's ---
+    // The demo's 15, and half of what its line height (1.45) adds over the font's own, so the first line sits as there
+    readonly property int padTop: 15 + Math.max(0, Math.round((textSize * 1.45 - line.height) / 2))
+    readonly property int padSide: 18
+    readonly property int textSize: 17
+    readonly property int toolsTop: 8
+    readonly property int toolsBottom: 10
+    readonly property int toolsSide: 10    // the + and the arrow from the box's sides (its padding less 8)
+    readonly property int button: 32
+    readonly property int buttonRadius: 10
+    readonly property int toolsGap: 6
+    readonly property int minH: 92
+
+    radius: 16
+    color: Theme.bg
+    implicitHeight: needs ? setup.implicitHeight + 2 * padSide
+                          : Math.max(minH, padTop + field.height + toolsTop + tools.height + toolsBottom)
+
+    // The empty parts: under everything else, so the text, the buttons and the chips keep their own clicks
+    MouseArea {
+        id: drag
+        anchors.fill: parent
+        cursorShape: b.draggable ? (pressed && moved ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.IBeamCursor
+        property point from
+        property bool moved: false
+        // Scene coordinates, which don't move with the card as it follows the pointer
+        function scene(m) { return mapToItem(null, m.x, m.y) }
+        onPressed: m => { from = scene(m); moved = false }
+        onPositionChanged: m => {
+            if (!b.draggable) return
+            const p = scene(m)
+            if (!moved && Math.abs(p.x - from.x) + Math.abs(p.y - from.y) <= 3) return
+            moved = true
+            b.dragged(p.x - from.x, p.y - from.y, false)
+        }
+        onReleased: m => {
+            if (moved) { const p = scene(m); b.dragged(p.x - from.x, p.y - from.y, true) }
+            if (!b.needs) field.edit.forceActiveFocus()
+        }
+        onDoubleClicked: if (b.draggable) b.recentred()
+    }
+
+    AskClaudeField {
+        id: field
+        visible: !b.needs
+        x: b.padSide - 14     // its own view keeps 14 of room: its words start padSide from the box's edge
+        y: b.padTop
+        width: b.width - 2 * x
+        baseSize: b.textSize - 2
+        minHeight: Math.ceil(line.height)
+        placeholderOpacity: 0.75
+        opacity: b.dictating ? 0 : 1
+        session: b.session
+        pastes: pieces
+    }
+    FontMetrics { id: line; font { family: Theme.font; pixelSize: b.textSize } }
+    AskClaudeListening {
+        visible: b.dictating && b.dictation !== null && !b.needs
+        x: field.x
+        width: field.width
+        height: implicitHeight
+        y: field.y + field.height / 2 - height / 2
+        dictation: b.dictation
+        running: visible
+    }
+
+    Item {
+        id: tools
+        visible: !b.needs
+        x: b.toolsSide
+        y: field.y + field.height + b.toolsTop
+        width: b.width - 2 * b.toolsSide
+        height: Math.max(b.button, pieces.visible ? pieces.height : 0)
+
+        Rectangle {
+            id: plusBtn
+            anchors.bottom: parent.bottom
+            width: b.button; height: b.button
+            radius: b.buttonRadius
+            color: plusHover.hovered ? Theme.hover : "transparent"
+            Text {
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: Icons.g("plus")
+                font.family: Icons.familyLight; font.pixelSize: 20
+                color: plusHover.hovered ? Theme.accent : Theme.dim
+            }
+            HoverHandler { id: plusHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: b.plus() }
+        }
+        Kit.ClaudePaste {
+            id: pieces
+            anchors { left: plusBtn.right; leftMargin: b.toolsGap; bottom: parent.bottom }
+            width: sendBtn.x - b.toolsGap - x
+            spacing: b.toolsGap
+            c: b.look
+            cli: b.cli
+            toast: b.notice
+            onPasted: field.edit.forceActiveFocus()
+        }
+        Rectangle {
+            id: sendBtn
+            readonly property bool ready: b.canSend && field.text.trim() !== ""
+            anchors { right: parent.right; bottom: parent.bottom }
+            width: b.button; height: b.button
+            radius: b.buttonRadius
+            color: ready ? Theme.primary : Theme.sel
+            Behavior on color { ColorAnimation { duration: 200 } }
+            Text {
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: Icons.g("arrow-up")
+                font.family: Icons.family; font.pixelSize: 17
+                // The demo's dark ink on the theme's colour
+                color: sendBtn.ready ? Theme.bg : Theme.dim
+            }
+            HoverHandler { cursorShape: sendBtn.ready ? Qt.PointingHandCursor : Qt.ArrowCursor }
+            TapHandler { onTapped: if (sendBtn.ready) b.send(field.text) }
+        }
+    }
+
+    AskClaudeSetup {
+        id: setup
+        visible: b.needs
+        x: b.padSide; y: b.padSide
+        width: b.width - 2 * b.padSide
+        height: implicitHeight
+        look: b.look
+    }
+}
