@@ -71,7 +71,7 @@ when it hears nothing for 40 s (iOS can leave a dropped connection silent).
   "active": { "session": "0x5d1f2a40", "name": "nightdrive", "detail": "Companion proto" },  // the window with the keyboard
   "presence": { "away": false, "why": "", "set": false },  // below
   "actions": [null, { "label": "Lock", "icon": "lock", "preset": "lock" }, null, null, null, null],
-  "plugins": ["calendar", "deck"],  // which of the home's tiles' apps the computer has: a tile without its app isn't drawn
+  "plugins": ["calendar", "deck", "forge"],  // which of the home's tiles' apps the computer has: a tile without its app isn't drawn
   "region": {"name": "Finland", "time": "H:mm"},  // Settings › Region (regions.json's time pattern: H HH h hh mm AP):
                                   // every time the page writes is in it, not the browser's locale (web/region.js)
   "deck": { "running": true, "playing": true, "title": "Blue Eyes", … },  // what Deck plays, below (§ Deck)
@@ -422,6 +422,30 @@ The home's Studio card is there with the Studio plugin on (the state's `plugins`
 
 - A song is listed by its `NAME.json` and only with its `.m4a` beside it; names are checked (no dots first, no `/`,
   no link out of the folder), as any device of the person's may write there.
+
+## Forge
+
+The home's Forge card and the print's page (`web/forge.js`, #5499), the phone's version of Forge's PrintingView, come
+from `nightforge` on this computer (`lib/forgeview.py`), as the desktop's window and top bar do: the page never reaches
+OctoPrint. The state's `forge` is `nightforge status --json` cut to what the page shows, looked at in a thread of its own
+every 3 s while it prints, else every 30 s (never while the keyring is still locked, nor without the Forge plugin and a
+printer). It is there only while there is a print: printing, paused, done and still on the bed (the printer idle with its
+last job at 100 %), or waiting for its time; otherwise the state has none and the home no card.
+
+    "forge": { "state": "printing"|"paused"|"done"|"waiting", "name", "progress", "left", "layer", "layers",
+               "nozzle": { actual, target }, "bed": { actual, target }, "material", "copies", "models",
+               "picture": bool, "waiting": { name, copies, start, ready, by } | null }
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/forge/camera` | the camera's still (`nightforge camera`), one taken in the last 1.5 s given again; `404` without a camera |
+| `GET /api/forge/picture` | the print's own picture, the one the last status named; `404` without |
+| `POST /api/forge/pause`, `resume`, `stop`, `cancel` | `{ ok, name }`: `nightforge`'s own command; `400` with its words when it refused |
+
+- The page asks for a still every 2 s while it is open and calls it live while they keep coming, as the desktop's
+  window does; without a camera, the print's picture. Stop and Cancel ask first, on the page.
+- The demo has a made-up print only with `COMPANION_DEMO_FORGE=1` (its Pause and Stop change only it), so the home's
+  other cards keep their places in its pictures.
 
 ## Reader
 

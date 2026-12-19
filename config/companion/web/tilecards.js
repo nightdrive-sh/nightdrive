@@ -1,4 +1,4 @@
-// The home's low cards for Sessions, Inbox, Notes, Studio and Reader (home.js, #4282; cards of their own since #4189): the app's name
+// The home's low cards for Sessions, Inbox, Notes, Studio, Reader and Forge (home.js, #4282; cards of their own since #4189): the app's name
 // and one short state, a tap opens it. Sessions dims with the computer off (off.js, #4071); Inbox (#4075) and Notes
 // work from the app's own copy then, so theirs don't. Inbox and Notes open over the whole screen (inbox.js, notes.js),
 // Desktop the app's own view over the page.
@@ -11,6 +11,7 @@ import { openNotes } from "./notes.js";
 import { openAsk } from "./ask.js";
 import { data as studio, onStudio, openStudio, load as loadStudio } from "./studio.js";
 import { openReader } from "./reader.js";
+import { cardLine as forgeLine, openForge } from "./forge.js";
 import { data as reader, FeedOrder, lead, newCount, onReader } from "./readerdata.js";
 import { onAsk, onHub, shared as askShared, tileState as askState } from "./askdata.js";
 
@@ -75,6 +76,12 @@ if (store.state?.plugins?.includes("studio") || !store.state) loadStudio();
 // shared (readerdata.js FeedOrder: not in a copy of Companion without them). reader.js looks for the card's numbers
 export const readerCard = card("reader", "bookmark", "Reader", readerState, {
   computer: true, plugin: "reader", when: () => !!FeedOrder, open: openReader, on: [onReader],
+});
+// Forge's print (#5499): only while there is one (the state's `forge`: printing, done on the bed or waiting for its
+// time, forgeview.py shown), first of the low cards after Now playing, its percent and time left live; it opens the
+// print's page (forge.js). On the computer, so dimmed with it off
+export const forgeCard = card("forge", "box", "Forge", () => `<span>${esc(forgeLine(store.state?.forge))}</span>`, {
+  computer: true, plugin: "forge", when: () => !!store.state?.forge, open: openForge,
 });
 // Ask Claude (#4397): the desktop's conversation, on the computer, so dimmed with it off, unless the app has the Hub's
 // Ask Claude then (#4422, askdata.js onHub): it needs the computer only while there is none. Not drawn in a copy of

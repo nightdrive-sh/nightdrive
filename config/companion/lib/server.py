@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import access
 import calendarview
 import cards
+import forgeview
 import control
 import inbox
 import media
@@ -148,6 +149,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, studioview.demo(time.time()) if self.state.demo else studioview.songs())
             path = studioview.file(parts[2:])
             return media.send(self, path, "audio/mp4") if path else self._send(404, {"error": "No such song"})
+        if parts[:2] == ["api", "forge"]:
+            # the Forge page's camera still and the print's picture, through `nightforge` (forgeview.py, #5499)
+            code, body, ctype = forgeview.get(self.state.forge, parts[2:])
+            return self._send(code, body, ctype) if ctype else self._send(code, body)
         if parts[:2] == ["api", "reader"]:
             # the Reader view's stories, an article's text, a picture from Reader's cache (readerview.py, #5420)
             code, body = readerview.get(parts[2:], parse_qs(self.path.partition("?")[2]), self.state.demo, time.time())
@@ -301,6 +306,9 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._send(400, {"error": "The body isn't JSON"})
         parts = self.path.split("?")[0].strip("/").split("/")[1:]   # after "api"
+        if parts[:1] == ["forge"]:
+            # the Forge page's Pause, Go on, Stop and Cancel: `nightforge`'s own commands (forgeview.py, #5499)
+            return self._send(*forgeview.post(self.state.forge, parts[1:]))
         if (len(parts) == 3 and parts[0] == "tasks" and parts[2] in ("say", "accept", "land", "later", "do")
                 or parts == ["tasks", "undo"]):
             # a task page's message to its session and its buttons that are the computer's (#4199), an added card's

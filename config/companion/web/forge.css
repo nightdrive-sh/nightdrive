@@ -1,0 +1,39 @@
+/* Forge's print (forge.js, #5499): the apps' frame without its sidebar, the head's Pause and Stop at its end; under it
+   the camera, always whole (the bed's edges are what is looked at), and beside it on a wide screen, under it on a
+   narrow one, how far it is, the time and the heat, as the desktop's PrintingView */
+.fg-app .af-side, .fg-app .af-menu, .fg-app .af-scrim, .fg-app .af-chev { display: none !important; }
+.fg-app .af-main { padding-left: 0; }
+.fg-acts { display: flex; gap: 10px; flex: none; }
+.fg-acts .pill.danger { color: var(--danger); }
+.fg-page { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; align-content: start; padding: 8px 22px 24px; }
+.fg-cam { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--card);
+          display: grid; place-items: center; }
+.fg-cam.photo { background: black; }
+.fg-cam img { width: 100%; height: 100%; object-fit: contain; }
+.fg-cam:not(.photo) img { width: calc(100% - 32px); height: calc(100% - 32px); }
+.fg-box .g { font-size: 44px; color: var(--dim); opacity: .5; }
+.fg-live { position: absolute; left: 10px; bottom: 10px; height: 24px; padding: 0 10px; border-radius: 12px; display: flex;
+           align-items: center; gap: 6px; background: rgb(0 0 0 / .6); color: white; font-size: var(--fs-small); }
+.fg-live i { width: 7px; height: 7px; border-radius: 4px; background: var(--dim); }
+.fg-live.on i { background: var(--ok); }
+.fg-info { display: flex; flex-direction: column; gap: 8px; }
+.fg-bar { height: 6px; border-radius: 3px; background: var(--hover); overflow: hidden; }
+.fg-bar i { display: block; height: 100%; background: var(--primary); border-radius: 3px; transition: width .6s; }
+.fg-bar.paused i { background: var(--dim); }
+.fg-pct { font-size: var(--fs-small); color: var(--dim); font-variant-numeric: tabular-nums; }
+.fg-nums { display: flex; flex-direction: column; gap: 18px; padding-top: 10px; }
+.fg-num { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fg-num b { font-size: var(--fs-heading); font-weight: 500; color: var(--title); font-variant-numeric: tabular-nums;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fg-num span { font-size: var(--fs-small); color: var(--dim); }
+.fg-note { color: var(--dim); font-size: var(--fs-body); padding-top: 8px; }
+.fg-info .af-empty { padding: 24px 0; text-align: left; }
+/* Narrow (an iPad upright, a phone): the numbers under the camera, two in a row; the buttons their icons alone */
+@media (max-width: 760px) {
+  .fg-page { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 4px 0 24px; }
+  .fg-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+}
+@media (max-width: 600px) {
+  .fg-acts .pill { width: 44px; padding: 0; }
+  .fg-acts .pill span { display: none; }
+}

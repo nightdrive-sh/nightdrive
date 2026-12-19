@@ -20,6 +20,7 @@ import calendarview_demo
 import control
 import deckapi
 import devices
+import forgeview
 import inbox
 import mic
 import noteview
@@ -49,7 +50,7 @@ USAGE = os.path.expanduser("~/.config/topbar/scripts/claude-usage")
 # The installed plugins that are on, a line each (`nightdrive plugins installed` writes it): the home draws a tile only
 # for an app the computer has (web/home.js, #4282). Only these are told, not the whole list.
 PLUGINS = os.path.expanduser("~/.cache/nightdrive/plugins")
-TILE_PLUGINS = ("calendar", "deck", "studio", "reader")
+TILE_PLUGINS = ("calendar", "deck", "studio", "reader", "forge")
 DEMO_USAGE = [{"account": "default", "windows": [{"key": "session", "percent": 62}, {"key": "weekly", "percent": 31}]},
               {"account": "work", "windows": [{"key": "session", "percent": 8}, {"key": "weekly", "percent": 74}]}]
 
@@ -77,6 +78,9 @@ class State:
         # Deck: what it plays for the Now playing tile (#4287), and the Deck view's library, search, queue and speaker
         # (#3186), each asked again when Deck says it changed (deckapi.py)
         self.deck = deckapi.Deck(demo, PLUGINS, self.wake.set)
+        # Forge's print for the home's card and its status page (#5499), through `nightforge` in a thread of its own
+        self.forge = forgeview.Demo() if demo else forgeview.Computer()
+        self.forge.changed = self.wake.set
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
@@ -143,7 +147,7 @@ class State:
                 "presence": self.presence.look(),
                 # Nightdrive Inbox's unread count, and a stamp: the page reads the list again when it changes (inbox.py)
                 "inbox": self.inbox.state(),
-                # which of the home's tiles' apps the computer has (calendar, deck, studio)
+                # which of the home's tiles' apps the computer has (calendar, deck, studio, reader, forge)
                 "plugins": self._plugins(),
                 # Settings › Region: {name, time}, the clock's pattern the page writes times with (web/region.js)
                 "region": self.region.state(),
@@ -157,6 +161,9 @@ class State:
         deck = self.deck.view.state()    # none without the Deck plugin
         if deck is not None:
             built["deck"] = deck
+        forge = self.forge.state()      # only while there is a print: printing, done on the bed or waiting (#5499)
+        if forge is not None:
+            built["forge"] = forge
         return built
 
     def loop(self):
