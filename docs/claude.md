@@ -14,8 +14,9 @@ Your Claude Code sessions, their place in the bottom bar and a second account ar
 
 The quick way: type a request in the Launcher ("Open three Finnish news sites") and press ⌘Enter, or Enter on the **Ask
 Claude** row. Hyper Space (Caps Lock + Space) opens it anywhere to write in, and closes it. A toast shows each step Claude takes, then its answer as it is
-written, and the field to write back. It is above the bottom bar's **Ask Claude** button, or at the bottom centre when
-the bar is off.
+written, and the field to write back. It opens at the bottom centre of the screen you're on: drag it by its empty
+parts to put it elsewhere (kept for each screen), and double-click there to bring it back. **+** in the field attaches
+files.
 
 | Keys in the toast | |
 |---|---|

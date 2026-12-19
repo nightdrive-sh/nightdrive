@@ -20,7 +20,7 @@ sign-in, so Claude Code must have been run once.
 Every session in a row at the bottom of the main screen, with your quick tasks and Ask Claude at the right end. Windows
 make room for it, and it stays when there are no sessions.
 
-A click on **Ask Claude** opens its conversation above it. Files dragged onto it (from Files, Mail, anywhere) open
+A click on **Ask Claude** opens it at the bottom centre of the screen, or closes it. Files dragged onto it (from Files, Mail, anywhere) open
 it with them attached, ready for your question ([Ask Claude](claude.md#ask-about-a-window-a-picture-or-a-file)).
 
 Launcher › Settings › Bottom bar turns the bar, each of its parts and its sound on or off. A part whose program isn't
