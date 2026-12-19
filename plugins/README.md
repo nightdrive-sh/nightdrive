@@ -121,6 +121,9 @@ explains every key), with a few differences:
 - `label` (required) and `glyph` (a Lucide name): its row in Launcher › Settings › Top bar › Items, where it can be
   hidden.
 - `click`: a command for a left click, in place of a menu (with `"menu": ""`): Recorder's icon pauses and goes on.
+- `rightMenu`: a menu of the folder's (`<Name>Menu.qml`'s name) that a right click opens, in place of a `right` command: a
+  small chooser of what the module shows, its current choice checked (`MenuRow`'s `checkIcon: "check"`). Forge's
+  `"rightMenu": "forgeShow"` opens `ForgeShowMenu.qml`.
 - Its commands (`status`, `click`, `right`, `middle`, `drop`) run in the plugin's folder with bash, so `bin/<command>` finds
   the plugin's own command (Ferry's is installed elsewhere: `~/.local/bin/ferry add`).
 

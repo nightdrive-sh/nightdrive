@@ -27,10 +27,23 @@ if busy "$kept" && (($(age) < SILENT)) && [[ $(jq -r .state "$new" 2>/dev/null) 
 else mv -f "$new" "$kept"; fi
 
 busy "$kept" || { emit "" ""; exit; }
-IFS=$'\t' read -r state text < <(jq -r '
+# What the text says (#5497): forge.json's "bar" in the shared settings, picked with a right click on the icon
+# (ForgeShowMenu.qml). both "13% · 1 h 49 min" (the default), percent "13%", time "1 h 49 min", halfhour "1½ h" (to the
+# nearest half hour, "< 30 min" below it), icon nothing. Paused, the time modes say so instead of a time that stands still;
+# without a time yet, they show the percent.
+mode=$(python3 -I ~/.config/hypr/scripts/ndsettings.py get forge bar 2>/dev/null) || mode=both
+IFS=$'\t' read -r state text < <(jq -r --arg mode "$mode" '
   def time: ([1, (. / 60 + 0.5 | floor)] | max) as $m
     | if $m < 60 then "\($m) min" else "\($m / 60 | floor) h" + (if $m % 60 > 0 then " \($m % 60) min" else "" end) end;
-  [.state, "\(.progress // 0 | floor)%" + (if .state == "paused" then " · paused" elif .left then " · \(.left | time)" else "" end)]
+  def half: (. / 60) as $m | if $m < 30 then "< 30 min" else (($m / 30 + 0.5 | floor) * 30) as $r
+    | if $r < 60 then "30 min" else "\($r / 60 | floor)" + (if $r % 60 > 0 then "½" else "" end) + " h" end end;
+  (.progress // 0 | floor | "\(.)%") as $pct
+  | (if .state == "paused" or .left == null then null elif $mode == "halfhour" then (.left | half) else (.left | time) end) as $t
+  | [.state,
+     if $mode == "icon" then ""
+     elif $mode == "percent" then $pct
+     elif $mode == "time" or $mode == "halfhour" then (if .state == "paused" then "paused" else $t // $pct end)
+     else $pct + (if .state == "paused" then " · paused" elif $t then " · \($t)" else "" end) end]
   | @tsv' "$kept")
 [[ -z $class && $state == paused ]] && class=off
 [[ -z $class && $state == printing ]] && class=busy

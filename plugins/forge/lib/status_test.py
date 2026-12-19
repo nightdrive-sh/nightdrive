@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""../status, the top bar's module (#4471): what it shows, and how seldom it asks a printer that doesn't print."""
+"""../status, the top bar's module (#4471): what it shows (in each of its modes, #5497), and how seldom it asks a printer
+that doesn't print."""
 import json
 import os
 import shutil
@@ -9,6 +10,7 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS = os.path.join(HERE, "..", "..", "..", "config", "hypr", "scripts")
 EMIT = os.path.join(HERE, "..", "..", "..", "config", "topbar", "scripts", "emit")
 HIDDEN = {"icon": "", "text": "", "class": ""}
 
@@ -116,6 +118,36 @@ class Status(unittest.TestCase):
         self.assertEqual(self.asked(), 0)
         os.unlink(self.path("locked"))              # the password at the login screen: the next round asks
         self.assertEqual(self.bar()["text"], "50% · 10 min")
+
+    def mode(self, mode):
+        """forge.json's "bar" in the throwaway home's shared settings, through the real ndsettings.py"""
+        d = self.path(".config/hypr/scripts")
+        if not os.path.isdir(d):
+            os.makedirs(d)
+            for f in ("ndsettings.py", "ndsettings_legacy.py"):
+                shutil.copy(os.path.join(SCRIPTS, f), d)
+        subprocess.run(["python3", "-I", os.path.join(d, "ndsettings.py"), "set", "forge", f"bar={mode}"],
+                       env=self.env, check=True, capture_output=True)
+
+    def test_modes(self):
+        cases = {"percent": ("13%", "50%", "43%", "2%"),
+                 "time": ("1 h 49 min", "25 min", "paused", "2%"),
+                 "halfhour": ("2 h", "< 30 min", "paused", "2%"),
+                 "icon": ("", "", "", ""),
+                 "": ("13% · 1 h 49 min", "50% · 25 min", "43% · paused", "2%")}    # unset: as before
+        for mode, texts in cases.items():
+            self.mode(mode)
+            for (state, progress, left), text in zip((("printing", 13.4, 6540), ("printing", 50, 1500),
+                                                      ("paused", 43.9, 4229), ("printing", 2, None)), texts):
+                self.answer(state, progress, left)
+                self.assertEqual(self.bar()["text"], text, (mode, state, left))
+
+    def test_half_hours(self):
+        self.mode("halfhour")
+        for left, text in ((1799, "< 30 min"), (1800, "30 min"), (2699, "30 min"), (2700, "1 h"), (5400, "1½ h"),
+                           (6299, "1½ h"), (6300, "2 h"), (36000, "10 h")):
+            self.answer("printing", 10, left)
+            self.assertEqual(self.bar()["text"], text, left)
 
     def test_no_printer_set_up(self):
         del self.env["FORGE_OCTOPRINT_URL"]

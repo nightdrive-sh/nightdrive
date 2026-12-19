@@ -18,22 +18,32 @@ Variants {
         const m = def.menu !== undefined ? def.menu : def.name
         return menus.indexOf(m) >= 0 ? m : ""
     }
+    // "rightMenu": the menu a right click opens (Forge's what-it-shows chooser), "" without one
+    function rightMenuOf(def) {
+        const m = def.rightMenu || ""
+        return menus.indexOf(m) >= 0 ? m : ""
+    }
+    // A module whose either menu is this one
+    function opens(def, menu) { return menu !== "" && (menuOf(def) === menu || rightMenuOf(def) === menu) }
     // Visible modules with a menu, left to right (keyboard navigation), and an icon's centre on a screen's bar (the
     // first screen's without one). The "…" (modules that don't fit) is the first, and its modules' menus open below it.
     function navOrder() {
         const w = instances[0]
         return w ? (w.moreX >= 0 ? ["overflow"] : []).concat(w.modules().filter(m => m.visible && m.hasMenu).map(m => menuOf(m.def))) : []
     }
-    // A menu's place in navOrder: a menu opened from the "…" counts as the "…" (←/→ go on from there)
+    // A menu's place in navOrder: a menu opened from the "…" counts as the "…" (←/→ go on from there), a right-click
+    // menu as its module's own
     function navIndex(menu) {
         const w = instances[0]
+        const d = TopBar.modules.find(d => rightMenuOf(d) === menu)
+        if (d && menuOf(d) !== "") menu = menuOf(d)
         return navOrder().indexOf(w && w.tucked.some(d => menuOf(d) === menu) ? "overflow" : menu)
     }
     function xOf(menu, screen) {
         let w = instances[0]
         for (let i = 0; i < instances.length; i++) if (screen && instances[i].modelData === screen) w = instances[i]
         if (w && w.moreX >= 0 && (menu === "overflow" || w.tucked.some(d => menuOf(d) === menu))) return w.moreX + w.moreWidth / 2
-        const m = w ? w.modules().find(m => m.visible && menuOf(m.def) === menu) : null
+        const m = w ? w.modules().find(m => m.visible && opens(m.def, menu)) : null
         return m ? m.mapToItem(null, m.width / 2, 0).x : -1
     }
     // The modules in a screen's "…" and their menus, [{ def, menu }] (TopBar.overflow for its menu, shell.qml). The menus
@@ -372,8 +382,10 @@ Variants {
                     }
                     anchors.verticalCenter: parent.verticalCenter
                     hasMenu: bar.menuOf(modelData) !== ""
-                    open: hasMenu && bar.current === bar.menuOf(modelData)
+                    hasRightMenu: bar.rightMenuOf(modelData) !== ""
+                    open: bar.opens(modelData, bar.current)
                     onLeftClicked: x => bar.menuClicked(bar.menuOf(modelData), x, win.modelData)
+                    onRightClicked: x => bar.menuClicked(bar.rightMenuOf(modelData), x, win.modelData)
                     cmdAt: win.cmdAt
                     onMoveStarted: x => win.moveStart(index, x)
                     onMoveTo: x => win.moveTo(x)

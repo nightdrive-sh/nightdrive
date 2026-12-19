@@ -28,7 +28,7 @@ CONF_KEYS = ("name", "icon", "description", "default", "install", "installed", "
 CONF_NEEDED = ("name", "icon", "description", "installed", "version", "author")   # without installed it never counts
                                                              # as installed; version and author go in bug reports
 GROUPS = ("app", "recommended", "webapp", "plugin")
-MODULE_KEYS = {"name", "interval", "status", "menu", "click", "right", "middle", "spacing", "drop", "after", "before",
+MODULE_KEYS = {"name", "interval", "status", "menu", "rightMenu", "click", "right", "middle", "spacing", "drop", "after", "before",
                "size", "label", "glyph"}                                           # modules.jsonc's header; needs is implied
 FACTS = ("Homepage", "Needs", "Keys")                             # in this order, the last lines of a README
 ID = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
@@ -309,6 +309,8 @@ def check_modules(d, pid, icons):
             else:
                 find(path, 1, f"module {name}: no status key and no executable ./status")
         opens.add(m["menu"] if isinstance(m.get("menu"), str) else name)
+        if isinstance(m.get("rightMenu"), str) and m["rightMenu"]:
+            opens.add(m["rightMenu"])
     return opens
 
 
@@ -363,7 +365,7 @@ def check_menus(d, opens):
             continue
         menu = base[0].lower() + base[1:-len("Menu.qml")]
         if opens is not None and menu not in opens:
-            find(f, 1, f"no module opens it: module.jsonc's name (or menu) should be {menu}")
+            find(f, 1, f"no module opens it: module.jsonc's name (or menu, rightMenu) should be {menu}")
         if not header:
             find(f, 1, "no MenuHeader: a menu starts with one (MenuHeader { title: … })")
         elif rows and rows < header:
