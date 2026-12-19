@@ -86,6 +86,9 @@ def sync_one(hub, name, rule, server, newest, allow_deletes):
     except Exception as e:
         unexpected(e)
         report.error = trouble.why(e)
+        # A download it stopped half way (a bad hash) leaves the kept connection mid-answer: the next app's first
+        # request on it would fail as if the Hub were out of reach (#5511, recorder-in syncing after recorder)
+        hub.close()
     return report.as_json()
 
 
