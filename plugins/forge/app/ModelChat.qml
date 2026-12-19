@@ -145,6 +145,7 @@ ClaudeChat {
                 pane.accepting = ""
                 pane.readOffers()
                 if (!d) { if (pane.toast) pane.toast.show(err, { danger: true }); return }
+                if (d.split) { pane.splitDone(d); return }
                 pane.store.refresh()
                 // Files once added are prints: no longer the subject for good, which kept it on them whatever the
                 // window showed. The conversation stays theirs until the user moves on (#5464)
@@ -161,6 +162,22 @@ ClaudeChat {
             })
         }
         function drop(offer) { cli.run(["chat", pane.subject.id, "drop", offer.id], () => pane.readOffers()) }
+    }
+    // A split made (#5490): the whole's page closed, as it is in the trash, and its group's list open once the library
+    // has it. The conversation stays, with the parts' cards, until the user moves on. Undo brings the whole back and
+    // sends the parts to the trash
+    function splitDone(d) {
+        const s = d.split
+        app.gone(s.was.id)
+        holding = true
+        store.groupNext = s.group
+        store.refresh()
+        follow.restart()
+        if (toast) toast.show("Split " + s.was.name + " into " + d.prints.length + " prints, as the group " + s.group
+                              + (d.notes.length ? ". " + d.notes.join(". ") : ""), { action: "Undo", run: () => {
+            store.act(["restore", s.trashed], () => store.show(s.was.id))
+            for (const id of d.prints) store.act(["trash", id])
+        } })
     }
     function takeKeys() { focusForward() }
     // ⇧Tab from the field: to the card's buttons, as Calendar's and Mail's

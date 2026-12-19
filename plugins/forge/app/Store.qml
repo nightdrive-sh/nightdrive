@@ -50,8 +50,13 @@ Item {
         if (group === was) group = now
         if (picked === "group:" + was) picked = "group:" + now
     }
+    // A group to open once the library has been read with it: one a split just made (#5490)
+    property string groupNext: ""
     // The open group taken apart or emptied (a shell, Claude): back to the library
-    onPrintsChanged: if (group && !prints.some(p => p.group === group)) group = ""
+    onPrintsChanged: {
+        if (groupNext && prints.some(p => p.group === groupNext)) { const g = groupNext; groupNext = ""; openGroup(g) }
+        if (group && !prints.some(p => p.group === group)) group = ""
+    }
     property string picked: ""                  // a print's id (its folder)
     readonly property int index: shown.findIndex(p => p.id === picked)
     readonly property var current: index >= 0 ? shown[index] : null

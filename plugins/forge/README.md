@@ -91,6 +91,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 ⌘J, or the robot in the corner, in the library or on a print's page opens Claude beside it, about the print picked or open, or about all the marked ones together. Ask what you would ask someone who prints: "will it fit", "will PLA hold this in a car", "which way up", "does it need supports", "can these go on one plate". Claude sees each model's size, pieces, choices, the ways it could lie with their overhangs, what Forge changed, its picture, and your printer's bed and materials.
 
 - What it would change (material, infill, supports, way up, copies, or a plate of the marked ones) comes as a card that shows each value now and after. One press takes it to the print's page, where you still press Print. Nothing changes before that.
+- A model whose file holds several parts (a base and its four key caps) can be split: ask Claude to separate them, and its card names each part, with copies for those of one shape ("Key cap ×4"). Split makes each a print of its own with the model's settings, in a group named for it, so the parts can be printed in different colours. The model itself goes to the trash; Undo (⌘Z) brings it back and takes the parts away. Claude can't cut a piece in two, join pieces, scale or mirror a model.
 - Drop model files on Claude, or press ⌘O there, to talk them over before they are added; its card then adds them with their settings. A print added so opens that conversation on its page, with its words and the card of what it added, until it has one of its own.
 - What a card added (files, a plate) stays in the conversation as a card of the print: its picture, size and print time. A click opens its page.
 - Each print, each set of marked ones and each set of files has its own conversation, kept until ⋯ New conversation. A print renamed keeps it; one put in the trash and added again starts afresh.
@@ -108,6 +109,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge chat open NAME…`, `--file FILE…` | Claude beside prints, or files before they are added: its id, for `chat ID say -- TEXT`, `show`, `offers`, `accept OFFER` |
 | `nightforge make name-tag text=Anna size=14` | A print from a template; `change NAME size=20` changes it later |
 | `nightforge list`, `show NAME` | The library, or one print with its history |
+| `nightforge split NAME`, `--part Base=1 --part "Key cap=2"` | A model's separate pieces by kind (pieces of one shape are one kind); with `--part`, each part a print of its own in a group (`--group`), the model to the trash |
 | `nightforge group GROUP NAME…`, `ungroup GROUP`, `groups` | Prints into a group (`--name NEW` renames it), the group taken apart (`--print NAME` takes one print out), and the groups with how many parts are printed |
 | `nightforge history [--json] [--limit N] [--print NAME]` | Every print there has been, the latest first, a deleted model's too; `--print`: one model's |
 | `nightforge print NAME [--copies N] [--material pla]` | Prints it; asks about the bed first (`--yes`: it is empty). `--infill 30`, `--supports on`, `--down left` choose them (`auto`: Forge's own), as `slice` does |
@@ -119,7 +121,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge install`, `uninstall` | Forge among your apps, or out of them (your prints stay) |
 | `nightforge help` | Everything else |
 
-`status`, `list`, `show`, `plate`, `templates`, `design`, `chat`, `make`, `change`, `group`, `ungroup` and `groups` take `--json`; `list --json` gives each print's `group`.
+`status`, `list`, `show`, `plate`, `templates`, `design`, `chat`, `make`, `change`, `group`, `ungroup`, `groups` and `split` take `--json`; `list --json` gives each print's `group`.
 
 ## A template of your own
 

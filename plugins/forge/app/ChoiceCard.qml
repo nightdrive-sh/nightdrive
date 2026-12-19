@@ -10,7 +10,8 @@ Rectangle {
     id: root
     required property QtObject c
     required property var store
-    property var offer: ({ items: [] })     // { id, kind, items: [{ n, name, was, to, why }], together, group: { name, joins } }
+    property var offer: ({ items: [] })     // { id, kind, items: [{ n, name, was, to, why }], together, group: { name, joins } };
+                                            // a split's: items [{ name, copies, pieces, size_mm }], source { name }, why
     property bool busy: false
     property int keyRow: -2                 // -1: the keys on its buttons (ClaudeOfferCards), -2 elsewhere
     property int keyAt: 0
@@ -21,6 +22,7 @@ Rectangle {
     function dropKey() { drop("all") }
 
     readonly property bool files: offer.kind === "files"
+    readonly property bool split: offer.kind === "split"        // a model into prints of its own (#5490, model_split.py)
     readonly property var sides: ({ auto: "Forge's own", bottom: "As its file has it", top: "Upside down", front: "On its front",
                                     back: "On its back", left: "On its left side", right: "On its right side" })
     function material(id) { const m = store.materials.find(x => x.id === id); return m ? m.name : String(id).toUpperCase() }
@@ -34,6 +36,7 @@ Rectangle {
     }
     readonly property var names: ({ material: "Material", infill: "Infill", supports: "Supports", down: "Way up", copies: "Copies" })
     function lines(i) {
+        if (!i.to) return []
         return ["material", "infill", "supports", "down", "copies"].filter(f => f in i.to)
             .map(f => ({ name: names[f], text: (root.files && !i.existing ? "" : said(f, i.was[f], i.was) + "  →  ") + said(f, i.to[f], null) }))
     }
@@ -50,7 +53,8 @@ Rectangle {
         spacing: 6
         Text {
             width: parent.width
-            text: root.files ? "Add to the library" : root.offer.together ? "Change and lay on one plate" : "Change before printing"
+            text: root.split ? "Split " + root.offer.source.name + " into prints of its own"
+                : root.files ? "Add to the library" : root.offer.together ? "Change and lay on one plate" : "Change before printing"
             font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
             color: root.c.dim
         }
@@ -64,7 +68,7 @@ Rectangle {
                 Text {
                     width: parent.width
                     elide: Text.ElideRight; textFormat: Text.PlainText
-                    text: item.modelData.name
+                    text: item.modelData.name + (root.split && item.modelData.copies > 1 ? "  ×" + item.modelData.copies : "")
                     font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
                     color: root.c.title
                 }
@@ -85,6 +89,15 @@ Rectangle {
                             font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
                         }
                     }
+                }
+                // A split's part: its size, or how many pieces it keeps together as the file lays them
+                Text {
+                    visible: root.split
+                    width: parent.width
+                    elide: Text.ElideRight; textFormat: Text.PlainText
+                    text: !root.split ? "" : item.modelData.size_mm ? item.modelData.size_mm.map(n => Math.round(n)).join(" × ") + " mm"
+                        : item.modelData.pieces + " pieces as the model lays them"
+                    font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
                 }
                 Text {
                     visible: !!item.modelData.existing
@@ -124,6 +137,13 @@ Rectangle {
                                         + (root.offer.together.why ? ": " + root.offer.together.why : "") : ""
             font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
         }
+        Text {
+            visible: root.split && !!root.offer.why
+            width: parent.width
+            wrapMode: Text.Wrap; textFormat: Text.PlainText
+            text: root.offer.why || ""
+            font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.normal; color: root.c.dim
+        }
         // The whole they are parts of (#5456): one row in the library once accepted
         Text {
             visible: !!root.offer.group
@@ -132,13 +152,21 @@ Rectangle {
             text: root.offer.group ? (root.offer.group.joins ? "Into the group " : "As one group, ") + root.offer.group.name : ""
             font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
         }
+        // The whole goes as the trash takes a print: said, with how it comes back
+        Text {
+            visible: root.split
+            width: parent.width
+            wrapMode: Text.Wrap; textFormat: Text.PlainText
+            text: root.split ? root.offer.source.name + " goes to the trash: Undo brings it back" : ""
+            font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
+        }
         Item { width: 1; height: 4 }
         ClaudeOfferButtons {
             id: buttons
             c: root.c
             width: parent.width
-            glyph: root.files ? "plus" : root.offer.together ? "layout-grid" : "check"
-            label: root.files ? "Add to the library" : root.offer.together ? "Make the plate" : "Take to the page"
+            glyph: root.split ? "scissors" : root.files ? "plus" : root.offer.together ? "layout-grid" : "check"
+            label: root.split ? "Split" : root.files ? "Add to the library" : root.offer.together ? "Make the plate" : "Take to the page"
             dismissLabel: "Not now"
             busy: root.busy
             keyAt: root.keyRow === -1 ? root.keyAt : -1
