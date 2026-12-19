@@ -17,8 +17,8 @@ import { glyph } from "./glyph.js";
 import { linkTrouble } from "./viewhead.js";
 import { edgeSwipe } from "./swipe.js";
 import { onPanes, viewsWide } from "./sidepanel.js";
-import { data, feed, feedName, fetchNow, freshList, laterCount, load, newCount, onReader, opened, savedCount, stale,
-         stories } from "./readerdata.js";
+import { data, feed, feedName, fetchNow, freshList, laterCount, leaveLater, load, newCount, onReader, opened, savedCount,
+         stale, stories } from "./readerdata.js";
 import { ago, articleClick, showArticle, stop } from "./readerart.js";
 
 const LOOK_MS = 30000;          // the open view asks again this often (a ?since= look: small)
@@ -48,6 +48,7 @@ export function openReader() {
   });
   document.body.append(el);
   view = { el, source: "new", open: null, limit: PAGE, drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX }) };
+  freshList();      // the view opened anew is New picked anew: ranked by its scores, without the last visit's reads
   el.addEventListener("click", click);
   edgeSwipe(el, back);
   el.addEventListener("leave", () => history.state?.story ? history.go(-2) : back());   // the top bar's ← (viewbar.js)
@@ -202,7 +203,7 @@ function open(id) {
 function close({ step = false } = {}) {
   view.open = null;
   stop();
-  freshList();      // a story read to its end leaves Read later's list now
+  leaveLater();     // a story read to its end leaves Read later's list now; New keeps what was read, in its place
   if (step && history.state?.story) history.back();
   render();
 }

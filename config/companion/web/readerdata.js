@@ -3,7 +3,9 @@
 // the last three days, the most important first), Read later the newest put there first, Saved, and a feed's own; the
 // feeds in the window's order (FeedOrder.js) and the read marks as its ReadMarks.js keeps them, both the desktop's own
 // files shared with the page (lib/sharedjs.py). A story read here stays in its place, dimmed, until another list is
-// picked, as in the window; its count goes down at once. The marks are written on the computer (`reader opened`,
+// picked, as in the window; its count goes down at once. New keeps its order meanwhile too (#5485): an open makes the
+// computer rank the story's feed higher (rank.py's opens) and the read story's score 0, and the next look (half a minute
+// later) sorted New by those, so the cards moved under the reader. The marks are written on the computer (`reader opened`,
 // `later` …), which reloads an open Reader window, so the two stay the same.
 import { get, post } from "./api.js";
 
@@ -18,6 +20,8 @@ const changed = () => { for (const fn of listeners) fn(); };
 
 let readNow = {};       // id → true: read here since the list was picked; it stays in New's list, dimmed (shell.qml readNow)
 let keepLater = "";     // the story open, read to its end: still in Read later's list until it closes (shell.qml)
+let rankAt = null;      // id → score: New's ranking as it was at the first open since the list was picked (#5485);
+                        // a story that came after it is ranked by its own score when first seen
 
 export async function load() {
   try {
@@ -41,9 +45,18 @@ export async function load() {
   changed();
 }
 
-// The list picked anew: what was read meanwhile goes from New
-export function freshList() { readNow = {}; keepLater = ""; }
+// The list picked anew: what was read meanwhile goes from New, and New is ranked by the scores again
+export function freshList() { readNow = {}; keepLater = ""; rankAt = null; }
+// The story closed: one read to its end leaves Read later's list now. What was read stays on New, dimmed, in its place,
+// as in the window (only a list picked anew drops it): before #5485 it left at the next look and the cards moved up
+export function leaveLater() { keepLater = ""; }
 export function keepInLater(id) { keepLater = id; }
+
+const rank = x => {
+  if (!rankAt) return x.score;
+  if (!(x.id in rankAt)) rankAt[x.id] = x.score;
+  return rankAt[x.id];
+};
 
 export const feed = id => data.feeds.find(f => f.id === id);
 export const feedName = id => feed(id)?.title || "";
@@ -60,7 +73,7 @@ export function lead() {
 export function stories(source) {
   const items = data.items;
   let list;
-  if (source === "new") list = items.filter(x => x.score > 0 || readNow[x.id]).sort((a, b) => b.score - a.score);
+  if (source === "new") list = items.filter(x => rank(x) > 0 || readNow[x.id]).sort((a, b) => rank(b) - rank(a));
   else if (source === "saved") list = items.filter(x => x.saved);
   else if (source === "later") list = items.filter(x => x.later || x.id === keepLater).sort((a, b) => (b.later || 0) - (a.later || 0));
   else list = items.filter(x => x.feed === source);
@@ -70,6 +83,7 @@ export function stories(source) {
 // A story opened or picked: read, its feed's count one less at once (ReadMarks.markRead), and `reader opened` on the
 // computer, which counts the open for the feed's rank as the window's open does
 export function opened(id) {
+  if (!rankAt) rankAt = Object.fromEntries(data.items.map(x => [x.id, x.score]));
   readNow[id] = true;
   const marked = ReadMarks?.markRead(data.items, data.feeds, id);
   if (marked) { data.items = marked.items; data.feeds = marked.feeds; }
