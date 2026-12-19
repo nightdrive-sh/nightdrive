@@ -87,6 +87,8 @@ Item {
             color: Theme.text
             selectionColor: Theme.sel
             selectByMouse: true
+            // The demo's caret: the theme's colour (#5488), as the kit's editor has it
+            cursorDelegate: Rectangle { width: 2; color: Theme.primary; visible: edit.cursorVisible }
             font { family: Theme.font; pixelSize: Math.round(f.size); weight: f.fontWeight }
             onCursorRectangleChanged: view.follow(cursorRectangle)
             // Text changed by other means than a key here (⌘⌫ over IPC, a paste with the mouse) is typing too

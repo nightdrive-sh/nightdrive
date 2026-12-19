@@ -1,33 +1,20 @@
 import QtQuick
-import QtQuick.Window
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
-// The toasts' place: one surface at the top centre, just below the bar, on the focused screen or the main one (onMain), with the shown cards (Toast.qml) stacked
-// downwards in the order they're declared in shell.qml. (Ask Claude has a surface of its own: AskClaudeStack, #5486.)
+// The toasts' place: one surface at the top centre, just below the bar, on the focused screen or the main one (onMain),
+// with the shown cards (Toast.qml) stacked downwards in the order they're declared in shell.qml.
 // Toasts don't take input, so the surface lets clicks through and has no keyboard; a clickable card takes the clicks
-// on itself (clickable). A card that is written in (Ask Claude, Dashboard #1895) sets takesKeys: then the
-// surface takes the keyboard as the launcher does, and the whole screen's clicks, so a click beside the card closes it
-// (its outsideClicked) instead of leaving the keys with a card that no longer seems to be in use.
+// on itself (clickable). A card answered with keys (HoldCard) sets takesKeys: then the surface takes the keyboard as
+// the launcher does, and the whole screen's clicks, so a click beside the card is its outsideClicked rather than one in
+// the window under it. (Ask Claude, which is written in, has a surface of its own: AskClaudeStack, #5486.)
 PanelWindow {
     id: stack
     default property alias cards: column.data
     readonly property var all: Array.from(column.children)
     readonly property bool anyShown: all.some(c => c.shown)
     readonly property var keyCard: all.find(c => c.shown && c.takesKeys) || null
-    // A card that takes the keys says when its first frame is on screen (Toast.drawn)
-    property var drawPending: null
-    onKeyCardChanged: drawPending = keyCard
-    Connections {
-        target: column.Window.window
-        function onFrameSwapped() {
-            const c = stack.drawPending
-            if (c) { stack.drawPending = null; c.drawn() }
-        }
-    }
-    // The card that puts the stack lower (Toast.sitsLow)
-    readonly property var lowCard: Array.from(column.children).find(c => c.shown && c.sitsLow) || null
     readonly property var clickCard: all.find(c => c.shown && c.clickable) || null
 
     // The whole screen, so the click catcher can cover it; nothing but the cards is drawn, and without a keyCard the
@@ -40,8 +27,7 @@ PanelWindow {
     property bool onMain: false
     screen: onMain ? MainScreen.screen : null
     // Else the screen it will show on, chosen while hidden (#2062): left to Hyprland, the surface learned its screen
-    // only once mapped, so the first frame used the previous screen's height for a lowered card (Screen.height)
-    // and the card jumped down a frame later. While shown it stays put, so focus moving doesn't carry a card along.
+    // only once mapped, so the first frame was laid out for the previous screen and the card jumped a frame later. While shown it stays put, so focus moving doesn't carry a card along.
     function followFocus() {
         if (anyShown || onMain) return
         const f = Hyprland.focusedMonitor
@@ -76,11 +62,7 @@ PanelWindow {
 
     Column {
         id: column
-        anchors { top: parent.top; topMargin: topGap; horizontalCenter: parent.horizontalCenter }
-        // A card with the keys (or sitsLow) sits lower (its lowered), there at once: no slide (#2062). A lowered that
-        // follows Screen.height is learnt only once a hidden stack is mapped, after the card's instant has ended, so a
-        // Behavior here slid the card down from the top on every open.
-        property real topGap: Theme.barHeight + 8 + (stack.lowCard ? stack.lowCard.lowered : 0)
+        anchors { top: parent.top; topMargin: Theme.barHeight + 8; horizontalCenter: parent.horizontalCenter }
         spacing: 8
     }
 }

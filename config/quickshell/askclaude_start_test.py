@@ -2,8 +2,8 @@
 """A new Ask Claude conversation's start (#4945): `.github/ci/check.py --test config/quickshell/askclaude_start_test.py`.
 Try's suggestions (AskClaudeTry.js) are only what this desktop can do: one whose plugin isn't installed is left out,
 About this window (a screenshot, send-capture --shot) is always there, and there are never more than MAX. The keys under the field
-(AskClaudeKeys.js) say what ↑ reaches in the start while the field is empty, and while the keys are in it, how to
-choose and go back.
+(AskClaudeKeys.js) list none of the conversation's ⌘ keys (the demo's card has no row of them, #5488), only stop while
+Claude works and copy, and while the keys are in the start, how to choose and go back.
 
 The .js files are QML's JavaScript, so they run in Quickshell (offscreen), as askclaude_unsure_test.py does."""
 
@@ -45,12 +45,13 @@ INSTALLED = {
     "everything": ["calendar", "tasks", "mail", "deck", "disk-usage"],
 }
 BASE = {"listenOnly": False, "browsing": False, "windowed": False, "card": False, "busy": False, "needs": "",
-        "talked": False, "copy": "", "picking": False, "up": ""}
+        "copy": "", "picking": False}
 FOOTERS = {
     "new": BASE,
-    "new_with_recent": dict(BASE, up="recent"),
-    "new_with_suggestions": dict(BASE, up="suggestions"),
-    "picking": dict(BASE, picking=True, up="recent"),
+    "busy": dict(BASE, busy=True),
+    "busy_card": dict(BASE, busy=True, card=True),
+    "selected": dict(BASE, copy="Cmd+C: copy"),
+    "picking": dict(BASE, picking=True),
     "browsing_history": dict(BASE, browsing=True, picking=True),
 }
 
@@ -89,10 +90,15 @@ class AskClaudeStart(unittest.TestCase):
         for s in self.out["lists"]["everything"]:
             self.assertTrue(s.get("capture") or s.get("ask"), s["label"])
 
-    def test_up_is_offered_only_with_something_to_reach(self):
-        self.assertNotIn("Up:", self.out["footers"]["new"])
-        self.assertTrue(self.out["footers"]["new_with_recent"].endswith("Up: recent"))
-        self.assertTrue(self.out["footers"]["new_with_suggestions"].endswith("Up: suggestions"))
+    def test_the_conversation_lists_only_what_is_at_hand(self):
+        f = self.out["footers"]
+        self.assertEqual(f["new"], "")
+        self.assertEqual(f["busy"], "Ctrl+C: stop")
+        self.assertEqual(f["busy_card"], "")      # the card's own buttons answer it
+        self.assertEqual(f["selected"], "Cmd+C: copy")
+        for text in f.values():
+            self.assertNotIn("Cmd+H", text)
+            self.assertNotIn("Cmd+O", text)
 
     def test_picking_says_how_to_choose_and_go_back(self):
         footer = self.out["footers"]["picking"]

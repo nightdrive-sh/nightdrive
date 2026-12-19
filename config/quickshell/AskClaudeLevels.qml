@@ -75,7 +75,7 @@ Item {
                                 .concat(q !== "" ? ["--", q] : []))
     }
 
-    // An answer while the toast is closed: the row says so (the toast's small card does too, for a while)
+    // An answer while the toast is closed: the row says so (the bottom bar's robot turns red too)
     Connections {
         target: a.session
         function onAnswered() { if (!a.session.toastViewing) a.session.unseen = true }

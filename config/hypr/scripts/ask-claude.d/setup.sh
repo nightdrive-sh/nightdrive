@@ -42,7 +42,7 @@ claude_flags() {
   [[ -n $srv ]] || return 1
   # The conversation's own folder for web_download (config/mcp/web/download.py), a resumed turn's the same; the
   # server gets it through env on its command line, which holds however Claude Code passes environments on. Its id
-  # too: the change log marks the changes made here with it, for the small card's Undo (mcp/undo_turn.py, #3157)
+  # too: the change log marks the changes made here with it, for the notification's Undo (mcp/undo_turn.py, #3157)
   files="$(conv_dir "$id")/files"
   # shellcheck disable=SC2174   # its parent is the conversation's own folder, made 700 by start_turn
   mkdir -p -m 700 "$files" || return 1

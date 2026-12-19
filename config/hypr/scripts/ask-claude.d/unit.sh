@@ -146,7 +146,7 @@ start_locked() {   # id mode name resume prompt
   jq -cn --arg id "$id" '{ id: $id }'
 }
 
-# Cancel (the toast's ⌃C and its small card, the working notification): run.sh writes "cancelled" as it stops. With an
+# Cancel (Ask Claude's ⌃C, the working notification's Cancel): run.sh writes "cancelled" as it stops. With an
 # id (a window's ⌃C), that conversation's turn, wherever it runs
 cancel_turn() {   # [id]
   local id=${1:-} pid i

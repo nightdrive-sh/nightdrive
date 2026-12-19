@@ -22,6 +22,8 @@ make room for it, and it stays when there are no sessions.
 
 A click on **Ask Claude** opens it at the bottom centre of the screen, or closes it. Files dragged onto it (from Files, Mail, anywhere) open
 it with them attached, ready for your question ([Ask Claude](claude.md#ask-about-a-window-a-picture-or-a-file)).
+Its robot looks about while Claude works with Ask Claude closed, and turns red once it has answered; a click opens the
+answer.
 
 Launcher › Settings › Bottom bar turns the bar, each of its parts and its sound on or off. A part whose program isn't
 installed (Claude Code, Tasks) doesn't show.

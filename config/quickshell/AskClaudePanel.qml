@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import qs.kit as Kit
 import "AskClaudeKeys.js" as Keys
@@ -7,24 +6,21 @@ import "AskClaudeKeys.js" as Keys
 // Ask Claude once it is written in (AskClaudeToast.qml, Dashboard #1895), as the demo docs/demos/ask-claude/index.html
 // lays it out (#5486): the field in a black box of its own at the foot (AskClaudeFieldBox: the text, +, the pieces as
 // chips, the send arrow), and above it, once there is one, the conversation in a card of its own (AskClaudeThread, from
-// AskClaudeSession) with its keys (KeyFooter) at the card's foot. A new conversation is the field alone; ↑ from the empty
-// field opens its start above it (AskClaudeStart, #4945): suggestions and your recent requests to pick from.
-// While you dictate, a wave in the field (AskClaudeListening) stands in its place.
-// A long conversation scrolls inside its card: the whole stays within maxHeight.
+// AskClaudeSession), at its foot only the keys at hand (KeyFooter, AskClaudeKeys.js). A new conversation is the field
+// alone; ↑ from the empty field opens its start above it (AskClaudeStart, #4945), ⌘H the history (AskClaudeHistory).
+// While you dictate, a wave in the field (AskClaudeListening) stands in its place. A long conversation scrolls inside
+// its card: the whole stays within maxHeight.
 // The pieces that go with the next request sit beside the + (#4440, the kit's ClaudePaste): a picture pasted (⌘V),
 // files dropped anywhere on it or picked with +, and what was gathered from a window (attach: send-capture's folder,
-// AskClaudeCapture), each with its ×; the capture's has a ▾ too, its other parts. Above the field, what Hyper Space found
-// selected in the window waits as an offer beside the + until Tab or a click takes it (offer, AskClaudeOffer, #5156).
+// AskClaudeCapture), each with its ×. They wait there while Claude is busy, and go with Enter (ask-claude --attach).
+// What Hyper Space found selected in the window waits as an offer beside the + until Tab or a click takes it (offer,
+// AskClaudeOffer, #5156).
 // The demo's Pop (#5487): Enter fades the words up out of the field (AskClaudeFieldBox.ghost) and folds it away
-// (folded); the conversation's card grows above it (AskClaudeThread plays the turn's motion). Once answered, its last
-// answer says "Type to go on · Esc closes": a key (the field keeps the keys while folded, so it is the field's first
-// letter) or a click on the card brings the field back under the card (replying).
+// (folded); the card grows above it (AskClaudeThread plays the turn's motion). Once answered, "Type to go on · Esc
+// closes": a key (the folded field keeps the keys) or a click on the card brings the field back (replying).
+// While Claude Code, its sign-in or Nightdrive's tools are missing, AskClaudeSetup is in the field's box (needs, #4568).
+// The empty parts drag the whole (dragged, AskClaudeStack keeps the place); a double click centres it (recentred).
 // A window's whole content too (AskClaudeWindow, #4502): windowed, its own session, no history, new chat or dragging.
-// They wait there while Claude is busy, and go with Enter (ask-claude --attach; ask-claude.d/draft.py keeps them till then).
-// While Claude Code, its sign-in or Nightdrive's tools are missing, AskClaudeSetup is in the field's box (needs, #4568);
-// what was written waits in the field behind it.
-// The field's and the card's empty parts drag the whole (dragged, AskClaudeStack keeps the place); a double click there
-// centres it again (recentred).
 Item {
     id: p
     property int maxHeight: 600
@@ -76,44 +72,18 @@ Item {
     property bool startOpen: false
     readonly property bool startable: !hasThread && !browsing && !needs && !windowed && !listenOnly
     readonly property bool starting: startOpen && startable
-    // The start's card pops in as the demo's Ask Claude does (#5486, Jari 19.12.): from a little lower and smaller,
-    // fading up, and goes the same way, shown meanwhile (leaving)
-    readonly property bool startLeaving: leaveTimer.running
+    // The start's card pops in and out (AskClaudeCardPop), shown meanwhile (leaving)
+    readonly property bool startLeaving: cardPop.leaving
     readonly property bool startShown: starting || startLeaving
     readonly property bool cardShown: browsing || hasThread || startShown
-    readonly property int popInMs: 320
-    readonly property int fadeInMs: 220
-    readonly property int popOutMs: 200
-    readonly property int fadeOutMs: 160
-    readonly property real popFrom: 0.97
-    readonly property int liftFrom: 14
     onStartingChanged: {
-        if (starting) {
-            leaveTimer.stop(); cardOut.stop(); cardIn.restart(); start.playIn()
-        } else if (!hasThread && !browsing) {
-            cardIn.stop(); leaveTimer.restart(); cardOut.restart()
-        }
+        if (starting) { cardPop.come(); start.playIn() }
+        else if (!hasThread && !browsing) cardPop.go()
     }
     // A conversation or the history takes the card: as itself, whatever the start's motion was
-    onHasThreadChanged: { if (hasThread) settleCard(); else replying = false }
-    onBrowsingChanged: if (browsing) settleCard()
-    function settleCard() {
-        cardIn.stop(); cardOut.stop(); leaveTimer.stop()
-        card.opacity = 1; card.lift = 0; card.pop = 1
-    }
-    Timer { id: leaveTimer; interval: p.popOutMs; onTriggered: p.settleCard() }
-    ParallelAnimation {
-        id: cardIn
-        NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: p.fadeInMs; easing.type: Easing.OutQuad }
-        NumberAnimation { target: card; property: "lift"; from: p.liftFrom; to: 0; duration: p.popInMs; easing.type: Easing.OutBack; easing.overshoot: 1.0 }
-        NumberAnimation { target: card; property: "pop"; from: p.popFrom; to: 1; duration: p.popInMs; easing.type: Easing.OutBack; easing.overshoot: 1.0 }
-    }
-    ParallelAnimation {
-        id: cardOut
-        NumberAnimation { target: card; property: "opacity"; to: 0; duration: p.fadeOutMs; easing.type: Easing.OutQuad }
-        NumberAnimation { target: card; property: "lift"; to: p.liftFrom; duration: p.popOutMs; easing.type: Easing.InQuad }
-        NumberAnimation { target: card; property: "pop"; to: p.popFrom; duration: p.popOutMs; easing.type: Easing.InQuad }
-    }
+    onHasThreadChanged: { if (hasThread) cardPop.settle(); else replying = false }
+    onBrowsingChanged: if (browsing) cardPop.settle()
+    AskClaudeCardPop { id: cardPop; box: card }
     implicitHeight: col.implicitHeight
 
     // A selection in the conversation (#1904): ⌘C copies it, and the footer says so for a moment once it has
@@ -152,25 +122,12 @@ Item {
         function onTextChanged() { if (field.text !== "") p.replying = true }
     }
     readonly property string keys: Keys.footer({ listenOnly: listenOnly, browsing: browsing, windowed: windowed, card: session.pendingCard,
-                                                 busy: session.busy, needs: needs ? AskClaudeReady.missing : "", talked: session.entries.length > 0, copy: copyKey,
-                                                 picking: start.picking || startLeaving, up: "" })   // leaving: its keys fade with it
+                                                 busy: session.busy, needs: needs ? AskClaudeReady.missing : "", copy: copyKey,
+                                                 picking: start.picking || startLeaving })   // leaving: its keys fade with it
 
-    // The demo's two shadows under each box: a wide soft one and a near one
-    component BoxShadow: Item {
-        id: sh
-        required property Item of
-        property real lift: 0
-        property real pop: 1
-        property real skip: 0             // the box starts this far down its item (the fold's gap above the field)
-        visible: p.shadows && of.visible && height > 0
-        opacity: of.opacity
-        x: of.x; y: col.y + of.y + skip; width: of.width; height: Math.max(0, of.height - skip)
-        transform: [Scale { origin.x: sh.width / 2; origin.y: sh.height; xScale: sh.pop; yScale: sh.pop }, Translate { y: sh.lift }]
-        RectangularShadow { anchors.fill: parent; radius: p.boxRadius; blur: 28; offset.y: 14; color: Qt.rgba(0, 0, 0, 0.5) }
-        RectangularShadow { anchors.fill: parent; radius: p.boxRadius; blur: 6; offset.y: 2; color: Qt.rgba(0, 0, 0, 0.35) }
-    }
-    BoxShadow { of: card; lift: card.lift; pop: card.pop }
-    BoxShadow { of: fold; skip: fold.gap }
+    // The demo's two shadows under each box
+    AskClaudeBoxShadow { of: card; visible: p.shadows && card.visible && height > 0; parentY: col.y; radius: p.boxRadius; lift: card.lift; pop: card.pop }
+    AskClaudeBoxShadow { of: fold; visible: p.shadows && fold.visible && height > 0; parentY: col.y; radius: p.boxRadius; skip: fold.gap }
 
     Column {
         id: col
@@ -196,31 +153,15 @@ Item {
             Behavior on grownH { enabled: thread.expecting || !openedHold.running; NumberAnimation { duration: p.growMs; easing.type: Easing.BezierSpline; easing.bezierCurve: p.foldCurve } }
             height: p.hasThread && !p.browsing ? grownH : fullH
             clip: p.hasThread && !p.browsing
-            // Its empty parts drag the whole, as the field's (AskClaudeFieldBox); a click there is the conversation's
-            MouseArea {
+            // Its empty parts drag the whole, as the field's (AskClaudeFieldBox); a click there on a folded field's
+            // card brings the field back
+            AskClaudeDragArea {
                 anchors.fill: parent
+                draggable: !p.windowed
                 enabled: !p.windowed
-                cursorShape: pressed && moved ? Qt.ClosedHandCursor : Qt.ArrowCursor
-                property point from
-                property point by
-                property bool moved: false
-                function scene(m) { return mapToItem(null, m.x, m.y) }
-                onPressed: m => { from = scene(m); moved = false }
-                onPositionChanged: m => {
-                    const q = scene(m)
-                    if (!moved && Math.abs(q.x - from.x) + Math.abs(q.y - from.y) <= 3) return
-                    moved = true
-                    by = Qt.point(q.x - from.x, q.y - from.y)
-                    p.dragged(by.x, by.y, false)
-                }
-                // A click, not a drag, on a folded field's card brings the field back
-                onReleased: m => {
-                    if (moved) { const q = scene(m); p.dragged(q.x - from.x, q.y - from.y, true) }
-                    else if (p.folded) p.reply()
-                    moved = false
-                }
-                onCanceled: { if (moved) p.dragged(by.x, by.y, true); moved = false }
-                onDoubleClicked: p.recentred()
+                onDragged: (dx, dy, done) => p.dragged(dx, dy, done)
+                onRecentred: p.recentred()
+                onLetGo: moved => { if (!moved && p.folded) p.reply() }
             }
 
             AskClaudeThread {
@@ -431,32 +372,11 @@ Item {
     function offer(dir) { return capture.offer(dir) }
     function dropOffer() { capture.dropOffer(); startOpen = false }
 
-    // + : files from the desktop's picker (zenity, as Mail's Attach). Ask Claude steps out of sight meanwhile (picking:
-    // the toast is hidden and lets go of the keyboard, which it holds over every window), and comes back as it was, the
-    // offer, the words written and the conversation with it, the files picked beside the + (review: closing it lost
-    // the offer, and its reopen() could start a new conversation). Closed meanwhile (Hyper Space), the files open it
-    // again, as the bottom bar's button's drop does. A picker that didn't run brings it back with the error sound.
-    // A window of its own stays: the picker comes over it.
-    property bool open: true              // the toast is open (AskClaudeToast.asking); a window always is
-    property bool picking: false
-    AskClaudePicker {
-        id: picker
-        onDone: (paths, code) => {
-            p.picking = false
-            if (!paths.length) {
-                if (code !== 0 && code !== 1) p.refuse()     // 1: cancelled; anything else: it didn't work
-                if (p.open) p.takeKeys()
-                return
-            }
-            if (p.open) p.dropFiles(paths)
-            else p.session.filesDropped(paths)
-        }
-    }
-    function pickFiles() {
-        if (picker.running) return
-        if (!windowed) picking = true
-        picker.pick()
-    }
+    // + : files from the desktop's picker (AskClaudePicker), Ask Claude out of sight meanwhile (picking)
+    property bool open: true              // Ask Claude is open (AskClaudeToast.asking); a window always is
+    readonly property alias picking: picker.picking
+    AskClaudePicker { id: picker; panel: p }
+    function pickFiles() { picker.pick() }
 
     // Files dropped anywhere on it go with the next request
     DropArea {
@@ -468,7 +388,7 @@ Item {
             if (p.dropFiles(paths)) d.acceptProposedAction()
         }
     }
-    // The drop, and the bottom bar's button's (AskClaudeToast, #4999): the field takes the keys for the question
+    // The drop, the picker's, and the bottom bar's button's (AskClaudeToast, #4999): the field takes the keys for the question
     function dropFiles(paths) {
         if (!p.pieces.drop(paths)) return false
         p.takeKeys()

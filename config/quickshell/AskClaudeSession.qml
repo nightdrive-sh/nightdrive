@@ -67,8 +67,8 @@ Singleton {
     // The toast shows the conversation now: Claude's confirmation card comes into it, a short one (ClaudeConfirm.qml
     // decides, and sets card); the toast shows it while pendingCard and answers through card.decide()
     property bool toastViewing: false
-    // The sessions bar's Ask Claude button (SessionsAsk.qml, #3704): its centre's x on its screen, -1 without the bar,
-    // so the conversation can float above it with an arrow at it
+    // The sessions bar's Ask Claude button (SessionsAsk.qml, #3704): its centre's x on its screen, -1 without the bar
+    // (then the top bar's robot and dictation's own card show Claude's state)
     property real barButtonX: -1
     // A dictation to Ask Claude is listening (AskClaudeToast.listenOnly), and its Dictation, for the button's meter
     property bool listening: false

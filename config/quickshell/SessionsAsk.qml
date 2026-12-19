@@ -12,10 +12,10 @@ import QtQuick
 //   working    "Working" in the name's place, the robot looking about and blinking
 //   answered   (an answer you haven't seen: AskClaudeSession.unseen) the robot red, knocking with two small hops
 //              now and then, as a session asking you does (SessionChip.qml)
-// A click opens Ask Claude's conversation, or closes it, as Hyper Space does; the conversation then floats above the bar at
-// its right end, its arrow pointing at this button (ToastStack.floating). While it is open, a click here lands on
-// ToastStack's click catcher, which closes it: the same toggle. Where it is goes to AskClaudeSession (barButtonX,
-// barButtonScreen), for that arrow and for DictationToast to leave a dictation to Claude to it.
+// A click opens Ask Claude, or closes it, as Hyper Space does; it opens at the bottom centre of the focused screen
+// (AskClaudeStack, #5486). While it is open, a click here lands on AskClaudeStack's click catcher, which closes it: the
+// same toggle. Where it is goes to AskClaudeSession (barButtonX, barButtonScreen), for DictationToast to leave a
+// dictation to Claude to it, and for the top bar's robot to stand aside (askClaude state: "bar").
 // Files dragged onto it (from Files, Mail, anywhere) go with the next question, as dropped on the card (#4999): it
 // lights up while they hover, and the drop opens the conversation with them by the field. A drag of text isn't taken.
 Rectangle {
@@ -121,8 +121,7 @@ Rectangle {
         }
     }
 
-    // The robot's centre in screen coordinates (it sits right in the bar, which spans its screen): the arrow points
-    // at the robot, which stays put at the button's left as the button widens
+    // The robot's centre in screen coordinates (it sits right in the bar, which spans its screen); -1 without the bar
     readonly property real centreX: bar.visible && shows ? x + pad + iconW / 2 : -1
     Binding { target: AskClaudeSession; property: "barButtonX"; value: btn.centreX }
     Binding {

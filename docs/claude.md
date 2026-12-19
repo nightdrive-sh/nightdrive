@@ -17,9 +17,10 @@ Claude** row. Hyper Space (Caps Lock + Space) opens it anywhere to write in, and
 centre of the screen you're on: drag it by its empty parts to put it elsewhere (kept for each screen), and double-click
 there to bring it back. **+** in the field attaches files.
 On Enter the field folds away and the conversation shows in a card above it: each step Claude takes, then its answer
-as it is written. Once it has answered, just type to go on (or click the card): the field comes back under it.
+as it is written. Once it has answered, just type to go on (or click the card): the field comes back under it. The card
+lists no keys but ⌃C while Claude works: the rest are these.
 
-| Keys in the toast | |
+| Keys in Ask Claude | |
 |---|---|
 | Enter, Shift+Enter | Send; a new line |
 | ⌃C | Stop Claude |
@@ -27,19 +28,19 @@ as it is written. Once it has answered, just type to go on (or click the card): 
 | ⌘Enter | Go on in Claude Code in a terminal |
 | ⌘O | Move the conversation into a window of its own |
 | ⌘H | The conversations of the last 7 days |
-| ↑ in the empty field | Pick from Try and Recent (Enter takes it, Esc goes back) |
+| ↑ in the empty field | Pick from Try and Recent above it (Enter takes it, Esc goes back) |
 | ⌘, | Settings › Ask Claude |
 | PgUp, PgDn | Scroll a long answer; text dragged over with the mouse is copied with ⌘C |
-| Esc, or a click beside it | Close the toast, without stopping Claude |
+| Esc, or a click beside it | Close Ask Claude, without stopping Claude |
 | A click on a link | Open it in the browser (a site named bare, `lwn.net`, too); a right click: Open Link, Copy URL, Copy Link Text |
 
-- **A new conversation** starts with *Try*, a few things Claude can do here (as the apps you have allow: today's calendar,
+- **A new conversation** is the field alone. ↑ in it shows *Try*, a few things Claude can do here (as the apps you have allow: today's calendar,
   tasks due, unread mail, *About this window*: a screenshot of the window behind, its selection and clipboard in the
   piece's ▾), and *Recent*, your last three requests: a click sends the suggestion or brings the conversation back.
   **Settings › Ask Claude** (⌘, or the gear in the card's corner) turns either off, and the button's name in the
   bottom bar (the robot alone then).
-- **With the toast closed**, the button's robot looks about while Claude is working, and turns red once it has answered. A click on it
-  opens the toast again. A notification says so too, and its Open brings the conversation back. Without the bottom bar
+- **With Ask Claude closed**, the bottom bar's robot looks about while Claude is working, and turns red once it has
+  answered. A click on it opens Ask Claude again. A notification says so too, and its Open brings the conversation back. Without the bottom bar
   it is in the top bar, its name beside it.
 - **A request runs on its own**, so it carries on through a restart of the desktop. After 15 minutes it is stopped.
 - **In a terminal** (⌘Enter) Claude has its usual tools again, in manual mode: what the tools read came along, so each
@@ -74,13 +75,13 @@ audio, pictures, PDF and zip of at most 25 MB (200 MB a conversation), from publ
 
 ### A window of its own
 
-⌘O moves the toast's conversation into a window, even mid-answer. The same Claude session goes on there, and the toast is
-empty for a new one, so several can run side by side. The windows open again after a restart of the desktop.
+⌘O moves Ask Claude's conversation into a window, even mid-answer. The same Claude session goes on there, and Ask
+Claude is empty for a new one, so several can run side by side. The windows open again after a restart of the desktop.
 
 - ⏎ sends, ⌃C stops, ⌃? (or F1) shows its keys and ⌘W closes it.
 - Claude names the conversation in a few words once it has an answer: one small call to the Haiku model, without tools.
 - Claude's card for a short request shows in the window while it is in focus, else as the full card.
-- In the history it says "in window", and Enter brings its window forward. Once closed, it opens in the toast again.
+- In the history it says "in window", and Enter brings its window forward. Once closed, it opens in Ask Claude again.
 
 ### Ask about a window, a picture or a file
 
@@ -109,11 +110,11 @@ it has answered.
 
 - **Undo** on the notification of a request that changed something (a task added, the volume set) takes back all of that
   request's changes at once.
-- **With the toast open**, what you dictate goes into its field instead, to check before Enter sends it. While Claude is
-  busy with an earlier request, the toast opens with what you said in the field.
+- **With Ask Claude open**, what you dictate goes into its field instead, to check before Enter sends it. While Claude is
+  busy with an earlier request, Ask Claude opens with what you said in the field.
 - **Claude knows it was dictated.** It reads past the dictation's usual mistakes, makes "remind me …" (muistuta) a reminder
   and "idea …" a task in the Tasks list Ideas (Ideat in Finnish).
-- **When it can't tell** what you meant, or a tool refused, it asks instead of guessing. The toast opens large with what
+- **When it can't tell** what you meant, or a tool refused, it asks instead of guessing. Ask Claude opens with what
   was heard and Claude's question: write or dictate your answer there. If you are dictating into a window just then, it
   waits until you're done. Such an answer begins with `[?]` (defined in `quickshell/AskClaudeUnsure.js`).
 - **Without the tools on**, Ask Claude opens to offer them, with what you said waiting in its field.

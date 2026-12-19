@@ -1,20 +1,36 @@
 import QtQuick
 import Quickshell.Io
 
-// The desktop's file picker for Ask Claude's + (zenity, as Mail's Attach): pick() opens it, done() says what came of it,
-// the paths picked (none when cancelled or when it didn't run) and its exit code (1: cancelled; anything else but 0:
-// it didn't work). AskClaudePanel decides what Ask Claude does meanwhile.
+// The desktop's file picker for Ask Claude's + (zenity, as Mail's Attach). Ask Claude steps out of sight meanwhile
+// (picking: AskClaudeToast hides and lets go of the keyboard, which it holds over every window), and comes back as it
+// was, the offer, the words written and the conversation with it, the files picked beside the + (review, #5486: closing
+// it lost the offer, and its reopen() could start a new conversation). Closed meanwhile (Hyper Space), the files open
+// it again, as the bottom bar's button's drop does. A picker that didn't run brings it back with the error sound.
+// A window of its own stays: the picker comes over it.
 Item {
     id: picker
+    required property var panel           // AskClaudePanel: its windowed, open, session and what it does with files
     readonly property alias running: proc.running
+    property bool picking: false
     property int code: -1
-    signal done(var paths, int code)
 
     function pick() {
-        if (proc.running) return false
+        if (proc.running) return
+        if (!panel.windowed) picking = true
         code = -1
         proc.running = true
-        return true
+    }
+    // What came of it: the paths picked (none when cancelled or when it didn't run) and its exit code (1: cancelled;
+    // anything else but 0: it didn't work)
+    function done(paths, code) {
+        picking = false
+        if (!paths.length) {
+            if (code !== 0 && code !== 1) panel.refuse()
+            if (panel.open) panel.takeKeys()
+            return
+        }
+        if (panel.open) panel.dropFiles(paths)
+        else panel.session.filesDropped(paths)
     }
     Process {
         id: proc

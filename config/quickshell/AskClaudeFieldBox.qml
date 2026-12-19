@@ -63,32 +63,13 @@ Rectangle {
                           : Math.max(minH, padTop + field.height + toolsTop + tools.height + toolsBottom)
 
     // The empty parts: under everything else, so the text, the buttons and the chips keep their own clicks
-    MouseArea {
-        id: drag
+    AskClaudeDragArea {
         anchors.fill: parent
-        cursorShape: b.draggable ? (pressed && moved ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.IBeamCursor
-        property point from
-        property point by                 // the last move, for a drag cut off before its release
-        property bool moved: false
-        // Scene coordinates, which don't move with the card as it follows the pointer
-        function scene(m) { return mapToItem(null, m.x, m.y) }
-        onPressed: m => { from = scene(m); moved = false }
-        onPositionChanged: m => {
-            if (!b.draggable) return
-            const p = scene(m)
-            if (!moved && Math.abs(p.x - from.x) + Math.abs(p.y - from.y) <= 3) return
-            moved = true
-            by = Qt.point(p.x - from.x, p.y - from.y)
-            b.dragged(by.x, by.y, false)
-        }
-        onReleased: m => {
-            if (moved) { const p = scene(m); b.dragged(p.x - from.x, p.y - from.y, true) }
-            moved = false
-            if (!b.needs) field.edit.forceActiveFocus()
-        }
-        // Closed mid-drag (Esc, Hyper Space): it ends where it was, as a release there would (review)
-        onCanceled: { if (moved) b.dragged(by.x, by.y, true); moved = false }
-        onDoubleClicked: if (b.draggable) b.recentred()
+        draggable: b.draggable
+        openCursor: b.draggable ? Qt.OpenHandCursor : Qt.IBeamCursor
+        onDragged: (dx, dy, done) => b.dragged(dx, dy, done)
+        onRecentred: b.recentred()
+        onLetGo: if (!b.needs) field.edit.forceActiveFocus()
     }
 
     AskClaudeField {
@@ -179,6 +160,7 @@ Rectangle {
             anchors { left: offer.visible ? offer.right : plusBtn.right; leftMargin: b.toolsGap; bottom: parent.bottom }
             width: sendBtn.x - b.toolsGap - x
             spacing: b.toolsGap
+            compact: true          // the demo's 26 px chips
             c: b.look
             cli: b.cli
             toast: b.notice

@@ -2,12 +2,12 @@
 
 ## Apps
   Hyper              Caps Lock: Hyper + a letter opens an app (below); your own: Launcher › Settings › Apps › App shortcuts
-  ⌘ Enter            Terminal (in the Launcher with text typed: Ask Claude, as ⌘⌥Enter; on the Ask Claude row or its toast: Claude Code in a terminal)
+  ⌘ Enter            Terminal (in the Launcher with text typed: Ask Claude, as ⌘⌥Enter; on the Ask Claude row or over Ask Claude: Claude Code in a terminal)
   Hyper Enter        Terminal in the home folder (⌘ Enter opens it in ~/Projects)
   ⌘ ⌥ Enter          Ask Claude: the text typed in the Launcher, with Nightdrive's tools (without text: Claude Code in a terminal)
   ⌘ ⌃ Enter          Claude Code in a terminal (with text typed in the Launcher: sends it as the prompt)
   ⌘ Space            Launcher (no row selected until you type or press ↓; ↑↓ select, Enter open, Esc close; after ↑↓ → opens the row's level and ← goes back, until you type or ↑ past the first row; on an app ⌃Enter adds/removes it in Apps, ⌥Enter starts it at login)
-  Hyper Space        Ask Claude: opens or closes its toast at the bottom centre, with the conversation; what is selected in the window (files, text, or a picture on the clipboard) is offered above its field: Tab or a click attaches it (its ▾: a screenshot instead)
+  Hyper Space        Ask Claude: opens or closes its field at the bottom centre (drag it elsewhere; a double click brings it back), the conversation in a card above it; what is selected in the window (files, text, or a picture on the clipboard) is offered beside its +: Tab or a click attaches it (its ▾: a screenshot instead)
   Hyper B / ⌘ ⇧ Enter  Browser (the default apps: Launcher › Settings › Apps › Default apps)
   Hyper F            Files: a new window, home
   Hyper E            Email
@@ -86,7 +86,7 @@
   F3                 Notification center (hamburger menu)
   F4                 Launcher (like ⌘Space)
   F5 / Fn / Insert   Dictation, held: speak, let go to type it (F5 or Fn on a Mac, Insert on a PC)
-  ⌘ ⌥ F5 / Fn / Insert   Dictation to Ask Claude, held: let go and it's sent, a small card shows the answer (into the field when its toast is open)
+  ⌘ ⌥ F5 / Fn / Insert   Dictation to Ask Claude, held: let go and it's sent, the bottom bar's robot shows Claude working, then red once answered (into the field when Ask Claude is open)
   ⌘ F5              Mic on/off (toast)
   F6                 Do not disturb (hides notifications, toast shows state)
   ⌃ + click          In the terminal: a link, or a file or folder path in the output (Claude Code's too): a folder in Files, a file in the code editor at its line (file.py:42)

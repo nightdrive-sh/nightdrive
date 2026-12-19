@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Shapes
 
-// The arrow under a card that floats above the bottom bar, at what it belongs to: Ask Claude's conversation
-// (ToastStack.qml) and a quick task's card (SessionsQuickTip.qml). Place its y on the card's bottom border
+// The arrow under a card that floats above the bottom bar, at what it belongs to: a quick task's card
+// (SessionsQuickTip.qml; Ask Claude's had one until #5486). Place its y on the card's bottom border
 // (card.y + card.height - border) and its x where it points, less half its width.
 // Two filled triangles, no strokes, so there are no line ends to meet the card's edge badly. The outer one in the
 // border's colour starts on the card's bottom border (as thick as it) and runs on from it; the inner one, the card's

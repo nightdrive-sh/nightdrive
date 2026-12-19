@@ -71,6 +71,6 @@ function end(s, ev) {
              : ""
     if (text !== "") s.add({ kind: "error", text: String(text) })
     s.busy = false
-    s.checkChanges()   // what the turn changed, for the small card's Undo (#3157)
+    s.checkChanges()   // what the turn changed, for the notification's Undo (#3157)
     s.ended(at)
 }

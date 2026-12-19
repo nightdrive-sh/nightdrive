@@ -19,6 +19,10 @@ Flow {
     // Claude's selected text: the window's title and its length, #4440); menu gives it a ▾ beside its ×, and a right
     // click on it does the same: menuRequested, the app's menu (Ask Claude's capture: another part instead, #4441)
     property var files: []
+    // Small pills (Ask Claude's field, its demo's 26 px chips, #5488): a file's chip, its × and ▾, and a lower thumbnail
+    property bool compact: false
+    readonly property int buttonSize: compact ? 16 : 20
+    readonly property int thumbHeight: compact ? 40 : 72
     signal pasted()                     // a file came in: a task's page reads its attachments again
     signal menuRequested(int index, Item anchor)
     visible: files.length > 0
@@ -71,8 +75,8 @@ Flow {
             required property var modelData
             required property int index
             readonly property bool image: Pasted.isPicture(modelData)
-            width: !image ? chip.width : thumb.status === Image.Ready ? thumb.paintedWidth + 8 : 72
-            height: !image ? chip.height : thumb.status === Image.Ready ? thumb.paintedHeight + 8 : 72
+            width: !image ? chip.width : thumb.status === Image.Ready ? thumb.paintedWidth + 8 : box.thumbHeight
+            height: !image ? chip.height : thumb.status === Image.Ready ? thumb.paintedHeight + 8 : box.thumbHeight
             // Another file: its name, a click opens it (room at its right for the ×)
             AppFileChip {
                 id: chip
@@ -81,7 +85,8 @@ Flow {
                 name: pic.modelData.label || pic.modelData.name
                 glyph: pic.modelData.glyph || "file"
                 path: pic.modelData.path
-                room: pic.modelData.menu === true ? 50 : 26
+                compact: box.compact
+                room: (pic.modelData.menu === true ? 2 : 1) * (box.buttonSize + 4) + 2
             }
             Rectangle {
                 visible: pic.image
@@ -92,7 +97,7 @@ Flow {
                     id: thumb
                     autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                     x: 4; y: 4
-                    width: 120; height: 72
+                    width: box.thumbHeight * 5 / 3; height: box.thumbHeight
                     // each part encoded: a # or ? in a name cut the address, a %41 in it read as A (#4775)
                     source: pic.image ? "file://" + pic.modelData.path.split("/").map(encodeURIComponent).join("/") : ""
                     sourceSize.width: 240
@@ -110,13 +115,13 @@ Flow {
             Rectangle {
                 visible: pic.modelData.menu === true
                 anchors.right: xButton.left; anchors.rightMargin: 4; anchors.verticalCenter: xButton.verticalCenter
-                width: 20; height: 20; radius: 10
+                width: box.buttonSize; height: width; radius: width / 2
                 color: menuHover.hovered ? box.c.hover : Qt.rgba(0, 0, 0, 0.6)
                 Text {
                     textFormat: Text.PlainText
                     anchors.centerIn: parent
                     text: Icons.g("chevron-down")
-                    font.family: Icons.family; font.pixelSize: 11
+                    font.family: Icons.family; font.pixelSize: box.compact ? 9 : 11
                     color: "white"
                 }
                 HoverHandler { id: menuHover; cursorShape: Qt.PointingHandCursor }
@@ -126,14 +131,14 @@ Flow {
             Rectangle {
                 id: xButton
                 anchors.right: parent.right; anchors.top: parent.top
-                anchors.margins: pic.image ? 6 : 8
-                width: 20; height: 20; radius: 10
+                anchors.margins: pic.image ? 6 : (pic.height - height) / 2
+                width: box.buttonSize; height: width; radius: width / 2
                 color: xHover.hovered ? box.c.danger : Qt.rgba(0, 0, 0, 0.6)
                 Text {
                     textFormat: Text.PlainText
                     anchors.centerIn: parent
                     text: Icons.g("x")
-                    font.family: Icons.family; font.pixelSize: 11
+                    font.family: Icons.family; font.pixelSize: box.compact ? 9 : 11
                     color: "white"
                 }
                 HoverHandler { id: xHover; cursorShape: Qt.PointingHandCursor }

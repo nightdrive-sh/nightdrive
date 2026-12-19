@@ -32,8 +32,8 @@ Scope {
     // or a tool refused, and asks. The mark itself is left out of the text shown.
     property bool dictated: false
     property bool unsure: false
-    // The finished request needs a look (AskClaudeUnsure.look, #3155): "unsure", "error" or "". Ask Claude's toast opens
-    // large for it instead of the small card's "answered"
+    // The finished request needs a look (AskClaudeUnsure.look, #3155): "unsure", "error" or "". Ask Claude opens
+    // for it instead of the bar's robot just turning red
     readonly property string look: busy ? "" : Unsure.look(entries, dictated, unsure)
     property double turnAt: 0            // the running or last turn's start (ms): its cards are those added since
     property var cards: []               // results.json's cards
@@ -53,7 +53,7 @@ Scope {
     signal answered()                    // a request finished (its answer, an error, or stopped)
 
     // The changes the last turn made (#3157): its conversation's, since the turn's start, from Claude's change log
-    // (ask-claude undo list: config/mcp/undo_turn.py), asked at the turn's end. The small card offers Undo while any
+    // (ask-claude undo list: config/mcp/undo_turn.py), asked at the turn's end. The notification offers Undo while any
     // is still in place. undoState: "" (not pressed), "run", "done" or "error"; undoNote what it undid, or why not
     property int changesInPlace: 0
     property string undoState: ""
@@ -141,7 +141,7 @@ Scope {
         unseen = false
         return true
     }
-    // ⌃C, the small card's Cancel: the unit stops, and its end comes through the events (or now, when it never started)
+    // ⌃C, the working notification's Cancel: the unit stops, and its end comes through the events (or now, when it never started)
     function stop() {
         if (!busy) return
         Quickshell.execDetached([script, "--cancel"].concat(windowed && sessionId !== "" ? [sessionId] : []))

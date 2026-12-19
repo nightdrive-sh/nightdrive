@@ -12,21 +12,23 @@ Rectangle {
     property string glyph: "file"      // a text piece's own (Ask Claude's selected text: text-cursor, #4440)
     property int room: 0               // space kept at the right for what goes over it (ClaudePaste's ×)
     property bool opens: true
+    // The small pill of Ask Claude's field (its demo's 26 px chip, #5488); other fields keep the 36 px chip
+    property bool compact: false
     readonly property bool hovered: hover.hovered
-    width: Math.min(row.implicitWidth, 300) + 24 + room
-    height: 36
-    radius: 8
+    width: Math.min(row.implicitWidth, 300) + 2 * row.x + room
+    height: compact ? 26 : 36
+    radius: compact ? 13 : 8
     color: hover.hovered && opens ? c.hover : Qt.rgba(c.line.r, c.line.g, c.line.b, 0.35)
     Row {
         id: row
-        x: 12; anchors.verticalCenter: parent.verticalCenter
-        spacing: 8
+        x: chip.compact ? 9 : 12; anchors.verticalCenter: parent.verticalCenter
+        spacing: chip.compact ? 6 : 8
         Text {
             id: glyph
             textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             text: Icons.g(chip.glyph)
-            font.family: Icons.family; font.pixelSize: 14
+            font.family: Icons.family; font.pixelSize: chip.compact ? 12 : 14
             color: chip.c.dim
         }
         Text {
@@ -35,7 +37,7 @@ Rectangle {
             width: Math.min(implicitWidth, 300 - glyph.width - row.spacing)
             text: chip.name
             elide: Text.ElideMiddle
-            font.family: chip.c.font; font.pixelSize: Theme.size.body
+            font.family: chip.c.font; font.pixelSize: chip.compact ? 12 : Theme.size.body
             color: chip.c.text
         }
     }

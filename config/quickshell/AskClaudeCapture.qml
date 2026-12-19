@@ -125,7 +125,7 @@ Item {
         menu.open(anchor, i < 0 ? rows.map(r => Object.assign({}, r, { section: "" })) : rows)
     }
 
-    // The menu takes its anchor's place as it opens: the card is still growing then (Toast's 180 ms), and a menu opened
+    // The menu takes its anchor's place as it opens: the card is still laying itself out then, and a menu opened
     // at once stood at the screen's top
     Timer { id: menuLater; interval: 300; onTriggered: cap.openMenu(-1, cap.anchorItem) }
     Kit.AppMenu {

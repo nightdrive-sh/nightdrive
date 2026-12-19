@@ -4,27 +4,23 @@ import Quickshell
 import Quickshell.Io
 import "kit/Words.js" as Words
 
-// Dictation's toast, which grows into Ask Claude's (Dashboard #1895): one card, on a surface of
-// its own (AskClaudeStack, #5486).
-// - While Voxtype records it is the dictation indicator (DictationIndicator.qml), and it never takes a key: what you
-//   say is typed into the window you're in.
+// Ask Claude, open or closed, on a surface of its own (AskClaudeStack, #5486): its field at the bottom centre, the
+// conversation's card above it (AskClaudePanel). The name is from when it was dictation's toast grown large (Dashboard
+// #1895); it no longer is a Toast, and the dictation's own card is DictationToast.qml.
 // - ⌘⌥ + the dictation key (hypr/scripts/dictate) makes the dictation Claude's (dictating), "say and forget" (Dashboard
-//   #3122): the small card listens with Claude's glyph and never takes a key, and the text (draft) is sent at once as a
-//   new request, without Enter; the card then says Claude is working and, for a while, what it answered. Claude busy
-//   with an earlier one: the toast opens with the text in its field instead, to send once it's done. With the toast
-//   open (and its keys) the dictation is a reply: a listening wave stands in for the field (AskClaudeListening.qml,
-//   #1997) and the text goes into it to check before Enter sends it.
+//   #3122): with Ask Claude closed nothing takes a key, and the text (draft) is sent at once as a new request, without
+//   Enter; the bottom bar's robot (SessionsAsk.qml) shows it listening, then working, then red once answered. Claude busy
+//   with an earlier one: Ask Claude opens with the text in its field instead, to send once it's done. With it open (and
+//   its keys) the dictation is a reply: a listening wave stands in for the field (AskClaudeListening.qml, #1997) and the
+//   text goes into it to check before Enter sends it.
 // - Esc, or a click beside it, closes it without stopping Claude; what was written stays in the field for next time.
 //   While Claude works the robot in the bar says so, and that it has answered; a click on it, or Hyper Space
-//   (hypr/scripts/ask-claude --toggle), opens it again.
-// - This toast is only the open conversation (#3428). Claude's state while it's closed is the robot's, the
-//   sessions bar's (SessionsAsk.qml) or else the top bar's; the dictation's card is DictationToast.qml, at the top
-//   centre, with this toast's dictation (or the robot, listening, for a dictation to Claude with the sessions bar).
-// - A dictated request that ends in an error, or that Claude marked unsure (AskClaudeSession.look, #3155), opens it large
+//   (hypr/scripts/ask-claude --toggle), opens it again. Without the bottom bar, the top bar's robot has it.
+// - A dictated request that ends in an error, or that Claude marked unsure (AskClaudeSession.look, #3155), opens it
 //   with the keys instead: what was heard and Claude's question are in the conversation, to answer by writing or by
 //   dictating into the field. Not while you dictate into a window: it waits until that's done.
 //   qs ipc call askClaude dictating     a dictation to Claude has started
-//   qs ipc call askClaude draft TEXT    its text: sent, or into the field (after what was there) when the toast is open
+//   qs ipc call askClaude draft TEXT    its text: sent, or into the field (after what was there) when it is open
 //   qs ipc call askClaude cancel        it gave no text
 //   qs ipc call askClaude toggle        opens it with the conversation (a new one after AskClaudeSession.freshAfter),
 //                                       or closes it: "ok"
@@ -32,14 +28,21 @@ import "kit/Words.js" as Words
 //   qs ipc call askClaude shown         "open" or "closed": whether that notification is needed
 //   qs ipc call askClaude history       opens it on its history (AskClaudeHistory.qml), as ⌘H in it does
 //   qs ipc call askClaude offer DIR     opens it offering what hypr/scripts/send-capture --offer gathered in DIR
-//                                       (Hyper Space, #5156) above the field, attached only once Tab or a click takes
-//                                       it (AskClaudeOffer.qml): "ok", or "nothing" when there's nothing to offer
+//                                       (Hyper Space, #5156) beside the field's +, attached only once Tab or a click
+//                                       takes it (AskClaudeOffer.qml): "ok", or "nothing" when there's nothing to offer
 //   qs ipc call askClaude attach DIR    opens it with what send-capture gathered in DIR (About this window) as a piece
-//                                       above the field (#4440, AskClaudeCapture.qml): "ok", or "nothing" when it
+//                                       beside the + (#4440, AskClaudeCapture.qml): "ok", or "nothing" when it
 //                                       gathered nothing at all
 //   qs ipc call askClaude detach        its conversation into a window of its own (AskClaudeWindows, #4502), as ⌘O in it does
-Toast {
+Item {
     id: toast
+    // What AskClaudeStack reads: shown (it maps), takesKeys (the keyboard and the screen's clicks), and says back
+    // drawn (its first frame with the keys is on screen) and outsideClicked (a click beside it)
+    // Out of sight while + has the desktop's file picker up (AskClaudePanel.picking), all else kept
+    readonly property bool shown: asking && !panel.picking
+    readonly property bool takesKeys: shown && !stepAside && !listenOnly
+    signal outsideClicked()
+    signal drawn()
     property bool stepAside: false        // a password prompt or Claude's full card is up: they get the keys
 
     // --- Tunables ---
@@ -58,7 +61,6 @@ Toast {
     // as it comes, and nothing takes the keys meanwhile (what you type goes to your window)
     property bool listening: false
     property bool listenOnly: false
-    property bool grown: false            // the card has its Ask Claude size
     // A dictated request's answer needs a look (AskClaudeSession.look): the toast opens large as soon as no dictation
     // is typing into a window, which would otherwise type into its field
     property bool lookPending: false
@@ -70,23 +72,17 @@ Toast {
     // The sessions bar's button listens with it (SessionsAsk.qml)
     Binding { target: AskClaudeSession; property: "listening"; value: toast.listenOnly && vt.shown }
     Binding { target: AskClaudeSession; property: "dictation"; value: vt }
-    // Out of sight while + has the desktop's file picker up (AskClaudePanel.picking), all else kept
-    shown: asking && !panel.picking
-    takesKeys: shown && !stepAside && !listenOnly
     // Its own surface (AskClaudeStack, #5486) puts it at the bottom centre of the focused screen and keeps where it was
-    // dragged. The toast itself draws nothing: its field and the conversation's card are black boxes of their own
-    // (AskClaudePanel), each with its shadow, so it doesn't clip them
-    cardWidth: askWidth
-    cardHeight: grown ? panel.implicitHeight : 48
-    color: "transparent"
-    radius: 0
-    clip: false
+    // dragged. It draws nothing itself: its field and the conversation's card are black boxes of their own
+    // (AskClaudePanel), each with its shadow
+    visible: shown
+    width: askWidth
+    height: asking ? panel.implicitHeight : 0
     signal dragged(real dx, real dy, bool done)
     signal recentred()
     onOutsideClicked: close()
-    // Opened with a key (Hyper Space) or from the launcher, its conversation lays itself out just after it shows: that first
-    // growth isn't animated, as the card is meant to appear at its size (#3704). Later growth (an answer coming) is.
-    Timer { id: settle; interval: 300; onTriggered: toast.instant = false }
+    // A click on it, between its boxes too, isn't one beside it: the stack's catcher is under it
+    MouseArea { anchors.fill: parent; enabled: toast.takesKeys }
 
     Binding { target: AskClaudeSession; property: "toastViewing"; value: toast.takesKeys }
     onTakesKeysChanged: if (takesKeys) panel.takeKeys()   // back from a card that had the keys
@@ -112,27 +108,20 @@ Toast {
 
     Dictation { id: vt }
 
-    // It appears at its size at once, from the dictation too (#1996: it no longer grows out of the dictation's card)
     function open(text) {
-        instant = true
         asking = true
         lookPending = false                 // opened anyway: it needn't open again once closed
         AskClaudeSession.unseen = false
         AskClaudeReady.check()              // what it needs may have come or gone since
         panel.field.begin(text)
-        grown = true
-        settle.restart()                    // the conversation's own growth animates once it has laid itself out
     }
-    // While Claude works the small card takes its place at once
+    // While Claude works the bottom bar's robot says so
     function close() {
-        instant = true
         asking = false
         panel.browsing = false              // it opens again on the conversation
         panel.dropOffer()                   // an offer is the window's of that moment: the next open gathers again
         listening = false
         listenOnly = false
-        grown = false
-        Qt.callLater(() => toast.instant = false)
     }
     // Back to the conversation, or a new one when it's been quiet for a while (AskClaudeSession.freshAfter)
     function reopen() {
@@ -151,8 +140,8 @@ Toast {
         AskClaudeSession.ask(text)
     }
 
-    // A dictation to Claude starts. Closed, the toast stays the small card (listenOnly: the dictation's own, with Claude's
-    // glyph), as the text will be sent without a look at it (#3122); open, it listens on with the keys it has
+    // A dictation to Claude starts. Closed, it stays closed (listenOnly: the bottom bar's robot listens, or dictation's
+    // card with Claude's glyph), as the text will be sent without a look at it (#3122); open, it listens on with its keys
     function listen() {
         listening = true
         listenOnly = !asking
@@ -162,8 +151,8 @@ Toast {
         listening = false
         listenOnly = false
     }
-    // A dictation's text. Into the open toast's field after what was written there, to check before Enter; else sent
-    // at once as a request of its own (#3122), and the small card shows its progress and answer. Its call lost
+    // A dictation's text. Into the open field after what was written there, to check before Enter; else sent at once
+    // as a request of its own (#3122), and the bar's robot shows its progress and answer. Its call lost
     // (listening never set) counts as closed too.
     function draft(text) {
         listening = false
@@ -175,8 +164,8 @@ Toast {
         }
         send(text)
     }
-    // Say and forget: a new conversation that runs behind the small card. While an earlier request still runs nothing
-    // can be sent, so the toast opens with the text in its field, with the error sound (as the launcher's request does).
+    // Say and forget: a new conversation that runs while Ask Claude is closed. While an earlier request still runs
+    // nothing can be sent, so Ask Claude opens with the text in its field, with the error sound (as the launcher's request does).
     function send(text) {
         lookPending = false
         if (AskClaudeSession.busy) { open(text); panel.refuse(); return }
@@ -194,7 +183,7 @@ Toast {
 
     AskClaudePanel {
         id: panel
-        visible: toast.grown
+        visible: toast.asking
         // By its foot: as the card grows upwards, the field and the newest lines show first
         anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
         width: toast.askWidth
@@ -255,7 +244,7 @@ Toast {
             const s = AskClaudeSession
             return s.barButtonX >= 0 ? "bar" : toast.asking ? "open" : s.busy ? "busy" : s.unseen ? "unseen" : "idle"
         }
-        // The small card's Undo (#3157), for a key or a test: "ok", or "nothing" when the last turn left nothing to undo
+        // The notification's Undo (#3157), for a key or a test: "ok", or "nothing" when the last turn left nothing to undo
         function undo(): string {
             if (!AskClaudeSession.undoable) return "nothing"
             AskClaudeSession.undoTurn()
