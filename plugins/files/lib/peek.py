@@ -335,7 +335,9 @@ def _turned_as(pixels, drawn):
     return pixels
 
 
-def _keep_newest(folder, keep=DECODE_KEEP):
+def _keep_newest(folder, keep=None):
+    # DECODE_KEEP is read at the call, not bound as the default, so a test patching it is heard (#5498)
+    keep = DECODE_KEEP if keep is None else keep
     old = sorted((f for f in folder.iterdir() if f.suffix in (".jpg", ".png") and not f.name.endswith(PART)),
                  key=lambda f: f.stat().st_mtime, reverse=True)[keep - 1:]
     for f in old:
