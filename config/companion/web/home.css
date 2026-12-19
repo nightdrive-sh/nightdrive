@@ -11,9 +11,15 @@ body.at-home section.home, .left:has(> .swiping) > section.home {
   gap: 16px; overflow-y: auto; align-content: stretch; container-type: inline-size;
 }
 section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
-/* Swiped back (swipe.js): the view slides off its column over the tiles, which wait under it where they will be */
+/* Opened, closed or swiped back (viewslide.js, swipe.js; #5480): the view slides in or off its column over the tiles,
+   which wait under it where they will be, and it stays within the column, not over the side panel beside it. On a
+   phone the home's top bar shows with them (viewhead.css), and the view covers it as it does where it is open */
+.left:has(> .swiping) { overflow-x: clip; }
 .left:has(> .swiping) > section.home { position: absolute; inset: 0; overflow: hidden; }
 .left > .swiping { position: relative; z-index: 1; background: var(--bg); box-shadow: -12px 0 32px rgba(0, 0, 0, .5); }
+@media (max-width: 600px) {
+  .left > .swiping:not(.swiping ~ .swiping) { margin-top: calc(-13px - var(--barh, 44px)); }
+}
 
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: 18px; min-width: 0; min-height: 0;
         color: var(--dim); position: relative; }

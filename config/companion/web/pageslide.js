@@ -1,0 +1,141 @@
+// A page inside a view comes and goes as an iPhone app's pushed page (#5480), as the views do (viewslide.js): a task's
+// page over Tasks' list, a message, a note or a story over its list where they don't stand side by side, Deck's album
+// or artist. The list is hidden while the page shows (display: none), so a picture of it stands in: a copy of the
+// view's main column as it was (its scrolled boxes where they were), under the page sliding in and moving a third to
+// the left; going back the page's picture slides off over the list coming back. Each page keeps the picture of what
+// was before it, hidden, so the swipe back (swipe.js) moves the page alone and shows that under it, the way back being
+// one step (Before, a swipe on a message slid the whole Inbox off and left it there, out of sight).
+import { MS, EASE, at, moves, underAt } from "./viewslide.js";
+
+const stacks = new WeakMap();      // a view's main column → [{ g: its copy, scrolls, back }], one for each page deep
+const opts = { duration: MS, easing: EASE };
+const IN = [at("100%"), at(0)];
+
+// The copy stands where main is, over it, at its size
+function place(g, main) {
+  Object.assign(g.style, { position: "absolute", left: `${main.offsetLeft}px`, top: `${main.offsetTop}px`, margin: "0",
+                           width: `${main.offsetWidth}px`, height: `${main.offsetHeight}px`, boxSizing: "border-box" });
+}
+
+// The view's state that swaps the list for the page (.tk-app.paged, .detail.reading) is a class on an ancestor, which
+// the copy has too once the page changes: its boxes as far down as those rules reach keep their looks as they were
+const FREEZE_DEPTH = 3;
+const FREEZE = ["display", "position", "top", "right", "bottom", "left", "z-index", "width", "height", "min-width",
+  "min-height", "max-width", "max-height", "flex-grow", "flex-shrink", "flex-basis", "flex-direction", "flex-wrap",
+  "align-items", "justify-content", "gap", "grid-template-columns", "grid-template-rows", "margin-top", "margin-right",
+  "margin-bottom", "margin-left", "padding-top", "padding-right", "padding-bottom", "padding-left", "overflow-x",
+  "overflow-y", "background-color", "border-top", "border-right", "border-bottom", "border-left", "border-radius",
+  "visibility", "opacity"];
+
+// A copy of main as it shows now: nothing in it answers, plays or loads a frame, and no id in it is found in main's
+// place; its top boxes keep their looks (FREEZE), and its scrolled boxes their places, put back each time it is shown
+// (mount). Out of the page until then, so nothing looking for main's rows finds the copy's
+function snap(main) {
+  const g = main.cloneNode(true);
+  g.inert = true;
+  g.classList.add("vs-ghost");
+  g.setAttribute("aria-hidden", "true");
+  const scrolls = [];
+  const walk = (x, y, depth, path) => {
+    if (depth <= FREEZE_DEPTH) {
+      const cs = getComputedStyle(x);
+      for (const p of FREEZE) y.style.setProperty(p, cs.getPropertyValue(p));
+    }
+    if (x.scrollTop || x.scrollLeft) scrolls.push([path, x.scrollTop, x.scrollLeft]);
+    for (let i = 0; i < x.children.length; i++) walk(x.children[i], y.children[i], depth + 1, [...path, i]);
+  };
+  walk(main, g, 0, []);
+  for (const x of g.querySelectorAll("[id]")) x.removeAttribute("id");
+  for (const x of g.querySelectorAll("iframe")) x.remove();
+  for (const m of g.querySelectorAll("audio, video")) { m.removeAttribute("autoplay"); m.muted = true; }
+  g.style.background = "var(--bg)";
+  return { g, scrolls };
+}
+
+// The copy shown beside main, where main stands now
+function mount(k, main) {
+  place(k.g, main);
+  main.after(k.g);
+  for (const [path, top, left] of k.scrolls) {
+    const y = path.reduce((n, i) => n?.children[i], k.g);
+    if (y) { y.scrollTop = top; y.scrollLeft = left; }
+  }
+}
+
+// The page on top while it moves: over the copy, on the view's ground, its edge's shadow
+const lift = (el, on) => Object.assign(el.style, on
+  ? { position: "relative", zIndex: "1", background: "var(--bg)", boxShadow: "-12px 0 32px rgba(0, 0, 0, .5)" }
+  : { position: "", zIndex: "", background: "", boxShadow: "" });
+
+// Whether main is moving already, or the view it is in (opened over a task from the home's tile: the view's own
+// slide says enough)
+const busy = main => main.getAnimations().length > 0 || !!main.closest(".swiping");
+
+// A page opened in main: apply() puts it there. back: the step back a swipe on it takes (else the view's own, as its
+// ← has: swipe.js)
+export function pushPage(main, apply, { back = null } = {}) {
+  if (!main?.isConnected || !main.offsetWidth) return apply();
+  const k = { ...snap(main), back };
+  apply();
+  const stack = stacks.get(main) || [];
+  stack.push(k);
+  stacks.set(main, stack);
+  if (!moves() || busy(main)) return;
+  const hide = () => { k.g.getAnimations().forEach(a => a.cancel()); k.g.remove(); lift(main, false); };
+  mount(k, main);
+  lift(main, true);
+  k.g.animate([underAt(0), underAt(1)], opts);
+  main.animate(IN, opts).finished.then(hide, hide);
+}
+
+// Back a page in main: apply() puts back what was before. A page the swipe took off (its transform still set) goes
+// at once, the list already showing in its picture
+export function popPage(main, apply) {
+  const k = (stacks.get(main) || []).pop();
+  for (const a of main.getAnimations()) a.finish();      // one still coming in is in place first
+  if (!main?.isConnected || main.style.transform || !moves() || busy(main) || !main.offsetWidth) {
+    k?.g.remove();
+    apply();
+    main.style.transform = main.style.clipPath = "";
+    lift(main, false);
+    return;
+  }
+  const out = snap(main);
+  k?.g.remove();
+  apply();
+  mount(out, main);
+  Object.assign(out.g.style, { zIndex: "2", boxShadow: "-12px 0 32px rgba(0, 0, 0, .5)" });
+  main.animate([underAt(1), underAt(0)], opts);
+  const gone = () => out.g.remove();
+  out.g.animate([...IN].reverse(), { ...opts, fill: "forwards" }).finished.then(gone, gone);
+}
+
+// For a page that comes and goes with a render (a message's, a note's, a story's): on says whether one is open and
+// takes the list's place (swap: not where the two stand side by side, which forgets the pictures)
+export function pageTo(main, on, apply, { swap = true, back = null } = {}) {
+  if (!swap) { dropPages(main); return apply(); }
+  const deep = depth(main) > 0;
+  if (on === deep) return apply();
+  return on ? pushPage(main, apply, { back }) : popPage(main, apply);
+}
+
+export const depth = main => (stacks.get(main) || []).length;
+
+// Out of every page at once (another section picked, the view left, the panes side by side): no pictures kept
+export function dropPages(main) {
+  for (const k of stacks.get(main) || []) k.g.remove();
+  stacks.delete(main);
+}
+
+// The swipe back on a page (swipe.js): the deepest page in el moves alone over the picture of what was before it,
+// shown under it where main stands now (show(false) takes it out again: the swipe let go short). null where el shows
+// no page
+export function deepPage(el) {
+  for (const main of el.querySelectorAll(".af-main:not(.vs-ghost)")) {
+    const k = (stacks.get(main) || []).at(-1);
+    if (!k || !main.offsetWidth) continue;
+    return { els: [main], back: k.back, under: [k.g],
+             show: on => { if (on) mount(k, main); else k.g.remove(); lift(main, on); } };
+  }
+  return null;
+}

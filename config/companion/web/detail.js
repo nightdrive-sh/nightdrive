@@ -18,6 +18,7 @@ import { toEnd } from "./toend.js";
 import { logHTML } from "./steps.js";
 import { keepScroll, questionClick, questionHTML } from "./question.js";
 import { edgeSwipe } from "./swipe.js";
+import { enter, leave } from "./viewslide.js";
 import { pendingHTML, pendingClick } from "./pendingview.js";
 import { onPending, reconcile } from "./pending.js";
 import { writeBar } from "./writebar.js";
@@ -33,12 +34,13 @@ let view = null;           // { id, el, timer, log, logSig, headSig, footSig, ho
 export function openDetail(id) {
   // one step in the history however many views open one after another (a tile's Show over another's)
   if (history.state?.detail) history.replaceState({ detail: id }, ""); else history.pushState({ detail: id }, "");
-  shut();
+  shut({ now: true });      // the one it takes the place of goes at once, the new one slides in over the page
   const el = document.createElement("div");
   el.className = "detail";
   el.setAttribute("role", "dialog");
   el.innerHTML = '<header class="dhead af-head"></header><div class="log"></div><div class="dbottom"><footer class="dfoot"></footer></div>';
   document.body.append(el);
+  enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
   view = { id, el, timer: setInterval(load, REFRESH_MS), log: [], logSig: "", headSig: "", footSig: "", holding: false,
            open: new Set() };
   const box = el.querySelector(".log");
@@ -75,10 +77,10 @@ addEventListener("popstate", () => { if (!history.state?.detail) shut(); });
 // a reload with the view's step in the history opens the list: the step is left as nothing to go back to
 if (history.state?.detail) history.replaceState(null, "");
 
-function shut() {
+function shut({ now = false } = {}) {
   if (!view) return;
   clearInterval(view.timer);
-  view.el.remove();
+  leave(view.el, { now });
   view = null;
 }
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !document.querySelector(".scrim")) close(); });

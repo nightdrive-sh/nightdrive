@@ -1,9 +1,16 @@
 // Back with a swipe from the left edge, as an iPhone app has it: the session's view (detail.js), or an app's view to the
-// home's cards (home.js), follows the finger and goes back when let go past the middle or flicked; short of that it slides back. Made here because Safari's own
+// home's cards (home.js), follows the finger and goes back when let go past the middle or flicked; short of that it
+// slides back. What it covers moves with it as on iOS (viewslide.js, #5480): from a third to the left, dimmed, into
+// its place as the view goes. On a page inside the view (a message over Inbox's list, a task's page, Deck's album:
+// pageslide.js) the page alone moves, over the picture of what was before it, and goes back one step. Made here
+// because Safari's own
 // edge gesture does nothing in the app added to the home screen; in a Safari tab (navigator.standalone false) the
 // page leaves the edge to Safari, whose gesture goes back in the history (detail.js pushes a step for the view).
 // It stays out of the way of the rest: only a press that starts at the edge, moves sideways before it moves down or
 // up (the log scrolls), and moves soon (a held press selects text) counts; one on a button (Answer held) never does.
+import { at, below, moving, underAt } from "./viewslide.js";
+import { deepPage } from "./pageslide.js";
+
 const EDGE_PX = 12;          // a press in the view's left padding (16 px, or the safe area's) or this far past it
 const DECIDE_PX = 10;        // moved this far, it is a swipe (sideways) or not (down or up)
 const HOLD_MS = 400;         // still before this long: a hold, not a swipe (the text's selection is iOS's)
@@ -17,19 +24,39 @@ export const swipeOn = navigator.standalone !== false;
 // el slides; back() runs once it has gone (the caller closes the view). from: the element whose left edge the press
 // starts at and that hears it (an app's view in the page's column starts at the body's edge, home.js); when(e): whether
 // this press is the swipe's at all (not one in a view open over it); start(): the swipe has begun, el is .swiping (the
-// home puts its scroll back under it, home.js)
-export function edgeSwipe(el, back, { from = el, when = () => true, start = () => {} } = {}) {
+// home puts its scroll back under it, home.js); also(): more that slides with el (Sessions' head on a phone);
+// under(): what el covers, moving in from the left as it goes (a view over the whole screen: what viewslide.js's
+// below() says)
+export function edgeSwipe(el, back, { from = el, when = () => true, start = () => {}, also = () => [],
+                                      under = () => el.classList.contains("detail") ? below(el) : null } = {}) {
   if (!swipeOn) return;
   let t = null;    // { x, y, at, on, pts: [[x, at]] } while a press is followed
-  const move = x => { el.style.transform = x ? `translateX(${x}px)` : ""; };
+  const all = (f, x) => { for (const e of x) f(e); };
+  const move = x => {
+    const s = at(`${x}px`);
+    all(e => { e.style.transform = x ? s.transform : ""; e.style.clipPath = s.clipPath; }, t2.els);
+    const p = 1 - Math.min(1, x / Math.max(1, t2.els[0].clientWidth));
+    all(u => Object.assign(u.style, underAt(p)), t2.under);
+  };
+  let t2 = { els: [], under: [] };      // what the last swipe moves ({ els, under, back, show }), to the end of its slide
   const slide = (x, then) => {
-    el.style.transition = `transform ${SLIDE_MS}ms cubic-bezier(.2, .7, .3, 1)`;
+    const tr = `${SLIDE_MS}ms cubic-bezier(.2, .7, .3, 1)`;
+    all(e => { e.style.transition = `transform ${tr}, clip-path ${tr}`; }, t2.els);
+    all(u => { u.style.transition = `transform ${tr}, opacity ${tr}`; }, t2.under);
     move(x);
-    setTimeout(() => { el.style.transition = ""; el.classList.remove("swiping"); then?.(); }, SLIDE_MS);
+    const s = t2;
+    setTimeout(() => {
+      // back in place it is cut no more; gone, it stays cut till its view closes (an iPad's side panel beside it)
+      all(e => { e.style.transition = ""; e.classList.remove("swiping"); if (!x) e.style.clipPath = ""; }, s.els);
+      // what was under is in its place again (gone back), or covered once more (stayed): its own style either way
+      all(u => { u.style.transition = u.style.transform = u.style.opacity = u.style.clipPath = ""; }, s.under);
+      if (!x) s.show?.(false);
+      then?.(s.back || back);
+    }, SLIDE_MS);
   };
   from.addEventListener("touchstart", e => {
     t = null;
-    if (e.touches.length !== 1 || el.style.transition || !when(e)) return;
+    if (e.touches.length !== 1 || el.style.transition || moving(el) || !when(e)) return;
     const p = e.touches[0];
     const edge = from.getBoundingClientRect().left + parseFloat(getComputedStyle(from).paddingLeft) + EDGE_PX;
     if (p.clientX > edge || e.target.closest(SKIP)) return;
@@ -43,7 +70,10 @@ export function edgeSwipe(el, back, { from = el, when = () => true, start = () =
       const selected = !!getSelection()?.toString();
       if (dx <= Math.abs(dy) || e.timeStamp - t.at > HOLD_MS || selected) { t = null; return; }
       t.on = true;
-      el.classList.add("swiping");
+      const page = deepPage(el), u = under();
+      t2 = page || { els: [el, ...also()].filter(Boolean), under: (Array.isArray(u) ? u : [u]).filter(Boolean) };
+      page?.show(true);
+      if (!page) all(e => e.classList.add("swiping"), t2.els);
       start();
     }
     e.preventDefault();       // not the log's scroll under it, nor a selection
@@ -58,8 +88,9 @@ export function edgeSwipe(el, back, { from = el, when = () => true, start = () =
     const x = (s.pts.at(-1)?.[0] ?? s.x) - s.x;
     const [x0, t0] = s.pts[0] || [s.x, s.at];
     const v = (s.pts.at(-1)?.[0] - x0) / Math.max(1, (s.pts.at(-1)?.[1] ?? t0) - t0);
-    const away = e.type === "touchend" && (x > el.clientWidth / 2 || (v > FLICK && x > FLICK_MIN_PX));
-    if (away) slide(el.clientWidth, back); else slide(0);
+    const w = t2.els[0].clientWidth;
+    const away = e.type === "touchend" && (x > w / 2 || (v > FLICK && x > FLICK_MIN_PX));
+    if (away) slide(w, go => go()); else slide(0);
   };
   from.addEventListener("touchend", end);
   from.addEventListener("touchcancel", end);

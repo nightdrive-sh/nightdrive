@@ -15,6 +15,8 @@ import { searchHtml, wireSearch } from "./floatsearch.js";
 import { frame, frameHtml, setHead } from "./appframe.js";
 import { onOff } from "./off.js";
 import { edgeSwipe } from "./swipe.js";
+import { enter, leave } from "./viewslide.js";
+import { dropPages, popPage, pushPage } from "./pageslide.js";
 
 const SECTIONS = [
   { id: "now", name: "Now playing", glyph: "audio-lines" },
@@ -46,6 +48,7 @@ export function openDeck() {
     body: `<div class="dk-findbox"></div><div class="af-list dk-rows"></div>`,
   }) + `<footer class="dv-player"></footer>`;
   document.body.append(el);
+  enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
   view = { el, stack: [{ kind: "now" }], sheet: false, query: "",
            drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX, list: el.querySelector(".dk-rows") }) };
   el.querySelector(".af-main").classList.add("af-float");    // Search's field floats at its foot (floatsearch.css)
@@ -67,7 +70,7 @@ export function openDeck() {
 }
 
 function shut() {
-  view?.el.remove();
+  leave(view?.el);
   view = null;
 }
 
@@ -85,14 +88,18 @@ addEventListener("popstate", () => {
   if (!history.state?.deck) return shut();
   const depth = history.state.deck;
   if (view.sheet) { view.sheet = false; }
-  while (view.stack.length > depth) view.stack.pop();
-  render(true);
+  // one step back slides the page off as an iPhone app's (pageslide.js, #5480); more at once (the top bar's ←) at once
+  const main = view.el.querySelector(".af-main"), steps = view.stack.length - depth;
+  const apply = () => { while (view.stack.length > depth) view.stack.pop(); render(true); };
+  if (steps === 1) popPage(main, apply);
+  else { if (steps > 1) dropPages(main); apply(); }
 });
 if (history.state?.deck) history.replaceState(null, "");    // a reload opens the page, not the view
 
 function pick(id) {
   // a section's own page: the steps opened in the one before are let go of
   const steps = view.stack.length - 1;
+  dropPages(view.el.querySelector(".af-main"));
   view.stack = [{ kind: id }];
   view.drawer(false);
   if (steps > 0) history.go(-steps);
@@ -101,10 +108,13 @@ function pick(id) {
   if (id === "queue" || id === "now") loadPlaying();
 }
 
+// An album or an artist slides in over the page before it, as an iPhone app's page (pageslide.js, #5480)
 function push(page) {
-  view.stack.push(page);
-  history.pushState({ deck: view.stack.length }, "");
-  render(true);
+  pushPage(view.el.querySelector(".af-main"), () => {
+    view.stack.push(page);
+    history.pushState({ deck: view.stack.length }, "");
+    render(true);
+  });
 }
 
 async function openAlbum(uri) {

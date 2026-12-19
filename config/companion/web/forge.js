@@ -10,6 +10,7 @@ import { frameHtml, setHead } from "./appframe.js";
 import { glyph } from "./glyph.js";
 import { clock } from "./region.js";
 import { edgeSwipe } from "./swipe.js";
+import { enter, leave } from "./viewslide.js";
 
 const CAMERA_MS = 2000;         // between stills while the view is open
 const NO_CAMERA_MS = 30000;     // … and between asks of a printer that has none
@@ -92,6 +93,7 @@ export function openForge() {
     body: `<div class="af-list fg-page"><div class="fg-cam"><img alt="" hidden><span class="fg-box">${glyph("box")}</span>
       <span class="fg-live" hidden><i></i><span></span></span></div><div class="fg-info"></div></div>` });
   document.body.append(el);
+  enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
   view = { el, timer: 0, none: false, at: 0, shown: {} };
   el.addEventListener("click", click);
   edgeSwipe(el, back);
@@ -109,7 +111,7 @@ if (history.state?.forge) history.replaceState(null, "");    // a reload opens t
 function shut() {
   if (!view) return;
   clearTimeout(view.timer);
-  view.el.remove();
+  leave(view.el);
   view = null;
 }
 

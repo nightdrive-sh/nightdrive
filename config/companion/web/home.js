@@ -20,6 +20,7 @@ import { todayTile } from "./tiletoday.js";
 import { deckTile } from "./tiledeck.js";
 import { sessions, askCard, inboxCard, notesCard, desktopCard, studioCard, readerCard, forgeCard, needCount } from "./tilecards.js";
 import { edgeSwipe } from "./swipe.js";
+import { push, pop, PHONE } from "./viewslide.js";
 
 export { needCount };
 
@@ -83,14 +84,44 @@ export function onApp(fn) { listeners.push(fn); }
 let kept = 0;
 const restore = () => { if (kept && box.scrollTop !== kept) box.scrollTop = kept; };
 
+// An app's view in the column as it shows: its section (Sessions' snapshot instead while the app has one), and on a
+// phone Sessions' head over it (viewhead.js)
+function viewEls(id) {
+  const snapped = id === "sessions" && document.body.classList.contains("has-snap");
+  const els = [left.querySelector(snapped ? ".snap" : `section.${id}`)];
+  const head = id === "sessions" && left.querySelector(".vhead");
+  if (head && getComputedStyle(head).display !== "none") els.unshift(head);
+  return els;
+}
+// What the column's view slides over (viewslide.js): the home's tiles, and on a phone its top bar, which shows there
+// only (viewhead.css) and so goes with them while the view moves (home.css)
+const under = () => PHONE.matches ? [box, document.querySelector(".top")] : box;
+
+// The view leaving for home slides off over it (viewslide.js pop): its class stays until it has gone. A new show()
+// meanwhile ends that at once
+let leaving = null;      // the app's id while its view slides off
+const settle = id => {
+  for (const a of VIEWS) document.body.classList.toggle(`app-${a.id}`, a.id === id);
+  leaving = null;
+};
+
 function show(id) {
   if (id !== "home" && !VIEWS.some(a => a.id === id)) id = "home";
   if (id === current) return;
   if (current === "home") kept = box.scrollTop;
+  const was = current;
   current = id;
+  if (leaving) for (const el of viewEls(leaving)) for (const a of el.getAnimations()) a.finish();
   document.body.classList.toggle("at-home", id === "home");
-  for (const a of VIEWS) document.body.classList.toggle(`app-${a.id}`, a.id === id);
-  if (id === "home") { restore(); requestAnimationFrame(restore); }
+  if (id === "home") {
+    // displayed before its class goes: the view in the column over the home, sliding off (home.css .swiping)
+    leaving = was;
+    pop(viewEls(was), under(), () => { if (leaving === was) settle(current); });
+    restore(); requestAnimationFrame(restore);
+  } else {
+    settle(id);
+    if (was === "home") { push(viewEls(id), under()); restore(); }
+  }
   for (const fn of listeners) fn(id);
 }
 
@@ -141,8 +172,13 @@ if (history.state?.app) history.replaceState(null, "");
 // The swipe from the body's left edge slides the open app's view off its column, the cards under it (app.css .peek);
 // not one in a view or a box open over it, which has its own
 // Sessions' view is the sessions' snapshot instead while the app shows one (snapshot.js, #4073: imported before this)
-const swipe = (el, id, also = () => true) => edgeSwipe(el, () => { goHome(); el.style.transform = ""; },
-  { from: document.body, when: e => current === id && also() && !e.target.closest(".detail, .scrim"), start: restore });
+// What covers the home moves with it as on iOS (viewslide.js, #5480): Sessions' head on a phone, and what is under
+const swipe = (el, id, also = () => true) => {
+  const head = () => viewEls(id).filter(x => x !== el);
+  edgeSwipe(el, () => { goHome(); for (const x of [el, ...head()]) x.style.transform = x.style.clipPath = ""; },
+    { from: document.body, when: e => current === id && also() && !e.target.closest(".detail, .scrim"), start: restore,
+      also: head, under });
+};
 const snapped = () => document.body.classList.contains("has-snap");
 for (const a of VIEWS) swipe(left.querySelector(`section.${a.id}`), a.id, a.id === "sessions" ? () => !snapped() : undefined);
 const snap = left.querySelector(".snap");

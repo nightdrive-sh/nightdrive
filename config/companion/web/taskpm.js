@@ -12,6 +12,7 @@ import { threadView, PM } from "./taskthread.js";
 import { openDetail } from "./detail.js";
 import { linkMark } from "./viewhead.js";
 import { onViewport } from "./keyboard.js";
+import { dropPages, popPage, pushPage } from "./pageslide.js";
 
 // box: the page's element; on: { back() } from tasks.js
 export function pmPage(box, on) {
@@ -92,15 +93,22 @@ export function pmPage(box, on) {
   }
 
   // list: the project's row in the view's model ({id, name})
+  // The page slides in over the list as an iPhone app's page; ← and the swipe back slide it off (pageslide.js, #5480)
+  const main = () => box.closest(".af-main");
+  const leave = () => popPage(main(), () => { close(); on.back(); });
+
   function open(list) {
-    pm = { uid: "pm:" + list.id, list: list.id, project: list.name, name: `${list.name} PM`, session: "" };
-    shown = { head: "", btns: "" };
-    box.closest(".tk-app").classList.add("pmed");
-    document.body.classList.add("tk-paged");
-    render();
+    pushPage(main(), () => {
+      pm = { uid: "pm:" + list.id, list: list.id, project: list.name, name: `${list.name} PM`, session: "" };
+      shown = { head: "", btns: "" };
+      box.closest(".tk-app").classList.add("pmed");
+      document.body.classList.add("tk-paged");
+      render();
+    }, { back: leave });
   }
 
   function close() {
+    if (pm) dropPages(main());     // not the task page's, when it closes a PM that wasn't open
     pm = null;
     fit();
     box.closest(".tk-app").classList.remove("pmed");
@@ -109,13 +117,13 @@ export function pmPage(box, on) {
 
   box.addEventListener("click", e => {
     if (!pm) return;
-    if (e.target.closest(".tp-back")) { close(); return on.back(); }
+    if (e.target.closest(".tp-back")) return leave();
     const s = run();
     if (e.target.closest(".tp-answer") && s) return openDetail(s.id);
     if (e.target.closest(".tp-stop") && s) return post(`/api/sessions/${encodeURIComponent(s.id)}/stop`, {});
   });
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && pm && !document.querySelector(".scrim") && !thread.typing()) { close(); on.back(); }
+    if (e.key === "Escape" && pm && !document.querySelector(".scrim") && !thread.typing()) leave();
   });
 
   return { open, close, render, isOpen: () => !!pm, list: () => pm?.list || "" };

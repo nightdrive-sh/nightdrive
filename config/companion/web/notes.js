@@ -15,6 +15,8 @@ import { clock } from "./region.js";
 import { data, hasTag, load, onNotes, search, under, when } from "./notedata.js";
 import { busy, current, initNotePage, leave, newNote, openNote, render as renderNote, reread } from "./notepage.js";
 import { edgeSwipe } from "./swipe.js";
+import { enter, leave as slideOff } from "./viewslide.js";
+import { pageTo } from "./pageslide.js";
 import { onPanes, viewsWide } from "./sidepanel.js";
 
 const LOOK_MS = 3000;           // how often the open view asks again: a change from elsewhere shows within seconds
@@ -42,6 +44,7 @@ export function openNotes() {
       <article class="af-pane nnote"></article></div>`,
   });
   document.body.append(el);
+  enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
   view = { el, scope: { kind: "all", value: "" }, query: "", found: null,
            drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX }) };
   el.addEventListener("click", click);
@@ -85,7 +88,7 @@ async function shut() {
   const v = view;
   view = null;
   await leave();
-  v.el.remove();
+  slideOff(v.el);
   load();     // the home's card
 }
 
@@ -180,8 +183,11 @@ async function find(q) {
 
 // MARK: A note
 
+// A note over the list slides in as an iPhone app's page, and off again (pageslide.js, #5480)
 function setReading(on) {
-  view?.el.classList.toggle("reading", on);
+  if (!view) return;
+  const { el } = view;
+  pageTo(el.querySelector(".af-main"), on, () => el.classList.toggle("reading", on), { swap: !wide() });
 }
 
 async function show(id) {

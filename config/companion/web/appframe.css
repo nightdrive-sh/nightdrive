@@ -118,5 +118,8 @@
     transition: opacity .16s, visibility 0s .16s; }
   .detail .af-app.narrow .af-side { bottom: -16px; }
   .af-app.narrow.drawer .af-side { opacity: 1; visibility: visible; transition: opacity .16s; }
+  /* the first measure (appframe.js frame) without the fade too: it showed the menu fading off the view opening, now
+     plain to see as the view slides in (#5480) */
+  .af-app.narrow.still .af-side, .detail .af-app.narrow.still .af-side { transition: none; }
   .af-app.narrow .af-row { height: 52px; font-size: var(--fs-lead); }
 }

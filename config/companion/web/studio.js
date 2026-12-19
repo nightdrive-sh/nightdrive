@@ -11,6 +11,7 @@ import { glyph } from "./glyph.js";
 import { linkTrouble } from "./viewhead.js";
 import { clock } from "./region.js";
 import { edgeSwipe } from "./swipe.js";
+import { enter, leave } from "./viewslide.js";
 
 const LOOK_MS = 30000;          // how often the open view asks again: a song exported meanwhile shows within this
 export const data = { loaded: false, songs: [], hosts: 0, error: "" };
@@ -65,6 +66,7 @@ export function openStudio() {
   el.setAttribute("role", "dialog");
   el.innerHTML = frameHtml({ title: "Studio", label: "Computers", body: '<div class="af-list srows"></div>' });
   document.body.append(el);
+  enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
   view = { el, host: "", drawer: frame(el.querySelector(".af-app")) };
   el.addEventListener("click", click);
   el.addEventListener("input", seek);
@@ -84,7 +86,7 @@ if (history.state?.studio) history.replaceState(null, "");    // a reload opens 
 
 function shut() {
   if (!view) return;
-  view.el.remove();
+  leave(view.el);
   view = null;
   audio.pause();      // leaving the view stops it: nothing else on the page shows it playing
 }

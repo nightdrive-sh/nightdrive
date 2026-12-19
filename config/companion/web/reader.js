@@ -16,6 +16,8 @@ import { frame, frameHtml, setHead } from "./appframe.js";
 import { glyph } from "./glyph.js";
 import { linkTrouble } from "./viewhead.js";
 import { edgeSwipe } from "./swipe.js";
+import { enter, leave } from "./viewslide.js";
+import { pageTo } from "./pageslide.js";
 import { onPanes, viewsWide } from "./sidepanel.js";
 import { data, feed, feedName, fetchNow, freshList, laterCount, leaveLater, load, newCount, onReader, opened, savedCount,
          stale, stories } from "./readerdata.js";
@@ -47,6 +49,7 @@ export function openReader() {
       <article class="af-pane rd-pane"></article></div>`,
   });
   document.body.append(el);
+  enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
   view = { el, source: "new", open: null, limit: PAGE, drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX }) };
   freshList();      // the view opened anew is New picked anew: ranked by its scores, without the last visit's reads
   el.addEventListener("click", click);
@@ -89,7 +92,7 @@ onPanes(isWide => {
 function shut() {
   if (!view) return;
   stop();
-  view.el.remove();
+  leave(view.el);
   view = null;
 }
 
@@ -161,7 +164,8 @@ function render() {
   const list = stories(view.source);
   const isFront = front();
   el.classList.toggle("rd-front", isFront);
-  el.classList.toggle("reading", !!view.open);
+  // a story over the list slides in as an iPhone app's page, and off again (pageslide.js, #5480)
+  pageTo(el.querySelector(".af-main"), !!view.open, () => el.classList.toggle("reading", !!view.open), { swap: full() });
   const side = sideHtml(), rows = !list.length ? emptyHtml() : isFront ? cardsHtml(list) : rowsHtml(list);
   if (side !== shown.side) el.querySelector(".af-rows").innerHTML = side;
   if (rows !== shown.list) el.querySelector(".rd-list").innerHTML = rows;

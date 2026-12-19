@@ -24,6 +24,8 @@ import { clock } from "./region.js";
 import { markdown } from "./markdown.js";
 import { isMedia, keepPlayers, playerFallback, players } from "./media.js";
 import { edgeSwipe } from "./swipe.js";
+import { enter, leave } from "./viewslide.js";
+import { pageTo } from "./pageslide.js";
 import { fetchTask, taskButtonHTML, taskDoneClick } from "./taskdone.js";
 import { glyph } from "./glyph.js";
 import { frame, frameHtml, setHead } from "./appframe.js";
@@ -85,6 +87,7 @@ export function openInbox() {
       <article class="af-pane imsg"></article></div>`,
   });
   document.body.append(el);
+  enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
   view = { el, msg: null, scope: "inbox", drawer: frame(el.querySelector(".af-app"), { narrowPx: NARROW_PX }) };
   el.addEventListener("click", click);
   wireSearch(el, { find, delay: SEARCH_MS });
@@ -156,7 +159,7 @@ function closeView() {
 
 function shut() {
   if (!view) return;
-  view.el.remove();
+  leave(view.el);
   view = null;
   loadList({ archived: false, query: "" });      // the home's card reads the inbox's list again
 }
@@ -232,7 +235,8 @@ function files(list) {
 
 function renderMsg(top = true) {
   const { el, msg } = view;
-  el.classList.toggle("reading", !!msg);
+  // a message over the list slides in as an iPhone app's page, and off again (pageslide.js, #5480)
+  pageTo(el.querySelector(".af-main"), !!msg, () => el.classList.toggle("reading", !!msg), { swap: !wide() });
   const pane = el.querySelector(".imsg");
   if (!msg) {
     pane.innerHTML = shownRows(view.scope).length ? '<div class="af-empty">Pick a message</div>' : "";

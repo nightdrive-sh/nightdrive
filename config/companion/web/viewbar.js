@@ -10,8 +10,8 @@ import { goHome } from "./home.js";
 const bar = document.querySelector(".top");
 const css = document.documentElement.style;
 
-// The views open over the page, the last one on top
-const views = () => [...document.querySelectorAll("body > .detail")];
+// The views open over the page, the last one on top; not one sliding off (viewslide.js leave): ← is the next one's
+const views = () => [...document.querySelectorAll("body > .detail:not(.leaving)")];
 
 // The bar's bottom edge, where a view starts (--bar): its height and the page's padding over it (the safe area, a new
 // version's pill), the same whether the bar is in the page or held at the top (viewbar.css, #4994); its height alone is
@@ -27,7 +27,8 @@ sizes.observe(bar);
 sizes.observe(document.body);      // body.stale's padding moves the bar down without resizing it
 
 // body.in-view while a view is open: the bar's ← shows on the home too, as it has something to close
-new MutationObserver(() => document.body.classList.toggle("in-view", views().length > 0))
+// (one sliding off too: the bar keeps its place till it has gone)
+new MutationObserver(() => document.body.classList.toggle("in-view", !!document.querySelector("body > .detail")))
   .observe(document.body, { childList: true });
 
 // The bar's ←: out of the view on top, or home from Tasks or Sessions

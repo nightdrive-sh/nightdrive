@@ -1,0 +1,223 @@
+"""Views come and go as an iPhone app's pages do (#5480, web/viewslide.js, web/pageslide.js): an app's view opened from
+the home slides in from the right while the home moves a third to the left behind it, ← slides it off again (its view
+still there till it has gone), a view over the whole screen (Inbox) the same over the page, and a message over Inbox's
+list on a phone too, over a picture of the list. The swipe back on that message goes back to the list: before, it slid
+the whole Inbox off and left it there, out of sight. On an iPad a view sliding in stays clear of the side panel beside
+it, and with Reduce motion nothing moves. The demo's server in a headless Chromium with touch, driven through
+DevTools; each slide is held a moment into it (its animations paused) to be measured.
+
+    .github/ci/check.py --test config/companion/lib/webviewslide_test.py
+"""
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from http.server import ThreadingHTTPServer
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import server  # noqa: E402
+
+CHROMIUM = next((shutil.which(b) for b in ("chromium-browser", "chromium", "google-chrome") if shutil.which(b)), None)
+NODE = shutil.which("node")
+
+# Prints one JSON object of what it saw. argv: the page's port, DevTools' port, width, height, "reduce" or ""
+DRIVE = r"""
+const [, , PORT, CDP, W, H, REDUCE] = process.argv;
+let list = [];
+for (let i = 0; i < 100 && !list.some(t => t.type === "page"); i++) {
+  try { const j = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json(); if (Array.isArray(j)) list = j; } catch { }
+  await new Promise(r => setTimeout(r, 100));
+}
+if (!list.some(t => t.type === "page")) { console.error("no page from DevTools"); process.exit(2); }
+const ws = new WebSocket(list.find(t => t.type === "page").webSocketDebuggerUrl);
+await new Promise(r => ws.onopen = r);
+let id = 0; const wait = new Map(); const errors = [];
+ws.onmessage = m => {
+  const d = JSON.parse(m.data);
+  if (wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); }
+  if (d.method === "Runtime.exceptionThrown") errors.push(d.params.exceptionDetails.exception?.description || "exception");
+};
+const cmd = (method, params = {}) => new Promise(r => { const i = ++id; wait.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ev = async e => {
+  const r = await cmd("Runtime.evaluate", { expression: e, returnByValue: true, awaitPromise: true });
+  if (r.result?.exceptionDetails) errors.push(r.result.exceptionDetails.exception?.description || e);
+  return r.result?.result?.value;
+};
+const until = async (e, ms = 8000) => { for (let t = 0; t < ms; t += 50) { if (await ev(e)) return true; await sleep(50); } return false; };
+// The slides (Web Animations; not CSS transitions such as Deck's bar), held at ms into them; then let go
+const sliding = `document.getAnimations().filter(a => a instanceof CSSTransition === false && a instanceof CSSAnimation === false)`;
+const hold = ms => ev(`${sliding}.forEach(a => { a.pause(); a.currentTime = ${ms}; }), ${sliding}.length`);
+const go = async () => { await ev(`${sliding}.forEach(a => a.play()), true`); await sleep(700); };
+const box = s => `(() => { const e = document.querySelector(${JSON.stringify(s)}); if (!e || !e.getClientRects().length) return null;
+  const r = e.getBoundingClientRect(); return { x: Math.round(r.left), w: Math.round(r.width) }; })()`;
+const look = async () => JSON.parse(await ev(`JSON.stringify({
+  tasks: ${box("section.tasks")}, home: ${box("section.home")}, top: ${box(".top")}, left: ${box(".left")},
+  inbox: ${box(".detail.inbox")}, page: ${box(".detail.inbox .af-main:not(.vs-ghost)")}, ghost: ${box(".vs-ghost")},
+  leaving: !!document.querySelector(".detail.leaving"), details: document.querySelectorAll(".detail").length,
+  reading: !!document.querySelector(".detail.inbox.reading"), swiping: document.querySelectorAll(".swiping").length,
+  appTasks: document.body.classList.contains("app-tasks"), atHome: document.body.classList.contains("at-home"),
+  inboxTf: document.querySelector(".detail.inbox")?.style.transform || "",
+  sideHit: (() => { const s = document.querySelector(".side"); if (!s || !s.getClientRects().length) return null;
+    const r = s.getBoundingClientRect(); return !!document.elementFromPoint(r.left + 30, r.top + r.height / 2)?.closest(".side"); })(),
+  slides: ${sliding}.length })`));
+const back = `[...document.querySelectorAll('.detail:not(.leaving) [data-back], .vh-home, .top .home-btn')]
+  .filter(b => b.offsetParent && getComputedStyle(b).visibility !== 'hidden').at(-1).click()`;
+const out = {};
+await cmd("Runtime.enable");
+await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, deviceScaleFactor: 1, mobile: +W < 700 });
+await cmd("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+if (REDUCE) await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
+await until(`!!document.querySelector('section.home .tile') && !!document.querySelector('.presence')`);
+await sleep(600);
+out.rest = await look();
+
+// Tasks in the column, and home again
+await ev(`document.querySelector('.tile[data-app=tasks]').click()`);
+out.tasksSlides = await hold(120); out.tasksIn = await look(); await go(); out.tasksOpen = await look();
+await ev(back);
+out.homeSlides = await hold(120); out.homeIn = await look(); await go(); out.homeBack = await look();
+
+// Inbox over the whole screen, a message over its list, the swipe back from it, and out
+await ev(`document.querySelector('.tile[data-app=inbox]').click()`);
+out.inboxSlides = await hold(120); out.inboxIn = await look(); await go(); out.inboxOpen = await look();
+await until(`!!document.querySelector('.irows [data-id]')`);
+await ev(`document.querySelector('.irows [data-id]').click()`);
+await until(`!!document.querySelector('.detail.inbox.reading')`);
+out.msgSlides = await hold(120); out.msgIn = await look(); await go(); out.msgOpen = await look();
+const tp = (type, x) => cmd("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: Math.round(H / 2) }] });
+await tp("touchStart", 4);
+for (let x = 20; x <= Math.round(W * 0.85); x += 30) { await tp("touchMove", x); await sleep(16); }
+await tp("touchEnd"); await sleep(900);
+out.swiped = await look();
+await ev(back);
+out.outSlides = await hold(120); out.inboxOut = await look(); await go(); out.inboxGone = await look();
+out.errors = errors;
+console.log(JSON.stringify(out));
+process.exit(0);
+"""
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+@unittest.skipUnless(CHROMIUM and NODE, "needs Chromium and Node for a headless page")
+class ViewSlideTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        server.Handler.state = server.State(True)
+        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        cls.httpd.daemon_threads = True
+        server.Handler.port = cls.httpd.server_address[1]
+        threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
+        threading.Thread(target=server.Handler.state.loop, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.httpd.shutdown()
+        cls.httpd.server_close()
+
+    def drive(self, width, height, reduce=False):
+        cdp = free_port()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            browser = subprocess.Popen([CHROMIUM, "--headless=new", "--disable-gpu", "--no-first-run",
+                                        f"--user-data-dir={tmp}", f"--remote-debugging-port={cdp}", "about:blank"],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                script = os.path.join(tmp, "drive.mjs")
+                with open(script, "w") as f:
+                    f.write(DRIVE)
+                p = subprocess.run([NODE, script, str(server.Handler.port), str(cdp), str(width), str(height),
+                                    "reduce" if reduce else ""], capture_output=True, text=True, timeout=120)
+            finally:
+                browser.terminate()
+                browser.wait(10)
+                time.sleep(0.2)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        s = json.loads(p.stdout.strip().splitlines()[-1])
+        self.assertEqual(s["errors"], [])
+        return s
+
+    def check_after(self, s):
+        """However it moved, each step ends where it did before: nothing left moving, nothing left behind"""
+        self.assertTrue(s["tasksOpen"]["appTasks"])
+        self.assertEqual(s["tasksOpen"]["home"], None)                 # the home hidden under Tasks once it is in
+        self.assertEqual(s["tasksOpen"]["tasks"]["x"], s["rest"]["home"]["x"])
+        self.assertTrue(s["homeBack"]["atHome"])
+        self.assertFalse(s["homeBack"]["appTasks"])
+        self.assertEqual(s["homeBack"]["tasks"], None)
+        self.assertEqual(s["homeBack"]["home"], s["rest"]["home"])     # the tiles where they were
+        self.assertEqual(s["inboxOpen"]["details"], 1)
+        self.assertEqual(s["inboxGone"]["details"], 0)
+        for k in ("tasksOpen", "homeBack", "inboxOpen", "msgOpen", "swiped", "inboxGone"):
+            self.assertEqual(s[k]["swiping"], 0, k)
+            self.assertEqual(s[k]["slides"], 0, k)
+            self.assertEqual(s[k]["ghost"], None, k)                   # the list's picture is out of the page
+
+    def test_phone(self):
+        s = self.drive(390, 844)
+        self.check_after(s)
+        w = 390
+        # Tasks in: part way across, the home and its top bar behind it, moved left
+        t = s["tasksIn"]
+        self.assertGreater(s["tasksSlides"], 0)
+        self.assertTrue(0 < t["tasks"]["x"] < w, t)
+        self.assertLess(t["home"]["x"], s["rest"]["home"]["x"])
+        self.assertLess(t["top"]["x"], s["rest"]["top"]["x"])
+        # ← home: Tasks still there, sliding off, the home coming back from the left
+        h = s["homeIn"]
+        self.assertTrue(h["appTasks"] and h["atHome"], h)
+        self.assertTrue(0 < h["tasks"]["x"] < w, h)
+        self.assertLess(h["home"]["x"], s["rest"]["home"]["x"])
+        # Inbox over the whole page, the page moved left behind it
+        i = s["inboxIn"]
+        self.assertTrue(0 < i["inbox"]["x"] < w, i)
+        self.assertEqual(s["inboxOpen"]["inbox"]["x"], 0)
+        # a message: the page slides in over the list's picture, which moves left
+        m = s["msgIn"]
+        self.assertGreater(s["msgSlides"], 0)
+        self.assertTrue(m["reading"])
+        self.assertTrue(0 < m["page"]["x"] < w, m)
+        self.assertIsNotNone(m["ghost"])
+        self.assertLess(m["ghost"]["x"], 0)
+        self.assertEqual(s["msgOpen"]["page"]["x"], s["inboxOpen"]["page"]["x"])     # in the list's place
+        # the swipe back from the message: the list, in the Inbox still in sight (it was left off the screen)
+        sw = s["swiped"]
+        self.assertFalse(sw["reading"])
+        self.assertEqual(sw["details"], 1)
+        self.assertEqual(sw["inboxTf"], "")
+        self.assertEqual(sw["inbox"]["x"], 0)
+        # ← out of Inbox: it slides off, marked leaving, then it is gone
+        o = s["inboxOut"]
+        self.assertTrue(o["leaving"])
+        self.assertTrue(0 < o["inbox"]["x"] < w, o)
+
+    def test_ipad(self):
+        s = self.drive(1180, 820)
+        self.check_after(s)
+        # the side panel beside the view: never under it while it slides in or out
+        for k in ("tasksIn", "homeIn", "inboxIn", "inboxOut"):
+            self.assertTrue(s[k]["sideHit"], k)
+        self.assertLess(s["inboxIn"]["left"]["x"], s["rest"]["left"]["x"])     # the column behind Inbox moves left
+
+    def test_reduced_motion(self):
+        s = self.drive(390, 844, reduce=True)
+        self.check_after(s)
+        for k in ("tasksSlides", "homeSlides", "inboxSlides", "msgSlides", "outSlides"):
+            self.assertEqual(s[k], 0, k)
+        self.assertFalse(s["inboxOut"]["leaving"])
+        self.assertEqual(s["inboxOut"]["details"], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -60,6 +60,8 @@ const setAway = async v => { if (await ev(`document.querySelector('.presence').g
 const button = async () => { await ev(`document.querySelector('.side-btn').click()`); await sleep(200); };
 const out = {};
 await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, deviceScaleFactor: 1, mobile: true });
+// Where things stand, not how they get there: views open in place, without their slide (viewslide.js, #5480)
+await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
 await load();
 await ev(`localStorage.clear()`);
 await setAway(false);

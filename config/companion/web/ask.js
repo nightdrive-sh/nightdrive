@@ -16,6 +16,7 @@ import { glyph } from "./glyph.js";
 import { markdown } from "./markdown.js";
 import { holdToTalk, Recognition } from "./speech.js";
 import { edgeSwipe } from "./swipe.js";
+import { enter, leave } from "./viewslide.js";
 import { writeBar } from "./writebar.js";
 import { filesHTML } from "./msgpics.js";
 import { onViewport } from "./keyboard.js";
@@ -38,6 +39,7 @@ export function openAsk() {
   el.setAttribute("aria-label", "Ask Claude");
   el.innerHTML = '<header class="dhead af-head"></header><div class="log"></div><footer class="dfoot"></footer>';
   document.body.append(el);
+  enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
   view = { el, holding: false, logSig: "", headSig: "", footSig: "", following: true };
   const box = el.querySelector(".log");
   box.addEventListener("scroll", () => { if (view) view.following = atEnd(box); }, { passive: true });
@@ -66,7 +68,7 @@ addEventListener("popstate", () => { if (!history.state?.ask) shut(); });
 if (history.state?.ask) history.replaceState(null, "");
 
 function shut() {
-  view?.el.remove();
+  leave(view?.el);
   view = null;
 }
 document.addEventListener("keydown", e => {

@@ -394,10 +394,10 @@ html.kb .detail { padding-bottom: 8px; }
   .demo { display: none; }
   .update .long { display: none; }   /* "New version" and Reload: one line on the narrowest phone */
   /* On the home the left part holds only the unseen ←: it goes, and the computer sits at the left edge, in line with
-     the cards, the buttons at the right (#4373) */
-  body.at-home .top { grid-template-columns: minmax(0, 1fr) auto; }
-  body.at-home .top-l { display: none; }
-  body.at-home .top-c { justify-content: flex-start; }
+     the cards, the buttons at the right (#4373). The same while a view in the column slides over the home (home.css) */
+  body:is(.at-home, :has(.left > .swiping)) .top { grid-template-columns: minmax(0, 1fr) auto; }
+  body:is(.at-home, :has(.left > .swiping)) .top-l { display: none; }
+  body:is(.at-home, :has(.left > .swiping)) .top-c { justify-content: flex-start; }
   /* End, Write and Answer on one row: Answer from its own width, growing into what is left, instead of 220px */
   .dfoot .pill.main { flex: 1 1 auto; }
   .dfoot .pill { padding: 0 14px; }

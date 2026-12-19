@@ -55,6 +55,8 @@ const shot = async name => {
 };
 const out = {};
 await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, deviceScaleFactor: 1, mobile: true });
+// Where things stand, not how they get there: views open in place, without their slide (viewslide.js, #5480)
+await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
 // The side panel closed: the view has the screen, as on an iPad with it hidden (sidepanel.js)
 await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `localStorage.setItem("companion.side.here", "hidden");
   localStorage.setItem("companion.side.away", "hidden");` });

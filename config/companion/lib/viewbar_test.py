@@ -69,6 +69,8 @@ const geo = view => `JSON.stringify({ bar: document.querySelector('.top').getBou
   barBottom: document.querySelector('.top').getBoundingClientRect().bottom })`;
 const out = {};
 await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, deviceScaleFactor: 1, mobile: true });
+// Where things stand, not how they get there: views open in place, without their slide (viewslide.js, #5480)
+await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
 await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
 await until(`!!document.querySelector('[data-act="open"][data-id]')`);
 await sleep(300);

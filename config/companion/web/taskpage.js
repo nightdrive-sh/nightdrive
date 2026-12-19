@@ -16,6 +16,7 @@ import { noteSide } from "./tasknote.js";
 import { threadView } from "./taskthread.js";
 import { openDetail } from "./detail.js";
 import { linkMark } from "./viewhead.js";
+import { dropPages, popPage, pushPage } from "./pageslide.js";
 
 const WIDE_PX = 860;     // from this the note and the conversation are columns (the desktop's 980, less its margins)
 
@@ -131,20 +132,29 @@ export function taskPage(box, on) {
     thread.show({ ...row, uid: row.id }, st);
   }
 
+  // The page, and a task inside it, slide in over what was before as an iPhone app's pages; ← and the swipe back
+  // slide them off again (pageslide.js, #5480)
+  const main = () => box.closest(".af-main");
+
   function open(id, from, m) {
-    if (uid && id !== uid) stack.push({ uid, number: row?.number });
-    else if (!uid) stack = [];
-    if (!uid) backTo = from;
-    uid = id;
-    shown = { head: "", side: "", btns: "" };
-    setPane(0);
-    box.closest(".tk-app").classList.add("paged");
-    document.body.classList.add("tk-paged");
-    box.scrollTop = 0;
-    render(m);
+    const go = () => {
+      if (uid && id !== uid) stack.push({ uid, number: row?.number });
+      else if (!uid) stack = [];
+      if (!uid) backTo = from;
+      uid = id;
+      shown = { head: "", side: "", btns: "" };
+      setPane(0);
+      box.closest(".tk-app").classList.add("paged");
+      document.body.classList.add("tk-paged");
+      box.scrollTop = 0;
+      render(m);
+    };
+    if (id === uid) return go();
+    pushPage(main(), go, { back: () => back(on.model()) });
   }
 
   function close() {
+    if (uid) dropPages(main());     // not the PM page's, when it closes a page that wasn't open
     uid = ""; stack = []; row = null;
     box.closest(".tk-app").classList.remove("paged");
     document.body.classList.remove("tk-paged");
@@ -152,10 +162,12 @@ export function taskPage(box, on) {
 
   function back(m) {
     const prev = stack.pop();
-    if (!prev) { close(); return on.back(); }
-    uid = prev.uid;
-    shown = { head: "", side: "", btns: "" };
-    render(m);
+    if (!prev) return popPage(main(), () => { close(); on.back(); });
+    popPage(main(), () => {
+      uid = prev.uid;
+      shown = { head: "", side: "", btns: "" };
+      render(m);
+    });
   }
 
   const task = () => data.tasks.find(x => x.uid === uid);
