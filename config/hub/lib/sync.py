@@ -359,7 +359,7 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
                 with self.one_file(path):
                     self.restore(path)
             return
-        many = len(gone) > DELETE_GUARD and len(gone) * 2 > len(self.man.live())
+        many = self.rule.guards_deletions and len(gone) > DELETE_GUARD and len(gone) * 2 > len(self.man.live())
         if many and not self.allow_deletes:
             self.report.held_deletes = len(gone)
             return
@@ -512,6 +512,7 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
             self.man.place = place
             self.man.finish()
             self.tidy_partials()
+            self.rule.after_sync()
         finally:
             self.man.save()
         return self.report

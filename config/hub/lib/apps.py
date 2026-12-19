@@ -29,6 +29,11 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
   for a folder the person chooses (a disk not mounted leaves an empty mount point), False for an app's own folder that
   the app itself empties (Tasks' last list deleted); item(path): what the person sees as one, for that count (the
   last one deleted is never held): a file by default, a recording with its transcript in Recorder;
+- guards_deletions: whether many deletions at once (more than sync.DELETE_GUARD and half the files) wait for
+  `--allow-deletes`: True for the person's files, False for a queue the app empties itself (the phone's recordings,
+  taken in by Recorder, #5511);
+- after_sync(): what to do once a sync went through (the phone's recordings that wait to be taken in). The default:
+  nothing;
 - watcher(): an inotify watch on the app's folder for `nightdrive hub live` (live.py), or None: then its changes go
   with the timer's sync;
 - flat: the collection's files are in its folder itself, and the folders under it are none of its business (Snippets'
@@ -88,6 +93,7 @@ class Rule:
     merges_without_base = False
     holds_emptied = True
     sends_deletions = True
+    guards_deletions = True
     flat = False
     private = False
 
@@ -129,6 +135,9 @@ class Rule:
 
     def after_pull(self, paths):
         return []
+
+    def after_sync(self):
+        pass
 
     def moved(self, path, old, candidates):
         """Of candidates (paths new on one side), the one that is path's content `old` under another name, or None."""

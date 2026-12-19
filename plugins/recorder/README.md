@@ -57,10 +57,12 @@ recording goes in pieces, and one cut off goes on where it was. One being made, 
 
 [Companion](../../docs/companion.md)'s Recorder records on the phone or iPad (Nightdrive's iOS app), with the screen
 locked too. A saved recording comes here through the Hub, or with no Hub straight from the phone while Companion is on,
-and is taken in as one of your recordings, named by its day, time and device (*2026-12-20 09.14 iPhone*): converted to
+and is taken in as one of your recordings, named by its day, time and device (*2026-12-20 09.14 iPhone 3f2a*): converted to
 Recorder's WAV and transcribed when *Transcribe when saved* is on. The transcript goes back to the phone. Taking it in
 needs `ffmpeg` (`sudo dnf install ffmpeg-free`); one that couldn't be is tried again at the next sync, or with
-`recorder import`. With the Hub, any of your computers with Recorder takes it in, whichever syncs first.
+`recorder import` (by itself every 15 minutes while one waits). With the Hub, any of your computers with Recorder takes
+it in, whichever syncs first; two on at once may both transcribe it. A recording of more than about two hours doesn't
+go through the Hub yet.
 
 ## With Claude
 

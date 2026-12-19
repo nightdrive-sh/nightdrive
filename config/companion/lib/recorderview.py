@@ -113,7 +113,8 @@ def upload(device, name, size, stream):
         return 404, {"error": "This computer has no Recorder"}
     if not 0 < size <= UPLOAD_MAX:
         return 413, {"error": "Too long"}
-    proc = subprocess.Popen(["python3", str(LIB / "incoming.py"), "put", "--json", "--", device or "", name or ""],
+    proc = subprocess.Popen(["python3", str(LIB / "incoming.py"), "put", "--json", "--", device or "", name or "",
+                             str(size)],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     left = size
     try:
@@ -131,14 +132,12 @@ def upload(device, name, size, stream):
     except subprocess.TimeoutExpired:
         proc.kill()
         return 500, {"error": "Taking it in took too long"}
+    if proc.returncode != 0:
+        # incoming.py says why: a name it won't take, a body cut short, its own recording not taken in
+        return 400, {"error": err.decode(errors="replace").strip() or "Recorder couldn't take it in"}
     if left > 0:
         return 400, {"error": "The recording came only in part"}
     try:
-        got = json.loads(out or b"{}")
+        return 200, json.loads(out or b"{}")
     except ValueError:
-        got = {}
-    if proc.returncode != 0:
-        failed = got.get("failed") or [{}]
-        why = failed[0].get("error") or err.decode(errors="replace").strip()
-        return 400, {"error": why or "Recorder couldn't take it in"}
-    return 200, got
+        return 500, {"error": "Recorder's answer wasn't readable"}

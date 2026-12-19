@@ -1,7 +1,8 @@
 """The phone's recordings through a Hub (recorder_in_rule.py, #5511), the Hub in memory (testhub.py): an m4a the phone
 put in `recorder-in` (DEVICE/NAME.m4a) is pulled by a computer with Recorder, taken in as NAME.wav (incoming.py,
 started after the pull), and the next sync sends the WAV to `recorder` and the m4a's deletion to `recorder-in`, which
-is how the phone knows. A stray file isn't pulled, and a computer without Recorder gets nothing.
+is how the phone knows, many at once too (not held as a mass deletion). A stray file isn't pulled, and a computer
+without Recorder gets nothing.
 
     .github/ci/check.py --test config/hub/lib/recorder_in_sync_test.py
 """
@@ -19,7 +20,7 @@ import client as hubclient  # noqa: E402
 import devices  # noqa: E402
 import testhub  # noqa: E402
 
-NAME = "2026-12-20 09.14 iPhone"
+NAME = "2026-12-20 09.14 iPhone 3f2a"
 
 
 def m4a(seconds=1):
@@ -80,6 +81,23 @@ class RecorderInSyncTest(unittest.TestCase):
         # A computer without Recorder pulls nothing of it
         self.other.sync()
         self.assertFalse(os.path.exists(os.path.join(self.other.home, ".local/state/recorder/incoming")))
+
+    def test_many_taken_in_at_once_arent_held(self):
+        # A week of ideas with no computer on: more than the sync's guard on deletions (sync.DELETE_GUARD)
+        sound = m4a()
+        names = ["2026-12-%02d 09.00 iPhone" % d for d in range(1, 23)]
+        for n in names:
+            self.phone_put("iphone-1a2b/%s.m4a" % n, sound)
+        self.pc.run("join", self.url)
+        self.pc.sync()
+        incoming = os.path.join(self.pc.home, ".local/state/recorder/incoming")
+        deadline = time.time() + 60
+        while os.path.isdir(incoming) and os.listdir(incoming) and time.time() < deadline:
+            time.sleep(0.2)
+        status = self.pc.sync()
+        self.assertEqual([], self.live("recorder-in"))
+        self.assertFalse(status["collections"]["recorder-in"].get("held_deletes"))
+        self.assertEqual(len(names), len([p for p in self.live("recorder") if p.endswith(".wav")]))
 
 
 if __name__ == "__main__":

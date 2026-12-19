@@ -448,7 +448,8 @@ screen locked); the page lists and reads. The home's Recorder card is there with
   name (`plugins/recorder/lib/incoming.py`), transcribes it with Voxtype when Transcribe when saved is on, and removes
   the m4a, which tells the app. The transcript comes back in the `recorder` collection, whose `*.txt` the app syncs
   (never the WAVs). With no Hub the app posts it to `/api/recorder/upload` once the computer answers, and fetches
-  `/api/recorder/NAME` for its transcript. Names are `YYYY-MM-DD HH.MM <device>`, which no computer's recording has.
+  `/api/recorder/NAME` for its transcript. Names are `YYYY-MM-DD HH.MM <device> <id>` (*2026-12-20 09.14 iPhone 3f2a*: the device's kind and its id's first
+  letters), which no computer's recording and no other device's has.
 
 ## Forge
 

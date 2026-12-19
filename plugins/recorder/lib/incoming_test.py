@@ -3,7 +3,8 @@
 An m4a waiting in the incoming folder becomes a WAV of Recorder's own format under the phone's name, its time kept,
 the m4a removed and recording.done sent with from: phone; one of that name there already isn't made twice; two
 imports of the same file make the same bytes; a file ffmpeg can't read stays for the next import; put takes an upload
-from stdin and refuses a name that would leave its folder. ffmpeg makes the sound; nothing touches the sound system."""
+from stdin, refuses a name that would leave its folder and a body cut short, and fails when its own recording
+couldn't be taken in. ffmpeg makes the sound; nothing touches the sound system."""
 
 import hashlib
 import json
@@ -20,7 +21,7 @@ sys.path.insert(0, str(HERE))
 from capture_test import Env                    # noqa: E402
 from signal_emit_test import bind, drain        # noqa: E402
 
-NAME = "2026-12-20 09.14 iPhone"
+NAME = "2026-12-20 09.14 iPhone 3f2a"
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs ffmpeg and ffprobe (ffmpeg-free)")
@@ -113,14 +114,30 @@ class Incoming(Env):
     def test_put_from_stdin(self):
         data = self.m4a(name="tmp", device="x").read_bytes()
         shutil.rmtree(self.inc)
-        out = self.imp("put", "ipad-77", NAME, stdin=data)
+        out = self.imp("put", "ipad-77", NAME, str(len(data)), stdin=data)
         self.assertEqual([r["name"] for r in out["imported"]], [NAME])
         self.assertTrue((self.rec / (NAME + ".wav")).exists())
+
+    def test_put_cut_short_keeps_nothing(self):
+        data = self.m4a(name="tmp", device="x").read_bytes()
+        shutil.rmtree(self.inc)
+        done = self.imp("put", "ipad-77", NAME, str(len(data)), ok=False, stdin=data[:len(data) // 2])
+        self.assertEqual(done.returncode, 1)
+        self.assertIn(b"only in part", done.stderr)
+        self.assertEqual([p for p in self.inc.rglob("*") if p.is_file()], [])
+        self.assertFalse((self.rec / (NAME + ".wav")).exists())
+
+    def test_put_fails_when_its_own_fails(self):
+        self.m4a(name="Other", device="ipad-77")          # one waiting that converts
+        done = self.imp("put", "ipad-77", NAME, "9", ok=False, stdin=b"not audio")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn(b"couldn't take it in", done.stderr)
+        self.assertTrue((self.rec / "Other.wav").exists())
 
     def test_put_refuses_a_path(self):
         for device, name in (("..", NAME), ("a/b", NAME), ("ipad", "../x"), ("ipad", ".hidden"), ("", NAME)):
             with self.subTest(device=device, name=name):
-                done = self.imp("put", device, name, ok=False, stdin=b"x")
+                done = self.imp("put", device, name, "1", ok=False, stdin=b"x")
                 self.assertEqual(done.returncode, 1)
         self.assertFalse(self.rec.exists())
 

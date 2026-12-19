@@ -6,6 +6,7 @@ collection, here ~/.local/state/recorder/incoming (Recorder's incoming.py), each
   sync doesn't wait for ffmpeg): NAME.wav in the recordings' folder, which the `recorder` collection carries to the
   others, and the m4a removed, which the next sync sends as a deletion. That deletion is what tells the phone its
   recording was taken.
+- One still waiting after a sync (ffmpeg missing then, an import cut off) is tried again every LEFT_EVERY.
 - Nothing to merge: the phone writes each file once. One deleted elsewhere was taken in by another computer, so it is
   unlinked, not kept in the Hub's trash folder; the folder emptied by the import is the usual state, not held.
 """
@@ -13,6 +14,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import apps
@@ -23,6 +25,8 @@ REPO = Path(__file__).resolve().parents[3]       # resolve(): ~/.config/hub is a
 INCOMING_PY = REPO / "plugins/recorder/lib/incoming.py"
 LOG = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "recorder/incoming.log"
 FILES = re.compile(r"[^/.][^/]*/[^/.][^/]*\.m4a")
+LEFT_EVERY = 15 * 60     # seconds: how often a recording still waiting after a sync (no ffmpeg then, an import cut
+                         # off) is tried again without a new one coming
 
 
 def root():
@@ -46,6 +50,7 @@ def start_import():
 class RecorderInRule(apps.Rule):
     name = "recorder-in"
     holds_emptied = False
+    guards_deletions = False        # the import empties it: 21 taken in at once are no accident (#5511)
 
     def root(self):
         return str(root())
@@ -58,11 +63,30 @@ class RecorderInRule(apps.Rule):
 
     def after_pull(self, paths):
         if any(self.accept(p) for p in paths):
-            try:
-                start_import()
-            except OSError:
-                pass        # the next pull, or Companion's next upload, starts it again
+            self.start()
         return []
+
+    def after_sync(self):
+        """One left waiting (ffmpeg missing then, the computer shut down while it ran) is tried again now and then."""
+        stamp = LOG.with_name("incoming.tried")
+        try:
+            if time.time() - stamp.stat().st_mtime < LEFT_EVERY:
+                return
+        except OSError:
+            pass
+        root_dir = root()
+        if root_dir.is_dir() and any(self.accept(str(p.relative_to(root_dir))) for p in root_dir.glob("*/*.m4a")):
+            self.start()
+            try:
+                stamp.touch()
+            except OSError:
+                pass
+
+    def start(self):
+        try:
+            start_import()
+        except OSError:
+            pass        # the next sync, or Companion's next upload, starts it again
 
     def put_away(self, path):
         try:

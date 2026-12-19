@@ -5,9 +5,11 @@ puts it there when there is no Hub), and becomes NAME.wav in the recordings' fol
 mono 16-bit), then transcribed when Settings › Transcribe when saved is on.
 
     incoming.py import [--json]           take in every recording waiting (what the Hub's sync starts after a pull)
-    incoming.py put [--json] DEVICE NAME  one from stdin (Companion's POST /api/recorder/upload), then import
+    incoming.py put [--json] DEVICE NAME SIZE   one of SIZE bytes from stdin (Companion's POST /api/recorder/upload),
+                                          then import; a body cut short is refused, never taken in part
 
---json gives {imported: [recordings.brief + transcribing], had: [names], failed: [{name, error}]}.
+--json gives {imported: [recordings.brief + transcribing], had: [names], failed: [{name, error}]}. put fails (exit 1)
+when its own recording couldn't be taken in, whatever else the import did.
 
 - The m4a is removed once its WAV is in place: on the Hub that deletion tells the phone its recording was taken.
 - The WAV keeps the phone's name ("2026-12-20 09.14 iPhone"), which no computer's recording has, so the phone finds
@@ -142,9 +144,13 @@ def import_all():
     return out
 
 
-def put(device, name, stream):
-    """Companion's upload with no Hub: the bytes into INCOMING/DEVICE/NAME.m4a whole, then the import."""
+def put(device, name, size, stream):
+    """Companion's upload with no Hub: the bytes into INCOMING/DEVICE/NAME.m4a whole (exactly size of them, else
+    nothing is kept), then the import."""
     device, name = part_name(device, "device"), part_name(name, "recording")
+    if not str(size).isdigit() or not 0 < int(size) <= MAX_BYTES:
+        raise IncomingError("That recording's size isn't one to take in.")
+    size_wanted = int(size)
     recordings.clean_name(name)      # a name Recorder takes
     folder = INCOMING / device
     folder.mkdir(parents=True, exist_ok=True)
@@ -159,8 +165,15 @@ def put(device, name, stream):
                 tmp.unlink(missing_ok=True)
                 raise IncomingError("That recording is too big to take in.")
             f.write(chunk)
+    if size != size_wanted:
+        tmp.unlink(missing_ok=True)
+        raise IncomingError("The recording came only in part: send it again.")
     os.replace(tmp, dest)
-    return import_all()
+    out = import_all()
+    mine = [f for f in out["failed"] if f["device"] == device and f["name"] == name]
+    if mine:
+        raise IncomingError(f"Recorder couldn't take it in: {mine[0]['error']}")
+    return out
 
 
 def text(out):
@@ -176,8 +189,8 @@ def main(argv):
     try:
         if args == ["import"]:
             out = import_all()
-        elif len(args) == 3 and args[0] == "put":
-            out = put(args[1], args[2], sys.stdin.buffer)
+        elif len(args) == 4 and args[0] == "put":
+            out = put(args[1], args[2], args[3], sys.stdin.buffer)
         else:
             print(__doc__.split("\n\n")[1], file=sys.stderr)
             return 2
