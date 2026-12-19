@@ -35,7 +35,11 @@ PanelWindow {
         if (s && screen !== s) screen = s
     }
     Component.onCompleted: followFocus()
-    onShownChanged: followFocus()
+    // A drag never finished (its release lost) doesn't carry over to the next opening
+    onShownChanged: {
+        if (!shown && dragFrom !== null) { dragFrom = null; off = places[screenName] || { x: 0, y: 0 } }
+        followFocus()
+    }
     Connections {
         target: Hyprland
         function onFocusedMonitorChanged() { stack.followFocus() }
@@ -100,7 +104,9 @@ PanelWindow {
         ignoreUnknownSignals: true
         // dx, dy: since the press; done: let go, and the place (as shown, kept on screen) is saved
         function onDragged(dx, dy, done) {
-            if (stack.dragFrom === null) stack.dragFrom = stack.off
+            // From where it shows, which a grown card pushed in from an edge may not be where its offset says: else
+            // the pointer moved it only once past the difference (review)
+            if (stack.dragFrom === null) stack.dragFrom = Place.offsetOf(stack.geometry(), stack.at.x, stack.at.y)
             stack.off = { x: stack.dragFrom.x + dx, y: stack.dragFrom.y + dy }
             if (!done) return
             const kept = Place.offsetOf(stack.geometry(), stack.at.x, stack.at.y)
@@ -110,6 +116,7 @@ PanelWindow {
             stack.save()
         }
         function onRecentred() {
+            stack.dragFrom = null
             const p = Object.assign({}, stack.places)
             delete p[stack.screenName]
             glide.start()

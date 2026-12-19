@@ -70,8 +70,9 @@ Toast {
     // The sessions bar's button listens with it (SessionsAsk.qml)
     Binding { target: AskClaudeSession; property: "listening"; value: toast.listenOnly && vt.shown }
     Binding { target: AskClaudeSession; property: "dictation"; value: vt }
-    shown: asking
-    takesKeys: asking && !stepAside && !listenOnly
+    // Out of sight while + has the desktop's file picker up (AskClaudePanel.picking), all else kept
+    shown: asking && !panel.picking
+    takesKeys: shown && !stepAside && !listenOnly
     // Its own surface (AskClaudeStack, #5486) puts it at the bottom centre of the focused screen and keeps where it was
     // dragged. The toast itself draws nothing: its field and the conversation's card are black boxes of their own
     // (AskClaudePanel), each with its shadow, so it doesn't clip them
@@ -202,6 +203,7 @@ Toast {
         dictating: toast.asking && (vt.shown || toast.listening)
         listenOnly: toast.listenOnly
         dictation: vt
+        open: toast.asking
         onClose: toast.close()
         onDragged: (dx, dy, done) => toast.dragged(dx, dy, done)
         onRecentred: toast.recentred()

@@ -51,6 +51,7 @@ Rectangle {
         anchors.fill: parent
         cursorShape: b.draggable ? (pressed && moved ? Qt.ClosedHandCursor : Qt.OpenHandCursor) : Qt.IBeamCursor
         property point from
+        property point by                 // the last move, for a drag cut off before its release
         property bool moved: false
         // Scene coordinates, which don't move with the card as it follows the pointer
         function scene(m) { return mapToItem(null, m.x, m.y) }
@@ -60,12 +61,16 @@ Rectangle {
             const p = scene(m)
             if (!moved && Math.abs(p.x - from.x) + Math.abs(p.y - from.y) <= 3) return
             moved = true
-            b.dragged(p.x - from.x, p.y - from.y, false)
+            by = Qt.point(p.x - from.x, p.y - from.y)
+            b.dragged(by.x, by.y, false)
         }
         onReleased: m => {
             if (moved) { const p = scene(m); b.dragged(p.x - from.x, p.y - from.y, true) }
+            moved = false
             if (!b.needs) field.edit.forceActiveFocus()
         }
+        // Closed mid-drag (Esc, Hyper Space): it ends where it was, as a release there would (review)
+        onCanceled: { if (moved) b.dragged(by.x, by.y, true); moved = false }
         onDoubleClicked: if (b.draggable) b.recentred()
     }
 

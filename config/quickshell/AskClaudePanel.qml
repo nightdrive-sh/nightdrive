@@ -117,6 +117,7 @@ Item {
                 enabled: !p.windowed
                 cursorShape: pressed && moved ? Qt.ClosedHandCursor : Qt.ArrowCursor
                 property point from
+                property point by
                 property bool moved: false
                 function scene(m) { return mapToItem(null, m.x, m.y) }
                 onPressed: m => { from = scene(m); moved = false }
@@ -124,9 +125,11 @@ Item {
                     const q = scene(m)
                     if (!moved && Math.abs(q.x - from.x) + Math.abs(q.y - from.y) <= 3) return
                     moved = true
-                    p.dragged(q.x - from.x, q.y - from.y, false)
+                    by = Qt.point(q.x - from.x, q.y - from.y)
+                    p.dragged(by.x, by.y, false)
                 }
-                onReleased: m => { if (moved) { const q = scene(m); p.dragged(q.x - from.x, q.y - from.y, true) } }
+                onReleased: m => { if (moved) { const q = scene(m); p.dragged(q.x - from.x, q.y - from.y, true) }; moved = false }
+                onCanceled: { if (moved) p.dragged(by.x, by.y, true); moved = false }
                 onDoubleClicked: p.recentred()
             }
 
@@ -320,25 +323,39 @@ Item {
     function offer(dir) { return capture.offer(dir) }
     function dropOffer() { capture.dropOffer(); startOpen = false }
 
-    // + : files from the desktop's picker (zenity, as Mail's Attach). Ask Claude closes meanwhile, as it holds the
-    // keyboard over every window, and opens again with them (AskClaudeSession.filesDropped, as the bottom bar's button's
-    // drop), or as it was when none were picked. A window of its own stays: the picker comes over it.
+    // + : files from the desktop's picker (zenity, as Mail's Attach). Ask Claude steps out of sight meanwhile (picking:
+    // the toast is hidden and lets go of the keyboard, which it holds over every window), and comes back as it was, the
+    // offer, the words written and the conversation with it, the files picked beside the + (review: closing it lost
+    // the offer, and its reopen() could start a new conversation). Closed meanwhile (Hyper Space), the files open it
+    // again, as the bottom bar's button's drop does. A picker that didn't run brings it back with the error sound.
+    // A window of its own stays: the picker comes over it.
+    property bool open: true              // the toast is open (AskClaudeToast.asking); a window always is
+    property bool picking: false
+    property int pickCode: -1
     Process {
         id: picker
         command: ["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=Attach files"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const paths = text.split("\n").filter(f => f.startsWith("/"))
-                if (p.windowed) { if (paths.length) p.dropFiles(paths); return }
-                if (paths.length) p.session.filesDropped(paths)
-                else p.session.showRequested("", false)
-            }
-        }
+        stdout: StdioCollector { id: pickOut }
+        onExited: code => p.pickCode = code
+        // Not onExited alone: a program that can't start never exits. Later, so its output is all read
+        onRunningChanged: if (!running) Qt.callLater(p.pickDone)
     }
     function pickFiles() {
         if (picker.running) return
-        if (!windowed) close()
+        pickCode = -1
+        if (!windowed) picking = true
         picker.running = true
+    }
+    function pickDone() {
+        const paths = pickOut.text.split("\n").filter(f => f.startsWith("/"))
+        picking = false
+        if (!paths.length) {
+            if (pickCode !== 0 && pickCode !== 1) refuse()     // 1: cancelled; anything else: it didn't work
+            if (open) takeKeys()
+            return
+        }
+        if (open) dropFiles(paths)
+        else session.filesDropped(paths)
     }
 
     // Files dropped anywhere on it go with the next request

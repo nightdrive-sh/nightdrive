@@ -75,10 +75,11 @@ FocusScope {
 
     onVisibleChanged: if (visible) refresh()
     Component.onCompleted: refresh()
-    // Each opening reads them afresh: a request made elsewhere (the launcher, Companion) is among them
+    // Each opening reads them afresh: a request made elsewhere (the launcher, Companion) is among them. Hidden too: the
+    // start opens only with ↑ (#5486), and its list must be fresh by then
     Connections {
         target: st.session
-        function onToastViewingChanged() { if (st.session.toastViewing && st.visible) st.refresh() }
+        function onToastViewingChanged() { if (st.session.toastViewing) st.refresh() }
     }
     onActiveFocusChanged: if (!activeFocus) current = -1
 
