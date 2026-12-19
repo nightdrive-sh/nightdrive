@@ -40,6 +40,7 @@ import pending
 import rehash
 import remote
 import runs
+import scope
 import session_index
 import store
 import track
@@ -394,8 +395,9 @@ def _terminal(ref, kind, text, model, effort, given, background, acct):
     if account.env_value(conf):
         env["CLAUDE_CONFIG_DIR"] = account.env_value(conf)
     connectors.apply(env, mcp_servers.env(lst, conf, folder(lst)))
-    subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True, env=env)
+    # in a scope of its own: started from a turn's unit (the PM's tasks_run), it closed when that turn ended (#5507)
+    scope.start(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+               start_new_session=True, env=env)
     out = {"number": n, "session": sid, "resumed": resumed, "dir": where, "kind": kind,
            "model": kept.get("model", ""), "effort": kept.get("effort", ""), "account": account.name_of(conf)}
     return dict(out, note=note) if note else out
