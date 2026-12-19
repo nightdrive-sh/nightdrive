@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bottom bar – what comes and goes, three ways (#5503)</title>
+<!--
+  A design demo for #5501's idea: the bottom bar shows everything temporary (today's Claude sessions, the quick tasks,
+  a Forge print, a paper print, the song playing) and the top bar only what lasts (clock, network, sound, battery…:
+  the desk's default top bar without the Claude menu's robot, as the sessions are the bottom bar's). Ask Claude stays at
+  the right end, as now. The data is made up. Three ways to lay it out, to choose between (#5503):
+    1 Row     everything in one row; the sessions fold into "Claude ×N" when they don't fit
+    2 Groups  the sessions at the left, the rest (prints, music, quick tasks) at the right before Ask Claude
+    3 Dots    the sessions as their state's icons alone, listed on hover; the rest get the room
+  Keys: 1 / 2 / 3 (or the switch at the top left; remembered), E the next thing that comes or goes, A plays them by
+  itself, R starts over. Hovering the folded chip (1) or the dots (3) lists the sessions.
+  For shots: ?mode=1..3, ?step=N (that many events played), ?card=1 (the list open).
+  Open it full screen (F11) for 1:1 with the desk (`nightdrive demo bottom-bar`).
+-->
+<link rel="stylesheet" href="../kit/desk.css">
+<style>
+:root {
+  --item-h: 27px;           /* SessionsBar.chipH */
+  --caption: 11px;          /* Theme.size.caption: a session's time, the dim half of an item */
+}
+
+#bottombar .left, #bottombar .right { gap: 2px; }   /* SessionsBar.gap */
+
+/* --- One thing in the bar: a session's chip (SessionChip.qml) or a print, the music, the quick tasks --- */
+.item { height: var(--item-h); padding: 0 9px; border-radius: 6px; display: flex; align-items: center; gap: 6px; flex: none;
+        white-space: nowrap; overflow: hidden; font-size: 13px; font-weight: 500; color: var(--text); cursor: default;
+        position: relative; }
+.item:hover { background: var(--hover); }
+.item svg.icon { width: 15px; height: 15px; flex: none; }
+.item .t { font-size: var(--caption); font-weight: 400; color: var(--dim); margin-left: 4px; }
+.item .name { overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+/* Coming and going: in from below; out by folding its width to nothing (set in bar.js from its own) */
+.item.entering { animation: itemIn .38s cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes itemIn { 0% { opacity: 0; transform: translateY(10px) scale(.9) } 100% { opacity: 1; transform: none } }
+.item.leaving { opacity: 0 !important; padding: 0 !important; margin: 0 !important; transform: translateY(8px);
+                transition: width .32s ease, padding .32s ease, opacity .2s ease, transform .2s ease; pointer-events: none; }
+/* A change in an item (a page printed, a session's state): a short glow */
+.item.changed { animation: changed .9s ease; }
+@keyframes changed { 0% { background: var(--sel) } 100% { background: transparent } }
+
+/* A session's state, as SessionChip.qml: working turns, asking hops in red, a permission's shield in the warning colour */
+.s-working svg { animation: spin 1.6s steps(20) infinite; }
+@keyframes spin { to { transform: rotate(360deg) } }
+.s-asking svg { color: var(--danger); animation: hop 6s infinite; }
+.s-asking .name { color: var(--accent); }
+@keyframes hop { 0% { transform: none } 2% { transform: translateY(-3px) } 4.3% { transform: none }
+                 6.3% { transform: translateY(-3px) } 10%, 100% { transform: none } }
+.s-permission svg { color: var(--warning); animation: hop 6s infinite; }
+.s-done svg { color: var(--ok); }
+.s-waiting svg { color: var(--dim); }
+.s-lead svg { color: var(--accent); animation: breathe 1.6s ease-in-out infinite; margin-top: -1px; }
+.s-lead .name { font-weight: 600; color: #fff; }
+@keyframes breathe { 50% { opacity: .35 } }
+.stuck .t { color: var(--warning); }
+.item.dot { padding: 0 6px; }
+/* The dot between the sessions and the rest (SessionsBar's dot between groups) */
+.sep { width: 4px; height: 4px; border-radius: 50%; background: var(--border); margin: 0 9px; flex: none; }
+.sep.leaving { opacity: 0; transition: opacity .2s; }
+
+/* "Claude ×N": the sessions folded, with the urgent ones' icons after it */
+.fold .urgent { display: flex; gap: 3px; margin-left: 4px; }
+.fold .urgent svg { width: 13px; height: 13px; animation: hop 6s infinite; }
+.fold .urgent .s-asking svg { color: var(--danger); }
+.fold .urgent .s-permission svg { color: var(--warning); }
+/* 2 Groups, crowded: the names shortened before only the icons are left */
+.item.short .name { max-width: 84px; }
+
+/* The rest: a print breathes while it works (Forge's module), the music's icon is lit while it plays */
+.forge svg:first-child, .paper svg:first-child { animation: breathe 3.2s ease-in-out infinite; }
+.forge.done svg:first-child { animation: none; color: var(--ok); }
+.music.playing > svg:first-child { color: var(--accent); }
+.btn { width: 22px; height: 22px; margin-right: -5px; border-radius: 5px; display: grid; place-items: center; color: var(--dim);
+       cursor: pointer; }
+.btn:hover { background: var(--sel); color: var(--accent); }
+.btn svg.icon { width: 12px; height: 12px; fill: currentColor; }
+/* 3 Dots gives the rest room: a thin line under an item for how far it is */
+.bar { position: absolute; left: 9px; right: 9px; bottom: 2px; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, .08); }
+.bar i { display: block; height: 100%; border-radius: 1px; background: var(--primary); transition: width .6s ease; }
+
+/* Ask Claude at the right end (SessionsAsk.qml) */
+.ask svg.icon { width: 18px; height: 18px; color: var(--dim); margin-top: -1px; }
+
+/* --- The sessions listed, above the folded chip or the dots --- */
+#card { position: fixed; bottom: calc(var(--bar-h) + 8px); z-index: 11; min-width: 300px; padding: 6px; border-radius: 14px;
+        background: var(--bg); filter: drop-shadow(0 12px 26px rgba(0, 0, 0, .55)); opacity: 0; transform: translateY(8px);
+        transition: opacity .16s ease, transform .2s ease; pointer-events: none; }
+#card.open { opacity: 1; transform: none; pointer-events: auto; }
+#card .item { width: 100%; height: 30px; }
+#card .item .name { max-width: none; flex: 1; }
+#card .item.hot { background: var(--hover); }
+
+/* --- The demo's own controls, not part of the design --- */
+#demo { position: fixed; top: calc(var(--top-h) + 12px); left: 12px; z-index: 5; display: flex; align-items: center; gap: 10px;
+        padding: 3px 10px 3px 3px; border-radius: 9px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(8px);
+        font: 500 11px var(--font); color: #aaa; }
+#demo button { font: inherit; color: #ccc; background: none; border: 0; border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+#demo button.on { background: var(--sel); color: var(--accent); }
+#demo .modes { display: flex; gap: 2px; }
+#demo #what { color: var(--accent); }
+</style>
+</head>
+<body>
+<script src="../kit/desk.js"></script>
+<div id="demo">
+  <div class="modes"><button data-m="1">1 Row</button><button data-m="2">2 Groups</button><button data-m="3">3 Dots</button></div>
+  <span>E next · A auto · R reset</span><span id="what"></span>
+</div>
+<div id="card"></div>
+<script src="data.js"></script>
+<script src="bar.js"></script>
+</body>
+</html>
