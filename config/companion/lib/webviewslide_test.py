@@ -3,7 +3,10 @@ the home slides in from the right while the home moves a third to the left behin
 still there till it has gone), a view over the whole screen (Inbox) the same over the page, and a message over Inbox's
 list on a phone too, over a picture of the list. The swipe back on that message goes back to the list: before, it slid
 the whole Inbox off and left it there, out of sight. On an iPad a view sliding in stays clear of the side panel beside
-it, and with Reduce motion nothing moves. The demo's server in a headless Chromium with touch, driven through
+it, and with Reduce motion nothing moves. After review: a message open while the panes change (side by side, then
+one pane as the side panel opens) is still a page the swipe takes back one step, not the whole view left off the
+screen; a column view opened again while it slides off comes in whole; and a note closed with its ← slides off as
+the note, not an empty page. The demo's server in a headless Chromium with touch, driven through
 DevTools; each slide is held a moment into it (its animations paused) to be measured.
 
     .github/ci/check.py --test config/companion/lib/webviewslide_test.py
@@ -26,7 +29,7 @@ import server  # noqa: E402
 CHROMIUM = next((shutil.which(b) for b in ("chromium-browser", "chromium", "google-chrome") if shutil.which(b)), None)
 NODE = shutil.which("node")
 
-# Prints one JSON object of what it saw. argv: the page's port, DevTools' port, width, height, "reduce" or ""
+# Prints one JSON object of what it saw. argv: the page's port, DevTools' port, width, height, "reduce", "edges" or ""
 DRIVE = r"""
 const [, , PORT, CDP, W, H, REDUCE] = process.argv;
 let list = [];
@@ -73,11 +76,54 @@ const out = {};
 await cmd("Runtime.enable");
 await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, deviceScaleFactor: 1, mobile: +W < 700 });
 await cmd("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-if (REDUCE) await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+if (REDUCE === "reduce") await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
 await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
 await until(`!!document.querySelector('section.home .tile') && !!document.querySelector('.presence')`);
 await sleep(600);
 out.rest = await look();
+
+const tp = (type, x) => cmd("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: Math.round(H / 2) }] });
+const swipeBack = async () => {
+  await tp("touchStart", 4);
+  for (let x = 20; x <= Math.round(W * 0.85); x += 30) { await tp("touchMove", x); await sleep(16); }
+  await tp("touchEnd"); await sleep(1200);
+};
+if (REDUCE === "edges") {
+  // Tasks opened again while it slides off home
+  await ev(`document.querySelector('.tile[data-app=tasks]').click()`); await sleep(800);
+  await ev(back); await sleep(150);
+  await ev(`document.querySelector('.tile[data-app=tasks]').click()`); await sleep(900);
+  out.reopened = await look();
+  out.reopenedInert = await ev(`document.querySelector('section.tasks').inert`);
+  await ev(back); await sleep(900);
+  // Inbox side by side (the side panel closed), a message, then one pane (the panel opened), and the swipe back
+  if (W > 700) {
+    await ev(`document.querySelector('.tile[data-app=inbox]').click()`); await sleep(900);
+    await ev(`document.body.classList.contains('side-beside') && document.querySelector('.side-btn').click()`); await sleep(600);
+    out.wideBefore = await ev(`!document.body.classList.contains('one-pane')`);
+    await until(`!!document.querySelector('.irows [data-id]')`);
+    await ev(`document.querySelector('.irows [data-id]').click()`);
+    await until(`!!document.querySelector('.detail.inbox.reading')`); await sleep(700);
+    await ev(`document.querySelector('.side-btn').click()`); await sleep(900);
+    out.onePane = await ev(`document.body.classList.contains('one-pane')`);
+    await swipeBack();
+    out.panesSwiped = await look();
+    await ev(`document.querySelector('.detail.inbox').dispatchEvent(new CustomEvent("leave"))`); await sleep(900);
+  } else {
+    // Notes on a phone: a note, then its ←: the picture sliding off is the note's
+    await ev(`document.querySelector('.tile[data-app=notes]').click()`); await sleep(900);
+    await until(`!!document.querySelector('.nrow[data-id]')`);
+    await ev(`document.querySelector('.nrow[data-id]').click()`);
+    await until(`!!document.querySelector('.detail.notes.reading')`); await sleep(800);
+    out.noteText = await ev(`document.querySelector('.detail.notes .af-pane').innerText.trim().slice(0, 40)`);
+    await ev(`document.querySelector('.detail.notes .nback').click()`);
+    await until(`!!document.querySelector('.vs-ghost')`, 3000);
+    out.noteGhost = await ev(`document.querySelector('.vs-ghost')?.innerText || ""`);
+  }
+  out.errors = errors;
+  console.log(JSON.stringify(out));
+  process.exit(0);
+}
 
 // Tasks in the column, and home again
 await ev(`document.querySelector('.tile[data-app=tasks]').click()`);
@@ -92,10 +138,7 @@ await until(`!!document.querySelector('.irows [data-id]')`);
 await ev(`document.querySelector('.irows [data-id]').click()`);
 await until(`!!document.querySelector('.detail.inbox.reading')`);
 out.msgSlides = await hold(120); out.msgIn = await look(); await go(); out.msgOpen = await look();
-const tp = (type, x) => cmd("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y: Math.round(H / 2) }] });
-await tp("touchStart", 4);
-for (let x = 20; x <= Math.round(W * 0.85); x += 30) { await tp("touchMove", x); await sleep(16); }
-await tp("touchEnd"); await sleep(900);
+await swipeBack();
 out.swiped = await look();
 await ev(back);
 out.outSlides = await hold(120); out.inboxOut = await look(); await go(); out.inboxGone = await look();
@@ -127,7 +170,7 @@ class ViewSlideTest(unittest.TestCase):
         cls.httpd.shutdown()
         cls.httpd.server_close()
 
-    def drive(self, width, height, reduce=False):
+    def drive(self, width, height, mode=""):
         cdp = free_port()
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             browser = subprocess.Popen([CHROMIUM, "--headless=new", "--disable-gpu", "--no-first-run",
@@ -138,7 +181,7 @@ class ViewSlideTest(unittest.TestCase):
                 with open(script, "w") as f:
                     f.write(DRIVE)
                 p = subprocess.run([NODE, script, str(server.Handler.port), str(cdp), str(width), str(height),
-                                    "reduce" if reduce else ""], capture_output=True, text=True, timeout=120)
+                                    mode], capture_output=True, text=True, timeout=120)
             finally:
                 browser.terminate()
                 browser.wait(10)
@@ -211,12 +254,36 @@ class ViewSlideTest(unittest.TestCase):
         self.assertLess(s["inboxIn"]["left"]["x"], s["rest"]["left"]["x"])     # the column behind Inbox moves left
 
     def test_reduced_motion(self):
-        s = self.drive(390, 844, reduce=True)
+        s = self.drive(390, 844, "reduce")
         self.check_after(s)
         for k in ("tasksSlides", "homeSlides", "inboxSlides", "msgSlides", "outSlides"):
             self.assertEqual(s[k], 0, k)
         self.assertFalse(s["inboxOut"]["leaving"])
         self.assertEqual(s["inboxOut"]["details"], 0)
+
+    def test_reopened_while_leaving(self):
+        s = self.drive(390, 844, "edges")
+        r = s["reopened"]
+        self.assertTrue(r["appTasks"])
+        self.assertEqual(r["swiping"], 0)
+        self.assertEqual(r["slides"], 0)
+        self.assertEqual(r["home"], None)
+        self.assertIsNotNone(r["tasks"])
+        self.assertFalse(s["reopenedInert"])
+        # the note's ←: what slides off is the note, not the emptied page
+        self.assertTrue(s["noteText"])
+        self.assertIn(s["noteText"][:20], s["noteGhost"])
+
+    def test_panes_changed_with_a_message_open(self):
+        s = self.drive(1180, 820, "edges")
+        self.assertTrue(s["wideBefore"])
+        self.assertTrue(s["onePane"])
+        p = s["panesSwiped"]
+        self.assertFalse(p["reading"])                 # back one step, to the list
+        self.assertEqual(p["details"], 1)              # Inbox still open
+        self.assertEqual(p["inboxTf"], "")             # and in sight, not left off the screen
+        self.assertGreaterEqual(p["inbox"]["x"], 0)
+        self.assertEqual(p["ghost"], None)
 
 
 if __name__ == "__main__":

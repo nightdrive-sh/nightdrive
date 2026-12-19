@@ -146,6 +146,8 @@ onPanes(wide => {
   if (!view?.msg) return;
   if (!wide && !history.state?.msg) history.pushState({ inbox: true, msg: view.msg.id }, "");
   else if (wide && history.state?.msg) history.back();
+  // the message a page over the list now, or beside it no more: the swipe back follows (pageslide.js)
+  pageTo(view.el.querySelector(".af-main"), true, () => {}, { swap: !wide });
 });
 
 // Out of the view for something else to open (a task in Tasks): resolves once it is gone and its steps are undone
@@ -236,7 +238,8 @@ function files(list) {
 function renderMsg(top = true) {
   const { el, msg } = view;
   // a message over the list slides in as an iPhone app's page, and off again (pageslide.js, #5480)
-  pageTo(el.querySelector(".af-main"), !!msg, () => el.classList.toggle("reading", !!msg), { swap: !wide() });
+  pageTo(el.querySelector(".af-main"), !!msg, () => el.classList.toggle("reading", !!msg),
+         { swap: !wide(), was: el.classList.contains("reading") });
   const pane = el.querySelector(".imsg");
   if (!msg) {
     pane.innerHTML = shownRows(view.scope).length ? '<div class="af-empty">Pick a message</div>' : "";

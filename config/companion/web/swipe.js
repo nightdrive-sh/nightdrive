@@ -8,8 +8,8 @@
 // page leaves the edge to Safari, whose gesture goes back in the history (detail.js pushes a step for the view).
 // It stays out of the way of the rest: only a press that starts at the edge, moves sideways before it moves down or
 // up (the log scrolls), and moves soon (a held press selects text) counts; one on a button (Answer held) never does.
-import { at, below, moving, underAt } from "./viewslide.js";
-import { deepPage } from "./pageslide.js";
+import { at, below, moving, push, underAt } from "./viewslide.js";
+import { deepPage, pageMoving } from "./pageslide.js";
 
 const EDGE_PX = 12;          // a press in the view's left padding (16 px, or the safe area's) or this far past it
 const DECIDE_PX = 10;        // moved this far, it is a swipe (sideways) or not (down or up)
@@ -20,6 +20,21 @@ const SLIDE_MS = 220;
 const SKIP = "button, a, input, textarea, select, [contenteditable]";
 
 export const swipeOn = navigator.standalone !== false;
+
+// A view whose swipe back took a step inside it rather than closing it (one it didn't know as a page: pageslide.js)
+// comes back into sight, rather than staying open off the screen. Looked at once its step back is through (popstate)
+function stayed(el) {
+  let done = false;
+  const look = () => {
+    if (done) return;
+    done = true;
+    if (!el.isConnected || el.classList.contains("leaving") || !el.style.transform) return;
+    el.style.transform = el.style.clipPath = "";
+    push(el, null);
+  };
+  addEventListener("popstate", () => setTimeout(look, 0), { once: true });
+  setTimeout(look, 1000);
+}
 
 // el slides; back() runs once it has gone (the caller closes the view). from: the element whose left edge the press
 // starts at and that hears it (an app's view in the page's column starts at the body's edge, home.js); when(e): whether
@@ -56,7 +71,9 @@ export function edgeSwipe(el, back, { from = el, when = () => true, start = () =
   };
   from.addEventListener("touchstart", e => {
     t = null;
-    if (e.touches.length !== 1 || el.style.transition || moving(el) || !when(e)) return;
+    // not while it, a page in it or the last swipe's slide still moves: the picture under it would go from under the finger
+    if (e.touches.length !== 1 || el.style.transition || t2.els.some(x => x.style.transition) || moving(el) ||
+        pageMoving(el) || !when(e)) return;
     const p = e.touches[0];
     const edge = from.getBoundingClientRect().left + parseFloat(getComputedStyle(from).paddingLeft) + EDGE_PX;
     if (p.clientX > edge || e.target.closest(SKIP)) return;
@@ -90,7 +107,7 @@ export function edgeSwipe(el, back, { from = el, when = () => true, start = () =
     const v = (s.pts.at(-1)?.[0] - x0) / Math.max(1, (s.pts.at(-1)?.[1] ?? t0) - t0);
     const w = t2.els[0].clientWidth;
     const away = e.type === "touchend" && (x > w / 2 || (v > FLICK && x > FLICK_MIN_PX));
-    if (away) slide(w, go => go()); else slide(0);
+    if (away) slide(w, go => { go(); if (!t2.show) stayed(el); }); else slide(0);
   };
   from.addEventListener("touchend", end);
   from.addEventListener("touchcancel", end);

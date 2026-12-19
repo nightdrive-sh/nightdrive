@@ -165,7 +165,8 @@ function render() {
   const isFront = front();
   el.classList.toggle("rd-front", isFront);
   // a story over the list slides in as an iPhone app's page, and off again (pageslide.js, #5480)
-  pageTo(el.querySelector(".af-main"), !!view.open, () => el.classList.toggle("reading", !!view.open), { swap: full() });
+  pageTo(el.querySelector(".af-main"), !!view.open, () => el.classList.toggle("reading", !!view.open),
+         { swap: full(), was: el.classList.contains("reading") });
   const side = sideHtml(), rows = !list.length ? emptyHtml() : isFront ? cardsHtml(list) : rowsHtml(list);
   if (side !== shown.side) el.querySelector(".af-rows").innerHTML = side;
   if (rows !== shown.list) el.querySelector(".rd-list").innerHTML = rows;

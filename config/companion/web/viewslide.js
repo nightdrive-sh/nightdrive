@@ -34,6 +34,10 @@ export const at = x => ({ transform: x ? `translateX(${x})` : "none", clipPath: 
 const IN = [at("100%"), at(0)];
 const done = a => a.finished.then(() => {}, () => {});     // cancelled counts as over too
 const list = x => (Array.isArray(x) ? x : [x]).filter(Boolean);
+// The slide each element is in now: one ending after another began on it (a view opened again while it went) lets go
+// of its own animations only, and leaves its classes to the new one
+const owner = new WeakMap();
+const own = els => { const op = {}; for (const el of els) owner.set(el, op); return op; };
 
 // Slides els in over under (each one element or several). While they move els are .swiping: their edge's shadow, and
 // in the column the home kept under them (home.css). Returns a promise for its end; nothing moves (and it resolves at
@@ -41,11 +45,14 @@ const list = x => (Array.isArray(x) ? x : [x]).filter(Boolean);
 export function push(els, under) {
   els = list(els);
   if (!moves() || !els.length) return Promise.resolve();
-  for (const el of els) el.classList.add("swiping");
+  const op = own(els);
+  for (const el of els) { el.classList.add("swiping"); el.inert = false; }
   for (const u of list(under)) u.animate([underAt(0), underAt(1)], opts);
   const all = els.map(el => el.animate(IN, opts));
   // not one leaving meanwhile (← right after opening): pop() holds it .swiping and inert till it has gone
-  return Promise.all(all.map(done)).then(() => { for (const el of els) if (!el.inert) el.classList.remove("swiping"); });
+  return Promise.all(all.map(done)).then(() => {
+    for (const el of els) if (owner.get(el) === op) el.classList.remove("swiping");
+  });
 }
 
 // Slides els off to the right, under coming back; then() once they are gone (at once if nothing moves). A view the
@@ -55,12 +62,14 @@ export function pop(els, under, then = () => {}) {
   if (!moves() || !els.length || els.some(el => !el.isConnected || el.style.transform)) { then(); return; }
   // one still coming in is in place first: the two would fight over its transform
   for (const x of [...els, ...list(under)]) for (const a of x.getAnimations()) a.finish();
+  const op = own(els);
   for (const el of els) { el.classList.add("swiping"); el.inert = true; }
   for (const u of list(under)) u.animate([underAt(1), underAt(0)], opts);
   const all = els.map(el => el.animate([...IN].reverse(), { ...opts, fill: "forwards" }));
   Promise.all(all.map(done)).then(() => {
     then();      // hidden or removed first: no frame back in its place once the animation lets go
-    for (const el of els) { el.classList.remove("swiping"); el.inert = false; for (const a of el.getAnimations()) a.cancel(); }
+    for (const a of all) a.cancel();
+    for (const el of els) if (owner.get(el) === op) { el.classList.remove("swiping"); el.inert = false; }
   });
 }
 

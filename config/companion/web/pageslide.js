@@ -52,8 +52,10 @@ function snap(main) {
   return { g, scrolls };
 }
 
-// The copy shown beside main, where main stands now
+// The copy shown beside main, where main stands now (none for a page that came to take the list's place by the panes
+// changing, not by being opened: pageTo)
 function mount(k, main) {
+  if (!k.g) return;
   place(k.g, main);
   main.after(k.g);
   for (const [path, top, left] of k.scrolls) {
@@ -94,14 +96,14 @@ export function popPage(main, apply) {
   const k = (stacks.get(main) || []).pop();
   for (const a of main.getAnimations()) a.finish();      // one still coming in is in place first
   if (!main?.isConnected || main.style.transform || !moves() || busy(main) || !main.offsetWidth) {
-    k?.g.remove();
+    k?.g?.remove();
     apply();
     main.style.transform = main.style.clipPath = "";
     lift(main, false);
     return;
   }
   const out = snap(main);
-  k?.g.remove();
+  k?.g?.remove();
   apply();
   mount(out, main);
   Object.assign(out.g.style, { zIndex: "2", boxShadow: "-12px 0 32px rgba(0, 0, 0, .5)" });
@@ -110,20 +112,24 @@ export function popPage(main, apply) {
   out.g.animate([...IN].reverse(), { ...opts, fill: "forwards" }).finished.then(gone, gone);
 }
 
-// For a page that comes and goes with a render (a message's, a note's, a story's): on says whether one is open and
-// takes the list's place (swap: not where the two stand side by side, which forgets the pictures)
-export function pageTo(main, on, apply, { swap = true, back = null } = {}) {
+// For a page that comes and goes with a render (a message's, a note's, a story's): on says whether one is open, was
+// whether one was (the view's own state before apply), swap whether it takes the list's place (not where the two stand
+// side by side, which forgets the pictures). Only a page opened or closed slides: one that came to take the list's
+// place by the panes changing (the screen turned, the side panel beside it) is a page with no picture under it, so
+// the swipe still takes it back one step
+export function pageTo(main, on, apply, { swap = true, was = on, back = null } = {}) {
   if (!swap) { dropPages(main); return apply(); }
-  const deep = depth(main) > 0;
-  if (on === deep) return apply();
-  return on ? pushPage(main, apply, { back }) : popPage(main, apply);
+  if (on !== was) return on ? pushPage(main, apply, { back }) : popPage(main, apply);
+  apply();
+  if (!on) dropPages(main);
+  else if (!depth(main)) stacks.set(main, [{ g: null, scrolls: [], back }]);
 }
 
 export const depth = main => (stacks.get(main) || []).length;
 
 // Out of every page at once (another section picked, the view left, the panes side by side): no pictures kept
 export function dropPages(main) {
-  for (const k of stacks.get(main) || []) k.g.remove();
+  for (const k of stacks.get(main) || []) k.g?.remove();
   stacks.delete(main);
 }
 
@@ -134,8 +140,11 @@ export function deepPage(el) {
   for (const main of el.querySelectorAll(".af-main:not(.vs-ghost)")) {
     const k = (stacks.get(main) || []).at(-1);
     if (!k || !main.offsetWidth) continue;
-    return { els: [main], back: k.back, under: [k.g],
-             show: on => { if (on) mount(k, main); else k.g.remove(); lift(main, on); } };
+    return { els: [main], back: k.back, under: k.g ? [k.g] : [],
+             show: on => { if (on) mount(k, main); else k.g?.remove(); lift(main, on); } };
   }
   return null;
 }
+
+// Whether a page in el is still sliding (a swipe then waits: its picture would go from under the finger)
+export const pageMoving = el => [...el.querySelectorAll(".af-main")].some(m => m.getAnimations().length > 0);

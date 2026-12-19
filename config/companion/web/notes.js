@@ -81,6 +81,8 @@ onPanes(wide => {
   if (!view || !current()) return;
   if (!wide && !history.state?.note) history.pushState({ notes: true, note: current().id || "" }, "");
   else if (wide && history.state?.note) history.back();
+  // the note a page over the list now, or beside it no more: the swipe back follows (pageslide.js)
+  pageTo(view.el.querySelector(".af-main"), true, () => {}, { swap: !wide });
 });
 
 async function shut() {
@@ -187,7 +189,8 @@ async function find(q) {
 function setReading(on) {
   if (!view) return;
   const { el } = view;
-  pageTo(el.querySelector(".af-main"), on, () => el.classList.toggle("reading", on), { swap: !wide() });
+  pageTo(el.querySelector(".af-main"), on, () => el.classList.toggle("reading", on),
+         { swap: !wide(), was: el.classList.contains("reading") });
 }
 
 async function show(id) {
@@ -196,8 +199,8 @@ async function show(id) {
   try {
     await openNote(id);
   } catch (e) {
+    setReading(false);     // before the page is emptied: its picture slides off (pageslide.js)
     renderNote();
-    setReading(false);
     return look();
   }
   if (!wide() && !history.state?.note) history.pushState({ notes: true, note: id }, "");
@@ -207,8 +210,8 @@ async function show(id) {
 
 async function closeNote({ step = true } = {}) {
   await leave();
+  setReading(false);     // before the page is emptied: its picture slides off (pageslide.js)
   renderNote();
-  setReading(false);
   if (step && history.state?.note) history.back();
   look();
 }
