@@ -2,7 +2,7 @@
 // with the computers' transcripts, in a browser the computer's), and the app's recorder as it records, through the
 // bridge's `window.nightdrive.recorder` (bridge 6: start, pause, resume, save, look; its state comes back as the
 // "nightdrive-recorder" event). A browser has no recorder: the view lists and reads, and has no Record.
-import { get } from "./api.js";
+import { get, toast } from "./api.js";
 import { clock } from "./region.js";
 
 export const bridge = window.nightdrive?.version >= 6 ? window.nightdrive.recorder || null : null;
@@ -41,6 +41,7 @@ if (bridge) {
   addEventListener("nightdrive-recorder", e => {
     const was = live.state;
     Object.assign(live, { level: 0, error: "" }, e.detail || {});
+    if (live.error) toast(live.error, true);      // the microphone not allowed, the demo, a save that failed
     tell();
     if (was !== "idle" && live.state === "idle") load();     // saved: it is in the list now
   });
