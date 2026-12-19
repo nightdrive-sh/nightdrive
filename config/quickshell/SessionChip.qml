@@ -20,9 +20,9 @@ import QtQuick
 // breathes while it works, as a lead does; a question or a permission request still shows as such. A project without
 // one keeps the icons above.
 // After its name, small and grey: how long it has worked on this turn or waited for you (SessionsBar.age); a turn
-// past stuckAfter is in the warning colour, as it's likely stuck. Before the time, as small and grey: the task number
-// of a session named "#N topic" (SessionsBar.tag; #2427), left out of its name. The bar hides the time when crowded;
-// the number shows only while the name fits whole beside it, so the name wins the room (#2443). A done session has
+// past STUCK_AFTER (SessionsTime.js) is in the warning colour, as it's likely stuck. Before the time, as small and
+// grey: the task number of a session named "#N topic" (SessionsBar.tag; #2427), left out of its name. The bar hides
+// the time when crowded; the number shows only while the name fits whole beside it, so the name wins the room (#2443). A done session has
 // no time (SessionsBar.chipTime).
 Rectangle {
     id: chip

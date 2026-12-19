@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import "SessionGroups.js" as Groups
+import "SessionsTime.js" as Times
 
 // The bottom bar (called the sessions bar before #4548): every Claude Code session (Claude.qml, the Claude menu's own
 // list) in a row at the bottom of the main screen, edge to edge like the top bar, with its exclusive zone so tiled windows
@@ -14,8 +15,8 @@ import "SessionGroups.js" as Groups
 // each (SessionGroups.js); a chip is as wide as its name, and the chips share the bar equally only when they don't
 // fit (layout below).
 // Its background is the top bar's (TopBar.windowBg), so it follows Settings › Top bar opacity.
-// Each chip but a lead's ends with how long it has worked or waited (Claude.sessions' since), once past timeAfter;
-// crowded, the times go first, then the names (the leads keep theirs). A done session (the green check) shows no time:
+// Each chip but a lead's ends with how long it has worked or waited (Claude.sessions' since), once past TIME_AFTER
+// (SessionsTime.js); crowded, the times go first, then the names (the leads keep theirs). A done session (the green check) shows no time:
 // how long ago it finished took the room from its name (#2443). A session named "#N topic" (the PM's) shows the
 // number small before its time instead of in its name, which starts with a capital (#2427), and the time in brackets
 // ("#2427 8 min" read as one number); the number goes before the name is shortened (SessionChip.tagShown). The number
@@ -42,8 +43,7 @@ PanelWindow {
     readonly property int textMin: 72     // narrower than this, a name shows too little ("#…"): the icon alone instead
     readonly property int chipPad: 10     // a chip's side padding
     readonly property int iconW: 16
-    readonly property int timeAfter: 300  // a shorter turn shows no time: seconds and a minute or two say nothing
-    readonly property int stuckAfter: 600 // a turn running longer is probably stuck: its time in the warning colour
+    // When a time shows and when it turns orange: SessionsTime.js's TIME_AFTER and STUCK_AFTER (30 min, 1 h; #5500)
     readonly property int urgentAfter: 180 // a permission request unseen this long: its chip red and hopping faster (#3182)
     // The task number of a "#N topic" session on its chip: hidden for now (#3043), its room goes to the name; the
     // Claude menu keeps the full name. Kept as a switch, as it may come back or become a setting
@@ -131,15 +131,7 @@ PanelWindow {
     // Now, in epoch seconds, once a second while the bar shows: only the chips' times read it, so a tick rebuilds nothing
     property real now: Date.now() / 1000
     Timer { interval: 1000; repeat: true; running: sb.visible; onTriggered: sb.now = Date.now() / 1000 }
-    // 7 min, 1 h 5 min; "" before timeAfter and when unknown (an old Claude Code without its record)
-    function age(since) {
-        if (!since) return ""
-        const t = Math.max(0, Math.floor(now - since))
-        if (t < timeAfter) return ""
-        if (t < 3600) return Math.floor(t / 60) + " min"
-        const m = Math.floor(t / 60) % 60
-        return Math.floor(t / 3600) + " h" + (m ? " " + m + " min" : "")
-    }
+    function age(since) { return Times.age(since, now) }
 
     // A chip's time: none on a done one (#2443), whose name matters more than how long ago it finished
     function chipTime(s) { return s && !s.done ? age(s.since) : "" }
@@ -223,7 +215,7 @@ PanelWindow {
                     tagKept: sb.tagKept(cell.it)   // but "in #N" before the name's end (#4499)
                     tagGap: sb.tagGap
                     time: visible ? sb.chipTime(chip.session) : ""
-                    stuck: chip.working && !chip.asking && chip.session.since > 0 && sb.now - chip.session.since >= sb.stuckAfter
+                    stuck: Times.stuck(chip.working, chip.asking, chip.session.since, sb.now)
                     urgent: chip.permission && chip.hop && chip.session.since > 0 && sb.now - chip.session.since >= sb.urgentAfter
                     padding: sb.chipPad
                     timeGap: sb.timeGap
