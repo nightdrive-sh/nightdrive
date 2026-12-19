@@ -175,8 +175,11 @@ ClaudeChat {
         follow.restart()
         if (toast) toast.show("Split " + s.was.name + " into " + d.prints.length + " prints, as the group " + s.group
                               + (d.notes.length ? ". " + d.notes.join(". ") : ""), { action: "Undo", run: () => {
-            store.act(["restore", s.trashed], () => store.show(s.was.id))
-            for (const id of d.prints) store.act(["trash", id])
+            // The parts go only once the whole is back: a restore that failed leaves them, never both in the trash
+            store.act(["restore", s.trashed], () => {
+                store.show(s.was.id)
+                for (const id of d.prints) store.act(["trash", id])
+            })
         } })
     }
     function takeKeys() { focusForward() }

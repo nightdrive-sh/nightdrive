@@ -72,9 +72,7 @@ def accept(cid, offer):
         done = split.make(p, [{"name": i["name"], "kinds": i["kinds"]} for i in offer["items"]], g["name"])
     except split.SplitError as e:
         raise ChatError(str(e)) from None
-    notes = ["%s: only %d fit on the bed" % (x["name"], x["copies"])
-             for x, i in zip(done["prints"], offer["items"]) if x["copies"] < i["copies"]]
-    return done, notes
+    return done, done["notes"]
 
 
 def summary(o):

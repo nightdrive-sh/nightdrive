@@ -170,14 +170,16 @@ LEFT_OVER = 3600            # seconds: a hidden folder of a command this old was
 
 
 def sweep(now=None):
-    """Removes what a command killed midway left (#4792): a print being added (.new-*, up to 2 GB of copied files) in the
-    library, a slicing (.slice-*) in a print's folder. Only old ones: a younger one may be another command's, working. Only
+    """Removes what a command killed midway left (#4792): a print being added (.new-*, up to 2 GB of copied files) or a
+    split's parts (.split-*) in the library, a slicing (.slice-*) in a print's folder. Only old ones: a younger one may be another command's, working. Only
     by the names tempfile gives, as the library may be a folder of the user's where another program keeps its own."""
     now = time.time() if now is None else now
     with contextlib.suppress(FileNotFoundError):
         for name in os.listdir(root()):
             path = os.path.join(root(), name)
             if re.fullmatch(r"\.new-[a-z0-9_]{8}", name) and os.path.isdir(os.path.join(path, "source")):
+                old(path, now)
+            elif re.fullmatch(r"\.split-[a-z0-9_]{8}", name):      # a split's parts written before they are added (#5490)
                 old(path, now)
             elif not name.startswith(".") and os.path.isdir(path) and not os.path.islink(path):
                 with contextlib.suppress(OSError):

@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
 import numpy as np
 
@@ -77,6 +78,18 @@ class Pieces(unittest.TestCase):
 
     def test_a_mirrored_piece_is_another_kind(self):
         found = self.kinds(mesh.join([moved(cap(), (0, 0, 0)), moved(cap(), (20, 0, 0)), moved(mirrored(cap()), (40, 0, 0))]))
+        self.assertEqual(sorted(k["count"] for k in found), [1, 2])
+
+    def test_a_propeller_turning_the_other_way_is_another_kind(self):
+        """Review: three like blades round a hub make the moments of it and its mirror image the same; the space they fill
+        isn't"""
+        blade = mesh.join([shapes.box(10, 2, 2, at=(4.5, -1, -5)), shapes.box(10, 2, 2, at=(4.5, 0.9, -3.1)),
+                           shapes.box(10, 2, 2, at=(4.5, 2.8, -1.2))])
+        c, s_ = np.cos(2 * np.pi / 3), np.sin(2 * np.pi / 3)
+        third = np.array([[c, -s_, 0], [s_, c, 0], [0, 0, 1]])
+        prop = mesh.join([shapes.box(10, 10, 10, at=(-5, -5, -5)), blade, blade.turned(third), blade.turned(third @ third)])
+        prop = moved(prop, -prop.low())
+        found = self.kinds(mesh.join([prop, moved(prop, (40, 0, 0)), moved(mirrored(prop), (80, 0, 0))]))
         self.assertEqual(sorted(k["count"] for k in found), [1, 2])
 
     def test_what_works_together_stays_one(self):
@@ -159,6 +172,29 @@ class Command(unittest.TestCase):
         # The whole comes back from the trash, as `trash`'s does
         self.forge("restore", done["trashed"], "--json")
         self.assertEqual(self.project(pid)["name"], "Fidget Clicker")
+
+    def test_a_whole_that_cant_go_keeps_none_of_its_parts(self):
+        """Review: the trash failing after the parts were made took none of them back, and a second try made them twice"""
+        shapes.write_stl(self.file("clicker.stl"), clicker())
+        pid = self.forge("add", self.file("clicker.stl"), "--json")["id"]
+        env = dict(self.env, FORGE_LIBRARY=self.file("Prints"), XDG_STATE_HOME=self.file("state"))
+        import library
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(library, "trash", side_effect=library.LibraryError("the trash didn't work")):
+            with self.assertRaises(library.LibraryError):
+                split.make(library.find(pid), [{"name": "Base", "kinds": [1]}, {"name": "Cap", "kinds": [2]}])
+        self.assertEqual(sorted(n for n in os.listdir(self.file("Prints")) if not n.startswith(".")), [pid])
+        self.assertEqual(self.forge("groups", "--json"), [])
+
+    def test_copies_that_dont_fit_are_said(self):
+        """Review: pieces past what fits the bed were left out without a word"""
+        boards = [shapes.box(120, 120, 2, at=(130 * i, 0, 0)) for i in range(3)]
+        shapes.write_stl(self.file("boards.stl"), mesh.join([shapes.box(10, 10, 10, at=(0, 200, 0)), *boards]))
+        pid = self.forge("add", self.file("boards.stl"), "--json")["id"]
+        kinds = self.forge("split", pid, "--json")["kinds"]
+        board = next(k["kind"] for k in kinds if k["count"] == 3)
+        done = self.forge("split", pid, "--part", "Board=%d" % board, "--part", "Foot=%d" % (3 - board), "--json")
+        self.assertEqual(done["notes"], ["Board: only 1 of 3 fit on the bed"])
 
     def test_one_piece_is_nothing_to_split(self):
         shapes.write_stl(self.file("one.stl"), cap())

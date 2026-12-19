@@ -31,6 +31,9 @@ OVERLAP = 0.01              # mm: boxes that overlap by more than this in every 
 # moments over the size (facts). A slicer's cut gave a Fidget Clicker's caps other triangles: 2e-5 apart; mirrored 1.5e-4
 SAME_SHARE, SAME_SIZE, SAME_M2, SAME_M3 = 2e-3, 0.1, 2e-4, 6e-5
 MOST_PIECES = 200           # pieces at most: more (a lattice, a broken mesh) are no parts to print apart
+MOST_ISLANDS = 2000         # before overlapping ones are joined: past this not even looked at
+SAMPLES = 9                 # a grid of 9³ points through a piece's box, to tell whether two pieces fill the same space
+DIFFER = 0.06               # of the points inside either: more inside only one, and they are two shapes
 NAME = 120                  # characters of a part's name
 
 
@@ -57,17 +60,15 @@ def sub(m, faces):
     return mesh.Mesh(m.v[used], back.reshape(-1, 3))
 
 
-def overlap(a, b):
-    return bool(np.all(np.minimum(a[1], b[1]) - np.maximum(a[0], b[0]) > OVERLAP))
-
-
 def pieces(m):
     """The model's separate pieces as meshes, the biggest first"""
     labels = components(m)
     order = np.argsort(labels, kind="stable")
     cuts = np.flatnonzero(np.diff(labels[order])) + 1
+    if len(cuts) >= MOST_ISLANDS:          # before comparing each with each: a lattice of thousands takes minutes
+        raise SplitError("it has %d separate pieces: too many to split" % (len(cuts) + 1))
     parts = [sub(m, faces) for faces in np.split(order, cuts)]
-    boxes = [(p.low(), p.high()) for p in parts]
+    lows, highs = np.array([p.low() for p in parts]), np.array([p.high() for p in parts])
     # Overlapping boxes are one piece: joined by a union of their indices, as far as it reaches
     root = list(range(len(parts)))
 
@@ -76,10 +77,10 @@ def pieces(m):
             root[i] = root[root[i]]
             i = root[i]
         return i
-    big = sorted(range(len(parts)), key=lambda i: -len(parts[i].f))
-    for x, i in enumerate(big):
-        for j in big[x + 1:]:
-            if top(i) != top(j) and overlap(boxes[i], boxes[j]):
+    for i in range(len(parts)):
+        hits = np.all(np.minimum(highs[i], highs[i + 1:]) - np.maximum(lows[i], lows[i + 1:]) > OVERLAP, axis=1)
+        for j in np.flatnonzero(hits) + i + 1:
+            if top(i) != top(j):
                 root[top(j)] = top(i)
     together = {}
     for i in range(len(parts)):
@@ -120,10 +121,12 @@ def facts(m):
     vols = np.einsum("ij,ij->i", c[:, 0], np.cross(c[:, 1], c[:, 2])) / 6
     volume = float(vols.sum())
     points = np.einsum("qk,fkj->fqj", RULE, np.concatenate([np.zeros((len(c), 1, 3)), c], axis=1))
-    points -= np.einsum("f,q,fqi->i", vols, WEIGHTS, points) / volume
+    middle = np.einsum("f,q,fqi->i", vols, WEIGHTS, points) / volume
+    points -= middle
     size = m.size()
     span = float(size.max()) or 1.0
-    return {"volume": abs(volume), "area": float(np.linalg.norm(m.cross(), axis=1).sum() / 2), "size": np.sort(size),
+    v = m.v - (m.v[np.unique(m.f)].mean(axis=0) + middle)            # about its volume's middle, as the moments are
+    return {"v": v, "f": m.f, "volume": abs(volume), "area": float(np.linalg.norm(m.cross(), axis=1).sum() / 2), "size": np.sort(size),
             "m2": np.einsum("f,q,fqi,fqj->ij", vols, WEIGHTS, points, points) / volume / span ** 2,
             "m3": np.einsum("f,q,fqi,fqj,fqk->ijk", vols, WEIGHTS, points, points, points) / volume / span ** 3}
 
@@ -139,9 +142,34 @@ def same_shape(a, b):
         return False
     for r in turns():
         if np.abs(r @ b["m2"] @ r.T - a["m2"]).max() <= SAME_M2 \
-                and np.abs(np.einsum("ia,jb,kc,abc->ijk", r, r, r, b["m3"]) - a["m3"]).max() <= SAME_M3:
+                and np.abs(np.einsum("ia,jb,kc,abc->ijk", r, r, r, b["m3"]) - a["m3"]).max() <= SAME_M3 \
+                and fill_same(a, b, r):
             return True
     return False
+
+
+def inside(v, f, points):
+    """Whether each point is inside the closed mesh: the solid angle its triangles make there, summed (winding number)"""
+    out = np.zeros(len(points))
+    for start in range(0, len(f), 4000):                # in slices: points × triangles of them at once
+        c = v[f[start:start + 4000]][None, :, :, :] - points[:, None, None, :]
+        a, b, d = c[:, :, 0], c[:, :, 1], c[:, :, 2]
+        la, lb, ld = (np.linalg.norm(x, axis=2) for x in (a, b, d))
+        top = np.einsum("pfi,pfi->pf", a, np.cross(b, d))
+        below = la * lb * ld + np.einsum("pfi,pfi->pf", a, b) * ld + np.einsum("pfi,pfi->pf", a, d) * lb \
+            + np.einsum("pfi,pfi->pf", b, d) * la
+        out += 2 * np.arctan2(top, below).sum(axis=1)
+    return np.abs(out) > 2 * np.pi
+
+
+def fill_same(a, b, r):
+    """Whether b turned by r fills the space a does: the moments don't tell a mirrored piece of three or four like
+    blades (a propeller turning the other way) from the piece itself, the space it fills does"""
+    low, high = a["v"].min(axis=0), a["v"].max(axis=0)
+    steps = (np.arange(SAMPLES) + 0.5137) / SAMPLES      # off the middles, where a flat face would lie
+    grid = np.stack(np.meshgrid(*[low[k] + steps * (high[k] - low[k]) for k in range(3)], indexing="ij"), -1).reshape(-1, 3)
+    in_a, in_b = inside(a["v"], a["f"], grid), inside(b["v"] @ r.T, b["f"], grid)
+    return np.count_nonzero(in_a != in_b) <= DIFFER * max(1, np.count_nonzero(in_a | in_b))
 
 
 def kinds(m):
@@ -242,7 +270,7 @@ def make(p, parts, group=None):
     url = None
     with contextlib.suppress(OSError), open(p.path("source", "source.url"), encoding="utf-8") as f:
         url = next((line[4:].strip() for line in f if line.startswith("URL=")), None)
-    made = []
+    made, notes = [], []
     try:
         with tempfile.TemporaryDirectory(prefix=".split-", dir=library.root()) as tmp:
             for part in plan:
@@ -254,18 +282,23 @@ def make(p, parts, group=None):
                 with q.locked():
                     chosen = {k: d[k] for k in ("infill", "supports", "down") if d.get(k) is not None}
                     prepare.choose(q, d["material"], None, None, **chosen)
-                    prepare.choose(q, None, max(1, min(count * d.get("copies", 1), q.data["max_copies"])))
+                    want = count * d.get("copies", 1)
+                    prepare.choose(q, None, max(1, min(want, q.data["max_copies"])))
+                    if want > q.data["copies"]:
+                        notes.append("%s: only %d of %d fit on the bed" % (part["name"], q.data["copies"], want))
                     q.data.update(slice=None, split_from=d["name"])
                     q.save()
         group, _ = groups.put(made, group)
+        # Last, and within: a whole that can't go (started printing meanwhile, a trash that fails) keeps none of its
+        # parts, so a second try doesn't make them twice
+        trashed = cli.throw_away(p)
     except BaseException:
         for q in made:                      # none of it, as the original stays
             with contextlib.suppress(Exception):
                 shutil.rmtree(q.folder)
         raise
-    trashed = cli.throw_away(p)
     return {"prints": [{"id": q.id, "name": q.data["name"], "copies": q.data["copies"]} for q in made],
-            "group": group, "trashed": trashed, "was": {"id": p.id, "name": d["name"]}}
+            "group": group, "trashed": trashed, "was": {"id": p.id, "name": d["name"]}, "notes": notes}
 
 
 def parsed_parts(given):
@@ -298,7 +331,7 @@ def split_cmd(args):
     cli.out(args, done, ["%s is now the group %s: %s. The whole is in the trash (nightforge restore %s)."
                          % (done["was"]["name"], done["group"], ", ".join(
                              x["name"] + ("" if x["copies"] == 1 else " ×%d" % x["copies"]) for x in done["prints"]),
-                            done["trashed"])])
+                            done["trashed"])] + done["notes"])
 
 
 def commands(command):
