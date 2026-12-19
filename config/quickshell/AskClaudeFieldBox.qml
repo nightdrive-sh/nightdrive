@@ -157,7 +157,8 @@ Rectangle {
         }
         Kit.ClaudePaste {
             id: pieces
-            anchors { left: offer.visible ? offer.right : plusBtn.right; leftMargin: b.toolsGap; bottom: parent.bottom }
+            anchors { left: offer.visible ? offer.right : plusBtn.right; leftMargin: b.toolsGap; bottom: parent.bottom
+                      bottomMargin: (b.button - 26) / 2 }   // the compact chips centred on the + and the arrow
             width: sendBtn.x - b.toolsGap - x
             spacing: b.toolsGap
             compact: true          // the demo's 26 px chips

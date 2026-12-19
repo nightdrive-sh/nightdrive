@@ -6,7 +6,7 @@
 // Shift+Enter (a new line) and Esc (close) aren't listed: what text fields do. Claude's card has its keys on its buttons.
 // ⌘Enter is Hyprland's key, not the field's: over Ask Claude it comes over IPC (askClaude key in Launcher.qml) and goes
 // on with the conversation in a terminal (AskClaudeLevels.terminal), as ⌘Enter on the launcher's Ask Claude row does
-// (#1980); it is listed only while the tools are missing, when it is the way on.
+// (#1980); it is listed only under a conversation while the tools are missing, when it is the way on.
 
 var TERMINAL = "Cmd+Enter: open in terminal"
 var BROWSE = "Enter: open  ·  Up+Down: move  ·  Esc: back"   // the history (AskClaudeHistory, #3713)

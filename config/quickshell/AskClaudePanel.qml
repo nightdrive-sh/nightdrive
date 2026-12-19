@@ -226,9 +226,9 @@ Item {
                 anchors { right: parent.right; rightMargin: p.pad }
                 y: card.height - p.pad - height
                 maxWidth: card.width - 2 * p.pad
-                // Until you go on (folded, and while it folds after Enter), the card is the demo's, the answer's hint
-                // saying how to go on: only a copy's key
-                text: p.hasThread && !p.windowed && !p.replying ? p.copyKey : p.keys
+                // Only what is at hand (AskClaudeKeys.js), folded or not: ⌃C while Claude works, ⌘C with a selection,
+                // the history's own keys (review, #5488: a folded field's card showed only the copy's)
+                text: p.keys
             }
         }
 
