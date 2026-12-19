@@ -197,7 +197,9 @@ async function act(what, button) {
   }
   button.disabled = true;
   try {
-    if (await post(`/api/forge/${what}`, {})) toast(`${DID[what]} ${f.name || "the print"}`);
+    // Stop and Cancel name the print asked about: the server refuses when another is there by now
+    const name = what === "cancel" ? f.waiting?.name : ASKS[what] ? f.name : undefined;
+    if (await post(`/api/forge/${what}`, name === undefined ? {} : { name })) toast(`${DID[what]} ${f.name || "the print"}`);
   } finally {
     button.disabled = false;
   }

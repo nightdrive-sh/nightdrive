@@ -29,6 +29,10 @@ SETTINGS = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / 
 BUSY_EVERY = 3          # seconds between looks while it prints, as the desktop's window (Store.qml)
 IDLE_EVERY = 30         # … and otherwise: each look starts Python, reads the keyring and takes 3 s with OctoPrint off
 TIMEOUT = 20            # a look or a command that takes longer is given up
+# An answer older than this isn't shown: a page opening after hours sees no print that ended meanwhile, and a printer
+# that stops answering mid-print isn't shown as live for long (the top bar keeps one SILENT, 30 s: plugins/forge/status)
+BUSY_STALE = 30
+IDLE_STALE = 3 * IDLE_EVERY
 CAMERA_KEEP = 1.5       # seconds a still is given again to the next asker: two pages open don't take two
 ACTIONS = ("pause", "resume", "stop", "cancel")
 
@@ -69,6 +73,7 @@ class Computer:
         self.lock = threading.Lock()
         self.status = None      # the last `status --json`
         self.at = 0.0           # when it was asked
+        self.ok_at = 0.0        # when it last answered
         self.looking = False
         self.changed = None     # called when a look found something new (the state's wake)
         self.camera_lock = threading.Lock()
@@ -112,7 +117,7 @@ class Computer:
         with self.lock:
             new = found is not None and found != self.status
             if found is not None:
-                self.status = found
+                self.status, self.ok_at = found, time.time()
             self.at, self.looking = time.time(), False
         if new and self.changed:
             self.changed()
@@ -126,16 +131,19 @@ class Computer:
             if not self.looking and time.time() - self.at >= every:
                 self.looking = True
                 threading.Thread(target=self._look, daemon=True).start()
-            return cut(self.status)
+            stale = BUSY_STALE if (self.status or {}).get("busy") else IDLE_STALE
+            return cut(self.status) if time.time() - self.ok_at < stale else None
 
     def again(self):
         """Look at once on the next state (after a command)"""
         with self.lock:
             self.at = 0.0
 
-    def act(self, what):
+    def act(self, what, name=None):
         if what not in ACTIONS:
             raise ValueError("No such command")
+        if name is not None and name != asked_about(what, self.status):
+            raise Changed()
         r = self._run(what, "--json")
         self.again()
         if r.returncode:
@@ -207,7 +215,9 @@ class Demo:
     def again(self):
         pass
 
-    def act(self, what):
+    def act(self, what, name=None):
+        if name is not None and name != asked_about(what, self.status()):
+            raise Changed()
         if what == "pause" and not self.paused:
             self.paused = self.now()
         elif what == "resume" and self.paused:
@@ -226,6 +236,17 @@ class Demo:
         return None
 
 
+class Changed(Exception):
+    """The print the page asked about is no longer the one there (another began, or the waiting one was replaced)"""
+
+
+def asked_about(what, s):
+    """The print a command would act on, by the last status: the page's Stop or Cancel names the one it asked about"""
+    c = cut(s) or {}
+    return (c.get("waiting") or {}).get("name") if what == "cancel" else c.get("name") if c.get("state") in (
+        "printing", "paused") else None
+
+
 def get(view, parts):
     """GET /api/forge/…: (code, body, ctype)"""
     if parts in (["camera"], ["picture"]):
@@ -236,12 +257,16 @@ def get(view, parts):
     return 404, {"error": "Not found"}, None
 
 
-def post(view, parts):
-    """POST /api/forge/ACTION: (code, body)"""
+def post(view, parts, body=None):
+    """POST /api/forge/ACTION {name?}: (code, body). name: the print the page asked about, which must still be the one"""
     if len(parts) != 1 or parts[0] not in ACTIONS:
         return 404, {"error": "Not found"}
+    name = body.get("name") if isinstance(body, dict) and isinstance(body.get("name"), str) else None
     try:
-        return 200, view.act(parts[0])
+        return 200, view.act(parts[0], name)
+    except Changed:
+        view.again()
+        return 409, {"error": "That print isn't on the printer any more"}
     except ValueError as e:
         return 400, {"error": str(e)}
     except (OSError, subprocess.SubprocessError) as e:

@@ -429,7 +429,7 @@ The home's Forge card and the print's page (`web/forge.js`, #5499), the phone's 
 from `nightforge` on this computer (`lib/forgeview.py`), as the desktop's window and top bar do: the page never reaches
 OctoPrint. The state's `forge` is `nightforge status --json` cut to what the page shows, looked at in a thread of its own
 every 3 s while it prints, else every 30 s (never while the keyring is still locked, nor without the Forge plugin and a
-printer). It is there only while there is a print: printing, paused, done and still on the bed (the printer idle with its
+printer; an answer older than 30 s while it printed, else 90 s, isn't shown). It is there only while there is a print: printing, paused, done and still on the bed (the printer idle with its
 last job at 100 %), or waiting for its time; otherwise the state has none and the home no card.
 
     "forge": { "state": "printing"|"paused"|"done"|"waiting", "name", "progress", "left", "layer", "layers",
@@ -440,7 +440,7 @@ last job at 100 %), or waiting for its time; otherwise the state has none and th
 | --- | --- |
 | `GET /api/forge/camera` | the camera's still (`nightforge camera`), one taken in the last 1.5 s given again; `404` without a camera |
 | `GET /api/forge/picture` | the print's own picture, the one the last status named; `404` without |
-| `POST /api/forge/pause`, `resume`, `stop`, `cancel` | `{ ok, name }`: `nightforge`'s own command; `400` with its words when it refused |
+| `POST /api/forge/pause`, `resume`, `stop`, `cancel` `{ name? }` | `{ ok, name }`: `nightforge`'s own command; `400` with its words when it refused; `409` when `name` (Stop's and Cancel's: the print the page asked about) isn't the one there now |
 
 - The page asks for a still every 2 s while it is open and calls it live while they keep coming, as the desktop's
   window does; without a camera, the print's picture. Stop and Cancel ask first, on the page.

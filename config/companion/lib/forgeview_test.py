@@ -144,6 +144,25 @@ esac
         with self.assertRaises(ValueError):
             self.view.act("print")
 
+    def test_stop_and_cancel_only_the_print_asked_about(self):
+        self.settle()
+        self.assertEqual(forgeview.post(self.view, ["stop"], {"name": "Other"})[0], 409)   # another began meanwhile
+        self.assertEqual(self.words(), ["status --json"])                                   # nothing sent
+        self.assertEqual(forgeview.post(self.view, ["stop"], {"name": "Pipe hook"})[0], 200)
+        self.answer.write_text(json.dumps({"state": "idle", "busy": False, "done": False, "waiting": WAITING}))
+        self.view.again()
+        self.settle()
+        self.assertEqual(forgeview.post(self.view, ["cancel"], {"name": "Pipe hook"})[0], 409)
+        self.assertEqual(forgeview.post(self.view, ["cancel"], {"name": "Bracket"})[0], 200)
+        self.assertEqual([w for w in self.words() if w != "status --json"], ["stop --json", "cancel --json"])
+
+    def test_an_old_answer_isnt_shown(self):
+        self.settle()
+        self.view.ok_at -= forgeview.BUSY_STALE + 1       # a page opening long after, or a printer gone silent
+        self.cmd.write_text("#!/bin/sh\nexit 1\n")      # … whose looks now get nothing
+        self.view.again()
+        self.assertEqual(self.settle(), (None, None))
+
     def test_a_failed_command_says_why(self):
         self.cmd.write_text("#!/bin/sh\necho 'nightforge: nothing is printing' >&2\nexit 1\n")
         self.assertEqual(forgeview.post(self.view, ["pause"]), (400, {"error": "nothing is printing"}))
