@@ -88,11 +88,13 @@ hl.bind(mod .. " + SPACE",       hl.dsp.exec_cmd("qs ipc call launcher toggle"))
 -- from a window it offers what is selected there (ask-claude --offer, send-capture): never over the launcher or the
 -- toast itself, whose keyboard has no window behind it to gather from. Not an app key: hyper-keys.lua takes only Hyper
 -- + one letter or digit
+-- Straight to Quickshell as a global shortcut (quickshell/AskClaudeHotkey.qml, #5508): a script and its `qs ipc` calls
+-- took 150–350 ms before the field showed; `ask-claude --toggle [--offer]` still does the same from a shell
 hl.bind("MOD3 + SPACE", function ()
     if NIGHTDRIVE_LAYER_HAS_KEYBOARD() then
-        hl.dispatch(hl.dsp.exec_cmd(scripts .. "/ask-claude --toggle"))
+        hl.dispatch(hl.dsp.global("nightdrive:askclaude-plain"))
     else
-        hl.dispatch(hl.dsp.exec_cmd(scripts .. "/ask-claude --toggle --offer"))
+        hl.dispatch(hl.dsp.global("nightdrive:askclaude"))
     end
 end)
 hl.bind("XF86Search",               hl.dsp.exec_cmd("qs ipc call launcher toggle"))   -- F4 (magnifier): launcher, like ⌘Space

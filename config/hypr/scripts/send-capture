@@ -1,10 +1,14 @@
 #!/bin/bash
-# Hyper Space (ask-claude --toggle --offer, bindings.lua; #5156, it was ⌘⌃C's own key till then): what you have in the
+# Hyper Space (#5156, it was ⌘⌃C's own key till then; since #5508 AskClaudeHotkey.qml runs --offer --gather, and
+# `ask-claude --toggle --offer` the rest of this from a shell): what you have in the
 # window is gathered while it still has the keyboard, then Ask Claude's card opens and offers it above its field
 # ("Attach 3 files", qs ipc call askClaude offer DIR: AskClaudeCapture.qml picks the part); nothing goes along until
 # that offer is taken. ask-claude.d/draft.py keeps a taken part till Enter sends it. Nothing here knows the target:
 # another one (Mail, Ferry…) could reuse it as it is.
 #   send-capture --offer   gather and open the card with the offer; a window Claude never sees opens it with none
+#   send-capture --offer --gather   Hyper Space's (AskClaudeHotkey.qml, #5508): Ask Claude is open already and has the
+#                  window's picture; only gather, no picture, no card: prints "DIR TOKEN", or "none" for nothing to offer
+#   send-capture --squeeze DIR TOKEN   that picture, saved as DIR/window.bmp, into window.png (meta's shot): "ok"
 #   send-capture   gather and open the card with the part already attached (an older binding's argument is ignored)
 #   send-capture --shot   the same, with the window's screenshot as the part that goes (meta's prefer): it was Ask
 #                  Claude's About this window (#4945, gone with Try in #5508), kept for a key or script of your own
@@ -27,6 +31,7 @@ readonly WORK="${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive/send"
 readonly SQUEEZE_PID="${WORK%/*}/send-squeeze.pid"   # the last Hyper Space's background compression (squeeze_shot)
 prefer=""; [[ ${1:-} == --shot ]] && prefer=screenshot
 offer=false; [[ ${1:-} == --offer ]] && offer=true
+gather=false; [[ $offer == true && ${2:-} == --gather ]] && gather=true
 readonly WRITE="$HOME/.config/hypr/scripts/claude-write"
 # Nightdrive's Files (plugins/files): a Quickshell window of that title, asked for its selection (its IPC's selection)
 readonly ND_FILES_CLASS='org.quickshell' ND_FILES_TITLE='Files'
@@ -37,7 +42,26 @@ readonly COPY_WAIT=20          # × 0.05 s for the file manager's copy to reach 
 readonly SECRET_HINT='x-kde-passwordManagerHint'   # the type password managers add to a secret they copy
 
 notify() { notify-send -a "Ask Claude" -i claude "Ask Claude" "$1"; }
-open_card() { qs ipc call askClaude open >/dev/null 2>&1 || notify "Ask Claude didn't open (is Quickshell running?)."; }
+open_card() {
+  [[ $gather == true ]] && { echo none; exit 0; }   # Ask Claude is open already: nothing to offer
+  qs ipc call askClaude open >/dev/null 2>&1 || notify "Ask Claude didn't open (is Quickshell running?)."
+}
+
+# The picture AskClaudeHotkey.qml saved, as a PNG a piece may be, only into its own gathering (TOKEN): a later one
+# has another, and isn't given an earlier window's picture
+if [[ ${1:-} == --squeeze ]]; then
+  dir=${2:-} token=${3:-}
+  [[ $dir == "$WORK" && -n $token && -f $dir/window.bmp ]] || exit 1
+  [[ $(<"$dir/.token") == "$token" ]] || { rm -f "$dir/window.bmp"; exit 1; }
+  umask 077
+  tmp="$dir/.window-$$.png"
+  if magick "$dir/window.bmp" "$tmp" 2>/dev/null && [[ $(<"$dir/.token") == "$token" ]]; then
+    mv -f "$tmp" "$dir/window.png"
+    jq '.shot = true' "$dir/meta.json" >"$dir/.meta-$$" && mv -f "$dir/.meta-$$" "$dir/meta.json"
+  fi
+  rm -f "$tmp" "$dir/window.bmp" "$dir/.meta-$$"
+  echo ok; exit 0
+fi
 # Only regular files by an absolute path: a folder can't go with a question (draft.py leaves it out), so the offer
 # mustn't count it; and a relative one would be found from here ($HOME): a name with a newline in it split into two,
 # its second half ".ssh/id_ed25519", would offer the key (review)
@@ -113,11 +137,12 @@ umask 077
 geom=$(jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' <<<"$win")
 # Uncompressed only when ImageMagick can compress it afterwards: a 4K window's would be over the 25 MB a piece may be
 shot=false; level=6; [[ $offer == true ]] && command -v magick >/dev/null && level=0
-grim -l "$level" -g "$geom" "$WORK/window.png" 2>/dev/null && shot=true
+# Gathering for Hyper Space's QML: it has the window's picture already, from the window itself
+[[ $gather == true ]] || { grim -l "$level" -g "$geom" "$WORK/window.png" 2>/dev/null && shot=true; }
 # Hyper Space opens the card now, its field at once, and the offer comes into it a moment later (#5508): what is left
 # to gather reads the clipboard and selection, which need no keyboard. Not for the other ways: a file manager's copy
 # needs the window to keep the keyboard
-[[ $offer == true ]] && open_card
+[[ $offer == true && $gather == false ]] && open_card
 
 # The selected text
 # As UTF-8 by name: a GTK app's plain text/plain, which wl-paste may take first, has ä as \C3\A4
@@ -179,6 +204,10 @@ jq -n --arg addr "$addr" --arg class "$class" --arg title "$title" --argjson win
          files: $files, primary: $primary, clip: $clip, clipChars: $clipchars, shot: $shot,
          prefer: $prefer }' >"$WORK/meta.json"
 # "nothing": none of the parts goes by default and there's nothing else either; the card is open all the same
+if [[ $gather == true ]]; then
+  token=$RANDOM$RANDOM; echo "$token" >"$WORK/.token"
+  echo "$WORK $token"; exit 0
+fi
 # Hyper Space's card is open already: offerOpen fills it, and leaves it closed when it was closed meanwhile (review)
 how=attach; [[ $offer == true ]] && how=offerOpen
 qs ipc call askClaude "$how" "$WORK" >/dev/null 2>&1 || notify "Ask Claude didn't open (is Quickshell running?)."

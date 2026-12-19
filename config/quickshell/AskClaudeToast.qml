@@ -15,7 +15,7 @@ import "kit/Words.js" as Words
 //   text goes into it to check before Enter sends it.
 // - Esc, or a click beside it, closes it without stopping Claude; what was written stays in the field for next time.
 //   While Claude works the robot in the bar says so, and that it has answered; a click on it, or Hyper Space
-//   (hypr/scripts/ask-claude --toggle), opens it again. Without the bottom bar, the top bar's robot has it.
+//   (AskClaudeHotkey.qml, #5508; `ask-claude --toggle` from a shell), opens it again. Without the bottom bar, the top bar's robot has it.
 // - A dictated request that ends in an error, or that Claude marked unsure (AskClaudeSession.look, #3155), opens it
 //   with the keys instead: what was heard and Claude's question are in the conversation, to answer by writing or by
 //   dictating into the field. Not while you dictate into a window: it waits until that's done.
@@ -108,6 +108,8 @@ Item {
     }
 
     Dictation { id: vt }
+    // Hyper Space, as Hyprland's global shortcut (#5508): opens at once, then offers what the window has
+    AskClaudeHotkey { toast: toast; panel: panel }
 
     function open(text) {
         panel.settle()
@@ -229,7 +231,8 @@ Item {
             if (!toast.asking) toast.reopen()
             return panel.attach(dir)
         }
-        // Hyper Space over a window (ask-claude --toggle --offer): what send-capture gathered there, offered above the field
+        // `ask-claude --toggle --offer` from a shell (Hyper Space itself is AskClaudeHotkey's): what send-capture gathered
+        // there, offered above the field
         function offer(dir: string): string {
             if (!toast.asking) toast.reopen()
             return panel.offer(dir)

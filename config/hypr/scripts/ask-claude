@@ -6,7 +6,7 @@
 # toast closed, a notification says so (ask-claude.d/notify.sh).
 # ⌘⌃Enter (terminal-or-claude) sends the text to Claude Code in a terminal instead, as ⌘⌥Enter did before.
 #   ask-claude                        the key: the launcher's text (askClaude in Launcher.qml), else as ⌘⌃Enter
-#   ask-claude --toggle [--offer]     Hyper Space: opens or closes Ask Claude's toast (quickshell/AskClaudeToast.qml,
+#   ask-claude --toggle [--offer]     as Hyper Space (since #5508 a global shortcut, AskClaudeHotkey.qml): opens or closes Ask Claude's toast (quickshell/AskClaudeToast.qml,
 #                                     Dashboard #1895), which says so itself when the tools aren't there (#4568);
 #                                     Claude Code in a terminal only when Quickshell isn't running to show it.
 #                                     --offer: opening, it offers what is selected in the window (send-capture --offer,

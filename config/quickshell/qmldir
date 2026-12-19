@@ -175,6 +175,7 @@ singleton AskClaudeSession 1.0 AskClaudeSession.qml
 singleton AskClaudeReady 1.0 AskClaudeReady.qml
 singleton AskClaudePrefs 1.0 AskClaudePrefs.qml
 AskClaudeStart 1.0 AskClaudeStart.qml
+AskClaudeHotkey 1.0 AskClaudeHotkey.qml
 AskClaudeSettingsLevels 1.0 AskClaudeSettingsLevels.qml
 AskClaudeSetup 1.0 AskClaudeSetup.qml
 AskClaudeSaid 1.0 AskClaudeSaid.qml
