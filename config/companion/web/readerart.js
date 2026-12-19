@@ -4,6 +4,8 @@
 // (readerview.py made them HTML again with only <b> <i> <br> and http(s) links), in Newsreader at a reading width,
 // scrolled. The text comes from the computer (`reader article ID`): one not kept is read from its page there, which
 // takes a moment; a page that won't open shows the feed's summary with the reason, as the window does.
+// A text that had to be waited for comes in a block at a time (#5481), so it reads as arriving rather than popping in;
+// one already here (kept, or opened again) shows at once.
 // Read later is a queue: a story there leaves it once read to its end (its last lines in sight a moment, ArticleView's
 // endTimer), and stays in the list until another is opened.
 import { esc, get, toast } from "./api.js";
@@ -39,26 +41,28 @@ function barHtml(st, full) {
 
 const ratio = (w, h) => w && h ? ` style="aspect-ratio:${w}/${h}"` : "";
 
-function blockHtml(b) {
+// in: the text came after a wait, so each block fades up after the one before it (reader.css .ra-in, its --i)
+function blockHtml(b, i, in_) {
+  const a = in_ ? ` class="ra-in" style="--i:${i}"` : "";
   if (b.t === "img") {
-    return `<figure><button class="ra-pic" data-src="${esc(b.src)}"><img src="${esc(b.src)}" alt="${esc(b.cap)}" loading="lazy"${ratio(b.w, b.h)}></button>
+    return `<figure${a}><button class="ra-pic" data-src="${esc(b.src)}"><img src="${esc(b.src)}" alt="${esc(b.cap)}" loading="lazy"${ratio(b.w, b.h)}></button>
       ${b.cap ? `<figcaption>${esc(b.cap)}</figcaption>` : ""}</figure>`;
   }
   // b.h is readerview.py's HTML: only <b> <i> <br> and links, everything else escaped there
-  if (b.t === "h") return `<h3>${b.h}</h3>`;
-  if (b.t === "q") return `<blockquote>${b.h}</blockquote>`;
-  if (b.t === "li") return `<p class="ra-li"><span>${esc(b.n)}</span><span>${b.h}</span></p>`;
-  if (b.t === "pre") return `<pre>${b.h}</pre>`;
-  return `<p>${b.h}</p>`;
+  if (b.t === "h") return `<h3${a}>${b.h}</h3>`;
+  if (b.t === "q") return `<blockquote${a}>${b.h}</blockquote>`;
+  if (b.t === "li") return `<p class="ra-li${in_ ? " ra-in" : ""}"${in_ ? ` style="--i:${i}"` : ""}><span>${esc(b.n)}</span><span>${b.h}</span></p>`;
+  if (b.t === "pre") return `<pre${a}>${b.h}</pre>`;
+  return `<p${a}>${b.h}</p>`;
 }
 
-function bodyHtml(st, art) {
+function bodyHtml(st, art, in_) {
   const pic = art?.image || st.image;
   const head = `${pic ? `<button class="ra-pic ra-hero" data-src="${esc(pic.url)}"><img src="${esc(pic.url)}" alt=""${ratio(pic.w, pic.h)}></button>` : ""}
     <h1>${esc(st.title)}</h1>${st.author ? `<div class="ra-by">${esc(st.author)}</div>` : ""}`;
   if (!art) return `${head}<div class="ra-wait">Loading…</div>`;
-  const why = art.error ? `<div class="ra-note">The page didn't open (${esc(art.error)}): this is the feed's summary.</div>` : "";
-  return `${head}${why}<div class="ra-text">${art.blocks.map(blockHtml).join("")}</div><div class="ra-end"></div>`;
+  const why = art.error ? `<div class="ra-note${in_ ? " ra-in" : ""}" style="--i:0">The page didn't open (${esc(art.error)}): this is the feed's summary.</div>` : "";
+  return `${head}${why}<div class="ra-text">${art.blocks.map((b, i) => blockHtml(b, i + !!why, in_)).join("")}</div><div class="ra-end"></div>`;
 }
 
 // The story st in pane; full: open over the list (its own ←). Drawn again only where it changed: the bar for a mark,
@@ -66,7 +70,8 @@ function bodyHtml(st, art) {
 export function showArticle(pane, st, { full = false } = {}) {
   if (shown?.id !== st.id || shown.pane !== pane) { stop(); shown = { pane, id: st.id }; }
   const art = cache.get(st.id);
-  const bar = barHtml(st, full), body = bodyHtml(st, art);
+  if (!art) shown.waited = true;   // kept for this story's later redraws, so their HTML stays the same and isn't redrawn
+  const bar = barHtml(st, full), body = bodyHtml(st, art, !!shown.waited);
   if (shown.body !== body) {
     const top = shown.body ? pane.querySelector(".ra-scroll")?.scrollTop || 0 : 0;
     pane.innerHTML = `${bar}<div class="ra-scroll"><div class="ra-page">${body}</div></div>`;

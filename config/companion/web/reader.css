@@ -94,6 +94,12 @@
 .ra-text figcaption { font: 15px/1.4 var(--font); color: var(--dim); margin-top: 6px; }
 .ra-wait, .ra-note { font: var(--fs-text)/1.45 var(--font); color: var(--dim); margin: 12px 0; }
 .ra-end { height: 1px; }
+/* A text that came after a wait (#5481): a block at a time, each a little after the one before; past the first dozen
+   all at once, as they are below the screen by then. Still with Reduce motion */
+@media (prefers-reduced-motion: no-preference) {
+  .ra-in { animation: ra-in .45s ease-out both; animation-delay: calc(min(var(--i, 0), 12) * 70ms); }
+}
+@keyframes ra-in { from { opacity: 0; transform: translateY(8px); } }
 @media (max-width: 600px) {
   .ra-page { padding: 12px 6px 48px; font-size: 19px; }
   .ra-page h1 { font-size: 28px; }
