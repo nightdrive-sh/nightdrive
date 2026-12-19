@@ -565,7 +565,7 @@ ShellRoot {
                 { title: "Agenda, search", keys: [Shared.line("move", "Previous, next event"), Shared.like("open", "⏎", "Open it"), Shared.like("delete", "d  Del", "Delete it (asks first; a recurring one: this time)"), Shared.like("search", "/", "To the search's words"), Shared.line("close", "Leave the search")] },
                 { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next calendar"], Shared.line("views", "A calendar of the sidebar"), ["⇧C", "The calendar's colour"], ["⌘R", "Sync now"], ["⌘B", "Hide or show the sidebar"], ["⌘,", "Settings: reminders, Google accounts"]] },
                 { title: "An event", keys: [["j", "Join its meeting (Teams, Meet, Zoom…)"], ["e", "Edit it"], Shared.like("delete", "d  Del  ⌫", "Delete it (asks first)"), ["← →", "A recurring one: this time, every time"], Shared.like("close", "Esc  ⏎", "Close it")] },
-                { title: "Claude", keys: [Shared.line("claude", "Plan with Claude; in its field, hide it"), ["⇧Tab", "To its proposals: ↑ ↓ a change, ⏎ accept, d drop"]] },
+                { title: "Claude", keys: [Shared.line("claude", "Plan with Claude, or hide it"), ["⇧Tab", "To its proposals: ↑ ↓ a change, ⏎ accept, d drop"]] },
                 { title: "New or edited event", keys: [["⏎  Ctrl ⏎", "Save it"], ["Tab", "The next field"], ["← →", "Another calendar"], ["Space", "All day, on or off"], ["↓", "A day's month to pick from"], Shared.line("close", "Leave it")] }
             ]
         }

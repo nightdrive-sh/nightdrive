@@ -21,7 +21,7 @@ QtObject {
             ["Menu  ⇧F10", "Group…, Move to group, Ungroup (or a right click; drag a print onto a group)"],
             Shared.line("undo", "Undo a rename, a group or the trash"),
             Shared.line("search", "Search your prints"),
-            Shared.line("claude", "Claude about the picked one, or the marked ones together; in its field, hide it"),
+            Shared.line("claude", "Claude about the picked one, or the marked ones together; again, hide it"),
             Shared.like("back", "h  ←", "Out of a group's list; else to the sidebar"),
             Shared.line("close", "Out of a group's list, or the search")] },
         { title: "A print's page", keys: [
@@ -52,7 +52,7 @@ QtObject {
             Shared.line("delete", "One of yours to the trash"),
             Shared.line("undo")] },
         { title: "A template's page", keys: [
-            Shared.line("claude", "To Claude, who changes it; in its field, hide it"),
+            Shared.line("claude", "To Claude, who changes it; again, hide it"),
             ["e  ↓", "Settings: its sizes and text, over the model"],
             ["Tab", "In Settings: the next field"],
             ["↑ ↓", "In a number: a step up or down"],

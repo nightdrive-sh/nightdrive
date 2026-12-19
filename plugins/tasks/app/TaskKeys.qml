@@ -275,7 +275,7 @@ QtObject {
                                   ["⏎ {on Claude's card}", "Answer with what is picked; Esc back"], ["⇧T", "The session in a terminal of its own"],
                                   ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks), from the sidebar too"],
                                   Shared.like("move", "↓  j {on the last task}", "On to the Project Manager beside it; ↑ in its empty field comes back"), ["⇧S {in a project}", "Start its Project Manager: it reviews where the project stands"],
-                                  Shared.line("claude", "To the Project Manager beside its project; in its field, hide it"),
+                                  Shared.line("claude", "The Project Manager beside its project, the keys in its field; again, hide it"),
                                   ["⇧M", "Show or hide the Project Manager"],
                                   ["⌘End", "The conversation to its newest line, following it again (or its round ↓)"],
                                   ["t", "Try its change from its worktree (an app's window, a terminal)"],

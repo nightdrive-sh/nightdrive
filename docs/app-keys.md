@@ -15,7 +15,7 @@ learnt in one works in the next. `?` shows an app's own.
 | `n` `r` `d` | New, rename, delete (F2 renames, Delete deletes) |
 | ⌘⇧N | New folder (Files, Notes, Mail; a project in Tasks) |
 | ⌘Z | Undo |
-| ⌘J | The app's Claude, where it has one (Notes, Mail, Calendar, Files, Deck, Story, Forge, Home; in Tasks the Project Manager): opens it, the keys in its field; in the field, hides it |
+| ⌘J | The app's Claude, where it has one (Notes, Mail, Calendar, Files, Deck, Story, Forge, Home; in Tasks the Project Manager): shows it, the keys in its field, or hides it |
 | `Esc` | Close or go back |
 | `?` ⌘Q | The app's keys; quit |
 

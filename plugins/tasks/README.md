@@ -212,7 +212,7 @@ folds it again. A run's first message, Do task's or Create plan's, is such a car
 lines, the instructions every run gets only when opened.
 
 Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right; in a narrow
-window, under the project's head). Its button at the head's right end (the robot, lit while it shows) or `⇧M` shows or hides it; `⌘J` opens it with the keys in its field, and hides it from there. **Start** in its empty pane (`⇧S`) starts it with a short review of where
+window, under the project's head). Its button at the head's right end (the robot, lit while it shows) or `⇧M` shows or hides it; `⌘J` too, opening it with the keys in its field. **Start** in its empty pane (`⇧S`) starts it with a short review of where
 the project stands (what runs, what waits for you, what is due, where the last session left off) and what it would do
 next; it starts nothing until you answer. Or write to it there: the first line starts it, in the project's folder. It
 plans the work with you, one question at a time, splits it into tasks, starts their sessions and follows
@@ -263,7 +263,7 @@ said, which costs far less on every turn than the whole conversation; the decisi
 | `⇧Tab` on a task's page | Note or Claude: the other side, the keys into it (the note's text or the message field), from the page, the note or the field. In the note, on an indented list item it outdents instead |
 | ↑ in the empty message field | Edit your last message still queued for the next turn (↑ again: the one before); ⏎ saves it in its place, Esc cancels |
 | → on a task's page | To Claude's question or its Allow and Deny (a question also with ↓ ↑ `j` `k`): ↓ ↑ `j` `k` (or ← →) go from option to option, Space picks one (several in a multiple choice), ⏎ answers with what is picked, ↓ from the last goes to the message field to answer in your own words (Other; ↑ in it comes back, unless a message of yours waits in the queue: then ↑ edits it), Esc back. Allow and Deny take Space only. With no question, to the message field. A click on a task takes the keys back from a field, what is written there stays |
-| `⇧M` | Show or hide the Project Manager (`⌘J`: to its field, as every app's Claude) |
+| `⇧M` | Show or hide the Project Manager (`⌘J` too, opening it with the keys in its field, as every app's Claude) |
 | `⌘End`, the round ↓ | Read back in a conversation (a task's or the Project Manager's), new lines don't pull it down: a round ↓ shows over its end, and it or `⌘End` goes back to the newest line and follows again |
 | Dictation | With no field in use: into the task's message field (when it has a session), in a project's list the Project Manager's, to send with ⏎ |
 | `⇧A` | The project's actions: run one (`⏎`), see what its last run printed (`→`; there `c` copies it, `r` runs it again), or plan a new one with Claude |

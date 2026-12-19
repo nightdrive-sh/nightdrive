@@ -25,7 +25,7 @@ Your home from Home Assistant in a window of its own, and only what you choose: 
 | ⌥↑ ⌥↓ | Move it up or down, into the next section too; a group in the sidebar, under the next heading too |
 | ⌥← ⌥→ | Move it into the column beside, a tile along its line first; a chip along the row under the page's title (↑ from the first thing on the page goes to the row) |
 | ⌥⇧ and an arrow | Move the whole section of what is picked |
-| ⌘J | Arrange the pages with Claude; in its field, hide it |
+| ⌘J | Arrange the pages with Claude, or hide it |
 | ⌘B | Show or hide the groups |
 
 In a section shown as cards, the arrows and `h` `j` `k` `l` go from card to card, and `−` `+` dim and brighten. `h` and `l` also go to the column beside.

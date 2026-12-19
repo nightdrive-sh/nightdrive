@@ -4,11 +4,11 @@ import qs
 // An app's own Claude beside its work (Story's #4117, Forge's #4626): ClaudeThread over the app's chat command, which is
 // Tasks' `tasks chat` with the app's key, folder and rules (plugins/tasks/lib/chat.py). One conversation per `where`,
 // kept across closing and opening the window. What is written goes to it at once, faint until it has it, Queued while a
-// turn runs (ClaudeOutbox); Stop while it works, ⋯ New conversation, and the robot hides the pane (⌘J too): the lit one of
+// turn runs (ClaudeOutbox); Stop while it works, ⋯ New conversation, and the robot hides the pane (⌘J too, field or not): the lit one of
 // ClaudeButton, which stands in the same corner of the window while it is hidden (#5131), so there is no ✕. A FocusScope,
 // so the window can tell when the keys are in it (activeFocus).
 // Every app's is the same (#5131): ⌘J (SharedKeys' "claude") is turn(), which shows it with the keys in its field, and
-// from there hides it; canArgs is the app's `chat can` (claude_chat.py), and without a Claude there is no button.
+// hides it while it shows (#5509); canArgs is the app's `chat can` (claude_chat.py), and without a Claude there is no button.
 FocusScope {
     id: pane
     required property var c
@@ -40,9 +40,10 @@ FocusScope {
         })
     }
     Component.onCompleted: look()
-    // ⌘J, shown being whether the pane shows now: show(on) is called with whether it should
+    // ⌘J, shown being whether the pane shows now: show(on) is called with whether it should. A toggle (#5509): shown,
+    // it hides whether or not the keys are in its field, as ⌘J in the field only did before; hidden, it shows with them there
     function turn(shown, show) {
-        if (can) show(!(shown && activeFocus))
+        if (can) show(!shown)
         else look(() => { if (can) show(true); else if (toast) toast.show(why) })
     }
     signal hide()

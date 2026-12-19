@@ -20,7 +20,7 @@ A writing app for stories, with Claude as your helper on the right. Each story i
 | `Delete` or ⌘⌫ | Move to the trash; Undo (⌘Z) in the notice puts it back in its place |
 | `s` or ⌘O | Another story, or a new one |
 | ⌘\ | Hide or show the tree |
-| `c` in the tree, ⌘J | To Claude's field (its question, when it asks one); ⌘J in it hides Claude |
+| `c` in the tree, ⌘J | To Claude's field (its question, when it asks one); ⌘J again hides Claude |
 | ⌘End in Claude's field, the round ↓ | Claude's conversation back to its newest line; read back, new lines don't pull it down |
 | `Esc` in Claude's field (`←` in an empty one) | Back to the tree; ↑ in the empty field changes your message still queued |
 | ⌥⏎, ⌥⌫ or ⌘⌫ in a draft's line | Accept the line as your text, reject it; with ⇧ the whole draft |

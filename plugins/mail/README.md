@@ -30,7 +30,7 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | ⌘Z | Undo; what can't be undone says so, and a second ⌘Z tries it once more |
 | `s` | Select the thread and go on to the next, as in Files; `j` `k` then keep what is selected. `Esc` lets go |
 | ⇧↑ ⇧↓ ⌘A | Select several threads (Ctrl-click adds one) |
-| ⌘J | Claude beside the list, the keys in its field; in the field, hide it (below) |
+| ⌘J | Claude beside the list, the keys in its field; again, hide it (below) |
 | ⌘⇧N | New folder of your own in the account shown (New folder under the folders too) |
 | ⌘⇧⌫ | Empty Trash, or in Spam empty Spam: asks first, and can't be undone (`d` in Trash deletes one for good). Mail that comes while it asks stays |
 

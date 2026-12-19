@@ -26,7 +26,7 @@ Your iCloud and Google calendars on your computer: the month, the week, the day 
 | ⌘R | Sync now |
 | ⌘, | Settings: the reminders, the notification before a meeting, and the Google accounts |
 | ⌘B | Hide or show the sidebar |
-| ⌘J | Claude beside the calendar (also the robot at the top right); in its field, hides it |
+| ⌘J | Claude beside the calendar (also the robot at the top right); again, hides it |
 
 - A new or edited event: `Tab` moves between its fields, `Enter` or Ctrl+Enter saves it, `Esc` leaves it. Days and times are shown and typed the way Launcher › Settings › Region writes them (5.11.2026 and 9:30, or 11/5/2026 and 9:30 AM); 2026-11-05 and 930 are read too, and a day without its year (5.11.) is this year's. A click into a day's field, or `↓` there, opens the month to pick from: the arrows move a day or a week, `PgUp`/`PgDn` a month, `Enter` picks, `Esc` closes it. The end moves with the start. Weeks start on the region's day (Sunday in the US). It goes in a calendar that isn't read only (below), the one you used last.
 - An event you haven't saved yet is kept when the window closes or crashes: Calendar opens its editor with it next time. `Esc` throws it away.

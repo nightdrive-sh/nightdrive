@@ -39,7 +39,7 @@ QtObject {
             Shared.like("undo", "⌘Z  ⇧⌘Z", "Undo, redo: any change of the groups, Claude's too"),
             ["⌥←  ⌥→", "Into the column beside, a section also out of it to a new one; a tile along its line, a chip along its row"],
             ["⌥⇧ and an arrow", "Move the whole section of what is picked"],
-            Shared.line("claude", "Arrange the pages with Claude: into its field; in the field, hide it")] },
+            Shared.line("claude", "Arrange the pages with Claude: into its field; again, hide it")] },
         Shared.group("Window", ["help", "quit"])
     ]
 }

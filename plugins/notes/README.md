@@ -25,7 +25,7 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 | ⇧Enter | Open the note in Apostrophe |
 | ⌘S | Save now: it saves by itself a moment after you stop typing, and when you leave the note |
 | `Space` ⇧Space | Scroll the note |
-| ⌘J | Claude beside the note, the keys in its field; in the field, hide it |
+| ⌘J | Claude beside the note, the keys in its field; again, hide it |
 | ⌘B | Hide or show the sidebars (while writing: bold) |
 
 - A note is any `.md` file in `~/Notes`, in subfolders too; hidden files and folders are left out. Its title is its first heading (`# …`), else its file name.
