@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
-import Quickshell.Io
 import qs.kit as Kit
 import "AskClaudeKeys.js" as Keys
 
@@ -15,7 +14,11 @@ import "AskClaudeKeys.js" as Keys
 // The pieces that go with the next request sit beside the + (#4440, the kit's ClaudePaste): a picture pasted (⌘V),
 // files dropped anywhere on it or picked with +, and what was gathered from a window (attach: send-capture's folder,
 // AskClaudeCapture), each with its ×; the capture's has a ▾ too, its other parts. Above the field, what Hyper Space found
-// selected in the window waits as an offer until Tab or a click takes it (offer, AskClaudeOffer, #5156).
+// selected in the window waits as an offer beside the + until Tab or a click takes it (offer, AskClaudeOffer, #5156).
+// The demo's Pop (#5487): Enter fades the words up out of the field (AskClaudeFieldBox.ghost) and folds it away
+// (folded); the conversation's card grows above it (AskClaudeThread plays the turn's motion). Once answered, its last
+// answer says "Type to go on · Esc closes": a key (the field keeps the keys while folded, so it is the field's first
+// letter) or a click on the card brings the field back under the card (replying).
 // A window's whole content too (AskClaudeWindow, #4502): windowed, its own session, no history, new chat or dragging.
 // They wait there while Claude is busy, and go with Enter (ask-claude --attach; ask-claude.d/draft.py keeps them till then).
 // While Claude Code, its sign-in or Nightdrive's tools are missing, AskClaudeSetup is in the field's box (needs, #4568);
@@ -92,7 +95,7 @@ Item {
         }
     }
     // A conversation or the history takes the card: as itself, whatever the start's motion was
-    onHasThreadChanged: if (hasThread) settleCard()
+    onHasThreadChanged: { if (hasThread) settleCard(); else replying = false }
     onBrowsingChanged: if (browsing) settleCard()
     function settleCard() {
         cardIn.stop(); cardOut.stop(); leaveTimer.stop()
@@ -118,6 +121,29 @@ Item {
     Timer { id: copiedTimer; interval: 1500; onTriggered: p.copied = false }
     readonly property string copyKey: copied ? "Cmd+C: copied" : thread.selectedText !== "" ? "Cmd+C: copy" : ""
     readonly property bool canSend: !listenOnly && !session.pendingCard && !session.busy && !needs
+
+    // --- The field folded away under a conversation (#5487) ---
+    // Until you go on: a key, a click on the card, or something for the next request (words, pieces, an offer, what is
+    // missing, a dictation, Claude's question about one). A window's field stays: it has no other way in
+    property bool replying: false
+    readonly property bool folded: hasThread && !windowed && !replying && !browsing && !sendHold.running
+                                   && field.text === "" && pieces.files.length === 0 && capture.offered === ""
+                                   && !needs && !dictating && !listenOnly && session.look === ""
+    readonly property int foldMs: 280        // the demo's .fold: its rows .28 s, its opacity .21 s
+    readonly property int foldFadeMs: 210
+    readonly property int sendHoldMs: 130    // the words fade up a moment before the field folds
+    readonly property int growMs: 280        // the card's height as the conversation grows (the demo's #threadWrap)
+    readonly property var foldCurve: [0.3, 0.8, 0.3, 1, 1, 1]
+    Timer { id: sendHold; interval: p.sendHoldMs }
+    function reply() {
+        replying = true
+        takeKeys()
+    }
+    Connections {
+        target: field.edit
+        // Typed into while folded: the field stays out once it has words, even if they're deleted again
+        function onTextChanged() { if (field.text !== "") p.replying = true }
+    }
     readonly property string keys: Keys.footer({ listenOnly: listenOnly, browsing: browsing, windowed: windowed, card: session.pendingCard,
                                                  busy: session.busy, needs: needs ? AskClaudeReady.missing : "", talked: session.entries.length > 0, copy: copyKey,
                                                  picking: start.picking || startLeaving, up: "" })   // leaving: its keys fade with it
@@ -128,20 +154,20 @@ Item {
         required property Item of
         property real lift: 0
         property real pop: 1
-        visible: p.shadows && of.visible
+        property real skip: 0             // the box starts this far down its item (the fold's gap above the field)
+        visible: p.shadows && of.visible && height > 0
         opacity: of.opacity
-        x: of.x; y: col.y + of.y; width: of.width; height: of.height
+        x: of.x; y: col.y + of.y + skip; width: of.width; height: Math.max(0, of.height - skip)
         transform: [Scale { origin.x: sh.width / 2; origin.y: sh.height; xScale: sh.pop; yScale: sh.pop }, Translate { y: sh.lift }]
         RectangularShadow { anchors.fill: parent; radius: p.boxRadius; blur: 28; offset.y: 14; color: Qt.rgba(0, 0, 0, 0.5) }
         RectangularShadow { anchors.fill: parent; radius: p.boxRadius; blur: 6; offset.y: 2; color: Qt.rgba(0, 0, 0, 0.35) }
     }
     BoxShadow { of: card; lift: card.lift; pop: card.pop }
-    BoxShadow { of: fieldBox }
+    BoxShadow { of: fold; skip: fold.gap }
 
     Column {
         id: col
         width: p.width
-        spacing: p.boxGap
 
         // The conversation's card: the conversation, the start or the history, and the keys at its foot
         Rectangle {
@@ -154,7 +180,14 @@ Item {
             property real lift: 0
             property real pop: 1
             transform: [Scale { origin.x: card.width / 2; origin.y: card.height; xScale: card.pop; yScale: card.pop }, Translate { y: card.lift }]
-            height: p.pad + bodyH + (footer.visible ? p.footerGap + footer.height : 0) + p.pad
+            readonly property real footerPart: footer.visible ? p.footerGap + footer.height : 0
+            readonly property real fullH: p.pad + bodyH + footerPart + p.pad
+            // A conversation's card grows to its content (from nothing, at its first request), as the demo's thread
+            // does; the start and the history show at their height. Clipped meanwhile, its newest part in view
+            property real grownH: p.hasThread && !thread.empty ? fullH : 0
+            Behavior on grownH { NumberAnimation { duration: p.growMs; easing.type: Easing.BezierSpline; easing.bezierCurve: p.foldCurve } }
+            height: p.hasThread && !p.browsing ? grownH : fullH
+            clip: p.hasThread && !p.browsing
             // Its empty parts drag the whole, as the field's (AskClaudeFieldBox); a click there is the conversation's
             MouseArea {
                 anchors.fill: parent
@@ -172,7 +205,12 @@ Item {
                     by = Qt.point(q.x - from.x, q.y - from.y)
                     p.dragged(by.x, by.y, false)
                 }
-                onReleased: m => { if (moved) { const q = scene(m); p.dragged(q.x - from.x, q.y - from.y, true) }; moved = false }
+                // A click, not a drag, on a folded field's card brings the field back
+                onReleased: m => {
+                    if (moved) { const q = scene(m); p.dragged(q.x - from.x, q.y - from.y, true) }
+                    else if (p.folded) p.reply()
+                    moved = false
+                }
                 onCanceled: { if (moved) p.dragged(by.x, by.y, true); moved = false }
                 onDoubleClicked: p.recentred()
             }
@@ -181,13 +219,15 @@ Item {
                 id: thread
                 visible: p.hasThread && !p.browsing
                 x: p.pad
-                y: p.pad
+                // At the card's foot, so a card growing shows the newest first
+                y: card.height - p.pad - card.footerPart - height
                 width: card.width - 2 * x
-                maxHeight: Math.max(120, p.maxHeight - fieldBox.height - p.offerH - p.boxGap - 2 * p.pad - p.footerH)
+                maxHeight: Math.max(120, p.maxHeight - fieldBox.height - p.boxGap - 2 * p.pad - p.footerH)
                 fontSize: p.threadFontSize
                 fadeColor: p.cardColor.a > 0 ? p.cardColor : p.background
-                youColor: p.fieldColor
                 session: p.session
+                hint: p.folded
+                onTapped: if (p.folded) p.reply()
             }
             AskClaudeStart {
                 id: start
@@ -237,45 +277,54 @@ Item {
                 anchors { right: parent.right; rightMargin: p.pad }
                 y: card.height - p.pad - height
                 maxWidth: card.width - 2 * p.pad
-                text: p.keys
+                // Until you go on (folded, and while it folds after Enter), the card is the demo's, the answer's hint
+                // saying how to go on: only a copy's key
+                text: p.hasThread && !p.windowed && !p.replying ? p.copyKey : p.keys
             }
         }
 
-        // What Hyper Space gathered (askClaude offer, #5156): offered, not attached
-        AskClaudeOffer {
-            id: offerChip
-            visible: capture.offered !== "" && !p.browsing && !p.needs && !p.windowed
-            fill: p.cardColor
-            c: look
-            text: capture.offerText
-            glyph: capture.offerGlyph
-            hasMenu: capture.offered !== "" && capture.others().length > 0
-            onTaken: { capture.takeOffer(); field.edit.forceActiveFocus() }
-            onMenuRequested: anchor => capture.openMenu(-1, anchor)
-        }
-
-        AskClaudeFieldBox {
-            id: fieldBox
+        // The field, folded away under a conversation until you go on (folded): its height and opacity, with the gap
+        // above it. It stays visible, so the field keeps the keys and a letter typed brings it back
+        Item {
+            id: fold
+            property real open: p.folded ? 0 : 1
+            Behavior on open { NumberAnimation { duration: p.foldMs; easing.type: Easing.BezierSpline; easing.bezierCurve: p.foldCurve } }
             visible: !p.browsing
             width: col.width
-            height: implicitHeight
-            color: p.windowed ? Theme.bg : p.cardColor
-            look: look
-            cli: draftCli
-            notice: notice
-            session: p.session
-            needs: p.needs
-            canSend: p.canSend
-            draggable: !p.windowed
-            dictating: p.dictating
-            dictation: p.dictation
-            onSend: text => p.send(text)
-            onPlus: p.pickFiles()
-            onDragged: (dx, dy, done) => p.dragged(dx, dy, done)
-            onRecentred: p.recentred()
+            height: Math.round((fieldBox.height + gap) * open)
+            readonly property int gap: p.cardShown ? p.boxGap : 0
+            clip: open < 1
+            opacity: p.folded ? 0 : 1
+            Behavior on opacity { NumberAnimation { duration: p.foldFadeMs } }
+
+            AskClaudeFieldBox {
+                id: fieldBox
+                y: fold.gap
+                width: col.width
+                height: implicitHeight
+                color: p.windowed ? Theme.bg : p.cardColor
+                look: look
+                cli: draftCli
+                notice: notice
+                session: p.session
+                needs: p.needs
+                canSend: p.canSend
+                draggable: !p.windowed
+                dictating: p.dictating
+                dictation: p.dictation
+                onSend: text => p.send(text)
+                onPlus: p.pickFiles()
+                onDragged: (dx, dy, done) => p.dragged(dx, dy, done)
+                onRecentred: p.recentred()
+                // What Hyper Space gathered (askClaude offer, #5156): offered, not attached
+                offerText: capture.offered !== "" && !p.needs && !p.windowed ? capture.offerText : ""
+                offerGlyph: capture.offerGlyph
+                offerMenu: capture.offered !== "" && capture.others().length > 0
+                onOfferTaken: { capture.takeOffer(); field.edit.forceActiveFocus() }
+                onOfferMenuRequested: anchor => capture.openMenu(-1, anchor)
+            }
         }
     }
-    readonly property real offerH: offerChip.visible ? offerChip.height + boxGap : 0
     readonly property real footerH: footer.visible ? footer.height + footerGap : 0
 
     // The field's keys and what they do here
@@ -300,7 +349,7 @@ Item {
     Binding {
         target: field
         property: "placeholder"
-        value: p.session.look !== "" ? "Answer, or dictate…" : p.session.entries.length ? "Send message…" : "Ask Claude…"
+        value: fieldBox.ghosting ? "" : p.session.look !== "" ? "Answer, or dictate…" : p.session.entries.length ? "Send message…" : "Ask Claude…"
     }
     Component.onCompleted: {
         field.offer = () => capture.takeOffer()
@@ -348,8 +397,15 @@ Item {
         }
     }
     // One still running, or nothing written: the text and the pieces wait in the field
+    // Sent, the words fade up out of the field, which folds away a moment later (sendHold)
     function send(text) {
-        if (p.session.ask(text, false, p.pieces.files)) { p.pieces.files = []; field.begin("") }
+        if (p.session.ask(text, false, p.pieces.files)) {
+            p.pieces.files = []
+            fieldBox.ghost(text)
+            field.begin("")
+            replying = false
+            sendHold.restart()
+        }
         else p.refuse()
     }
     // What hypr/scripts/send-capture gathered in dir (askClaude attach, About this window, #4441): the part that goes by default as a
@@ -375,31 +431,23 @@ Item {
     // A window of its own stays: the picker comes over it.
     property bool open: true              // the toast is open (AskClaudeToast.asking); a window always is
     property bool picking: false
-    property int pickCode: -1
-    Process {
+    AskClaudePicker {
         id: picker
-        command: ["zenity", "--file-selection", "--multiple", "--separator=\n", "--title=Attach files"]
-        stdout: StdioCollector { id: pickOut }
-        onExited: code => p.pickCode = code
-        // Not onExited alone: a program that can't start never exits. Later, so its output is all read
-        onRunningChanged: if (!running) Qt.callLater(p.pickDone)
+        onDone: (paths, code) => {
+            p.picking = false
+            if (!paths.length) {
+                if (code !== 0 && code !== 1) p.refuse()     // 1: cancelled; anything else: it didn't work
+                if (p.open) p.takeKeys()
+                return
+            }
+            if (p.open) p.dropFiles(paths)
+            else p.session.filesDropped(paths)
+        }
     }
     function pickFiles() {
         if (picker.running) return
-        pickCode = -1
         if (!windowed) picking = true
-        picker.running = true
-    }
-    function pickDone() {
-        const paths = pickOut.text.split("\n").filter(f => f.startsWith("/"))
-        picking = false
-        if (!paths.length) {
-            if (pickCode !== 0 && pickCode !== 1) refuse()     // 1: cancelled; anything else: it didn't work
-            if (open) takeKeys()
-            return
-        }
-        if (open) dropFiles(paths)
-        else session.filesDropped(paths)
+        picker.pick()
     }
 
     // Files dropped anywhere on it go with the next request

@@ -177,6 +177,12 @@ singleton AskClaudePrefs 1.0 AskClaudePrefs.qml
 AskClaudeStart 1.0 AskClaudeStart.qml
 AskClaudeSettingsLevels 1.0 AskClaudeSettingsLevels.qml
 AskClaudeSetup 1.0 AskClaudeSetup.qml
+AskClaudeSaid 1.0 AskClaudeSaid.qml
+AskClaudeAnswer 1.0 AskClaudeAnswer.qml
+AskClaudeStep 1.0 AskClaudeStep.qml
+AskClaudeRevealer 1.0 AskClaudeRevealer.qml
+AskClaudeTurnTop 1.0 AskClaudeTurnTop.qml
+AskClaudePicker 1.0 AskClaudePicker.qml
 PolkitWatch 1.0 PolkitWatch.qml
 ClaudeConfirm 1.0 ClaudeConfirm.qml
 ClaudeConfirmField 1.0 ClaudeConfirmField.qml

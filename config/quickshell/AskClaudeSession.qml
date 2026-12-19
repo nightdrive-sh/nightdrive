@@ -25,6 +25,9 @@ Singleton {
     readonly property alias dictated: conv.dictated
     readonly property alias look: conv.look
     readonly property alias turnAt: conv.turnAt
+    readonly property alias starting: conv.starting
+    readonly property alias pending: conv.pending
+    readonly property alias pendingFiles: conv.pendingFiles
     readonly property alias cards: conv.cards
     readonly property alias saved: conv.saved
     readonly property alias filesDir: conv.filesDir

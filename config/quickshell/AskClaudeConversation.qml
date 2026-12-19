@@ -238,6 +238,7 @@ Scope {
     readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/nightdrive/ask"
     property string pending: ""          // the request being started, shown with the error when it can't start
     property var pendingFiles: []        // its pieces
+    readonly property bool starting: starter.running   // a request on its way, not yet in entries (AskClaudeThread shows it meanwhile)
     signal piecesReturned(var files)     // the start failed: back into the field, to send again
     signal notReady(string text)         // no Claude Code or no tools: the request back into the field, until they're on (#4568)
 

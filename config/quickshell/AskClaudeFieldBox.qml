@@ -4,7 +4,8 @@ import qs.kit as Kit
 // Ask Claude's field in its box (#5486, the demo docs/demos/ask-claude/index.html): black, no edge, the text at the top
 // (AskClaudeField), and under it a row with + (attach files) at the left, the attached pieces as chips beside it (the
 // kit's ClaudePaste) and the send arrow at the right in a rounded square, the theme's colour once there is something to
-// send. While you dictate, the listening wave (AskClaudeListening) stands where the text is; while something Ask
+// send. What Hyper Space offers (AskClaudeOffer, #5156) sits quietly between the + and the pieces (#5487). On Enter
+// the words sent fade up out of the field (ghost), as the demo's Pop has them. While you dictate, the listening wave (AskClaudeListening) stands where the text is; while something Ask
 // Claude needs is missing, AskClaudeSetup takes the box instead (needs).
 // Its empty parts drag the whole of Ask Claude (dragged, to AskClaudeStack), and a double click there brings it back
 // to the centre (recentred); a click there gives the field the keys.
@@ -22,7 +23,14 @@ Rectangle {
     readonly property alias field: field
     readonly property alias pieces: pieces
     readonly property alias setup: setup
+    // The offer: shown when offerText isn't ""
+    property string offerText: ""
+    property string offerGlyph: "paperclip"
+    property bool offerMenu: false
+    readonly property bool ghosting: ghostOut.running
     signal send(string text)
+    signal offerTaken()
+    signal offerMenuRequested(Item anchor)
     signal plus()
     signal dragged(real dx, real dy, bool done)
     signal recentred()
@@ -39,6 +47,15 @@ Rectangle {
     readonly property int buttonRadius: 10
     readonly property int toolsGap: 6
     readonly property int minH: 92
+    readonly property int ghostFadeMs: 180   // the demo's #input.ghost: fading in .18 s, rising 10 px in .25 s
+    readonly property int ghostRiseMs: 250
+    readonly property int ghostRise: 10
+
+    // The words just sent, fading up where they were while the field is empty again
+    function ghost(text) {
+        ghostText.text = text
+        ghostOut.restart()
+    }
 
     radius: 16
     color: Theme.bg
@@ -88,6 +105,26 @@ Rectangle {
         pastes: pieces
     }
     FontMetrics { id: line; font { family: Theme.font; pixelSize: b.textSize } }
+    Text {
+        id: ghostText
+        visible: ghostOut.running
+        // Where the field's words are: its view keeps 14 of room, and its own pad above them
+        x: field.x + 14
+        y: field.y + field.pad
+        width: field.width - 28
+        height: Math.min(implicitHeight, field.height - 2 * field.pad)
+        clip: true
+        wrapMode: Text.Wrap
+        textFormat: Text.PlainText
+        color: Theme.text
+        font: field.edit.font
+        transform: Translate { id: ghostShift }
+    }
+    ParallelAnimation {
+        id: ghostOut
+        NumberAnimation { target: ghostText; property: "opacity"; from: 1; to: 0; duration: b.ghostFadeMs; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.25, 0.1, 0.25, 1, 1, 1] }
+        NumberAnimation { target: ghostShift; property: "y"; from: 0; to: -b.ghostRise; duration: b.ghostRiseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.25, 0.1, 0.25, 1, 1, 1] }
+    }
     AskClaudeListening {
         visible: b.dictating && b.dictation !== null && !b.needs
         x: field.x
@@ -122,9 +159,23 @@ Rectangle {
             HoverHandler { id: plusHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: b.plus() }
         }
+        AskClaudeOffer {
+            id: offer
+            visible: b.offerText !== ""
+            anchors { left: plusBtn.right; leftMargin: 2; bottom: parent.bottom }
+            width: implicitWidth
+            height: b.button
+            maxWidth: sendBtn.x - x - b.toolsGap
+            c: b.look
+            text: b.offerText
+            glyph: b.offerGlyph
+            hasMenu: b.offerMenu
+            onTaken: b.offerTaken()
+            onMenuRequested: anchor => b.offerMenuRequested(anchor)
+        }
         Kit.ClaudePaste {
             id: pieces
-            anchors { left: plusBtn.right; leftMargin: b.toolsGap; bottom: parent.bottom }
+            anchors { left: offer.visible ? offer.right : plusBtn.right; leftMargin: b.toolsGap; bottom: parent.bottom }
             width: sendBtn.x - b.toolsGap - x
             spacing: b.toolsGap
             c: b.look

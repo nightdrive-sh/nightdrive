@@ -13,10 +13,11 @@ Your Claude Code sessions, their place in the bottom bar and a second account ar
 ## Ask Claude
 
 The quick way: type a request in the Launcher ("Open three Finnish news sites") and press ⌘Enter, or Enter on the **Ask
-Claude** row. Hyper Space (Caps Lock + Space) opens it anywhere to write in, and closes it. A toast shows each step Claude takes, then its answer as it is
-written, and the field to write back. It opens at the bottom centre of the screen you're on: drag it by its empty
-parts to put it elsewhere (kept for each screen), and double-click there to bring it back. **+** in the field attaches
-files.
+Claude** row. Hyper Space (Caps Lock + Space) opens it anywhere to write in, and closes it. It opens at the bottom
+centre of the screen you're on: drag it by its empty parts to put it elsewhere (kept for each screen), and double-click
+there to bring it back. **+** in the field attaches files.
+On Enter the field folds away and the conversation shows in a card above it: each step Claude takes, then its answer
+as it is written. Once it has answered, just type to go on (or click the card): the field comes back under it.
 
 | Keys in the toast | |
 |---|---|
@@ -83,7 +84,7 @@ empty for a new one, so several can run side by side. The windows open again aft
 
 ### Ask about a window, a picture or a file
 
-Hyper Space opens Ask Claude offering what you're looking at, above its field: the files selected in Files, else the
+Hyper Space opens Ask Claude offering what you're looking at, beside the field's **+**: the files selected in Files, else the
 text you just selected, else the picture on the clipboard ("Attach 3 files"). Tab or a click attaches it; nothing goes
 until you do. Write your question, and Enter sends both.
 
@@ -159,7 +160,7 @@ private asks each time), and turn it all off with its switch ([Turning it off](#
 
 What you attach to Ask Claude yourself (a picture pasted, files dropped, what you attached from a window) goes the same
 way, when Claude reads it with `ask_attachment`: a picture as a picture, text with codes and keys masked. Each piece
-shows above the field with its ×, so nothing goes that you didn't see.
+shows in the field with its ×, so nothing goes that you didn't see.
 
 ## Three kinds of tools
 

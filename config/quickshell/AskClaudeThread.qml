@@ -1,33 +1,35 @@
 import QtQuick
 import qs.kit as Kit
-import "AskClaudeMarkdown.js" as Md
+import "kit/ClaudePasted.js" as Pasted
 
-// Ask Claude's conversation as it goes (AskClaudeSession): your requests in a darker box at the right, as in a chat (at
-// most youShare of the width, narrower for a short one), each step Claude takes as a row with its glyph (pulsing while
-// it runs, dim once done, red with ✕ when it failed), Ask Claude's robot while it thinks, and its answer's text as it is
-// written, as formatted Markdown (AskClaudeMarkdown.js); your requests stay plain text. Under a turn's answer, the
-// result cards Claude added while it ran (AskClaudeResults.qml, #2245), in line with its text.
-// It knows nothing of where it is shown (Ask Claude's toast, AskClaudePanel.qml): give it a width, maxHeight and the font.
+// Ask Claude's conversation as it goes (AskClaudeSession), laid out as the demo docs/demos/ask-claude/index.html (#5487):
+// each turn your request dim, in line with the answer's text, with Claude's robot under it at the left (looking about
+// while it works), and beside the robot the steps Claude takes (AskClaudeStep: a turning ring, then ✓) and its answer
+// as formatted Markdown (AskClaudeAnswer). Turns are kept apart by a faint line. Under a turn's answer, the result
+// cards Claude added while it ran (AskClaudeResults.qml, #2245), and a short request's card (AskClaudeConfirm).
+// The demo's Pop, for a turn sent from here (expecting): the request rises in and the robot pops up spinning
+// (AskClaudeTurnTop), the steps slide in from the left, and the answer comes word by word (AskClaudeRevealer). A
+// conversation opened from the history shows as it is. Under the last answer, hint says how to go on while the field
+// is folded away ("Type to go on · Esc closes").
+// It knows nothing of where it is shown (Ask Claude's card, AskClaudePanel.qml): give it a width, maxHeight and the font.
 // The requests and answers can be selected with the mouse (#1904), one message at a time; copySelection() copies it.
 // The keyboard stays with the field: the text takes no focus, and the view's owner asks for the copy (⌘C there).
 Item {
     id: t
     property int maxHeight: 400
-    property int fontSize: 17
+    property int fontSize: 16                      // the base: answers 1 px smaller, requests 2, steps 3 (the demo's 15, 14, 13)
     property int fontWeight: Theme.weight.normal   // the launcher's (#3977: Light read thin in Inter)
+    property bool hint: false                      // the last answer ends with how to go on (the field is folded away)
+    signal tapped()                                // a click (not a selection) anywhere on it
 
     // --- Tunables ---
-    readonly property int stepHeight: 30
-    readonly property int inset: 14      // text starts here, as in the search field and the request's box
-    readonly property int textX: inset + 28   // Claude's part: the steps' text, after their glyph
-    // Claude's answers have no glyph (#3977): their text 8 px in from the field's box's left edge, as Tasks' thread
-    // (its box 14 from the side, the words 22), the field's own words 16 in
-    readonly property int answerX: youInset + 8
-    readonly property int gap: 10
-    readonly property real youShare: 0.7    // the most of the width your request's box takes
+    readonly property int stepHeight: 30           // a scroll step
+    readonly property int indent: 34               // the answer's column: the robot (22) and its gap (12)
+    readonly property int hintAbove: 12
+    readonly property int hintFadeMs: 400
     readonly property int narrowCards: 440  // a thread narrower than this (a phone's screen) gives its cards the whole width
-    readonly property int cardX: width < narrowCards ? 0 : textX
-    readonly property int cardW: width < narrowCards ? width : width - textX - inset
+    readonly property int cardX: width < narrowCards ? 0 : indent
+    readonly property int cardW: width < narrowCards ? width : width - indent
 
     property var session: AskClaudeSession   // the toast's, or a window's own (#4502)
     // The message whose text is selected: selecting in another clears it, so there is one selection to copy
@@ -42,121 +44,91 @@ Item {
     ClipCopy { id: clip }
     // The result cards' one player: a sound started on one card stops another's (AskClaudeCardSound)
     Kit.AppAudio { id: player; app: "Ask Claude" }
-    Kit.AppLook { id: look }   // the kit's colours, for a request's attachments (AppFileRefs)
+    Kit.AppLook { id: look }
     // A right click on a link in an answer: Open Link, Copy URL, Copy Link Text (#5398), as Tasks' thread has
     Kit.AppLinkMenu { id: linkMenu; c: look; openLink: link => t.openLink(link) }
     function openLink(link) { if (/^https?:\/\//i.test(link)) Qt.openUrlExternally(link) }
-    readonly property bool thinking: session.busy && session.live === "" && !session.entries.some(e => e.kind === "step" && e.state === "run")
+    function linkMenuAt(item, pos) { linkMenu.at(item, pos) }
     implicitHeight: Math.min(col.implicitHeight, maxHeight)
     clip: true
-    property color youColor: Theme.card   // your requests' bubbles (Ask Claude's toast gives its field's, #3704)
-    property int youInset: 0              // their right edge in from the thread's, to line up with what's below them
     // The card's colour: the text fades into it at the bottom while there's more below (#3704)
     property color fadeColor: "transparent"
     readonly property int fadeH: 36
+
+    // --- The Pop (#5487) ---
+    // A turn sent from here: from its start (session.starting) until it is done. Its parts animate as they come;
+    // a turn read back (the history, a restart) doesn't
+    property bool expecting: false
+    property int youBefore: 0            // requests in entries when it was sent: one more, and it is there
+    property int playedTo: -1            // entries already in view: their delegates come anew as entries change
+    property string asked: ""
+    property var askedFiles: []
+    readonly property int youCount: session.entries.filter(e => e.kind === "you").length
+    // The request on its way, shown until its entry comes, by the same AskClaudeTurnTop (lastTop) so its motion goes on
+    readonly property bool provisional: expecting && asked !== "" && youCount <= youBefore
+    // Nothing to show yet (a request on its way, before it rises in): the card waits at no height
+    readonly property bool empty: session.entries.length === 0 && !provisional && session.live === "" && !session.pendingCard
+    readonly property int riseDelay: 130   // the demo's: the words fade up out of the field first (AskClaudeFieldBox.ghost)
+    Timer {
+        id: riseLater
+        interval: t.riseDelay
+        onTriggered: {
+            t.expecting = true
+            t.playedTo = t.session.entries.length - 1
+            lastTop.rise()
+        }
+    }
+    Connections {
+        target: t.session
+        // After the words have faded up out of the field (AskClaudeFieldBox.ghost), as the demo's turn waits for them
+        function onStartingChanged() {
+            if (!t.session.starting || t.expecting || riseLater.running) return
+            t.youBefore = t.youCount
+            t.asked = t.session.pending
+            t.askedFiles = (t.session.pendingFiles || []).map(f => ({ path: f.path, name: f.name || f.path.replace(/^.*\//, ""), image: Pasted.isPicture(f) }))
+            riseLater.restart()
+        }
+        function onBusyChanged() { if (!t.session.busy && !t.session.starting) { t.expecting = false; riseLater.stop() } }
+        function onEntriesChanged() {
+            if (t.session.entries.length <= t.revealAt) { t.revealAt = -1; revealer.finish() }
+            if (t.session.entries.length - 1 < t.playedTo) t.playedTo = t.session.entries.length - 1
+        }
+        // A new block of the answer: its words come one by one, the live text and then the entry it becomes
+        function onLiveChanged() {
+            if (t.session.live === "" || !t.expecting || t.revealAt === t.session.entries.length) return
+            t.revealAt = t.session.entries.length
+            revealer.begin()
+        }
+    }
+    // Whether an entry's delegate, made now, plays its coming in: only the first time, as they are all made anew
+    function fresh(index) {
+        if (!expecting || index <= playedTo) return false
+        playedTo = index
+        return true
+    }
+    property int revealAt: -1             // the entry the revealed answer is (or will be, once its block ends)
+    AskClaudeRevealer {
+        id: revealer
+        readonly property var entry: t.revealAt >= 0 && t.revealAt < t.session.entries.length ? t.session.entries[t.revealAt] : null
+        source: t.session.live !== "" ? t.session.live.trim() : entry && entry.kind === "text" ? entry.text || "" : ""
+        streaming: t.session.live !== ""
+        size: t.fontSize - 1
+    }
+    // The last request's index: its delegate keeps the room, lastTop draws it
+    readonly property int lastYou: {
+        const es = session.entries
+        for (let i = es.length - 1; i >= 0; i--) if (es[i].kind === "you") return i
+        return -1
+    }
+    property real lastYouY: 0
+    // Nothing of Claude's yet after entry i: its robot is in the turn's own row
+    function aloneAt(i) { return i === session.entries.length - 1 && session.live === "" }
 
     // PgUp / PgDn (dir -1 / 1): most of a view's height, so a line stays in sight across the jump
     function page(dir) {
         view.contentY = Math.max(0, Math.min(view.contentHeight - view.height, view.contentY + dir * (view.height - 2 * stepHeight)))
     }
-
-    // A step's glyph and text, or the thinking row's
-    component StepRow: Row {
-        property string glyph: ""
-        property string text: ""
-        property bool thinking: false   // Claude's own row: its robot in the glyph's place, looking about (AskClaudeGlyph)
-        property string phase: "done"   // run | done | error | stop (not `state`: Item has one)
-        spacing: 12
-        height: t.stepHeight
-        Text {
-            id: mark
-            anchors.verticalCenter: parent.verticalCenter
-            width: 20
-            horizontalAlignment: Text.AlignHCenter
-            text: parent.thinking ? "" : Icons.g(parent.glyph)
-            color: parent.phase === "error" ? Theme.danger : parent.phase === "run" ? Theme.accent : Theme.dim
-            font { family: Icons.family; pixelSize: 16 }
-            SequentialAnimation on opacity {
-                running: mark.parent.phase === "run" && !mark.parent.thinking; loops: Animation.Infinite
-                onStopped: mark.opacity = 1
-                NumberAnimation { to: 0.35; duration: 600; easing.type: Easing.InOutSine }
-                NumberAnimation { to: 1; duration: 600; easing.type: Easing.InOutSine }
-            }
-            AskClaudeGlyph {
-                anchors.centerIn: parent
-                visible: mark.parent.thinking
-                size: 16
-                color: mark.color
-                running: visible
-            }
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            width: t.width - t.inset - 28 - (tail.visible ? tail.width + 12 : 0)
-            elide: Text.ElideRight
-            textFormat: Text.PlainText
-            text: parent.text
-            color: parent.phase === "run" ? Theme.text : Theme.dim
-            font { family: Theme.font; pixelSize: t.fontSize - 3; weight: t.fontWeight }
-        }
-        Text {
-            id: tail
-            visible: parent.phase === "error"   // done needs no mark: the glyph stops pulsing and dims
-            anchors.verticalCenter: parent.verticalCenter
-            text: Icons.g("x")
-            color: Theme.danger
-            font { family: Icons.family; pixelSize: 14 }
-        }
-    }
-    // Read-only TextEdit rather than Text, for the selection. activeFocusOnPress off: a click must not take the keys from
-    // the field (Enter would no longer send); persistentSelection keeps the selection drawn without focus.
-    component Said: TextEdit {
-        id: said
-        width: t.width
-        leftPadding: t.inset
-        rightPadding: t.inset
-        wrapMode: TextEdit.Wrap
-        textFormat: TextEdit.PlainText
-        readOnly: true
-        selectByMouse: true
-        activeFocusOnPress: false
-        persistentSelection: true
-        selectionColor: Theme.sel
-        selectedTextColor: color
-        color: Theme.text
-        font { family: Theme.font; pixelSize: t.fontSize; weight: t.fontWeight }
-        onSelectedTextChanged: {
-            if (selectedText === "") { if (t.selection === said) t.selection = null; return }
-            if (t.selection && t.selection !== said) t.selection.deselect()
-            t.selection = said
-        }
-    }
-    // Claude's own words: the text a little smaller than the field's and in line with the
-    // field's box's edge, with no glyph before them (#3977); an error in the same place
-    component Answer: Item {
-        property string text: ""
-        property bool markdown: true    // an error is plain text
-        property bool live: false       // still being written: its half-done last line is made whole (AskClaudeMarkdown.js)
-        property color color: Theme.text
-        width: t.width
-        height: body.implicitHeight
-        Said {
-            id: body
-            topPadding: 4
-            leftPadding: t.answerX
-            textFormat: parent.markdown ? TextEdit.RichText : TextEdit.PlainText
-            text: parent.markdown ? Md.html(parent.text, Theme, t.fontSize - 2, parent.live) : parent.text
-            color: parent.color
-            font.pixelSize: t.fontSize - 2
-            // Links open in the browser, the web's alone (#5398): a bare "lwn.net" is an https:// one too
-            onLinkActivated: link => t.openLink(link)
-            HoverHandler { cursorShape: body.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
-            TapHandler {
-                acceptedButtons: Qt.RightButton
-                onTapped: point => linkMenu.at(body, point.position)
-            }
-        }
-    }
+    TapHandler { onTapped: t.tapped() }
 
     Flickable {
         id: view
@@ -220,8 +192,7 @@ Item {
         Column {
             id: col
             width: t.width
-            spacing: 4
-            bottomPadding: t.gap      // room under the last message, before the footer
+            bottomPadding: 4
             Repeater {
                 id: entries
                 model: t.session.entries
@@ -230,59 +201,39 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property string kind: modelData.kind
+                    readonly property var prev: index > 0 ? t.session.entries[index - 1] : null
+                    readonly property bool afterStep: prev !== null && prev.kind === "step"
+                    // Once, as it is made: whether it plays its coming in
+                    property bool fresh: false
+                    Component.onCompleted: fresh = kind !== "you" && t.fresh(index)
                     width: t.width
-                    // A request opens a new exchange: a little room above it after the first, and below it before Claude's part
-                    readonly property int above: (kind === "you" && index > 0 ? t.gap : 0) + (heard.visible ? heard.height : 0)
-                    height: above + (kind === "you" ? you.height + t.gap + (refs.visible ? refs.height + 6 : 0) : kind === "step" ? t.stepHeight
-                                     : kind === "results" ? (results.visible ? results.height + t.gap : 0) : said.height + 6)
-                    // A dictated request was sent unread (#3155): say it is what was heard, so a wrong word is seen as
-                        // the dictation's, not yours
-                    Text {
-                        id: heard
-                        visible: entry.kind === "you" && !!entry.modelData.heard
-                        y: index > 0 ? t.gap : 0
-                        x: t.width - t.youInset - 8 - width - 4
-                        height: implicitHeight + 4
-                        text: "Heard"
-                        color: Theme.dim
-                        font { family: Theme.font; pixelSize: t.fontSize - 5 }
-                    }
-                    Rectangle {
-                        id: you
+                    height: kind === "you" ? top.implicitHeight : kind === "step" ? step.implicitHeight
+                          : kind === "results" ? (results.visible ? results.height + 10 : 0)
+                          : said.implicitHeight + (afterStep ? 4 : 0) + 6
+                    Binding { when: entry.index === t.lastYou; target: t; property: "lastYouY"; value: entry.y; restoreMode: Binding.RestoreNone }
+                    AskClaudeTurnTop {
+                        id: top
                         visible: entry.kind === "you"
-                        y: entry.above
-                        x: t.width - t.youInset - 8 - width     // 8 in from the box's right edge, as an answer from its left
-                        width: youText.width
-                        height: youText.implicitHeight + 20
-                        radius: 10
-                        color: t.youColor
-                        Said {
-                            id: youText
-                            y: 10
-                            // As wide as the text in one line, up to youShare: then it wraps
-                            width: Math.min(implicitWidth, Math.round(t.width * t.youShare))
-                            text: entry.kind === "you" ? entry.modelData.text : ""
-                            color: Theme.title   // bright on the theme highlight (#3428)
-                            font.pixelSize: t.fontSize - 2
-                        }
+                        // The last one is lastTop's, over this one's room
+                        opacity: entry.index === t.lastYou ? 0 : 1
+                        thread: t
+                        width: t.width
+                        text: visible ? entry.modelData.text || "" : ""
+                        files: visible && entry.modelData.files ? entry.modelData.files : []
+                        heard: visible && !!entry.modelData.heard
+                        first: entry.index === 0
+                        alone: t.aloneAt(entry.index)
+                        fontSize: t.fontSize - 2
                     }
-                    // Its attachments (#4440): thumbnails (a click shows one big) and chips, under the bubble at its right
-                    Kit.AppFileRefs {
-                        id: refs
-                        visible: entry.kind === "you" && files.length > 0
-                        c: look
-                        files: entry.kind === "you" && entry.modelData.files ? entry.modelData.files : []
-                        width: Math.round(t.width * t.youShare)
-                        x: t.width - t.youInset - 8 - width
-                        y: you.y + you.height + 6
-                        layoutDirection: Qt.RightToLeft
-                    }
-                    StepRow {
+                    AskClaudeStep {
+                        id: step
                         visible: entry.kind === "step"
-                        x: t.inset - 4
-                        glyph: entry.modelData.glyph || ""
-                        text: entry.modelData.text || ""
-                        phase: entry.modelData.state || "done"
+                        x: t.indent
+                        width: t.width - x
+                        text: visible ? entry.modelData.text || "" : ""
+                        phase: visible ? entry.modelData.state || "done" : "done"
+                        fontSize: t.fontSize - 3
+                        fresh: visible && entry.fresh
                     }
                     AskClaudeResults {
                         id: results
@@ -296,33 +247,53 @@ Item {
                         fontSize: t.fontSize
                         session: t.session
                     }
-                    Answer {
+                    AskClaudeAnswer {
                         id: said
                         visible: entry.kind === "text" || entry.kind === "error"
+                        thread: t
+                        x: t.indent
+                        y: entry.afterStep ? 4 : 0
+                        width: t.width - x
                         text: visible ? entry.modelData.text || "" : ""   // || "": a window's, as it closes (#4502)
                         markdown: entry.kind === "text"
+                        revealing: entry.index === t.revealAt && revealer.active
+                        revealed: revealer.html
                         color: entry.kind === "error" ? Theme.warning : Theme.text
+                        fontSize: t.fontSize - 1
                     }
                 }
             }
-            StepRow {
-                visible: t.thinking
-                x: t.inset - 4
-                thinking: true
-                text: "Thinking…"
-                phase: "run"
+            // The request on its way: lastTop's room until its entry comes
+            Item {
+                id: provisionalRoom
+                visible: t.provisional
+                width: t.width
+                height: visible ? lastTop.implicitHeight : 0
             }
-            Answer {
-                id: liveAnswer
-                visible: t.session.live !== ""
-                text: t.session.live.trim()
-                live: true
+            Item {
+                visible: liveAnswer.visible
+                width: t.width
+                height: liveAnswer.implicitHeight + liveAnswer.y + 6
+                AskClaudeAnswer {
+                    id: liveAnswer
+                    readonly property var last: t.session.entries.length ? t.session.entries[t.session.entries.length - 1] : null
+                    visible: t.session.live !== ""
+                    thread: t
+                    x: t.indent
+                    y: last && last.kind === "step" ? 4 : 0
+                    width: t.width - x
+                    text: t.session.live.trim()
+                    live: true
+                    revealing: t.revealAt === t.session.entries.length && revealer.active
+                    revealed: revealer.html
+                    fontSize: t.fontSize - 1
+                }
             }
             // The running turn's cards as Claude adds them; at its end they move under its answer (a "results" entry)
             Item {
                 visible: liveResults.visible
                 width: t.width
-                height: liveResults.height + t.gap
+                height: liveResults.height + 10
                 AskClaudeResults {
                     id: liveResults
                     x: t.cardX
@@ -335,21 +306,81 @@ Item {
                     session: t.session
                 }
             }
-            // Claude's card for a short request (Enter and Esc in the field answer it): a little inside your request's
-            // box's edges (its border would stand out beside the box), with room above and below
+            // Claude's card for a short request (Enter and Esc in the field answer it), in the answer's column
             Item {
                 visible: t.session.pendingCard
                 width: t.width
-                height: confirmCard.height + 2 * t.gap + 6
+                height: confirmCard.height + 16
                 AskClaudeConfirm {
                     id: confirmCard
-                    x: 4
-                    y: t.gap + 6
-                    width: t.width - 2 * x
+                    x: t.cardX
+                    y: 8
+                    width: t.cardW
                     card: t.session.card
                     fontSize: t.fontSize
                 }
             }
+            // How to go on, under the last answer while the field is away: the demo's .hint
+            Item {
+                id: hintRow
+                visible: t.hint && t.session.entries.length > 0 && !t.session.busy && !t.session.pendingCard && !revealer.active
+                width: t.width
+                height: visible ? t.hintAbove + hintText.height + 6 : 0
+                opacity: 0
+                states: State { when: hintRow.visible; PropertyChanges { hintRow.opacity: 1 } }
+                transitions: Transition { NumberAnimation { property: "opacity"; duration: t.hintFadeMs } }
+                Row {
+                    id: hintText
+                    x: t.indent
+                    y: t.hintAbove
+                    spacing: 4
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: "Type to go on  ·"
+                        color: Theme.dim
+                        font { family: Theme.font; pixelSize: t.fontSize - 4 }
+                    }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: esc.implicitWidth + 10; height: esc.implicitHeight + 2
+                        radius: 4
+                        color: Theme.card
+                        Text {
+                            id: esc
+                            anchors.centerIn: parent
+                            textFormat: Text.PlainText
+                            text: "Esc"
+                            color: Theme.text
+                            font { family: Theme.font; pixelSize: t.fontSize - 4 }
+                        }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: "closes"
+                        color: Theme.dim
+                        font { family: Theme.font; pixelSize: t.fontSize - 4 }
+                    }
+                }
+            }
+        }
+        // The last turn's start, over its room (the entry's, or provisionalRoom's before the entry comes): one item, so
+        // its Pop goes on when the request's entry takes over from the provisional
+        AskClaudeTurnTop {
+            id: lastTop
+            readonly property var entry: t.lastYou >= 0 ? t.session.entries[t.lastYou] : null
+            visible: t.provisional || entry !== null
+            thread: t
+            y: t.provisional ? provisionalRoom.y : t.lastYouY
+            width: t.width
+            text: t.provisional ? t.asked : entry ? entry.text || "" : ""
+            files: t.provisional ? t.askedFiles : entry && entry.files ? entry.files : []
+            heard: !t.provisional && entry !== null && !!entry.heard
+            first: t.provisional ? t.session.entries.length === 0 : t.lastYou === 0
+            alone: t.provisional || t.aloneAt(t.lastYou)
+            running: t.session.busy
+            fontSize: t.fontSize - 2
         }
     }
     // More below: the last lines fade out, so a cut-off answer reads as one that goes on
