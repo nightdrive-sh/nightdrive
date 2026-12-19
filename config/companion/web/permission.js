@@ -1,3 +1,4 @@
+// Web kit: ClaudePermit (config/companion/kit/README.md)
 // A permission request whole, before its Allow (#3137): Review on a tile or in the session's own view opens a box with
 // every key of what Claude Code would run (the file, the text it takes out and puts in, an MCP tool's input), in full
 // and nothing cut, from GET /api/sessions/ID/permission. A character that wouldn't show comes written out as ⟨U+XXXX⟩

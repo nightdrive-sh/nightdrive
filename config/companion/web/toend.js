@@ -1,3 +1,4 @@
+// Web kit: ClaudeToEnd (config/companion/kit/README.md)
 // The round ↓ over a conversation's end, as chat apps have it and as the desktop's threads do (kit/ClaudeToEnd.qml,
 // #4948; here #4952): shown while you read back from the newest line, a tap glides there and the view follows what comes
 // again; it fades away once there. Lines that come meanwhile don't pull the view down: this is the way back.

@@ -1,3 +1,4 @@
+// Web kit: ClaudeThread, AppSendButton (config/companion/kit/README.md)
 // The row for writing to Claude under a conversation (#4990), one for every thread: a task's and a project manager's
 // (taskthread.js) and a session's or Ask Claude's (writebar.js). The Picture button (msgpics.js, #4793), the words
 // growing with them up to MAX_LINES, and at the field's right edge inside it the microphone while it is empty

@@ -1,3 +1,4 @@
+// Web kit: AppSearchField (config/companion/kit/README.md)
 // A search field floating at a list's foot (#4995), as iOS's own apps have it now: a capsule about 80 % of the list's
 // width in its middle, over the rows as they scroll under it, in the thumb's reach on a phone and an iPad alike. One
 // part for every view with a search (Inbox, Notes, Deck's Search), so they look and work the same; each keeps its own

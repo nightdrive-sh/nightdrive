@@ -39,6 +39,7 @@ no (nothing to set)". Each line links to how it is done; this file only asks.
 - Its data synced through the Hub between computers, and its conflicts and deletions settled? ([docs/hub.md](docs/hub.md))
 - Its settings on several machines: which sync and which stay with each one? ([docs/sync.md](docs/sync.md))
 - On the phone or iPad through Companion: the app itself to use there, or only a card, a button, its messages? ([docs/companion.md](docs/companion.md))
+- Has it a Companion view already? Then that view changes in the same change, built from the web kit's twins of the kit parts it uses ([config/companion/kit/README.md](config/companion/kit/README.md)).
 - While the computer is asleep, off or offline: can it still be used in Companion (its own copy through the Hub, as Tasks, Notes and Inbox), or what does the phone see then, and does the computer catch up? ([docs/hub.md](docs/hub.md), [docs/companion.md › Away](docs/companion.md))
 - Its data in the backup, and its caches left out? ([docs/backup.md](docs/backup.md))
 

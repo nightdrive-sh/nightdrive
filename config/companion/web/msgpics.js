@@ -1,3 +1,4 @@
+// Web kit: ClaudePasted (config/companion/kit/README.md)
 // Pictures with a message to Claude (#4793), as the desktop's field takes a pasted one (Tasks' ClaudeThread, Ask
 // Claude's toast): in a task's conversation (taskthread.js), a session's field and Ask Claude's (writebar.js). The
 // row's Picture button (the device's photos, its camera, its files) and a picture pasted into the field (an iPad's

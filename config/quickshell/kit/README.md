@@ -9,6 +9,9 @@ config of its own (`plugins/<app>/app/shell.qml`, run with `qs -p`), and links t
 and imports it with `import qs.kit`. The kit's parts use `Theme` and `Icons` through `import qs`, so the app links those
 two into its own folder as well (`Theme.qml`, `Icons.qml`), and whatever else of the desktop's it uses (`TouchScroll.qml`).
 
+Companion (the phone, the iPad, a browser) has a web twin of many parts, by the same names: [the web kit](../../companion/kit/README.md).
+A change to a part with a twin changes the twin too; its `compare.py` draws the two side by side.
+
 Every part takes the app's look as `c`: make one `AppLook { id: c }` in the window, and pass it on (`c: win.look`, with
 `readonly property QtObject look: c` on the window, for parts in files of their own that don't see the window's ids).
 

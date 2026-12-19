@@ -137,6 +137,7 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .tile.new span:first-of-type { color: var(--text); font-size: var(--fs-text); }
 
 /* A button's label in medium, the one it leads to in demibold, as the kit's AppButton (plain and strong) */
+/* Web kit: AppButton (config/companion/kit/README.md): .pill plain, .main strong, .quiet quiet */
 .pill { font-weight: 500; height: 44px; border-radius: 22px; padding: 0 18px; display: inline-flex; align-items: center; justify-content: center;
         gap: 8px; font-size: var(--fs-text); background: var(--hover); border: 1px solid var(--border); color: var(--text); }
 .pill.main { font-weight: 600; background: var(--sel); border-color: transparent; color: var(--accent); flex: 1; }

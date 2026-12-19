@@ -1,3 +1,4 @@
+// Web kit: ClaudeThread (config/companion/kit/README.md)
 // A line of a Claude conversation as HTML (steps.js's text), for a session's own view (detail.js) and a task's page
 // (taskthread.js, #4199): Claude's texts are Markdown; your prompts are shown as they are, their pictures as chips
 // (msgpics.js, #4793), the steps by steps.js.

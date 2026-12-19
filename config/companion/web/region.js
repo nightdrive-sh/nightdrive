@@ -1,3 +1,4 @@
+// Web kit: Regional (config/companion/kit/README.md)
 // Settings › Region's clock on the page (#4340): every time Companion writes ("13:00", "1:00 PM") is the desktop's
 // way, as the kit's Regional.time writes it, not the phone's or browser's locale. The pattern is the state's
 // region.time (lib/regional.py, from regions.json: H HH h hh mm AP); kept with the state (off.js), so a page opened

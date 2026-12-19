@@ -1,3 +1,4 @@
+// Web kit: Markdown (config/companion/kit/README.md)
 // The Markdown Claude writes, as HTML for a session's own view (detail.js): headings, paragraphs, lists, quotes, fenced
 // code, pipe tables, and inline code, bold, italic and links. Not a full CommonMark: what Claude's replies use.
 // Safe by construction: every piece of text goes through esc() first, and only the tags made here are added; a link is

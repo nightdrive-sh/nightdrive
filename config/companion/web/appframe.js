@@ -1,3 +1,4 @@
+// Web kit: AppSidebar, AppNavRow, AppNavSection, AppPageHeader (config/companion/kit/README.md)
 // The apps' frame (#4367): Tasks, Deck, Notes and Inbox are drawn in one, as the desktop's windows share the kit's
 // AppSidebar and list head. The sidebar with the app's name at its top and its rows; beside it the head over the list:
 // ← (out of the view, or a step back in it), the view's name with its count under it, and the view's actions at its

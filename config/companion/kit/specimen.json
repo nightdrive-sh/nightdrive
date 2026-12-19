@@ -1,0 +1,20 @@
+{
+  "title": "Notes",
+  "rows": [
+    { "glyph": "notebook-pen", "label": "All notes", "count": "42", "selected": true },
+    { "glyph": "folder", "label": "Work", "count": "12" },
+    { "glyph": "folder", "label": "Home", "count": "7" }
+  ],
+  "section": "Tags",
+  "tags": [
+    { "glyph": "hash", "label": "recipes", "count": "5" },
+    { "glyph": "hash", "label": "travel", "count": "3" }
+  ],
+  "head": { "title": "All notes", "subtitle": "42 notes", "action": { "glyph": "plus", "label": "New note" } },
+  "buttons": [
+    { "glyph": "plus", "label": "New note", "strong": true },
+    { "glyph": "archive", "label": "Archive" },
+    { "glyph": "trash-2", "label": "Delete", "quiet": true }
+  ],
+  "search": "Search notes"
+}
