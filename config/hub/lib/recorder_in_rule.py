@@ -6,6 +6,9 @@ collection, here ~/.local/state/recorder/incoming (Recorder's incoming.py), each
   sync doesn't wait for ffmpeg): NAME.wav in the recordings' folder, which the `recorder` collection carries to the
   others, and the m4a removed, which the next sync sends as a deletion. That deletion is what tells the phone its
   recording was taken.
+- Of two computers that pulled it, one takes it in: the one whose claim (DEVICE/NAME.claim, recorder_claim.py,
+  written by the import) the Hub took first. The other's m4a waits for that one's deletion. Claims aren't accepted
+  here, so never pulled.
 - One still waiting after a sync (ffmpeg missing then, an import cut off) is tried again every LEFT_EVERY.
 - Nothing to merge: the phone writes each file once. One deleted elsewhere was taken in by another computer, so it is
   unlinked, not kept in the Hub's trash folder; the folder emptied by the import is the usual state, not held.

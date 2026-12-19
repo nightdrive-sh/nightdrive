@@ -1,8 +1,8 @@
 """The phone's recordings through a Hub (recorder_in_rule.py, #5511), the Hub in memory (testhub.py): an m4a the phone
 put in `recorder-in` (DEVICE/NAME.m4a) is pulled by a computer with Recorder, taken in as NAME.wav (incoming.py,
 started after the pull), and the next sync sends the WAV to `recorder` and the m4a's deletion to `recorder-in`, which
-is how the phone knows, many at once too (not held as a mass deletion). A stray file isn't pulled, and a computer
-without Recorder gets nothing.
+is how the phone knows, many at once too (not held as a mass deletion). A stray file isn't pulled, a computer
+without Recorder gets nothing, and of two with it only the one that claimed it takes it in (#5515).
 
     .github/ci/check.py --test config/hub/lib/recorder_in_sync_test.py
 """
@@ -76,7 +76,7 @@ class RecorderInSyncTest(unittest.TestCase):
         while os.path.exists(os.path.join(incoming, "iphone-1a2b", NAME + ".m4a")) and time.time() < deadline:
             time.sleep(0.2)
         self.pc.sync()
-        self.assertEqual(["loose.m4a"], self.live("recorder-in"))
+        self.assertEqual(["iphone-1a2b/%s.claim" % NAME, "loose.m4a"], self.live("recorder-in"))
         self.assertIn(NAME + ".wav", self.live("recorder"))
         # A computer without Recorder pulls nothing of it
         self.other.sync()
@@ -95,9 +95,48 @@ class RecorderInSyncTest(unittest.TestCase):
         while os.path.isdir(incoming) and os.listdir(incoming) and time.time() < deadline:
             time.sleep(0.2)
         status = self.pc.sync()
-        self.assertEqual([], self.live("recorder-in"))
+        self.assertEqual([], [p for p in self.live("recorder-in") if p.endswith(".m4a")])
         self.assertFalse(status["collections"]["recorder-in"].get("held_deletes"))
         self.assertEqual(len(names), len([p for p in self.live("recorder") if p.endswith(".wav")]))
+
+    def test_one_computer_takes_it_in(self):
+        """Two computers with Recorder pull it within seconds: the one that claimed it on the Hub converts it, the
+        other leaves its m4a to that one's deletion (#5515)."""
+        other_rec = os.path.join(self.other.home, "Recordings")
+        os.makedirs(other_rec)
+        self.other.env.update(RECORDINGS_DIR=other_rec, XDG_RUNTIME_DIR=os.path.join(self.other.home, "run"))
+        os.makedirs(self.other.env["XDG_RUNTIME_DIR"])
+        self.pc.env["NIGHTDRIVE_HOST"], self.other.env["NIGHTDRIVE_HOST"] = "pc", "other"
+        self.phone_put("iphone-1a2b/%s.m4a" % NAME, m4a())
+        self.pc.run("join", self.url)
+        self.other.run("join", self.url)
+        self.pc.sync()
+        self.other.sync()       # before the pc's next sync: the m4a is still on the Hub
+        deadline = time.time() + 30
+        logs = {d: os.path.join(d.home, ".local/state/recorder/incoming.log") for d in (self.pc, self.other)}
+
+        def read(path):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    return f.read()
+            except OSError:
+                return ""
+
+        def said(dev, what):
+            return what in read(logs[dev])
+        while not (said(self.pc, "Took in") and said(self.other, "takes in")) and time.time() < deadline:
+            time.sleep(0.2)
+        self.assertTrue(said(self.pc, "Took in " + NAME))
+        self.assertTrue(said(self.other, "pc takes in " + NAME), read(logs[self.other]))
+        # Never converted there: its WAV is the pc's, which may have come through the Hub already
+        self.assertFalse(said(self.other, "Took in"), read(logs[self.other]))
+        other_m4a = os.path.join(self.other.home, ".local/state/recorder/incoming/iphone-1a2b", NAME + ".m4a")
+        self.pc.sync()
+        self.other.sync()
+        self.assertFalse(os.path.exists(other_m4a))
+        self.assertEqual([NAME + ".wav"], os.listdir(other_rec))
+        self.assertEqual([NAME + ".wav"], [p for p in self.live("recorder") if p.endswith(".wav")])
+        self.assertEqual([], [p for p in self.live("recorder-in") if p.endswith(".m4a")])
 
 
 if __name__ == "__main__":

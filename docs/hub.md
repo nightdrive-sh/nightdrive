@@ -147,8 +147,8 @@ new one fills from the Hub, and nothing is deleted ([Deletions](#deletions)).
   behind it on that sync.
 - A transcript made later, on any computer, follows its recording.
 - A recording made on the phone with [Companion](companion.md) goes to the Hub as AAC (its own collection,
-  `recorder-in`), and the first computer with Recorder to sync takes it in: a WAV here and everywhere, transcribed, and
-  gone from the Hub's `recorder-in`. The phone gets the transcripts only, never the WAVs.
+  `recorder-in`), and the first computer with Recorder to claim it there takes it in, the others leaving it to that
+  one: a WAV here and everywhere, transcribed once, and gone from the Hub's `recorder-in`. The phone gets the transcripts only, never the WAVs.
 - Two different recordings of one name (made on two computers at the same minute): the other computer's keeps the
   name, and this one's becomes *Name (laptop)*, its transcript with it.
 - A recording deleted on another computer goes to the trash here, where Files restores it. A renamed one is a new

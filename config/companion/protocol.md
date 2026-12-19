@@ -445,7 +445,8 @@ screen locked); the page lists and reads. The home's Recorder card is there with
   transcript that came back, and the computers' other transcripts. A browser gets the computer's: Recorder's folder.
 - The way there (#5511): with a Hub, the app writes `recorder-in/<device>/NAME.m4a` to its copy, which goes when the
   Hub answers (made offline, it waits); a computer with Recorder pulls it, converts it into Recorder's WAV of the same
-  name (`plugins/recorder/lib/incoming.py`), transcribes it with Voxtype when Transcribe when saved is on, and removes
+  name (`plugins/recorder/lib/incoming.py`; with two on, the one that wrote `<device>/NAME.claim` there first,
+  `config/hub/lib/recorder_claim.py`), transcribes it with Voxtype when Transcribe when saved is on, and removes
   the m4a, which tells the app. The transcript comes back in the `recorder` collection, whose `*.txt` the app syncs
   (never the WAVs). With no Hub the app posts it to `/api/recorder/upload` once the computer answers, and fetches
   `/api/recorder/NAME` for its transcript. Names are `YYYY-MM-DD HH.MM <device> <id>` (*2026-12-20 09.14 iPhone 3f2a*: the device's kind and its id's first

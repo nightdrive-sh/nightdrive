@@ -60,8 +60,8 @@ locked too. A saved recording comes here through the Hub, or with no Hub straigh
 and is taken in as one of your recordings, named by its day, time and device (*2026-12-20 09.14 iPhone 3f2a*): converted to
 Recorder's WAV and transcribed when *Transcribe when saved* is on. The transcript goes back to the phone. Taking it in
 needs `ffmpeg` (`sudo dnf install ffmpeg-free`); one that couldn't be is tried again at the next sync, or with
-`recorder import` (by itself every 15 minutes while one waits). With the Hub, any of your computers with Recorder takes
-it in, whichever syncs first; two on at once may both transcribe it. A recording of more than about two hours doesn't
+`recorder import` (by itself every 15 minutes while one waits). With the Hub, one of your computers with Recorder takes
+it in, the first to claim it there; the others leave it to that one. A recording of more than about two hours doesn't
 go through the Hub yet.
 
 ## With Claude

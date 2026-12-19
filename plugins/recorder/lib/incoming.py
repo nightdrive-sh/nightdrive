@@ -8,20 +8,24 @@ mono 16-bit), then transcribed when Settings › Transcribe when saved is on.
     incoming.py put [--json] DEVICE NAME SIZE   one of SIZE bytes from stdin (Companion's POST /api/recorder/upload),
                                           then import; a body cut short is refused, never taken in part
 
---json gives {imported: [recordings.brief + transcribing], had: [names], failed: [{name, error}]}. put fails (exit 1)
-when its own recording couldn't be taken in, whatever else the import did.
+--json gives {imported: [recordings.brief + transcribing], had: [names], elsewhere: [{name, host}], failed: [{name,
+error}]}. put fails (exit 1) when its own recording couldn't be taken in, whatever else the import did.
 
 - The m4a is removed once its WAV is in place: on the Hub that deletion tells the phone its recording was taken.
 - The WAV keeps the phone's name ("2026-12-20 09.14 iPhone"), which no computer's recording has, so the phone finds
   its transcript by it. One of that name there already is the same recording, taken in by another computer and synced
-  here: nothing is made twice. Two computers taking it in at once make the same bytes (ffmpeg's -bitexact, no
-  metadata), which the Hub takes as one file.
+  here: nothing is made twice.
+- With a Hub, one computer takes it in (#5515): it claims the recording there first (config/hub/lib/recorder_claim.py),
+  and one another computer claimed is left for that one's deletion to remove (`elsewhere`). A Hub that can't be asked
+  leaves it waiting, except put's own, which came here and nowhere else. The WAV is bitexact anyway (no metadata):
+  two computers that took one in all the same (a claim taken over from one that stopped) most likely make one file.
 - One that can't be converted (a cut-off file) stays, and is tried again at the next import.
 """
 
 import fcntl
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -37,6 +41,8 @@ INCOMING = Path(os.environ.get("RECORDER_INCOMING") or STATE / "incoming")
 LOCK = STATE / "incoming.lock"     # one import at a time: the Hub's sync and Companion's upload may start one each
 FFMPEG = os.environ.get("RECORDER_FFMPEG", "ffmpeg")
 MAX_BYTES = 512 * 1024 * 1024      # an upload's most: some 17 hours of the phone's AAC
+CLAIM_PY = Path(__file__).resolve().parents[3] / "config/hub/lib/recorder_claim.py"
+CLAIM_ELSEWHERE = 3                # its exit when another computer has the recording
 
 
 class IncomingError(Exception):
@@ -62,6 +68,27 @@ def waiting():
     return sorted(out, key=lambda d: d[1].stat().st_mtime)
 
 
+class Elsewhere(Exception):
+    """Another computer claimed it on the Hub: its WAV comes through the Hub, and its deletion removes the m4a."""
+
+
+def claim(device, name, own):
+    """Whether this computer takes it in (recorder_claim.py, a process of its own: the Hub's modules and ours share
+    names). Raises Elsewhere, or IncomingError when the Hub can't be asked and it isn't put's own."""
+    if not CLAIM_PY.is_file():
+        return                     # a checkout without the Hub's client: no Hub to share it with
+    try:
+        done = subprocess.run([sys.executable, "-I", str(CLAIM_PY), device, name], capture_output=True, text=True,
+                              timeout=120, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        done = subprocess.CompletedProcess([], 1, "", str(e))
+    if done.returncode == CLAIM_ELSEWHERE:
+        raise Elsewhere(done.stdout.strip() or "another computer")
+    if done.returncode != 0 and not own:
+        why = done.stderr.strip().splitlines()
+        raise IncomingError(why[-1] if why else "The Hub couldn't say whether another computer takes it in.")
+
+
 def convert(src, tmp):
     cmd = [FFMPEG, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(src), "-vn", "-map_metadata",
            "-1", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", "-bitexact", "-fflags", "+bitexact", "-f", "wav",
@@ -76,14 +103,18 @@ def convert(src, tmp):
         raise IncomingError("ffmpeg couldn't read it" + (f": {why[-1]}" if why else "."))
 
 
-def take(src, folder):
+def take(src, folder, own=False):
     """One m4a into folder/NAME.wav. Returns (recording's brief, True) when made here, (name, False) when it was
-    there already."""
+    there already. Raises Elsewhere when another computer takes it in."""
     name = recordings.clean_name(src.stem)
     dest = folder / (name + ".wav")
     if dest.exists():
         src.unlink(missing_ok=True)
         return name, False
+    if shutil.which(FFMPEG) is None:
+        # Before the claim: one claimed here and never converted would keep a computer with ffmpeg from it
+        raise IncomingError("Taking in the phone's recordings needs ffmpeg: sudo dnf install ffmpeg-free")
+    claim(src.parent.name, src.stem, own)
     # Hidden while it is written: Recorder's list and the Hub's sync skip a name starting with a dot
     tmp = folder / ("." + name + ".wav.part")
     convert(src, tmp)
@@ -115,9 +146,10 @@ def transcribe_new(rec):
         return None      # the recording is in: Transcribe in the window tries again, and says why
 
 
-def import_all():
+def import_all(own=None):
+    """own: put's (device, name), taken in even when the Hub can't be asked."""
     folder = settings.recordings_dir()
-    out = {"imported": [], "had": [], "failed": []}
+    out = {"imported": [], "had": [], "elsewhere": [], "failed": []}
     LOCK.parent.mkdir(parents=True, exist_ok=True)
     with open(LOCK, "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -126,7 +158,10 @@ def import_all():
             folder.mkdir(parents=True, exist_ok=True)
         for dev, src in items:
             try:
-                got, made = take(src, folder)
+                got, made = take(src, folder, own == (dev, src.stem))
+            except Elsewhere as e:
+                out["elsewhere"].append({"name": src.stem, "device": dev, "host": str(e)})
+                continue
             except (IncomingError, recordings.RecordingError, OSError) as e:
                 out["failed"].append({"name": src.stem, "device": dev, "error": str(e)})
                 continue
@@ -169,7 +204,7 @@ def put(device, name, size, stream):
         tmp.unlink(missing_ok=True)
         raise IncomingError("The recording came only in part: send it again.")
     os.replace(tmp, dest)
-    out = import_all()
+    out = import_all(own=(device, name))
     mine = [f for f in out["failed"] if f["device"] == device and f["name"] == name]
     if mine:
         raise IncomingError(f"Recorder couldn't take it in: {mine[0]['error']}")
@@ -179,6 +214,7 @@ def put(device, name, size, stream):
 def text(out):
     lines = [f"Took in {r['name']}" + (" (transcribing)" if r["transcribing"] else "") for r in out["imported"]]
     lines += [f"Had already: {n}" for n in out["had"]]
+    lines += [f"{e['host']} takes in {e['name']}" for e in out["elsewhere"]]
     lines += [f"Couldn't take in {f['name']}: {f['error']}" for f in out["failed"]]
     return "\n".join(lines) or "Nothing waiting."
 
@@ -198,7 +234,7 @@ def main(argv):
         print(e, file=sys.stderr)
         return 1
     print(json.dumps(out) if as_json else text(out))
-    return 1 if out["failed"] and not out["imported"] and not out["had"] else 0
+    return 1 if out["failed"] and not out["imported"] and not out["had"] and not out["elsewhere"] else 0
 
 
 if __name__ == "__main__":
