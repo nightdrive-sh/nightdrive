@@ -73,7 +73,44 @@ Item {
     property bool startOpen: false
     readonly property bool startable: !hasThread && !browsing && !needs && !windowed && !listenOnly
     readonly property bool starting: startOpen && startable
-    readonly property bool cardShown: browsing || hasThread || starting
+    // The start's card pops in as the demo's Ask Claude does (#5486, Jari 19.12.): from a little lower and smaller,
+    // fading up, and goes the same way, shown meanwhile (leaving)
+    readonly property bool startLeaving: leaveTimer.running
+    readonly property bool startShown: starting || startLeaving
+    readonly property bool cardShown: browsing || hasThread || startShown
+    readonly property int popInMs: 320
+    readonly property int fadeInMs: 220
+    readonly property int popOutMs: 200
+    readonly property int fadeOutMs: 160
+    readonly property real popFrom: 0.97
+    readonly property int liftFrom: 14
+    onStartingChanged: {
+        if (starting) {
+            leaveTimer.stop(); cardOut.stop(); cardIn.restart(); start.playIn()
+        } else if (!hasThread && !browsing) {
+            cardIn.stop(); leaveTimer.restart(); cardOut.restart()
+        }
+    }
+    // A conversation or the history takes the card: as itself, whatever the start's motion was
+    onHasThreadChanged: if (hasThread) settleCard()
+    onBrowsingChanged: if (browsing) settleCard()
+    function settleCard() {
+        cardIn.stop(); cardOut.stop(); leaveTimer.stop()
+        card.opacity = 1; card.lift = 0; card.pop = 1
+    }
+    Timer { id: leaveTimer; interval: p.popOutMs; onTriggered: p.settleCard() }
+    ParallelAnimation {
+        id: cardIn
+        NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: p.fadeInMs; easing.type: Easing.OutQuad }
+        NumberAnimation { target: card; property: "lift"; from: p.liftFrom; to: 0; duration: p.popInMs; easing.type: Easing.OutBack; easing.overshoot: 1.0 }
+        NumberAnimation { target: card; property: "pop"; from: p.popFrom; to: 1; duration: p.popInMs; easing.type: Easing.OutBack; easing.overshoot: 1.0 }
+    }
+    ParallelAnimation {
+        id: cardOut
+        NumberAnimation { target: card; property: "opacity"; to: 0; duration: p.fadeOutMs; easing.type: Easing.OutQuad }
+        NumberAnimation { target: card; property: "lift"; to: p.liftFrom; duration: p.popOutMs; easing.type: Easing.InQuad }
+        NumberAnimation { target: card; property: "pop"; to: p.popFrom; duration: p.popOutMs; easing.type: Easing.InQuad }
+    }
     implicitHeight: col.implicitHeight
 
     // A selection in the conversation (#1904): ⌘C copies it, and the footer says so for a moment once it has
@@ -83,18 +120,22 @@ Item {
     readonly property bool canSend: !listenOnly && !session.pendingCard && !session.busy && !needs
     readonly property string keys: Keys.footer({ listenOnly: listenOnly, browsing: browsing, windowed: windowed, card: session.pendingCard,
                                                  busy: session.busy, needs: needs ? AskClaudeReady.missing : "", talked: session.entries.length > 0, copy: copyKey,
-                                                 picking: start.picking, up: "" })
+                                                 picking: start.picking || startLeaving, up: "" })   // leaving: its keys fade with it
 
     // The demo's two shadows under each box: a wide soft one and a near one
     component BoxShadow: Item {
         id: sh
         required property Item of
+        property real lift: 0
+        property real pop: 1
         visible: p.shadows && of.visible
+        opacity: of.opacity
         x: of.x; y: col.y + of.y; width: of.width; height: of.height
+        transform: [Scale { origin.x: sh.width / 2; origin.y: sh.height; xScale: sh.pop; yScale: sh.pop }, Translate { y: sh.lift }]
         RectangularShadow { anchors.fill: parent; radius: p.boxRadius; blur: 28; offset.y: 14; color: Qt.rgba(0, 0, 0, 0.5) }
         RectangularShadow { anchors.fill: parent; radius: p.boxRadius; blur: 6; offset.y: 2; color: Qt.rgba(0, 0, 0, 0.35) }
     }
-    BoxShadow { of: card }
+    BoxShadow { of: card; lift: card.lift; pop: card.pop }
     BoxShadow { of: fieldBox }
 
     Column {
@@ -109,7 +150,10 @@ Item {
             width: col.width
             radius: p.boxRadius
             color: p.cardColor
-            readonly property real bodyH: p.browsing ? history.implicitHeight : p.starting ? start.implicitHeight : thread.height
+            readonly property real bodyH: p.browsing ? history.implicitHeight : p.hasThread ? thread.height : start.implicitHeight
+            property real lift: 0
+            property real pop: 1
+            transform: [Scale { origin.x: card.width / 2; origin.y: card.height; xScale: card.pop; yScale: card.pop }, Translate { y: card.lift }]
             height: p.pad + bodyH + (footer.visible ? p.footerGap + footer.height : 0) + p.pad
             // Its empty parts drag the whole, as the field's (AskClaudeFieldBox); a click there is the conversation's
             MouseArea {
@@ -147,7 +191,7 @@ Item {
             }
             AskClaudeStart {
                 id: start
-                visible: p.starting
+                visible: p.startShown && !p.hasThread && !p.browsing
                 x: p.pad; y: p.pad
                 width: card.width - 2 * x
                 // Ask Claude's own: a window's conversation has no history of its own to start from, nor a start

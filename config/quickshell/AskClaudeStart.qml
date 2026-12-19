@@ -33,6 +33,10 @@ FocusScope {
     readonly property int rowH: 32
     readonly property int rowPad: 10          // a row's icon and age from its highlight's edges
     readonly property int recentMax: 3
+    // Opened with ↑ (#5486): the rows slide in from the left one after another, as the demo's steps do
+    readonly property int rowInMs: 300
+    readonly property int stagger: 45
+    readonly property int slideFrom: 6
 
     readonly property var tries: AskClaudePrefs.showTry ? Try.list(id => Plugins.has(id)) : []
     property var convs: []        // `ask-claude list --json`: [{ id, title, last, status }], the newest first
@@ -57,6 +61,7 @@ FocusScope {
         return true
     }
     function leave() { current = -1; back() }
+    signal playIn()               // the panel shows it: its rows come in
     function move(by) {
         const n = current + by
         if (n >= items.length) leave()
@@ -98,6 +103,20 @@ FocusScope {
     }
 
     Kit.AppLook { id: look }      // the gear's tip's colours
+
+    // A row's way in (playIn): from nothing, a little to the left, after the rows before it
+    component RowIn: SequentialAnimation {
+        id: ri
+        required property Item item
+        property int order: 0
+        PropertyAction { target: ri.item; property: "opacity"; value: 0 }
+        PropertyAction { target: ri.item; property: "slide"; value: -st.slideFrom }
+        PauseAnimation { duration: ri.order * st.stagger }
+        ParallelAnimation {
+            NumberAnimation { target: ri.item; property: "opacity"; to: 1; duration: st.rowInMs; easing.type: Easing.OutQuad }
+            NumberAnimation { target: ri.item; property: "slide"; to: 0; duration: st.rowInMs; easing.type: Easing.OutQuad }
+        }
+    }
 
     // A section's caption: small capitals, quiet, as the mockup Jari picked
     component Caption: Text {
@@ -166,6 +185,10 @@ FocusScope {
                     required property var modelData
                     required property int index
                     readonly property bool sel: st.picking && st.current === index
+                    property real slide: 0
+                    transform: Translate { x: chip.slide }
+                    RowIn { id: chipIn; item: chip; order: chip.index }
+                    Connections { target: st; function onPlayIn() { chipIn.restart() } }
                     height: st.chipH
                     width: chipRow.implicitWidth + 24
                     radius: height / 2
@@ -214,6 +237,10 @@ FocusScope {
                 required property var modelData
                 required property int index
                 readonly property bool sel: st.picking && st.current === st.tries.length + index
+                property real slide: 0
+                transform: Translate { x: row.slide }
+                RowIn { id: rowIn; item: row; order: st.tries.length + row.index }
+                Connections { target: st; function onPlayIn() { rowIn.restart() } }
                 // Out by its padding on both sides, so its icon lines up with the caption and the heading, its age with
                 // the field's edge, and only the highlight reaches past them (Jari 10.12.)
                 x: -st.rowPad
