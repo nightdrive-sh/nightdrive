@@ -10,7 +10,8 @@ Rectangle {
     id: root
     required property QtObject c
     required property var store
-    property var offer: ({ items: [] })     // { id, kind, items: [{ n, name, was, to, why }], together, group: { name, joins } };
+    property var offer: ({ items: [] })     // { id, kind, items: [{ n, name, was, to, settings, why }], together, group: { name, joins },
+                                            // defaults: { material, name, lines, why } (#5491);
                                             // a split's: items [{ name, copies, pieces, size_mm }], source { name }, why
     property bool busy: false
     property int keyRow: -2                 // -1: the keys on its buttons (ClaudeOfferCards), -2 elsewhere
@@ -34,6 +35,10 @@ Rectangle {
         if (field === "supports") return v === "auto" || v === null ? "Auto" + (was ? (was.supports_now ? " (on)" : " (off)") : "") : v === "on" ? "On" : "Off"
         return sides[v === null || v === undefined ? "auto" : v] || v
     }
+    component Setting: Text {
+        wrapMode: Text.Wrap; textFormat: Text.PlainText
+        font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
+    }
     readonly property var names: ({ material: "Material", infill: "Infill", supports: "Supports", down: "Way up", copies: "Copies" })
     function lines(i) {
         if (!i.to) return []
@@ -54,7 +59,8 @@ Rectangle {
         Text {
             width: parent.width
             text: root.split ? "Split " + root.offer.source.name + " into prints of its own"
-                : root.files ? "Add to the library" : root.offer.together ? "Change and lay on one plate" : "Change before printing"
+                : root.files ? "Add to the library" : root.offer.together ? "Change and lay on one plate"
+                : root.offer.items.length || !root.offer.defaults ? "Change before printing" : "Change " + root.offer.defaults.name + " for every print"
             font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
             color: root.c.dim
         }
@@ -88,6 +94,16 @@ Rectangle {
                             text: modelData.text
                             font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
                         }
+                    }
+                }
+                // Its other settings (#5491), each this print's own: a material's for the material it will have
+                Repeater {
+                    model: item.modelData.settings || []
+                    Setting {
+                        required property var modelData
+                        width: item.width
+                        text: modelData.label + (modelData.material ? " (" + root.material(modelData.material) + ", this print only)" : "")
+                              + ":  " + modelData.was + "  →  " + modelData.now
                     }
                 }
                 // A split's part: its size, or how many pieces it keeps together as the file lays them
@@ -144,6 +160,34 @@ Rectangle {
             text: root.offer.why || ""
             font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.normal; color: root.c.dim
         }
+        // A material's values for every print in it, as its editor sets them (#5491)
+        Column {
+            visible: !!root.offer.defaults
+            width: parent.width
+            spacing: 3
+            Text {
+                visible: root.offer.items.length > 0
+                width: parent.width
+                text: root.offer.defaults ? root.offer.defaults.name + ", for every print" : ""
+                font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
+                color: root.c.title
+            }
+            Repeater {
+                model: root.offer.defaults ? root.offer.defaults.lines : []
+                Setting {
+                    required property var modelData
+                    width: parent.width
+                    text: modelData.label + ":  " + modelData.was + "  →  " + modelData.now
+                }
+            }
+            Text {
+                visible: text !== ""
+                width: parent.width
+                wrapMode: Text.Wrap; textFormat: Text.PlainText
+                text: root.offer.defaults ? root.offer.defaults.why : ""
+                font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.dim
+            }
+        }
         // The whole they are parts of (#5456): one row in the library once accepted
         Text {
             visible: !!root.offer.group
@@ -166,7 +210,8 @@ Rectangle {
             c: root.c
             width: parent.width
             glyph: root.split ? "scissors" : root.files ? "plus" : root.offer.together ? "layout-grid" : "check"
-            label: root.split ? "Split" : root.files ? "Add to the library" : root.offer.together ? "Make the plate" : "Take to the page"
+            label: root.split ? "Split" : root.files ? "Add to the library" : root.offer.together ? "Make the plate"
+                : root.offer.items.length || !root.offer.defaults ? "Take to the page" : "Change " + root.offer.defaults.name
             dismissLabel: "Not now"
             busy: root.busy
             keyAt: root.keyRow === -1 ? root.keyAt : -1

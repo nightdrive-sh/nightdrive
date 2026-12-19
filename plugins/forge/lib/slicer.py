@@ -101,9 +101,10 @@ def estimate(gcode):
     return found
 
 
-def slice_plate(plate, out, material, settings, printer=PRINTER, quality=QUALITY):
+def slice_plate(plate, out, material, settings, printer=PRINTER, quality=QUALITY, extra=None):
     """plate.3mf to G-code at `out` (there only once it is whole). Returns the estimate, with the slicer's warnings.
-    Of the settings only threemf.safe's: `post_process` among them would be a command to run."""
+    Of the settings only threemf.safe's: `post_process` among them would be a command to run. extra: the print's and
+    the material's own values (tuning.slicer_pairs), checked there; here only plain words and numbers of them pass."""
     import threemf          # here: the rest of this file is read without numpy (cli list's infill, choices.py)
     if material not in materials():
         raise SliceError("no such material: %s (there are %s)" % (material, ", ".join(materials())))
@@ -111,6 +112,8 @@ def slice_plate(plate, out, material, settings, printer=PRINTER, quality=QUALITY
         own, gcode = os.path.join(tmp, "own.ini"), os.path.join(tmp, "plate.gcode")
         with open(own, "w", encoding="utf-8") as f:
             f.writelines("%s = %s\n" % kv for kv in sorted(threemf.safe(settings).items()))
+            f.writelines("%s = %s\n" % kv for kv in sorted((extra or {}).items())
+                         if re.fullmatch(r"\w+", kv[0]) and re.fullmatch(r"[\w.]+", kv[1]))
         args = [x for p in (profile("printer", printer), profile("print", quality), profile("filament", material), own)
                 for x in ("--load", p)]
         code, output = run(args + ["--dont-arrange", "--export-gcode", "-o", gcode, os.path.abspath(plate)])

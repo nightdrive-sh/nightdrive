@@ -21,7 +21,7 @@ ShellRoot {
 
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
-        Store { id: store; onFailed: text => { if (!settingsPanel.saving) toast.show(text, { danger: true }) } }    // the panel says its own
+        Store { id: store; onFailed: text => { if (!settingsPanel.saving && !materialPanel.saving) toast.show(text, { danger: true }) } }    // the panel says its own
         Draft { id: draft; store: store }
         Form { id: form; store: store }
         Actions { id: actions; app: win; store: store; toast: toast; prompt: namePanel; stopper: stopPanel }
@@ -79,7 +79,7 @@ ShellRoot {
             if (printIt) actions.printIt(store.find(p.id), draft)
             else toast.show(changed ? (p.changed ? "Changed " + p.name : "Nothing to change") : p.new ? "Added " + p.name : p.name + " was in the library already")
         }
-        function openPrint(id) { store.show(id); draft.open(id); view = "library"; pageOpen = true; pageFrom = ""; toList() }
+        function openPrint(id) { store.show(id); draft.open(id); store.readMaterials(); view = "library"; pageOpen = true; pageFrom = ""; toList() }
         // From History (#5441) a print's page goes back there; a deleted model has no page to open
         property string pageFrom: ""
         function openFromHistory(h) {
@@ -162,7 +162,7 @@ ShellRoot {
         DropArea {
             id: dropper
             anchors.fill: parent
-            enabled: !namePanel.visible && !readyPanel.visible && !stopPanel.visible && !donePanel.visible && !settingsPanel.visible
+            enabled: !namePanel.visible && !readyPanel.visible && !stopPanel.visible && !donePanel.visible && !settingsPanel.visible && !materialPanel.visible
             keys: ["text/uri-list"]
             onDropped: e => actions.drop(e)
         }
@@ -227,6 +227,7 @@ ShellRoot {
                     onLeave: win.toList()
                     onChange: win.changeFields(store.find(draft.printId))
                     onHistory: h => win.historyOf(h)
+                    onEditMaterial: id => materialPanel.open(id)
                 }
                 // A card with room around it, as the template's
                 ModelChat {
@@ -328,6 +329,7 @@ ShellRoot {
         ReadyPanel { id: readyPanel; behind: content; c: win.look; store: store; actions: actions; camera: camera; onVisibleChanged: if (!visible) content.forceActiveFocus() }
         DonePanel { id: donePanel; behind: content; c: win.look; store: store; actions: actions; onVisibleChanged: if (!visible) content.forceActiveFocus() }
         SettingsPanel { id: settingsPanel; behind: content; c: win.look; store: store; toast: toast; onVisibleChanged: if (!visible) content.forceActiveFocus() }
+        MaterialPanel { id: materialPanel; behind: content; c: win.look; store: store; toast: toast; onSaved: draft.sliceAgain(); onVisibleChanged: if (!visible) content.forceActiveFocus() }
         AppConfirm {
             id: stopPanel
             behind: content

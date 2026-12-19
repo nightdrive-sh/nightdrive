@@ -83,7 +83,7 @@ Item {
     readonly property var flaws: ({ loose: "came loose", stringy: "stringy", overhangs: "rough overhangs", weak: "too weak",
         size: "wrong size", other: "not right" })
 
-    property var materials: []                  // [{ id, name, nozzle, bed }]
+    property var materials: []                  // [{ id, name, nozzle, bed, changed, settings }] (lib/tuning.py's material_info)
     function materialName(id) { const m = materials.find(x => x.id === id); return m ? m.name : (id || "").toUpperCase() }
 
     // --- Words ---
@@ -136,8 +136,10 @@ Item {
     Component.onCompleted: {
         refresh()
         readStatus()
-        changer.run(["materials", "--json"], d => { if (d) store.materials = d })
+        readMaterials()
     }
+    // Again after a material's values change (MaterialPanel, Claude's defaults): their rows show the user's own
+    function readMaterials() { materialsCli.run(["materials", "--json"], d => { if (d) store.materials = d }) }
 
     // --- Changing: then gets the command's answer; a failure comes out as failed, in the command's own words; input
     // goes to its stdin (the API key) ---
@@ -159,4 +161,5 @@ Item {
     AppCli { id: reader; property bool again: false; command: store.command; failure: store.failure }
     AppCli { id: statusCli; command: store.command; failure: store.failure }
     AppCli { id: changer; command: store.command; failure: store.failure }
+    AppCli { id: materialsCli; command: store.command; failure: store.failure }
 }

@@ -16,6 +16,7 @@ import rules
 import slicer
 import threemf
 import together
+import tuning
 
 MATERIAL = "pla"
 
@@ -25,7 +26,8 @@ class PlateError(Exception):
 
 
 def brim(project):
-    return float(project.data["settings"].get("brim_width", 0))
+    """Its brim in effect: the rules' or designer's, or the print's own (tuning.py)"""
+    return float(choices.settings(project.data).get("brim_width", 0))
 
 
 def lay_out(project, model, copies):
@@ -63,7 +65,9 @@ def make_printable(project, name, brim=0):
     settings, lines = rules.settings(model, bed, designer, brim)
     size = [round(float(x), 2) for x in model.size()]
     d.update(model=name, size=size, settings=settings, changes=changes + lines, from_designer=bool(designer), brim=brim,
-             max_copies=plate.most(size, bed, float(settings.get("brim_width", 0))), slice=None)
+             slice=None)
+    # The brim in effect, the print's own among it (the parameter brim is the template's, a default of the rules')
+    d["max_copies"] = plate.most(size, bed, float(choices.settings(d).get("brim_width", 0)))
     d["copies"] = min(d["copies"], d["max_copies"])
     # Named for what it is made from, so a changed model gets a new one. Drawn before plate.3mf changes: a picture that
     # fails (a full disk, a cache not writable) would leave plate.3mf another model's than project.json's (#4792)
@@ -138,7 +142,17 @@ def slice_key(d):
     for p in (("printer", d["printer"]), ("print", slicer.QUALITY), ("filament", d["material"])):
         with open(slicer.profile(*p), "rb") as f:
             h.update(f.read())
+    # #5491's: the print's own and the material's as the user has it, which the profiles' files don't show
+    h.update(json.dumps([choices.settings(d), tuning.slicer_pairs(d)], sort_keys=True).encode())
     return h.hexdigest()
+
+
+def relay(project):
+    """Laid out again for a brim of another width (tuning_cli.tune): as many copies as then fit"""
+    d = project.data
+    d["max_copies"] = plate.most(d["size"], slicer.bed(d["printer"]), brim(project))
+    d["copies"] = min(d["copies"], d["max_copies"])
+    lay_out(project, threemf.read_object(project.path("plate.3mf")), d["copies"])
 
 
 def own_brim(d):
@@ -198,6 +212,7 @@ def slice_project(project, material=None, copies=None, model=None, **chosen):
             d["slice"] = None
             project.save()          # the choices stay even if slicing fails
             d["slice"] = {"key": key, **slicer.slice_plate(project.path("plate.3mf"), gcode, d["material"],
-                                                           choices.settings(d), d["printer"])}
+                                                           choices.settings(d), d["printer"],
+                                                           extra=tuning.slicer_pairs(d))}
         project.save()
     return d["slice"]

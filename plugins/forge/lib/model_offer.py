@@ -1,5 +1,6 @@
 """What Claude beside the models proposes (#5403, model_chat.py): materials, infill, supports, the side down and copies
-for the prints talked about, several of them on one plate, or the files dropped there added with them. Nothing here
+for the prints talked about, any other of their settings (tuning.py's keys, #5491), a material's values for every
+print in it, several of them on one plate, or the files dropped there added with them. Nothing here
 prints, and nothing changes while Claude proposes: a proposal is a card in the window (ChoiceCard.qml), and the user's
 one press runs accept, which writes the choices into the library as the page would (prepare.choose: no slicing, and
 never the printer), or adds the files as `add` does (prepare.add, with #4788's limits), and opens the page.
@@ -11,12 +12,15 @@ import os
 import secrets
 import time
 
+import copy
+
 import choices
 import groups
 import library
 import model_chat
 import prepare
 import slicer
+import tuning
 from model_chat import ChatError
 
 FIELDS = ("material", "infill", "supports", "down", "copies")
@@ -92,9 +96,10 @@ def most_copies(cid, s, item, d, down):
 
 def propose(cid, s, args):
     files = s["key"].startswith(model_chat.FILES)
-    changes = args.get("changes")
-    if not isinstance(changes, list) or not 1 <= len(changes) <= len(s["items"]):
-        raise ChatError("Give 1 to %d changes, one a model" % len(s["items"]))
+    changes = args.get("changes", [])
+    defaults = material_defaults(args.get("defaults"))
+    if not isinstance(changes, list) or not (0 if defaults else 1) <= len(changes) <= len(s["items"]):
+        raise ChatError("Give 1 to %d changes, one a model, or defaults" % len(s["items"]))
     items = []
     group = args.get("group")
     if group is not None and not isinstance(group, str):
@@ -117,6 +122,13 @@ def propose(cid, s, args):
                 v = checked("copies", c["copies"], most_copies(cid, s, item, d, item["to"].get("down", item["was"]["down"])))
                 if fresh or v != item["was"]["copies"]:
                     item["to"]["copies"] = v
+            if c.get("settings") is not None:
+                if fresh:
+                    raise ChatError("its other settings can be changed once it is in the library: propose adding it, "
+                                    "then them")
+                item["settings"] = tuned_lines(d, c["settings"], item["to"].get("material", d["material"]))
+                if item["settings"]:
+                    item["to"]["settings"] = {tuning.key(k).name: v for k, v in c["settings"].items()}
             if not item["to"] and not fresh and not group_news(group, item):
                 raise ChatError("it is so already")
         except ChatError as e:
@@ -135,10 +147,58 @@ def propose(cid, s, args):
         plate = {"material": plate["material"], "why": str(plate.get("why") or "").strip()[:WHY],
                  "prints": [{"print": i["print"], "since": i["since"]} for i in s["items"]], "names": s["names"]}
     with model_chat.alone(cid):
-        oid = put(cid, {"kind": "files" if files else "models", "items": items, "together": plate, "group": group},
+        oid = put(cid, {"kind": "files" if files else "models", "items": items, "together": plate, "group": group,
+                        "defaults": defaults},
                   str(args.get("replaces") or ""))
-    return {"proposal": oid, "note": "Nothing has changed: the user sees the card and accepts it, or not. They still print "
-                                     "it themselves."}
+    # What the card shows, as read here: Claude tells it as it is (a first layer that follows its nozzle, #5491)
+    card = [{"model": i["name"], **{k: v for k, v in i["to"].items() if k != "settings"},
+             **({"settings": ["%s%s: %s → %s" % (x["label"], " (this print only)" if x["material"] else "", x["was"], x["now"])
+                              for x in i["settings"]]} if i.get("settings") else {})} for i in items]
+    if defaults:
+        card.append({"material": defaults["name"], "for_every_print": ["%s: %s → %s" % (x["label"], x["was"], x["now"])
+                                                                        for x in defaults["lines"]]})
+    return {"proposal": oid, "card": card,
+            "note": "Nothing has changed: the user sees the card and accepts it, or not. They still print it themselves."}
+
+
+def tuned_lines(d, settings, material):
+    """A print's own settings as accept would make them (tuning.set_print on a copy), each value now and after"""
+    if not isinstance(settings, dict) or not settings:
+        raise ChatError("settings is an object of key and value")
+    if any(k in FIELDS for k in settings):
+        raise ChatError("material, infill, supports, down and copies are fields of their own, not settings")
+    d = copy.deepcopy(d)
+    d["material"] = material
+    try:
+        made = tuning.set_print(d, settings)
+    except tuning.TuningError as e:
+        raise ChatError(str(e)) from None
+    return [line(tuning.KEYS[k], was, now, material) for k, was, now in made]
+
+
+def line(k, was, now, material=None):
+    return {"key": k.name, "label": k.label, "scope": "material" if k.material else "print",
+            "material": material if k.material else None, "was": tuning.text(k, was), "now": tuning.text(k, now)}
+
+
+def material_defaults(given):
+    """A material's values for every print in it (#5491), as the material editor sets them: {material, name, settings,
+    lines, why}, or None"""
+    if given is None:
+        return None
+    if not isinstance(given, dict) or not isinstance(given.get("settings"), dict) or not given["settings"]:
+        raise ChatError("defaults is {material, settings: {key: value}, why}. Nothing proposed.")
+    m = str(given.get("material") or "")
+    try:
+        made = tuning.material_preview(m, given["settings"])
+        settings = {tuning.key(k).name: v for k, v in given["settings"].items()}
+    except tuning.TuningError as e:
+        raise ChatError("Defaults: %s. Nothing proposed." % e) from None
+    name = tuning.material_info(m)["name"]
+    if not made:
+        raise ChatError("%s has those values already. Nothing proposed." % name)
+    return {"material": m, "name": name, "settings": settings, "why": str(given.get("why") or "").strip()[:WHY],
+            "lines": [line(tuning.KEYS[k], was, now) for k, was, now in made]}
 
 
 def group_news(group, item):
@@ -182,7 +242,10 @@ def summary(cid):
     import model_split
     return [model_split.summary(o) if o.get("kind") == "split" else
             {"id": o["id"], "state": o["state"], "models": [i["name"] for i in o["items"]], "changes": [i["to"] for i in o["items"]],
-             "together": o.get("together"), "group": (o.get("group") or {}).get("name")} for o in model_chat.load(cid, "offers").get("offers", [])]
+             "settings": [i.get("settings") for i in o["items"]], "together": o.get("together"),
+             "group": (o.get("group") or {}).get("name"),
+             "defaults": {k: o["defaults"][k] for k in ("material", "lines")} if o.get("defaults") else None}
+            for o in model_chat.load(cid, "offers").get("offers", [])]
 
 
 def waiting(cid):
@@ -220,6 +283,9 @@ def accept(cid, oid):
             # Renamed or taken apart since Claude proposed it: the part would make a group of one under the old name
             raise ChatError("The group %s isn't there any more: ask Claude again" % g["name"])
         key = model_chat.subject(cid)["key"]
+        d = offer.get("defaults")
+        if d:           # first: a retry after a later failure writes the same again
+            tuning.set_material(d["material"], d["settings"])
         for item in offer["items"]:
             pid, note, fresh = apply(item, key)
             made.append(item["name"])
@@ -247,7 +313,7 @@ def accept(cid, oid):
     settle(cid, oid, "accepting", "accepted")
     told(cid, new)
     return {"accepted": oid, "prints": ids, "open": opened, "left": [x["name"] for x in left],
-            "notes": notes}
+            "notes": notes, "defaults": (offer.get("defaults") or {}).get("material")}
 
 
 def accept_split(cid, oid, offer):
@@ -293,6 +359,9 @@ def apply(item, key):
         prepare.choose(p, to.get("material"), None, None, **chosen)
         # After the turn: Forge may lay it a little otherwise than the way Claude was shown, and fewer fit
         note = "" if "file" not in item or new else "%s was in the library already: its settings changed" % p.data["name"]
+        if "settings" in to:            # after the material: a material's value is the print's own for its new one
+            import tuning_cli
+            tuning_cli.tune(p, to["settings"])
         if "copies" in to:
             prepare.choose(p, None, min(to["copies"], p.data["max_copies"]))
             if to["copies"] > p.data["max_copies"]:

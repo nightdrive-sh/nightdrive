@@ -20,6 +20,7 @@ Item {
     property bool asks: false                   // Claude waits for an answer there
     signal toClaude()
     signal history(var h)                       // its prints in History (#5442); h: the one to pick there, or null
+    signal editMaterial(string id)              // its values for every print (MaterialPanel, #5491)
     function toHistory() { if (printed.visible) page.history(null) }
     readonly property bool several: item !== null && !!item.parts && item.parts.length > 0      // a plate of them (#4585)
     readonly property var item: draft.item
@@ -116,6 +117,7 @@ Item {
                     c: page.c; store: page.store
                     current: page.draft.material
                     onPicked: id => page.draft.setMaterial(id)
+                    onEdit: id => page.editMaterial(id)
                 }
                 Item { width: 1; height: 4 }
                 Head { text: page.several ? "Models" : "Copies" }
@@ -170,6 +172,9 @@ Item {
                 }
                 Item { width: 1; height: 4; visible: !page.several }
                 MoreChoices { visible: !page.several; width: choices.width; c: page.c; draft: page.draft }
+                // What isn't its default, Claude's "this print only" among it (#5491)
+                Item { width: 1; height: 4; visible: tuned.visible }
+                TunedList { id: tuned; width: choices.width; c: page.c; store: page.store; draft: page.draft }
                 Item { width: 1; height: 4; visible: modelHead.visible }
                 Head { id: modelHead; visible: page.item !== null && page.item.models.length > 1; text: "Model" }
                 AppButton {

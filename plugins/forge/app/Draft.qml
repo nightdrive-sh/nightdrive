@@ -9,7 +9,7 @@ Item {
     id: draft
     required property var store
     property string printId: ""
-    property var item: null                     // the command's latest answer for it: size, mesh, models, changes, estimate …
+    property var item: null                     // the command's latest answer for it: size, mesh, models, changes, estimate, tuned …
     property string material: ""
     property int copies: 1
     property string model: ""
@@ -71,6 +71,10 @@ Item {
     // Another model is another shape: how many of it fit is known only once it is read, so it is sliced at once
     // and a side down of the one before isn't one of it: Forge's own way again
     function setModel(name) { if (item && name !== model) { touched = true; model = name; down = "auto"; rest.stop(); slice() } }
+
+    // Sliced again with the choices on show, after a change made elsewhere: a material's values (MaterialPanel), a setting
+    // of its own given back (TunedList), Claude's accept (#5491). The answer brings its settings too
+    function sliceAgain() { if (item) { rest.stop(); slice() } }
 
     function lay() {
         if (looker.job) return                  // the answer on its way asks again if it is of an older number

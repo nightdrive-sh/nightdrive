@@ -67,8 +67,10 @@ def profile_infill():
 
 
 def settings(d):
-    """The slicer's settings for it: its own (the designer's and the rules'), with what was chosen over them"""
-    out = dict(d.get("settings") or {})
+    """The slicer's settings for it: its own (the designer's and the rules'), with what was chosen over them, and the
+    model's own of #5491's keys (its brim, walls …: tuning.py) over those"""
+    import tuning
+    out = {**(d.get("settings") or {}), **tuning.object_settings(d)}
     if d.get("infill") is not None:
         out["fill_density"] = "%d%%" % d["infill"]
     if d.get("supports") is not None:

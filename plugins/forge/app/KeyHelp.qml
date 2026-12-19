@@ -29,6 +29,7 @@ QtObject {
             Shared.line("move", "Material"),
             ["+  −", "Copies"],
             ["m", "Another model of a zip"],
+            ["⇧M  Menu", "The material's values for every print: temperatures, fan, flow … (or right-click it)"],
             ["e", "Change the text or sizes of one made from a template"],
             ["0", "Look at the whole bed again"],
             ["f", "The model alone, full screen"],

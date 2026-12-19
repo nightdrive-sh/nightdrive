@@ -25,6 +25,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | `n`, ⌘N or a drop on the window | Add a model |
 | `Enter` | Open a print; on its page, print it |
 | `j` `k`, `+` `-` | On its page: the material, and how many; its infill, supports and way up are under them |
+| ⇧M, or a right click on a material | Its values for every print in it: see [Materials](#materials) |
 | ⌘J in the library or on a page | Talk it over with Claude before printing: see [Claude beside your models](#claude-beside-your-models) |
 | `f` | On a print's or template's page: the model alone, full screen. Drag or the arrows turn it, `w` `a` `s` `d` fly (`q` `e` down and up, ⇧ faster), `0` looks at all of it, Esc goes back |
 | `p` | Print again with the same settings |
@@ -55,6 +56,15 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 - History lists every print, the latest first: the finished print's photo (or the model's picture), when and how long, material and copies, how it ended (Done, Stopped, Failed, Printing) and what you said of it. A model sent to the trash in Forge (or with `nightforge trash`) stays there as deleted. A print from before Forge kept a photo of each shows the model's picture, but its latest finished one the last photo.
 - A print's page lists its latest few prints under Printed (the day, how long, how it ended and the photo); All in History shows only its own there.
 - Type a print's name in the Launcher to print it again or open it.
+
+### Materials
+
+A material's row on a print's page shows its nozzle and bed temperatures. Right-click it (or ⇧M for the one picked) to change its values for every print in it: the nozzle and bed and their first layer, the fan, flow, most flow and retraction. ⏎ saves, ⌘R is Reset to default.
+
+- Yours show in the accent colour, on the row and in the editor, with the profile's value beside it. Forge's profiles themselves never change.
+- A first layer you leave alone moves with its nozzle or bed: PLA at 195 °C has its first layer at 200 °C, as the profile's is 5 °C hotter.
+- The open print is sliced again at once. Your values are in the shared settings, so every computer that prints to the printer slices the same.
+- A print can have values of its own too, through Claude or `nightforge set`: they show under Its own settings on its page, each with the default it overrides, and ✕ gives one back.
 
 ### Groups
 
@@ -91,8 +101,9 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 
 ⌘J, or the robot in the corner, in the library or on a print's page opens Claude beside it, about the print picked or open, or about all the marked ones together. Ask what you would ask someone who prints: "will it fit", "will PLA hold this in a car", "which way up", "does it need supports", "can these go on one plate". Claude sees each model's size, pieces, choices, the ways it could lie with their overhangs, what Forge changed, its picture, and your printer's bed and materials.
 
-- What it would change (material, infill, supports, way up, copies, or a plate of the marked ones) comes as a card that shows each value now and after. One press takes it to the print's page, where you still press Print. Nothing changes before that.
-- A model whose file holds several parts (a base and its four key caps) can be split: ask Claude to separate them, and its card names each part, with copies for those of one shape ("Key cap ×4"). Split makes each a print of its own with the model's settings, in a group named for it, so the parts can be printed in different colours. The model itself goes to the trash; Undo (⌘Z) brings it back and takes the parts away. Claude can't cut a piece in two, join pieces, scale or mirror a model.
+- What it would change comes as a card that shows each value now and after: material, infill, supports, way up, copies, a plate of the marked ones, and any other setting `nightforge set` takes (layer height, brim, walls, top and bottom layers, infill pattern, seam, ironing, a temperature, fan, flow, retraction). One press takes it to the print's page, which slices it again, and you still press Print. Nothing changes before that.
+- A material's value (a temperature, the fan) asks first: "this print only, or PLA's default?". This print only goes under its Its own settings; PLA's default changes it for every PLA print, as the [material editor](#materials) does.
+- A model whose file holds several parts (a base and its four key caps) can be split: ask Claude to separate them, and its card names each part, with copies for those of one shape ("Key cap ×4"). Split makes each a print of its own with the model's settings, in a group named for it, so the parts can be printed in different colours. The model itself goes to the trash; Undo (⌘Z) brings it back and takes the parts away. Claude can't cut a piece in two, join pieces, scale or mirror a model, nor change speeds or the printer's own settings: it says so, and offers the nearest it can.
 - Drop model files on Claude, or press ⌘O there, to talk them over before they are added; its card then adds them with their settings. A print added so opens that conversation on its page, with its words and the card of what it added, until it has one of its own.
 - What a card added (files, a plate) stays in the conversation as a card of the print: its picture, size and print time. A click opens its page.
 - Each print, each set of marked ones and each set of files has its own conversation, kept until ⋯ New conversation. A print renamed keeps it; one put in the trash and added again starts afresh.
@@ -112,6 +123,8 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge list`, `show NAME` | The library, or one print with its history |
 | `nightforge split NAME`, `--part Base=1 --part "Key cap=2"` | A model's separate pieces by kind (pieces of one shape are one kind); with `--part`, each part a print of its own in a group (`--group`), the model to the trash |
 | `nightforge group GROUP NAME…`, `ungroup GROUP`, `groups` | Prints into a group (`--name NEW` renames it), the group taken apart (`--print NAME` takes one print out), and the groups with how many parts are printed |
+| `nightforge set NAME`, `set NAME KEY VALUE` | A print's settings, or one changed for it alone: `set hook layer_height 0.12`, `brim 5`, `nozzle 195` (for the material it has). `default` gives it back to the material's or Forge's |
+| `nightforge material show pla`, `material set pla nozzle 195 bed 55`, `material reset pla [KEY]` | A material's values for every print in it, as its editor sets them |
 | `nightforge history [--json] [--limit N] [--print NAME]` | Every print there has been, the latest first, a deleted model's too; `--print`: one model's |
 | `nightforge print NAME [--copies N] [--material pla]` | Prints it; asks about the bed first (`--yes`: it is empty). `--infill 30`, `--supports on`, `--down left` choose them (`auto`: Forge's own), as `slice` does |
 | `nightforge print NAME --ready 7` | The same, started later so that it is ready at 7; `cancel` cancels it |
@@ -122,7 +135,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge install`, `uninstall` | Forge among your apps, or out of them (your prints stay) |
 | `nightforge help` | Everything else |
 
-`status`, `list`, `show`, `plate`, `templates`, `design`, `chat`, `make`, `change`, `group`, `ungroup`, `groups` and `split` take `--json`; `list --json` gives each print's `group`.
+`status`, `list`, `show`, `plate`, `templates`, `design`, `chat`, `make`, `change`, `group`, `ungroup`, `groups`, `split`, `set`, `material` and `materials` take `--json`; `list --json` gives each print's `group`.
 
 ## A template of your own
 

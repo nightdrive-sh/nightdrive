@@ -147,6 +147,8 @@ ClaudeChat {
                 if (!d) { if (pane.toast) pane.toast.show(err, { danger: true }); return }
                 if (d.split) { pane.splitDone(d); return }
                 pane.store.refresh()
+                // A material's values for every print (#5491): its rows, and the open page sliced with them
+                if (d.defaults) { pane.store.readMaterials(); if (pane.app.pageOpen && d.open !== pane.draft.printId) pane.draft.sliceAgain() }
                 // Files once added are prints: no longer the subject for good, which kept it on them whatever the
                 // window showed. The conversation stays theirs until the user moves on (#5464)
                 if (wasFiles) { pane.files = []; pane.holding = true }
@@ -158,7 +160,9 @@ ClaudeChat {
                 if (pane.toast) pane.toast.show(d.notes.length ? d.notes.join(". ")
                     : offer.kind === "files" ? (d.prints.length === 1 ? "Added to the library" : "Added " + d.prints.length + " to the library")
                     : d.left && d.left.length ? "Left for the next plate: " + d.left.join(", ")
-                    : d.open ? "On its page: print it when you are ready" : "Changed " + d.prints.length + " prints")
+                    : d.open ? "On its page: print it when you are ready"
+                    : d.defaults && !d.prints.length ? "Changed " + pane.store.materialName(d.defaults) + " for every print"
+                    : "Changed " + d.prints.length + " prints")
             })
         }
         function drop(offer) { cli.run(["chat", pane.subject.id, "drop", offer.id], () => pane.readOffers()) }

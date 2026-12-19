@@ -22,13 +22,15 @@ import layers  # noqa: E402
 import library  # noqa: E402
 import printer  # noqa: E402
 import split  # noqa: E402
+import tuning  # noqa: E402
+import tuning_cli  # noqa: E402
 from words import and_text, copies_text, duration  # noqa: E402
 
 
 WATCH_UNIT = "nightdrive-forge-watch.service"
 SOON = 60                   # seconds: a print that would begin this soon begins now
 # What a Forge conversation's Claude may not run (design_chat.py, #4789): the printer and when it prints are the user's
-DESIGN_CHAT_REFUSES = ("print", "pause", "resume", "stop", "cancel", "quiet", "printer")
+DESIGN_CHAT_REFUSES = ("print", "pause", "resume", "stop", "cancel", "quiet", "printer", "material")
 
 
 class Stop(Exception):
@@ -218,7 +220,8 @@ def last_text(p, beside=None):
 
 def drawn(prepare, p, copies=None):
     """A print with what the window draws it from: its picture, its model and where the copies lie."""
-    return {**public(p, prepare.ensure_picture(p)), "mesh": prepare.ensure_mesh(p), "layout": prepare.layout(p, copies)}
+    return {**public(p, prepare.ensure_picture(p)), "mesh": prepare.ensure_mesh(p), "layout": prepare.layout(p, copies),
+            "tuned": tuning.print_settings(p.data)}
 
 
 def show(args):
@@ -405,8 +408,10 @@ def restore(args):
 
 def materials(args):
     import slicer
-    found = [slicer.material(m) for m in slicer.materials()]
-    out(args, found, ["%-6s %s, nozzle %d °C, bed %d °C" % (m["id"], m["name"], m["nozzle"], m["bed"]) for m in found])
+    found = [tuning.material_info(m) for m in slicer.materials()]
+    out(args, found, ["%-6s %s, nozzle %d °C, bed %d °C%s" % (m["id"], m["name"], m["nozzle"], m["bed"],
+                                                           ", yours: " + ", ".join(m["changed"]) if m["changed"] else "")
+                      for m in found])
 
 
 def named(s):
@@ -540,6 +545,7 @@ def parser():
     command("restore", restore, "back from the trash, by the name trash --json gave", "name")
     groups.commands(command)
     split.commands(command)
+    tuning_cli.commands(command)
     command("materials", materials, "the materials there are profiles for")
     for name, run, text in (("slice", slice_, "the time and filament it takes"), ("print", print_, "print it")):
         c = command(name, run, text, "print")
@@ -572,7 +578,8 @@ def parser():
 
 def errors():
     """What is told in a line, not as a traceback. mesh's only when it is loaded: see engine()."""
-    kinds = [Stop, split.SplitError, choices.ChoiceError, library.LibraryError, printer.PrinterError, later.LaterError, clock.TimeError, OSError,
+    kinds = [Stop, split.SplitError, choices.ChoiceError, tuning.TuningError, library.LibraryError, printer.PrinterError,
+             later.LaterError, clock.TimeError, OSError,
              zlib.error, lzma.LZMAError]          # a damaged zip or 3MF read anywhere (#4792)
     for module, names in (("mesh", ["ModelError"]), ("slicer", ["SliceError"]), ("prepare", ["PlateError"]),
                           ("together", ["TogetherError"]), ("templates", ["TemplateError"])):

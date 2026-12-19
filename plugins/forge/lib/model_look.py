@@ -82,7 +82,7 @@ def ways(model, bed, brim):
 def shaped(cid, d, path, bed):
     """Its volume, bodies and ways down, kept by the file and its brim: repairing a big model takes seconds, and Claude
     looks at every message"""
-    brim = float(d["settings"].get("brim_width", 0))
+    brim = float(choices.settings(d).get("brim_width", 0))
     key = "%s:%s:%g:pieces" % (d["sha256"], d["model"], brim)       # :pieces since #5490 told them
     with model_chat.alone(cid):
         kept = model_chat.load(cid, "shapes").get(key)
@@ -120,10 +120,17 @@ def facts(d, shape_facts):
             "infill_percent": {"now": now["infill_now"], "chosen": now["infill"]},
             "supports": {"now": "on" if now["supports_now"] else "off", "chosen": now["supports"]},
             "side_down": d.get("down") or "Forge's own way", "laid_by_its_designer": bool(d.get("from_designer")),
-            "brim_mm": float(d["settings"].get("brim_width", 0)),
-            "changes_by_forge": d["changes"],
+            "brim_mm": float(choices.settings(d).get("brim_width", 0)),
+            "changes_by_forge": d["changes"], **({"settings": settings_of(d)} if "settings" in d else {}),
             "estimate": {"minutes": round(s["seconds"] / 60), "grams": s["grams"], "warnings": s["warnings"]} if s else None,
             **shape_facts}
+
+
+def settings_of(d):
+    """Its other settings (#5491), short: each key's value, and the default where it has its own"""
+    import tuning
+    return {r["key"]: r["text"] + (" (its own; default %s)" % r["default_text"] if r["own"] else "")
+            for r in tuning.print_settings(d)}
 
 
 def print_facts(cid, n, item, bed):
@@ -141,7 +148,8 @@ def print_facts(cid, n, item, bed):
     if d.get("parts"):
         return {**out, "plate_of": [{"name": x["name"], "copies": x["copies"]} for x in d["parts"]],
                 "size_mm": d["size"], "material": d["material"], "changes_by_forge": d["changes"],
-                "note": "A plate of several models: only its material can be changed here"}
+                "settings": settings_of(d),
+                "note": "A plate of several models: only its material and its plate-wide settings can be changed here"}
     return {**out, **facts(d, shaped(cid, d, p.path("source", d["model"]), bed))}
 
 
@@ -186,13 +194,34 @@ def look(cid, s):
     files = s["key"].startswith(model_chat.FILES)
     items = [file_facts(cid, n, i) if files else print_facts(cid, n, i, bed) for n, i in enumerate(s["items"], 1)]
     out = {"kind": "files" if files else "models", "printer": slicer.printer_name(), "bed_mm": list(bed),
-           "materials": [slicer.material(m) for m in slicer.materials()], "items": items}
+           "materials": [materials(m) for m in slicer.materials()], "setting_keys": setting_keys(), "items": items}
     if not files and len(items) > 1 and all(i["in_library"] for i in items):
         out["together"] = on_one_plate(s)
     out["groups"] = library_groups()
     import model_offer
     out["proposals"] = model_offer.summary(cid)
     return out
+
+
+def materials(m):
+    """A material with its values in effect, and which of them the user changed from its profile (#5491)"""
+    import tuning
+    info = tuning.material_info(m)
+    mine = {r["key"] for r in info["settings"] if r["own"]}
+    return {"id": m, "name": info["name"],
+            "values": {r["key"]: r["text"] + (" (moves with %s)" % tuning.FOLLOWS[r["key"]]
+                                              if r["key"] in tuning.FOLLOWS and r["key"] not in mine else "")
+                       for r in info["settings"]},
+            "changed_by_user": {r["key"]: "profile's %s" % r["bundled_text"] for r in info["settings"] if r["own"]}}
+
+
+def setting_keys():
+    """What settings take: each key's label, limits and what it does"""
+    import tuning
+    return {k.name: "%s, %s%s%s" % (k.label, tuning.limits(k), "; " + k.about if k.about else "",
+                                     "; the material's" if k.material else "; a plate of several: each model's own"
+                                     if k.where == "object" else "")
+            for k in tuning.PRINT_KEYS + tuning.MATERIAL_KEYS}
 
 
 def library_groups():
