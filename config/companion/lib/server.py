@@ -28,6 +28,7 @@ import pictures
 import push
 import pushwatch
 import readerview
+import recorderview
 import sharedjs
 import sleepwatch
 import state
@@ -153,6 +154,10 @@ class Handler(BaseHTTPRequestHandler):
             # the Forge page's camera still and the print's picture, through `nightforge` (forgeview.py, #5499)
             code, body, ctype = forgeview.get(self.state.forge, parts[2:])
             return self._send(code, body, ctype) if ctype else self._send(code, body)
+        if parts[:2] == ["api", "recorder"]:
+            # the Recorder view's recordings, a transcript, a recording's sound (recorderview.py, #5511)
+            code, body = recorderview.get([unquote(p) for p in parts[2:]], self.state.demo, time.time())
+            return media.send(self, *body) if isinstance(body, tuple) else self._send(code, body)
         if parts[:2] == ["api", "reader"]:
             # the Reader view's stories, an article's text, a picture from Reader's cache (readerview.py, #5420)
             code, body = readerview.get(parts[2:], parse_qs(self.path.partition("?")[2]), self.state.demo, time.time())
@@ -294,6 +299,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(403, {"error": "Missing X-Companion header"})
         if self.state.devices:       # a device that only POSTs is seen (and warned about when new) too, as on GET
             self.state.devices.touched(self.headers)
+        if self.path.split("?")[0] == "/api/recorder/upload":
+            # a recording the app made, an m4a, taken in by Recorder when there is no Hub (recorderview.py, #5511)
+            if self.state.demo:
+                return self._send(409, {"error": "This is the demo"})
+            q = parse_qs(self.path.partition("?")[2])
+            size = self.headers.get("Content-Length") or ""
+            return self._send(*recorderview.upload((q.get("device") or [""])[0], (q.get("name") or [""])[0],
+                                                   int(size) if size.isdigit() else 0, self.rfile))
         try:
             n = int(self.headers.get("Content-Length") or 0)
             most = (NOTE_BODY if self.path.startswith("/api/notes/") else
