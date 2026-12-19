@@ -1,0 +1,35 @@
+# Demos
+
+A demo is a web page that plays a new look or motion on the desk before it is built: a field that opens, an answer
+that animates in, a bar that changes. Clicking through one agrees on it faster than words, and the Quickshell work then
+builds what was agreed. Not every task needs one: only a look or motion hard to agree on in words.
+
+These pages are for those who build Nightdrive, not its users, and aren't on the website (its `data/docs.json` leaves
+`docs/demos/` out). Nothing in them is wired to the real desktop.
+
+## Opening one
+
+`nightdrive demo` lists them; `nightdrive demo NAME` opens one in the browser (`--print` gives its address instead).
+They open straight from the file, no server needed. Press F11 for full screen: it is then 1:1 with the desk.
+`?wall=URL` after the address sets another wallpaper.
+
+## Starting one
+
+Copy `template/` to a folder of its own, named for what it shows, and put its task number in the `<title>` (the list
+shows it). The template is the smallest demo: the desk with both bars and one card, in under 20 lines.
+
+The desk comes from `kit/`: `desk.css` (Theme's colours as `--text`, `--accent`, `--primary`…, the font, the bars'
+heights) and `desk.js`, loaded first in `<body>`, which draws the wallpaper, the top bar as it is by default and the
+black bottom bar. The demo then draws only what it is about; `desk.js`' first lines list what `Desk` gives it:
+`Desk.bottom.left` and `.right` for the bottom bar's parts, `Desk.top.center`, `Desk.module(icon, text)` and
+`Desk.icon(name)` for Lucide icons. `<body class="no-topbar">` leaves the top bar out.
+
+Say in the page's comment what was agreed and when, and the keys it takes. A change to the kit shows in every demo:
+look at each one after it.
+
+## The demos
+
+| Demo | What | Task |
+|------|------|------|
+| `ask-claude` | Ask Claude's field at the bottom, the answer animating in, the conversation as a card | #5478 |
+| `template` | Where a new demo starts | #5502 |

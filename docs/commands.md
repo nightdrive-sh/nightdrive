@@ -191,3 +191,6 @@ Run from a Claude Code session, the new one is grouped beside it in the bottom b
 
 `sandbox` runs the desktop in a headless container ([The sandbox](sandbox.md)), and `plugin check` checks a plugin against
 the rules ([Making a plugin](../plugins/README.md)).
+
+`demo [NAME]` opens a web demo from `docs/demos` in the browser, a look or motion drawn on the desk to agree on before
+it is built ([Demos](demos/README.md)); without a name it lists them.

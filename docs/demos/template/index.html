@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Template – a new demo starts here</title>
+<!-- Copy this folder to docs/demos/<name>/, put its task in the title, draw what it is about (docs/demos/README.md) -->
+<link rel="stylesheet" href="../kit/desk.css">
+<style>
+#hello { position: fixed; left: 50%; top: 40%; translate: -50% -50%; padding: 18px 22px; border-radius: 16px; background: var(--bg); }
+</style>
+</head>
+<body>
+<script src="../kit/desk.js"></script>
+<div id="hello">What the demo is about goes here.</div>
+<script>
+Desk.bottom.right.insertAdjacentHTML("beforeend", `<div class="pill">${Desk.icon("bot", 18)}Ask Claude</div>`);
+</script>
+</body>
+</html>

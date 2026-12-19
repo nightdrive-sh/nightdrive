@@ -8,33 +8,24 @@
   animating in, the conversation a card above, and the field coming back under it only once you type again. Nothing
   here is wired to the real Ask Claude; it is the look and the motion agreed with Jari (18.12.2026) for the Quickshell
   work (#5479).
-  Open it full screen (F11) for 1:1 with the desk. ?wall=URL sets the wallpaper.
+  Open it full screen (F11) for 1:1 with the desk (`nightdrive demo ask-claude`). ?wall=URL sets the wallpaper. Without
+  the top bar: it was agreed without one, and the desk's base (../kit) came after.
   The turn's motion is Pop (Jari 19.12.2026, over a Drop where the words flew down into the card and the robot fell
   in from above): the words fade up out of the field, the question rises into the card and the robot pops in spinning.
   Keys: Space opens (Hyper Space), Enter sends (in an empty field it types a sample question), Esc closes, N (closed)
   starts a new conversation. The frame drags; a double-click puts it back.
 -->
+<link rel="stylesheet" href="../kit/desk.css">
 <style>
 :root {
-  /* Theme.qml's colours (violet, the default theme) */
-  --bg: #0b0b0d; --hover: #1f1528; --card: #16121b; --sel: #35253d; --border: #3a2f45;
-  --text: #c9bdd3; --dim: #9486a3; --accent: #e0bff2; --primary: #c071eb; --danger: #f7768e; --ok: #9ece6a;
-  --font: "Inter Variable", "Inter", system-ui, sans-serif;
-  /* Tunables */
-  --bar-h: 36px;            /* Theme.barHeight */
+  /* Tunables (the theme's colours, fonts and --bar-h come from the desk, ../kit/desk.css) */
   --field-w: 600px;
   --field-lift: 18px;       /* the field's gap above the bottom bar */
   --radius: 16px;
   --field-bg: #0b0b0d;
 }
-* { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: var(--font); color: var(--text);
-             -webkit-font-smoothing: antialiased; user-select: none; }
-#desk { position: fixed; inset: 0 0 var(--bar-h) 0; background: #1a1328 center / cover no-repeat; }
 
-/* --- The bottom bar: black, only Ask Claude at its right end (SessionsAsk.qml) --- */
-#bar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar-h); background: #000; display: flex;
-       justify-content: flex-end; align-items: center; padding-right: 6px; }
+/* --- The bottom bar: only Ask Claude at its right end (SessionsAsk.qml) --- */
 #barBtn { height: 26px; padding: 0 9px; border-radius: 6px; display: flex; align-items: center; gap: 7px; cursor: pointer;
           color: var(--text); font-size: 13px; font-weight: 500; transition: background .2s; }
 #barBtn:hover { background: var(--hover); }
@@ -144,8 +135,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
 
 </style>
 </head>
-<body>
-<div id="desk"></div>
+<body class="no-topbar">
+<script src="../kit/desk.js"></script>
 
 <div id="ask" class="closed">
   <div id="pop">
@@ -165,7 +156,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-f
   </div>
 </div>
 
-<div id="bar"><div id="barBtn"><span id="barBot"></span><span id="barLabel">Ask Claude</span></div></div>
+<div id="barBtn"><span id="barBot"></span><span id="barLabel">Ask Claude</span></div>
 
 <script>
 "use strict";
@@ -194,6 +185,7 @@ const FILES = ["IMG_0415.jpg", "IMG_0416.jpg", "Budget 2027.pdf", "notes.md"];
 const MAX_THREAD = () => Math.round(window.innerHeight * 0.55);
 
 const $ = id => document.getElementById(id);
+Desk.bottom.right.append($("barBtn"));
 const ask = $("ask"), card = $("card"), threadWrap = $("threadWrap"), thread = $("thread"), input = $("input");
 const fieldWrap = $("fieldWrap"), send = $("send"), chips = $("chips");
 const barBtn = $("barBtn"), barLabel = $("barLabel");
@@ -202,9 +194,6 @@ const BOT = '<svg class="bot" viewBox="0 0 24 24"><path d="M12 8V4H8M6 8H18A2 2 
           + '<g class="eyes"><rect x="8" y="12" width="2" height="4" rx="1"/><rect x="14" y="12" width="2" height="4" rx="1"/></g></svg>';
 $("barBot").outerHTML = BOT.replace('class="bot"', 'class="bot" id="barBotSvg"');
 const barBot = $("barBotSvg");
-
-const params = new URLSearchParams(location.search);
-$("desk").style.backgroundImage = `url("${params.get("wall") || "../../../wallpapers/nightdrive.jpg"}")`;
 
 const s = { open: false, busy: false, unseen: false, speed: 1, turn: 0, files: [], drag: { x: 0, y: 0 },
             replying: false, run: 0 };

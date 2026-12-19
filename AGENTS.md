@@ -130,6 +130,8 @@ task in Nightdrive Tasks (now #3706, "Nightdrive 0.7.0: julkaisu"), added with `
 most 250 characters, its task number and commit at the end). Only add it: don't read that task, to save context; only
 the release-notes work reads them all. After a release the task is done and a new "Nightdrive X.Y.Z: julkaisu" takes
 its place, with its number here.
+A new look or motion that is hard to agree on in words gets a web demo in `docs/demos` first, drawn on the desk's kit
+there and opened with `nightdrive demo NAME` (`docs/demos/README.md`); the PM asks the user whether a task needs one.
 
 **Recipes**
 - *App* (one of Nightdrive's own, a window: Mail, Deck): a plugin folder whose `app/shell.qml` is a Quickshell config of

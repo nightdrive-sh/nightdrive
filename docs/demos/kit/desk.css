@@ -1,0 +1,51 @@
+/* The desk under every web demo (docs/demos/README.md): Theme's colours and fonts, the wallpaper, the top bar and the
+   black bottom bar. desk.js builds the elements; a demo only draws what it is about, over them. The numbers follow the
+   QML they stand for (named beside each), so a demo is 1:1 with the desk when opened full screen. */
+:root {
+  /* Theme.qml's colours (violet, the default theme) */
+  --bg: #0b0b0d; --hover: #1f1528; --card: #16121b; --sel: #35253d; --border: #3a2f45;
+  --text: #c9bdd3; --dim: #9486a3; --muted: #aea3b5; --accent: #e0bff2; --primary: #c071eb;
+  --danger: #f7768e; --warning: #ff9e64; --caution: #e0af68; --ok: #9ece6a;
+  --font: "Inter Variable", "Inter", system-ui, sans-serif;
+  --mono: "JetBrains Mono", monospace;
+  /* The bars: Theme.barHeight and pillHeight; their colours are TopBar.c()'s defaults (white on black) */
+  --bar-h: 36px;
+  --top-h: 36px;
+  --pill-h: 26px;
+  --bar-fg: rgba(255, 255, 255, .85);
+  --bar-off: rgba(255, 255, 255, .34);
+  --bar-ws-bg: rgba(177, 123, 203, .3);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: var(--font); color: var(--text);
+             -webkit-font-smoothing: antialiased; user-select: none; }
+
+/* The wallpaper, between the bars (?wall=URL sets it) */
+#desk { position: fixed; inset: var(--top-h) 0 var(--bar-h) 0; background: #1a1328 center / cover no-repeat; }
+body.no-topbar #desk { top: 0; }
+
+/* --- The top bar (Bar.qml): workspaces at the left, a free slot in the middle, the modules at the right --- */
+#topbar { position: fixed; top: 0; z-index: 10; left: 0; right: 0; height: var(--top-h); background: #000; display: flex;
+          align-items: center; padding: 0 8px 0 10px; font-size: 12.5px; color: var(--bar-fg); }
+body.no-topbar #topbar { display: none; }
+#topbar .ws { display: flex; gap: 4px; flex: 1; }
+#topbar .center { display: flex; gap: 3px; justify-content: center; }
+#topbar .mods { display: flex; gap: 3px; flex: 1; justify-content: flex-end; }
+/* A workspace or a module: a pill that lights up (BarModule.qml: pad 8, gap 5, at least 34 wide) */
+.pill { height: var(--pill-h); min-width: 34px; padding: 0 8px; border-radius: 8px; display: flex; align-items: center;
+        justify-content: center; gap: 5px; white-space: nowrap; cursor: default; }
+.pill.ws-n { padding: 0 10px; min-width: 0; }
+.pill.active { background: var(--bar-ws-bg); color: #fff; }
+.pill.off { color: var(--bar-off); }
+.pill svg.icon { width: 16px; height: 16px; flex: none; }
+
+/* --- The bottom bar (SessionsBar.qml): black, its parts drawn by the demo in .left and .right --- */
+#bottombar { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; height: var(--bar-h); background: #000; display: flex;
+             align-items: center; padding: 0 6px; gap: 6px; font-size: 13px; color: var(--text); }
+body.no-bottombar #bottombar { display: none; }
+body.no-bottombar #desk { bottom: 0; }
+#bottombar .left { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; }
+#bottombar .right { display: flex; align-items: center; gap: 6px; }
+
+/* Lucide icons from Desk.icon(): stroked in the text's colour */
+svg.icon { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
