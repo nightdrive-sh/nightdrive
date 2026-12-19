@@ -129,12 +129,19 @@ Item {
     readonly property bool folded: hasThread && !windowed && !replying && !browsing && !sendHold.running
                                    && field.text === "" && pieces.files.length === 0 && capture.offered === ""
                                    && !needs && !dictating && !listenOnly && session.look === ""
+                                   && !thread.empty    // a request from the launcher has no sendHold: not before the card shows
     readonly property int foldMs: 280        // the demo's .fold: its rows .28 s, its opacity .21 s
     readonly property int foldFadeMs: 210
     readonly property int sendHoldMs: 130    // the words fade up a moment before the field folds
     readonly property int growMs: 280        // the card's height as the conversation grows (the demo's #threadWrap)
     readonly property var foldCurve: [0.3, 0.8, 0.3, 1, 1, 1]
     Timer { id: sendHold; interval: p.sendHoldMs }
+    // Another conversation came into the card: its entries arrive over a moment, read from its file
+    Timer { id: openedHold; interval: 600 }
+    Connections {
+        target: p.session
+        function onSessionIdChanged() { openedHold.restart() }
+    }
     function reply() {
         replying = true
         takeKeys()
@@ -185,7 +192,8 @@ Item {
             // A conversation's card grows to its content (from nothing, at its first request), as the demo's thread
             // does; the start and the history show at their height. Clipped meanwhile, its newest part in view
             property real grownH: p.hasThread && !thread.empty ? fullH : 0
-            Behavior on grownH { NumberAnimation { duration: p.growMs; easing.type: Easing.BezierSpline; easing.bezierCurve: p.foldCurve } }
+            // Not for a conversation opened (the history, a window's): it shows as it is (review)
+            Behavior on grownH { enabled: thread.expecting || !openedHold.running; NumberAnimation { duration: p.growMs; easing.type: Easing.BezierSpline; easing.bezierCurve: p.foldCurve } }
             height: p.hasThread && !p.browsing ? grownH : fullH
             clip: p.hasThread && !p.browsing
             // Its empty parts drag the whole, as the field's (AskClaudeFieldBox); a click there is the conversation's

@@ -73,7 +73,9 @@ Item {
         id: riseLater
         interval: t.riseDelay
         onTriggered: {
+            if (!t.session.busy) return          // it didn't start, or a new chat came meanwhile
             t.expecting = true
+            t.born = ({})
             t.playedTo = t.session.entries.length - 1
             lastTop.rise()
         }
@@ -88,7 +90,8 @@ Item {
             t.askedFiles = (t.session.pendingFiles || []).map(f => ({ path: f.path, name: f.name || f.path.replace(/^.*\//, ""), image: Pasted.isPicture(f) }))
             riseLater.restart()
         }
-        function onBusyChanged() { if (!t.session.busy && !t.session.starting) { t.expecting = false; riseLater.stop() } }
+        // Done, or never started (busy goes before starting does, review): a later request is a turn of its own
+        function onBusyChanged() { if (!t.session.busy) { t.expecting = false; riseLater.stop() } }
         function onEntriesChanged() {
             if (t.session.entries.length <= t.revealAt) { t.revealAt = -1; revealer.finish() }
             if (t.session.entries.length - 1 < t.playedTo) t.playedTo = t.session.entries.length - 1
@@ -100,13 +103,19 @@ Item {
             revealer.begin()
         }
     }
-    // Whether an entry's delegate, made now, plays its coming in: only the first time, as they are all made anew
-    function fresh(index) {
-        if (!expecting || index <= playedTo) return false
-        playedTo = index
-        return true
+    // When an entry came in view while you watched (ms), 0 for one that was there: its delegate plays its coming in
+    // from there. They are all made anew as entries change, often within a step's slide (its input, its result), so
+    // a new one goes on where the last left off (review)
+    property var born: ({})
+    function bornAt(index) {
+        if (expecting && index > playedTo) {
+            playedTo = index
+            born[index] = Date.now()
+        }
+        return born[index] || 0
     }
     property int revealAt: -1             // the entry the revealed answer is (or will be, once its block ends)
+    readonly property alias revealer: revealer
     AskClaudeRevealer {
         id: revealer
         readonly property var entry: t.revealAt >= 0 && t.revealAt < t.session.entries.length ? t.session.entries[t.revealAt] : null
@@ -203,9 +212,9 @@ Item {
                     readonly property string kind: modelData.kind
                     readonly property var prev: index > 0 ? t.session.entries[index - 1] : null
                     readonly property bool afterStep: prev !== null && prev.kind === "step"
-                    // Once, as it is made: whether it plays its coming in
-                    property bool fresh: false
-                    Component.onCompleted: fresh = kind !== "you" && t.fresh(index)
+                    // Once, as it is made: when it came, for its coming in
+                    property real bornAt: 0
+                    Component.onCompleted: bornAt = kind !== "you" ? t.bornAt(index) : 0
                     width: t.width
                     height: kind === "you" ? top.implicitHeight : kind === "step" ? step.implicitHeight
                           : kind === "results" ? (results.visible ? results.height + 10 : 0)
@@ -214,8 +223,8 @@ Item {
                     AskClaudeTurnTop {
                         id: top
                         visible: entry.kind === "you"
-                        // The last one is lastTop's, over this one's room
-                        opacity: entry.index === t.lastYou ? 0 : 1
+                        // The last one is lastTop's, over this one's room; not while lastTop shows the next on its way
+                        opacity: entry.index === t.lastYou && !t.provisional ? 0 : 1
                         thread: t
                         width: t.width
                         text: visible ? entry.modelData.text || "" : ""
@@ -233,7 +242,7 @@ Item {
                         text: visible ? entry.modelData.text || "" : ""
                         phase: visible ? entry.modelData.state || "done" : "done"
                         fontSize: t.fontSize - 3
-                        fresh: visible && entry.fresh
+                        bornAt: visible ? entry.bornAt : 0
                     }
                     AskClaudeResults {
                         id: results

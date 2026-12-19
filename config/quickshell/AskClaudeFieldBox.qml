@@ -165,7 +165,8 @@ Rectangle {
             anchors { left: plusBtn.right; leftMargin: 2; bottom: parent.bottom }
             width: implicitWidth
             height: b.button
-            maxWidth: sendBtn.x - x - b.toolsGap
+            // Half the row when pieces are there too, so they keep room beside it (review)
+            maxWidth: (sendBtn.x - x - b.toolsGap) * (pieces.files.length ? 0.45 : 1)
             c: b.look
             text: b.offerText
             glyph: b.offerGlyph

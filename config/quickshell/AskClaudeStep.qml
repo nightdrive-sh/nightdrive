@@ -4,13 +4,14 @@ import QtQuick.Shapes
 // One step Claude takes in Ask Claude's conversation (AskClaudeThread), as the demo has it (#5487,
 // docs/demos/ask-claude/index.html): a small ring turning in the theme's colour while it runs, a green ✓ once done,
 // a red ✕ when it failed, a dim – when the turn ended under it; its text dim beside it. A step that comes while you
-// watch (fresh) slides in from the left.
+// watch slides in from the left, from when it came (bornAt): the thread makes its rows anew as they change, so a row
+// made in the middle of the slide goes on from there.
 Item {
     id: s
     property string text: ""
     property string phase: "done"   // run | done | error | stop (not `state`: Item has one)
     property int fontSize: 13
-    property bool fresh: false
+    property real bornAt: 0                // ms; 0: it was there, no slide
 
     // --- Tunables: the demo's .step ---
     readonly property int mark: 12
@@ -69,10 +70,18 @@ Item {
 
     // The demo's stepIn: from 6 px to the left, fading in (CSS ease)
     transform: Translate { id: shift }
-    onFreshChanged: if (fresh) slideIn.restart()
+    onBornAtChanged: {
+        const done = bornAt > 0 ? (Date.now() - bornAt) / inMs : 1
+        if (done >= 1) return
+        // The rest of it from where it is: close enough to the curve over its last part
+        fadeIn.from = done; slideX.from = -slide * (1 - done)
+        fadeIn.duration = slideX.duration = Math.max(1, inMs * (1 - done))
+        opacity = fadeIn.from; shift.x = slideX.from
+        slideIn.restart()
+    }
     ParallelAnimation {
         id: slideIn
-        NumberAnimation { target: s; property: "opacity"; from: 0; to: 1; duration: s.inMs; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.25, 0.1, 0.25, 1, 1, 1] }
-        NumberAnimation { target: shift; property: "x"; from: -s.slide; to: 0; duration: s.inMs; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.25, 0.1, 0.25, 1, 1, 1] }
+        NumberAnimation { id: fadeIn; target: s; property: "opacity"; to: 1; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.25, 0.1, 0.25, 1, 1, 1] }
+        NumberAnimation { id: slideX; target: shift; property: "x"; to: 0; easing.type: Easing.BezierSpline; easing.bezierCurve: [0.25, 0.1, 0.25, 1, 1, 1] }
     }
 }
