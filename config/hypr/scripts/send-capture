@@ -6,8 +6,9 @@
 # that offer is taken. ask-claude.d/draft.py keeps a taken part till Enter sends it. Nothing here knows the target:
 # another one (Mail, Ferry…) could reuse it as it is.
 #   send-capture --offer   gather and open the card with the offer; a window Claude never sees opens it with none
-#   send-capture --offer --gather   Hyper Space's (AskClaudeHotkey.qml, #5508): Ask Claude is open already and has the
-#                  window's picture; only gather, no picture, no card: prints "DIR TOKEN", or "none" for nothing to offer
+#   send-capture --offer --gather ADDR   Hyper Space's (AskClaudeHotkey.qml, #5508): Ask Claude is open already and
+#                  has the picture of window ADDR; only gather, no picture, no card: prints "DIR TOKEN same|other"
+#                  (other: Hyprland's active window isn't ADDR now, so that picture isn't this one's), or "none"
 #   send-capture --squeeze DIR TOKEN   that picture, saved as DIR/window.bmp, into window.png (meta's shot): "ok"
 #   send-capture   gather and open the card with the part already attached (an older binding's argument is ignored)
 #   send-capture --shot   the same, with the window's screenshot as the part that goes (meta's prefer): it was Ask
@@ -32,6 +33,7 @@ readonly SQUEEZE_PID="${WORK%/*}/send-squeeze.pid"   # the last Hyper Space's ba
 prefer=""; [[ ${1:-} == --shot ]] && prefer=screenshot
 offer=false; [[ ${1:-} == --offer ]] && offer=true
 gather=false; [[ $offer == true && ${2:-} == --gather ]] && gather=true
+pictured=${3:-}; pictured=${pictured#0x}   # --gather's window, whose picture AskClaudeHotkey holds
 readonly WRITE="$HOME/.config/hypr/scripts/claude-write"
 # Nightdrive's Files (plugins/files): a Quickshell window of that title, asked for its selection (its IPC's selection)
 readonly ND_FILES_CLASS='org.quickshell' ND_FILES_TITLE='Files'
@@ -206,7 +208,8 @@ jq -n --arg addr "$addr" --arg class "$class" --arg title "$title" --argjson win
 # "nothing": none of the parts goes by default and there's nothing else either; the card is open all the same
 if [[ $gather == true ]]; then
   token=$RANDOM$RANDOM; echo "$token" >"$WORK/.token"
-  echo "$WORK $token"; exit 0
+  same=other; [[ -n $pictured && ${addr#0x} == "$pictured" ]] && same=same
+  echo "$WORK $token $same"; exit 0
 fi
 # Hyper Space's card is open already: offerOpen fills it, and leaves it closed when it was closed meanwhile (review)
 how=attach; [[ $offer == true ]] && how=offerOpen

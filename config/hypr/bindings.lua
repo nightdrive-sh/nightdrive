@@ -96,6 +96,8 @@ hl.bind("MOD3 + SPACE", function ()
     else
         hl.dispatch(hl.dsp.global("nightdrive:askclaude"))
     end
+    -- Without Quickshell nothing takes the shortcut: Claude Code in a terminal then, as before (review)
+    hl.dispatch(hl.dsp.exec_cmd(scripts .. "/ask-claude --fallback"))
 end)
 hl.bind("XF86Search",               hl.dsp.exec_cmd("qs ipc call launcher toggle"))   -- F4 (magnifier): launcher, like ⌘Space
 hl.bind("XF86LaunchA",              hl.dsp.exec_cmd("qs ipc call menu toggle notifications"))   -- F3 (Mission Control, KEY_SCALE): notification centre

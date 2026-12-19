@@ -6,6 +6,8 @@
 # toast closed, a notification says so (ask-claude.d/notify.sh).
 # ⌘⌃Enter (terminal-or-claude) sends the text to Claude Code in a terminal instead, as ⌘⌥Enter did before.
 #   ask-claude                        the key: the launcher's text (askClaude in Launcher.qml), else as ⌘⌃Enter
+#   ask-claude --fallback             Hyper Space beside its global shortcut: Claude Code in a terminal when no
+#                                     Quickshell is running to take it
 #   ask-claude --toggle [--offer]     as Hyper Space (since #5508 a global shortcut, AskClaudeHotkey.qml): opens or closes Ask Claude's toast (quickshell/AskClaudeToast.qml,
 #                                     Dashboard #1895), which says so itself when the tools aren't there (#4568);
 #                                     Claude Code in a terminal only when Quickshell isn't running to show it.
@@ -81,6 +83,10 @@ while (( $# )); do
     draft) exec "$scripts/ask-claude.d/draft.py" "${@:2}" ;;
     undo) exec python3 "$scripts/../../mcp/undo_turn.py" "${@:2}" ;;
     list) [[ ${2:-} == --json ]]; list_turns $(( ! $? )); exit 0 ;;
+    # Hyper Space's other half (bindings.lua, #5508): its global shortcut reaches only a running Quickshell; once the
+    # card has had its moment, Claude Code in a terminal when none answers, as --toggle does
+    --fallback) sleep 0.5; qs ipc call askClaude shown >/dev/null 2>&1 && exit 0
+                exec "$scripts/terminal-or-claude" ;;
     --toggle) if [[ ${2:-} == --offer && $(qs ipc call askClaude shown 2>/dev/null) == *closed ]]; then
                 # One gathering at a time: a second press while it runs would gather again, wiping the first one's
                 # folder and the clipboard it saved (review). It is let go; the lock goes with send-capture's exit
