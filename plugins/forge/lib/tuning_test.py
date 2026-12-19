@@ -96,6 +96,15 @@ class Tuning(unittest.TestCase):
         self.forge("slice", self.hook)
         self.assertNotIn("temperature", self.own())
 
+    def test_a_material_changed_leaves_no_estimate_of_before(self):
+        """Review of #5491: another print in the material has no estimate on its page until it is sliced again"""
+        self.forge("slice", self.hook)
+        self.assertIsNotNone(self.forge("show", self.hook, "--json")["estimate"])
+        self.forge("material", "set", "pla", "flow", "95")
+        self.assertIsNone(self.forge("show", self.hook, "--json")["estimate"])
+        self.forge("slice", self.hook)
+        self.assertIsNotNone(self.forge("show", self.hook, "--json")["estimate"])
+
     def test_the_print_over_the_material(self):
         self.forge("material", "set", "pla", "nozzle", "200", "bed", "55")
         self.forge("set", self.hook, "nozzle", "190")
@@ -136,6 +145,35 @@ class Tuning(unittest.TestCase):
         self.assertIn("no such material", self.forge("material", "set", "abs", "nozzle", "240", fails=True))
         self.assertIn("Bed is", self.forge("material", "set", "pla", "nozzle", "200", "bed", "300", fails=True))
         self.assertEqual(self.shared(), {}, "nothing of a refused set is written")
+
+    def test_a_first_layer_typed_in_stays_where_it_was_put(self):
+        """Review of #5491: the profile's first layer typed beside another nozzle is pinned there, not left to follow"""
+        out = self.forge("material", "set", "pla", "nozzle", "195", "nozzle_first_layer", "210", "--json")
+        self.assertEqual((out["settings"][1]["text"], self.shared()["materials"]["pla"]),
+                         ("210 °C", {"nozzle": 195, "nozzle_first_layer": 210}))
+        self.forge("material", "reset", "pla")
+        self.forge("set", self.hook, "nozzle", "195")
+        made = self.forge("set", self.hook, "nozzle_first_layer", "210", "--json")["changed"]
+        self.assertEqual([(c["key"], c["was"], c["now"]) for c in made], [("nozzle_first_layer", "200 °C", "210 °C")])
+        self.forge("slice", self.hook)
+        # The profile's own first layer, 210: given as it is, not moved to 200 along with the nozzle
+        self.assertEqual((self.own()["temperature"], self.own().get("first_layer_temperature")), ("195", None))
+
+    def test_the_design_conversation_changes_no_settings(self):
+        env = dict(self.env, NIGHTDRIVE_CHAT="forge:design:x")
+        for args in (("set", self.hook, "nozzle", "260"), ("material", "set", "pla", "nozzle", "260")):
+            r = subprocess.run([COMMAND, *args], env=env, capture_output=True, text=True, timeout=100)
+            self.assertIn("Forge's Claude doesn't", r.stderr)
+        self.assertEqual((self.project().get("tuned_material"), self.shared()), (None, {}))
+
+    def test_a_wrong_word_is_a_line_not_a_traceback(self):
+        self.assertIn("copies is a number", self.forge("set", self.hook, "copies", "abc", fails=True))
+        d = self.project()
+        d["tuned_material"] = [1]
+        with open(self.file("Prints/%s/project.json" % self.hook), "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        self.forge("set", self.hook, "nozzle", "200")
+        self.assertEqual(self.project()["tuned_material"], {"pla": {"nozzle": 200}})
 
     def test_a_copied_project_json_says_nothing_the_slicer_runs(self):
         d = self.project()

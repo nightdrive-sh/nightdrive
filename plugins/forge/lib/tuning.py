@@ -238,12 +238,18 @@ def material_preview(material, changes):
     given = material_given(material, changes)
     mine = own(material)
     for name, v in given.items():
-        if v is None or v == bundled(KEYS[name], material):
+        if v is None or redundant(name, v, material):
             mine.pop(name, None)
         else:
             mine[name] = v
     before, after = material_values(material), material_values(material, mine=mine)
     return [(k, before[k], after[k]) for k in before if before[k] != after[k]]
+
+
+def redundant(name, v, material):
+    """Whether a value given is the profile's, nothing of the user's own. Never a first layer's: one left out follows
+    its nozzle or bed, so its profile's value typed in is kept to pin it there"""
+    return name not in FOLLOWS and v == bundled(KEYS[name], material)
 
 
 def set_material(material, changes):
@@ -255,7 +261,7 @@ def set_material(material, changes):
         everything = values.get(KEY) if isinstance(values.get(KEY), dict) else {}
         mine = clean(everything.get(material), MATERIAL_KEYS)
         for name, v in given.items():
-            if v is None or v == bundled(KEYS[name], material):
+            if v is None or redundant(name, v, material):
                 mine.pop(name, None)            # the profile's value again: nothing of its own
             else:
                 mine[name] = v
@@ -317,14 +323,16 @@ def set_print(d, changes):
         v = None if v is None or str(v).strip().lower() in DEFAULT_WORDS else parse(k, v)
         mine = mat if k.material else tuned
         # The default's value is no value of its own: the print follows the default again when that changes
-        if v is not None and v == (material_values(d["material"])[k.name] if k.material else forge_value(k, d)):
+        if v is not None and k.name not in FOLLOWS and \
+                v == (material_values(d["material"])[k.name] if k.material else forge_value(k, d)):
             v = None
         if v is None:
             mine.pop(k.name, None)
         else:
             mine[k.name] = v
     d["tuned"] = tuned or None
-    every = {m: clean(x, MATERIAL_KEYS) for m, x in (d.get("tuned_material") or {}).items()
+    kept = d.get("tuned_material")
+    every = {m: clean(x, MATERIAL_KEYS) for m, x in (kept if isinstance(kept, dict) else {}).items()
              if isinstance(x, dict) and m != d["material"]}
     if mat:
         every[d["material"]] = mat

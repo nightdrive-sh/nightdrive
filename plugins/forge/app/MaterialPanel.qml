@@ -23,6 +23,7 @@ AppPanel {
         if (!m || visible) return
         problem = ""
         saving = false
+        material = null                         // its fields made afresh: what was typed and cancelled is gone
         material = m
         visible = true
         Qt.callLater(() => { const f = fields.itemAt(0); if (f) { f.input.forceActiveFocus(); f.input.selectAll() } })
@@ -38,8 +39,9 @@ AppPanel {
         const words = []
         for (let i = 0; i < fields.count; i++) {
             const f = fields.itemAt(i), typed = f.text.trim()
-            // Only what was typed: a first layer that followed its key stays following it
-            if (f.typed && typed !== f.shown) words.push(f.row.key, typed === "" ? "default" : typed)
+            // Only what was typed: a first layer that followed its key stays following it, and one typed is kept
+            // even at the value it showed, which pins it there as its key moves
+            if (f.typed && (typed !== f.shown || f.row.key.endsWith("_first_layer"))) words.push(f.row.key, typed === "" ? "default" : typed)
         }
         if (!words.length) { close(); return }
         saving = true

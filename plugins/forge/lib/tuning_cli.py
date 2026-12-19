@@ -39,6 +39,8 @@ def tune(project, changes):
     if chosen:
         before = {f: choice_text(f, d) for f in chosen}
         copies = chosen.pop("copies", None)
+        if copies is not None and not str(copies).strip().isdigit():
+            raise tuning.TuningError("copies is a number: 1 to %d fit on the bed" % d["max_copies"])
         prepare.choose(project, chosen.pop("material", None), None if copies is None else int(copies), None,
                        **{k: str(v) for k, v in chosen.items()})
         made += [{"key": f, "label": CHOICES[f], "scope": "print", "was": before[f], "now": choice_text(f, d)}

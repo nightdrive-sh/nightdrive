@@ -22,7 +22,7 @@ Rectangle {
     function press() { buttons.press() }
     function dropKey() { drop("all") }
 
-    readonly property bool files: offer.kind === "files"
+    readonly property bool files: offer.kind === "files" && offer.items.length > 0    // a material's alone adds nothing
     readonly property bool split: offer.kind === "split"        // a model into prints of its own (#5490, model_split.py)
     readonly property var sides: ({ auto: "Forge's own", bottom: "As its file has it", top: "Upside down", front: "On its front",
                                     back: "On its back", left: "On its left side", right: "On its right side" })

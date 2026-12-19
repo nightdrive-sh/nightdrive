@@ -151,17 +151,17 @@ ClaudeChat {
                 if (d.defaults) { pane.store.readMaterials(); if (pane.app.pageOpen && d.open !== pane.draft.printId) pane.draft.sliceAgain() }
                 // Files once added are prints: no longer the subject for good, which kept it on them whatever the
                 // window showed. The conversation stays theirs until the user moves on (#5464)
-                if (wasFiles) { pane.files = []; pane.holding = true }
+                if (wasFiles && d.prints.length) { pane.files = []; pane.holding = true }
                 if (d.open && pane.app.pageOpen && pane.draft.printId === d.open) pane.draft.open(d.open)
                 else if (d.open) { pane.holding = true; pane.app.openPrint(d.open) }
                 // What it wants now may be what it wanted already (the row picked was the one opened): the hold takes
                 // it anyway, never left to swallow the user's next move, or a later show of the pane (#5464)
                 if (pane.holding) follow.restart()
                 if (pane.toast) pane.toast.show(d.notes.length ? d.notes.join(". ")
+                    : d.defaults && !d.prints.length ? "Changed " + pane.store.materialName(d.defaults) + " for every print"
                     : offer.kind === "files" ? (d.prints.length === 1 ? "Added to the library" : "Added " + d.prints.length + " to the library")
                     : d.left && d.left.length ? "Left for the next plate: " + d.left.join(", ")
                     : d.open ? "On its page: print it when you are ready"
-                    : d.defaults && !d.prints.length ? "Changed " + pane.store.materialName(d.defaults) + " for every print"
                     : "Changed " + d.prints.length + " prints")
             })
         }

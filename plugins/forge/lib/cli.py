@@ -29,8 +29,8 @@ from words import and_text, copies_text, duration  # noqa: E402
 
 WATCH_UNIT = "nightdrive-forge-watch.service"
 SOON = 60                   # seconds: a print that would begin this soon begins now
-# What a Forge conversation's Claude may not run (design_chat.py, #4789): the printer and when it prints are the user's
-DESIGN_CHAT_REFUSES = ("print", "pause", "resume", "stop", "cancel", "quiet", "printer", "material")
+# What a Forge conversation's Claude may not run (design_chat.py, #4789): the printer, when it prints, and settings (#5491)
+DESIGN_CHAT_REFUSES = ("print", "pause", "resume", "stop", "cancel", "quiet", "printer", "material", "set")
 
 
 class Stop(Exception):
@@ -220,8 +220,10 @@ def last_text(p, beside=None):
 
 def drawn(prepare, p, copies=None):
     """A print with what the window draws it from: its picture, its model and where the copies lie."""
+    # A slice of a material's values from before (#5491: changed for every print) has no estimate, so the page slices it
+    stale = p.data.get("slice") and p.data["slice"].get("key") != prepare.slice_key(p.data)
     return {**public(p, prepare.ensure_picture(p)), "mesh": prepare.ensure_mesh(p), "layout": prepare.layout(p, copies),
-            "tuned": tuning.print_settings(p.data)}
+            "tuned": tuning.print_settings(p.data), **({"estimate": None} if stale else {})}
 
 
 def show(args):
