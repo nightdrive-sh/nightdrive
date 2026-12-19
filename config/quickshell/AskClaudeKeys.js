@@ -10,16 +10,14 @@
 
 var TERMINAL = "Cmd+Enter: open in terminal"
 var BROWSE = "Enter: open  ·  Up+Down: move  ·  Esc: back"   // the history (AskClaudeHistory, #3713)
-var PICK = "Enter: choose  ·  Up+Down: move  ·  Esc: back"   // in a new conversation's start (AskClaudeStart, #4945)
 var STOP = "Ctrl+C: stop"
 
 // p: { listenOnly, browsing, needs (what is missing, AskClaudeReady: its keys are on its buttons), windowed, card (a
-// confirmation in the conversation), busy, copy (the copy key's text, or ""), picking (the keys are in the start's
-// suggestions and requests) }. The copy key last, so the main key stays at the right edge
+// confirmation in the conversation), busy, copy (the copy key's text, or "") }. The start's requests (AskClaudeStart) have
+// none: its rows are the card, as the demo's (#5508). The copy key last, so the main key stays at the right edge
 function footer(p) {
     if (p.listenOnly) return ""
     if (p.browsing) return BROWSE
-    if (p.picking) return PICK
     // Claude Code in a terminal does without the tools
     if (p.needs) return p.needs === "tools" && !p.windowed ? TERMINAL : ""
     return [p.busy && !p.card ? STOP : "", p.copy].filter(k => k !== "").join("  ·  ")

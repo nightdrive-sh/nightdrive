@@ -109,11 +109,13 @@ Item {
     Dictation { id: vt }
 
     function open(text) {
+        panel.settle()
         asking = true
         lookPending = false                 // opened anyway: it needn't open again once closed
         AskClaudeSession.unseen = false
         AskClaudeReady.check()              // what it needs may have come or gone since
         panel.field.begin(text)
+        panel.opened()
     }
     // While Claude works the bottom bar's robot says so
     function close() {
@@ -126,6 +128,7 @@ Item {
     // Back to the conversation, or a new one when it's been quiet for a while (AskClaudeSession.freshAfter)
     function reopen() {
         const s = AskClaudeSession
+        panel.settle()                      // before the reset below unfolds the field: at once, not in motion
         if (s.stale()) { s.reset(); panel.field.begin("") }
         open(panel.field.text)
     }

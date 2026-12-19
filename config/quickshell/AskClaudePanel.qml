@@ -7,7 +7,7 @@ import "AskClaudeKeys.js" as Keys
 // lays it out (#5486): the field in a black box of its own at the foot (AskClaudeFieldBox: the text, +, the pieces as
 // chips, the send arrow), and above it, once there is one, the conversation in a card of its own (AskClaudeThread, from
 // AskClaudeSession), at its foot only the keys at hand (KeyFooter, AskClaudeKeys.js). A new conversation is the field
-// alone; ↑ from the empty field opens its start above it (AskClaudeStart, #4945), ⌘H the history (AskClaudeHistory).
+// alone; ↑ from the empty field opens your last requests above it (AskClaudeStart, #4945, #5508), ⌘H the history (AskClaudeHistory).
 // While you dictate, a wave in the field (AskClaudeListening) stands in its place. A long conversation scrolls inside
 // its card: the whole stays within maxHeight.
 // The pieces that go with the next request sit beside the + (#4440, the kit's ClaudePaste): a picture pasted (⌘V),
@@ -60,7 +60,6 @@ Item {
     readonly property int footerGap: 11     // between the conversation and the keys under it
     // The conversation's base: its messages are 2 px smaller, 14 as Tasks' (#3977), the steps 3 px smaller
     readonly property int threadFontSize: Theme.size.text + 2
-    readonly property real captureDelay: 0.3  // s from closing the card to About this window's capture: a frame or two
     readonly property color fieldColor: Theme.sel   // your requests' bubbles: the theme's highlight
 
     property var session: AskClaudeSession
@@ -116,14 +115,23 @@ Item {
         replying = true
         takeKeys()
     }
+    // Ask Claude opening (AskClaudeToast.open, #5508): its field shows at once and at full, unfolded under a conversation
+    // too, as it is opened to write in; the fold's motion is the turn's (Pop), not the opening's. settling holds the
+    // motion off meanwhile: a conversation gone stale is reset just before, which would otherwise unfold it in 280 ms
+    property bool settling: false
+    Timer { id: settleHold; interval: 100; onTriggered: p.settling = false }
+    function settle() { settling = true; settleHold.restart() }
+    function opened() {
+        settle()
+        if (hasThread && !windowed) replying = true
+    }
     Connections {
         target: field.edit
         // Typed into while folded: the field stays out once it has words, even if they're deleted again
         function onTextChanged() { if (field.text !== "") p.replying = true }
     }
     readonly property string keys: Keys.footer({ listenOnly: listenOnly, browsing: browsing, windowed: windowed, card: session.pendingCard,
-                                                 busy: session.busy, needs: needs ? AskClaudeReady.missing : "", copy: copyKey,
-                                                 picking: start.picking || startLeaving })   // leaving: its keys fade with it
+                                                 busy: session.busy, needs: needs ? AskClaudeReady.missing : "", copy: copyKey })
 
     // The demo's two shadows under each box
     AskClaudeBoxShadow { of: card; visible: p.shadows && card.visible && height > 0; parentY: col.y; radius: p.boxRadius; lift: card.lift; pop: card.pop }
@@ -186,21 +194,9 @@ Item {
                 // Ask Claude's own: a window's conversation has no history of its own to start from, nor a start
                 session: AskClaudeSession
                 selColor: p.fieldColor
+                fontSize: p.threadFontSize - 2
                 onBack: p.takeKeys()
                 onTyped: text => field.begin(field.text + text)
-                // A suggestion goes alone: what was written and pasted for another request stays in the field for it (review)
-                onAsked: text => { if (!p.session.ask(text, false, [])) p.refuse() }
-                onRefused: p.refuse()
-                onSettings: field.settings()
-                // A capture with the window's screenshot as its piece (send-capture --shot): it gathers from the window
-                // behind and comes back here as a piece. The card closes first and the capture waits for it to be gone, or
-                // its screenshot would have the card over the window, and the window has the keyboard back for a file
-                // manager's copy (review); `attach` opens the card again
-                onCapture: {
-                    p.close()
-                    Quickshell.execDetached(["bash", "-c", 'sleep "$1" && exec "$2" "$3"', "_", String(p.captureDelay),
-                                             Quickshell.env("HOME") + "/.config/hypr/scripts/send-capture", "--shot"])
-                }
                 // Done picking (a choice, Esc, ↓ past the last, a letter typed): the field is alone again
                 onPickingChanged: if (!picking) p.startOpen = false
             }
@@ -237,14 +233,14 @@ Item {
         Item {
             id: fold
             property real open: p.folded ? 0 : 1
-            Behavior on open { NumberAnimation { duration: p.foldMs; easing.type: Easing.BezierSpline; easing.bezierCurve: p.foldCurve } }
+            Behavior on open { enabled: !p.settling; NumberAnimation { duration: p.foldMs; easing.type: Easing.BezierSpline; easing.bezierCurve: p.foldCurve } }
             visible: !p.browsing
             width: col.width
             height: Math.round((fieldBox.height + gap) * open)
             readonly property int gap: p.cardShown ? p.boxGap : 0
             clip: open < 1
             opacity: p.folded ? 0 : 1
-            Behavior on opacity { NumberAnimation { duration: p.foldFadeMs } }
+            Behavior on opacity { enabled: !p.settling; NumberAnimation { duration: p.foldFadeMs } }
 
             AskClaudeFieldBox {
                 id: fieldBox

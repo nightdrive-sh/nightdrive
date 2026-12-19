@@ -17,7 +17,8 @@ Claude** row. Hyper Space (Caps Lock + Space) opens it anywhere to write in, and
 centre of the screen you're on: drag it by its empty parts to put it elsewhere (kept for each screen), and double-click
 there to bring it back. **+** in the field attaches files.
 On Enter the field folds away and the conversation shows in a card above it: each step Claude takes, then its answer
-as it is written. Once it has answered, just type to go on (or click the card): the field comes back under it. The card
+as it is written. Once it has answered, just type to go on (or click the card): the field comes back under it, as it
+is whenever Ask Claude opens. The card
 lists no keys but ⌃C while Claude works: the rest are these.
 
 | Keys in Ask Claude | |
@@ -28,17 +29,15 @@ lists no keys but ⌃C while Claude works: the rest are these.
 | ⌘Enter | Go on in Claude Code in a terminal |
 | ⌘O | Move the conversation into a window of its own |
 | ⌘H | The conversations of the last 7 days |
-| ↑ in the empty field | Pick from Try and Recent above it (Enter takes it, Esc goes back) |
+| ↑ in the empty field | Your last requests above it: ↑↓ or J K move, Enter brings one back, Esc closes them |
 | ⌘, | Settings › Ask Claude |
 | PgUp, PgDn | Scroll a long answer; text dragged over with the mouse is copied with ⌘C |
 | Esc, or a click beside it | Close Ask Claude, without stopping Claude |
 | A click on a link | Open it in the browser (a site named bare, `lwn.net`, too); a right click: Open Link, Copy URL, Copy Link Text |
 
-- **A new conversation** is the field alone. ↑ in it shows *Try*, a few things Claude can do here (as the apps you have allow: today's calendar,
-  tasks due, unread mail, *About this window*: a screenshot of the window behind, its selection and clipboard in the
-  piece's ▾), and *Recent*, your last three requests: a click sends the suggestion or brings the conversation back.
-  **Settings › Ask Claude** (⌘, or the gear in the card's corner) turns either off, and the button's name in the
-  bottom bar (the robot alone then).
+- **A new conversation** is the field alone. ↑ in it shows your last three requests in the card above it: a click
+  or Enter brings one's conversation back. **Settings › Ask Claude** (⌘,) turns them off (↑ then opens nothing), and
+  the button's name in the bottom bar (the robot alone then).
 - **With Ask Claude closed**, the bottom bar's robot looks about while Claude is working, and turns red once it has
   answered. A click on it opens Ask Claude again. A notification says so too, and its Open brings the conversation back. Without the bottom bar
   it is in the top bar, its name beside it.

@@ -3,17 +3,16 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Ask Claude's own settings (launcher › Settings › Ask Claude, AskClaudeSettingsLevels.qml): which parts of a new
-// conversation's start (AskClaudeStart.qml, #4945) show above the field: Try (suggestions) and Recent (your last
-// requests), and whether the bottom bar's button has its name after the robot (label, SessionsAsk.qml). All on until
+// Ask Claude's own settings (launcher › Settings › Ask Claude, AskClaudeSettingsLevels.qml): whether ↑ in the empty field
+// shows your last requests above it (recent: AskClaudeStart.qml, #4945; Try's suggestions went in #5508, an old "try" in
+// the file is left alone), and whether the bottom bar's button has its name after the robot (label, SessionsAsk.qml). All on until
 // turned off: only the file's "hidden" list hides one, as the bottom bar's parts (BottomBar.qml).
 Singleton {
     id: ap
-    readonly property string file: Quickshell.env("HOME") + "/.local/state/nightdrive/ask-claude.json"   // { "hidden": ["try"] }
+    readonly property string file: Quickshell.env("HOME") + "/.local/state/nightdrive/ask-claude.json"   // { "hidden": ["recent"] }
 
-    property var hidden: []                // the parts turned off: try, recent, label
+    property var hidden: []                // the parts turned off: recent, label
     function shown(part) { return hidden.indexOf(part) < 0 }
-    readonly property bool showTry: shown("try")
     readonly property bool showRecent: shown("recent")
     readonly property bool showLabel: shown("label")
 

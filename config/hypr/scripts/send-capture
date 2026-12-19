@@ -6,8 +6,8 @@
 # another one (Mail, Ferry…) could reuse it as it is.
 #   send-capture --offer   gather and open the card with the offer; a window Claude never sees opens it with none
 #   send-capture   gather and open the card with the part already attached (an older binding's argument is ignored)
-#   send-capture --shot   the same, with the window's screenshot as the part that goes (meta's prefer): Ask Claude's
-#                  About this window (AskClaudeTry.js, #4945), whose name promises the window, not the clipboard
+#   send-capture --shot   the same, with the window's screenshot as the part that goes (meta's prefer): it was Ask
+#                  Claude's About this window (#4945, gone with Try in #5508), kept for a key or script of your own
 # What is gathered, in DIR ($XDG_RUNTIME_DIR/nightdrive/send, only you can read it), each only when there is one:
 #   files          the files selected in a file manager (Nightdrive's Files: asked over its IPC; another, not for an
 #                  offer: its own ⌘C, read from the clipboard, which gets its old content back), one path per line,
@@ -104,10 +104,15 @@ fi
 rm -rf "$WORK"; mkdir -p -m 700 "$WORK"
 umask 077
 
-# The window as it is now, before the card covers it
+# The window as it is now, before the card covers it. For Hyper Space uncompressed (#5508): PNG's compression took
+# ~200 ms, and the card waited for it; it is compressed once the card is up (squeeze_shot)
 geom=$(jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' <<<"$win")
-shot=false
-grim -g "$geom" "$WORK/window.png" 2>/dev/null && shot=true
+shot=false; level=6; [[ $offer == true ]] && level=0
+grim -l "$level" -g "$geom" "$WORK/window.png" 2>/dev/null && shot=true
+# Hyper Space opens the card now, its field at once, and the offer comes into it a moment later (#5508): what is left
+# to gather reads the clipboard and selection, which need no keyboard. Not for the other ways: a file manager's copy
+# needs the window to keep the keyboard
+[[ $offer == true ]] && open_card
 
 # The selected text
 # As UTF-8 by name: a GTK app's plain text/plain, which wl-paste may take first, has ä as \C3\A4
@@ -171,3 +176,8 @@ jq -n --arg addr "$addr" --arg class "$class" --arg title "$title" --argjson win
 # "nothing": none of the parts goes by default and there's nothing else either; the card is open all the same
 how=attach; [[ $offer == true ]] && how=offer
 qs ipc call askClaude "$how" "$WORK" >/dev/null 2>&1 || notify "Ask Claude didn't open (is Quickshell running?)."
+# The uncompressed screenshot to an ordinary PNG, in the background (~250 ms): only a part picked from the offer's menu
+# sends it, and it is replaced whole (mv), never read half-written. Without ImageMagick it stays as it is
+if [[ $offer == true && $shot == true ]] && command -v magick >/dev/null; then
+  ( magick "$WORK/window.png" "$WORK/.window.png" 2>/dev/null && mv -f "$WORK/.window.png" "$WORK/window.png" ) &
+fi
