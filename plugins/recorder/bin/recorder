@@ -118,6 +118,8 @@ Usage: recorder [command]
   transcribe NAME  NAME.txt beside it, a paragraph a minute with its time, in the background (--json; --wait: here,
                    with its progress; --cancel NAME: stop it, the transcript before it stays)
   transcriptions   those under way and those that failed (--json: {jobs: [{name, state, done, total, error}]})
+  import           take in the recordings made on the phone with Companion that wait (the Hub's sync starts it;
+                   --json: {imported, had, failed})
   models           the transcription models, and what each still needs (--json)
   headsets         the Bluetooth headsets to record from (--json): --mic takes their card
   config           the settings (--json); config KEY VALUE changes one: folder, mic, model (parakeet|medium|whisper),
@@ -143,6 +145,7 @@ case ${1:-open} in
   show)      show "${@:2}" ;;
   transcribe) transcribe "${@:2}"; changed ;;
   transcriptions) python3 "$LIB/transcribe.py" status "${@:2}" ;;
+  import)    python3 "$LIB/incoming.py" import "${@:2}"; changed ;;
   models)    python3 "$LIB/voxtype.py" check "${@:2}" ;;
   headsets)  python3 "$LIB/bluetooth.py" list "${@:2}" ;;
   config)

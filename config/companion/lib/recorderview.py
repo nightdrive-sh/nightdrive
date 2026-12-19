@@ -74,7 +74,7 @@ def busy_names():
 
 def demo(now, name=None):
     items = [({"name": n, "seconds": s, "made": int(now - ago), "state": st, "snippet": snippet(t),
-               "audio": None}, t) for n, s, ago, st, t in DEMO]
+               "audio": None}, t) for n, s, ago, st, t in sorted(DEMO, key=lambda d: d[2])]     # newest first
     if name is None:
         return 200, {"recordings": [e for e, _ in items], "installed": True}
     for e, t in items:

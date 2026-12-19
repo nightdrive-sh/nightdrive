@@ -79,7 +79,7 @@ class View(unittest.TestCase):
     def test_demo(self):
         code, body = recorderview.get([], True, 10_000_000)
         self.assertEqual(3, len(body["recordings"]))
-        name = body["recordings"][0]["name"]
+        name = body["recordings"][-1]["name"]       # the oldest: transcribed
         code, one = recorderview.get([name], True, 10_000_000)
         self.assertEqual(200, code)
         self.assertIn("[00:00]", one["transcript"])

@@ -1,0 +1,52 @@
+/* Recorder (recorder.js, #5511): the app's recorder at the list's top, the apps' frame's rows (appframe.css) with
+   where each recording is and its transcript's start, and a recording's page in the pane beside them (af-split): its
+   player (Studio's parts, studio.css) and the transcript, each paragraph's time a tap to play from there */
+.rc-deck { display: flex; flex-direction: column; align-items: stretch; gap: 10px; margin: 4px 6px 14px; padding: 16px;
+           border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+.pill.rc-big { flex: none; height: 56px; border-radius: 28px; gap: 10px; font-size: var(--fs-lead); }
+.pill.rc-big .g { font-size: 22px; }
+.rc-hint { font-size: var(--fs-small); color: var(--dim); text-align: center; }
+.rc-now { display: flex; align-items: center; gap: 12px; }
+.rc-dot { width: 12px; height: 12px; border-radius: 6px; background: var(--danger); flex: none;
+          animation: rc-blink 1.2s ease-in-out infinite; }
+.rc-deck.paused .rc-dot { animation: none; background: var(--muted); }
+@keyframes rc-blink { 50% { opacity: .25; } }
+.rc-time { font-size: 34px; font-weight: 300; color: var(--title); font-variant-numeric: tabular-nums; }
+.rc-state { margin-left: auto; font-size: var(--fs-body); color: var(--dim); }
+.rc-level { height: 6px; border-radius: 3px; background: var(--hover); overflow: hidden; }
+.rc-level i { display: block; height: 100%; background: var(--primary); border-radius: 3px; transition: width .12s linear; }
+.rc-btns { display: flex; gap: 10px; }
+.rc-btns .pill { flex: 1; gap: 8px; }
+.af-app.narrow .rc-deck { margin-inline: 0; }
+
+.rc-row { cursor: pointer; align-items: flex-start; }
+.rc-ic { flex: none; width: 36px; height: 36px; border-radius: 18px; display: grid; place-items: center; background: var(--hover);
+         color: var(--dim); font-size: 17px; margin-top: 2px; }
+.rc-ic.done { color: var(--accent); }
+.rc-ic.sent .g, .rc-ic.transcribing .g { animation: rc-spin 2.4s linear infinite; }
+@keyframes rc-spin { to { transform: rotate(360deg); } }
+.af-t > .rc-snip { color: var(--muted); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rc-row .swhen { flex: none; padding-top: 4px; font-size: var(--fs-body); color: var(--muted); }
+
+.rc-pane:empty::after { content: "Pick a recording to read what it said"; margin: auto; color: var(--dim); }
+.rc-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px 20px; border-bottom: 1px solid var(--line); }
+.rc-head .who { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rc-head .who b { font-size: var(--fs-heading); font-weight: 500; color: var(--title); overflow-wrap: anywhere; }
+.rc-head .who span { font-size: var(--fs-small); color: var(--dim); }
+.rc-head .pill { gap: 6px; flex: none; }
+.rc-head .rc-back { display: none; }      /* over .af-back's, whichever file comes first */
+.rc-page { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.rc-player { display: flex; align-items: center; gap: 12px; }
+.rc-player input { flex: 1; min-width: 0; height: 28px; margin: 0; accent-color: var(--primary); }
+.rc-player .stime { min-width: 6.4em; }
+.rc-text { -webkit-user-select: text; user-select: text; color: var(--text); font-size: var(--fs-text); line-height: 1.55; }
+.rc-text p { margin: 0 0 14px; }
+.rc-at { border: 0; background: none; padding: 0 8px 0 0; color: var(--accent); font: inherit; font-size: var(--fs-small);
+         font-variant-numeric: tabular-nums; cursor: pointer; }
+.rc-at[disabled] { color: var(--dim); cursor: default; }
+
+/* One at a time (body.one-pane, sidepanel.js: upright, narrow, or the side panel beside it) */
+:where(body.one-pane) .rc-head .rc-back { display: inline-flex; }
+:where(body.one-pane) .rc-head { padding: 10px 12px 8px; }
+:where(body.one-pane) .rc-page { padding: 14px 16px; }
+:where(body.one-pane) .rc-pane:empty { display: none; }

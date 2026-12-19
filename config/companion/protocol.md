@@ -423,6 +423,33 @@ The home's Studio card is there with the Studio plugin on (the state's `plugins`
 - A song is listed by its `NAME.json` and only with its `.m4a` beside it; names are checked (no dots first, no `/`,
   no link out of the folder), as any device of the person's may write there.
 
+## Recorder
+
+The Recorder view (`web/recorder.js`, #5511) records an idea on the phone or iPad and shows what it said once a computer
+has transcribed it. Recording is the iOS app's own (bridge 6's `recorder`, The app below: AAC, so it goes on with the
+screen locked); the page lists and reads. The home's Recorder card is there with the Recorder plugin on (the state's
+`plugins`), dimmed with the computer off only in a browser. The demo lists made-up recordings.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/recorder` | `{ recordings: [{ name, seconds, made, state, snippet, audio, phone }], installed }`, newest first: `made` epoch s, `snippet` the transcript's start without its `[mm:ss]` marks, `audio` its sound's URL or null, `phone` true for the app's own copy |
+| `GET /api/recorder/NAME` | the same with `transcript`: its text (`[mm:ss] words` paragraphs), null while there is none; `404` for no such one |
+| `GET /api/recorder/NAME/audio` | its sound in byte ranges (`206`): the computer's WAV, the app's m4a |
+| `POST /api/recorder/NAME/delete` | the app's only: its own copy goes (a computer keeps what it took in) |
+| `POST /api/recorder/upload?device=D&name=N` | the computer's: the body, the app's m4a, taken into Recorder (`incoming.py put`), `{ imported, had, failed }`; `400` for a name that isn't one file name |
+
+- `state`: `waiting` (not yet on the Hub, or the computer with no Hub), `sent` (on the Hub, no computer has taken it
+  in), `transcribing` (taken in, no transcript yet), `done`, and on the computer `recorded` (no transcript, not being
+  made: Transcribe when saved off).
+- In the app the app answers these itself (its RecorderAPI): its own recordings, each linked by its name to the
+  transcript that came back, and the computers' other transcripts. A browser gets the computer's: Recorder's folder.
+- The way there (#5511): with a Hub, the app writes `recorder-in/<device>/NAME.m4a` to its copy, which goes when the
+  Hub answers (made offline, it waits); a computer with Recorder pulls it, converts it into Recorder's WAV of the same
+  name (`plugins/recorder/lib/incoming.py`), transcribes it with Voxtype when Transcribe when saved is on, and removes
+  the m4a, which tells the app. The transcript comes back in the `recorder` collection, whose `*.txt` the app syncs
+  (never the WAVs). With no Hub the app posts it to `/api/recorder/upload` once the computer answers, and fetches
+  `/api/recorder/NAME` for its transcript. Names are `YYYY-MM-DD HH.MM <device>`, which no computer's recording has.
+
 ## Forge
 
 The home's Forge card and the print's page (`web/forge.js`, #5499), the phone's version of Forge's PrintingView, come
@@ -590,10 +617,16 @@ The app's Desktop view shows the computer's own screen over VNC (`lib/vncshare.p
 ## The app
 
 Nightdrive's iOS app (iPhone and iPad; its own repo, `nightdrive-companion`) shows this page in a web view and adds,
-before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 5, device: "iPad", SpeechRecognition,
-microphone, settings, desktop }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
+before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 6, device: "iPad", SpeechRecognition,
+microphone, settings, desktop, recorder }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
 app's first, version 2 has no `settings`, version 3 (build 112) doesn't bring new files on a reload, version 4 has no
-`desktop`.
+`desktop`, version 5 no `recorder`.
+
+`recorder` (bridge 6, #5511) is the app's own recorder: `start()`, `pause()`, `resume()`, `save()` and `look()` post
+`{ op }` to `webkit.messageHandlers.nightdriveRecorder`, and the app answers each, and four times a second while it
+records, by firing `nightdrive-recorder` on `window` with `{ state: "idle" | "recording" | "paused", seconds, level
+(0–1), name, error }`. Save keeps the recording in the app and sends it on (Recorder, above); a call iOS interrupts
+(a phone call) pauses it.
 
 `settings()` posts `{ id: 0, op: "settings" }`: the app opens its own screen of computers and the Hub over the page.
 The page calls it when the computer's name in its top bar is tapped.

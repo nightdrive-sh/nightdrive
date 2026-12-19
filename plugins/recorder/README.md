@@ -45,13 +45,22 @@ models: `voxtype setup --download --model medium` (or `large-v3-turbo`).
 
 While a recording is made or paused, the top bar shows a microphone and the time: a click pauses or goes on, a right click saves, a middle click opens the window.
 
-A saved recording sends `recording.done` on the signal bus ([docs/signals.md](../../docs/signals.md)): `path`, `name`, `seconds`, and `transcribing` while its transcript is made. `recording.started` and `recording.paused` follow the recording as it is made, and `recording.transcribed` comes when its transcript is written (`transcript`: the .txt). So a rule can act on them: `nightdrive rules add recording.transcribed --claude 'Summarise the recording {name}'`, or ask Claude for it in a sentence.
+A saved recording sends `recording.done` on the signal bus ([docs/signals.md](../../docs/signals.md)): `path`, `name`, `seconds`, `transcribing` while its transcript is made, and `from` (`computer`, or `phone` for one recorded in Companion). `recording.started` and `recording.paused` follow the recording as it is made, and `recording.transcribed` comes when its transcript is written (`transcript`: the .txt). So a rule can act on them: `nightdrive rules add recording.transcribed --claude 'Summarise the recording {name}'`, or ask Claude for it in a sentence.
 
 ## On your other computers
 
 With [Nightdrive Hub](../../docs/hub.md#recorder) joined, the recordings and their transcripts sync between your
 computers: one saved here is in the window there after the next sync, and a transcript made later follows it. A long
 recording goes in pieces, and one cut off goes on where it was. One being made, and exports, stay on their computer.
+
+## From your phone
+
+[Companion](../../docs/companion.md)'s Recorder records on the phone or iPad (Nightdrive's iOS app), with the screen
+locked too. A saved recording comes here through the Hub, or with no Hub straight from the phone while Companion is on,
+and is taken in as one of your recordings, named by its day, time and device (*2026-12-20 09.14 iPhone*): converted to
+Recorder's WAV and transcribed when *Transcribe when saved* is on. The transcript goes back to the phone. Taking it in
+needs `ffmpeg` (`sudo dnf install ffmpeg-free`); one that couldn't be is tried again at the next sync, or with
+`recorder import`. With the Hub, any of your computers with Recorder takes it in, whichever syncs first.
 
 ## With Claude
 
@@ -75,6 +84,7 @@ In Settings › Claude › Access, the Recorder row lets Claude list your record
 | `recorder show NAME` | The recording in Files |
 | `recorder transcribe NAME` | Transcribe it in the background (`--wait`: here, with its progress; `--cancel NAME`: stop it) |
 | `recorder transcriptions` | Those under way, and those that failed |
+| `recorder import` | Take in the recordings from the phone that wait (the Hub's sync does it by itself) |
 | `recorder models` | The transcription models, and what each still needs |
 | `recorder headsets` | The Bluetooth headsets to record from: `--mic` takes their card (`bluez_card.…`) |
 | `recorder config [KEY VALUE]` | The settings: `folder`, `mic` (a node name, empty for the default), `model`, `language`, `transcribe_on_save` |

@@ -1,4 +1,4 @@
-// The home's low cards for Sessions, Inbox, Notes, Studio, Reader and Forge (home.js, #4282; cards of their own since #4189): the app's name
+// The home's low cards for Sessions, Inbox, Notes, Recorder, Studio, Reader and Forge (home.js, #4282; cards of their own since #4189): the app's name
 // and one short state, a tap opens it. Sessions dims with the computer off (off.js, #4071); Inbox (#4075) and Notes
 // work from the app's own copy then, so theirs don't. Inbox and Notes open over the whole screen (inbox.js, notes.js),
 // Desktop the app's own view over the page.
@@ -12,6 +12,8 @@ import { openAsk } from "./ask.js";
 import { data as studio, onStudio, openStudio, load as loadStudio } from "./studio.js";
 import { openReader } from "./reader.js";
 import { cardLine as forgeLine, openForge } from "./forge.js";
+import { openRecorder } from "./recorder.js";
+import { bridge as recorderBridge, data as recorder, live as recording, length as recLength, onRecorder, load as loadRecorder } from "./recorderdata.js";
 import { data as reader, FeedOrder, lead, newCount, onReader } from "./readerdata.js";
 import { onAsk, onHub, shared as askShared, tileState as askState } from "./askdata.js";
 
@@ -51,6 +53,18 @@ function studioState() {
   return `<span>${n ? `${n} song${n === 1 ? "" : "s"}` : "No songs yet"}</span>`;
 }
 
+// Recorder (#5511): the recording under way and its time, else how many are on their way, else how many there are
+function recorderState() {
+  if (recording.state !== "idle") {
+    return `<span class="due"><b>${recording.state === "paused" ? "Paused" : "Recording"}</b> ${recLength(recording.seconds)}</span>`;
+  }
+  if (!recorder.loaded || recorder.error && !recorder.recordings.length) return "";
+  const busy = recorder.recordings.filter(r => r.state === "waiting" || r.state === "sent" || r.state === "transcribing").length;
+  if (busy) return `<span>${busy} on the way</span>`;
+  const n = recorder.recordings.length;
+  return `<span>${n ? `${n} recording${n === 1 ? "" : "s"}` : "Record an idea"}</span>`;
+}
+
 // Reader (#5420): New's unread count and its most important story's headline, as the window's front page leads with it
 function readerState() {
   if (!reader.loaded || reader.error) return "";
@@ -72,6 +86,12 @@ export const studioCard = card("studio", "keyboard-music", "Studio", studioState
   computer: true, plugin: "studio", open: openStudio, on: [onStudio],
 });
 if (store.state?.plugins?.includes("studio") || !store.state) loadStudio();
+// Recorder (#5511): only with the plugin on the computer. In the iOS app it records with the computer off too (its own
+// recorder, the recording waits for the Hub or the computer), so it dims only in a browser
+export const recorderCard = card("recorder", "mic", "Recorder", recorderState, {
+  computer: !recorderBridge, plugin: "recorder", open: openRecorder, on: [onRecorder],
+});
+if (store.state?.plugins?.includes("recorder") || !store.state) loadRecorder();
 // Reader's stories (#5420): on the computer, so dimmed with it off; only with the plugin, and the desktop's files
 // shared (readerdata.js FeedOrder: not in a copy of Companion without them). reader.js looks for the card's numbers
 export const readerCard = card("reader", "bookmark", "Reader", readerState, {
