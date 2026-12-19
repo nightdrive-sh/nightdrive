@@ -32,5 +32,5 @@ look at each one after it.
 | Demo | What | Task |
 |------|------|------|
 | `ask-claude` | Ask Claude's field at the bottom, the answer animating in, the conversation as a card | #5478 |
-| `bottom-bar` | What comes and goes in the bottom bar (sessions, prints, music, quick tasks), three ways to lay it out | #5503 |
+| `bottom-bar` | What comes and goes in the bottom bar (sessions, prints, music, quick tasks), in the layout picked | #5503 |
 | `template` | Where a new demo starts | #5502 |
