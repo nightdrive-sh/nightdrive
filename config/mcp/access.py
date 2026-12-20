@@ -14,6 +14,8 @@ options  the user's own of an area's own choices (areas.options: Home Assistant'
          empty, but for the folders Claude can use (#1849), whose whole list is written once it differs from the
          level's. A list that hides (Mail's blocked senders, #1789) keeps what of it can be read, and closes the area's
          Read until it is fixed
+granted  the rights Claude's card turned on for good ({"home-assistant": ["modify"]}, grants.py, #5554), so the
+         Access window can say so; kept until the user sets that right or a level, and only while it isn't No
 A tool belongs to one right of its area (registry.Tool.right). No: it isn't listed and can't be called. Ask: it runs
 only after the user allows that call on Nightdrive's card. Allow: it runs (a change with Undo). A tool with
 consequences (class act) is at most Ask. The server reads this file on every tools/list and tools/call, so a change
@@ -82,8 +84,9 @@ def option_default(level, area, option):
 
 
 class Access:
-    def __init__(self, level=UNCHOSEN, own=None, problem=None, own_options=None):
+    def __init__(self, level=UNCHOSEN, own=None, problem=None, own_options=None, granted=None):
         self.level = level
+        self.granted = granted or {}  # {area: [right]}: turned on by Always on Claude's card (#5554)
         self.own = own or {}          # {area: {right: value}}: the user's, apart from the level
         self.own_options = own_options or {}   # {area: {option: bool}}: the same for the areas' own choices
         self.problem = problem        # why the file wasn't used as such, for the log
@@ -132,6 +135,7 @@ class Access:
                 rights[r] = {
                     "value": shown(self.value(a, r)), "preset": shown(self.preset(a, r)),
                     "own": shown(self.value(a, r)) != shown(self.preset(a, r)),
+                    "granted": r in self.granted.get(a, []) and self.value(a, r) != "no",
                     # Allow isn't offered where every tool asks anyway: it would say something that isn't so
                     "choices": ["ask", "no"] if consequential else list(areas.choices(a, r)),
                     "words": areas.words(a, r),
@@ -264,7 +268,13 @@ def load(path=None):
                 own.setdefault(name, {})["read"] = "no"
             bad.append(name)
     problem = f"{path}: unknown value for {', '.join(bad)}: No" if bad else None
-    return Access(level, own, problem, own_options)
+    granted = {}
+    rows = data.get("granted", {})
+    for name, rights in (rows.items() if isinstance(rows, dict) else []):
+        kept = [r for r in rights if r in RIGHTS] if isinstance(rights, list) else []
+        if kept:   # only a note for the window: one that can't be read is left out, opening nothing
+            granted[name] = kept
+    return Access(level, own, problem, own_options, granted)
 
 
 def save(data, path=None):
@@ -299,6 +309,11 @@ def write(now, path=None):
             options[area] = kept
     if options:
         data["options"] = options
+    granted = {a: [r for r in RIGHTS if r in rs and now.value(a, r) != "no"]
+               for a, rs in sorted(now.granted.items())}
+    granted = {a: rs for a, rs in granted.items() if rs}
+    if granted:
+        data["granted"] = granted
     save(data, path)
 
 
@@ -367,6 +382,32 @@ def set_value(area, right, value, path=FILE):
         # An Ask where the level's Allow shows as Ask (every tool asks anyway) is kept as the user's: a tool that
         # doesn't ask, added to the right later, then asks too. summary() doesn't count it, as it has no dot (#4734)
         now.own.setdefault(area, {})[right] = value
+        forget_grant(now, area, right)   # the user's own choice now
+        return now
+    return change(edit, path)
+
+
+def forget_grant(now, area, right):
+    rights = [r for r in now.granted.get(area, []) if r != right]
+    if rights:
+        now.granted[area] = rights
+    else:
+        now.granted.pop(area, None)
+
+
+def grant(area, right, path=FILE):
+    """Always on Claude's card (grants.py, #5554): a right at No becomes Allow (Ask where it can't be Allow), marked
+    as the card's so the Access window can tell the user, who takes it back there."""
+    if right not in RIGHTS:
+        raise ValueError(f"unknown right {right!r}: {', '.join(RIGHTS)}")
+    value = "allow" if "allow" in areas.choices(area, right) else "ask"
+
+    def edit(now):
+        if now.value(area, right) == "no":
+            now.own.setdefault(area, {})[right] = value
+            now.granted.setdefault(area, [])
+            if right not in now.granted[area]:
+                now.granted[area].append(right)
         return now
     return change(edit, path)
 

@@ -136,6 +136,8 @@ AppPanel {
                     Text {
                         text: Words.RIGHT_NAMES[right.modelData] + " · " + Words.state(right.modelData, right.info)
                               + (right.info.own ? "  (your own; the level's is " + Words.VALUE_NAMES[right.info.preset] + ")" : "")
+                              // Always on Claude's card turned it on (config/mcp/grants.py, #5554): set it here to take it back
+                              + (right.info.granted ? "  · allowed on Claude's card" : "")
                         color: right.info.value === "ask" ? Theme.warning : root.c.text
                         font { family: root.c.font; pixelSize: Theme.size.text; weight: Theme.weight.demibold }
                     }

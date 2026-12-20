@@ -242,7 +242,11 @@ Launcher › Settings › Claude › *Access*, much like the privacy settings of
   - *Allow*: Claude does it when it needs to (a change comes with Undo).
   - *Ask*: Nightdrive's card asks you each time, showing what Claude wants to read, change or delete. A read's card
     can't show what will be found, only what Claude looks for.
-  - *No*: Claude doesn't see those tools at all.
+  - *No*: Claude doesn't see those tools. It knows the area is off, though, and when you ask for something only they
+    could do, it asks on Nightdrive's card: the area, what Claude would then do and why. **Once** (Enter) allows its
+    next call, **This session** (⇧ Enter) until that conversation ends, **Always** (Ctrl+Enter) sets the choice to
+    *Allow* here, marked *allowed on Claude's card* until you set it again; **Deny** (Esc) keeps it off. Sending and
+    devices still ask on their own card. On the Hub, while your computer is off, nothing more can be allowed.
 
   The picked row says in plain words what its choices let Claude do, and **More ›** lists every tool in the area. A dot
   marks a choice of your own; picking a level again puts them back to the level's (it asks first), but for what you hide from Claude (Mail's blocked senders, apps' notifications), which stays hidden. An app's area shows

@@ -162,6 +162,10 @@ def card(tool, arguments, timeout=TIMEOUT):
     names = [n for n in props if n in arguments] + [n for n in arguments if n not in props]
     title = tool.spec.get("title") or tool.name
     heading, note, glyph = KINDS[kind(tool)]
+    # access_request's card (grants.py, #5554): what Access has at No, with Once, This session and Always
+    grant = getattr(tool, "grant", None)
+    if grant:
+        heading, note, glyph = grant["heading"], grant["note"], grant["glyph"]
     # A tool's own caveat goes under its kind's: what the card can't check for the user (windows_view: a password
     # manager's browser extension is part of the browser's window, #1913)
     extra = tool.spec.get("card_note")
@@ -186,6 +190,7 @@ def card(tool, arguments, timeout=TIMEOUT):
         "fields": rows + [field(n, props.get(n), arguments[n]) for n in names],
         "timeout": timeout,
         **({"rest": True} if paced else {}),
+        **({"grant": True} if grant else {}),
         **({} if ask else {"unasked": True}),
         # The Ask Claude conversation whose turn asks (ask-claude's server env): the card shows in its window when that
         # is in view (#4502), not in the toast's conversation
@@ -257,11 +262,12 @@ def show(request, queue=True):
         shutil.rmtree(folder, ignore_errors=True)   # what the card shows, mail text say, doesn't stay on disk
 
 
-SAID = {"allow": True, "rest": "rest", "deny": False}
+SAID = {"allow": True, "rest": "rest", "deny": False, "session": "session", "always": "always"}
 
 
 def wait(cid, tool, timeout, desk=True, remote=False):
-    """The card's answer: True to allow, "rest" for Allow all, False to deny; ToolError for no answer. desk: it is on
+    """The card's answer: True to allow, "rest" for Allow all, "session" or "always" for a grant's, False to deny;
+    ToolError for no answer. desk: it is on
     the screen; remote: on the phone too (phone.py). The first answer counts, and the other card goes."""
     deadline = time.monotonic() + timeout + 3   # the card's own countdown ends first; this is in case it hangs
 
@@ -338,14 +344,17 @@ def ask(tool, arguments, timeout=TIMEOUT):
     answer = "gone"
     try:
         said = wait(cid, tool.name, timeout, desk=desk, remote=bool(remote))
-        answer = {True: "allow", "rest": "all", False: "deny"}[said]
-        return True if said == "rest" and not request.get("rest") else said
+        answer = {True: "allow", "rest": "all", False: "deny", "session": "session", "always": "always"}[said]
+        # An answer the card wasn't offering allows this call alone
+        if said == "rest" and not request.get("rest") or said in ("session", "always") and not request.get("grant"):
+            return True
+        return said
     except ToolError as e:
         answer = "timeout" if "didn't answer" in str(e) else "gone"
         raise
     finally:
         bus("claude.card.answered", {"id": cid, "tool": tool.name, "area": tool.area,
-                                     "allowed": answer in ("allow", "all"), "answer": answer})
+                                     "allowed": answer in ("allow", "all", "session", "always"), "answer": answer})
 
 
 def bus(topic, data):
@@ -411,15 +420,30 @@ class Demo:
         self.paced = {"count": 20, "pace": 20, "burst": 100} if name == "demo_paced" else None
 
 
+def grant_demo():
+    """access_request's card (grants.py) for Home Assistant's Modify: the tool and its arguments."""
+    import grants
+    from types import SimpleNamespace
+    tools = [SimpleNamespace(name=n, cls=c, spec={"title": t}) for n, c, t in (
+        ("home_assistant_set", "act", "Turn a device on or off"),
+        ("home_assistant_brightness", "change", "Set a light's brightness"))]
+    tool = grants.Card("home-assistant", "modify", tools, "Sytytän olohuoneen valon, kuten pyysit.")
+    return tool, tool.arguments
+
+
 def main():
     args = sys.argv[1:]
-    if len(args) < 2 or args[0] != "--demo" or args[1] not in DEMOS:
-        sys.exit(f"usage: confirm.py --demo {'|'.join(DEMOS)} [--timeout S]")
+    if len(args) < 2 or args[0] != "--demo" or args[1] not in [*DEMOS, "grant"]:
+        sys.exit(f"usage: confirm.py --demo {'|'.join(DEMOS)}|grant [--timeout S]")
     timeout = int(args[3]) if args[2:3] == ["--timeout"] and len(args) > 3 else TIMEOUT
-    spec, arguments = DEMOS[args[1]]
+    if args[1] == "grant":
+        tool, arguments = grant_demo()
+    else:
+        spec, arguments = DEMOS[args[1]]
+        tool = Demo(f"demo_{args[1]}", spec)
     try:
-        said = ask(Demo(f"demo_{args[1]}", spec), arguments, timeout)
-        print("allow the rest" if said == "rest" else "allow" if said else "deny")
+        said = ask(tool, arguments, timeout)
+        print(said if isinstance(said, str) else "allow" if said else "deny")
     except ToolError as e:
         print(f"refused: {e}")
 

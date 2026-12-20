@@ -44,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import access  # noqa: E402  (after the path above)
 import allowed  # noqa: E402
+import grants  # noqa: E402
 import hub_profile  # noqa: E402
 import mask  # noqa: E402
 import pace  # noqa: E402
@@ -406,6 +407,10 @@ class Registry:
         self.pace = pace.Pace()   # how much Claude changed unasked, and what the user refused on the card (#1882)
         self.answered = {}    # area → (asks_once's key, whether the user allowed it): the last one asked about
         self.rules = None     # the Access that visible() last read: call() decides by the same one it listed by
+        # What the user allowed on access_request's card for this session or one call (grants.py, #5554): the rights
+        # visible() opened by them, {"area.right": "once" | "session"}, and what is still off, {area: [rights]}
+        self.grants = grants.Grants()
+        self.opened, self.off = {}, {}
 
     def load(self):
         if hub_profile.active():   # the Hub's fixed list, whatever plugins this home has on (#4420)
@@ -420,6 +425,8 @@ class Registry:
             if text not in self.logged:
                 self.logged.add(text)
                 self.log(text)
+        self.opened = {} if hub_profile.active() else grants.widen(rules, self.grants.now())
+        self.off = grants.off(tools, rules, here)
         self.rules = rules
         shown = {n: t for n, t in tools.items() if rules.decide(t.cls, t.area, t.right) != "no" and here(t)
                  and ("needs" not in t.spec or rules.value(t.area, t.spec["needs"]) != "no")}
@@ -429,14 +436,26 @@ class Registry:
         return shown
 
     def list(self):
-        return [t.listing() for t in self.visible().values()]
+        shown = [t.listing() for t in self.visible().values()]
+        # access_request only while something it could ask for is off (grants.py)
+        return shown + ([grants.listing(self.off)] if self.off else [])
+
+    def off_line(self):
+        """The instructions' line on what Access has at No (grants.py), "" when nothing is."""
+        self.visible()
+        return grants.off_line(self.off)
 
     def call(self, name, arguments):
+        if name == grants.NAME:   # also unlisted: on the Hub, or what was off then, it answers why
+            return grants.request(self, arguments, self.confirm, here)
         tool = self.visible().get(name)
         if tool is None:
             raise UnknownTool(name)
         run.check(tool, arguments)
         run.prepare(tool, arguments)   # a value its command refuses (#1930) is refused before a card asks about it
+        if self.opened.get(grants.key(tool.area, tool.right)) == "once":
+            # This call is the one the user allowed: whatever comes of it, the right is off again after
+            self.grants.use_once(tool.area, tool.right)
         tool.said = None   # what a card said is this call's alone (confirm.facts sets it)
         decision, first = self.rules.decide(tool.cls, tool.area, tool.right), None
         # Only while Access allows the right: an act tool's decision is ask then too, and its asks_if may let a call

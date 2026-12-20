@@ -118,7 +118,8 @@ class Chat(unittest.TestCase):
             a = call["argv"]
             self.assertEqual(a[a.index("--tools") + 1:a.index("--allowedTools")], ["AskUserQuestion"])
             self.assertEqual(a[a.index("--allowedTools") + 1:a.index("--model")],
-                             ["mcp__nightdrive__home_layout", "mcp__nightdrive__home_layout_set"])
+                             ["mcp__nightdrive__home_layout", "mcp__nightdrive__home_layout_set",
+                              "mcp__nightdrive__access_request"])
             for flag in ("--restricted", "--strict-mcp-config", "--disable-slash-commands"):
                 self.assertIn(flag, a)
             self.assertEqual(a[a.index("--permission-mode") + 1], "default")

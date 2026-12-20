@@ -39,7 +39,10 @@ def servers(only, key=""):
 def args(only, config_dir):
     """Claude Code's flags for it. The model is the user's own choice, the one setting kept"""
     model = user_model(config_dir)
-    return ["--restricted", "--tools", ASK, "--allowedTools", *(f"mcp__nightdrive__{n}" for n in only),
+    # access_request too: the server lists it when Access has one of these tools' rights at No, so Claude can ask the
+    # user for it on Nightdrive's card (config/mcp/grants.py, #5554)
+    named = [*only, "access_request"]
+    return ["--restricted", "--tools", ASK, "--allowedTools", *(f"mcp__nightdrive__{n}" for n in named),
             *(["--model", model] if model else [])]
 
 

@@ -29,8 +29,8 @@ PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 INSTRUCTIONS = """\
 Nightdrive is a desktop for Fedora built on Hyprland and Quickshell: a top bar with menus, a launcher, and its own \
 apps (Mail, Contacts, Deck, Ferry) and plugins. These tools act on the desktop of the person you are talking to, on \
-this machine. Which tools you see follows their Settings › Claude › Access: what they said No to isn't listed at \
-all. Tools that change something tell the user, who can undo it. Some calls ask the user on screen first: those with \
+this machine. Which tools you see follows their Settings › Claude › Access: what they said No to isn't listed, \
+and a line below names it if any is. Tools that change something tell the user, who can undo it. Some calls ask the user on screen first: those with \
 consequences (sending, devices, installing) always, and any read, change or delete they chose to be asked about, so \
 ask for what you need in as few calls as you can. A refusal there is the user's answer, not an error to work around.
 
@@ -81,6 +81,7 @@ class Server:
         self.waiting = set()  # ids of requests read and not yet answered
         self.cancelled = set()  # of those, the ones the client cancelled: not run, or not answered (MCP › Cancellation)
         self.gone = False  # stdin ended: what is still queued runs, but no card waits for an answer no one reads
+        self.listed = None  # the names tools/list last gave: a call that changes them sends list_changed (#5554)
 
     # The methods, by name. A handler takes params (a dict) and returns the result, or raises RpcError.
 
@@ -93,18 +94,45 @@ class Server:
         log(f"initialize from {who}, protocol {asked}")
         return {
             "protocolVersion": asked if asked in PROTOCOL_VERSIONS else PROTOCOL_VERSIONS[0],
-            # listChanged: false until Access changes reach a running server (MCP 7, #1768)
-            "capabilities": {"tools": {"listChanged": False}},
+            # listChanged: a call that changes what is listed (access_request's grant, Access changed meanwhile, a
+            # once grant used) is followed by notifications/tools/list_changed (#5554)
+            "capabilities": {"tools": {"listChanged": True}},
             "serverInfo": {"name": NAME, "title": "Nightdrive", "version": version()},
-            "instructions": INSTRUCTIONS if only() is None else ONLY_INSTRUCTIONS,
+            "instructions": "\n\n".join(filter(None, [INSTRUCTIONS if only() is None else ONLY_INSTRUCTIONS,
+                                                       self.off_line()])),
         }
+
+    def off_line(self):
+        """What Access has at No, for the instructions (grants.off_line); a provider without it has none."""
+        try:
+            return self.tools.off_line() if hasattr(self.tools, "off_line") else ""
+        except Exception as e:   # the instructions without it, not a failed initialize
+            log(f"off line failed: {e!r}")
+            return ""
+
+    def changed(self):
+        """notifications/tools/list_changed when what tools/list would give differs from what it last gave, else
+        None. Only once the client has listed: before that there is nothing for it to read again."""
+        if self.listed is None:
+            return None
+        try:
+            names = {t["name"] for t in self.tools.list()}
+        except Exception as e:
+            log(f"list after a call failed: {e!r}")
+            return None
+        if names == self.listed:
+            return None
+        self.listed = names
+        return {"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}
 
     def ping(self, params):
         return {}
 
     def tools_list(self, params):
         # One page: the tools are a few dozen at most, so no cursor
-        return {"tools": self.tools.list()}
+        tools = self.tools.list()
+        self.listed = {t["name"] for t in tools}
+        return {"tools": tools}
 
     def tools_call(self, params):
         name = params.get("name")
@@ -210,9 +238,17 @@ class Server:
                     self.cancelled.discard(mid)
                     continue
             if response is not None:
-                # ensure_ascii off: the tools speak Finnish too, and MCP's stdio is UTF-8
-                stdout.write(json.dumps(response, ensure_ascii=False, separators=(",", ":")) + "\n")
-                stdout.flush()
+                write(stdout, response)
+            if isinstance(message, dict) and message.get("method") == "tools/call":
+                note = self.changed()
+                if note is not None:
+                    write(stdout, note)
+
+
+def write(stdout, message):
+    # ensure_ascii off: the tools speak Finnish too, and MCP's stdio is UTF-8
+    stdout.write(json.dumps(message, ensure_ascii=False, separators=(",", ":")) + "\n")
+    stdout.flush()
 
 
 def error_response(mid, code, message, data=None):

@@ -12,11 +12,13 @@ import qs.kit as Kit
 // Deny refuses, and so does the countdown running out. A card longer than the screen allows only once it has been
 // scrolled to the end (#1837): a mail's last lines or a package list's tail mustn't go unseen. A card that asks only
 // because Claude made many changes in a row (config/mcp/pace.py) also has Allow all (⇧ Enter): the area's next
-// changes then run without a card for a minute (#3224).
+// changes then run without a card for a minute (#3224). access_request's card (config/mcp/grants.py, #5554) asks for a
+// right Access has at No, and answers Once (⏎), This session (⇧⏎) or Always (⌃⏎) instead of Allow.
 // confirm.py treats anything but an allow as a refusal: a card that never opened, closed or reloaded without an answer.
 //   qs ipc call claudeConfirm open <file>   shows the request (confirm.py's JSON): "shown <md5 of what was read>", or
 //                                           "busy" while another card is up (confirm.py tries again)
-//   qs ipc call claudeConfirm answer <id>   allow | rest | deny | timeout (once, then forgotten), pending, or gone
+//   qs ipc call claudeConfirm answer <id>   allow | rest | session | always | deny | timeout (once, then forgotten),
+//                                           pending, or gone
 //   qs ipc call claudeConfirm close <id>    refuses it (confirm.py gave up)
 // There is deliberately no IPC call that allows: only a key or a click on the card does. While you are away, the card
 // may be on Companion's phone too (config/mcp/phone.py, #4398): an answer there makes confirm.py close this one.
@@ -32,7 +34,7 @@ PanelWindow {
     readonly property int armDelay: 700         // ms after the card appears (a click) or gets the keyboard (Enter) before Allow counts
 
     property bool open: false
-    property var req: ({})                      // { id, title, source, tool, heading?, note?, glyph, fields: [...], timeout, rest? }
+    property var req: ({})                      // { id, title, source, tool, heading?, note?, glyph, fields: [...], timeout, rest?, grant? }
     property bool grabbed: false                // the card has the keyboard
     property bool armed: false                  // a click on Allow counts now
     property bool keyArmed: false               // Enter counts now
@@ -80,9 +82,9 @@ PanelWindow {
         grabbed = false; armed = false; keyArmed = false
         flick.contentY = 0
         scrolledToEnd = false
-        // Not one with Allow all: Ask Claude's toast has only Allow and Deny
+        // Not one with Allow all or a grant's answers: Ask Claude's toast has only Allow and Deny
         const to = AskClaudeSession.inlineTarget(r)
-        inlined = !!to && !r.rest && r.fields.length <= inlineFields && r.fields.every(f => !f.long)
+        inlined = !!to && !r.rest && !r.grant && r.fields.length <= inlineFields && r.fields.every(f => !f.long)
         inlineTo = inlined ? to : null
         open = true
         armTimer.restart()
@@ -165,8 +167,11 @@ PanelWindow {
             const page = flick.height - 40
             if (e.key === Qt.Key_Escape) win.decide("deny")
             else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
-                if (!e.isAutoRepeat && win.keyArmed && win.seenAll)
-                    win.decide(win.req.rest && (e.modifiers & Qt.ShiftModifier) ? "rest" : "allow")
+                if (!e.isAutoRepeat && win.keyArmed && win.seenAll) {
+                    const shift = e.modifiers & Qt.ShiftModifier, ctrl = e.modifiers & Qt.ControlModifier
+                    if (win.req.grant) win.decide(ctrl ? "always" : shift ? "session" : "allow")
+                    else win.decide(win.req.rest && shift ? "rest" : "allow")
+                }
             }
             else if (e.key === Qt.Key_Down) flick.scrollBy(40)
             else if (e.key === Qt.Key_Up) flick.scrollBy(-40)
@@ -179,7 +184,8 @@ PanelWindow {
 
     Rectangle {
         id: card
-        width: Math.min(560, (win.screen ? win.screen.width : 600) - 32)
+        // A grant's four answers need more room than Deny and Allow
+        width: Math.min(win.req.grant ? 660 : 560, (win.screen ? win.screen.width : 600) - 32)
         height: body.implicitHeight + 36
         radius: 14
         color: Theme.launcherBg
@@ -288,6 +294,15 @@ PanelWindow {
                 font { family: Theme.font; pixelSize: Theme.size.small }
             }
 
+            // A grant's three answers leave no room for the countdown beside them
+            Text {
+                visible: !!win.req.grant
+                width: parent.width
+                text: countdown.text
+                color: countdown.color
+                font: countdown.font
+            }
+
             Item {
                 width: parent.width
                 height: allowButton.height
@@ -298,6 +313,8 @@ PanelWindow {
                     onClicked: win.decide("deny")
                 }
                 Text {
+                    id: countdown
+                    visible: !win.req.grant
                     anchors { left: deny.right; leftMargin: 12; right: restButton.visible ? restButton.left : allowButton.left; rightMargin: 12
                               verticalCenter: deny.verticalCenter }
                     horizontalAlignment: Text.AlignHCenter
@@ -319,10 +336,28 @@ PanelWindow {
                     onClicked: if (win.armed && win.seenAll) win.decide("rest")
                 }
                 Kit.AppButton {
+                    id: alwaysButton
+                    visible: !!win.req.grant
+                    anchors { right: sessionButton.left; rightMargin: 8 }
+                    c: look; large: true
+                    label: "Always"; cap: "⌃⏎"
+                    opacity: win.armed && win.seenAll ? 1 : 0.4
+                    onClicked: if (win.armed && win.seenAll) win.decide("always")
+                }
+                Kit.AppButton {
+                    id: sessionButton
+                    visible: !!win.req.grant
+                    anchors { right: allowButton.left; rightMargin: 8 }
+                    c: look; large: true
+                    label: "This session"; cap: "⇧⏎"
+                    opacity: win.armed && win.seenAll ? 1 : 0.4
+                    onClicked: if (win.armed && win.seenAll) win.decide("session")
+                }
+                Kit.AppButton {
                     id: allowButton
                     anchors.right: parent.right
                     c: look; large: true; strong: true
-                    glyph: "check"; label: "Allow"; cap: "⏎"
+                    glyph: "check"; label: win.req.grant ? "Once" : "Allow"; cap: "⏎"
                     opacity: win.armed && win.seenAll ? 1 : 0.4
                     onClicked: if (win.armed && win.seenAll) win.decide("allow")
                 }
