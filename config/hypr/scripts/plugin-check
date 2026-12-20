@@ -10,7 +10,8 @@ list, the status command is executable), the icons status emits
 (Lucide, the bar's own or the folder's icons/), the menus (a <Name>Menu.qml opens from a module of its own; MenuHeader
 before the rows; no hex colours or font names: Theme.* and Theme.font / Icons.family), SHORTCUTS.md (lines the key list
 reads), hyprland.lua (no keys: those go in bindings.lua), the scripts' syntax (bash -n, ast.parse, luac -p if there is
-a luac). A plugins.txt line: its fields, icon, default and group, and
+a luac), an app's links to the desktop's shared parts (Theme.qml, Icons.qml, TouchScroll.qml, ClipCopy.qml: links,
+never copies, which go stale). A plugins.txt line: its fields, icon, default and group, and
 docs/plugins/<id>.md as a README. signals.json: the signal catalogue's rules (config/signals/catalog.py).
 Findings as file:line: message, one per line; exit 1 if any, 2 for an unknown id.
 Warnings (file:line: warning: …, on stderr) don't change the exit: a plugin with commands in bin/ but no mcp.json
@@ -472,6 +473,23 @@ def check_scripts(d):
                     find(f, m.group(1) if m else 1, f"Lua: {m.group(2) if m else e}")
 
 
+# The desktop's parts every app links into its app/ (config/quickshell/kit/README.md). A copy goes stale without a
+# word: Forge's TouchScroll.qml, copied before it told when the user scrolled, left Claude's thread following its end
+# under a reader, who was thrown back down there (#5518). The repo's plugins only: an external one can't link into it
+SHARED = ("Theme.qml", "Icons.qml", "TouchScroll.qml", "ClipCopy.qml")
+
+
+def check_app_links(d, src):
+    if src != "repo":
+        return
+    for name in SHARED:
+        f = os.path.join(d, "app", name)
+        want = os.path.join(REPO, "config/quickshell", name)
+        if os.path.lexists(f) and not (os.path.islink(f) and os.path.realpath(f) == os.path.realpath(want)):
+            find(f, 1, f"a copy of config/quickshell/{name}, which goes stale: link it "
+                       f"(ln -sf ../../../config/quickshell/{name} {name})")
+
+
 def check_folder(pid, d, src, taken, icons):
     if not ID.match(pid):
         find(os.path.join(d, "plugin.conf"), 1, f"the folder name {pid} is the id: letters, digits, - and _")
@@ -488,6 +506,7 @@ def check_folder(pid, d, src, taken, icons):
     check_units(d)
     check_signals(d)
     check_scripts(d)
+    check_app_links(d, src)
 
 
 def check_row(p, n, icons):

@@ -4,7 +4,7 @@ config/quickshell/kit/claudefollow_test.py`.
 
 A long text pasted into the field, a message sent, a reply that grows and lines that come, over a long conversation with
 rows of every height: at the newest the view stays there through all of them; scrolled up by the touchpad or the wheel
-the rows in sight stay put, and back at the end it follows again. ClaudeThread itself runs in Quickshell offscreen, and
+the rows in sight stay put, also as the view is made lower or higher (#5518), and back at the end it follows again. ClaudeThread itself runs in Quickshell offscreen, and
 the numbers come back as JSON. The steps are random from a fixed seed: the view lost its end only now and then."""
 
 import json
@@ -32,7 +32,11 @@ ShellRoot {
         Item {
             id: pane
             anchors.fill: parent
-            ClaudeThread { id: t; anchors.fill: parent; c: look; hasSession: true; where: "a" }
+            ClaudeThread {
+                id: t; anchors.fill: parent; c: look; hasSession: true; where: "a"
+                // An app's own under the thread (Forge's proposals, Mail's), which comes and goes as Claude proposes
+                over: [ Rectangle { id: card; width: 10; height: 0 } ]
+            }
         }
         TestEvent { id: events }
 
@@ -132,6 +136,16 @@ ShellRoot {
             s.push(set("paste up", () => { field.text = words(900) }))
             s.push(set("clear up", () => { field.text = "" }))
             s.push(say("afterPaste", () => heldMoved()))
+            // The view lower and higher again under a reader (#5518): a card under it, the working line, both with a
+            // line that comes in the same turn. Laid out from the bottom, the rows moved with its end
+            s.push(set("card", () => { card.height = 300 }))
+            s.push(say("cardShown", () => heldMoved()))
+            s.push(set("card gone", () => { card.height = 0 }))
+            s.push(say("cardGone", () => heldMoved()))
+            s.push(set("working", () => { t.working = true; add(line()) }))
+            s.push(say("workingShown", () => heldMoved()))
+            s.push(set("done", () => { t.working = false; add(line()) }))
+            s.push(say("workingGone", () => ({ moved: heldMoved(), on: t.atEnd })))
             s.push(set("down", () => { for (let i = 0; i < 40; i++) { touch.scrollBy(-3000); list.forceLayout() } }))
             s.push(say("downGap", () => gap()))
             for (let i = 0; i < 12; i++) s.push(follows("back", true))
@@ -239,6 +253,12 @@ class ClaudeFollow(unittest.TestCase):
         self.assertEqual(self.r["moved"], [], "a new line moved the rows being read")
         self.assertEqual(self.r["grown"], 0, "a reply that grew further down moved them")
         self.assertEqual(self.r["afterPaste"], 0, "a paste written and taken away moved them")
+
+    def test_a_view_made_lower_or_higher_leaves_the_rows_being_read(self):
+        self.assertEqual(self.r["cardShown"], 0, "a card under the thread moved the rows being read")
+        self.assertEqual(self.r["cardGone"], 0, "a card taken away moved them")
+        self.assertEqual(self.r["workingShown"], 0, "the working line and a line with it moved them")
+        self.assertEqual(self.r["workingGone"], {"moved": 0, "on": False}, "its end moved them, or took the view down")
 
     def test_the_round_button_takes_you_to_the_end(self):
         b = self.r["button"]

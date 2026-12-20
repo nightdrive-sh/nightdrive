@@ -7,7 +7,8 @@ import qs
 // view's end, and "is it at the end" then said no, so nothing that came after brought it back. So whether to follow is
 // kept here, and only the user's own scrolling changes it: the touchpad (TouchScroll.scrolled), and the wheel or a
 // finger on the screen (the view's moving).
-// The view calls hold() when a row's height changes; its own height and content are watched here.
+// The view calls hold() when a row's height changes; its own height and content are watched here. An app's view needs
+// the desktop's TouchScroll (linked, never a copy: Forge's copy had no scrolled, so the thread never let go, #5518).
 // drawn: a row is in sight (or there are none), for ClaudeThread's turning mark while it isn't (#5060).
 QtObject {
     id: follow
@@ -21,15 +22,17 @@ QtObject {
         const row = view.itemAtIndex(0)
         return !!row && Math.abs(row.y + row.height - view.contentY - view.height) <= 2
     }
-    // Reading back: a row in the middle of the view and where its top is from the view's end, so the lines that change
+    // Reading back: a row in the middle of the view and where its top is from the view's top, so the lines that change
     // leave it there (#4150). A line that comes under a newest one half out of sight moved the rows by the spacing, and
-    // one further down that grew by what it grew. { fromOldest, y }: a new line doesn't change its place from the oldest
+    // one further down that grew by what it grew. From the top, not the end: the view's end moves too as it changes
+    // height in the same turn (the working line under it, #5518). { fromOldest, y }: a new line doesn't change its
+    // place from the oldest
     property var place: null
     function takePlace() {
         for (const at of [0.5, 0.4, 0.6]) {             // between two rows there is none
             const i = view.indexAt(1, view.contentY + view.height * at)
             const row = i < 0 ? null : view.itemAtIndex(i)
-            if (row) return { fromOldest: view.count - 1 - i, y: row.y - view.contentY - view.height }
+            if (row) return { fromOldest: view.count - 1 - i, y: row.y - view.contentY }
         }
         return null
     }
@@ -84,8 +87,24 @@ QtObject {
             return
         }
         const row = view.itemAtIndex(view.count - 1 - place.fromOldest)
-        const off = row ? row.y - view.contentY - view.height - place.y : 0
+        const off = row ? row.y - view.contentY - place.y : 0
         if (Math.abs(off) > 0.5) view.contentY += off
+    }
+    // The view made higher or lower (a card or the working line under it coming or going, the field growing): laid out
+    // from the bottom, its rows move with its end, so what you read back jumped by as much: up to half the pane for an
+    // app's proposal (#5518). Read back, they stay where they are from its top; the end can't come above the view's,
+    // nor the oldest below its top
+    property real seenHeight: 0
+    function resized() {
+        const d = view.height - seenHeight
+        seenHeight = view.height
+        if (!on && d !== 0 && view.count > 0 && !glide.running) {
+            view.contentY += d
+            const newest = view.itemAtIndex(0), oldest = view.itemAtIndex(view.count - 1)
+            if (newest && newest.y + newest.height - view.contentY < view.height) toBottom()
+            else if (oldest && oldest.y - view.contentY > 0) view.positionViewAtEnd()
+        }
+        hold()
     }
     function scrolled() {
         glide.stop()                                    // the user's own scroll wins over the glide
@@ -116,7 +135,7 @@ QtObject {
         target: follow.view
         function onContentYChanged() { if (follow.view.moving) follow.scrolled(); follow.lookLater() }
         function onMovementEnded() { follow.scrolled() }
-        function onHeightChanged() { follow.hold(); follow.lookLater() }
+        function onHeightChanged() { follow.resized(); follow.lookLater() }
         function onContentHeightChanged() { follow.hold(); follow.lookLater() }
         function onCountChanged() { follow.lookLater() }
     }
