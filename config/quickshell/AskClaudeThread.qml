@@ -4,7 +4,8 @@ import qs.kit as Kit
 // Ask Claude's conversation as it goes (AskClaudeSession), laid out as the demo docs/demos/ask-claude/index.html (#5487):
 // each turn your request dim, in line with the answer's text, with Claude's robot under it at the left (looking about
 // while it works), and beside the robot the steps Claude takes (AskClaudeStep: a turning ring, then ✓) and its answer
-// as formatted Markdown (AskClaudeAnswer). Turns are kept apart by a faint line. Under a turn's answer, the result
+// as formatted Markdown (AskClaudeAnswer). While Claude works, the robot is at the conversation's end instead, with a
+// line beside it (AskClaudeWorking, #5555), kept in view. Turns are kept apart by a faint line. Under a turn's answer, the result
 // cards Claude added while it ran (AskClaudeResults.qml, #2245), and a short request's card (AskClaudeConfirm).
 // The demo's Pop, for a turn sent from here (expecting): the request rises in and the robot pops up spinning
 // (AskClaudeTurnTop), the steps slide in from the left, and the answer comes word by word (AskClaudeRevealer). A
@@ -55,7 +56,7 @@ Item {
     readonly property int fadeH: 36
 
     // --- The Pop (#5487): AskClaudeThreadPop ---
-    AskClaudeThreadPop { id: pop; thread: t; onRise: lastTop.rise() }
+    AskClaudeThreadPop { id: pop; thread: t; onRise: { lastTop.rise(); working.pop() } }
     readonly property alias expecting: pop.expecting
     readonly property alias provisional: pop.provisional
     readonly property alias empty: pop.empty      // nothing to show yet: the card waits at no height
@@ -71,8 +72,15 @@ Item {
         return -1
     }
     property real lastYouY: 0
-    // Nothing of Claude's yet after entry i: its robot is in the turn's own row
-    function aloneAt(i) { return i === session.entries.length - 1 && session.live === "" }
+    // Nothing of Claude's yet after entry i: its robot is in the turn's own row. Not while Claude works on it, when
+    // the robot is AskClaudeWorking's at the end
+    function aloneAt(i) { return i === session.entries.length - 1 && session.live === "" && !session.busy }
+    // Claude works (not waiting on your answer to its card): the robot and its line at the end (#5555). While it writes
+    // its answer (typing) the view stops at the answer's first line (#3704); else it follows the end, where the robot is
+    readonly property bool working: session.busy && !session.pendingCard
+    readonly property bool typing: session.live !== "" || revealer.active
+    readonly property var lastEntry: session.entries.length ? session.entries[session.entries.length - 1] : null
+    readonly property string runningTool: lastEntry && lastEntry.kind === "step" && lastEntry.state === "run" ? lastEntry.text || "" : ""
 
     // PgUp / PgDn (dir -1 / 1): most of a view's height, so a line stays in sight across the jump
     function page(dir) {
@@ -90,9 +98,13 @@ Item {
         interactive: false
         // The newest stays in view as the conversation grows, unless you scrolled to read: then it stays where you are
         // until you scroll back. The view follows the end until Claude's answer begins, and then stops at the answer's
-        // first line, so a long answer reads from its start instead of its end (#3704)
+        // first line, so a long answer reads from its start instead of its end (#3704). While Claude works (thinks,
+        // runs a tool) it follows the end, where the robot is, so the robot and its line are always in sight (#5555)
         property bool pinned: true
+        // The running turn's answer only: a new request's turn has none yet, and the one before's first line held the
+        // view there with the new request's robot under the card's edge (#5555)
         function answerTop() {
+            if (t.provisional) return -1
             if (liveAnswer.visible) return liveAnswer.y
             const es = t.session.entries
             for (let i = es.length - 1; i >= 0 && es[i].kind !== "you"; i--)
@@ -103,7 +115,7 @@ Item {
             return -1
         }
         function target() {
-            const end = Math.max(0, contentHeight - height), a = answerTop()
+            const end = Math.max(0, contentHeight - height), a = t.working && !t.typing ? -1 : answerTop()
             return a >= 0 ? Math.min(end, Math.max(0, a - 4)) : end
         }
         // Its own moves don't let go, nor the Flickable's: as the content grows it rounds contentY to a whole pixel
@@ -130,6 +142,19 @@ Item {
         onContentYChanged: if (!glide.running && !placing && !(pinned && Math.abs(contentY - placedY) < 1)) pinned = Math.abs(contentY - target()) <= 4
         onContentHeightChanged: if (pinned && !glide.running) toEnd()
         onHeightChanged: if (pinned) toEnd()
+        // Where it follows moves without the content's height changing: Claude starting to work, or done revealing
+        Connections {
+            target: t
+            function onWorkingChanged() { if (view.pinned && !glide.running) view.toEnd() }
+            function onTypingChanged() { if (view.pinned && !glide.running) view.toEnd() }
+            function onProvisionalChanged() { if (view.pinned && !glide.running) view.toEnd() }
+            function onLastYouChanged() { if (view.pinned && !glide.running) view.toEnd() }
+        }
+        // A request sent follows again, as the kit's threads do: you are back at the conversation's end
+        Connections {
+            target: t.session
+            function onStartingChanged() { if (t.session.starting) { glide.stop(); view.pinned = true; view.toEnd() } }
+        }
         TouchScroll { view: view; step: t.stepHeight }
         // Flickable's own wheel scrolling needs interactive: three steps a notch
         WheelHandler {
@@ -256,6 +281,20 @@ Item {
                     session: t.session
                 }
             }
+            // Claude's robot while it works, and its line (#5555): the last thing in the view
+            Item {
+                visible: t.working
+                width: t.width
+                height: visible ? working.implicitHeight : 0
+                AskClaudeWorking {
+                    id: working
+                    width: parent.width
+                    active: t.working
+                    tool: t.runningTool
+                    typing: t.typing
+                    fontSize: t.fontSize - 3
+                }
+            }
             // Claude's card for a short request (Enter and Esc in the field answer it), in the answer's column
             Item {
                 visible: t.session.pendingCard
@@ -329,7 +368,7 @@ Item {
             heard: !t.provisional && entry !== null && !!entry.heard
             first: t.provisional ? t.session.entries.length === 0 : t.lastYou === 0
             alone: t.provisional || t.aloneAt(t.lastYou)
-            running: t.session.busy
+            working: t.session.busy
             fontSize: t.fontSize - 2
         }
     }

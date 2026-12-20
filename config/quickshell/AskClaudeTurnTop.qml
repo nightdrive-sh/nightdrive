@@ -6,8 +6,8 @@ import qs.kit as Kit
 // text (indent), its attachments under it, and Claude's robot under that at the left, beside where its steps and
 // answer come (they are the thread's next entries; the robot hangs over them). alone: nothing has come yet, so the
 // robot's row is part of this one.
-// rise() plays the demo's Pop: the request rises into the card (qIn) and the robot pops in spinning (botIn), the part
-// Jari liked most. A dictated request (heard) has a dim microphone where the robot's column is.
+// rise() plays the demo's Pop: the request rises into the card (qIn); the robot pops in spinning at the conversation's
+// end (AskClaudeWorking), where it is while Claude works, and comes back here once the turn is done (#5555). A dictated request (heard) has a dim microphone where the robot's column is.
 Item {
     id: top
     required property Item thread
@@ -16,7 +16,7 @@ Item {
     property bool heard: false
     property bool first: true
     property bool alone: false
-    property bool running: false          // the robot looks about while Claude works on it
+    property bool working: false          // Claude works on it: its robot is AskClaudeWorking's at the end, not here
     property int fontSize: 14
 
     // --- Tunables: the demo's ---
@@ -27,7 +27,7 @@ Item {
     readonly property int qBelow: 12
     readonly property int qInMs: 450
     readonly property int qFrom: 14
-    readonly property int botInMs: 600
+    readonly property int botBackMs: 300
     readonly property color rule: Qt.rgba(1, 1, 1, 0.05)
 
     readonly property int above: first ? 0 : ruleAbove + 1 + ruleBelow
@@ -85,28 +85,16 @@ Item {
         y: top.botY + 1
         size: top.bot
         color: Theme.accent
-        running: top.running
-        transformOrigin: Item.Center
-        transform: Translate { id: dropping }
+        opacity: top.working ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: top.botBackMs } }
     }
 
-    function rise() {
-        qIn.restart()
-        botIn.restart()
-    }
-    // CSS ease, and botIn's cubic-bezier(.25, 1.6, .45, 1): it overshoots, so it lands with a bounce
+    function rise() { qIn.restart() }
+    // CSS ease
     readonly property var ease: [0.25, 0.1, 0.25, 1, 1, 1]
-    readonly property var pop: [0.25, 1.6, 0.45, 1, 1, 1]
     ParallelAnimation {
         id: qIn
         NumberAnimation { target: question; property: "opacity"; from: 0; to: 1; duration: top.qInMs; easing.type: Easing.BezierSpline; easing.bezierCurve: top.ease }
         NumberAnimation { target: rising; property: "y"; from: top.qFrom; to: 0; duration: top.qInMs; easing.type: Easing.BezierSpline; easing.bezierCurve: top.ease }
-    }
-    ParallelAnimation {
-        id: botIn
-        NumberAnimation { target: robot; property: "opacity"; from: 0; to: 1; duration: top.botInMs; easing.type: Easing.BezierSpline; easing.bezierCurve: top.pop }
-        NumberAnimation { target: dropping; property: "y"; from: 12; to: 0; duration: top.botInMs; easing.type: Easing.BezierSpline; easing.bezierCurve: top.pop }
-        NumberAnimation { target: robot; property: "scale"; from: 0.3; to: 1; duration: top.botInMs; easing.type: Easing.BezierSpline; easing.bezierCurve: top.pop }
-        NumberAnimation { target: robot; property: "rotation"; from: -18; to: 0; duration: top.botInMs; easing.type: Easing.BezierSpline; easing.bezierCurve: top.pop }
     }
 }

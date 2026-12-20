@@ -183,6 +183,7 @@ AskClaudeAnswer 1.0 AskClaudeAnswer.qml
 AskClaudeStep 1.0 AskClaudeStep.qml
 AskClaudeRevealer 1.0 AskClaudeRevealer.qml
 AskClaudeTurnTop 1.0 AskClaudeTurnTop.qml
+AskClaudeWorking 1.0 AskClaudeWorking.qml
 AskClaudePicker 1.0 AskClaudePicker.qml
 AskClaudeDragArea 1.0 AskClaudeDragArea.qml
 AskClaudeBoxShadow 1.0 AskClaudeBoxShadow.qml

@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Ask Claude's robot at the conversation's end (#5555): `.github/ci/check.py --test config/quickshell/askclaude_working_test.py`.
+
+While Claude thinks or runs a tool, its robot and a changing line ("Thinking…", AskClaudeThinking.js) are the last
+thing in AskClaudeThread, wholly in view. Before, a new request in a long conversation left the view at the last
+answer's first line (#3704's stop), with the new request's robot under the card's edge. The thread runs in Quickshell
+offscreen with askclaude_toend_test.py's stub session, the turn played as the session gives it, and the numbers come
+back as JSON."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))   # -I leaves the script's folder out
+import askclaude_toend_test as toend  # noqa: E402  the stub session and preview
+
+SESSION = toend.SESSION.replace("    property real turnAt: 0\n", """    property real turnAt: 0
+    property bool starting: false
+    property string pending: ""
+    property var pendingFiles: []
+""")
+
+SHELL = r'''
+import QtQuick
+import Quickshell
+import "AskClaudeThinking.js" as Thinking
+ShellRoot {
+    FloatingWindow {
+        id: w
+        implicitWidth: 600; implicitHeight: 400
+        AskClaudeThread { id: t; width: parent.width; maxHeight: 400; hint: !t.session.busy }
+        property var view: null
+        property var working: null
+        property var out: ({ lines: Thinking.LINES.length })
+        function find(it) {
+            for (const k of it.children) {
+                if (!working && k.pop !== undefined && k.typing !== undefined) working = k
+                if (!view && k.pinned !== undefined && k.glideToEnd !== undefined) view = k
+                find(k)
+            }
+        }
+        function words(n) { let s = ""; for (let i = 0; i < n; i++) s += "word" + i % 13 + (i % 9 === 8 ? ".\n\n" : " "); return s }
+        // Where the robot's row is in the thread's view: in sight when top >= 0 and bottom <= 0 (from the view's foot)
+        function snap() {
+            const p = working.mapToItem(t, 0, 0)
+            return { shown: working.visible && working.parent.visible, top: Math.round(p.y), bottom: Math.round(p.y + working.height - t.height),
+                     line: working.shown, pinned: view.pinned, y: Math.round(view.contentY), end: Math.round(view.contentHeight - view.height) }
+        }
+        function add(e) { t.session.entries = t.session.entries.concat([e]) }
+        function send(q) { t.session.pending = q; t.session.starting = true; t.session.busy = true }
+        property var steps: [
+            () => {
+                find(t)
+                const es = []
+                for (let i = 0; i < 6; i++) es.push({ kind: "you", text: "question " + i }, { kind: "text", text: words(120) })
+                t.session.entries = es
+            },
+            () => { out.idle = snap() },
+            () => send("a new question"),
+            () => { out.sent = snap() },
+            () => { t.session.starting = false; add({ kind: "you", text: "a new question" }) },
+            () => { out.started = snap() },
+            () => add({ kind: "step", text: "Searching mail: Mikko", state: "run" }),
+            () => { out.tool = snap() },
+            () => { t.session.entries = t.session.entries.slice(0, -1).concat([{ kind: "step", text: "Searching mail: Mikko", state: "done" }]) },
+            () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
+            () => { out.later = snap() },
+            () => { t.session.live = words(30) },
+            () => { out.typing = snap() },
+            () => { t.session.live = ""; add({ kind: "text", text: words(300) }) },
+            () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
+            () => { add({ kind: "step", text: "Looking at the home", state: "run" }) },
+            () => { out.afterAnswer = snap() },
+            () => { t.session.busy = false },
+            () => { out.done = snap() },
+            // Scrolled up to read, then a request sent: the view follows again
+            () => { view.contentY = 0 },
+            () => { out.readBack = snap() },
+            () => send("another"),
+            () => { out.sentAgain = snap() },
+        ]
+        property int at: 0
+        Timer {
+            running: true; repeat: true; interval: 400
+            onTriggered: {
+                if (w.at < w.steps.length) { w.steps[w.at++](); return }
+                console.warn("RESULT " + JSON.stringify(w.out))
+                running = false
+                Qt.quit()
+            }
+        }
+    }
+}
+'''
+
+
+@unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
+class AskClaudeWorking(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp)
+            for f in HERE.iterdir():
+                if f.name not in ("shell.qml", "AskClaudeSession.qml", "kit") and not f.name.endswith("_test.py"):
+                    (app / f.name).symlink_to(f)
+            (app / "kit").mkdir()
+            for f in (HERE / "kit").iterdir():
+                if f.name != "AppImagePreview.qml":
+                    (app / "kit" / f.name).symlink_to(f)
+            (app / "kit" / "AppImagePreview.qml").write_text(toend.PREVIEW)
+            (app / "AskClaudeSession.qml").write_text(SESSION)
+            (app / "shell.qml").write_text(SHELL)
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
+            env.pop("WAYLAND_DISPLAY", None)
+            run = subprocess.run(["qs", "-p", str(app)], env=env, capture_output=True, text=True, timeout=90)
+        log = run.stdout + run.stderr
+        found = re.search(r"RESULT (\{.*\})", log)
+        if not found:
+            raise AssertionError("AskClaudeThread didn't run:\n" + log[-4000:])
+        cls.r = json.loads(found.group(1))
+
+    def in_sight(self, name):
+        s = self.r[name]
+        self.assertTrue(s["shown"], (name, s))
+        self.assertGreaterEqual(s["top"], 0, (name, s))
+        self.assertLessEqual(s["bottom"], 0, ("the robot's row is under the view's edge", name, s))
+
+    def test_hidden_while_idle(self):
+        self.assertFalse(self.r["idle"]["shown"])
+        self.assertFalse(self.r["done"]["shown"])
+
+    def test_in_sight_from_the_request_on(self):
+        # The view stood at the last answer's first line (#3704) before the request: it mustn't stay there
+        self.assertLess(self.r["idle"]["y"], self.r["idle"]["end"], "the long conversation's view stops at an answer")
+        for name in ("sent", "started", "tool", "later", "afterAnswer"):
+            self.in_sight(name)
+
+    def test_lines(self):
+        self.assertEqual(self.r["started"]["line"], "Thinking…")
+        self.assertEqual(self.r["tool"]["line"], "Searching mail…", "a tool's own line, without its detail")
+        self.assertNotIn(self.r["later"]["line"], ("Thinking…", "Searching mail…"), "it changes every few seconds")
+        self.assertEqual(self.r["typing"]["line"], "Typing response…")
+        self.assertEqual(self.r["afterAnswer"]["line"], "Looking at the home…")
+
+    def test_typing_reads_the_answer_from_its_start(self):
+        # Writing its answer, the view stays at the answer's first line (#3704) rather than following the robot
+        s = self.r["typing"]
+        self.assertTrue(s["shown"])
+        self.assertTrue(s["pinned"], s)
+
+    def test_a_request_sent_follows_again(self):
+        self.assertFalse(self.r["readBack"]["pinned"])
+        s = self.r["sentAgain"]
+        self.assertTrue(s["pinned"], s)
+        self.in_sight("sentAgain")
+
+
+if __name__ == "__main__":
+    unittest.main()
