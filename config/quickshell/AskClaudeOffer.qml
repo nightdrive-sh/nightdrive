@@ -14,6 +14,7 @@ Item {
     property string text: ""
     property string glyph: "paperclip"
     property bool hasMenu: false        // other parts to pick from
+    property bool picked: false         // the keys on it (↓ from the field, #5568): the kit's picked look
     property real maxWidth: 360
     signal taken()
     signal menuRequested(Item anchor)
@@ -29,7 +30,7 @@ Item {
         id: chip
         anchors.fill: parent
         radius: 10
-        color: hover.hovered ? o.c.hover : "transparent"
+        color: o.picked ? o.c.sel : hover.hovered ? o.c.hover : "transparent"
         Row {
             id: row
             x: o.pad; anchors.verticalCenter: parent.verticalCenter
@@ -50,7 +51,7 @@ Item {
                 text: o.text
                 elide: Text.ElideMiddle
                 font.family: o.c.font; font.pixelSize: Theme.size.body
-                color: hover.hovered ? Theme.text : Theme.dim
+                color: hover.hovered || o.picked ? Theme.text : Theme.dim
             }
             Kit.Key { id: cap; key: "tab"; dim: true; size: 18; anchors.verticalCenter: parent.verticalCenter }
         }

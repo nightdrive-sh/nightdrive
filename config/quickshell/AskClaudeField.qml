@@ -5,7 +5,7 @@ import "kit/Words.js" as Words
 // grows, up to maxLines and then scrolls, and its font gets a little smaller the longer the text is, so a long request
 // still fits in view. Enter sends it (sent), Shift+Enter starts a new line, ⌃C stops Claude, ⌘N starts a new
 // conversation (newChat), Esc leaves (leaving), PgUp / PgDn are the conversation's (paged); the view decides what those
-// do. ⌘Enter, ⌘⌥Enter and ⌘⌃Enter are Hyprland's keys and come over IPC, which reads `text` (AskClaudeSession.draft).
+// do. ↓ on the last line puts the keys on the row under the field (below). ⌘Enter, ⌘⌥Enter and ⌘⌃Enter are Hyprland's keys and come over IPC, which reads `text` (AskClaudeSession.draft).
 // It knows nothing of where it is shown (Ask Claude's toast, AskClaudePanel.qml, Dashboard #1895).
 Item {
     id: f
@@ -33,6 +33,10 @@ Item {
     property var pastes: null
     // Tab: what Hyper Space offers above the field is attached (AskClaudeOffer, #5156); true = there was one
     property var offer: () => false
+    // ↓ on the last line (or in the empty field): the row under the field takes the keys (AskClaudeFieldBox's rowKeys,
+    // #5568). It asks its key(event) first while active; false lets the key go on here (typing gives the keys back)
+    property var below: null
+    readonly property bool belowKeyed: below !== null && below.active
 
     // --- Tunables ---
     readonly property int bigSize: baseSize + 2   // the search field's size
@@ -88,16 +92,30 @@ Item {
             selectionColor: Theme.sel
             selectByMouse: true
             // The demo's caret: the theme's colour (#5488), as the kit's editor has it
-            cursorDelegate: Rectangle { width: 2; color: Theme.primary; visible: edit.cursorVisible }
+            cursorDelegate: Rectangle { width: 2; color: Theme.primary; visible: edit.cursorVisible && !f.belowKeyed }
             font { family: Theme.font; pixelSize: Math.round(f.size); weight: f.fontWeight }
             onCursorRectangleChanged: view.follow(cursorRectangle)
             // Text changed by other means than a key here (⌘⌫ over IPC, a paste with the mouse) is typing too
             onTextChanged: if (f.session.pendingCard) f.session.card.disarm()
+            // A click elsewhere takes the keys away: the row's highlight goes with them
+            onActiveFocusChanged: if (!activeFocus && f.belowKeyed) f.below.leave()
             Keys.onPressed: event => {
                 const shift = event.modifiers & Qt.ShiftModifier
                 // ⌘N arrives as Ctrl+N or as Meta+N, depending on what's between (keyd)
                 const cmd = event.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
                 const card = f.session.pendingCard ? f.session.card : null
+                const plain = !(event.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier | Qt.ShiftModifier))
+                // The row under the field has the keys: its own first (↑ / Esc back, ← →, Enter), the rest goes on
+                // here as ever once it has let go. A card of Claude's takes them back for its Enter and Esc
+                if (f.belowKeyed) {
+                    if (card) f.below.leave()
+                    else if (f.below.key(event)) { event.accepted = true; return }
+                }
+                // ↓ moves the cursor as ever, and only from the last line on (or in the empty field) to the row
+                if (event.key === Qt.Key_Down && plain && !card && f.below
+                        && (text === "" || cursorRectangle.y >= positionToRectangle(length).y) && f.below.enter()) {
+                    event.accepted = true; return
+                }
                 // Claude's card in the conversation: Enter allows (not a held key, and only after a quiet second and a
                 // moment, as the card's own rule), Esc denies; the rest still edits the text. Any other key, and an
                 // Enter too early, is typing: it disarms the card, so an Enter meant to send the text never allows it

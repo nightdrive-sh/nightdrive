@@ -9,6 +9,8 @@ import qs.kit as Kit
 // Claude needs is missing, AskClaudeSetup takes the box instead (needs).
 // Its empty parts drag the whole of Ask Claude (dragged, to AskClaudeStack), and a double click there brings it back
 // to the centre (recentred); a click there gives the field the keys.
+// ↓ on the field's last line puts the keys on the row (rowKeys, #5568): the + and, when there is one, the offer, ← →
+// between them. The arrow is left out: Enter in the field already sends, and its grey is how it looks when it can't.
 Rectangle {
     id: b
     required property var look            // Kit.AppLook
@@ -58,6 +60,41 @@ Rectangle {
         ghostOut.restart()
     }
 
+    // The row's keys, for the field (AskClaudeField.below). The field keeps the focus meanwhile, so a letter typed goes
+    // into the text with no key lost: ↑, Esc (which doesn't close Ask Claude then) or typing gives the keys back
+    QtObject {
+        id: rowKeys
+        property string at: ""                 // "plus", "offer"; "": the text has the keys
+        readonly property bool active: at !== "" && !b.needs && !b.dictating
+        readonly property var order: b.offerText !== "" ? ["plus", "offer"] : ["plus"]
+        function enter() {
+            if (b.needs || b.dictating) return false
+            at = "plus"
+            return true
+        }
+        function leave() { at = "" }
+        function key(event) {
+            const k = event.key
+            const mods = event.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier | Qt.ShiftModifier)
+            if (k === Qt.Key_Shift || k === Qt.Key_Control || k === Qt.Key_Alt || k === Qt.Key_Meta || k === Qt.Key_Super_L
+                    || k === Qt.Key_Super_R) return false   // a modifier alone: the next key decides
+            if (mods) { leave(); return false }
+            const i = Math.max(0, order.indexOf(at))   // the offer may have gone meanwhile
+            if (k === Qt.Key_Up || k === Qt.Key_Escape) leave()
+            else if (k === Qt.Key_Down) at = order[i]
+            else if (k === Qt.Key_Left) at = order[Math.max(0, i - 1)]
+            else if (k === Qt.Key_Right) at = order[Math.min(order.length - 1, i + 1)]
+            else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
+                if (event.isAutoRepeat) return true
+                const what = order[i]
+                leave()
+                if (what === "offer") b.offerTaken()
+                else b.plus()
+            } else { leave(); return false }
+            return true
+        }
+    }
+
     radius: 16
     color: Theme.bg
     implicitHeight: needs ? setup.implicitHeight + 2 * padSide
@@ -70,7 +107,7 @@ Rectangle {
         openCursor: b.draggable ? Qt.OpenHandCursor : Qt.IBeamCursor
         onDragged: (dx, dy, done) => b.dragged(dx, dy, done)
         onRecentred: b.recentred()
-        onLetGo: if (!b.needs) field.edit.forceActiveFocus()
+        onLetGo: { rowKeys.leave(); if (!b.needs) field.edit.forceActiveFocus() }
     }
 
     AskClaudeField {
@@ -85,6 +122,7 @@ Rectangle {
         opacity: b.dictating ? 0 : 1
         session: b.session
         pastes: pieces
+        below: rowKeys
     }
     FontMetrics { id: line; font { family: Theme.font; pixelSize: b.textSize } }
     Text {
@@ -130,13 +168,15 @@ Rectangle {
             anchors.bottom: parent.bottom
             width: b.button; height: b.button
             radius: b.buttonRadius
-            color: plusHover.hovered ? Theme.hover : "transparent"
+            // The keys on it: the kit's picked (Kit.AppIconButton), the selection's ground and the glyph in text colour
+            readonly property bool keyed: rowKeys.active && rowKeys.at === "plus"
+            color: keyed ? Theme.sel : plusHover.hovered ? Theme.hover : "transparent"
             Text {
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
                 text: Icons.g("plus")
                 font.family: Icons.familyLight; font.pixelSize: 20
-                color: plusHover.hovered ? Theme.accent : Theme.dim
+                color: plusHover.hovered ? Theme.accent : plusBtn.keyed ? Theme.text : Theme.dim
             }
             HoverHandler { id: plusHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: b.plus() }
@@ -153,6 +193,7 @@ Rectangle {
             text: b.offerText
             glyph: b.offerGlyph
             hasMenu: b.offerMenu
+            picked: rowKeys.active && rowKeys.at === "offer"
             onTaken: b.offerTaken()
             onMenuRequested: anchor => b.offerMenuRequested(anchor)
         }

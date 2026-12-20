@@ -31,6 +31,7 @@ lists no keys but ⌃C while Claude works: the rest are these.
 | ⌘O | Move the conversation into a window of its own |
 | ⌘H | The conversations of the last 7 days |
 | ↑ in the empty field | Your last requests above it: ↑↓ or J K move, Enter brings one back, Esc closes them |
+| ↓ on the field's last line | The keys on its **+**: Enter picks files to attach, ← → reach the offer beside it, ↑, Esc or typing goes back to the text |
 | ⌘, | Settings › Ask Claude |
 | PgUp, PgDn | Scroll a long answer; text dragged over with the mouse is copied with ⌘C |
 | Esc, or a click beside it | Close Ask Claude, without stopping Claude |
