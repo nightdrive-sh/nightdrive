@@ -106,8 +106,10 @@ def allowed():
 def spellings():
     """nightforge as the session could run it"""
     cli = os.path.join(HERE, "cli.py")
+    found = shutil.which("nightforge")          # the link on PATH written out in full (~/.local/bin/nightforge)
+    linked = {found} if found and os.path.realpath(found) == os.path.realpath(NIGHTFORGE) else set()
     return sorted({"nightforge", NIGHTFORGE, os.path.realpath(NIGHTFORGE), command(), cli, "python3 " + cli,
-                   "python3 -I " + cli})
+                   "python3 -I " + cli} | linked)
 
 
 def command():

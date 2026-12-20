@@ -190,6 +190,11 @@ class Chat(Library):
         self.assertFalse([x for x in prefixes for word in DESIGN_CHAT_REFUSES if x.endswith(" " + word)])
         self.assertLess(a.index("--sandbox"), a.index("--allow"))
         self.assertIn("never sed", design_chat.system(name))
+        link = os.path.join(self.root, "bin", "nightforge")              # the link on PATH, written out in full
+        os.makedirs(os.path.dirname(link), exist_ok=True)
+        os.symlink(run, link)
+        with mock.patch.dict(os.environ, {"PATH": os.path.dirname(link)}):
+            self.assertIn(link, design_chat.spellings())
 
     def test_its_command_quoted(self):
         with mock.patch.dict(os.environ, {"FORGE_LIBRARY": "/tmp/it's a library"}):
