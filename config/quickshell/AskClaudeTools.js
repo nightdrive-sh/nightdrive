@@ -32,6 +32,7 @@ var LABELS = {
     appearance_wallpaper: "Changing the wallpaper", appearance_theme: "Changing the theme", apps_open: "Opening an app",
     open_address: "Opening a page", docs_search: "Searching Nightdrive's docs", docs_read: "Reading Nightdrive's docs",
     shortcuts: "Looking up keys", software_search: "Searching software", software_install: "Installing", software_remove: "Removing",
+    updates_status: "Looking for updates", updates_run: "Updating",
     windows_list: "Looking at the windows", windows_focus: "Switching windows", home_assistant_states: "Looking at the home",
     home_assistant_history: "Reading the home's history",
     home_assistant_set: "Controlling the home", home_assistant_service: "Controlling the home",

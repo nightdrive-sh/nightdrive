@@ -212,8 +212,8 @@ AREAS = {
                  "read": "sees the printers on this network, their toner and paper, and the print jobs",
                  "modify": "prints a file from the folders it may use and cancels a print job, always on the card"},
     "software": {"name": "Software", "glyph": "package",
-                 "read": "searches software, its details and what an install would change",
-                 "modify": "installs packages, Flatpaks and Nightdrive's plugins",
+                 "read": "searches software, its details, what an install would change and what updates wait",
+                 "modify": "installs packages, Flatpaks and Nightdrive's plugins, runs the updates",
                  "delete": "removes packages and Flatpaks",
                  "options": [
                      {"id": "any_source", "name": "Install from any source",

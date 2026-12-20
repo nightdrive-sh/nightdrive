@@ -7,7 +7,7 @@
 
 | Command | What it does |
 |---|---|
-| `nightdrive update` | Updates Nightdrive and the system; `update check` only looks for changes, and for system files (in /etc) that differ from the repo's |
+| `nightdrive update` | Updates Nightdrive and the system; `update check` only looks for changes, and for system files (in /etc) that differ from the repo's; `update status [--json]` lists what waits (Nightdrive's changes, dnf's packages, Flatpak updates) and whether to restart |
 | `nightdrive channel` | The update channel; `channel dev` or `channel stable` switches |
 | `nightdrive version` | The release you have, and the channel |
 | `nightdrive restart` | Restarts the top bar, menus and notifications |

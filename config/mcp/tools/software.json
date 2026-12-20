@@ -119,6 +119,27 @@
       "deletes": true
     },
     {
+      "name": "updates_status",
+      "title": "Updates",
+      "description": "What updates wait on this computer, as nightdrive update would bring them: Nightdrive's version, channel (stable, dev, custom) and new changes (it looks for them first: nightdrive update check), the packages dnf would upgrade (name, version, repository), the user's Flatpak apps and runtimes with an update, reboot.needed (a new kernel, core library or kernel argument waits for a restart, with which), whether an update runs now (running), and errors for a part that couldn't be read (offline: not the same as nothing to update). line says it in a sentence. Use it before updates_run, and to see whether one that still ran has ended.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["nightdrive", "update", "status", "--json"],
+      "class": "read",
+      "timeout": 240,
+      "area": "software"
+    },
+    {
+      "name": "updates_run",
+      "title": "Update Nightdrive and the system",
+      "description": "Run nightdrive update, once the user allows it on Nightdrive's card, which lists what it brings (Nightdrive's changes, dnf's packages, Flatpak updates): it pulls Nightdrive, installs new packages, upgrades the system with dnf and the Flatpak apps, and reloads the desktop. It opens in a terminal window, where sudo asks the user for the password: never ask for it yourself, and tell the user to look at that window. Returns state updated (with reboot: whether to restart, which you tell the user; never restart yourself), or running when it takes longer than a few minutes (updates_status says when it's done). Steps skipped or failed come back as an error: the terminal window lists them.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["nightdrive", "update", "run", "--json"],
+      "card": ["nightdrive", "update", "card"],
+      "class": "act",
+      "timeout": 300,
+      "area": "software"
+    },
+    {
       "name": "software_plugin_install",
       "title": "Install a Nightdrive plugin",
       "description": "Install one of Nightdrive's plugins or apps (software_plugins), once the user allows it on Nightdrive's card: its installer opens in a terminal window, as from the Launcher's Install › Plugins, and asks the user there for what it needs (the password, tokens, choices); you wait until it's done. from must be where software_plugins says it comes from: Nightdrive, unless the user's Access lets you install other repositories' plugins too. Tell the user to look at the terminal window.",

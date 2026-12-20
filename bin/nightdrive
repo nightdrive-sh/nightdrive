@@ -42,6 +42,7 @@ usage() {
   section "Update"
   row "update"                   "Update Nightdrive, its packages and apps, then reload the desktop"
   row "update check"             "Look for new changes (runs every 6 h and notifies)"
+  row "update status [--json]"   "What waits: Nightdrive's changes, dnf's packages, Flatpak updates, whether to restart"
   row "channel [stable|dev]"     "Which branch updates follow: stable (main) or dev, the bigger changes first"
   row "version"                  "The release this desktop is at, and its channel"
   row "minimal [--dry-run]"      "An install on Fedora KDE to Fedora Minimal: KDE goes, your own apps stay"
@@ -139,7 +140,8 @@ usage() {
 }
 
 case ${1:-} in
-  update) if [[ ${2:-} == check ]]; then check; else update; fi ;;
+  # status: what waits (Claude's updates_status, #5546); card and run are Claude's updates_run (config/hypr/scripts/updates)
+  update) case ${2:-} in check) check ;; status|card|run) exec "$scripts/updates" "${@:2}" ;; *) update ;; esac ;;
   channel) channel "${2:-}" "${3:-}" ;;
   version|--version) version ;;
   release) exec "$scripts/release" "${@:2}" ;;                          # AGENTS.md › Branches
