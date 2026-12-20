@@ -7,7 +7,9 @@ Parts of one split (split.py keeps where each of its pieces was in the whole) go
 way up, size and mirror with them, so a split joined again is the same model. Any other print, or a split's parts
 chosen apart since (another way up, size or mirror), is laid beside the others as its own page has it, all of them as
 one on the bed (pack.py, as a plate's), and the joined print lies as they do. A print joins with one copy, a split's
-part with each of its pieces; the joined print gets the whole's copies back.
+part with each of its pieces where its split's other parts join with it (alone, it is a print as any other). Only all of
+a split's parts are the whole again (back): its name, copies, source and group; some of them keep their places but not
+its name.
 
 A plate of several (together.py) keeps its models as prints of their own; this makes one. Claude proposes it
 (model_join.py); the user's accept, or the window's Join, runs make() here."""
@@ -76,8 +78,8 @@ def look(projects):
     """What a join of them would be, made of nothing: {name, back (a split put back as it was), group, materials}"""
     projects = checked(projects)
     found = blocks(projects)
-    back = len(found) == 1
-    return {"name": named(projects, back), "back": back, "group": group_of(projects),
+    back = whole(found)
+    return {"name": named(projects, back), "back": back, "in_place": len(found) == 1, "group": group_of(projects, back),
             "materials": sorted({p.data["material"] for p in projects})}
 
 
@@ -88,9 +90,19 @@ def named(projects, back):
     return and_text([p.data["name"] for p in projects], 3)
 
 
-def group_of(projects):
+def whole(found):
+    """Whether they are all of one split's parts: the whole again"""
+    if len(found) != 1 or not split_of(found[0][0]):
+        return False
+    s = split_of(found[0][0])
+    return s.get("parts") == len(found[0])
+
+
+def group_of(projects, back=False):
     """The group they all are in when it has other prints too: the joined one stays among them. A split's group with
-    all its parts joined is the whole again, and no group"""
+    all its parts joined is the whole again, in the group the whole was in, if any"""
+    if back and split_of(projects[0]).get("group"):
+        return split_of(projects[0])["group"]
     names = {groups.name_of(p).casefold() for p in projects}
     if len(names) != 1 or not groups.name_of(projects[0]):
         return None
@@ -107,12 +119,12 @@ def source(p):
 
 def put_back(block):
     """(the block's pieces where the whole had them, the designer's settings of its first): a split's parts each at
-    their places, another print as its file has it"""
+    their places; a print alone (a split's part too) as its file has it, once"""
     meshes, designer = [], None
     for n, p in enumerate(block):
         m, theirs = source(p)
         designer = theirs if n == 0 else designer
-        s = split_of(p)
+        s = split_of(p) if len(block) > 1 else None
         for place in s["places"] if s else [{"turn": np.eye(3).tolist(), "move": [0, 0, 0]}]:
             meshes.append(mesh.Mesh(m.v @ np.array(place["turn"], dtype=float) + place["move"], m.f))
     return mesh.join(meshes), designer
@@ -158,24 +170,27 @@ def make(projects, name=None, material=None):
                         % ", ".join("%s: %s" % (p.data["name"], p.data["material"]) for p in projects))
     material = material or materials[0]
     found = blocks(projects)
-    back = len(found) == 1                  # one split's parts: the whole again, as it was
+    in_place = len(found) == 1              # one split's parts: where the whole had them
+    back = whole(found)                     # all of them: the whole again
     name = " ".join(str(name or "").split())[:split.NAME] or named(projects, back)
-    group = group_of(projects)
-    if back:
+    group = group_of(projects, back)
+    if in_place:
         m, designer = put_back(found[0])
     else:
         m, designer = side_by_side(found, slicer.bed(projects[0].data["printer"])), None
-    notes = [] if back else ["%s joined with one copy" % p.data["name"] for p in projects
-                             if p.data.get("copies", 1) > 1 and not split_of(p)]
+    notes = [] if in_place else ["%s joined with one copy" % p.data["name"] for p in projects
+                                 if p.data.get("copies", 1) > 1 and not any(p in b and len(b) > 1 for b in found)]
+    urls = {p.data.get("url") for p in projects}
+    url = urls.pop() if len(urls) == 1 else None        # a split's, from its whole
     made, trashed = None, []
     try:
         with tempfile.TemporaryDirectory(prefix=".join-", dir=library.root()) as tmp:
             path = os.path.join(tmp, importer.free_name(tmp, library.slug(name) + ".3mf"))
             split.write_part(path, m, designer)
-            made, _ = prepare.add(path, name=name)
+            made, _ = prepare.add(path, name=name, url=url)
         with made.locked():
             # Laid already when they are side by side: as the file has it, which is as each page had them
-            chosen = common(projects, SHAPE) if back else {"down": "bottom"}
+            chosen = common(projects, SHAPE) if in_place else {"down": "bottom"}
             kept = common(projects, SAME)
             prepare.choose(made, material, None, None, **{k: v for k, v in chosen.items() if v is not None},
                            **{k: kept[k] for k in ("infill", "supports") if kept.get(k) is not None})
@@ -203,7 +218,7 @@ def make(projects, name=None, material=None):
             with contextlib.suppress(Exception):
                 shutil.rmtree(made.folder)
         raise
-    return {"id": made.id, "name": made.data["name"], "copies": made.data["copies"], "back": back, "group": group,
+    return {"id": made.id, "name": made.data["name"], "copies": made.data["copies"], "back": back, "in_place": in_place, "group": group,
             "joined": [{"id": p.id, "name": p.data["name"]} for p in projects], "trashed": trashed, "notes": notes}
 
 
@@ -218,7 +233,7 @@ def join_cmd(args):
     done = make(found, args.name, args.material)
     cli.out(args, done, ["%s joined as %s%s. They are in the trash: %s" % (
         and_text([x["name"] for x in done["joined"]], 3), done["name"],
-        ", put back as the whole was" if done["back"] else ", side by side",
+        ", put back as the whole was" if done["back"] else ", where the split had them" if done["in_place"] else ", side by side",
         "; ".join("nightforge restore %s" % t for t in done["trashed"]))] + done["notes"])
 
 

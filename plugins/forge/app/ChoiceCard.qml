@@ -13,7 +13,7 @@ Rectangle {
     property var offer: ({ items: [] })     // { id, kind, items: [{ n, name, new, was, to, settings, why }], together, group: { name, joins },
                                             // defaults: { material, name, lines, why } (#5491);
                                             // a split's: items [{ name, copies, pieces, size_mm }], source { name }, why;
-                                            // a join's (#5495): items [{ name, copies }], name, back, material, in_group, why;
+                                            // a join's (#5495): items [{ name, copies }], name, back, in_place, material, in_group, why;
                                             // a material's (#5527): action (new, rename, delete), name, was, from_name,
                                             // lines (a new one's values against those it is made from), prints, why
     property bool busy: false
@@ -181,7 +181,7 @@ Rectangle {
             visible: root.joins
             width: parent.width
             wrapMode: Text.Wrap; textFormat: Text.PlainText
-            text: !root.joins ? "" : "As " + root.offer.name + (root.offer.back ? ", put back as it was before the split" : ", side by side")
+            text: !root.joins ? "" : "As " + root.offer.name + (root.offer.back ? ", put back as it was before the split" : root.offer.in_place ? ", where the split had them" : ", side by side")
                   + ", in " + root.material(root.offer.material) + (root.offer.in_group ? ", in the group " + root.offer.in_group : "")
             font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
         }

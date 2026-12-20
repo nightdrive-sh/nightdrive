@@ -117,6 +117,52 @@ class Join(unittest.TestCase):
         self.assertAlmostEqual(abs(both.volume()), 30 * 20 * 10 + abs(split_test.cap().volume()), delta=1)
         self.assertEqual(sorted(n for n in os.listdir(self.file("Prints")) if not n.startswith(".")), [joined["id"]])
 
+    def test_some_of_a_split_keep_their_places_but_arent_the_whole(self):
+        """Review: two of three parts were called the whole, put back, with its copies"""
+        shapes.write_stl(self.file("three.stl"), mesh.join([clicker(), shapes.box(5, 5, 20, at=(0, 80, 0))]))
+        pid = self.forge("add", self.file("three.stl"), "--name", "Clicker", "--url", "https://example.org/c", "--json")["id"]
+        self.forge("slice", pid, "--copies", "2", "--json")
+        kinds = self.forge("split", pid, "--json")["kinds"]
+        spring = next(k["kind"] for k in kinds if k["size_mm"] == [5, 5, 20])
+        base, cap = [k["kind"] for k in kinds if k["kind"] != spring and k["count"] == 1][0], \
+            next(k["kind"] for k in kinds if k["count"] == 5)
+        done = self.forge("split", pid, "--part", "Base=%d" % base, "--part", "Key cap=%d" % cap,
+                          "--part", "Spring=%d" % spring, "--json")
+        joined = self.forge("join", "Base", "Key cap", "--json")
+        self.assertEqual((joined["back"], joined["in_place"], joined["name"], joined["copies"]),
+                         (False, True, "Base and Key cap", 1))
+        self.assertEqual(len(split.pieces(self.source(joined["id"]))), 6)
+        # All three are the whole again, its source with it
+        for t in joined["trashed"]:
+            self.forge("restore", t, "--json")
+        again = self.forge("join", "--id", *[x["id"] for x in done["prints"]], "--json")
+        self.assertEqual((again["back"], again["name"], again["copies"]), (True, "Clicker", 2))
+        self.assertEqual(self.project(again["id"])["url"], "https://example.org/c")
+
+    def test_a_part_alone_joins_as_its_page_has_it(self):
+        """Review: a key cap joined with another print brought its kind's five caps in the whole's turns, one in the air"""
+        shapes.write_stl(self.file("clicker.stl"), clicker())
+        pid = self.forge("add", self.file("clicker.stl"), "--json")["id"]
+        self.forge("split", pid, "--part", "Base=1", "--part", "Key cap=2", "--json")
+        shapes.write_stl(self.file("lid.stl"), shapes.box(30, 20, 10))
+        self.forge("add", self.file("lid.stl"), "--name", "Lid", "--json")
+        joined = self.forge("join", "Key cap", "Lid", "--json")
+        self.assertFalse(joined["in_place"])
+        both = self.plate(joined["id"])
+        self.assertEqual(len(split.pieces(both)), 2)
+        for piece in split.pieces(both):
+            self.assertAlmostEqual(piece.low()[2], 0, places=3)
+
+    def test_a_whole_alone_in_its_group_goes_back_to_it(self):
+        """Review: the whole alone in a group lost it once joined again"""
+        shapes.write_stl(self.file("clicker.stl"), clicker())
+        pid = self.forge("add", self.file("clicker.stl"), "--name", "Clicker", "--json")["id"]
+        self.forge("group", "Toys", pid, "--json")
+        self.forge("split", pid, "--part", "Base=1", "--part", "Key cap=2", "--json")
+        joined = self.forge("join", "--group", "Toys", "--json")
+        self.assertEqual(joined["group"], "Toys")
+        self.assertEqual(self.project(joined["id"])["group"], "Toys")
+
     def test_a_part_that_cant_go_keeps_them_all(self):
         """The trash failing for the second: the first comes back, and nothing is made"""
         for n in ("a", "b"):

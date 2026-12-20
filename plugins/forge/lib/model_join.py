@@ -39,7 +39,7 @@ def propose(cid, s, args):
     import materials
     if material is not None and material not in materials.ids():
         raise ChatError("no such material: %s (there are %s). Nothing proposed." % (material, ", ".join(materials.ids())))
-    offer = {"kind": "join", "name": name, "back": seen["back"], "in_group": seen["group"],
+    offer = {"kind": "join", "name": name, "back": seen["back"], "in_place": seen["in_place"], "in_group": seen["group"],
              "material": material or seen["materials"][0], "why": str(args.get("why") or "").strip()[:model_offer.WHY],
              "items": [{"name": p.data["name"], "print": p.id, "since": i["since"], "sha256": p.data.get("sha256"),
                         "copies": p.data.get("copies", 1)} for i, p in zip(items, prints, strict=True)]}

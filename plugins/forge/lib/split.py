@@ -311,7 +311,8 @@ def make(p, parts, group=None):
                     if want > q.data["copies"]:
                         notes.append("%s: only %d of %d fit on the bed" % (part["name"], q.data["copies"], want))
                     q.data.update(slice=None, split_from=d["name"],
-                                  split={"id": whole, "places": places, "copies": d.get("copies", 1)})
+                                  split={"id": whole, "places": places, "copies": d.get("copies", 1), "parts": len(plan),
+                                         "group": d.get("group")})
                     q.save()
         group, _ = groups.put(made, group)
         # Last, and within: a whole that can't go (started printing meanwhile, a trash that fails) keeps none of its
