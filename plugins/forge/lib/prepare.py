@@ -8,6 +8,7 @@ import choices
 import glb
 import importer
 import library
+import materials
 import mesh
 import orient
 import plate
@@ -139,7 +140,7 @@ def slice_key(d):
     """What the G-code depends on: a change in any of it, a profile's too, and it is sliced again."""
     h = hashlib.sha256(json.dumps([d["sha256"], d["model"], d["size"], d["settings"], d["material"], d["copies"],
                                    *choices.key(d)], sort_keys=True).encode())
-    for p in (("printer", d["printer"]), ("print", slicer.QUALITY), ("filament", d["material"])):
+    for p in (("printer", d["printer"]), ("print", slicer.QUALITY), ("filament", materials.base(d["material"]))):
         with open(slicer.profile(*p), "rb") as f:
             h.update(f.read())
     # #5491's: the print's own and the material's as the user has it, which the profiles' files don't show
@@ -172,8 +173,8 @@ def choose(project, material=None, copies=None, model=None, **chosen):
     them, as Print does. chosen: infill, supports, down (choices.py), each only when given; "auto" gives it back to
     Forge. Another side down is another shape, as another model is: made printable again, and fewer copies may fit."""
     d = project.data
-    if material and material not in slicer.materials():
-        raise PlateError("no such material: %s (there are %s)" % (material, ", ".join(slicer.materials())))
+    if material and material not in materials.ids():
+        raise PlateError("no such material: %s (there are %s)" % (material, ", ".join(materials.ids())))
     given = {k: getattr(choices, k)(v) for k, v in chosen.items() if v is not None}
     if d.get("parts") and (any(v != d.get(k) for k, v in given.items()) or copies is not None and copies != d["copies"]):
         raise PlateError("a plate of several models has no copies or choices of its own: choose each model's, and lay them out again")

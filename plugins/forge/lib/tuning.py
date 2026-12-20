@@ -177,7 +177,8 @@ def profile(kind, name):
 def bundled(k, material=None, quality=slicer.QUALITY, printer=slicer.PRINTER):
     """A key's value in the bundled profiles"""
     if k.material and k.source == "filament":
-        raw = profile("filament", material).get(k.slicer)
+        import materials
+        raw = profile("filament", materials.base(material)).get(k.slicer)
     elif k.source == "printer":
         raw = profile("printer", printer).get(PRINTER_NAMES.get(k.slicer, k.slicer))
     else:
@@ -217,8 +218,9 @@ def own(material):
 
 
 def known(material):
-    if material not in slicer.materials():
-        raise TuningError("no such material: %s (there are %s)" % (material, ", ".join(slicer.materials())))
+    """Forge's own or one of the user's (materials.py); TuningError when it is neither"""
+    import materials
+    materials.base(material)
 
 
 def material_given(material, changes):
@@ -395,5 +397,7 @@ def material_info(material):
     for k in MATERIAL_KEYS:
         b = bundled(k, material)
         keys.append({**describe(k, v[k.name]), "own": k.name in mine, "bundled": b, "bundled_text": text(k, b)})
-    return {"id": material, "name": profile("filament", material)["filament_type"], "nozzle": v["nozzle"], "bed": v["bed"],
-            "changed": sorted(mine), "settings": keys}
+    import materials
+    made = materials.custom().get(material)
+    return {"id": material, "name": materials.label(material), "base": made["base"] if made else None,
+            "custom": bool(made), "nozzle": v["nozzle"], "bed": v["bed"], "changed": sorted(mine), "settings": keys}

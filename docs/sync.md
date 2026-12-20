@@ -178,7 +178,7 @@ key, else to the shared file. A write takes a lock and lands with a rename, so n
 | Forge in the top bar | in `settings/` (what it shows, changed with a right click on its icon) | `forge.json` (`bar`) | – (read at each update) |
 | Studio | in `settings/`: the metronome, on or off, its volume and the count-in | `studio.json` | – (watched) |
 | Deck | `~/.config/deck/config.toml` (`bitrate`) | `deck.json` | written to `config.toml` (Deck knows nothing of Nightdrive) |
-| Forge's materials | in `settings/`: your own values of a material (its temperatures, fan, flow …), over its bundled profile | `forge.json` (`materials`) | – (read when it slices) |
+| Forge's materials | in `settings/`: your own values of a material (its temperatures, fan, flow …), over its bundled profile, and the materials you made (PLA+) | `forge.json` (`materials`, `custom_materials`) | – (read when it slices) |
 | Programs | in `settings/` (from now on, and what each machine had before: read once) | `programs.json` | the missing ones installed, asked first |
 
 Without a folder, the files are in `~/.local/state/nightdrive/`. Region, Browser and Deck keep writing the files other

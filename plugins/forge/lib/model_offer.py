@@ -17,6 +17,7 @@ import copy
 import choices
 import groups
 import library
+import materials
 import model_chat
 import prepare
 import slicer
@@ -39,8 +40,8 @@ def now_of(d):
 def checked(field, value, most):
     """A proposed value as the page would take it, or a line for Claude"""
     if field == "material":
-        if value not in slicer.materials():
-            raise ChatError("material is one of %s" % ", ".join(slicer.materials()))
+        if value not in materials.ids():
+            raise ChatError("material is one of %s" % ", ".join(materials.ids()))
         return value
     if field == "copies":
         if not isinstance(value, int) or not 1 <= value <= most:
@@ -141,8 +142,8 @@ def propose(cid, s, args):
     if plate is not None:
         if files or len(s["items"]) < 2:
             raise ChatError("together is for two or more prints of the library: add the files first")
-        if not isinstance(plate, dict) or plate.get("material") not in slicer.materials():
-            raise ChatError("together gives the plate's material: %s" % ", ".join(slicer.materials()))
+        if not isinstance(plate, dict) or plate.get("material") not in materials.ids():
+            raise ChatError("together gives the plate's material: %s" % ", ".join(materials.ids()))
         # All the conversation's prints, not only those with changes
         plate = {"material": plate["material"], "why": str(plate.get("why") or "").strip()[:WHY],
                  "prints": [{"print": i["print"], "since": i["since"]} for i in s["items"]], "names": s["names"]}

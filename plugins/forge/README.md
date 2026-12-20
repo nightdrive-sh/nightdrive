@@ -67,6 +67,7 @@ A material's row on a print's page shows its nozzle and bed temperatures. Right-
 - A first layer you leave alone moves with its nozzle or bed: PLA at 195 °C has its first layer at 200 °C, as the profile's is 5 °C hotter.
 - The open print is sliced again at once. Your values are in the shared settings, so every computer that prints to the printer slices the same.
 - A print can have values of its own too, through Claude or `nightforge set`: they show under Its own settings on its page, each with the default it overrides, and ✕ gives one back.
+- A material of your own (PLA+ for a filament that wants it hotter) is made from one there is: `nightforge material new "PLA+" --from pla nozzle=235 bed=65`. It is sliced with its base's profile and its values over it, and starts with the values the one it was made from has. Its prints keep it when it is renamed; deleted, they go back to its base (PLA), with their own values kept. PLA and PETG can't be renamed or deleted.
 
 ### Groups
 
@@ -127,6 +128,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge group GROUP NAME…`, `ungroup GROUP`, `groups` | Prints into a group (`--name NEW` renames it), the group taken apart (`--print NAME` takes one print out), and the groups with how many parts are printed |
 | `nightforge set NAME`, `set NAME KEY VALUE` | A print's settings, or one changed for it alone: `set hook layer_height 0.12`, `brim 5`, `nozzle 195` (for the material it has). `default` gives it back to the material's or Forge's |
 | `nightforge material show pla`, `material set pla nozzle 195 bed 55`, `material reset pla [KEY]` | A material's values for every print in it, as its editor sets them |
+| `nightforge material new NAME --from MATERIAL [KEY=VALUE …]`, `material rename MATERIAL NAME`, `material delete MATERIAL` | A material of your own; `material` alone lists them all with Forge's own. MATERIAL is its id (`pla-plus`) or name (`"PLA+"`) |
 | `nightforge history [--json] [--limit N] [--print NAME]` | Every print there has been, the latest first, a deleted model's too; `--print`: one model's |
 | `nightforge print NAME [--copies N] [--material pla]` | Prints it; asks about the bed first (`--yes`: it is empty). `--infill 30`, `--supports on`, `--down left` choose them (`auto`: Forge's own), as `slice` does |
 | `nightforge print NAME --ready 7` | The same, started later so that it is ready at 7; `cancel` cancels it |

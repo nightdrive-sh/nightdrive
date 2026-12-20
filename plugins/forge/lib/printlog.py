@@ -7,6 +7,7 @@ import os
 import time
 
 import library
+from tell import material_label
 from words import duration
 
 # The library's own file of the trashed ones' prints: hidden, as all_projects() leaves a dotted name out
@@ -125,6 +126,6 @@ def line(r):
     if r["state"] == "done" and (r["note"] or r["rating"] not in (None, "none")):
         how += ": " + (r["note"] or library.RATINGS.get(r["rating"], r["rating"]))
     took = duration(r["seconds"]) if r["seconds"] else None
-    what = ", ".join(x for x in ((r["material"] or "?").upper(), amount(r), took) if x)
+    what = ", ".join(x for x in (material_label(r["material"]), amount(r), took) if x)
     return "%s  %s%s  %s  %s" % (time.strftime("%Y-%m-%d %H:%M", time.localtime(r["at"])), r["name"],
                                   " (deleted)" if r["deleted"] else "", what, how)

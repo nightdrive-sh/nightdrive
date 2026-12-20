@@ -12,6 +12,7 @@ import os
 import choices
 import glb
 import library
+import materials as made
 import mesh
 import pack
 import render
@@ -71,10 +72,10 @@ def make(projects, material=None, name=None):
     if not material:
         if len(materials(projects)) > 1:
             raise TogetherError("which material for them all? (%s)"
-                                % ", ".join("%s: %s" % (p.data["name"], p.data["material"].upper()) for p in projects))
+                                % ", ".join("%s: %s" % (p.data["name"], made.label(p.data["material"])) for p in projects))
         material = projects[0].data["material"]
-    if material not in slicer.materials():
-        raise TogetherError("no such material: %s (there are %s)" % (material, ", ".join(slicer.materials())))
+    if material not in made.ids():
+        raise TogetherError("no such material: %s (there are %s)" % (material, ", ".join(made.ids())))
     printer = printers.pop()
     bed, found = slicer.bed(printer), collect(projects)
     places = pack.lay([(p["size"], brim(p), p["copies"]) for p, _ in found], bed)

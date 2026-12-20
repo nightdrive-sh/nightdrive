@@ -7,10 +7,15 @@ names tuning.py lists. cli.py's parser gets them from commands(); tune() is also
     nightforge material show MATERIAL [--json]    a material's values, the profile's beside the user's
     nightforge material set MATERIAL KEY VALUE …  the user's values for every print in it ("PLA's default")
     nightforge material reset MATERIAL [KEY …]    back to its profile's
+    nightforge material [--json]                  every material, Forge's own and the user's (as `materials`)
+    nightforge material new NAME --from MATERIAL [KEY=VALUE …]   one of the user's (materials.py, #5525)
+    nightforge material rename MATERIAL NAME      the user's one only; its id, and so its prints, stay
+    nightforge material delete MATERIAL           the user's one only; its prints go back to its base
 
 A change to a print is sliced again when it is next opened or printed (`nightforge slice` does it now)."""
 import choices
 import library
+import materials
 import tuning
 
 # The choices of #5403 and the copies, which `set` takes as `slice` does
@@ -23,7 +28,7 @@ def choice_text(field, d):
         return "%d %%" % now["infill_now"] + ("" if d.get("infill") is not None else " (Forge's own)")
     if field in ("supports", "down"):
         return now[field]
-    return str(d[field]).upper() if field == "material" else str(d[field])
+    return materials.label(d[field]) if field == "material" else str(d[field])
 
 
 def tune(project, changes):
@@ -60,7 +65,7 @@ def tune(project, changes):
 
 
 def line(c, name=""):
-    of = " (%s, this print only)" % c["material"].upper() if c.get("material") else ""
+    of = " (%s, this print only)" % materials.label(c["material"]) if c.get("material") else ""
     return "%s%s%s: %s → %s" % (name + ": " if name else "", c["label"], of, c["was"], c["now"])
 
 
@@ -78,7 +83,7 @@ def set_cmd(args):
     if args.key is None:
         rows = tuning.print_settings(p.data)
         return cli.out(args, {"id": p.id, "name": p.data["name"], "material": p.data["material"], "settings": rows},
-                       ["%s, in %s:" % (p.data["name"], p.data["material"].upper())] + settings_lines(rows)
+                       ["%s, in %s:" % (p.data["name"], materials.label(p.data["material"]))] + settings_lines(rows)
                        + ["  also: " + ", ".join(CHOICES) + " (as slice takes them)"])
     if args.value is None:
         raise cli.Stop("give %s a value, or default" % args.key)
@@ -90,10 +95,62 @@ def set_cmd(args):
             [line(c, p.data["name"]) for c in made] or ["%s has that already" % p.data["name"]])
 
 
+def pairs(words):
+    """KEY=VALUE or KEY VALUE, one after another: {key: value}"""
+    out, i = {}, 0
+    while i < len(words):
+        if "=" in words[i]:
+            k, v = words[i].split("=", 1)
+            i += 1
+        elif i + 1 < len(words):
+            k, v = words[i], words[i + 1]
+            i += 2
+        else:
+            raise tuning.TuningError("give %s a value: %s=VALUE" % (words[i], words[i]))
+        out[k] = v
+    return out
+
+
+def own_cmd(args):
+    """new, rename and delete: the user's own materials"""
+    import cli
+    if args.action == "new":
+        if not args.base:
+            raise cli.Stop("material new NAME --from MATERIAL [KEY=VALUE …]: which one is it made from? (%s)"
+                           % ", ".join(materials.ids()))
+        m = materials.new(args.material, args.base, pairs(args.words))
+        info = tuning.material_info(m)
+        return cli.out(args, info, ["%s made from %s (%s)%s" % (
+            info["name"], materials.label(info["base"]), m,
+            ": " + ", ".join("%s %s" % (s["label"].lower(), s["text"]) for s in info["settings"] if s["own"])
+            if info["changed"] else "")])
+    if args.action == "rename":
+        if len(args.words) != 1:
+            raise cli.Stop('material rename MATERIAL NAME ("NAME" in quotes when it has spaces)')
+        was = materials.label(materials.find(args.material))
+        m = materials.rename(args.material, args.words[0])
+        info = tuning.material_info(m)
+        return cli.out(args, info, ["%s is %s now" % (was, info["name"])])
+    mid = materials.find(args.material)
+    name = materials.label(mid)
+    base, moved = materials.delete(mid)
+    cli.out(args, {"deleted": mid, "name": name, "base": base,
+                   "moved": [{"id": p.id, "name": p.data["name"]} for p in moved]},
+            ["%s deleted%s" % (name, ": %d print%s back in %s" % (
+                len(moved), "" if len(moved) == 1 else "s", materials.label(base)) if moved else "")])
+
+
 def material_cmd(args):
     import cli
-    m = args.material.lower()
-    tuning.known(m)
+    if args.action is None:
+        return materials_cmd(args)
+    if args.material is None:
+        raise cli.Stop("material %s MATERIAL" % args.action)
+    if args.action in ("new", "rename", "delete"):
+        return own_cmd(args)
+    if args.base:
+        raise cli.Stop("--from is for material new")
+    m = materials.find(args.material)
     words = args.words
     if args.action == "set":
         if not words or len(words) % 2:
@@ -121,11 +178,10 @@ def material_cmd(args):
 
 def materials_cmd(args):
     import cli
-    import slicer
-    found = [tuning.material_info(m) for m in slicer.materials()]
-    cli.out(args, found, ["%-6s %s, nozzle %d °C, bed %d °C%s" % (m["id"], m["name"], m["nozzle"], m["bed"],
-                                                               ", yours: " + ", ".join(m["changed"]) if m["changed"] else "")
-                          for m in found])
+    found = [tuning.material_info(m) for m in materials.ids()]
+    cli.out(args, found, ["%-10s %s%s, nozzle %d °C, bed %d °C%s" % (
+        m["id"], m["name"], " (from %s)" % materials.label(m["base"]) if m["custom"] else "", m["nozzle"], m["bed"],
+        ", yours: " + ", ".join(m["changed"]) if m["changed"] else "") for m in found])
 
 
 def commands(command):
@@ -135,8 +191,10 @@ def commands(command):
     c = command("set", set_cmd, "a print's settings, or one of them changed (VALUE default: back to it). Keys: " + keys, "print")
     c.add_argument("key", nargs="?")
     c.add_argument("value", nargs="?")
-    c = command("material", material_cmd, "a material's values for every print in it: show, set KEY VALUE …, reset [KEY …]. "
-                "Keys: " + ", ".join(k.name for k in tuning.MATERIAL_KEYS))
-    c.add_argument("action", choices=("show", "set", "reset"))
-    c.add_argument("material")
+    c = command("material", material_cmd, "the materials; a material's values for every print in it: show, set KEY VALUE "
+                "…, reset [KEY …]; one of your own: new NAME --from MATERIAL [KEY=VALUE …], rename MATERIAL NAME, "
+                "delete MATERIAL. Keys: " + ", ".join(k.name for k in tuning.MATERIAL_KEYS))
+    c.add_argument("action", nargs="?", choices=("show", "set", "reset", "new", "rename", "delete"))
+    c.add_argument("material", nargs="?")
+    c.add_argument("--from", dest="base", metavar="MATERIAL")
     c.add_argument("words", nargs="*", metavar="KEY [VALUE]")

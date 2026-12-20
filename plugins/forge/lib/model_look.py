@@ -14,6 +14,7 @@ import numpy as np
 import choices
 import importer
 import library
+import materials as made
 import mesh
 import model_chat
 import orient
@@ -194,7 +195,7 @@ def look(cid, s):
     files = s["key"].startswith(model_chat.FILES)
     items = [file_facts(cid, n, i) if files else print_facts(cid, n, i, bed) for n, i in enumerate(s["items"], 1)]
     out = {"kind": "files" if files else "models", "printer": slicer.printer_name(), "bed_mm": list(bed),
-           "materials": [materials(m) for m in slicer.materials()], "setting_keys": setting_keys(), "items": items}
+           "materials": [materials(m) for m in made.ids()], "setting_keys": setting_keys(), "items": items}
     if not files and len(items) > 1 and all(i["in_library"] for i in items):
         out["together"] = on_one_plate(s)
     out["groups"] = library_groups()

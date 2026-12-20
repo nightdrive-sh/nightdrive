@@ -20,6 +20,7 @@ import groups  # noqa: E402
 import later  # noqa: E402
 import layers  # noqa: E402
 import library  # noqa: E402
+import materials as tuning_materials  # noqa: E402
 import printer  # noqa: E402
 import split  # noqa: E402
 import tuning  # noqa: E402
@@ -98,7 +99,7 @@ def public(p, drawn=None):
 
 def estimate_line(p):
     s = p.data["slice"]
-    return "%s · %s · %s · %g g · %d layers" % (p.data["material"].upper(), amount(p.data),
+    return "%s · %s · %s · %g g · %d layers" % (tuning_materials.label(p.data["material"]), amount(p.data),
                                                 duration(s["seconds"]), round(s["grams"] or 0, 1), s["layers"])
 
 
@@ -198,7 +199,7 @@ def list_(args):
             print(g + ":")
         for q in mine:
             d, s = q.data, q.data.get("slice")
-            print("%s%-32s %-5s %-10s %-11s %s" % ("  " if g else "", q.id, d["material"].upper(), amount(d),
+            print("%s%-32s %-5s %-10s %-11s %s" % ("  " if g else "", q.id, tuning_materials.label(d["material"]), amount(d),
                                                    duration(s["seconds"]) if s else "not sliced", last_text(q, beside.get(q.id))))
 
 
@@ -267,7 +268,7 @@ def print_(args):
     d = p.data
     if not args.yes:
         print("\n".join(about(p)))
-        if input("Is the bed empty and %s loaded? Print it? [y/N] " % d["material"].upper()).strip().lower() not in ("y", "yes"):
+        if input("Is the bed empty and %s loaded? Print it? [y/N] " % tuning_materials.label(d["material"])).strip().lower() not in ("y", "yes"):
             raise Stop("not printed")
     now = time.time()
     ready = ready_time(args, now, now + d["slice"]["seconds"])

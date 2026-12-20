@@ -86,7 +86,7 @@ nightforge open FILE…                    the same, with the models added to th
 nightforge view NAME                     open Forge on a print
 nightforge again NAME                    open Forge to print it again with the same settings; it asks about the bed first
 nightforge add FILE [--name NAME] [--url URL] [--model FILE]    a model into the library: STL, 3MF, OBJ, STEP or a zip
-nightforge plate NAME NAME… [--material pla|petg] [--name NAME]    several on one plate, as a print of its own
+nightforge plate NAME NAME… [--material MATERIAL] [--name NAME]    several on one plate, as a print of its own
 nightforge templates                     models made from a few fields, and their fields
 nightforge make TEMPLATE [FIELD=VALUE…] [--name NAME]    a print from one: nightforge make name-tag text=Anna
 nightforge design new|check|versions|back|rename|trash|chat …    a template of your own, as the window designs it with Claude (design -h)
@@ -107,9 +107,11 @@ nightforge split NAME [--part NAME=KINDS…] [--group GROUP]    its separate pie
                                          of its own in a group, the whole to the trash: split clicker --part Base=1 --part "Key cap=2"
 nightforge materials                     what it can be printed with
 nightforge material show|set|reset MATERIAL [KEY [VALUE]]    a material's values for every print in it: material set pla nozzle 195
+nightforge material new NAME --from MATERIAL [KEY=VALUE …]    one of your own: material new "PLA+" --from pla nozzle=235
+nightforge material rename|delete MATERIAL [NAME]    yours only; a deleted one's prints go back to the one it was made from
 nightforge set NAME [KEY VALUE]          a print's settings, or one changed (layer_height 0.12, brim 5, nozzle 195: this
                                          print only); VALUE default: back to the material's or Forge's
-nightforge slice NAME [--material pla|petg] [--copies N] [--model FILE] [--infill PCT|auto] [--supports auto|on|off]
+nightforge slice NAME [--material MATERIAL] [--copies N] [--model FILE] [--infill PCT|auto] [--supports auto|on|off]
                                          [--down auto|bottom|top|front|back|left|right]    the time and filament it takes
 nightforge print NAME [the same] [--yes] [--ready TIME]    print it; --yes: the bed is empty, don't ask;
                                          --ready 7: begin it later, so that it is ready at 7

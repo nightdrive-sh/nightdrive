@@ -60,10 +60,19 @@ def title(data):
     return data["name"] + (" × %d" % data["copies"] if (data["copies"] or 1) > 1 else "")
 
 
+def material_label(material):
+    """"PLA+" for one of the user's (#5525); its id in capitals when even that fails, as nothing here may"""
+    try:
+        import materials
+        return materials.label(material)
+    except Exception:
+        return str(material or "?").upper()
+
+
 def inbox(data, picture):
     """"Pipe hook is ready", its picture and the question, to find on coming back."""
     body = "Printed in %s: %s, %s. Did it come out right?" % (
-        duration(data["seconds"]), copies_text(data["copies"] or 1), (data["material"] or "?").upper())
+        duration(data["seconds"]), copies_text(data["copies"] or 1), material_label(data["material"]))
     args = [title(data) + " is ready", "--body", body, "--app", "Forge",
             "--action", "run", "Say how it came out", "nightforge result " + data["id"]]
     # Inbox takes no file of a hidden folder, and the model's picture is in ~/.cache

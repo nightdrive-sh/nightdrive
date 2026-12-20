@@ -106,15 +106,19 @@ def slice_plate(plate, out, material, settings, printer=PRINTER, quality=QUALITY
     Of the settings only threemf.safe's: `post_process` among them would be a command to run. extra: the print's and
     the material's own values (tuning.slicer_pairs), checked there; here only plain words and numbers of them pass."""
     import threemf          # here: the rest of this file is read without numpy (cli list's infill, choices.py)
-    if material not in materials():
-        raise SliceError("no such material: %s (there are %s)" % (material, ", ".join(materials())))
+    import materials as made
+    try:
+        # One of the user's (#5525) is its base's profile, with its own values in `extra` over it
+        filament = made.base(material)
+    except made.MaterialError as e:
+        raise SliceError(str(e)) from None
     with tempfile.TemporaryDirectory(prefix=".slice-", dir=os.path.dirname(os.path.abspath(out))) as tmp:
         own, gcode = os.path.join(tmp, "own.ini"), os.path.join(tmp, "plate.gcode")
         with open(own, "w", encoding="utf-8") as f:
             f.writelines("%s = %s\n" % kv for kv in sorted(threemf.safe(settings).items()))
             f.writelines("%s = %s\n" % kv for kv in sorted((extra or {}).items())
                          if re.fullmatch(r"\w+", kv[0]) and re.fullmatch(r"[\w.]+", kv[1]))
-        args = [x for p in (profile("printer", printer), profile("print", quality), profile("filament", material), own)
+        args = [x for p in (profile("printer", printer), profile("print", quality), profile("filament", filament), own)
                 for x in ("--load", p)]
         code, output = run(args + ["--dont-arrange", "--export-gcode", "-o", gcode, os.path.abspath(plate)])
         # It also ends with 0 when it wrote nothing ("All objects are outside of the print volume.")
