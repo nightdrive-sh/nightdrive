@@ -17,8 +17,10 @@ ListView {
     readonly property int subGap: 4
     readonly property int subLineHeight: Math.ceil(subMetrics.height)
     readonly property int plainLineHeight: Math.ceil(plainMetrics.height)
-    // A description's size, shared with LauncherRow so the measure and the drawing agree (#5155: one up, it read small)
-    readonly property int subFontSize: launcher.fontSize - 4
+    // A description's size, shared with LauncherRow so the measure and the drawing agree. The theme's role for a row's
+    // second line: with its name in medium, a size down reads as the note under it (#5537), where at the same weight
+    // it had read small (#5155)
+    readonly property int subFontSize: Theme.size.small
     FontMetrics { id: subMetrics; font { family: Theme.font; pixelSize: list.subFontSize; weight: list.launcher.fontWeight } }
     FontMetrics { id: plainMetrics; font { family: Theme.font; pixelSize: list.launcher.fontSize; weight: list.launcher.fontWeight } }
     // A quote's lines (its name, already cut to a few lines) and the box's padding
