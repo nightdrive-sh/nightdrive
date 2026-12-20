@@ -91,6 +91,8 @@ def new(name, ssh="", remote="", path="", root="", read_only=False):
     """The drive as add would save it, or Refused"""
     if not NAME.match(name):
         raise Refused(f"{name!r}: a drive's name is letters, digits, - and _ (it names its service).")
+    if name == "all":                          # netdrive start|stop|restart all means every drive
+        raise Refused("all stands for every drive in netdrive's commands: give the drive another name.")
     if bool(ssh) == bool(remote):
         raise Refused("Give either --ssh HOST (a Host of ~/.ssh/config) or --remote NAME:PATH (from rclone config).")
     if remote and ":" not in remote:

@@ -34,6 +34,14 @@ class Summary(unittest.TestCase):
         self.assertEqual((s["status"], s["mode"]), ("Up to date - 2026-12-20 22:40:11", "listening to events"))
         self.assertEqual((s["files"], s["remote_files"], s["usage_bytes"]), (10, 10, 500))
 
+    def test_only_the_sync_sections_words(self):
+        """With no Sync section, a backup folder's Status isn't Sync's"""
+        rule = "-" * 40
+        backup = f"{rule}\n Backup :\n{rule}\n   Path : /home/x/Pictures\n   Status : Up to date - 2026-12-20\n{rule}\n"
+        self.assertEqual(status.text_lines(backup), {})
+        both = f"{rule}\n Sync      :\n{rule}\n{TEXT.split(chr(10), 1)[1]}{rule}\n" + backup.replace("Up to", "Not up to")
+        self.assertEqual(status.text_lines(both)["status"], "Up to date - 2026-12-20 22:40:11")
+
     def test_no_personal_details(self):
         said = json.dumps(status.summary(RAW, TEXT))
         self.assertNotIn("someone@example.com", said)

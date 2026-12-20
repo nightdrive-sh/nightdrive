@@ -238,10 +238,14 @@ def cmd_switch(a):
 
 def cmd_show(a):
     """One drive's row (state.describe) and was: the switch (start, stop) that puts it back as it is now. Claude's
-    netdrive_mount reads it before a change, so its Undo can put the drive back: on at login or not."""
+    netdrive_mount reads it before a change, so its Undo can put the drive back. By its state, not only by whether it
+    is on at login: one ejected by another program is enabled yet off, and one restarted by hand is mounted yet not
+    enabled. all is refused: start/stop all would switch every drive, so the tool takes one only."""
+    if a.name == "all":
+        raise drives.Refused("Name one drive: all stands for every drive here (netdrive list shows them).")
     d = drives.get(a.name)
     row = state.describe(d, state.units([d["name"]]).get(d["name"], {}), state.mounts())
-    row["was"] = "start" if row["enabled"] else "stop"
+    row["was"] = "start" if row["state"] in ("mounted", "connecting") else "stop"
     return row
 
 

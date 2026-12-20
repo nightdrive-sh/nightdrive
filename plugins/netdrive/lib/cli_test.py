@@ -140,16 +140,25 @@ class Cli(unittest.TestCase):
     def test_show_gives_the_switch_back(self):
         """Claude's netdrive_mount reads it first: its Undo runs netdrive WAS NAME (#5549)"""
         drives.add("Files", ssh="h")
-        for unit_file, was in (("enabled", "start"), ("disabled", "stop")):
-            with mock.patch.object(state, "units", lambda names, u=unit_file: {"Files": {"UnitFileState": u}}):
+        self.table = []                        # nothing mounted: the user's own drive isn't this home's
+        # By its state, not by login alone: ejected (enabled, off) is put back off, restarted by hand (mounted, not
+        # enabled) back on
+        for unit, mounted, was in (({"UnitFileState": "enabled", "ActiveState": "inactive"}, False, "stop"),
+                                   ({"UnitFileState": "disabled", "ActiveState": "active"}, True, "start"),
+                                   ({"UnitFileState": "enabled", "ActiveState": "activating"}, False, "start"),
+                                   ({"UnitFileState": "enabled", "ActiveState": "failed"}, False, "stop")):
+            self.table = [self.mount(drives.mountpoint(drives.get("Files")))] if mounted else []
+            with mock.patch.object(state, "units", lambda names, u=unit: {"Files": u}), \
+                    mock.patch.object(state, "rc", lambda d, method, params=None: {}):
                 status, said = self.run_cli("show", "--", "Files")
-            self.assertEqual((status, json.loads(said)["was"], json.loads(said)["name"]), (0, was, "Files"))
+            self.assertEqual((status, json.loads(said)["was"], json.loads(said)["name"]), (0, was, "Files"), unit)
 
     def test_show_takes_one_drive(self):
         """all isn't a drive: netdrive_mount, which reads show first, can't switch every drive at once"""
         drives.add("Files", ssh="h")
         self.assertEqual(self.run_cli("show", "all")[0], 1)
         self.assertEqual(self.verbs(), [])
+        self.assertEqual(self.run_cli("add", "all", "--ssh", "h")[0], 1, "a drive named all would be every drive")
 
     def test_release_notes_an_unmount_by_another_program(self):
         """The service ended well with no job on it; a stop and a restart are jobs, and a failure is none of it"""

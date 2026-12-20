@@ -11,7 +11,7 @@ import sys
 import time
 
 CLI = "jotta-cli"
-TIMEOUT = 20          # jottad answers at once; a hung daemon mustn't hold Claude's call
+TIMEOUT = 20          # jottad answers at once; a hung daemon mustn't hold Claude's call (mcp.json's timeout: two calls)
 LIST_MAX = 10         # files named in uploading/downloading; the counts say the rest
 
 
@@ -36,9 +36,20 @@ def run(*args):
 
 
 def text_lines(text):
-    """The Sync section's Status and Mode lines of jotta-cli's text output, e.g. {"status": "Up to date - …"}"""
-    out = {}
+    """The Sync section's Status and Mode lines of jotta-cli's text output, e.g. {"status": "Up to date - …"}. Only
+    that section's: a backup folder's own Status line comes later, and with Sync off it would read as Sync's."""
+    out, inside, seen = {}, False, False
     for line in text.splitlines():
+        if re.match(r"\s*Sync\s*:\s*$", line):
+            inside = True
+            continue
+        if not inside:
+            continue
+        if re.match(r"\s*-{5,}\s*$", line):
+            if seen:
+                break                          # the rule after its lines ends the section
+            continue
+        seen = True
         m = re.match(r"\s*(Status|Mode)\s*:\s*(.+?)\s*$", line)
         if m and m.group(1).lower() not in out:
             out[m.group(1).lower()] = m.group(2)
