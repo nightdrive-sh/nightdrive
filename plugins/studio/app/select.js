@@ -37,6 +37,13 @@ function toggle(sel, i) {
     return sorted(out)
 }
 
+// The indices in either, once each (a Select ⇧ box added to the selection, RollPen)
+function union(a, b) {
+    var out = a.slice()
+    for (var i = 0; i < b.length; i++) if (out.indexOf(b[i]) < 0) out.push(b[i])
+    return sorted(out)
+}
+
 function all(notes) {
     var out = []
     for (var i = 0; i < notes.length; i++) out.push(i)

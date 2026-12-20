@@ -68,6 +68,10 @@ Item {
         else if (t === "l") song.setSong({ loopStart: 0, loopEnd: 0 })
         else if (t === "L") sections.loopAt(engine.playing ? engine.beat : s.marker)
         else if (t === "n") s.newSong()               // the apps' shared n (kit/SharedKeys.js), as ⌘N
+        // The roll's tools (#5381): d draw, v select, as a drawing app's pen and arrow (Studio deletes with Del and
+        // pastes with ⌘V, so the shared d and v are free here: kit/SharedKeys.js)
+        else if (t === "d") s.setTool("draw")
+        else if (t === "v") s.setTool("select")
         else if (t === "q") quantize()
         else if (t === "Q") humanize()
         else if (t >= "1" && t <= "4") s.grid = [1, 0.5, 0.25, 0.125][parseInt(t) - 1]

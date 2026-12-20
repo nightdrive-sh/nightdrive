@@ -28,6 +28,7 @@ Item {
     property bool metronome: false
     property real metronomeVolume: 0.6
     property real grid: 0.25
+    property string tool: "draw"            // the roll's tool (#5381): draw or select
     // For checks and pictures (IPC showPlaying): the bar drawn as if playing at previewBeat, with no engine to play
     property bool previewPlaying: false
     property real previewBeat: 0
@@ -41,6 +42,7 @@ Item {
     signal setMetronomeVolume(real volume)
     signal setCountIn(int bars)
     signal setGrid(real beats)
+    signal setTool(string tool)
     signal openScale()
     signal openSettings()
     signal openSongs()
@@ -120,11 +122,26 @@ Item {
 
     readonly property var gridNow: Music.GRIDS.find(g => Math.abs(bar.grid - g.beats) < 1e-6) || null
 
-    // The grid and the scale at the left, quiet menus
+    // The roll's tools, the grid and the scale at the left: the tools a segmented pair of glyphs (#5381), the others
+    // quiet menus
     Row {
         id: left
         anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
         spacing: 2
+        AppSegments {
+            id: toolPick
+            objectName: "tool"
+            anchors.verticalCenter: parent.verticalCenter
+            c: bar.c
+            large: true
+            compact: true
+            current: bar.tool === "select" ? 1 : 0
+            options: [
+                { label: "Draw", glyph: "pencil", tip: "Draw: a click makes a note, a drag draws or moves one", keys: "d" },
+                { label: "Select", glyph: "mouse-pointer", tip: "Select: a click picks a note, a drag on the empty grid boxes notes", keys: "v" }]
+            onPicked: i => bar.setTool(i === 1 ? "select" : "draw")
+        }
+        Item { width: 6; height: 1 }
         MenuPick {
             id: gridPick
             objectName: "grid"
@@ -139,7 +156,7 @@ Item {
             c: bar.c
             // The room up to ⏮, so a long scale's name ends in an ellipsis rather than under it; where there is
             // too little room for a word (a window under ~600, where the bar has no room for all) it goes rather than lie under it
-            readonly property real room: restartButton.x - 10 - left.x - gridPick.width - left.spacing
+            readonly property real room: restartButton.x - 10 - left.x - gridPick.x - gridPick.width - left.spacing
             visible: room >= 56
             maxWidth: room
             text: bar.scale.mode === "chromatic" ? "All notes" : Music.NAMES[bar.scale.root] + " " + Music.scaleOf(bar.scale.mode).name.toLowerCase()

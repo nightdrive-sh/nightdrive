@@ -173,6 +173,10 @@ Item {
     // (0 Off, 1, 2; 1 when never set). Counted only from a stop: Record while playing punches in at once.
     readonly property int countIn: [0, 1, 2].indexOf(prefs.values.countIn) >= 0 ? prefs.values.countIn : 1
     function setCountIn(bars) { prefs.set({ countIn: bars }) }
+    // The roll's tool (#5381): Draw (a click makes a note) or Select (a click picks one, a drag on the empty grid boxes
+    // some), the same on drums and keys; Studio's own setting, kept between opens (Draw when never set)
+    readonly property string tool: prefs.values.rollTool === "select" ? "select" : "draw"
+    function setTool(t) { if (t !== tool) prefs.set({ rollTool: t === "select" ? "select" : "draw" }) }
     property bool counting: false
     property real countTo: 0                  // the beat the count leads up to, where recording begins
     // The count shown: the bar's beats left before the start, 4 3 2 1 (each bar of two counted down so)
@@ -478,6 +482,8 @@ Item {
                     onToggleMetronome: studio.toggleMetronome()
                     onSetMetronomeVolume: v => prefs.set({ metronomeVolume: v })
                     onSetGrid: g => studio.grid = g
+                    tool: studio.tool
+                    onSetTool: t => { studio.setTool(t); studio.forceActiveFocus() }
                     onOpenScale: studio.showScale = true
                     onOpenSettings: studio.showSettings = true
                     onOpenSongs: studio.openSongs()

@@ -100,6 +100,8 @@ const DATA = (
     { "app": "studio", "key": "x",  "what": "The Mixer page, or back",  "why": "x for mixer; notes are cut with ⌘X, and only selected ones" },
     { "app": "studio", "key": "c",  "what": "Metronome on or off",     "why": "a DAW's click; notes are copied with ⌘C, and only selected ones" },
     { "app": "studio", "key": "s",  "what": "Solo the track (m mutes)", "why": "a mixer's mute and solo; notes are marked with the mouse" },
+    { "app": "studio", "key": "d",  "what": "The roll's Draw tool (the pencil)", "why": "a drawing app's pen and arrow pair (v); notes are deleted with Del and ⌫, and only selected ones" },
+    { "app": "studio", "key": "v",  "what": "The roll's Select tool (the arrow)", "why": "a drawing app's arrow; notes are pasted with ⌘V" },
     { "app": "studio", "key": "h",  "what": "Hide the track from the faint notes behind the others", "why": "a roll and its track list have nothing to go back from: h for hide" },
     { "app": "studio", "key": "⏎",  "what": "Play from the start, or the loop's start", "why": "a DAW's return to zero (Logic's); a roll has nothing to open" },
     { "app": "studio", "key": "←",  "what": "With notes selected: move them a grid step earlier (→ later); without, the marker", "why": "a roll's notes and playhead move in time, as a DAW's arrows do; nothing goes back" },

@@ -21,6 +21,7 @@ Item {
     property int root: 9
     property string scale: "minor"
     property real grid: 0.25
+    property string tool: "draw"            // draw or select (RollPen, #5381)
     property real beats: 32
     property int beatsPerBar: 4
     property real loopStart: 0

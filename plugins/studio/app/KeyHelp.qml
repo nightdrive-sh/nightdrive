@@ -7,6 +7,7 @@ import "kit/SharedKeys.js" as Shared
 QtObject {
     readonly property var groups: [
         { title: "Drawing", keys: [
+            ["d  v", "The roll's tool: Draw (the pencil), or Select (the arrow: a click picks a note, never draws)"],
             ["{Click, drag}", "Draw a note: drag right for longer, up or down for another note"],
             ["{Drag a note}", "Move it; its right end: longer or shorter"],
             ["{⌥ click}", "Draw a chord from the scale on the note, selected (drag to move it)"],
@@ -22,6 +23,8 @@ QtObject {
         { title: "Selected notes", keys: [
             ["{Ctrl drag, middle drag}", "Select the notes in a box"],
             ["{Ctrl click, middle click}", "Select a note, or take it out"],
+            ["{Select: click, ⇧ click}", "Select a note, or add it or take it out"],
+            ["{Select: drag the empty grid}", "Select the notes in a box (⇧: add them)"],
             Shared.like("select", "⌘A", "Select every note on the track"),
             Shared.like("close", "Esc", "Let them go (or click the empty grid)"),
             ["{Drag one}", "Move them all, on the grid"],

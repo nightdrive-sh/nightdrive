@@ -12,15 +12,22 @@ import "select.js" as Select
 // selected note moves them all. The box's, the selection's move and the repeat's functions take the pointer in the
 // roll's content, as the events give it; IPC and the tests call them too (RollTests.qml), as a test window gets keys but
 // no mouse.
+// The Select tool (roll.tool, #5381) draws nothing with the left button: a click on a note makes it the selected one (⇧
+// adds it or takes it out, as Ctrl does with either tool), a drag on it moves the selection (an unselected one alone),
+// and a drag on the empty grid is the box (⇧: added to the selection); a click on the empty grid lets the selection
+// go. What isn't drawing stays as in Draw: Ctrl and middle clicks and boxes, the right button's erasing, the wheel's
+// velocity and scrolling. A note's right end, ⌥'s chord, ⇧'s repeat and a double click's erasing are Draw's alone.
 MouseArea {
     id: pen
     required property Item roll
     required property Item canvas
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
     hoverEnabled: true
-    cursorShape: roll.mode === "move" ? Qt.ClosedHandCursor
+    readonly property bool selecting: roll.tool === "select"
+    cursorShape: roll.mode === "move" || roll.mode === "moveSel" && selecting ? Qt.ClosedHandCursor
                : roll.mode === "resize" || hoverEdge ? Qt.SizeHorCursor
-               : roll.mode === "erase" ? Qt.ForbiddenCursor : Qt.CrossCursor
+               : roll.mode === "erase" ? Qt.ForbiddenCursor
+               : selecting ? Qt.ArrowCursor : Qt.CrossCursor
     property bool hoverEdge: false
     property bool changed: false
     // A box (or a Ctrl click): where it began, where the pointer is, the selection before it, and whether the
@@ -29,6 +36,7 @@ MouseArea {
     property point to: Qt.point(0, 0)
     property var base: []
     property bool boxed: false
+    property bool adding: false         // a Select ⇧ box: what it takes is added to base rather than replacing it
     // Moving the selection: the notes as they were, and the rows then (a row a note leaves may go)
     property var origin: []
     property var rows0: []
@@ -49,7 +57,7 @@ MouseArea {
 
     function edgeAt(x, y) {
         const i = roll.noteAt(x, y)
-        if (i < 0 || roll.drums) return false
+        if (i < 0 || roll.drums || selecting) return false
         const n = roll.work[i]
         return n.len * roll.ppb > 12 && x > (n.t + n.len) * roll.ppb - 7
     }
@@ -96,6 +104,7 @@ MouseArea {
             boxBegin(m.x, m.y)
             return
         }
+        if (m.button === Qt.LeftButton && selecting) { selectAt(m.x, m.y, (m.modifiers & Qt.ShiftModifier) !== 0); return }
         // ⌥ click on the empty grid: a chord, selected, which the same drag moves on (moveSel)
         if (m.button === Qt.LeftButton && (m.modifiers & Qt.AltModifier) && hit < 0 && !roll.drums) {
             const i = roll.drawChord(roll.snapDown(m.x / roll.ppb), roll.keyAt(m.y))
@@ -169,7 +178,7 @@ MouseArea {
         roll.active = -1
     }
     onDoubleClicked: m => {
-        if (m.button !== Qt.LeftButton || (m.modifiers & Qt.ControlModifier) || roll.sel.length) return
+        if (m.button !== Qt.LeftButton || (m.modifiers & Qt.ControlModifier) || roll.sel.length || selecting) return
         // The first click of the two drew a note or took one: either way the note under the pointer goes
         eraseAt(m.x, m.y)
         roll.commit(roll.work)
@@ -178,12 +187,24 @@ MouseArea {
     // Over a note the wheel sets its velocity (VelocityWheel), elsewhere it scrolls or zooms
     onWheel: w => { if (!roll.velocity.turn(w.x, w.y, w.angleDelta, w.modifiers)) roll.wheelAt(w.x, w.y, w.angleDelta, w.modifiers) }
 
-    // ---- The box
-    function boxBegin(x, y) {
+    // ---- The Select tool's left press at (x, y), ⇧ held or not: on a note it is picked (⇧: in or out, through the box's
+    // click), and the same drag moves the selection; elsewhere a box begins, which a click without ⇧ ends with nothing
+    // selected
+    function selectAt(x, y, shift) {
+        const hit = roll.noteAt(x, y)
+        if (shift || hit < 0) { boxBegin(x, y, shift ? "add" : "new"); return }
+        if (roll.sel.indexOf(hit) < 0) roll.sel = [hit]
+        moveBegin(hit, x, y)
+    }
+
+    // ---- The box. how: "toggle" (Ctrl, the middle button: a click takes a note in or out, a box replaces the
+    // selection), "add" (Select's ⇧: the same, but a box adds to it) or "new" (Select's plain drag: a click selects nothing)
+    function boxBegin(x, y, how) {
         roll.mode = "box"
         from = Qt.point(x, y)
         to = from
-        base = roll.sel
+        base = how === "new" ? [] : roll.sel
+        adding = how === "add"
         boxed = false
     }
     function boxTo(x, y) {
@@ -192,7 +213,8 @@ MouseArea {
         if (!boxed) return
         const r0 = roll.rowAt(Math.min(from.y, y)), r1 = roll.rowAt(Math.max(from.y, y))
         const keys = roll.rows.slice(r0, r1 + 1).map(r => r.key)
-        roll.sel = Select.inBox(roll.work, Math.max(0, from.x) / roll.ppb, Math.max(0, x) / roll.ppb, keys)
+        const inside = Select.inBox(roll.work, Math.max(0, from.x) / roll.ppb, Math.max(0, x) / roll.ppb, keys)
+        roll.sel = adding ? Select.union(base, inside) : inside
     }
     function boxEnd() {
         // Not far enough for a box: a click, which takes the note under it in or out

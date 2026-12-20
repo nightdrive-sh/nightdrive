@@ -50,6 +50,8 @@ ShellRoot {
             function songMenu(i: int): bool { return studio.songMenu(i) }
             // For checks and pictures of the selection (#5278), as a test window gets keys but no mouse: a box from
             // (beat, key) to (beat, key), left drawn when done is false; a drag of a selected note; what is selected
+            // The roll's tool (#5381): "draw" or "select", as d and v
+            function tool(t: string): void { studio.setTool(t) }
             function selectBox(t0: real, key0: int, t1: real, key1: int, done: bool): void { studio.pianoRoll.tests.testBox(t0, key0, t1, key1, done) }
             function dragNote(t: real, key: int, t1: real, key1: int): bool { return studio.pianoRoll.tests.testDrag(t, key, t1, key1) }
             // An Alt click's chord at (beat, key), for checks and pictures (#5325): false when nothing was drawn

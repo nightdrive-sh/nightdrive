@@ -35,6 +35,7 @@ Item {
         root: view.studio.project && view.studio.project.scale ? view.studio.project.scale.root : 0
         scale: view.studio.project && view.studio.project.scale ? view.studio.project.scale.mode : "chromatic"
         grid: view.studio.grid
+        tool: view.studio.tool
         beats: view.song.beats
         beatsPerBar: view.studio.project ? view.studio.project.beatsPerBar : 4
         loopStart: view.studio.project ? view.studio.project.loopStart : 0
