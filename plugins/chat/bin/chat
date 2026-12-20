@@ -57,6 +57,7 @@ Usage: chat [command]
 
   (none), open       open Chat, or bring it forward if it is open
   open NETWORK TARGET  open that channel or conversation (a notification's Open)
+  search TARGET WORDS  its messages with the words, all soju keeps, newest first (--json, --network NAME)
   watch              the top bar's watcher (its unit runs it): what is unseen, while the window is closed too
   demo [NICK]        open it with a made-up world, as after a while of use (the connection stops until restart)
   restart            close and open again (after a change to the app)
@@ -74,6 +75,7 @@ case ${1:-open} in
   demo)      open_ready; ipc demo "${2:-}" ;;
   install)   install_app ;;
   enable-watch) enable_watch ;;
+  search)    exec python3 "$APP_DIR/backend/search.py" "${@:2}" ;;
   watch)     exec python3 "$APP_DIR/backend/watch.py" ;;    # Chat turned off: its unit's drop-in keeps it stopped
   uninstall) uninstall_app ;;
   open)      [[ -n ${2:-} && -n ${3:-} ]] || { open_window; exit; }

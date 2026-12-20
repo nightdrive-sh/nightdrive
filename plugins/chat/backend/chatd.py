@@ -9,11 +9,14 @@ what happens comes back on stdout the same way ({"event": "msg", "network": …}
 opened again, it gets the channels, the people and their history from soju anew.
 
 Commands: start {nick, picks}, join/part {network, name}, send {network, target, text}, seen {network, target, time},
-talk/close {network, nick}, older {network, target, before} (the page before that time, #5234), server {value: host[:port]} (one's own, #5197), unserver {network} (#5200), directory {}, focus {on}: whether the window has the keyboard (a mention or a
+talk/close {network, nick}, older {network, target, before} (the page before that time, #5234),
+search {network, target, text} (its messages with the text, #5534), around {network, target, time, until} (a hit older
+than the window's lines, with the lines up to them), server {value: host[:port]} (one's own, #5197), unserver {network} (#5200), directory {}, focus {on}: whether the window has the keyboard (a mention or a
 private line notifies only without it), mute {network, target, on}; one's name on a network (#5158): reserve {network, value: email},
 code {network, value}, dismiss {network}, password {network}, rename {network, value: nick}; about {value} (one's short
 description, #5220), who {network, target} (realnames of a channel's people or a person).
-Events: hello, status, connected, down, joined, parted, topic, names, member, away, here, msg, history, older, marker,
+Events: hello, status, connected, down, joined, parted, topic, names, member, away, here, msg, history, older, found,
+around, marker,
 conversation, failed, directory, networks, server, unserver, reserve, account, password, nick, muted, notify, about,
 realnames (README.md, the backend's).
 
@@ -40,6 +43,7 @@ import hubconf  # noqa: E402
 import ircclient  # noqa: E402
 import mention  # noqa: E402
 import realname  # noqa: E402
+import search  # noqa: E402
 import move  # noqa: E402
 import network  # noqa: E402
 import servers  # noqa: E402
@@ -479,6 +483,15 @@ class Chatd(Directory):
                 elif cmd == "older":        # its network gone or reconnecting: the window stops waiting
                     self.emit("older", network=c["network"], target=c["target"], lines=[], more=True,
                               edge=c["before"], before=c["before"], error="not connected")
+                elif cmd in ("search", "around") and c["network"] in self.nets:
+                    net = self.nets[c["network"]]
+                    if cmd == "search":
+                        net.do(search.found, net, str(c["target"]), str(c["text"]))
+                    else:
+                        net.do(search.around, net, str(c["target"]), str(c["time"]), str(c.get("until") or ""))
+                elif cmd in ("search", "around"):     # its network gone or reconnecting: said, not waited for
+                    self.emit("found" if cmd == "search" else "around", network=c["network"], target=c["target"],
+                              text=c.get("text", ""), time=c.get("time", ""), lines=[], error="not connected")
                 elif cmd == "close":
                     self.close(c["network"], c["nick"])
                 elif cmd == "server":
