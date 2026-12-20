@@ -92,8 +92,9 @@ QtObject {
     }
     // The view made higher or lower (a card or the working line under it coming or going, the field growing): laid out
     // from the bottom, its rows move with its end, so what you read back jumped by as much: up to half the pane for an
-    // app's proposal (#5518). Read back, they stay where they are from its top; the end can't come above the view's,
-    // nor the oldest below its top
+    // app's proposal (#5518). Read back, they stay where they are from its top. Where that would show space under the
+    // newest, they keep their distance from the end instead, as before: taken to the end, the next line would find you
+    // there and follow again, though you had scrolled up. Nor does the oldest come below its top
     property real seenHeight: 0
     function resized() {
         const d = view.height - seenHeight
@@ -101,7 +102,7 @@ QtObject {
         if (!on && d !== 0 && view.count > 0 && !glide.running) {
             view.contentY += d
             const newest = view.itemAtIndex(0), oldest = view.itemAtIndex(view.count - 1)
-            if (newest && newest.y + newest.height - view.contentY < view.height) toBottom()
+            if (newest && newest.y + newest.height - view.contentY < view.height) view.contentY -= d
             else if (oldest && oldest.y - view.contentY > 0) view.positionViewAtEnd()
         }
         hold()

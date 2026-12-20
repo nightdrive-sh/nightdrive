@@ -170,6 +170,14 @@ ShellRoot {
             s.push(set("glide", () => {}))
             s.push(set("glide", () => {}))
             s.push(say("keyed", () => ({ shown: toEnd.shown, gap: gap(), on: t.atEnd })))
+            // A little way up, a card higher than that goes: the view keeps its distance from the end rather than
+            // reaching it, where the next line would have it follow again
+            s.push(set("card at end", () => { card.height = 300 }))
+            s.push(set("up a little", () => { touch.scrollBy(80); list.forceLayout() }))
+            s.push(set("card gone", () => { card.height = 0 }))
+            s.push(say("littleGone", () => gap()))
+            s.push(set("line", () => add(line())))
+            s.push(say("littleLine", () => ({ on: t.atEnd, ahead: gap() !== 0 })))
             s.push(set("up", () => { for (let i = 0; i < 30; i++) { touch.scrollBy(50); list.forceLayout() } }))
             // Reading the upper part of a long newest reply
             s.push(set("end", () => { for (let i = 0; i < 80; i++) { touch.scrollBy(-3000); list.forceLayout() } }))
@@ -259,6 +267,8 @@ class ClaudeFollow(unittest.TestCase):
         self.assertEqual(self.r["cardGone"], 0, "a card taken away moved them")
         self.assertEqual(self.r["workingShown"], 0, "the working line and a line with it moved them")
         self.assertEqual(self.r["workingGone"], {"moved": 0, "on": False}, "its end moved them, or took the view down")
+        self.assertGreater(self.r["littleGone"], 0, "a card gone took a reader a little way up to the end")
+        self.assertEqual(self.r["littleLine"], {"on": False, "ahead": True}, "the next line had it follow again")
 
     def test_the_round_button_takes_you_to_the_end(self):
         b = self.r["button"]
