@@ -4,7 +4,7 @@ import qs.kit
 
 // What is being printed, on a page of its own while it is: the camera, or without one the print's picture,
 // beside it when it is ready, the layer, the heat and how far it is, and over them Pause and Stop. In a narrow window the
-// numbers are under the picture.
+// numbers are under the picture. w turns Claude's watch on or off (#4477), its looks and tokens under the numbers.
 Item {
     id: view
     required property QtObject c
@@ -14,6 +14,7 @@ Item {
     readonly property var s: store.printer
     readonly property var item: s.project ? store.find(s.project) : null
     readonly property bool paused: s.state === "paused"
+    readonly property var watch: s.guard || null          // Claude's watch over it: on, looks, tokens, verdict, says
     readonly property bool stacked: width < 620
     readonly property int edge: c.pad + 16
 
@@ -30,6 +31,16 @@ Item {
             tip: view.paused ? "Go on with it" : "Pause the print"; keys: "Space"
             enabled: !view.store.busy
             onClicked: view.actions.pauseOrGo()
+        }
+        AppButton {
+            visible: view.watch !== null
+            c: view.c; large: true; compact: view.width < 620
+            glyph: view.watch && view.watch.on ? "eye" : "eye-off"
+            label: view.watch && view.watch.on ? "Claude watches" : "Watch with Claude"
+            tip: view.watch && view.watch.on ? "Stop Claude's looks through the camera" : "Claude looks through the camera now and then, and pauses it if it fails"
+            keys: "w"
+            enabled: !view.store.busy
+            onClicked: view.actions.toggleWatch()
         }
         AppButton {
             c: view.c; large: true; compact: view.width < 460
@@ -85,6 +96,15 @@ Item {
             Number { value: view.s.layers ? view.s.layer + " / " + view.s.layers : ""; what: "layers" }
             Number { value: view.s.nozzle ? view.heat(view.s.nozzle) : ""; what: "nozzle" }
             Number { value: view.s.bed ? view.heat(view.s.bed) : ""; what: "bed" }
+        }
+        // What Claude's watch has seen and what it took: the tokens are the user's, so they show
+        Text {
+            visible: view.watch !== null && (view.watch.on || view.watch.looks > 0)
+            width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
+            text: !view.watch ? "" : (view.watch.looks ? "Claude looked " + view.store.looks(view.watch) + (view.watch.says ? ": " + view.watch.says : "")
+                                                       : "Claude looks once the first layer is done")
+            font.family: view.c.font; font.pixelSize: Theme.size.small
+            color: view.watch && view.watch.verdict === "failed" ? view.c.danger : view.c.dim
         }
     }
 }

@@ -121,6 +121,7 @@ QtObject {
         if (back) app.toSidebar()
         else if (e.key === Qt.Key_Space) { if (!e.isAutoRepeat) actions.pauseOrGo() }
         else if (e.text === "S") actions.askStop()
+        else if (e.text === "w") actions.toggleWatch()
         else e.accepted = false
     }
     // On a template's page with its settings closed (TemplatePage); in them the keys are its fields' (TemplateForm)

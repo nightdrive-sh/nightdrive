@@ -74,6 +74,7 @@ QtObject {
             Shared.like("open", "⏎", "The bed is empty, the filament is right: print"),
             ["f", "Print with another filament"],
             ["t", "Choose when it is ready: it starts by itself in time"],
+            ["w", "Claude watches it through the camera, and pauses it if it fails"],
             ["n", "Print now, when it offers to start later"],
             Shared.line("close", "Not now")] },
         { title: "While a print waits for its time", keys: [
@@ -81,6 +82,7 @@ QtObject {
         { title: "While it prints", keys: [
             ["Space", "Pause, or go on"],
             ["⇧S", "Stop it for good (asks first)"],
+            ["w", "Claude watches it, or stops watching"],
             Shared.like("back", "h  ←", "Out of a group's list; else to the sidebar"),
             Shared.line("close", "Out of a group's list, or the search")] },
         { title: "Window", keys: [

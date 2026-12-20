@@ -44,7 +44,8 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | `x`, `v` (⌘X, ⌘V) | Cut the marked prints (or the picked one); in a group's list `v` moves them into it, in the library out of their group. `c` copies nothing: a print's copies are on its page |
 | Right click, Menu or ⇧F10 | Group…, Move to group, Ungroup: see [Groups](#groups) |
 | Space, ⇧S | While it prints: pause or go on, and stop for good |
-| ⌘, | The printer, the library's folder and the quiet hours |
+| `w` | Claude watches the print, or stops: before it prints, or while it does. See [Claude watches the print](#claude-watches-the-print) |
+| ⌘, | The printer, the library's folder, the quiet hours and what Claude's watch does |
 
 - It takes STL, 3MF, OBJ and STEP files, and the zip they came in. Files' Open with has Forge for them too.
 - Forge turns a model the right way up, makes one that doesn't fit smaller, and adds a brim or supports where it needs them. The print's page says what was changed.
@@ -56,7 +57,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 - Marked models go on one plate, each with its own copies, brim and supports, in one material (Forge asks when theirs differ). One that has no room stays marked for the next plate. The plate is a print of its own in the library, so `p` prints it again, also when its models are gone.
 - Nothing is sent before Forge has asked whether the bed is empty and the filament the right one: only you can see it.
 - It says when the print finishes, and you can choose that instead of the start: see [Ready at a time](#ready-at-a-time).
-- The top bar shows how far the print is and the time left, only while there is one; its icon breathes slowly while it prints. Its menu has Pause and Stop. A right click on the icon goes on to the next of what it can show: the percent only, the time left only, the time to the half hour ("1½ h"), the icon alone, and back: the same on all your machines. A print begun on OctoPrint's own page shows within a minute.
+- The top bar shows how far the print is and the time left, only while there is one; its icon breathes slowly while it prints. Its menu has Pause, Claude's watch and Stop. A right click on the icon goes on to the next of what it can show: the percent only, the time left only, the time to the half hour ("1½ h"), the icon alone, and back: the same on all your machines. A print begun on OctoPrint's own page shows within a minute.
 - [Companion](../../docs/companion.md) on the phone or iPad has a Forge card on its home while there is a print, with the percent and time left: it opens the camera, the time, the layers and the heat, with Pause and Stop.
 - A print goes on with Forge closed, or with this computer asleep when the printer is on another one. When it is ready you get a notification that asks how it came out, and a message in Inbox if you were away.
 - History lists every print, the latest first: the finished print's photo (or the model's picture), when and how long, material and copies, how it ended (Done, Stopped, Failed, Printing) and what you said of it. A model sent to the trash in Forge (or with `nightforge trash`) stays there as deleted. A print from before Forge kept a photo of each shows the model's picture, but its latest finished one the last photo.
@@ -93,6 +94,16 @@ Press `t` in "Ready to print?" and type when you want the print, and Forge start
 - After a restart it goes on once you have logged in. A start missed by more than 15 minutes is left out, and you are told.
 - One print waits at a time. Until then its file is in OctoPrint's `forge` folder, and while the printer's computer prints it, a small `end.…` file there says which computer tells its end.
 
+### Claude watches the print
+
+Claude can keep an eye on a print through the printer's camera, and pause it when it fails. It's off until you turn it on for a print: tick **Claude watches it** before printing (`w`), press `w` on the Printing page, pick it in the top bar's menu, or ask Ask Claude to "watch the print".
+
+- Forge looks once the first layer is done, then every 10 minutes (sooner after a doubt, or once a paused print goes on). Each look sends one camera picture and the model's picture to Claude, with nothing else.
+- When Claude is sure the print has failed (it came loose, spaghetti, the nozzle printing in the air), Forge pauses it and raises an alarm. The notification has **Go on** and **Stop**. Claude never stops a print itself.
+- When Claude isn't sure, or the picture is too dark to see, you get a notification and the print goes on.
+- Settings (⌘,) chooses what a sure fault does: pause and alarm, pause only, or only tell you (`nightforge guard sure alarm|pause|tell`). A rule can do more with the signals: see [Signals](#signals).
+- A look takes about 2,000–3,000 tokens of your Claude plan. The Printing page, History and the print's page show how many looks there were and their tokens. It needs [Claude Code](../../docs/claude.md), signed in, and a camera in OctoPrint.
+
 ## Your own model with Claude
 
 Press `t`, then `n`, and write what you need: "a headphone hook for the edge of my desk, which is 28 mm thick". Claude designs it, and it comes on the bed with its sizes as fields, usually in one to four minutes. Change the fields by hand, or say what should be different ("a thicker arm", "back to the one before") and Claude changes it. Then Enter prints it, as any template.
@@ -121,7 +132,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 - What a card added (files, a plate) stays in the conversation as a card of the print: its picture, size and print time. A click opens its page.
 - Each print, each set of marked ones and each set of files has its own conversation, kept until ⋯ New conversation. A print renamed keeps it; one put in the trash and added again starts afresh.
 - Claude elsewhere (Ask Claude, a terminal) can see the materials, and make, rename and delete one of yours too, with Undo on its notification, under Settings › Claude › Access › Forge.
-- Claude elsewhere can follow a print too: ask "is the print going well?" and it sees its progress, layer, time left and heat, looks through the camera and says what it sees, or how the last print went. It can pause the print and go on with it, each allowed on screen first; stopping one for good stays yours.
+- Claude elsewhere can follow a print too: ask "is the print going well?" and it sees its progress, layer, time left and heat, looks through the camera and says what it sees, or how the last print went. It can pause the print and go on with it, each allowed on screen first; stopping one for good stays yours. "Watch the print" turns on [Claude watches the print](#claude-watches-the-print) (with Undo).
 - Claude has only these: reading the models and proposing. No commands, files or web, so it can't print or change anything itself. Settings › Claude › Access › Forge turns it off. It needs [Claude Code](../../docs/claude.md), signed in, and uses your Claude plan.
 
 ## In a terminal
@@ -147,6 +158,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge print NAME --ready 7` | The same, started later so that it is ready at 7; `cancel` cancels it |
 | `nightforge quiet 23-7`, `quiet off` | The hours in which no print finishes without asking |
 | `nightforge status [--last]`, `pause`, `resume`, `stop` | What the printer does, and the print on it; `--last`: how the latest print went when none is under way |
+| `nightforge guard [on/off]`, `guard sure alarm/pause/tell`, `print NAME --guard` | Claude's watch over the print under way (or one waiting to start), and what a sure fault does |
 | `nightforge camera FILE`, `camera --json` | The camera's picture now, into a file or as base64 |
 | `nightforge view NAME`, `again NAME` | Opens Forge on a print, or on printing it again |
 | `nightforge printer ADDRESS`, `library FOLDER` | The settings, without the window |
@@ -163,7 +175,7 @@ Your own run apart from the rest of the computer ([bubblewrap](https://github.co
 
 ## Signals
 
-On the signal bus ([docs/signals.md](../../docs/signals.md)): `forge.print.started`, `forge.print.paused`, `forge.print.done`, `forge.print.failed` and `forge.print.missed` (one that was to start by itself and didn't), each with the print's `name`, and `forge.printer.state`, whose `busy` is true while something is on the printer. So a rule can act on them: `nightdrive rules add forge.print.done --notify '{name} is ready'`. With Companion's notifications on ([docs/companion.md](../../docs/companion.md)), a print that is ready, failed or was stopped also comes to the phone while nobody is at the computer. It comes from the computer the print was started on, as soon as that one knows: keep it awake until the end. A print that waited for its time and was begun by the printer's computer is the exception: if the computer you set it on sleeps through the end, the printer's computer tells the phone about a minute and a half later, when its own Companion has the phone (and nobody is at it), and the other one doesn't tell that phone again on waking.
+On the signal bus ([docs/signals.md](../../docs/signals.md)): `forge.print.started`, `forge.print.paused`, `forge.print.done`, `forge.print.failed` and `forge.print.missed` (one that was to start by itself and didn't), `forge.watch.failed` and `forge.watch.unsure` (what Claude's watch saw, in `says`), each with the print's `name`, and `forge.printer.state`, whose `busy` is true while something is on the printer. So a rule can act on them: `nightdrive rules add forge.print.done --notify '{name} is ready'`. With Companion's notifications on ([docs/companion.md](../../docs/companion.md)), a print that is ready, failed or was stopped also comes to the phone while nobody is at the computer. It comes from the computer the print was started on, as soon as that one knows: keep it awake until the end. A print that waited for its time and was begun by the printer's computer is the exception: if the computer you set it on sleeps through the end, the printer's computer tells the phone about a minute and a half later, when its own Companion has the phone (and nobody is at it), and the other one doesn't tell that phone again on waking.
 
 Homepage: https://octoprint.org
 Needs: a printer on OctoPrint; PrusaSlicer and OpenSCAD (its installer puts them in); Claude Code for designing your own models

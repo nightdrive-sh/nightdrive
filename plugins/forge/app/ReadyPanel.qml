@@ -4,7 +4,8 @@ import qs.kit
 
 // Before anything goes to the printer: the bed as the camera sees it, what is about to be printed, and the two
 // things only the user knows: the bed is empty, and the filament is the right one. ⏎ says so and prints; one unticked
-// holds it and says what to do. f prints it with another material, t chooses when it is ready (ReadyTime).
+// holds it and says what to do. f prints it with another material, t chooses when it is ready (ReadyTime), w has Claude
+// watch it (#4477: off each time, as its looks take tokens).
 AppPanel {
     id: panel
     required property var store
@@ -21,11 +22,11 @@ AppPanel {
     visible: it !== null
     cardWidth: 560
     spacing: 14
-    onVisibleChanged: if (visible) { bed.on = true; filament.on = true; pressed = false; time.reset(); forceActiveFocus() }
+    onVisibleChanged: if (visible) { bed.on = true; filament.on = true; watched.on = false; pressed = false; time.reset(); forceActiveFocus() }
     onOutsideTapped: actions.answered(false)
     function go() {
         if (ok && unknown) pressed = true
-        else if (ok) actions.answered(true, time.ready)
+        else if (ok) actions.answered(true, time.ready, watched.on)
     }
     function leave() { if (time.mode === "at") time.back(); else actions.answered(false) }
     function now() { time.mode = "now"; forceActiveFocus(); go() }
@@ -34,6 +35,7 @@ AppPanel {
         else if (k.key === Qt.Key_Escape) leave()
         else if (k.text === "f") actions.nextMaterial()
         else if (k.text === "t") time.choose()
+        else if (k.text === "w") watched.on = !watched.on
         else if (k.text === "n" && time.ready) { if (!k.isAutoRepeat) now() }
         else return
         k.accepted = true
@@ -69,6 +71,7 @@ AppPanel {
     }
     AppCheck { id: bed; c: panel.c; label: time.ready ? "The bed is empty, and stays so until then" : "The bed is empty"; on: true; onAccepted: panel.go() }
     AppCheck { id: filament; c: panel.c; label: panel.material + " is loaded"; on: true; onAccepted: panel.go() }
+    AppCheck { id: watched; c: panel.c; label: "Claude watches it through the camera"; onAccepted: panel.go() }
     // What holds it: a word to the user, not a failure, so caution rather than danger (as Files' Print panel's printer)
     AppNote {
         visible: !bed.on || !filament.on

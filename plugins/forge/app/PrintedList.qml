@@ -85,7 +85,8 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 elide: Text.ElideRight
                 text: [Regional.format(new Date(line.h.at * 1000), "short")]
-                    .concat(line.h.seconds ? [list.store.duration(line.h.seconds)] : []).join("  ·  ")
+                    .concat(line.h.seconds ? [list.store.duration(line.h.seconds)] : [],
+                            line.h.guard && line.h.guard.looks ? ["Claude looked " + list.store.looks(line.h.guard)] : []).join("  ·  ")
                 font.family: list.c.font; font.pixelSize: Theme.size.body
                 color: list.c.text
             }

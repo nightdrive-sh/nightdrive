@@ -90,7 +90,8 @@ AppRow {
             width: parent.width
             elide: Text.ElideRight
             text: [row.when].concat(row.h.seconds ? [row.store.duration(row.h.seconds)] : [],
-                                    [row.store.materialName(row.h.material), row.amount]).join("  ·  ")
+                                    [row.store.materialName(row.h.material), row.amount],
+                                    row.h.guard && row.h.guard.looks ? ["Claude looked " + row.store.looks(row.h.guard)] : []).join("  ·  ")
             font.family: row.c.font; font.pixelSize: Theme.size.body
             color: row.c.dim
         }

@@ -133,8 +133,8 @@ Item {
         if (pending.draft) pending.draft.setMaterial(next)
         else pending = { p: pending.p, draft: null, material: next }
     }
-    // ready: when it is to be ready (ms), begun later by itself; 0 begins it now
-    function answered(ok, ready) {
+    // ready: when it is to be ready (ms), begun later by itself; 0 begins it now. watched: Claude watches it (#4477)
+    function answered(ok, ready, watched) {
         const it = pending
         if (!it) return
         const args = it.draft ? it.draft.args : ["--material", it.material]
@@ -142,7 +142,7 @@ Item {
         if (!ok) return
         sending = true
         toast.show("Sending " + it.p.name + " to the printer…", { sticky: true })
-        store.act(["print", it.p.id].concat(args, ["--yes"], ready ? ["--ready", String(Math.round(ready / 1000))] : []), d => {
+        store.act(["print", it.p.id].concat(args, ["--yes"], ready ? ["--ready", String(Math.round(ready / 1000))] : [], watched ? ["--guard"] : []), d => {
             sending = false
             toast.show(d.waiting ? it.p.name + " starts at " + store.when(d.waiting.start * 1000) + " and is ready " + store.when(d.waiting.ready * 1000)
                      : "Printing " + it.p.name)
@@ -160,6 +160,12 @@ Item {
         stopper.detail = Math.round(store.printer.progress || 0) + " % of it is done, and it can't go on from there later."
     }
     function askStop() { if (store.printing) stopping = true }
+    // Claude's watch over it (#4477): on or off for this print, its looks taken by the watch service (lib/guard.py)
+    function toggleWatch() {
+        const g = store.printer.guard
+        if (!store.printing || store.busy || !g) return
+        store.act(["guard", g.on ? "off" : "on"], d => { toast.show(d.now === "on" ? "Claude watches " + d.name : "Claude doesn't watch " + d.name); store.readStatus() })
+    }
     function stopAnswered(ok) {
         stopping = false
         if (ok && store.printing) store.act(["stop"], d => { toast.show("Stopped " + (d.name || "the print")); store.readStatus() })

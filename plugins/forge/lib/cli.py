@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))          # python
 import choices  # noqa: E402
 import clock  # noqa: E402
 import groups  # noqa: E402
+import guard  # noqa: E402
 import guard_cli  # noqa: E402
 import join  # noqa: E402
 import later  # noqa: E402
@@ -447,7 +448,8 @@ def library_(args):
 def config(args):
     """For the window's settings. Whether there is a key, never the key."""
     url = printer.address()
-    d = {"address": url, "key": bool(url and printer.key_for(url)), "library": library.root(), "quiet": clock.quiet()}
+    d = {"address": url, "key": bool(url and printer.key_for(url)), "library": library.root(), "quiet": clock.quiet(),
+         "guard_sure": guard.sure()}
     out(args, d, ["printer: " + (url or "none yet") + ("" if d["key"] or not url else ", without its key"), "library: " + d["library"],
                   "quiet hours: " + ("-".join(d["quiet"]) if d["quiet"] else "off")])
 

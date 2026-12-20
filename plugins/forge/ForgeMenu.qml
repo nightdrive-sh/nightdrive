@@ -5,8 +5,8 @@ import qs
 import qs.kit
 
 // Forge: the print on the printer, as `nightforge status --json` gives it every few seconds while the menu is open. The
-// camera's picture, or without a camera the print's own, how far it is and when it is ready, Pause and Stop. Stop asks by
-// its second click, as there is no going on from it. The rest is in the window (Open Forge).
+// camera's picture, or without a camera the print's own, how far it is and when it is ready, Pause, Claude's watch over it
+// (#4477) and Stop. Stop asks by its second click, as there is no going on from it. The rest is in the window (Open Forge).
 Column {
     id: m
     width: parent ? parent.width : 320
@@ -22,6 +22,7 @@ Column {
     readonly property bool busy: st !== null && st.busy
     readonly property bool paused: busy && st.state === "paused"
     readonly property bool timed: busy && st.left !== null
+    readonly property var watch: busy && st.guard ? st.guard : null
 
     readonly property string word: !st ? "" : ({ unset: "Not set up", offline: "Not answering", off: "Off", idle: "Free",
         printing: "Printing", paused: "Paused", error: "Error" })[st.state] || st.state
@@ -45,12 +46,12 @@ Column {
             if (!m.busy) m.stopArmed = false
         }
     }
-    function act(what) {
+    function act(what, more) {
         if (doing) return
         doing = what
         error = ""
         readFailed = false
-        changer.command = [nightforge, what, "--json"]
+        changer.command = [nightforge, what, "--json"].concat(more || [])
         changer.running = true
     }
     Process {
@@ -189,6 +190,17 @@ Column {
             label: m.paused ? "Go on" : "Pause"
             busy: m.doing === "pause" || m.doing === "resume"
             onClicked: m.act(m.paused ? "resume" : "pause")
+        }
+        MenuRow {
+            visible: m.watch !== null
+            width: parent.width
+            icon: m.watch && m.watch.on ? "eye" : "eye-off"
+            label: m.watch && m.watch.on ? "Claude watches it" : "Watch it with Claude"
+            detail: m.watch && m.watch.looks ? m.watch.looks + (m.watch.looks === 1 ? " look" : " looks") + ", "
+                    + (m.watch.tokens >= 1000 ? (m.watch.tokens / 1000).toFixed(1) + "k" : m.watch.tokens) + " tokens" : ""
+            checkIcon: m.watch && m.watch.on ? "check" : ""
+            busy: m.doing === "guard"
+            onClicked: m.act("guard", [m.watch.on ? "off" : "on"])
         }
         MenuRow {
             width: parent.width

@@ -102,6 +102,11 @@ Item {
     }
     function parts(n) { return n === 1 ? "1 part" : n + " parts" }
     function copies(n) { return n === 1 ? "1 copy" : n + " copies" }
+    // Claude's watch over a print (#4477): "3 times, 6.8k tokens"
+    function looks(g) {
+        const t = g.tokens || 0
+        return (g.looks === 1 ? "once" : g.looks + " times") + ", " + (t >= 1000 ? (t / 1000).toFixed(1) + "k" : t) + " tokens"
+    }
     // A print's copies, or how many models a plate has (#4585)
     function amount(p, n) { const m = p && p.parts ? p.parts.length : 0; return m ? m + (m === 1 ? " model" : " models") : copies(n) }
     function ready(s) { return when(Regional.now.getTime() + s * 1000) }    // follows the clock
