@@ -123,11 +123,16 @@ QtObject {
     // ---- The song as a whole
 
     function open(p, file) {
+        // A drum note on a key no row has (a pad's 43, recorded before #5379) moves to the row it sounds as (Low tom's
+        // 45), where it can be seen and deleted; the file has it there from the next save. Its linked copies' phrases
+        // too, before they are matched to the notes, so the copies stay linked
+        for (const t of p && p.tracks ? p.tracks : []) {
+            if (t.kind !== "drums") continue
+            if (t.notes) t.notes = Pieces.rowNotes(t.notes, engine.drumKeys)
+            for (const pat of t.patterns || []) if (pat.notes) pat.notes = Pieces.rowNotes(pat.notes, engine.drumKeys)
+        }
         // Linked copies' notes told whose they are (#5323): the engine saves them without it
         if (p && p.tracks) p.tracks = p.tracks.map(t => Regions.tag(t))
-        // A drum note on a key no row has (a pad's 43, recorded before #5379) moves to the row it sounds as (Low tom's
-        // 45), where it can be seen and deleted; the file has it there from the next save
-        if (p && p.tracks) for (const t of p.tracks) if (t.kind === "drums" && t.notes) t.notes = Pieces.rowNotes(t.notes, engine.drumKeys)
         // The shared reverb and delay, and each track's sends to them, are gone (#5382): a song from before loses the
         // keys, which nothing reads, so they don't ride along in it for ever (nor make Revert think it changed)
         if (p) {

@@ -90,22 +90,23 @@ function rowKey(key, map) {
 }
 
 // A drum track's notes moved onto their rows' keys (rowKey), as a song is opened: one on a key with no row stays as it
-// is, and one that lands where its row already has a note at the same time is left out. The same array when nothing
-// moved, so an old song that needs nothing isn't changed.
+// is. A moved note that lands where its row already has one at the same time is left out, the note that was there kept
+// as it is (its velocity and length were picked on that row); notes that don't move are never left out. The same array
+// when nothing moved, so an old song that needs nothing isn't changed.
 function rowNotes(notes, map) {
+    const target = n => { const k = rowKey(n.key, map); return k < 0 ? n.key : k }
+    const at = {}
+    for (const n of notes) if (target(n) === n.key) at[n.key + "@" + n.t] = true
     let moved = false
-    const out = [], at = {}
-    for (let n of notes) {
-        let k = rowKey(n.key, map)
-        if (k < 0) k = n.key
+    const out = []
+    for (const n of notes) {
+        const k = target(n)
+        if (k === n.key) { out.push(n); continue }
+        moved = true
         const id = k + "@" + n.t
-        if (at[id]) { moved = true; continue }
+        if (at[id]) continue
         at[id] = true
-        if (k !== n.key) {
-            moved = true
-            n = Object.assign({}, n, { key: k })
-        }
-        out.push(n)
+        out.push(Object.assign({}, n, { key: k }))
     }
     return moved ? out : notes
 }

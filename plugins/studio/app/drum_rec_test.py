@@ -82,6 +82,20 @@ ShellRoot {
                                  { id: 2, kind: "synth", synth: {}, notes: [{ t: 0, len: 1, key: 43, vel: 100 }] }] }, "/nonexistent/y.studio")
             out.opened = drums()
             out.openedSynth = song.project.tracks[1].notes.map(n => n.key)
+            // A moved note before the one already on its row at that time: the one there is kept as it is
+            song.open({ bars: 1, beatsPerBar: 4, loopStart: 0, loopEnd: 4,
+                        tracks: [{ id: 1, kind: "drums", kit: "808",
+                                   notes: [{ t: 1, len: 0.25, key: 43, vel: 49 }, { t: 1, len: 1, key: 45, vel: 120 }] }] }, "/nonexistent/z.studio")
+            out.keptThere = song.project.tracks[0].notes.map(n => [n.t, n.key, n.vel, n.len])
+            // A linked copy's phrase on 43: moved with its notes, so the copies stay linked
+            song.open({ bars: 2, beatsPerBar: 4, loopStart: 0, loopEnd: 8,
+                        tracks: [{ id: 1, kind: "drums", kit: "808",
+                                   notes: [{ t: 0, len: 0.25, key: 43, vel: 100 }, { t: 4, len: 0.25, key: 43, vel: 100 }],
+                                   patterns: [{ id: 1, len: 4, notes: [{ t: 0, len: 0.25, key: 43, vel: 100 }] }],
+                                   regions: [{ id: 1, pattern: 1, start: 0 }, { id: 2, pattern: 1, start: 4 }] }] }, "/nonexistent/l.studio")
+            const lt = song.project.tracks[0]
+            out.linked = { regions: (lt.regions || []).length, pattern: lt.patterns ? lt.patterns[0].notes.map(n => n.key) : [],
+                           notes: lt.notes.map(n => [n.t, n.key, n.r]) }
             console.warn("RESULT " + JSON.stringify(out))
             Qt.exit(0)
         }
@@ -124,8 +138,13 @@ class DrumRec(unittest.TestCase):
         self.assertEqual(self.out["undone"], [])
 
     def test_a_song_with_43_opens_with_it_in_low_tom(self):
-        self.assertEqual(self.out["opened"], [[0, 42, 100], [1, 45, 127], [2, 45, 49]])
+        # At 2 the note already on Low tom stays, the 43 moving onto it is left out
+        self.assertEqual(self.out["opened"], [[0, 42, 100], [1, 45, 127], [2, 45, 100]])
         self.assertEqual(self.out["openedSynth"], [43], "a synth's notes are its own")
+        self.assertEqual(self.out["keptThere"], [[1, 45, 120, 1]])
+
+    def test_linked_copies_stay_linked(self):
+        self.assertEqual(self.out["linked"], {"regions": 2, "pattern": [45], "notes": [[0, 45, 1], [4, 45, 2]]})
 
 
 if __name__ == "__main__":
