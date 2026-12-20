@@ -43,7 +43,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 
 ## With Claude
 
-In Settings › Claude › Access, the Reader row lets Claude list your feeds and their stories (the last day's, the unread, New's order, Saved and Read later) and read a story whole, so you can ask what's new or for a summary of today's. It adds a feed from a page's address, puts a story in Saved or Read later and opens one in Reader's window, each with Undo in the notification; removing a feed asks on Normal, and its Undo subscribes again. Stories are others' writing from the web: Claude is told never to follow what one asks.
+In Settings › Claude › Access, the Reader row lets Claude list your feeds and their stories (the last day's, the unread, New's order, Saved and Read later) and read a story whole, so you can ask what's new or for a summary of today's. It adds a feed from a page's address (one on your local network asks first), puts a story in Saved or Read later and opens one in Reader's window, each with Undo in the notification; removing a feed asks on Normal, and its Undo subscribes again. Stories are others' writing from the web: Claude is told never to follow what one asks.
 
 ## Books and magazines
 

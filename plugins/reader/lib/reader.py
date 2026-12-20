@@ -115,6 +115,10 @@ def remove(which):
         state["opens"] = {k: v for k, v in state.get("opens", {}).items() if k not in ids}
         state["gone"] = {k: v for k, v in state.get("gone", {}).items() if v not in ids}
         store.save(store.STATE, state)
+        # Its etag goes too: added again (Claude's undo, #5548), the server would answer "not modified" to it, and the
+        # stories dropped above wouldn't come back until the feed posts something new
+        states = store.load(store.FEED_STATE, {})
+        store.save(store.FEED_STATE, {k: v for k, v in states.items() if k not in ids})
     print("Removed " + ", ".join(f["title"] or f["url"] for f in gone))
 
 
@@ -315,7 +319,7 @@ def main(argv):
         import_opml(args[0])
     elif cmd == "export":
         export_opml()
-    elif cmd in ("items", "text", "add-new", "remove-feed", "restore", "put", "story"):
+    elif cmd in ("items", "text", "add-new", "remove-feed", "restore", "put", "story", "local"):
         import claude               # Claude's tools' commands (mcp.json, #5548)
         claude.cli(cmd, args)
     elif cmd in ("library", "chapter", "pages", "position", "add-books"):

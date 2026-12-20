@@ -7,7 +7,8 @@ was before. reader.py dispatches here; the window's own commands stay there.
   add-new URL             a feed not among them yet (refused if it is), fetched at once
   remove-feed ID|URL      one feed, with what `restore` needs to put it back where it was
   restore URL AT TITLE    a removed feed back at its place AT, with its name TITLE ("" for its own), fetched again
-  put saved|later on|off ID   a story into Saved or Read later, or out; before: what it was
+  put saved|later on|off [--at TIME] ID   a story into Saved or Read later, or out; before and at: what it was
+  local URL               "yes" when URL is on the local network (reader_feed_add asks on the card then)
   story ID                a story's id, title and whether it was read (for opening it in the window)
 """
 import html
@@ -141,20 +142,41 @@ def restore(url, at, title):
          "error": state.get("error", "")})
 
 
-def put(which, on, iid):
-    import reader
+def put(which, on, iid, at=0):
+    """A story into Saved or Read later (at: the time it had there, from an undo, so it goes back to its place), or out.
+    One taken out stays an hour in "released", which prune keeps, so its undo finds it with its text."""
     key = LISTS.get(which)
     if not key or on not in ("on", "off"):
         raise SystemExit("reader put saved|later on|off ID")
-    it = store.load(store.ITEMS, {}).get(iid)
-    if not it:
-        raise SystemExit("No such story: %s (reader_items gives the ids)" % iid)
-    before = "on" if iid in store.load(store.STATE, {}).get(key, {}) else "off"
-    reader.mark([iid], key, on == "on")
+    with store.locked():
+        it = store.load(store.ITEMS, {}).get(iid)
+        if not it:
+            raise SystemExit("No such story: %s (reader_items gives the ids)" % iid)
+        state = store.load(store.STATE, {})
+        bag = state.setdefault(key, {})
+        was = bag.get(iid, 0)
+        if on == "on":
+            bag.setdefault(iid, int(at) if int(at) > 0 else int(time.time()))
+        elif iid in bag:
+            del bag[iid]
+            state.setdefault("released", {})[iid] = int(time.time())
+        store.save(store.STATE, state)
     title = it.get("title", "") or iid
     named = "Saved" if key == "saved" else "Read later"
     said = ("Put %s in %s" if on == "on" else "Took %s out of %s") % (title, named)
-    out({"id": iid, "title": it.get("title", ""), "list": which, "state": on, "before": before, "said": said})
+    out({"id": iid, "title": it.get("title", ""), "list": which, "state": on, "before": "on" if was else "off",
+         "at": was, "said": said})
+
+
+def local(url):
+    """reader_feed_add's asks_if: "yes" when the address is on this machine or the local network, which Reader reads
+    only for an address the user gave (net.py): one from Claude, perhaps from a story it read, asks on the card first."""
+    import net
+    url = url.strip()
+    if url.startswith("feed://"):
+        url = url[7:]
+    tries = [url] if "://" in url else ["https://" + url, "http://" + url]
+    print("yes" if any(net.is_local(u) for u in tries) else "no")
 
 
 def story(iid):
@@ -208,8 +230,16 @@ def cli(cmd, args):
         remove_feed(args[0])
     elif cmd == "restore" and len(args) == 3:
         restore(*args)
-    elif cmd == "put" and len(args) == 3:
-        put(*args)
+    elif cmd == "put":
+        try:
+            at = int(_opt(args, "--at", 0))
+        except ValueError:
+            raise SystemExit("--at takes a time")
+        if len(args) != 3:
+            raise SystemExit("reader put saved|later on|off [--at TIME] ID")
+        put(*args, at=at)
+    elif cmd == "local" and len(args) == 1:
+        local(args[0])
     elif cmd == "story" and len(args) == 1:
         story(args[0])
     else:

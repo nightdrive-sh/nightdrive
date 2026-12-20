@@ -85,6 +85,40 @@ class ClaudeTools(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.run_cmd("put", "--json", "saved", "on", "--", "nope")
 
+    def test_out_of_saved_and_back_after_a_prune(self):
+        """Taken out of Saved, an old story stays for its undo though a fetch prunes meanwhile, and goes back to its
+        place in the list, not to the top."""
+        store.save(store.ITEMS, {**store.load(store.ITEMS, {}), "ancient": item("ancient", self.a, 24 * 90)})
+        store.save(store.STATE, {"saved": {"ancient": 100, "bee": 200}})
+        got = self.run_cmd("put", "--json", "saved", "off", "--", "ancient")
+        self.assertEqual((got["before"], got["at"]), ("on", 100))
+        with store.locked():
+            state = store.load(store.STATE, {})
+            store.save(store.ITEMS, store.prune(store.load(store.ITEMS, {}), state))
+            store.save(store.STATE, state)
+        self.assertIn("ancient", store.load(store.ITEMS, {}))
+        self.run_cmd("put", "--json", "saved", got["before"], "--at", str(got["at"]), "--", "ancient")     # its undo
+        self.assertEqual([x["id"] for x in self.run_cmd("items", "--json", "--in", "saved")["items"]], ["bee", "ancient"])
+        # Past the hour, prune drops it as before
+        state = store.load(store.STATE, {})
+        state["saved"].pop("ancient")
+        state["released"] = {"ancient": int(time.time() - store.RELEASE_KEEP - 1)}
+        self.assertNotIn("ancient", store.prune(store.load(store.ITEMS, {}), state))
+
+    def test_remove_forgets_the_etag(self):
+        """Added again, the feed is fetched whole: with its old etag the server would answer 304 and it stayed empty."""
+        store.save(store.FEED_STATE, {self.a: {"etag": "x", "modified": "y"}, self.b: {"etag": "z"}})
+        self.run_cmd("remove-feed", "--json", "--", self.a)
+        self.assertEqual(set(store.load(store.FEED_STATE, {})), {self.b})
+
+    def test_local_asks(self):
+        for url, want in (("http://127.0.0.1/feed", "yes"), ("localhost:8080/rss", "yes"), ("http://192.168.1.2/", "yes"),
+                          ("https://93.184.215.14/feed", "no")):
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                reader.main(["local", "--", url])
+            self.assertEqual(buf.getvalue().strip(), want, url)
+
     def test_add_new_refuses_one_there(self):
         with mock.patch.object(reader, "find_feed", return_value=(A, {"title": "Alpha"})):
             with self.assertRaises(SystemExit) as e:

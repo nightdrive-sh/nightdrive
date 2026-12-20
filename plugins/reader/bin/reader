@@ -111,7 +111,7 @@ case ${1:-open} in
              python3 "$HELPER" add-books "${@:2}" && { if running; then ipc rescan; fi; } ;;
   saved|read-later) python3 "$HELPER" "$@" ;;
   # Claude's tools (mcp.json): JSON out; an open window shows a change at once
-  items|text|story) python3 "$HELPER" "$@" ;;
+  items|text|story|local) python3 "$HELPER" "$@" ;;
   add-new|remove-feed|restore|put) python3 "$HELPER" "$@" && reload ;;
   open-story) [[ ${2:-} == -- ]] && set -- "$1" "${@:3}"; [ $# -ge 2 ] || { usage >&2; exit 2; }; open_story "$2" ;;
   close-story) close_story "${@:2}" ;;

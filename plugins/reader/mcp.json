@@ -49,7 +49,7 @@
     {
       "name": "reader_feed_add",
       "title": "Add a feed",
-      "description": "Subscribes to a feed in Reader: give a feed's address, or a site's or a page's, whose feed is found (its links to one, then the usual places). It is fetched at once: returns its id, url, title (the name Reader gives it), new (stories fetched) and error. One already among the feeds is refused. The user is told and can undo it.",
+      "description": "Subscribes to a feed in Reader: give a feed's address, or a site's or a page's, whose feed is found (its links to one, then the usual places). It is fetched at once: returns its id, url, title (the name Reader gives it), new (stories fetched) and error. One already among the feeds is refused. An address on the local network asks the user on screen first. The user is told and can undo it.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -60,6 +60,7 @@
       },
       "command": ["reader", "add-new", "--json", "--", "{url}"],
       "undo": ["reader", "remove-feed", "--json", "--", "{id}"],
+      "asks_if": ["reader", "local", "--", "{url}"],
       "notice": "Added the feed {title} to Reader",
       "timeout": 90,
       "class": "change",
@@ -100,7 +101,7 @@
         "additionalProperties": false
       },
       "command": ["reader", "put", "--json", "{list}", "{state}", "--", "{story}"],
-      "undo": ["reader", "put", "--json", "{list}", "{before}", "--", "{id}"],
+      "undo": ["reader", "put", "--json", "{list}", "{before}", "--at", "{at}", "--", "{id}"],
       "notice": "{said}",
       "class": "change",
       "area": "reader"

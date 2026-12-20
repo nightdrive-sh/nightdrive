@@ -84,9 +84,15 @@ def content_path(iid):
     return os.path.join(CONTENT_DIR, iid + ".json")
 
 
+RELEASE_KEEP = 3600     # a story Claude took out of Saved or Read later stays this long, for its Undo (#5548)
+
+
 def prune(items, state):
-    """Drops what is too old or too many, unless saved or in Read later, with its text and its read mark."""
-    kept = set(state.get("saved", {})) | set(state.get("later", {}))
+    """Drops what is too old or too many, unless saved or in Read later (or taken out of them by Claude within the
+    hour its Undo lasts), with its text and its read mark."""
+    now = time.time()
+    state["released"] = {k: v for k, v in state.get("released", {}).items() if now - v < RELEASE_KEEP}
+    kept = set(state.get("saved", {})) | set(state.get("later", {})) | set(state["released"])
     cutoff = time.time() - KEEP_DAYS * 86400
     by_feed = {}
     for iid, it in items.items():
