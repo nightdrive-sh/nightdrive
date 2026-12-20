@@ -64,14 +64,18 @@ class ModelChat(unittest.TestCase):
         with mock.patch.dict(os.environ, self.env, clear=True):
             import model_chat
             argv = model_chat.argv(chat["id"], "say", ["--", "will PLA hold?"])
-        self.assertEqual(argv[argv.index("--only-tools") + 1], "forge_model_look,forge_model_picture,forge_model_propose,forge_model_split")
+        self.assertEqual(argv[argv.index("--only-tools") + 1],
+                         "forge_model_look,forge_model_picture,forge_model_propose,forge_model_split,forge_material_propose")
         self.assertNotIn("--sandbox", argv)
         self.assertTrue(argv[argv.index("say") + 1].startswith("forge:"))      # cli.py refuses the printer's commands to it
         self.assertEqual(argv[-1], "will PLA hold?")
         with open(os.path.join(os.path.dirname(COMMAND), "..", "mcp.json"), encoding="utf-8") as f:
             tools = json.load(f)["tools"]
-        self.assertEqual({t["name"] for t in tools}, set(model_chat.TOOLS))
-        self.assertTrue(all(t["class"] == "read" and t["env"] == "NIGHTDRIVE_MCP_ONLY" for t in tools))
+        # Its own are only proposals; the rest, Claude's anywhere else (#5527), change with an Undo
+        ours = [t for t in tools if t.get("env") == "NIGHTDRIVE_MCP_ONLY"]
+        self.assertEqual({t["name"] for t in ours}, set(model_chat.TOOLS))
+        self.assertTrue(all(t["class"] == "read" for t in ours))
+        self.assertTrue(all(t["class"] == "change" and t["undo"] for t in tools if t not in ours))
 
     def test_a_print_added_again_is_another_conversation(self):
         first = self.forge("chat", "open", "--json", self.hook, self.tall)
@@ -268,6 +272,42 @@ class ModelChat(unittest.TestCase):
         other = next(m for m in self.project(pid)["models"] if m != self.project(pid)["model"])
         self.forge("slice", pid, "--model=" + other, "--down", "top", "--json")
         self.assertEqual((self.project(pid)["model"], self.project(pid)["down"]), (other, None))
+
+    def test_plus_from_a_labels_ranges(self):
+        """"Make PLA+ settings, 230–250 °C, print speed 40–100 mm/s" (#5527): a new material from PLA, its values inside
+        the ranges on the card before anything is kept, the top speed as the most flow; one press makes it"""
+        chat = self.forge("chat", "open", "--json", self.hook)
+        out = self.forge("chat", "material", chat=chat["key"], stdin=json.dumps({
+            "action": "new", "name": "PLA+", "from": "pla", "settings": {"nozzle": 240, "max_volumetric_speed": 8.8},
+            "why": "240 °C, the middle of 230–250; 100 mm/s at 0.2 mm layers is about 8.8 mm³/s"}))
+        self.assertEqual(out["card"]["values"], ["Nozzle: 205 °C → 240 °C", "Nozzle, first layer: 210 °C → 245 °C",
+                                                 "Most flow: 12 mm³/s → 8.8 mm³/s"])
+        self.assertEqual({m["id"] for m in self.forge("material", "--json")}, {"pla", "petg"})     # nothing made yet
+        offer = self.forge("chat", chat["id"], "offers")["offers"][0]
+        self.assertEqual((offer["kind"], offer["action"], offer["from_name"]), ("material", "new", "PLA"))
+        done = self.forge("chat", chat["id"], "accept", offer["id"])["material"]
+        self.assertEqual((done["id"], done["name"]), ("pla-plus", "PLA+"))
+        made = self.forge("material", "show", "pla-plus", "--json")
+        self.assertEqual((made["base"], made["nozzle"]), ("pla", 240))
+        self.assertTrue(230 <= made["nozzle"] <= 250)
+        look = self.forge("chat", "look", stdin="{}", chat=chat["key"])
+        self.assertEqual(next(m for m in look["materials"] if m["id"] == "pla-plus")["made_from"], "pla")
+        self.assertEqual(look["proposals"][0]["material"]["name"], "PLA+")
+        # A print in it, then renamed and deleted through cards: the print keeps it, then goes back to PLA
+        self.forge("set", self.hook, "material", "pla-plus", "--json")
+        for args, said in ((("action", "rename"), ("material", "PLA+"), ("name", "PLA Plus")), "PLA Plus"), \
+                          ((("action", "delete"), ("material", "pla-plus")), "PLA Plus"):
+            out = self.forge("chat", "material", chat=chat["key"], stdin=json.dumps(dict(args)))
+            oid = out["proposal"]
+            self.assertEqual(self.project(self.hook)["material"], "pla-plus")      # not before the press
+            self.assertEqual(self.forge("chat", chat["id"], "accept", oid)["material"]["name"], said)
+        self.assertEqual(out["card"]["prints_back_in_base"], 1)
+        self.assertEqual(self.project(self.hook)["material"], "pla")
+        for wrong, said in (({"action": "delete", "material": "pla"}, "one of Forge's own"),
+                            ({"action": "new", "name": "PLA", "from": "pla"}, "there is a material PLA"),
+                            ({"action": "new", "name": "Hot", "from": "pla", "settings": {"nozzle": 400}}, "Nozzle is"),
+                            ({"action": "new", "name": "Hot", "from": "pla", "settings": {"layer_height": 0.1}}, "print's setting")):
+            self.assertIn(said, self.forge("chat", "material", stdin=json.dumps(wrong), chat=chat["key"], fails=True))
 
     def test_its_answers_not_from_a_conversation(self):
         chat = self.forge("chat", "open", "--json", self.tall)

@@ -146,6 +146,7 @@ ClaudeChat {
                 pane.readOffers()
                 if (!d) { if (pane.toast) pane.toast.show(err, { danger: true }); return }
                 if (d.split) { pane.splitDone(d); return }
+                if (d.material) { pane.materialDone(d.material); return }
                 pane.store.refresh()
                 // A material's values for every print (#5491): its rows, and the open page sliced with them
                 if (d.defaults) { pane.store.readMaterials(); if (pane.app.pageOpen && d.open !== pane.draft.printId) pane.draft.sliceAgain() }
@@ -185,6 +186,17 @@ ClaudeChat {
                 for (const id of d.prints) store.act(["trash", id])
             })
         } })
+    }
+    // A material of the user's own made, renamed or deleted (#5527): the rows and the open page read again, as a
+    // delete moves its prints back to its base
+    function materialDone(m) {
+        store.readMaterials()
+        store.refresh()
+        if (app.pageOpen && draft.printId) draft.open(draft.printId)
+        if (toast) toast.show(m.action === "new" ? "Made " + m.name + ": pick it as a print's material"
+            : m.action === "rename" ? "Renamed " + m.was + " to " + m.name
+            : "Deleted " + m.name + (m.moved ? ": " + (m.moved === 1 ? "1 print" : m.moved + " prints") + " back in "
+                                     + store.materialName(m.base) : ""))
     }
     function takeKeys() { focusForward() }
     // ⇧Tab from the field: to the card's buttons, as Calendar's and Mail's

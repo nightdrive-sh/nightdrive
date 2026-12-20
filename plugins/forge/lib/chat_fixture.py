@@ -6,7 +6,8 @@ what it said and what it proposed are written as a conversation would have left 
                              'python3 -I …/chat_fixture.py "$HOME" && NIGHTDRIVE_CLAUDE=/bin/true exec qs -p …/app'
 
 Two prints, a shelf bracket and a pipe hook; a conversation about the bracket (a question, Claude's answer and a card
-that changes its material, infill and copies) and one about both together (a plate in PETG). A conversation's key has
+that changes its material, infill and copies), one about both together (a plate in PETG), and one about the hook
+that proposes a PLA+ from a filament's label (#5527). A conversation's key has
 its prints' folders' inodes (model_chat.since), so this runs in the home the window has, not copied into it.
 """
 import json
@@ -76,7 +77,18 @@ def build(home):
     forge(env, "chat", "propose", chat=both["key"], stdin=json.dumps({"changes": [
         {"model": next(i["n"] for i in both["items"] if i["name"] == "Pipe hook"), "material": "petg"}],
         "together": {"material": "petg", "why": "one plate, about two hours"}}))
-    return {"hook": hook, "shelf": shelf, "one": one["id"], "both": both["id"]}
+
+    # A material of the user's own from a filament's label (#5527): its values picked inside the label's ranges
+    plus = forge(env, "chat", "open", "--json", hook)
+    said(home, plus["key"], [
+        ("user", "Make PLA+ settings, 230–250 temperature, print speed 40–100 mm/s"),
+        ("assistant", "A PLA+ made from PLA: nozzle 240 °C, the middle of 230–250, and the first layer 5 ° hotter as "
+                      "PLA's is. A print speed isn't a material's setting, so its top went in as the most flow: 100 mm/s "
+                      "at 0.2 mm layers is about 8.8 mm³/s, which holds it no faster. The lowest, 40 mm/s, can't be kept.")])
+    forge(env, "chat", "material", chat=plus["key"], stdin=json.dumps({
+        "action": "new", "name": "PLA+", "from": "pla", "settings": {"nozzle": 240, "max_volumetric_speed": 8.8},
+        "why": "From the label: 230–250 °C, up to 100 mm/s"}))
+    return {"hook": hook, "shelf": shelf, "one": one["id"], "both": both["id"], "plus": plus["id"]}
 
 
 if __name__ == "__main__":

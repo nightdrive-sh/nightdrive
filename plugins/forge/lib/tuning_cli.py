@@ -11,8 +11,11 @@ names tuning.py lists. cli.py's parser gets them from commands(); tune() is also
     nightforge material new NAME --from MATERIAL [KEY=VALUE …]   one of the user's (materials.py, #5525)
     nightforge material rename MATERIAL NAME      the user's one only; its id, and so its prints, stay
     nightforge material delete MATERIAL           the user's one only; its prints go back to its base
+    nightforge material restore JSON              delete --json's kept: it back, with its values and prints (an Undo)
 
 A change to a print is sliced again when it is next opened or printed (`nightforge slice` does it now)."""
+import json
+
 import choices
 import library
 import materials
@@ -111,6 +114,19 @@ def pairs(words):
     return out
 
 
+def given_values(text):
+    """--values '{"nozzle": 240}': Claude's tool gives a material's values as one JSON object (mcp.json)"""
+    if not text:
+        return {}
+    try:
+        found = json.loads(text)
+    except ValueError:
+        found = None
+    if not isinstance(found, dict):
+        raise tuning.TuningError('--values is a JSON object: {"nozzle": 240, "bed": 65}')
+    return found
+
+
 def own_cmd(args):
     """new, rename and delete: the user's own materials"""
     import cli
@@ -118,7 +134,7 @@ def own_cmd(args):
         if not args.base:
             raise cli.Stop("material new NAME --from MATERIAL [KEY=VALUE …]: which one is it made from? (%s)"
                            % ", ".join(materials.ids()))
-        m = materials.new(args.material, args.base, pairs(args.words))
+        m = materials.new(args.material, args.base, {**given_values(args.values), **pairs(args.words)})
         info = tuning.material_info(m)
         return cli.out(args, info, ["%s made from %s (%s)%s" % (
             info["name"], materials.label(info["base"]), m,
@@ -130,12 +146,22 @@ def own_cmd(args):
         was = materials.label(materials.find(args.material))
         m = materials.rename(args.material, args.words[0])
         info = tuning.material_info(m)
-        return cli.out(args, info, ["%s is %s now" % (was, info["name"])])
+        return cli.out(args, {**info, "was": was}, ["%s is %s now" % (was, info["name"])])
+    if args.action == "restore":
+        try:
+            kept = json.loads(args.material)
+        except ValueError:
+            raise cli.Stop("material restore takes what material delete --json printed") from None
+        info = tuning.material_info(materials.restore(kept))
+        return cli.out(args, info, ["%s is back" % info["name"]])
     mid = materials.find(args.material)
     name = materials.label(mid)
+    values = tuning.own(mid) if mid not in materials.builtin() else {}
     base, moved = materials.delete(mid)
-    cli.out(args, {"deleted": mid, "name": name, "base": base,
-                   "moved": [{"id": p.id, "name": p.data["name"]} for p in moved]},
+    gone = {"deleted": mid, "name": name, "base": base, "values": values,
+            "moved": [{"id": p.id, "name": p.data["name"]} for p in moved]}
+    # kept: all of it again in one field, the argument of the Undo of Claude's delete (material restore, mcp.json)
+    cli.out(args, {**gone, "kept": gone},
             ["%s deleted%s" % (name, ": %d print%s back in %s" % (
                 len(moved), "" if len(moved) == 1 else "s", materials.label(base)) if moved else "")])
 
@@ -146,10 +172,10 @@ def material_cmd(args):
         return materials_cmd(args)
     if args.material is None:
         raise cli.Stop("material %s MATERIAL" % args.action)
-    if args.action in ("new", "rename", "delete"):
+    if args.action in ("new", "rename", "delete", "restore"):
         return own_cmd(args)
-    if args.base:
-        raise cli.Stop("--from is for material new")
+    if args.base or args.values:
+        raise cli.Stop("--from and --values are for material new")
     m = materials.find(args.material)
     words = args.words
     if args.action == "set":
@@ -194,7 +220,9 @@ def commands(command):
     c = command("material", material_cmd, "the materials; a material's values for every print in it: show, set KEY VALUE "
                 "…, reset [KEY …]; one of your own: new NAME --from MATERIAL [KEY=VALUE …], rename MATERIAL NAME, "
                 "delete MATERIAL. Keys: " + ", ".join(k.name for k in tuning.MATERIAL_KEYS))
-    c.add_argument("action", nargs="?", choices=("show", "set", "reset", "new", "rename", "delete"))
+    c.add_argument("action", nargs="?", choices=("show", "set", "reset", "new", "rename", "delete",
+                                                            "restore"))
     c.add_argument("material", nargs="?")
     c.add_argument("--from", dest="base", metavar="MATERIAL")
+    c.add_argument("--values", metavar="JSON", help="new: its values as one JSON object, as Claude's tool gives them")
     c.add_argument("words", nargs="*", metavar="KEY [VALUE]")

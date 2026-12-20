@@ -9,6 +9,11 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tuning_test  # noqa: E402
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "config", "mcp"))
+import run  # noqa: E402  (the MCP server's argv from a tool's template)
+
+MCP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "mcp.json")
+
 # tuning_test's fake slicer, keeping also the profiles it was given (--load …)
 SLICER = tuning_test.SLICER.replace("while", 'printf "%s\\n" "$@" > "$(dirname "$0")/args"\nwhile', 1)
 
@@ -55,6 +60,41 @@ class Materials(unittest.TestCase):
         self.forge("slice", self.hook)
         self.assertEqual(self.own()["temperature"], "230")
         self.assertEqual(self.project()["tuned_material"], {"pla-plus": {"nozzle": 230}})
+
+    def tool(self, name, args):
+        """A Claude tool of mcp.json (#5527) run as the MCP server runs it, and its undo argv filled from its output, as
+        the server's undo fills it"""
+        with open(MCP, encoding="utf-8") as f:
+            t = next(t for t in json.load(f)["tools"] if t["name"] == name)
+        argv = run.expand(t["command"], args)
+        self.assertEqual(argv[0], "nightforge")
+        out = self.forge(*argv[1:])
+        return out, run.expand(t["undo"], {**args, **out})[1:]
+
+    def test_claudes_tools_and_their_undo(self):
+        out, undo = self.tool("forge_material_new", {"name": "PLA+", "from": "pla",
+                                                      "values": {"nozzle": 240, "max_volumetric_speed": 8.8}})
+        self.assertEqual((out["id"], out["nozzle"], out["changed"]), ("pla-plus", 240, ["max_volumetric_speed", "nozzle"]))
+        self.forge(*undo)
+        self.assertIsNone(self.material("pla-plus"))
+        self.tool("forge_material_new", {"name": "-PLA+", "from": "pla"})          # a name after --, not an option
+        out, undo = self.tool("forge_material_rename", {"material": "-PLA+", "name": "Hot PLA"})
+        self.assertEqual((out["was"], out["name"]), ("-PLA+", "Hot PLA"))
+        self.forge(*undo)
+        self.assertEqual(self.material(out["id"])["name"], "-PLA+")
+        # A delete undone: the material back with its values, and its print back in it with its own
+        self.forge("material", "set", out["id"], "nozzle", "245")
+        self.forge("set", self.hook, "material", out["id"])
+        self.forge("set", self.hook, "bed", "70")
+        gone, undo = self.tool("forge_material_delete", {"material": "-PLA+"})
+        self.assertEqual(self.project()["material"], "pla")
+        self.forge(*undo)
+        back = self.material(out["id"])
+        self.assertEqual((back["name"], back["base"], back["nozzle"]), ("-PLA+", "pla", 245))
+        self.assertEqual(self.project()["material"], out["id"])
+        self.assertEqual(self.project()["tuned_material"], {out["id"]: {"bed": 70}})
+        self.assertNotIn(out["id"], self.shared()["deleted_materials"])
+        self.assertIn("there is a material", self.forge(*undo, fails=True))      # twice: it is there already
 
     def test_made_from_one_of_the_users(self):
         """Its base is Forge's own, and the values it is made from come along"""

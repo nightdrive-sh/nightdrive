@@ -12,7 +12,9 @@ Rectangle {
     required property var store
     property var offer: ({ items: [] })     // { id, kind, items: [{ n, name, was, to, settings, why }], together, group: { name, joins },
                                             // defaults: { material, name, lines, why } (#5491);
-                                            // a split's: items [{ name, copies, pieces, size_mm }], source { name }, why
+                                            // a split's: items [{ name, copies, pieces, size_mm }], source { name }, why;
+                                            // a material's (#5527): action (new, rename, delete), name, was, from_name,
+                                            // lines (a new one's values against those it is made from), prints, why
     property bool busy: false
     property int keyRow: -2                 // -1: the keys on its buttons (ClaudeOfferCards), -2 elsewhere
     property int keyAt: 0
@@ -24,6 +26,11 @@ Rectangle {
 
     readonly property bool files: offer.kind === "files" && offer.items.length > 0    // a material's alone adds nothing
     readonly property bool split: offer.kind === "split"        // a model into prints of its own (#5490, model_split.py)
+    readonly property bool own: offer.kind === "material"       // a material of the user's own (#5527, material_offer.py)
+    readonly property string ownTitle: !own ? "" : offer.action === "new" ? "New material, from " + offer.from_name
+        : offer.action === "rename" ? "Rename a material" : "Delete a material"
+    readonly property string ownButton: !own ? "" : offer.action === "new" ? "Make " + offer.name
+        : offer.action === "rename" ? "Rename" : "Delete " + offer.name
     readonly property var sides: ({ auto: "Forge's own", bottom: "As its file has it", top: "Upside down", front: "On its front",
                                     back: "On its back", left: "On its left side", right: "On its right side" })
     function material(id) { const m = store.materials.find(x => x.id === id); return m ? m.name : String(id).toUpperCase() }
@@ -58,7 +65,7 @@ Rectangle {
         spacing: 6
         Text {
             width: parent.width
-            text: root.split ? "Split " + root.offer.source.name + " into prints of its own"
+            text: root.own ? root.ownTitle : root.split ? "Split " + root.offer.source.name + " into prints of its own"
                 : root.files ? "Add to the library" : root.offer.together ? "Change and lay on one plate"
                 : root.offer.items.length || !root.offer.defaults ? "Change before printing" : "Change " + root.offer.defaults.name + " for every print"
             font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
@@ -160,6 +167,48 @@ Rectangle {
             text: root.offer.why || ""
             font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.normal; color: root.c.dim
         }
+        // A material of the user's own (#5527): its name, and a new one's values against those it is made from, each
+        // as material_offer.py read it, so a range's value Claude picked is seen before it is kept
+        Column {
+            visible: root.own
+            width: parent.width
+            spacing: 3
+            Text {
+                width: parent.width
+                elide: Text.ElideRight; textFormat: Text.PlainText
+                text: !root.own ? "" : root.offer.action === "rename" ? root.offer.was + "  →  " + root.offer.name : root.offer.name
+                font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
+                color: root.c.title
+            }
+            Repeater {
+                model: root.own ? root.offer.lines || [] : []
+                Setting {
+                    required property var modelData
+                    width: parent.width
+                    text: modelData.label + ":  " + modelData.was + "  →  " + modelData.now
+                }
+            }
+            Setting {
+                visible: root.own && root.offer.action === "new" && !(root.offer.lines || []).length
+                width: parent.width
+                text: "The same values as " + (root.offer.from_name || "")
+                color: root.c.dim
+            }
+            Setting {
+                visible: root.own && root.offer.action === "delete"
+                width: parent.width
+                text: !root.own ? "" : root.offer.prints ? (root.offer.prints === 1 ? "1 print goes" : root.offer.prints + " prints go")
+                      + " back to " + root.offer.from_name : "No print is in it"
+                color: root.offer.prints ? root.c.warning : root.c.dim
+            }
+            Text {
+                visible: text !== ""
+                width: parent.width
+                wrapMode: Text.Wrap; textFormat: Text.PlainText
+                text: root.own ? root.offer.why || "" : ""
+                font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.dim
+            }
+        }
         // A material's values for every print in it, as its editor sets them (#5491)
         Column {
             visible: !!root.offer.defaults
@@ -209,8 +258,9 @@ Rectangle {
             id: buttons
             c: root.c
             width: parent.width
-            glyph: root.split ? "scissors" : root.files ? "plus" : root.offer.together ? "layout-grid" : "check"
-            label: root.split ? "Split" : root.files ? "Add to the library" : root.offer.together ? "Make the plate"
+            glyph: root.own ? (root.offer.action === "delete" ? "trash-2" : root.offer.action === "new" ? "plus" : "pencil")
+                : root.split ? "scissors" : root.files ? "plus" : root.offer.together ? "layout-grid" : "check"
+            label: root.own ? root.ownButton : root.split ? "Split" : root.files ? "Add to the library" : root.offer.together ? "Make the plate"
                 : root.offer.items.length || !root.offer.defaults ? "Take to the page" : "Change " + root.offer.defaults.name
             dismissLabel: "Not now"
             busy: root.busy

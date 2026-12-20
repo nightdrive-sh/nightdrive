@@ -234,3 +234,45 @@ def delete(material):
         return out
     ndsettings.update(AREA, change)
     return root, moved
+
+
+def restore(kept):
+    """A delete undone (#5527: Claude's forge_material_delete, its Undo): `kept` is what the delete printed as kept, {deleted:
+    its id, name, base, values, moved: [{id}]}. The material again under its id, with its values, and the prints the
+    delete moved back in it, those still in its base. Returns its id"""
+    if not isinstance(kept, dict):
+        raise MaterialError("restore takes what material delete --json printed as kept")
+    mid, root = kept.get("deleted"), kept.get("base")
+    if not isinstance(mid, str) or not ID_FORM.fullmatch(mid) or mid in builtin() or root not in builtin():
+        raise MaterialError("that isn't a material deleted")
+    name = plain_name(kept.get("name"))
+    values = {}
+    for k, v in (kept.get("values") or {}).items():
+        key = tuning.key(k)
+        if key.material:
+            values[key.name] = tuning.parse(key, v)
+    import ndsettings
+
+    def change(now):
+        made = clean(now.get(KEY))
+        if mid in made:
+            raise MaterialError("there is a material %s already" % made[mid]["name"])
+        name_free(name, made)
+        kept_made = now.get(KEY) if isinstance(now.get(KEY), dict) else {}
+        deleted = now.get(GONE) if isinstance(now.get(GONE), dict) else {}
+        own = now.get(tuning.KEY) if isinstance(now.get(tuning.KEY), dict) else {}
+        out = {KEY: {**kept_made, mid: {"name": name, "base": root}},
+               GONE: {m: b for m, b in deleted.items() if m != mid} or None}
+        if values or mid in own:
+            out[tuning.KEY] = {**{m: x for m, x in own.items() if m != mid}, **({mid: values} if values else {})} or None
+        return out
+    ndsettings.update(AREA, change)
+    import library
+    back = {str(p.get("id")) for p in kept.get("moved") or () if isinstance(p, dict)}
+    for p in library.all_projects():
+        if p.id in back and p.data.get("material") == root:
+            with p.locked():
+                if p.data.get("material") == root:
+                    p.data["material"], p.data["slice"] = mid, None
+                    p.save()
+    return mid

@@ -210,6 +210,8 @@ def materials(m):
     info = tuning.material_info(m)
     mine = {r["key"] for r in info["settings"] if r["own"]}
     return {"id": m, "name": info["name"],
+            # The user's own (#5527): the one it is made from; Forge's own (PLA, PETG) can't be renamed or deleted
+            **({"made_from": info["base"], "yours": True} if info["custom"] else {}),
             "values": {r["key"]: r["text"] + (" (moves with %s)" % tuning.FOLLOWS[r["key"]]
                                               if r["key"] in tuning.FOLLOWS and r["key"] not in mine else "")
                        for r in info["settings"]},

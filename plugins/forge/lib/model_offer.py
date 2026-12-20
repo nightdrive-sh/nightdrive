@@ -240,8 +240,10 @@ def put(cid, offer, replaces=""):
 
 def summary(cid):
     """Claude's proposals so far, and what the user did with each"""
+    import material_offer
     import model_split
-    return [model_split.summary(o) if o.get("kind") == "split" else
+    own = {"split": model_split.summary, "material": material_offer.summary}
+    return [own[o["kind"]](o) if o.get("kind") in own else
             {"id": o["id"], "state": o["state"], "models": [i["name"] for i in o["items"]], "changes": [i["to"] for i in o["items"]],
              "settings": [i.get("settings") for i in o["items"]], "together": o.get("together"),
              "group": (o.get("group") or {}).get("name"),
@@ -277,6 +279,8 @@ def accept(cid, oid):
         raise ChatError("That proposal isn't waiting any more")
     if offer.get("kind") == "split":
         return accept_split(cid, oid, offer)
+    if offer.get("kind") == "material":
+        return accept_material(cid, oid, offer)
     made, ids, left, notes, new = [], [], [], [], []
     try:
         g = offer.get("group")
@@ -330,6 +334,18 @@ def accept_split(cid, oid, offer):
     told(cid, ids)
     return {"accepted": oid, "prints": ids, "open": None, "left": [], "notes": notes,
             "split": {"group": done["group"], "trashed": done["trashed"], "was": done["was"]}}
+
+
+def accept_material(cid, oid, offer):
+    """A material of the user's own made, renamed or deleted (material_offer.py), or the proposal open again"""
+    import material_offer
+    try:
+        done = material_offer.accept(offer)
+    except BaseException:
+        settle(cid, oid, "accepting", "open")
+        raise
+    settle(cid, oid, "accepting", "accepted")
+    return {"accepted": oid, "prints": [], "open": None, "left": [], "notes": [], "material": done}
 
 
 def told(cid, pids):
