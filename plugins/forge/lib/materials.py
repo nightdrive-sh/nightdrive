@@ -10,7 +10,7 @@ Forge's own materials are its filament profiles (slicer.materials(): pla, petg),
 
 Deleted, its prints go back to its base; their own values for it (tuned_material) stay, as they do when a print is
 changed to another material. Another machine's prints in it go back when read there: the deleted ones' bases are kept
-(`deleted_materials`), until one of the same id is made again."""
+(`deleted_materials`), and a material made again with its name gets another id (pla-plus-2)."""
 import re
 
 import slicer
@@ -161,17 +161,17 @@ def new(name, source, values=None):
         # the window) don't take the same id
         made = clean(now.get(KEY))
         name_free(name, made)
-        taken = names(made)
+        deleted = now.get(GONE) if isinstance(now.get(GONE), dict) else {}
+        # No id that is another's id or name (find() would take that one), nor one deleted: prints of it on another
+        # machine, not read there since, go to its base, not into a new material of the same name
+        taken = {**names(made), **deleted}
         mid, n = slug(name), 2
-        while mid in taken:                 # no id that is another's id or name: find() would take that one
+        while mid in taken:
             mid, n = "%s-%d" % (slug(name), n), n + 1
         found["id"] = mid
         kept = now.get(KEY) if isinstance(now.get(KEY), dict) else {}
         own = now.get(tuning.KEY) if isinstance(now.get(tuning.KEY), dict) else {}
-        deleted = now.get(GONE) if isinstance(now.get(GONE), dict) else {}
         out = {KEY: {**kept, mid: {"name": name, "base": root}}}
-        if mid in deleted:                  # made again: its prints on other machines aren't moved away from it
-            out[GONE] = {m: b for m, b in deleted.items() if m != mid} or None
         # Values left over under this id (a material of the name deleted on a machine that had none of it) go
         if mine or mid in own:
             out[tuning.KEY] = {**{m: x for m, x in own.items() if m != mid}, **({mid: mine} if mine else {})} or None

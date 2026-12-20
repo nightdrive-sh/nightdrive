@@ -140,9 +140,16 @@ class Materials(unittest.TestCase):
         self.forge("slice", self.hook)
         self.assertEqual(self.project()["material"], "pla")
         self.assertIn("filament-pla.ini", self.loaded())
-        # Made again, it is a material of its own again, no longer one deleted
-        self.forge("material", "new", "PLA+", "--from", "petg")
-        self.assertEqual(self.shared(), {"custom_materials": {"pla-plus": {"name": "PLA+", "base": "petg"}}})
+        # Made again, it has another id: a print of the old one not read since stays in PLA, not in this PETG one
+        self.assertEqual(self.forge("material", "new", "PLA+", "--from", "petg", "--json")["id"], "pla-plus-2")
+        with open(self.file("Prints/%s/project.json" % self.hook), encoding="utf-8") as f:
+            d = json.load(f)
+        d["material"] = "pla-plus"
+        with open(self.file("Prints/%s/project.json" % self.hook), "w", encoding="utf-8") as f:
+            json.dump(d, f)
+        self.forge("slice", self.hook)
+        self.assertEqual(self.project()["material"], "pla")
+        self.assertIn("filament-pla.ini", self.loaded())
 
 
 if __name__ == "__main__":
