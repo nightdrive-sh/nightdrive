@@ -68,6 +68,13 @@ class PermitInput(unittest.TestCase):
         self.assertNotIn("description", shown(ask))
         self.assertEqual(shown({"tool": "Bash", "input": {"command": "ls", "description": " "}}, "title"), "Run a command")
 
+    def test_an_mcp_description_stays_in_the_input(self):
+        """An MCP tool's description is what it sends (an issue's body): whole in the input, not the title"""
+        body = "Line1\nLine2\nLine3\nLine4 SECRET=abc"
+        ask = {"tool": "mcp__linear__create_issue", "input": {"title": "Bug", "description": body}}
+        self.assertEqual(shown(ask, "title"), "Create issue")
+        self.assertIn("description: " + body, shown(ask))
+
     def test_titles_without_a_description(self):
         def title(tool, **i):
             return shown({"tool": tool, "input": i}, "title")

@@ -67,13 +67,20 @@ function heading(ask) {
     return "Claude asks to " + (kinds[t] || (m ? "use " + upper(m[0]) : "use " + t))
 }
 
-function hasDescription(i) { return typeof i.description === "string" && i.description.trim() !== "" }
+// Only where it is a label the call doesn't use (Claude Code's Bash, Agent and Task): an MCP tool's description (an
+// issue's body) is what Allow sends, so it stays whole in the input, never a title cut at three lines (review, #5530)
+const LABELLED = ["Bash", "Agent", "Task"]
+
+function hasDescription(ask) {
+    const i = ask.input || {}
+    return LABELLED.includes(ask.tool) && typeof i.description === "string" && i.description.trim() !== ""
+}
 
 // What the call does, in words: its description when it has one, else what its tool and main field say
 function title(ask) {
     if (!ask) return ""
     const i = ask.input || {}
-    if (hasDescription(i)) return upper(i.description.trim())
+    if (hasDescription(ask)) return upper(i.description.trim())
     const t = ask.tool || ""
     const file = base(i.file_path || i.notebook_path || i.path)
     if (t === "Bash") return "Run a command"
@@ -93,7 +100,7 @@ function text(ask) {
     if (!ask) return ""
     const i = ask.input || {}
     const parts = []
-    let shown = hasDescription(i) ? ["description"] : []     // the title says it
+    let shown = hasDescription(ask) ? ["description"] : []     // the title says it
     if (ask.tool === "Write" && i.file_path !== undefined) {
         parts.push(i.file_path, "", value(i.content === undefined ? "" : i.content))
         shown = shown.concat(["file_path", "content"])
