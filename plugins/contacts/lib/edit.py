@@ -244,7 +244,8 @@ def address_value(a):
     return ";".join(["", ""] + [escape(a.get(k, "").strip()) for k in ("street", "city", "region", "code", "country")])
 
 
-def save(data):
+def save(data, uid=None):
+    """uid: a new card's (Claude's add counts its id before writing it, claude_edit.py); a new one's own without it"""
     account = data.get("account", "")
     if not re.match(r"^[a-z0-9][a-z0-9_-]*$", account):
         fail(f"No such account: {account}")
@@ -254,7 +255,7 @@ def save(data):
         card = Card(vcard.parse(old))
         unchanged = vcard.serialize(card.lines())
     else:
-        uid = str(uuid.uuid4()).upper()
+        uid = uid or str(uuid.uuid4()).upper()
         path = collection(account) / (uid + ".vcf")
         old = None
         card = Card([make("VERSION", "3.0"), make("PRODID", PRODID), make("UID", uid)])

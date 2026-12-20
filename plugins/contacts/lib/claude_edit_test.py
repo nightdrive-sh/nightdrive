@@ -159,6 +159,37 @@ class ClaudeEdit(unittest.TestCase):
             self.assertNotIn("title", out)
             self.taken.assert_called_with(["home/card/m.vcf"])
 
+    def test_claude_cant_clear_a_part_access_hides(self):
+        self.matti.write_bytes(MATTI.replace("NOTE:", "ORG:Acme\r\nTITLE:CTO\r\nBDAY:1980-05-03\r\nNOTE:").encode())
+        before = self.matti.read_bytes()
+        with mock.patch.object(lookup, "SHOWN", set()):
+            for change in ({"company": ""}, {"title": ""}, {"birthday": ""}, {"remove_phones": ["040 111 1111"]}):
+                with self.subTest(change=change), self.assertRaises(SystemExit):
+                    claude_edit.update("home/card/m.vcf", change)
+        self.assertEqual(self.matti.read_bytes(), before)
+
+    def test_claude_cant_leave_a_card_named_by_what_access_hides(self):
+        self.matti.write_bytes(MATTI.replace("NOTE:", "ORG:Acme\r\nNOTE:").encode())
+        before = self.matti.read_bytes()
+        with mock.patch.object(lookup, "SHOWN", {"phones"}), self.assertRaises(SystemExit) as e:
+            claude_edit.update("home/card/m.vcf", {"given": "", "family": ""})
+        self.assertIn("needs a name", str(e.exception))
+        self.assertEqual(self.matti.read_bytes(), before)
+
+    def test_over_the_hours_limit_add_writes_nothing(self):
+        self.taken.side_effect = LookupError("Not given: 100 people in the last hour")
+        with mock.patch.object(lookup, "SHOWN", {"phones"}), \
+                mock.patch("sys.stdin", io.StringIO(json.dumps({"given": "New", "family": "Person"}))), \
+                self.assertRaises(SystemExit) as e:
+            claude_edit.main(["add", "--json"])
+        self.assertIn("Not given", str(e.exception))
+        self.assertEqual(self.files(), ["home/card/m.vcf"])
+
+    def test_add_counts_the_id_it_writes(self):
+        with mock.patch.object(lookup, "SHOWN", {"phones"}):
+            out = claude_edit.add({"given": "New", "family": "Person"})
+        self.taken.assert_called_once_with([out["id"]])
+
     def test_a_shared_account_asks(self):
         def shared(*argv):
             with mock.patch("sys.stdout", new_callable=io.StringIO) as out:

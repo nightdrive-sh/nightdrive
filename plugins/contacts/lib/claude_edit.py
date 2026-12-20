@@ -36,6 +36,7 @@ import re
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 import cards
@@ -69,7 +70,8 @@ def guard(data):
     """Refuses a part Access doesn't give Claude, before anything is written"""
     for key, value in data.items():
         choice = CHOICE.get(key)
-        if choice and value not in (None, [], "") and not lookup.shown(choice):
+        # Present at all: "" would clear a part Claude can't see, as much a write as a new value
+        if choice and value not in (None, []) and not lookup.shown(choice):
             fail(f"The user's Access (Settings › Claude › Access › Contacts) doesn't give Claude {WORDS[choice]}, so it "
                  "can't write them either. Ask the user to add it in Contacts.")
 
@@ -239,11 +241,14 @@ def add(data):
         if same:
             fail(f"{name} is in {account_names().get(account, account)} already (id {same['id']}): change that card "
                  "with contacts_update, or add with duplicate true if this is another person of the same name.")
-    path = edit.save(draft)
-    cid = str(path.relative_to(edit.DATA_DIR))
-    sid = snapshot([(cid, None, path.read_bytes())])
+    # Counted before it is written: the reply is the person as cards.people() makes them, which may join a card of
+    # theirs in another account, and over the hour's limit nothing must be left written without its undo
+    uid = str(uuid.uuid4()).upper()
+    cid = str((edit.collection(account) / (uid + ".vcf")).relative_to(edit.DATA_DIR))
     if lookup.SHOWN is not None:
         given_lib.take([cid])
+    path = edit.save(draft, uid=uid)
+    sid = snapshot([(cid, None, path.read_bytes())])
     return written(cid, sid, sync([account]))
 
 
@@ -263,6 +268,10 @@ def update(who, data):
         given_lib.take([p["id"]])
     by_id = {x["id"]: x for x in contacts}
     plans = [changed_draft(by_id[i], data) for i in ids]
+    if lookup.SHOWN is not None and any(not (d["given"] or d["family"] or (d["company"] and lookup.shown("company")))
+                                        for d, _ in plans):
+        # edit.save would name the card by its company, email or number, which Access may hide from Claude
+        fail("A contact needs a name: give the new first or last name rather than clearing both.")
     if not any(c for _, c in plans):
         fail(f"Nothing to change: {p['name']}'s card has all that already.")
     done = []
@@ -344,20 +353,26 @@ def stdin_json():
     return data
 
 
+def run(args):
+    if args[:1] == ["add"] and len(args) == 1:
+        return add(stdin_json())
+    if args[:1] == ["update"] and len(args) == 2:
+        return update(args[1], stdin_json())
+    if args[:1] == ["restore"] and len(args) == 2:
+        return restore(args[1])
+    sys.exit(__doc__)
+
+
 def main(argv):
     as_json = "--json" in argv
     args = [a for a in argv if a != "--json"]
-    if args[:1] == ["add"] and len(args) == 1:
-        result = add(stdin_json())
-    elif args[:1] == ["update"] and len(args) == 2:
-        result = update(args[1], stdin_json())
-    elif args[:1] == ["restore"] and len(args) == 2:
-        result = restore(args[1])
-    elif args[:1] == ["shared"]:
+    if args[:1] == ["shared"]:
         print(is_shared(args[1:]))
         return
-    else:
-        sys.exit(__doc__)
+    try:
+        result = run(args)
+    except LookupError as e:        # given.py's hour's limit, counted before anything is written
+        fail(str(e))
     if as_json:
         print(json.dumps(result, ensure_ascii=False))
     elif "restored" in result:
