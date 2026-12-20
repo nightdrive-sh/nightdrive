@@ -16,6 +16,7 @@ Every part is read without root: dnf's own metadata cache as the user, flatpak's
 can't be read (offline) is left out with its reason in `errors`, never counted as nothing to update.
 """
 import fcntl
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import subprocess
@@ -27,8 +28,12 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 REPO = os.path.realpath(os.path.join(HERE, "../../.."))
 # The nightdrive command; the tests put a stand-in there (its update check fetches from the network)
 NIGHTDRIVE = os.environ.get("ND_UPDATES_NIGHTDRIVE") or os.path.join(REPO, "bin/nightdrive")
+# …and for the terminal (it would open a window) and Nightdrive's FETCH_HEAD (a check's stand-in fetches nothing)
+TERMINAL = os.environ.get("ND_UPDATES_TERMINAL") or os.path.join(HERE, "terminal")
+FETCH_HEAD = os.environ.get("ND_UPDATES_FETCH_HEAD")
 CACHE = os.path.join(os.path.expanduser("~"), ".cache/nightdrive")   # bin/nightdrive's $cache: updates, update.lock
 WAIT = 280             # seconds: inside the tool's 300 s timeout (mcp run.py), as software-apply's plugin installer
+FRESH = 15 * 60        # seconds: the card looks for Nightdrive's changes again when the last count is older
 SHOWN = 60             # packages named on the card at most; the rest as "and N more" (the terminal shows them all)
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or None   # the run's status file: the user's own folder, not /tmp
 
@@ -56,8 +61,15 @@ def channel():
 def nightdrive(refresh, errors):
     """Nightdrive's own: its version line, channel and the new changes update check counted (plugins' repos and system
     files that differ from the repo's among them)"""
-    if refresh and run([NIGHTDRIVE, "update", "check"], timeout=150) is None:
-        errors.append("nightdrive update check didn't finish: the count is its last")
+    if refresh:
+        # update check skips a repo it can't fetch and still writes its count, without it: offline, Nightdrive's own
+        # changes would read 0, "up to date". A fetch that went through leaves FETCH_HEAD newer than the check's start
+        started = time.time()
+        p = run([NIGHTDRIVE, "update", "check"], timeout=120)
+        if p is None:
+            errors.append("nightdrive update check didn't finish: the count is its last")
+        elif fetched() < started - 1:
+            errors.append("Nightdrive's repository couldn't be fetched (offline?): its new changes aren't counted")
     p = run([NIGHTDRIVE, "version"], timeout=20)
     out = {"version": p[1].strip() if p and p[0] == 0 else "", "channel": channel(), "changes": 0}
     path = os.path.join(CACHE, "updates")
@@ -68,6 +80,25 @@ def nightdrive(refresh, errors):
     except (OSError, ValueError):
         errors.append("Nightdrive hasn't looked for changes yet (nightdrive update check)")
     return out
+
+
+def fetched():
+    """When Nightdrive's repository was last fetched (its FETCH_HEAD), 0 if never"""
+    path = FETCH_HEAD
+    if not path:
+        p = run(["git", "-C", REPO, "rev-parse", "--git-path", "FETCH_HEAD"], timeout=10)
+        path = os.path.join(REPO, p[1].strip()) if p and p[0] == 0 else ""
+    try:
+        return os.path.getmtime(path) if path else 0
+    except OSError:
+        return 0
+
+
+def counted_at():
+    try:
+        return os.path.getmtime(os.path.join(CACHE, "updates"))
+    except OSError:
+        return 0
 
 
 def packages(errors):
@@ -149,10 +180,17 @@ def line(s):
 
 
 def status(refresh=True):
-    errors = []
-    s = {"nightdrive": nightdrive(refresh, errors), "packages": packages(errors), "flatpaks": flatpaks(errors),
-         "reboot": reboot(errors), "running": running()}
-    s["errors"] = errors
+    """Its parts side by side: each may wait on the network (dnf's metadata as the user is a cache of its own, downloaded
+    afresh once expired), and one after the other they could outlast the tool's timeout and lose all of it"""
+    found = {"nightdrive": [], "packages": [], "flatpaks": [], "reboot": []}
+    with ThreadPoolExecutor(4) as pool:
+        jobs = {"nightdrive": pool.submit(nightdrive, refresh, found["nightdrive"]),
+                "packages": pool.submit(packages, found["packages"]),
+                "flatpaks": pool.submit(flatpaks, found["flatpaks"]),
+                "reboot": pool.submit(reboot, found["reboot"])}
+        s = {k: j.result() for k, j in jobs.items()}
+    s["running"] = running()
+    s["errors"] = [e for k in found for e in found[k]]
     s["line"] = line(s)
     return s
 
@@ -168,7 +206,9 @@ def card():
     """The card's rows, in words Claude didn't write: what the update brings, as counted now"""
     if running():
         fail("An update is running already: wait for it to end (updates_status says when)")
-    s = status(refresh=False)
+    # updates_status counted just now, as a rule; one called long before (the timer's count, up to 6 h old) is counted
+    # again, or the card could say "no new changes" over what the update then pulls
+    s = status(refresh=time.time() - counted_at() > FRESH)
     n = s["nightdrive"]
     out = {"Nightdrive": (f"{plural(n['changes'], 'new change')}" if n["changes"] else "no new changes")
                          + f" ({n['channel']} channel)"}
@@ -176,8 +216,8 @@ def card():
     out[f"Flatpak ({len(s['flatpaks'])})"] = names(s["flatpaks"], lambda r: r["name"]) or "none"
     if s["errors"]:
         out["Couldn't check"] = "; ".join(s["errors"])
-    out["Runs"] = ("nightdrive update in a terminal window: sudo asks for your password there, and dnf may find a "
-                   "newer version by then")
+    out["Runs"] = ("nightdrive update in a terminal window on this computer's screen: sudo asks for your password "
+                   "there, and dnf may find a newer version by then")
     return out
 
 
@@ -187,17 +227,27 @@ def run_update():
     if not os.environ.get("WAYLAND_DISPLAY"):
         fail("The update runs in a terminal window, and there is no desktop to open one on")
     status_file = os.path.join(tempfile.mkdtemp(prefix="nightdrive-update-", dir=RUNTIME), "status")
-    # A terminal, as the Launcher's Update: sudo asks for the password there, of the user, never of Claude
-    subprocess.Popen([os.path.join(HERE, "terminal"), "--class", "floating-tui", "--wait", "--", "bash", "-c",
-                      '"$1" update; rc=$?; echo $rc > "$2"; exit $rc', "_", NIGHTDRIVE, status_file],
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     start_new_session=True)
+    # A terminal, as the Launcher's Update: sudo asks for the password there, of the user, never of Claude. Without
+    # CLAUDECODE, which the MCP server has from Claude Code: with it, agent-windows.lua opens the window without the
+    # keyboard (an agent's test window), and the password would be typed into the window that has it.
+    # The status is written whole and then moved in, so a poll never reads it half-written
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
+    term = subprocess.Popen([TERMINAL, "--class", "floating-tui", "--wait", "--", "bash", "-c",
+                             '"$1" update; rc=$?; echo $rc > "$2.new" && mv "$2.new" "$2"; exit $rc',
+                             "_", NIGHTDRIVE, status_file],
+                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                            start_new_session=True, env=env)
     end = time.monotonic() + WAIT
     while not os.path.exists(status_file) and time.monotonic() < end:
+        # A terminal that couldn't start ends at once with an error. One that ends with 0 may have handed the window
+        # to its running instance (Ghostty, kitty's single instance): the status file tells then
+        if term.poll() not in (None, 0) and not os.path.exists(status_file):
+            fail(f"The terminal window ended (exit {term.returncode}) before the update did: it didn't open, or was "
+                 "closed halfway. updates_status tells what is left; the user can run the Launcher's Update.")
         time.sleep(1)
     try:
         with open(status_file) as fh:
-            rc = int(fh.read().strip() or 1)
+            rc = int(fh.read().strip())
     except (OSError, ValueError):
         rc = None
     if rc:
