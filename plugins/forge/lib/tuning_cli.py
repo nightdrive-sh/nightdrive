@@ -3,7 +3,9 @@ names tuning.py lists. cli.py's parser gets them from commands(); tune() is also
 (model_offer.apply), so the two change a print the same way.
 
     nightforge set PRINT [--json]                 its settings: each one's value, default, and whether it is its own
-    nightforge set PRINT KEY VALUE [--json]       one changed; VALUE default: back to the default
+    nightforge set PRINT KEY VALUE [--json]       one changed; VALUE default: back to the default (KEY=VALUE too)
+    nightforge set PRINT scale 120                its size, a percentage of its file's; width, depth or height 50:
+                                                  so many mm on that axis as it lies on the bed (#5493)
     nightforge material show MATERIAL [--json]    a material's values, the profile's beside the user's
     nightforge material set MATERIAL KEY VALUE …  the user's values for every print in it ("PLA's default")
     nightforge material reset MATERIAL [KEY …]    back to its profile's
@@ -22,7 +24,10 @@ import materials
 import tuning
 
 # The choices of #5403 and the copies, which `set` takes as `slice` does
-CHOICES = {"material": "Material", "copies": "Copies", "infill": "Infill", "supports": "Supports", "down": "Way up"}
+CHOICES = {"material": "Material", "copies": "Copies", "infill": "Infill", "supports": "Supports", "down": "Way up",
+           "scale": "Size"}
+# A size as a measure on one axis (choices.AXES), made its scale
+MEASURES = tuple(choices.AXES)
 
 
 def choice_text(field, d):
@@ -31,6 +36,8 @@ def choice_text(field, d):
         return "%d %%" % now["infill_now"] + ("" if d.get("infill") is not None else " (Forge's own)")
     if field in ("supports", "down"):
         return now[field]
+    if field == "scale":
+        return "%g %% (%s mm)" % (now["scale_now"], " × ".join("%g" % x for x in d["size"]))
     return materials.label(d[field]) if field == "material" else str(d[field])
 
 
@@ -40,6 +47,11 @@ def tune(project, changes):
     {key, label, scope, was, now} with the values as the window says them"""
     import prepare
     d = project.data
+    changes = dict(changes)
+    for axis in [k for k in changes if k in MEASURES]:
+        if "scale" in changes:
+            raise tuning.TuningError("give its scale or one measure, not both")
+        changes["scale"] = choices.scale_to(d, axis, changes.pop(axis))
     chosen = {k: "auto" if k != "copies" and str(v).strip().lower() in tuning.DEFAULT_WORDS else v
               for k, v in changes.items() if k in CHOICES}
     tuned = {tuning.key(k).name: v for k, v in changes.items() if k not in CHOICES}
@@ -87,7 +99,10 @@ def set_cmd(args):
         rows = tuning.print_settings(p.data)
         return cli.out(args, {"id": p.id, "name": p.data["name"], "material": p.data["material"], "settings": rows},
                        ["%s, in %s:" % (p.data["name"], materials.label(p.data["material"]))] + settings_lines(rows)
-                       + ["  also: " + ", ".join(CHOICES) + " (as slice takes them)"])
+                       + ["  also: " + ", ".join(CHOICES) + " (as slice takes them; scale a percentage), "
+                          + ", ".join(MEASURES) + " (mm, made its scale)"])
+    if args.value is None and "=" in args.key:
+        args.key, args.value = args.key.split("=", 1)
     if args.value is None:
         raise cli.Stop("give %s a value, or default" % args.key)
     key = args.key.lower()
@@ -213,7 +228,7 @@ def materials_cmd(args):
 def commands(command):
     """Adds set, material and materials to cli.py's parser; command is its helper."""
     command("materials", materials_cmd, "the materials there are profiles for, with the values you changed")
-    keys = ", ".join(list(CHOICES) + list(tuning.KEYS))
+    keys = ", ".join(list(CHOICES) + list(MEASURES) + list(tuning.KEYS))
     c = command("set", set_cmd, "a print's settings, or one of them changed (VALUE default: back to it). Keys: " + keys, "print")
     c.add_argument("key", nargs="?")
     c.add_argument("value", nargs="?")

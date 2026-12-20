@@ -46,11 +46,14 @@ Rectangle {
         wrapMode: Text.Wrap; textFormat: Text.PlainText
         font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
     }
-    readonly property var names: ({ material: "Material", infill: "Infill", supports: "Supports", down: "Way up", copies: "Copies" })
+    readonly property var names: ({ material: "Material", infill: "Infill", supports: "Supports", down: "Way up", scale: "Size",
+                                    copies: "Copies" })
+    // A size (#5493) as the backend read it: its percentage of the file's and the measures it comes to, now and after
     function lines(i) {
         if (!i.to) return []
-        return ["material", "infill", "supports", "down", "copies"].filter(f => f in i.to)
-            .map(f => ({ name: names[f], text: (root.files && !i.existing ? "" : said(f, i.was[f], i.was) + "  →  ") + said(f, i.to[f], null) }))
+        return ["material", "infill", "supports", "down", "scale", "copies"].filter(f => f in i.to)
+            .map(f => ({ name: names[f], text: f === "scale" && i.sizes ? i.sizes.was + "  →  " + i.sizes.now
+                : (root.files && !i.existing ? "" : said(f, i.was[f], i.was) + "  →  ") + said(f, i.to[f], null) }))
     }
 
     implicitHeight: col.implicitHeight + 26

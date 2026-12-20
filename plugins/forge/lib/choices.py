@@ -1,8 +1,8 @@
 """What is chosen for a print besides its material and copies (#5403): its infill, its supports and which side of it lies
-on the bed. Each is left to Forge until it is chosen (None): the infill is the designer's or the profile's, supports are
+on the bed, and its size (#5493). Each is left to Forge until it is chosen (None): the infill is the designer's or the profile's, supports are
 what the rules found (rules.settings), and the way up is Forge's own (prepare.make_printable: turned where that
-leaves clearly less hanging in the air, else as the file has it). Kept in project.json as
-infill, supports and down, chosen on the model's page or by accepting what Claude proposed (model_offer.py).
+leaves clearly less hanging in the air, else as the file has it; the file's own size, unless too big for the bed). Kept
+in project.json as infill, supports, down and scale, chosen on the model's page or by accepting what Claude proposed (model_offer.py).
 
 A plate of several models has none of them: each model on it keeps what was chosen for it alone (together.py).
 numpy (orient) only where a model is turned: cli.py imports this before it knows
@@ -16,6 +16,11 @@ SAID = {"bottom": "Laid as its file has it, as you chose", "top": "Upside down, 
         "front": "Laid on its front, as you chose", "back": "Laid on its back, as you chose",
         "left": "Laid on its left side, as you chose", "right": "Laid on its right side, as you chose"}
 SUPPORTS = ("auto", "on", "off")
+# A size as a percentage of the file's own, with the source kept as it is: a figure at 5 % is a speck, and at 1000 % a
+# model of a few centimetres fills the bed
+SCALE_LEAST, SCALE_MOST = 5, 1000
+# A measure on one axis, of the model as Forge laid it on the bed (its size: x, y, z)
+AXES = {"width": 0, "depth": 1, "height": 2}
 INFILL_MOST = 100
 
 
@@ -54,6 +59,46 @@ def down(value):
     return value
 
 
+def scale(value):
+    """A percentage of the file's own size (120, "120", "120%", 1.5 is 1.5 %), to a tenth; None for the file's own
+    (100, "auto", "default", "")"""
+    if value in (None, "", "auto", "default"):
+        return None
+    try:
+        n = round(float(str(value).strip().rstrip("%").strip()), 1)
+    except ValueError:
+        raise ChoiceError("scale is a percentage of the file's own size, %d to %d, or auto" % (SCALE_LEAST, SCALE_MOST)) from None
+    if not SCALE_LEAST <= n <= SCALE_MOST:
+        raise ChoiceError("scale is a percentage of the file's own size, %d to %d, or auto" % (SCALE_LEAST, SCALE_MOST))
+    return None if n == 100 else n
+
+
+def scale_to(d, axis, mm):
+    """The scale that makes it mm on one axis (width, depth, height) as it lies on the bed now: from its size now and
+    the scale that has (scale_now: the one chosen, and Forge's own if it made it smaller to fit)"""
+    if axis not in AXES:
+        raise ChoiceError("the measure is its %s" % ", ".join(AXES))
+    try:
+        mm = float(str(mm).strip().lower().removesuffix("mm").strip())
+    except ValueError:
+        raise ChoiceError("the %s is in millimetres: 50 or 50mm" % axis) from None
+    now = float(d["size"][AXES[axis]])
+    if mm <= 0 or now <= 0:
+        raise ChoiceError("the %s is more than 0 mm" % axis)
+    return scale(scale_now(d) * mm / now) or 100.0
+
+
+def scale_now(d):
+    """The percentage of its file's size it is printed at: the one chosen, times Forge's own if it was too big"""
+    return float(d.get("scale_now") or d.get("scale") or 100)
+
+
+def scaled(d, percent):
+    """Its size on the bed at another scale, near enough: Forge may still make it smaller to fit, or lay it otherwise"""
+    f = (percent or 100) / scale_now(d)
+    return [round(float(x) * f, 1) for x in d["size"]]
+
+
 def turn(model, side):
     """The model with that side on the bed"""
     import orient
@@ -84,10 +129,11 @@ def now(d):
     s = settings(d)
     fill = s.get("fill_density")
     return {"infill": d.get("infill"), "supports": d.get("supports") or "auto", "down": d.get("down") or "auto",
+            "scale": d.get("scale"), "scale_now": scale_now(d),
             "infill_now": int(float(fill.rstrip("%"))) if fill else profile_infill(),
             "supports_now": s.get("support_material") == "1"}
 
 
 def key(d):
     """What of them the G-code depends on (prepare.slice_key)"""
-    return [d.get("infill"), d.get("supports"), d.get("down")]
+    return [d.get("infill"), d.get("supports"), d.get("down"), d.get("scale")]

@@ -42,22 +42,28 @@ def best_spin(mesh, bed):
 
 def fit(mesh, bed):
     """(mesh, lines): on a bed of x, y and z mm. Turned on the plate, then to another side, then made smaller."""
+    return fitted(mesh, bed)[:2]
+
+
+def fitted(mesh, bed):
+    """fit's, and the factor it was made smaller by (1: not at all), so the size the user chose is known apart from
+    Forge's (prepare.make_printable's scale_now, #5493)"""
     size, angle = best_spin(mesh, bed)
     if size >= 1:
-        return (mesh, []) if angle == 0 else (mesh.turned(spin(angle)), ["Turned on the bed to fit"])
+        return (mesh, [], 1.0) if angle == 0 else (mesh.turned(spin(angle)), ["Turned on the bed to fit"], 1.0)
     options = [(size, angle, mesh)]
     for _, down in orient.ranked(mesh)[1:]:
         other = mesh.turned(orient.turn(down))
         size, angle = best_spin(other, bed)
         if size >= 1:
-            return other.turned(spin(angle)), ["Laid on another side to fit the printer"]
+            return other.turned(spin(angle)), ["Laid on another side to fit the printer"], 1.0
         options.append((size, angle, other))
     # Too big whichever way: the way it is, unless another side leaves it clearly bigger
     most = max(options, key=lambda o: o[0])
     size, angle, way = most if most[0] > 1.05 * options[0][0] else options[0]
     percent = np.floor(size * 1000) / 10
     return (way.turned(spin(angle)).scaled(percent / 100),
-            ["Too big for the printer: made smaller, to %g %%" % percent])
+            ["Too big for the printer: made smaller, to %g %%" % percent], percent / 100)
 
 
 def neighbours(f):

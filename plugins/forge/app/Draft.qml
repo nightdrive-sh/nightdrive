@@ -1,7 +1,7 @@
 import QtQuick
 import qs.kit
 
-// The open print's choices (material, copies, which model of a zip; infill, supports and the side down, #5403) and what they give: where the copies lie, the time
+// The open print's choices (material, copies, which model of a zip; infill, supports, the side down and size, #5403, #5493) and what they give: where the copies lie, the time
 // and the filament. A choice shows at once; its layout comes from `show --copies` in a moment, and it is sliced once
 // the keys have rested (`slice`, which also keeps the choices in the library). Only the latest choice counts: one made
 // while another is sliced is sliced after it, and an answer for a print no longer open is dropped.
@@ -16,6 +16,7 @@ Item {
     property var infill: null                   // a percentage, null: Forge's own (lib/choices.py)
     property string supports: "auto"            // auto, on, off
     property string down: "auto"                // the side on the bed: auto (Forge's own way), bottom, top, front …
+    property var scalePercent: null            // its size, a percentage of its file's; null: the file's own
     property var layout: null                   // { copies, bed: [x, y, z], brim, places: [[x, y]] }
     property string error: ""
     property bool touched: false                // a choice was made since it was opened
@@ -26,6 +27,7 @@ Item {
                                   && item.copies === copies && item.model === model
                                   && (item.infill === undefined ? null : item.infill) === infill
                                   && (item.supports || "auto") === supports && (item.down || "auto") === down
+                                  && (item.scale === undefined ? null : item.scale) === scalePercent
 
     function open(id) {
         rest.stop()
@@ -49,6 +51,7 @@ Item {
         if (!d) return
         material = d.material; copies = d.copies; model = d.model
         infill = d.infill === undefined ? null : d.infill; supports = d.supports || "auto"; down = d.down || "auto"
+        scalePercent = d.scale === undefined ? null : d.scale
         if (d.layout) layout = d.layout
     }
 
@@ -68,9 +71,10 @@ Item {
     function setSupports(v) { if (item && v !== supports) { touched = true; supports = v; rest.restart() } }
     // Another side down is another shape, as another model is: how many fit is known once it is sliced
     function setDown(v) { if (item && v !== down) { touched = true; down = v; rest.stop(); slice() } }
+    function setScale(v) { if (item && v !== scalePercent) { touched = true; scalePercent = v; rest.stop(); slice() } }
     // Another model is another shape: how many of it fit is known only once it is read, so it is sliced at once
-    // and a side down of the one before isn't one of it: Forge's own way again
-    function setModel(name) { if (item && name !== model) { touched = true; model = name; down = "auto"; rest.stop(); slice() } }
+    // and a side down or size of the one before isn't one of it: Forge's own way and the file's size again
+    function setModel(name) { if (item && name !== model) { touched = true; model = name; down = "auto"; scalePercent = null; rest.stop(); slice() } }
 
     // Sliced again with the choices on show, after a change made elsewhere: a material's values (MaterialPanel), a setting
     // of its own given back (TunedList), Claude's accept (#5491). The answer brings its settings too
@@ -113,7 +117,8 @@ Item {
     // A plate of several models has none of these: each model on it keeps its own
     function own() {
         return item && item.parts && item.parts.length ? []
-            : ["--infill", infill === null ? "auto" : String(infill), "--supports", supports, "--down", down]
+            : ["--infill", infill === null ? "auto" : String(infill), "--supports", supports, "--down", down,
+               "--scale", scalePercent === null ? "auto" : String(scalePercent)]
     }
 
     AppCli { id: looker; command: draft.store.command; failure: draft.store.failure }

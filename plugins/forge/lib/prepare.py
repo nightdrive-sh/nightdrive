@@ -59,9 +59,14 @@ def make_printable(project, name, brim=0):
     if turned is not None:
         model = turned
         changes.append(choices.SAID[d["down"]] if d.get("down") else "Turned to print with less hanging in the air")
+    # The size the user chose (#5493), of the file's own: the source stays as it is
+    if d.get("scale"):
+        model = model.scaled(d["scale"] / 100)
+        changes.append("Made %g %% of its file's size, as you chose" % d["scale"])
     bed = slicer.bed(d["printer"])
-    model, lines = rules.fit(model, bed)
+    model, lines, smaller = rules.fitted(model, bed)
     changes += lines
+    d["scale_now"] = round((d.get("scale") or 100) * smaller, 1)
     model = model.on_bed()
     settings, lines = rules.settings(model, bed, designer, brim)
     size = [round(float(x), 2) for x in model.size()]
@@ -170,8 +175,9 @@ def own_brim(d):
 
 def choose(project, material=None, copies=None, model=None, **chosen):
     """The choices into project.data (saved by the caller, under project.locked()), without slicing: the window slices
-    them, as Print does. chosen: infill, supports, down (choices.py), each only when given; "auto" gives it back to
-    Forge. Another side down is another shape, as another model is: made printable again, and fewer copies may fit."""
+    them, as Print does. chosen: infill, supports, down, scale (choices.py), each only when given; "auto" gives it back to
+    Forge. Another side down or size is another shape, as another model is: made printable again, and fewer copies may
+    fit."""
     d = project.data
     if material and material not in materials.ids():
         raise PlateError("no such material: %s (there are %s)" % (material, ", ".join(materials.ids())))
@@ -185,12 +191,14 @@ def choose(project, material=None, copies=None, model=None, **chosen):
     if model and model != d["model"]:
         if model not in d["models"]:
             raise PlateError("no model %s in it: there are %s" % (model, ", ".join(d["models"])))
-        d["down"] = None                # of another shape: a side of the one before isn't one of it
+        d["down"] = d["scale"] = None   # of another shape: a side of the one before isn't one of it, nor its size
         given.pop("down", None)
+        given.pop("scale", None)
         make_printable(project, model, own_brim(d))
         turned = True
-    if "down" in given and given["down"] != d.get("down"):
-        d["down"] = given["down"]
+    reshaped = [k for k in ("down", "scale") if k in given and given[k] != d.get(k)]
+    if reshaped:
+        d.update({k: given[k] for k in reshaped})
         make_printable(project, d["model"], own_brim(d))
         turned = True
     d["material"] = material or d["material"]

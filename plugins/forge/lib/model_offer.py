@@ -1,5 +1,5 @@
-"""What Claude beside the models proposes (#5403, model_chat.py): materials, infill, supports, the side down and copies
-for the prints talked about, any other of their settings (tuning.py's keys, #5491), a material's values for every
+"""What Claude beside the models proposes (#5403, model_chat.py): materials, infill, supports, the side down, the size
+(#5493) and copies for the prints talked about, any other of their settings (tuning.py's keys, #5491), a material's values for every
 print in it, several of them on one plate, or the files dropped there added with them. Nothing here
 prints, and nothing changes while Claude proposes: a proposal is a card in the window (ChoiceCard.qml), and the user's
 one press runs accept, which writes the choices into the library as the page would (prepare.choose: no slicing, and
@@ -24,17 +24,18 @@ import slicer
 import tuning
 from model_chat import ChatError
 
-FIELDS = ("material", "infill", "supports", "down", "copies")
+FIELDS = ("material", "infill", "supports", "down", "copies", "scale")
 OPEN = 5                # proposals waiting at once: the oldest goes
 WHY = 300               # characters of a change's why
-SAID = {"material": "Material", "infill": "Infill", "supports": "Supports", "down": "Way up", "copies": "Copies"}
+SAID = {"material": "Material", "infill": "Infill", "supports": "Supports", "down": "Way up", "copies": "Copies",
+        "scale": "Size"}
 
 
 def now_of(d):
     """Its choices as a proposal's are given (None: Forge's own), and what Forge's own come to now"""
     c = choices.now(d)
     return {"material": d["material"], "infill": d.get("infill"), "supports": d.get("supports"), "down": d.get("down"),
-            "copies": d["copies"], "infill_now": c["infill_now"], "supports_now": c["supports_now"], "group": d.get("group") or ""}
+            "scale": d.get("scale"), "copies": d["copies"], "infill_now": c["infill_now"], "supports_now": c["supports_now"], "group": d.get("group") or ""}
 
 
 def checked(field, value, most):
@@ -63,7 +64,7 @@ def item_of(cid, s, change, files):
         found = model_look.study(cid, subject)
         d = {"material": found["material"], "copies": found["copies"], "max_copies": found["max_copies"]}
         item = {"n": n, "name": s["names"][n - 1], "file": subject["file"], "sha256": found["sha256"],
-                "was": {"material": found["material"], "infill": None, "supports": None, "down": None, "copies": 1,
+                "was": {"material": found["material"], "infill": None, "supports": None, "down": None, "scale": None, "copies": 1,
                         "infill_now": found["infill_percent"]["now"], "supports_now": found["supports"]["now"] == "on"}}
         # The same file added before: accepting changes that print (prepare.add gives it), and the card says so
         there = library.same_source(found["sha256"])
@@ -74,7 +75,7 @@ def item_of(cid, s, change, files):
         p = model_chat.same(library.load(os.path.join(library.root(), subject["print"])), subject)
         d = p.data
         item = {"n": n, "name": d["name"], "print": p.id, "since": subject["since"], "was": now_of(d)}
-        if d.get("parts") and any(change.get(f) is not None for f in FIELDS if f != "material"):
+        if d.get("parts") and any(change.get(f) is not None for f in FIELDS + ("size",) if f != "material"):
             raise ChatError("%s is a plate of several models: only its material can be changed" % d["name"])
     return item, d
 
@@ -119,6 +120,13 @@ def propose(cid, s, args):
                     v = checked(f, c[f], 0)
                     if fresh or v != item["was"][f]:
                         item["to"][f] = v
+            if c.get("scale") is not None or c.get("size") is not None:
+                if fresh:
+                    raise ChatError("its size can be changed once it is in the library: propose adding it, then that")
+                v = proposed_scale(d, c)
+                if v != item["was"]["scale"]:
+                    item["to"]["scale"] = v
+                    item["sizes"] = sizes(d, v)
             if c.get("copies") is not None:
                 v = checked("copies", c["copies"], most_copies(cid, s, item, d, item["to"].get("down", item["was"]["down"])))
                 if fresh or v != item["was"]["copies"]:
@@ -152,7 +160,8 @@ def propose(cid, s, args):
                         "defaults": defaults},
                   str(args.get("replaces") or ""))
     # What the card shows, as read here: Claude tells it as it is (a first layer that follows its nozzle, #5491)
-    card = [{"model": i["name"], **{k: v for k, v in i["to"].items() if k != "settings"},
+    card = [{"model": i["name"], **{k: v for k, v in i["to"].items() if k not in ("settings", "scale")},
+             **({"size": "%s → %s" % (i["sizes"]["was"], i["sizes"]["now"])} if "scale" in i["to"] else {}),
              **({"settings": ["%s%s: %s → %s" % (x["label"], " (this print only)" if x["material"] else "", x["was"], x["now"])
                               for x in i["settings"]]} if i.get("settings") else {})} for i in items]
     if defaults:
@@ -160,6 +169,40 @@ def propose(cid, s, args):
                                                                         for x in defaults["lines"]]})
     return {"proposal": oid, "card": card,
             "note": "Nothing has changed: the user sees the card and accepts it, or not. They still print it themselves."}
+
+
+def proposed_scale(d, c):
+    """A size as a percentage of the file's (scale; auto its own) or a measure on one axis (size: {axis, mm}), checked
+    to fit the bed as it lies: Forge would make one too big smaller again, which isn't what was asked"""
+    if c.get("scale") is not None and c.get("size") is not None:
+        raise ChatError("give scale or size, not both")
+    try:
+        if c.get("size") is not None:
+            size = c["size"]
+            if not isinstance(size, dict):
+                raise ChatError("size is {axis: width, depth or height, mm}")
+            v = choices.scale_to(d, size.get("axis"), size.get("mm"))
+        else:
+            v = choices.scale(c["scale"])
+    except choices.ChoiceError as e:
+        raise ChatError(str(e)) from None
+    import rules
+    bed = slicer.bed(d["printer"])
+    room = [bed[0] - 2 * rules.BARE, bed[1] - 2 * rules.BARE, bed[2]]
+    new = choices.scaled(d, v)
+    if any(n > r for n, r in zip(new, room)):
+        most = int(choices.scale_now(d) * min(r / max(float(x), 1e-9) for r, x in zip(room, d["size"])))
+        raise ChatError("at %g %% it is %s mm, bigger than the bed (%s mm) this way up: at most about %d %% fits"
+                        % (v or 100, " × ".join("%g" % x for x in new), " × ".join("%g" % x for x in bed), most))
+    return v
+
+
+def sizes(d, v):
+    """The card's words for a size now and after: the percentage of its file's, and its measures on the bed"""
+    def text(percent, size):
+        return "%g %% · %s mm" % (percent, " × ".join("%g" % round(x) if x >= 10 else "%g" % x for x in size))
+    return {"was": text(choices.scale_now(d), [round(float(x), 1) for x in d["size"]]),
+            "now": text(v or 100, choices.scaled(d, v))}
 
 
 def tuned_lines(d, settings, material):
@@ -372,7 +415,7 @@ def apply(item, key):
     else:
         p, new = model_chat.same(library.load(os.path.join(library.root(), item["print"])), item), False
     with p.locked():
-        chosen = {f: ("auto" if to[f] is None else to[f]) for f in ("infill", "supports", "down") if f in to}
+        chosen = {f: ("auto" if to[f] is None else to[f]) for f in ("infill", "supports", "down", "scale") if f in to}
         prepare.choose(p, to.get("material"), None, None, **chosen)
         # After the turn: Forge may lay it a little otherwise than the way Claude was shown, and fewer fit
         note = "" if "file" not in item or new else "%s was in the library already: its settings changed" % p.data["name"]

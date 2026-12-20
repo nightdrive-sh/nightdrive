@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 
-// A print's infill, supports and way up on its page (#5403), under its material and copies: each Forge's own until
+// A print's infill, supports, way up and size on its page (#5403, #5493), under its material and copies: each Forge's own until
 // chosen here or by accepting what Claude proposed (lib/choices.py). Draft.qml keeps them and slices with them. A plate
 // of several models has none: each model on it keeps its own.
 Column {
@@ -67,5 +67,35 @@ Column {
         picked: root.draft.down
         onPickedChanged: root.draft.setDown(picked)
         Connections { target: root.draft; function onDownChanged() { way.picked = root.draft.down } }
+    }
+
+    // Its size as a percentage of its file's: a few steps here, any other from Claude or `nightforge set PRINT scale N`
+    // (shown among them). The measures are those of the latest slice, of the size on show once it has come
+    readonly property var scales: {
+        const out = [{ id: "auto", name: "As its file has it (100 %)" }]
+        const steps = [25, 50, 75, 90, 110, 125, 150, 200]
+        if (draft.scalePercent !== null && steps.indexOf(draft.scalePercent) < 0) steps.push(draft.scalePercent)
+        for (const n of steps.sort((a, b) => a - b)) out.push({ id: String(n), name: n + " %" })
+        return out
+    }
+    Item { width: 1; height: 4 }
+    Head { text: "Size" }
+    Row {
+        spacing: 12
+        AppSelect {
+            id: size
+            width: Math.min(root.width, 240)
+            c: root.c
+            options: root.scales
+            picked: root.draft.scalePercent === null ? "auto" : String(root.draft.scalePercent)
+            onPickedChanged: root.draft.setScale(picked === "auto" ? null : Number(picked))
+            Connections { target: root.draft; function onScalePercentChanged() { size.picked = root.draft.scalePercent === null ? "auto" : String(root.draft.scalePercent) } }
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.item !== null && !!root.item.size && root.draft.fresh
+            text: visible ? root.item.size.map(x => Math.round(x * 10) / 10).join(" × ") + " mm" : ""
+            font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.dim
+        }
     }
 }
