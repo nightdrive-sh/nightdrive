@@ -41,6 +41,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | ⇧S | Cancel the print that waits for its time |
 | `r`, `d` | Rename, or to the trash (⌘Z undoes) |
 | ⌘G, ⌘⇧G | Group… the marked prints (or the picked one); Ungroup a group's row, or take prints out of theirs |
+| `x`, `v` (⌘X, ⌘V) | Cut the marked prints (or the picked one); in a group's list `v` moves them into it, in the library out of their group. `c` copies nothing: a print's copies are on its page |
 | Right click, Menu or ⇧F10 | Group…, Move to group, Ungroup: see [Groups](#groups) |
 | Space, ⇧S | While it prints: pause or go on, and stop for good |
 | ⌘, | The printer, the library's folder and the quiet hours |
@@ -76,7 +77,7 @@ A material's row on a print's page shows its nozzle and bed temperatures. ⇧M (
 The parts of one whole (a case's lid and base halves, its locks) can be one row in the library: mark them, right-click and Group… (or ⌘G). The name offered is the beginning their names share.
 
 - The group's row shows how many parts it has, how many have been printed and the time they all take. A click, `l`, → or ⏎ opens a list of only its parts; ‹ Library, `h`, ← or Esc goes back.
-- Move to group in the menu, or a drag onto the group's row, adds a print to it; Take out, or a drag onto ‹ Library, takes one out. Ungroup (⌘⇧G on its row) takes the group apart and its prints stay; ⌘⇧G on prints in a group takes them out. `r` renames a group. ⌘Z undoes each.
+- Move to group in the menu, or a drag onto the group's row, adds a print to it; Take out, or a drag onto ‹ Library, takes one out; so do `x` on the marked prints and then `v` in the group's list, or in the library. Ungroup (⌘⇧G on its row) takes the group apart and its prints stay; ⌘⇧G on prints in a group takes them out. `r` renames a group. ⌘Z undoes each.
 - A search finds the parts inside groups too, each with its group's name.
 - When files you drop on Claude are parts of one whole, its card adds them as one group named for the whole; a part of a whole that has a group goes in it. One part alone gets none.
 - The group is kept in each part's own folder, so it goes along when the library is copied or backed up.

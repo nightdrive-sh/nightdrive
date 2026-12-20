@@ -46,6 +46,10 @@ QtObject {
             else if (k === Qt.Key_A && inList) marks.all()
             // ⌘G groups, ⌘⇧G ungroups, as in Figma and Keynote (#5462); G alone and ⇧G are the shared keys' (gg, last)
             else if (k === Qt.Key_G && inList) { if (!e.isAutoRepeat) groupKey(p, marked, shift) }
+            // ⌘X ⌘V as x v (#5531); ⌘C as c
+            else if (k === Qt.Key_X && inList) cutKey(p, marked)
+            else if (k === Qt.Key_V && inList) { if (!e.isAutoRepeat) groups.paste() }
+            else if (k === Qt.Key_C && inList) copyKey()
             else e.accepted = false
             return
         }
@@ -62,6 +66,11 @@ QtObject {
         else if (marked && (t === "d" || k === Qt.Key_Delete)) { if (!e.isAutoRepeat) actions.trashAll(marks.prints) }
         else if (marked && t === "p") { if (!e.isAutoRepeat) library.printMarked() }
         else if (marked && k === Qt.Key_Escape) marks.clear()
+        else if (inList && k === Qt.Key_Escape && groups.uncut()) {}
+        // x cuts the marked ones or the picked one, v moves them where the list is (#5531; GroupActions)
+        else if (inList && t === "x") cutKey(p, marked)
+        else if (inList && t === "v") { if (!e.isAutoRepeat) groups.paste() }
+        else if (inList && t === "c") copyKey()
         else if (inList && (k === Qt.Key_Menu || k === Qt.Key_F10 && shift)) openMenu()
         else if (inList && t === "s") marks.toggle()
         else if (inList && (t === "J" || k === Qt.Key_Down && shift)) marks.markMove(1)
@@ -95,6 +104,9 @@ QtObject {
         else if (groups.prints(rows).some(x => x.group)) groups.takeOut(rows)
         else app.say(rows.length === 1 ? p.name + " is in no group" : "None of them is in a group")
     }
+    function cutKey(p, marked) { groups.cutRows(marked ? marks.prints : p ? [p] : []) }
+    // A print isn't copied: its copies are a number on its page, and another way up or material is a change to it
+    function copyKey() { app.say("A print isn't copied: + − on its page prints copies of it; x and v move it") }
     // The Menu key or ⇧F10: the right click's menu, under the picked row
     function openMenu() {
         const row = store.index >= 0 ? library.list.itemAtIndex(store.index) : null

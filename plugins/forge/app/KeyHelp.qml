@@ -16,6 +16,8 @@ QtObject {
             ["t", "The templates: a name tag, a box, a hook …, made from a few fields"],
             Shared.line("rename", "Rename, a group too"),
             Shared.line("delete", "To the trash (the marked ones)"),
+            Shared.like(["cut", "paste"], "x  v  ⌘X  ⌘V", "Cut the marked ones or the picked one; v in a group's list moves them in, in the library out"),
+            Shared.like("copy", "c  ⌘C", "Nothing: a print isn't copied, + − on its page prints copies"),
             ["⌘G", "Group… the marked ones, or the picked one: a name for them, their shared beginning offered"],
             ["⌘⇧G", "Ungroup a group's row; on prints in a group, take them out"],
             ["Menu  ⇧F10", "Group…, Move to group, Ungroup (or a right click; drag a print onto a group)"],

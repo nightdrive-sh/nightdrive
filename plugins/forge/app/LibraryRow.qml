@@ -43,6 +43,7 @@ AppRow {
     selected: p.id === store.picked
     active: !app.inSidebar
     checked: marks.has(p) || dropHere
+    opacity: library.groups.isCut(p) ? 0.5 : 1      // cut with x, until v moves it (#5531)
     TapHandler {
         acceptedModifiers: Qt.NoModifier
         onTapped: { row.app.inSidebar = false; if (row.isGroup) { row.app.toList(); row.store.openGroup(row.p.name) } else row.app.openPrint(row.p.id) }

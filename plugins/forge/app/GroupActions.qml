@@ -2,8 +2,9 @@ import QtQuick
 import "GroupName.js" as GroupName
 
 // What is done to the library's groups (#5455; lib/groups.py): prints put in one (Group…, Move to group, a drag onto a
-// group's row), taken out, a group renamed and taken apart. Each with Undo in the toast, which puts every print back in
-// the group it was in before. Nothing here touches a print's files: a group is only a name in each part's project.json.
+// group's row, x and then v in a group's list), taken out, a group renamed and taken apart. Each with Undo in the toast,
+// which puts every print back in the group it was in before. Nothing here touches a print's files: a group is only a
+// name in each part's project.json.
 QtObject {
     id: root
     required property var store
@@ -12,6 +13,9 @@ QtObject {
     required property var prompt            // an AppPrompt
 
     // The prints a row stands for: a group's row its parts
+    property var cut: []                    // the ids x cut, faded in the list until v moves them (#5531)
+    function isCut(p) { const ps = prints([p]); return cut.length > 0 && ps.length > 0 && ps.every(x => cut.indexOf(x.id) >= 0) }
+
     function prints(rows) { return rows.reduce((a, p) => a.concat(p && p.kind === "group" ? p.parts : p ? [p] : []), []) }
     function ids(ps) { return ps.map(p => p.id) }
     // was: { id: the group it was in, "" for none }, as nightforge gives it: one command a group, then the ones in none
@@ -64,4 +68,26 @@ QtObject {
             })
         })
     }
+
+    // x, then v where they go (#5531), as Notes moves its notes: in a group's list into that group, in the library out
+    // of their groups. A print isn't copied: one file gives many copies on its page (c says so, WindowKeys)
+    function cutRows(rows) {
+        const ps = prints(rows)
+        if (!ps.length) return
+        cut = ids(ps)
+        marks.clear()
+        toast.show("Cut " + (ps.length === 1 ? ps[0].name : ps.length + " prints") + ": v in a group's list moves "
+                   + (ps.length === 1 ? "it" : "them") + " there, in the library out of their group")
+    }
+    function paste() {
+        const ps = cut.map(id => store.find(id)).filter(p => p)
+        if (!cut.length) toast.show("Nothing cut: x cuts the picked print, or the marked ones")
+        else if (!ps.length) { cut = []; toast.show("The prints cut are no longer there") }
+        else if (store.query) toast.show("End the search first: v in a group's list, or in the library")
+        else if (store.group && ps.every(p => p.group === store.group)) toast.show("Already in " + store.group + ": open another group, then v")
+        else if (!store.group && ps.every(p => !p.group)) toast.show("In no group already: open a group, then v")
+        else { cut = []; if (store.group) moveTo(ps, store.group, false); else takeOut(ps) }
+    }
+    // Esc: a cut let go, nothing moved; false when there was none
+    function uncut() { if (!cut.length) return false; cut = []; return true }
 }
