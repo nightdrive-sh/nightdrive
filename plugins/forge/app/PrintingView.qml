@@ -101,10 +101,11 @@ Item {
         Text {
             visible: view.watch !== null && (view.watch.on || view.watch.looks > 0)
             width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
-            text: !view.watch ? "" : (view.watch.looks ? "Claude looked " + view.store.looks(view.watch) + (view.watch.says ? ": " + view.watch.says : "")
-                                                       : "Claude looks once the first layer is done")
+            text: !view.watch ? "" : view.watch.verdict === "error" ? "Claude couldn't look: " + view.watch.says
+                : view.watch.looks ? "Claude looked " + view.store.looks(view.watch) + (view.watch.says ? ": " + view.watch.says : "")
+                : "Claude looks once the first layer is done"
             font.family: view.c.font; font.pixelSize: Theme.size.small
-            color: view.watch && view.watch.verdict === "failed" ? view.c.danger : view.c.dim
+            color: view.watch && (view.watch.verdict === "failed" || view.watch.verdict === "error") ? view.c.danger : view.c.dim
         }
     }
 }

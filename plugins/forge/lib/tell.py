@@ -37,7 +37,7 @@ def state(data):
 def alarm(title, text):
     """An alarm (Claude's watch found a ruined print, guard.py): a card and a sound until acknowledged, through Do not
     disturb. Without the bus `nightdrive alarm` shows a critical notification instead."""
-    run([NIGHTDRIVE, "alarm", text, "--title", title])
+    run([NIGHTDRIVE, "alarm", "--title", title, "--", text])     # Claude's words or a name may begin with "-"
 
 
 def away():

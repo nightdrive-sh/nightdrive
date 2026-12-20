@@ -102,7 +102,7 @@ def ask(shot, about, model_picture=None, run=subprocess.run):
     with tempfile.TemporaryDirectory(prefix="forge-guard-") as empty:
         try:
             p = run(argv(claude), input=json.dumps(message(shot, about, model_picture)) + "\n", capture_output=True,
-                    text=True, timeout=TIMEOUT, cwd=empty, env=env)
+                    text=True, errors="replace", timeout=TIMEOUT, cwd=empty, env=env)
         except (OSError, subprocess.TimeoutExpired) as e:
             raise GuardError("Claude didn't answer: %s" % e) from None
     result = None

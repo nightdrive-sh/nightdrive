@@ -64,6 +64,8 @@ class Guard:
         self.due = None             # the next look (wall time); None: once the first layer is done
         self.thread = None
         self.state = None           # the printer's, at the last tick: a pause's end looks again soon
+        self.ending = False         # the watch saw the print end: a look still under way acts on nothing
+        self.failing = False        # Claude couldn't look: told once until it can again
 
     def tick(self, s, entry):
         g = (entry or {}).get("guard") or {}
@@ -102,11 +104,24 @@ class Guard:
         try:
             a = self.ask(shot, about, self.model_picture())
         except guard_claude.GuardError as e:
-            print("forge: watch: %s" % e, flush=True)
-            self.record({"t": int(self.wall()), "verdict": "error", "says": str(e)[:guard_claude.SAYS_MAX],
-                         "layer": about["layer"]}, 0, None)
-            return None
+            return self.unable(about, str(e))
+        self.failing = False
         return self.seen(about, g, a, driver, shot)
+
+    def unable(self, about, why):
+        """Claude couldn't look (signed out, its limit, not installed): the user thinks it watches, so they are told,
+        once until a look comes again, and it is tried again at the next look's time."""
+        print("forge: watch: %s" % why, flush=True)
+        self.record({"t": int(self.wall()), "verdict": "error", "says": why[:guard_claude.SAYS_MAX],
+                     "layer": about["layer"]}, 0, None)
+        if not self.failing and not self.ending and self.still_on():
+            self.tell.signal("forge.watch.unsure", {**self.about, "says": "Claude couldn't look: " + why,
+                                                    "layer": about["layer"], "layers": about["layers"], "picture": None})
+        self.failing = True
+
+    def still_on(self):
+        e = entry_of(self.project, self.at)
+        return bool(e and (e.get("guard") or {}).get("on") and not e.get("result"))
 
     def model_picture(self):
         path = library.cached_picture(self.project)
@@ -124,8 +139,7 @@ class Guard:
         if a["verdict"] == "unsure":
             self.due = self.wall() + SOON
         # Still on, and still this print printing: the user may have turned it off, paused or stopped it meanwhile
-        e = entry_of(self.project, self.at)
-        if not e or not (e.get("guard") or {}).get("on") or e.get("result"):
+        if self.ending or not self.still_on():
             return look
         picture = self.keep(shot)
         data = {**self.about, "says": a["says"], "layer": about["layer"], "layers": about["layers"], "picture": picture}
@@ -141,13 +155,14 @@ class Guard:
         paused = False
         if how in ("alarm", "pause"):
             try:
-                if driver.look()["state"] == "printing":
+                s = driver.look()
+                if s["state"] == "printing" and s["file"] == self.project.id + ".gcode":     # not another's
                     driver.pause()
                     paused = True
             except (printer.PrinterError, KeyError) as e:
                 print("forge: watch: couldn't pause: %s" % e, flush=True)
         message = ("Paused: " if paused else "") + (data["says"] or "The print looks wrong").rstrip(".")
-        self.tell.signal("forge.watch.failed", {**data, "paused": paused, "message": message})
+        self.tell.signal("forge.watch.failed", {**data, "paused": paused, "printing": not paused, "message": message})
         if how == "alarm":
             self.tell.alarm("%s looks wrong" % data["name"],
                             message + (". Go on or stop it in Forge." if paused else ". Look at it in Forge."))
@@ -182,6 +197,7 @@ class Guard:
             self.project.change_history(change)
 
     def wait(self, seconds=30):
-        """A look under way when the print ends gets its line written, not cut off."""
+        """A look under way when the print ends gets its line written, not cut off, and tells nothing."""
+        self.ending = True
         if self.thread and self.thread.is_alive():
             self.thread.join(seconds)

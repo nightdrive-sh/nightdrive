@@ -2,7 +2,8 @@
 Ask Claude's forge_print_watch (../mcp.json), whose undo is the same command with the answer's `was`.
 
     nightforge guard [--json]               whether it is on, its looks and tokens, and what a sure fault does
-    nightforge guard on|off [--json]        for the print under way, or the one that waits to begin later
+    nightforge guard on|off [--json] [--only KEY]    for the print under way, or the one that waits to begin later;
+                                            --only: only if it is still the one the answer's key named (an undo)
     nightforge guard sure alarm|pause|tell  what a sure fault does: pause and an alarm (the default), pause, or only tell
 """
 import guard
@@ -40,6 +41,9 @@ def switch(args, on):
         raise cli.Stop("Claude Code isn't installed: its watch needs it")
     p, at, line = current()
     if p:
+        key = "%s:%d" % (p.id, at)
+        if args.only and args.only != key:
+            raise cli.Stop("that print isn't under way any more")
         was = guard.set_on(p, at, on)
         name = p.data["name"]
     else:
@@ -47,11 +51,14 @@ def switch(args, on):
             w = later.load()
             if not w:
                 raise cli.Stop("nothing is printing or waiting to begin: tick Claude watches it as you print it")
+            key = "%s:waiting:%s" % (w["id"], w["said"])
+            if args.only and args.only != key:
+                raise cli.Stop("that print isn't waiting any more")
             was = bool(w.get("guard"))
             later.save({**w, "guard": on})
         name = w["name"]
     now = "on" if on else "off"
-    cli.out(args, {"name": name, "on": on, "now": now, "was": "on" if was else "off", "waiting": not p},
+    cli.out(args, {"name": name, "on": on, "now": now, "was": "on" if was else "off", "waiting": not p, "key": key},
             ["Claude watches %s" % name if on else "Claude doesn't watch %s" % name])
 
 
@@ -90,3 +97,4 @@ def commands(command):
     c = command("guard", guard_, "Claude's watch over the print under way: on, off, or what a sure fault does")
     c.add_argument("what", nargs="?", choices=["status", "on", "off", "sure"])
     c.add_argument("how", nargs="?", help="with sure: alarm, pause or tell")
+    c.add_argument("--only", metavar="KEY", help="with on or off: only for the print its earlier answer's key names")

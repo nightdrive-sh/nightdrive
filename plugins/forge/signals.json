@@ -137,6 +137,7 @@
         "material": "pla, petg …",
         "says": "what Claude saw, in a line",
         "paused": "true when Forge paused it",
+        "printing": "true when it goes on printing (Forge only tells, or couldn't pause it)",
         "message": "the notification's line: Paused: and what Claude saw",
         "layer": "the layer it was at",
         "layers": "of how many",
@@ -151,8 +152,9 @@
         "icon": "lucide:triangle-alert",
         "glyph": "box",
         "urgency": "critical",
-        "actions": [{"label": "Go on", "run": ["nightforge", "resume"]}, {"label": "Stop", "run": ["nightforge", "stop"]},
-                    {"label": "Open", "run": ["nightforge"], "click": true}]
+        "actions": [{"label": "Go on", "run": ["nightforge", "resume"], "if": "paused"},
+                    {"label": "Pause", "run": ["nightforge", "pause"], "if": "printing"},
+                    {"label": "Stop", "run": ["nightforge", "stop"]}, {"label": "Open", "run": ["nightforge"], "click": true}]
       }
     },
     {

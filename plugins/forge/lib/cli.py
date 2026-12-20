@@ -18,6 +18,7 @@ import choices  # noqa: E402
 import clock  # noqa: E402
 import groups  # noqa: E402
 import guard  # noqa: E402
+import guard_claude  # noqa: E402
 import guard_cli  # noqa: E402
 import join  # noqa: E402
 import later  # noqa: E402
@@ -258,6 +259,8 @@ def print_(args):
     asked; --yes says it was. With --ready it begins later (later.py)."""
     p = library.find(args.print)
     nothing_waits()
+    if args.guard and not guard_claude.command():
+        raise Stop("Claude Code isn't installed, so Claude can't watch it: print it without")
     if not args.yes and not sys.stdin.isatty():
         raise Stop("is the bed empty and the filament the right one? Then add --yes")
     s = printer.status()

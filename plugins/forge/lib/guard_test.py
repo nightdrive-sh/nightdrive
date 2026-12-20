@@ -137,7 +137,8 @@ class Guard(Base):
         self.assertIn("Your last look said: The layers look even", self.looks()[-1]["text"])
         self.assertEqual(self.machine.state, "Paused")
         (name, data), = self.watched()
-        self.assertEqual((name, data["paused"], data["name"], data["layer"]), ("forge.watch.failed", True, "Pipe hook", 30))
+        self.assertEqual((name, data["paused"], data["printing"], data["name"], data["layer"]),
+                         ("forge.watch.failed", True, False, "Pipe hook", 30))
         self.assertEqual(data["message"], "Paused: The part came loose and moves with the nozzle")
         with open(data["picture"], "rb") as f:
             self.assertEqual(f.read(), LOOSE)
@@ -209,13 +210,52 @@ class Guard(Base):
         self.assertEqual(self.line()["looks"], 1)
 
     def test_claude_out_of_reach(self):
+        """Signed out, over its limit, gone: the user, who thinks it watches, is told once until a look comes again."""
         os.environ["FORGE_CLAUDE"] = os.path.join(self.tmp.name, "no-such-claude")
         w = self.begin()
         self.at_layer(3)
         w.step()
         g = self.line()
-        self.assertEqual((g.get("looks"), g["last"]["verdict"], self.watched()), (0, "error", []))
+        self.assertEqual((g.get("looks"), g["last"]["verdict"]), (0, "error"))
         self.assertIn("didn't answer", g["last"]["says"])
+        (name, data), = self.watched()
+        self.assertEqual(name, "forge.watch.unsure")
+        self.assertTrue(data["says"].startswith("Claude couldn't look: "))
+        self.at_layer(10)
+        w.step()
+        self.assertEqual(len(self.watched()), 1)
+        self.assertEqual(self.machine.state, "Printing")
+
+    def test_a_late_answer_after_the_end_tells_nothing(self):
+        """A look still under way when the watch sees the print end (over() waits for it) acts on nothing."""
+        w = self.begin()
+        self.camera(LOOSE)
+        self.at_layer(3)
+        w.guard.ending = True
+        w.step()
+        self.assertEqual((self.watched(), self.told.alarms, self.machine.state), ([], [], "Printing"))
+
+    def test_another_print_on_the_printer_isnt_paused(self):
+        w = self.begin()
+        self.camera(LOOSE)
+        self.at_layer(3)
+        g = w.guard
+        driver = self.op
+        real = driver.look
+        driver.look = lambda: {**real(), "file": "someone-elses.gcode"}
+        self.addCleanup(setattr, driver, "look", real)
+        g.look({**g.about, "layer": 3, "layers": LAYERS, "progress": 5, "before": None}, {"on": True})
+        self.assertEqual(self.machine.state, "Printing")
+        (name, data), = self.watched()
+        self.assertEqual((data["paused"], data["printing"]), (False, True))
+
+    def test_an_alarm_whatever_claude_says(self):
+        """Claude's words go after --: one beginning with "-" is the alarm's text, not an option."""
+        import tell
+        with mock.patch.object(tell, "run") as run:
+            tell.alarm("-x looks wrong", "- part came loose")
+        argv, = run.call_args.args
+        self.assertEqual(argv[1:], ["alarm", "--title", "-x looks wrong", "--", "- part came loose"])
 
 
 class Command(Base):
@@ -248,7 +288,10 @@ class Command(Base):
         s = self.forge("status", "--json")
         self.assertEqual((s["guard"]["on"], s["guard"]["looks"]), (True, 0))
         self.assertEqual(self.forge("guard", "--json")["sure"], "alarm")
-        undo = self.forge("guard", "--json", d["was"])
+        other = self.forge("guard", "--json", "--only", "another-print:1", d["was"], ok=False)
+        self.assertIn("isn't under way any more", other.stderr)     # an undo after this print ended
+        self.assertTrue(self.p.history()[-1]["guard"]["on"])
+        undo = self.forge("guard", "--json", "--only", d["key"], d["was"])
         self.assertEqual((undo["now"], undo["was"]), ("off", "on"))
         self.assertFalse(self.p.history()[-1]["guard"]["on"])
         self.assertEqual(self.forge("guard", "--json", "sure", "pause")["sure"], "pause")
@@ -270,6 +313,8 @@ class Command(Base):
         self.env["HOME"] = self.tmp.name
         p = self.forge("guard", "on", ok=False)
         self.assertIn("Claude Code isn't installed", p.stderr)
+        p = self.forge("print", "pipe-hook", "--yes", "--guard", ok=False)
+        self.assertIn("Claude can't watch it", p.stderr)
 
 
 def octoprint_of(test):
