@@ -85,6 +85,12 @@ class Steps(unittest.TestCase):
         self.assertEqual(run("[count('wave'), count('toneShift'), stepped('wave'), stepped('toneShift'), stepped('ampRise')]"),
                          [4, 5, True, True, False])
 
+    def test_exact_says_whether_it_is_on_its_step(self):
+        self.assertEqual(run("[exact({ wave: 0.4 }, 'wave'), exact({ wave: 1 / 3 }, 'wave'), exact({}, 'wave')]"),
+                         [False, True, False])   # the default 0.67 is a hair off Saw's 2/3
+        self.assertEqual(run("[exact({ wave: 0, toneShift: 0.56 }, 'toneShift'), exact({ wave: 0 }, 'toneShift')]"),
+                         [False, True])
+
     def test_vary_leaves_wave_and_shift(self):
         self.assertEqual(run("Object.keys(Rows.vary({ wave: 0.4 }, 0.3)).filter(k => k === 'wave' || k === 'toneShift')"), [])
 
@@ -92,6 +98,7 @@ class Steps(unittest.TestCase):
 SHELL = r'''
 import QtQuick
 import Quickshell
+import "knobwords.js" as KnobWords
 ShellRoot {
     QtObject { id: eng; property bool playing: false; function send(o) {} }
     Song { id: song; engine: eng }
@@ -120,6 +127,14 @@ ShellRoot {
             for (let i = 0; i < 10; i++) { turn(0, -0.01); steps.push(s().wave) }
             turn(0, 0.5); steps.push(s().wave)
             out.endless = steps
+            // Pick-up on: a knob anywhere in the step Wave stands on has caught it (Triangle: 0.17–0.5 of the turn)
+            rec.pickup = true
+            song.setSynth(0, { wave: 0.4 })
+            cc(0, 53); cc(0, 70)
+            out.caughtInZone = s().wave
+            // The display says the blend while the knob stands on its step
+            song.setSynth(0, { wave: 0.4 })
+            out.words = KnobWords.words({ kind: "synth", k: "wave" }, song.track, rec.valueOf(song.track, "synth", "wave"), 3).value
             console.warn("RESULT " + JSON.stringify(out))
             Qt.exit(0)
         }
@@ -150,6 +165,9 @@ class Knobs(unittest.TestCase):
         # Wave to Saw (85/127): still → Sine, so the shift is −2/3 (toneShift 1/6)
         self.assertAlmostEqual(out["afterWave"][0], 2 / 3, places=6)
         self.assertAlmostEqual(out["afterWave"][1], 1 / 6, places=6)
+        # Caught at 53/127 inside Triangle's step, then 70/127 is Saw's
+        self.assertAlmostEqual(out["caughtInZone"], 2 / 3, places=6)
+        self.assertEqual(out["words"], "Triangle–Saw")
         # From Saw: five turns of −0.01 make none, the sixth a step to Triangle; then +0.5 is one step, to Saw
         want = [2 / 3] * 5 + [1 / 3] * 5 + [2 / 3]
         self.assertEqual(len(out["endless"]), len(want))

@@ -16,6 +16,7 @@ Item {
     property var icons: []                 // a name per step: sine, triangle, saw, square, none (wavesteps.js icons)
     property int step: 0
     property int reset: 0
+    property bool exact: true              // the value is on its step (wavesteps.js exact)
     property color fill: c.primary
     property real ghost: -1
     property bool touched: false
@@ -42,7 +43,8 @@ Item {
     function angleOf(i) { return dial.sweep * ((steps > 1 ? i / (steps - 1) : 0.5) - 0.5) * Math.PI / 180 }
     function go(i) {
         const at = Math.max(0, Math.min(steps - 1, i))
-        if (at !== step) picked(at)
+        // The lit step again snaps a value between two (an old song's blend) onto it
+        if (at !== step || !exact) picked(at)
     }
     // For checks (shell.qml's turnKnob): a drag of dy px up, as a hand's
     function turn(dy, fine) { started(); go(step + Math.round(dy / dragStep)); finished() }

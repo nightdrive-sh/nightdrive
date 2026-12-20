@@ -48,7 +48,7 @@ QtObject {
     property int synthRow: 0
     readonly property var knobs: SynthRows.rowKeys(synthRow)
     signal rowShown(string name, int n, int of)
-    onSynthRowChanged: ghosts = {}
+    onSynthRowChanged: { ghosts = {}; stepAcc = {} }
     function stepRow(d) {
         const n = SynthRows.ROWS.length
         synthRow = (synthRow + d + n) % n
@@ -250,7 +250,7 @@ QtObject {
     property Timer ghostIdle: Timer { interval: rec.ghostFor; onTriggered: rec.ghosts = {} }
     property Connections songWatch: Connections {
         target: rec.song
-        function onPickedChanged() { rec.ghosts = {} }
+        function onPickedChanged() { rec.ghosts = {}; rec.stepAcc = {} }
         function onPieceChanged() { rec.ghosts = {} }
         function onEraChanged() { rec.ghosts = {} }
     }
@@ -284,7 +284,9 @@ QtObject {
         const t = tg.track || song.track
         const v = valueOf(t, tg.kind, tg.k)
         if (typeof v !== "number") return []
-        const w = KnobWords.words(tg, t, v, synthRow)
+        // A synth's words from what waits for the throttle too (a Wave turned just before Shift)
+        const tw = tg.kind === "synth" ? Object.assign({}, t, { synth: withPending(t, tg.kind) }) : t
+        const w = KnobWords.words(tg, tw, v, synthRow)
         return [KnobWords.line(knobShown.n, w.label, w.value), KnobWords.bar(v)]
     }
     // { n, mix }: the last knob touched or turned, kept while a finger is on it and a moment after the last turn
@@ -431,6 +433,8 @@ QtObject {
         if (!pickup) return true
         const cur = valueOf(t, kind, k)
         if (cur === undefined || cur === null) return true
+        // Wave and Shift (#5377): a knob anywhere in the step they stand on has caught them
+        if (kind === "synth" && Steps.stepped(k) && Steps.fromPos(k, v) === Steps.fromPos(k, cur)) return true
         const o = owner[key]
         if (o && o.id === t.id && o.kind === kind && o.k === k && Math.abs(o.v - cur) < 1e-6) return true
         if (Math.abs(v - cur) <= catchWidth) return true

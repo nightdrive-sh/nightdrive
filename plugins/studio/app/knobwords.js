@@ -47,7 +47,10 @@ function rawWords(tg, t, v, row) {
     // The row's words come from the whole setting, with this knob where it is now (maybe still waiting to be sent)
     const s = Object.assign({}, t.synth || {})
     // Wave and Shift: v is a step's place (#5377), which may move both
-    if (WaveSteps.stepped(tg.k)) Object.assign(s, WaveSteps.set(s, tg.k, WaveSteps.fromPos(tg.k, v)))
+    // On the step it stands on it is as the song has it, a blend between two waves too (the tile's words)
+    if (WaveSteps.stepped(tg.k)) {
+        if (WaveSteps.fromPos(tg.k, v) !== WaveSteps.step(s, tg.k)) Object.assign(s, WaveSteps.set(s, tg.k, WaveSteps.fromPos(tg.k, v)))
+    }
     else s[tg.k] = v
     return { label: kn.label, value: kn.text(SynthRows.mapped(s)) }
 }

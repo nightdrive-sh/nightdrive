@@ -59,6 +59,12 @@ ShellRoot {
                 for (let i = 0; i < 8; i++) mouseWheel(d, d.cx, d.cy, 0, -120)
                 out.bottom = d.step
                 d.turn(500, false); out.top = d.step
+                // A value between two waves: the lit one clicked snaps it (picked again), a whole one clicked doesn't
+                d.step = 2; d.exact = false
+                const n0 = win.picks.length
+                click(at(2)); out.snapInexact = win.picks.length - n0
+                d.exact = true
+                click(at(2)); out.snapExact = win.picks.length - n0
                 out.picks = win.picks
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.quit()
@@ -106,6 +112,10 @@ class StepDial(unittest.TestCase):
     def test_a_drag_steps_and_a_double_click_resets(self):
         self.assertEqual(self.r["dragged"], self.r["dragFrom"] + 2)
         self.assertEqual(self.r["doubleClick"], 0)
+
+    def test_the_lit_step_snaps_a_blend(self):
+        self.assertEqual(self.r["snapInexact"], 1)
+        self.assertEqual(self.r["snapExact"], 1)
 
     def test_it_stays_within_its_ends(self):
         self.assertEqual(self.r["bottom"], 0)

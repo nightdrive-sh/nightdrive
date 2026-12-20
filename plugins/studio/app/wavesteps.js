@@ -52,6 +52,13 @@ function set(s, k, i) {
     return o
 }
 
+// Whether it stands exactly on its step: not an old song's blend of two waves, or a shift too small to light one
+// (StepDial lets a click on the lit step snap it then)
+function exact(s, k) {
+    const o = Object.assign({}, s, set(s, k, step(s, k)))
+    return Math.abs(Rows.value(o, k) - Rows.value(s, k)) < 1e-6
+}
+
 // A step's name: the wave, or where the shift goes
 function name(k, i) {
     if (k === "wave") return WAVES[i]

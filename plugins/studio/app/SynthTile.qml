@@ -100,6 +100,7 @@ Rectangle {
                     label: cell.modelData.label
                     icons: cell.stepped ? Steps.icons(cell.modelData.k) : []
                     step: cell.stepped && tile.synth ? Steps.step(tile.synth, cell.modelData.k) : 0
+                    exact: cell.stepped && tile.synth ? Steps.exact(tile.synth, cell.modelData.k) : true
                     // The preset's place: the default wave (Saw), no shift
                     reset: cell.stepped ? (cell.modelData.k === "wave" ? Steps.waveStep(Rows.DEFAULTS.wave) : 0) : 0
                     fill: tile.row.colour
