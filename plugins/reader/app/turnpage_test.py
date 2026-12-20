@@ -35,7 +35,7 @@ FloatingWindow {
         boundsBehavior: Flickable.StopAtBounds
         spacing: 40
         clip: true
-        model: 8
+        model: 10
         cacheBuffer: width
         delegate: TurnPage {
             id: tp
@@ -46,9 +46,7 @@ FloatingWindow {
             }
         }
         onContentXChanged: {
-            for (const it of contentItem.children)
-                if (it.inSight !== undefined && it.inSight && it.status !== Loader.Ready)
-                    console.warn("EMPTY " + it.index + " in sight at " + Math.round(contentX))
+            Qt.callLater(win.check)
             if (win.turning && currentItem && Math.abs(contentX - currentItem.x) < 1) {
                 win.turning = false
                 console.warn("REST " + currentIndex)
@@ -56,12 +54,21 @@ FloatingWindow {
             }
         }
     }
-    property var steps: [1, 4]
+    // Each page where the list really put it (not where TurnPage reckons it is) and in the viewport: there
+    function check() {
+        for (const it of list.contentItem.children)
+            if (it.listView !== undefined && it.x < list.contentX + list.width && it.x + it.width > list.contentX
+                    && it.status !== Loader.Ready)
+                console.warn("EMPTY " + it.index + " in sight at " + Math.round(list.contentX))
+    }
+    // On a page, three at once, then a wider window (which moves the list's origin) and three more
+    property var steps: [1, 4, "wider", 7]
     function turn() {
         const to = steps.shift()
         if (to === undefined) { console.warn("DONE"); Qt.quit(); return }
+        if (to === "wider") { list.anchors.fill = undefined; list.width = 1100; list.height = 300; next.start(); return }
         turning = true
-        console.warn("TURN " + to)
+        console.warn("TURN " + to + " from origin " + list.originX)
         list.currentIndex = to
     }
     Timer { id: next; interval: 600; onTriggered: win.turn() }
@@ -86,6 +93,7 @@ class TurnPage(unittest.TestCase):
         if "DONE" not in cls.log:
             raise AssertionError("the turns didn't run:\n" + cls.log)
         cls.events = re.findall(r"(MADE \d+ \w+|EMPTY .*|TURN \d+|REST \d+)", cls.log)
+        cls.wider = re.search(r"TURN 7 from origin (\S+)", cls.log).group(1)
 
     def made(self, page):
         return [e for e in self.events if e.startswith("MADE %d " % page)]
@@ -103,6 +111,13 @@ class TurnPage(unittest.TestCase):
         # Three pages on at once: 3 and 4 pass in sight before the buffer had them, so they are made at once
         self.assertEqual([e for e in self.events if e.startswith("EMPTY")], [], self.events)
         self.assertIn("MADE 3 moving", self.events)
+
+    def test_after_a_new_width_too(self):
+        # On page 4 the list keeps that page where it was and lays the others out around it (its origin moves): pages
+        # 5 and 6 pass in sight on the way to 7, made in time
+        self.assertIn("TURN 7", self.events)
+        self.assertNotEqual(self.wider, "0", "the new width left the list's origin where it was: nothing is tested")
+        self.assertIn("MADE 6 moving", self.events)
 
     def test_animations_go_by_the_clock(self):
         # Reader's own window: the first frames after a rest come at once, and a step a frame made the turn jump

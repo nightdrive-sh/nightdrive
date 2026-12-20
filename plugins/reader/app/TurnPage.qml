@@ -12,8 +12,9 @@ Loader {
     required property ListView listView
     required property int index
     // Where the page is in the list, by its index (the pages are as wide as the list, with its spacing between): its
-    // own x is 0 when it is made, and set only when the list lays it out, so a page made in the motion looked in sight
-    readonly property real at: index * (listView.width + listView.spacing)
+    // own x is 0 when it is made, and set only when the list lays it out, so a page made in the motion looked in sight.
+    // From the list's origin, which a new width moves when it is on a page past the first
+    readonly property real at: listView.originX + index * (listView.width + listView.spacing)
     // Seen in the list's viewport now: then it is made at once, whatever the list is doing, or a quick second turn
     // would show an empty page
     readonly property bool inSight: at < listView.contentX + listView.width && at + listView.width > listView.contentX
