@@ -28,7 +28,10 @@ CMDLINE = "/etc/kernel/cmdline"
 GRUB_DEFAULT = "/etc/default/grub"
 PROC = "/proc/cmdline"
 PLYMOUTH_CONF = "/etc/plymouth/plymouthd.conf"
-GRUB_RE = re.compile(r'^GRUB_CMDLINE_LINUX=(["\']?)(.*)\1\s*$')
+# Only a value fully quoted or a single bare word, a comment after it kept: a line of any other shape (a comment the
+# match would swallow, a $variable…) is the user's own, never rewritten or doubled (review of #5566)
+GRUB_KEY = re.compile(r"^\s*(export\s+)?GRUB_CMDLINE_LINUX=")
+GRUB_RE = re.compile(r"""^GRUB_CMDLINE_LINUX=(?:"([^"$`\\]*)"|'([^']*)'|([^\s#"'$`\\]*))(\s+#.*)?\s*$""")
 # What the bootloader puts in front of the booted kernel's line, not part of the arguments a new kernel gets
 BOOT_ONLY = ("BOOT_IMAGE=", "initrd=")
 
@@ -63,22 +66,27 @@ def write(path, text):
 
 
 def grub_line(text):
-    """GRUB_CMDLINE_LINUX's value in /etc/default/grub's text, or None when it has none."""
+    """GRUB_CMDLINE_LINUX's value in /etc/default/grub's text: "" when it has none, None when its line is of the
+    user's own shape (left alone, so not checked either)."""
     for line in (text or "").splitlines():
-        m = GRUB_RE.match(line)
-        if m:
-            return m.group(2)
-    return None
+        if GRUB_KEY.match(line):
+            m = GRUB_RE.match(line)
+            return next((g for g in m.groups()[:3] if g is not None), "") if m else None
+    return ""
 
 
 def grub_update(text, add=(), remove=()):
     """/etc/default/grub's text with GRUB_CMDLINE_LINUX updated; added when missing (only when there is something)."""
     lines, done = text.splitlines(), False
     for i, line in enumerate(lines):
-        m = GRUB_RE.match(line)
-        if m and not done:
-            lines[i] = f'GRUB_CMDLINE_LINUX="{update(m.group(2), add, remove)}"'
+        if GRUB_KEY.match(line):
+            m = GRUB_RE.match(line)
+            if not m:
+                return text
+            value = next((g for g in m.groups()[:3] if g is not None), "")
+            lines[i] = f'GRUB_CMDLINE_LINUX="{update(value, add, remove)}"{m.group(4) or ""}'
             done = True
+            break
     if not done and add:
         lines.append(f'GRUB_CMDLINE_LINUX="{update("", add)}"')
     return "\n".join(lines) + "\n"
@@ -125,12 +133,17 @@ def wanted(machine=None, plymouth=PLYMOUTH_CONF):
 
 def check(args, cmdline=CMDLINE, grub=GRUB_DEFAULT, proc=PROC):
     """{arg: [places it is missing from]}, only the args missing somewhere. "new kernels" is /etc/kernel/cmdline and
-    GRUB_CMDLINE_LINUX (where there is a GRUB), "this boot" the running kernel's line."""
-    cl, gl, pl = read(cmdline), grub_line(read(grub)), read(proc) or ""
+    GRUB_CMDLINE_LINUX (where there is a GRUB), "this boot" the running kernel's line. A value of the user's own for the
+    same name in /etc/kernel/cmdline (appledrm.show_notch=0) is their choice: not missing, so update leaves it."""
+    cl, gt, pl = read(cmdline), read(grub), read(proc) or ""
+    gl = grub_line(gt) if gt is not None else None
+    new = cl if cl is not None else pl
     out = {}
     for a in args:
+        if any(name(w) == name(a) and w != a for w in new.split()):
+            continue
         where = []
-        if not has(cl if cl is not None else pl, a) or (read(grub) is not None and not has(gl or "", a)):
+        if not has(new, a) or (gl is not None and not has(gl, a)):
             where.append("new kernels")
         if not has(pl, a):
             where.append("this boot")

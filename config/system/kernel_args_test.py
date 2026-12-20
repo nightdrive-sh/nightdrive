@@ -70,6 +70,26 @@ class KernelArgsTest(unittest.TestCase):
         self.assertFalse(os.path.exists(self.p["cmdline"]))
         self.assertEqual(K.check([K.NOTCH], **self.p), {})
 
+    def test_grub_line_shapes(self):
+        # A comment after the value is kept, the value updated (it once swallowed the comment into the quotes)
+        text = GRUB + 'GRUB_CMDLINE_LINUX="rd.luks.uuid=luks-abc rhgb quiet" # set by anaconda\n'
+        new = K.grub_update(text, [K.NOTCH])
+        self.assertIn('GRUB_CMDLINE_LINUX="rd.luks.uuid=luks-abc rhgb quiet appledrm.show_notch=1" # set by anaconda\n', new)
+        self.assertEqual(K.grub_update(new, [K.NOTCH]), new)
+        self.assertEqual(K.grub_line(new), "rd.luks.uuid=luks-abc rhgb quiet appledrm.show_notch=1")
+        self.assertEqual(K.grub_line(GRUB + "GRUB_CMDLINE_LINUX=quiet # x\n"), "quiet")
+        # A shape of the user's own: left as it is, never a second line, and not checked
+        for odd in ('GRUB_CMDLINE_LINUX=foo bar\n', 'GRUB_CMDLINE_LINUX="$X quiet"\n', 'export GRUB_CMDLINE_LINUX="q"\n'):
+            self.assertEqual(K.grub_update(GRUB + odd, [K.NOTCH]), GRUB + odd)
+            self.assertIsNone(K.grub_line(GRUB + odd))
+        self.put(cmdline="ro appledrm.show_notch=1\n", grub=GRUB + "GRUB_CMDLINE_LINUX=foo bar\n", proc=PROC)
+        self.assertEqual(K.check([K.NOTCH], **self.p), {})
+
+    def test_users_own_value_kept(self):
+        # appledrm.show_notch=0 set by the user: not missing, so update doesn't put =1 back
+        self.put(cmdline="ro appledrm.show_notch=0\n", grub=GRUB, proc="ro appledrm.show_notch=0\n")
+        self.assertEqual(K.check([K.NOTCH], **self.p), {})
+
     def test_wanted(self):
         conf = os.path.join(self.dir.name, "plymouthd.conf")
         self.assertEqual(K.wanted("pc", conf), [])

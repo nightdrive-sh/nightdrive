@@ -21,7 +21,7 @@ Fedora Asahi Remix with KDE Plasma works too, KDE staying as a fallback.
 
 - **The notch.** The display uses its full top edge (the `appledrm.show_notch=1` kernel argument, for new kernels too),
   and the top bar sits in the notch area. Booted without it, the screen is 3024x1890: `nightdrive update` puts the
-  argument back (`config/system/kernel-args`), from the next boot.
+  argument back (`config/system/kernel-args`), from the next boot; `appledrm.show_notch=0` of your own is kept.
 - **The top-row keys** control volume, brightness, the keyboard backlight and dictation (hold Fn).
 - **Sleep.** Asahi only has s2idle, where the Mac draws about 3 W asleep. Wi-Fi and Bluetooth are turned off while it
   sleeps and back on at wake-up (on a Mac only; `NIGHTDRIVE_RADIOS=0` in `/etc/nightdrive-sleep.conf` keeps them on). When a driver
