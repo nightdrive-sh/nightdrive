@@ -92,11 +92,16 @@ ShellRoot {
                     click(2, b, Qt.ShiftModifier)
                     r.toggle = roll.sel.map(i => roll.work[i].t)
                     click(2, b, Qt.ShiftModifier)
+                    r.both = roll.sel.length
                     // a drag on a picked note moves both, one undo step
                     s = steps()
                     drag(1, a, 3, a)
                     r.move = [notes(), steps() - s, roll.sel.length]
                     song.undo(); wait(30)
+                    // a click on one of them, unmoved, leaves it the only one selected
+                    roll.sel = [0, 1]
+                    click(2, b)
+                    r.narrow = roll.sel.map(i => roll.work[i].t)
                     // a click on the empty grid lets them go, and a drag there boxes both
                     click(6, a)
                     r.letGo = roll.sel.length
@@ -157,7 +162,9 @@ class Tools(unittest.TestCase):
         self.assertEqual(r["pick"], [1])
         self.assertEqual(r["add"], [1, 2])
         self.assertEqual(r["toggle"], [1])
+        self.assertEqual(r["both"], 2)
         self.assertEqual(r["move"], [[[3, a], [4, b]], 1, 2])
+        self.assertEqual(r["narrow"], [2])
         self.assertEqual(r["letGo"], 0)
         self.assertEqual(r["box"], [[1, 2], 2])
         self.assertEqual(r["addBox"], [1, 2])

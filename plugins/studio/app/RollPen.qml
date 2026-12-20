@@ -37,6 +37,9 @@ MouseArea {
     property var base: []
     property bool boxed: false
     property bool adding: false         // a Select ⇧ box: what it takes is added to base rather than replacing it
+    // A Select press on a note already among others selected: the drag moves them all, but let go unmoved it was a
+    // click, which leaves that note the only one selected (review)
+    property int narrowTo: -1
     // Moving the selection: the notes as they were, and the rows then (a row a note leaves may go)
     property var origin: []
     property var rows0: []
@@ -171,6 +174,8 @@ MouseArea {
     onReleased: {
         if (roll.mode === "box") { boxEnd(); return }
         if (roll.mode === "repeat") { repeatEnd(); return }
+        if (roll.mode === "moveSel" && !changed && narrowTo >= 0) roll.sel = [narrowTo]
+        narrowTo = -1
         const n = roll.work[roll.active]
         if (n && (roll.mode === "draw" || roll.mode === "resize")) roll.lastLen = n.len
         if (changed) roll.commit(roll.work)
@@ -195,6 +200,7 @@ MouseArea {
         if (shift || hit < 0) { boxBegin(x, y, shift ? "add" : "new"); return }
         if (roll.sel.indexOf(hit) < 0) roll.sel = [hit]
         moveBegin(hit, x, y)
+        narrowTo = roll.sel.length > 1 ? hit : -1
     }
 
     // ---- The box. how: "toggle" (Ctrl, the middle button: a click takes a note in or out, a box replaces the
