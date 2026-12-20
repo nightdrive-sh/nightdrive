@@ -323,8 +323,9 @@ def put(cid, offer, replaces=""):
 def summary(cid):
     """Claude's proposals so far, and what the user did with each"""
     import material_offer
+    import model_join
     import model_split
-    own = {"split": model_split.summary, "material": material_offer.summary}
+    own = {"split": model_split.summary, "join": model_join.summary, "material": material_offer.summary}
     return [own[o["kind"]](o) if o.get("kind") in own else
             {"id": o["id"], "state": o["state"], "models": [i["name"] for i in o["items"]], "changes": [i["to"] for i in o["items"]],
              "settings": [i.get("settings") for i in o["items"]], "together": o.get("together"),
@@ -361,6 +362,8 @@ def accept(cid, oid):
         raise ChatError("That proposal isn't waiting any more")
     if offer.get("kind") == "split":
         return accept_split(cid, oid, offer)
+    if offer.get("kind") == "join":
+        return accept_join(cid, oid, offer)
     if offer.get("kind") == "material":
         return accept_material(cid, oid, offer)
     made, ids, left, notes, new = [], [], [], [], []
@@ -416,6 +419,21 @@ def accept_split(cid, oid, offer):
     told(cid, ids)
     return {"accepted": oid, "prints": ids, "open": None, "left": [], "notes": notes,
             "split": {"group": done["group"], "trashed": done["trashed"], "was": done["was"]}}
+
+
+def accept_join(cid, oid, offer):
+    """A join (model_join.py): the joined print made and the prints in the trash, or nothing and the proposal open
+    again. Its page opens"""
+    import model_join
+    try:
+        done = model_join.accept(cid, offer)
+    except BaseException:
+        settle(cid, oid, "accepting", "open")
+        raise
+    settle(cid, oid, "accepting", "accepted")
+    told(cid, [done["id"]])
+    return {"accepted": oid, "prints": [done["id"]], "open": done["id"], "left": [], "notes": done["notes"],
+            "join": {k: done[k] for k in ("name", "back", "joined", "trashed")}}
 
 
 def accept_material(cid, oid, offer):

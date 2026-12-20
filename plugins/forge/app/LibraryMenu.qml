@@ -4,6 +4,7 @@ import qs.kit
 // A right click in the library (#5455), as Files' menu: on a marked row it is about the marked ones, on another it picks
 // that one alone (the marks let go). A print's: open, print, Group…, Move to group (a list of the groups, in the menu's
 // place), out of its group, rename, to the trash; a group's row: open, rename, Ungroup. Each row does what its key does.
+// Two or more, or a group's row, can be joined into one print (#5495, JoinPrints).
 Item {
     id: root
     required property var app               // the window: openPrint(), toList()
@@ -12,6 +13,7 @@ Item {
     required property var actions
     required property var groups            // GroupActions
     required property var library           // LibraryView: printMarked()
+    required property var joiner            // JoinPrints
 
     property var rows: []                   // what the menu is about: prints, or one group's row
     readonly property bool shown: menu.shown
@@ -33,6 +35,7 @@ Item {
         if (one && one.kind === "group") return [
             { id: "open", text: "Open", glyph: "folder-open", keys: "⏎" },
             { id: "rename-group", text: "Rename group", glyph: "pencil", keys: "r", line: true },
+            { id: "join", text: "Join into one print", glyph: "combine", note: "Its prints go to the trash: Undo brings them back" },
             { id: "ungroup", text: "Ungroup", glyph: "ungroup", keys: "⌘⇧G", note: "Its " + one.parts.length + " prints stay in the library" }]
         const ps = groups.prints(rows)
         const inGroups = ps.filter(p => p.group).map(p => p.group)
@@ -42,7 +45,8 @@ Item {
             .concat([{ id: "group", text: "Group…", glyph: "group", keys: "⌘G", line: true }],
                     others.length ? [{ id: "move", text: "Move to group", glyph: "folder-input", opens: true }] : [],
                     inGroups.length ? [{ id: "out", text: inGroups.every(g => g === inGroups[0]) ? "Take out of " + inGroups[0] : "Take out of their groups", glyph: "folder-output", keys: "⌘⇧G" }] : [],
-                    one ? [{ id: "rename", text: "Rename", glyph: "pencil", keys: "r", line: true }] : [],
+                    one ? [{ id: "rename", text: "Rename", glyph: "pencil", keys: "r", line: true }]
+                        : [{ id: "join", text: "Join into one print", glyph: "combine", line: true }],
                     [{ id: "trash", text: "Move to the trash", glyph: "trash-2", keys: "d", line: !one }])
     }
     function groupItems() {
@@ -62,6 +66,7 @@ Item {
         case "rename": actions.rename(one); break
         case "rename-group": groups.rename(one.name); break
         case "ungroup": groups.ungroup(one.name); break
+        case "join": joiner.start(rows, spot); break
         case "trash": if (one) actions.trash(one); else actions.trashAll(rows); break
         }
     }

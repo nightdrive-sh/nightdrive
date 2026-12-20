@@ -13,6 +13,7 @@ Rectangle {
     property var offer: ({ items: [] })     // { id, kind, items: [{ n, name, new, was, to, settings, why }], together, group: { name, joins },
                                             // defaults: { material, name, lines, why } (#5491);
                                             // a split's: items [{ name, copies, pieces, size_mm }], source { name }, why;
+                                            // a join's (#5495): items [{ name, copies }], name, back, material, in_group, why;
                                             // a material's (#5527): action (new, rename, delete), name, was, from_name,
                                             // lines (a new one's values against those it is made from), prints, why
     property bool busy: false
@@ -26,6 +27,7 @@ Rectangle {
 
     readonly property bool files: offer.kind === "files" && offer.items.length > 0    // a material's alone adds nothing
     readonly property bool split: offer.kind === "split"        // a model into prints of its own (#5490, model_split.py)
+    readonly property bool joins: offer.kind === "join"         // prints into one (#5495, model_join.py)
     readonly property bool makes: offer.kind === "models" && offer.items.some(i => !!i.new)   // a new print (#5494)
     readonly property bool own: offer.kind === "material"       // a material of the user's own (#5527, material_offer.py)
     readonly property string ownTitle: !own ? "" : offer.action === "new" ? "New material, from " + offer.from_name
@@ -71,6 +73,7 @@ Rectangle {
         Text {
             width: parent.width
             text: root.own ? root.ownTitle : root.split ? "Split " + root.offer.source.name + " into prints of its own"
+                : root.joins ? "Join into one print"
                 : root.files ? "Add to the library" : root.makes ? "Make a new print" : root.offer.together ? "Change and lay on one plate"
                 : root.offer.items.length || !root.offer.defaults ? "Change before printing" : "Change " + root.offer.defaults.name + " for every print"
             font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
@@ -86,7 +89,7 @@ Rectangle {
                 Text {
                     width: parent.width
                     elide: Text.ElideRight; textFormat: Text.PlainText
-                    text: (item.modelData.new || item.modelData.name) + (root.split && item.modelData.copies > 1 ? "  ×" + item.modelData.copies : "")
+                    text: (item.modelData.new || item.modelData.name) + ((root.split || root.joins) && item.modelData.copies > 1 ? "  ×" + item.modelData.copies : "")
                     font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
                     color: root.c.title
                 }
@@ -173,8 +176,17 @@ Rectangle {
                                         + (root.offer.together.why ? ": " + root.offer.together.why : "") : ""
             font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
         }
+        // A join: what it makes, and whether a split's parts go back where the whole had them
         Text {
-            visible: root.split && !!root.offer.why
+            visible: root.joins
+            width: parent.width
+            wrapMode: Text.Wrap; textFormat: Text.PlainText
+            text: !root.joins ? "" : "As " + root.offer.name + (root.offer.back ? ", put back as it was before the split" : ", side by side")
+                  + ", in " + root.material(root.offer.material) + (root.offer.in_group ? ", in the group " + root.offer.in_group : "")
+            font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
+        }
+        Text {
+            visible: (root.split || root.joins) && !!root.offer.why
             width: parent.width
             wrapMode: Text.Wrap; textFormat: Text.PlainText
             text: root.offer.why || ""
@@ -260,10 +272,11 @@ Rectangle {
         }
         // The whole goes as the trash takes a print: said, with how it comes back
         Text {
-            visible: root.split
+            visible: root.split || root.joins
             width: parent.width
             wrapMode: Text.Wrap; textFormat: Text.PlainText
-            text: root.split ? root.offer.source.name + " goes to the trash: Undo brings it back" : ""
+            text: root.split ? root.offer.source.name + " goes to the trash: Undo brings it back"
+                : root.joins ? "They go to the trash: Undo brings them back" : ""
             font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
         }
         Item { width: 1; height: 4 }
@@ -272,8 +285,8 @@ Rectangle {
             c: root.c
             width: parent.width
             glyph: root.own ? (root.offer.action === "delete" ? "trash-2" : root.offer.action === "new" ? "plus" : "pencil")
-                : root.split ? "scissors" : root.files || root.makes ? "plus" : root.offer.together ? "layout-grid" : "check"
-            label: root.own ? root.ownButton : root.split ? "Split" : root.files ? "Add to the library" : root.makes ? "Make it" : root.offer.together ? "Make the plate"
+                : root.split ? "scissors" : root.joins ? "combine" : root.files || root.makes ? "plus" : root.offer.together ? "layout-grid" : "check"
+            label: root.own ? root.ownButton : root.split ? "Split" : root.joins ? "Join" : root.files ? "Add to the library" : root.makes ? "Make it" : root.offer.together ? "Make the plate"
                 : root.offer.items.length || !root.offer.defaults ? "Take to the page" : "Change " + root.offer.defaults.name
             dismissLabel: "Not now"
             busy: root.busy

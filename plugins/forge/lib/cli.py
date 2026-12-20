@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))          # python
 import choices  # noqa: E402
 import clock  # noqa: E402
 import groups  # noqa: E402
+import join  # noqa: E402
 import later  # noqa: E402
 import layers  # noqa: E402
 import library  # noqa: E402
@@ -540,6 +541,7 @@ def parser():
     command("restore", restore, "back from the trash, by the name trash --json gave", "name")
     groups.commands(command)
     split.commands(command)
+    join.commands(command)
     tuning_cli.commands(command)
     for name, run, text in (("slice", slice_, "the time and filament it takes"), ("print", print_, "print it")):
         c = command(name, run, text, "print")
@@ -574,7 +576,7 @@ def parser():
 
 def errors():
     """What is told in a line, not as a traceback. mesh's only when it is loaded: see engine()."""
-    kinds = [Stop, split.SplitError, choices.ChoiceError, tuning.TuningError, library.LibraryError, printer.PrinterError,
+    kinds = [Stop, split.SplitError, join.JoinError, choices.ChoiceError, tuning.TuningError, library.LibraryError, printer.PrinterError,
              later.LaterError, clock.TimeError, OSError,
              zlib.error, lzma.LZMAError]          # a damaged zip or 3MF read anywhere (#4792)
     for module, names in (("mesh", ["ModelError"]), ("slicer", ["SliceError"]), ("prepare", ["PlateError"]),

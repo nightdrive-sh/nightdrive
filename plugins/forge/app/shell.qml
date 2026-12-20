@@ -29,6 +29,7 @@ ShellRoot {
         LibraryMarks { id: marks; store: store }
         GroupActions { id: groups; store: store; marks: marks; toast: toast; prompt: namePanel }
         Together { id: together; c: win.look; app: win; store: store; marks: marks; actions: actions; toast: toast }
+        JoinPrints { id: joiner; c: win.look; app: win; store: store; marks: marks; groups: groups; toast: toast }
         Camera { id: camera; store: store; wanted: readyPanel.visible || printingView.visible }
         Connections { target: store; function onPrintsChanged() { actions.lookForFinished() } function onLoadedChanged() { actions.lookForFinished() } }
         // No panel, menu or field has the keyboard: one that comes up by itself takes no letter meant for another
@@ -209,6 +210,7 @@ ShellRoot {
                     actions: actions
                     marks: marks
                     together: together
+                    joiner: joiner
                     groups: groups
                 }
                 ModelPage {
@@ -245,6 +247,7 @@ ShellRoot {
                     draft: draft
                     marks: marks
                     toast: toast
+                    joiner: joiner
                     onHide: win.showModelClaude(false)
                     onLeave: win.toList()
                 }

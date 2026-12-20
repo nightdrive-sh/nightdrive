@@ -13,6 +13,7 @@ Item {
     required property var actions
     required property var marks             // LibraryMarks
     required property var together          // Together.qml
+    required property var joiner            // JoinPrints.qml
     required property var groups            // GroupActions
     readonly property alias search: field
     readonly property alias list: list
@@ -112,6 +113,6 @@ Item {
         text: danger ? view.store.clean(view.store.error)
             : view.empty ? "Drop a model here, or press n: an STL, 3MF, OBJ or STEP file, or the zip it came in. Or press t and make one from a template." : ""
     }
-    LibraryMenu { id: menu; app: view.app; store: view.store; marks: view.marks; actions: view.actions; groups: view.groups; library: view }
+    LibraryMenu { id: menu; app: view.app; store: view.store; marks: view.marks; actions: view.actions; groups: view.groups; library: view; joiner: view.joiner }
     LibraryDrag { id: dragging; anchors.fill: parent; c: view.c; store: view.store; marks: view.marks; groups: view.groups; list: list; backLink: backLink }
 }

@@ -18,6 +18,7 @@ ClaudeChat {
     required property var store
     required property var draft
     required property var marks
+    required property var joiner            // JoinPrints: a join accepted ends as the window's does (#5495)
     command: store.command
     failure: store.failure
     canArgs: ["chat", "can"]
@@ -165,6 +166,7 @@ ClaudeChat {
                 pane.readOffers()
                 if (!d) { if (pane.toast) pane.toast.show(err, { danger: true }); return }
                 if (d.split) { pane.splitDone(d); return }
+                if (d.join) { pane.holding = true; pane.joiner.done(Object.assign({ id: d.open, notes: d.notes }, d.join)); follow.restart(); return }
                 if (d.material) { pane.materialDone(d.material); return }
                 pane.store.refresh()
                 // A material's values for every print (#5491): its rows, and the open page sliced with them

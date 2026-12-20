@@ -54,21 +54,8 @@ def make_printable(project, name, brim=0):
         changes.append("Repaired: %d hole%s closed" % (fixed["filled"], "" if fixed["filled"] == 1 else "s"))
     if fixed["open"]:
         changes.append("The model isn't quite whole: check the result")
-    # Mirrored as the user chose (#5494), first: its sides and way up are then the mirrored one's, as the page shows it
-    if d.get("mirror"):
-        model = choices.mirrored(model, d["mirror"])
-        changes.append("Mirrored %s, as you chose" % choices.MIRRORS[d["mirror"]].lower())
-    # Saved in a slicer: its designer chose the way up. A template's lies the way it is meant to (templates.py)
-    # The side the user chose to lie on the bed, of the model as its file has it (#5403), else Forge's own way
-    turned = (choices.turn(model, d["down"]) if d.get("down")
-              else None if designer or d.get("template") else orient.best(model))
-    if turned is not None:
-        model = turned
-        changes.append(choices.SAID[d["down"]] if d.get("down") else "Turned to print with less hanging in the air")
-    # The size the user chose (#5493), of the file's own: the source stays as it is
-    if d.get("scale"):
-        model = model.scaled(d["scale"] / 100)
-        changes.append("Made %g %% of its file's size, as you chose" % d["scale"])
+    model, lines = shaped(d, model, designer)
+    changes += lines
     bed = slicer.bed(d["printer"])
     drawn = [round(float(x), 2) for x in model.size()]           # a measure's axes (choices.scale_to)
     model, lines, smaller = rules.fitted(model, bed)
@@ -92,6 +79,28 @@ def make_printable(project, name, brim=0):
     lay_out(project, model, d["copies"])
     with contextlib.suppress(FileNotFoundError):
         os.unlink(project.path("plate.gcode"))          # another model's
+
+
+def shaped(d, model, designer):
+    """(the model as the user chose it, the lines saying so): mirrored, turned and sized, before Forge fits it to the bed.
+    join.py lays a print so too"""
+    changes = []
+    # Mirrored as the user chose (#5494), first: its sides and way up are then the mirrored one's, as the page shows it
+    if d.get("mirror"):
+        model = choices.mirrored(model, d["mirror"])
+        changes.append("Mirrored %s, as you chose" % choices.MIRRORS[d["mirror"]].lower())
+    # Saved in a slicer: its designer chose the way up. A template's lies the way it is meant to (templates.py)
+    # The side the user chose to lie on the bed, of the model as its file has it (#5403), else Forge's own way
+    turned = (choices.turn(model, d["down"]) if d.get("down")
+              else None if designer or d.get("template") else orient.best(model))
+    if turned is not None:
+        model = turned
+        changes.append(choices.SAID[d["down"]] if d.get("down") else "Turned to print with less hanging in the air")
+    # The size the user chose (#5493), of the file's own: the source stays as it is
+    if d.get("scale"):
+        model = model.scaled(d["scale"] / 100)
+        changes.append("Made %g %% of its file's size, as you chose" % d["scale"])
+    return model, changes
 
 
 def ensure_picture(project):

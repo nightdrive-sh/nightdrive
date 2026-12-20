@@ -114,7 +114,8 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 - A material of your own from a filament's label: "make PLA+ settings, 230–250 °C, print speed 40–100 mm/s". Claude proposes one made from PLA, picks one value inside each range and says which; its card shows each value against PLA's, and Make keeps it. A print speed isn't a material's setting: its top goes in as the most flow (100 mm/s at 0.2 mm layers is about 7.9 mm³/s; thinner layers go faster), and Claude says so. It can rename or delete one of yours the same way.
 - It can scale a model: "make it 120 %", "50 mm wide", or in your own words ("to fit Schleich horses"), when it tells you the size it aimed for and why before you accept. Its card shows the size now and after.
 - It can mirror one: "make the left-hand one too" makes a new print of the same file, mirrored, beside it (in its group), and the one you have stays as it is; "mirror this one" changes it. Claude says when a model's mirror is the same shape.
-- A model whose file holds several parts (a base and its four key caps) can be split: ask Claude to separate them, and its card names each part, with copies for those of one shape ("Key cap ×4"). Split makes each a print of its own with the model's settings, in a group named for it, so the parts can be printed in different colours. The model itself goes to the trash; Undo (⌘Z) brings it back and takes the parts away. Claude can't cut a piece in two or join pieces, nor change the printer's own speeds or settings: it says so, and offers the nearest it can.
+- A model whose file holds several parts (a base and its four key caps) can be split: ask Claude to separate them, and its card names each part, with copies for those of one shape ("Key cap ×4"). Split makes each a print of its own with the model's settings, in a group named for it, so the parts can be printed in different colours. The model itself goes to the trash; Undo (⌘Z) brings it back and takes the parts away. Claude can't cut a piece in two or glue pieces into one shape, nor change the printer's own speeds or settings: it says so, and offers the nearest it can.
+- Joining is the opposite: mark two or more prints, or right-click a group, and pick **Join into one print**, or ask Claude ("put the clicker back together"). A split's parts go back where the whole had them, with its way up, size, mirror and copies, so it is the same model again; other prints lie side by side as their pages have them, one copy each, to print as one. The joined prints go to the trash, and Undo brings them back.
 - Paste a picture with ⌘V, or drop one on Claude, and it goes with your message: where the print goes, a part it must fit. It shows under the field until you send it, and Claude sees it. Pictures only: Claude here can't open other files.
 - Drop model files on Claude, or press ⌘O there, to talk them over before they are added; its card then adds them with their settings. A print added so opens that conversation on its page, with its words and the card of what it added, until it has one of its own.
 - What a card added (files, a plate) stays in the conversation as a card of the print: its picture, size and print time. A click opens its page.
@@ -135,6 +136,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge make name-tag text=Anna size=14` | A print from a template; `change NAME size=20` changes it later |
 | `nightforge list`, `show NAME` | The library, or one print with its history |
 | `nightforge split NAME`, `--part Base=1 --part "Key cap=2"` | A model's separate pieces by kind (pieces of one shape are one kind); with `--part`, each part a print of its own in a group (`--group`), the model to the trash |
+| `nightforge join NAME…`, `--group GROUP` | Prints as one model and one print (`--name`, `--material` when theirs differ), them to the trash; a split's parts go back where the whole had them |
 | `nightforge group GROUP NAME…`, `ungroup GROUP`, `groups` | Prints into a group (`--name NEW` renames it), the group taken apart (`--print NAME` takes one print out), and the groups with how many parts are printed |
 | `nightforge set NAME`, `set NAME KEY VALUE` | A print's settings, or one changed for it alone: `set hook layer_height 0.12`, `brim 5`, `nozzle 195` (for the material it has), `scale 120`, `width 50` (mm, its scale made so), `mirror x` (or `y`, `off`). `default` gives it back to the material's or Forge's |
 | `nightforge material show pla`, `material set pla nozzle 195 bed 55`, `material reset pla [KEY]` | A material's values for every print in it, as its editor sets them |
@@ -149,7 +151,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge install`, `uninstall` | Forge among your apps, or out of them (your prints stay) |
 | `nightforge help` | Everything else |
 
-`status`, `list`, `show`, `plate`, `templates`, `design`, `chat`, `make`, `change`, `group`, `ungroup`, `groups`, `split`, `set`, `material` and `materials` take `--json`; `list --json` gives each print's `group`.
+`status`, `list`, `show`, `plate`, `templates`, `design`, `chat`, `make`, `change`, `group`, `ungroup`, `groups`, `split`, `join`, `set`, `material` and `materials` take `--json`; `list --json` gives each print's `group`.
 
 ## A template of your own
 

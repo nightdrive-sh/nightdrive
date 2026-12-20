@@ -14,6 +14,7 @@ and its own settings (#5491).
 Claude proposes a split (model_split.py); the user's accept runs make() here."""
 import contextlib
 import os
+import secrets
 import shutil
 import tempfile
 import zipfile
@@ -127,7 +128,7 @@ def facts(m):
     size = m.size()
     span = float(size.max()) or 1.0
     v = m.v - (m.v[np.unique(m.f)].mean(axis=0) + middle)            # about its volume's middle, as the moments are
-    return {"v": v, "f": m.f, "volume": abs(volume), "area": float(np.linalg.norm(m.cross(), axis=1).sum() / 2), "size": np.sort(size),
+    return {"v": v, "f": m.f, "mid": m.v[np.unique(m.f)].mean(axis=0) + middle, "volume": abs(volume), "area": float(np.linalg.norm(m.cross(), axis=1).sum() / 2), "size": np.sort(size),
             "m2": np.einsum("f,q,fqi,fqj->ij", vols, WEIGHTS, points, points) / volume / span ** 2,
             "m3": np.einsum("f,q,fqi,fqj,fqk->ijk", vols, WEIGHTS, points, points, points) / volume / span ** 3}
 
@@ -139,15 +140,20 @@ def close(a, b):
 def same_shape(a, b, fill=True):
     """Two pieces' facts: the same shape, turned by quarter turns or not at all. The third moments tell a mirrored one.
     fill False: by the moments alone, which take a second where the space filled takes minutes (model_look.handed)"""
+    return turn_to(a, b, fill) is not None
+
+
+def turn_to(a, b, fill=True):
+    """The quarter turn r that makes b a about their middles (a ≈ b @ r.T, so b ≈ a @ r), or None: another shape"""
     if not close(a["volume"], b["volume"]) or not close(a["area"], b["area"]) \
             or np.abs(a["size"] - b["size"]).max() > SAME_SIZE:
-        return False
+        return None
     for r in turns():
         if np.abs(r @ b["m2"] @ r.T - a["m2"]).max() <= SAME_M2 \
                 and np.abs(np.einsum("ia,jb,kc,abc->ijk", r, r, r, b["m3"]) - a["m3"]).max() <= SAME_M3 \
                 and (not fill or fill_same(a, b, r)):
-            return True
-    return False
+            return r
+    return None
 
 
 def inside(v, f, points):
@@ -183,18 +189,21 @@ def kinds(m):
     out = []
     for p in found:
         f = facts(p)
-        kin = next((k for k in out if same_shape(k["facts"], f)), None)
+        kin, r = next(((k, r) for k in out for r in [turn_to(k["facts"], f)] if r is not None), (None, None))
         if kin:
             kin["pieces"].append(p)
+            kin["turns"].append(r)
+            kin["mids"].append(f["mid"])
         else:
-            out.append({"facts": f, "pieces": [p]})
+            out.append({"facts": f, "pieces": [p], "turns": [np.eye(3)], "mids": [f["mid"]]})
     return [{"kind": n, "count": len(k["pieces"]), "size_mm": [round(float(x), 1) for x in k["pieces"][0].size()],
-             "volume_cm3": round(k["facts"]["volume"] / 1000, 2), "pieces": k["pieces"]} for n, k in enumerate(out, 1)]
+             "volume_cm3": round(k["facts"]["volume"] / 1000, 2), "pieces": k["pieces"], "turns": k["turns"],
+             "mids": k["mids"]} for n, k in enumerate(out, 1)]
 
 
 def shown(found):
     """The kinds without their meshes: for --json and Claude"""
-    return [{k: v for k, v in x.items() if k != "pieces"} for x in found]
+    return [{k: v for k, v in x.items() if k not in ("pieces", "turns", "mids")} for x in found]
 
 
 def source_of(p):
@@ -244,11 +253,19 @@ def planned(found, parts):
 
 
 def part_mesh(found, part):
-    """One kind's one piece, printed as many times as it has; several kinds, all their pieces as the file laid them"""
+    """(the mesh, how many times it is printed, its places): one kind's one piece, printed as many times as it has;
+    several kinds, all their pieces as the file laid them. Its places put each piece back where the whole had it, from
+    the part's file as it is read (standing on the bed: threemf.read): {turn, move}, a piece being read @ turn + move,
+    for join.py (#5495)"""
     ks = [found[k - 1] for k in part["kinds"]]
     if len(ks) == 1:
-        return ks[0]["pieces"][0], ks[0]["count"]
-    return mesh.join([p for k in ks for p in k["pieces"]]), 1
+        k = ks[0]
+        first, low = k["mids"][0], k["pieces"][0].low()[2]
+        return k["pieces"][0], k["count"], [
+            {"turn": np.rint(r).astype(int).tolist(), "move": [round(float(x), 5) for x in ([0, 0, low] - first) @ r + mid]}
+            for r, mid in zip(k["turns"], k["mids"], strict=True)]
+    m = mesh.join([p for k in ks for p in k["pieces"]])
+    return m, 1, [{"turn": np.eye(3, dtype=int).tolist(), "move": [0, 0, round(float(m.low()[2]), 5)]}]
 
 
 def write_part(path, m, designer):
@@ -273,10 +290,11 @@ def make(p, parts, group=None):
     with contextlib.suppress(OSError), open(p.path("source", "source.url"), encoding="utf-8") as f:
         url = next((line[4:].strip() for line in f if line.startswith("URL=")), None)
     made, notes = [], []
+    whole = secrets.token_hex(6)            # the parts of one split, for a join that puts them back (join.py)
     try:
         with tempfile.TemporaryDirectory(prefix=".split-", dir=library.root()) as tmp:
             for part in plan:
-                m, count = part_mesh(found, part)
+                m, count, places = part_mesh(found, part)
                 path = os.path.join(tmp, importer.free_name(tmp, library.slug(part["name"]) + ".3mf"))
                 write_part(path, m, designer)
                 q, _ = prepare.add(path, name=part["name"], url=url)
@@ -292,7 +310,8 @@ def make(p, parts, group=None):
                     prepare.choose(q, None, max(1, min(want, q.data["max_copies"])))
                     if want > q.data["copies"]:
                         notes.append("%s: only %d of %d fit on the bed" % (part["name"], q.data["copies"], want))
-                    q.data.update(slice=None, split_from=d["name"])
+                    q.data.update(slice=None, split_from=d["name"],
+                                  split={"id": whole, "places": places, "copies": d.get("copies", 1)})
                     q.save()
         group, _ = groups.put(made, group)
         # Last, and within: a whole that can't go (started printing meanwhile, a trash that fails) keeps none of its

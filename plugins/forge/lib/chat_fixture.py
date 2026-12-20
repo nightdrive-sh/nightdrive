@@ -8,7 +8,7 @@ what it said and what it proposed are written as a conversation would have left 
 Two prints, a shelf bracket and a pipe hook; a conversation about the bracket (a question, Claude's answer and a card
 that changes its material, infill and copies), one about both together (a plate in PETG), and one about the hook
 that proposes a PLA+ from a filament's label (#5527); a horse stable's, made smaller for toy horses (#5493); and a corner bracket's, with Claude's card that makes the
-left-hand one beside it (#5494). A conversation's key has
+left-hand one beside it (#5494); a split clicker's, joined again (#5495). A conversation's key has
 its prints' folders' inodes (model_chat.since), so this runs in the home the window has, not copied into it.
 """
 import contextlib
@@ -100,9 +100,10 @@ def build(home):
         "why": "From the label: 230–250 °C, up to 100 mm/s"}))
     stable = scaled(home, env)
     corner = mirrored(home, env)
+    clicker = joined(home, env)
     pasted(home, env, one["id"])
     return {"hook": hook, "shelf": shelf, "one": one["id"], "both": both["id"], "plus": plus["id"], "stable": stable,
-            "corner": corner}
+            "corner": corner, "clicker": clicker}
 
 
 def scaled(home, env):
@@ -135,6 +136,22 @@ def mirrored(home, env):
     forge(env, "chat", "propose", chat=chat["key"], stdin=json.dumps({"changes": [
         {"model": 1, "mirror": "x", "new_print": "Corner bracket, left", "why": "for the shelf's left end"}]}))
     return corner
+
+
+def joined(home, env):
+    """A clicker split into its base and key caps, and Claude's card that puts it back together (#5495): the parts'
+    ids, the group's conversation's"""
+    caps = [shapes.box(10, 10, 6, at=(70 + 14 * i, 5, 0)) for i in range(4)]
+    shapes.write_stl(os.path.join(home, "clicker.stl"), mesh.join([shapes.box(60, 20, 10), *caps]))
+    whole = forge(env, "add", os.path.join(home, "clicker.stl"), "--name", "Fidget clicker", "--json")["id"]
+    parts = [x["id"] for x in forge(env, "split", whole, "--part", "Base=1", "--part", "Key cap=2", "--json")["prints"]]
+    chat = forge(env, "chat", "open", "--json", *parts)
+    said(home, chat["key"], [
+        ("user", "One colour after all: put it back together"),
+        ("assistant", "Joined, the base and its four caps go back where the clicker had them, as one print in PLA. The "
+                      "parts go to the trash, so the group is gone.")])
+    forge(env, "chat", "join", chat=chat["key"], stdin=json.dumps({"models": [1, 2], "why": "one colour, one print"}))
+    return parts
 
 
 def pasted(home, env, chat):
