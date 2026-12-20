@@ -11,6 +11,8 @@
 #                                   --keep then asks on Nightdrive's card whether to keep it, and turns it back on
 #                                   unless the user does (config/mcp/keep.py): the way to turn it off from Claude,
 #                                   whose own connection goes with it
+#   network connect [--password] [--keep] [--] SSID, network back …
+#                                   joins a Wi-Fi network and goes back from it (network-connect)
 #   network wifi reset              starts a Wi-Fi chip whose firmware stopped answering again, as the Wi-Fi menu's
 #                                   Reset Wi-Fi does (wifi-reset; asks for the password)
 set -euo pipefail
@@ -24,6 +26,7 @@ state() {   # "on"/"off" of wifi or all
 nmcli -t general >/dev/null 2>&1 || { echo "NetworkManager isn't running on this machine: Nightdrive can't see or set the network." >&2; exit 1; }
 
 case ${1:-} in
+  connect|back) exec "$here/network-connect" "$@" ;;
   "")
     conns=$(nmcli -t -f NAME,TYPE,DEVICE connection show --active 2>/dev/null |
       # nmcli -t writes a ":" in a name as "\:" (and "\" as "\\"): split only at the bare ones, by \x1f
@@ -56,5 +59,5 @@ case ${1:-} in
         --with "$out" -- "$here/network" "$what" "$was"
     fi
     echo "$out" ;;
-  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

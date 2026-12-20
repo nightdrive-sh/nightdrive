@@ -1,0 +1,168 @@
+#!/bin/bash
+# Joining a Wi-Fi network, and going back from it, for Claude's network_connect and network_join
+# (config/mcp/tools/sound-display.json, #5542); `network` runs it. The Wi-Fi menu joins through wifi-saved too.
+#   network connect [--password] [--keep] [--] SSID
+#                       turns Wi-Fi on when it is off and joins SSID: its saved profile, or a new one (an open network,
+#                       or with --password the password on stdin, never in an argument: any user can read argv in
+#                       /proc). Prints {ssid, was, was_uuid, wifi_was, new, new_uuid}: was the network before
+#                       (null: none), was_uuid its profile ("none"), wifi_was the radio before, new whether a profile
+#                       was added and new_uuid which ("none"), for the undo to forget. A saved network's password
+#                       that --password replaces is put back when the join fails or isn't kept.
+#                       --keep then asks on Nightdrive's card whether to keep it, and goes back unless the user does
+#                       (config/mcp/keep.py): a network without internet would cut Claude off. Not kept exits 1.
+#   network back UUID|none on|off [--forget UUID|none]... [--psk UUID FILE]
+#                       the way back (keep's revert and the undo): deletes the profiles --forget names (one connect
+#                       added), puts back --psk's profile's password from FILE (and deletes FILE), brings up UUID
+#                       again (none: leaves Wi-Fi unconnected), and sets the radio as it was
+# A failure exits 1 with one line on stderr, written for whoever asked (Claude too).
+set -uo pipefail
+here=$(dirname "$(readlink -f "$0")")
+repo=$(cd "$here/../../.." && pwd)
+# The tests ask with a stand-in for the card
+keep=${NIGHTDRIVE_KEEP_CMD:-$repo/config/mcp/keep.py}
+
+SCAN_TRIES=10   # half-seconds for a radio just turned on to see the networks around
+
+fail() { echo "$*" >&2; exit 1; }
+radio() { nmcli radio wifi | sed 's/enabled/on/; s/disabled/off/'; }
+wifi_uuids() { nmcli -t -f UUID,TYPE connection show "$@" | awk -F: '$2 == "802-11-wireless" { print $1 }'; }
+ssid_of() { nmcli -e no -g 802-11-wireless.ssid connection show uuid "$1" 2>/dev/null; }
+
+# SECURITY of SSID among the networks in range ("" open, "-" not in range). nmcli -t escapes ':' in the SSID as \:
+security() {
+  nmcli -t -f SSID,SECURITY device wifi list --rescan "${2:-no}" 2>/dev/null |
+    awk -v want="$1" '{ gsub(/\\\\/, "\036"); gsub(/\\:/, "\037"); n = split($0, f, ":")
+                        s = f[1]; gsub(/\037/, ":", s); gsub(/\036/, "\\", s)
+                        if (s == want) { sec = f[2]; if (sec == "--") sec = ""; print sec; found = 1; exit } }
+                      END { if (!found) print "-" }'
+}
+
+back() {
+  local uuid=${1:-} to=${2:-} rc=0 cur err
+  shift 2 2>/dev/null
+  [[ ($uuid == none || $uuid =~ ^[0-9a-fA-F-]{8,}$) && ($to == on || $to == off) ]] ||
+    fail "usage: network back UUID|none on|off [--forget UUID|none]... [--psk UUID FILE]"
+  while (( $# >= 2 )); do
+    case $1 in
+      --forget) [[ $2 == none ]] || nmcli connection delete uuid "$2" >/dev/null 2>&1; shift 2 ;;
+      --psk)
+        (( $# >= 3 )) || fail "usage: --psk UUID FILE"
+        if ! "$here/wifi-saved" psk "$2" <"$3" >/dev/null 2>&1; then
+          echo "Couldn't put the saved password back: type it in the Wi-Fi menu." >&2; rc=1
+        fi
+        rm -f -- "$3"; shift 3 ;;
+      *) fail "usage: network back UUID|none on|off [--forget UUID|none]... [--psk UUID FILE]" ;;
+    esac
+  done
+  if [[ $uuid != none ]]; then
+    [[ $(radio) == on ]] || nmcli radio wifi on
+    if ! err=$(nmcli --wait 20 connection up uuid "$uuid" 2>&1 >/dev/null); then
+      echo "Couldn't join the network before again: ${err##*$'\n'}" >&2; rc=1
+    fi
+  else
+    for cur in $(wifi_uuids --active); do nmcli connection down uuid "$cur" >/dev/null 2>&1; done
+  fi
+  [[ $to == off ]] && nmcli radio wifi off
+  cur=$(wifi_uuids --active | head -n1)
+  jq -nc --arg w "$(radio)" --arg s "$([[ -n $cur ]] && ssid_of "$cur")" '{wifi: $w, ssid: (if $s == "" then null else $s end)}'
+  return "$rc"
+}
+
+connect() {
+  local pw_given="" keep_it="" pw="" ssid
+  while [[ ${1:-} == --* ]]; do
+    case $1 in
+      --password) pw_given=1 ;;
+      --keep) keep_it=1 ;;
+      --) shift; break ;;
+      *) fail "usage: network connect [--password] [--keep] [--] SSID" ;;
+    esac
+    shift
+  done
+  ssid=${1:-}
+  [[ -n $ssid ]] || fail "usage: network connect [--password] [--keep] [--] SSID"
+  if [[ -n $pw_given ]]; then
+    IFS= read -r pw || true
+    [[ -n $pw ]] || fail "No password came."
+  fi
+
+  local wifi_was was_uuid was="" before new_uuids=() u sec
+  wifi_was=$(radio)
+  was_uuid=$(wifi_uuids --active | head -n1)
+  [[ -n $was_uuid ]] && was=$(ssid_of "$was_uuid")
+  before=$(wifi_uuids)
+
+  # A saved network's password that --password replaces: kept in a file of the user's alone (not an argument), for
+  # the way back to put it back when the new one fails or isn't kept
+  local restore=() old_uuid pskfile
+  old_uuid=$("$here/wifi-saved" uuid "$ssid")
+  if [[ -n $pw && -n $old_uuid ]]; then
+    pskfile=$(umask 077; mktemp "${XDG_RUNTIME_DIR:-/tmp}/nightdrive-psk.XXXXXX") || fail "Couldn't keep the saved password aside."
+    if ! nmcli -s -e no -g 802-11-wireless-security.psk connection show uuid "$old_uuid" >"$pskfile" 2>/dev/null ||
+       [[ ! -s $pskfile ]]; then
+      rm -f -- "$pskfile"
+      fail "$ssid is saved, and its password can't be read to put it back should the new one fail: change it in the Wi-Fi menu."
+    fi
+    restore=(--psk "$old_uuid" "$pskfile")
+  fi
+
+  # Turned on for this: the networks around show up a moment later
+  if [[ $wifi_was == off ]]; then
+    nmcli radio wifi on || fail "Couldn't turn Wi-Fi on."
+  fi
+  if [[ -z $pw ]] && ! "$here/wifi-saved" ssids | grep -Fxq -- "$ssid"; then
+    sec=$(security "$ssid")
+    local tries=0
+    while [[ $sec == "-" ]] && (( tries++ < SCAN_TRIES )); do
+      sleep 0.5; sec=$(security "$ssid" auto)
+    done
+    if [[ $sec != "" ]]; then
+      [[ $wifi_was == off ]] && nmcli radio wifi off
+      [[ $sec == "-" ]] && fail "$ssid isn't in range now, and isn't a saved network."
+      fail "$ssid needs its password ($sec): it isn't a saved network. Ask the user for it (network_join)."
+    fi
+  fi
+
+  local err
+  if [[ -n $pw ]]; then err=$(printf '%s\n' "$pw" | "$here/wifi-saved" connect "$ssid" --password 2>&1 >/dev/null)
+  else err=$("$here/wifi-saved" connect "$ssid" 2>&1 >/dev/null); fi
+  local rc=$?
+  for u in $(wifi_uuids); do grep -Fxq -- "$u" <<<"$before" || new_uuids+=("$u"); done
+  local forget=()
+  for u in "${new_uuids[@]}"; do forget+=(--forget "$u"); done
+  if (( rc != 0 )); then
+    # A failed join leaves no new profile nor a dropped network behind
+    back "${was_uuid:-none}" "$wifi_was" "${forget[@]}" "${restore[@]}" >/dev/null 2>&1
+    err=${err##*$'\n'}
+    [[ $err == *[Ss]ecrets* || $err == *password* ]] && err="the password was wrong or missing"
+    [[ -n $err ]] || err="it didn't connect"
+    fail "Couldn't join $ssid: $err."
+  fi
+
+  local out
+  out=$(jq -nc --arg s "$ssid" --arg w "$was" --arg u "${was_uuid:-none}" --arg r "$wifi_was" \
+    --arg n "${new_uuids[0]:-none}" \
+    '{ssid: $s, was: (if $w == "" then null else $w end), was_uuid: $u, wifi_was: $r, new: ($n != "none"),
+      new_uuid: $n}')
+  # Asking only makes sense when something changed
+  if [[ -z $keep_it || ($was == "$ssid" && $wifi_was == on && ${#new_uuids[@]} -eq 0 && -z $pw) ]]; then
+    [[ -n ${pskfile:-} ]] && rm -f -- "$pskfile"
+    echo "$out"; return 0
+  fi
+  local said
+  said=$(python3 "$keep" --title "Keep Wi-Fi $ssid?" --field "Wi-Fi" "$ssid (was ${was:-none})" --with "$out" \
+    -- "$here/network" back "${was_uuid:-none}" "$wifi_was" "${forget[@]}" "${restore[@]}") || exit 1
+  [[ -n ${pskfile:-} ]] && rm -f -- "$pskfile"   # kept: the old password isn't needed; not kept: back took it
+  # Not kept, it went back: an error, so no undo is offered for a change that isn't there
+  if [[ $(jq -r '.kept' <<<"$said") != true ]]; then
+    fail "The user didn't keep $ssid ($(jq -r '.reason // "no answer"' <<<"$said")): Wi-Fi is back as it was${was:+, on $was}."
+  fi
+  echo "$said"
+}
+
+nmcli -t general >/dev/null 2>&1 || fail "NetworkManager isn't running on this machine: Nightdrive can't see or set the network."
+case ${1:-} in
+  connect) shift; connect "$@" ;;
+  back) shift; back "$@" ;;
+  *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

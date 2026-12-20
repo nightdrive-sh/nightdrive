@@ -54,11 +54,11 @@ usage() {
   row "sound [COMMAND]"          "Volume and output as JSON: volume [PCT] [--mute on|off], output [NAME]"
   row "brightness [PCT]"         "Screen brightness in percent (JSON), set when given"
   row "screenshot [MODE]"        "region, window, full: saved and copied; clip, winclip, fullclip: copied; text: a region's text (OCR)"
-  row "network [COMMAND]"        "Wi-Fi and network state as JSON; wifi|all on|off [--keep]; wifi reset (a chip that stopped answering)"
+  row "network [COMMAND]"        "Wi-Fi and network state as JSON; wifi|all on|off [--keep]; connect SSID [--password] [--keep]; wifi reset (a chip that stopped answering)"
   row "connect [NAME]"           "Another computer's own screen in a window here, over ssh (--output SCREEN, --wake); without a name, your computers (--json)"
   row "wake NAME"                "Start another computer over the network (Wake-on-LAN), at home or through a helper there: learn NAME [--via HOST] first, list, forget (--json)"
   row "printers [COMMAND]"       "The printers on this network (--json): jobs, cancel ID|--all, print FILE, default [NAME], testpage"
-  row "bluetooth|battery"        "Bluetooth devices or the battery as JSON"
+  row "bluetooth|battery"        "Bluetooth devices or the battery as JSON; bluetooth power on|off, connect|disconnect DEVICE"
   row "low-power [on|off|toggle]" "Low Power Mode on a laptop: status (--json); suggest on|off at 10 %"
   row "game-mode [playing|on|off|toggle]" "Game Mode: no CPU power saving while a game runs, or always; status (--json)"
   row "games [list [--all]|launch ID]" "The games here (.desktop and Steam); --all adds Steam games not installed (--json)"
@@ -208,7 +208,9 @@ case ${1:-} in
   places) exec "$scripts/places" "${@:2}" ;;                          # names for Wi-Fi networks (places.py)
   restart) exec "$scripts/desktop-shell" restart ;;                   # Quickshell, the supervised way (AGENTS.md)
   brightness) exec "$scripts/brightness" screen "${@:2}" ;;
-  bluetooth|battery) exec "$scripts/devices" "$1" ;;
+  bluetooth) [[ -z ${2:-} ]] && exec "$scripts/devices" bluetooth
+             exec "$scripts/bt-control" "${@:2}" ;;                    # power, connect: Claude's tools too (#5542)
+  battery) exec "$scripts/devices" battery ;;
   low-power) exec "$scripts/low-power" "${@:2}" ;;                    # Settings › Battery, the battery menu
   game-mode) exec "$scripts/game-mode" "${@:2}" ;;                    # Settings › Hardware
   games) exec "$scripts/games" "${@:2}" ;;                            # Launcher › Games, the Xbox button

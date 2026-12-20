@@ -40,7 +40,7 @@
     {
       "name": "sound_output",
       "title": "Switch the sound output",
-      "description": "Play the desktop's sound on another output: the speakers, headphones, an AirPlay speaker, a screen. Give its name from sound_status. Bluetooth headphones must be connected first to be listed. A speaker on the network (AirPlay) may be in another room, so the user allows that on screen first.",
+      "description": "Play the desktop's sound on another output: the speakers, headphones, an AirPlay speaker, a screen. Give its name from sound_status. Bluetooth headphones must be connected first to be listed (bluetooth_connect). A speaker on the network (AirPlay) may be in another room, so the user allows that on screen first.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -180,12 +180,88 @@
       "area": "sound-display"
     },
     {
+      "name": "network_connect",
+      "title": "Join a Wi-Fi network",
+      "description": "Join a Wi-Fi network: one saved on this computer, or an open one in range (network_status tells the one now). Turns Wi-Fi on first when it is off. A secured network that isn't saved needs its password: network_join. A network without internet would cut you off, so Nightdrive's card then asks the user whether to keep it, and it goes back to the network before by itself in 20 s unless they do; not kept is an error that says so. Undo goes back to the network before (none: Wi-Fi unconnected, and off again if it was) and forgets a network it added.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ssid": {"type": "string", "title": "Network", "minLength": 1, "maxLength": 32, "description": "The network's name (SSID), as the user or network_status gives it"}
+        },
+        "required": ["ssid"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "network", "connect", "--keep", "--", "{ssid}"],
+      "undo": ["nightdrive", "network", "back", "{was_uuid}", "{wifi_was}", "--forget", "{new_uuid}"],
+      "notice": "Joined the Wi-Fi network {ssid}",
+      "timeout": 120,
+      "class": "change",
+      "area": "sound-display"
+    },
+    {
+      "name": "network_join",
+      "title": "Join a Wi-Fi network with a password",
+      "description": "Join a secured Wi-Fi network with the password the user gave you (a guest network), once the user allows it on Nightdrive's card; it is saved, so the computer joins it by itself later, and a saved network's password is replaced. For a saved or open network use network_connect, which needs no password. Turns Wi-Fi on first when it is off. Then the card asks whether to keep it, and it goes back to the network before (forgetting the new one) by itself in 20 s unless the user does; not kept is an error that says so. Never ask for the password of a network the user hasn't named.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ssid": {"type": "string", "title": "Network", "minLength": 1, "maxLength": 32, "description": "The network's name (SSID)"},
+          "password": {"type": "string", "title": "Password", "minLength": 1, "maxLength": 64, "description": "Its password, as the user gave it"}
+        },
+        "required": ["ssid", "password"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "network", "connect", "--password", "--keep", "--", "{ssid}"],
+      "stdin": "{password}",
+      "timeout": 120,
+      "class": "act",
+      "area": "sound-display"
+    },
+    {
       "name": "bluetooth_status",
       "title": "Bluetooth",
       "description": "Whether Bluetooth is available and on, the devices connected now (name, mac, battery % when the device reports it: headphones, a mouse; battery_step critical, low, normal, high or full, with battery null, for one that knows only steps) and the paired ones (bonded false: paired without its key kept, so it can't connect: the user pairs it again from the Bluetooth menu, with the device in pairing mode).",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["nightdrive", "bluetooth"],
       "class": "read",
+      "area": "sound-display"
+    },
+    {
+      "name": "bluetooth_power",
+      "title": "Turn Bluetooth on or off",
+      "description": "Turn Bluetooth on or off, as the Bluetooth menu does. Off disconnects every Bluetooth device (headphones, a mouse, a keyboard): tell the user first when one is connected (bluetooth_status). Answers with was and now.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "state": {"type": "string", "enum": ["on", "off"]}
+        },
+        "required": ["state"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "bluetooth", "power", "{state}"],
+      "undo": ["nightdrive", "bluetooth", "power", "{was}"],
+      "notice": "Turned Bluetooth {state}",
+      "class": "change",
+      "area": "sound-display"
+    },
+    {
+      "name": "bluetooth_connect",
+      "title": "Connect a Bluetooth device",
+      "description": "Connect a paired Bluetooth device (headphones, a speaker, a mouse), or disconnect one. device is its name or mac from bluetooth_status's paired list (a unique part of the name does too). Connecting turns Bluetooth on first when it is off. Headphones then show in sound_status after a few seconds, for sound_output. A device that isn't paired can't be: the user pairs it in the Bluetooth menu, with it in its pairing mode. Answers with name, mac, was and now (connected or disconnected); undo puts it and Bluetooth back as they were.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "device": {"type": "string", "title": "Device", "minLength": 1, "description": "A paired device's name or mac"},
+          "action": {"type": "string", "enum": ["connect", "disconnect"]}
+        },
+        "required": ["device", "action"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "bluetooth", "{action}", "--", "{device}"],
+      "undo": ["nightdrive", "bluetooth", "restore", "{mac}", "{was}", "{power_was}"],
+      "notice": "{name} {now} over Bluetooth",
+      "timeout": 60,
+      "class": "change",
       "area": "sound-display"
     },
     {

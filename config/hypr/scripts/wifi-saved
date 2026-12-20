@@ -1,6 +1,8 @@
 #!/bin/bash
 # Saved Wi-Fi profiles by the SSID stored in them, for WifiMenu.qml and the launcher's Settings › Wi-Fi (#4754):
 #   wifi-saved ssids            the saved networks' SSIDs, one per line
+#   wifi-saved uuid SSID        the UUID of SSID's profile that connect would use (empty: none)
+#   wifi-saved psk UUID         sets that profile's password to the one on stdin (network-connect puts one back, #5542)
 #   wifi-saved disconnect SSID  takes down the active connection(s) to SSID
 #   wifi-saved forget SSID      deletes every profile of SSID (its password too), which also disconnects
 #   wifi-saved connect SSID [--password]
@@ -46,6 +48,13 @@ set_psk() {
 }
 
 case $1 in
+  uuid)
+    [[ -n ${2:-} ]] || { echo "Usage: wifi-saved uuid SSID" >&2; exit 2; }
+    newest "$2"; exit 0 ;;
+  psk)
+    [[ -n ${2:-} ]] || { echo "Usage: wifi-saved psk UUID" >&2; exit 2; }
+    IFS= read -r pw || true
+    set_psk "$2" "$pw"; exit $? ;;
   ssids)
     nmcli -t -f UUID,TYPE connection show | while IFS=: read -r uuid type; do
       [[ $type == 802-11-wireless ]] && nmcli -e no -g 802-11-wireless.ssid connection show uuid "$uuid" 2>/dev/null
@@ -83,5 +92,5 @@ case $1 in
     done
     exit "$rc" ;;
   *)
-    echo "Usage: wifi-saved ssids | connect SSID [--password] | disconnect SSID | forget SSID" >&2; exit 2 ;;
+    echo "Usage: wifi-saved ssids | uuid SSID | psk UUID | connect SSID [--password] | disconnect SSID | forget SSID" >&2; exit 2 ;;
 esac

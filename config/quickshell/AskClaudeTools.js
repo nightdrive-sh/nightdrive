@@ -41,13 +41,15 @@ var LABELS = {
     notifications_send: "Sending a notification",
     notifications_dnd_on: "Turning Do Not Disturb on", notifications_dnd_off: "Turning Do Not Disturb off",
     notifications_recent: "Reading notifications", network_off: "Turning the network off",
+    network_connect: "Joining a Wi-Fi network", network_join: "Joining a Wi-Fi network",
+    bluetooth_power: "Turning Bluetooth on or off", bluetooth_connect: "Connecting a Bluetooth device",
     display_scale: "Changing the display's scale", display_resolution: "Changing the resolution", undo_change: "Undoing a change",
     nightdrive_status: "Checking Nightdrive", WebSearch: "Searching the web", WebFetch: "Reading a page",
     web_download: "Downloading a file", results_add: "Adding a result", ask_attachment: "Reading an attachment"
 }
 
 // The argument worth showing beside the step, in this order
-var DETAIL_KEYS = ["query", "q", "text", "title", "name", "subject", "to", "address", "url", "artist", "album", "song", "entity", "app", "id"]
+var DETAIL_KEYS = ["query", "q", "text", "title", "name", "ssid", "device", "subject", "to", "address", "url", "artist", "album", "song", "entity", "app", "id"]
 
 function area(tool) {
     var best = ""

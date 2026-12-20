@@ -49,7 +49,7 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 | `nightdrive brightness 60` | The screen's brightness in percent; without a number, prints it |
 | `nightdrive nightlight on` | Night light's warm tint: `on`, `off` or `toggle` |
 | `nightdrive sound` | Volume and outputs as JSON; `sound volume 40` sets the volume (`--mute on`), `sound output NAME` the output |
-| `nightdrive battery`, `nightdrive bluetooth` | The battery's charge, time left and health; the Bluetooth devices, with their battery in percent or, for one that knows only steps, `battery_step` (JSON) |
+| `nightdrive battery`, `nightdrive bluetooth` | The battery's charge, time left and health; the Bluetooth devices, with their battery in percent or, for one that knows only steps, `battery_step` (JSON); `bluetooth power on`/`off`, `bluetooth connect`/`disconnect DEVICE` (a paired one, by name or MAC) |
 | `nightdrive low-power on` | Low Power Mode: `on`, `off`, `toggle` or `status`; `suggest off` stops the 10 % warning offering it |
 | `nightdrive game-mode playing` | [Game Mode](desktop.md#games): `playing` (while a game runs), `on` (always), `off`, `toggle` or `status` |
 | `nightdrive power sleep` | `sleep`, `lock`, `logout`, `restart` or `shutdown`, asking your rules first ([Signals](signals.md)) |
@@ -65,7 +65,7 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 
 | Command | What it does |
 |---|---|
-| `nightdrive network` | Wi-Fi and the network as JSON, with whether the internet answers; `network wifi off` (or `all`) turns it off, `on` again; `network wifi reset` starts a Wi-Fi chip that stopped answering again |
+| `nightdrive network` | Wi-Fi and the network as JSON, with whether the internet answers; `network wifi off` (or `all`) turns it off, `on` again; `network connect SSID` joins a saved or open network (`--password`: read from stdin; `--keep` asks whether to keep it); `network wifi reset` starts a Wi-Fi chip that stopped answering again |
 | `nightdrive printers` | The printers on this network: state, toner or ink left, two-sided and colour, the default |
 | `nightdrive printers print FILE` | Prints a PDF, an image, text or an Office document (with LibreOffice): `--printer NAME`, `--copies N`, `--duplex`, `--pages 1-3,5` |
 | `nightdrive printers jobs` | What is waiting, `--completed` what is done; `printers cancel ID` (or `--all`) cancels |

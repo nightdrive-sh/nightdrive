@@ -202,7 +202,7 @@ your own login: nothing on the computer can allow a card for you. While you type
 shows but leaves your keys where they go: Enter and Esc reach it once you pause for a second, or click it. A card too long for the screen
 allows only once you have scrolled to its end. The card is Nightdrive's, not
 Claude Code's, so no Claude Code setting skips it, and a mail or a web page Claude reads can't send or switch anything
-without you seeing it first. A screen or network change also asks afterwards whether to keep it, and goes back by itself
+without you seeing it first. A screen or network change (joining a Wi-Fi network too) also asks afterwards whether to keep it, and goes back by itself
 in 20 seconds unless you do; a screen's new scale or resolution is saved only once you keep it, so a restart in between
 brings back the one before.
 
@@ -408,7 +408,7 @@ a site of its own (`localhost:3000 on devbox`: [Tasks](../plugins/tasks/README.m
 | Inbox | the messages in [Inbox](inbox.md) | leave you a message, add to one it left | |
 | Signals and rules | the [signals](signals.md) there are, the latest of those the other areas let it read (Allow only), your rules, the alarms up | make a rule † (the card shows it whole; a command among its actions: †), remove one, acknowledge an alarm | |
 | Appearance | wallpaper and theme now | wallpaper, theme, colour, night light, bar style | |
-| Sound and display | volume, outputs, screens, network, places, Bluetooth, battery, computers to wake | volume, output (a speaker on the network: †), brightness; a screen's scale or resolution, Low Power Mode, Wi-Fi or networking off †; add a place; wake another computer † | a place |
+| Sound and display | volume, outputs, screens, network, places, Bluetooth, battery, computers to wake | volume, output (a speaker on the network: †), brightness; Bluetooth on or off, connect a paired device; join a Wi-Fi network (saved or open; with a password †); a screen's scale or resolution, Low Power Mode, Wi-Fi or networking off †; add a place; wake another computer † | a place |
 | What's on screen | **a picture of a window** (the apps you tick: without asking) | | |
 | Apps and files | windows, newest files (in the folders it can use: a choice), Claude Code sessions, what's scheduled | open an app or a file, bring a window forward; make a folder, move or rename files (a folder, over 50 files or from one of its folders into another asks); open a web address (the first on each site asks; a redirect, a long query or `mailto:`: †); schedule a command or a message to Claude for later, also on arriving at or leaving a place † (`nightdrive schedule`: it shows as by Claude), cancel one | **files to the trash** |
 | Printers | the printers on this network, their state, toner and paper, the jobs | print a file (in the folders it can use) †, cancel a print job † | |

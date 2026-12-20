@@ -1,0 +1,120 @@
+#!/bin/bash
+# Bluetooth on or off and a paired device connected, for scripts and Claude's bluetooth_power and bluetooth_connect
+# (config/mcp/tools/sound-display.json, #5542); the Bluetooth menu (BluetoothMenu.qml) does the same by hand. Each
+# prints JSON with what it was before, which is what the undo puts back.
+#   bluetooth power on|off          {was, now}
+#   bluetooth connect [--] DEVICE   {name, mac, was, now, power_was}: DEVICE is a paired device's MAC or name (its whole
+#   bluetooth disconnect [--] DEVICE name, else a unique part of it, in any case); connect turns Bluetooth on first
+#                                   when it is off. was/now are connected or disconnected; power_was on or off
+#   bluetooth restore MAC connected|disconnected on|off
+#                                   puts a device and the power back as connect's output said they were (the undo)
+# Pairing a new device isn't here: it needs the device in its pairing mode and maybe a code, so the user does it in
+# the Bluetooth menu. A failure exits 1 with one line on stderr, written for whoever asked (Claude too).
+set -uo pipefail
+
+CONNECT_SECONDS=20   # bluetoothctl's own wait for a device that doesn't answer is about as long
+SETTLE=1             # seconds after powering on before the adapter takes a connect
+
+fail() { echo "$*" >&2; exit 1; }
+
+# bluetoothctl without its colours and prompts
+btctl() { timeout "${BT_TIMEOUT:-5}" bluetoothctl "$@" 2>&1 | sed 's/\x1b\[[0-9;]*m//g; s/\r//g'; }
+
+powered() { btctl show | grep -q 'Powered: yes' && echo on || echo off; }
+
+connected() {   # connected or disconnected, by bluetoothctl info
+  btctl info "$1" | grep -q 'Connected: yes' && echo connected || echo disconnected
+}
+
+set_power() {   # on|off; an rfkill block (the airplane key) stops `power on`, so lift that first
+  [[ $(powered) == "$1" ]] && return 0
+  if [[ $1 == on ]] && rfkill list bluetooth 2>/dev/null | grep -q 'Soft blocked: yes'; then
+    rfkill unblock bluetooth 2>/dev/null
+    sleep "$SETTLE"
+  fi
+  btctl power "$1" >/dev/null
+  [[ $(powered) == "$1" ]] || fail "Couldn't turn Bluetooth $1."
+}
+
+# "MAC<TAB>name" of the paired device DEVICE names: its MAC, its whole name, or a part only it has
+find_device() {
+  local want=${1,,} list exact part
+  list=$(btctl devices Paired | awk '$1 == "Device" { mac = $2; $1 = $2 = ""; sub(/^ +/, ""); print mac "\t" $0 }')
+  [[ -n $list ]] || fail "No device is paired: pair it in the Bluetooth menu first, with the device in its pairing mode."
+  exact=$(awk -F'\t' -v w="$want" 'tolower($1) == w || tolower($2) == w' <<<"$list")
+  if [[ -n $exact ]]; then head -n1 <<<"$exact"; return; fi
+  part=$(awk -F'\t' -v w="$want" 'index(tolower($2), w)' <<<"$list")
+  case $(grep -c . <<<"$part") in
+    1) echo "$part" ;;
+    0) fail "No paired device is called $1. Paired: $(cut -f2 <<<"$list" | paste -sd, | sed 's/,/, /g'). A new one is paired in the Bluetooth menu, with the device in its pairing mode." ;;
+    *) fail "$1 could be $(cut -f2 <<<"$part" | paste -sd, | sed 's/,/, /g'): name one of them." ;;
+  esac
+}
+
+# bluetoothctl's error, said for a person: "Failed to connect: org.bluez.Error.Failed br-connection-page-timeout"
+why() {
+  case $1 in
+    *page-timeout*|*host-down*|*HostDown*) echo "it doesn't answer: is it on, within reach, and not in use by another device?" ;;
+    *profile-unavailable*) echo "it offers nothing this computer can use" ;;
+    *InProgress*) echo "it is already connecting; try again in a moment" ;;
+    *) local e; e=$(grep -o 'Error[^ ]*.*' <<<"$1" | head -n1); [[ -n $e ]] && echo "$e" || echo "it didn't connect" ;;
+  esac
+}
+
+# Without bluetoothd (a VM, the sandbox) bluetoothctl waits forever
+if ! systemctl is-active -q bluetooth 2>/dev/null || ! btctl show | grep -q 'Controller'; then
+  fail "Bluetooth isn't available on this machine."
+fi
+
+case ${1:-} in
+  power)
+    to=${2:-}
+    [[ $to == on || $to == off ]] || fail "usage: bluetooth power on|off"
+    was=$(powered)
+    set_power "$to"
+    jq -nc --arg w "$was" --arg n "$(powered)" '{was: $w, now: $n}' ;;
+  connect|disconnect)
+    dev=${2:-}
+    [[ $dev == -- ]] && dev=${3:-}   # a name may begin with -
+    [[ -n $dev ]] || fail "usage: bluetooth $1 [--] DEVICE"
+    IFS=$'\t' read -r mac name <<<"$(find_device "$dev")" || exit 1
+    [[ -n $mac ]] || exit 1
+    power_was=$(powered)
+    [[ $1 == connect && $(btctl info "$mac") == *"Bonded: no"* ]] &&
+      fail "$name is paired without its key, so it can't connect: pair it again in the Bluetooth menu, with the device in its pairing mode."
+    was=disconnected
+    [[ $power_was == on ]] && was=$(connected "$mac")
+    if [[ $1 == connect && $was != connected ]]; then
+      set_power on
+      [[ $power_was == off ]] && sleep "$SETTLE"
+      out=$(BT_TIMEOUT=$((CONNECT_SECONDS + 5)) btctl connect "$mac")
+      if [[ $(connected "$mac") != connected ]]; then
+        # Back as it was: Bluetooth turned on only for this goes off again
+        [[ $power_was == off ]] && btctl power off >/dev/null
+        fail "Couldn't connect $name: $(why "$out")"
+      fi
+    elif [[ $1 == disconnect && $was == connected ]]; then
+      btctl disconnect "$mac" >/dev/null
+      [[ $(connected "$mac") == disconnected ]] || fail "Couldn't disconnect $name."
+    fi
+    now=disconnected
+    [[ $(powered) == on ]] && now=$(connected "$mac")
+    jq -nc --arg n "$name" --arg m "$mac" --arg w "$was" --arg now "$now" --arg p "$power_was" \
+      '{name: $n, mac: $m, was: $w, now: $now, power_was: $p}' ;;
+  restore)
+    mac=${2:-} to=${3:-} power=${4:-}
+    [[ $mac =~ ^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$ && ($to == connected || $to == disconnected) &&
+       ($power == on || $power == off) ]] || fail "usage: bluetooth restore MAC connected|disconnected on|off"
+    if [[ $to == connected ]]; then
+      set_power on
+      [[ $(connected "$mac") == connected ]] || BT_TIMEOUT=$((CONNECT_SECONDS + 5)) btctl connect "$mac" >/dev/null
+      [[ $(connected "$mac") == connected ]] || fail "Couldn't connect $mac again."
+    elif [[ $(powered) == on && $(connected "$mac") == connected ]]; then
+      btctl disconnect "$mac" >/dev/null
+    fi
+    [[ $power == off ]] && set_power off
+    now=disconnected
+    [[ $(powered) == on ]] && now=$(connected "$mac")
+    jq -nc --arg m "$mac" --arg now "$now" --arg p "$(powered)" '{mac: $m, now: $now, power: $p}' ;;
+  *) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac
