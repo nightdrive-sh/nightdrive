@@ -10,6 +10,7 @@ Item {
     id: w
     property string tool: ""        // the running step's text, "" while Claude thinks
     property string toolName: ""    // its tool's name (mcp__nightdrive__mail_search): its area's lines (#5556)
+    property string toolId: ""      // its step's id: another call with the same text starts again from its own line
     property bool typing: false     // Claude writes its answer
     property int fontSize: 13
     property bool active: false     // shown: the line turns only then
@@ -31,7 +32,12 @@ Item {
     onAreaChanged: if (area !== "") lastArea = area
     property string thought: Thinking.LINES[0]
     property string toolLine: ""                // one of the area's lines, after the tool's own; "" its own
-    onToolChanged: toolLine = ""
+    // A new step, or thinking again: its own line first, for a whole line's time (the timer may have run on)
+    // (off and on again through its binding: restart() would break the binding)
+    property bool counting: true
+    function fresh() { toolLine = ""; counting = false; counting = true }
+    onToolChanged: fresh()
+    onToolIdChanged: fresh()
     readonly property string line: tool !== "" ? (toolLine || Thinking.forTool(tool)) : typing ? Thinking.TYPING : thought
     // The robot's motion: looking at its tool or nodding as it types, else the line's own (AskClaudeThinking's moods)
     readonly property string mood: tool !== "" && toolLine === "" ? "tool" : tool === "" && typing ? "type" : Thinking.moodOf(line) || "look"
@@ -39,7 +45,7 @@ Item {
     onActiveChanged: if (active) { thought = Thinking.LINES[0]; lastArea = area }
     Timer {
         interval: w.changeMs
-        running: w.active && !(w.tool === "" && w.typing) && !(w.tool !== "" && w.area === "")
+        running: w.counting && w.active && !(w.tool === "" && w.typing) && !(w.tool !== "" && w.area === "")
         repeat: true
         onTriggered: {
             if (w.tool !== "") w.toolLine = Thinking.nextForTool(w.toolLine, w.area)

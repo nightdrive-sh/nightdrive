@@ -54,6 +54,8 @@ Item {
     function changed() { playing = ""; settle.restart() }
     onMoodChanged: changed()
     onRunningChanged: changed()
+    // Created running (a window on a conversation already busy): no change comes to start it
+    Component.onCompleted: changed()
 
     Item {
         y: -g.lift

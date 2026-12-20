@@ -309,6 +309,7 @@ Item {
                     active: t.working
                     tool: t.runningTool
                     toolName: t.runningStep ? t.runningStep.name || "" : ""
+                    toolId: t.runningStep ? String(t.runningStep.id || "") : ""
                     typing: t.typing
                     fontSize: t.fontSize - 3
                 }

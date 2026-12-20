@@ -63,25 +63,34 @@ ShellRoot {
             return { shown: working.visible && working.parent.visible, top: Math.round(p.y), bottom: Math.round(p.y + working.height - t.height),
                      line: working.shown, mood: working.mood, playing: glyph.playing, topsWorking: tops.filter(k => k.working).length, pinned: view.pinned, y: Math.round(view.contentY), end: Math.round(view.contentHeight - view.height) }
         }
+        // A robot made running: it moves from the start, with no change to set it off
+        property var born: null
+        Component { id: bornRunning; AskClaudeGlyph { running: true } }
         function add(e) { t.session.entries = t.session.entries.concat([e]) }
         function send(q) { t.session.pending = q; t.session.starting = true; t.session.busy = true }
         property var steps: [
             () => {
                 find(t)
+                born = bornRunning.createObject(w.contentItem)
                 const es = []
                 for (let i = 0; i < 6; i++) es.push({ kind: "you", text: "question " + i }, { kind: "text", text: words(120) })
                 t.session.entries = es
             },
-            () => { out.idle = snap() },
+            () => { out.idle = snap(); out.bornPlaying = born.playing },
             () => { send("a new question"); out.atSend = snap() },
             () => { out.sent = snap() },
             () => { t.session.starting = false; add({ kind: "you", text: "a new question" }) },
             () => { out.started = snap() },
-            () => add({ kind: "step", name: "mcp__nightdrive__mail_search", text: "Searching mail: Mikko", state: "run" }),
+            () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
+            () => add({ kind: "step", id: "m1", name: "mcp__nightdrive__mail_search", text: "Searching mail: Mikko", state: "run" }),
             () => { out.tool = snap() },
+            () => {}, () => { out.toolSoon = snap() },
             // The tool runs on: its area's lines after its own (#5556)
             () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
             () => { out.toolLater = snap() },
+            // Another call with the same text: its own line again
+            () => { t.session.entries = t.session.entries.slice(0, -1).concat([{ kind: "step", id: "m2", name: "mcp__nightdrive__mail_search", text: "Searching mail: Mikko", state: "run" }]) },
+            () => { out.toolAgain = snap() },
             () => { t.session.entries = t.session.entries.slice(0, -1).concat([{ kind: "step", name: "mcp__nightdrive__mail_search", text: "Searching mail: Mikko", state: "done" }]) },
             () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
             () => { out.later = snap() },
@@ -176,6 +185,15 @@ class AskClaudeWorking(unittest.TestCase):
         self.assertEqual(self.r["typing"]["mood"], "type")
         self.assertEqual(self.r["moods"], ["sleep", "ponder", "", "sweat", ""])
         self.assertEqual(self.r["done"]["playing"], "", "still once Claude is done")
+
+    def test_a_robot_made_running_moves(self):
+        self.assertEqual(self.r["bornPlaying"], "look")
+
+    def test_the_tools_own_line_first(self):
+        # Thinking ran its timer before the tool came: the tool's own line still has its whole time, a second call too
+        self.assertEqual(self.r["toolSoon"]["line"], "Searching mail…", self.r["toolSoon"])
+        self.assertEqual(self.r["toolSoon"]["mood"], "tool")
+        self.assertEqual(self.r["toolAgain"]["line"], "Searching mail…", self.r["toolAgain"])
 
     def test_area_lines(self):
         # A tool of an area with lines of its own: after its own line, the area's, with their moods
