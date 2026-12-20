@@ -46,8 +46,8 @@ ShellRoot {
                       "/nonexistent/x.studio")
             roll.tests.testRepeat(0, 3.9, 45, false)
             out.whileDragging = roll.work.length
-            roll.repeatTo(1.9 * roll.ppb)
-            roll.repeatEnd()
+            roll.pen.repeatTo(1.9 * roll.ppb)
+            roll.pen.repeatEnd()
             out.afterBack = keys()
             out.sel = roll.sel
             out.vel = song.project.tracks[0].notes.map(n => n.vel)

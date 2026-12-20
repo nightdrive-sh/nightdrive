@@ -7,17 +7,17 @@ QtObject {
     required property Item roll
 
     function testBox(t0, key0, t1, key1, done) {
-        roll.boxBegin(t0 * roll.ppb, roll.yOf(key0))
-        roll.boxTo(t1 * roll.ppb, roll.yOf(key1))
-        if (done) roll.boxEnd()
+        roll.pen.boxBegin(t0 * roll.ppb, roll.yOf(key0))
+        roll.pen.boxTo(t1 * roll.ppb, roll.yOf(key1))
+        if (done) roll.pen.boxEnd()
     }
     // A Shift drag on key's row from beat t0 to t1 (#5326), let go or not
     function testRepeat(t0, t1, key, done) {
         if (roll.drums || roll.mode !== "") return false
         roll.sel = []
-        roll.repeatBegin(t0 * roll.ppb, roll.yOf(key))
-        roll.repeatTo(t1 * roll.ppb)
-        if (done) roll.repeatEnd()
+        roll.pen.repeatBegin(t0 * roll.ppb, roll.yOf(key))
+        roll.pen.repeatTo(t1 * roll.ppb)
+        if (done) roll.pen.repeatEnd()
         return true
     }
     function testChord(t, key) {
@@ -29,9 +29,9 @@ QtObject {
         const i = roll.noteAt(t * roll.ppb + 1, roll.yOf(key))
         if (i < 0 || roll.sel.indexOf(i) < 0) return false
         const y1 = roll.yOf(key1)
-        roll.moveBegin(i, t * roll.ppb + 1, roll.yOf(key))
-        roll.moveTo(t1 * roll.ppb + 1, y1)
-        roll.moveEnd()
+        roll.pen.moveBegin(i, t * roll.ppb + 1, roll.yOf(key))
+        roll.pen.moveTo(t1 * roll.ppb + 1, y1)
+        roll.pen.moveEnd()
         return true
     }
 }
