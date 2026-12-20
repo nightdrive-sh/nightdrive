@@ -1,0 +1,62 @@
+{
+  "tools": [
+    {
+      "name": "backup_run",
+      "title": "Back up now",
+      "description": "Starts this computer's backup now (nightdrive backup, the same as Settings › Backup › Back up now), before an update or a big change, and waits for it up to wait seconds (default 240, at most 270; 0: returns at once). The user allows it on screen first. A backup already running isn't started again: it is waited for. Returns backup_status's fields with started (whether this call started one) and done (whether it ended while waiting): with done, state and last_ok tell whether it went through (state offline: the repository out of reach; waiting: the keyring locked); without, running says what it does now and backup_status follows it. Fails when backup isn't set up (configured false in backup_status): then tell the user to set it up in Settings › Backup.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "wait": {"type": "integer", "minimum": 0, "maximum": 270, "title": "Wait", "description": "Seconds to wait for it to end; default 240"}
+        },
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "backup", "claude", "run", ["--wait", "{wait}"]],
+      "card": ["nightdrive", "backup", "claude", "run", "--check"],
+      "timeout": 290,
+      "stops_on_cancel": true,
+      "class": "act",
+      "area": "nightdrive"
+    },
+    {
+      "name": "backup_versions",
+      "title": "A file's earlier versions",
+      "description": "A file's or folder's earlier versions in this computer's backups (restic), newest first: what Files › Previous versions shows. Also of a file deleted since: give the path it had. Each version: snapshot (its backup, for backup_restore), time (of the backup that still had it so), kind (file, dir, link), size in bytes, items (a folder's), modified (the file's own time then) and current (the same as now). A version is listed when it differs from the next newer one, so 'when did this file last change' is the first that isn't current. At most 50, more says how many older ones were left out. snapshots: how many backups hold the path; unread: those that couldn't be read; left_out: why no backup holds it (excluded, outside the backed-up folders), or null. It reads the repository, which may be far away: a slow call. Only paths in the folders the user lets Claude use (Settings › Claude › Access › Apps and files), nothing hidden.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {"type": "string", "minLength": 1, "title": "Path", "description": "The file or folder: absolute, or relative to home (~ works too)"}
+        },
+        "required": ["path"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "backup", "claude", "versions", "--", "{path}"],
+      "timeout": 240,
+      "stops_on_cancel": true,
+      "class": "read",
+      "area": "apps-files"
+    },
+    {
+      "name": "backup_restore",
+      "title": "Bring back a file's earlier version",
+      "description": "Brings back one file as a backup had it (a snapshot from backup_versions), into the file's own folder and never over anything: where its name is taken, the version comes beside it with the backup's date in its name (\"report (2026-12-10 21.10).pdf\"), so the user compares and keeps what they want. A deleted file comes back under its own name. One file a call, not a folder (the user brings a folder back in Files › Previous versions). The same folders as backup_versions, and nothing into ~/Mail, ~/Notes, ~/Projects, a mail folder or a git repository. Returns made (its path), what (its name), in (its folder), snapshot and time. Undo moves what came back to the trash.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "snapshot": {"type": "string", "pattern": "^[0-9a-f]{8,64}$", "title": "Backup", "description": "The version's snapshot, from backup_versions"},
+          "path": {"type": "string", "minLength": 1, "title": "File", "description": "The file's path as backup_versions was given it: absolute, or relative to home"}
+        },
+        "required": ["snapshot", "path"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "backup", "claude", "fetch", "--", "{snapshot}", "{path}"],
+      "card": ["nightdrive", "backup", "claude", "fetch", "--check", "--", "{snapshot}", "{path}"],
+      "undo": ["nightdrive", "files", "trash", "--json", "--", "{made}"],
+      "notice": "Restored {what} from the backup of {time}",
+      "timeout": 240,
+      "stops_on_cancel": true,
+      "class": "change",
+      "area": "apps-files"
+    }
+  ]
+}

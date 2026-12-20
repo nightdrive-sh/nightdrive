@@ -79,6 +79,10 @@ nightdrive backup fetch 1a2b3c4d ~/Documents/budget.md   # back, beside the pres
 `fetch` never writes over a file: a taken name gets the backup's date. With `--json` both print an object a line, as
 they go. Everything at once is the next section.
 
+Claude can do it too ([Access](claude.md#what-each-area-gives)): ask for the file's versions or "when did this change",
+for yesterday's version back (one file, beside the present one; Undo trashes it), or for a backup now before an update
+(always on the card). Only in the folders Claude can use.
+
 ## A new computer
 
 The files, settings, keyring passwords and programs come back, in the time of an install and the download.

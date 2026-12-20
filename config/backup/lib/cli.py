@@ -12,6 +12,7 @@
     nightdrive backup restore [SNAPSHOT] TARGET [--include PATH]…
     nightdrive backup versions PATH [--at SNAPSHOT] [--json]    a file's or folder's earlier versions (versions.py)
     nightdrive backup fetch SNAPSHOT PATH [--into FOLDER] [--json]   one of them back, never over the present one
+    nightdrive backup claude run|versions|fetch …  the same for Claude's tools, in its folders (claude.py)
     nightdrive backup timer on|off
     nightdrive backup watch [--json]        warn when the last backup is STALE_DAYS old, timer or not (watch.py)
     nightdrive backup restic ARGS…          restic itself, on this repository (mount, find, diff…)
@@ -523,6 +524,8 @@ def main(argv=None):
     rs.add_argument("--include", action="append", help="only this path (again for more)")
     rs.set_defaults(fn=cmd_restore)
     versions.add_commands(sub, need_cfg)
+    import claude       # here: it reaches files_rules, which the rest of backup doesn't need
+    claude.add_commands(sub, sys.modules[__name__])
     t = sub.add_parser("timer", help="the daily backup on or off")
     t.add_argument("state", choices=["on", "off"])
     t.set_defaults(fn=cmd_timer)

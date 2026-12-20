@@ -45,7 +45,7 @@ FOLDER_ENTRY = r'(?:~(?:/[^/.\x00-\x1f\x7f][^/\x00-\x1f\x7f]{0,254})*|' + "|".jo
 AREAS = {
     "nightdrive": {"name": "Nightdrive's docs and status", "glyph": "book-open",
                    "read": "reads the docs and keys of this version, the version, plugins and displays",
-                   "modify": "undoes its own changes"},
+                   "modify": "undoes its own changes; backs up now (always asks)"},
     "mail": {"name": "Mail", "glyph": "mail", "app": True,
              "read": "searches and reads your mail: unread, whole threads, your accounts",
              "modify": "writes new drafts and archives; saves attachments, or a mail as PDF, in your folders; "
@@ -195,9 +195,10 @@ AREAS = {
                     "off": "Claude asks first."},
                ]},
     "apps-files": {"name": "Apps and files", "glyph": "folder",
-                   "read": "lists your open windows, your Claude Code sessions and the newest files in your folders",
+                   "read": "lists your open windows, your Claude Code sessions, the newest files in your folders and "
+                           "their earlier versions in the backup",
                    "modify": "opens apps, files and web addresses, brings a window forward, copies text to the clipboard; makes folders, moves and "
-                             "renames files (a folder, or many files, asks); schedules a command or a message to "
+                             "renames files (a folder, or many files, asks); brings back a file's earlier version from the backup beside it; schedules a command or a message to "
                              "Claude for later (always asks) and cancels one",
                    "delete": "moves files to the trash",
                    "options": [
