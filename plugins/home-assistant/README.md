@@ -34,10 +34,14 @@ The installer asks whether the network you're on is your home network. On a netw
 | `home-assistant scripts [ID]` | The scripts, or one's config as JSON; `automations [ID]` the same for automations |
 | `home-assistant script save ID CONFIG` | Creates or replaces a script from its JSON (`automation save` too); `delete ID` removes one |
 | `home-assistant call SERVICE [--data JSON]` | Calls any service, such as `vacuum.send_command` |
+| `home-assistant history ID [--from WHEN] [--to WHEN] [--period day]` | An entity's changes, or with `--period` (`5minute`, `hour`, `day`, `week`, `month`) its statistics; WHEN is `today`, `yesterday`, a date or a date and time |
 
 Claude (Settings › Claude › Access › Home Assistant) can read the states, and switch a device only after you allow it on
 Nightdrive's confirmation card, which shows the device's name and room from Home Assistant beside its id, and the new
 state. It dims a dimmable light on the card too (its brightness now and the new one), with Undo back to what it was.
+It reads the past too ("how much electricity did we use yesterday", "when was the front door opened"): an entity's
+changes from Home Assistant's history, which it keeps about 10 days, or a meter's or a temperature's statistics by the
+hour, day, week or month, kept for good.
 
 Claude also writes scripts and automations ("a script that vacuums the rooms one at a time"): the card shows what one
 does (and when an automation runs) before it is saved, and Undo puts back the one before, or removes the new one. It
@@ -49,7 +53,7 @@ Unless you turn them on in Access › Home Assistant › (they are on only on th
 
 - unlock a lock, open a cover (a door, a gate, blinds) or disarm an alarm: it only locks, closes and arms, and runs or writes no scene, script or automation that would, also through a scene or script it starts (it reads what they do from Home Assistant, and doesn't run one it can't read: one made in YAML outside the UI's files or from a blueprint),
 - turn an automation on or off, or change or delete one: it can run one and make new ones, but not stop one that guards (a leak alarm),
-- read presence, occupancy or motion sensors, read or switch an `input_boolean` that says whether anyone is home (`someone_home`, `away_mode`), or see where your phones are (the companion app's location, distance, Wi-Fi and activity sensors).
+- read presence, occupancy or motion sensors (or their history), read or switch an `input_boolean` that says whether anyone is home (`someone_home`, `away_mode`), or see where your phones are (the companion app's location, distance, Wi-Fi and activity sensors).
 
 These hold for Claude's calls only: the Launcher, the Home menu and `home-assistant` in a terminal do as before. A door
 Home Assistant has as a `switch` is a switch to it, and so is a script that turns that switch on: the card warns when

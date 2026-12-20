@@ -6,12 +6,15 @@ automations, which reload after each write as Home Assistant's do. Nothing is se
     ha.url, ha.token          what the config gives the client
     ha.scripts, ha.automations   the configs written, by id
     ha.calls                  the services called, [(domain.service, data)]
+    ha.history                each entity's past states, {id: [(ISO time, state)]}, oldest first (/api/history)
+    ha.time_zone              /api/config's
 """
 import http.server
 import json
 import re
+import datetime
 import threading
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 TOKEN = "fake-token"   # not a secret: only this stand-in takes it
 
@@ -23,7 +26,9 @@ def slug(text):
 class FakeHA(http.server.ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, entities=None, scripts=None, automations=None, responses=None):
+    def __init__(self, entities=None, scripts=None, automations=None, responses=None, history=None,
+                 time_zone="Europe/Helsinki"):
+        self.history, self.time_zone = dict(history or {}), time_zone
         self.devices = {k: dict(v) for k, v in (entities or {}).items()}
         self.scripts = dict(scripts or {})
         self.automations = dict(automations or {})
@@ -93,6 +98,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if p.startswith("/api/states/") and method == "GET":
                 s = ha.state(unquote(p[len("/api/states/"):]))
                 return self.answer(200, s) if s else self.answer(404, {"message": "Entity not found."})
+            if p == "/api/config" and method == "GET":
+                return self.answer(200, {"time_zone": ha.time_zone, "version": "2026.12.0"})
+            if p.startswith("/api/history/period/") and method == "GET":
+                return self.history(unquote(p[len("/api/history/period/"):]), parse_qs(url.query))
             if p == "/api/template" and method == "POST":
                 return self.answer(200, "{}" if "tojson" in body.get("template", "") else "")
             m = re.fullmatch(r"/api/config/(script|automation)/config/([^/]+)", p)
@@ -122,6 +131,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
         store[key] = body if kind == "script" else {"id": key, **body}
         ha.reload()
         self.answer(200, {"result": "ok"})
+
+    def history(self, start, query):
+        """As Home Assistant's minimal_response answers: the state at start first (its time start's), then each
+        change until end_time, one list per entity"""
+        at = datetime.datetime.fromisoformat
+        start, end = at(start), at(query["end_time"][0])
+        out = []
+        for eid in query["filter_entity_id"][0].split(","):
+            rows = [(at(t), st) for t, st in self.server.history.get(eid, [])]
+            before = [st for t, st in rows if t <= start]
+            got = [{"entity_id": eid, "state": before[-1], "last_changed": start.isoformat()}] if before else []
+            got += [{"state": st, "last_changed": t.isoformat()} for t, st in rows if start < t <= end]
+            if got:
+                out.append(got)
+        self.answer(200, out)
 
     def service(self, name, data, respond):
         ha = self.server

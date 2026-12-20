@@ -33,6 +33,7 @@ var LABELS = {
     open_address: "Opening a page", docs_search: "Searching Nightdrive's docs", docs_read: "Reading Nightdrive's docs",
     shortcuts: "Looking up keys", software_search: "Searching software", software_install: "Installing", software_remove: "Removing",
     windows_list: "Looking at the windows", windows_focus: "Switching windows", home_assistant_states: "Looking at the home",
+    home_assistant_history: "Reading the home's history",
     home_assistant_set: "Controlling the home", home_assistant_service: "Controlling the home",
     home_assistant_scripts: "Reading the scripts", home_assistant_automations: "Reading the automations",
     home_assistant_script_save: "Writing a script", home_assistant_automation_save: "Writing an automation",

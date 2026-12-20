@@ -3,7 +3,7 @@
     {
       "name": "home_devices",
       "title": "What Home's pages can have",
-      "description": "What the user's Home Assistant has that a page of Home (Nightdrive's app of their rooms) can show, by area: {areas: [{area, devices: [{id, name, type, days?}]}]}. days: true is a sensor that counts up (kWh, m³), whose last 7 days a block can show as bars. type is the kind of block that shows it; chip: an alarm panel, which only a chip under a page's title shows. No states: home_assistant_states has those. Sensors come only with search, as a home has hundreds (sensors says how many were left out); give a room or a part of the name or id. more: how many matches didn't fit, so search narrower.",
+      "description": "What the user's Home Assistant has that a page of Home (Nightdrive's app of their rooms) can show, by area: {areas: [{area, devices: [{id, name, type, days?}]}]}. days: true is a sensor that counts up (kWh, m³), whose last 7 days a block can show as bars (their numbers: home_assistant_history with period day). type is the kind of block that shows it; chip: an alarm panel, which only a chip under a page's title shows. No states: home_assistant_states has those. Sensors come only with search, as a home has hundreds (sensors says how many were left out); give a room or a part of the name or id. more: how many matches didn't fit, so search narrower.",
       "inputSchema": {
         "type": "object",
         "properties": {

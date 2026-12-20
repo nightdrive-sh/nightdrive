@@ -17,6 +17,26 @@
       "area": "home-assistant"
     },
     {
+      "name": "home_assistant_history",
+      "title": "Home Assistant history",
+      "description": "What one Home Assistant entity was before now. Without period, its changes (\"when was the door opened\"), as JSON {id, name, unit?, from, to, time_zone, was, changes: [{at, state}], left_out?}: was is its state at from, a door's or a window's on and off as open and closed; at most 200, the latest (left_out: how many earlier ones), and Home Assistant keeps them about 10 days. With period (5minute, hour, day, week, month), its long-term statistics, kept for good, of a sensor with a state_class only (a meter, a temperature): {…, period, rows: [{start, change?, mean?, min?, max?}], total?}; change is what a counting sensor (kWh, m³) went up in the period (\"how much electricity did we use yesterday\": period day), total their sum, mean/min/max a measurement's; the hour under way isn't in them yet. from and to: today, yesterday, 2026-12-19 or 2026-12-19 18:30, in Home Assistant's time zone (to as a date is the end of that day, so from and to yesterday is all of yesterday); without to, now; without from, a day back (with period, a handful of periods). Find the id with home_assistant_states (sensors and a search). Without the user's Access choice, nothing that says whether anyone is home or where a phone is.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entity": {"type": "string", "title": "Id", "description": "The entity's id, as home_assistant_states gives it (sensor.energy_total, binary_sensor.front_door)", "pattern": "^[a-z_]+\\.[a-z0-9_]+$"},
+          "from": {"type": "string", "description": "Start: today, yesterday, a date (2026-12-19) or a date and time (2026-12-19 18:30)", "pattern": "^(today|yesterday|\\d{4}-\\d\\d-\\d\\d([ T]\\d\\d:\\d\\d(:\\d\\d)?([+-]\\d\\d:\\d\\d|Z)?)?)$"},
+          "to": {"type": "string", "description": "End, as from; a date is the end of that day", "pattern": "^(today|yesterday|\\d{4}-\\d\\d-\\d\\d([ T]\\d\\d:\\d\\d(:\\d\\d)?([+-]\\d\\d:\\d\\d|Z)?)?)$"},
+          "period": {"type": "string", "enum": ["5minute", "hour", "day", "week", "month"], "description": "Statistics a period at a time instead of the changes"}
+        },
+        "required": ["entity"],
+        "additionalProperties": false
+      },
+      "command": ["home-assistant", "history", "{entity}", ["--from", "{from}"], ["--to", "{to}"], ["--period", "{period}"]],
+      "timeout": 30,
+      "class": "read",
+      "area": "home-assistant"
+    },
+    {
       "name": "home_assistant_set",
       "title": "Switch a Home Assistant device",
       "description": "Put one Home Assistant device in a state: on or off (lights, switches, fans, climate, media players), close (covers), lock (locks), run (a scene, a script, a button; triggers an automation, whose conditions still apply). The user's Access decides whether Claude may also open a cover, unlock a lock (or run a scene, script or automation that would) or turn an automation on or off: the states it allows are the ones listed, and the command refuses the rest. The user allows each call on Nightdrive's confirmation card first, which shows the device's name and room from Home Assistant and the new state; a refusal there is their answer. Find the device's id with home_assistant_states. Answers with the device's state afterwards.",

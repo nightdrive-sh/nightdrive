@@ -26,6 +26,8 @@
   home-assistant scripts|automations [ID]   Home Assistant's scripts or automations, or one's config (lib/configs.py)
   home-assistant script|automation save|delete|restore ID …   writes one through its config API (lib/configs.py)
   home-assistant call SERVICE [--data JSON]   calls any service (lib/service.py): Claude's home_assistant_service
+  home-assistant history ID [--from WHEN] [--to WHEN] [--period day…]   its changes, or its statistics a period at a
+                                   time (lib/recorded.py): Claude's home_assistant_history
   home-assistant asks              "yes": the call always asks on the card (mcp.json's asks_if)
   home-assistant fav ID [on|off]   pins a device to the top bar's Home menu (no on/off: flips it)
   home-assistant bar               the top bar module's state line (modules.jsonc format)
@@ -52,9 +54,9 @@ Pinned devices: home.json's favorites in the shared settings (ndsettings.py), wh
 Claude's calls (NIGHTDRIVE_MCP=1, from Nightdrive's MCP server) keep to Settings › Claude › Access › Home Assistant,
 which the server gives in NIGHTDRIVE_MCP_OPTIONS (#1830): unlock (unlock locks, open covers, run a scene, script or
 automation that would: lib/opens.py), automations (turn one on or off), presence (presence, occupancy and motion
-sensors, the input_booleans that say whether anyone is home, read or set, and a phone's whereabouts from the companion
-app). One that isn't there is off. The launcher and the bar don't set it, so the user's own controls are as they
-were.
+sensors, the input_booleans that say whether anyone is home, read, their history or set, and a phone's whereabouts
+from the companion app). One that isn't there is off. The launcher and the bar don't set it, so the user's own
+controls are as they were.
 """
 import http.client, json, os, re, sys, urllib.error
 
@@ -70,6 +72,8 @@ from client import Client, die, load_config, request  # noqa: E402
 from claude_access import allowed, claude_options  # noqa: E402,F401
 # Scripts and automations through the config API, and any service (#5553)
 import configs, service  # noqa: E402,E401
+# An entity's past: its changes, or its statistics a period at a time (#5547)
+import recorded  # noqa: E402
 
 HOME = os.environ["HOME"]
 # The shared settings (config/hypr/scripts/ndsettings.py), from the repo this plugin is in
@@ -85,10 +89,7 @@ ONE_SHOT = {"scene", "script", "button", "input_button"}
 # Read only: with --sensors, so Claude can answer "is it cold outside" or "is the door open"
 SENSORS = ["sensor", "binary_sensor"]
 # A binary sensor's on/off in words, by its device class: "off" for a door means it's closed
-BINARY = {"door": ("open", "closed"), "window": ("open", "closed"), "opening": ("open", "closed"),
-          "garage_door": ("open", "closed"), "motion": ("detected", "clear"), "occupancy": ("detected", "clear"),
-          "presence": ("home", "away"), "moisture": ("wet", "dry"), "lock": ("unlocked", "locked"),
-          "battery": ("low", "normal"), "smoke": ("smoke", "clear"), "problem": ("problem", "ok")}
+from words import BINARY  # noqa: E402
 
 # set's states, by domain: (domain, service) for each. Explicit, unlike toggle: Claude says which state it wants, and
 # the confirmation card shows that, so the result doesn't depend on a state read a moment earlier.
@@ -471,6 +472,8 @@ def run(a):
     elif cmd in ("scripts", "automations", "script", "automation") and configs.main(a):
         pass
     elif cmd == "call" and service.main(a):
+        pass
+    elif cmd == "history" and recorded.main(a):
         pass
     elif cmd == "asks" and len(a) == 1:
         print("yes")   # writing a script or an automation, or deleting one: the card shows what it does first
