@@ -71,11 +71,13 @@ class ModelChat(unittest.TestCase):
         self.assertEqual(argv[-1], "will PLA hold?")
         with open(os.path.join(os.path.dirname(COMMAND), "..", "mcp.json"), encoding="utf-8") as f:
             tools = json.load(f)["tools"]
-        # Its own are only proposals; the rest, Claude's anywhere else (#5527), read or change with an Undo
+        # Its own are only proposals; the rest, Claude's anywhere else (#5527), read, change with an Undo, or act on
+        # the printer only once the user allows it on screen (pause and resume, #5538), and never to it
         ours = [t for t in tools if t.get("env") == "NIGHTDRIVE_MCP_ONLY"]
         self.assertEqual({t["name"] for t in ours}, set(model_chat.TOOLS))
         self.assertTrue(all(t["class"] == "read" for t in ours))
-        self.assertTrue(all(t["class"] == "read" or t["undo"] for t in tools if t not in ours))
+        self.assertTrue(all(t["class"] == "read" or t.get("undo") for t in tools if t not in ours and t["class"] != "act"))
+        self.assertEqual({t["name"] for t in tools if t["class"] == "act"}, {"forge_print_pause", "forge_print_resume"})
 
     def test_a_print_added_again_is_another_conversation(self):
         first = self.forge("chat", "open", "--json", self.hook, self.tall)

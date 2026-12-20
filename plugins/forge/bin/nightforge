@@ -119,13 +119,13 @@ nightforge print NAME [the same] [--yes] [--ready TIME]    print it; --yes: the 
                                          --ready 7: begin it later, so that it is ready at 7
 nightforge cancel                        don't print the one that waits for its time
 nightforge quiet [23-7|off]              the hours in which no print finishes without asking
-nightforge status                        what the printer does
+nightforge status [--last]               what the printer does; --last: how the latest print went, when none is under way
 nightforge pause|resume|stop             the print on the printer
 nightforge result NAME                   open Forge on how it came out
 nightforge rate NAME yes|loose|stringy|overhangs|weak|size|other [--note TEXT]    say it here
 nightforge watch                         follow the print to its end: its history, signals and picture (a service does)
 nightforge keep-awake                    keep this computer from sleeping while the printer on it prints (a service does)
-nightforge camera FILE                   the printer's camera, into a file
+nightforge camera FILE | --json          the printer's camera, into a file or as base64
 nightforge printer [ADDRESS]             the printer (OctoPrint's address), and its key into the keyring
 nightforge library [FOLDER]              the library's folder (~/Prints)
 nightforge config                        the printer's address, whether its key is in the keyring, the library and the quiet hours

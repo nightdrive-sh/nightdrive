@@ -19,10 +19,10 @@ import clock  # noqa: E402
 import groups  # noqa: E402
 import join  # noqa: E402
 import later  # noqa: E402
-import layers  # noqa: E402
 import library  # noqa: E402
 import materials as tuning_materials  # noqa: E402
 import printer  # noqa: E402
+import printer_cli  # noqa: E402
 import split  # noqa: E402
 import tuning  # noqa: E402
 import tuning_cli  # noqa: E402
@@ -260,7 +260,7 @@ def print_(args):
         raise Stop("is the bed empty and the filament the right one? Then add --yes")
     s = printer.status()
     if s["busy"]:
-        raise Stop("the printer is busy with %s" % named(s)["name"])
+        raise Stop("the printer is busy with %s" % printer_cli.named(s)["name"])
     if s["state"] == "offline":
         raise Stop("OctoPrint doesn't answer at %s" % printer.address())
     driver = printer.driver()
@@ -372,7 +372,7 @@ def may_trash(p):
         nothing_waits()
     # Its history is written there when it ends. The printer is asked only when a print of it may be under way
     if any(not h.get("result") for h in p.history()[-1:]):
-        s = named(printer.status())
+        s = printer_cli.named(printer.status())
         if s["busy"] and s["project"] == p.id:
             raise Stop("%s is being printed" % p.data["name"])
 
@@ -408,58 +408,6 @@ def history_(args):
 def restore(args):
     library.restore(args.name)
     out(args, {"restored": args.name}, ["It is back in the library"])
-
-
-def named(s):
-    """A status with the print's name: the library's when Forge sent it (its file is named for its folder)."""
-    s = dict(s, name=None, project=None, material=None, copies=None, models=None, picture=None, layer=None, layers=None)
-    f, position, size = (s.pop(k) for k in ("file", "position", "size"))
-    if f:
-        s["name"] = os.path.splitext(os.path.basename(f))[0]
-        p = library.sent(f)
-        if p:
-            last = (p.history() or [p.data])[-1]          # what was sent: the project may have other choices by now
-            s.update(name=p.data["name"], project=p.id, material=last.get("material"), copies=last.get("copies"),
-                     models=len(p.data.get("parts", [])) or None, picture=picture(p))
-            if s["busy"]:
-                s["layer"], s["layers"] = layers.layer(p.path("plate.gcode"), position, size)
-    return s
-
-
-STATES = {"unset": "No printer yet: nightforge printer http://ADDRESS", "offline": "The printer's server doesn't answer",
-          "off": "The printer is off or not connected", "idle": "The printer is free", "error": "The printer has an error"}
-
-
-def status(args):
-    import slicer
-    s = {**named(printer.status()), "printer": slicer.printer_name(), "waiting": later.load(),
-         "quiet": clock.quiet()}
-    if s["busy"]:
-        line = "%s %s: %g %%, %s left" % ("Paused:" if s["state"] == "paused" else "Printing", s["name"], s["progress"],
-                                          duration(s["left"]))
-    else:
-        line = STATES[s["state"]] + (": " + s["message"] if s["message"] else "")
-        if s["done"]:
-            line += "; %s is done" % s["name"]
-    if s["waiting"]:
-        line += "; " + waiting_line(s["waiting"], time.time())
-    heat = ["%s %d °C" % (n, s[k]["actual"]) + (" → %d" % s[k]["target"] if s[k]["target"] else "")
-            for n, k in (("nozzle", "nozzle"), ("bed", "bed")) if s[k]]
-    out(args, s, [" · ".join([line] + heat)])
-
-
-def control(args):
-    driver = printer.driver()
-    before = named(printer.status())
-    getattr(driver, args.command)()
-    did = {"pause": "Paused", "resume": "Going on with", "stop": "Stopped"}[args.command]
-    out(args, {"did": args.command, "name": before["name"]}, ["%s %s" % (did, before["name"] or "the print")])
-    if args.command == "stop" and before["project"]:
-        library.load(os.path.join(library.root(), before["project"])).ended("stopped", before["elapsed"])
-
-
-def camera(args):
-    library.write_bytes(args.file, printer.driver().camera())
 
 
 def printer_(args):
@@ -557,17 +505,13 @@ def parser():
     c.add_argument("--ready", metavar="TIME", help="begin it later, so that it is ready at TIME: 7, 7:30")
     command("cancel", cancel, "don't print the one that waits for its time")
     command("quiet", quiet, "the hours in which no print should finish, as 23-7, or off").add_argument("hours", nargs="?")
-    command("status", status, "what the printer does")
-    command("pause", control, "pause the print")
-    command("resume", control, "go on with it")
-    command("stop", control, "stop the print for good")
+    printer_cli.commands(command)
     c = command("rate", rate, "how a finished print came out", "print")
     c.add_argument("rating", choices=list(library.RATINGS))
     c.add_argument("--note", help="in your own words")
     c.add_argument("--at", type=int, help="the one that began then (history's at), not the latest")
     command("watch", watch_, "follow the print under way to its end: its history, signals and picture", as_json=False)
     command("keep-awake", keep_awake, "keep this computer from sleeping while the printer on it prints", as_json=False)
-    command("camera", camera, "the camera's picture into a file", "file", as_json=False)
     command("printer", printer_, "the printer's address, or set it and its key").add_argument("address", nargs="?")
     command("library", library_, "the library's folder, or another one").add_argument("folder", nargs="?")
     command("config", config, "the settings: the printer's address, whether its key is there, the library, the quiet hours")

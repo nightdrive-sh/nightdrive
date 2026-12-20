@@ -121,6 +121,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 - What a card added (files, a plate) stays in the conversation as a card of the print: its picture, size and print time. A click opens its page.
 - Each print, each set of marked ones and each set of files has its own conversation, kept until ⋯ New conversation. A print renamed keeps it; one put in the trash and added again starts afresh.
 - Claude elsewhere (Ask Claude, a terminal) can see the materials, and make, rename and delete one of yours too, with Undo on its notification, under Settings › Claude › Access › Forge.
+- Claude elsewhere can follow a print too: ask "is the print going well?" and it sees its progress, layer, time left and heat, looks through the camera and says what it sees, or how the last print went. It can pause the print and go on with it, each allowed on screen first; stopping one for good stays yours.
 - Claude has only these: reading the models and proposing. No commands, files or web, so it can't print or change anything itself. Settings › Claude › Access › Forge turns it off. It needs [Claude Code](../../docs/claude.md), signed in, and uses your Claude plan.
 
 ## In a terminal
@@ -145,7 +146,8 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 | `nightforge print NAME [--copies N] [--material pla]` | Prints it; asks about the bed first (`--yes`: it is empty). `--infill 30`, `--supports on`, `--down left`, `--scale 120`, `--mirror x` choose them (`auto`: Forge's own), as `slice` does |
 | `nightforge print NAME --ready 7` | The same, started later so that it is ready at 7; `cancel` cancels it |
 | `nightforge quiet 23-7`, `quiet off` | The hours in which no print finishes without asking |
-| `nightforge status`, `pause`, `resume`, `stop` | What the printer does, and the print on it |
+| `nightforge status [--last]`, `pause`, `resume`, `stop` | What the printer does, and the print on it; `--last`: how the latest print went when none is under way |
+| `nightforge camera FILE`, `camera --json` | The camera's picture now, into a file or as base64 |
 | `nightforge view NAME`, `again NAME` | Opens Forge on a print, or on printing it again |
 | `nightforge printer ADDRESS`, `library FOLDER` | The settings, without the window |
 | `nightforge install`, `uninstall` | Forge among your apps, or out of them (your prints stay) |
