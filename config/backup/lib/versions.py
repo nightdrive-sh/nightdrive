@@ -16,7 +16,9 @@ fetch never writes over anything: where the name is taken, the version goes besi
 It is restored under a hidden name in the folder first, so one cut short leaves nothing that looks whole.
 """
 import concurrent.futures
+import ctypes
 import datetime
+import errno
 import json
 import os
 import shutil
@@ -375,14 +377,20 @@ def fetch(cfg, snapshot, path, into=None, progress=None):
         if not os.path.lexists(got):
             raise RuntimeError("That backup has no %s" % path)
         is_dir = os.path.isdir(got) and not os.path.islink(got)
-        place = os.path.join(folder, free(folder, base, moment(snaps[0]["time"]).strftime("%Y-%m-%d %H.%M"), is_dir))
+        when = moment(snaps[0]["time"]).strftime("%Y-%m-%d %H.%M")
         mode = stat.S_IMODE(os.lstat(got).st_mode)
         if is_dir and not mode & stat.S_IWUSR:
             os.chmod(got, mode | stat.S_IRWXU)  # a folder moves to another parent only while it can be written to
-            os.rename(got, place)
-            os.chmod(place, mode)
+        # The name is looked for at the end of a restore that may have taken minutes: another (a second call of
+        # Claude's, an app, a sync) may take it meanwhile, so it is taken only if still free, else the next one
+        for _ in range(100):
+            place = os.path.join(folder, free(folder, base, when, is_dir))
+            if put(got, place):
+                break
         else:
-            os.rename(got, place)
+            raise RuntimeError("No free name for %s in %s" % (base, folder))
+        if is_dir and not mode & stat.S_IWUSR:
+            os.chmod(place, mode)
         to = place
         return to
     finally:
@@ -392,6 +400,48 @@ def fetch(cfg, snapshot, path, into=None, progress=None):
                 os.rmdir(d)
             except OSError:
                 break
+
+
+RENAME_NOREPLACE = 1
+_libc = None
+
+
+def put(src, dst):
+    """src renamed to dst only while nothing is at dst: True, or False when something is (os.rename would replace a
+    file there). renameat2's RENAME_NOREPLACE; where it isn't (an old kernel, a file system without it) a file is
+    linked and unlinked, which fails the same way, and a folder renamed, which fails over anything but an empty one."""
+    global _libc
+    try:
+        if _libc is None:
+            _libc = ctypes.CDLL(None, use_errno=True)
+        fn = _libc.renameat2
+    except (OSError, AttributeError):
+        fn = None
+    if fn is not None:
+        at = -100      # AT_FDCWD
+        if fn(at, os.fsencode(src), at, os.fsencode(dst), RENAME_NOREPLACE) == 0:
+            return True
+        err = ctypes.get_errno()
+        if err == errno.EEXIST:
+            return False
+        if err not in (errno.ENOSYS, errno.EINVAL, errno.ENOTSUP):
+            raise OSError(err, os.strerror(err), dst)
+    if os.path.isdir(src) and not os.path.islink(src):
+        if os.path.lexists(dst):
+            return False
+        os.rename(src, dst)
+        return True
+    try:
+        os.link(src, dst, follow_symlinks=False)
+    except FileExistsError:
+        return False
+    except OSError:             # no hard links there (exFAT): as before, a rename once the name is seen free
+        if os.path.lexists(dst):
+            return False
+        os.rename(src, dst)
+        return True
+    os.unlink(src)
+    return True
 
 
 def remove(part):

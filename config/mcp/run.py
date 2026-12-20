@@ -33,6 +33,7 @@ STRING_MAX = 100_000
 ARGUMENTS_MAX = 1_000_000
 
 CANCEL_POLL = 0.2     # seconds between looks at CANCELLED while a stops_on_cancel tool runs
+STOP_GRACE = 3        # seconds a stopped command has after SIGTERM to clean up, before SIGKILL
 
 # Set by server.py when Claude Code cancels the call in progress (Esc, its own timeout) or goes away; cleared as each
 # call starts. The confirmation card closes on it (confirm.CANCELLED is this event), and a tool whose spec says
@@ -329,12 +330,10 @@ def execute(tool, argv, stdin, timeout):
     try:
         wait(proc, timeout, CANCELLED if getattr(tool, "spec", {}).get("stops_on_cancel") else None)
     except subprocess.TimeoutExpired:
-        os.killpg(proc.pid, signal.SIGKILL)
-        proc.wait()
+        stop(proc)
         raise ToolError(f"{tool.name} didn't finish in {timeout} s and was stopped.")
     except Cancelled:
-        os.killpg(proc.pid, signal.SIGKILL)
-        proc.wait()
+        stop(proc)
         raise ToolError(f"{tool.name} was stopped: the call was cancelled.")
     finally:
         for t in threads:
@@ -344,6 +343,27 @@ def execute(tool, argv, stdin, timeout):
 
 class Cancelled(Exception):
     pass
+
+
+def stop(proc):
+    """The command and what it started stopped: SIGTERM first, so one that cleans up on it can (a restore's hidden
+    part in the user's folder, #5545), then SIGKILL for what is left after STOP_GRACE."""
+    for sig, grace in ((signal.SIGTERM, STOP_GRACE), (signal.SIGKILL, None)):
+        try:
+            os.killpg(proc.pid, sig)
+        except ProcessLookupError:
+            break
+        try:
+            proc.wait(timeout=grace)
+            if grace is not None:
+                # The leader is gone; a child of its session may linger. It had its SIGTERM too: now the rest
+                os.killpg(proc.pid, signal.SIGKILL)
+            break
+        except subprocess.TimeoutExpired:
+            continue
+        except ProcessLookupError:
+            break
+    proc.wait()
 
 
 def wait(proc, timeout, cancelled=None):

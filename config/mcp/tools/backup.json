@@ -3,7 +3,7 @@
     {
       "name": "backup_run",
       "title": "Back up now",
-      "description": "Starts this computer's backup now (nightdrive backup, the same as Settings › Backup › Back up now), before an update or a big change, and waits for it up to wait seconds (default 240, at most 270; 0: returns at once). The user allows it on screen first. A backup already running isn't started again: it is waited for. Returns backup_status's fields with started (whether this call started one) and done (whether it ended while waiting): with done, state and last_ok tell whether it went through (state offline: the repository out of reach; waiting: the keyring locked); without, running says what it does now and backup_status follows it. Fails when backup isn't set up (configured false in backup_status): then tell the user to set it up in Settings › Backup.",
+      "description": "Starts this computer's backup now (nightdrive backup, the same as Settings › Backup › Back up now), before an update or a big change, and waits for it up to wait seconds (default 240, at most 270; 0: returns at once). The user allows it on screen first. A backup already running isn't started again: it is waited for; a check or prune running alone is waited for, then a backup starts. Returns backup_status's fields with started (whether this call started one), done (whether nothing runs any more) and backed_up (a backup went through since the call: say it is safe to go on only then). Not backed_up: state and error say why (offline: the repository out of reach; waiting: the keyring locked); not done: running says what it does now and backup_status follows it. Fails when backup isn't set up (configured false in backup_status): then tell the user to set it up in Settings › Backup.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -39,7 +39,7 @@
     {
       "name": "backup_restore",
       "title": "Bring back a file's earlier version",
-      "description": "Brings back one file as a backup had it (a snapshot from backup_versions), into the file's own folder and never over anything: where its name is taken, the version comes beside it with the backup's date in its name (\"report (2026-12-10 21.10).pdf\"), so the user compares and keeps what they want. A deleted file comes back under its own name. One file a call, not a folder (the user brings a folder back in Files › Previous versions). The same folders as backup_versions, and nothing into ~/Mail, ~/Notes, ~/Projects, a mail folder or a git repository. Returns made (its path), what (its name), in (its folder), snapshot and time. Undo moves what came back to the trash.",
+      "description": "Brings back one file as a backup had it (a snapshot from backup_versions), into the file's own folder and never over anything: where its name is taken, the version comes beside it with the backup's date in its name (\"report (2026-12-10 21.10).pdf\"), so the user compares and keeps what they want. A deleted file comes back under its own name. One file a call, not a folder (the user brings a folder back in Files › Previous versions). The same folders as backup_versions, and nothing into ~/Mail, ~/Notes, ~/Projects, a mail folder or a git repository. Returns made (its path), what (its name), in (its folder), snapshot, time and size in bytes. Undo moves what came back to the trash.",
       "inputSchema": {
         "type": "object",
         "properties": {

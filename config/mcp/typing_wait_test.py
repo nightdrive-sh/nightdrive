@@ -6,6 +6,7 @@ stops the wait, so nothing opens after it. One rule says what typing is, for the
 hypr/last-key.lua's NightdriveTyping; hyprctl's answer is a stand-in."""
 
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -116,6 +117,28 @@ class Cancel(unittest.TestCase):
             self.execute(True)
         self.assertIn("cancelled", str(said.exception))
         self.assertLess(self.elapsed, 1.2)
+
+    def stopped(self, code):
+        tool = SimpleNamespace(dir=HERE, name="t", spec={"stops_on_cancel": True})
+        threading.Timer(0.5, run.CANCELLED.set).start()
+        start = time.monotonic()
+        with self.assertRaises(ToolError):
+            run.execute(tool, [sys.executable, "-c", code], None, 10)
+        return time.monotonic() - start
+
+    def test_a_stopped_tool_gets_to_clean_up_first(self):
+        # SIGTERM before SIGKILL: a restore's hidden part in the user's folder is taken away (#5545)
+        with tempfile.TemporaryDirectory() as tmp:
+            mark = Path(tmp) / "cleaned"
+            self.stopped("import signal, sys, time\n"
+                         "def bye(*_):\n    open(%r, 'w').close(); sys.exit(1)\n"
+                         "signal.signal(signal.SIGTERM, bye)\ntime.sleep(5)" % str(mark))
+            self.assertTrue(mark.exists())
+
+    def test_one_that_ignores_it_is_killed_after_the_grace(self):
+        with mock.patch.object(run, "STOP_GRACE", 0.5):
+            took = self.stopped("import signal, time\nsignal.signal(signal.SIGTERM, signal.SIG_IGN)\ntime.sleep(5)")
+        self.assertLess(took, 2.5)
 
     def test_other_tools_run_to_their_end(self):
         out, _, status = self.execute(False)

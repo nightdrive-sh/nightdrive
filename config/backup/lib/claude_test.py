@@ -11,7 +11,9 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import testenv  # noqa: E402
@@ -19,6 +21,8 @@ TMP = testenv.isolate("backup-claude-test-")
 import cli  # noqa: E402
 import conf  # noqa: E402
 import restic  # noqa: E402
+import running  # noqa: E402
+import versions  # noqa: E402
 
 HOME = os.environ["HOME"]
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
@@ -104,6 +108,16 @@ class Limits(Setup):
         self.assertEqual((code, out["Back up now"], out["Last backup"]), (0, self.repo, "never"), err)
 
 
+class Put(Setup):
+    def test_never_over_what_is_there(self):
+        write(HOME + "/a", "new")
+        write(HOME + "/b", "mine")
+        self.assertFalse(versions.put(HOME + "/a", HOME + "/b"))
+        self.assertEqual((read(HOME + "/a"), read(HOME + "/b")), ("new", "mine"))
+        self.assertTrue(versions.put(HOME + "/a", HOME + "/c"))
+        self.assertEqual((os.path.lexists(HOME + "/a"), read(HOME + "/c")), (False, "new"))
+
+
 @unittest.skipUnless(shutil.which("restic"), "restic isn't installed")
 class Whole(Setup):
     def setUp(self):
@@ -137,6 +151,25 @@ class Whole(Setup):
         os.unlink(self.file)
         code, out, err = call("fetch", sid, self.file, folders=["~/Docs"])
         self.assertEqual((code, out["made"], read(self.file)), (0, self.file, "one"), err)
+
+    def test_a_name_taken_during_the_restore_isnt_written_over(self):
+        # Two calls at once for a deleted file, or an app making it again: the name free when it was looked for
+        write(self.file, "one")
+        sid = self.backup()
+        os.unlink(self.file)
+        real, calls = versions.free, []
+
+        def taken_meanwhile(folder, name, when, is_dir):
+            calls.append(name)
+            if len(calls) == 1:
+                write(self.file, "made meanwhile")
+                return name
+            return real(folder, name, when, is_dir)
+        with mock.patch.object(versions, "free", taken_meanwhile):
+            code, out, err = call("fetch", sid, self.file, folders=["~/Docs"])
+        self.assertEqual(code, 0, err)
+        self.assertNotEqual(out["made"], self.file)
+        self.assertEqual((read(self.file), read(out["made"]), out["size"]), ("made meanwhile", "one", 3))
 
     def test_a_folder_isnt_brought_back(self):
         write(HOME + "/Docs/sub/a.txt", "a")
@@ -174,7 +207,23 @@ class Whole(Setup):
         self.assertEqual(code, 0, err)
         self.assertTrue(out["started"] and out["done"], out)
         self.assertEqual((out["state"], out["running"]), ("ok", None))
-        self.assertTrue(out["last_ok"])
+        self.assertTrue(out["last_ok"] and out["backed_up"])
+
+    def test_a_check_running_alone_isnt_taken_for_a_backup(self):
+        write(self.file, "one")
+        running.start("check")                  # as `nightdrive backup check` holds the lock
+        threading.Timer(3, running.stop).start()
+        code, out, err = call("run", "--wait", "120")
+        self.assertEqual(code, 0, err)
+        self.assertTrue(out["started"] and out["done"] and out["backed_up"], out)
+
+    def test_not_waited_for(self):
+        running.start("check")
+        try:
+            code, out, err = call("run", "--wait", "0")
+        finally:
+            running.stop()
+        self.assertEqual((code, out["started"], out["done"], out["backed_up"]), (0, False, False, False), err)
 
 
 if __name__ == "__main__":

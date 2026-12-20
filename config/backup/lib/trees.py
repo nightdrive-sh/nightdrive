@@ -23,7 +23,9 @@ SHORT = {b"a": b"\a", b"b": b"\b", b"f": b"\f", b"n": b"\n", b"r": b"\r", b"t": 
 
 def session(cfg):
     """cfg with the password itself: a look at a folder starts restic once per snapshot, and a password manager's
-    command would ask its owner to approve each one."""
+    command would ask its owner to approve each one. One that has it already is kept as it is."""
+    if cfg.get("password"):
+        return cfg
     try:
         r = subprocess.run(shlex.split(cfg["password-cmd"]), stdin=subprocess.DEVNULL, capture_output=True, text=True)
     except (OSError, ValueError) as e:

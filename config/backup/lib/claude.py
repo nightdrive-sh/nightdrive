@@ -4,12 +4,13 @@ Claude's keeps (config/hypr/scripts/files_rules.py) and one JSON answer each, as
 
     backup claude run [--wait SECONDS] [--check]
         starts a backup unless one runs (`run --background`), and waits for it up to SECONDS (0: not at all);
-        {started, done, ...backup status}. --check: the card's lines
+        {started, done, backed_up, ...backup status}: backed_up, a backup went through meanwhile (one already
+        running counts; a check or prune alone doesn't, and a backup starts after it). --check: the card's lines
     backup claude versions PATH
         {path, versions: [{snapshot, time, kind, size, items, modified, current}] newest first, at most VERSIONS_MAX,
          more, snapshots, unread, left_out}
     backup claude fetch SNAPSHOT PATH [--check]
-        one file back beside the present one, never over it: {made, what, in, snapshot, time}. Undo trashes `made`
+        one file back beside the present one, never over it: {made, what, in, snapshot, time, size}. Undo trashes `made`
 
 The paths: in home, not hidden and in the folders Claude may use, where they lie (a link counts where it leads), and a
 file need not be there now: a deleted one has versions too. A version comes back into the file's own folder, which
@@ -67,23 +68,30 @@ def cmd_run(a, cli):
         st = overview.status()
         answer({"Back up now": cfg["repository"], "Last backup": st.get("last_ok") or "never"})
         return 0
-    was = running.read()
-    tried = conf.read_status().get("last_try")
-    if not was:
-        cli.background()
-    done, seen, start = False, bool(was), time.time()
-    wait = max(0, min(a.wait, WAIT_MAX))
-    while time.time() - start < wait:
+    ok_before = conf.read_status().get("last_ok")
+    deadline = time.time() + max(0, min(a.wait, WAIT_MAX))
+    # A run already holding the lock is waited for first: it may be a check or a prune alone (Settings, `backup
+    # check`), not a backup, so whether one went through is told by last_ok, and a backup starts when none did
+    while running.read() and time.time() < deadline:
         time.sleep(POLL)
-        now = running.read()
-        seen = seen or bool(now)
-        if not now and (seen or conf.read_status().get("last_try") != tried):
-            done = True
-            break
-        if not seen and time.time() - start > START_SECONDS:
-            break
+    started = done = False
+    if not running.read() and conf.read_status().get("last_ok") == ok_before:
+        tried = conf.read_status().get("last_try")
+        cli.background()
+        started, seen, begun = True, False, time.time()
+        while time.time() < deadline:
+            time.sleep(POLL)
+            now = running.read()
+            seen = seen or bool(now)
+            if not now and (seen or conf.read_status().get("last_try") != tried):
+                done = True
+                break
+            if not seen and time.time() - begun > START_SECONDS:
+                break
+    else:
+        done = not running.read()
     out = overview.status()
-    answer(dict(out, started=not was, done=done))
+    answer(dict(out, started=started, done=done, backed_up=bool(out.get("last_ok")) and out["last_ok"] != ok_before))
     return 0
 
 
@@ -109,7 +117,7 @@ def cmd_versions(a, cfg):
 # --- fetch ------------------------------------------------------------------------------------------------------
 
 def kind_in(cfg, snapshot, path):
-    """(the snapshot's full id, its time, the kind of what it has at path) or dies: only a file comes back."""
+    """(cfg with its password, the snapshot's full id, its time, the file's size) or dies: only a file comes back."""
     cfg = trees.session(cfg)
     snaps = [s for s in versions.own(cfg) if s["id"].startswith(snapshot)]
     if len(snaps) != 1:
@@ -125,7 +133,7 @@ def kind_in(cfg, snapshot, path):
     if got[0]["type"] != "file":
         files_rules.die(f"{path} is a {versions.KINDS.get(got[0]['type'], got[0]['type'])} in that backup: Claude "
                         "brings back one file at a time. The user can bring back a folder in Files › Previous versions.")
-    return snaps[0]["id"], snaps[0]["time"]
+    return cfg, snaps[0]["id"], snaps[0]["time"], got[0].get("size", 0)
 
 
 def cmd_fetch(a, cfg):
@@ -138,10 +146,10 @@ def cmd_fetch(a, cfg):
 
     def go():
         versions.reach(cfg)
-        sid, when = kind_in(cfg, a.snapshot, path)
-        made = versions.fetch(cfg, sid, os.path.join(str(folder), os.path.basename(path)))
+        session, sid, when, size = kind_in(cfg, a.snapshot, path)
+        made = versions.fetch(session, sid, os.path.join(str(folder), os.path.basename(path)))
         answer({"made": made, "what": os.path.basename(made), "in": files_rules.shown(Path(made).parent),
-                "snapshot": sid[:8], "time": versions.local(when)})
+                "snapshot": sid[:8], "time": versions.local(when), "size": size})
     return versions.stoppable(go) or 0
 
 
