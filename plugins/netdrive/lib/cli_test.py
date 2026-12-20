@@ -137,6 +137,20 @@ class Cli(unittest.TestCase):
         self.run_cli("stop", "Files")
         self.assertEqual(self.verbs(), ["disable", "reset-failed"])
 
+    def test_show_gives_the_switch_back(self):
+        """Claude's netdrive_mount reads it first: its Undo runs netdrive WAS NAME (#5549)"""
+        drives.add("Files", ssh="h")
+        for unit_file, was in (("enabled", "start"), ("disabled", "stop")):
+            with mock.patch.object(state, "units", lambda names, u=unit_file: {"Files": {"UnitFileState": u}}):
+                status, said = self.run_cli("show", "--", "Files")
+            self.assertEqual((status, json.loads(said)["was"], json.loads(said)["name"]), (0, was, "Files"))
+
+    def test_show_takes_one_drive(self):
+        """all isn't a drive: netdrive_mount, which reads show first, can't switch every drive at once"""
+        drives.add("Files", ssh="h")
+        self.assertEqual(self.run_cli("show", "all")[0], 1)
+        self.assertEqual(self.verbs(), [])
+
     def test_release_notes_an_unmount_by_another_program(self):
         """The service ended well with no job on it; a stop and a restart are jobs, and a failure is none of it"""
         d = drives.add("Files", ssh="h")

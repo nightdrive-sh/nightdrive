@@ -11,6 +11,7 @@ A Storage Box, an SFTP server or any rclone remote as a folder in your home, the
 - Files connects a drive only when you open it, so with 1Password locked it asks to unlock then, not when Files opens. Nautilus and GTK apps' own Open dialogs start GNOME's disk monitor, which connects every drive at once.
 - Eject in Nautilus or another program can disconnect a drive: the menu says *Disconnected by another program*, and it stays so until Connect again or the next login.
 - While a drive isn't mounted, its folder is an empty local folder. Something saved there keeps the drive from mounting, and the menu says so, rather than vanishing under the drive: move it away and Connect again.
+- Claude can tell how the drives are, and mount, unmount or connect one again (Settings › Claude › Access › Netdrive): a notification with Undo, which puts it back as it was.
 
 ## Without a network
 

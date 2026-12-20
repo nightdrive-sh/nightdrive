@@ -1,0 +1,13 @@
+{
+  "tools": [
+    {
+      "name": "jotta_status",
+      "title": "Jottacloud's state",
+      "description": "Whether the user's Jottacloud Sync folder (~/Jotta, kept in sync by jotta-cli) is up to date: logged_in, sync (on), folder, files and bytes here and remote_files, remote_bytes in Jottacloud (the bytes differ a little even when it is up to date), folders, uploading and downloading (how many files move now, with uploading_files and downloading_files naming up to 10), last_update (its last sync, local time), status and mode (jotta-cli's own words: \"Up to date - 2026-12-20 22:40:11\", \"listening to events\"), up_to_date, usage_bytes (the account's use) and line, the state in a sentence. An error says when jotta-cli isn't installed, isn't logged in or its daemon jottad doesn't answer.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["python3", "lib/status.py"],
+      "class": "read",
+      "area": "jotta"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 """netdrive: network drives as folders, with rclone mount (plugins/netdrive/README.md).
 
     netdrive list|status [--json]          the drives and their state
+    netdrive show NAME                     one drive's row, with was: start or stop (Claude's netdrive_mount undo)
     netdrive add NAME --ssh HOST [--root DIR] | --remote NAME:PATH  [--path DIR] [--read-only] [--no-start]
     netdrive remove NAME [--force]         stops it and forgets it (the files on the server stay); refused while files
                                            saved in it aren't uploaded yet, unless --force throws them away
@@ -235,6 +236,15 @@ def cmd_switch(a):
     return {a.cmd: done}
 
 
+def cmd_show(a):
+    """One drive's row (state.describe) and was: the switch (start, stop) that puts it back as it is now. Claude's
+    netdrive_mount reads it before a change, so its Undo can put the drive back: on at login or not."""
+    d = drives.get(a.name)
+    row = state.describe(d, state.units([d["name"]]).get(d["name"], {}), state.mounts())
+    row["was"] = "start" if row["enabled"] else "stop"
+    return row
+
+
 def cmd_key(a):
     """The drives' own key for each drive (made the first time), put on its host if it doesn't log in yet, then the
     drive connected again with it, if it is on. --off: back to the Host's own key (the key stays on the host until removed
@@ -291,6 +301,7 @@ def main(argv=None):
     s = sub.add_parser("remove", help="stop a drive and forget it")
     s.add_argument("name")
     s.add_argument("--force", action="store_true", help="even if files saved in it aren't uploaded: they are lost")
+    sub.add_parser("show", help="one drive's state, with the switch that puts it back").add_argument("name")
     for c in ("start", "stop", "restart"):
         sub.add_parser(c, help=f"{c} a drive (or all)").add_argument("name")
     sub.add_parser("refresh", help="read its folders again now").add_argument("name")
@@ -325,7 +336,8 @@ def main(argv=None):
             drive_signal.mounted(a.name, str(drives.mountpoint(drives.get(a.name))))
             return 0
         out = {"add": cmd_add, "remove": cmd_remove, "start": cmd_switch, "stop": cmd_switch,
-               "restart": cmd_switch, "refresh": cmd_refresh, "key": cmd_key, "init": lambda _: drives.init()}[a.cmd](a)
+               "restart": cmd_switch, "show": cmd_show, "refresh": cmd_refresh, "key": cmd_key,
+               "init": lambda _: drives.init()}[a.cmd](a)
         print(json.dumps(out))
         return 0
     except drives.Refused as e:

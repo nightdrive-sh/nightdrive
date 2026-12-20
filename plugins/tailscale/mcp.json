@@ -1,0 +1,17 @@
+{
+  "tools": [
+    {
+      "name": "tailscale_status",
+      "title": "Tailscale's state",
+      "description": "Tailscale, the user's private network of their own devices: whether this computer is connected (state: Running, Stopped, NeedsLogin…; connected, needs_login), this_computer (name, ip, key_expiry), tailnet, health (Tailscale's warnings), exit_node (the device used as one, or null), online (how many are) and devices: each one's name (its MagicDNS name, as the top bar menu shows it), dns, ip, os, online, last_seen (when offline), connection (direct or relay, while traffic moves), exit_node and owner (someone else's device on a shared tailnet). name keeps only the devices whose name has it in it (\"iphone\"). line says it in a sentence. Use it for \"is my phone on Tailscale\" or a device's address.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 100, "title": "Device"}},
+        "additionalProperties": false
+      },
+      "command": ["python3", "lib/status.py", ["--name", "{name}"]],
+      "class": "read",
+      "area": "tailscale"
+    }
+  ]
+}

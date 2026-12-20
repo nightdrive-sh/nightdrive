@@ -8,6 +8,27 @@
       "command": ["netdrive", "list", "--json"],
       "class": "read",
       "area": "netdrive"
+    },
+    {
+      "name": "netdrive_mount",
+      "title": "Mount or unmount a network drive",
+      "description": "Mounts one of the user's network drives (start: mounted now and at every login), unmounts it (stop: and not at login), or connects it again (restart: after a network change, or when netdrive_status says failed, stale or Disconnected by another program). name is a drive's name from netdrive_status. start and restart don't wait for the drive: an offline host leaves it connecting, so read netdrive_status a few seconds later for its state. Files saved but not uploaded when it stops stay in this computer's cache and are uploaded on its next start. Returns the switch and the drive, e.g. {\"start\": [\"Files\"]}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 64, "title": "Drive"},
+          "action": {"type": "string", "enum": ["start", "stop", "restart"], "title": "Mount"}
+        },
+        "required": ["name", "action"],
+        "additionalProperties": false
+      },
+      "command": ["netdrive", "{action}", "--", "{name}"],
+      "before": ["netdrive", "show", "--", "{name}"],
+      "undo": ["netdrive", "{was}", "--", "{name}"],
+      "notice": "Network drive {name}: {action}",
+      "class": "change",
+      "area": "netdrive",
+      "timeout": 60
     }
   ]
 }
