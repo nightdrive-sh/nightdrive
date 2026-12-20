@@ -35,10 +35,36 @@ var AREA_LINES = {
     deck: [["Flipping through records…", ""], ["Dusting off vinyl…", "sweat"], ["Humming along…", "sleep"],
            ["Reading the liner notes…", "squint"], ["Dropping the needle…", "idea"]],
     calendar: [["Checking the calendar…", "squint"], ["Counting the days…", "antenna"], ["Looking for a free slot…", "ponder"],
-               ["Moving things around…", "sweat"], ["Flipping pages…", ""]]
+               ["Moving things around…", "sweat"], ["Flipping pages…", ""]],
+    tasks: [["Sharpening pencils…", "sweat"], ["Ticking boxes…", "idea"], ["Shuffling priorities…", "ponder"],
+            ["Reading the fine print…", "squint"]],
+    notes: [["Flipping through notes…", ""], ["Finding a blank page…", "squint"], ["Scribbling in the margin…", "idea"]],
+    contacts: [["Flipping through the Rolodex…", ""], ["Looking up a number…", "squint"]],
+    files: [["Rummaging through folders…", "sweat"], ["Dusting off old files…", ""], ["Sweeping up bytes…", "sweat"],
+            ["Measuring the attic…", "squint"]],
+    software: [["Unboxing packages…", "idea"], ["Reading the label…", "squint"], ["Tightening screws…", "sweat"]],
+    appearance: [["Mixing paint…", "ponder"], ["Picking a colour…", "squint"], ["Hanging the wallpaper…", "sweat"]],
+    display: [["Polishing the screen…", "sweat"], ["Adjusting the glasses…", "squint"]],
+    sound: [["Turning the knob…", "antenna"], ["Checking the speakers…", "squint"]],
+    network: [["Wiggling the cable…", "sweat"], ["Pairing socks…", "ponder"], ["Listening for signals…", "antenna"]],
+    battery: [["Counting electrons…", "antenna"], ["Checking the charge…", "squint"]],
+    printers: [["Feeding paper…", ""], ["Clearing a jam…", "sweat"]],
+    recorder: [["Rewinding the tape…", "antenna"], ["Listening back…", "sleep"]],
+    ferry: [["Rowing across…", "sweat"], ["Loading the boat…", ""]],
+    garage: [["Knocking on the door…", ""], ["Waking the neighbours…", "idea"]],
+    games: [["Blowing on the cartridge…", "sweat"], ["Finding the controller…", "squint"]],
+    translate: [["Leafing through the dictionary…", "squint"], ["Minding my manners…", "ponder"]],
+    web: [["Surfing…", ""], ["Asking around…", "ponder"], ["Following links…", "antenna"]],
+    docs: [["Reading the manual (for once)…", "squint"]],
+    remind: [["Tying a string on my finger…", "idea"], ["Setting the alarm…", "antenna"]],
+    history: [["Looking back in time…", "ponder"]]
 }
-// Tools of an area named otherwise: Home's devices and layout are Home Assistant's
-var AREA_ALIASES = { home: "home_assistant" }
+// Tools of an area named otherwise, by the start of their name: Home's devices and layout are Home Assistant's
+var AREA_ALIASES = { home: "home_assistant", disk_usage: "files", bluetooth: "network", wake: "garage", print: "printers",
+                     schedule: "remind", followup: "remind" }
+// Single tools with an area of their own, by their whole name: Claude's own web tools, Deck's play and volume
+// buttons (a sound's more than a record's), Home Assistant's look back
+var TOOL_AREAS = { WebSearch: "web", WebFetch: "web", deck_control: "sound", home_assistant_history: "history" }
 
 // --- Tunables ---
 var AREA_SHARE = 0.4    // after a tool of an area, the share of the thinking's lines from its area
@@ -56,6 +82,7 @@ function moodOf(line) {
 // A tool's area with lines of its own ("" none), by its name (mcp__nightdrive__mail_search)
 function areaOf(name) {
     var tool = String(name || "").replace(/^mcp__.+?__/, "")
+    if (Object.prototype.hasOwnProperty.call(TOOL_AREAS, tool)) return TOOL_AREAS[tool]
     var best = ""
     for (var k in AREA_LINES) if (tool.indexOf(k + "_") === 0 && k.length > best.length) best = k
     if (best === "") for (var x in AREA_ALIASES) if (tool.indexOf(x + "_") === 0) best = AREA_ALIASES[x]

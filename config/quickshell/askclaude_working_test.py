@@ -43,7 +43,14 @@ ShellRoot {
         property var out: ({ lines: Thinking.LINES.length, mailLines: Thinking.areaLines("mail"),
             areas: ["mcp__nightdrive__home_assistant_set", "mcp__nightdrive__home_devices", "mcp__nightdrive__forge_print_status",
                     "mcp__nightdrive__mail_search", "mcp__nightdrive__deck_play_album", "mcp__nightdrive__calendar_events",
-                    "mcp__nightdrive__notes_read", "WebSearch"].map(Thinking.areaOf),
+                    "mcp__nightdrive__notes_read", "WebSearch", "mcp__nightdrive__disk_usage_top",
+                    "mcp__nightdrive__bluetooth_connect", "mcp__nightdrive__print_file", "mcp__nightdrive__printers_list",
+                    "mcp__nightdrive__deck_control", "mcp__nightdrive__home_assistant_history", "mcp__nightdrive__followup_add",
+                    "mcp__nightdrive__web_download", "mcp__nightdrive__notifications_send", "mcp__nightdrive__toString",
+                    "mcp__nightdrive__constructor"].map(Thinking.areaOf),
+            areaMoods: Object.keys(Thinking.AREA_LINES).reduce((m, a) => m.concat(Thinking.AREA_LINES[a].map(l => l[1])), []),
+            aliased: Object.values(Thinking.AREA_ALIASES).concat(Object.values(Thinking.TOOL_AREAS))
+                .filter(a => !Thinking.AREA_LINES[a]),
             nextArea: Thinking.next("Thinking…", "mail", () => 0), nextAny: Thinking.next("Thinking…", "mail", () => 0.9),
             nextNone: Thinking.next("Thinking…", "", () => 0),
             moods: ["Dreaming…", "Hmm…", "Licking stamps…", "Warming the nozzle…", "Thinking…"].map(Thinking.moodOf) })
@@ -200,7 +207,12 @@ class AskClaudeWorking(unittest.TestCase):
         s = self.r["toolLater"]
         self.assertIn(s["line"], self.r["mailLines"], s)
         self.assertNotEqual(s["mood"], "tool", s)
-        self.assertEqual(self.r["areas"], ["home_assistant", "home_assistant", "forge", "mail", "deck", "calendar", "", ""])
+        self.assertEqual(self.r["areas"], ["home_assistant", "home_assistant", "forge", "mail", "deck", "calendar", "notes",
+                                           "web", "files", "network", "printers", "printers", "sound", "history",
+                                           "remind", "web", "", "", ""])
+        # Every area line's mood is one the robot has (#5559), and every alias leads to an area with lines
+        self.assertLessEqual(set(self.r["areaMoods"]), {"", "antenna", "ponder", "squint", "sleep", "sweat", "idea"})
+        self.assertEqual(self.r["aliased"], [])
         self.assertIn(self.r["nextArea"], self.r["mailLines"])
         self.assertNotIn(self.r["nextAny"], self.r["mailLines"])
         self.assertNotIn(self.r["nextNone"], self.r["mailLines"] + ["Thinking…"])
