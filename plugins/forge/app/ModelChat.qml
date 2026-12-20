@@ -237,8 +237,8 @@ ClaudeChat {
         }
     ]
 
-    // Model files dropped on it: talked over before they are added (the window's own drop adds them at once). Other
-    // files (a picture of where it goes) go with the message: a drag with no model falls to the field's drop under this
+    // Model files dropped on it: talked over before they are added (the window's own drop adds them at once). Pictures
+    // (where it goes) go with the message, and `chat paste` refuses other files, which it couldn't open: a drag with no model falls to the field's drop under this
     // one (ClaudeFileDrop), and one with both gives those to it (#5528)
     readonly property var modelFile: /\.(stl|3mf|obj|step|stp|zip)$/i
     function paths(e) { return e.urls.map(u => u.toString()).filter(u => u.startsWith("file://")).map(u => decodeURIComponent(u.slice(7))) }

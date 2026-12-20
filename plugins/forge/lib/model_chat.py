@@ -17,9 +17,9 @@ window, not in what it is told.
     nightforge chat open [--json] --file FILE…   about model files not in the library yet
     nightforge chat ID ACTION [OPTION…] [-- TEXT…]    tasks chat ACTION: show, say, stop, permit, new
     nightforge chat ID offers|accept OFFER|drop OFFER    for the window: the proposals that wait, the user's answer
-    nightforge chat paste|unpaste [--json] [-- FILE…]   a picture pasted or files dropped into the field (#5528,
-                                                 claude_chat.paste_command); a picture goes to Claude with the message
-                                                 (tasks' message_pictures.py), as it has no Read
+    nightforge chat paste|unpaste [--json] [-- FILE…]   a picture pasted or dropped into the field (#5528,
+                                                 claude_chat.paste_command): pictures only, which go to Claude with the
+                                                 message (tasks' message_pictures.py), as it has no Read
     nightforge chat look|picture|propose|split|material   its tools (mcp.json), arguments as JSON on stdin; which
                                                  conversation is NIGHTDRIVE_CHAT's, which tasks chat sets
 """
@@ -309,7 +309,7 @@ def main(args):
     # A picture pasted or a file dropped into the field (#5528): kept by Tasks, as every app's (claude_chat.paste_command)
     if action in claude_chat.PASTES:
         try:
-            claude_chat.become(claude_chat.paste_command("Forge", action, args[1:]))
+            claude_chat.become(claude_chat.paste_command("Forge", action, args[1:], pictures_only=True))
         except ValueError as e:
             raise ChatError(str(e))
     if action == "open":

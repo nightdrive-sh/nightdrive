@@ -328,6 +328,14 @@ class ModelChat(unittest.TestCase):
             self.assertEqual(self.forge(*where, "unpaste", "--json", "--", kept)["removed"], [kept])
             self.assertFalse(os.path.exists(kept))
             self.assertIn("takes --json", self.forge(*where, "paste", "--task", "1", "--", self.file("photo.png"), fails=True))
+            # Beside the models Claude has no Read: a file that isn't a picture would be a path it can't open
+            with open(self.file("notes.pdf"), "w", encoding="ascii") as f:
+                f.write("%PDF")
+            if where == ["chat"]:
+                self.assertIn("pictures only, not notes.pdf", self.forge(*where, "paste", "--json", "--", self.file("photo.png"),
+                                                                         self.file("notes.pdf"), fails=True))
+            else:
+                self.assertEqual(len(self.forge(*where, "paste", "--json", "--", self.file("notes.pdf"))["pasted"]), 1)
             self.assertRegex(self.forge(*where, "paste", "--json", "--", self.file("photo.png"), chat="forge:x", fails=True),
                              "the user's to paste|answered by the user")
 

@@ -8,6 +8,7 @@ import base64
 import shutil
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -20,11 +21,25 @@ import message_pictures  # noqa: E402
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==")
 
 
+MAGICK = shutil.which("magick")
+
+
 class Content(unittest.TestCase):
     def setUp(self):
         import tempfile
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp)
+
+    def make(self, name, *how):
+        f = self.tmp / name
+        message_pictures.subprocess.run(["magick", *how, str(f)], check=True)
+        return f
+
+    def size(self, part):
+        """A part's picture's width and height"""
+        out = message_pictures.subprocess.run(["magick", "identify", "-format", "%w %h", "-"], check=True, capture_output=True,
+                                              input=base64.b64decode(part["source"]["data"])).stdout
+        return tuple(int(n) for n in out.split())
 
     def test_a_picture_goes_with_the_words(self):
         f = self.tmp / "pasted-2026-12-20-150000.png"
@@ -32,30 +47,44 @@ class Content(unittest.TestCase):
         said = f"Where does this go?\n\n[Image: {f}]"
         out = message_pictures.content(said)
         self.assertEqual(out[0], {"type": "text", "text": said})          # the thread shows the line as before
-        self.assertEqual(out[1]["source"], {"type": "base64", "media_type": "image/png",
-                                            "data": base64.b64encode(PNG).decode()})
+        self.assertEqual(out[1]["type"], "image")
+        self.assertEqual(out[1]["source"]["media_type"], "image/jpeg" if MAGICK else "image/png")
         self.assertEqual(len(out), 2)
 
     def test_none_given_stays_words(self):
         (self.tmp / "notes.pdf").write_bytes(b"%PDF")
+        (self.tmp / "local.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"><image href="/etc/x.png"/></svg>')
         for said in ("Just words", f"[Image: {self.tmp}/gone.png]", f"[File: {self.tmp}/notes.pdf]",
-                     f"[Image: {self.tmp}/notes.pdf]", f"not a line of its own [Image: {self.tmp}/x.png]"):
+                     f"[Image: {self.tmp}/notes.pdf]", f"[Image: {self.tmp}/local.svg]",
+                     f"not a line of its own [Image: {self.tmp}/x.png]"):
             self.assertEqual(message_pictures.content(said), said)
 
-    @unittest.skipUnless(shutil.which("magick"), "needs ImageMagick")
-    def test_one_too_big_is_made_smaller(self):
-        f = self.tmp / "big.bmp"
-        f.write_bytes(PNG)
-        message_pictures.subprocess.run(["magick", "-size", "1600x1200", "plasma:", str(f)], check=True)
-        self.assertGreater(f.stat().st_size, message_pictures.MAX_BYTES)
+    @unittest.skipUnless(MAGICK, "needs ImageMagick")
+    def test_its_bytes_say_what_it_is(self):
+        """A JPEG saved as .png: the API refused it as a PNG, and every later turn of the conversation with it"""
+        f = self.make("photo.jpg", "-size", "40x30", "xc:red")
+        f = f.rename(self.tmp / "wall.png")
         part = message_pictures.content(f"[Image: {f}]")[1]
-        self.assertEqual(part["source"]["media_type"], "image/jpeg")
-        self.assertLessEqual(len(base64.b64decode(part["source"]["data"])), message_pictures.MAX_BYTES)
+        self.assertEqual((part["source"]["media_type"], self.size(part)), ("image/jpeg", (40, 30)))
+        with unittest.mock.patch.object(message_pictures.shutil, "which", return_value=None):    # without ImageMagick
+            self.assertEqual(message_pictures.content(f"[Image: {f}]")[1]["source"]["media_type"], "image/jpeg")
 
-    def test_only_where_it_cant_read(self):
-        self.assertTrue(message_pictures.wanted({"only": ["forge_model_look"]}))
-        self.assertTrue(message_pictures.wanted({"sandbox": True}))
-        self.assertFalse(message_pictures.wanted({"only": [], "sandbox": False}))
+    @unittest.skipUnless(MAGICK, "needs ImageMagick")
+    def test_a_big_one_is_made_smaller(self):
+        for f in (self.make("big.bmp", "-size", "1600x1200", "plasma:"), self.make("long.png", "-size", "600x9000", "xc:white")):
+            part = message_pictures.content(f"[Image: {f}]")[1]
+            self.assertEqual(part["source"]["media_type"], "image/jpeg")
+            self.assertLessEqual(max(self.size(part)), 2000)
+
+    def test_a_message_stops_at_its_total(self):
+        files = []
+        for n in range(3):
+            files.append(self.tmp / f"{n}.png")
+            files[-1].write_bytes(PNG)
+        said = "\n".join(f"[Image: {f}]" for f in files)
+        one = len(message_pictures.part(files[0])["source"]["data"])
+        with unittest.mock.patch.object(message_pictures, "TOTAL", one * 2):
+            self.assertEqual(len(message_pictures.content(said)), 3)       # the words and two
 
 
 class Turn(unittest.TestCase):
@@ -78,7 +107,8 @@ class Turn(unittest.TestCase):
                 self.assertEqual(content, said)
                 continue
             self.assertEqual(content[0], {"type": "text", "text": said})
-            self.assertEqual((content[1]["type"], content[1]["source"]["data"]), ("image", base64.b64encode(PNG).decode()))
+            self.assertEqual(content[1]["type"], "image")
+            self.assertTrue(base64.b64decode(content[1]["source"]["data"]))
         # The thread shows the words and the picture's line, which the field shows as its thumbnail (ClaudePasted.js)
         sid = self.tasks("chat", "--json", "show", "forge:a")["session"]
         self.ended(sid, 1)
