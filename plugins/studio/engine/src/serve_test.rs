@@ -50,6 +50,11 @@ fn a_launchkeys_play_knob_and_pad() {
     assert_eq!(ev["track"], 1);
     let (cmd, _) = feed(&[0x90, 112, 0]);
     assert!(matches!(cmd, Some(Cmd::NoteOff { track: 1, key: 36 })));
+    // The top row's fourth pad: GM's 43, a low tom, as the window gets it to record (drum_rec_test.py, #5379)
+    let (_, ev) = feed(&[0x90, 99, 127]);
+    assert_eq!(ev, json!({"ev": "midi", "type": "on", "ch": 9, "key": 43, "vel": 127, "track": 1, "beat": 4.0}));
+    let (_, ev) = feed(&[0x90, 99, 0]);
+    assert_eq!(ev, json!({"ev": "midi", "type": "off", "ch": 9, "key": 43, "track": 1, "beat": 4.0}));
     // A Drum-layout pad (the layout Studio picks), also on the DAW port
     let (cmd, _) = feed(&[0x99, 40, 112]);
     assert!(matches!(cmd, Some(Cmd::NoteOn { track: 1, key: 40, vel: 112, .. })));

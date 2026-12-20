@@ -30,6 +30,7 @@ Item {
     property var kits: []
     property var programs: []
     property var drumRows: []
+    property var drumKeys: ({})             // each key the kits play → its row's key (#5379, music.js drumKey)
     property var midiPorts: []
     property real beat: 0
     property bool playing: false
@@ -113,6 +114,7 @@ Item {
             audioError = m.audio.ok ? "" : (m.audio.error || "")
             bank(m)
             drumRows = m.drumRows
+            drumKeys = m.drumKeys || {}
             ready = true
             eng.started()
             break

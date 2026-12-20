@@ -21,6 +21,7 @@ Item {
     id: roll
     required property QtObject c
     property var track: null
+    property var live: []               // the notes being recorded on this track (Recorder.live, LiveNotes)
     property var ghosts: []             // the other tracks' notes and colours, [{ notes, color }…] (RollCanvas)
     property color noteColor: c.primary // this track's colour (TrackColors.js)
     property var drumList: []
@@ -165,6 +166,12 @@ Item {
             loopStart: roll.loopStart; loopEnd: roll.loopEnd
             viewX: flick.contentX; viewY: flick.contentY
             drums: roll.drums
+        }
+
+        // The notes being recorded, growing with the playhead until let go (#5379)
+        LiveNotes {
+            notes: roll.live; canvas: canvas; beat: shownBeat.value; grid: roll.grid; color: roll.noteColor
+            end: roll.loopEnd > roll.loopStart ? roll.loopEnd : roll.beats
         }
 
         Rectangle {

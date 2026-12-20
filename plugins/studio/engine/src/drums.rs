@@ -128,6 +128,22 @@ fn hit_of(key: u8) -> Option<Hit> {
     })
 }
 
+/// The row a key's note is kept in (#5379): every key the kits play sounds as one of the rows' pieces, so a note
+/// recorded on another (a pad's 43, which plays a low tom) is stored as that row's key, where it can be seen, picked and
+/// deleted. A tom goes to the row whose tom is nearest in pitch. None: a key no kit plays, which isn't recorded.
+pub fn row_key(key: u8) -> Option<u8> {
+    let hit = hit_of(key)?;
+    let off = |row: Hit| match (row, hit) {
+        (Hit::Tom(a), Hit::Tom(b)) => Some((a - b).abs()),
+        (a, b) if a == b => Some(0.0),
+        _ => None,
+    };
+    ROWS.iter()
+        .filter_map(|&(k, _)| Some((k, off(hit_of(k)?)?)))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(k, _)| k)
+}
+
 /// The six square waves of the 808's cymbals and hats, at ratios that never line up into a pitch
 const METAL: [f32; 6] = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0];
 
@@ -385,5 +401,32 @@ impl Instrument for DrumMachine {
             }
         }
         self.plain = p.flat();
+    }
+}
+
+#[cfg(test)]
+mod row_key_tests {
+    use super::*;
+
+    #[test]
+    fn every_key_a_kit_plays_has_a_row_and_a_row_its_own() {
+        for key in 0..128u8 {
+            match (hit_of(key), row_key(key)) {
+                (None, r) => assert_eq!(r, None, "key {key} plays nothing"),
+                (Some(_), None) => panic!("key {key} plays but has no row"),
+                (Some(_), Some(r)) => assert!(ROWS.iter().any(|&(k, _)| k == r), "key {key} → {r}, not a row"),
+            }
+        }
+        for &(k, _) in ROWS {
+            assert_eq!(row_key(k), Some(k), "a row's key is its own");
+        }
+        // Song 3's pad (#5379): 43 and 41 play a low tom, 48 the mid tom's, 40 a snare, 44 the closed hat
+        assert_eq!(row_key(43), Some(45));
+        assert_eq!(row_key(41), Some(45));
+        assert_eq!(row_key(48), Some(47));
+        assert_eq!(row_key(40), Some(38));
+        assert_eq!(row_key(44), Some(42));
+        assert_eq!(row_key(35), Some(36));
+        assert_eq!(row_key(60), None);
     }
 }

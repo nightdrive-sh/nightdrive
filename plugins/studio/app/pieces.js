@@ -78,3 +78,34 @@ function shown(k, v) {
     if (r === 0) return "0"
     return (r > 0 ? "+" : "−") + Math.abs(r)
 }
+
+// The key a drum note is kept on (#5379): the row whose piece the played key sounds as, by the engine's drumKeys (a
+// pad's 43 plays a low tom: Low tom's 45), so every drum note recorded or opened has a row to be seen, picked and
+// deleted in. -1: a key with no row's sound, which isn't recorded (a SoundFont kit's tambourine would be a note no row
+// shows). An engine too old to say (no map) keeps every key as played.
+function rowKey(key, map) {
+    if (!map || !Object.keys(map).length) return key
+    const r = map[String(key)]
+    return r === undefined ? -1 : r
+}
+
+// A drum track's notes moved onto their rows' keys (rowKey), as a song is opened: one on a key with no row stays as it
+// is, and one that lands where its row already has a note at the same time is left out. The same array when nothing
+// moved, so an old song that needs nothing isn't changed.
+function rowNotes(notes, map) {
+    let moved = false
+    const out = [], at = {}
+    for (let n of notes) {
+        let k = rowKey(n.key, map)
+        if (k < 0) k = n.key
+        const id = k + "@" + n.t
+        if (at[id]) { moved = true; continue }
+        at[id] = true
+        if (k !== n.key) {
+            moved = true
+            n = Object.assign({}, n, { key: k })
+        }
+        out.push(n)
+    }
+    return moved ? out : notes
+}

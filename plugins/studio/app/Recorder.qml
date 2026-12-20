@@ -36,6 +36,17 @@ QtObject {
     property bool on: false
     property real grid: 0.25
     property var held: ({})                 // key → { beat, vel, track } of notes down while recording
+    // The notes held now while recording, drawn in the roll as they are played (#5379): [{ track, key, t, from, vel }],
+    // t the grid's start the note will have, from the beat it went down on; its end is the playhead until it is let go
+    property var live: []
+    function showLive() {
+        const out = []
+        for (const id in held) {
+            const h = held[id]
+            out.push({ track: h.track, key: h.key, t: Math.round(h.beat / grid) * grid, from: h.beat, vel: h.vel })
+        }
+        live = out
+    }
     // Every key down now, recording or not: "ch:key" → the track it plays. While one is down on the picked track, a
     // sound's change plays no preview note (#5375, Studio.hearChange): the held note already lets you hear it.
     property var down: ({})
@@ -102,10 +113,12 @@ QtObject {
         lastLoop = loopOf(song.project)
         lastBeat = engine.beat
         on = true
+        showLive()
     }
     function stop() {
         on = false
         held = {}
+        showLive()
         closeStep()
     }
 
@@ -175,14 +188,22 @@ QtObject {
         const id = m.ch + ":" + m.key
         if (m.type === "on") {
             if (counting && Math.round(m.beat / grid) * grid < from - 1e-6) return
+            // A drum track keeps the note on its row's key (#5379): a pad's 43 sounds as Low tom and lands on its 45;
+            // a key with no row's sound isn't recorded, as no row could show it
+            const ti = trackIndex(m.track)
+            const drums = ti >= 0 && song.project.tracks[ti].kind === "drums"
+            const key = drums ? Pieces.rowKey(m.key, engine.drumKeys) : m.key
+            if (key < 0) return
             const h = held
-            h[id] = { beat: m.beat, vel: m.vel, track: m.track, key: m.key }
+            h[id] = { beat: m.beat, vel: m.vel, track: m.track, key: key }
             held = h
+            showLive()
             return
         }
         const h = held[id]
         if (!h) return
         delete held[id]
+        showLive()
         const i = trackIndex(h.track)
         if (i < 0) return
         const p = song.project

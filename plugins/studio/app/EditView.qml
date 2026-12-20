@@ -30,6 +30,7 @@ Item {
         ghosts: view.studio.track && view.studio.track.kind !== "drums"
                 ? view.song.background("drums").map(t => ({ notes: t.notes, color: TrackColors.of(c.primary, t.id) })) : []
         noteColor: view.studio.track ? TrackColors.of(c.primary, view.studio.track.id) : c.primary
+        live: view.studio.track ? view.studio.knobs.live.filter(n => n.track === view.studio.track.id) : []
         drumList: view.studio.engine.drumRows
         root: view.studio.project && view.studio.project.scale ? view.studio.project.scale.root : 0
         scale: view.studio.project && view.studio.project.scale ? view.studio.project.scale.mode : "chromatic"

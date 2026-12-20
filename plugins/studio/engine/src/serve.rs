@@ -65,6 +65,10 @@ pub fn run() {
     let mut ready = json!({"ev": "ready", "protocol": PROTOCOL, "audio": audio_state, "sampleRate": sr});
     let rows: Vec<Value> = drums::ROWS.iter().map(|(k, n)| json!({"key": k, "name": n})).collect();
     ready["drumRows"] = json!(rows);
+    // Each key the kits play to the row its note is kept in (#5379): the window records and opens drum notes there
+    let keys: serde_json::Map<String, Value> =
+        (0..128u8).filter_map(|k| drums::row_key(k).map(|r| (k.to_string(), json!(r)))).collect();
+    ready["drumKeys"] = Value::Object(keys);
     merge(&mut ready, bank_info(&bank));
     emit(ready);
 

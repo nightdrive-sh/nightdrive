@@ -15,7 +15,7 @@ Item {
     required property string folder           // where songs are kept (~/Music/Studio)
     readonly property QtObject look: c
     readonly property Item pianoRoll: editView.roll   // for shell.qml's checks over IPC
-    readonly property QtObject knobs: recorder   // the same: a MIDI keyboard's knob turned without one
+    readonly property QtObject knobs: recorder   // the same: a MIDI keyboard's knob turned without one, and the notes being recorded (EditView, #5379)
     readonly property QtObject songModel: song   // the same: FramePerf's measured edits (#5317)
     readonly property QtObject audioTakes: takes // the same: arming and the takes (#5318)
     readonly property Item audioLane: editView.lane
