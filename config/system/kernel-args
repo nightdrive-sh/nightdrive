@@ -1,0 +1,165 @@
+#!/usr/bin/python3 -I
+"""The kernel arguments Nightdrive sets (#5566): the notch on a Mac (appledrm.show_notch=1) and no text cursor under the
+boot splash (vt.global_cursor_default=0), kept for the kernels to come too.
+
+  kernel-args wanted              the arguments this machine should boot with, one per line
+  kernel-args add ARG…            (root) on every boot entry and for every kernel installed later
+  kernel-args remove ARG…         (root) the same, taken away (by name: appledrm.show_notch=0 goes too)
+  kernel-args check [--json]      what of `wanted` is missing, and where: exit 1 when new kernels would lack one
+                                  (`add` fixes it), 2 when only this boot does (a restart), 0 when nothing is
+
+`grubby --update-kernel=ALL` alone changes the boot entries there are now. A new kernel (a dnf upgrade, a kernel of
+one's own) takes its line from /etc/kernel/cmdline (kernel-install) and grub2-mkconfig from GRUB_CMDLINE_LINUX in
+/etc/default/grub. Grubby writes those too, but skips a GRUB_CMDLINE_LINUX that isn't there, and a hand-written
+/etc/kernel/cmdline lost both arguments once (7.3.9-fairydust5 booted without the notch, #5017): so each is written
+here as well, and `nightdrive update` checks them.
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+NOTCH = "appledrm.show_notch=1"
+NO_CURSOR = "vt.global_cursor_default=0"
+CMDLINE = "/etc/kernel/cmdline"
+GRUB_DEFAULT = "/etc/default/grub"
+PROC = "/proc/cmdline"
+PLYMOUTH_CONF = "/etc/plymouth/plymouthd.conf"
+GRUB_RE = re.compile(r'^GRUB_CMDLINE_LINUX=(["\']?)(.*)\1\s*$')
+# What the bootloader puts in front of the booted kernel's line, not part of the arguments a new kernel gets
+BOOT_ONLY = ("BOOT_IMAGE=", "initrd=")
+
+
+def name(arg):
+    return arg.split("=", 1)[0]
+
+
+def update(line, add=(), remove=()):
+    """The line with each of add in place of any of the same name (once, at the end) and remove's names gone."""
+    drop = {name(a) for a in [*add, *remove]}
+    words = [w for w in line.split() if name(w) not in drop]
+    return " ".join(words + list(add))
+
+
+def has(line, arg):
+    return arg in line.split()
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def write(path, text):
+    # In place, not a new file moved over it: its owner, mode and SELinux label stay
+    with open(path, "w") as f:
+        f.write(text)
+
+
+def grub_line(text):
+    """GRUB_CMDLINE_LINUX's value in /etc/default/grub's text, or None when it has none."""
+    for line in (text or "").splitlines():
+        m = GRUB_RE.match(line)
+        if m:
+            return m.group(2)
+    return None
+
+
+def grub_update(text, add=(), remove=()):
+    """/etc/default/grub's text with GRUB_CMDLINE_LINUX updated; added when missing (only when there is something)."""
+    lines, done = text.splitlines(), False
+    for i, line in enumerate(lines):
+        m = GRUB_RE.match(line)
+        if m and not done:
+            lines[i] = f'GRUB_CMDLINE_LINUX="{update(m.group(2), add, remove)}"'
+            done = True
+    if not done and add:
+        lines.append(f'GRUB_CMDLINE_LINUX="{update("", add)}"')
+    return "\n".join(lines) + "\n"
+
+
+def booted_line(proc):
+    return " ".join(w for w in (proc or "").split() if not w.startswith(BOOT_ONLY))
+
+
+def edit_files(add=(), remove=(), cmdline=CMDLINE, grub=GRUB_DEFAULT, proc=PROC):
+    """The two files a new kernel's line comes from. A missing /etc/kernel/cmdline is made from the booted line, as
+    kernel-install would fall back to it; a missing /etc/default/grub is left so (no GRUB)."""
+    old = read(cmdline)
+    if old is not None or add:
+        base = old.strip() if old is not None else booted_line(read(proc))
+        new = update(base, add, remove) + "\n"
+        if new != old:
+            write(cmdline, new)
+    text = read(grub)
+    if text is not None:
+        new = grub_update(text, add, remove)
+        if new != text:
+            write(grub, new)
+
+
+def grubby(add=(), remove=()):
+    """The boot entries there are now. Missing on a system without grubby (another bootloader): the files are enough."""
+    if not shutil.which("grubby"):
+        return
+    opt = f"--args={' '.join(add)}" if add else f"--remove-args={' '.join(remove)}"
+    subprocess.run(["grubby", "--update-kernel=ALL", opt], check=True)
+
+
+def wanted(machine=None, plymouth=PLYMOUTH_CONF):
+    if machine is None:
+        machine = subprocess.run([os.path.join(HERE, "..", "hypr", "scripts", "platform"), "machine"],
+                                 capture_output=True, text=True).stdout.strip()
+    out = [NOTCH] if machine == "asahi" else []
+    # The boot splash's own (config/splash/install.sh); off, Plymouth's theme is Fedora's again
+    if re.search(r"^Theme=nightdrive\s*$", read(plymouth) or "", re.M):
+        out.append(NO_CURSOR)
+    return out
+
+
+def check(args, cmdline=CMDLINE, grub=GRUB_DEFAULT, proc=PROC):
+    """{arg: [places it is missing from]}, only the args missing somewhere. "new kernels" is /etc/kernel/cmdline and
+    GRUB_CMDLINE_LINUX (where there is a GRUB), "this boot" the running kernel's line."""
+    cl, gl, pl = read(cmdline), grub_line(read(grub)), read(proc) or ""
+    out = {}
+    for a in args:
+        where = []
+        if not has(cl if cl is not None else pl, a) or (read(grub) is not None and not has(gl or "", a)):
+            where.append("new kernels")
+        if not has(pl, a):
+            where.append("this boot")
+        if where:
+            out[a] = where
+    return out
+
+
+def main(argv):
+    cmd, rest = (argv[0], argv[1:]) if argv else ("", [])
+    if cmd == "wanted" and not rest:
+        print("\n".join(wanted()))
+    elif cmd in ("add", "remove") and rest and all(not a.startswith("-") for a in rest):
+        if os.geteuid() != 0:
+            sys.exit("kernel-args: run it with sudo")
+        add, remove = (rest, ()) if cmd == "add" else ((), rest)
+        grubby(add, remove)
+        edit_files(add, remove)
+    elif cmd == "check" and rest in ([], ["--json"]):
+        missing = check(wanted())
+        if rest:
+            print(json.dumps(missing))
+        else:
+            for a, where in missing.items():
+                print(f"{a}: missing from {' and '.join(where)}")
+        sys.exit(1 if any("new kernels" in w for w in missing.values()) else 2 if missing else 0)
+    else:
+        sys.exit(__doc__.strip())
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

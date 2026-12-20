@@ -177,9 +177,17 @@ update() {
 
   echo "==> System update"
   as_root "System update" sudo dnf upgrade --refresh -y
+  # The kernel arguments Nightdrive sets (the notch, the splash's): a kernel installed with a line that had lost them
+  # booted without the notch (#5566). Checked without sudo; fixed on every boot entry and for the kernels to come.
+  local kargs
+  kargs=$("$repo/config/system/kernel-args" wanted 2>/dev/null) || kargs=""
+  if [[ -n $kargs ]] && { "$repo/config/system/kernel-args" check >/dev/null 2>&1; (( $? == 1 )); }; then
+    echo "    kernel arguments: $(echo $kargs), from the next boot"
+    as_root "Kernel arguments" sudo "$repo/config/system/kernel-args" add $kargs || true
+  fi
   # reboot.required on the signal bus (#3774), and a word here when a core package (the kernel, glibc…) came
   if [[ $("$repo/config/hypr/scripts/reboot-required" --emit 2>/dev/null) == on ]]; then
-    echo "    restart the computer to use the new kernel and system libraries"
+    echo "    restart the computer to use the new kernel, system libraries or kernel arguments"
   fi
 
   echo "==> Flatpak apps"

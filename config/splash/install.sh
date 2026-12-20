@@ -38,7 +38,8 @@ case ${1:-on} in
     sudo plymouth-set-default-theme -R $THEME   # -R: rebuilds the initramfs
     # The kernel's own messages stay off the screen (Fedora's defaults, kept in case they were removed)
     # vt.global_cursor_default=0: no blinking cursor on the text console between the splash and the login screen
-    sudo grubby --update-kernel=ALL --args="rhgb quiet vt.global_cursor_default=0"
+    # kernel-args: on the kernels installed later too, not only the boot entries there are now (#5566)
+    sudo "$here/../system/kernel-args" add rhgb quiet vt.global_cursor_default=0
     # Fedora's auto-hide: the menu is skipped after a boot that worked (grub-boot-success.timer marks it)
     sudo grub2-editenv - set menu_auto_hide=1
     if [[ -d /etc/greetd ]]; then
@@ -51,7 +52,7 @@ case ${1:-on} in
   off)
     sudo rm -f "$DROPIN" "$WAIT_DROPIN"; sudo systemctl daemon-reload
     sudo grub2-editenv - unset menu_auto_hide
-    sudo grubby --update-kernel=ALL --remove-args="vt.global_cursor_default=0"
+    sudo "$here/../system/kernel-args" remove vt.global_cursor_default=0
     sudo sed -i '/^DeviceScale=1$/d' "$CONF" 2>/dev/null || true
     sudo plymouth-set-default-theme -R bgrt
     echo "Done: Fedora's boot splash and GRUB menu are back."

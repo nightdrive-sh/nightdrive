@@ -292,10 +292,11 @@
       "name": "reboot.required",
       "kind": "state",
       "area": "software",
-      "summary": "Whether the computer needs a restart to use what nightdrive update installed: a new kernel, glibc, systemd, D-Bus, the firmware or OpenSSL since this boot. Checked after each update's system upgrade; a restart forgets it.",
+      "summary": "Whether the computer needs a restart to use what nightdrive update installed: a new kernel, glibc, systemd, D-Bus, the firmware or OpenSSL since this boot, or a kernel argument set for the next boot. Checked after each update's system upgrade; a restart forgets it.",
       "data": {
         "on": "true when a restart is needed",
-        "packages": "the core packages installed since the boot"
+        "packages": "the core packages installed since the boot",
+        "kernel_args": "the kernel arguments Nightdrive sets that the next boot has and this one hasn't (the notch's, the boot splash's)"
       },
       "examples": [
         "when the computer needs a restart after an update",

@@ -1,9 +1,11 @@
 #!/usr/bin/python3 -I
 """Whether the system needs a restart to use what was installed (Dashboard #3774): a core package (the kernel, glibc,
-systemd, D-Bus, the firmware, OpenSSL) installed after this boot. `nightdrive update` runs it after its dnf upgrade,
+systemd, D-Bus, the firmware, OpenSSL) installed after this boot, or a kernel argument Nightdrive sets (the notch's,
+the boot splash's) that the next boot has and this one hasn't (#5566). `nightdrive update` runs it after its dnf upgrade,
 and it sends reboot.required (state) on the signal bus.
 
-  reboot-required [--json] [--emit]    on | off ({"on": …, "packages": [names]}); --emit: the state to the bus too
+  reboot-required [--json] [--emit]    on | off ({"on": …, "packages": [names], "kernel_args": [args]}); --emit: the
+                                       state to the bus too
 
 Read from rpm's install times, a fraction of a second, where `dnf needs-restarting -r` takes ~20 s and names packages
 that weren't touched since the boot. A kernel is any package that owns one (kernel-core, a custom kernel-fairydust).
@@ -44,6 +46,16 @@ def check(rows, booted):
     return sorted({n for n, when in rows if when > booted and core(n)})
 
 
+def kernel_args():
+    """The arguments only this boot lacks (config/system/kernel-args check's exit 2): set, waiting for a restart."""
+    cmd = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "system", "kernel-args")
+    try:
+        out = subprocess.run([cmd, "check", "--json"], capture_output=True, text=True, timeout=10).stdout
+        return sorted(a for a, where in json.loads(out or "{}").items() if where == ["this boot"])
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return []
+
+
 def emit(state):
     cmd = os.environ.get("NIGHTDRIVE_SIGNALS") or os.path.join(os.path.dirname(os.path.realpath(__file__)), "signals")
     try:
@@ -60,10 +72,11 @@ def main(argv):
         pkgs = check(installed(), boot_time())
     except (OSError, subprocess.SubprocessError, StopIteration) as e:
         sys.exit(f"reboot-required: {e}")
-    state = {"on": bool(pkgs), "packages": pkgs}
+    args = kernel_args()
+    state = {"on": bool(pkgs or args), "packages": pkgs, "kernel_args": args}
     if "--emit" in argv:
         emit(state)
-    print(json.dumps(state) if "--json" in argv else "on" if pkgs else "off")
+    print(json.dumps(state) if "--json" in argv else "on" if state["on"] else "off")
 
 
 if __name__ == "__main__":

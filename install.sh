@@ -385,7 +385,8 @@ else "$repo/setup-claude.sh" || look+=("Claude Code isn't installed. Run again: 
 phase "System settings"
 if [[ $machine == asahi ]]; then
   step "Notch: the display uses the full top edge (appledrm.show_notch=1, from the next boot)"
-  sudo grubby --update-kernel=ALL --args="appledrm.show_notch=1"
+  # For the kernels to come too, not only the boot entries there are now (#5566)
+  sudo "$repo/config/system/kernel-args" add appledrm.show_notch=1
   step "Trackpad: palm rejection (from the next login)"
   "$repo/config/system/libinput-quirks"
 fi
