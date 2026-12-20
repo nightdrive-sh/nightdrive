@@ -27,6 +27,9 @@ Item {
     signal caretMoved(real top, real bottom)    // in this item's coordinates
     signal leftNote(string id, string before, string text)     // written in and left: the note then and now
     signal swapPane()                           // ⇧Tab off an indented list line: over to Claude's side (#5159)
+    // ⌘V (#5570): the clipboard's files or picture become the task's attachments (NoteView's Attachments), nothing in the
+    // text; only text is pasted into it. null: the editor's own paste
+    property var attachments: null
 
     readonly property string taskId: task.id || ""
     // The note as the window read it, with \n line ends as the editor gives them back (else it reads as changed)
@@ -84,6 +87,13 @@ Item {
         swapPane()
         return true
     }
+    // Asked of paste.py first, so the text's paste waits for its answer (a moment, as in the Claude field)
+    function pasteKey(e) {
+        if (!attachments || !attachments.isPaste(e)) return false
+        const id = shown
+        attachments.paste(() => { if (shown === id && ed.focused) ed.paste() })
+        return true
+    }
     function settle() {
         if (begun && ed.open && ed.text !== began) leftNote(shown, began, ed.text)
         begun = false
@@ -135,7 +145,7 @@ Item {
         fit: true
         merges: true
         numberLinks: true
-        keyFilter: e => root.saveKey(e) || root.backtab(e)
+        keyFilter: e => root.saveKey(e) || root.backtab(e) || root.pasteKey(e)
         asideTitle: (id, text) => "Note of " + root.numberOf(id)
         fileName: id => root.numberOf(id)
         asideArgs: id => ["--parent", id]

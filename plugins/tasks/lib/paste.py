@@ -7,8 +7,9 @@ kit/ClaudePasted.js), and one in /tmp would be gone after a reboot, the thread's
 (attach.py, #3894); a project manager's, or New task's before the task exists, in Tasks' own folder,
 `<state>/pasted/<list>/` (or `new/`), from which New task attaches its files to the task it adds.
 
-    cli.py paste [--json] [--task ID | --list LIST] [FILE...]   the clipboard's picture (or files copied in a file
-                                                                manager), or the FILEs given (a drop; not folders);
+    cli.py paste [--json] [--task ID | --list LIST] [FILE...]   the files copied in a file manager (else the
+                                                                clipboard's picture), or the FILEs given (a drop;
+                                                                not folders);
                                                                 {"pasted": [{name, path, image}]}, empty when it has none
     cli.py unpaste [--json] PATH...     one taken back before it was sent (✕): an attachment to the trash, one of
                                         Tasks' own deleted
@@ -28,6 +29,7 @@ PASTED = store.STATE / "pasted"
 # The clipboard's picture types, the best first, and the suffix each is kept with
 TYPES = (("image/png", ".png"), ("image/jpeg", ".jpg"), ("image/webp", ".webp"), ("image/gif", ".gif"),
          ("image/bmp", ".bmp"), ("image/svg+xml", ".svg"))
+FILE_TYPES = ("x-special/gnome-copied-files", "text/uri-list")
 
 
 def wl_paste(*args, text=False, timeout=5):
@@ -46,9 +48,17 @@ def clipboard_types():
 
 
 def from_clipboard(tmp):
-    """The clipboard's picture as files in tmp: an image (a screenshot, a copied picture), or the files copied in a
-    file manager (text/uri-list); [] when it holds none (text: the field pastes it itself)"""
+    """The clipboard's files and pictures as files: the files copied in a file manager (several pictures come so, #5570),
+    else its image (a screenshot, a copied picture) written into tmp; [] when it holds neither (text: the field pastes it
+    itself)"""
     types = clipboard_types()
+    # Files first: a file manager may offer a copied picture as image/png beside its file, whose name is better kept.
+    # Nautilus's and Files' own type before the uri-list everyone offers, as Mail's clipfiles.py reads them
+    for mime in FILE_TYPES:
+        if mime in types:
+            files = files_among(uri_paths(wl_paste("--no-newline", "--type", mime, text=True) or ""))
+            if files:
+                return files
     for mime, suffix in TYPES:
         if mime in types:
             data = wl_paste("--no-newline", "--type", mime, timeout=10)
@@ -59,14 +69,18 @@ def from_clipboard(tmp):
             f = Path(tmp) / ("pasted-" + datetime.now().strftime("%Y-%m-%d-%H%M%S") + suffix)
             f.write_bytes(data)
             return [f]
-    if "text/uri-list" in types:
-        return files_among(uri_paths(wl_paste("--no-newline", "--type", "text/uri-list", text=True) or ""))
     return []
 
 
 def uri_paths(text):
-    from urllib.parse import unquote
-    return [unquote(u[7:]) for u in text.splitlines() if u.startswith("file://")]
+    """The local paths in a uri-list or a gnome-copied-files (its first line copy or cut, which isn't one)"""
+    from urllib.parse import unquote, urlsplit
+    out = []
+    for line in text.splitlines():
+        u = urlsplit(line.strip())
+        if u.scheme == "file" and u.netloc in ("", "localhost") and u.path.startswith("/"):
+            out.append(unquote(u.path))
+    return out
 
 
 def files_among(paths):

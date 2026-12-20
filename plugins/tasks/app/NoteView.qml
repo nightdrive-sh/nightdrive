@@ -136,6 +136,7 @@ Flickable {
                     c: view.c
                     task: view.task
                     tasks: view.tasks
+                    attachments: files
                     onLeftNote: (id, before, text) => view.noteLeft(id, before, text)
                     onFocusedChanged: if (focused) view.toggleMore(true)       // written in: open whole
                     onDone: view.leaveNote()

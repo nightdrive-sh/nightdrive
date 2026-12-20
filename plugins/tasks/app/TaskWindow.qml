@@ -184,6 +184,7 @@ FloatingWindow {
         // A held ⌘⌫ trashes once: its repeats (keyd's real key, or send_shortcut's lost release) would go on down the list (#4806)
         if (ctrl && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && e.isAutoRepeat) return true
         if ((k === Qt.Key_Return || k === Qt.Key_Enter) && e.isAutoRepeat) return true     // a held ⏎ does one thing (TaskKeys, #4599)
+        if (task && taskPage.isPaste(e)) { taskPage.pasteFiles(); return true }     // ⌘V: attached (#5570)
         if (ctrl || (k === Qt.Key_Insert && !shift)) {
             if (k === Qt.Key_C || k === Qt.Key_Insert) { if (!AppSelection.copy()) taskEdits.copyNumber(task) }
             else if (k === Qt.Key_Z) undoSteps.undo()

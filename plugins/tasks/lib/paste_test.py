@@ -93,6 +93,39 @@ class Paste(unittest.TestCase):
         self.assertEqual([(g["name"], g["image"]) for g in got], [("my shot.png", True), ("notes.txt", False)])
         self.assertEqual(Path(got[0]["path"]).parent, self.state / "pasted/new")
 
+    def test_three_pictures_copied_in_files_go_with_the_task(self):
+        """Files' and Nautilus's own type, its first line copy (#5570): each picture the task's attachment"""
+        shots = [self.home / f"shot {i}.png" for i in range(3)]
+        for s in shots:
+            s.write_bytes(PNG)
+        uid = self.tasks("add", "--json", "--", "Look at them")["id"]
+        listed = "\n".join("file://" + str(s).replace(" ", "%20") for s in shots)
+        self.clipboard(x__special_gnome__copied__files="copy\n" + listed, text_uri__list="file:///nowhere.png\r\n",
+                       text_plain="\n".join(map(str, shots)))
+        got = self.tasks("paste", "--json", "--task", uid)["pasted"]
+        self.assertEqual([(g["name"], g["image"]) for g in got], [(s.name, True) for s in shots])
+        names = sorted(f["name"] for f in self.tasks("attachments", "--json", uid)["attachments"])
+        self.assertEqual(names, [s.name for s in shots])
+
+    def test_files_go_before_a_picture_of_one(self):
+        """A file manager that offers a copied picture as image/png too: the file, with its own name"""
+        shot = self.home / "kept name.png"
+        shot.write_bytes(PNG)
+        self.clipboard(image_png=b"\x89PNG other", text_uri__list="file://localhost" + str(shot).replace(" ", "%20"))
+        got = self.tasks("paste", "--json", "--list", "x")["pasted"]
+        self.assertEqual([g["name"] for g in got], ["kept name.png"])
+        self.assertEqual(Path(got[0]["path"]).read_bytes(), PNG)
+
+    def test_a_web_link_or_a_folder_leaves_the_picture(self):
+        """A browser's copied picture with its address as a uri-list, or a folder copied: no file, so the picture"""
+        (self.home / "folder").mkdir()
+        self.clipboard(image_png=PNG, text_uri__list=f"https://example.com/a.png\r\nfile://{self.home}/folder\r\n")
+        got = self.tasks("paste", "--json", "--list", "x")["pasted"]
+        self.assertEqual(len(got), 1)
+        self.assertTrue(got[0]["name"].startswith("pasted-"))
+        self.clipboard(text_uri__list=f"file://{self.home}/folder\r\n", text_plain=str(self.home / "folder"))
+        self.assertEqual(self.tasks("paste", "--json", "--list", "x")["pasted"], [])
+
     def test_a_drop_takes_any_file_but_not_a_folder(self):
         shot, doc, folder = self.home / "a.webp", self.home / "a.pdf", self.home / "folder"
         shot.write_bytes(b"RIFF")

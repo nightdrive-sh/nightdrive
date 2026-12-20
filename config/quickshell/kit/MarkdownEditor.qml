@@ -105,6 +105,8 @@ Item {
     function focusText() { if (open) area.forceActiveFocus() }
     // Text put in at the cursor, as if typed (one step of undo)
     function insert(text) { doc.insert(area.cursorPosition, text) }
+    // The clipboard pasted as ⌘V does: for an app whose keyFilter took ⌘V to look for files first (Tasks' note, #5570)
+    function paste() { if (open) doc.paste() }
     // Changes in order, each [at, text] (an insert) or [at, -n] (n characters removed) in the text the ones before
     // left, as one step of ⌘Z; then the cursor at cursor (-1: where they left it)
     function edit(changes, cursor) {

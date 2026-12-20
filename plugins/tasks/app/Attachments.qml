@@ -41,6 +41,27 @@ Column {
             toast.show("Attached " + (d.attached.length === 1 ? d.attached[0] : d.attached.length + " files"))
         })
     }
+    // ⌘V on the page or in its note (#5570): the clipboard's files (several pictures copied in Files) or its picture (a
+    // screenshot) attached, as a drop is, through paste.py, the Claude field's paste (kit/ClaudePaste). With neither,
+    // orElse() (the note pastes the text), else a line saying so
+    function paste(orElse) {
+        if (!taskId) { if (orElse) orElse(); return }
+        cli.run(["paste", "--json", "--task", taskId, "--"], (d, err) => {
+            if (!d) { toast.show(err, { danger: true }); return }
+            if (!d.pasted.length) {
+                if (orElse) orElse()
+                else toast.show("No picture or file on the clipboard to attach")
+                return
+            }
+            read()
+            toast.show("Attached " + (d.pasted.length === 1 ? d.pasted[0].name : d.pasted.length + " files"))
+        })
+    }
+    // ⌘V: Hyprland sends it as ⇧Insert (bindings.lua); Ctrl+V (⌘ as Ctrl or Meta) and a PC's ⇧Insert are the same
+    function isPaste(e) {
+        const ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0, shift = (e.modifiers & Qt.ShiftModifier) !== 0
+        return !(e.modifiers & Qt.AltModifier) && (ctrl && !shift && e.key === Qt.Key_V || !ctrl && shift && e.key === Qt.Key_Insert)
+    }
     function detach(name) {
         cli.run(["detach", "--json", "--", taskId, name], (d, err) => {
             if (!d) { toast.show(err, { danger: true }); return }

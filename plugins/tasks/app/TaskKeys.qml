@@ -34,6 +34,9 @@ QtObject {
         // ⌥← ⌥→: back and forward through the places the window has been, as the mouse's buttons and a browser (#3976)
         if (alt && !ctrl && (k === Qt.Key_Left || k === Qt.Key_Right)) { a.stepHistory(k === Qt.Key_Left ? -1 : 1); return true }
 
+        // ⌘V on a task's page: the clipboard's files or picture as its attachments (#5570)
+        if (a.pasteKey(e)) return true
+
         // ⌘C comes as Ctrl+Insert (bindings.lua: copy in every app, terminals too)
         if (ctrl || (k === Qt.Key_Insert && !shift)) {
             // Text selected in the thread or the note is copied; with none, the task's number (#3936)
@@ -254,7 +257,8 @@ QtObject {
                                            Shared.like("delete", "a  Ctrl D  d  b  w", "Ask about, done, trash, type, due the marked ones"), ["⇧⏎", "Do task for each marked one"], Shared.line("close", "Let them go")] },
         { title: "Cut, paste", keys: [Shared.like("cut", "x", "Cut the marked tasks, the picked one, or the page's task"),
                                       Shared.like("paste", "v  p {in a project}", "Move the cut tasks into it, with the tasks inside them"),
-                                      Shared.like("paste", "v  p {on a page}", "Move the cut tasks inside this task"), Shared.like("close", "Esc {in the list}", "Let go of the cut")] },
+                                      Shared.like("paste", "v  p {on a page}", "Move the cut tasks inside this task"), Shared.like("close", "Esc {in the list}", "Let go of the cut"),
+                                      Shared.like("paste", "⌘V {on a page, its note too}", "Attach the clipboard's picture, or the pictures and files copied in Files")] },
         { title: "Search, order", keys: [Shared.line("search", "Search every project (#42 finds a number)"), Shared.like(["open", "move"], "⏎  ↓", "To the tasks found"),
                                          Shared.line("close", "End the search"), ["f", "Only bugs, features or ideas, or every type"],
                                          ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },

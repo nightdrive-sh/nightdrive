@@ -480,6 +480,13 @@ Item {
     // narrow page showing Claude is all conversation, so the thread takes them anywhere (#4436); without a place to
     // keep them there, this area does, and attaches them. dropFiles is IPC's "page" drop (TasksIpc).
     readonly property bool dropToClaude: !page.wide && page.pane === 1 && !!thread.pasteCli && thread.pasteWhere.length > 0
+    // ⌘V on the page, out of its fields (#5570): the clipboard's files or picture attached, the note's side shown
+    function pasteFiles() {
+        if (!page.task.id) return
+        page.pane = 0
+        note.attachments.paste(null)
+    }
+    function isPaste(e) { return note.attachments.isPaste(e) }
     function dropFiles(paths) {
         if (!paths.length) return false
         if (page.dropToClaude && thread.takeFiles(paths)) return true

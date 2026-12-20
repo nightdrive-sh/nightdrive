@@ -337,6 +337,7 @@ ShellRoot {
         function toggleNote() { taskPage.toggleNote() }
         // ⇧Tab on the page (#5159): false for any other key
         function swapKey(e) { if (!taskPage.isSwapKey(e)) return false; taskPage.swapPane(); return true }
+        function pasteKey(e) { if (!openTask || !taskPage.isPaste(e)) return false; taskPage.pasteFiles(); return true }
         function dropOnPage(paths) { return openTask ? taskPage.dropFiles(paths) : false }
         function editNote(t) { listKeys.editNote(t) }
         function editDue(t) { listKeys.editDue(t) }

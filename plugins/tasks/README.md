@@ -91,7 +91,8 @@ turn: the session takes your next line at once, its state says *1 command in the
 manager's ■, `tasks stop`) ends it, as your Done does; a turn on another account ends it too, and an Ask waits until it ends. While a terminal shows the session, what you write is typed there and Do task refuses. The bottom bar lists the runs (an idle one whose task's due is ahead (a later day, or a time later today, even while it waits for you) stays out until then or until you write to it, and an idle one whose task has a run going on inside it stays out until that one stops, the running one saying *in #N*; Companion's tiles the same); a click opens the task, and while Tasks is in front its open task's run (or project's manager) shows as the active one. Its **+** lists today's tasks: a click starts one as Do task does.
 Pictures a question or a reply names by its path (a screenshot in `/tmp`, say) show as thumbnails under it; a click
 shows one big over the screen (← → through the others, Esc closes).
-**Attachments** stay with a task: drop files from Files on its note's side, add pictures to a new task in [Companion](../../docs/companion.md) or Claude adds them with `tasks_attach` (its before
+**Attachments** stay with a task: drop files from Files on its note's side, paste them with ⌘V on its page (a
+screenshot, or several pictures or files copied in Files; in the note too, where text still pastes as text), add pictures to a new task in [Companion](../../docs/companion.md) or Claude adds them with `tasks_attach` (its before
 and after screenshots, a report), copied beside the task's file (`<list>/<task>.files/`), so a cleaned `/tmp` doesn't
 take them. Pictures show as thumbnails under the note, other files by name (a click opens them); the × under the pointer
 moves one to the trash. They follow the task to another list and to the trash, and the Hub syncs them; at most 50 MB a
