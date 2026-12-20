@@ -21,6 +21,7 @@ DOOR = {"state": "off", "attributes": {"friendly_name": "Etuovi", "device_class"
 ENERGY = {"state": "5120.4", "attributes": {"friendly_name": "Sähkö", "unit_of_measurement": "kWh",
                                             "state_class": "total_increasing"}}
 MOTION = {"state": "off", "attributes": {"friendly_name": "Eteinen", "device_class": "motion"}}
+ALARM = {"state": "disarmed", "attributes": {"friendly_name": "Hälytin"}}
 JARI = {"state": "home", "attributes": {"friendly_name": "Jari"}}
 # Yesterday in Helsinki (UTC+2): closed all night, opened at 07:42 and 17:05
 DOOR_PAST = [("2026-12-18T20:00:00+00:00", "off"), ("2026-12-19T05:42:10+00:00", "on"),
@@ -53,7 +54,8 @@ class History(Tools):
     def setUp(self):
         super().setUp()
         self.ha.devices.update({"binary_sensor.front_door": DOOR, "sensor.energy": ENERGY,
-                                "binary_sensor.hall_motion": MOTION, "person.jari": JARI})
+                                "binary_sensor.hall_motion": MOTION, "person.jari": JARI,
+                                "alarm_control_panel.home": ALARM})
         self.ha.reload()
         self.ha.history.update({"binary_sensor.front_door": DOOR_PAST, "binary_sensor.hall_motion": DOOR_PAST,
                                 "person.jari": [("2026-12-19T08:00:00+00:00", "not_home")]})
@@ -101,7 +103,7 @@ class History(Tools):
         self.assertEqual(self.socket.sent[0]["start_time"], "2026-12-14T00:00:00+02:00")
 
     def test_presence_needs_its_choice(self):
-        for eid in ("binary_sensor.hall_motion", "person.jari"):
+        for eid in ("binary_sensor.hall_motion", "person.jari", "alarm_control_panel.home"):
             with self.assertRaises(Refused) as no:
                 self.history({"entity": eid, "from": "yesterday"})
             self.assertIn("whether anyone is home", str(no.exception))
@@ -129,6 +131,14 @@ class History(Tools):
         self.assertEqual(len(out["changes"]), recorded.MAX)
         self.assertEqual(out["left_out"], 250 - recorded.MAX)
         self.assertEqual(out["changes"][-1]["at"], "2026-12-19 18:39")
+
+    def test_total_of_rows_left_out_too(self):
+        """An hour at a time since the 1st is past MAX_ROWS: the rows are the latest, the total the whole span's"""
+        hours = [{"start": ms(2026, 11, 30, 22) + n * 3600000, "change": 0.5} for n in range(470)]
+        self.socket.stats["sensor.energy"] = hours
+        out = self.history({"entity": "sensor.energy", "from": "2026-12-01", "period": "hour"})
+        self.assertEqual((len(out["rows"]), out["left_out"]), (recorded.MAX_ROWS, 470 - recorded.MAX_ROWS))
+        self.assertEqual(out["total"], 235)
 
     def test_from_after_to(self):
         with self.assertRaises(Refused) as no:

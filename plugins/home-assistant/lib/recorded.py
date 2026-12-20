@@ -10,10 +10,11 @@ was is its state at from; a binary sensor's on and off in words (a door's open a
 latest: left_out is how many earlier ones there were.
 
 With --period, its long-term statistics a period at a time (the WebSocket's recorder/statistics_during_period), which
-Home Assistant keeps for good, of a sensor with a state_class only:
-    {id, name, unit?, period, from, to, time_zone, rows: [{start, change?, mean?, min?, max?}], total?}
-change is what a counting sensor (kWh, m³) went up in the period, total their sum; mean, min and max a measurement's
-(a temperature). The statistics are made an hour at a time, so the hour under way isn't in them yet.
+Home Assistant keeps for good (5minute's short-term ones about 10 days), of a sensor with a state_class only:
+    {id, name, unit?, period, from, to, time_zone, rows: [{start, change?, mean?, min?, max?}], total?, left_out?}
+change is what a counting sensor (kWh, m³) went up in the period, total their sum over the whole span; mean, min and
+max a measurement's (a temperature). At most MAX_ROWS rows, the latest. The statistics are made an hour at a time, so
+the hour under way isn't in them yet.
 
 WHEN: today, yesterday, a date (2026-12-19) or a date and a time (2026-12-19 18:30, or with T), in Home Assistant's
 time zone unless it has an offset. A date as --to is the end of that day, so --from yesterday --to yesterday is all of
@@ -44,6 +45,9 @@ DAY = datetime.timedelta(days=1)
 DEFAULT_SPAN = {None: DAY, "5minute": datetime.timedelta(hours=2), "hour": DAY, "day": 7 * DAY, "week": 56 * DAY,
                 "month": 365 * DAY}
 WS_TIMEOUT = 15           # s for the statistics' answer
+# An alarm panel's past says when the house was left empty (armed_away) and when someone came back, whatever its
+# name: hidden without the presence choice, as Home's own tools hide it (plugins/home/lib/claude.py's ARMED)
+ARMED = "alarm_control_panel"
 
 
 def now():
@@ -187,19 +191,19 @@ def statistics(c, eid, start, end, period, tz):
         row.update({k: number(r.get(k)) for k in ("change", "mean", "min", "max") if number(r.get(k)) is not None})
         out.append(row)
     result = {}
+    if any("change" in r for r in out):
+        result["total"] = number(sum(r.get("change", 0) for r in out))      # of them all, the rows left out too
     if len(out) > MAX_ROWS:
         result["left_out"] = len(out) - MAX_ROWS
         out = out[-MAX_ROWS:]
     result["rows"] = out
-    if any("change" in r for r in out):
-        result["total"] = number(sum(r.get("change", 0) for r in out))
     return result
 
 
 def history(c, eid, start_text=None, end_text=None, period=None):
     now_state = entity(c, eid)
     attrs = now_state.get("attributes") or {}
-    if not allowed("presence") and reach.hidden(eid, attrs):
+    if not allowed("presence") and (reach.hidden(eid, attrs) or eid.partition(".")[0] == ARMED):
         die(f"No history of {eid}: it says whether anyone is home or where they are, which {WHERE} keeps from Claude. "
             + THEIRS)
     tz = zone((c.call("GET", "/api/config") or {}).get("time_zone"))
@@ -219,7 +223,7 @@ def history(c, eid, start_text=None, end_text=None, period=None):
         got = statistics(c, eid, start, end, period, tz)
         if got is None:
             die(f"Home Assistant has no statistics of {eid} then: only a sensor with a state_class has them (a "
-                "meter, a temperature). Leave period out for its changes.")
+                "meter, a temperature), and 5minute's only for about 10 days. Leave period out for its changes.")
         out.update(got)
     else:
         out.update(changes(c, eid, attrs, start, end, tz))

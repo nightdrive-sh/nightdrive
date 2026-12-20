@@ -53,7 +53,7 @@ Unless you turn them on in Access › Home Assistant › (they are on only on th
 
 - unlock a lock, open a cover (a door, a gate, blinds) or disarm an alarm: it only locks, closes and arms, and runs or writes no scene, script or automation that would, also through a scene or script it starts (it reads what they do from Home Assistant, and doesn't run one it can't read: one made in YAML outside the UI's files or from a blueprint),
 - turn an automation on or off, or change or delete one: it can run one and make new ones, but not stop one that guards (a leak alarm),
-- read presence, occupancy or motion sensors (or their history), read or switch an `input_boolean` that says whether anyone is home (`someone_home`, `away_mode`), or see where your phones are (the companion app's location, distance, Wi-Fi and activity sensors).
+- read presence, occupancy or motion sensors (or their history, or when an alarm was armed and disarmed), read or switch an `input_boolean` that says whether anyone is home (`someone_home`, `away_mode`), or see where your phones are (the companion app's location, distance, Wi-Fi and activity sensors).
 
 These hold for Claude's calls only: the Launcher, the Home menu and `home-assistant` in a terminal do as before. A door
 Home Assistant has as a `switch` is a switch to it, and so is a script that turns that switch on: the card warns when
