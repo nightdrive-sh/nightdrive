@@ -150,7 +150,7 @@ Item {
             TapHandler {
                 onTapped: {
                     preview.active = true
-                    preview.item.open(box.images.map(f => ({ path: f.abs, name: f.name })), item.index)
+                    preview.item.open(box.images.map(f => ({ path: f.abs, name: f.name })), item.index, QsWindow.window)
                 }
             }
             // Under the pointer: ‹ › its place in the row, × to the trash. MouseAreas, which take the click from the tap

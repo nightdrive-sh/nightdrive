@@ -134,7 +134,7 @@ QtObject {
         else if (back) app.toSidebar()
         else e.accepted = false
     }
-    // History (#5441): ⏎ the model's page, p prints it again; nothing there is renamed or trashed
+    // History (#5441): ⏎ the model's page, p prints it again, Space its picture big; nothing there is renamed or trashed
     function onHistory(e, d, gg, on, back) {
         if (d) history.pickAt(app.look.stepFrom(history.list, history.index, d))
         else if (gg || e.key === Qt.Key_Home) history.pickAt(0)
@@ -142,6 +142,7 @@ QtObject {
         else if (e.text === "G" || e.key === Qt.Key_End) history.pickAt(history.rows.length - 1)
         else if (on) { if (!e.isAutoRepeat) app.openFromHistory(history.current) }
         else if (e.text === "p") { if (!e.isAutoRepeat) app.againFromHistory(history.current) }
+        else if (e.key === Qt.Key_Space) { if (!e.isAutoRepeat) history.look(history.index) }     // as Files' Quick Look (#5523)
         else if (back && history.only) history.showAll()       // a model's only (#5442): Esc shows them all first
         else if (back) app.toSidebar()
         else e.accepted = false

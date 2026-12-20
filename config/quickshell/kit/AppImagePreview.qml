@@ -25,7 +25,10 @@ PanelWindow {
     WlrLayershell.keyboardFocus: Quickshell.env("NIGHTDRIVE_TESTWIN") ? WlrKeyboardFocus.None
                                                                     : WlrKeyboardFocus.Exclusive
 
-    function open(list, i) {
+    // win: the caller's window (its QsWindow.window), whose screen it opens on (#5523). Without it a layer goes to the
+    // first screen: another monitor than the app's, and under `nightdrive testwin` the user's own desk.
+    function open(list, i, win) {
+        if (win && win.screen) screen = win.screen
         files = list
         index = Math.max(0, Math.min(list.length - 1, i))
         Qt.callLater(() => keys.forceActiveFocus())

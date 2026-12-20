@@ -1,10 +1,12 @@
 import QtQuick
+import Quickshell
 import qs
 import qs.kit
 
 // History (#5441): every print there has been, the latest first, as `nightforge history --json` gives it (lib/printlog.py),
 // a deleted model's too. Read while it shows, and again when the library or the printer changes. ⏎ opens the model's
-// page, p prints it again (WindowKeys.onHistory). From a model's page (#5442) only that model's show, until Esc or ✕.
+// page, p prints it again, Space or a click on its picture shows that big (WindowKeys.onHistory). From a model's page
+// (#5442) only that model's show, until Esc or ✕.
 Item {
     id: view
     required property QtObject c
@@ -38,6 +40,22 @@ Item {
     property int index: 0
     readonly property var current: rows.length ? rows[Math.max(0, Math.min(rows.length - 1, index))] : null
     function pickAt(i) { index = Math.max(0, Math.min(rows.length - 1, i)) }
+
+    // Its picture big (#5523), with the kit's preview as Tasks' attachments have it: ← → go through the pictures of the
+    // prints listed, as a print has one. Made only while it shows.
+    LazyLoader {
+        id: preview
+        active: false
+        AppImagePreview { c: view.c; onDismissed: preview.active = false }
+    }
+    function look(i) {
+        const r = rows[i]
+        if (!r || !r.image) return
+        const withImage = rows.filter(x => x.image)
+        preview.active = true
+        preview.item.open(withImage.map(x => ({ path: x.image, name: x.name + "  ·  " + Regional.format(new Date(x.at * 1000), "short") })),
+                          withImage.indexOf(r), QsWindow.window)
+    }
 
     property string text: ""            // the last answer: the same one again changes nothing, so a scrolled list stays
     function read() {
@@ -93,6 +111,7 @@ Item {
             active: !view.app.inSidebar
             onPicked: { view.app.inSidebar = false; view.index = index }
             onOpened: { view.app.inSidebar = false; view.index = index; view.app.openFromHistory(modelData) }
+            onLooked: view.look(index)
         }
     }
     AppEmpty {

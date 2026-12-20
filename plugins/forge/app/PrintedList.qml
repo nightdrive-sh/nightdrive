@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Widgets
 import qs
 import qs.kit
 
@@ -59,12 +60,11 @@ Column {
                 radius: 8; color: hover.hovered ? list.c.hover : "transparent"
             }
             // The finished print's photo; without one an empty square keeps the dates in line
-            Rectangle {
+            ClippingRectangle {                 // round corners that cut the photo too (#5523)
                 id: square
                 anchors.verticalCenter: parent.verticalCenter
                 width: 34; height: 34; radius: 7
                 color: list.c.raised
-                clip: true
                 Image {
                     id: photo
                     anchors.fill: parent

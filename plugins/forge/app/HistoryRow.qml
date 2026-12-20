@@ -1,10 +1,12 @@
 import QtQuick
+import Quickshell.Widgets
 import qs
 import qs.kit
 
 // A print in History (#5441): the finished print's photo or the model's picture, the model's name ("deleted" once it went
 // to the trash), when it began and how long it took, its material and copies; at the right how it ended, as a badge, and
-// what the user said of it. In a narrow window the badge comes under the name and the answer goes.
+// what the user said of it. In a narrow window the badge comes under the name and the answer goes. A click on the picture
+// shows it big (#5523: HistoryView.look).
 AppRow {
     id: row
     required property var modelData
@@ -14,6 +16,7 @@ AppRow {
     readonly property bool narrow: width < 480
     signal picked()
     signal opened()
+    signal looked()                     // its picture, big
     implicitHeight: 64
 
     TapHandler { onTapped: row.picked(); onDoubleTapped: row.opened() }
@@ -29,12 +32,12 @@ AppRow {
     }
     readonly property string amount: h.models ? store.amount({ parts: new Array(h.models) }, 0) : store.copies(h.copies || 1)
 
-    Rectangle {
+    // ClippingRectangle: a Rectangle's clip is square, so a photo filling it had sharp corners (#5523)
+    ClippingRectangle {
         id: picture
         x: 10; anchors.verticalCenter: parent.verticalCenter
         width: 46; height: 46; radius: 8
         color: row.c.raised
-        clip: true
         Image {
             id: image
             // A photo fills its square; the model's picture keeps its margin, as the library's
@@ -49,6 +52,14 @@ AppRow {
             visible: image.status !== Image.Ready && image.status !== Image.Loading
             anchors.centerIn: parent
             text: Icons.g("box"); font.family: Icons.familyLight; font.pixelSize: 18; color: row.c.faint
+        }
+        // A MouseArea rather than a handler: it takes the press, so the row's double tap doesn't open the model's page
+        // under the picture
+        MouseArea {
+            anchors.fill: parent
+            enabled: image.status === Image.Ready
+            cursorShape: Qt.PointingHandCursor
+            onClicked: { row.picked(); row.looked() }
         }
     }
     Column {

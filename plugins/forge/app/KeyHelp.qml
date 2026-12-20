@@ -41,6 +41,7 @@ QtObject {
             Shared.line("ends"),
             Shared.like("open", "l  →  o  ⏎", "The model's page (not of a deleted one)"),
             ["p", "Print it again, with the model's settings now"],
+            ["Space", "Its picture big (or click it): ← → the others, Esc closes"],
             Shared.like(["back", "close"], "h  ←  Esc", "Every print, when only a model's show; then to the sidebar")] },
         { title: "Claude beside the models", keys: [
             ["⇧Tab", "From the field to the card of what it proposes; ⏎ takes it to the page"],

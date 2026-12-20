@@ -44,7 +44,7 @@ Flow {
     function openAt(i) {
         if (!pictures.length) return
         preview.active = true
-        preview.item.open(pictures, i)
+        preview.item.open(pictures, i, QsWindow.window)
     }
 
     Repeater {

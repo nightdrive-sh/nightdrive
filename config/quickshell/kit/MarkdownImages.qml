@@ -115,7 +115,7 @@ Item {
             shown = comp.createObject(root, { c: root.c })
             shown.dismissed.connect(() => { const s = shown; shown = null; s.destroy() })
         }
-        shown.open(list, doc.images.indexOf(im))
+        shown.open(list, doc.images.indexOf(im), QsWindow.window)
         return true
     }
 

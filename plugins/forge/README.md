@@ -31,7 +31,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | ⌘J in the library or on a page | Talk it over with Claude before printing: see [Claude beside your models](#claude-beside-your-models) |
 | `f` | On a print's or template's page: the model alone, full screen. Drag or the arrows turn it, `w` `a` `s` `d` fly (`q` `e` down and up, ⇧ faster), `0` looks at all of it, Esc goes back |
 | `p` | Print again with the same settings |
-| `3`, or History in the sidebar | Every print there has been: Enter opens its model, `p` prints it again |
+| `3`, or History in the sidebar | Every print there has been: Enter opens its model, `p` prints it again, Space (or a click on the picture) shows its photo big |
 | `H` on a print's page | Its own prints in History; Esc there shows them all |
 | `s`, ⇧↑ ⇧↓, ⌘A, then `p` | Mark several and print them together |
 | `t` | The templates; `e` on a print made from one changes its text or sizes |

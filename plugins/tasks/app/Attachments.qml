@@ -140,7 +140,7 @@ Column {
                     onTapped: {
                         if (item.pic) {
                             preview.active = true
-                            preview.item.open(box.pictures, box.pictures.findIndex(f => f.path === item.modelData.path))
+                            preview.item.open(box.pictures, box.pictures.findIndex(f => f.path === item.modelData.path), QsWindow.window)
                         } else Qt.openUrlExternally(FileUrl.fromPath(item.modelData.path))
                     }
                 }
