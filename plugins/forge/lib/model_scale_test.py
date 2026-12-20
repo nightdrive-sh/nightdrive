@@ -10,6 +10,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import choices  # noqa: E402
 import model_chat_test  # noqa: E402
 import shapes  # noqa: E402
 import threemf  # noqa: E402
@@ -80,6 +81,19 @@ class Scale(unittest.TestCase):
         self.assertIsNone(self.project(self.tall)["scale"])
         self.assertAlmostEqual(self.project(self.tall)["size"][2], height, places=1)
 
+    def test_more_copies_at_a_smaller_size(self):
+        shapes.write_stl(self.file("big.stl"), shapes.box(110, 100, 10))
+        big = self.forge("add", self.file("big.stl"), "--json")["id"]
+        most = self.project(big)["max_copies"]
+        chat = self.forge("chat", "open", "--json", big)
+        self.propose(chat, changes=[{"model": 1, "scale": 50, "copies": most * 3}])
+        offer = self.forge("chat", chat["id"], "offers")["offers"][0]
+        self.forge("chat", chat["id"], "accept", offer["id"])
+        self.assertEqual(self.project(big)["copies"], most * 3)
+        # A measure with another way up in one proposal: the axes would be the old way's
+        self.assertIn("way up first", self.forge("chat", "propose", chat=chat["key"], fails=True, stdin=json.dumps(
+            {"changes": [{"model": 1, "down": "front", "size": {"axis": "height", "mm": 30}}]})))
+
     def test_what_cant_be_proposed(self):
         chat = self.forge("chat", "open", "--json", self.hook)
         for wrong, said in (({"scale": 1000}, "bigger than the bed"), ({"scale": 2}, "percentage of the file's own"),
@@ -122,6 +136,26 @@ class Scale(unittest.TestCase):
         self.assertEqual(d["scale"], 900.0)
         self.assertLess(d["scale_now"], 900.0)
         self.assertTrue(any(c.startswith("Too big for the printer") for c in d["changes"]))
+
+
+class Measures(unittest.TestCase):
+    """After review: a measure's axes and the size it is of"""
+
+    def test_one_forge_made_smaller_before_scale_was_kept(self):
+        # Made before #5493: only its line says Forge printed it at 60 % of its file
+        d = {"size": [240, 100, 50], "changes": ["Too big for the printer: made smaller, to 60 %"]}
+        self.assertEqual(choices.scale_now(d), 60)
+        self.assertEqual(choices.scale_to(d, "width", 120), 30)
+
+    def test_a_measure_is_of_the_way_up_it_has_not_of_a_turn_to_fit(self):
+        # Standing 300 mm high, Forge laid it down to fit: "150 mm high" is half its height, not its thickness
+        d = {"size": [300, 10, 10], "drawn_size": [10, 10, 300], "scale": None, "scale_now": 70}
+        self.assertEqual(choices.scale_to(d, "height", 150), 50)
+        self.assertEqual(choices.scaled(d, 50), [5, 5, 150])
+
+    def test_a_print_without_a_scale_slices_as_before(self):
+        self.assertEqual(choices.key({"infill": 20, "supports": None, "down": "top"}), [20, None, "top"])
+        self.assertEqual(choices.key({"scale": 120.0}), [None, None, None, 120.0])
 
 
 @unittest.skipUnless(shutil.which("prusa-slicer"), "needs prusa-slicer")

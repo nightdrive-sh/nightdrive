@@ -123,12 +123,21 @@ def propose(cid, s, args):
             if c.get("scale") is not None or c.get("size") is not None:
                 if fresh:
                     raise ChatError("its size can be changed once it is in the library: propose adding it, then that")
+                if c.get("size") is not None and "down" in item["to"]:
+                    # A measure is of the way up it has now: another one's axes are others
+                    raise ChatError("propose the way up first, then its size by a measure (or a scale with it)")
                 v = proposed_scale(d, c)
                 if v != item["was"]["scale"]:
                     item["to"]["scale"] = v
                     item["sizes"] = sizes(d, v)
             if c.get("copies") is not None:
-                v = checked("copies", c["copies"], most_copies(cid, s, item, d, item["to"].get("down", item["was"]["down"])))
+                most = most_copies(cid, s, item, d, item["to"].get("down", item["was"]["down"]))
+                if "scale" in item["to"]:
+                    # As many as fit at its new size, near enough: accept gives as many as then do (apply)
+                    import plate
+                    most = max(most, plate.most(choices.scaled(d, item["to"]["scale"]), slicer.bed(d["printer"]),
+                                                float(choices.settings(d).get("brim_width", 0))))
+                v = checked("copies", c["copies"], most)
                 if fresh or v != item["was"]["copies"]:
                     item["to"]["copies"] = v
             if c.get("settings") is not None:
@@ -190,19 +199,29 @@ def proposed_scale(d, c):
     bed = slicer.bed(d["printer"])
     room = [bed[0] - 2 * rules.BARE, bed[1] - 2 * rules.BARE, bed[2]]
     new = choices.scaled(d, v)
-    if any(n > r for n, r in zip(new, room)):
-        most = int(choices.scale_now(d) * min(r / max(float(x), 1e-9) for r, x in zip(room, d["size"])))
+    # Turned a quarter on the bed it may fit too, as Forge would turn it (rules.fit); a turn at another angle isn't
+    # counted, so a size that fits only across the bed is refused
+    if not fits(new, room):
+        size = choices.standing(d)
+        most = int(choices.scale_of(d) * max(min(r / max(float(x), 1e-9) for r, x in zip(way, size))
+                                             for way in (room, [room[1], room[0], room[2]])))
         raise ChatError("at %g %% it is %s mm, bigger than the bed (%s mm) this way up: at most about %d %% fits"
                         % (v or 100, " × ".join("%g" % x for x in new), " × ".join("%g" % x for x in bed), most))
     return v
+
+
+def fits(size, room):
+    return size[2] <= room[2] and (size[0] <= room[0] and size[1] <= room[1] or size[0] <= room[1] and size[1] <= room[0])
 
 
 def sizes(d, v):
     """The card's words for a size now and after: the percentage of its file's, and its measures on the bed"""
     def text(percent, size):
         return "%g %% · %s mm" % (percent, " × ".join("%g" % round(x) if x >= 10 else "%g" % x for x in size))
+    # Both of it as it lies now: all axes alike, so the same box at another size, as long as Forge needn't fit it
+    f = (v or 100) / choices.scale_now(d)
     return {"was": text(choices.scale_now(d), [round(float(x), 1) for x in d["size"]]),
-            "now": text(v or 100, choices.scaled(d, v))}
+            "now": text(v or 100, [round(float(x) * f, 1) for x in d["size"]])}
 
 
 def tuned_lines(d, settings, material):

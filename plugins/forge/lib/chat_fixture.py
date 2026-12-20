@@ -7,7 +7,8 @@ what it said and what it proposed are written as a conversation would have left 
 
 Two prints, a shelf bracket and a pipe hook; a conversation about the bracket (a question, Claude's answer and a card
 that changes its material, infill and copies), one about both together (a plate in PETG), and one about the hook
-that proposes a PLA+ from a filament's label (#5527). A conversation's key has
+that proposes a PLA+ from a filament's label (#5527); and a horse stable's, made smaller for toy horses (#5493). A
+conversation's key has
 its prints' folders' inodes (model_chat.since), so this runs in the home the window has, not copied into it.
 """
 import contextlib
@@ -96,8 +97,25 @@ def build(home):
     forge(env, "chat", "material", chat=plus["key"], stdin=json.dumps({
         "action": "new", "name": "PLA+", "from": "pla", "settings": {"nozzle": 240, "max_volumetric_speed": 7.9},
         "why": "From the label: 230–250 °C, up to 100 mm/s"}))
+    stable = scaled(home, env)
     pasted(home, env, one["id"])
-    return {"hook": hook, "shelf": shelf, "one": one["id"], "both": both["id"], "plus": plus["id"]}
+    return {"hook": hook, "shelf": shelf, "one": one["id"], "both": both["id"], "plus": plus["id"], "stable": stable}
+
+
+def scaled(home, env):
+    """A stable's front with its door, 180 × 40 × 200 mm, and Claude's card that makes it fit toy horses (#5493)"""
+    front = shapes.profile([(0, 0), (50, 0), (50, 160), (130, 160), (130, 0), (180, 0), (180, 200), (0, 200)], 40)
+    shapes.write_stl(os.path.join(home, "horse_stable.stl"), front)
+    stable = forge(env, "add", os.path.join(home, "horse_stable.stl"), "--name", "Horse stable", "--json")["id"]
+    chat = forge(env, "chat", "open", "--json", stable)
+    said(home, chat["key"], [
+        ("user", "This is probably too big for Schleich horses, can you make it fit?"),
+        ("assistant", "It is: its door is 160 mm high. A Schleich horse is roughly 11 cm tall and 15 cm long, so a door "
+                      "about 13 cm high leaves its ears room. At 80 % the door is 128 mm and the stable 144 mm wide, "
+                      "which also fits two horses side by side. Its walls stay over 3 mm, so it prints as well as now.")])
+    forge(env, "chat", "propose", chat=chat["key"], stdin=json.dumps({"changes": [
+        {"model": 1, "scale": 80, "why": "a door about 13 cm high for a Schleich horse"}]}))
+    return stable
 
 
 def pasted(home, env, chat):

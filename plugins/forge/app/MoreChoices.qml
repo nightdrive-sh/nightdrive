@@ -80,22 +80,19 @@ Column {
     }
     Item { width: 1; height: 4 }
     Head { text: "Size" }
-    Row {
-        spacing: 12
-        AppSelect {
-            id: size
-            width: Math.min(root.width, 240)
-            c: root.c
-            options: root.scales
-            picked: root.draft.scalePercent === null ? "auto" : String(root.draft.scalePercent)
-            onPickedChanged: root.draft.setScale(picked === "auto" ? null : Number(picked))
-            Connections { target: root.draft; function onScalePercentChanged() { size.picked = root.draft.scalePercent === null ? "auto" : String(root.draft.scalePercent) } }
-        }
-        Text {
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.item !== null && !!root.item.size && root.draft.fresh
-            text: visible ? root.item.size.map(x => Math.round(x * 10) / 10).join(" × ") + " mm" : ""
-            font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.dim
-        }
+    AppSelect {
+        id: size
+        width: Math.min(root.width, 240)
+        c: root.c
+        options: root.scales
+        picked: root.draft.scalePercent === null ? "auto" : String(root.draft.scalePercent)
+        onPickedChanged: root.draft.setScale(picked === "auto" ? null : Number(picked))
+        Connections { target: root.draft; function onScalePercentChanged() { size.picked = root.draft.scalePercent === null ? "auto" : String(root.draft.scalePercent) } }
+    }
+    // Under it, not beside: the measures are longer than the room a narrow page leaves there
+    Text {
+        visible: root.item !== null && !!root.item.size && root.draft.fresh
+        text: visible ? root.item.size.map(x => Math.round(x * 10) / 10).join(" × ") + " mm on the bed" : ""
+        font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.dim
     }
 }

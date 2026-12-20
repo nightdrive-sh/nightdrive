@@ -7,6 +7,7 @@ in project.json as infill, supports, down and scale, chosen on the model's page 
 A plate of several models has none of them: each model on it keeps what was chosen for it alone (together.py).
 numpy (orient) only where a model is turned: cli.py imports this before it knows
 numpy is there (cli.engine)."""
+import re
 
 # Which side of the model as its file has it goes on the bed: bottom is the file's own way up. Chosen, Forge turns it no
 # other way (orient.best), as it doesn't a designer's 3MF
@@ -74,29 +75,45 @@ def scale(value):
 
 
 def scale_to(d, axis, mm):
-    """The scale that makes it mm on one axis (width, depth, height) as it lies on the bed now: from its size now and
-    the scale that has (scale_now: the one chosen, and Forge's own if it made it smaller to fit)"""
+    """The scale that makes it mm on one axis (width, depth, height) as it stands on the bed the way up it has, before
+    Forge turns it on the bed or lays it otherwise to fit (drawn_size: a turn that comes and goes with its size)"""
     if axis not in AXES:
         raise ChoiceError("the measure is its %s" % ", ".join(AXES))
     try:
         mm = float(str(mm).strip().lower().removesuffix("mm").strip())
     except ValueError:
         raise ChoiceError("the %s is in millimetres: 50 or 50mm" % axis) from None
-    now = float(d["size"][AXES[axis]])
+    now = float(standing(d)[AXES[axis]])
     if mm <= 0 or now <= 0:
         raise ChoiceError("the %s is more than 0 mm" % axis)
-    return scale(scale_now(d) * mm / now) or 100.0
+    return scale(scale_of(d) * mm / now) or 100.0
+
+
+def scale_of(d):
+    """The percentage of its file's size standing() is of: the one chosen. A print made before #5493 has no drawn_size,
+    and its size is of what Forge made smaller too"""
+    return float(d.get("scale") or 100) if d.get("drawn_size") else scale_now(d)
+
+
+def standing(d):
+    """Its size the way up it has, at its scale, before Forge fitted it to the bed"""
+    return d.get("drawn_size") or d["size"]
 
 
 def scale_now(d):
-    """The percentage of its file's size it is printed at: the one chosen, times Forge's own if it was too big"""
-    return float(d.get("scale_now") or d.get("scale") or 100)
+    """The percentage of its file's size it is printed at: the one chosen, times Forge's own if it was too big. One
+    made before #5493 has the latter only in its line (rules.fit's)"""
+    if d.get("scale_now"):
+        return float(d["scale_now"])
+    shrunk = next((m for m in (re.search(r"made smaller, to ([\d.]+) %", c) for c in d.get("changes") or []) if m), None)
+    return float(d.get("scale") or 100) * (float(shrunk.group(1)) / 100 if shrunk else 1)
 
 
 def scaled(d, percent):
-    """Its size on the bed at another scale, near enough: Forge may still make it smaller to fit, or lay it otherwise"""
-    f = (percent or 100) / scale_now(d)
-    return [round(float(x) * f, 1) for x in d["size"]]
+    """Its size standing on the bed at another scale, before Forge fits it: near enough, as it may still turn it on the
+    bed, lay it otherwise or make it smaller"""
+    f = (percent or 100) / scale_of(d)
+    return [round(float(x) * f, 1) for x in standing(d)]
 
 
 def turn(model, side):
@@ -136,4 +153,5 @@ def now(d):
 
 def key(d):
     """What of them the G-code depends on (prepare.slice_key)"""
-    return [d.get("infill"), d.get("supports"), d.get("down"), d.get("scale")]
+    # A scale only when there is one: a print without stays sliced as it was before #5493
+    return [d.get("infill"), d.get("supports"), d.get("down")] + ([d["scale"]] if d.get("scale") else [])

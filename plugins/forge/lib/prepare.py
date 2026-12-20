@@ -64,13 +64,15 @@ def make_printable(project, name, brim=0):
         model = model.scaled(d["scale"] / 100)
         changes.append("Made %g %% of its file's size, as you chose" % d["scale"])
     bed = slicer.bed(d["printer"])
+    drawn = [round(float(x), 2) for x in model.size()]           # a measure's axes (choices.scale_to)
     model, lines, smaller = rules.fitted(model, bed)
     changes += lines
     d["scale_now"] = round((d.get("scale") or 100) * smaller, 1)
     model = model.on_bed()
     settings, lines = rules.settings(model, bed, designer, brim)
     size = [round(float(x), 2) for x in model.size()]
-    d.update(model=name, size=size, settings=settings, changes=changes + lines, from_designer=bool(designer), brim=brim,
+    d.update(model=name, size=size, drawn_size=drawn, settings=settings,
+             changes=changes + lines, from_designer=bool(designer), brim=brim,
              slice=None)
     # The brim in effect, the print's own among it (the parameter brim is the template's, a default of the rules')
     d["max_copies"] = plate.most(size, bed, float(choices.settings(d).get("brim_width", 0)))
