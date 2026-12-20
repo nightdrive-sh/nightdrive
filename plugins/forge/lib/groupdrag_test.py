@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Forge's library with groups, in the window itself (#5455): a group is one row that opens to a list of its parts, a print
-dragged onto a group's row goes in that group and one dragged onto ‹ Library out of it, and Group… offers the beginning
+dragged onto a group's row goes in that group and one dragged onto the back arrow out of it, and Group… offers the beginning
 the names share. Real presses and drags (QtTest) on the real LibraryView, Store and nightforge, offscreen, over a made-up
 library: `.github/ci/check.py --test plugins/forge/lib/groupdrag_test.py`."""
 import json
@@ -64,7 +64,7 @@ ShellRoot {
                 const g = store.shown.find(p => p.kind === "group")
                 out.printed = g ? g.printed : -1
                 out.seconds = g ? g.seconds : -1
-                // A click opens it: only its parts, and ‹ Library back
+                // A click opens it: only its parts, and the back arrow before its name
                 mouseClick(row(index("group:Case")), 120, 30)
                 out.opened = store.group
                 out.inside = store.shown.map(p => p.id)
@@ -77,7 +77,7 @@ ShellRoot {
                 out.moved = settle(() => (store.find("hook") || {}).group === "Case")
                 out.toast = toast.text
                 out.clipStays = !(store.find("clip") || {}).group
-                // In the group, the hook dragged onto ‹ Library
+                // In the group, the hook dragged onto the back arrow
                 store.openGroup("Case"); wait(100)
                 drag(index("hook"), view.back)
                 out.out = settle(() => store.find("hook") && !store.find("hook").group)

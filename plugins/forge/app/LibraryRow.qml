@@ -52,7 +52,7 @@ AppRow {
         acceptedButtons: Qt.RightButton
         onTapped: pt => row.library.menu.at(row, row.p, pt.position)
     }
-    // A print onto a group's row, or onto ‹ Library out of its group (LibraryDrag). A finger scrolls the list instead
+    // A print onto a group's row, or onto the back arrow out of its group (LibraryDrag). A finger scrolls the list instead
     DragHandler {
         enabled: !row.isGroup
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad

@@ -4,7 +4,7 @@ import qs.kit
 
 // The library: every print with its settings, the latest added first, a search over them and Add a model.
 // Empty, it says how the first one comes. A group (#5455) is one row here and opens to a list of only its parts in the
-// same place: its name for the title, ‹ Library where the search is, h ← or Esc back.
+// same place: its name for the title with a back arrow before it (#5532), h ← or Esc back.
 Item {
     id: view
     required property QtObject c
@@ -28,7 +28,7 @@ Item {
 
     AppPageHeader {
         id: head
-        width: parent.width
+        x: view.openGroup ? backLink.room : 0; width: parent.width - x
         c: view.c
         title: view.openGroup ? view.openGroup.name : "Library"
         subtitle: !view.store.loaded ? "" : view.openGroup && !view.marks.count ? [view.store.parts(view.openGroup.parts.length), view.openGroup.printed + " / " + view.openGroup.parts.length + " printed"]
@@ -74,34 +74,22 @@ Item {
         onDownPressed: view.app.toList()
         onEscapePressed: { view.store.search(""); view.app.toList() }
     }
-    // In a group's list, in the search's place: back to the library, and a print dragged here leaves the group
-    Item {
+    // Before a group's name, as a print's page has (PageBack): back to the library, and a print dragged onto it leaves
+    // the group, lit as the drop's target (#5532)
+    PageBack {
         id: backLink
         visible: view.openGroup !== null
-        anchors.top: head.bottom; anchors.topMargin: 10
-        anchors.left: parent.left; anchors.leftMargin: view.c.pad + 6
-        width: backText.implicitWidth + 20; height: field.height
-        Rectangle {
-            anchors.fill: parent; radius: 8
-            color: dragging.target === "-" ? view.c.sel : backHover.hovered ? view.c.hover : "transparent"
-            border.width: dragging.target === "-" ? 1 : 0; border.color: view.c.accent
-        }
-        Text {
-            id: backText
-            x: 10; anchors.verticalCenter: parent.verticalCenter
-            text: "‹  Library"
-            font.family: view.c.font; font.pixelSize: Theme.size.text
-            color: backHover.hovered || dragging.target === "-" ? view.c.title : view.c.dim
-        }
-        HoverHandler { id: backHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: { view.store.closeGroup(); view.app.toList() } }
+        c: view.c; head: head
+        tip: "Library"; keys: "h"
+        picked: dragging.target === "-"
+        onClicked: { view.store.closeGroup(); view.app.toList() }
     }
     ListView {
         id: list
         TouchScroll { view: list }
         // A plain click on the free space lets go of the marks (#4949)
         AppBlankTap { view: list; onBlank: view.marks.clear() }
-        anchors.top: field.bottom; anchors.topMargin: 8
+        anchors.top: view.openGroup ? head.bottom : field.bottom; anchors.topMargin: view.openGroup ? 12 : 8
         anchors.bottom: parent.bottom
         anchors.left: parent.left; anchors.right: parent.right
         anchors.leftMargin: view.c.pad; anchors.rightMargin: view.c.pad

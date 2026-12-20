@@ -1,7 +1,7 @@
 import QtQuick
 import qs
 
-// A print dragged onto a group's row goes in that group, and in a group's list onto ‹ Library out of it (#5455), as a
+// A print dragged onto a group's row goes in that group, and in a group's list onto the back arrow out of it (#5455), as a
 // room is dragged in Home (RoomDrop). The row stays where it is while its name follows the pointer; the row or link it
 // would go to is lit (LibraryRow, LibraryView read target). A marked row takes the marked ones along. Let go anywhere
 // else, nothing moves.
@@ -12,7 +12,7 @@ Item {
     required property var marks             // LibraryMarks
     required property var groups            // GroupActions
     required property ListView list
-    required property Item backLink         // the group list's ‹ Library: out of the group
+    required property Item backLink         // the group list's back arrow: out of the group
     property var dragged: []                // the prints on their way
     property string source: ""              // the row's print the drag began on
     property point pointer                  // the window's coordinates
