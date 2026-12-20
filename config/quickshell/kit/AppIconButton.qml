@@ -21,6 +21,8 @@ Rectangle {
     property int hitSize: 0
     property bool picked: false
     property color hoverGlyphColor: c.text  // under the pointer (white on Tasks' red remove ×)
+    // The glyph turns round while something it started runs (Reader's Fetch now while it fetches, #5563)
+    property bool spinning: false
     readonly property alias hovered: hover.hovered
     signal clicked()
     implicitWidth: 26; implicitHeight: 26; radius: 6
@@ -33,10 +35,17 @@ Rectangle {
         TapHandler { onTapped: root.clicked() }
     }
     Text {
+        id: glyphText
         textFormat: Text.PlainText
         anchors.centerIn: parent
         text: Icons.g(root.glyph); font.family: Icons.family; font.pixelSize: root.glyphSize
         color: root.hovered ? root.hoverGlyphColor : root.picked ? root.c.text : root.glyphColor
+        // Back upright when it stops, rather than left at the angle it had
+        RotationAnimator on rotation {
+            running: root.spinning; loops: Animation.Infinite
+            from: 0; to: 360; duration: 1000
+            onRunningChanged: if (!running) glyphText.rotation = 0
+        }
     }
     Tip {
         x: root.tipSide === "right" ? parent.width + 8 : root.tipAlign === "right" ? parent.width - width : 0

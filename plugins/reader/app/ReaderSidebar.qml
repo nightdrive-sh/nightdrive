@@ -4,7 +4,8 @@ import qs
 import qs.kit
 
 // The sidebar: New, Read later and Saved, the feeds under their heading (its + adds one), the library's Books and Magazines under
-// theirs; at the foot a note while it fetches or has something to say, and Fetch now. Of the feeds it shows eight at most,
+// theirs; at the foot a note while it fetches or has something to say. Fetch now sits at the name's right, shown while the
+// pointer is on its line (as the other apps' Settings gear) and, turning, while it fetches (#5563). Of the feeds it shows eight at most,
 // those with new stories first (FeedOrder.js, #5457), and More opens the Feeds page with them all: tens of feed rows
 // pushed the library out of sight. The picked feed stays in sight even when it isn't among the eight.
 AppSidebar {
@@ -17,6 +18,19 @@ AppSidebar {
     FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
     contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
     bottomMargin: 18
+
+    titleItems: [
+        AppIconButton {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.titleHovered || root.app.store.fetching
+            implicitWidth: 22
+            c: root.c
+            glyph: "refresh-cw"; glyphColor: root.c.faint
+            spinning: root.app.store.fetching
+            tip: "Fetch now"; keys: "⌘R"; tipAlign: "right"
+            onClicked: root.app.refresh()
+        }
+    ]
 
     readonly property var sources: app.sources
     function rowsOf(kinds) { return sources.map((s, i) => Object.assign({ index: i }, s)).filter(s => kinds.indexOf(s.kind) >= 0) }
@@ -81,10 +95,5 @@ AppSidebar {
         text: root.app.note !== "" ? root.app.note
             : root.app.store.fetching ? "Fetching…" : ""
         color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
-    }
-    RowLayout {
-        Layout.leftMargin: 22; Layout.topMargin: 6
-        spacing: 2
-        AppIconButton { c: root.c; glyph: "refresh-cw"; tip: "Fetch now"; keys: "⌘R"; tipSide: "above"; onClicked: root.app.refresh() }
     }
 }
