@@ -74,13 +74,29 @@ Item {
     property real lastYouY: 0
     // Nothing of Claude's yet after entry i: its robot is in the turn's own row. Not while Claude works on it, when
     // the robot is AskClaudeWorking's at the end
-    function aloneAt(i) { return i === session.entries.length - 1 && session.live === "" && !session.busy }
-    // Claude works (not waiting on your answer to its card): the robot and its line at the end (#5555). While it writes
-    // its answer (typing) the view stops at the answer's first line (#3704); else it follows the end, where the robot is
-    readonly property bool working: session.busy && !session.pendingCard
+    function aloneAt(i) { return i === session.entries.length - 1 && session.live === "" && !working }
+    // Claude works: the robot and its line at the end (#5555). Not while its card waits on your answer (the robot is
+    // at the turn's top then), nor in the moment before a request sent rises in, where the robot pops in with it
+    readonly property bool working: session.busy && !session.pendingCard && !(session.starting && !expecting)
     readonly property bool typing: session.live !== "" || revealer.active
-    readonly property var lastEntry: session.entries.length ? session.entries[session.entries.length - 1] : null
-    readonly property string runningTool: lastEntry && lastEntry.kind === "step" && lastEntry.state === "run" ? lastEntry.text || "" : ""
+    // The running turn's newest part is its answer (no step after it): the view stays at its first line (#3704), also
+    // after it is written, until the turn is done; while Claude thinks or runs a tool it follows the end, the robot
+    readonly property bool answering: {
+        if (typing) return true
+        const es = session.entries
+        for (let i = es.length - 1; i >= 0 && es[i].kind !== "you"; i--) {
+            if (es[i].kind === "text") return true
+            if (es[i].kind === "step") return false
+        }
+        return false
+    }
+    // The newest step still running in this turn (tools may run side by side)
+    readonly property string runningTool: {
+        const es = session.entries
+        for (let i = es.length - 1; i >= 0 && es[i].kind !== "you"; i--)
+            if (es[i].kind === "step" && es[i].state === "run") return es[i].text || ""
+        return ""
+    }
 
     // PgUp / PgDn (dir -1 / 1): most of a view's height, so a line stays in sight across the jump
     function page(dir) {
@@ -115,7 +131,7 @@ Item {
             return -1
         }
         function target() {
-            const end = Math.max(0, contentHeight - height), a = t.working && !t.typing ? -1 : answerTop()
+            const end = Math.max(0, contentHeight - height), a = t.working && !t.answering ? -1 : answerTop()
             return a >= 0 ? Math.min(end, Math.max(0, a - 4)) : end
         }
         // Its own moves don't let go, nor the Flickable's: as the content grows it rounds contentY to a whole pixel
@@ -146,7 +162,7 @@ Item {
         Connections {
             target: t
             function onWorkingChanged() { if (view.pinned && !glide.running) view.toEnd() }
-            function onTypingChanged() { if (view.pinned && !glide.running) view.toEnd() }
+            function onAnsweringChanged() { if (view.pinned && !glide.running) view.toEnd() }
             function onProvisionalChanged() { if (view.pinned && !glide.running) view.toEnd() }
             function onLastYouChanged() { if (view.pinned && !glide.running) view.toEnd() }
         }
@@ -368,7 +384,7 @@ Item {
             heard: !t.provisional && entry !== null && !!entry.heard
             first: t.provisional ? t.session.entries.length === 0 : t.lastYou === 0
             alone: t.provisional || t.aloneAt(t.lastYou)
-            working: t.session.busy
+            working: t.working
             fontSize: t.fontSize - 2
         }
     }

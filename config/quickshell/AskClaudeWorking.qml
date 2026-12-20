@@ -24,7 +24,7 @@ Item {
     implicitHeight: above + bot + below
 
     property int at: 0
-    readonly property string line: typing ? Thinking.TYPING : tool !== "" ? Thinking.forTool(tool) : Thinking.LINES[at]
+    readonly property string line: tool !== "" ? Thinking.forTool(tool) : typing ? Thinking.TYPING : Thinking.LINES[at]
     // Each time it shows, it starts again from "Thinking…"
     onActiveChanged: if (active) at = 0
     Timer {

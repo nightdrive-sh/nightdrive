@@ -38,10 +38,12 @@ ShellRoot {
         AskClaudeThread { id: t; width: parent.width; maxHeight: 400; hint: !t.session.busy }
         property var view: null
         property var working: null
+        property var tops: []
         property var out: ({ lines: Thinking.LINES.length })
         function find(it) {
             for (const k of it.children) {
                 if (!working && k.pop !== undefined && k.typing !== undefined) working = k
+                if (k.rise !== undefined && k.working !== undefined && k.alone !== undefined) tops.push(k)
                 if (!view && k.pinned !== undefined && k.glideToEnd !== undefined) view = k
                 find(k)
             }
@@ -51,7 +53,7 @@ ShellRoot {
         function snap() {
             const p = working.mapToItem(t, 0, 0)
             return { shown: working.visible && working.parent.visible, top: Math.round(p.y), bottom: Math.round(p.y + working.height - t.height),
-                     line: working.shown, pinned: view.pinned, y: Math.round(view.contentY), end: Math.round(view.contentHeight - view.height) }
+                     line: working.shown, topsWorking: tops.filter(k => k.working).length, pinned: view.pinned, y: Math.round(view.contentY), end: Math.round(view.contentHeight - view.height) }
         }
         function add(e) { t.session.entries = t.session.entries.concat([e]) }
         function send(q) { t.session.pending = q; t.session.starting = true; t.session.busy = true }
@@ -63,7 +65,7 @@ ShellRoot {
                 t.session.entries = es
             },
             () => { out.idle = snap() },
-            () => send("a new question"),
+            () => { send("a new question"); out.atSend = snap() },
             () => { out.sent = snap() },
             () => { t.session.starting = false; add({ kind: "you", text: "a new question" }) },
             () => { out.started = snap() },
@@ -76,8 +78,14 @@ ShellRoot {
             () => { out.typing = snap() },
             () => { t.session.live = ""; add({ kind: "text", text: words(300) }) },
             () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
-            () => { add({ kind: "step", text: "Looking at the home", state: "run" }) },
+            () => { out.answered = snap(); out.answerTop = Math.round(view.answerTop()) },
+            () => { t.session.pendingCard = true },
+            () => { out.card = snap() },
+            () => { t.session.pendingCard = false; add({ kind: "step", text: "Looking at the home", state: "run" }) },
             () => { out.afterAnswer = snap() },
+            // Side by side: the newer one done first, the older one still running
+            () => add({ kind: "step", text: "Reading a mail", state: "done" }),
+            () => { out.parallel = snap() },
             () => { t.session.busy = false },
             () => { out.done = snap() },
             // Scrolled up to read, then a request sent: the view follows again
@@ -154,6 +162,25 @@ class AskClaudeWorking(unittest.TestCase):
         s = self.r["typing"]
         self.assertTrue(s["shown"])
         self.assertTrue(s["pinned"], s)
+
+    def test_hidden_until_the_request_rises(self):
+        # The robot pops in with the request (#5487), not a moment before under the answer before it
+        self.assertFalse(self.r["atSend"]["shown"], self.r["atSend"])
+
+    def test_a_written_answer_holds_the_view_until_the_turn_ends(self):
+        # Written and revealed, the turn still running (claude exiting): the view stays at the answer's first line
+        s = self.r["answered"]
+        self.assertTrue(s["pinned"], s)
+        self.assertLess(s["y"], s["end"], s)
+        self.assertEqual(s["y"], max(0, self.r["answerTop"] - 4), s)
+
+    def test_a_card_waiting_keeps_the_robot_at_the_turns_top(self):
+        s = self.r["card"]
+        self.assertFalse(s["shown"], s)
+        self.assertEqual(s["topsWorking"], 0, "the turn's own robot shows while its card waits")
+
+    def test_side_by_side_tools(self):
+        self.assertEqual(self.r["parallel"]["line"], "Looking at the home…")
 
     def test_a_request_sent_follows_again(self):
         self.assertFalse(self.r["readBack"]["pinned"])
