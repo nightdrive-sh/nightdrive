@@ -1,7 +1,7 @@
 import QtQuick
 import qs.kit
 
-// The open print's choices (material, copies, which model of a zip; infill, supports, the side down and size, #5403, #5493) and what they give: where the copies lie, the time
+// The open print's choices (material, copies, which model of a zip; infill, supports, the side down, size and mirror, #5403, #5493, #5494) and what they give: where the copies lie, the time
 // and the filament. A choice shows at once; its layout comes from `show --copies` in a moment, and it is sliced once
 // the keys have rested (`slice`, which also keeps the choices in the library). Only the latest choice counts: one made
 // while another is sliced is sliced after it, and an answer for a print no longer open is dropped.
@@ -17,6 +17,7 @@ Item {
     property string supports: "auto"            // auto, on, off
     property string down: "auto"                // the side on the bed: auto (Forge's own way), bottom, top, front …
     property var scalePercent: null            // its size, a percentage of its file's; null: the file's own
+    property string mirror: "off"               // mirrored: off, x (left to right), y (front to back) (#5494)
     property var layout: null                   // { copies, bed: [x, y, z], brim, places: [[x, y]] }
     property string error: ""
     property bool touched: false                // a choice was made since it was opened
@@ -28,6 +29,7 @@ Item {
                                   && (item.infill === undefined ? null : item.infill) === infill
                                   && (item.supports || "auto") === supports && (item.down || "auto") === down
                                   && (item.scale === undefined ? null : item.scale) === scalePercent
+                                  && (item.mirror || "off") === mirror
 
     function open(id) {
         rest.stop()
@@ -52,6 +54,7 @@ Item {
         material = d.material; copies = d.copies; model = d.model
         infill = d.infill === undefined ? null : d.infill; supports = d.supports || "auto"; down = d.down || "auto"
         scalePercent = d.scale === undefined ? null : d.scale
+        mirror = d.mirror || "off"
         if (d.layout) layout = d.layout
     }
 
@@ -72,6 +75,7 @@ Item {
     // Another side down is another shape, as another model is: how many fit is known once it is sliced
     function setDown(v) { if (item && v !== down) { touched = true; down = v; rest.stop(); slice() } }
     function setScale(v) { if (item && v !== scalePercent) { touched = true; scalePercent = v; rest.stop(); slice() } }
+    function setMirror(v) { if (item && v !== mirror) { touched = true; mirror = v; rest.stop(); slice() } }
     // Another model is another shape: how many of it fit is known only once it is read, so it is sliced at once
     // and a side down or size of the one before isn't one of it: Forge's own way and the file's size again
     function setModel(name) { if (item && name !== model) { touched = true; model = name; down = "auto"; scalePercent = null; rest.stop(); slice() } }
@@ -118,7 +122,7 @@ Item {
     function own() {
         return item && item.parts && item.parts.length ? []
             : ["--infill", infill === null ? "auto" : String(infill), "--supports", supports, "--down", down,
-               "--scale", scalePercent === null ? "auto" : String(scalePercent)]
+               "--scale", scalePercent === null ? "auto" : String(scalePercent), "--mirror", mirror]
     }
 
     AppCli { id: looker; command: draft.store.command; failure: draft.store.failure }

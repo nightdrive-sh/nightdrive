@@ -238,8 +238,8 @@ def show(args):
 
 
 def chosen(args):
-    """--infill, --supports, --down and --scale, those given (choices.py)"""
-    return {k: getattr(args, k) for k in ("infill", "supports", "down", "scale") if getattr(args, k) is not None}
+    """--infill, --supports, --down, --scale and --mirror, those given (choices.py)"""
+    return {k: getattr(args, k) for k in ("infill", "supports", "down", "scale", "mirror") if getattr(args, k) is not None}
 
 
 def slice_(args):
@@ -550,6 +550,7 @@ def parser():
         c.add_argument("--supports", choices=choices.SUPPORTS, help="auto: where parts of it hang in the air")
         c.add_argument("--down", choices=["auto", *choices.SIDES], help="the side on the bed, of the file's own way up; auto: Forge's way")
         c.add_argument("--scale", help="its size, a percentage of the file's own (120); auto: the file's own")
+        c.add_argument("--mirror", choices=["off", *choices.MIRRORS], help="mirrored left to right (x) or front to back (y)")
     c.add_argument("--yes", action="store_true", help="the bed is empty and the filament the right one: don't ask")
     c.add_argument("--ready", metavar="TIME", help="begin it later, so that it is ready at TIME: 7, 7:30")
     command("cancel", cancel, "don't print the one that waits for its time")

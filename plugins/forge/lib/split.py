@@ -9,7 +9,7 @@ piece, so a split never takes apart what only works together. Pieces of the same
 at all (a mirrored one is another shape), are one kind: one print of it with as many copies.
 
 Each new print is a 3MF of its piece as the file had it, with the designer's settings when it had any (so a model its
-designer laid keeps its way up), and the original's material, infill, supports, way up, size and copies (times its count),
+designer laid keeps its way up), and the original's material, infill, supports, way up, size, mirror and copies (times its count),
 and its own settings (#5491).
 Claude proposes a split (model_split.py); the user's accept runs make() here."""
 import contextlib
@@ -281,7 +281,7 @@ def make(p, parts, group=None):
                 q, _ = prepare.add(path, name=part["name"], url=url)
                 made.append(q)
                 with q.locked():
-                    chosen = {k: d[k] for k in ("infill", "supports", "down", "scale") if d.get(k) is not None}
+                    chosen = {k: d[k] for k in ("infill", "supports", "down", "scale", "mirror") if d.get(k) is not None}
                     prepare.choose(q, d["material"], None, None, **chosen)
                     # Its own settings too (#5491): a brim of its own lays it out again
                     q.data.update(tuned=d.get("tuned"), tuned_material=d.get("tuned_material"))

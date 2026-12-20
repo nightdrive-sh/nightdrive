@@ -286,8 +286,9 @@ def cached_picture(project):
 
 
 def same_source(sha):
-    """The print this very file was added as, if it was."""
-    return next((p for p in all_projects() if p.data.get("sha256") == sha), None)
+    """The print this very file was added as, if it was: the one added, before a copy of it (prepare.copy_of, #5494)"""
+    found = [p for p in all_projects() if p.data.get("sha256") == sha]
+    return min(found, key=lambda p: bool(p.data.get("copied_from")), default=None)
 
 
 @contextlib.contextmanager

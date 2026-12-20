@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 
-// A print's infill, supports, way up and size on its page (#5403, #5493), under its material and copies: each Forge's own until
+// A print's infill, supports, way up, size and mirror on its page (#5403, #5493, #5494), under its material and copies: each Forge's own until
 // chosen here or by accepting what Claude proposed (lib/choices.py). Draft.qml keeps them and slices with them. A plate
 // of several models has none: each model on it keeps its own.
 Column {
@@ -94,5 +94,16 @@ Column {
         visible: root.item !== null && !!root.item.size && root.draft.fresh
         text: visible ? root.item.size.map(x => Math.round(x * 10) / 10).join(" × ") + " mm on the bed" : ""
         font.family: root.c.font; font.pixelSize: Theme.size.small; color: root.c.dim
+    }
+
+    // Mirrored across one of the file's axes, its way up kept: a left-hand version of a right-hand model (#5494)
+    Item { width: 1; height: 4 }
+    Head { text: "Mirror" }
+    AppSegments {
+        c: root.c
+        readonly property var ids: ["off", "x", "y"]
+        options: [{ label: "Off" }, { label: "Left to right" }, { label: "Front to back" }]
+        current: ids.indexOf(root.draft.mirror)
+        onPicked: i => root.draft.setMirror(ids[i])
     }
 }

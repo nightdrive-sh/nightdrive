@@ -85,17 +85,21 @@ def shaped(cid, d, path, bed):
     looks at every message"""
     brim = float(choices.settings(d).get("brim_width", 0))
     scale = d.get("scale") or 100                                  # its size as chosen (#5493): each way down's
-    key = "%s:%s:%g:%g:pieces" % (d["sha256"], d["model"], brim, scale)       # :pieces since #5490 told them
+    mirror = d.get("mirror") or ""                                 # mirrored (#5494): its sides are the mirrored one's
+    key = "%s:%s:%g:%g:%s:handed" % (d["sha256"], d["model"], brim, scale, mirror)    # :handed since #5494 told it
     with model_chat.alone(cid):
         kept = model_chat.load(cid, "shapes").get(key)
     if kept:
         return kept
     model = shape(path)
+    if mirror:
+        model = choices.mirrored(model, mirror)
     if scale != 100:
         model = model.scaled(scale / 100)
     # Forge's own way up, as make_printable turns it: for a proposal that gives the way up back to Forge
     own = None if d.get("from_designer") or d.get("template") else orient.best(model)
     found = {"volume_cm3": round(abs(model.volume()) / 1000, 1), "bodies": bodies(model), "pieces": pieces(model),
+             "handed": handed(model),
              "ways_down": ways(model, bed, brim),
              "own_way_max_copies": plate.most([float(x) for x in (own or model).size()], bed, brim)}
     with model_chat.alone(cid):
@@ -103,6 +107,16 @@ def shaped(cid, d, path, bed):
         all_[key] = found
         model_chat.store(cid, "shapes", all_)
     return found
+
+
+def handed(model):
+    """Whether its mirror is another shape (#5494): a right-hand bracket's is a left-hand one, a box's is the box. As split
+    tells a mirrored piece from its original (the third moments, and the space it fills); None when it can't be told"""
+    import split
+    try:
+        return not split.same_shape(split.facts(model), split.facts(choices.mirrored(model, "x")))
+    except (ValueError, ZeroDivisionError, FloatingPointError):
+        return None
 
 
 def pieces(model):
@@ -125,6 +139,7 @@ def facts(d, shape_facts):
             "supports": {"now": "on" if now["supports_now"] else "off", "chosen": now["supports"]},
             "side_down": d.get("down") or "Forge's own way", "laid_by_its_designer": bool(d.get("from_designer")),
             "scale_percent": {"now": now["scale_now"], "chosen": now["scale"]},
+            "mirrored": choices.MIRRORS[now["mirror"]].lower() if now["mirror"] else None,
             "brim_mm": float(choices.settings(d).get("brim_width", 0)),
             "changes_by_forge": d["changes"], **({"settings": settings_of(d)} if "settings" in d else {}),
             "estimate": {"minutes": round(s["seconds"] / 60), "grams": s["grams"], "warnings": s["warnings"]} if s else None,

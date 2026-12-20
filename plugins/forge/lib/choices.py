@@ -1,8 +1,8 @@
 """What is chosen for a print besides its material and copies (#5403): its infill, its supports and which side of it lies
-on the bed, and its size (#5493). Each is left to Forge until it is chosen (None): the infill is the designer's or the profile's, supports are
+on the bed, its size (#5493) and whether it is mirrored (#5494). Each is left to Forge until it is chosen (None): the infill is the designer's or the profile's, supports are
 what the rules found (rules.settings), and the way up is Forge's own (prepare.make_printable: turned where that
-leaves clearly less hanging in the air, else as the file has it; the file's own size, unless too big for the bed). Kept
-in project.json as infill, supports, down and scale, chosen on the model's page or by accepting what Claude proposed (model_offer.py).
+leaves clearly less hanging in the air, else as the file has it; the file's own size, unless too big for the bed; not
+mirrored). Kept in project.json as infill, supports, down, scale and mirror, chosen on the model's page or by accepting what Claude proposed (model_offer.py).
 
 A plate of several models has none of them: each model on it keeps what was chosen for it alone (together.py).
 numpy (orient) only where a model is turned: cli.py imports this before it knows
@@ -23,6 +23,11 @@ SCALE_LEAST, SCALE_MOST = 5, 1000
 # A measure on one axis, of the model as Forge laid it on the bed (its size: x, y, z)
 AXES = {"width": 0, "depth": 1, "height": 2}
 INFILL_MOST = 100
+# Mirrored across one of the file's axes, its way up kept: x left to right (a left-hand bracket from a right-hand one), y
+# front to back. Either gives the same shape turned half a round on the bed, but the file's left and front are what the
+# user sees on the page. Top to bottom is x turned upside down, so it isn't one: the way up is Way up's
+MIRRORS = {"x": "Left to right", "y": "Front to back"}
+NO_MIRROR = (None, "", "auto", "default", "no", "none", "off")
 
 
 class ChoiceError(Exception):
@@ -72,6 +77,24 @@ def scale(value):
     if not SCALE_LEAST <= n <= SCALE_MOST:
         raise ChoiceError("scale is a percentage of the file's own size, %d to %d, or auto" % (SCALE_LEAST, SCALE_MOST))
     return None if n == 100 else n
+
+
+def mirror(value):
+    """x or y (MIRRORS), or None for the file's own way (no, off, auto)"""
+    v = value.strip().lower() if isinstance(value, str) else value
+    if v in NO_MIRROR or v is False:
+        return None
+    if v not in MIRRORS:
+        raise ChoiceError("mirror is x (left to right), y (front to back) or off")
+    return v
+
+
+def mirrored(model, axis):
+    """The model mirrored across that axis (MIRRORS): the same faces turned inside out again, so they still face out"""
+    import mesh
+    v = model.v.copy()
+    v[:, "xy".index(axis)] *= -1
+    return mesh.Mesh(v, model.f[:, ::-1])
 
 
 def scale_to(d, axis, mm):
@@ -146,12 +169,13 @@ def now(d):
     s = settings(d)
     fill = s.get("fill_density")
     return {"infill": d.get("infill"), "supports": d.get("supports") or "auto", "down": d.get("down") or "auto",
-            "scale": d.get("scale"), "scale_now": scale_now(d),
+            "scale": d.get("scale"), "scale_now": scale_now(d), "mirror": d.get("mirror"),
             "infill_now": int(float(fill.rstrip("%"))) if fill else profile_infill(),
             "supports_now": s.get("support_material") == "1"}
 
 
 def key(d):
     """What of them the G-code depends on (prepare.slice_key)"""
-    # A scale only when there is one: a print without stays sliced as it was before #5493
-    return [d.get("infill"), d.get("supports"), d.get("down")] + ([d["scale"]] if d.get("scale") else [])
+    # A scale only when there is one: a print without stays sliced as it was before #5493; a mirror the same (#5494)
+    return ([d.get("infill"), d.get("supports"), d.get("down")] + ([d["scale"]] if d.get("scale") else [])
+            + (["mirror", d["mirror"]] if d.get("mirror") else []))

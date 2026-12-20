@@ -7,8 +7,8 @@ what it said and what it proposed are written as a conversation would have left 
 
 Two prints, a shelf bracket and a pipe hook; a conversation about the bracket (a question, Claude's answer and a card
 that changes its material, infill and copies), one about both together (a plate in PETG), and one about the hook
-that proposes a PLA+ from a filament's label (#5527); and a horse stable's, made smaller for toy horses (#5493). A
-conversation's key has
+that proposes a PLA+ from a filament's label (#5527); a horse stable's, made smaller for toy horses (#5493); and a corner bracket's, with Claude's card that makes the
+left-hand one beside it (#5494). A conversation's key has
 its prints' folders' inodes (model_chat.since), so this runs in the home the window has, not copied into it.
 """
 import contextlib
@@ -20,6 +20,7 @@ import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import mesh  # noqa: E402
 import shapes  # noqa: E402
 import threemf  # noqa: E402
 
@@ -98,8 +99,10 @@ def build(home):
         "action": "new", "name": "PLA+", "from": "pla", "settings": {"nozzle": 240, "max_volumetric_speed": 7.9},
         "why": "From the label: 230–250 °C, up to 100 mm/s"}))
     stable = scaled(home, env)
+    corner = mirrored(home, env)
     pasted(home, env, one["id"])
-    return {"hook": hook, "shelf": shelf, "one": one["id"], "both": both["id"], "plus": plus["id"], "stable": stable}
+    return {"hook": hook, "shelf": shelf, "one": one["id"], "both": both["id"], "plus": plus["id"], "stable": stable,
+            "corner": corner}
 
 
 def scaled(home, env):
@@ -116,6 +119,22 @@ def scaled(home, env):
     forge(env, "chat", "propose", chat=chat["key"], stdin=json.dumps({"changes": [
         {"model": 1, "scale": 80, "why": "a door about 13 cm high for a Schleich horse"}]}))
     return stable
+
+
+def mirrored(home, env):
+    """A corner bracket for a shelf's right end, 60 × 40 × 30 mm, and Claude's card that makes the left one (#5494)"""
+    m = mesh.join([shapes.box(60, 8, 8), shapes.box(8, 40, 8), shapes.box(8, 8, 30)])
+    shapes.write_stl(os.path.join(home, "corner_bracket.stl"), m)
+    corner = forge(env, "add", os.path.join(home, "corner_bracket.stl"), "--name", "Corner bracket, right", "--json")["id"]
+    chat = forge(env, "chat", "open", "--json", corner)
+    said(home, chat["key"], [
+        ("user", "I need one for the left end of the shelf too"),
+        ("assistant", "This one is for the right end. Mirrored left to "
+                      "right it is the left-hand one, the same size and strength. It would be a print of its own beside "
+                      "this one, which stays as it is.")])
+    forge(env, "chat", "propose", chat=chat["key"], stdin=json.dumps({"changes": [
+        {"model": 1, "mirror": "x", "new_print": "Corner bracket, left", "why": "for the shelf's left end"}]}))
+    return corner
 
 
 def pasted(home, env, chat):

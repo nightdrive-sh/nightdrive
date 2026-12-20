@@ -6,6 +6,7 @@ names tuning.py lists. cli.py's parser gets them from commands(); tune() is also
     nightforge set PRINT KEY VALUE [--json]       one changed; VALUE default: back to the default (KEY=VALUE too)
     nightforge set PRINT scale 120                its size, a percentage of its file's; width, depth or height 50:
                                                   so many mm on that axis as it lies on the bed (#5493)
+    nightforge set PRINT mirror x                 mirrored left to right (x) or front to back (y); off: as its file (#5494)
     nightforge material show MATERIAL [--json]    a material's values, the profile's beside the user's
     nightforge material set MATERIAL KEY VALUE …  the user's values for every print in it ("PLA's default")
     nightforge material reset MATERIAL [KEY …]    back to its profile's
@@ -25,7 +26,7 @@ import tuning
 
 # The choices of #5403 and the copies, which `set` takes as `slice` does
 CHOICES = {"material": "Material", "copies": "Copies", "infill": "Infill", "supports": "Supports", "down": "Way up",
-           "scale": "Size"}
+           "scale": "Size", "mirror": "Mirror"}
 # A size as a measure on one axis (choices.AXES), made its scale
 MEASURES = tuple(choices.AXES)
 
@@ -36,6 +37,8 @@ def choice_text(field, d):
         return "%d %%" % now["infill_now"] + ("" if d.get("infill") is not None else " (Forge's own)")
     if field in ("supports", "down"):
         return now[field]
+    if field == "mirror":
+        return choices.MIRRORS[d["mirror"]] if d.get("mirror") else "Off"
     if field == "scale":
         return "%g %% (%s mm)" % (now["scale_now"], " × ".join("%g" % x for x in d["size"]))
     return materials.label(d[field]) if field == "material" else str(d[field])
@@ -100,7 +103,7 @@ def set_cmd(args):
         return cli.out(args, {"id": p.id, "name": p.data["name"], "material": p.data["material"], "settings": rows},
                        ["%s, in %s:" % (p.data["name"], materials.label(p.data["material"]))] + settings_lines(rows)
                        + ["  also: " + ", ".join(CHOICES) + " (as slice takes them; scale a percentage), "
-                          + ", ".join(MEASURES) + " (mm, made its scale)"])
+                          + ", ".join(MEASURES) + " (mm, made its scale); mirror x or y"])
     if args.value is None and "=" in args.key:
         args.key, args.value = args.key.split("=", 1)
     if args.value is None:

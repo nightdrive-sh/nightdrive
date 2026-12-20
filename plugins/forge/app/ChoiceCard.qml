@@ -10,7 +10,7 @@ Rectangle {
     id: root
     required property QtObject c
     required property var store
-    property var offer: ({ items: [] })     // { id, kind, items: [{ n, name, was, to, settings, why }], together, group: { name, joins },
+    property var offer: ({ items: [] })     // { id, kind, items: [{ n, name, new, was, to, settings, why }], together, group: { name, joins },
                                             // defaults: { material, name, lines, why } (#5491);
                                             // a split's: items [{ name, copies, pieces, size_mm }], source { name }, why;
                                             // a material's (#5527): action (new, rename, delete), name, was, from_name,
@@ -26,6 +26,7 @@ Rectangle {
 
     readonly property bool files: offer.kind === "files" && offer.items.length > 0    // a material's alone adds nothing
     readonly property bool split: offer.kind === "split"        // a model into prints of its own (#5490, model_split.py)
+    readonly property bool makes: offer.kind === "models" && offer.items.some(i => !!i.new)   // a new print (#5494)
     readonly property bool own: offer.kind === "material"       // a material of the user's own (#5527, material_offer.py)
     readonly property string ownTitle: !own ? "" : offer.action === "new" ? "New material, from " + offer.from_name
         : offer.action === "rename" ? "Rename a material" : "Delete a material"
@@ -40,6 +41,7 @@ Rectangle {
         if (field === "copies") return String(v)
         if (field === "infill") return v === null ? "Forge's own" + (was ? " (" + was.infill_now + " %)" : "") : v + " %"
         if (field === "supports") return v === "auto" || v === null ? "Auto" + (was ? (was.supports_now ? " (on)" : " (off)") : "") : v === "on" ? "On" : "Off"
+        if (field === "mirror") return v === "x" ? "Left to right" : v === "y" ? "Front to back" : "Off"
         return sides[v === null || v === undefined ? "auto" : v] || v
     }
     component Setting: Text {
@@ -47,11 +49,11 @@ Rectangle {
         font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
     }
     readonly property var names: ({ material: "Material", infill: "Infill", supports: "Supports", down: "Way up", scale: "Size",
-                                    copies: "Copies" })
+                                    mirror: "Mirror", copies: "Copies" })
     // A size (#5493) as the backend read it: its percentage of the file's and the measures it comes to, now and after
     function lines(i) {
         if (!i.to) return []
-        return ["material", "infill", "supports", "down", "scale", "copies"].filter(f => f in i.to)
+        return ["material", "infill", "supports", "down", "scale", "mirror", "copies"].filter(f => f in i.to)
             .map(f => ({ name: names[f], text: f === "scale" && i.sizes ? i.sizes.was + "  →  " + i.sizes.now
                 : (root.files && !i.existing ? "" : said(f, i.was[f], i.was) + "  →  ") + said(f, i.to[f], null) }))
     }
@@ -69,7 +71,7 @@ Rectangle {
         Text {
             width: parent.width
             text: root.own ? root.ownTitle : root.split ? "Split " + root.offer.source.name + " into prints of its own"
-                : root.files ? "Add to the library" : root.offer.together ? "Change and lay on one plate"
+                : root.files ? "Add to the library" : root.makes ? "Make before printing" : root.offer.together ? "Change and lay on one plate"
                 : root.offer.items.length || !root.offer.defaults ? "Change before printing" : "Change " + root.offer.defaults.name + " for every print"
             font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
             color: root.c.dim
@@ -84,7 +86,7 @@ Rectangle {
                 Text {
                     width: parent.width
                     elide: Text.ElideRight; textFormat: Text.PlainText
-                    text: item.modelData.name + (root.split && item.modelData.copies > 1 ? "  ×" + item.modelData.copies : "")
+                    text: (item.modelData.new || item.modelData.name) + (root.split && item.modelData.copies > 1 ? "  ×" + item.modelData.copies : "")
                     font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
                     color: root.c.title
                 }
@@ -123,6 +125,14 @@ Rectangle {
                     elide: Text.ElideRight; textFormat: Text.PlainText
                     text: !root.split ? "" : item.modelData.size_mm ? item.modelData.size_mm.map(n => Math.round(n)).join(" × ") + " mm"
                         : item.modelData.pieces + " pieces as the model lays them"
+                    font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
+                }
+                // A new print of the same file (#5494): the one talked about stays as it is
+                Text {
+                    visible: !!item.modelData.new
+                    width: parent.width
+                    wrapMode: Text.Wrap; textFormat: Text.PlainText
+                    text: "A new print of " + item.modelData.name + ", which stays as it is"
                     font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
                 }
                 Text {
@@ -262,8 +272,8 @@ Rectangle {
             c: root.c
             width: parent.width
             glyph: root.own ? (root.offer.action === "delete" ? "trash-2" : root.offer.action === "new" ? "plus" : "pencil")
-                : root.split ? "scissors" : root.files ? "plus" : root.offer.together ? "layout-grid" : "check"
-            label: root.own ? root.ownButton : root.split ? "Split" : root.files ? "Add to the library" : root.offer.together ? "Make the plate"
+                : root.split ? "scissors" : root.files || root.makes ? "plus" : root.offer.together ? "layout-grid" : "check"
+            label: root.own ? root.ownButton : root.split ? "Split" : root.files ? "Add to the library" : root.makes ? "Make it" : root.offer.together ? "Make the plate"
                 : root.offer.items.length || !root.offer.defaults ? "Take to the page" : "Change " + root.offer.defaults.name
             dismissLabel: "Not now"
             busy: root.busy

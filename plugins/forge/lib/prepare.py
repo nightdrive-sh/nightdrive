@@ -1,8 +1,10 @@
 """From a file to G-code (#4468): added to the library, made printable (repair, way up, rules), laid out and sliced."""
 import contextlib
+import copy
 import hashlib
 import json
 import os
+import shutil
 
 import choices
 import glb
@@ -52,6 +54,10 @@ def make_printable(project, name, brim=0):
         changes.append("Repaired: %d hole%s closed" % (fixed["filled"], "" if fixed["filled"] == 1 else "s"))
     if fixed["open"]:
         changes.append("The model isn't quite whole: check the result")
+    # Mirrored as the user chose (#5494), first: its sides and way up are then the mirrored one's, as the page shows it
+    if d.get("mirror"):
+        model = choices.mirrored(model, d["mirror"])
+        changes.append("Mirrored %s, as you chose" % choices.MIRRORS[d["mirror"]].lower())
     # Saved in a slicer: its designer chose the way up. A template's lies the way it is meant to (templates.py)
     # The side the user chose to lie on the bed, of the model as its file has it (#5403), else Forge's own way
     turned = (choices.turn(model, d["down"]) if d.get("down")
@@ -79,7 +85,8 @@ def make_printable(project, name, brim=0):
     d["copies"] = min(d["copies"], d["max_copies"])
     # Named for what it is made from, so a changed model gets a new one. Drawn before plate.3mf changes: a picture that
     # fails (a full disk, a cache not writable) would leave plate.3mf another model's than project.json's (#4792)
-    key = json.dumps([d["sha256"], name, size, render.VERSION])
+    # A mirrored one has the same size: its own picture (#5494), and the unmirrored keep theirs
+    key = json.dumps([d["sha256"], name, size, render.VERSION] + (["mirror", d["mirror"]] if d.get("mirror") else []))
     d["picture"] = hashlib.sha256(key.encode()).hexdigest()[:24] + ".png"
     render.picture(model, os.path.join(library.cache(), d["picture"]))
     lay_out(project, model, d["copies"])
@@ -143,6 +150,27 @@ def add(path, name=None, url=None, model=None):
     return p, True
 
 
+# What a new print of the same file takes from the one it is made from (copy_of): its file and choices, not its name,
+# history, slice or the conversations about it
+COPIED = ("version", "sha256", "url", "models", "model", "printer", "material", "copies", "infill", "supports", "down",
+          "scale", "mirror", "tuned", "tuned_material", "brim", "template", "group")
+
+
+def copy_of(project, name, mark=None):
+    """A new print of project's file with its choices (#5494: a left-hand version beside the right), made printable
+    again; project stays as it is. mark goes in its data, so a retry finds it made (model_offer.apply)"""
+    with library.new(name) as p:
+        for f in os.listdir(project.path("source")):
+            src = project.path("source", f)
+            if os.path.isfile(src):
+                shutil.copy2(src, p.path("source", f))
+        p.data.update({k: copy.deepcopy(project.data[k]) for k in COPIED if k in project.data}, copied_from=project.id)
+        if mark:
+            p.data["made_by"] = mark
+        make_printable(p, p.data["model"], own_brim(p.data))
+    return p
+
+
 def slice_key(d):
     """What the G-code depends on: a change in any of it, a profile's too, and it is sliced again."""
     h = hashlib.sha256(json.dumps([d["sha256"], d["model"], d["size"], d["settings"], d["material"], d["copies"],
@@ -177,8 +205,8 @@ def own_brim(d):
 
 def choose(project, material=None, copies=None, model=None, **chosen):
     """The choices into project.data (saved by the caller, under project.locked()), without slicing: the window slices
-    them, as Print does. chosen: infill, supports, down, scale (choices.py), each only when given; "auto" gives it back to
-    Forge. Another side down or size is another shape, as another model is: made printable again, and fewer copies may
+    them, as Print does. chosen: infill, supports, down, scale, mirror (choices.py), each only when given; "auto" gives it back to
+    Forge. Another side down, size or mirror is another shape, as another model is: made printable again, and fewer copies may
     fit."""
     d = project.data
     if material and material not in materials.ids():
@@ -198,7 +226,7 @@ def choose(project, material=None, copies=None, model=None, **chosen):
         given.pop("scale", None)
         make_printable(project, model, own_brim(d))
         turned = True
-    reshaped = [k for k in ("down", "scale") if k in given and given[k] != d.get(k)]
+    reshaped = [k for k in ("down", "scale", "mirror") if k in given and given[k] != d.get(k)]
     if reshaped:
         d.update({k: given[k] for k in reshaped})
         make_printable(project, d["model"], own_brim(d))

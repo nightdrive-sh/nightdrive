@@ -1,6 +1,7 @@
 """What Claude beside the models proposes (#5403, model_chat.py): materials, infill, supports, the side down, the size
-(#5493) and copies for the prints talked about, any other of their settings (tuning.py's keys, #5491), a material's values for every
-print in it, several of them on one plate, or the files dropped there added with them. Nothing here
+(#5493), a mirror (#5494) and copies for the prints talked about, any other of their settings (tuning.py's keys, #5491), a material's values for every
+print in it, several of them on one plate, or the files dropped there added with them. A change may make a new print
+of the same file instead (new_print: a left-hand version beside the right), the print itself left as it is. Nothing here
 prints, and nothing changes while Claude proposes: a proposal is a card in the window (ChoiceCard.qml), and the user's
 one press runs accept, which writes the choices into the library as the page would (prepare.choose: no slicing, and
 never the printer), or adds the files as `add` does (prepare.add, with #4788's limits), and opens the page.
@@ -24,18 +25,19 @@ import slicer
 import tuning
 from model_chat import ChatError
 
-FIELDS = ("material", "infill", "supports", "down", "copies", "scale")
+FIELDS = ("material", "infill", "supports", "down", "copies", "scale", "mirror")
 OPEN = 5                # proposals waiting at once: the oldest goes
 WHY = 300               # characters of a change's why
 SAID = {"material": "Material", "infill": "Infill", "supports": "Supports", "down": "Way up", "copies": "Copies",
-        "scale": "Size"}
+        "scale": "Size", "mirror": "Mirror"}
+NAME = 120              # characters of a new print's name
 
 
 def now_of(d):
     """Its choices as a proposal's are given (None: Forge's own), and what Forge's own come to now"""
     c = choices.now(d)
     return {"material": d["material"], "infill": d.get("infill"), "supports": d.get("supports"), "down": d.get("down"),
-            "scale": d.get("scale"), "copies": d["copies"], "infill_now": c["infill_now"], "supports_now": c["supports_now"], "group": d.get("group") or ""}
+            "scale": d.get("scale"), "mirror": d.get("mirror"), "copies": d["copies"], "infill_now": c["infill_now"], "supports_now": c["supports_now"], "group": d.get("group") or ""}
 
 
 def checked(field, value, most):
@@ -64,7 +66,7 @@ def item_of(cid, s, change, files):
         found = model_look.study(cid, subject)
         d = {"material": found["material"], "copies": found["copies"], "max_copies": found["max_copies"]}
         item = {"n": n, "name": s["names"][n - 1], "file": subject["file"], "sha256": found["sha256"],
-                "was": {"material": found["material"], "infill": None, "supports": None, "down": None, "scale": None, "copies": 1,
+                "was": {"material": found["material"], "infill": None, "supports": None, "down": None, "scale": None, "mirror": None, "copies": 1,
                         "infill_now": found["infill_percent"]["now"], "supports_now": found["supports"]["now"] == "on"}}
         # The same file added before: accepting changes that print (prepare.add gives it), and the card says so
         there = library.same_source(found["sha256"])
@@ -75,7 +77,7 @@ def item_of(cid, s, change, files):
         p = model_chat.same(library.load(os.path.join(library.root(), subject["print"])), subject)
         d = p.data
         item = {"n": n, "name": d["name"], "print": p.id, "since": subject["since"], "was": now_of(d)}
-        if d.get("parts") and any(change.get(f) is not None for f in FIELDS + ("size",) if f != "material"):
+        if d.get("parts") and any(change.get(f) is not None for f in FIELDS + ("size", "new_print") if f != "material"):
             raise ChatError("%s is a plate of several models: only its material can be changed" % d["name"])
     return item, d
 
@@ -115,7 +117,10 @@ def propose(cid, s, args):
                 raise ChatError("%s is in it twice: give it once" % item["name"])
             item["to"] = {}
             fresh = files and "existing" not in item         # a file to add: all it is given, as it has nothing yet
-            for f in ("material", "infill", "supports", "down"):
+            new = new_name(c.get("new_print"), files)
+            if new:
+                item["new"] = new
+            for f in ("material", "infill", "supports", "down", "mirror"):
                 if f in c and c[f] is not None:
                     v = checked(f, c[f], 0)
                     if fresh or v != item["was"][f]:
@@ -147,7 +152,7 @@ def propose(cid, s, args):
                 item["settings"] = tuned_lines(d, c["settings"], item["to"].get("material", d["material"]))
                 if item["settings"]:
                     item["to"]["settings"] = {tuning.key(k).name: v for k, v in c["settings"].items()}
-            if not item["to"] and not fresh and not group_news(group, item):
+            if not item["to"] and not fresh and not new and not group_news(group, item):
                 raise ChatError("it is so already")
         except ChatError as e:
             raise ChatError("Model %s: %s. Nothing proposed." % (c.get("model"), e)) from None
@@ -159,6 +164,8 @@ def propose(cid, s, args):
     if plate is not None:
         if files or len(s["items"]) < 2:
             raise ChatError("together is for two or more prints of the library: add the files first")
+        if any(i.get("new") for i in items):
+            raise ChatError("together lays the prints there are: make the new print first, then propose the plate")
         if not isinstance(plate, dict) or plate.get("material") not in materials.ids():
             raise ChatError("together gives the plate's material: %s" % ", ".join(materials.ids()))
         # All the conversation's prints, not only those with changes
@@ -169,7 +176,8 @@ def propose(cid, s, args):
                         "defaults": defaults},
                   str(args.get("replaces") or ""))
     # What the card shows, as read here: Claude tells it as it is (a first layer that follows its nozzle, #5491)
-    card = [{"model": i["name"], **{k: v for k, v in i["to"].items() if k not in ("settings", "scale")},
+    card = [{"model": i["name"], **({"new_print": i["new"], "unchanged": i["name"]} if i.get("new") else {}),
+             **{k: v for k, v in i["to"].items() if k not in ("settings", "scale")},
              **({"size": "%s → %s" % (i["sizes"]["was"], i["sizes"]["now"])} if "scale" in i["to"] else {}),
              **({"settings": ["%s%s: %s → %s" % (x["label"], " (this print only)" if x["material"] else "", x["was"], x["now"])
                               for x in i["settings"]]} if i.get("settings") else {})} for i in items]
@@ -178,6 +186,18 @@ def propose(cid, s, args):
                                                                         for x in defaults["lines"]]})
     return {"proposal": oid, "card": card,
             "note": "Nothing has changed: the user sees the card and accepts it, or not. They still print it themselves."}
+
+
+def new_name(given, files):
+    """A new print's name (new_print), or None: the change then makes a print of the same file with it (#5494)"""
+    if given is None or given is False:
+        return None
+    name = " ".join(str(given).split())[:NAME] if isinstance(given, str) else ""
+    if not name:
+        raise ChatError("new_print is the new print's name, as the user would call it")
+    if files:
+        raise ChatError("a new print is made of one in the library: propose adding the file, then that")
+    return name
 
 
 def proposed_scale(d, c):
@@ -354,7 +374,7 @@ def accept(cid, oid):
         if d:           # first: a retry after a later failure writes the same again
             tuning.set_material(d["material"], d["settings"])
         for item in offer["items"]:
-            pid, note, fresh = apply(item, key)
+            pid, note, fresh = apply(item, key, oid)
             made.append(item["name"])
             ids.append(pid)
             new += [pid] if fresh else []
@@ -422,8 +442,9 @@ def told(cid, pids):
         pass
 
 
-def apply(item, key):
-    """One change into the library: the print's choices, or the file added with them. (its id, a line when fewer
+def apply(item, key, oid=""):
+    """One change into the library: the print's choices, or the file added with them, or a new print of the same file
+    with them (new: its name; the print stays as it is). (its id, a line when fewer
     copies fit than were proposed, whether it is new to the library). A file new to the library keeps the key of the
     conversation that added it (model_chat.TALKED): its page resumes that one while it has none of its own (#5475)"""
     to = item["to"]
@@ -433,8 +454,10 @@ def apply(item, key):
         p, new = prepare.add(item["file"])          # the print it is already, if it was added meanwhile or before
     else:
         p, new = model_chat.same(library.load(os.path.join(library.root(), item["print"])), item), False
+        if item.get("new"):
+            p, new = made_new(p, item, oid)
     with p.locked():
-        chosen = {f: ("auto" if to[f] is None else to[f]) for f in ("infill", "supports", "down", "scale") if f in to}
+        chosen = {f: ("auto" if to[f] is None else to[f]) for f in ("infill", "supports", "down", "scale", "mirror") if f in to}
         prepare.choose(p, to.get("material"), None, None, **chosen)
         # After the turn: Forge may lay it a little otherwise than the way Claude was shown, and fewer fit
         note = "" if "file" not in item or new else "%s was in the library already: its settings changed" % p.data["name"]
@@ -450,3 +473,11 @@ def apply(item, key):
             p.data[model_chat.TALKED] = key
         p.save()
     return p.id, note, new
+
+
+def made_new(p, item, oid):
+    """(the new print a change makes of p, whether it is made now) (#5494): a retry after a later change failed finds the
+    one the try before made, and makes none twice"""
+    mark = "%s:%d" % (oid, item["n"])
+    there = next((q for q in library.all_projects() if oid and q.data.get("made_by") == mark), None)
+    return (there, False) if there else (prepare.copy_of(p, item["new"], mark if oid else None), True)

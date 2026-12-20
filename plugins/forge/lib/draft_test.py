@@ -33,7 +33,8 @@ else:
     d.update(material=opts["--material"], copies=copies, estimate={"seconds": 100 * copies},
              infill=None if opts.get("--infill", "auto") == "auto" else int(opts["--infill"]),
              supports=opts.get("--supports", "auto"), down=opts.get("--down", "auto"),
-             scale=None if opts.get("--scale", "auto") == "auto" else float(opts["--scale"]))
+             scale=None if opts.get("--scale", "auto") == "auto" else float(opts["--scale"]),
+             mirror=None if opts.get("--mirror", "off") == "off" else opts["--mirror"])
     json.dump(d, open(path, "w"))
 print(json.dumps(dict(d, layout={"copies": copies, "places": [[i, 0] for i in range(copies)]})))
 """
@@ -101,14 +102,14 @@ class Draft(unittest.TestCase):
 
     def test_a_new_one_is(self):
         d, sliced = self.run_steps(("d.open('new')", 500))
-        self.assertEqual((d["fresh"], d["copies"], sliced), (True, 2, ["new --material pla --copies 2 --infill auto --supports auto --down auto --scale auto"]))
+        self.assertEqual((d["fresh"], d["copies"], sliced), (True, 2, ["new --material pla --copies 2 --infill auto --supports auto --down auto --scale auto --mirror off"]))
 
     def test_quick_steps_are_one_slice(self):
         step = ("d.setCopies(d.copies + 1)", 60)
         d, sliced = self.run_steps(("d.open('hook')", 500), step, step, step, ("d.stepMaterial(-1)", 700))
         self.assertEqual((d["copies"], d["places"], d["material"], d["fresh"]), (4, 4, "petg", True))
-        self.assertEqual(sliced, ["hook --material petg --copies 4 --infill auto --supports auto --down auto --scale auto"])
-        self.assertEqual(d["args"], ["--material", "petg", "--copies", "4", "--model=a.stl", "--infill", "auto", "--supports", "auto", "--down", "auto", "--scale", "auto"])
+        self.assertEqual(sliced, ["hook --material petg --copies 4 --infill auto --supports auto --down auto --scale auto --mirror off"])
+        self.assertEqual(d["args"], ["--material", "petg", "--copies", "4", "--model=a.stl", "--infill", "auto", "--supports", "auto", "--down", "auto", "--scale", "auto", "--mirror", "off"])
 
     def test_a_key_before_the_first_answer_stays(self):
         d, _ = self.run_steps(("d.open('hook')", 1), ("d.setCopies(3)", 1200))
@@ -117,7 +118,7 @@ class Draft(unittest.TestCase):
     def test_a_choice_while_slicing_is_sliced_after_it(self):
         d, sliced = self.run_steps(("d.open('new')", 250), ("d.setCopies(5)", 1500))
         self.assertEqual((d["copies"], d["places"], d["fresh"]), (5, 5, True))
-        self.assertEqual(sliced[-1], "new --material pla --copies 5 --infill auto --supports auto --down auto --scale auto")
+        self.assertEqual(sliced[-1], "new --material pla --copies 5 --infill auto --supports auto --down auto --scale auto --mirror off")
 
     def test_another_print_opened_meanwhile(self):
         d, _ = self.run_steps(("d.open('new')", 250), ("d.open('hook')", 1200))
@@ -126,24 +127,32 @@ class Draft(unittest.TestCase):
     def test_another_model_has_its_own_most(self):
         d, sliced = self.run_steps(("d.open('hook')", 400), ("d.setCopies(8)", 1300), ("d.setModel('b.stl')", 900))
         self.assertEqual((d["model"], d["copies"], d["places"], d["fresh"]), ("b.stl", 3, 3, True))
-        self.assertEqual(sliced[-1], "hook --material pla --model b.stl --infill auto --supports auto --down auto --scale auto")
+        self.assertEqual(sliced[-1], "hook --material pla --model b.stl --infill auto --supports auto --down auto --scale auto --mirror off")
 
     def test_infill_supports_and_the_side_down(self):
         """#5403: sliced with what is on show, a quick infill and supports as one slice; a side down at once"""
         d, sliced = self.run_steps(("d.open('hook')", 400), ("d.setInfill(30)", 60), ("d.setSupports('on')", 900))
         self.assertTrue(d["fresh"])
-        self.assertEqual(sliced, ["hook --material pla --copies 1 --infill 30 --supports on --down auto --scale auto"])
-        self.assertEqual(d["args"][-8:], ["--infill", "30", "--supports", "on", "--down", "auto", "--scale", "auto"])
+        self.assertEqual(sliced, ["hook --material pla --copies 1 --infill 30 --supports on --down auto --scale auto --mirror off"])
+        self.assertEqual(d["args"][-10:], ["--infill", "30", "--supports", "on", "--down", "auto", "--scale", "auto", "--mirror", "off"])
         d, sliced = self.run_steps(("d.open('hook')", 400), ("d.setDown('left')", 100))
-        self.assertEqual(sliced, ["hook --material pla --copies 1 --infill auto --supports auto --down left --scale auto"])
+        self.assertEqual(sliced, ["hook --material pla --copies 1 --infill auto --supports auto --down left --scale auto --mirror off"])
 
     def test_a_size(self):
         """#5493: another size is another shape, sliced at once as a side down is; another model gives the file's own"""
         d, sliced = self.run_steps(("d.open('hook')", 400), ("d.setScale(150)", 900))
         self.assertTrue(d["fresh"])
-        self.assertEqual(sliced, ["hook --material pla --copies 1 --infill auto --supports auto --down auto --scale 150"])
+        self.assertEqual(sliced, ["hook --material pla --copies 1 --infill auto --supports auto --down auto --scale 150 --mirror off"])
         d, sliced = self.run_steps(("d.open('hook')", 400), ("d.setScale(150)", 900), ("d.setModel('b.stl')", 900))
-        self.assertEqual(sliced[-1], "hook --material pla --model b.stl --infill auto --supports auto --down auto --scale auto")
+        self.assertEqual(sliced[-1], "hook --material pla --model b.stl --infill auto --supports auto --down auto --scale auto --mirror off")
+
+    def test_a_mirror(self):
+        """#5494: mirrored is another shape, sliced at once as a side down is, and kept for another model of the file"""
+        d, sliced = self.run_steps(("d.open('hook')", 400), ("d.setMirror('x')", 900))
+        self.assertTrue(d["fresh"])
+        self.assertEqual(sliced, ["hook --material pla --copies 1 --infill auto --supports auto --down auto --scale auto --mirror x"])
+        d, sliced = self.run_steps(("d.open('hook')", 400), ("d.setMirror('x')", 900), ("d.setMirror('off')", 900))
+        self.assertEqual(sliced[-1], "hook --material pla --copies 1 --infill auto --supports auto --down auto --scale auto --mirror off")
 
     def test_a_failure_is_told_and_the_next_choice_tries_again(self):
         d, _ = self.run_steps(("d.open('hook')", 400), ("d.setMaterial('bad')", 1100))
