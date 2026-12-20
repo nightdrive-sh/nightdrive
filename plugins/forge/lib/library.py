@@ -183,7 +183,7 @@ def sweep(now=None):
             path = os.path.join(root(), name)
             if re.fullmatch(r"\.new-[a-z0-9_]{8}", name) and os.path.isdir(os.path.join(path, "source")):
                 old(path, now)
-            elif re.fullmatch(r"\.split-[a-z0-9_]{8}", name):      # a split's parts written before they are added (#5490)
+            elif re.fullmatch(r"\.(split|cut)-[a-z0-9_]{8}", name):    # a split's parts or a cut's halves before they are added (#5490, #5496)
                 old(path, now)
             elif not name.startswith(".") and os.path.isdir(path) and not os.path.islink(path):
                 with contextlib.suppress(OSError):

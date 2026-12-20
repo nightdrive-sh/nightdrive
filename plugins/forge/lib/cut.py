@@ -115,7 +115,8 @@ def facts(halves, axis, bed):
     for side, h in zip(SIDES[axis], halves, strict=True):
         fixed = mesh.repair(h)[1]
         out.append({"side": side, "size_mm": [round(float(x), 1) for x in h.size()],
-                    "fits": bool(rules.best_spin(h.on_bed(), bed)[0] >= 1), "closed": fixed["open"] == 0})
+                    # Printed at full size: Forge lays a half on another side before it makes one smaller (rules.fitted)
+                    "fits": bool(rules.fitted(h.on_bed(), bed)[2] >= 1), "closed": fixed["open"] == 0})
     return out
 
 

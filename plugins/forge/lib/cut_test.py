@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 import numpy as np
 
@@ -67,6 +68,26 @@ class Halves(unittest.TestCase):
                 cut.cut_mesh(ell(), "x", at)
         with self.assertRaises(cut.CutError):
             cut.cut_mesh(ell(), "w", 10)
+
+    def test_a_half_that_fits_lying_down_fits(self):
+        """Review: a half Forge would print lying on another side was told too big, and Claude moved a good cut"""
+        post = mesh.repair(shapes.box(20, 20, 300))[0].on_bed()
+        found = cut.facts(cut.cut_mesh(post, "z", 45), "z", (220, 220, 250))
+        self.assertEqual([x["fits"] for x in found], [True, True])
+        found = cut.facts(cut.cut_mesh(ell(), "x", 10), "x", (100, 100, 100))
+        self.assertEqual([x["fits"] for x in found], [True, False])
+
+    def test_a_killed_cuts_halves_are_swept(self):
+        """Review: a cut killed while it added its halves left their folder in the library for good"""
+        import library
+        home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, home)
+        with unittest.mock.patch.dict(os.environ, {"FORGE_LIBRARY": home}):
+            left = os.path.join(home, ".cut-abcd1234")
+            os.mkdir(left)
+            os.utime(left, (1, 1))
+            library.sweep()
+            self.assertFalse(os.path.exists(left))
 
     def test_its_picture(self):
         path = os.path.join(tempfile.mkdtemp(), "cut.png")
@@ -146,10 +167,10 @@ class Command(unittest.TestCase):
         self.assertEqual(look["size_before_fitting_mm"], [40, 30, 300])
         self.assertIn("cut between", self.forge("chat", "cut", stdin=json.dumps(
             {"model": 1, "axis": "z", "at": 299.5, "parts": [{"name": "A"}, {"name": "B"}]}), chat=chat["key"], fails=True))
-        # A cut where the top is still too tall is told, so Claude can propose another
-        said = self.forge("chat", "cut", stdin=json.dumps({"model": 1, "axis": "z", "at": 40,
-                                                           "parts": [{"name": "Base"}, {"name": "Top"}]}), chat=chat["key"])
-        self.assertEqual([x["fits"] for x in said["parts"]], [True, False])
+        # A cut along its length leaves both 300 mm long, which no side fits: told, so Claude can propose another
+        said = self.forge("chat", "cut", stdin=json.dumps({"model": 1, "axis": "x", "at": 10,
+                                                           "parts": [{"name": "Left"}, {"name": "Right"}]}), chat=chat["key"])
+        self.assertEqual([x["fits"] for x in said["parts"]], [False, False])
         self.assertIn("doesn't fit the bed", said["note"])
         said = self.forge("chat", "cut", stdin=json.dumps(
             {"model": 1, "axis": "z", "at": 150, "replaces": said["proposal"], "why": "Both halves fit",
