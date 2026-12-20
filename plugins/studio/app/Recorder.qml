@@ -5,6 +5,7 @@ import "synthrows.js" as SynthRows
 import "mix.js" as Mix
 import "pieces.js" as Pieces
 import "knobwords.js" as KnobWords
+import "wavesteps.js" as Steps
 
 // What a MIDI keyboard does beyond playing (the engine plays its keys by itself, straight to the sound): while
 // recording, its notes are written into the track they played, snapped to the grid; its knobs turn the picked synth's
@@ -42,7 +43,7 @@ QtObject {
         for (const id in down) if (down[id] === track) return true
         return false
     }
-    // A synth's: the picked tile's knobs (#5364, SynthRows.qml), numbered 1–8 on screen as the keyboard's; a Launchkey's
+    // A synth's: the picked tile's knobs (#5364, SynthRows.qml), in reading order as the keyboard's 1–8; a Launchkey's
     // ▲ ▼ pick the tile before or after, and rowShown says so
     property int synthRow: 0
     readonly property var knobs: SynthRows.rowKeys(synthRow)
@@ -382,12 +383,24 @@ QtObject {
         return Math.abs(raw - d.reset) < (d.max - d.min) / 127 ? d.reset : raw
     }
 
+    // The track's synth with the changes still waiting for the throttle over it
+    function withPending(t, kind) {
+        const s = Object.assign({}, t.synth || {})
+        if (pending && pending.era === song.era && pending.id === t.id && pending.kind === kind) Object.assign(s, pending.changes)
+        return s
+    }
+    // An endless knob steps Wave or Shift once turned this far (a share of the range) one way: a small turn's delta
+    // would round back to the step it is on (#5377)
+    readonly property real stepTurn: 0.06
+    property var stepAcc: ({})
     // The value the control has now: a change waiting for the throttle first, as it is the newest
     function valueOf(t, kind, k) {
         if (kind === "mix") {
             const w = pending && pending.era === song.era && pending.kind === "mix" ? pending.changes[t.id + ":" + k] : undefined
             return w !== undefined ? w : mixPos(t, k)
         }
+        // The synth's Wave and Shift (#5377) stand on steps: their place is the step's, read from the song with what waits
+        if (kind === "synth" && Steps.stepped(k)) return Steps.pos(withPending(t, kind), k)
         if (pending && pending.era === song.era && pending.id === t.id && pending.kind === kind && pending.changes[k] !== undefined)
             return pending.changes[k]
         if (kind.indexOf("piece:") === 0) return piecePos(t, parseInt(kind.split(":")[1]), k)
@@ -437,7 +450,14 @@ QtObject {
         const tg = target(song.track, n, mix)
         if (!tg) return
         const cur = valueOf(tg.track || song.track, tg.kind, tg.k)
-        const v = Math.max(0, Math.min(1, (typeof cur === "number" ? cur : 0) + delta))
+        let v = Math.max(0, Math.min(1, (typeof cur === "number" ? cur : 0) + delta))
+        if (tg.kind === "synth" && Steps.stepped(tg.k)) {
+            // Its turns add up until they make a step; another control turned starts again
+            const a = stepAcc[n] && stepAcc[n].k === tg.k ? stepAcc[n].sum + delta : delta
+            if (Math.abs(a) < stepTurn - 1e-9) { stepAcc[n] = { k: tg.k, sum: a }; showKnob(n, mix); turnTick++; return }
+            stepAcc[n] = { k: tg.k, sum: 0 }
+            v = Math.max(0, Math.min(1, cur + (a > 0 ? 1 : -1) / (Steps.count(tg.k) - 1)))
+        }
         knob(n, v * 127, "turn:" + n, mix, true)
         showKnob(n, mix)
         turnTick++
@@ -469,8 +489,10 @@ QtObject {
         }
         // What the control is set to, which the owner must match: Pan's middle steps are its centre
         const piece = kind.indexOf("piece:") === 0
+        const stepped = kind === "synth" && Steps.stepped(k)
         const set = kind === "mix" ? mixPos({ [k]: mixRaw(k, v) }, k)
-                  : piece ? (pieceRaw(k, v) - pieceDef(k).min) / (pieceDef(k).max - pieceDef(k).min) : v
+                  : piece ? (pieceRaw(k, v) - pieceDef(k).min) / (pieceDef(k).max - pieceDef(k).min)
+                  : stepped ? Steps.fromPos(k, v) / (Steps.count(k) - 1) : v
         owner[key] = { id: t.id, kind: kind, k: k, v: set }
         setGhost(ghostKey, null)
         // One undo step for a turn, however many messages it sends; while recording a pass's step is open, it joins that
@@ -480,7 +502,9 @@ QtObject {
         // throttle, and a turn on a track picked before still goes to that track
         if (pending && (pending.kind !== kind || (kind !== "mix" && pending.id !== t.id))) flushKnobs()
         if (!pending) pending = { id: t.id, era: song.era, kind: kind, changes: {} }
-        pending.changes[kind === "mix" ? t.id + ":" + k : k] = set
+        // A step of Wave or Shift may set both (a new wave keeps the shift's target); the rest their own value
+        if (stepped) Object.assign(pending.changes, Steps.set(withPending(t, kind), k, Steps.fromPos(k, v)))
+        else pending.changes[kind === "mix" ? t.id + ":" + k : k] = set
         if (!knobThrottle.running) { flushKnobs(); knobThrottle.start() }
     }
 

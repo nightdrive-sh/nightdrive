@@ -3,12 +3,13 @@ import QtQuick.Layouts
 import qs
 import "presets.js" as Presets
 import "synthrows.js" as Rows
+import "wavesteps.js" as Steps
 
 // The synth's page (#5364): its sound by what is heard rather than by its circuits. On top the sound itself over one
 // note's life (the key down, the key up, its tail: SoundScope.qml), under it a tile for each thing heard: Loudness,
 // Brightness, Pitch, Tone and Width (SynthTile.qml), each with at most eight knobs, its own wobble among them (tremolo on
 // the loudness, a wah on the brightness, vibrato on the pitch, a drift on the width). Every knob is in sight; the picked
-// tile's are numbered as a MIDI keyboard's 1–8, which turn them (Recorder.qml), a Launchkey's ▲ ▼ picking the tile,
+// tile's turn with a MIDI keyboard's knobs 1–8 in reading order (Recorder.qml), a Launchkey's ▲ ▼ picking the tile,
 // and its curve is drawn over the sound. The presets at the left set the whole sound (the macros of presets.js, every
 // knob back where they put it); at the right how it answers the hands (PlayingColumn.qml). Each change is heard: a short
 // note plays after it unless the song is playing. The FM synth keeps its own panel (FmPanel.qml).
@@ -44,6 +45,22 @@ Item {
         edit(o)
         if (!playing) hearSoon.restart()
     }
+    // Wave or Shift's step: one change, which may move both (a new wave keeps the shift's target, wavesteps.js)
+    function stepTo(k, i) {
+        if (!synth) return
+        edit(Steps.set(synth, k, i))
+        if (!playing) hearSoon.restart()
+    }
+    // The picked tile scrolled into sight where the tiles scroll (a narrow window): a keyboard's ▲ ▼ picks a tile the
+    // hand can't see otherwise, and its knobs are what the keyboard turns
+    function showRow() {
+        const t = tileRep.itemAt(row), f = tiles.flick
+        if (!t || !tiles.canScroll) return
+        const top = flow.y + t.y, bottom = top + t.height
+        if (top < f.contentY) f.contentY = top
+        else if (bottom > f.contentY + f.height) f.contentY = Math.min(bottom - f.height, f.contentHeight - f.height)
+    }
+    onRowChanged: Qt.callLater(showRow)
     Timer { id: hearSoon; interval: 120; onTriggered: page.audition() }
 
     readonly property var nearest: synth ? Presets.nearest(synth, Presets.LIST, Presets.MACROS, "synth") : ({ name: "", exact: false })
@@ -137,6 +154,7 @@ Item {
                     readonly property real knobW: Math.max(54, Math.min(72,
                         Math.floor((width - Rows.ROWS.length * 20 - (Rows.ROWS.length - 1) * spacing) / Rows.allColumns())))
                     Repeater {
+                        id: tileRep
                         model: Rows.ROWS
                         delegate: SynthTile {
                             required property var modelData
@@ -156,6 +174,7 @@ Item {
                             onStarted: page.started()
                             onFinished: page.finished()
                             onChange: (k, v) => page.change(k, v)
+                            onStepTo: (k, i) => page.stepTo(k, i)
                         }
                     }
                 }

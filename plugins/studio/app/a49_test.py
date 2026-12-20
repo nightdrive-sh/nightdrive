@@ -110,7 +110,7 @@ ShellRoot {
 class Window(unittest.TestCase):
     def test_knobs_buttons_and_display(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "Recorder.qml", "knobwords.js", "mix.js", "synthrows.js", "fm_presets.js", "effects.js", "clips.js",
+            for f in ("Song.qml", "Recorder.qml", "knobwords.js", "wavesteps.js", "mix.js", "synthrows.js", "fm_presets.js", "effects.js", "clips.js",
                       "regions.js", "notefx.js", "pieces.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")

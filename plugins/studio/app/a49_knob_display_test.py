@@ -110,7 +110,7 @@ def line(n, label, value):
 class KnobDisplay(unittest.TestCase):
     def test_a_knobs_name_value_and_bar(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "Recorder.qml", "knobwords.js", "pieces.js", "mix.js", "synthrows.js", "fm_presets.js",
+            for f in ("Song.qml", "Recorder.qml", "knobwords.js", "wavesteps.js", "pieces.js", "mix.js", "synthrows.js", "fm_presets.js",
                       "effects.js", "clips.js", "regions.js", "notefx.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")

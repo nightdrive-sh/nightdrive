@@ -250,7 +250,9 @@ function vary(s, amount) {
     const k = knobsOf(mapped(s)), out = {}
     for (const r of ROWS)
         for (const kn of r.knobs) out[kn.k] = clamp(value(s, kn.k, k) + (Math.random() * 2 - 1) * amount)
-    // Voices in whole steps would jump: left as it is
+    // Voices in whole steps would jump, and Wave and Shift pick whole waves (wavesteps.js): left as they are
     delete out.widthVoices
+    delete out.wave
+    delete out.toneShift
     return out
 }

@@ -1,5 +1,6 @@
 .pragma library
 .import "synthrows.js" as SynthRows
+.import "wavesteps.js" as WaveSteps
 .import "effects.js" as Effects
 .import "mix.js" as Mix
 .import "pieces.js" as Pieces
@@ -45,7 +46,9 @@ function rawWords(tg, t, v, row) {
     if (!kn) return { label: tg.k, value: pct }
     // The row's words come from the whole setting, with this knob where it is now (maybe still waiting to be sent)
     const s = Object.assign({}, t.synth || {})
-    s[tg.k] = v
+    // Wave and Shift: v is a step's place (#5377), which may move both
+    if (WaveSteps.stepped(tg.k)) Object.assign(s, WaveSteps.set(s, tg.k, WaveSteps.fromPos(tg.k, v)))
+    else s[tg.k] = v
     return { label: kn.label, value: kn.text(SynthRows.mapped(s)) }
 }
 

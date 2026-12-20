@@ -1,11 +1,13 @@
 import QtQuick
 import qs
 import "synthrows.js" as Rows
+import "wavesteps.js" as Steps
 
 // One group of the synth's page (#5364): a thing heard (Loudness, Brightness, Pitch, Tone, Width) as a tile of at most
-// eight knobs in two lines, as a synth's front panel has them, every tile in sight at once. The picked one is framed and
-// its knobs numbered as a MIDI keyboard's 1–8, which turn them (Recorder.qml); a click on the tile, or turning one of
-// its knobs, picks it, and a Launchkey's ▲ ▼ step through them.
+// eight knobs in two lines, as a synth's front panel has them, every tile in sight at once. The picked one is framed, and
+// a MIDI keyboard's knobs 1–8 turn its knobs in reading order (Recorder.qml; no numbers on them since #5377, the order
+// says it); a click on the tile, or turning one of its knobs, picks it, and a Launchkey's ▲ ▼ step through them. Wave
+// and Shift pick a waveform (StepDial.qml, wavesteps.js) rather than turn.
 Rectangle {
     id: tile
     required property QtObject c
@@ -23,6 +25,7 @@ Rectangle {
     signal started()
     signal finished()
     signal change(string k, real v)
+    signal stepTo(string k, int i)       // a stepped control's step picked (wavesteps.js)
 
     readonly property int cols: Rows.tileColumns(row)
     readonly property int pad: 10
@@ -63,10 +66,14 @@ Rectangle {
                 id: cell
                 required property var modelData
                 required property int index
+                readonly property bool stepped: Steps.stepped(modelData.k)
                 width: tile.knobW
                 height: kn.implicitHeight + 15
                 Knob {
                     id: kn
+                    visible: !cell.stepped
+                    // The dial takes its name when it stands in for it (shell.qml's turnKnob finds controls by it)
+                    objectName: cell.stepped ? "" : "knob:" + cell.modelData.label
                     width: parent.width
                     c: tile.c
                     size: 34
@@ -83,18 +90,25 @@ Rectangle {
                     onFinished: tile.finished()
                     onMoved: v => tile.change(cell.modelData.k, v)
                 }
-                // Its number on a MIDI keyboard, on the picked tile only: the keyboard's knobs turn that one
-                Rectangle {
-                    visible: tile.picked
-                    x: parent.width / 2 - 17 - 10; y: 0
-                    width: 15; height: 15; radius: 7.5
-                    color: tile.c.sel; border.color: tile.c.line
-                    Text {
-                        anchors.centerIn: parent
-                        text: cell.index + 1
-                        font.family: tile.c.font; font.pixelSize: Theme.size.small - 1; font.weight: Theme.weight.demibold
-                        color: tile.c.title
-                    }
+                StepDial {
+                    id: sd
+                    visible: cell.stepped
+                    width: parent.width
+                    c: tile.c
+                    size: 34
+                    wheel: tile.wheel
+                    label: cell.modelData.label
+                    icons: cell.stepped ? Steps.icons(cell.modelData.k) : []
+                    step: cell.stepped && tile.synth ? Steps.step(tile.synth, cell.modelData.k) : 0
+                    // The preset's place: the default wave (Saw), no shift
+                    reset: cell.stepped ? (cell.modelData.k === "wave" ? Steps.waveStep(Rows.DEFAULTS.wave) : 0) : 0
+                    fill: tile.row.colour
+                    ghost: kn.ghost
+                    touched: kn.touched
+                    tip: kn.tip
+                    onStarted: { tile.pick(); tile.started() }
+                    onFinished: tile.finished()
+                    onPicked: i => tile.stepTo(cell.modelData.k, i)
                 }
                 Text {
                     y: kn.implicitHeight

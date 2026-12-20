@@ -26,20 +26,20 @@ import Quickshell
 ShellRoot {
     QtObject { id: eng; property bool playing: false; function send(o) {} }
     Song { id: song; engine: eng }
-    // On the synth the Tone row (#5364), whose first knob is Wave
-    Recorder { id: rec; song: song; engine: eng; synthRow: 3 }
+    // On the synth the Pitch row (#5364), whose first knob is Bend (Wave, Tone's first, picks steps since #5377)
+    Recorder { id: rec; song: song; engine: eng; synthRow: 2 }
     property var out: ({})
     // A knob's message, and what the throttle would apply a moment later
     function turn(n, v) { rec.midi({ type: "cc", ch: 15, cc: 21 + n, value: v, knob: n }); rec.flushKnobs() }
     // Another keyboard's knob in the same place: an MPK's CC 70 on channel 1
     function mpk(n, v) { rec.midi({ type: "cc", ch: 0, cc: 70 + n, value: v, knob: n }); rec.flushKnobs() }
     function bright() { return Math.round((song.track.sound ? song.track.sound.bright : 1) * 127) }
-    function wave() { return Math.round(song.track.synth.wave * 127) }
+    function bend() { return Math.round(song.track.synth.pitchBend * 127) }
     Timer {
         interval: 50; running: true
         onTriggered: {
             song.open({ tracks: [{ id: 11, kind: "sampled", program: 0, notes: [] },
-                                 { id: 12, kind: "synth", synth: { wave: 0.5 }, notes: [] },
+                                 { id: 12, kind: "synth", synth: { pitchBend: 0.5 }, notes: [] },
                                  { id: 13, kind: "drums", notes: [] }] }, "/nonexistent/x.studio")
             // Brightness is Open (127); the knob is at the bottom: nothing moves, the marker shows where it is
             turn(0, 0); turn(0, 40); turn(0, 100)
@@ -65,30 +65,30 @@ ShellRoot {
             turn(0, 12)
             out.afterUndo = bright()
             out.ghostAfterUndo = Math.round(rec.ghosts.bright * 127)
-            // Another track picked: the marker goes; on the synth (Wave at 64) the same knob is far from it
+            // Another track picked: the marker goes; on the synth (Bend at 64) the same knob is far from it
             song.pick(1)
             out.ghostsOnPick = Object.keys(rec.ghosts).length
             turn(0, 12)
-            out.synthUncaught = wave()
+            out.synthUncaught = bend()
             turn(0, 63)
-            out.synthCaught = wave()
+            out.synthCaught = bend()
             turn(0, 90)
-            // Turned on a drum track, where it does nothing, it still moves: back on the synth it has left Wave
+            // Turned on a drum track, where it does nothing, it still moves: back on the synth it has left Bend
             song.pick(2); turn(0, 20)
             song.pick(1); turn(0, 21)
-            out.afterDrums = wave()
-            // ...and passing Wave's value (90) from where the drum track left it catches it
+            out.afterDrums = bend()
+            // ...and passing Bend's value (90) from where the drum track left it catches it
             turn(0, 95)
-            out.backCaught = wave()
+            out.backCaught = bend()
             // A knob untouched since it set the value is still caught when its track comes back
             song.pick(0); song.pick(1); turn(0, 30)
-            out.stillCaught = wave()
-            // Two keyboards: the Launchkey's first knob at 115, Wave set to 64 on screen, the MPK's first knob at 10, then
-            // the Launchkey's at 116: neither passed Wave on its own, so the MPK's 10 to the Launchkey's 116 isn't a pass
+            out.stillCaught = bend()
+            // Two keyboards: the Launchkey's first knob at 115, Bend set to 64 on screen, the MPK's first knob at 10, then
+            // the Launchkey's at 116: neither passed Bend on its own, so the MPK's 10 to the Launchkey's 116 isn't a pass
             turn(0, 115)
-            song.setSynth(1, { wave: 64 / 127 })
+            song.setSynth(1, { pitchBend: 64 / 127 })
             mpk(0, 10); turn(0, 116)
-            out.twoKeyboards = wave()
+            out.twoKeyboards = bend()
             // A turn still waiting for the throttle when undo comes: the undone value isn't taken for the knob's own
             rec.knobIdle.stop(); song.endGesture()
             turn(0, 64); turn(0, 70)
@@ -97,12 +97,12 @@ ShellRoot {
             rec.midi({ type: "cc", ch: 15, cc: 21, value: 100, knob: 0 })   // flushed at once
             rec.midi({ type: "cc", ch: 15, cc: 21, value: 105, knob: 0 })   // waits
             rec.knobIdle.stop(); song.endGesture()
-            song.undo()                                    // Wave back at 70
+            song.undo()                                    // Bend back at 70
             rec.midi({ type: "cc", ch: 15, cc: 21, value: 110, knob: 0 })
             rec.flushKnobs()
             rec.midi({ type: "cc", ch: 15, cc: 21, value: 112, knob: 0 })
             rec.flushKnobs()
-            out.afterUndoPending = wave()
+            out.afterUndoPending = bend()
             // With pick-up off, a knob jumps as before
             rec.pickup = false
             song.pick(0); turn(0, 5)
@@ -119,7 +119,7 @@ ShellRoot {
 class Pickup(unittest.TestCase):
     def test_knobs_pick_up(self):
         with tempfile.TemporaryDirectory() as d:
-            for f in ("Song.qml", "Recorder.qml", "knobwords.js", "mix.js", "synthrows.js", "fm_presets.js", "effects.js", "clips.js", "regions.js", "notefx.js", "pieces.js"):
+            for f in ("Song.qml", "Recorder.qml", "knobwords.js", "wavesteps.js", "mix.js", "synthrows.js", "fm_presets.js", "effects.js", "clips.js", "regions.js", "notefx.js", "pieces.js"):
                 shutil.copy(HERE / f, d)
             (Path(d) / "shell.qml").write_text(SHELL, encoding="utf-8")
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen")
