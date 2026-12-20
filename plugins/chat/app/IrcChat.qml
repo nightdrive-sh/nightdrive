@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "Fake.js" as Fake
+import "Found.js" as Found
 import "Nick.js" as Nick
 import "Running.js" as Running
 
@@ -193,6 +194,11 @@ QtObject {
         case "msg": message(e); break
         case "history": history(e); break
         case "older": older(e); break
+        case "found":
+            if (found.id === idOf(net, e.target) && found.text === e.text)
+                found = { id: found.id, text: found.text, lines: e.lines, busy: false, error: e.error || "" }
+            break
+        case "around": around(e); break
         case "marker": {
             const l = log[idOf(net, e.target)]
             if (l) { l.marker = e.time; l.read = Math.max(l.read, readUpTo(l)); changed() }
@@ -313,6 +319,44 @@ QtObject {
         l.edge = e.edge || l.edge
         changed()
     }
+    // The open conversation's messages searched (#5534): soju's search over all it keeps, newest first (search.py).
+    // found: the latest search's { id, text, lines, busy, error }; an answer to an earlier text is left out
+    property var found: ({ id: "", text: "", lines: [], busy: false, error: "" })
+    signal reached(string id, var hit)      // a hit is among the conversation's lines now: the view shows it
+    property var reaching: ({})             // id → the hit whose lines are on their way
+    function searchMessages(id, text) {
+        const l = log[id], q = text.trim()
+        if (!l || !q || demo) { found = { id: id, text: q, lines: l && q ? Found.local(l.lines, q) : [], busy: false, error: "" }; return }
+        found = { id: id, text: q, lines: found.id === id ? found.lines : [], busy: true, error: "" }
+        cmd({ cmd: "search", network: l.network, target: l.target, text: q })
+    }
+    // A hit picked: shown at once when its line is here; one older than them all comes with every line up to them
+    function reach(id, hit) {
+        const l = log[id]
+        if (!l) return
+        const first = l.lines.find(m => m.time)
+        if (demo || hit.id && l.ids[hit.id] || first && hit.time >= first.time) { reached(id, hit); return }
+        reaching[id] = hit
+        l.loading = true        // no older page asked meanwhile: this one reaches further
+        changed()
+        cmd({ cmd: "around", network: l.network, target: l.target, time: hit.time, until: l.edge || (first ? first.time : "") })
+    }
+    // Put among the lines in time order (an older page may have come meanwhile); where the user read to stays on its line
+    function around(e) {
+        const id = idOf(e.network, e.target), l = log[id], hit = reaching[id]
+        delete reaching[id]
+        if (!l || !hit) return
+        l.loading = false
+        if (e.error) { changed(); failed("Couldn't show that message: " + e.error); return }
+        const lastRead = l.read > 0 ? l.lines[l.read - 1] : null
+        l.lines = Found.merge(e.lines, l.lines)
+        for (const m of l.lines) if (m.id) l.ids[m.id] = true
+        l.read = lastRead ? l.lines.indexOf(lastRead) + 1 : l.marker ? readUpTo(l) : 0
+        if (!l.edge || e.edge < l.edge) { l.more = !!e.more; l.edge = e.edge || l.edge }
+        changed()
+        reached(id, hit)
+    }
+
     // The read marker as it is now (the view keeps where the user left off on opening)
     function marker(id) { return log[id] ? log[id].marker : "" }
     function hasOlder(id) { return !!log[id] && log[id].more }

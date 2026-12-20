@@ -4,6 +4,7 @@ import Quickshell
 import qs
 import qs.kit
 import "Lines.js" as Lines
+import "Found.js" as Found
 import "Running.js" as Running
 import "People.js" as People
 
@@ -92,7 +93,7 @@ Item {
     readonly property bool atEndNow: (list.contentY, list.contentHeight, list.height, atEnd())
     function markerOf(id) { return chat.marker ? chat.marker(id) : "" }
     // The place of the one left is kept; not where none follows (the window going: its list may be emptied already)
-    onIdChanged: { if (id) { keepPlace(shownId); places.flush() } seeking = null; seekPages = 0; readAt = chat.read(id); leftAt = markerOf(id); settled = false; rebuild(); info.open = false }
+    onIdChanged: { if (id) { keepPlace(shownId); places.flush() } hitKey = ""; seeking = null; seekPages = 0; readAt = chat.read(id); leftAt = markerOf(id); settled = false; rebuild(); info.open = false }
     function arrive() {
         const i = lines.findIndex(l => l.type === "new")
         const msgs = chat.messages(id)
@@ -193,6 +194,27 @@ Item {
         id: glide
         target: list; property: "contentY"; duration: 260; easing.type: Easing.OutCubic
         onFinished: { list.positionViewAtEnd(); root.pinned = true; root.countBelow() }
+    }
+
+    // A message found (#5534): its row in the middle of the view, highlighted until Esc takes the view back to the end
+    // (leaveHit) or another conversation opens. Called once its lines are here (IrcChat.reached)
+    property string hitKey: ""
+    function reveal(hit) { Qt.callLater(() => placeHit(hit)) }
+    function placeHit(hit) {
+        const n = Found.rowOf(lines, hit)
+        if (n < 0) return
+        glide.stop()
+        seeking = null; settled = true; placing = false
+        list.positionViewAtIndex(n, ListView.Center)
+        pinned = atEnd()
+        hitKey = lines[n].key
+        countBelow()
+    }
+    function leaveHit() {
+        if (!hitKey) return false
+        hitKey = ""
+        toLatest()
+        return true
     }
 
     // The first message at the top of the view, by its key, and how far it is past the top. The list keeps it there as a
@@ -362,6 +384,16 @@ Item {
                     required property var modelData
                     required property int index
                     width: list.width
+                    // The message found, a stronger tint than a line naming the user's, behind it
+                    Rectangle {
+                        visible: slot.modelData.key === root.hitKey
+                        z: -1
+                        x: root.colLeft(slot.width) - 12; width: root.colSpan(slot.width) + 24
+                        y: 2; height: slot.height - 4
+                        radius: 12
+                        color: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.20)
+                        border.width: 1; border.color: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.55)
+                    }
                     sourceComponent: modelData.type === "day" ? dayLine : modelData.type === "new" ? newLine
                                    : modelData.type === "events" ? eventsLine : root.bubbles ? bubble : message
                     Component {

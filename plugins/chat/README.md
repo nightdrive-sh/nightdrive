@@ -98,13 +98,20 @@ their networks, channels and reserved names the first time Chat opens, without a
 | ↑ ↓ or `j` `k`, `1`–`9`, `gg` ⇧G | Move in the sidebar, each conversation opening as you go |
 | `Enter`, `l` or `o` | Write in it; `Enter` sends, ⇧Enter a new line, `Esc` back to the sidebar |
 | ⌘K | Go to a channel or person: a few letters of its name, `Enter`; the unread come first. A name you're in nowhere leads to Find a channel |
-| `/`, ⌘F, `n` or ⌘N | Find a channel |
+| `/`, `n` or ⌘N | Find a channel (⌘F too with none open) |
+| ⌘F | Search the channel's or conversation's messages ([Search](#search)) |
 | `d`, `Delete` or ⌘⌫ | Leave the channel, close the conversation (⌘Z or Undo brings it back) |
 | `w` | Users: show, hide |
 | PgUp PgDn | Scroll the conversation |
 | ⌘End, or `End` with nothing written | The conversation's latest line, as the round ↓ does; it shows while you read back, with how many lines are below |
 
 ⌘J and the window's top right corner are kept for Chat's Claude, to come.
+
+### Search
+
+- ⌘F in a channel or a conversation searches its messages: all soju keeps, the ones you haven't scrolled back to too, newest first, each with who wrote it, when, and the words marked.
+- ⏎ or a click shows the message in the conversation, highlighted, with the lines around it (loaded as needed); `Esc` takes the conversation back to its latest line.
+- soju matches whole words. A message further back than some 20,000 lines from the ones loaded can't be shown there, and Chat says so.
 
 ### Your own channel
 
@@ -138,6 +145,7 @@ From a terminal:
 | Command | |
 | --- | --- |
 | `chat` | Open Chat, or bring it forward |
+| `chat search TARGET WORDS` | The messages in a channel or with a person that have the words, newest first (`--json`; `--network NAME` where more than one has it) |
 | `chat open NETWORK TARGET` | Open Chat at that channel or person (a notification's Open); also `nightdrive chat …` |
 | `chat demo [NICK]` | Open it with a made-up world, as after a while of use (for pictures): the connection stops until `chat restart` |
 | `chat restart`, `chat quit`, `chat log` | After a change to the app; quit; its log |

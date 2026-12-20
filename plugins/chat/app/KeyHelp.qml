@@ -11,7 +11,8 @@ QtObject {
             Shared.line("views", "A row by its place"),
             ["⌘K", "Go to a channel or person: type a few letters, ⏎"],
             Shared.like("open", "l  o  ⏎", "Write in it"),
-            Shared.line("search", "Find a channel"),
+            Shared.like("search", "/", "Find a channel"),
+            Shared.like("search", "⌘F", "Search the messages of the channel or person open, all of them"),
             Shared.line("new", "Find a channel to join"),
             Shared.like("delete", "d  Del  ⌘⌫", "Leave the channel, close the conversation (⌘Z: back)"),
             ["w", "Users: show, hide"],
@@ -38,6 +39,10 @@ QtObject {
             ["/mode {+s or -s}", "The channel's modes: +s hides it from searches"],
             ["/quote {IRC line}", "Anything else, sent as it is"],
             ["//{words}", "A line that begins with /"]] },
+        { title: "Search the messages", keys: [
+            Shared.like("move", "↑ ↓", "Pick"),
+            Shared.like("open", "⏎", "Show it in the conversation, highlighted"),
+            Shared.line("close", "Back; in the conversation, Esc takes it back to its end")] },
         { title: "Find a channel", keys: [
             Shared.like("move", "↑ ↓", "Pick"),
             Shared.like("open", "⏎", "Join it, or open it if you're in; a new name starts a channel"),

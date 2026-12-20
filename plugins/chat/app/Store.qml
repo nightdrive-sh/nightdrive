@@ -7,7 +7,7 @@ QtObject {
     id: root
     required property QtObject chat
     property string picked: ""          // the row open: a channel's or a person's id
-    property string view: "conv"        // conv: the one picked; find: the channel search
+    property string view: "conv"        // conv: the one picked; find: the channel search; search: its messages (#5534)
     // A conversation with one person as a phone's messages (bubbles) or the same as a channel (lines): to compare
     property string personLook: "bubbles"
 

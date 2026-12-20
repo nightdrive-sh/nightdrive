@@ -43,6 +43,7 @@ ShellRoot {
             // A message not delivered, a channel not joined, the connection's state: said, and gone
             function onFailed(text) { toast.show(text) }
             function onOpened(id) { win.open(id, true) }
+            function onReached(id, hit) { if (id === store.picked) conv.reveal(hit) }
             function onServerAdded(net) { findView.lookAt(net) }     // a server of one's own: its channels, a name to start
             // Removed from ⋯ (#5200); one that went by itself is said by its "Couldn't connect" already
             function onServerRemoved(net, name, why) { if (!why) toast.show("Removed " + name + " from your servers") }
@@ -114,6 +115,20 @@ ShellRoot {
             findView.reset()
             panes.go("main")
             Qt.callLater(findView.focusField)
+        }
+        // ⌘F in a channel or a conversation (#5534): its messages searched; with none open, Find a channel
+        function searchMessages() {
+            if (!store.picked) { find(); return }
+            if (store.view !== "search") messageSearch.reset()       // ⌘F again: the field, its words kept
+            store.view = "search"
+            panes.go("main")
+            Qt.callLater(messageSearch.focusField)
+        }
+        // A hit picked: the conversation, the message shown there once its lines are here (IrcChat.reach)
+        function fromSearch(hit) {
+            store.view = "conv"
+            toField()
+            chat.reach(store.picked, hit)
         }
         // Find a channel with a name in its search: ⌘K's name joined nowhere (#5208)
         function findText(text) { find(); findView.searchField.text = text; findView.current = findView.firstPick() }
@@ -262,6 +277,9 @@ ShellRoot {
                 if (id) win.open(id, false)
             }
             function find(text: string): void { win.findText(text) }
+            // ⌘F's search of the open conversation's messages (#5534), and a hit shown (its place in the list), for pictures
+            function search(text: string): void { win.searchMessages(); messageSearch.searchField.text = text; chat.searchMessages(store.picked, text) }
+            function hit(i: int): void { messageSearch.current = i; messageSearch.choose(i) }
             function jump(): void { jumpMenu.jump() }                      // ⌘K's menu (#5208), for pictures
             function networks(net: string): void { win.find(); if (net) findView.lookAt(net); else findView.choose(findView.count - 1) }
             function look(name: string): void { store.personLook = name }
@@ -299,7 +317,8 @@ ShellRoot {
         }
 
         Shortcut { sequence: "Ctrl+Q"; onActivated: win.quit() }
-        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: chat.started; onActivated: win.find() }
+        // In a channel or a conversation its messages (#5534); / and ⌘N stay Find a channel
+        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: chat.started; onActivated: { if (store.picked && store.view !== "find") win.searchMessages(); else win.find() } }
         Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: chat.started; onActivated: win.find() }
         // A switch to another channel or person by a few letters of its name, from anywhere (#5208)
         Shortcut { sequences: ["Ctrl+K", "Meta+K"]; enabled: chat.started && !jumpMenu.shown; onActivated: jumpMenu.jump() }
@@ -317,7 +336,8 @@ ShellRoot {
                 // The sidebar out of sight (one pane on a conversation, who is here in its place): its keys would act on
                 // rows unseen, so only the way back and on
                 if (!panes.side) {
-                    if (k === Qt.Key_Escape || k === Qt.Key_Left || e.text === "h") { if (panes.people) win.people(); else win.toSide() }
+                    if (k === Qt.Key_Escape && conv.leaveHit()) {}       // a message found shown: back to the end first
+                    else if (k === Qt.Key_Escape || k === Qt.Key_Left || e.text === "h") { if (panes.people) win.people(); else win.toSide() }
                     else if (e.text === "w") win.people()
                     else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "l") win.toField()
                     else if (k === Qt.Key_PageDown) conv.scroll(1)
@@ -343,6 +363,7 @@ ShellRoot {
                 else if (e.text === "/" || e.text === "n") win.find()
                 else if (e.text === "d" || k === Qt.Key_Delete || (k === Qt.Key_Backspace && ctrl)) { if (!e.isAutoRepeat) win.leave() }
                 else if (k === Qt.Key_Z && ctrl) { if (win.undo) win.undo() }
+                else if (k === Qt.Key_Escape && conv.leaveHit()) {}
                 else if (e.text === "w") win.people()
                 else if (k === Qt.Key_PageDown) conv.scroll(1)
                 else if (k === Qt.Key_PageUp) conv.scroll(-1)
@@ -396,7 +417,8 @@ ShellRoot {
                     onHelp: { sheet.shown = true; sideKeys.forceActiveFocus() }
                     onInvite: win.invite()
                     field.keyFilter: e => {
-                        if (e.key === Qt.Key_Escape) { win.toSide(); e.accepted = true }
+                        // A message found shown (#5534): Esc takes the conversation back to its end first
+                        if (e.key === Qt.Key_Escape) { if (!conv.leaveHit()) win.toSide(); e.accepted = true }
                         else if (e.key === Qt.Key_PageDown) { conv.scroll(1); e.accepted = true }
                         else if (e.key === Qt.Key_PageUp) { conv.scroll(-1); e.accepted = true }
                         // The latest line (#5228): End with nothing written, ⌘End always (End moves in what is written)
@@ -423,6 +445,17 @@ ShellRoot {
                     }
                     onRemoveServer: net => chat.removeServer(net)
                     onBack: win.fromFind()
+                }
+                MessageSearch {
+                    id: messageSearch
+                    anchors.fill: parent
+                    visible: store.view === "search"
+                    c: win.look
+                    chat: chat
+                    store: store
+                    onePane: panes.onePane
+                    onPicked: hit => win.fromSearch(hit)
+                    onBack: { store.view = "conv"; win.toField() }
                 }
                 AppEmpty {
                     anchors.centerIn: parent
