@@ -19,6 +19,7 @@ import sys
 import time
 
 import ends
+import guard         # Claude's look now and then, where the user turned it on (#4477)
 import printlog      # every print, for the window's History (#5441)
 import library
 import printer
@@ -48,6 +49,7 @@ class Watch:
         self.seen = None                # when it was last on the printer
         self.elapsed = None
         self.answered = awake()         # monotonic, which stands still in sleep
+        self.guard = guard.Guard(project, self.at, self.about, tell, driver, wall)
 
     @property
     def pause(self):
@@ -82,7 +84,7 @@ class Watch:
         if s is None:
             return self.unseen()
         if s["busy"] and ours:
-            return self.on_printer(s)
+            return self.on_printer(s, entry)
         if self.seen is None and self.wall() - self.at < STARTING:
             return False
         if s["done"] and ours:
@@ -97,8 +99,9 @@ class Watch:
             return self.over(s, "failed", self.elapsed, s["message"] or "the printer went off")
         return self.over(s, "stopped", self.elapsed)
 
-    def on_printer(self, s):
+    def on_printer(self, s, entry=None):
         self.seen, self.elapsed = self.wall(), s["elapsed"]
+        self.guard.tick(s, entry)
         self.state(s["state"])
         before, self.phase = self.phase, s["state"]
         if before is None and self.new:
@@ -121,6 +124,7 @@ class Watch:
         return False
 
     def over(self, s, result, seconds, why=None):
+        self.guard.wait()
         if result == "done":
             picture = self.picture()            # first, so the library has it when the window sees the result
         with contextlib.suppress(library.LibraryError):

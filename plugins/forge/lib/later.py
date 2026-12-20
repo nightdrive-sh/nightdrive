@@ -88,7 +88,7 @@ def locked():
         yield
 
 
-def schedule(project, ready, driver, now=None):
+def schedule(project, ready, driver, now=None, guard=False):
     """The user has said that the bed is empty and the filament the right one. Returns the record."""
     now = int(now or time.time())
     d, s = project.data, project.data["slice"]
@@ -103,7 +103,7 @@ def schedule(project, ready, driver, now=None):
             driver.delete(other.path)           # one that nobody came back for
         record = {"id": project.id, "name": d["name"], "start": job.start, "ready": int(ready), "said": now,
                   "material": d["material"], "copies": d["copies"], "model": d["model"], "estimate": s["seconds"],
-                  "grams": s["grams"], "by": "here"}
+                  "grams": s["grams"], "by": "here", **({"guard": True} if guard else {})}
         save(record)                            # first: what is on the server may begin
         try:
             driver.send(project.path("plate.gcode"), job.path)

@@ -1,5 +1,5 @@
 #!/bin/bash
-# nightforge [open [FILE…] | view NAME | again NAME | add FILE | plate NAME… | split NAME | join NAME… | templates | design COMMAND | chat … | make TEMPLATE | change NAME | list | history | show | rename | trash | restore | materials | material | set | slice | print NAME | cancel | quiet [HOURS] | status | pause | resume | stop | camera FILE | result NAME |
+# nightforge [open [FILE…] | view NAME | again NAME | add FILE | plate NAME… | split NAME | join NAME… | templates | design COMMAND | chat … | make TEMPLATE | change NAME | list | history | show | rename | trash | restore | materials | material | set | slice | print NAME | cancel | quiet [HOURS] | status | pause | resume | stop | guard | camera FILE | result NAME |
 # rate NAME ANSWER | watch | keep-awake | printer [ADDRESS] | library [FOLDER] | config |
 # install | uninstall | restart | quit | log | settings]: Forge, 3D printing. The library, the slicer
 # and the printer are lib/cli.py's, with --json for the window (app/, a Quickshell config of its own), the top bar and
@@ -115,12 +115,15 @@ nightforge set NAME [KEY VALUE]          a print's settings, or one changed (lay
                                          print only); VALUE default: back to the material's or Forge's
 nightforge slice NAME [--material MATERIAL] [--copies N] [--model FILE] [--infill PCT|auto] [--supports auto|on|off]
                                          [--down auto|bottom|top|front|back|left|right]    the time and filament it takes
-nightforge print NAME [the same] [--yes] [--ready TIME]    print it; --yes: the bed is empty, don't ask;
-                                         --ready 7: begin it later, so that it is ready at 7
+nightforge print NAME [the same] [--yes] [--ready TIME] [--guard]    print it; --yes: the bed is empty, don't ask;
+                                         --ready 7: begin it later, so that it is ready at 7; --guard: Claude watches it
 nightforge cancel                        don't print the one that waits for its time
 nightforge quiet [23-7|off]              the hours in which no print finishes without asking
 nightforge status [--last]               what the printer does; --last: how the latest print went, when none is under way
 nightforge pause|resume|stop             the print on the printer
+nightforge guard [on|off]                Claude's watch over the print under way: a look through the camera
+                                         after the first layer and every 10 minutes
+nightforge guard sure alarm|pause|tell   what a fault Claude is sure of does: pause and an alarm (default), pause, tell
 nightforge result NAME                   open Forge on how it came out
 nightforge rate NAME yes|loose|stringy|overhangs|weak|size|other [--note TEXT]    say it here
 nightforge watch                         follow the print to its end: its history, signals and picture (a service does)
@@ -137,7 +140,7 @@ EOF2
 }
 
 case ${1:-open} in
-  add|plate|templates|make|change|list|history|show|rename|trash|restore|group|ungroup|groups|split|join|materials|set|material|slice|print|cancel|quiet|rate|watch|keep-awake|status|pause|resume|stop|camera|printer|library|config)
+  add|plate|templates|make|change|list|history|show|rename|trash|restore|group|ungroup|groups|split|join|materials|set|material|slice|print|cancel|quiet|rate|watch|keep-awake|status|pause|resume|stop|guard|camera|printer|library|config)
     exec python3 -I "$APP_DIR/lib/cli.py" "$@" ;;
   design) exec python3 -I "$APP_DIR/lib/design_cli.py" "${@:2}" ;;
   chat)   exec python3 -I "$APP_DIR/lib/model_chat.py" "${@:2}" ;;

@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))          # python
 import choices  # noqa: E402
 import clock  # noqa: E402
 import groups  # noqa: E402
+import guard_cli  # noqa: E402
 import join  # noqa: E402
 import later  # noqa: E402
 import library  # noqa: E402
@@ -32,7 +33,7 @@ from words import and_text, copies_text, duration  # noqa: E402
 WATCH_UNIT = "nightdrive-forge-watch.service"
 SOON = 60                   # seconds: a print that would begin this soon begins now
 # What a Forge conversation's Claude may not run (design_chat.py, #4789): the printer, when it prints, and settings (#5491)
-DESIGN_CHAT_REFUSES = ("print", "pause", "resume", "stop", "cancel", "quiet", "printer", "material", "set")
+DESIGN_CHAT_REFUSES = ("print", "pause", "resume", "stop", "cancel", "quiet", "printer", "material", "set", "guard")
 
 
 class Stop(Exception):
@@ -274,12 +275,13 @@ def print_(args):
     now = time.time()
     ready = ready_time(args, now, now + d["slice"]["seconds"])
     if ready and ready - d["slice"]["seconds"] - now >= SOON:
-        w = later.schedule(p, ready, driver, now)
+        w = later.schedule(p, ready, driver, now, guard=args.guard)
         watch_service()
         return out(args, {**public(p, prepare.ensure_picture(p)), "waiting": w}, [waiting_line(w, now)])
     driver.start(p.path("plate.gcode"), p.id + ".gcode")
     p.started({"material": d["material"], "copies": d["copies"], "model": d["model"],
-               "estimate": d["slice"]["seconds"], "grams": d["slice"]["grams"]})
+               "estimate": d["slice"]["seconds"], "grams": d["slice"]["grams"],
+               **({"guard": {"on": True}} if args.guard else {})})
     watch_service()
     tell_bar()
     out(args, public(p, prepare.ensure_picture(p)), ["Printing %s: %s" % (d["name"], estimate_line(p))])
@@ -503,9 +505,11 @@ def parser():
         c.add_argument("--mirror", choices=["off", *choices.MIRRORS], help="mirrored left to right (x) or front to back (y)")
     c.add_argument("--yes", action="store_true", help="the bed is empty and the filament the right one: don't ask")
     c.add_argument("--ready", metavar="TIME", help="begin it later, so that it is ready at TIME: 7, 7:30")
+    c.add_argument("--guard", action="store_true", help="Claude watches it through the camera (guard.py)")
     command("cancel", cancel, "don't print the one that waits for its time")
     command("quiet", quiet, "the hours in which no print should finish, as 23-7, or off").add_argument("hours", nargs="?")
     printer_cli.commands(command)
+    guard_cli.commands(command)
     c = command("rate", rate, "how a finished print came out", "print")
     c.add_argument("rating", choices=list(library.RATINGS))
     c.add_argument("--note", help="in your own words")

@@ -30,7 +30,8 @@ CLAUDE_PICTURE_MAX = 3_700_000
 def named(s):
     """A status with the print's name: the library's when Forge sent it (its file is named for its folder)."""
     import cli
-    s = dict(s, name=None, project=None, material=None, copies=None, models=None, picture=None, layer=None, layers=None)
+    s = dict(s, name=None, project=None, material=None, copies=None, models=None, picture=None, layer=None, layers=None,
+             guard=None)
     f, position, size = (s.pop(k) for k in ("file", "position", "size"))
     if f:
         s["name"] = os.path.splitext(os.path.basename(f))[0]
@@ -39,9 +40,20 @@ def named(s):
             last = (p.history() or [p.data])[-1]          # what was sent: the project may have other choices by now
             s.update(name=p.data["name"], project=p.id, material=last.get("material"), copies=last.get("copies"),
                      models=len(p.data.get("parts", [])) or None, picture=cli.picture(p))
+            if s["busy"] and not last.get("result"):
+                s["guard"] = guard_view(last.get("guard"))
             if s["busy"]:
                 s["layer"], s["layers"] = layers.layer(p.path("plate.gcode"), position, size)
     return s
+
+
+def guard_view(g):
+    """Claude's watch over the print under way (#4477) as the window and the menu show it: on, its looks and tokens, what
+    its last look said."""
+    g = g or {}
+    last = g.get("last") or {}
+    return {"on": bool(g.get("on")), "looks": g.get("looks", 0), "tokens": g.get("tokens", 0),
+            "verdict": last.get("verdict"), "says": last.get("says")}
 
 
 def last_print():

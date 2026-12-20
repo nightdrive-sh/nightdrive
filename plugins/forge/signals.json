@@ -124,6 +124,62 @@
       },
       "examples": ["keep the computer awake while the printer prints"],
       "source": "plugins/forge/lib/watch.py (#4470)"
+    },
+    {
+      "name": "forge.watch.failed",
+      "kind": "event",
+      "area": "forge",
+      "summary": "Claude's watch over a 3D print (turned on for it in Forge or by Claude) is sure the print is ruined: it came loose, spaghetti, printing into the air. By the user's choice in Forge it is paused (paused) and an alarm raised too.",
+      "data": {
+        "id": "its folder in the library",
+        "name": "its name",
+        "copies": "how many are printed at once",
+        "material": "pla, petg …",
+        "says": "what Claude saw, in a line",
+        "paused": "true when Forge paused it",
+        "message": "the notification's line: Paused: and what Claude saw",
+        "layer": "the layer it was at",
+        "layers": "of how many",
+        "picture": "the camera's picture Claude saw"
+      },
+      "examples": ["when Claude sees the print failed, turn the printer off", "send me the picture when the watch finds a fault"],
+      "source": "plugins/forge/lib/guard.py (#4477)",
+      "notify": {
+        "title": "{name} looks wrong",
+        "body": "{message}",
+        "app": "Forge",
+        "icon": "lucide:triangle-alert",
+        "glyph": "box",
+        "urgency": "critical",
+        "actions": [{"label": "Go on", "run": ["nightforge", "resume"]}, {"label": "Stop", "run": ["nightforge", "stop"]},
+                    {"label": "Open", "run": ["nightforge"], "click": true}]
+      }
+    },
+    {
+      "name": "forge.watch.unsure",
+      "kind": "event",
+      "area": "forge",
+      "summary": "Claude's watch over a 3D print saw something that may be wrong, or couldn't see the print (a dark picture, no camera): the print goes on. Told once until a look is fine again.",
+      "data": {
+        "id": "its folder in the library",
+        "name": "its name",
+        "copies": "how many are printed at once",
+        "material": "pla, petg …",
+        "says": "what Claude saw, in a line",
+        "layer": "the layer it was at",
+        "layers": "of how many",
+        "picture": "the camera's picture Claude saw"
+      },
+      "examples": ["when the watch is unsure, send me the picture"],
+      "source": "plugins/forge/lib/guard.py (#4477)",
+      "notify": {
+        "title": "Have a look at {name}",
+        "body": "{says}",
+        "app": "Forge",
+        "icon": "lucide:eye",
+        "glyph": "box",
+        "actions": [{"label": "Pause", "run": ["nightforge", "pause"]}, {"label": "Open", "run": ["nightforge"], "click": true}]
+      }
     }
   ]
 }

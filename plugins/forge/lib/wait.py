@@ -82,7 +82,8 @@ class Wait:
             later.forget()
             try:
                 library.load(os.path.join(library.root(), record["id"])).started(
-                    {"at": at, **{k: record.get(k) for k in ("material", "copies", "model", "estimate", "grams")}})
+                    {"at": at, **{k: record.get(k) for k in ("material", "copies", "model", "estimate", "grams")},
+                     **({"guard": {"on": True}} if record.get("guard") else {})})       # Claude's watch (#4477)
             except library.LibraryError as e:
                 print("forge: %s" % e, flush=True)              # its folder was deleted: it prints, without a history
             return None

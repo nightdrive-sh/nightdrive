@@ -34,6 +34,12 @@ def state(data):
          "--state"])
 
 
+def alarm(title, text):
+    """An alarm (Claude's watch found a ruined print, guard.py): a card and a sound until acknowledged, through Do not
+    disturb. Without the bus `nightdrive alarm` shows a critical notification instead."""
+    run([NIGHTDRIVE, "alarm", text, "--title", title])
+
+
 def away():
     """Nobody at the computer, as Companion sees it: the screen locked, or no input for 5 minutes."""
     spec = importlib.util.spec_from_file_location("nightdrive_presence", PRESENCE)

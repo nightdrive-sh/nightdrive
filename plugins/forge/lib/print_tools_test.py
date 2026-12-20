@@ -119,6 +119,22 @@ class PrintTools(unittest.TestCase):
         self.call("forge_print_resume")
         self.assertEqual(self.machine.state, "Printing")
 
+    def test_watch_on_and_its_undo(self):
+        """"Watch the print" (#4477): forge_print_watch turns Claude's watch on for the print under way, undone by its
+        answer's was."""
+        tool = self.tools["forge_print_watch"]
+        self.assertEqual(tool.cls, "change")
+        os.environ["FORGE_CLAUDE"] = "/bin/true"        # only that it is there: nothing looks in this test
+        self.printing()
+        answer = run.run(tool, {"watch": "on"})
+        did = json.loads(answer["content"][0]["text"])
+        self.assertEqual((did["name"], did["now"], did["was"]), ("pipe hook", "on", "off"))
+        self.assertTrue(self.call("forge_print_status")[0]["guard"]["on"])
+        undo = run.undo_argv(tool, {"watch": "on"}, answer)
+        subprocess.run(undo, check=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=60,
+                       env={**os.environ, "PATH": str(PLUGIN / "bin") + ":" + os.environ.get("PATH", "")})
+        self.assertFalse(self.call("forge_print_status")[0]["guard"]["on"])
+
     def test_forges_own_claude_may_not(self):
         """The conversation beside the models (NIGHTDRIVE_CHAT forge:…) keeps away from the printer (#4789)."""
         self.printing()

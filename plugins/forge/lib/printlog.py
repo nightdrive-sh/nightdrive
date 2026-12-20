@@ -74,7 +74,16 @@ def row(entry, project=None, deleted=None):
             "result": entry.get("result"), "why": entry.get("why"), "rating": entry.get("rating"), "note": entry.get("note"),
             "material": entry.get("material"), "copies": entry.get("copies"), "grams": entry.get("grams"),
             "models": (len(p.get("parts", [])) or None) if project else src.get("models"),
-            "photo": photo, "picture": library.cached_picture(project) if project else trashed_picture(src)}
+            "photo": photo, "picture": library.cached_picture(project) if project else trashed_picture(src),
+            "guard": guard_row(entry.get("guard"))}
+
+
+def guard_row(g):
+    """Claude's watch over it (#4477), None where it didn't watch: its looks, the tokens they took, and what it found."""
+    if not g or not (g.get("on") or g.get("looks")):
+        return None
+    return {"looks": g.get("looks", 0), "tokens": g.get("tokens", 0), "cost": g.get("cost"),
+            "found": [{"verdict": f.get("verdict"), "says": f.get("says")} for f in g.get("found", [])]}
 
 
 def gather(limit=None, only=None):
