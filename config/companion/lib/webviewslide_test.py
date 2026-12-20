@@ -108,6 +108,12 @@ const frames = (sel, ms, run) => ev(`new Promise(res => { const out = [], t0 = p
   ${run}; tick(); })`).then(JSON.parse);
 if (REDUCE === "ua") {
   const inbox = `document.querySelector('.tile[data-app=inbox]').click()`;
+  // Tasks in the page's column on a phone: its slide's keyframes, and where it stands once in
+  out.columnKf = await ev(`document.querySelector('.tile[data-app=tasks]').click(),
+    document.querySelector('section.tasks').getAnimations().map(a => a.effect.getKeyframes().map(k => [k.transform, k.clipPath || ""]))`);
+  await sleep(800);
+  out.columnLeft = await ev(`document.querySelector('section.tasks').getBoundingClientRect().left`);
+  await ev(back); await sleep(900);
   // Inbox opened with a heavy first frame, as a phone's new view has (its rows laid out, pictures decoded)
   out.heavy = await frames(".detail.inbox", 700,
     `${inbox}; requestAnimationFrame(() => { const e = performance.now() + 200; while (performance.now() < e); })`);
@@ -327,6 +333,11 @@ class ViewSlideTest(unittest.TestCase):
         before #5517 (the view slid off again after the browser's swipe)"""
         s = self.drive(390, 844, "ua")
         w = 390
+        # the column's view on a phone (Tasks, Sessions) slides uncut from just past the screen's edge: cut at the
+        # page's padding, WebKit's clip lagged its transform and a dark strip of it slid the other way
+        (kf,) = s["columnKf"]
+        self.assertEqual([c for _, c in kf], ["", ""], kf)
+        self.assertEqual(float(kf[0][0][len("translateX("):-len("px)")]) + s["columnLeft"], w, kf)
         for k in ("uaBack", "edgeBack"):
             moved = [x for _, x in s[k][1:] if x is not None and 0 < x < w]
             self.assertEqual(moved, [], (k, s[k]))                  # no frame of it sliding off

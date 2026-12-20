@@ -33,13 +33,15 @@ const opts = { duration: MS, easing: EASE };
 export const at = x => ({ transform: x ? `translateX(${x})` : "none", clipPath: `inset(-60px ${x || 0} -100vh -60px)` });
 // el's slide in, from the right edge into its place. Cut (at()) only where something stands beside it: a clip-path's
 // animation runs on the page's own thread, where WebKit may keep the transform animated with it, so the slide waits
-// on every frame the new view lays out (#5517); a transform alone runs beside the page, and nothing is beside a
-// phone's view
+// on every frame the new view lays out (#5517); a transform alone runs beside the page. Nothing is beside a phone's
+// view, though the column's (Tasks, Sessions) ends at the page's padding: cut there too, the clip lagging the transform
+// in WebKit showed a dark strip of the view sliding the other way. Uncut, it starts past the screen's right edge
 export function slideIn(el) {
   const m = getComputedStyle(el).transform;
-  const right = el.getBoundingClientRect().right - (m === "none" ? 0 : new DOMMatrix(m).m41);
-  return right < document.documentElement.clientWidth - 1 ? [at("100%"), at(0)]
-    : [{ transform: "translateX(100%)" }, { transform: "none" }];
+  const r = el.getBoundingClientRect(), dx = m === "none" ? 0 : new DOMMatrix(m).m41;
+  const screen = document.documentElement.clientWidth;
+  if (!PHONE.matches && r.right - dx < screen - 1) return [at("100%"), at(0)];
+  return [{ transform: `translateX(${Math.max(r.width, screen - (r.left - dx)).toFixed(1)}px)` }, { transform: "none" }];
 }
 // Animations made paused at their first frame play together once that frame has been painted. A new view's first frame
 // (its rows laid out, pictures decoded) can take a long while, and an animation's clock starts with the frame it is
