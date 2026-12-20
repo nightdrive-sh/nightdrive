@@ -77,11 +77,45 @@ Column {
     }
 
     // --- The camera: a still every 2 s; a printer without one is asked only now and then ---
-    property string shot: ""                    // the latest one, a new address each time so that it is read again
+    // The last still is kept between openings (in memory, gone at logout), so that the menu opens on it at once, with its
+    // age, instead of on the print's own picture (a camera's thumb.jpg of an earlier print of it) and a jump to the
+    // camera's shape when the first new one comes (#5561). Whether there is a camera and its shape are remembered on disk,
+    // so the picture's place has its height from the first frame.
+    readonly property string runDir: Quickshell.env("XDG_RUNTIME_DIR") || Quickshell.env("HOME") + "/.cache"
+    readonly property string shotFile: runDir + "/nightforge-menu.jpg"
+    FileView { id: shape; path: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/nightforge-menu-camera.json"; blockLoading: true; printErrors: false }
+    FileView { id: lastShot; path: m.runDir + "/nightforge-menu.json"; blockLoading: true; printErrors: false }
+    function readJson(view) { try { return JSON.parse(view.text()) || {} } catch (e) { return {} } }
+    readonly property real stillMaxAge: 15 * 60000      // older than this, the bed may well look otherwise: not shown
+    property string shot: ""                    // the latest still, a new address each time so that it is read again
+    property real shotAt: 0                     // when it was taken (ms)
+    property string shotOf: ""                  // the print it is of
+    property real now: Date.now()
     property int shots: 0
     property bool noCamera: false
-    readonly property string shotFile: (Quickshell.env("XDG_RUNTIME_DIR") || Quickshell.env("HOME") + "/.cache") + "/nightforge-menu.jpg"
+    property bool hasCamera: false              // as remembered: until the first answer, a place for its picture
+    property real ratio: 0.5625                 // the camera's height to width, as remembered
+    readonly property bool live: shot !== "" && now - shotAt < 10000
+    readonly property string age: { const s = (now - shotAt) / 1000; return s < 60 ? Math.max(1, Math.round(s)) + " s ago" : duration(s) + " ago" }
+    Component.onCompleted: {
+        const sh = readJson(shape), last = readJson(lastShot)
+        hasCamera = sh.camera === true
+        noCamera = sh.camera === false
+        if (sh.ratio > 0.2 && sh.ratio < 3) ratio = sh.ratio
+        if (hasCamera && last.at > 0 && Date.now() - last.at < stillMaxAge) {
+            shotAt = last.at; shotOf = last.print || ""
+            shot = fileUrl(shotFile) + "?0"
+        }
+    }
+    function remember(camera, r) {
+        if (camera === hasCamera && Math.abs(r - ratio) < 0.001 && shape.text() !== "") return
+        hasCamera = camera; ratio = r
+        shape.setText(JSON.stringify({ camera: camera, ratio: r }) + "\n")
+    }
     onBusyChanged: if (!busy) shot = ""
+    // A still of another print isn't this one's, however new
+    onStChanged: if (shots === 0 && shot !== "" && st && st.busy && shotOf !== (st.name || "")) shot = ""
+    Timer { interval: 1000; repeat: true; running: m.shot !== ""; onTriggered: m.now = Date.now() }
     Timer {
         interval: m.noCamera ? 30000 : 2000
         repeat: true; running: m.busy; triggeredOnStart: true
@@ -90,14 +124,21 @@ Column {
     Process {
         id: camera
         command: [m.nightforge, "camera", m.shotFile]
-        stderr: StdioCollector {}
+        stderr: StdioCollector { id: cameraSaid }
         onExited: code => {
             m.noCamera = code !== 0
-            // One that stops answering goes back to the print's picture: an old still isn't how it is now
-            m.shot = code === 0 && m.busy ? m.fileUrl(m.shotFile) + "?" + (++m.shots) : ""
+            if (code !== 0) {
+                // Without a camera, the print's picture; one that stops answering leaves its last still with its age
+                if (/has no camera/.test(cameraSaid.text)) { m.shot = ""; m.remember(false, m.ratio) }
+                return
+            }
+            if (!m.busy) return
+            m.now = m.shotAt = Date.now()
+            m.shotOf = m.st.name || ""
+            m.shot = m.fileUrl(m.shotFile) + "?" + (++m.shots)
+            lastShot.setText(JSON.stringify({ at: m.shotAt, print: m.shotOf }) + "\n")
         }
     }
-    Component.onDestruction: Quickshell.execDetached(["rm", "-f", shotFile])
 
     MenuHeader {
         width: parent.width
@@ -108,7 +149,7 @@ Column {
         width: parent.width
         variant: m.error !== "" || (m.st && m.st.state === "error") ? "danger" : "dim"
         text: m.error !== "" ? m.error
-            : !m.st ? "Asking the printer…"
+            : !m.st ? (m.shot !== "" ? "" : "Asking the printer…")     // not over a kept still: it would move when it goes
             : m.busy ? ""
             : m.st.state === "unset" ? "No printer yet: Open Forge and press ⌘, to set it up."
             : m.st.state === "offline" ? "The printer's server doesn't answer."
@@ -118,22 +159,47 @@ Column {
     }
 
     Rectangle {
-        visible: m.busy && picture.source.toString() !== ""
+        // Shown at once on a kept still, before the printer has answered; the print's own picture only without a camera
+        readonly property bool camera: m.shot !== "" || (m.busy && !m.noCamera)
+        visible: m.busy ? camera || picture.source.toString() !== "" : m.st === null && m.shot !== ""
         width: parent.width
-        // The camera's own shape, so no bars beside its picture
-        height: m.shot !== "" && picture.implicitWidth > 0 ? Math.min(260, width * picture.implicitHeight / picture.implicitWidth) : 170
+        // The camera's own shape, so no bars beside its picture, known before the picture is read: no jump when it is
+        height: camera ? Math.min(260, Math.round(width * m.ratio)) : 170
         radius: 8
         clip: true
-        color: m.shot !== "" ? "black" : Theme.hover
+        color: camera ? "black" : Theme.hover
         Image {
             id: picture
             anchors.fill: parent
-            anchors.margins: m.shot !== "" ? 0 : 10
-            source: m.shot !== "" ? m.shot : m.st ? m.fileUrl(m.st.picture) : ""
+            anchors.margins: parent.camera ? 0 : 10
+            source: m.shot !== "" ? m.shot : !parent.camera && m.st ? m.fileUrl(m.st.picture) : ""
             sourceSize: Qt.size(680, 680)
-            retainWhileLoading: true            // without a flash between two stills
+            retainWhileLoading: true            // the last one stays until the next is read, without a flash between
             cache: false
             fillMode: Image.PreserveAspectFit; asynchronous: true; mipmap: true
+            onStatusChanged: {
+                if (status === Image.Error && m.shots === 0) m.shot = ""           // the kept still is gone
+                if (status === Image.Ready && m.shots > 0 && implicitWidth > 0) m.remember(true, implicitHeight / implicitWidth)
+            }
+        }
+        Text {
+            visible: parent.camera && m.shot === ""     // a kept still is read in a moment: no icon flashing before it
+            anchors.centerIn: parent
+            text: Icons.g("camera"); font.family: Icons.familyLight; font.pixelSize: 32; color: Theme.dim
+        }
+        Rectangle {
+            visible: m.shot !== "" && picture.status === Image.Ready
+            x: 8; anchors.bottom: parent.bottom; anchors.bottomMargin: 8
+            width: mark.width + 14; height: 20; radius: height / 2     // a pill, as the window's (app/CameraView.qml)
+            color: Qt.rgba(0, 0, 0, 0.6)
+            Row {
+                id: mark
+                anchors.centerIn: parent
+                spacing: 5
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 6; height: 6; radius: 3; color: m.live ? Theme.ok : Theme.dim }
+                // White on its own dark ground whatever the theme: it lies on a photograph
+                Text { text: m.live ? "live" : m.age; font.family: Theme.font; font.pixelSize: Theme.size.small; color: "white" }
+            }
         }
     }
 
