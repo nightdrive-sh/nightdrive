@@ -31,6 +31,7 @@ FocusScope {
     readonly property int rowInMs: 300
     readonly property int stagger: 45
     readonly property int slideFrom: 6
+    readonly property int wheelHoldMs: 300    // the wheel at the top lists older ones at most this often
 
     property var convs: []        // `ask-claude list --json`: [{ id, title, last, status }], the newest first
     // All it could list, the newest first, and the rows listed now: count of them, the newest at the foot
@@ -204,10 +205,12 @@ FocusScope {
         acceptedButtons: Qt.NoButton
         onWheel: event => {
             const dy = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 120 * st.rowH
-            if (dy > 0 && flick.contentY <= 0) st.older()
+            // One lot per moment: a touchpad's swipe is many small events, each at the top while the list still fits
+            if (dy > 0 && flick.contentY <= 0 && !wheelHold.running) { st.older(); wheelHold.restart() }
             st.scrollTo(flick.contentY - dy)
         }
     }
+    Timer { id: wheelHold; interval: st.wheelHoldMs }
 
     Sh {
         id: listProc
