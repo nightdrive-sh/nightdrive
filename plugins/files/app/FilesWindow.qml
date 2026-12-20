@@ -451,7 +451,6 @@ FloatingWindow {
     RowLayout {
         id: content
         anchors.fill: parent
-        anchors.bottomMargin: pickBar.implicitHeight
         spacing: 0
         AppPointer { c: win.look }
 
@@ -469,6 +468,9 @@ FloatingWindow {
             visible: !win.claudeCovers
             Layout.fillWidth: true
             Layout.fillHeight: true
+            // A picker's bar (PickBar) lies under the list, the preview and Claude, beside the sidebar, which goes down
+            // to the window's bottom (#5560)
+            Layout.bottomMargin: pickBar.implicitHeight
             focus: true
             Keys.onPressed: e => {
                 win.look.moved(e)
@@ -505,6 +507,7 @@ FloatingWindow {
             visible: win.previewShown && !win.columnsShown && !win.claudeCovers
             Layout.preferredWidth: Math.min(340, Math.max(240, win.width * 0.26))
             Layout.fillHeight: true
+            Layout.bottomMargin: pickBar.implicitHeight
             c: win.look
             app: win
         }
@@ -517,6 +520,7 @@ FloatingWindow {
             Layout.preferredWidth: win.claudeCovers ? -1 : Math.round(Math.min(440, Math.max(300, win.width * 0.34)))
             Layout.fillHeight: true
             Layout.margins: 14
+            Layout.bottomMargin: 14 + pickBar.implicitHeight
             win: win
             c: win.look
             toast: toast
@@ -527,7 +531,7 @@ FloatingWindow {
         }
     }
 
-    PickBar { id: pickBar; c: win.look; app: win; behind: content; sideWidth: sidebar.visible ? sidebar.width : 0; anchors.bottom: parent.bottom; width: parent.width; height: implicitHeight }
+    PickBar { id: pickBar; c: win.look; app: win; behind: content; anchors.bottom: parent.bottom; x: sidebar.visible ? sidebar.width : 0; width: parent.width - x; height: implicitHeight }
 
     QuickLook { id: quick; c: win.look; app: win }       // a layer over the screen, not in the window
 

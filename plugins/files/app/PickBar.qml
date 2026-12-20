@@ -18,14 +18,13 @@ import "Format.js" as Format
 // a click (or ⌘T): the list shows the folders and the files of the type picked. In Save a new type takes the name's
 // ending along when the type has one (*.png), as the Mac's Save does.
 //
-// Its ground is the sidebar's, so the two read as one frame round the list (#5560): its line runs only from the
-// sidebar's edge, under the list and the preview, and its buttons and the name are the kit's page size (AppPrompt's).
+// It lies beside the sidebar, which runs down to the window's bottom, under the list and the preview only (#5560); its
+// buttons and the name are the kit's page size (AppPrompt's).
 Rectangle {
     id: bar
     required property QtObject c
     required property var app             // the FilesWindow
     required property Item behind         // what the question to replace a file dims and holds back
-    property real sideWidth: 0            // the sidebar's width while it shows: the line starts at its edge line
     readonly property var req: app.pickRequest
     readonly property bool saving: req !== null && req.mode !== "open"
     readonly property bool naming: req !== null && req.mode === "save"
@@ -62,10 +61,9 @@ Rectangle {
     Shortcut { sequences: ["Ctrl+T", "Meta+T"]; enabled: bar.filters.length > 1 && !types.shown; onActivated: bar.chooseFilter() }
     visible: req !== null
     implicitHeight: visible ? grid.implicitHeight + 2 * 12 : 0
-    // AppSidebar's ground, over the same window colour (FilesWindow's c.bg)
-    color: Qt.rgba(c.raised.r, c.raised.g, c.raised.b, 0.55)
+    color: c.bg
 
-    Rectangle { anchors.top: parent.top; x: Math.max(0, bar.sideWidth - 1); width: parent.width - x; height: 1; color: bar.c.divider }
+    Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: bar.c.divider }
 
     GridLayout {
         id: grid
