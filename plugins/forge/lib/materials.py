@@ -9,13 +9,15 @@ Forge's own materials are its filament profiles (slicer.materials(): pla, petg),
   every machine printing to the printer has it (docs/sync.md).
 
 Deleted, its prints go back to its base; their own values for it (tuned_material) stay, as they do when a print is
-changed to another material."""
+changed to another material. Another machine's prints in it go back when read there: the deleted ones' bases are kept
+(`deleted_materials`), until one of the same id is made again."""
 import re
 
 import slicer
 import tuning
 
 AREA, KEY = tuning.AREA, "custom_materials"     # ndsettings: ~/.config/nightdrive/settings/forge.json
+GONE = "deleted_materials"                      # {id: base}: where a deleted one's prints go
 NAME_MOST = 40                                  # characters: a name fits the window's list and a menu row
 ID_FORM = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
@@ -28,11 +30,9 @@ def builtin():
     return slicer.materials()
 
 
-def custom():
-    """{id: {"name", "base"}} of the user's, in the order made. Checked as read: the shared settings come from other
-    machines, and an id reaches a file name (the base's profile) only through a base that is one of Forge's own"""
-    import ndsettings
-    found = ndsettings.get(AREA, KEY)
+def clean(found):
+    """{id: {"name", "base"}} as read. Checked: the shared settings come from other machines, and an id reaches a file
+    name (the base's profile) only through a base that is one of Forge's own"""
     out = {}
     for mid, m in (found.items() if isinstance(found, dict) else ()):
         if isinstance(mid, str) and ID_FORM.fullmatch(mid) and mid not in builtin() and isinstance(m, dict) \
@@ -41,19 +41,49 @@ def custom():
     return out
 
 
+def custom():
+    """{id: {"name", "base"}} of the user's, in the order made"""
+    import ndsettings
+    return clean(ndsettings.get(AREA, KEY))
+
+
+def clean_gone(found, made):
+    return {mid: b for mid, b in (found.items() if isinstance(found, dict) else ())
+            if isinstance(mid, str) and ID_FORM.fullmatch(mid) and mid not in builtin() and mid not in made
+            and b in builtin()}
+
+
+def gone():
+    """{id: base} of those deleted. Kept, as a delete moves only its own machine's prints: another machine's prints in
+    one are moved when read there (library.load, through moved_to)"""
+    import ndsettings
+    every = ndsettings.read(AREA)
+    return clean_gone(every.get(GONE), clean(every.get(KEY)))
+
+
+def moved_to(material):
+    """The material a print in `material` is in: its base when it was deleted, else itself"""
+    if material in builtin() or not isinstance(material, str):
+        return material
+    return gone().get(material, material)
+
+
 def ids():
     """Every material a print can have: Forge's own, then the user's"""
     return builtin() + list(custom())
 
 
 def base(material):
-    """The profile a material is sliced with: Forge's own material itself, the base of one of the user's"""
+    """The profile a material is sliced with: Forge's own material itself, the base of one of the user's (or of one
+    deleted, for a print read before it was moved)"""
     if material in builtin():
         return material
     m = custom().get(material)
-    if not m:
-        raise MaterialError("no such material: %s (there are %s)" % (material, ", ".join(ids())))
-    return m["base"]
+    if m:
+        return m["base"]
+    if material in gone():
+        return gone()[material]
+    raise MaterialError("no such material: %s (there are %s)" % (material, ", ".join(ids())))
 
 
 def label(material):
@@ -65,12 +95,16 @@ def label(material):
 
 
 def find(text):
-    """A material by its id or its name, in any case: "pla-plus", "PLA+" """
+    """A material by its id or its name, in any case: "pla-plus", "PLA+". An id first: the print commands know a
+    material only by its id, so a word means the same one in both"""
     t = str(text).strip().lower()
-    for mid in ids():
-        if t in (mid, label(mid).lower()):
+    every = ids()
+    if t in every:
+        return t
+    for mid in every:
+        if t == label(mid).lower():
             return mid
-    raise MaterialError("no such material: %s (there are %s)" % (text, ", ".join(ids())))
+    raise MaterialError("no such material: %s (there are %s)" % (text, ", ".join(every)))
 
 
 def slug(name):
@@ -79,23 +113,37 @@ def slug(name):
     return s or "material"
 
 
-def checked_name(name, but=None):
+def plain_name(name):
     name = " ".join(str(name or "").split())
     if not name:
         raise MaterialError("a material needs a name")
     if len(name) > NAME_MOST:
         raise MaterialError("a material's name is at most %d characters" % NAME_MOST)
-    for mid in ids():
-        if mid != but and name.lower() in (mid, label(mid).lower()):
-            raise MaterialError("there is a material %s already" % label(mid))
     return name
+
+
+def names(made, but=None):
+    """{word in lower case: the material's name} of every id and name taken, but one's own"""
+    out = {}
+    for mid in builtin():
+        out[mid] = out[label(mid).lower()] = label(mid)
+    for mid, m in made.items():
+        if mid != but:
+            out[mid] = out[m["name"].lower()] = m["name"]
+    return out
+
+
+def name_free(name, made, but=None):
+    taken = names(made, but)
+    if name.lower() in taken:
+        raise MaterialError("there is a material %s already" % taken[name.lower()])
 
 
 def new(name, source, values=None):
     """One of the user's, made from `source` (Forge's own or the user's): its base is the source's, and its values the
     source's as the user has them, with `values` ({key: value}) over them. Returns its id"""
     source = find(source)
-    name = checked_name(name)
+    name = plain_name(name)
     root = base(source)
     given = {}
     for k, v in (values or {}).items():
@@ -105,22 +153,31 @@ def new(name, source, values=None):
         given[key.name] = tuning.parse(key, v)
     mine = {**tuning.own(source), **given}
     mine = {k: v for k, v in mine.items() if not tuning.redundant(k, v, root)}
-    taken = set(ids())
-    mid, n = slug(name), 2
-    while mid in taken:
-        mid, n = "%s-%d" % (slug(name), n), n + 1
     import ndsettings
+    found = {}
 
     def change(now):
-        made = now.get(KEY) if isinstance(now.get(KEY), dict) else {}
+        # Its name and id checked under the settings' lock, against what is there now: two made at once (Claude and
+        # the window) don't take the same id
+        made = clean(now.get(KEY))
+        name_free(name, made)
+        taken = names(made)
+        mid, n = slug(name), 2
+        while mid in taken:                 # no id that is another's id or name: find() would take that one
+            mid, n = "%s-%d" % (slug(name), n), n + 1
+        found["id"] = mid
+        kept = now.get(KEY) if isinstance(now.get(KEY), dict) else {}
         own = now.get(tuning.KEY) if isinstance(now.get(tuning.KEY), dict) else {}
-        out = {KEY: {**made, mid: {"name": name, "base": root}}}
+        deleted = now.get(GONE) if isinstance(now.get(GONE), dict) else {}
+        out = {KEY: {**kept, mid: {"name": name, "base": root}}}
+        if mid in deleted:                  # made again: its prints on other machines aren't moved away from it
+            out[GONE] = {m: b for m, b in deleted.items() if m != mid} or None
         # Values left over under this id (a material of the name deleted on a machine that had none of it) go
         if mine or mid in own:
             out[tuning.KEY] = {**{m: x for m, x in own.items() if m != mid}, **({mid: mine} if mine else {})} or None
         return out
     ndsettings.update(AREA, change)
-    return mid
+    return found["id"]
 
 
 def theirs(material):
@@ -135,20 +192,25 @@ def theirs(material):
 def rename(material, name):
     """A new name; the id stays, and with it every print in it. Returns the id"""
     mid = theirs(material)
-    name = checked_name(name, but=mid)
+    name = plain_name(name)
     import ndsettings
 
     def change(now):
-        made = dict(now.get(KEY) or {})
-        made[mid] = {**made[mid], "name": name}
-        return {KEY: made}
+        made = clean(now.get(KEY))
+        if mid not in made:
+            raise MaterialError("no such material: %s" % mid)
+        name_free(name, made, but=mid)
+        kept = dict(now.get(KEY))
+        kept[mid] = {**kept[mid], "name": name}
+        return {KEY: kept}
     ndsettings.update(AREA, change)
     return mid
 
 
 def delete(material):
-    """Gone, with its values. Its prints go back to its base first, so none is left in a material there isn't; they
-    are sliced again when next opened. Returns (its base, the prints moved)"""
+    """Gone, with its values. Its prints here go back to its base first, so none is left in a material there isn't;
+    they are sliced again when next opened. Other machines' are moved when read there (gone()). Returns (its base,
+    the prints moved)"""
     import library
     mid = theirs(material)
     root = base(mid)
@@ -165,7 +227,8 @@ def delete(material):
     def change(now):
         made = {m: x for m, x in (now.get(KEY) or {}).items() if m != mid}
         own = now.get(tuning.KEY) if isinstance(now.get(tuning.KEY), dict) else {}
-        out = {KEY: made or None}
+        deleted = now.get(GONE) if isinstance(now.get(GONE), dict) else {}
+        out = {KEY: made or None, GONE: {**deleted, mid: root}}
         if mid in own:
             out[tuning.KEY] = {m: x for m, x in own.items() if m != mid} or None
         return out

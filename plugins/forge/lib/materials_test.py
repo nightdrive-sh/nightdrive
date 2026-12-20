@@ -89,7 +89,7 @@ class Materials(unittest.TestCase):
         self.assertEqual(d["material"], "pla")
         self.assertEqual(d["tuned_material"], {"pla-plus": {"bed": 70}}, "the print's own for it stay")
         self.assertIsNone(self.forge("show", self.hook, "--json")["estimate"], "sliced again in PLA")
-        self.assertEqual(self.shared(), {})
+        self.assertEqual(self.shared(), {"deleted_materials": {"pla-plus": "pla"}})
         self.assertIsNone(self.material("pla-plus"))
         self.forge("slice", self.hook)
         self.assertEqual(self.loaded()[2], "filament-pla.ini")
@@ -114,6 +114,35 @@ class Materials(unittest.TestCase):
         self.assertEqual(self.material("pla")["name"], "PLA")
         self.forge("slice", self.hook, "--material", "good")
         self.assertIn("filament-petg.ini", self.loaded())
+
+    def test_a_word_means_the_same_material_everywhere(self):
+        """Review: a name that is another's id. The id wins, as the print commands know only ids, and no new id is
+        another's name"""
+        self.forge("material", "new", "ABC", "--from", "pla")
+        self.forge("material", "rename", "abc", "foo-plus")
+        made = self.forge("material", "new", "Foo+", "--from", "petg", "--json")
+        self.assertEqual(made["id"], "foo-plus-2")
+        self.assertEqual(self.forge("material", "show", "foo-plus", "--json")["id"], "abc")
+        self.forge("material", "new", "XYZ", "--from", "pla")
+        self.forge("material", "rename", "xyz", "Zed")
+        self.forge("material", "rename", "abc", "Abc again")
+        self.forge("material", "new", "xyz2", "--from", "petg")
+        self.assertEqual(self.forge("material", "show", "XYZ", "--json")["name"], "Zed", "an id before a name")
+
+    def test_deleted_on_another_machine(self):
+        """Review: the shared settings lose it, this machine's prints in it are read in its base"""
+        self.forge("material", "new", "PLA+", "--from", "pla", "nozzle=235")
+        self.forge("slice", self.hook, "--material", "pla-plus")
+        path = self.file(".config/nightdrive/settings/forge.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"deleted_materials": {"pla-plus": "pla"}}, f)      # as the other machine's delete leaves it
+        self.assertIn("in PLA:", self.forge("set", self.hook))
+        self.forge("slice", self.hook)
+        self.assertEqual(self.project()["material"], "pla")
+        self.assertIn("filament-pla.ini", self.loaded())
+        # Made again, it is a material of its own again, no longer one deleted
+        self.forge("material", "new", "PLA+", "--from", "petg")
+        self.assertEqual(self.shared(), {"custom_materials": {"pla-plus": {"name": "PLA+", "base": "petg"}}})
 
 
 if __name__ == "__main__":

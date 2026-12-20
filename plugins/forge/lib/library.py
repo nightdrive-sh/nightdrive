@@ -152,6 +152,10 @@ def load(folder):
         raise LibraryError("no such print: %s" % os.path.basename(folder)) from None
     except ValueError:
         raise LibraryError("%s/project.json is broken" % folder) from None
+    if data.get("material") not in (None, "pla", "petg"):
+        import materials        # here: Forge's own need no settings read
+        # One of the user's deleted on another machine: back in its base, as that machine's prints went (#5525)
+        data["material"] = materials.moved_to(data["material"])
     return Project(folder, data)
 
 

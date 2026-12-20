@@ -67,7 +67,7 @@ A material's row on a print's page shows its nozzle and bed temperatures. Right-
 - A first layer you leave alone moves with its nozzle or bed: PLA at 195 °C has its first layer at 200 °C, as the profile's is 5 °C hotter.
 - The open print is sliced again at once. Your values are in the shared settings, so every computer that prints to the printer slices the same.
 - A print can have values of its own too, through Claude or `nightforge set`: they show under Its own settings on its page, each with the default it overrides, and ✕ gives one back.
-- A material of your own (PLA+ for a filament that wants it hotter) is made from one there is: `nightforge material new "PLA+" --from pla nozzle=235 bed=65`. It is sliced with its base's profile and its values over it, and starts with the values the one it was made from has. Its prints keep it when it is renamed; deleted, they go back to its base (PLA), with their own values kept. PLA and PETG can't be renamed or deleted.
+- A material of your own (PLA+ for a filament that wants it hotter) is made from one there is: `nightforge material new "PLA+" --from pla nozzle=235 bed=65`. It is sliced with its base's profile and its values over it, and starts with the values the one it was made from has. Its prints keep it when it is renamed; deleted, they go back to its base (PLA), with their own values kept, on every computer. PLA and PETG can't be renamed or deleted.
 
 ### Groups
 
