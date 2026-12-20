@@ -76,7 +76,7 @@ address = you@example.com
 password-cmd = secret-tool lookup service carddav.googleapis.com user you@example.com
 ```
 
-   Another CardDAV server (Fastmail, Nextcloud, Runbox…) is `type = carddav` with its address as `url = https://…`; `address` is then the user name you sign in with.
+   Another CardDAV server (Fastmail, Nextcloud, Runbox…) is `type = carddav` with its address as `url = https://…`; `address` is then the user name you sign in with. An address book others see too (a family's or a team's) gets `shared = yes`: Claude then asks on screen before each change to it.
 
 5. Fetch the contacts and see how many came: `contacts sync`, then `contacts accounts`.
 
@@ -86,7 +86,11 @@ Google's CardDAV with an app password works, but Google's own documentation asks
 
 ## Claude
 
-With Nightdrive's tools for Claude on (Settings › Claude › Access › Contacts), Claude can search your contacts and read a card, but not change them. It gets the name and the parts of a card you tick in Access › Contacts: company, job title, email addresses and phone numbers on the Normal level; street addresses, birthday, web addresses and the note only if you turn them on (the note, company, title and nickname with card numbers, codes and passwords masked). What is off isn't searched or looked up by either. Its search needs a word of at least two characters (a number three digits) and gives at most 25 people, and searches and cards give it at most 100 different people an hour. On Normal, reading asks you each time. These hold for Claude's calls only: `contacts find` and `contacts card` in a terminal give everything.
+With Nightdrive's tools for Claude on (Settings › Claude › Access › Contacts), Claude can search your contacts and read a card, add people and change their cards. It gets the name and the parts of a card you tick in Access › Contacts: company, job title, email addresses and phone numbers on the Normal level; street addresses, birthday, web addresses and the note only if you turn them on (the note, company, title and nickname with card numbers, codes and passwords masked). What is off isn't searched or looked up by either. Its search needs a word of at least two characters (a number three digits) and gives at most 25 people, and searches and cards give it at most 100 different people an hour. On Normal, reading asks you each time. These hold for Claude's calls only: `contacts find` and `contacts card` in a terminal give everything.
+
+- Claude adds a person ("save this signature's details") and changes a card ("Matti's new number"): a field replaced, lines added or removed, the note only added to. It writes only the parts Access gives it, every card of the person at once (one per account), and the server gets it at once.
+- Each change shows a notification with Undo. Undo puts the cards back only while they are as Claude left them, so it never overwrites an edit made since, here or on the phone.
+- An account with `shared = yes` in `accounts.conf` asks on screen every time. Adding someone whose name is in the account already is refused, so it doesn't make a second card by mistake.
 
 ## Signals
 
@@ -108,6 +112,8 @@ count, and one sync sends at most 20.
 | `contacts people` | Everyone as JSON (names, numbers, email and street addresses), as Mail and the Launcher read them |
 | `contacts find QUERY` | The people a search finds, without the window (`--json`; `--limit N`, 25 by default) |
 | `contacts card WHO` | WHO's whole card, without the window: a card's id (as `find` gives it), an email address or a number (`--json`) |
+| `contacts add`, `update ID` | Adds a contact or changes a person's cards from JSON on stdin, without the window: Claude's tools (`--json`; `lib/claude_edit.py` has the fields) |
+| `contacts restore UNDO` | Undoes an add or update by the id it printed, while the cards are as it left them |
 | `contacts setup` | Sets up an account with Claude, in a terminal |
 | `contacts sync [NAME…]` | Syncs every account's contacts both ways now (or these accounts'), then fetches iCloud's new photos |
 | `contacts accounts` | The accounts and how many contacts each has here |

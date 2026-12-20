@@ -251,7 +251,9 @@ class Declared(unittest.TestCase):
     WANT = {"mail": {"mail_draft": {"subject", "body"}, "mail_send": {"subject"},
                      "mail_thread": {"subject", "messages.subject", "messages.text"}},
             "contacts": {"contacts_find": {"people.org", "people.title"},
-                         "contacts_card": {"note", "org", "title", "nickname"}}}
+                         "contacts_card": {"note", "org", "title", "nickname"},
+                         "contacts_add": {"note", "org", "title", "nickname"},
+                         "contacts_update": {"note", "org", "title", "nickname"}}}
 
     def test_masks(self):
         for plugin, tools in self.WANT.items():

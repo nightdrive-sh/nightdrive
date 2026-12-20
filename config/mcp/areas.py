@@ -64,6 +64,8 @@ AREAS = {
              ]},
     "contacts": {"name": "Contacts", "glyph": "contact", "app": True,
                  "read": "finds people by name and reads the parts of their cards you tick in its choices",
+                 "modify": "adds people and changes their cards, only the parts it may read (an account others see "
+                           "asks each time)",
                  # The parts of a card beside the name (#1789): what is off isn't searched or given, so a street or a
                  # number Claude has can't find who it belongs to either
                  "options": [

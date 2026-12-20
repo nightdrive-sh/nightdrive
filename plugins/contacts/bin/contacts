@@ -123,6 +123,11 @@ Usage: contacts [command]
   people         everyone as JSON (name, emails, numbers, addresses), for Mail and the launcher
   find QUERY     the people a search finds, without the window (--json; --limit N, 25 by default)
   card WHO       WHO's whole card, without the window: an id (as \`find\` gives it), an email address or a number (--json)
+  add            a new contact from JSON on stdin, without the window (--json; Claude's contacts_add)
+  update ID      change a person's cards by JSON on stdin: fields, lines added or removed (--json)
+  restore UNDO   undo an add or update by the id it printed, while the cards are as it left them
+  shared [--account A] [--who ID]
+                 yes when such a write goes to an account others see (accounts.conf's shared = yes)
   settings       open Contacts' settings (launcher › Settings › Apps › Contacts)
   sort [first|last]
                  the list's order: by first name (the default) or last name; alone, the one now (--json)
@@ -147,6 +152,7 @@ case ${1:-open} in
   new)       open_ready; ipc createWith "${2:-}" "${3:-}" ;;
   people)    python3 "$APP_DIR/lib/cards.py" people ;;
   find|card) python3 "$APP_DIR/lib/lookup.py" "$@" ;;
+  add|update|restore|shared) python3 "$APP_DIR/lib/claude_edit.py" "$@"; status=$?; ((status == 0)) && [[ $1 != shared ]] && running && ipc refresh; exit $status ;;
   sync)      sync_now "${@:2}"; status=$?; running && ipc refresh; exit $status ;;
   sort)      python3 "$APP_DIR/lib/settings.py" "$@" || exit; [[ ${2:-} == first || ${2:-} == last ]] && running && ipc refresh; exit 0 ;;
   accounts)  list_accounts ;;
