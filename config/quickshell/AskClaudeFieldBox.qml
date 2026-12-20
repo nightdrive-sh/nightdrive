@@ -40,9 +40,10 @@ Rectangle {
     readonly property int padTop: 15 + Math.max(0, Math.round((textSize * 1.45 - line.height) / 2))
     readonly property int padSide: 18
     readonly property int textSize: 17
-    readonly property int toolsTop: 8
-    readonly property int toolsBottom: 10
+    readonly property int toolsTop: 13     // the demo's 8, and 5 more: the row stood too close to the text (#5536)
+    readonly property int toolsBottom: 7   // the demo's 10, less 3: the box's foot was roomier than its top (#5536)
     readonly property int toolsSide: 10    // the + and the arrow from the box's sides (its padding less 8)
+    readonly property int sendInset: 4     // the arrow a little further in than the +, off the edge (#5536)
     readonly property int button: 32
     readonly property int buttonRadius: 10
     readonly property int toolsGap: 6
@@ -170,7 +171,7 @@ Rectangle {
         Rectangle {
             id: sendBtn
             readonly property bool ready: b.canSend && field.text.trim() !== ""
-            anchors { right: parent.right; bottom: parent.bottom }
+            anchors { right: parent.right; rightMargin: b.sendInset; bottom: parent.bottom }
             width: b.button; height: b.button
             radius: b.buttonRadius
             color: ready ? Theme.primary : Theme.sel
