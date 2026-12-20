@@ -21,6 +21,9 @@
 #       with exit 4 while one runs, 3 without the tools. --resume ID goes on with that conversation.
 #   ask-claude --start --window …    the same for a conversation in a window of its own (#4502): its turns run in a
 #                                     unit of their own, beside the toast's and other windows', and it isn't `current`
+#   ask-claude --round FOLLOWUP [--resume ID] -- PROMPT   a follow-up's round (#5540, followup_round.py): as --start
+#                                     --window, but nobody is watching: its own rules for Claude (setup.sh), no
+#                                     notification of its end (the follow-up says what matters), never `current`
 #   ask-claude --cancel [ID]          stops the running turn (the toast's ⌃C and small card, the working notification),
 #                                     or conversation ID's (a window's ⌃C)
 #   ask-claude --detach ID            ID moved to a window of its own: no longer the toast's current (#4502); Claude
@@ -62,12 +65,15 @@ missing() {
 }
 
 name=; mode=notify; resume=; dictated=0   # dictated: read by start_turn and claude_flags
+followup=   # --round's follow-up id: start_turn marks the turn with it
 attach=()   # --attach's files: start_turn copies them
 while (( $# )); do
   case $1 in
     --name) name=${2:-}; shift 2 ;;
-    --start) [[ $mode == window ]] || mode=toast; shift ;;
+    --start) [[ $mode == window || $mode == round ]] || mode=toast; shift ;;
     --window) mode=window; shift ;;
+    --round) [[ ${2:-} =~ ^[0-9a-f]{8}$ ]] || { echo "--round FOLLOWUP" >&2; exit 2; }
+             mode=round; followup=$2; shift 2 ;;
     --dictated) dictated=1; shift ;;
     --attach) [[ -n ${2:-} ]] || { echo "--attach needs a file" >&2; exit 2; }
               attach+=("$2"); shift 2 ;;
@@ -99,7 +105,7 @@ while (( $# )); do
     --resume) resume=${2:-}; shift 2
               [[ $resume =~ ^[0-9a-f-]{36}$ ]] || { echo "--resume needs a session id" >&2; exit 2; } ;;
     --run) id=${2:-}; mode=${3:-}; shift 3; resumed=0
-           [[ $id =~ ^[0-9a-f-]{36}$ && $mode =~ ^(toast|window|notify)$ ]] || { echo "--run ID toast|window|notify" >&2; exit 2; }
+           [[ $id =~ ^[0-9a-f-]{36}$ && $mode =~ ^(toast|window|notify|round)$ ]] || { echo "--run ID toast|window|notify|round" >&2; exit 2; }
            while (( $# )); do
              case $1 in
                --name) name=${2:-}; shift 2 ;; --resume) resumed=1; shift ;; --dictated) dictated=1; shift ;;

@@ -100,6 +100,7 @@ function NightdriveUnlocked()
     hl.exec_cmd(HOME .. "/.config/hypr/scripts/reopen session offer")   -- the battery ran out: open its windows again?
     hl.exec_cmd(HOME .. "/.config/hypr/scripts/remind restore")   -- quick reminders: their timers again, the missed ones told
     hl.exec_cmd(HOME .. "/.config/hypr/scripts/schedule restore")   -- scheduled commands: timers again, login's and missed ones run or asked
+    hl.exec_cmd(HOME .. "/.config/hypr/scripts/followup restore")   -- Claude's follow-ups: timers again, a missed round runs now
     -- Arriving at or leaving a place: --wake, as a login is like waking (it may have been shut down elsewhere)
     hl.exec_cmd(HOME .. "/.config/hypr/scripts/places check --wake")
     hl.exec_cmd(HOME .. "/.config/welcome/welcome login")   -- a new install's first login: Welcome to Nightdrive (later ones: a reminder)

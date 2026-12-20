@@ -30,9 +30,44 @@
       "area": "apps-files"
     },
     {
+      "name": "followup_add",
+      "title": "Follow up later",
+      "description": "Has you follow something up by yourself later, in the background: the prompt runs again as an Ask Claude round, once (at) or every so often (every), with Nightdrive's tools only and Access as set, no window, also while the screen is locked (a tool that needs the user's card is refused then). Each round goes on in this Ask Claude conversation (a new one when you aren't in one) and stays there. Use it for \"keep an eye on the print\", \"look again tomorrow\", \"tell me when the price drops\", \"check every hour whether the disk is back\". Write the prompt whole, as you will read it later with only this conversation to go on: what to check, with which tools, what counts as news. until: the end you judge each round (the print is done, an answer came); a round that finds it ends the follow-up, as do max rounds and for. News comes to the user as a notification (or Inbox with notify: inbox); a round with nothing new says nothing. The user allows it on Nightdrive's card first; schedule_list lists it (kind followup) and schedule_cancel cancels it. Returns the row as schedule_list gives it.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "prompt": {"type": "string", "minLength": 1, "maxLength": 4000, "title": "What to do",
+                     "description": "What each round does and what is worth telling, whole"},
+          "at": {"type": "string", "maxLength": 20, "pattern": "^[0-9dhmin:. ]+$", "title": "First round",
+                 "description": "A time of day (09:00: the next one) or a span from now (30, 90m, 2h, 1d; up to 30 days). Without it the first round comes after one every"},
+          "every": {"type": "string", "maxLength": 20, "pattern": "^([0-9dhmin ]+|hourly|daily|weekly)$", "title": "Every",
+                    "description": "Repeat every so often: 30m, 1h, 1d, hourly, daily (at least 15 minutes). Without it: one round"},
+          "until": {"type": "string", "maxLength": 500, "title": "Until",
+                    "description": "When it is over, in words you judge each round: the print is done, the disk is back"},
+          "max": {"type": "integer", "minimum": 1, "maximum": 500, "title": "At most",
+                  "description": "Rounds at most (default 48 when repeating)"},
+          "for": {"type": "string", "maxLength": 20, "pattern": "^[0-9dhmin ]+$", "title": "For",
+                  "description": "It ends after this long: 12h, 3d (default 7 days when repeating; up to 30 days)"},
+          "notify": {"type": "string", "enum": ["notification", "inbox"], "title": "News to",
+                     "description": "Where news goes: a notification (default), or Nightdrive Inbox for something to read later"}
+        },
+        "required": ["prompt"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "followup", "add", "--json", ["--at", "{at}"], ["--every", "{every}"], ["--until", "{until}"],
+                  ["--max", "{max}"], ["--for", "{for}"], ["--notify", "{notify}"], "--", "{prompt}"],
+      "asks_if": ["echo", "yes"],
+      "card": ["nightdrive", "followup", "add", "--card", ["--at", "{at}"], ["--every", "{every}"], ["--until", "{until}"],
+               ["--max", "{max}"], ["--for", "{for}"], ["--notify", "{notify}"], "--", "{prompt}"],
+      "class": "change",
+      "undo": ["nightdrive", "followup", "cancel", "{id}"],
+      "notice": "Follow-up ({how_often}): {command}",
+      "area": "apps-files"
+    },
+    {
       "name": "schedule_list",
       "title": "Scheduled for later",
-      "description": "What waits in `nightdrive schedule` (schedule_add's and the user's own), by time, then wake, login, arrive and leave: {commands: [{id, when (time, wake, login, arrive or leave), label (07:30, wake, arrive work), at (ISO 8601), at_unix, clock (HH:MM), minutes_left (these four null for an event), place (or null), from (ISO 8601, or null), state (waiting; unlock: its time came under the lock; missed: asks Run or Skip; due), kind (run or claude), to (the session a message is for), command (the line or the message), by (user or claude)}]}.",
+      "description": "What waits in `nightdrive schedule` (schedule_add's, followup_add's and the user's own), by time, then wake, login, arrive and leave: {commands: [{id, when (time, wake, login, arrive or leave), label (07:30, wake, arrive work), at (ISO 8601), at_unix, clock (HH:MM), minutes_left (these four null for an event), place (or null), from (ISO 8601, or null), state (waiting; unlock: its time came under the lock; missed: asks Run or Skip; due), kind (run or claude), to (the session a message is for), command (the line or the message), by (user or claude)}]}. A follow-up (kind followup) adds every (minutes, or null), until, runs, max, ends, conversation, notify and how_often.",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["nightdrive", "schedule", "list", "--json"],
       "class": "read",
@@ -41,7 +76,7 @@
     {
       "name": "schedule_cancel",
       "title": "Cancel a scheduled one",
-      "description": "Takes one that waits in `nightdrive schedule` away before it runs, by its id from schedule_list. Undo gives it back as it was, unless its time has passed meanwhile.",
+      "description": "Takes one that waits in `nightdrive schedule` (a follow-up too) away before it runs, by its id from schedule_list. Undo gives it back as it was, unless its time has passed meanwhile.",
       "inputSchema": {
         "type": "object",
         "properties": {

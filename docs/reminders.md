@@ -72,7 +72,8 @@ A line whose first word isn't a program is a message to Claude. `--run` or `--cl
   only). It waits up to 10 minutes, and then a notification says it wasn't sent.
 
 Claude can schedule too, say to go on with the work in the morning. You allow each on the card, and the list shows it as
-by Claude.
+by Claude. Claude's own follow-ups, rounds it runs in the background as Ask Claude does, are listed and
+cancelled here too ([Claude follows up](claude.md#claude-follows-up)).
 
 ### When it was missed
 

@@ -29,3 +29,9 @@ function look(entries, dictated, unsure) {
     while (i >= 0 && list[i].kind !== "you") i--
     return list.slice(i + 1).some(e => e.kind === "error") ? "error" : ""
 }
+
+// A follow-up's round (#5540) begins its answer with [done] or [quiet] for hypr/scripts/followup_round.py (MARKS there,
+// asked for in ask-claude.d/setup.sh): read there, left out here
+function unmarkRound(text) {
+    return String(text || "").replace(/^\s*\[(done|quiet)\]\s*/i, "")
+}

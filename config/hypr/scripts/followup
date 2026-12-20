@@ -1,0 +1,348 @@
+#!/usr/bin/python3 -I
+"""Claude follows something up by itself (#5540): a prompt Claude runs again later in the background, once or every
+so often, until a condition is met or a limit comes. `nightdrive followup …` runs this; Claude's followup_add tool
+(config/mcp/tools/schedule.json) adds one.
+
+  followup add [--at WHEN] [--every SPAN] [--until TEXT] [--max N] [--for SPAN] [--notify notification|inbox]
+               [--conv ID] [--json|--card] [--] PROMPT
+      WHEN: a time of day (09:00: the next one), minutes or a span (30, 90m, 2h, 1d12h; up to MAX_DAYS). SPAN: 30m,
+      1h, 1d, hourly, daily (at least MIN_EVERY minutes). Without --at the first round comes after one --every; with
+      neither, refused. --until: when it is over, in words Claude judges each round ("the print is done"). --max: at most
+      so many rounds (one without --every; DEFAULT_MAX with it); --for: it ends after that long (DEFAULT_FOR with
+      --every, up to MAX_DAYS). --notify inbox: news goes to Nightdrive Inbox instead of a notification. --conv: the Ask
+      Claude conversation its rounds go on in (Claude's tool gives its own, NIGHTDRIVE_ASK_ID); without, the first
+      round starts one. --card: what Claude's card shows, as JSON; adds nothing.
+  followup list [--json]          those waiting, by their next round, as `schedule list --json` rows (kind followup)
+  followup show ID --json         one of them
+  followup run ID                 its round now, whatever its time
+  followup cancel ID|all [--json] / uncancel ID [--json]   away before its next round, and back (the cancel's undo)
+  followup fire ID                the timer's: one round (followup_round.py)
+  followup restore                at the first unlock after login (hypr/autostart.lua): the timers again, a round
+                                  whose time passed meanwhile runs now (once, however many it missed)
+
+A round is an Ask Claude turn in the background (ask-claude --round): Nightdrive's tools only, Access as set, no
+window. It runs behind the lock too, unlike `schedule`'s rows: nobody is there to answer a card then, so a tool that
+needs one is refused and Claude says so. Its request and answer stay in the conversation (Ask Claude's history); news
+comes as a notification (Open: the conversation in a window) or an Inbox message, a quiet round says nothing. The
+rows are in ~/.local/state/nightdrive/followups.json; `schedule list` shows them among its own, and its cancel takes them.
+"""
+import argparse, datetime, json, math, os, re, secrets, subprocess, sys, time
+
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import timers  # noqa: E402  the transient systemd timers shared with remind and schedule
+
+STATE = os.path.expanduser("~/.local/state/nightdrive/followups.json")
+CANCELLED = os.path.expanduser("~/.local/state/nightdrive/followups-cancelled.json")   # for uncancel, the last KEEP
+KEEP_CANCELLED = 20
+UNIT = "nightdrive-followup-"       # + the id and the time: the timer and its service; ID-now: a round started at once
+MIN_EVERY = 15                      # minutes: a round costs a Claude turn, so not more often than this
+MAX_DAYS = 30                       # the furthest a first round, or the end of the repeats, may be
+DEFAULT_MAX = 48                    # rounds of a repeating one without --max
+DEFAULT_FOR = 7 * 24 * 60           # minutes a repeating one lasts without --for
+MAX_ROUNDS = 500
+SELF = os.path.realpath(__file__)
+SID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+ID = re.compile(r"^[0-9a-f]{8}$")
+
+
+class Refused(Exception):
+    pass
+
+
+def die(msg, code=1):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def rows():
+    return timers.locked_rows(STATE, "followups")
+
+
+def cancelled():
+    return timers.locked_rows(CANCELLED, "followups")
+
+
+def span_minutes(text):
+    """30m, 2h, 1d12h, 90, hourly, daily → minutes, or None. A bare number is minutes, as schedule's."""
+    t = str(text or "").strip().lower().replace(" ", "")
+    if t in ("hourly", "daily", "weekly"):
+        return {"hourly": 60, "daily": 1440, "weekly": 10080}[t]
+    m = re.fullmatch(r"(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)(?:m|min)?)?", t)
+    if not t or not m or not any(m.groups()):
+        return None
+    d, h, mins = (int(x or 0) for x in m.groups())
+    return d * 1440 + h * 60 + mins
+
+
+def first_at(when, now):
+    """--at → Unix time: a time of day (the next one), or a span from now, within MAX_DAYS."""
+    at = timers.clock_time(when, now)
+    if at is None:
+        minutes = span_minutes(when)
+        at = None if minutes is None or not 0 < minutes <= MAX_DAYS * 1440 else now + minutes * 60
+    if at is None:
+        raise Refused(f"--at: a time of day (09:00) or a span from now (90m, 2h, 1d) up to {MAX_DAYS} days")
+    return int(at)
+
+
+def build(a, now):
+    """The arguments → a row, or Refused with why. Its id is new; by and conv come from the caller."""
+    prompt = " ".join(" ".join(a.prompt).split()) if a.prompt else ""
+    if not prompt:
+        raise Refused("What to follow up: followup add --every 1h -- PROMPT")
+    every = None
+    if a.every:
+        every = span_minutes(a.every)
+        if every is None or every < MIN_EVERY:
+            raise Refused(f"--every: a span of at least {MIN_EVERY} minutes (30m, 1h, daily)")
+    if not a.at and not every:
+        raise Refused("--at WHEN, --every SPAN, or both")
+    at = first_at(a.at, now) if a.at else now + every * 60
+    rounds = a.max if a.max is not None else (DEFAULT_MAX if every else 1)
+    if not 1 <= rounds <= MAX_ROUNDS:
+        raise Refused(f"--max: 1 to {MAX_ROUNDS} rounds")
+    if a.for_:
+        minutes = span_minutes(a.for_)
+        if minutes is None or not 0 < minutes <= MAX_DAYS * 1440:
+            raise Refused(f"--for: a span up to {MAX_DAYS} days (12h, 3d)")
+        ends = now + minutes * 60
+    else:
+        ends = (now + DEFAULT_FOR * 60) if every else at
+    if ends < at:
+        raise Refused("--for ends before the first round")
+    until = " ".join((a.until or "").split()) or None
+    conv = a.conv or os.environ.get("NIGHTDRIVE_ASK_ID") or None
+    if conv and not SID.match(conv):
+        raise Refused("--conv: an Ask Claude conversation's id")
+    r = {"id": secrets.token_hex(4), "prompt": prompt, "at": at, "every": every, "until": until, "max": rounds,
+         "runs": 0, "ends": int(ends), "conv": conv, "notify": a.notify or "notification",
+         "by": "claude" if os.environ.get("NIGHTDRIVE_MCP") == "1" else "user", "created": now}
+    if len(prompt) > 4000 or len(until or "") > 500:
+        raise Refused("Too long: the prompt up to 4000 characters, --until up to 500")
+    return r
+
+
+def span_text(minutes):
+    if minutes % 1440 == 0:
+        return "day" if minutes == 1440 else f"{minutes // 1440} days"
+    if minutes % 60 == 0:
+        return "hour" if minutes == 60 else f"{minutes // 60} h"
+    return f"{minutes} min"
+
+
+def day_clock(ts, now):
+    days = (datetime.date.fromtimestamp(ts) - datetime.date.fromtimestamp(now)).days
+    day = {0: "today", 1: "tomorrow"}.get(days) or datetime.date.fromtimestamp(ts).strftime("%a %-d.%-m.")
+    return f"{timers.clock(ts)} {day}"
+
+
+def how_often(r):
+    """every hour, at most 48 rounds, until Sun 27.12. 17:00 — or once."""
+    if not r.get("every"):
+        return "once"
+    return f"every {span_text(r['every'])}, at most {r['max']} rounds, until {day_clock(r['ends'], time.time())}"
+
+
+def card(r, now):
+    """What Claude's card shows above the arguments (followup_add): when and how often, said in full, where it runs and
+    where its news goes, so the user allows what will happen, not only the words Claude gave."""
+    out = {"First round": f"{day_clock(r['at'], now)}, in {timers.minutes_left(r['at'], now)} min",
+           "How often": how_often(r)}
+    if r.get("until"):
+        out["Ends when"] = r["until"] + " (Claude judges it each round)"
+    out["What happens"] = ("Claude runs the prompt in the background with Nightdrive's tools only, as Ask Claude does, "
+                           "also while the screen is locked; " +
+                           ("in this conversation" if r.get("conv") else "in a new Ask Claude conversation") +
+                           ". News comes " + ("to Inbox" if r["notify"] == "inbox" else "as a notification") +
+                           "; a round with nothing new says nothing")
+    return out
+
+
+def public(r, now=None):
+    """As schedule list --json gives its rows, kind followup, with the repeat's own keys after."""
+    now = time.time() if now is None else now
+    return {"id": r["id"], "when": "time", "label": timers.clock(r["at"]), "at": timers.iso(r["at"]),
+            "at_unix": int(r["at"]), "clock": timers.clock(r["at"]), "minutes_left": timers.minutes_left(r["at"], now),
+            "state": r.get("state", "waiting"), "kind": "followup", "to": None, "command": r["prompt"],
+            "by": r.get("by", "user"), "place": None, "from": None, "every": r.get("every"), "until": r.get("until"),
+            "runs": r.get("runs", 0), "max": r["max"], "ends": timers.iso(r["ends"]), "conversation": r.get("conv"),
+            "notify": r.get("notify", "notification"), "how_often": how_often(r)}
+
+
+def arm(r):
+    """Its timer for r["at"], any earlier one stopped. Named for the time too: the round that arms the next runs in the
+    service of its own timer's name, which systemd won't give out again until it ends."""
+    disarm(r["id"])
+    return timers.arm(f"{UNIT}{r['id']}-{int(r['at'])}", r["at"], "Nightdrive follow-up: " + r["prompt"][:60],
+                      [SELF, "fire", r["id"]])
+
+
+def disarm(rid):
+    timers.systemctl("stop", f"{UNIT}{rid}-*.timer")
+
+
+def start_now(rid):
+    """A round now, as a service of its own (the journal has its output, the caller doesn't wait); its name keeps one
+    from running twice."""
+    p = subprocess.run(["systemd-run", "--user", "--quiet", "--collect", "--unit", UNIT + rid + "-now",
+                        "--description", "Nightdrive follow-up: round now", "--", SELF, "fire", rid],
+                       capture_output=True, text=True)
+    return p.returncode == 0
+
+
+def cmd_add(a):
+    now = int(time.time())
+    try:
+        r = build(a, now)
+    except Refused as e:
+        if a.json or a.card:
+            print(json.dumps({"error": str(e)}))
+        die(str(e), 2)
+    if a.card:
+        print(json.dumps(card(r, now), ensure_ascii=False))
+        return
+    with rows() as rs:
+        ok, err = arm(r)
+        if not ok:
+            die("The timer didn't start: " + (err or "systemd-run failed"))
+        rs.append(r)
+    print(json.dumps(public(r), ensure_ascii=False) if a.json else
+          f"Follow-up at {day_clock(r['at'], now)}, {how_often(r)}: {r['prompt']}  ({r['id']})")
+
+
+def cmd_list(a):
+    now = time.time()
+    with rows() as rs:
+        out = [public(r, now) for r in sorted(rs, key=lambda r: r["at"])]
+    if a.json:
+        print(json.dumps({"followups": out}, ensure_ascii=False))
+        return
+    if not out:
+        print("No follow-ups waiting")
+    for r in out:
+        print(f"{r['clock']}  in {r['minutes_left']} min  {r['how_often']}: {r['command']}  ({r['id']})")
+
+
+def find(rs, rid):
+    r = next((r for r in rs if r["id"] == rid), None)
+    if not r:
+        die(f"No follow-up {rid}: it ended, or was cancelled (followup list)")
+    return r
+
+
+def cmd_show(a):
+    with rows() as rs:
+        r = find(rs, a.id)
+    print(json.dumps(public(r), ensure_ascii=False) if a.json else f"{timers.clock(r['at'])}  {how_often(r)}: {r['prompt']}")
+
+
+def cmd_run(a):
+    with rows() as rs:
+        find(rs, a.id)
+    disarm(a.id)   # the round's end arms the next one
+    if not start_now(a.id):
+        die("It didn't start: systemd-run failed")
+    print("Running: its answer comes as its news would")
+
+
+def cmd_cancel(a):
+    with rows() as rs:
+        gone = [r for r in rs if a.id in ("all", r["id"])]
+        if not gone and a.id != "all":
+            die(f"No follow-up {a.id}: it ended, or was cancelled (followup list)")
+        for r in gone:
+            disarm(r["id"])
+            rs.remove(r)
+    if gone:   # kept a while, whole, so the undo gives back the same row (its conversation, its rounds so far)
+        with cancelled() as kept:
+            kept[:] = [k for k in kept if k["id"] not in {r["id"] for r in gone}] + gone
+            del kept[:-KEEP_CANCELLED]
+    if a.json:
+        print(json.dumps({"cancelled": [public(r) for r in gone]}, ensure_ascii=False))
+    else:
+        print("\n".join(f"Cancelled: {r['prompt']}" for r in gone) or "No follow-ups waiting")
+
+
+def cmd_uncancel(a):
+    """A cancelled one back, its timer armed again: the undo of a cancel. Its next round's time passed meanwhile, the
+    round after it (a repeating one), or none (a single round's time gone: it stays cancelled)."""
+    now = time.time()
+    with cancelled() as kept:
+        r = next((k for k in kept if k["id"] == a.id), None)
+        if not r:
+            die(f"No cancelled follow-up {a.id}: it is back already, or was cancelled long ago")
+        r = {k: v for k, v in r.items() if k != "state"}
+        if r["at"] <= now:
+            if not r.get("every"):
+                die(f"Its time ({timers.clock(r['at'])}) has passed: add it again")
+            r["at"] += math.ceil((now - r["at"]) / (r["every"] * 60)) * r["every"] * 60
+        if r["at"] > r["ends"]:
+            die("Its time to end has passed: add it again")
+        with rows() as rs:
+            if any(x["id"] == r["id"] for x in rs):
+                die(f"{a.id} is waiting already (followup list)")
+            ok, err = arm(r)
+            if not ok:
+                die("The timer didn't start: " + (err or "systemd-run failed"))
+            rs.append(r)
+        kept[:] = [k for k in kept if k["id"] != a.id]
+    print(json.dumps(public(r), ensure_ascii=False) if a.json else f"Back: {timers.clock(r['at'])}  {r['prompt']}")
+
+
+def cmd_restore(a):
+    """After a login the transient timers are gone: armed again, and one whose time passed runs now, once."""
+    now = time.time()
+    with rows() as rs:
+        due = []
+        for r in rs:
+            r.pop("state", None)   # a round cut off by the logout
+            if r["at"] <= now:
+                due.append(r["id"])
+            else:
+                arm(r)
+    for rid in due:
+        start_now(rid)
+
+
+def cmd_fire(a):
+    import followup_round
+    followup_round.fire(sys.modules[__name__], a.id)
+
+
+def parser():
+    p = argparse.ArgumentParser(prog="nightdrive followup", description=__doc__.split("\n\n")[0],
+                                formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("\n\n", 1)[1])
+    sub = p.add_subparsers(dest="cmd")
+    add = sub.add_parser("add")
+    add.add_argument("--at")
+    add.add_argument("--every")
+    add.add_argument("--until")
+    add.add_argument("--max", type=int)
+    add.add_argument("--for", dest="for_")
+    add.add_argument("--notify", choices=("notification", "inbox"))
+    add.add_argument("--conv")
+    add.add_argument("--json", action="store_true")
+    add.add_argument("--card", action="store_true")
+    add.add_argument("prompt", nargs="*")
+    ls = sub.add_parser("list")
+    ls.add_argument("--json", action="store_true")
+    for name in ("show", "cancel", "uncancel"):
+        s = sub.add_parser(name)
+        s.add_argument("id")
+        s.add_argument("--json", action="store_true")
+    for name in ("run", "fire"):
+        sub.add_parser(name).add_argument("id")
+    sub.add_parser("restore")
+    return p
+
+
+def main():
+    a = parser().parse_args(sys.argv[1:] or ["list"])
+    if getattr(a, "id", None) and a.id != "all" and not ID.match(a.id):
+        die("An id from followup list (8 hex digits)", 2)
+    {"add": cmd_add, "list": cmd_list, "show": cmd_show, "run": cmd_run, "cancel": cmd_cancel,
+     "uncancel": cmd_uncancel, "fire": cmd_fire, "restore": cmd_restore}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()

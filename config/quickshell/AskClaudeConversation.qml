@@ -31,6 +31,8 @@ Scope {
     // its answer so far begins with Claude's unsure mark (AskClaudeUnsure.js, #3154): Claude couldn't tell what was meant
     // or a tool refused, and asks. The mark itself is left out of the text shown.
     property bool dictated: false
+    // The running or last turn is a follow-up's round (#5540, AskClaudeEvents.js): its answer's mark is left out
+    property bool followup: false
     property bool unsure: false
     // The finished request needs a look (AskClaudeUnsure.look, #3155): "unsure", "error" or "". Ask Claude opens
     // for it instead of the bar's robot just turning red
@@ -165,7 +167,7 @@ Scope {
         const t = live.trim()
         live = ""
         if (dictated) unsure = Unsure.unsure(t)
-        add({ kind: "text", text: dictated ? Unsure.strip(t) : t })
+        add({ kind: "text", text: dictated ? Unsure.strip(t) : followup ? Unsure.unmarkRound(t) : t })
     }
     // A turn's end (AskClaudeEvents.js): an earlier one read again after a restart isn't news
     function ended(at) {

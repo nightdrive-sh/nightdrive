@@ -9,7 +9,7 @@
 # Through `signals emit`, which never waits; with no bus nothing happens. Not its name either: a first turn's is the
 # request's first words, and every rule and signals_recent sees the bus (#4735).
 answered_signal() {   # id mode status chars
-  local via=toast; [[ $2 == notify ]] && via=notification
+  local via=toast; [[ $2 == notify ]] && via=notification; [[ $2 == round ]] && via=followup
   "${NIGHTDRIVE_SIGNALS:-$scripts/signals}" emit askclaude.answered id="$1" via="$via" status="$3" \
     chars:="$4" --src ask-claude -q </dev/null >/dev/null 2>&1 || true
 }
@@ -78,6 +78,6 @@ run_turn() {   # id mode name resumed prompt
   touch "$dir"   # kept KEEP_DAYS from its last turn
   end_notice "$id" "$mode" "$status" "$message" "$answer" "$prompt"
   # A window's conversation gets its title once it has an answer (title.sh: nothing when it has one)
-  [[ $mode == window ]] && detach "$scripts/ask-claude" title "$id"
+  [[ $mode == window || $mode == round ]] && detach "$scripts/ask-claude" title "$id"
   return 0
 }

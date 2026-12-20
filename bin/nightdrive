@@ -73,6 +73,7 @@ usage() {
   row "files COMMAND"            "Newest in Downloads, Pictures, Documents: recent (--json); open PATH, trash PATH…, restore NAME…"
   row "remind WHEN [MESSAGE]"    "A reminder banner in minutes (15, 1h30m), at a time (22:45), on wake, at login or on \"arrive|leave PLACE\" (--from 05:00): list, cancel ID|all (--json)"
   row "schedule WHEN COMMAND"    "Run a command once in minutes (15, 1h30m), at a time (14:45), on wake, at login or on \"arrive|leave PLACE\" (--from 05:00), with a notification: list, run ID, cancel ID|all (--json); other text is a message to Claude (--to SESSION, --run, --claude)"
+  row "followup [COMMAND]"       "Claude follows something up in the background, as Ask Claude: add --at WHEN|--every SPAN [--until TEXT] [--max N] [--for SPAN] -- PROMPT, list, run ID, cancel ID (--json)"
   row "signals emit|watch|…"     "The signal bus (docs/signals.md): emit TOPIC [KEY=VALUE…], watch [PATTERN], recent [-n N], state, list (--json)"
   row "alarm TEXT"               "An alarm: a card on the main display and a sound until acknowledged, through Do not disturb; list, ack ID|all (--json)"
   row "power ACTION"             "Sleep, lock, logout, restart or shutdown, asking the signal bus's rules first (--by WHO, --dry-run, --json)"
@@ -201,6 +202,7 @@ case ${1:-} in
          esac ;;
   remind) exec "$scripts/remind" "${@:2}" ;;                          # launcher › Tools › Remind
   schedule) exec "$scripts/schedule" "${@:2}" ;;
+  followup) exec "$scripts/followup" "${@:2}" ;;                      # docs/claude.md › Claude follows up (#5540)
   alarm) exec "$scripts/alarm" "${@:2}" ;;                            # docs/signals.md › Rules
   rules) exec "$scripts/rules" "${@:2}" ;;                            # docs/signals.md › Rules
   places) exec "$scripts/places" "${@:2}" ;;                          # names for Wi-Fi networks (places.py)

@@ -476,6 +476,29 @@ class AskClaude(unittest.TestCase):
         self.assertEqual(unit[0][unit[0].index("--unit") + 1], "nightdrive-ask-" + r["id"])
         self.assertFalse((self.state / "current").exists())
 
+    def test_followup_round_runs_unseen_beside_the_toast(self):
+        """A follow-up's round (#5540): its own rules, marked in the events, not the toast's current, no notification
+        of its end (followup_round.py tells what matters), and busy only on its own conversation"""
+        a, _ = self.start("--", "the toast's")
+        (self.state / a["id"] / "pid").write_text(f"{os.getpid()}\n")   # the toast's turn still runs
+        self.extra = {"QS_SHOWN": "closed"}
+        before = len(self.calls()[1])                                    # the toast's own turn's notification
+        r, rc = self.start("--round", "0a1b2c3d", "--", "Follow-up: is the print done?", answer="[quiet] 40 %.")
+        self.assertEqual(rc, 0)
+        self.assertEqual((self.state / "current").read_text().strip(), a["id"])
+        ev = self.events(r["id"])
+        ends = [e["status"] for e in ev if e["type"] == "nightdrive_end"]   # a title may come after it
+        self.assertEqual((ev[0]["followup"], ends), ("0a1b2c3d", ["done"]))
+        claude, notes = self.calls()
+        turn = [c for c in claude if "--session-id" in c and r["id"] in c][0]
+        self.assertIn("[quiet]", self.system(turn))
+        self.assertIn("nobody may be at the computer", self.system(turn))
+        self.assertEqual(notes[before:], [])
+        (self.state / r["id"] / "pid").write_text(f"{os.getpid()}\n")
+        b, rc = self.start("--round", "0a1b2c3d", "--resume", r["id"], "--", "again")
+        self.assertEqual((b, rc), ({"error": "busy"}, 4))
+        self.assertEqual(self.script("--round", "nope", "--", "x", check=False).returncode, 2)
+
     def test_detached_turn_lets_the_toast_start_another(self):
         r, _ = self.start("--", "first")
         (self.state / r["id"] / "pid").write_text(f"{os.getpid()}\n")   # still running, as it moves to a window

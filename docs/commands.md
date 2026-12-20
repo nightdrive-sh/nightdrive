@@ -123,6 +123,7 @@ computer's screen is looked at, its top bar has the orange screen icon: its menu
 |---|---|
 | `nightdrive remind 15 "Tea"` | A reminder in minutes, at a time, on waking, at login or at a place ([Reminders](reminders.md#reminders)) |
 | `nightdrive schedule 14:45 "make"` | A command, or a message to Claude, at the same times ([Scheduled commands](reminders.md#scheduled-commands)) |
+| `nightdrive followup add --every 1h -- "…"` | Claude follows something up in the background, once or until it is done ([Claude follows up](claude.md#claude-follows-up)) |
 | `nightdrive places add work` | Names the Wi-Fi network you're on ([Places](reminders.md#places)) |
 | `nightdrive notifications` | The latest ones (`--limit N`); `dnd on` and `off` is Do Not Disturb, `send "Title" "Text"` shows one (`--app NAME`), `remove TAG` takes it away |
 | `nightdrive signals watch` | Nightdrive's events in one stream, as they come ([Signals](signals.md#commands)) |

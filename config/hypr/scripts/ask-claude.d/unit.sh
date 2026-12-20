@@ -6,7 +6,7 @@
 # a conversation moved to a window stops being (--detach). Without a user manager (the sandbox) the turn runs under
 # setsid instead, and its pid file says whether it still runs.
 #   events.jsonl: Claude Code's stream-json, one object a line, and Nightdrive's own around each turn:
-#     {"type":"nightdrive_turn","prompt":…,"at":ms[,"dictated":true][,"attachments":[{name,size,type}]]}   written
+#     {"type":"nightdrive_turn","prompt":…,"at":ms[,"dictated":true][,"attachments":[{name,size,type}]][,"followup":ID]}   written
 #       here, before the unit starts; prompt is what the user asked, run.sh adds the attachments' block for Claude
 #     {"type":"nightdrive_end","status":done|error|timeout|cancelled,"message":…,"at":ms}   run.sh, or seal() here
 #     {"type":"nightdrive_title","title":…,"at":ms}   Claude's name for it (title.sh, #4502), once, after a turn
@@ -92,7 +92,7 @@ start_turn() {   # id mode name resume prompt
 
 start_locked() {   # id mode name resume prompt
   local id=$1 mode=$2 name=$3 resume=$4 prompt=$5 dir unit="$UNIT-$1"
-  if [[ $mode == window ]]; then
+  if [[ $mode == window || $mode == round ]]; then   # a follow-up's round (#5540) waits only on its own conversation too
     running_id "$id" && { jq -cn '{ error: "busy" }'; return 4; }
   elif active || { [[ -n $resume ]] && running_id "$id"; }; then
     jq -cn '{ error: "busy" }'; return 4
@@ -111,11 +111,12 @@ start_locked() {   # id mode name resume prompt
     fi
     rm -f "$dir/attach.err"
   fi
-  [[ $mode == window ]] || printf '%s\n' "$id" >"$ask_state/current"
+  [[ $mode == window || $mode == round ]] || printf '%s\n' "$id" >"$ask_state/current"
   # dictated (ask-claude's global): the toast strips the unsure mark from this turn's answer, after a restart too
-  jq -cn --arg p "$prompt" --argjson at "$(now_ms)" --argjson d "$(( ${dictated:-0} ? 1 : 0 ))" --argjson a "$attached" \
+  jq -cn --arg p "$prompt" --argjson at "$(now_ms)" --argjson d "$(( ${dictated:-0} ? 1 : 0 ))" --argjson a "$attached" --arg f "${followup:-}" \
     '{ type: "nightdrive_turn", prompt: $p, at: $at } + (if $d == 1 then { dictated: true } else {} end)
-     + (if ($a | length) > 0 then { attachments: $a } else {} end)' >>"$dir/events.jsonl"
+     + (if ($a | length) > 0 then { attachments: $a } else {} end)
+     + (if $f != "" then { followup: $f } else {} end)' >>"$dir/events.jsonl"
   local cmd=("$scripts/ask-claude" --run "$id" "$mode" ${name:+--name "$name"} ${resume:+--resume})
   (( ${dictated:-0} )) && cmd+=(--dictated)
   cmd+=(-- "$prompt")

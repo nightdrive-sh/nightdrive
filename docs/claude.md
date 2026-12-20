@@ -118,6 +118,21 @@ it has answered.
   waits until you're done. Such an answer begins with `[?]` (defined in `quickshell/AskClaudeUnsure.js`).
 - **Without the tools on**, Ask Claude opens to offer them, with what you said waiting in its field.
 
+### Claude follows up
+
+Ask Claude to keep an eye on something ("tell me when the print is done", "look again tomorrow", "check every hour
+whether the disk is back") and, once you allow it on the card, it comes back to it by itself.
+
+- **Each round** runs in the background, with Nightdrive's tools only and your Access settings, and goes on in the same
+  conversation, where you find every round in Ask Claude's history. It runs while the screen is locked too; a tool that
+  needs your card is refused then.
+- **News** comes as a notification (**Open** shows the conversation), or to [Inbox](inbox.md) if you asked for that. A
+  round with nothing new says nothing.
+- **It ends** when Claude finds what it waited for, after its rounds (48 by default) or its time (a week by default).
+- **Schedule** (Launcher › Tools) lists the waiting ones among the scheduled commands, where you cancel them too. From a
+  terminal: `nightdrive followup add --every 1h --until "the print is done" -- "How is the print doing?"`, `list`,
+  `run ID`, `cancel ID`.
+
 ## Claude writes
 
 Select a rough draft or your notes in any app and press ⌘⇧C. Claude writes it out in a tone that fits the place, in the

@@ -21,7 +21,9 @@
                                        --card: what Claude's card shows of it (schedule_add), as JSON; adds nothing.
                                        One Claude's tool adds (NIGHTDRIVE_MCP=1) is by Claude in the list and in its
                                        notifications (Jari 19.11.: it was allowed on the card as it was added)
-  schedule list [--json]               the waiting ones, by time, then wake, login, arrive, leave. --json: {commands:
+  schedule list [--json]               the waiting ones, by time, then wake, login, arrive, leave; Claude's follow-ups
+                                       (`followup`, #5540) among the times, kind followup, which show, run, cancel and
+                                       uncancel take too. --json: {commands:
                                        [{id, when, label, at, at_unix, clock, minutes_left, state, kind, to, command,
                                        by, place, from}]}: when is time, wake, login, arrive or leave, label 14:45,
                                        wake, login or "arrive work" (at, at_unix, clock, minutes_left are null for an
@@ -59,6 +61,7 @@ import timers  # noqa: E402  the timer base shared with remind (timers.py)
 import schedule_claude as claude  # noqa: E402  a message to Claude: how it is told apart and where it goes
 import events  # noqa: E402  the event WHENs shared with remind: wake, login, arrive PLACE, leave PLACE (events.py)
 import schedule_events as event_runs  # noqa: E402  restore, expire, ask: runs but the bus's
+import schedule_followups as followups  # noqa: E402  Claude's follow-ups among the rows (#5540)
 sys.path.insert(1, os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals")))
 import rules_rows  # noqa: E402  the rows kept as rules (config/signals/rules_rows.py)
 
@@ -330,6 +333,8 @@ def cmd_list(a):
         rows.sort(key=order)
         out = [public(r, now) for r in rows]
         said = {r["id"]: events.describe(r, now) for r in rows if "on" in r}
+    out += followups.rows(now)   # Claude's follow-ups among the times, by theirs; the events stay last
+    out.sort(key=lambda r: (r["at_unix"] is None, r["at_unix"] or 0))
     if a.json:
         print(json.dumps({"commands": out}, ensure_ascii=False))
     elif not out:
@@ -343,7 +348,8 @@ def cmd_list(a):
             when = f"{r['clock']}  in {r['minutes_left']} min"
         st = "" if r["state"] == "waiting" else f"  [{r['state']}]"
         by = "  by Claude" if r["by"] == "claude" else ""
-        print(f"{when}  {'' if r['kind'] == 'claude' else 'Run: '}{what(r)}{st}{by}  ({r['id']})")
+        kind = {"claude": "", "followup": f"Follow-up ({r.get('how_often')}): "}.get(r["kind"], "Run: ")
+        print(f"{when}  {kind}{what(r)}{st}{by}  ({r['id']})")
 
 
 def find(rows, rid):
@@ -377,14 +383,15 @@ def cmd_cancel(a):
             if timed(r):
                 disarm(r["id"])
             rows.remove(r)
+    also = followups.cancel_all() if a.id == "all" else []   # Claude's follow-ups too (#5540)
     if gone:   # kept a while, whole, so its undo gives back the same row (its by, its session), not a new one
         with cancelled() as kept:
             kept[:] = [k for k in kept if k["id"] not in {r["id"] for r in gone}] + gone
             del kept[:-KEEP_CANCELLED]
     if a.json:
-        print(json.dumps({"cancelled": [public(r) for r in gone]}, ensure_ascii=False))
+        print(json.dumps({"cancelled": [public(r) for r in gone] + also}, ensure_ascii=False))
     else:
-        print("\n".join(f"Cancelled: {r['command']}" for r in gone) or "No commands waiting")
+        print("\n".join(f"Cancelled: {r['command']}" for r in [*gone, *also]) or "No commands waiting")
 
 
 def cmd_uncancel(a):
@@ -553,6 +560,9 @@ def main():
             sys.exit(2)
     else:
         a = p.parse_args(argv)
+        # A follow-up's id (#5540): its own command shows, runs, cancels and gives it back
+        if a.cmd in ("show", "run", "cancel", "uncancel") and a.id != "all" and followups.owns(a.cmd, a.id):
+            followups.hand_over(a.cmd, a.id, getattr(a, "json", False))
     {"add": cmd_add, "list": cmd_list, "show": cmd_show, "run": cmd_run, "cancel": cmd_cancel,
      "uncancel": cmd_uncancel, "fire": cmd_fire, "restore": cmd_restore, "ask": cmd_ask, "woke": cmd_nothing,
      "unlocked": cmd_nothing, "expire": cmd_expire}[a.cmd](a)

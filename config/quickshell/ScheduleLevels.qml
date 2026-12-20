@@ -46,7 +46,7 @@ Item {
     function whenRow(when, name, glyph, summary) { return { kind: "schedulewhen", when: when, name: name, glyph: glyph, summary: summary } }
     // What a kind is called on its row: the same words as the script's list (Run, Ask Claude)
     function kindName(k) { return k === "claude" ? "Ask Claude" : "Run" }
-    function kindGlyph(k) { return k === "claude" ? "bot" : "terminal" }
+    function kindGlyph(k) { return k === "claude" || k === "followup" ? "bot" : "terminal" }
     function fresh(level, q) { return reading.level === level && reading.query === q ? reading.row : null }
 
     function footer(level, query) {
@@ -110,7 +110,9 @@ Item {
                    : p.state === "due" ? "running"
                    : "at " + p.clock + " · in " + span(Math.max(1, p.minutes_left))
         return { kind: "scheduled", id: p.id, name: p.command, glyph: kindGlyph(p.kind), armKey: "schedule:" + p.id,
-                 summary: (p.kind === "claude" ? "Ask Claude" + (p.to ? " → " + p.to : "") + " · " : "") + when
+                 // Claude's follow-up (#5540, `followup`): how often it comes back, from its row
+                 summary: (p.kind === "claude" ? "Ask Claude" + (p.to ? " → " + p.to : "") + " · "
+                           : p.kind === "followup" ? "Follow-up, " + p.how_often + " · " : "") + when
                           + (p.by === "claude" ? " · by Claude" : "") }   // added by a session (schedule_add, #3151)
     }
 

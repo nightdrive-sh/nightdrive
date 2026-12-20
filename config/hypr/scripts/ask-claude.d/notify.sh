@@ -53,6 +53,7 @@ end_notice() {   # id mode status message answer prompt
     *) title="Claude: $short" ;;
   esac
   [[ $mode == notify ]] && { terminal_notice "$id" "$title" "$body"; return 0; }
+  [[ $mode == round ]] && return 0   # a follow-up's round: followup_round.py tells what matters, and only that (#5540)
 
   # The toast: open (it shows the end itself) or closed; nothing back means Quickshell isn't there to show it. A
   # window's conversation (#4502) asks about its window instead, and Open brings it back

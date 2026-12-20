@@ -37,8 +37,14 @@ def tools():
 
 
 class Tools(unittest.TestCase):
-    def test_all_three_load(self):
-        self.assertEqual(sorted(tools()), ["schedule_add", "schedule_cancel", "schedule_list"])
+    def test_all_load(self):
+        self.assertEqual(sorted(tools()), ["followup_add", "schedule_add", "schedule_cancel", "schedule_list"])
+
+    def test_followup_always_asks(self):
+        """A follow-up runs Claude again and again, unseen (#5540): allowed on its card, whatever Access allows."""
+        add = tools()["followup_add"]
+        self.assertEqual((add.cls, add.spec["asks_if"]), ("change", ["echo", "yes"]))
+        self.assertIn("card", add.spec)
 
     def test_add_always_asks(self):
         """Jari 19.11.: Claude's row is allowed on the card as it is added, whatever Access allows."""
