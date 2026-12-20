@@ -244,8 +244,8 @@ Launcher › Settings › Claude › *Access*, much like the privacy settings of
     can't show what will be found, only what Claude looks for.
   - *No*: Claude doesn't see those tools. It knows the area is off, though, and when you ask for something only they
     could do, it asks on Nightdrive's card: the area, what Claude would then do and why. **Once** (Enter) allows its
-    next call, **This session** (⇧ Enter) until that conversation ends, **Always** (Ctrl+Enter) sets the choice to
-    *Allow* here, marked *allowed on Claude's card* until you set it again; **Deny** (Esc) keeps it off. Sending and
+    next call, **This session** (⇧ Enter) for that conversation (resumed too, until a week unused), **Always** (Ctrl+Enter) sets the choice to
+    *Allow* here, marked *allowed on Claude's card* until you set it again; **Deny** (Esc) keeps it off, and Claude can't ask again for ten minutes. Sending and
     devices still ask on their own card. On the Hub, while your computer is off, nothing more can be allowed.
 
   The picked row says in plain words what its choices let Claude do, and **More ›** lists every tool in the area. A dot

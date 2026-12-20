@@ -87,6 +87,9 @@ class Access:
     def __init__(self, level=UNCHOSEN, own=None, problem=None, own_options=None, granted=None):
         self.level = level
         self.granted = granted or {}  # {area: [right]}: turned on by Always on Claude's card (#5554)
+        # "area.read" closed by load because a list that hides can't be read whole: not the user's No, so Claude's
+        # card (grants.py) can't open it
+        self.held = set()
         self.own = own or {}          # {area: {right: value}}: the user's, apart from the level
         self.own_options = own_options or {}   # {area: {option: bool}}: the same for the areas' own choices
         self.problem = problem        # why the file wasn't used as such, for the log
@@ -235,7 +238,7 @@ def load(path=None):
             else:
                 own.setdefault(name, {})[right] = "no"
                 bad.append(f"{name}.{right}")
-    own_options = {}
+    own_options, held = {}, set()
     rows = data.get("options", {})
     for name, chosen in (rows.items() if isinstance(rows, dict) else []):
         lists = {o["id"]: o for o in areas.options(name) if o.get("list")}
@@ -252,6 +255,7 @@ def load(path=None):
                     own_options.setdefault(name, {})[option] = kept
                     if not ok:
                         own.setdefault(name, {})["read"] = "no"
+                        held.add(f"{name}.read")
                 else:
                     # A list that lets more through is empty when it can't be read
                     own_options.setdefault(name, {})[option] = value if ok else []
@@ -266,6 +270,7 @@ def load(path=None):
             own_options[name] = {o["id"]: [] if o.get("list") else False for o in areas.options(name)}
             if any(o.get("hides") for o in areas.options(name)):
                 own.setdefault(name, {})["read"] = "no"
+                held.add(f"{name}.read")
             bad.append(name)
     problem = f"{path}: unknown value for {', '.join(bad)}: No" if bad else None
     granted = {}
@@ -274,7 +279,9 @@ def load(path=None):
         kept = [r for r in rights if r in RIGHTS] if isinstance(rights, list) else []
         if kept:   # only a note for the window: one that can't be read is left out, opening nothing
             granted[name] = kept
-    return Access(level, own, problem, own_options, granted)
+    rules = Access(level, own, problem, own_options, granted)
+    rules.held = held
+    return rules
 
 
 def save(data, path=None):
@@ -403,7 +410,7 @@ def grant(area, right, path=FILE):
     value = "allow" if "allow" in areas.choices(area, right) else "ask"
 
     def edit(now):
-        if now.value(area, right) == "no":
+        if now.value(area, right) == "no" and f"{area}.{right}" not in now.held:
             now.own.setdefault(area, {})[right] = value
             now.granted.setdefault(area, [])
             if right not in now.granted[area]:

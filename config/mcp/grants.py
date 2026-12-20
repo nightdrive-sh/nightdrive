@@ -5,12 +5,14 @@ tool, access_request(area, right, why), asks the user on Nightdrive's card (conf
 
     Allow once      the next call of a tool of that right runs (an act tool still shows its own card), then it is No
                     again: within ONCE_TTL seconds, or not at all
-    This session    the right is allowed until this Claude session ends: Claude Code's session id
+    This session    the right is allowed for this Claude session: Claude Code's session id
                     (CLAUDE_CODE_SESSION_ID, which it gives the server), so an Ask Claude conversation, whose every turn
-                    is a server of its own, keeps it across turns; without one, while this server runs
+                    is a server of its own, keeps it across turns, and a resumed one too until SESSION_DAYS unused;
+                    without one, while this server runs
     Always          Access's right becomes Allow (Ask where it can't be Allow), marked as allowed on Claude's card so the
                     Access window shows it and the user can take it back (access.grant)
-    Deny            nothing changes, and Claude is told not to try another way
+    Deny            nothing changes, and Claude is told not to try another way; the same request is refused without
+                    a card for DENY_HOLD seconds
 
 A grant opens the right as Allow would: the tools are listed (server.py tells the client, tools/list_changed), and a
 read or change runs without the card, while an act tool (sending, devices) still asks on its own card, as it does under
@@ -37,6 +39,7 @@ from run import ToolError  # noqa: E402
 NAME = "access_request"
 STATE = Path.home() / ".local/state/nightdrive/claude-grants.json"
 ONCE_TTL = 600         # seconds a once grant waits for its call
+DENY_HOLD = 600        # seconds a Deny holds: the same request is refused without a card meanwhile
 SESSION_DAYS = 7       # a session's grants are forgotten this long after their last use
 WHY_MAX = 500
 SESSION_ENV = "CLAUDE_CODE_SESSION_ID"
@@ -60,7 +63,7 @@ class Grants:
 
     def __init__(self, state=None):
         self.state = Path(state) if state else None   # None: STATE when used (tests point it elsewhere)
-        self.memory = {"session": {}, "once": {}}      # without a session id
+        self.memory = {"session": {}, "once": {}, "denied": {}}   # without a session id
 
     def path(self):
         return self.state or STATE
@@ -75,7 +78,7 @@ class Grants:
     def mine(self, data):
         """This session's entry of the file's data, {"session": {key: at}, "once": {key: at}}, made when missing."""
         entry = data.setdefault(session(), {})
-        for k in ("session", "once"):
+        for k in ("session", "once", "denied"):
             if not isinstance(entry.get(k), dict):
                 entry[k] = {}
         return entry
@@ -111,6 +114,15 @@ class Grants:
             entry["session" if how == "session" else "once"][key(area, right)] = time.time()
         self.edit(change)
 
+    def deny(self, area, right):
+        self.edit(lambda entry: entry["denied"].__setitem__(key(area, right), time.time()))
+
+    def denied(self, area, right):
+        """Whether the user said no to this a moment ago (DENY_HOLD): the card isn't shown again for it."""
+        entry = self.memory if session() is None else self.mine(self.read())
+        at = entry["denied"].get(key(area, right))
+        return isinstance(at, (int, float)) and time.time() - at < DENY_HOLD
+
     def use_once(self, area, right):
         """A once grant's call came: it is No again after it."""
         self.edit(lambda entry: entry["once"].pop(key(area, right), None))
@@ -122,19 +134,29 @@ def widen(rules, granted):
     opened = {}
     for k, how in granted.items():
         area, _, right = k.partition(".")
-        if right in access.RIGHTS and rules.value(area, right) == "no":
+        if right in access.RIGHTS and rules.value(area, right) == "no" and k not in rules.held:
             choices = areas.choices(area, right)
             rules.own.setdefault(area, {})[right] = "allow" if "allow" in choices else "ask"
             opened[k] = how
     return opened
 
 
+def needed(tool):
+    """The rights a tool needs to be listed: its own, and its `needs` (Mail's proposals, read tools that need Modify)."""
+    return {tool.right, tool.spec.get("needs", tool.right)}
+
+
 def off(tools, rules, here):
-    """{area: [rights]} Access has at No though tools of theirs are installed here, in Access's order."""
+    """{area: [rights]} Access has at No though tools of theirs are installed here, in Access's order. A right Access
+    holds closed itself (a hiding list that can't be read whole closes Read: access.load) isn't the user's No, and
+    isn't offered."""
     found = {}
     for t in tools.values():
-        if here(t) and rules.value(t.area, t.right) == "no":
-            found.setdefault(t.area, set()).add(t.right)
+        if not here(t):
+            continue
+        for r in needed(t):
+            if rules.value(t.area, r) == "no" and key(t.area, r) not in rules.held:
+                found.setdefault(t.area, set()).add(r)
     order = list(access.AREAS)
     return {a: [r for r in access.RIGHTS if r in found[a]]
             for a in sorted(found, key=lambda a: (order.index(a) if a in order else len(order), a))}
@@ -193,8 +215,8 @@ class Card:
         asks = any(t.cls == "act" for t in tools)
         self.grant = {
             "heading": f"Claude asks for access to {areas.name(area)}",
-            "note": (f"Access has its {rname} at No. Once: for Claude's next call. This session: until this "
-                     f"conversation with Claude ends. Always: Access's {rname} becomes Allow, as in Settings › Claude "
+            "note": (f"Access has its {rname} at No. Once: for Claude's next call. This session: while this "
+                     f"conversation with Claude goes on, resumed too (forgotten after a week unused). Always: Access's {rname} becomes Allow, as in Settings › Claude "
                      "› Access." + (" Sending and devices still ask on their own card." if asks else "")),
             "glyph": areas.glyph(area),
         }
@@ -215,24 +237,33 @@ def request(reg, arguments, confirm, here):
                         "Claude › Access on their computer, and that they can allow it there.")
     tools, _ = reg.load()
     rules = access.load(reg.access_file)
-    mine = [t for t in tools.values() if t.area == area and t.right == right and here(t)]
+    mine = [t for t in tools.values() if t.area == area and right in needed(t) and here(t)]
     if not mine:
         raise ToolError(f"{NAME}: {area} has no tools for {right} here.")
+    if key(area, right) in rules.held:
+        raise ToolError(f"{areas.name(area)}'s {right} is closed because a list in Access that hides things from you "
+                        "can't be read whole. Tell the user to fix it in Settings › Claude › Access; it can't be "
+                        "allowed from here.")
     if key(area, right) in reg.grants.now() or rules.value(area, right) != "no":
         return text(f"{areas.name(area)}'s {right} is allowed already: its tools are listed. Go on.")
+    if reg.grants.denied(area, right):
+        raise ToolError(f"The user said no to {areas.name(area)}'s {right} a moment ago: it stays off. Don't ask "
+                        "again; tell them it is off in Settings › Claude › Access.")
     if confirm is None:
         raise ToolError(f"{NAME}: this version doesn't have Nightdrive's confirmation card.")
     card = Card(area, right, mine, why.strip())
     said = confirm.ask(card, card.arguments)
     how = ANSWERS.get(said)
     if how is None:
+        reg.grants.deny(area, right)
         raise ToolError(f"The user didn't allow {areas.name(area)}'s {right}: it stays off. Don't try it another way; "
                         "tell them you couldn't, and that Settings › Claude › Access is where it is turned on.")
     if how == "always":
         access.grant(area, right, reg.access_file)
     else:
         reg.grants.add(area, right, how)
-    names = ", ".join(t.name for t in mine)
+    shown = reg.visible()   # what the grant lists: not a tool whose other right (needs) is still No
+    names = ", ".join(t.name for t in mine if t.name in shown) or "none yet, as another right they need is off"
     said = {"once": "for your next call of one of its tools only; after it, it is off again",
             "session": "for the rest of this session",
             "always": "from now on: Access has it now"}[how]

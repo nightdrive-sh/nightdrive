@@ -34,6 +34,8 @@ class Grants(unittest.TestCase):
         (self.dir / "tools/t.json").write_text(json.dumps({"tools": [
             {"name": "search", "description": "Search.", "class": "read", "area": "mail", "inputSchema": SCHEMA,
              "command": ["echo", "{}"]},
+            {"name": "propose", "description": "Propose.", "class": "read", "area": "mail", "needs": "modify",
+             "inputSchema": SCHEMA, "command": ["echo", "{}"]},
             {"name": "send", "title": "Send", "description": "Send.", "class": "act", "area": "mail", "inputSchema": SCHEMA,
              "command": ["echo", "{}"]}]}))
         self.file = self.dir / "access.json"
@@ -75,7 +77,7 @@ class Grants(unittest.TestCase):
 
     def test_nothing_off_lists_no_request(self):
         access.set_value("mail", "modify", "ask", self.file)
-        self.assertEqual(self.listed(), {"search", "send"})
+        self.assertEqual(self.listed(), {"search", "send", "propose"})
         self.assertEqual(self.reg.off_line(), "")
 
     def test_card(self):
@@ -142,6 +144,41 @@ class Grants(unittest.TestCase):
             self.request()
         self.assertNotIn("send", self.listed())
         self.assertEqual(access.load(self.file).value("mail", "modify"), "no")
+
+    def test_needs(self):
+        # An app's conversation with only the read tools: propose is hidden by its needs, and that is what is off
+        with mock.patch.dict(os.environ, {registry.ONLY: "search,propose"}):
+            self.assertEqual(self.listed(), {"search", grants.NAME})
+            self.assertIn("mail (Mail): modify", self.reg.off_line())
+            said = self.request()["content"][0]["text"]
+            self.assertIn("propose", said)
+            self.assertEqual(self.listed(), {"search", "propose"})
+
+    def test_deny_holds(self):
+        self.answer = False
+        with self.assertRaises(ToolError):
+            self.request()
+        with self.assertRaisesRegex(ToolError, "a moment ago"):
+            self.request()
+        self.assertEqual(self.cards, [grants.NAME])
+        with mock.patch.object(grants.time, "time", return_value=grants.time.time() + grants.DENY_HOLD + 1):
+            self.answer = True
+            self.request()
+        self.assertEqual(self.cards, [grants.NAME, grants.NAME])
+
+    def test_list_that_cannot_be_read_holds_read(self):
+        data = json.loads(self.file.read_text())
+        data["options"] = {"mail": {"blocked": ["bank.fi", "not an address"]}}
+        self.file.write_text(json.dumps(data))
+        self.reg.log = lambda text: None   # the broken list is logged, as it should be
+        self.assertNotIn("mail (Mail): read", self.reg.off_line())
+        with self.assertRaisesRegex(ToolError, "can't be read whole"):
+            self.reg.call(grants.NAME, {"area": "mail", "right": "read", "why": "x"})
+        self.reg.grants.add("mail", "read", "session")   # not even a grant made some other way opens it
+        self.assertNotIn("search", self.listed())
+        access.grant("mail", "read", self.file)
+        self.assertEqual(access.load(self.file).value("mail", "read"), "no")
+        self.assertEqual(self.cards, [])
 
     def test_bad_requests(self):
         with self.assertRaisesRegex(ToolError, "needs why"):
