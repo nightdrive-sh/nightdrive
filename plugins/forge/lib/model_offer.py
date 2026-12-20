@@ -469,7 +469,7 @@ def apply(item, key, oid=""):
             if to["copies"] > p.data["max_copies"]:
                 note = "%s: only %d fit that way" % (p.data["name"], p.data["max_copies"])
         p.data["slice"] = None              # sliced again on its page, with what is on show
-        if "file" in item and new:
+        if "file" in item and new:      # a new print of a print (#5494) begins its own: talked_in is a files one's
             p.data[model_chat.TALKED] = key
         p.save()
     return p.id, note, new

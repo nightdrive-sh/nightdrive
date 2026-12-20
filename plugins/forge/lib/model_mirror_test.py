@@ -9,6 +9,7 @@ import os
 import shutil
 import sys
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import choices  # noqa: E402
@@ -76,6 +77,7 @@ class Mirror(unittest.TestCase):
         self.assertEqual(self.source_digest(new), source)
         self.assertIn("Mirrored left to right, as you chose", made["changes"])
         self.assertNotEqual(made["picture"], before["picture"])              # the same size, but its own picture
+        self.assertNotIn("talked_in", made)                                  # a conversation of its own
         self.assertEqual(self.project(self.bracket), before)
         self.assertEqual(self.source_digest(self.bracket), source)
         # Its plate is the other hand: the third moments tell it from the original, and match the original mirrored
@@ -93,6 +95,25 @@ class Mirror(unittest.TestCase):
         # The file added again is the original, not its copy
         self.assertEqual(self.forge("add", self.file("bracket.stl"), "--json")["id"], self.bracket)
         self.assertEqual(self.machine.files, {})
+
+    def test_a_plate_of_both_hands(self):
+        # After review: the copy has the file, size and settings of its original, and is still the other hand
+        self.forge("set", self.bracket, "mirror", "x", "--json")
+        plain = self.forge("plate", self.bracket, self.tall, "--json")["id"]
+        self.forge("set", self.bracket, "mirror", "off", "--json")
+        chat = self.forge("chat", "open", "--json", self.bracket)
+        self.propose(chat, changes=[{"model": 1, "mirror": "x", "new_print": "Bracket, left"}])
+        offer = self.forge("chat", chat["id"], "offers")["offers"][0]
+        left = self.forge("chat", chat["id"], "accept", offer["id"])["open"]
+        both = self.forge("plate", self.bracket, left, "--json")["id"]
+        parts = self.project(both)["parts"]
+        self.assertEqual([(p["copies"], p.get("mirror")) for p in parts], [(1, None), (1, "x")])
+        hands = [split.facts(threemf.read_object(self.file("Prints/%s/plate.3mf" % both), n)) for n in (1, 2)]
+        self.assertFalse(split.same_shape(*hands))
+        # A plate's identity has the mirror: the same prints unmirrored are another plate
+        self.forge("set", left, "mirror", "off", "--json")
+        self.assertNotEqual(self.forge("plate", self.bracket, left, "--json")["id"], both)
+        self.assertNotEqual(plain, both)
 
     def test_this_print_mirrored_and_back(self):
         source = self.source_digest(self.bracket)
@@ -152,6 +173,14 @@ class Mirrored(unittest.TestCase):
             other = choices.mirrored(m, axis)
             self.assertAlmostEqual(other.volume(), m.volume(), places=6)     # positive: not inside out
             self.assertEqual(list(other.size()), list(m.size()))
+
+    def test_a_big_model_is_told_by_its_moments(self):
+        # After review: the space it fills is sampled over every triangle, minutes for a big model's first look
+        import model_look
+        with unittest.mock.patch.object(model_look, "HANDED_FILL_FACES", 10), \
+                unittest.mock.patch.object(split, "fill_same", side_effect=AssertionError("sampled")):
+            self.assertIs(model_look.handed(shapes.box(10, 20, 30)), False)
+            self.assertIs(model_look.handed(bracket()), True)
 
     def test_a_print_not_mirrored_slices_as_before(self):
         self.assertEqual(choices.key({"infill": 20}), [20, None, None])

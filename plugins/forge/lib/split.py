@@ -136,15 +136,16 @@ def close(a, b):
     return abs(a - b) <= SAME_SHARE * max(abs(a), abs(b), 1)
 
 
-def same_shape(a, b):
-    """Two pieces' facts: the same shape, turned by quarter turns or not at all. The third moments tell a mirrored one"""
+def same_shape(a, b, fill=True):
+    """Two pieces' facts: the same shape, turned by quarter turns or not at all. The third moments tell a mirrored one.
+    fill False: by the moments alone, which take a second where the space filled takes minutes (model_look.handed)"""
     if not close(a["volume"], b["volume"]) or not close(a["area"], b["area"]) \
             or np.abs(a["size"] - b["size"]).max() > SAME_SIZE:
         return False
     for r in turns():
         if np.abs(r @ b["m2"] @ r.T - a["m2"]).max() <= SAME_M2 \
                 and np.abs(np.einsum("ia,jb,kc,abc->ijk", r, r, r, b["m3"]) - a["m3"]).max() <= SAME_M3 \
-                and fill_same(a, b, r):
+                and (not fill or fill_same(a, b, r)):
             return True
     return False
 

@@ -40,7 +40,9 @@ def parts_of(project):
         # The skirt goes around them all: the plate's
         settings = {k: v for k, v in choices.settings(d).items() if k != "skirts"}      # its infill and supports too (#5403)
         return [({"id": project.id, "name": d["name"], "sha256": d["sha256"], "model": d["model"], "size": d["size"],
-                  "settings": settings, "changes": d["changes"], "copies": d["copies"], "picture": d["picture"]},
+                  "settings": settings, "changes": d["changes"], "copies": d["copies"], "picture": d["picture"],
+                  # A mirrored copy (#5494) has the file, size and settings of its original: the other hand all the same
+                  **({"mirror": d["mirror"]} if d.get("mirror") else {})},
                  threemf.read_object(path))]
 
 
@@ -48,7 +50,7 @@ def collect(projects):
     """The models of them all, one that is there twice (alone and on a plate) with its copies added up."""
     found = {}
     for part, model in (x for p in projects for x in parts_of(p)):
-        key = json.dumps([part["sha256"], part["model"], part["size"], part["settings"]], sort_keys=True)
+        key = json.dumps([part["sha256"], part["model"], part["size"], part["settings"], part.get("mirror")], sort_keys=True)
         if key in found:
             found[key][0]["copies"] += part["copies"]
         else:
@@ -86,7 +88,8 @@ def make(projects, material=None, name=None):
         raise TogetherError("%s don't fit on the bed together: print them one at a time" % and_text([p["name"] for p, _ in found]))
     parts = [p for p, _ in on]
     # Not their names, which may change
-    same = [[p["sha256"], p["model"], p["size"], p["settings"], p["places"]] for p in parts]
+    same = [[p["sha256"], p["model"], p["size"], p["settings"], p["places"]] + ([p["mirror"]] if p.get("mirror") else [])
+            for p in parts]       # a mirror only where there is one: a plate without stays the one it was
     sha = hashlib.sha256(json.dumps([printer, same], sort_keys=True).encode()).hexdigest()
     there = library.same_source(sha)
     if there:

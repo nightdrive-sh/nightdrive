@@ -28,6 +28,9 @@ from model_chat import ChatError
 
 GROUPS, GROUP_PARTS = 40, 12  # of the library's groups shown to Claude: enough to find the one a part belongs to
 BODIES_MOST = 300_000       # faces counted without scipy, a point at a time; more: not counted (None)
+# handed(): past this the mirror is told by the moments alone (a propeller of three blades turning the other way may
+# then read as the same shape); under it also by the space it fills, a few seconds at most (#5494)
+HANDED_FILL_FACES = 20_000
 
 
 def bodies(m):
@@ -114,7 +117,9 @@ def handed(model):
     tells a mirrored piece from its original (the third moments, and the space it fills); None when it can't be told"""
     import split
     try:
-        return not split.same_shape(split.facts(model), split.facts(choices.mirrored(model, "x")))
+        # The space filled is sampled over every triangle: a model of a million takes minutes, past the look's time
+        return not split.same_shape(split.facts(model), split.facts(choices.mirrored(model, "x")),
+                                    fill=len(model.f) <= HANDED_FILL_FACES)
     except (ValueError, ZeroDivisionError, FloatingPointError):
         return None
 

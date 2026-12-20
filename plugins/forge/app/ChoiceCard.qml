@@ -71,7 +71,7 @@ Rectangle {
         Text {
             width: parent.width
             text: root.own ? root.ownTitle : root.split ? "Split " + root.offer.source.name + " into prints of its own"
-                : root.files ? "Add to the library" : root.makes ? "Make before printing" : root.offer.together ? "Change and lay on one plate"
+                : root.files ? "Add to the library" : root.makes ? "Make a new print" : root.offer.together ? "Change and lay on one plate"
                 : root.offer.items.length || !root.offer.defaults ? "Change before printing" : "Change " + root.offer.defaults.name + " for every print"
             font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
             color: root.c.dim
