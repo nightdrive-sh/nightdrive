@@ -180,10 +180,16 @@ Item {
         clip: true
         model: view.pages.length
         cacheBuffer: Math.max(0, width)
-        delegate: ArticlePage {
+        // Its text set once the turn rests (TurnPage.qml, #5535)
+        delegate: TurnPage {
+            id: turnPage
+            listView: list
             width: list.width
             height: list.height
-            view: list.parent           // these pages (in here "view" would name the page's own property)
+            sourceComponent: ArticlePage {
+                index: turnPage.index
+                view: list.parent       // these pages (in here "view" would name the page's own property)
+            }
         }
         WheelHandler {
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad

@@ -1,3 +1,7 @@
+//@ pragma Env QSG_USE_SIMPLE_ANIMATION_DRIVER=1
+// Animations advance by the clock, not a fixed step a frame (#5535): after the window rests, Qt's threaded render loop
+// draws the first two or three frames of a page turn at once, as the first swaps don't wait for the screen, and with
+// its step a frame the turn jumped a fifth of the way in the first frame seen. By the clock it starts from rest.
 import QtQuick
 import QtQuick.Layouts
 import Quickshell

@@ -227,28 +227,31 @@ FocusScope {
             const p = front.pages[currentIndex]
             if (p && p.slots.length && !Layout.slotOf(p.slots, front.current)) front.current = front.pageOrder(currentIndex)[0]
         }
-        delegate: Item {
+        // Its cards made once the turn rests (TurnPage.qml, #5535)
+        delegate: TurnPage {
             id: pageItem
-            required property int index
+            listView: pager
             width: pager.width
             height: pager.height
-            Repeater {
-                model: (front.pages[pageItem.index] || { slots: [] }).slots
-                delegate: StoryCard {
-                    id: storyCard
-                    required property var modelData
-                    x: modelData.x * (front.cellW + front.gap)
-                    y: modelData.y * (front.cellH + front.gap)
-                    width: modelData.w * front.cellW + (modelData.w - 1) * front.gap
-                    height: modelData.h * front.cellH + (modelData.h - 1) * front.gap
-                    c: front.c; t: front.t; app: front.app
-                    story: front.stories[modelData.story] || ({})
-                    kind: modelData.style
-                    cells: modelData.w * modelData.h
-                    tall: modelData.h > modelData.w
-                    current: modelData.story === front.current && front.activeFocus
-                    onOpen: { front.current = modelData.story; front.open(modelData.story) }
-                    onMenu: pos => { front.current = modelData.story; front.menu(modelData.story, storyCard, pos) }
+            sourceComponent: Item {
+                Repeater {
+                    model: (front.pages[pageItem.index] || { slots: [] }).slots
+                    delegate: StoryCard {
+                        id: storyCard
+                        required property var modelData
+                        x: modelData.x * (front.cellW + front.gap)
+                        y: modelData.y * (front.cellH + front.gap)
+                        width: modelData.w * front.cellW + (modelData.w - 1) * front.gap
+                        height: modelData.h * front.cellH + (modelData.h - 1) * front.gap
+                        c: front.c; t: front.t; app: front.app
+                        story: front.stories[modelData.story] || ({})
+                        kind: modelData.style
+                        cells: modelData.w * modelData.h
+                        tall: modelData.h > modelData.w
+                        current: modelData.story === front.current && front.activeFocus
+                        onOpen: { front.current = modelData.story; front.open(modelData.story) }
+                        onMenu: pos => { front.current = modelData.story; front.menu(modelData.story, storyCard, pos) }
+                    }
                 }
             }
         }
