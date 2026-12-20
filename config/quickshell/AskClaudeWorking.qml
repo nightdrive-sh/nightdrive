@@ -3,11 +3,13 @@ import "AskClaudeThinking.js" as Thinking
 
 // Claude's robot at the end of Ask Claude's conversation while it works (#5555), and beside it a line that changes
 // every few seconds ("Thinking…", AskClaudeThinking.js), what the running tool does ("Searching mail…"), or "Typing
-// response…" while Claude writes its answer. The thread (AskClaudeThread) keeps it the last thing in the view while
+// response…" while Claude writes its answer. The robot moves by the line (its mood, #5556), and a tool of an area with
+// lines of its own (Home Assistant, Forge, Mail, Deck, Calendar) is followed by them after its own line. The thread (AskClaudeThread) keeps it the last thing in the view while
 // Claude thinks or runs a tool, so a long think never leaves the robot under the card's edge. pop() is the demo's Pop for the robot (#5487): it pops in spinning as a request rises in.
 Item {
     id: w
     property string tool: ""        // the running step's text, "" while Claude thinks
+    property string toolName: ""    // its tool's name (mcp__nightdrive__mail_search): its area's lines (#5556)
     property bool typing: false     // Claude writes its answer
     property int fontSize: 13
     property bool active: false     // shown: the line turns only then
@@ -23,15 +25,26 @@ Item {
 
     implicitHeight: above + bot + below
 
-    property int at: 0
-    readonly property string line: tool !== "" ? Thinking.forTool(tool) : typing ? Thinking.TYPING : Thinking.LINES[at]
+    // The running tool's area with lines of its own, and the last one's in this turn: its lines come in the thinking after
+    readonly property string area: Thinking.areaOf(toolName)
+    property string lastArea: ""
+    onAreaChanged: if (area !== "") lastArea = area
+    property string thought: Thinking.LINES[0]
+    property string toolLine: ""                // one of the area's lines, after the tool's own; "" its own
+    onToolChanged: toolLine = ""
+    readonly property string line: tool !== "" ? (toolLine || Thinking.forTool(tool)) : typing ? Thinking.TYPING : thought
+    // The robot's motion: looking at its tool or nodding as it types, else the line's own (AskClaudeThinking's moods)
+    readonly property string mood: tool !== "" && toolLine === "" ? "tool" : tool === "" && typing ? "type" : Thinking.moodOf(line) || "look"
     // Each time it shows, it starts again from "Thinking…"
-    onActiveChanged: if (active) at = 0
+    onActiveChanged: if (active) { thought = Thinking.LINES[0]; lastArea = area }
     Timer {
         interval: w.changeMs
-        running: w.active && w.tool === "" && !w.typing
+        running: w.active && !(w.tool === "" && w.typing) && !(w.tool !== "" && w.area === "")
         repeat: true
-        onTriggered: w.at = Thinking.next(w.at)
+        onTriggered: {
+            if (w.tool !== "") w.toolLine = Thinking.nextForTool(w.toolLine, w.area)
+            else w.thought = Thinking.next(w.thought, w.lastArea)
+        }
     }
 
     AskClaudeGlyph {
@@ -40,6 +53,7 @@ Item {
         size: w.bot
         color: Theme.accent
         running: w.active
+        mood: w.mood
         transformOrigin: Item.Center
         transform: Translate { id: dropping }
     }

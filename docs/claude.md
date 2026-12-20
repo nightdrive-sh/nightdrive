@@ -17,7 +17,7 @@ Claude** row. Hyper Space (Caps Lock + Space) opens it anywhere to write in, and
 centre of the screen you're on: drag it by its empty parts to put it elsewhere (kept for each screen), and double-click
 there to bring it back. **+** in the field attaches files.
 On Enter the field folds away and the conversation shows in a card above it: each step Claude takes, then its answer
-as it is written. While Claude works, its robot stays at the conversation's end with a line saying what it is up to.
+as it is written. While Claude works, its robot stays at the conversation's end with a line saying what it is up to, and moves a little by it (a twitch, a spark, zzz); a tool of Home Assistant, Forge, Mail, Deck or Calendar brings lines of its own.
 Once it has answered, just type to go on (or click the card): the field comes back under it, as it
 is whenever Ask Claude opens. The card
 lists no keys but ⌃C while Claude works: the rest are these.

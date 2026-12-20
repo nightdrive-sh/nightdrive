@@ -48,6 +48,7 @@ AskClaudeFieldBox 1.0 AskClaudeFieldBox.qml
 AskClaudeStack 1.0 AskClaudeStack.qml
 DictationToast 1.0 DictationToast.qml
 AskClaudeGlyph 1.0 AskClaudeGlyph.qml
+AskClaudeMoods 1.0 AskClaudeMoods.qml
 SessionsAsk 1.0 SessionsAsk.qml
 SessionsNew 1.0 SessionsNew.qml
 SessionsNewPanel 1.0 SessionsNewPanel.qml

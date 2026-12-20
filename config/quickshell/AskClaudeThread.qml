@@ -90,13 +90,14 @@ Item {
         }
         return false
     }
-    // The newest step still running in this turn (tools may run side by side)
-    readonly property string runningTool: {
+    // The newest step still running in this turn (tools may run side by side), its text and its tool's name
+    readonly property var runningStep: {
         const es = session.entries
         for (let i = es.length - 1; i >= 0 && es[i].kind !== "you"; i--)
-            if (es[i].kind === "step" && es[i].state === "run") return es[i].text || ""
-        return ""
+            if (es[i].kind === "step" && es[i].state === "run") return es[i]
+        return null
     }
+    readonly property string runningTool: runningStep ? runningStep.text || "" : ""
 
     // PgUp / PgDn (dir -1 / 1): most of a view's height, so a line stays in sight across the jump
     function page(dir) {
@@ -307,6 +308,7 @@ Item {
                     width: parent.width
                     active: t.working
                     tool: t.runningTool
+                    toolName: t.runningStep ? t.runningStep.name || "" : ""
                     typing: t.typing
                     fontSize: t.fontSize - 3
                 }

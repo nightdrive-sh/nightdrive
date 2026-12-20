@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ask Claude's robot at the conversation's end (#5555): `.github/ci/check.py --test config/quickshell/askclaude_working_test.py`.
 
-While Claude thinks or runs a tool, its robot and a changing line ("Thinking…", AskClaudeThinking.js) are the last
+While Claude thinks or runs a tool, its robot (moving by its line's mood, #5556) and a changing line ("Thinking…", AskClaudeThinking.js) are the last
 thing in AskClaudeThread, wholly in view. Before, a new request in a long conversation left the view at the last
 answer's first line (#3704's stop), with the new request's robot under the card's edge. The thread runs in Quickshell
 offscreen with askclaude_toend_test.py's stub session, the turn played as the session gives it, and the numbers come
@@ -38,11 +38,19 @@ ShellRoot {
         AskClaudeThread { id: t; width: parent.width; maxHeight: 400; hint: !t.session.busy }
         property var view: null
         property var working: null
+        property var glyph: null
         property var tops: []
-        property var out: ({ lines: Thinking.LINES.length })
+        property var out: ({ lines: Thinking.LINES.length, mailLines: Thinking.areaLines("mail"),
+            areas: ["mcp__nightdrive__home_assistant_set", "mcp__nightdrive__home_devices", "mcp__nightdrive__forge_print_status",
+                    "mcp__nightdrive__mail_search", "mcp__nightdrive__deck_play_album", "mcp__nightdrive__calendar_events",
+                    "mcp__nightdrive__notes_read", "WebSearch"].map(Thinking.areaOf),
+            nextArea: Thinking.next("Thinking…", "mail", () => 0), nextAny: Thinking.next("Thinking…", "mail", () => 0.9),
+            nextNone: Thinking.next("Thinking…", "", () => 0),
+            moods: ["Dreaming…", "Hmm…", "Licking stamps…", "Warming the nozzle…", "Thinking…"].map(Thinking.moodOf) })
         function find(it) {
             for (const k of it.children) {
                 if (!working && k.pop !== undefined && k.typing !== undefined) working = k
+                if (!glyph && k.playing !== undefined && k.mood !== undefined) glyph = k
                 if (k.rise !== undefined && k.working !== undefined && k.alone !== undefined) tops.push(k)
                 if (!view && k.pinned !== undefined && k.glideToEnd !== undefined) view = k
                 find(k)
@@ -53,7 +61,7 @@ ShellRoot {
         function snap() {
             const p = working.mapToItem(t, 0, 0)
             return { shown: working.visible && working.parent.visible, top: Math.round(p.y), bottom: Math.round(p.y + working.height - t.height),
-                     line: working.shown, topsWorking: tops.filter(k => k.working).length, pinned: view.pinned, y: Math.round(view.contentY), end: Math.round(view.contentHeight - view.height) }
+                     line: working.shown, mood: working.mood, playing: glyph.playing, topsWorking: tops.filter(k => k.working).length, pinned: view.pinned, y: Math.round(view.contentY), end: Math.round(view.contentHeight - view.height) }
         }
         function add(e) { t.session.entries = t.session.entries.concat([e]) }
         function send(q) { t.session.pending = q; t.session.starting = true; t.session.busy = true }
@@ -69,9 +77,12 @@ ShellRoot {
             () => { out.sent = snap() },
             () => { t.session.starting = false; add({ kind: "you", text: "a new question" }) },
             () => { out.started = snap() },
-            () => add({ kind: "step", text: "Searching mail: Mikko", state: "run" }),
+            () => add({ kind: "step", name: "mcp__nightdrive__mail_search", text: "Searching mail: Mikko", state: "run" }),
             () => { out.tool = snap() },
-            () => { t.session.entries = t.session.entries.slice(0, -1).concat([{ kind: "step", text: "Searching mail: Mikko", state: "done" }]) },
+            // The tool runs on: its area's lines after its own (#5556)
+            () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
+            () => { out.toolLater = snap() },
+            () => { t.session.entries = t.session.entries.slice(0, -1).concat([{ kind: "step", name: "mcp__nightdrive__mail_search", text: "Searching mail: Mikko", state: "done" }]) },
             () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
             () => { out.later = snap() },
             () => { t.session.live = words(30) },
@@ -156,6 +167,25 @@ class AskClaudeWorking(unittest.TestCase):
         self.assertNotIn(self.r["later"]["line"], ("Thinking…", "Searching mail…"), "it changes every few seconds")
         self.assertEqual(self.r["typing"]["line"], "Typing response…")
         self.assertEqual(self.r["afterAnswer"]["line"], "Looking at the home…")
+
+    def test_moods(self):
+        # The robot moves by its line (#5556): its tool, its typing, or the line's own mood, played once settled
+        self.assertEqual(self.r["started"]["mood"], "look")
+        self.assertEqual(self.r["tool"]["mood"], "tool")
+        self.assertEqual(self.r["tool"]["playing"], "tool")
+        self.assertEqual(self.r["typing"]["mood"], "type")
+        self.assertEqual(self.r["moods"], ["sleep", "ponder", "", "sweat", ""])
+        self.assertEqual(self.r["done"]["playing"], "", "still once Claude is done")
+
+    def test_area_lines(self):
+        # A tool of an area with lines of its own: after its own line, the area's, with their moods
+        s = self.r["toolLater"]
+        self.assertIn(s["line"], self.r["mailLines"], s)
+        self.assertNotEqual(s["mood"], "tool", s)
+        self.assertEqual(self.r["areas"], ["home_assistant", "home_assistant", "forge", "mail", "deck", "calendar", "", ""])
+        self.assertIn(self.r["nextArea"], self.r["mailLines"])
+        self.assertNotIn(self.r["nextAny"], self.r["mailLines"])
+        self.assertNotIn(self.r["nextNone"], self.r["mailLines"] + ["Thinking…"])
 
     def test_typing_reads_the_answer_from_its_start(self):
         # Writing its answer, the view stays at the answer's first line (#3704) rather than following the robot
