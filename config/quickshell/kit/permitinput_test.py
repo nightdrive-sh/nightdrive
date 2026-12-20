@@ -16,11 +16,11 @@ NODE = shutil.which("node")
 JS = Path(__file__).resolve().parent / "PermitInput.js"
 
 
-def shown(ask):
+def shown(ask, fn="text"):
     src = JS.read_text(encoding="utf-8").replace(".pragma library", "", 1)
     with tempfile.TemporaryDirectory() as d:
         prog = Path(d) / "run.js"
-        prog.write_text(src + "\nprocess.stdout.write(JSON.stringify(text(" + json.dumps(ask) + ")))\n",
+        prog.write_text(src + "\nprocess.stdout.write(JSON.stringify(" + fn + "(" + json.dumps(ask) + ")))\n",
                         encoding="utf-8")
         return json.loads(subprocess.run([NODE, str(prog)], capture_output=True, text=True, check=True).stdout)
 
@@ -30,8 +30,7 @@ class PermitInput(unittest.TestCase):
     def test_long_command_whole(self):
         command = "\n".join(f"echo {n}" for n in range(12))
         out = shown({"tool": "Bash", "input": {"command": command, "description": "Count"}})
-        self.assertTrue(out.startswith(command))           # all twelve lines, none cut
-        self.assertIn("description: Count", out)
+        self.assertEqual(out, command)                      # all twelve lines, none cut; the description is the title
 
     def test_write_shows_its_content(self):
         out = shown({"tool": "Write", "input": {"file_path": "/x/run.sh", "content": "#!/bin/sh\nrm -rf ~\n"}})
@@ -58,6 +57,27 @@ class PermitInput(unittest.TestCase):
 
     def test_none(self):
         self.assertEqual(shown(None), "")
+        self.assertEqual(shown(None, "title"), "")
+        self.assertEqual(shown(None, "heading"), "")
+
+    # What it is for, in words over the input (#5530)
+    def test_description_is_the_title(self):
+        ask = {"tool": "Bash", "input": {"command": "python3 - <<'PY'\n…\nPY", "description": "tighten the cross"}}
+        self.assertEqual(shown(ask, "title"), "Tighten the cross")
+        self.assertEqual(shown(ask, "heading"), "Claude asks to run a command")
+        self.assertNotIn("description", shown(ask))
+        self.assertEqual(shown({"tool": "Bash", "input": {"command": "ls", "description": " "}}, "title"), "Run a command")
+
+    def test_titles_without_a_description(self):
+        def title(tool, **i):
+            return shown({"tool": tool, "input": i}, "title")
+        self.assertEqual(title("Edit", file_path="/x/y/a.scad", old_string="a", new_string="b"), "Change a.scad")
+        self.assertEqual(title("Write", file_path="/x/run.sh", content=""), "Write run.sh")
+        self.assertEqual(title("WebFetch", url="https://example.org/a?b"), "Open example.org")
+        self.assertEqual(title("mcp__nightdrive__forge_material_new", name="PETG"), "Forge material new")
+        self.assertEqual(shown({"tool": "mcp__nightdrive__forge_material_new", "input": {}}, "heading"),
+                         "Claude asks to use Nightdrive")
+        self.assertEqual(title("SomethingNew", x=1), "SomethingNew")
 
 
 if __name__ == "__main__":

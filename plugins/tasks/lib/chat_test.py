@@ -15,6 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # python3 -I leaves the script's folder out
 
+import chat  # noqa: E402
 import handoff_test  # noqa: E402
 import work_test  # noqa: E402
 
@@ -130,7 +131,7 @@ class Chat(unittest.TestCase):
         a = first["argv"]
         self.assertEqual((first["cwd"], first["task"], first["pm"]), (str(folder), None, None))
         self.assertEqual(a[a.index("-n") + 1], "Cold Start · Story")
-        self.assertEqual(a[a.index("--append-system-prompt") + 1], "You help write {name}.")
+        self.assertEqual(a[a.index("--append-system-prompt") + 1], "You help write {name}.\n\n" + chat.CARD_RULE)
         self.assertEqual(first["compact"], "200k")            # a long conversation, compacted as a PM's
         self.assertEqual(a[-1], "Who is Jack?")
         sid = out["session"]
@@ -155,12 +156,19 @@ class Chat(unittest.TestCase):
             sid = self.say("Draw it", system=rules)["session"]
             a = self.calls(log, n)[n - 1]["argv"]
             self.assertEqual("--resume" in a, n == 2)
-            self.assertEqual(a[a.index("--append-system-prompt") + 1], rules)
+            self.assertEqual(a[a.index("--append-system-prompt") + 1], rules + "\n\n" + chat.CARD_RULE)
             self.assertEqual(a[a.index("--system-prompt-snapshot") + 1], "off")
             self.ended(sid, n)
         # Nothing to keep fresh without rules: Claude Code's own way
         self.tasks("chat", "--json", "--dir", str(self.home), "say", "story:other", "Hi")
         self.assertNotIn("--system-prompt-snapshot", self.calls(log, 3)[2]["argv"])
+
+    def test_card_rule_only_with_a_shell(self):
+        """Bash's description is the permission card's title, in the user's language (#5530): said after an app's rules,
+        not to a conversation without a shell or one given no rules"""
+        self.assertEqual(chat.ruled("Rules.", ()), "Rules.\n\n" + chat.CARD_RULE)
+        self.assertEqual(chat.ruled("Rules.", ("home_layout",)), "Rules.")
+        self.assertEqual(chat.ruled("", ()), "")
 
     def test_claude_code_without_the_flag(self):
         """An older one ends on a flag it doesn't know: it runs without, its rules still given (#5078)"""

@@ -59,6 +59,19 @@ import work
 CHATS = work.CONFIG / "chats.json"
 EARLIER_MAX = 10
 CHAT_VAR = "NIGHTDRIVE_CHAT"        # its key, in its tools' environment
+# The card that asks the user to allow a command has its description as the title (#5530, the kit's PermitInput.js):
+# Claude Code writes it in English whatever the user writes, and one who reads Finnish couldn't judge the command.
+# Said after an app's own rules to a conversation with a shell (one with --only-tools has none); one given no rules
+# is left Claude Code's own (system_prompt.py).
+CARD_RULE = ("Write each Bash call's description in the language the user writes to you in, as a short plain sentence "
+             "on what the command does: the user sees it as the title of the card that asks them to allow the call.")
+
+
+def ruled(system, only=()):
+    """The app's rules with CARD_RULE, for a conversation that may run commands"""
+    if only or not (system or "").strip():
+        return system
+    return system.rstrip() + "\n\n" + CARD_RULE
 
 
 def every():
@@ -151,7 +164,7 @@ def _start(key, text, folder, name, system, deny=(), sandbox=False, only=()):
     said = "\n\n".join(left + [text]) if left else text
     try:
         how = runs.launch(sid, 0, kept.get("name") or name, where, "do", said, kept.get("model", ""),
-                          kept.get("effort", ""), system=system, config=conf, deny=list(deny), sandbox=sandbox,
+                          kept.get("effort", ""), system=ruled(system, only), config=conf, deny=list(deny), sandbox=sandbox,
                           only=list(only), mcp=only_tools.servers(only, key) if only else {} if sandbox else None,
                           env={pm.COMPACT_VAR: pm.COMPACT_WINDOW, CHAT_VAR: key})
     except BaseException:

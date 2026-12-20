@@ -16,8 +16,10 @@ import "PermitInput.js" as PermitInput
 // an Enter meant for something else allowed or denied a tool call.
 // Allow for this session (#4956), between them where the ask names a kind (its session, permit.py): the same kind goes
 // through for the rest of the session without a card, said under the input. Its answer is allow "session".
-// What Allow allows is all there to read (#4705): the whole input (PermitInput.js), six lines of it until Show all,
+// What Allow allows is all there to read (#4705): the whole input (PermitInput.js), four lines of it until Show all,
 // which says how many more there are; shown all, it scrolls past bodyMax.
+// Above the input, what it is for in words (#5530, PermitInput.heading and title): a Bash call's description is the
+// card's title, and the command under it is small, its first lines until Show all or a click on them.
 Rectangle {
     id: card
     required property var c
@@ -33,7 +35,7 @@ Rectangle {
     signal openRef(string id)
     property bool expanded: false       // Show all pressed: the whole input, not its first lines
     onExpandedChanged: if (!expanded) view.contentY = 0    // its first lines again, whatever the heights
-    readonly property int shortLines: 6
+    readonly property int shortLines: 4
     readonly property int hiddenLines: Math.max(0, command.lineCount - shortLines)
 
     // Its buttons in the keys' order: each question's options, then Send, or Allow and Deny
@@ -171,9 +173,13 @@ Rectangle {
         x: 16; y: 14
         width: parent.width - 32
         spacing: 10
+        // What it is for in words first (#5530): the kind of thing it asks, small, then what it does as the title (a
+        // Bash call's description, the file, the app's tool), and only then the input it would run, in small mono
         Row {
             spacing: 8
+            width: parent.width
             Text {
+                id: glyph
                 textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
                 text: Icons.g(card.questions.length ? "message-circle-question" : "shield-alert")
@@ -181,12 +187,28 @@ Rectangle {
                 color: card.tone
             }
             Text {
+                width: parent.width - glyph.width - parent.spacing
                 textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
-                text: card.questions.length ? "Claude asks" : "Claude wants to use " + (card.ask ? card.ask.tool : "")
-                font.family: card.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
-                color: card.c.title
+                elide: Text.ElideRight
+                text: card.questions.length ? "Claude asks" : PermitInput.heading(card.ask)
+                font.family: card.c.font
+                font.pixelSize: card.questions.length ? Theme.size.body : Theme.size.small
+                font.weight: card.questions.length ? Theme.weight.demibold : Font.Normal
+                color: card.questions.length ? card.c.title : card.c.dim
             }
+        }
+        // Wrapped, at most three lines: Claude's own words, while what Allow allows is all in the input under it
+        Text {
+            visible: !card.questions.length
+            width: parent.width
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            maximumLineCount: 3
+            elide: Text.ElideRight
+            text: PermitInput.title(card.ask)
+            font.family: card.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
+            color: card.c.title
         }
         // Selectable (AppText, #3936), so a command can be copied. Its first lines until Show all; then all of it, scrolled
         // past bodyMax (the wheel, the touchpad): a TextEdit can't elide, so a cut is said below it, never silent
@@ -210,6 +232,13 @@ Rectangle {
                 font.family: card.c.mono; font.pixelSize: Theme.size.small
                 color: card.c.accent
                 FontMetrics { id: fontMetrics; font: command.font }
+            }
+            // A click on the cut input shows it all (#5530); shown all, the text is selectable again
+            MouseArea {
+                anchors.fill: parent
+                visible: !card.expanded && card.hiddenLines > 0
+                cursorShape: Qt.PointingHandCursor
+                onClicked: card.expanded = true
             }
             // Where the view is in a long input: it scrolls
             Rectangle {
