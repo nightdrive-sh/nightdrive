@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 
 import only_tools
+import message_pictures
 import plan_mode
 import private
 import system_prompt
@@ -195,7 +196,8 @@ class Claude:
     because a turn may leave a command running in the background (run_in_background: a local server): the process
     waits for it after its turn's result, and only it can take the next message while it does"""
 
-    def __init__(self, argv, cwd, env):
+    def __init__(self, argv, cwd, env, with_pictures=False):
+        self.pictures = with_pictures         # the pictures a message names go with it (message_pictures.py, #5528)
         self.err = tempfile.TemporaryFile("w+", encoding="utf-8")
         # The user's umask, not turn.py's private one: what Claude makes in their project is as they'd make it
         self.p = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -216,7 +218,8 @@ class Claude:
             pass
 
     def send(self, prompt):
-        self._write({"type": "user", "message": {"role": "user", "content": prompt}})
+        content = message_pictures.content(prompt) if self.pictures else prompt
+        self._write({"type": "user", "message": {"role": "user", "content": content}})
 
     def control(self, request):
         """A change to the running process (its permission mode, its model); its answer is only logged"""
@@ -312,7 +315,8 @@ def main(sid):
                 extras_path.write_text("1\n")
             as_begun = {"mode": spec["mode"]}
             try:
-                claude = Claude(argv(spec, resume, extras or extras_path.exists()), spec["dir"], child_env(spec))
+                claude = Claude(argv(spec, resume, extras or extras_path.exists()), spec["dir"], child_env(spec),
+                                message_pictures.wanted(spec))
             except OSError as e:
                 # Its folder gone, Claude Code not there: the turn ends as failed, so the page shows its prompt red
                 # with Retry (pending.py) instead of losing it without a word (#4013's message, #4015)

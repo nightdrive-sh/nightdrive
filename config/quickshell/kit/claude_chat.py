@@ -4,6 +4,9 @@ Tasks' machinery (`tasks chat`, plugins/tasks/lib/chat.py); an app gives it a ke
     <app> chat can                              {can, why}: whether there is a Claude to talk to (ClaudeChat.look)
     <app> chat ACTION [OPTION…] [-- TEXT…]      tasks chat ACTION: show, say, stop, permit, new; say's own options are
                                                 the app's (Home: --room, Notes: --note), taken out with take()
+    <app> chat paste [--json] [-- FILE…]        a picture pasted (⌘V) or files dropped into the field (#5528): Tasks'
+    <app> chat unpaste [--json] -- PATH…        paste and unpaste (plugins/tasks/lib/paste.py), kept in Tasks' own
+                                                folder for the app (paste_command); the kit's ClaudeChat pasteArgs
 
 What the app adds in a conversation (a print, a note) it tells with added(): a card in the thread where it happened
 (ClaudeItemCard, #5469), from what the app did, not from what Claude remembers to write. begun() says whether a
@@ -18,6 +21,7 @@ import sys
 
 TASKS_CLI = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", "plugins", "tasks", "lib", "cli.py")
 ACTIONS = ("show", "say", "stop", "permit", "new")
+PASTES = ("paste", "unpaste")
 
 
 def claude():
@@ -55,6 +59,21 @@ def take(options, name):
 def command(options, action, key, words):
     """tasks chat's command line: options before the action and the key, the words after --"""
     return [sys.executable, TASKS_CLI, "chat", *options, action, key, "--", *words]
+
+
+def paste_command(app, action, rest):
+    """Tasks' paste or unpaste for the app's field (ClaudePaste.qml): what is pasted is kept in Tasks' folder of pasted
+    files under "chat-<app>", whatever place the field names, so it is never a task's attachment. Only the user's:
+    refused to a conversation's own commands (NIGHTDRIVE_CHAT), which would have the clipboard"""
+    if action not in PASTES:
+        raise ValueError("chat takes " + ", ".join(PASTES))
+    if os.environ.get("NIGHTDRIVE_CHAT"):
+        raise ValueError("what goes with a message is the user's to paste, in the app's window")
+    options, files = split(rest)
+    if any(o not in ("--json", "--list") and not options[i - 1:i] == ["--list"] for i, o in enumerate(options)):
+        raise ValueError(action + " takes --json and the files after --")
+    where = ["--list", "chat-" + app.lower()] if action == "paste" else []
+    return [sys.executable, TASKS_CLI, action, *(["--json"] if "--json" in options else []), *where, "--", *files]
 
 
 def added(key, things):

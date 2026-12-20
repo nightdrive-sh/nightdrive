@@ -80,9 +80,15 @@ FocusScope {
     property alias talks: thread.visible  // false: the conversation makes way for a page of the app's own (Mail's first time)
     readonly property alias typing: thread.typing      // the keys are in the field
     property var canInfo: ({})            // all that canArgs answered: an app's own may say more (Mail: what Access allows)
+    // A picture pasted (⌘V) and files dropped go with the message, as in Tasks (#5528): the app's command's words before
+    // its `chat paste` and `unpaste` (claude_chat.paste_command; Forge: ["chat"]), [] for none
+    property var pasteArgs: []
+    // Files to go with the next message, as if dropped on the field: false when they can't
+    function takeFiles(paths) { return thread.takeFiles(paths) }
 
     AppCli { id: asker; command: pane.command }
     AppCli { id: cli; command: pane.command; failure: pane.failure }
+    AppCli { id: pasteCli; command: pane.command.concat(pane.pasteArgs); failure: pane.failure }
     ClaudeOutbox { id: outbox }
 
     // Which conversation: the same arguments again (a new array) are the same one
@@ -201,6 +207,9 @@ FocusScope {
         ask: pane.ask
         where: pane.where
         outbox: outbox
+        // Where paste.py keeps them is the app's command's to say: this only says there is a place
+        pasteCli: pane.pasteArgs.length ? pasteCli : null
+        pasteWhere: pane.pasteArgs.length ? ["--list", "chat"] : []
         onSend: text => pane.send(text)
         onEdit: (old, text) => pane.edit(old, text)
         onAnswered: (allow, chosen, request) => pane.permit(allow, chosen, "", request)

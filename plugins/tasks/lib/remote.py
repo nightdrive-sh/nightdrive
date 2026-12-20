@@ -48,7 +48,7 @@ REPO = HERE.parents[2]
 MIRROR = HERE / "mirror.py"
 # What runs on the host, as the repo has it (permit.py finds config/mcp two folders up): turn.py, permit.py and the
 # part of Nightdrive's MCP server permit.py is built on (modulefinder's list; remote_test checks it imports alone)
-BUNDLE = tuple(f"plugins/tasks/lib/{n}.py" for n in ("turn", "sent", "message_queue", "pid_check", "permit", "plan_mode", "only_tools", "system_prompt", "claude_files", "session_allow", "signal_emit", "remote_agent", "remote_tools", "private")) + tuple(
+BUNDLE = tuple(f"plugins/tasks/lib/{n}.py" for n in ("turn", "sent", "message_queue", "pid_check", "permit", "plan_mode", "only_tools", "message_pictures", "system_prompt", "claude_files", "session_allow", "signal_emit", "remote_agent", "remote_tools", "private")) + tuple(
     f"config/mcp/{n}.py" for n in ("server", "confirm", "registry", "access", "allowed", "areas", "levels", "mask",
                                    "invisible", "pace", "phone", "hub_profile", "run", "filelock"))
 # ssh itself; a test gives another command (one that runs it here), and an option or two can come with it

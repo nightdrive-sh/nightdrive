@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "kit/ClaudePasted.js" as Pasted
 
 // Claude beside the models before they are printed (#5403): the kit's ClaudeChat over `nightforge chat ID`
 // (lib/model_chat.py), one conversation for each print, each set of marked ones, and each set of files dropped on it
@@ -24,6 +25,8 @@ ClaudeChat {
     where: subject ? subject.id : ""
     watches: true
     refsOnly: true
+    // A picture pasted or a file dropped that isn't a model goes with the message (#5528): `nightforge chat paste`
+    pasteArgs: ["chat"]
 
     property var files: []                  // paths dropped or chosen: the conversation is about them until it hides
     property var subject: null              // `chat open`'s answer: { id, key, kind, items: [{ n, name }] }
@@ -54,7 +57,16 @@ ClaudeChat {
         const p = store.current
         return files.length || (app.pageOpen && draft.printId) || marks.count > 1 || !p || p.kind !== "group" ? "" : p.name
     }
-    function take(d, g) { group = g; subject = d }
+    // Files dropped with models, which go with the message: given to the field once the conversation is theirs, so
+    // they stay with it rather than with the one before
+    property var carry: []
+    function take(d, g) {
+        group = g; subject = d
+        if (!carry.length) return
+        const c = carry
+        carry = []
+        Qt.callLater(() => takeFiles(c))
+    }
     readonly property string wants: visible ? JSON.stringify(wanted()) : ""
     onWantsChanged: follow.restart()
     property string held: ""                // a page opened by an accept: the conversation stays until the user moves on
@@ -76,9 +88,15 @@ ClaudeChat {
         const g = groupOf()
         opener.run(["chat", "open", "--json"].concat(w), d => {
             if (d && JSON.stringify(wanted()) === JSON.stringify(w)) take(d, g)
+            else if (!d) carry = []
         })
     }
-    function talkAbout(paths) { files = paths; held = ""; follow.restart() }
+    function talkAbout(paths) {
+        const was = wants
+        files = paths; held = ""
+        if (wants === was && carry.length) { const c = carry; carry = []; takeFiles(c) }     // the one open already
+        follow.restart()
+    }
     // Shown again, it opens what the window shows then: a hold from before it hid would keep it on nothing (#5464)
     onShownChanged: {
         if (shown) return
@@ -90,7 +108,8 @@ ClaudeChat {
     // and a line says why, never lost without a word
     onBegin: text => {
         const w = wanted(), g = groupOf()
-        const back = () => Qt.callLater(() => putBack({ drafts: { [where]: { text: text, files: [] } } }))
+        const said = Pasted.split(text)       // the pictures under the field again, not their lines in it
+        const back = () => Qt.callLater(() => putBack({ drafts: { [where]: { text: said.text, files: said.files } } }))
         if (!w.length) {
             back()
             if (toast) toast.show("Pick a model first: Claude talks about the print picked or open on its page")
@@ -218,16 +237,23 @@ ClaudeChat {
         }
     ]
 
-    // Model files dropped on it: talked over before they are added (the window's own drop adds them at once)
+    // Model files dropped on it: talked over before they are added (the window's own drop adds them at once). Other
+    // files (a picture of where it goes) go with the message: a drag with no model falls to the field's drop under this
+    // one (ClaudeFileDrop), and one with both gives those to it (#5528)
+    readonly property var modelFile: /\.(stl|3mf|obj|step|stp|zip)$/i
+    function paths(e) { return e.urls.map(u => u.toString()).filter(u => u.startsWith("file://")).map(u => decodeURIComponent(u.slice(7))) }
     DropArea {
         id: dropper
         anchors.fill: parent
         keys: ["text/uri-list"]
+        onEntered: e => { if (!pane.paths(e).some(p => pane.modelFile.test(p))) e.accepted = false }
         onDropped: e => {
-            const paths = e.urls.map(u => u.toString()).filter(u => u.startsWith("file://")).map(u => decodeURIComponent(u.slice(7)))
-            if (!paths.length) return
+            const all = pane.paths(e), models = all.filter(p => pane.modelFile.test(p))
+            if (!models.length) return
             e.accept(Qt.CopyAction)
-            pane.talkAbout(paths)
+            const others = all.filter(p => !pane.modelFile.test(p))
+            pane.carry = others
+            pane.talkAbout(models)
         }
         Rectangle {
             anchors.fill: parent; anchors.margins: 4

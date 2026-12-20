@@ -316,6 +316,21 @@ class ModelChat(unittest.TestCase):
             self.assertIn("answered by the user", self.forge(*args, chat=chat["key"], fails=True))
         self.assertEqual(len(self.forge("chat", chat["id"], "offers")["offers"]), 1)
 
+    def test_a_picture_with_the_message(self):
+        """⌘V or a drop in either conversation's field (#5528): kept in Tasks' folder of pasted files, never a task's
+        attachment; taken back with ✕; never from a conversation's own commands, which would have the clipboard"""
+        shapes.write_stl(self.file("photo.png"), shapes.box(1, 1, 1))     # any bytes: paste.py goes by the name
+        for where in (["chat"], ["design", "chat", "-"]):
+            out = self.forge(*where, "paste", "--json", "--list", "chat", "--", self.file("photo.png"))["pasted"]
+            self.assertEqual([(f["name"], f["image"]) for f in out], [("photo.png", True)])
+            kept = out[0]["path"]
+            self.assertTrue(kept.startswith(self.file(".local/state/nightdrive/tasks/pasted/chat-forge/")), kept)
+            self.assertEqual(self.forge(*where, "unpaste", "--json", "--", kept)["removed"], [kept])
+            self.assertFalse(os.path.exists(kept))
+            self.assertIn("takes --json", self.forge(*where, "paste", "--task", "1", "--", self.file("photo.png"), fails=True))
+            self.assertRegex(self.forge(*where, "paste", "--json", "--", self.file("photo.png"), chat="forge:x", fails=True),
+                             "the user's to paste|answered by the user")
+
     def test_printing_refused_in_its_conversation(self):
         chat = self.forge("chat", "open", "--json", self.tall)
         self.assertIn("doesn't print", self.forge("print", self.tall, "--yes", chat=chat["key"], fails=True))

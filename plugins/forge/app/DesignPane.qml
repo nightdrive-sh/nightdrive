@@ -13,6 +13,7 @@ ClaudeChat {
     chat: designs.id ? ["design", "chat", designs.id] : []
     where: designs.folder
     sayWith: form.typed.map(f => "--field=" + f)
+    pasteArgs: ["design", "chat", "-"]      // a picture pasted or a file dropped goes with the message (#5528)
     emptyTitle: form.template && !form.template.empty ? "Change " + form.template.name + " with Claude" : "What do you need?"
     emptyText: form.template && !form.template.empty
         ? (designs.own ? "Say what should be different." : "Say what should be different. Forge's own stays as it is: the change is made to a copy, which is yours.")

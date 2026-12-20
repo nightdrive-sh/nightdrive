@@ -83,6 +83,11 @@ def main():
             if argv[1:] == ["-", "can"]:     # whether there is a Claude to design with, whatever the template
                 print(json.dumps(design_chat.claude_chat.can("Forge")))
                 return
+            if argv[1:2] == ["-"] and argv[2:3] and argv[2] in design_chat.claude_chat.PASTES:   # #5528
+                try:
+                    design_chat.claude_chat.become(design_chat.claude_chat.paste_command("Forge", argv[2], argv[3:]))
+                except ValueError as e:
+                    raise cli.Stop(str(e))
             if len(argv) < 3:
                 raise cli.Stop("chat takes an ID and show, say, stop, permit or new")
             design_chat.run(argv[1], argv[2], argv[3:])

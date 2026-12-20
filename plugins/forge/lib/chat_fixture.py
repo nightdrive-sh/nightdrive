@@ -10,6 +10,7 @@ that changes its material, infill and copies), one about both together (a plate 
 that proposes a PLA+ from a filament's label (#5527). A conversation's key has
 its prints' folders' inodes (model_chat.since), so this runs in the home the window has, not copied into it.
 """
+import contextlib
 import json
 import os
 import subprocess
@@ -51,6 +52,13 @@ def said(home, key, lines):
 
 
 def build(home):
+    import pwd
+    if os.path.realpath(home) == os.path.realpath(pwd.getpwuid(os.getuid()).pw_dir):
+        sys.exit("chat_fixture.py: a test window's throwaway home, never your own")
+    # Forge's settings as they come: testwin copies the user's shared settings for the look, and their own materials
+    # with them, where a PLA+ of theirs would refuse the fixture's
+    with contextlib.suppress(FileNotFoundError):
+        os.remove(os.path.join(home, ".config/nightdrive/settings/forge.json"))
     env = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "FORGE_", "NIGHTDRIVE_"))}
     env.update(HOME=home)
     # An L-shaped bracket, drawn standing as its designer did, and a hook's base
@@ -88,7 +96,28 @@ def build(home):
     forge(env, "chat", "material", chat=plus["key"], stdin=json.dumps({
         "action": "new", "name": "PLA+", "from": "pla", "settings": {"nozzle": 240, "max_volumetric_speed": 7.9},
         "why": "From the label: 230–250 °C, up to 100 mm/s"}))
+    pasted(home, env, one["id"])
     return {"hook": hook, "shelf": shelf, "one": one["id"], "both": both["id"], "plus": plus["id"]}
+
+
+def pasted(home, env, chat):
+    """A made-up photo pasted under each field and not sent yet (#5528): kept as `chat paste` keeps it, and the fields'
+    drafts as the window leaves them (AppDraft): the shelf's conversation's, and the design's before a template is
+    begun (its conversation's key is "")"""
+    photo = os.path.join(home, "shelf-wall.png")
+    subprocess.run(["magick", "-size", "640x400", "gradient:#8a8f94-#5d6166",
+                    "-fill", "#a0744a", "-draw", "rectangle 70,170 570,196",
+                    "-fill", "#3a3d40", "-draw", "rectangle 110,196 124,262", "-draw", "rectangle 516,196 530,262",
+                    "-fill", "#d8d2c4", "-draw", "rectangle 150,96 190,170", "-draw", "rectangle 196,110 232,170",
+                    "-fill", "#6d8fb0", "-draw", "rectangle 238,88 276,170", photo], check=True)
+    kit = os.path.join(HERE, "..", "..", "..", "config", "quickshell", "kit", "drafts.py")
+    for where, name, text in (([chat], "forge-models", "Will two of these hold this shelf?"),
+                              (["design", "-"], "forge", "A bracket like these, 20 mm wider")):
+        files = forge(env, *(["chat"] if where != ["design", "-"] else ["design", "chat", "-"]), "paste", "--json", "--",
+                      photo)["pasted"]
+        key = where[0] if name == "forge-models" else ""
+        subprocess.run([sys.executable, kit, name, "keep", "fixture"], env=env, check=True, text=True,
+                       input=json.dumps({"drafts": {key: {"text": text, "files": files}}, "outbox": {}}))
 
 
 if __name__ == "__main__":
