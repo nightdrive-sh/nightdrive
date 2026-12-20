@@ -171,6 +171,26 @@ class Chat(Library):
         self.assertLess(a.index("--deny"), a.index("say"))
         self.assertLess(a.index("--sandbox"), a.index("say"))     # what holds when a rule misses (#4901)
 
+    def test_its_own_work_unasked(self):
+        """What it does in its folder isn't asked of the user, who can't tell what a sed line does (#5529): the commands
+        of the usual turn (from the user's picture) each begin as an --allow rule, as a compound command is asked whole
+        when one part is. Nothing of the printer's is allowed, and the sandbox goes with them"""
+        name = design.new("clip")
+        a = design_chat.argv(name, "say", ["--", "Tighten it"])
+        allowed = [a[i + 1] for i, o in enumerate(a) if o == "--allow"]
+        prefixes = [r[len("Bash("):-len(":*)")] for r in allowed]
+        run = design_chat.NIGHTFORGE
+        turn = ("sed -i '9s/^tight = 0.12;/tight = 0.14;/' draft.scad && sed -n '9p' draft.scad && %s design check %s 2>&1"
+                " | tail -6" % (run, name))
+        for part in (p.strip() for p in turn.replace("&&", "|").split("|")):
+            if not part.startswith("tail"):                                 # Claude Code's own reads need no rule
+                self.assertTrue(any(part.startswith(x + " ") for x in prefixes), part)
+        self.assertIn("nightforge design", prefixes)
+        from cli import DESIGN_CHAT_REFUSES
+        self.assertFalse([x for x in prefixes for word in DESIGN_CHAT_REFUSES if x.endswith(" " + word)])
+        self.assertLess(a.index("--sandbox"), a.index("--allow"))
+        self.assertIn("never sed", design_chat.system(name))
+
     def test_its_command_quoted(self):
         with mock.patch.dict(os.environ, {"FORGE_LIBRARY": "/tmp/it's a library"}):
             said = shlex.split(design_chat.command())

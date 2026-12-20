@@ -102,7 +102,7 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 - Good for holders, boxes, adapters and spare parts. Figures and other sculpted shapes don't come out well this way: add a ready model of those.
 - ⌘J, or the robot in the corner, on one of Forge's templates changes a copy of it, which is yours.
 - They are under Yours in the templates, each with its conversation. `r` renames one (going back skips a version that differs only in its name), and `d` puts it in the trash; one asked for again afterwards begins a conversation of its own.
-- It needs [Claude Code](../../docs/claude.md) with its sandbox (bubblewrap and socat), signed in, and uses your Claude plan. Claude never starts a print: its commands run in the sandbox, with no network and no keyring, writing only in the template's folder, and anything else it wants to change is asked in the pane. `d` waits for a running answer to stop.
+- It needs [Claude Code](../../docs/claude.md) with its sandbox (bubblewrap and socat), signed in, and uses your Claude plan. Claude never starts a print: its commands run in the sandbox, with no network and no keyring, writing only in the template's folder. Its own work there (editing the template, checking it) isn't asked; anything else it wants to change is asked in the pane. `d` waits for a running answer to stop.
 
 ## Claude beside your models
 

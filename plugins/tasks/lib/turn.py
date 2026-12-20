@@ -138,6 +138,9 @@ def argv(spec, resume, extras=False):
         denied += ASK_WRITES
     else:
         a += ["--permission-mode", permission_mode(spec)]
+        # Its own work, which the sandbox would still ask (chat.py --allow, #5529): held to its folder by the sandbox
+        if spec.get("sandbox") and spec.get("allow"):
+            a += ["--allowedTools", *spec["allow"]]
     denied += spec.get("deny") or []        # an app's conversation's own (chat.py --deny, #4789)
     if spec.get("sandbox"):
         denied += SANDBOX_DENIED
@@ -493,13 +496,14 @@ def turn_began(spec):
 def started_as(spec, begun=None):
     """What Claude took from its command line and environment as it started, which a running one can't be told (its
     mode and model it can: handed): a message for a held process wanting other values needs a new one (runs._launch,
-    #4708). Its account (CLAUDE_CONFIG_DIR), effort, Ask's read-only tools or not, the rules it may not run and its sandbox.
+    #4708). Its account (CLAUDE_CONFIG_DIR), effort, Ask's read-only tools or not, the rules it may not run, those it runs unasked and its sandbox.
     begun: the spec's values as Claude was started, where they have changed since"""
     s = {**spec, **(begun or {})}
     return {"config": (s.get("env") or {}).get("CLAUDE_CONFIG_DIR") or "", "effort": s.get("effort") or "",
             "ask": s.get("mode") == "ask", "deny": sorted(s.get("deny") or []),
             # Only when it is: a hold written before there was a sandbox is as it wants still, not let go (runs.let_go_for)
             **({"sandbox": True} if s.get("sandbox") else {}),
+            **({"allow": sorted(s["allow"])} if s.get("allow") else {}),
             **({"only": sorted(s["only"])} if s.get("only") else {})}
 
 

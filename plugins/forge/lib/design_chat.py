@@ -36,7 +36,7 @@ what they need, you write it as an OpenSCAD 2021.01 template, and they see it in
 fields to change the sizes by hand. They print it themselves with the window's Print.
 
 How you work:
-1. Write the whole template to {folder}/draft.scad with the Write tool (later changes with Edit), then run `{check}`. It says what is wrong, makes the \
+1. Write the whole template to {folder}/draft.scad with the Write tool, and change it later with Edit, never sed or another command (the user would be asked to allow those, and can't tell what they do), then run `{check}`. It says what is wrong, makes the \
 model at each field's limits, slices it and draws it. Look at its picture with Read every time: is it the thing that was \
 asked for, the right way up, are the holes where they belong? Then put right what isn't and check again. Only a draft that \
 passes reaches the user, so don't stop at one that doesn't.
@@ -90,9 +90,24 @@ def denied():
     environment (NIGHTDRIVE_CHAT), however they are spelled (#4789). Both only slow a template written to make Claude
     print: the sandbox (argv's --sandbox) is what holds against it (#4901)."""
     from cli import DESIGN_CHAT_REFUSES
+    return [o for run in spellings() for word in DESIGN_CHAT_REFUSES for o in ("--deny", "Bash(%s %s:*)" % (run, word))]
+
+
+def allowed():
+    """--allow rules for tasks chat: its own work, which Claude Code's sandbox would still ask the user about, who can't
+    tell what a sed line does (#5529): `nightforge design` (check, back, versions: the folder's own) and sed, which
+    Claude reaches for over Edit. A compound command is asked whole when one part is, so `sed -i … && nightforge design
+    check NAME | tail` needs both. The sandbox holds them to the folder whatever they say; what isn't in it (an edit
+    with Edit or Write outside the folder) is still asked, and denied() still refuses the printer's commands."""
+    rules = ["Bash(%s design:*)" % run for run in spellings()] + ["Bash(sed:*)"]
+    return [o for rule in rules for o in ("--allow", rule)]
+
+
+def spellings():
+    """nightforge as the session could run it"""
     cli = os.path.join(HERE, "cli.py")
-    runs = {"nightforge", NIGHTFORGE, os.path.realpath(NIGHTFORGE), command(), cli, "python3 " + cli, "python3 -I " + cli}
-    return [o for run in sorted(runs) for word in DESIGN_CHAT_REFUSES for o in ("--deny", "Bash(%s %s:*)" % (run, word))]
+    return sorted({"nightforge", NIGHTFORGE, os.path.realpath(NIGHTFORGE), command(), cli, "python3 " + cli,
+                   "python3 -I " + cli})
 
 
 def command():
@@ -137,7 +152,7 @@ def argv(name, action, rest):
         design.fresh(name)
         called = next(t["name"] for t in templates.own_templates() if t["id"] == name)
         # --sandbox: its commands can't reach the printer, however they are written (#4901)
-        options = ["--dir", folder, "--name", called + " · Forge", "--system", system(name, fields), *denied(), "--sandbox", *options]
+        options = ["--dir", folder, "--name", called + " · Forge", "--system", system(name, fields), *denied(), "--sandbox", *allowed(), *options]
     return [sys.executable, TASKS_CLI, "chat", *options, action, key(folder), "--", *words]
 
 

@@ -83,6 +83,26 @@ class Chat(unittest.TestCase):
         self.assertTrue(turn.started_as({"mode": "do", "sandbox": True})["sandbox"])
         self.assertEqual(a[a.index("--permission-mode") + 1], "auto")
 
+    def test_its_own_work_unasked(self):
+        """--allow: rules it runs unasked, which the sandbox alone would still ask (a sed -i, a compound command), on
+        every turn; refused without --sandbox, where a rule's command could write anywhere (#5529)"""
+        log = self.fakes()
+        rules = ["Bash(nightforge design:*)", "Bash(sed:*)"]
+        chat = ("chat", "--json", "--dir", str(self.home), "--sandbox", "--allow", rules[0], "--allow", rules[1])
+        sid = self.tasks(*chat, "say", KEY, "Make it")["session"]
+        a = self.calls(log, 1)[0]["argv"]
+        self.assertEqual(a[a.index("--allowedTools") + 1:a.index("--allowedTools") + 3], rules)
+        self.assertEqual(a[a.index("--permission-mode") + 1], "acceptEdits")
+        self.ended(sid, 1)
+        self.tasks(*chat, "say", KEY, "Again")
+        self.assertIn("Bash(sed:*)", self.calls(log, 2)[1]["argv"])           # a resumed turn too
+        import turn
+        self.assertEqual(turn.started_as({"mode": "do", "sandbox": True, "allow": rules})["allow"], sorted(rules))
+        self.assertNotIn("allow", turn.started_as({"mode": "do", "sandbox": True}))
+        out = self.tasks("chat", "--dir", str(self.home), "--allow", rules[1], "say", "story:other", "Hi", ok=False)
+        self.assertIn("--allow goes with --sandbox", out.stderr)
+        self.assertEqual(len(self.calls(log, 2)), 2)                         # no turn for it
+
     def test_a_few_tools_alone(self):
         """--only-tools: of Claude Code's own tools the question alone, of MCP servers Nightdrive's with the tools named, on
         every turn, whatever the prompt asks for (#5070)"""
