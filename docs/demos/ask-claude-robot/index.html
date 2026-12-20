@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ask Claude's robot: moods and tool lines – demo (#5556)</title>
+<!--
+  A livelier robot for Ask Claude (#5556), after #5555 gave it a line that changes every few seconds. Two things to
+  pick from, each a switch in the panel at the left:
+  - Moods: a line may carry a small motion for the robot (an antenna that twitches, eyes that look up and away, zzz,
+    a sweat drop, a spark of an idea…). A line without one has the plain look about and blink of today.
+  - Tool lines: while a tool of one area runs (Home Assistant, Forge, Mail, Deck, Calendar), its own line ("Turning on
+    Living room…") is followed by lines of that area ("Flipping switches…"), and the thinking after it mixes a few in.
+    No extra call to a model: the area is the tool's.
+  The robot at the card's left is its real size (22 px); the big one above is the same robot, five times over, to look
+  at. Nothing here is wired to the real Ask Claude.
+  Keys: Space starts a turn or ends it, T runs a tool, A toggles the scenario that plays by itself, R reduced motion.
+  ?line=Hmm… pins a line from the start, ?still starts in reduced motion, ?t=MS holds the motion there (for pictures).
+-->
+<link rel="stylesheet" href="../kit/desk.css">
+<style>
+:root { --field-w: 600px; --radius: 16px; --field-bg: #0b0b0d; }
+
+/* --- The robot: Lucide's bot (AskClaudeGlyph.qml) and its extras, drawn outside its box --- */
+.bot { display: block; overflow: visible; color: var(--accent); }
+.bot path, .bot .ray { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bot * { transform-box: view-box; }
+.bot .eyes rect { fill: currentColor; transform-box: fill-box; transform-origin: center; transition: transform .25s ease; }
+.bot .eyes { transition: transform .25s ease; }
+.bot .body { transform-origin: 12px 20px; }
+.bot .ant { transform-origin: 12px 8px; }
+.bot .tip { fill: currentColor; opacity: 0; }
+.bot .fx { opacity: 0; }
+.bot .zzz text { fill: currentColor; font: 700 5.5px var(--font); opacity: 0; }
+.bot .drop { fill: currentColor; stroke: none; }
+.bot .idea .ray { stroke-width: 1.5; }
+
+/* Plain (today's): look left, right, blink; mostly still */
+.bot.running.m-look .eyes { animation: look 3.4s infinite; }
+.bot.running.m-look .eyes rect { animation: blink 3.4s infinite; }
+@keyframes look { 0% { transform: none } 4%, 30% { transform: translateX(-2px) } 36%, 62% { transform: translateX(2px) } 66%, 100% { transform: none } }
+@keyframes blink { 0%, 80% { transform: none } 82.5% { transform: scaleY(.5) } 85%, 100% { transform: none } }
+
+/* Antenna: it twitches now and then, its tip lighting up */
+.bot.running.m-antenna .ant { animation: twitch 2.6s infinite; }
+.bot.running.m-antenna .tip { animation: tip 2.6s infinite; }
+.bot.running.m-antenna .eyes rect { animation: blink 2.6s infinite 1s; }
+@keyframes twitch { 0%, 55% { transform: none } 60% { transform: rotate(-14deg) } 66% { transform: rotate(10deg) }
+                    72% { transform: rotate(-5deg) } 78%, 100% { transform: none } }
+@keyframes tip { 0%, 56% { opacity: 0 } 62%, 74% { opacity: 1 } 90%, 100% { opacity: 0 } }
+
+/* Ponder: eyes up and away, the head tilted a little, a slow blink */
+.bot.running.m-ponder .eyes { animation: ponder 4.2s infinite; }
+.bot.running.m-ponder .body { animation: tilt 4.2s infinite; }
+@keyframes ponder { 0% { transform: none } 10%, 70% { transform: translate(-1.6px, -1.8px) } 76%, 100% { transform: none } }
+@keyframes tilt { 0% { transform: none } 12%, 68% { transform: rotate(-5deg) } 78%, 100% { transform: none } }
+
+/* Squint: eyes half shut, looking slowly across */
+.bot.running.m-squint .eyes rect { transform: scaleY(.45); }
+.bot.running.m-squint .eyes { animation: scan 3.6s ease-in-out infinite; }
+@keyframes scan { 0%, 100% { transform: translateX(-1.6px) } 50% { transform: translateX(1.6px) } }
+
+/* Sleep: eyes shut, zzz rising, a slow breath */
+.bot.running.m-sleep .eyes rect { transform: scaleY(.25); }
+.bot.running.m-sleep .body { animation: breathe 3.2s ease-in-out infinite; }
+.bot.running.m-sleep .zzz { opacity: 1; }
+.bot.running.m-sleep .zzz text { animation: zzz 3.2s infinite; }
+.bot.running.m-sleep .zzz text + text { animation-delay: 1.6s; }
+@keyframes breathe { 0%, 100% { transform: none } 50% { transform: scale(1.04) } }
+@keyframes zzz { 0% { opacity: 0; transform: translate(0, 0) } 20% { opacity: 1 } 80% { opacity: .8 }
+                 100% { opacity: 0; transform: translate(3px, -6px) } }
+
+/* Sweat: a drop runs down beside the head */
+.bot.running.m-sweat .drop { animation: drop 2.8s infinite; }
+.bot.running.m-sweat .eyes rect { animation: blink 1.4s infinite; }
+@keyframes drop { 0%, 30% { opacity: 0; transform: translateY(-1px) } 40% { opacity: 1; transform: none }
+                  85% { opacity: 1; transform: translateY(2.5px) } 100% { opacity: 0; transform: translateY(3px) } }
+
+/* Idea: a spark pops up above the head, the eyes go wide */
+.bot.running.m-idea .idea { animation: spark 3s infinite; transform-origin: 19px 4px; }
+.bot.running.m-idea .eyes rect { animation: wide 3s infinite; }
+@keyframes spark { 0%, 20% { opacity: 0; transform: scale(.2) } 28% { opacity: 1; transform: scale(1.2) }
+                   34%, 70% { opacity: 1; transform: none } 80%, 100% { opacity: 0; transform: none } }
+@keyframes wide { 0%, 20% { transform: none } 28%, 70% { transform: scaleY(1.3) translateY(-.4px) } 80%, 100% { transform: none } }
+
+/* Tool: looks at its work (towards the line), the antenna's tip a busy light */
+.bot.running.m-tool .eyes { transform: translate(1.4px, .6px); }
+.bot.running.m-tool .eyes rect { animation: blink 2.2s infinite; }
+.bot.running.m-tool .tip { animation: busy 1.4s ease-in-out infinite; }
+@keyframes busy { 0%, 100% { opacity: .15 } 50% { opacity: 1 } }
+
+/* Typing: a small nod in time, eyes down to the words */
+.bot.running.m-type .eyes { transform: translateY(1px); }
+.bot.running.m-type .body { animation: nod .9s ease-in-out infinite; }
+@keyframes nod { 0%, 100% { transform: none } 50% { transform: translateY(-.7px) } }
+
+/* Reduced motion: each mood is a still pose, the extras shown, nothing moves */
+body.still .bot * { animation: none !important; }
+body.still .bot.running.m-sleep .zzz text:first-child,
+body.still .bot.running.m-sweat .drop, body.still .bot.running.m-idea .idea,
+body.still .bot.running.m-tool .tip, body.still .bot.running.m-antenna .tip { opacity: 1; }
+body.still .bot.running.m-ponder .eyes { transform: translate(-1.6px, -1.8px); }
+body.still .line { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .bot * { animation: none !important; } }
+
+/* --- The card at the bottom centre, as Ask Claude's (ask-claude demo) --- */
+#card { position: fixed; left: 50%; bottom: calc(var(--bar-h) + 18px); width: var(--field-w); margin-left: calc(var(--field-w) / -2);
+        background: var(--field-bg); border-radius: var(--radius); padding: 18px 20px 16px;
+        filter: drop-shadow(0 14px 28px rgba(0, 0, 0, .5)); }
+.q { color: var(--dim); font-size: 14px; line-height: 1.45; margin: 0 0 12px 34px; }
+.row { display: grid; grid-template-columns: 22px 1fr; column-gap: 12px; align-items: center; min-height: 34px; }
+.row .bot { width: 22px; height: 22px; }
+.line { font-size: 13px; color: var(--dim); transition: opacity .11s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.line.out { opacity: 0; }
+.answer { font-size: 14px; line-height: 1.5; color: var(--text); margin: 8px 0 0 34px; }
+.answer:empty { display: none; }
+
+/* The big one: the same robot ×5, to look at */
+#zoom { position: fixed; left: 50%; top: 20%; translate: -50% 0; text-align: center; width: 420px; padding: 34px 20px 24px;
+        background: var(--field-bg); border-radius: var(--radius); filter: drop-shadow(0 14px 28px rgba(0, 0, 0, .5)); }
+#zoom .bot { width: 110px; height: 110px; margin: 0 auto; }
+#zoom .bot path, #zoom .bot .ray { stroke-width: 2; }
+#zoom .line { font-size: 22px; margin-top: 18px; color: var(--text); }
+#zoom .tag { font-size: 12px; color: var(--dim); margin-top: 6px; }
+
+/* --- The panel: the switches to pick from --- */
+#panel { position: fixed; left: 16px; top: calc(var(--top-h) + 16px); bottom: calc(var(--bar-h) + 16px); width: 300px;
+         background: rgba(11, 11, 13, .92); border-radius: 14px; padding: 14px 16px; font-size: 12.5px; overflow-y: auto;
+         scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+#panel h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+#panel h3:first-child { margin-top: 0; }
+#panel label { display: flex; align-items: center; gap: 8px; padding: 3px 0; cursor: pointer; }
+#panel label small { color: var(--dim); margin-left: auto; }
+#panel input { accent-color: var(--primary); }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; }
+button { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+         padding: 5px 10px; cursor: pointer; }
+button:hover { background: var(--hover); }
+button.on { background: var(--sel); border-color: var(--primary); }
+.lines { display: flex; flex-wrap: wrap; gap: 4px; }
+.lines span { padding: 2px 7px; border-radius: 6px; background: var(--card); cursor: pointer; color: var(--muted); }
+.lines span.pinned { background: var(--sel); color: var(--accent); }
+.lines span.cur { outline: 1px solid var(--primary); }
+#panel .hint { color: var(--dim); line-height: 1.45; }
+select { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 4px 6px; }
+</style>
+</head>
+<body>
+<script src="../kit/desk.js"></script>
+<div id="zoom"><div class="slot"></div><div class="line"></div><div class="tag"></div></div>
+<div id="card">
+  <div class="q">Turn on the living room lights, and is the print done yet?</div>
+  <div class="row"><div class="slot"></div><div class="line"></div></div>
+  <div class="answer"></div>
+</div>
+<div id="panel">
+  <h3>Play</h3>
+  <div class="btns">
+    <button id="auto" class="on" title="A">Scenario</button>
+    <button id="start" title="Space">Start / Done</button>
+    <button id="tool" title="T">Run a tool</button>
+    <button id="type">Typing</button>
+  </div>
+  <h3>Moods</h3>
+  <div id="moods"></div>
+  <h3>Tool lines</h3>
+  <label><input type="checkbox" id="themed" checked>Lines of the tool's area</label>
+  <label>Area <select id="area" style="margin-left:auto"></select></label>
+  <h3>Motion</h3>
+  <label><input type="checkbox" id="still">Reduced motion (still poses) <small>R</small></label>
+  <label>Speed <select id="speed" style="margin-left:auto"><option value="1">1×</option><option value=".5">2×</option><option value="2">½×</option></select></label>
+  <h3>Lines <small style="text-transform:none;letter-spacing:0;font-weight:400">click to pin one</small></h3>
+  <div id="lines"></div>
+  <p class="hint">Everything else is today's (#5555): a line's time 3.5 s, never the same twice, the tool's own line
+    while it runs, "Typing response…" while Claude writes.</p>
+</div>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+Desk.bottom.right.insertAdjacentHTML("beforeend", `<div class="pill">${Desk.icon("bot", 18)}Ask Claude</div>`);
+
+// --- Tunables ---
+const CHANGE_MS = 3500;     // a line's time, as AskClaudeWorking
+const AREA_SHARE = .4;      // after a tool, the share of the thinking's lines from its area
+
+// The robot, its parts named for the moods: the antenna apart from the head, the extras outside the box
+const BOT = `<svg class="bot running m-look" viewBox="0 0 24 24">
+  <g class="body">
+    <g class="ant"><path d="M12 8V4H8"/><circle class="tip" cx="8" cy="4" r="1.6"/></g>
+    <path d="M6 8H18A2 2 0 0 1 20 10V18A2 2 0 0 1 18 20H6A2 2 0 0 1 4 18V10A2 2 0 0 1 6 8ZM2 14H4M20 14H22"/>
+    <g class="eyes"><rect x="8" y="12" width="2" height="4" rx="1"/><rect x="14" y="12" width="2" height="4" rx="1"/></g>
+  </g>
+  <g class="fx zzz"><text x="18" y="6">z</text><text x="18" y="6">z</text></g>
+  <path class="fx drop" d="M21.8 4.6c.7 1 1.1 1.7 1.1 2.2a1.1 1.1 0 0 1-2.2 0c0-.5.4-1.2 1.1-2.2z"/>
+  <g class="fx idea"><line class="ray" x1="19" y1="2.4" x2="19" y2=".2"/><line class="ray" x1="21" y1="3.4" x2="22.6" y2="1.8"/>
+    <line class="ray" x1="21.6" y1="5.6" x2="23.6" y2="5.6"/></g>
+</svg>`;
+
+// The moods, each a switch; a line's mood shows only while its switch is on, else the plain look
+const MOODS = {
+  antenna: "Antenna twitches",
+  ponder: "Eyes up and away, a tilt",
+  squint: "Squint",
+  sleep: "Zzz, eyes shut",
+  sweat: "Sweat drop",
+  idea: "Spark of an idea",
+  tool: "Looks at its tool",
+  type: "Nods while typing",
+};
+
+// The lines of #5555 (AskClaudeThinking.js), each with its mood ("" the plain look)
+const LINES = {
+  "": ["Thinking…", "Working on it…", "Brewing…", "Shuffling the deck…", "Watching TV…", "Asking the rubber duck…"],
+  antenna: ["Tuning the antenna…", "Warming up the circuits…", "Compiling thoughts…", "Parsing…", "Reticulating splines…",
+            "Defragmenting…", "Resolving dependencies…", "Herding bits…", "Checking ones and zeroes…", "Running the numbers…", "Recalculating…"],
+  ponder: ["Hmm…", "Umm…", "What if…", "Pondering…", "Considering…", "Weighing it up…", "Where was I…", "Oh, those memories…",
+           "Chasing a thought…", "Sidetracking…"],
+  squint: ["Squinting…", "Something feels off…", "Checking the details…", "Reading the docs…", "Consulting the manual…"],
+  sleep: ["Dreaming…"],
+  sweat: ["Working hard, hardly working…", "Bribing the compiler…", "Almost there…", "Untangling cables…"],
+  idea: ["That might be fun…", "What a great idea…", "Connecting the dots…", "Putting it together…", "Jumping to conclusions…"],
+};
+
+// The tool areas: the tool's own line (as Ask Claude has it) and the area's lines, each with its mood
+const AREAS = {
+  "Home Assistant": { step: "Turning on Living room…", lines: [["Flipping switches…", "idea"], ["Talking to the house…", ""],
+    ["Asking the sensors…", "antenna"], ["Counting light bulbs…", "squint"], ["Checking the thermostat…", "squint"]] },
+  "Forge": { step: "Checking the print…", lines: [["Warming the nozzle…", "sweat"], ["Leveling the bed…", "squint"],
+    ["Watching the layers…", "ponder"], ["Sniffing the PLA…", ""], ["Counting layers…", "antenna"]] },
+  "Mail": { step: "Searching mail…", lines: [["Licking stamps…", ""], ["Sorting the post…", "squint"],
+    ["Steaming open envelopes…", "sweat"], ["Reading the fine print…", "squint"], ["Waiting for the mailman…", "sleep"]] },
+  "Deck": { step: "Searching music…", lines: [["Flipping through records…", ""], ["Dusting off vinyl…", "sweat"],
+    ["Humming along…", "sleep"], ["Reading the liner notes…", "squint"], ["Dropping the needle…", "idea"]] },
+  "Calendar": { step: "Reading the calendar…", lines: [["Checking the calendar…", "squint"], ["Counting the days…", "antenna"],
+    ["Looking for a free slot…", "ponder"], ["Moving things around…", "sweat"], ["Flipping pages…", ""]] },
+};
+
+const s = { running: false, phase: "think", area: "", lastArea: "", cur: null, pin: null, auto: true, speed: 1,
+            on: Object.fromEntries(Object.keys(MOODS).map(k => [k, true])), timer: 0, run: 0, toolAt: 0 };
+const ms = n => n * s.speed;
+const all = Object.entries(LINES).flatMap(([m, ls]) => ls.map(t => [t, m]));
+
+// --- The panel ---
+$("moods").innerHTML = Object.entries(MOODS).map(([k, t]) =>
+  `<label><input type="checkbox" data-m="${k}" checked>${t}</label>`).join("");
+$("moods").onchange = e => { s.on[e.target.dataset.m] = e.target.checked; show(s.cur); };
+$("area").innerHTML = Object.keys(AREAS).map(a => `<option>${a}</option>`).join("");
+$("still").onchange = e => document.body.classList.toggle("still", e.target.checked);
+$("speed").onchange = e => { s.speed = +e.target.value; };
+$("lines").innerHTML = Object.entries(LINES).map(([m, ls]) =>
+  `<h3 style="margin:8px 0 4px">${m ? MOODS[m] : "Plain"}</h3><div class="lines">${ls.map(t => `<span data-m="${m}">${t}</span>`).join("")}</div>`).join("")
+  + Object.entries(AREAS).map(([a, v]) => `<h3 style="margin:8px 0 4px">${a}</h3><div class="lines">${
+    v.lines.map(([t, m]) => `<span data-m="${m}">${t}</span>`).join("")}</div>`).join("");
+$("lines").onclick = e => {
+  const el = e.target.closest("span"); if (!el) return;
+  s.pin = s.pin && s.pin[0] === el.textContent ? null : [el.textContent, el.dataset.m];
+  document.querySelectorAll("#lines span").forEach(x => x.classList.toggle("pinned", !!s.pin && x.textContent === s.pin[0]));
+  if (s.pin) { setAuto(false); if (!s.running) begin(); show(s.pin); }
+};
+
+// --- The robot and its line, in both places ---
+for (const slot of document.querySelectorAll(".slot")) slot.outerHTML = BOT;
+const bots = document.querySelectorAll(".bot"), lines = document.querySelectorAll("#card .line, #zoom .line");
+
+function show(l) {
+  if (!l) return;
+  const changed = !s.cur || s.cur[0] !== l[0];
+  s.cur = l;
+  const mood = l[1] && s.on[l[1]] ? l[1] : "look";
+  for (const b of bots) {
+    b.setAttribute("class", "bot" + (s.running ? " running m-" + mood : ""));
+  }
+  $("zoom").querySelector(".tag").textContent = s.running ? (mood === "look" ? "plain look" : MOODS[mood]) : "done: still";
+  document.querySelectorAll("#lines span").forEach(x => x.classList.toggle("cur", x.textContent === l[0]));
+  if (!changed) return;
+  // A new line fades out and in, as AskClaudeWorking's
+  for (const el of lines) { el.classList.add("out"); }
+  setTimeout(() => { for (const el of lines) { el.textContent = l[0]; el.classList.remove("out"); } }, 110);
+}
+
+// The next line: the tool's own first, then its area's; while thinking, a general one, some from the last tool's area
+function pick() {
+  if (s.pin) return s.pin;
+  const themed = $("themed").checked;
+  if (s.phase === "type") return ["Typing response…", "type"];
+  if (s.phase === "tool") {
+    const a = AREAS[s.area];
+    if (s.toolAt++ === 0 || !themed) return [a.step, "tool"];
+    return another(a.lines);
+  }
+  if (themed && s.lastArea && Math.random() < AREA_SHARE) return another(AREAS[s.lastArea].lines);
+  return another(all);
+}
+function another(list) {
+  const left = list.filter(l => !s.cur || l[0] !== s.cur[0]);
+  return left[Math.floor(Math.random() * left.length)];
+}
+
+function tick() {
+  clearTimeout(s.timer);
+  if (!s.running) return;
+  show(pick());
+  s.timer = setTimeout(tick, ms(CHANGE_MS));
+}
+function begin() {
+  s.running = true; s.phase = "think"; s.lastArea = ""; s.cur = null;
+  document.querySelector(".answer").textContent = "";
+  show(s.pin || ["Thinking…", ""]);
+  clearTimeout(s.timer); s.timer = setTimeout(tick, ms(CHANGE_MS));
+}
+function finish() {
+  s.running = false; clearTimeout(s.timer);
+  for (const b of bots) b.setAttribute("class", "bot");
+  for (const el of lines) el.textContent = "";
+  $("zoom").querySelector(".tag").textContent = "done: still";
+  document.querySelector(".answer").textContent = "Living room is on. The print is at 82 %, about 40 minutes to go.";
+}
+function phase(p, area) {
+  if (!s.running) begin();
+  if (s.phase === "tool") s.lastArea = s.area;
+  s.phase = p; if (area) { s.area = area; s.toolAt = 0; }
+  tick();
+}
+
+// --- The scenario: thinks, runs a tool, thinks with its area's lines, types, done; again ---
+const wait = n => new Promise(r => setTimeout(r, ms(n)));
+async function scenario() {
+  const run = ++s.run;
+  const steps = [[() => begin(), 9000], [() => phase("tool", $("area").value), 11000], [() => phase("think"), 12000],
+                 [() => phase("type"), 3500], [() => finish(), 4000]];
+  for (;;) for (const [f, t] of steps) { if (run !== s.run) return; f(); await wait(t); }
+}
+function setAuto(on) {
+  s.auto = on; $("auto").classList.toggle("on", on);
+  if (on) scenario(); else s.run++;
+}
+$("auto").onclick = () => setAuto(!s.auto);
+$("start").onclick = () => { setAuto(false); s.running ? finish() : begin(); };
+$("tool").onclick = () => { setAuto(false); phase("tool", $("area").value); };
+$("type").onclick = () => { setAuto(false); phase("type"); };
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "SELECT") return;
+  const k = e.key.toLowerCase();
+  if (k === " ") { e.preventDefault(); $("start").click(); }
+  else if (k === "t") $("tool").click();
+  else if (k === "a") $("auto").click();
+  else if (k === "r") { $("still").checked = !$("still").checked; $("still").onchange({ target: $("still") }); }
+});
+// ?line=Dreaming… pins a line from the start (for pictures), ?still the reduced motion
+const q = new URLSearchParams(location.search);
+if (q.has("still")) { $("still").checked = true; document.body.classList.add("still"); }
+const start = q.get("line") && [...document.querySelectorAll("#lines span")].find(x => x.textContent === q.get("line"));
+if (start) start.click(); else scenario();
+// ?t=MS holds the robot's motion at that moment, the line already in (frames for a picture series)
+if (q.has("t")) setTimeout(() => {
+  for (const el of lines) el.classList.remove("out");
+  for (const a of document.getAnimations()) if (a.effect.target.closest(".bot")) { a.pause(); a.currentTime = +q.get("t"); }
+}, 300);
+</script>
+</body>
+</html>

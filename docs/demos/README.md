@@ -32,5 +32,6 @@ look at each one after it.
 | Demo | What | Task |
 |------|------|------|
 | `ask-claude` | Ask Claude's field at the bottom, the answer animating in, the conversation as a card | #5478 |
+| `ask-claude-robot` | Ask Claude's robot: a small motion for each thinking line (moods), and lines of the running tool's area | #5556 |
 | `bottom-bar` | What comes and goes in the bottom bar (sessions, prints, music, quick tasks), tried and not taken: the split stays (the page says why) | #5503 |
 | `template` | Where a new demo starts | #5502 |
