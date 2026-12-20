@@ -8,14 +8,17 @@ import "AskClaudeStartRows.js" as Rows
 // Since #5508 nothing else: the heading, Try's suggestions and the key hints went with the demo's new look (#5486,
 // #5487), where the card is the conversation alone. The rows can be turned off (launcher › Settings › Ask Claude,
 // AskClaudePrefs): then ↑ opens nothing.
-// ↑↓ or k j move (AskClaudeStartRows.js), Enter brings a request's conversation back, as the history's Enter does
-// (AskClaudeSession.openAnywhere); Esc or ↓ past the last gives the keys back to the field and closes the card, and a
-// letter typed goes on in the field. A click takes a row too.
+// The newest is at the foot, nearest the field, where ↑ puts the keys (#5569). ↑↓ or k j move (AskClaudeStartRows.js);
+// ↑ on the top row lists MORE older ones above it and goes on into them, as the wheel at the top does, until there are
+// no more (the list scrolls once it is taller than maxHeight). Enter brings a request's conversation back, as the
+// history's Enter does (AskClaudeSession.openAnywhere); Esc or ↓ past the last gives the keys back to the field and
+// closes the card, and a letter typed goes on in the field. A click takes a row too.
 FocusScope {
     id: st
     property var session: AskClaudeSession
     property color selColor: Theme.sel
     property int fontSize: Theme.size.text    // the conversation's messages' (AskClaudePanel.threadFontSize - 2)
+    property real maxHeight: 400              // then the rows scroll
     signal back()                 // the keys go back to the field
     signal typed(string text)     // a letter typed while picking: the field takes it, and the keys
     signal refused()              // another conversation is running: there is one at a time
@@ -30,15 +33,22 @@ FocusScope {
     readonly property int slideFrom: 6
 
     property var convs: []        // `ask-claude list --json`: [{ id, title, last, status }], the newest first
-    readonly property var items: AskClaudePrefs.showRecent ? Rows.rows(convs, session.sessionId, id => session.windows.kept(id)) : []
+    // All it could list, the newest first, and the rows listed now: count of them, the newest at the foot
+    readonly property var all: AskClaudePrefs.showRecent ? Rows.rows(convs, session.sessionId, id => session.windows.kept(id), convs.length) : []
+    property int count: Rows.MAX
+    readonly property var items: Rows.shown(all, count)
+    readonly property real contentH: items.length * rowH
     property int current: -1      // the row the keys are on; -1: none, the field has them
     readonly property bool picking: activeFocus && current >= 0
 
-    implicitHeight: col.implicitHeight
+    implicitHeight: Math.min(contentH, maxHeight)
 
     function refresh() { listProc.running = true }
     // ↑ from the empty field: the last row, nearest the field. false: nothing to pick
     function enter() {
+        // Each opening lists MAX again, from the foot; the rows made anew come in as the panel's playIn has them
+        if (count !== Rows.MAX) { count = Rows.MAX; playIn() }
+        scrollTo(contentH)
         if (!items.length) return false
         current = items.length - 1
         forceActiveFocus()
@@ -47,8 +57,36 @@ FocusScope {
     function leave() { current = -1; back() }
     signal playIn()               // the panel shows it: its rows come in
     function move(by) {
+        if (current === 0 && by < 0) {
+            if (older()) current -= 1    // on into the older ones, from the one it was on
+            reveal(current)
+            return
+        }
         current = Rows.step(current, by, items.length)
         if (current < 0) leave()
+        else reveal(current)
+    }
+    // MORE older ones above the rows, those in view and the keys' row staying where they are: how many came
+    function older() {
+        const before = items.length
+        count = Rows.grow(items.length, all.length)
+        const added = items.length - before
+        if (!added) return 0
+        if (current >= 0) current += added
+        keepBottom()
+        return added
+    }
+    // The rows scrolled: how far the view's foot is from the list's, which a list grown above keeps
+    property real fromBottom: 0
+    function keepBottom() { flick.contentY = Math.max(0, contentH - flick.height - fromBottom) }
+    function scrollTo(y) {
+        flick.contentY = Math.max(0, Math.min(contentH - flick.height, y))
+        fromBottom = contentH - flick.height - flick.contentY
+    }
+    function reveal(i) {
+        const top = i * rowH
+        if (top < flick.contentY) scrollTo(top)
+        else if (top + rowH > flick.contentY + flick.height) scrollTo(top + rowH - flick.height)
     }
     function activate(i) {
         const c = items[i]
@@ -97,55 +135,77 @@ FocusScope {
         }
     }
 
-    Column {
-        id: col
-        width: parent.width
-        spacing: 0
+    // Out by the rows' padding on both sides, so a row's icon lines up with the card's text, its age with the field's
+    // edge, and only the highlight reaches past them (Jari 10.12.)
+    Flickable {
+        id: flick
+        x: -st.rowPad
+        width: st.width + 2 * st.rowPad
+        height: st.implicitHeight
+        contentHeight: st.contentH
+        interactive: false      // the wheel is the MouseArea's below: at the top it lists older ones first
+        clip: st.contentH > height
+        onHeightChanged: st.keepBottom()
 
-        Repeater {
-            model: st.items
-            Rectangle {
-                id: row
-                required property var modelData
-                required property int index
-                readonly property bool sel: st.picking && st.current === index
-                property real slide: 0
-                transform: Translate { x: row.slide }
-                RowIn { id: rowIn; item: row; order: row.index }
-                Connections { target: st; function onPlayIn() { rowIn.restart() } }
-                // Out by its padding on both sides, so its icon lines up with the card's text, its age with the
-                // field's edge, and only the highlight reaches past them (Jari 10.12.)
-                x: -st.rowPad
-                width: col.width + 2 * st.rowPad
-                height: st.rowH
-                radius: 8
-                color: sel ? st.selColor : rowHover.hovered ? Theme.hover : "transparent"
-                Text {
-                    id: rowIcon
-                    x: st.rowPad
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: Icons.g("history")
-                    font.family: Icons.familyLight
-                    font.pixelSize: st.fontSize + 1
-                    color: row.sel ? Theme.accent : Theme.dim
+        Column {
+            id: col
+            width: flick.width
+            spacing: 0
+
+            Repeater {
+                model: st.items
+                Rectangle {
+                    id: row
+                    required property var modelData
+                    required property int index
+                    readonly property bool sel: st.picking && st.current === index
+                    property real slide: 0
+                    transform: Translate { x: row.slide }
+                    RowIn { id: rowIn; item: row; order: st.items.length - 1 - row.index }   // the nearest the field first
+                    Connections { target: st; function onPlayIn() { rowIn.restart() } }
+                    width: col.width
+                    height: st.rowH
+                    radius: 8
+                    color: sel ? st.selColor : rowHover.hovered ? Theme.hover : "transparent"
+                    Text {
+                        id: rowIcon
+                        x: st.rowPad
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: Icons.g("history")
+                        font.family: Icons.familyLight
+                        font.pixelSize: st.fontSize + 1
+                        color: row.sel ? Theme.accent : Theme.dim
+                    }
+                    Text {
+                        anchors { left: rowIcon.right; leftMargin: 10; right: age.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        text: (row.modelData.title || "(no text)").replace(/\s+/g, " ")
+                        elide: Text.ElideRight
+                        color: row.sel ? Theme.accent : Theme.text
+                        font { family: Theme.font; pixelSize: st.fontSize }
+                    }
+                    Text {
+                        id: age
+                        anchors { right: parent.right; rightMargin: st.rowPad; verticalCenter: parent.verticalCenter }
+                        text: Hist.when(row.modelData, "", false)
+                        color: Theme.dim
+                        font { family: Theme.font; pixelSize: Theme.size.caption }
+                    }
+                    HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: st.activate(row.index) }
                 }
-                Text {
-                    anchors { left: rowIcon.right; leftMargin: 10; right: age.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                    text: (row.modelData.title || "(no text)").replace(/\s+/g, " ")
-                    elide: Text.ElideRight
-                    color: row.sel ? Theme.accent : Theme.text
-                    font { family: Theme.font; pixelSize: st.fontSize }
-                }
-                Text {
-                    id: age
-                    anchors { right: parent.right; rightMargin: st.rowPad; verticalCenter: parent.verticalCenter }
-                    text: Hist.when(row.modelData, "", false)
-                    color: Theme.dim
-                    font { family: Theme.font; pixelSize: Theme.size.caption }
-                }
-                HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: st.activate(row.index) }
             }
+        }
+    }
+
+    // The wheel over the rows: up at the top lists older ones first. Over the Flickable, which isn't interactive, and no
+    // button, so a row's click and hover go on to it
+    MouseArea {
+        anchors.fill: flick
+        acceptedButtons: Qt.NoButton
+        onWheel: event => {
+            const dy = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 120 * st.rowH
+            if (dy > 0 && flick.contentY <= 0) st.older()
+            st.scrollTo(flick.contentY - dy)
         }
     }
 

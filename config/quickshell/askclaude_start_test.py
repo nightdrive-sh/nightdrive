@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """A new Ask Claude conversation's start (#4945): `.github/ci/check.py --test config/quickshell/askclaude_start_test.py`.
 Since #5508 the start (↑ in the empty field) is your last requests alone (AskClaudeStartRows.js): never the one open
-nor one in a window of its own, at most MAX, and ↑↓ / k j, Tab, Enter and Esc do there what they did; a letter goes on
+nor one in a window of its own, at most MAX at first and MORE more each time older ones are asked for (#5569), the
+newest at the foot, and ↑↓ / k j, Tab, Enter and Esc do there what they did; a letter goes on
 in the field. The keys under the field (AskClaudeKeys.js) list none of the conversation's ⌘ keys (the demo's card has no
 row of them, #5488), only stop while Claude works and copy, and the start has none (no Try, heading or key hints).
 
@@ -27,7 +28,7 @@ ShellRoot {
     Timer {
         running: true; interval: 1
         onTriggered: {
-            const out = { max: Rows.MAX, rows: {}, actions: {}, steps: {}, footers: {} }
+            const out = { max: Rows.MAX, more: Rows.MORE, rows: {}, actions: {}, steps: {}, footers: {}, shown: {}, grow: {} }
             const c = %s
             for (const [name, k] of Object.entries(c.rows))
                 out.rows[name] = Rows.rows(c.convs, k.open, id => k.kept.indexOf(id) >= 0, k.max).map(r => r.id)
@@ -35,6 +36,10 @@ ShellRoot {
                 out.actions[name] = Rows.action(k[0], k[1], k[2])
             for (const [name, k] of Object.entries(c.steps))
                 out.steps[name] = Rows.step(k[0], k[1], k[2])
+            for (const [name, k] of Object.entries(c.shown))
+                out.shown[name] = Rows.shown(c.convs.slice(0, 6), k).map(r => r.id)
+            for (const [name, k] of Object.entries(c.grow))
+                out.grow[name] = Rows.grow(k[0], k[1])
             for (const [name, p] of Object.entries(%s))
                 out.footers[name] = Keys.footer(p)
             console.warn("RESULT " + JSON.stringify(out))
@@ -61,6 +66,10 @@ CASES = {
         "ctrl_letter": ["", "w", True],
     },
     # [current, by, rows]
+    # how many listed
+    "shown": {"three": 3, "all": 10},
+    # [listed, all there are]
+    "grow": {"first": [3, 20], "near_end": [8, 10], "at_end": [10, 10], "few": [2, 2]},
     "steps": {"up_from_last": [2, -1, 3], "up_at_top": [0, -1, 3], "down_past_last": [2, 1, 3], "down": [0, 1, 3]},
 }
 BASE = {"listenOnly": False, "browsing": False, "windowed": False, "card": False, "busy": False, "needs": "",
@@ -93,6 +102,18 @@ class AskClaudeStart(unittest.TestCase):
     def test_the_last_requests_newest_first_at_most_max(self):
         self.assertEqual(self.out["rows"]["fresh"], [f"c{i}" for i in range(self.out["max"])])
         self.assertEqual(len(self.out["rows"]["five"]), 5)
+
+    def test_the_newest_at_the_foot(self):
+        self.assertEqual(self.out["shown"]["three"], ["c2", "c1", "c0"])
+        self.assertEqual(self.out["shown"]["all"], ["c5", "c4", "c3", "c2", "c1", "c0"])
+
+    def test_older_ones_come_more_at_a_time_until_there_are_none(self):
+        g = self.out["grow"]
+        self.assertEqual(self.out["more"], 5)
+        self.assertEqual(g["first"], 3 + self.out["more"])
+        self.assertEqual(g["near_end"], 10)
+        self.assertEqual(g["at_end"], 10)
+        self.assertEqual(g["few"], 2)
 
     def test_not_the_open_one_nor_one_in_a_window(self):
         self.assertNotIn("c0", self.out["rows"]["open_one"])

@@ -198,6 +198,7 @@ Item {
                 session: AskClaudeSession
                 selColor: p.fieldColor
                 fontSize: p.threadFontSize - 2
+                maxHeight: Math.max(120, p.maxHeight - fieldBox.height - p.boxGap - 2 * card.padV)
                 onBack: p.takeKeys()
                 onTyped: text => field.begin(field.text + text)
                 onRefused: p.refuse()

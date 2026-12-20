@@ -15,7 +15,7 @@ Item {
 
     readonly property string summary: AskClaudePrefs.showRecent ? "Recent" : "field only"
     readonly property var parts: [
-        { key: "recent", name: "Recent", glyph: "history", sub: "Your last three requests, to open again, with ↑ in the empty field",
+        { key: "recent", name: "Recent", glyph: "history", sub: "Your last requests, to open again, with ↑ in the empty field",
           extra: "recent requests questions history" },
         { key: "label", name: "Name in the bottom bar", glyph: "text-cursor", sub: "“Ask Claude” after its icon; off, the icon alone",
           extra: "label text icon only button bottom bar hide" }

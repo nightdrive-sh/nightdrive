@@ -30,15 +30,16 @@ lists no keys but ⌃C while Claude works: the rest are these.
 | ⌘Enter | Go on in Claude Code in a terminal |
 | ⌘O | Move the conversation into a window of its own |
 | ⌘H | The conversations of the last 7 days |
-| ↑ in the empty field | Your last requests above it: ↑↓ or J K move, Enter brings one back, Esc closes them |
+| ↑ in the empty field | Your last requests above it, the newest nearest the field: ↑↓ or J K move, ↑ on the top one (or the wheel at the top) adds five older ones, Enter brings one back, Esc closes them |
 | ↓ on the field's last line | The keys on its **+**: Enter picks files to attach, ← → reach the offer beside it, ↑, Esc or typing goes back to the text |
 | ⌘, | Settings › Ask Claude |
 | PgUp, PgDn | Scroll a long answer; text dragged over with the mouse is copied with ⌘C |
 | Esc, or a click beside it | Close Ask Claude, without stopping Claude |
 | A click on a link | Open it in the browser (a site named bare, `lwn.net`, too); a right click: Open Link, Copy URL, Copy Link Text |
 
-- **A new conversation** is the field alone. ↑ in it shows your last three requests in the card above it: a click
-  or Enter brings one's conversation back. **Settings › Ask Claude** (⌘,) turns them off (↑ then opens nothing), and
+- **A new conversation** is the field alone. ↑ in it shows your last three requests in the card above it, the newest
+  at the foot: ↑ on the top one or the wheel adds five older ones at a time, and a click or Enter brings one's
+  conversation back. **Settings › Ask Claude** (⌘,) turns them off (↑ then opens nothing), and
   the button's name in the bottom bar (the robot alone then).
 - **With Ask Claude closed**, the bottom bar's robot looks about while Claude is working, and turns red once it has
   answered. A click on it opens Ask Claude again. A notification says so too, and its Open brings the conversation back. Without the bottom bar
