@@ -44,7 +44,9 @@ ShellRoot {
         property string view: "library"
         property bool pageOpen: false
         Connections { target: store; function onPrintingChanged() { if (!store.printing) actions.stopping = false; if (!store.printing && win.view === "printing") win.view = "library" } }
-        function show(id) { view = id; pageOpen = false; templateOpen = false; pageFrom = ""; history.showAll(); toList() }
+        // The sidebar's row or its key: Library always goes to the library's front page, a group left open there
+        // closed with its row picked, so j/k go on from it (#5533), as Deck's sections start from their top
+        function show(id) { view = id; pageOpen = false; templateOpen = false; pageFrom = ""; if (id === "library") store.closeGroup(); history.showAll(); toList() }
         onViewChanged: if (view === "templates") form.read()      // OpenSCAD may be there by now
 
         // A template's page, over the templates; p: the print whose fields they are, and which is gone back to
@@ -126,7 +128,7 @@ ShellRoot {
         property bool inSidebar: false
         function toList() { inSidebar = false; listOpen = false; content.forceActiveFocus() }
         function toSidebar() { inSidebar = true; if (onePane) listOpen = true; else sidebarChoice = null; content.forceActiveFocus() }
-        function toSearch() { show("library"); store.closeGroup(); library.search.forceActiveFocus() }
+        function toSearch() { show("library"); library.search.forceActiveFocus() }
 
         // Below onePaneMax the sidebar and the page take turns, as in Garage; ⌘B shows and hides it, in a wide one too
         readonly property int onePaneMax: 640

@@ -76,7 +76,7 @@ A material's row on a print's page shows its nozzle and bed temperatures. ⇧M (
 
 The parts of one whole (a case's lid and base halves, its locks) can be one row in the library: mark them, right-click and Group… (or ⌘G). The name offered is the beginning their names share.
 
-- The group's row shows how many parts it has, how many have been printed and the time they all take. A click, `l`, → or ⏎ opens a list of only its parts; the ‹ before its name, `h`, ← or Esc goes back.
+- The group's row shows how many parts it has, how many have been printed and the time they all take. A click, `l`, → or ⏎ opens a list of only its parts; the ‹ before its name, `h`, ← or Esc goes back. Library in the sidebar (or `1`) always goes to the library itself, with the group's row picked.
 - Move to group in the menu, or a drag onto the group's row, adds a print to it; Take out, or a drag onto the ‹ before the group's name, takes one out; so do `x` on the marked prints and then `v` in the group's list, or in the library. Ungroup (⌘⇧G on its row) takes the group apart and its prints stay; ⌘⇧G on prints in a group takes them out. `r` renames a group. ⌘Z undoes each.
 - A search finds the parts inside groups too, each with its group's name.
 - When files you drop on Claude are parts of one whole, its card adds them as one group named for the whole; a part of a whole that has a group goes in it. One part alone gets none.
