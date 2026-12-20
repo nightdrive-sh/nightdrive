@@ -260,14 +260,27 @@ class Round(Base):
             followup_round.fire(followup, row["id"])
         self.assertEqual(self.stored(), [])
 
-    def test_expired(self):
-        row = self.add(every="1h", for_="2h")
+    def test_late_round_still_runs(self):
+        """Asleep, logged out or busy at its time: a single round runs late, not dropped as expired (review)"""
+        row = self.add(at="30m")
         with mock.patch.object(followup_round.time, "time", return_value=row["at_unix"] + 3 * 3600):
-            with mock.patch.object(followup_round, "start") as start:
-                followup_round.fire(followup, row["id"])
-        start.assert_not_called()
+            self.fire(row["id"], "Here it is.")
+        self.assertEqual(self.told, [("Follow-up: Is the print done?", "Here it is.")])
         self.assertEqual(self.stored(), [])
-        self.assertEqual(self.told[0][0], "Follow-up ended")
+
+    def test_a_retry_past_its_end_still_runs(self):
+        row = self.add(at="30m")
+        self.fire(row["id"], code=4)
+        self.assertEqual(len(self.stored()), 1)
+        self.fire(row["id"], "Done now.")
+        self.assertEqual(self.told[-1][1], "Done now.")
+
+    def test_a_timer_that_fails_says_so_and_keeps_the_row(self):
+        row = self.add(every="1h")
+        self.armed.return_value = (False, "no manager")
+        self.fire(row["id"], "News.")
+        self.assertEqual(len(self.stored()), 1)
+        self.assertIn("Follow-up paused", [t for t, _ in self.told])
 
     def test_a_round_running_isnt_started_twice(self):
         row = self.add(every="1h")
@@ -276,6 +289,18 @@ class Round(Base):
         with mock.patch.object(followup_round, "start") as start:
             followup_round.fire(followup, row["id"])
         start.assert_not_called()
+
+
+class Notice(unittest.TestCase):
+    def test_open_buttons_come_before_the_texts(self):
+        """notify-send refuses options after -- (review): the Open buttons go before the row's -- TITLE BODY"""
+        with mock.patch.object(followup_round.subprocess, "run") as run:
+            followup_round.tell({"id": "0a1b2c3d", "notify": "notification"}, Round.conv, "T", "B")
+        argv = run.call_args[0][0]
+        script, rest = argv[argv.index("-c") + 1], argv[argv.index("-c") + 2:]
+        self.assertLess(script.index("-w"), script.index('"$@"'))
+        self.assertEqual(rest[0], Round.conv)
+        self.assertEqual(rest[-3:], ["--", "T", "B"])
 
 
 class Outcome(unittest.TestCase):

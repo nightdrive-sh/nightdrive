@@ -10,7 +10,7 @@ says nothing, unless it was the last, which says the follow-up has ended. The ma
 (AskClaudeEvents.js reads the same two).
 
 The row stays while its round runs (state due), so the list shows it and a cancel meanwhile is kept: the round's end
-re-arms it only if it is still there. A conversation busy with the user's own turn is tried again in RETRY minutes,
+re-arms it only if it is still there. A round runs however late its timer comes; only the next one is held to the end. A conversation busy with the user's own turn is tried again in RETRY minutes,
 without counting a round.
 """
 import json, os, subprocess, time
@@ -121,26 +121,21 @@ def tell(r, conv, title, body):
         subprocess.run([*note, "--", title, body], capture_output=True)
         return
     # Waited on apart from this round's service, which is stopped as it returns, and its processes with it
-    script = ('a=$(timeout 1800 notify-send "$@" -A default=Open -A open=Open -w); '
+    # Its buttons before "$@": that ends in -- TITLE BODY, and notify-send refuses options after it
+    script = ('a=$(timeout 1800 notify-send -A default=Open -A open=Open -w "$@"); '
               '[[ $a == default || $a == open ]] && exec qs ipc call askClaudeWindows open "$0"')
     subprocess.run(["systemd-run", "--user", "--collect", "--quiet", "-E", "PATH", "--", "bash", "-c", script, conv,
                     *note[1:], "--", title, body], capture_output=True)
 
 
 def fire(host, rid):
-    now = time.time()
+    # A round runs when its timer comes, however late (asleep, logged out, its conversation busy): its time was within
+    # the follow-up's; settle() then decides whether another one comes
     with host.rows() as rs:
         r = next((x for x in rs if x["id"] == rid), None)
         if not r or r.get("state") == "due":
             return   # cancelled, or its round runs already
-        if now > r["ends"] + 60:
-            rs.remove(r)
-            r = dict(r, expired=True)
-        else:
-            r["state"] = "due"
-    if r.get("expired"):
-        tell(r, r.get("conv"), "Follow-up ended", "Its time ran out: " + r["prompt"])
-        return
+        r["state"] = "due"
     code, conv, before = start(r, round_prompt(r))
     if code == 4:   # the user's own turn runs in its conversation: again soon, not counted
         settle(host, rid, None, retry=True)
@@ -190,5 +185,9 @@ def settle(host, rid, conv, retry=False, counted=False, finished=False):
                 host.disarm(rid)
                 return True
             r["at"] = int(nxt)
-        host.arm(r)
+        ok, err = host.arm(r)
+    if not ok:   # kept, so the list shows it and the next login's restore arms it again; the user hears why
+        print(f"follow-up {rid}: its timer didn't start: {err}")
+        tell(r, conv or r.get("conv"), "Follow-up paused", "Its next round's timer didn't start (" +
+             (err or "systemd-run failed") + "); it comes back at the next login: " + r["prompt"])
     return False

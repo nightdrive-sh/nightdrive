@@ -35,3 +35,8 @@ function look(entries, dictated, unsure) {
 function unmarkRound(text) {
     return String(text || "").replace(/^\s*\[(done|quiet)\]\s*/i, "")
 }
+
+// A round with nothing new: its end mustn't call for a look (the robot's red), as it tells the user nothing
+function quietRound(text) {
+    return /^\s*\[quiet\]/i.test(String(text || ""))
+}

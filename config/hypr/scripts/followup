@@ -238,8 +238,10 @@ def cmd_show(a):
 
 def cmd_run(a):
     with rows() as rs:
-        find(rs, a.id)
-    disarm(a.id)   # the round's end arms the next one
+        if find(rs, a.id).get("state") == "due":
+            die("Its round is running now: its answer comes as its news would")
+    # Its timer stays until the round starts: a round that didn't start leaves the follow-up as it was. The round's
+    # end arms the next one, stopping this one
     if not start_now(a.id):
         die("It didn't start: systemd-run failed")
     print("Running: its answer comes as its news would")
@@ -276,7 +278,7 @@ def cmd_uncancel(a):
             if not r.get("every"):
                 die(f"Its time ({timers.clock(r['at'])}) has passed: add it again")
             r["at"] += math.ceil((now - r["at"]) / (r["every"] * 60)) * r["every"] * 60
-        if r["at"] > r["ends"]:
+        if r.get("every") and r["at"] > r["ends"]:
             die("Its time to end has passed: add it again")
         with rows() as rs:
             if any(x["id"] == r["id"] for x in rs):
@@ -292,16 +294,31 @@ def cmd_uncancel(a):
 def cmd_restore(a):
     """After a login the transient timers are gone: armed again, and one whose time passed runs now, once."""
     now = time.time()
+    failed = []
     with rows() as rs:
         due = []
         for r in rs:
+            if r.get("state") == "due" and running(r["id"]):
+                continue   # the user manager outlived the logout, and its round with it
             r.pop("state", None)   # a round cut off by the logout
             if r["at"] <= now:
                 due.append(r["id"])
-            else:
-                arm(r)
+            elif not arm(r)[0]:
+                failed.append(r["prompt"])
     for rid in due:
-        start_now(rid)
+        if not start_now(rid):
+            failed.append(rid)
+    if failed:   # nothing would come of them, and nothing else would say so
+        subprocess.run(["notify-send", "-a", "Claude", "-i", "lucide:bot", "--", "Follow-ups didn't start",
+                        "Their timers failed: " + "; ".join(failed)[:300]],
+                       capture_output=True)
+        print("Not armed: " + "; ".join(failed), file=sys.stderr)
+
+
+def running(rid):
+    """Whether a round of ID's runs now: its timer's service, or one started at once."""
+    p = timers.systemctl("list-units", "--state=active", "--plain", "--no-legend", f"{UNIT}{rid}-*.service")
+    return bool(p.stdout.strip())
 
 
 def cmd_fire(a):

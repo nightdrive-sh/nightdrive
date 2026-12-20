@@ -33,6 +33,7 @@ Scope {
     property bool dictated: false
     // The running or last turn is a follow-up's round (#5540, AskClaudeEvents.js): its answer's mark is left out
     property bool followup: false
+    property bool quiet: false            // …and its answer was [quiet]: its end calls for no look (#5540)
     property bool unsure: false
     // The finished request needs a look (AskClaudeUnsure.look, #3155): "unsure", "error" or "". Ask Claude opens
     // for it instead of the bar's robot just turning red
@@ -167,6 +168,7 @@ Scope {
         const t = live.trim()
         live = ""
         if (dictated) unsure = Unsure.unsure(t)
+        if (followup && Unsure.quietRound(t)) quiet = true   // the mark is on its first block only
         add({ kind: "text", text: dictated ? Unsure.strip(t) : followup ? Unsure.unmarkRound(t) : t })
     }
     // A turn's end (AskClaudeEvents.js): an earlier one read again after a restart isn't news
@@ -175,6 +177,7 @@ Scope {
         if (at < watchedFrom) return
         // It may be the sign-in that ended, or the tools taken away: the panel then offers them (AskClaudeReady)
         if (entries.length && entries[entries.length - 1].kind === "error") AskClaudeReady.check()
+        if (followup && quiet) return   // a follow-up's quiet round: kept in the thread, not announced
         answered()
     }
 

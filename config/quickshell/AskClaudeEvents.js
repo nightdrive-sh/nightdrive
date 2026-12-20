@@ -23,6 +23,7 @@ function read(s, line) {
         s.turnAt = Number(ev.at) || Date.now()
         s.dictated = ev.dictated === true   // its answer's unsure mark is read and left out (AskClaudeSession.flush)
         s.followup = typeof ev.followup === "string" && ev.followup !== ""   // a follow-up's round: its mark left out (#5540)
+        s.quiet = false
         s.unsure = false
         s.newTurn()                         // the last turn's changes, and its card's Undo, go
     } else if (ev.type === "nightdrive_end") end(s, ev)
