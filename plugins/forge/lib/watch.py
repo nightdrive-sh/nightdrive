@@ -32,6 +32,9 @@ STARTING = 60               # an idle printer this soon after the start hasn't b
 SILENT = 30                 # without an answer before the state says offline: Wi-Fi is slow to wake
 LOST = 3600                 # and before what was begun for the print is told to let go
 FRESH_PICTURE = 120         # a picture later than this after the end may be of an empty bed
+# The print's last stretch, from which the camera keeps its latest still for the finished print's picture (#5558):
+# seconds left, or percent of the file read, whichever comes first, and seconds between two stills
+NEAR_END_SECONDS, NEAR_END_PERCENT, STILL_EVERY = 120, 99.0, 15
 
 
 class Watch:
@@ -50,6 +53,7 @@ class Watch:
         self.elapsed = None
         self.answered = awake()         # monotonic, which stands still in sleep
         self.guard = guard.Guard(project, self.at, self.about, tell, driver, wall)
+        self.still, self.still_at, self.still_tried = None, None, None     # the last still of the print's end (wall)
 
     @property
     def pause(self):
@@ -102,6 +106,7 @@ class Watch:
     def on_printer(self, s, entry=None):
         self.seen, self.elapsed = self.wall(), s["elapsed"]
         self.guard.tick(s, entry)
+        self.keep_still(s)
         self.state(s["state"])
         before, self.phase = self.phase, s["state"]
         if before is None and self.new:
@@ -113,6 +118,21 @@ class Watch:
         if self.phase == "paused" and before == "printing":
             self.event("paused", seconds=self.elapsed)
         return False
+
+    def keep_still(self, s):
+        """In the print's last stretch, the camera's still every STILL_EVERY seconds: the latest of them is the finished
+        print's picture (#5558). One taken once OctoPrint says it is done may show an empty bed: that comes after the end
+        G-code has run, and a sheet is lifted off with the print on it as soon as the printer stops."""
+        left, progress = s.get("left"), s.get("progress")
+        near = (left is not None and left <= NEAR_END_SECONDS) or (progress is not None and progress >= NEAR_END_PERCENT)
+        now = self.wall()
+        if s["state"] != "printing" or not near or (self.still_tried is not None and now - self.still_tried < STILL_EVERY):
+            return
+        self.still_tried = now
+        try:
+            self.still, self.still_at = self.driver.camera(), now
+        except printer.PrinterError:
+            pass            # no camera, or not now: the end's own still, as before
 
     def unseen(self):
         silent = self.awake() - self.answered
@@ -153,12 +173,14 @@ class Watch:
             return None
 
     def picture(self):
-        """The finished print on the bed, as the library's picture of it. Without a camera, or long after, the one there
-        is: an earlier print's or the model's."""
+        """The finished print on the bed, as the library's picture of it: the last still of its end when there is one,
+        else the camera's now. Without a camera, or long after, the one there is: an earlier print's or the model's."""
         path = self.project.path("thumb.jpg")
-        if self.seen is not None and self.wall() - self.seen < FRESH_PICTURE:
+        fresh = self.seen is not None and self.wall() - self.seen < FRESH_PICTURE
+        shot = self.still if self.still_at is not None and self.wall() - self.still_at < FRESH_PICTURE else None
+        if shot or fresh:
             try:
-                shot = self.driver.camera()
+                shot = shot or self.driver.camera()
                 library.write_bytes(path, shot)
                 # Each print's own too, for the history (#5441): thumb.jpg is the next one's once it ends
                 os.makedirs(self.project.path(printlog.PHOTOS), exist_ok=True)

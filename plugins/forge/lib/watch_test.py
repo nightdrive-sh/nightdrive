@@ -137,6 +137,47 @@ class Watch(Base):
         w.step()
         self.assertEqual(self.told.messages, [("Pipe hook", self.p.path("thumb.jpg"))])
 
+    def photo(self, w):
+        with open(self.p.path("thumb.jpg"), "rb") as f, open(self.p.path("photos", "%d.jpg" % w.at), "rb") as g:
+            return f.read(), g.read()
+
+    def test_the_picture_is_of_the_print_before_it_is_lifted_off(self):
+        """#5558: the sheet came off with the print as the printer stopped, and the still OctoPrint's end brought was of
+        an empty bed. The last still of the print's end stretch is its picture, with no Done pressed in the window."""
+        self.begin()
+        w = self.watch()
+        self.assertFalse(w.step())
+        cameras = mock.patch.object(octoprint.OctoPrint, "camera", autospec=True, side_effect=lambda op: fake.Handler.snapshot)
+        with cameras as camera:
+            self.assertFalse(w.step())
+            camera.assert_not_called()                  # nine minutes left: no still yet
+            self.machine.started -= 600 - watch.NEAR_END_SECONDS + 10
+            self.assertFalse(w.step())
+            self.assertFalse(w.step())                  # within STILL_EVERY of the first: no second one
+            self.assertEqual(camera.call_count, 1)
+            fake.Handler.snapshot = b"\xff\xd8 the print on the bed"
+            self.slept += watch.STILL_EVERY
+            self.assertFalse(w.step())
+            self.assertEqual(camera.call_count, 2)
+            fake.Handler.snapshot = b"\xff\xd8 an empty bed"
+            self.machine.started -= 200
+            self.assertTrue(w.step())                   # finished: the watch sees it done
+        self.assertEqual(self.names()[-1], "done")
+        self.assertEqual(self.photo(w), (b"\xff\xd8 the print on the bed",) * 2)
+
+    def test_a_still_from_before_a_sleep_is_not_kept(self):
+        """The computer slept through the end: a still of its last stretch is long gone by, and the end's isn't fresh."""
+        self.begin()
+        w = self.watch()
+        w.step()
+        self.machine.started -= 600 - 30
+        w.step()
+        self.assertIsNotNone(w.still)
+        self.slept += watch.FRESH_PICTURE + 60
+        self.machine.started -= 700
+        self.assertTrue(w.step())
+        self.assertFalse(os.path.exists(self.p.path("thumb.jpg")))
+
     def test_without_a_camera(self):
         fake.Handler.snapshot = None
         self.begin()
