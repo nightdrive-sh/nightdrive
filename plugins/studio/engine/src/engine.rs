@@ -165,7 +165,8 @@ impl Engine {
                     if let Some(inst) = inst {
                         replaced = Some(std::mem::replace(&mut t.inst, inst));
                         t.sounding.clear();
-                        t.timed.clear();
+                        // The groups' own notes are update()'s to let go, with the groups
+                        t.timed.retain(|e| e.2 != 0);
                     }
                     t.update(&mut mix);
                 } else if let Some(inst) = inst {
@@ -245,13 +246,15 @@ impl Engine {
                 }
                 self.beat = b.max(0.0);
             }
-            Cmd::NoteOn { track, key, vel, secs } => {
+            Cmd::NoteOn { track, key, vel, secs, fx } => {
                 let sr = self.sr;
                 if let Some(t) = self.find(track) {
-                    t.inst.note_on(key, vel);
+                    // As schedule() picks it: the group's instrument when the track has the group, else its own
+                    let g = if fx != 0 && t.groups.iter().any(|x| x.id == fx) { fx } else { 0 };
+                    inst_of(&mut t.inst, &mut t.groups, g).note_on(key, vel);
                     if let Some(s) = secs {
-                        t.timed.retain(|(k, _)| *k != key);
-                        t.timed.push((key, (s * sr) as usize));
+                        t.timed.retain(|&(k, _, tg)| !(k == key && tg == g));
+                        t.timed.push((key, (s * sr) as usize, g));
                     }
                 }
             }
@@ -384,8 +387,8 @@ impl Engine {
             let mut k = 0;
             while k < t.timed.len() {
                 if t.timed[k].1 <= n {
-                    let (key, _) = t.timed.swap_remove(k);
-                    t.inst.note_off(key);
+                    let (key, _, g) = t.timed.swap_remove(k);
+                    inst_of(&mut t.inst, &mut t.groups, g).note_off(key);
                 } else {
                     t.timed[k].1 -= n;
                     k += 1;
@@ -423,7 +426,7 @@ impl Engine {
                 t.inst.all_off(true);
                 // Its own instrument's notes: a group's play on (theirs was checked above)
                 t.sounding.retain(|e| e.2 != 0);
-                t.timed.clear();
+                t.timed.retain(|e| e.2 != 0);
             }
             // The track's own effects, then its mix (#5299). One that goes wrong is cleared, its block dropped, as
             // the instrument is above

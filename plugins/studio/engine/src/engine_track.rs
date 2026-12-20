@@ -55,8 +55,8 @@ pub struct Track {
     /// Song notes sounding now, with the beat they end at and the note-effect group playing them (0: the track's own
     /// instrument). Both lists have room for every MIDI key (Track::new), this one a few times over for the groups.
     pub(crate) sounding: Vec<(u8, f64, u32)>,
-    /// Notes from outside with a duration: key and samples left
-    pub(crate) timed: Vec<(u8, usize)>,
+    /// Notes from outside with a duration: key, samples left and the note-effect group playing them (0: its own)
+    pub(crate) timed: Vec<(u8, usize, u32)>,
     /// The mix levels the audio is at, gliding to the mix's (#5315)
     pub(crate) levels: MixGlide,
     /// Its effects, which its sound goes through before the mix (#5299)
@@ -120,6 +120,14 @@ impl Track {
             let keep = new.keep_inst;
             let (inst, groups) = (&mut self.inst, &mut self.groups);
             self.sounding.retain(|&(key, _, g)| {
+                let kept = g == 0 || (keep && new.list.iter().any(|x| x.id == g));
+                if !kept {
+                    inst_of(inst, groups, g).note_off(key);
+                }
+                kept
+            });
+            // A note played from outside on a group that goes (#5373): let go the same way
+            self.timed.retain(|&(key, _, g)| {
                 let kept = g == 0 || (keep && new.list.iter().any(|x| x.id == g));
                 if !kept {
                     inst_of(inst, groups, g).note_off(key);

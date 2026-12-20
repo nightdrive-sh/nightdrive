@@ -41,12 +41,14 @@ pub enum Cmd {
     Stop,
     Locate(f64),
     /// A note played from outside the song: a MIDI key, a note drawn, a synth knob turned. With a duration (in
-    /// seconds) it stops by itself.
+    /// seconds) it stops by itself. A note with its own effect (`fx`, its group's id; 0: none) plays on the group's
+    /// instrument, through that effect as in the song (#5373); a group the track lacks plays on its own.
     NoteOn {
         track: u32,
         key: u8,
         vel: u8,
         secs: Option<f32>,
+        fx: u32,
     },
     NoteOff {
         track: u32,

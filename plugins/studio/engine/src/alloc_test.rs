@@ -89,7 +89,7 @@ fn a_chord_of_many_keys_plays_without_allocating() {
     engine.render(&mut l, &mut r);
     // More keys than a short list would hold, each previewed with a duration (timed) on a mono synth (held)
     for key in 40..80 {
-        control.send(Cmd::NoteOn { track: 1, key, vel: 100, secs: Some(1.0) });
+        control.send(Cmd::NoteOn { track: 1, key, vel: 100, secs: Some(1.0), fx: 0 });
     }
     let (allocs, frees) = count(|| engine.render(&mut l, &mut r));
     assert_eq!((allocs, frees), (0, 0), "allocations and frees on the audio thread");

@@ -288,7 +288,7 @@ fn a_track_that_goes_wrong_is_reset_and_the_rest_play_on() {
     engine.render(&mut l, &mut r);
     control.send(Cmd::Track(Box::new(crate::control::mix_of(&song.tracks[1])), Some(Box::new(Broken { bad: false }))));
     control.send(Cmd::Play(0.0));
-    control.send(Cmd::NoteOn { track: 2, key: 60, vel: 100, secs: None });
+    control.send(Cmd::NoteOn { track: 2, key: 60, vel: 100, secs: None, fx: 0 });
     let mut late = 0f32;
     for b in 0..200 {
         engine.render(&mut l, &mut r);
@@ -298,7 +298,7 @@ fn a_track_that_goes_wrong_is_reset_and_the_rest_play_on() {
         }
         if b == 100 {
             // Played again later: it goes wrong again and is reset again
-            control.send(Cmd::NoteOn { track: 2, key: 62, vel: 100, secs: None });
+            control.send(Cmd::NoteOn { track: 2, key: 62, vel: 100, secs: None, fx: 0 });
         }
     }
     assert!(late > 0.01, "the synth beside it is still heard: {late}");

@@ -88,7 +88,7 @@ A song (a `.studio` file is this as JSON; `src/project.rs` holds the full shape 
 | `{"cmd": "play", "from": BEAT, "countIn": BEATS}` | Recording's count-in: play from `BEATS` before `from` (negative beats before the song's start, where only the clicks sound), the metronome clicking until `from` whether it is on or not. A take recording starts exactly on `from`, nothing captured before it kept; `pos`'s `counting` is true until then. `stop` or `locate` ends it |
 | `{"cmd": "stop"}` | Stop; the notes fade as if let go. A stop while stopped silences everything at once |
 | `{"cmd": "locate", "beat": BEAT}` | Jump while playing |
-| `{"cmd": "noteOn", "track": ID, "key": K, "vel": V, "secs": S}` | Play a note on a track now; with `secs` it stops by itself |
+| `{"cmd": "noteOn", "track": ID, "key": K, "vel": V, "secs": S, "fx": G}` | Play a note on a track now; with `secs` it stops by itself; with `fx` (a note effect group the track has) through that group, as the song plays its notes |
 | `{"cmd": "noteOff", "track": ID, "key": K}` | Let it go |
 | `{"cmd": "midiTarget", "track": ID, "drums": ID}` | Which track a MIDI keyboard plays (any channel), and which a pad device's pads (its channel 10) play |
 | `{"cmd": "surface", "accent": "#rrggbb", "recording": bool, "display": [lines]}` | What a control surface shows that only the window knows: a Launchkey MK3's pads take the accent's nearest palette colour, and its ▶ pulses red while `recording`; a Komplete Kontrol A's Rec is lit while `recording`, and its display shows `display`'s lines (four at most, 21 letters each, in capitals; the block letters █, ▉ … ▏ and ░ draw a bar unbroken, filled, filled to that many eighths from the left, or empty) |

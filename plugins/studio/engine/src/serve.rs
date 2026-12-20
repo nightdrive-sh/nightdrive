@@ -279,7 +279,7 @@ pub(crate) fn on_midi(
         MidiMsg::NoteOn { ch, key, vel, pad } => {
             held.insert((port, ch, key), (to(pad), pad));
             (
-                to(pad).map(|track| Cmd::NoteOn { track, key, vel, secs: None }),
+                to(pad).map(|track| Cmd::NoteOn { track, key, vel, secs: None, fx: 0 }),
                 json!({"ev": "midi", "type": "on", "ch": ch, "key": key, "vel": vel, "track": to(pad), "beat": beat}),
             )
         }
@@ -415,7 +415,9 @@ fn handle(
         "noteOn" => {
             if let Some(track) = id("track") {
                 let secs = num("secs").map(|s| s as f32);
-                control.send(Cmd::NoteOn { track, key: byte("key", 60), vel: byte("vel", 100), secs });
+                // A note with its own effect is heard through it (#5373)
+                let fx = id("fx").unwrap_or(0);
+                control.send(Cmd::NoteOn { track, key: byte("key", 60), vel: byte("vel", 100), secs, fx });
             }
         }
         // The metronome (#5300): on or off, and its volume 0–1. The live engine's only: an export never clicks.

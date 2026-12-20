@@ -22,7 +22,7 @@ QtObject {
     }
     function testChord(t, key) {
         const i = roll.drawChord(roll.snapDown(t), key)
-        if (i >= 0) roll.hear(roll.work[i].key)
+        if (i >= 0) roll.hear(roll.work[i].key, roll.work[i].fx)
         return i >= 0
     }
     function testDrag(t, key, t1, key1) {

@@ -64,7 +64,7 @@ Item {
         if (burst === "vel") {
             roll.gestureEnd()
             const n = silent ? null : roll.work[pointed]
-            if (n) roll.audition(n.key, n.vel)
+            if (n) roll.audition(n.key, n.vel, n.fx || 0)
         }
         burst = ""
         mine = []

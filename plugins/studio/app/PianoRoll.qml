@@ -51,7 +51,7 @@ Item {
     property int fxOpen: 0                  // the group whose tab is open, its notes outlined
     signal commitLinked(var track)          // the track's notes, patterns and regions at once (RollRegions)
     signal message(string text)             // a word for the window's message line (a linked paste that can't go there)
-    signal audition(int key, int vel)
+    signal audition(int key, int vel, int fx)   // fx: the note's own effect, heard with it (#5373)
     signal playKey(int key)
     signal gestureBegin()                   // a wheel's turn of velocities is one undo step (VelocityWheel, Song.beginGesture)
     signal gestureEnd()
@@ -106,7 +106,7 @@ Item {
         }
         return -1
     }
-    function hear(key) { if (key !== lastKey) { lastKey = key; roll.audition(key, 100) } }
+    function hear(key, fx) { if (key !== lastKey) { lastKey = key; roll.audition(key, 100, fx || 0) } }
 
     // Shows the track's notes when it is picked (the middle of them), or middle C's octave on an empty track
     function scrollToNotes() {
@@ -282,7 +282,7 @@ Item {
                     const n = roll.work[hit]
                     roll.work[hit] = Object.assign({}, n)
                     if (edgeAt(m.x, m.y)) roll.mode = "resize"
-                    else { roll.mode = "move"; roll.grab = m.x / roll.ppb - n.t; roll.hear(n.key) }
+                    else { roll.mode = "move"; roll.grab = m.x / roll.ppb - n.t; roll.hear(n.key, n.fx) }
                 } else if (roll.drums) {
                     roll.mode = "paint"
                     paintAt(m.x, m.y)
@@ -312,11 +312,11 @@ Item {
                     const end = Math.ceil(b / roll.grid - 1e-6) * roll.grid
                     n.len = Math.max(roll.minLen, Math.min(roll.beats, end) - n.t)
                     n.key = roll.keyAt(m.y)
-                    roll.hear(n.key)
+                    roll.hear(n.key, n.fx)
                 } else if (roll.mode === "move") {
                     n.t = Math.min(roll.beats - roll.grid, roll.snapNear(b - roll.grab))
                     n.key = roll.keyAt(m.y)
-                    roll.hear(n.key)
+                    roll.hear(n.key, n.fx)
                 } else if (roll.mode === "resize") {
                     n.len = Math.max(roll.minLen, roll.snapNear(b) - n.t)
                 }
@@ -454,7 +454,7 @@ Item {
         pen.pressRow = rowAt(y)
         grab = x / ppb - work[i].t
         lastKey = -1
-        hear(work[i].key)
+        hear(work[i].key, work[i].fx)
     }
     // The selected notes after the pointer: the note taken stays under it, snapped to the grid, and all of them go as
     // many rows up or down as the pointer did. At an edge they stay as a whole (select.js shift).
@@ -469,7 +469,7 @@ Item {
         const w = Select.shift(pen.origin, sel, t - n.t, keyOf, beats)
         if (!w) return
         work = w
-        hear(w[active].key)
+        hear(w[active].key, w[active].fx)
         pen.changed = true
     }
     // Let go: one undo step (pen's onReleased does the same)
@@ -493,7 +493,7 @@ Item {
     function repeatTo(x) {
         if (pen.repeatFrom >= beats) return
         const r = Select.repeat(pen.origin, pen.repeatKey, pen.repeatFrom, Math.max(0, x / ppb), grid, beats)
-        if (r.sel.length > sel.length) audition(pen.repeatKey, 100)
+        if (r.sel.length > sel.length) audition(pen.repeatKey, 100, 0)
         work = r.notes
         sel = r.sel
         pen.changed = r.sel.length > 0
@@ -536,7 +536,7 @@ Item {
             const steps = Music.scaleOf(scale).steps
             keyOf = k => Select.stepKey(k, dir, root, steps, Music.LOWEST, Music.HIGHEST)
         }
-        if (edit(Select.shift(work, sel, 0, keyOf, beats))) { lastKey = -1; hear(work[sel[0]].key) }
+        if (edit(Select.shift(work, sel, 0, keyOf, beats))) { lastKey = -1; hear(work[sel[0]].key, work[sel[0]].fx) }
     }
     // An ⌥ click's chord at beat t on key (the root), as long as the last note drawn: one undo step, the chord the
     // selection (whatever was selected let go). A note already in its place is replaced, not doubled (Select.paste).
@@ -549,7 +549,7 @@ Item {
         sel = []
         if (!edit(r.notes, r.sel)) return -1
         // The root is heard as the drag begins (moveBegin), the others here
-        for (let j = 1; j < keys.length; j++) audition(keys[j], 100)
+        for (let j = 1; j < keys.length; j++) audition(keys[j], 100, 0)
         return r.sel[0]
     }
     function deleteSelected() { if (sel.length) edit(Select.remove(work, sel), []) }

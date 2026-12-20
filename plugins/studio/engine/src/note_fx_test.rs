@@ -1,7 +1,8 @@
 // Effects on some of a track's notes (#5367), measured: a note in a group sounds through the group's chain and the
 // rest of the song is the same to the sample; a group's reverb rings on past its note; a note naming a group the track
 // doesn't have plays as one without; a song saves its groups as it read them; and a knob turned on a group, or the
-// track sent without its notes (#5324), keeps the group playing rather than building it again. `cargo test
+// track sent without its notes (#5324), keeps the group playing rather than building it again. A note played from
+// outside with its effect (#5373) sounds through the group as in the song. `cargo test
 // note_fx_numbers -- --nocapture` prints the numbers.
 use crate::control::Control;
 use crate::engine::{self, Cmd, Engine, Shared};
@@ -164,6 +165,35 @@ fn the_pitch_wheel_bends_a_groups_notes_too() {
     b.control.send(Cmd::Bend { track: 1, semis: 2.0 });
     let (sa, sb) = (a.play(0.4), b.play(0.4));
     assert!(diff(&sa, &sb) > 0.2 * rms(&sa), "not bent: differs by {} of {}", diff(&sa, &sb), rms(&sa));
+}
+
+/// A note played from outside (a click, a note drawn, the velocity wheel's audition: noteOn with its duration) with
+/// effect `fx` on the song's track, stopped, a beat long; what it sounds like for `beats`
+fn live_note(fx: u32, beats: f64) -> Vec<f32> {
+    let mut p = song(1, vec![group(1, crunch())]);
+    p.tracks[0].notes.clear();
+    let mut live = Live::new(&p);
+    live.control.send(Cmd::Stop);
+    live.control.send(Cmd::NoteOn { track: 1, key: 60, vel: 100, secs: Some(0.5), fx });
+    live.play(beats)
+}
+
+#[test]
+fn a_note_played_with_its_effect_sounds_through_the_groups_chain() {
+    // #5373: on the group's instrument, through its chain, as the song plays it at beat 4
+    let plain = live_note(0, 1.0);
+    let with = live_note(1, 1.0);
+    let d = diff(&plain, &with);
+    assert!(d > 0.2 * rms(&plain), "the note through its group changed by {d} only");
+    let song = crate::render::render(&song(1, vec![group(1, crunch())]), None);
+    let played = &song[4 * BEAT..5 * BEAT];
+    assert!(diff(played, &with) < 0.05 * rms(played), "differs from the song's by {} of {}", diff(played, &with), rms(played));
+    // Its duration lets it go on the group's instrument: silent by the end of the next beat
+    let tail = live_note(1, 3.0);
+    let end = &tail[tail.len() - BEAT / 2..];
+    assert!(rms(end) < 1e-3 * rms(&with), "still sounding: {}", rms(end));
+    // A group the track lacks, or none: the track's own instrument, the same to the sample
+    assert_eq!(same_until(&plain, &live_note(9, 1.0)), plain.len());
 }
 
 #[test]
