@@ -38,8 +38,8 @@ def close(hit, colour):
     return hit, colour
 
 
-def draw(mesh, size=SIZE, cam=None):
-    """size x size x 4 bytes"""
+def draw(mesh, size=SIZE, cam=None, tint=None):
+    """size x size x 4 bytes. tint: an RGB of each triangle (a cut's halves, cut.py), else all GREY"""
     n = size * OVER
     cam = camera() if cam is None else cam
     cross = mesh.cross()
@@ -51,9 +51,11 @@ def draw(mesh, size=SIZE, cam=None):
     p[:, :, :2] = (p[:, :, :2] - (lo + hi)[:2] / 2) * scale + n / 2
     facing = normals @ cam[2] > 0
     p, shade = p[facing], shade[facing]
+    if tint is not None:
+        shade = shade[:, None] * np.asarray(tint, dtype=float)[facing]
     e1, e2 = p[:, 1] - p[:, 0], p[:, 2] - p[:, 0]
     area = np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]) / 2
-    depth, colour = np.full(n * n, -np.inf), np.zeros(n * n)
+    depth, colour = np.full(n * n, -np.inf), np.zeros((n * n,) + shade.shape[1:])
     rng = np.random.default_rng(1)          # the same picture every time
     # 6 points a pixel leave 1 in 400 empty: close() fills those
     counts = np.ceil(area * 6).astype(np.int64) + 1
@@ -74,11 +76,13 @@ def draw(mesh, size=SIZE, cam=None):
         nearer = z > depth[pixel]
         depth[pixel[nearer]], colour[pixel[nearer]] = z[nearer], c[nearer]
         start = stop
-    hit, colour = close(np.isfinite(depth).reshape(n, n), colour.reshape(n, n))
+    rest = shade.shape[1:]
+    hit, colour = close(np.isfinite(depth).reshape(n, n), colour.reshape((n, n) + rest))
     hit = hit.reshape(size, OVER, size, OVER)
     cover = hit.mean(axis=(1, 3))
-    light = colour.reshape(size, OVER, size, OVER).sum(axis=(1, 3)) / np.maximum(hit.sum(axis=(1, 3)), 1)
-    return np.dstack([light[:, :, None] * GREY, cover * 255]).round().astype(np.uint8)
+    count = np.maximum(hit.sum(axis=(1, 3)), 1)
+    light = colour.reshape((size, OVER, size, OVER) + rest).sum(axis=(1, 3)) / (count[:, :, None] if rest else count)
+    return np.dstack([light if rest else light[:, :, None] * GREY, cover * 255]).round().astype(np.uint8)
 
 
 def png(pixels):
@@ -109,5 +113,5 @@ def sheet(mesh, path, views, size=SIZE):
     write(path, png(np.dstack([whole[:, :, :3] * cover + 255 * (1 - cover), np.full(whole.shape[:2], 255.0)]).round().astype(np.uint8)))
 
 
-def picture(mesh, path):
-    write(path, png(draw(mesh)))
+def picture(mesh, path, tint=None):
+    write(path, png(draw(mesh, tint=tint)))

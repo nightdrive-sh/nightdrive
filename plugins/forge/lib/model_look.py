@@ -79,7 +79,7 @@ def ways(model, bed, brim):
         size = [round(float(x), 1) for x in m.size()]
         out.append({"side": side, "size_mm": size, "overhang_mm2": round(rules.hanging(m)),
                     "base_mm2": round(float(areas[orient.lying(m, normals)[0]].sum())),
-                    "fits": rules.best_spin(m, bed)[0] >= 1, "max_copies": plate.most(size, bed, brim)})
+                    "fits": bool(rules.best_spin(m, bed)[0] >= 1), "max_copies": plate.most(size, bed, brim)})
     return out
 
 
@@ -144,6 +144,9 @@ def facts(d, shape_facts):
             "supports": {"now": "on" if now["supports_now"] else "off", "chosen": now["supports"]},
             "side_down": d.get("down") or "Forge's own way", "laid_by_its_designer": bool(d.get("from_designer")),
             "scale_percent": {"now": now["scale_now"], "chosen": now["scale"]},
+            # Too big for the bed, made smaller by Forge: its size as chosen, which a cut (#5496) is measured on
+            **({"size_before_fitting_mm": d["drawn_size"]} if d.get("drawn_size")
+               and now["scale_now"] < (now["scale"] or 100) - 0.05 else {}),
             "mirrored": choices.MIRRORS[now["mirror"]].lower() if now["mirror"] else None,
             "brim_mm": float(choices.settings(d).get("brim_width", 0)),
             "changes_by_forge": d["changes"], **({"settings": settings_of(d)} if "settings" in d else {}),

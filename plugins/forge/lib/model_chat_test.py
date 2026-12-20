@@ -65,7 +65,7 @@ class ModelChat(unittest.TestCase):
             import model_chat
             argv = model_chat.argv(chat["id"], "say", ["--", "will PLA hold?"])
         self.assertEqual(argv[argv.index("--only-tools") + 1],
-                         "forge_model_look,forge_model_picture,forge_model_propose,forge_model_split,forge_model_join,forge_material_propose")
+                         "forge_model_look,forge_model_picture,forge_model_propose,forge_model_split,forge_model_cut,forge_model_join,forge_material_propose")
         self.assertNotIn("--sandbox", argv)
         self.assertTrue(argv[argv.index("say") + 1].startswith("forge:"))      # cli.py refuses the printer's commands to it
         self.assertEqual(argv[-1], "will PLA hold?")

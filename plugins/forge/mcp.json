@@ -41,6 +41,21 @@
           "replaces": {"type": "string", "maxLength": 20}},
         "required": ["model", "parts"], "additionalProperties": false},
       "command": ["nightforge", "chat", "split"], "stdin": "json", "env": "NIGHTDRIVE_MCP_ONLY", "class": "read", "area": "forge", "timeout": 180, "needs": "modify" },
+    { "name": "forge_model_cut", "title": "Propose cutting a model in two",
+      "description": "Propose cutting a print of the library (model: n of forge_model_look's items) in two by a plane, each half a print of its own with its cut face closed: nothing changes now. For a model too big for the bed (cut where both halves fit) or one in two colours or materials by height. axis: x (left to right), y (front to back) or z (up); at: mm from its left, front or the bed, of the model as it lies at its chosen size (size_before_fitting_mm when Forge made it smaller to fit, else size_mm), at least 1 mm from either end. down: a side of the file on the bed (ways_down) to cut it lying so, else as it lies now. parts: two, the half left, in front or below first, each with its name as the user would call it (Base, Top) and material (an id of forge_model_look's materials; default the model's). Each half lies as it was cut and keeps the model's infill, supports, copies and settings. The halves go in a group, group (default: the model's group, else its name), and the model goes to the trash, from where the user can restore it. The card shows the cut on the model. Returns each half's size_mm and whether it fits the bed. why: a short line. replaces: the id of a proposal of yours that still waits. Files not in the library yet: propose adding them first.",
+      "inputSchema": {"type": "object", "properties": {
+          "model": {"type": "integer", "minimum": 1},
+          "axis": {"type": "string", "enum": ["x", "y", "z"]},
+          "at": {"type": "number", "exclusiveMinimum": 0},
+          "down": {"type": "string", "enum": ["bottom", "top", "front", "back", "left", "right"]},
+          "parts": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "object", "properties": {
+            "name": {"type": "string", "minLength": 1, "maxLength": 120},
+            "material": {"type": "string"}}, "required": ["name"], "additionalProperties": false}},
+          "group": {"type": "string", "minLength": 1, "maxLength": 120},
+          "why": {"type": "string", "maxLength": 300},
+          "replaces": {"type": "string", "maxLength": 20}},
+        "required": ["model", "axis", "at", "parts"], "additionalProperties": false},
+      "command": ["nightforge", "chat", "cut"], "stdin": "json", "env": "NIGHTDRIVE_MCP_ONLY", "class": "read", "area": "forge", "timeout": 180, "needs": "modify" },
     { "name": "forge_model_join", "title": "Propose joining prints",
       "description": "Propose joining two or more prints of the library (models: n of forge_model_look's items) into one model and one print, split's opposite: nothing changes now. A split's parts (a group forge_model_split made) go back where the whole had them, with its way up, size, mirror and copies, so it is the model it was; other prints lie side by side on the bed as each is laid now, to print as one, one copy of each. name: the new print's (default: the whole's, for a split put back, else theirs). material: for it, needed when theirs differ. The prints joined go to the trash, from where the user can restore them. why: a short line. replaces: the id of a proposal of yours that still waits.",
       "inputSchema": {"type": "object", "properties": {

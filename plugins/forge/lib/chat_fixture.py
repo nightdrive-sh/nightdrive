@@ -8,7 +8,8 @@ what it said and what it proposed are written as a conversation would have left 
 Two prints, a shelf bracket and a pipe hook; a conversation about the bracket (a question, Claude's answer and a card
 that changes its material, infill and copies), one about both together (a plate in PETG), and one about the hook
 that proposes a PLA+ from a filament's label (#5527); a horse stable's, made smaller for toy horses (#5493); and a corner bracket's, with Claude's card that makes the
-left-hand one beside it (#5494); a split clicker's, joined again (#5495). A conversation's key has
+left-hand one beside it (#5494); a split clicker's, joined again (#5495); a lighthouse too tall for the bed, cut in two
+with the top in another colour (#5496). A conversation's key has
 its prints' folders' inodes (model_chat.since), so this runs in the home the window has, not copied into it.
 """
 import contextlib
@@ -101,9 +102,10 @@ def build(home):
     stable = scaled(home, env)
     corner = mirrored(home, env)
     clicker = joined(home, env)
+    lighthouse = cutting(home, env)
     pasted(home, env, one["id"])
     return {"hook": hook, "shelf": shelf, "one": one["id"], "both": both["id"], "plus": plus["id"], "stable": stable,
-            "corner": corner, "clicker": clicker}
+            "corner": corner, "clicker": clicker, "lighthouse": lighthouse}
 
 
 def scaled(home, env):
@@ -152,6 +154,28 @@ def joined(home, env):
                       "parts go to the trash, so the group is gone.")])
     forge(env, "chat", "join", chat=chat["key"], stdin=json.dumps({"models": [1, 2], "why": "one colour, one print"}))
     return parts
+
+
+def cutting(home, env):
+    """A lighthouse 336 mm tall, over the bed's 250 and too long to lie across it, and Claude's card that cuts it standing
+    where both halves fit, its top in PETG for another colour (#5496). Needs PrusaSlicer, whose cut it is: without it,
+    the lighthouse alone"""
+    shape = [(0, 0), (90, 0), (78, 150), (70, 150), (70, 160), (75, 160), (75, 175), (66, 175), (66, 235), (72, 235),
+             (72, 245), (45, 280), (18, 245), (18, 235), (24, 235), (24, 175), (15, 175), (15, 160), (20, 160), (20, 150),
+             (12, 150)]
+    shapes.write_stl(os.path.join(home, "lighthouse.stl"), shapes.profile([(x, z * 1.2) for x, z in shape], 60))
+    lighthouse = forge(env, "add", os.path.join(home, "lighthouse.stl"), "--name", "Lighthouse", "--json")["id"]
+    chat = forge(env, "chat", "open", "--json", lighthouse)
+    said(home, chat["key"], [
+        ("user", "It's too tall for my printer. Can you cut it so it fits, with the lantern part in white?"),
+        ("assistant", "It is 336 mm tall and the bed takes 250, so Forge would print it smaller. Cut standing at 178 mm, "
+                      "just under the gallery, both halves fit at full size: the tower 178 mm and the lantern 158 mm, "
+                      "which stands on its cut face. The lantern is in PETG, your white.")])
+    with contextlib.suppress(subprocess.CalledProcessError):
+        forge(env, "chat", "cut", chat=chat["key"], stdin=json.dumps({
+            "model": 1, "axis": "z", "at": 178, "down": "bottom", "why": "under the gallery: both halves fit at full size",
+            "parts": [{"name": "Lighthouse tower"}, {"name": "Lighthouse lantern", "material": "petg"}]}))
+    return lighthouse
 
 
 def pasted(home, env, chat):

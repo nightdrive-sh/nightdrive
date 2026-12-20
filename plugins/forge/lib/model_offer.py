@@ -323,9 +323,11 @@ def put(cid, offer, replaces=""):
 def summary(cid):
     """Claude's proposals so far, and what the user did with each"""
     import material_offer
+    import model_cut
     import model_join
     import model_split
-    own = {"split": model_split.summary, "join": model_join.summary, "material": material_offer.summary}
+    own = {"split": model_split.summary, "cut": model_cut.summary, "join": model_join.summary,
+           "material": material_offer.summary}
     return [own[o["kind"]](o) if o.get("kind") in own else
             {"id": o["id"], "state": o["state"], "models": [i["name"] for i in o["items"]], "changes": [i["to"] for i in o["items"]],
              "settings": [i.get("settings") for i in o["items"]], "together": o.get("together"),
@@ -360,7 +362,7 @@ def accept(cid, oid):
     offer = settle(cid, oid, "open", "accepting")
     if not offer:
         raise ChatError("That proposal isn't waiting any more")
-    if offer.get("kind") == "split":
+    if offer.get("kind") in ("split", "cut"):
         return accept_split(cid, oid, offer)
     if offer.get("kind") == "join":
         return accept_join(cid, oid, offer)
@@ -407,10 +409,12 @@ def accept(cid, oid):
 
 
 def accept_split(cid, oid, offer):
-    """A split (model_split.py): its parts made and the whole in the trash, or nothing and the proposal open again"""
+    """A split (model_split.py) or a cut (model_cut.py, #5496): its parts made and the whole in the trash, or nothing
+    and the proposal open again"""
+    import model_cut
     import model_split
     try:
-        done, notes = model_split.accept(cid, offer)
+        done, notes = (model_cut if offer["kind"] == "cut" else model_split).accept(cid, offer)
     except BaseException:
         settle(cid, oid, "accepting", "open")
         raise
@@ -418,7 +422,7 @@ def accept_split(cid, oid, offer):
     ids = [x["id"] for x in done["prints"]]
     told(cid, ids)
     return {"accepted": oid, "prints": ids, "open": None, "left": [], "notes": notes,
-            "split": {"group": done["group"], "trashed": done["trashed"], "was": done["was"]}}
+            "split": {"group": done["group"], "trashed": done["trashed"], "was": done["was"], "cut": offer["kind"] == "cut"}}
 
 
 def accept_join(cid, oid, offer):

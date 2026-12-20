@@ -1,5 +1,5 @@
 #!/bin/bash
-# nightforge [open [FILE…] | view NAME | again NAME | add FILE | plate NAME… | split NAME | join NAME… | templates | design COMMAND | chat … | make TEMPLATE | change NAME | list | history | show | rename | trash | restore | materials | material | set | slice | print NAME | cancel | quiet [HOURS] | status | pause | resume | stop | guard | camera FILE | result NAME |
+# nightforge [open [FILE…] | view NAME | again NAME | add FILE | plate NAME… | split NAME | cut NAME AXIS MM | join NAME… | templates | design COMMAND | chat … | make TEMPLATE | change NAME | list | history | show | rename | trash | restore | materials | material | set | slice | print NAME | cancel | quiet [HOURS] | status | pause | resume | stop | guard | camera FILE | result NAME |
 # rate NAME ANSWER | watch | keep-awake | printer [ADDRESS] | library [FOLDER] | config |
 # install | uninstall | restart | quit | log | settings]: Forge, 3D printing. The library, the slicer
 # and the printer are lib/cli.py's, with --json for the window (app/, a Quickshell config of its own), the top bar and
@@ -105,6 +105,9 @@ nightforge ungroup GROUP… | --print NAME…    the group taken apart (its prin
 nightforge groups                        the groups, their parts, how many are printed and the time they take
 nightforge split NAME [--part NAME=KINDS…] [--group GROUP]    its separate pieces by kind; with --part, each part a print
                                          of its own in a group, the whole to the trash: split clicker --part Base=1 --part "Key cap=2"
+nightforge cut NAME x|y|z MM [--name NAME --name NAME] [--material M…] [--down SIDE] [--group GROUP]    the halves of a cut
+                                         at MM from its left, front or the bed; with --name, each a print in a group, the
+                                         whole to the trash: cut vase z 80 --name Base --name Top --material pla --material petg
 nightforge join NAME… | --group GROUP [--name NAME] [--material MATERIAL]    prints as one model and one print, them to the
                                          trash; a split's parts go back where the whole had them: join --group "Fidget Clicker"
 nightforge materials                     what it can be printed with
@@ -140,7 +143,7 @@ EOF2
 }
 
 case ${1:-open} in
-  add|plate|templates|make|change|list|history|show|rename|trash|restore|group|ungroup|groups|split|join|materials|set|material|slice|print|cancel|quiet|rate|watch|keep-awake|status|pause|resume|stop|guard|camera|printer|library|config)
+  add|plate|templates|make|change|list|history|show|rename|trash|restore|group|ungroup|groups|split|cut|join|materials|set|material|slice|print|cancel|quiet|rate|watch|keep-awake|status|pause|resume|stop|guard|camera|printer|library|config)
     exec python3 -I "$APP_DIR/lib/cli.py" "$@" ;;
   design) exec python3 -I "$APP_DIR/lib/design_cli.py" "${@:2}" ;;
   chat)   exec python3 -I "$APP_DIR/lib/model_chat.py" "${@:2}" ;;

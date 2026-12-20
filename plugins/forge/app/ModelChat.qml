@@ -189,7 +189,7 @@ ClaudeChat {
         }
         function drop(offer) { cli.run(["chat", pane.subject.id, "drop", offer.id], () => pane.readOffers()) }
     }
-    // A split made (#5490): the whole's page closed, as it is in the trash, and its group's list open once the library
+    // A split made (#5490), or a cut (#5496): the whole's page closed, as it is in the trash, and its group's list open once the library
     // has it. The conversation stays, with the parts' cards, until the user moves on. Undo brings the whole back and
     // sends the parts to the trash
     function splitDone(d) {
@@ -199,7 +199,8 @@ ClaudeChat {
         store.groupNext = s.group
         store.refresh()
         follow.restart()
-        if (toast) toast.show("Split " + s.was.name + " into " + d.prints.length + " prints, as the group " + s.group
+        if (toast) toast.show((s.cut ? "Cut " + s.was.name + " in two" : "Split " + s.was.name + " into " + d.prints.length + " prints")
+                              + ", as the group " + s.group
                               + (d.notes.length ? ". " + d.notes.join(". ") : ""), { action: "Undo", run: () => {
             // The parts go only once the whole is back: a restore that failed leaves them, never both in the trash
             store.act(["restore", s.trashed], () => {

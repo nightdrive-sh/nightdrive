@@ -13,6 +13,8 @@ Rectangle {
     property var offer: ({ items: [] })     // { id, kind, items: [{ n, name, new, was, to, settings, why }], together, group: { name, joins },
                                             // defaults: { material, name, lines, why } (#5491);
                                             // a split's: items [{ name, copies, pieces, size_mm }], source { name }, why;
+                                            // a cut's (#5496): items [{ name, side, material, size_mm, fits, copies }],
+                                            // source { name }, picture (the halves drawn apart), axis, at, why;
                                             // a join's (#5495): items [{ name, copies }], name, back, in_place, material, in_group, why;
                                             // a material's (#5527): action (new, rename, delete), name, was, from_name,
                                             // lines (a new one's values against those it is made from), prints, why
@@ -28,6 +30,8 @@ Rectangle {
     readonly property bool files: offer.kind === "files" && offer.items.length > 0    // a material's alone adds nothing
     readonly property bool split: offer.kind === "split"        // a model into prints of its own (#5490, model_split.py)
     readonly property bool joins: offer.kind === "join"         // prints into one (#5495, model_join.py)
+    readonly property bool cuts: offer.kind === "cut"           // a model in two by a plane (#5496, model_cut.py)
+    readonly property bool parts: split || cuts                 // the whole into prints of its own, it to the trash
     readonly property bool makes: offer.kind === "models" && offer.items.some(i => !!i.new)   // a new print (#5494)
     readonly property bool own: offer.kind === "material"       // a material of the user's own (#5527, material_offer.py)
     readonly property string ownTitle: !own ? "" : offer.action === "new" ? "New material, from " + offer.from_name
@@ -73,11 +77,20 @@ Rectangle {
         Text {
             width: parent.width
             text: root.own ? root.ownTitle : root.split ? "Split " + root.offer.source.name + " into prints of its own"
+                : root.cuts ? "Cut " + root.offer.source.name + " in two"
                 : root.joins ? "Join into one print"
                 : root.files ? "Add to the library" : root.makes ? "Make a new print" : root.offer.together ? "Change and lay on one plate"
                 : root.offer.items.length || !root.offer.defaults ? "Change before printing" : "Change " + root.offer.defaults.name + " for every print"
             font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
             color: root.c.dim
+        }
+        // Where the cut goes, on the model: its halves drawn apart, the first grey and the other warm (cut.py)
+        Image {
+            visible: root.cuts && status === Image.Ready
+            width: Math.min(parent.width, 220); height: visible ? width : 0
+            anchors.horizontalCenter: parent.horizontalCenter
+            source: root.cuts && root.offer.picture ? "file://" + root.offer.picture : ""
+            fillMode: Image.PreserveAspectFit; smooth: true; asynchronous: true; cache: false
         }
         Repeater {
             model: root.offer.items
@@ -89,7 +102,7 @@ Rectangle {
                 Text {
                     width: parent.width
                     elide: Text.ElideRight; textFormat: Text.PlainText
-                    text: (item.modelData.new || item.modelData.name) + ((root.split || root.joins) && item.modelData.copies > 1 ? "  ×" + item.modelData.copies : "")
+                    text: (item.modelData.new || item.modelData.name) + ((root.parts || root.joins) && item.modelData.copies > 1 ? "  ×" + item.modelData.copies : "")
                     font.family: root.c.font; font.pixelSize: Theme.size.body; font.weight: Theme.weight.demibold
                     color: root.c.title
                 }
@@ -129,6 +142,23 @@ Rectangle {
                     text: !root.split ? "" : item.modelData.size_mm ? item.modelData.size_mm.map(n => Math.round(n)).join(" × ") + " mm"
                         : item.modelData.pieces + " pieces as the model lays them"
                     font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
+                }
+                // A cut's half: which side, its material and size as it lies, and whether Forge has to make it smaller
+                Text {
+                    visible: root.cuts
+                    width: parent.width
+                    elide: Text.ElideRight; textFormat: Text.PlainText
+                    readonly property var sides: ({ left: "Left", right: "Right", front: "Front", back: "Back", bottom: "Bottom", top: "Top" })
+                    text: !root.cuts ? "" : (sides[item.modelData.side] || "") + " · " + root.material(item.modelData.material)
+                          + " · " + item.modelData.size_mm.map(n => Math.round(n)).join(" × ") + " mm"
+                    font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
+                }
+                Text {
+                    visible: root.cuts && !item.modelData.fits
+                    width: parent.width
+                    wrapMode: Text.Wrap; textFormat: Text.PlainText
+                    text: "Too big for the bed: Forge makes it smaller"
+                    font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.warning
                 }
                 // A new print of the same file (#5494): the one talked about stays as it is
                 Text {
@@ -186,7 +216,7 @@ Rectangle {
             font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.text
         }
         Text {
-            visible: (root.split || root.joins) && !!root.offer.why
+            visible: (root.parts || root.joins) && !!root.offer.why
             width: parent.width
             wrapMode: Text.Wrap; textFormat: Text.PlainText
             text: root.offer.why || ""
@@ -272,10 +302,10 @@ Rectangle {
         }
         // The whole goes as the trash takes a print: said, with how it comes back
         Text {
-            visible: root.split || root.joins
+            visible: root.parts || root.joins
             width: parent.width
             wrapMode: Text.Wrap; textFormat: Text.PlainText
-            text: root.split ? root.offer.source.name + " goes to the trash: Undo brings it back"
+            text: root.parts ? root.offer.source.name + " goes to the trash: Undo brings it back"
                 : root.joins ? "They go to the trash: Undo brings them back" : ""
             font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
         }
@@ -285,8 +315,8 @@ Rectangle {
             c: root.c
             width: parent.width
             glyph: root.own ? (root.offer.action === "delete" ? "trash-2" : root.offer.action === "new" ? "plus" : "pencil")
-                : root.split ? "scissors" : root.joins ? "combine" : root.files || root.makes ? "plus" : root.offer.together ? "layout-grid" : "check"
-            label: root.own ? root.ownButton : root.split ? "Split" : root.joins ? "Join" : root.files ? "Add to the library" : root.makes ? "Make it" : root.offer.together ? "Make the plate"
+                : root.parts ? "scissors" : root.joins ? "combine" : root.files || root.makes ? "plus" : root.offer.together ? "layout-grid" : "check"
+            label: root.own ? root.ownButton : root.split ? "Split" : root.cuts ? "Cut" : root.joins ? "Join" : root.files ? "Add to the library" : root.makes ? "Make it" : root.offer.together ? "Make the plate"
                 : root.offer.items.length || !root.offer.defaults ? "Take to the page" : "Change " + root.offer.defaults.name
             dismissLabel: "Not now"
             busy: root.busy
