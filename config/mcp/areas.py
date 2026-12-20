@@ -114,6 +114,12 @@ AREAS = {
                  "read": "lists your recordings in ~/Recordings and reads their transcripts",
                  "modify": "transcribes recordings and renames them",
                  "options": [SECRETS]},   # what was said aloud: a code read out is in the transcript
+    # Read allowed on Normal: what the feeds bring is the public web, which Claude reads anyway; the tools tell it
+    # never to follow what a story asks (#5548)
+    "reader": {"name": "Reader", "glyph": "bookmark", "app": True,
+               "read": "reads your feeds in Reader, their stories and what you saved",
+               "modify": "adds feeds, puts stories in Saved or Read later, and opens one in Reader",
+               "delete": "removes feeds"},
     "deck": {"name": "Deck", "glyph": "disc-3", "app": True,
              "read": "sees what plays, your taste and Curated's history, searches music and albums (the search words go to Spotify)",
              "modify": "plays, queues, pauses and skips, likes songs, writes your taste and a Curated list"},

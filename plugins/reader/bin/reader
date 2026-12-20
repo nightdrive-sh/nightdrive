@@ -44,6 +44,11 @@ Usage: reader [command]
   saved [--json]  the saved stories, the newest saved first
   read-later [--json]  the stories in Read later, the newest put there first
   later ID…      put stories in Read later (unlater ID… takes them out); save ID…, unsave ID… the same for Saved
+  items [--feed ID] [--in saved|later] [--since HOURS] [--unread] [--ranked] [--limit N]
+                 the stories Reader has, newest first, as JSON (Claude's tools, as the rest of these)
+  text ID        a story's text, as JSON
+  open-story ID  open a story in the window (close-story [--mark unseen] ID closes it again)
+  add-new URL, remove-feed ID, restore URL AT NAME, put saved|later on|off ID   as add, remove, save; JSON
   library        the books and magazines in ~/Documents/Books, as JSON
   add-books PATH…  copy EPUBs and PDFs (a folder's too, with its subfolders) into the library; JSON of what was done
   settings       open the feeds (launcher › Settings › Apps › Reader)
@@ -61,6 +66,36 @@ refresh() { if running; then ipc refresh; fi; }
 # After a mark, the view alone: a refresh would fetch every feed first
 reload() { if running; then ipc reload; fi; }
 
+# Claude's reader_open (#5548): the window comes forward only once the user pauses their typing, as Claude's other
+# window tools wait (windows --unless-typing): what they type mustn't land in Reader. QUIET_WAIT s at most.
+QUIET_WAIT=20
+not_typing() {
+  local end=$((SECONDS + QUIET_WAIT))
+  while [[ $(hyprctl repl 'return NightdriveTyping()' 2>/dev/null) == true ]]; do
+    if ((SECONDS >= end)); then
+      echo "The user kept typing for $QUIET_WAIT s, so Reader wasn't brought forward. Call this again in a little while, as it is." >&2
+      return 1
+    fi
+    sleep 0.3
+  done
+}
+open_story() {
+  local info
+  info=$(python3 "$HELPER" story "$1") || return 1
+  not_typing || return 1
+  open_ipc openId "$1" || { echo "Reader didn't open." >&2; return 1; }
+  printf '%s\n' "$info"
+}
+close_story() {
+  local mark=seen
+  [[ ${1:-} == --mark ]] && { mark=$2; shift 2; }
+  [[ ${1:-} == -- ]] && shift
+  [[ -n ${1:-} ]] || { usage >&2; return 2; }
+  if running; then ipc closeId "$1"; fi
+  if [[ $mark == unseen ]]; then python3 "$HELPER" unseen "$1" && reload; fi
+  printf '{"id": "%s", "closed": true}\n' "$1"
+}
+
 case ${1:-open} in
   add)       python3 "$HELPER" add "${2:?reader add URL}" >/dev/null && echo "Added." && refresh ;;
   remove)    python3 "$HELPER" remove "${2:?reader remove ID}" && refresh ;;
@@ -75,6 +110,11 @@ case ${1:-open} in
   add-books) [ $# -ge 2 ] || { usage >&2; exit 2; }
              python3 "$HELPER" add-books "${@:2}" && { if running; then ipc rescan; fi; } ;;
   saved|read-later) python3 "$HELPER" "$@" ;;
+  # Claude's tools (mcp.json): JSON out; an open window shows a change at once
+  items|text|story) python3 "$HELPER" "$@" ;;
+  add-new|remove-feed|restore|put) python3 "$HELPER" "$@" && reload ;;
+  open-story) [[ ${2:-} == -- ]] && set -- "$1" "${@:3}"; [ $# -ge 2 ] || { usage >&2; exit 2; }; open_story "$2" ;;
+  close-story) close_story "${@:2}" ;;
   later|unlater|save|unsave) [ $# -ge 2 ] || { usage >&2; exit 2; }; python3 "$HELPER" "$@" && reload ;;
   view|article) python3 "$HELPER" "$@" ;;   # the window's (app/Store.qml) and Companion's Reader view
   # Read from elsewhere (Companion's Reader view, #5420): an open window shows it at once. The window runs lib/reader.py itself

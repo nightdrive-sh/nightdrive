@@ -17,6 +17,7 @@
   pages ID HEIGHT N…  a PDF's pages rendered at HEIGHT pixels (JSON: their files)
   position ID JSON PROGRESS   where a book was left
   add-books PATH…   EPUBs and PDFs (a folder's too) copied into the library (JSON; addbooks.py)
+  items, text, add-new, remove-feed, restore, put, story   Claude's tools' (JSON; claude.py)
 """
 import contextlib
 import json
@@ -77,8 +78,8 @@ def find_feed(url):
     raise SystemExit("No feed found at %s" % url)
 
 
-def add(url):
-    feed_url, parsed = find_feed(url)
+def add(url, found=None):
+    feed_url, parsed = found or find_feed(url)
     feeds = store.feeds()
     fid = store.feed_id(feed_url)
     # The feed's own title without its "- All Stories" or tagline (feedname.py); one already there keeps its name
@@ -141,10 +142,23 @@ def list_feeds(as_json):
              "own": states.get(f["id"], {}).get("title", ""), "error": states.get(f["id"], {}).get("error", "")}
             for f in store.feeds()]
     if as_json:
+        # How many stories each has and how many unread, and its newest's time (Claude's reader_feeds, #5548)
+        items = store.load(store.ITEMS, {})
+        read = store.load(store.STATE, {}).get("read", {})
+        for r in rows:
+            mine = [x for x in items.values() if x["feed"] == r["id"]]
+            r.update(count=len(mine), unread=sum(1 for x in mine if x["id"] not in read),
+                     newest=when(max((x.get("published", 0) for x in mine), default=0)),
+                     fetched=when(states.get(r["id"], {}).get("fetched", 0)))
         out(rows)
         return
     for r in rows:
         print("%s  %s  %s" % (r["id"], r["url"], r["name"]))
+
+
+def when(t):
+    """A time for a reader of JSON (Claude): local ISO 8601, "" for none."""
+    return time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(t)) if t else ""
 
 
 def view():
@@ -301,6 +315,9 @@ def main(argv):
         import_opml(args[0])
     elif cmd == "export":
         export_opml()
+    elif cmd in ("items", "text", "add-new", "remove-feed", "restore", "put", "story"):
+        import claude               # Claude's tools' commands (mcp.json, #5548)
+        claude.cli(cmd, args)
     elif cmd in ("library", "chapter", "pages", "position", "add-books"):
         import books                # only here: the feeds' commands start without the library's modules
         got = books.cli(cmd, args)

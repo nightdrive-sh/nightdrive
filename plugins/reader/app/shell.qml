@@ -57,6 +57,9 @@ ShellRoot {
                                         source: win.sourceName, fromFeeds: win.fromFeeds })
             }
             function openStory(i: int): void { win.open(i) }
+            // Claude's reader_open (#5548, bin/reader open-story): a story by its id; closeId is its undo
+            function openId(id: string): void { win.openId(id, false) }
+            function closeId(id: string): void { if (win.reading && win.reading.id === id) win.closeAll() }
             function rename(i: int): void { win.askRename(i) }
             // A feed's right-click menu, by the sidebar (a test's way to it: testwin has no right click)
             function feedMenu(i: int): void { win.feedMenu(i, content, Qt.point(120, 200)) }
@@ -126,7 +129,7 @@ ShellRoot {
         Store {
             id: store
             // The feeds' order is taken here, not bound: a story read doesn't move its feed in the sidebar meanwhile
-            onReloaded: { win.feedOrder = FeedOrder.order(store.feeds); win.filter() }
+            onReloaded: { win.feedOrder = FeedOrder.order(store.feeds); win.filter(); win.openPending() }
             onAdded: feed => { win.wantFeed = feed.id }
         }
         LibraryStore { id: library; onBooksChanged: Qt.callLater(win.filter) }   // once the sidebar's rows have them
@@ -299,6 +302,20 @@ ShellRoot {
             }
             if (book) { book = null; shelfView.forceActiveFocus() }
         }
+        // A story by its id (Claude's reader_open), in its feed, or in Read later or Saved when its feed is gone. A window
+        // just started has no stories yet, and one fetched since its last view isn't among them: it opens on the next view
+        property string pendingStory: ""
+        function openId(id, again) {
+            const it = store.items.find(x => x.id === id)
+            if (!it) { if (!again) { pendingStory = id; store.load() } else pendingStory = ""; return }
+            pendingStory = ""
+            let at = sourceOf(it.feed)
+            if (at < 0) at = sourceOf(it.later ? "later" : "saved")
+            pickSource(at)
+            const i = stories.findIndex(x => x.id === id)
+            if (i >= 0) open(i)
+        }
+        function openPending() { if (pendingStory) openId(pendingStory, true) }
         function turn(d) {
             if (reading) article.turn(d)
             else if (book && book.format === "pdf") pdfView.turn(d)

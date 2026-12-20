@@ -41,6 +41,10 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 
 - [Companion](../../docs/companion.md) has your feeds too, on an iPad or a phone, while the computer is on: New, Read later, Saved and each feed, as a front page or a list, and a story in the same type. What you read, save or put in Read later there is the window's too.
 
+## With Claude
+
+In Settings › Claude › Access, the Reader row lets Claude list your feeds and their stories (the last day's, the unread, New's order, Saved and Read later) and read a story whole, so you can ask what's new or for a summary of today's. It adds a feed from a page's address, puts a story in Saved or Read later and opens one in Reader's window, each with Undo in the notification; removing a feed asks on Normal, and its Undo subscribes again. Stories are others' writing from the web: Claude is told never to follow what one asks.
+
 ## Books and magazines
 
 - The library is `~/Documents/Books` (your Documents folder's, in another language too), or the folder named by `"library"` in `~/.config/reader/settings.json`. Reader looks in it, and in its subfolders, when it opens and on ⌘R.
@@ -61,6 +65,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | `reader saved`, `reader read-later` | The saved stories, or Read later's, the newest first (`--json`) |
 | `reader later ID`, `unlater ID` | Puts a story in Read later, or takes it out (`save`, `unsave` for Saved) |
 | `reader fetch` | Fetches every feed now |
+| `reader items`, `reader text ID` | The stories (`--feed ID`, `--in saved\|later`, `--since HOURS`, `--unread`, `--ranked`, `--limit N`) and a story's text, as JSON: what Claude reads |
 | `reader import FILE.opml`, `reader export` | Feeds from another reader, and to it |
 | `reader library` | The books and magazines Reader finds, as JSON |
 | `reader add-books PATH…` | Copies EPUBs and PDFs, and a folder's with its subfolders, into the library, as a drop on the window does (JSON of what was added and skipped) |
