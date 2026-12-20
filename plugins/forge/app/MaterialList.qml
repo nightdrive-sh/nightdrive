@@ -3,15 +3,16 @@ import qs
 import qs.kit
 
 // What it is printed with: one row a material there is a profile for, its temperatures beside it, in the accent colour
-// where they are the user's own (#5491). j k or a click pick; a right click (or a long press) opens its values
-// (MaterialPanel), as ⇧M does for the picked one.
+// where they are the user's own (#5491). j k or a click pick; a right click (or a long press) opens
+// its menu (MaterialMenu, #5526): its values as ⇧M opens them, Duplicate, and Rename and Delete for one of the user's.
+// Forge's own come first, the user's after them, as `nightforge materials` lists them.
 Column {
     id: root
     required property QtObject c
     required property var store
     property string current: ""
     signal picked(string id)
-    signal edit(string id)
+    signal menu(string id, Item row, point pos)     // pos in row's coordinates
     spacing: 2
     // A row's text starts this far inside its ground, and the page places the list as far out of its column on both
     // sides (ModelPage): the names line up with the heading Material, and the highlight reaches past them evenly
@@ -21,7 +22,16 @@ Column {
         color: root.c.dim
     }
 
+    // The picked one's row, for its menu from a key (Menu, ⇧F10): the row's own corner
+    function openMenu(id) {
+        for (let i = 0; i < rows.count; i++) {
+            const r = rows.itemAt(i)
+            if (r && r.modelData.id === id) { root.menu(id, r, Qt.point(root.inset + 24, r.height)); return }
+        }
+    }
+
     Repeater {
+        id: rows
         model: root.store.materials
         AppRow {
             id: row
@@ -32,8 +42,8 @@ Column {
             selected: modelData.id === root.current
             active: true
             readonly property var changed: modelData.changed || []
-            TapHandler { onTapped: root.picked(row.modelData.id); onLongPressed: root.edit(row.modelData.id) }
-            TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.edit(row.modelData.id) }
+            TapHandler { onTapped: root.picked(row.modelData.id); onLongPressed: root.menu(row.modelData.id, row, point.position) }
+            TapHandler { acceptedButtons: Qt.RightButton; onTapped: (p, b) => root.menu(row.modelData.id, row, p.position) }
             Text {
                 id: name
                 x: root.inset; anchors.verticalCenter: parent.verticalCenter

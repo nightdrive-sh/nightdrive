@@ -27,7 +27,8 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | `n`, ⌘N or a drop on the window | Add a model |
 | `Enter` | Open a print; on its page, print it |
 | `j` `k`, `+` `-` | On its page: the material, and how many; its infill, supports and way up are under them |
-| ⇧M, or a right click on a material | Its values for every print in it: see [Materials](#materials) |
+| ⇧M | A material's values for every print in it: see [Materials](#materials) |
+| Right click on a material, Menu or ⇧F10 | Its menu: Edit values…, Duplicate, Rename, Delete, Reset to default |
 | ⌘J in the library or on a page | Talk it over with Claude before printing: see [Claude beside your models](#claude-beside-your-models) |
 | `f` | On a print's or template's page: the model alone, full screen. Drag or the arrows turn it, `w` `a` `s` `d` fly (`q` `e` down and up, ⇧ faster), `0` looks at all of it, Esc goes back |
 | `p` | Print again with the same settings |
@@ -61,13 +62,13 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 
 ### Materials
 
-A material's row on a print's page shows its nozzle and bed temperatures. Right-click it (or ⇧M for the one picked) to change its values for every print in it: the nozzle and bed and their first layer, the fan, flow, most flow and retraction. ⏎ saves, ⌘R is Reset to default.
+A material's row on a print's page shows its nozzle and bed temperatures. ⇧M (or Edit values… in its right-click menu) changes its values for every print in it: the nozzle and bed and their first layer, the fan, flow, most flow and retraction. ⏎ saves, ⌘R is Reset to default.
 
 - Yours show in the accent colour, on the row and in the editor, with the profile's value beside it. Forge's profiles themselves never change.
 - A first layer you leave alone moves with its nozzle or bed: PLA at 195 °C has its first layer at 200 °C, as the profile's is 5 °C hotter.
 - The open print is sliced again at once. Your values are in the shared settings, so every computer that prints to the printer slices the same.
 - A print can have values of its own too, through Claude or `nightforge set`: they show under Its own settings on its page, each with the default it overrides, and ✕ gives one back.
-- A material of your own (PLA+ for a filament that wants it hotter) is made from one there is: `nightforge material new "PLA+" --from pla nozzle=235 bed=65`. It is sliced with its base's profile and its values over it, and starts with the values the one it was made from has. Its prints keep it when it is renamed; deleted, they go back to its base (PLA), with their own values kept, on every computer. PLA and PETG can't be renamed or deleted.
+- A material of your own (PLA+ for a filament that wants it hotter) is made from one there is: Duplicate in its menu asks the copy's name ("PLA copy") and opens its values, or `nightforge material new "PLA+" --from pla nozzle=235 bed=65`. Yours come after PLA and PETG; Rename and Delete in the menu are only theirs, and Delete says how many prints go back to its base first. It is sliced with its base's profile and its values over it, and starts with the values the one it was made from has. Its prints keep it when it is renamed; deleted, they go back to its base (PLA), with their own values kept, on every computer. PLA and PETG can't be renamed or deleted.
 
 ### Groups
 

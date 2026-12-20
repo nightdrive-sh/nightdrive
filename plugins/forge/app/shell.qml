@@ -162,7 +162,7 @@ ShellRoot {
         DropArea {
             id: dropper
             anchors.fill: parent
-            enabled: !namePanel.visible && !readyPanel.visible && !stopPanel.visible && !donePanel.visible && !settingsPanel.visible && !materialPanel.visible
+            enabled: !namePanel.visible && !readyPanel.visible && !stopPanel.visible && !donePanel.visible && !settingsPanel.visible && !materialPanel.visible && !materialMenu.shown
             keys: ["text/uri-list"]
             onDropped: e => actions.drop(e)
         }
@@ -228,6 +228,7 @@ ShellRoot {
                     onChange: win.changeFields(store.find(draft.printId))
                     onHistory: h => win.historyOf(h)
                     onEditMaterial: id => materialPanel.open(id)
+                    onMaterialMenu: (id, row, pos) => materialMenu.at(row, id, pos)
                 }
                 // A card with room around it, as the template's
                 ModelChat {
@@ -330,6 +331,8 @@ ShellRoot {
         DonePanel { id: donePanel; behind: content; c: win.look; store: store; actions: actions; onVisibleChanged: if (!visible) content.forceActiveFocus() }
         SettingsPanel { id: settingsPanel; behind: content; c: win.look; store: store; toast: toast; onVisibleChanged: if (!visible) content.forceActiveFocus() }
         MaterialPanel { id: materialPanel; behind: content; c: win.look; store: store; toast: toast; onSaved: draft.sliceAgain(); onVisibleChanged: if (!visible) content.forceActiveFocus() }
+        // A material's row's menu (#5526), its Delete question over the window as the panels'
+        MaterialMenu { id: materialMenu; anchors.fill: parent; app: win; store: store; draft: draft; prompt: namePanel; panel: materialPanel; toast: toast; behind: content; onShownChanged: if (!shown && !materialPanel.visible && !namePanel.visible) content.forceActiveFocus() }
         AppConfirm {
             id: stopPanel
             behind: content

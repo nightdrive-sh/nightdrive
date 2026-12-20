@@ -21,6 +21,8 @@ Item {
     signal toClaude()
     signal history(var h)                       // its prints in History (#5442); h: the one to pick there, or null
     signal editMaterial(string id)              // its values for every print (MaterialPanel, #5491)
+    signal materialMenu(string id, Item row, point pos)     // its row's menu (MaterialMenu, #5526)
+    function openMaterialMenu() { materialList.openMenu(page.draft.material) }
     function toHistory() { if (printed.visible) page.history(null) }
     readonly property bool several: item !== null && !!item.parts && item.parts.length > 0      // a plate of them (#4585)
     readonly property var item: draft.item
@@ -111,13 +113,14 @@ Item {
                 spacing: 10
                 Head { text: "Material" }
                 MaterialList {
+                    id: materialList
                     // Out of the column by its rows' inset: side.pad (20, or head.indent stacked) leaves room, so the
                     // flickable's clip doesn't cut the highlight in a narrow window either
                     x: -inset; width: parent.width + 2 * inset
                     c: page.c; store: page.store
                     current: page.draft.material
                     onPicked: id => page.draft.setMaterial(id)
-                    onEdit: id => page.editMaterial(id)
+                    onMenu: (id, row, pos) => page.materialMenu(id, row, pos)
                 }
                 Item { width: 1; height: 4 }
                 Head { text: page.several ? "Models" : "Copies" }

@@ -154,7 +154,8 @@ QtObject {
         else if (e.text === "+" || e.text === "=") draft.setCopies(draft.copies + 1)        // = is + without Shift (US)
         else if (e.text === "-") draft.setCopies(draft.copies - 1)
         else if (e.text === "m") page.pickModel()
-        else if (e.text === "M" || e.key === Qt.Key_Menu || e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier)) page.editMaterial(draft.material)
+        else if (e.text === "M") page.editMaterial(draft.material)
+        else if (e.key === Qt.Key_Menu || e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier)) page.openMaterialMenu()     // #5526
         else if (e.text === "e") app.changeFields(store.find(draft.printId))
         else if (e.text === "0") page.lookAgain()
         else if (e.text === "f") { if (!e.isAutoRepeat) page.enlarge() }

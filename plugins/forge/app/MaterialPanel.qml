@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 
-// A material's values for every print in it (#5491): a right click on its row on a print's page, or ⇧M there. Each
+// A material's values for every print in it (#5491): Edit values… in its row's menu on a print's page (MaterialMenu), or ⇧M there. Each
 // field shows the value in effect; ⏎ saves those changed (`nightforge material set`, the user's own values in the shared
 // settings), Reset to default takes them all back to the bundled profile's (`material reset`). The profiles themselves
 // never change (⌘R there). A first layer not typed in follows its key by as much as that moves, as the command does.
@@ -18,8 +18,9 @@ AppPanel {
     cardWidth: Math.min(560, parent ? parent.width - 32 : 560)
     spacing: 14
 
-    function open(id) {
-        const m = store.materials.find(x => x.id === id)
+    // info: the material as a command just gave it (a copy made by MaterialMenu), before the list has been read again
+    function open(id, info) {
+        const m = info || store.materials.find(x => x.id === id)
         if (!m || visible) return
         problem = ""
         saving = false
