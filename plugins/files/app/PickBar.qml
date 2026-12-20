@@ -17,11 +17,15 @@ import "Format.js" as Format
 // The app's file types (its filters: lib/pickfilters.py gives each a regex) are a button at the buttons' left, a menu on
 // a click (or ⌘T): the list shows the folders and the files of the type picked. In Save a new type takes the name's
 // ending along when the type has one (*.png), as the Mac's Save does.
+//
+// Its ground is the sidebar's, so the two read as one frame round the list (#5560): its line runs only from the
+// sidebar's edge, under the list and the preview, and its buttons and the name are the kit's page size (AppPrompt's).
 Rectangle {
     id: bar
     required property QtObject c
     required property var app             // the FilesWindow
     required property Item behind         // what the question to replace a file dims and holds back
+    property real sideWidth: 0            // the sidebar's width while it shows: the line starts at its edge line
     readonly property var req: app.pickRequest
     readonly property bool saving: req !== null && req.mode !== "open"
     readonly property bool naming: req !== null && req.mode === "save"
@@ -58,9 +62,10 @@ Rectangle {
     Shortcut { sequences: ["Ctrl+T", "Meta+T"]; enabled: bar.filters.length > 1 && !types.shown; onActivated: bar.chooseFilter() }
     visible: req !== null
     implicitHeight: visible ? grid.implicitHeight + 2 * 12 : 0
-    color: c.bg
+    // AppSidebar's ground, over the same window colour (FilesWindow's c.bg)
+    color: Qt.rgba(c.raised.r, c.raised.g, c.raised.b, 0.55)
 
-    Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: bar.c.divider }
+    Rectangle { anchors.top: parent.top; x: Math.max(0, bar.sideWidth - 1); width: parent.width - x; height: 1; color: bar.c.divider }
 
     GridLayout {
         id: grid
@@ -75,12 +80,12 @@ Rectangle {
             Layout.fillWidth: true
             Layout.maximumWidth: 640          // a name, not a line across a wide window
             spacing: 10
-            Text { text: "Name"; color: bar.c.title; font.family: bar.c.font; font.pixelSize: Theme.size.body }
+            Text { text: "Name"; color: bar.c.title; font.family: bar.c.font; font.pixelSize: Theme.size.text }
             // The kit's field (#4963), its label beside it in this row: the bar keeps to one line
             AppField {
                 id: nameField
                 Layout.fillWidth: true
-                c: bar.c
+                c: bar.c; large: true
                 keyFilter: e => {
                     // ⌘C ⌘X (Ctrl+Insert, Ctrl+X): the field copies it itself, after this; the picker keeps it
                     // on the clipboard once it quits (picker.qml copied)
@@ -102,7 +107,7 @@ Rectangle {
             AppButton {
                 id: typeButton
                 visible: bar.filters.length > 1
-                c: bar.c; glyph: "filter"; tipAlign: "left"
+                c: bar.c; large: true; glyph: "filter"; tipAlign: "left"
                 // A long name ("Images (*.png, *.jpg, …)") is cut, so the buttons stay on one line
                 readonly property string full: bar.filter ? bar.filter.name : ""
                 label: full.length > (bar.small ? 16 : 28) ? full.slice(0, bar.small ? 15 : 27) + "…" : full
@@ -111,9 +116,9 @@ Rectangle {
             }
             // Cancel and the app's button have no tip: it covered them and only repeated the label (Esc, ⏎ are the dialog's
             // own keys, in the README). The File type button keeps its tip, which says what its cut label may not (#4319)
-            AppButton { c: bar.c; label: "Cancel"; onClicked: bar.cancel() }
+            AppButton { c: bar.c; large: true; label: "Cancel"; onClicked: bar.cancel() }
             AppButton {
-                c: bar.c; strong: true
+                c: bar.c; large: true; strong: true
                 label: bar.req && bar.req.accept ? bar.req.accept.replace("_", "") : bar.saving ? "Save" : "Open"
                 onClicked: bar.accept()
             }

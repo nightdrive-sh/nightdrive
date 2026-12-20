@@ -456,6 +456,7 @@ FloatingWindow {
         AppPointer { c: win.look }
 
         Sidebar {
+            id: sidebar
             Layout.preferredWidth: win.width < 800 ? 176 : 212
             visible: win.sidebarShown && !win.claudeCovers
             c: win.look
@@ -526,7 +527,7 @@ FloatingWindow {
         }
     }
 
-    PickBar { id: pickBar; c: win.look; app: win; behind: content; anchors.bottom: parent.bottom; width: parent.width; height: implicitHeight }
+    PickBar { id: pickBar; c: win.look; app: win; behind: content; sideWidth: sidebar.visible ? sidebar.width : 0; anchors.bottom: parent.bottom; width: parent.width; height: implicitHeight }
 
     QuickLook { id: quick; c: win.look; app: win }       // a layer over the screen, not in the window
 
