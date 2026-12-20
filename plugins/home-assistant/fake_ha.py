@@ -115,7 +115,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             ha.reload()
             return self.answer(200, {"result": "ok"})
         need = ("sequence",) if kind == "script" else ("triggers", "actions")
-        missing = [k for k in need if not isinstance(body, dict) or not (body.get(k) or body.get(k.rstrip("s")))]
+        missing = [k for k in need if not isinstance(body, dict) or not (body.get(k) or body.get(k.rstrip("s"))
+                                                                         or "use_blueprint" in body)]
         if missing:
             return self.answer(400, {"message": f"Message malformed: required key not provided @ data['{missing[0]}']"})
         store[key] = body if kind == "script" else {"id": key, **body}

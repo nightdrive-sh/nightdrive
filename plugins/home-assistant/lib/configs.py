@@ -30,17 +30,15 @@ import urllib.parse
 
 import describe
 import opens
+import reach
 from claude_access import THEIRS, WHERE, allowed
 from client import Client, die
-from presence import presence
 
 KINDS = ("script", "automation")
 # A config's id as Claude may give it: a script's is its entity's object id (script.vacuum_rooms), an automation's
 # whatever the UI made (a number) or Claude chose. No dash first, as it would read as an option
 ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_-]{0,99}")
 SCRIPT_ID = re.compile(r"[a-z0-9_]{1,100}")
-# Services that switch an automation on or off: Access's automations choice
-AUTOMATION_SWITCH = {"automation.turn_on", "automation.turn_off", "automation.toggle"}
 WAIT = (0.25, 0.5, 1, 1.5)   # s between looks for the entity after a write: the reload it starts may still run
 NONE = "none"
 
@@ -158,15 +156,14 @@ def refusal(c, kind, cfg):
                     f"Claude only lock, close and arm. {THEIRS}")
     calls = []
     opens.calls_in(opens.actions_of(kind, cfg), calls)
-    services = {str(x.get("action", x.get("service", ""))) for x in calls}
-    if not allowed("automations") and services & AUTOMATION_SWITCH:
-        return (f"The {kind} wasn't saved: it turns an automation on or off, which {WHERE} keeps from Claude, so one "
-                f"that guards (a leak alarm) keeps working. {THEIRS}")
+    if not allowed("automations") and reach.switches_automation(calls):
+        return (f"The {kind} wasn't saved: it may turn an automation on or off, which {WHERE} keeps from Claude, so "
+                f"one that guards (a leak alarm) keeps working. {THEIRS}")
     if not allowed("presence"):
-        said = [i for x in calls for i in opens.named(x)[0] if presence(i.partition(".")[0], i, {})]
+        said = reach.presence_hits(c, cfg) + [s for s in reach.services(calls) if reach.asks_anything(s)]
         if said:
-            return (f"The {kind} wasn't saved: {', '.join(sorted(set(said)))} says whether anyone is home, which "
-                    f"{WHERE} keeps from Claude. {THEIRS}")
+            return (f"The {kind} wasn't saved: {', '.join(said)} may tell whether anyone is home or where someone "
+                    f"is, which {WHERE} keeps from Claude. {THEIRS}")
     return None
 
 
@@ -251,7 +248,14 @@ def restore(c, kind, key, was):
                 raise
         print(json.dumps({"id": key, "deleted": True}))
         return
-    cfg = parse(kind, was)
+    # What was there goes back as it was, whatever it is (a blueprint's, one without a trigger): not Claude's input,
+    # so parse()'s checks would only lose it
+    try:
+        cfg = json.loads(was)
+    except ValueError:
+        cfg = None
+    if not isinstance(cfg, dict):
+        die(f"The {kind} {key} to put back isn't a config")
     api(c, "POST", path(kind, key), cfg)
     written(c, kind, key, cfg, False)
 

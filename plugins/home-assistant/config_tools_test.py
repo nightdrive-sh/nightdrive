@@ -166,7 +166,20 @@ class Scripts(Tools):
                                                          "entity_id": "automation.leak_alarm"}]))
         self.assertIn("anyone is home", refused([{"action": "input_boolean.turn_off",
                                                    "entity_id": "input_boolean.someone_home"}]))
-        # Locking, arming and the rest are Claude's; with the choices, the rest too
+        # Through Home Assistant's own turn_off, by an area, or a template (review of #5553)
+        refused([{"action": "homeassistant.turn_off", "target": {"entity_id": "automation.leak_alarm"}}])
+        refused([{"action": "homeassistant.toggle", "target": {"area_id": "kitchen"}}])
+        refused([{"action": "{{ 'automation.turn_off' }}"}], {"unlock": True})
+        # Where people are: a person, a phone, a zone's count, in a template too, or what reads states unnamed
+        refused([{"action": "device_tracker.see", "data": {"dev_id": "phone", "location_name": "not_home"}}])
+        self.assertIn("person.jari", refused([{"variables": {"p": "{{ states('person.jari') }}"}},
+                                              {"stop": "done", "response_variable": "p"}]))
+        refused([{"variables": {"n": "{{ states.zone.home.state }}"}}])
+        refused([{"variables": {"n": "{{ states.person | list }}"}}])
+        refused([{"action": "conversation.process", "data": {"text": "is anyone home?"}}])
+        # Locking, arming and the rest are Claude's, templates that name what they read too; with the choices all
+        self.call("home_assistant_script_save", {"id": "wait", "config": {"sequence": [
+            {"wait_template": "{{ is_state('vacuum.robot', 'docked') and states('vacuum.robot') != 'error' }}"}]}})
         self.call("home_assistant_script_save", {"id": "night", "config": {"sequence": [
             {"action": "lock.lock", "entity_id": "lock.front"},
             {"action": "alarm_control_panel.alarm_arm_night", "entity_id": "alarm_control_panel.house"}]}})
@@ -213,6 +226,16 @@ class Automations(Tools):
         self.invoke(undo_new, {})
         self.assertNotIn("vacuum_10", self.ha.automations)
 
+    def test_undo_puts_back_a_blueprints(self):
+        """What was there goes back whatever it is: Claude's checks are for what it writes (review of #5553)"""
+        self.ha.automations["bp"] = {"alias": "Motion light", "use_blueprint": {"path": "motion_light.yaml",
+                                                                                "input": {"x": 1}}}
+        self.ha.reload()
+        _, _, undo = self.call("home_assistant_automation_delete", {"id": "bp"}, ALL)
+        self.assertNotIn("bp", self.ha.automations)
+        self.invoke(undo, {})
+        self.assertEqual(self.ha.automations["bp"]["use_blueprint"]["path"], "motion_light.yaml")
+
     def test_needs_triggers(self):
         with self.assertRaisesRegex(Refused, "no triggers"):
             self.call("home_assistant_automation_save", {"id": "a", "config": {"actions": [{"delay": 1}]}})
@@ -241,7 +264,11 @@ class Service(Tools):
                               ("alarm_control_panel.alarm_disarm", {"entity_id": "alarm_control_panel.house"}),
                               ("script.turn_on", {"entity_id": "script.opener"}), ("script.opener", {}),
                               ("automation.turn_off", {"entity_id": "automation.leak_alarm"}),
-                              ("input_boolean.turn_on", {"entity_id": "input_boolean.away_mode"})):
+                              ("input_boolean.turn_on", {"entity_id": "input_boolean.away_mode"}),
+                              ("homeassistant.turn_off", {"entity_id": "automation.leak_alarm"}),
+                              ("homeassistant.turn_off", {"label_id": "guards"}),
+                              ("device_tracker.see", {"dev_id": "phone", "location_name": "not_home"}),
+                              ("conversation.process", {"text": "is anyone home?"})):
             with self.subTest(service=service), self.assertRaisesRegex(Refused, "don't try it another way"):
                 self.call("home_assistant_service", {"service": service, "data": data})
         self.assertEqual(self.ha.calls, [])
@@ -250,6 +277,17 @@ class Service(Tools):
         self.assertEqual(rows["Sets"], "lock.front")
         self.call("home_assistant_service", {"service": "lock.lock", "data": {"entity_id": "lock.front"}})
         self.assertEqual([c[0] for c in self.ha.calls], ["script.turn_on", "lock.lock"])
+        # A call's changed states leave out where people are
+        self.ha.devices["person.jari"] = {"state": "home", "attributes": {}}
+        self.ha.reload()
+        out, _, _ = self.call("home_assistant_service", {"service": "homeassistant.update_entity",
+                                                         "data": {"entity_id": ["vacuum.robot", "person.jari"]}}, ALL)
+        self.assertEqual(len(out["changed"]), 2)
+        self.ha.devices["binary_sensor.hall"] = {"state": "on", "attributes": {"device_class": "motion"}}
+        self.ha.reload()
+        out, _, _ = self.call("home_assistant_service", {"service": "homeassistant.update_entity",
+                                                         "data": {"entity_id": ["vacuum.robot"]}})
+        self.assertEqual(out["changed"], [{"id": "vacuum.robot", "state": "docked"}])
 
 
 if __name__ == "__main__":

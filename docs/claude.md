@@ -248,7 +248,7 @@ Launcher › Settings › Claude › *Access*, much like the privacy settings of
   - *Presence and location*: off, Claude doesn't get presence, occupancy or motion sensors, nor where your phones are
     (Home Assistant's app: address, distance, Wi-Fi), which tell whether anyone is home; nor a sensor or
     `input_boolean` whose name says it (`binary_sensor.jari_home`, "Someone home", `input_boolean.away_mode`), and
-    it doesn't switch one either.
+    it doesn't switch one either, nor write a script or automation, or call a service, that reads or sets one.
 
   Its card also shows the device's name and room from Home Assistant beside the id Claude gave, so `switch.sonoff_…`
   can't hide the oven.

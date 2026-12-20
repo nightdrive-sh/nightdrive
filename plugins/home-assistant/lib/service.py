@@ -17,8 +17,7 @@ import urllib.error
 import opens
 from claude_access import THEIRS, WHERE, allowed
 from client import Client, die
-from configs import AUTOMATION_SWITCH
-from presence import presence
+import reach
 
 SERVICE = re.compile(r"[a-z0-9_]+\.[a-z0-9_]+")
 # Home Assistant's 400 for a service that answers only with data: "Service call requires responses but caller did not
@@ -52,13 +51,15 @@ def refusal(c, service, data):
         if hits:
             return (f"{service} wasn't called: it may open, unlock or disarm {', '.join(sorted(set(hits)))}, and "
                     f"{WHERE} lets Claude only lock, close and arm. {THEIRS}")
-    if service in AUTOMATION_SWITCH and not allowed("automations"):
-        return (f"{service} wasn't called: {WHERE} lets Claude run an automation but not turn one on or off. {THEIRS}")
+    if not allowed("automations") and reach.switches_automation([call]):
+        return (f"{service} wasn't called: it may turn an automation on or off, and {WHERE} lets Claude run an "
+                f"automation but not turn one on or off. {THEIRS}")
     if not allowed("presence"):
-        said = [i for i in opens.named(call)[0] if presence(i.partition(".")[0], i, {})]
+        said = reach.presence_hits(c, call) + ([service] if reach.asks_anything(service) else []) \
+            + ([service] if service.partition(".")[0] in reach.WHERE else [])
         if said:
-            return (f"{service} wasn't called: {', '.join(sorted(set(said)))} says whether anyone is home, which "
-                    f"{WHERE} keeps from Claude. {THEIRS}")
+            return (f"{service} wasn't called: {', '.join(said)} may tell or set whether anyone is home or where "
+                    f"someone is, which {WHERE} keeps from Claude. {THEIRS}")
     return None
 
 
@@ -109,11 +110,12 @@ def call(c, service, data, check=False):
         got = c.call("POST", url + "?return_response", data)   # a service that answers only with its data
     if isinstance(got, dict):   # with return_response: {changed_states, service_response}
         response, got = got.get("service_response"), got.get("changed_states", [])
-    changed = [{"id": s.get("entity_id"), "state": s.get("state")} for s in got if isinstance(s, dict)] \
+    # A state that says where people are (a person, a phone, a presence sensor) a call changed isn't Claude's to see
+    # without the choice
+    changed = [{"id": s.get("entity_id"), "state": s.get("state")} for s in got
+               if isinstance(s, dict) and (allowed("presence") or not reach.hidden(str(s.get("entity_id")),
+                                                                                   s.get("attributes")))] \
         if isinstance(got, list) else []
-    # A presence sensor a call changed (a person's tracker set) isn't Claude's to see without the choice
-    changed = [s for s in changed if allowed("presence") or not presence(str(s["id"]).partition(".")[0],
-                                                                          str(s["id"]), {})]
     out = {"service": service, "changed": changed}
     if response is not None:
         out["response"] = response
