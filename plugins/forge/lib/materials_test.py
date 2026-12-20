@@ -69,12 +69,14 @@ class Materials(unittest.TestCase):
         argv = run.expand(t["command"], args)
         self.assertEqual(argv[0], "nightforge")
         out = self.forge(*argv[1:])
-        return out, run.expand(t["undo"], {**args, **out})[1:]
+        return out, run.expand(t["undo"], {**args, **out})[1:] if "undo" in t else None
 
     def test_claudes_tools_and_their_undo(self):
         out, undo = self.tool("forge_material_new", {"name": "PLA+", "from": "pla",
-                                                      "values": {"nozzle": 240, "max_volumetric_speed": 8.8}})
+                                                      "values": {"nozzle": 240, "max_volumetric_speed": 7.9}})
         self.assertEqual((out["id"], out["nozzle"], out["changed"]), ("pla-plus", 240, ["max_volumetric_speed", "nozzle"]))
+        listed = {m["id"]: m for m in self.tool("forge_material_list", {})[0]}          # what Claude sees of it
+        self.assertEqual((listed["pla-plus"]["base"], listed["pla"]["custom"]), ("pla", False))
         self.forge(*undo)
         self.assertIsNone(self.material("pla-plus"))
         self.tool("forge_material_new", {"name": "-PLA+", "from": "pla"})          # a name after --, not an option

@@ -71,11 +71,11 @@ class ModelChat(unittest.TestCase):
         self.assertEqual(argv[-1], "will PLA hold?")
         with open(os.path.join(os.path.dirname(COMMAND), "..", "mcp.json"), encoding="utf-8") as f:
             tools = json.load(f)["tools"]
-        # Its own are only proposals; the rest, Claude's anywhere else (#5527), change with an Undo
+        # Its own are only proposals; the rest, Claude's anywhere else (#5527), read or change with an Undo
         ours = [t for t in tools if t.get("env") == "NIGHTDRIVE_MCP_ONLY"]
         self.assertEqual({t["name"] for t in ours}, set(model_chat.TOOLS))
         self.assertTrue(all(t["class"] == "read" for t in ours))
-        self.assertTrue(all(t["class"] == "change" and t["undo"] for t in tools if t not in ours))
+        self.assertTrue(all(t["class"] == "read" or t["undo"] for t in tools if t not in ours))
 
     def test_a_print_added_again_is_another_conversation(self):
         first = self.forge("chat", "open", "--json", self.hook, self.tall)
@@ -278,10 +278,10 @@ class ModelChat(unittest.TestCase):
         the ranges on the card before anything is kept, the top speed as the most flow; one press makes it"""
         chat = self.forge("chat", "open", "--json", self.hook)
         out = self.forge("chat", "material", chat=chat["key"], stdin=json.dumps({
-            "action": "new", "name": "PLA+", "from": "pla", "settings": {"nozzle": 240, "max_volumetric_speed": 8.8},
-            "why": "240 °C, the middle of 230–250; 100 mm/s at 0.2 mm layers is about 8.8 mm³/s"}))
+            "action": "new", "name": "PLA+", "from": "pla", "settings": {"nozzle": 240, "max_volumetric_speed": 7.9},
+            "why": "240 °C, the middle of 230–250; 100 mm/s at 0.2 mm layers is about 7.9 mm³/s"}))
         self.assertEqual(out["card"]["values"], ["Nozzle: 205 °C → 240 °C", "Nozzle, first layer: 210 °C → 245 °C",
-                                                 "Most flow: 12 mm³/s → 8.8 mm³/s"])
+                                                 "Most flow: 12 mm³/s → 7.9 mm³/s"])
         self.assertEqual({m["id"] for m in self.forge("material", "--json")}, {"pla", "petg"})     # nothing made yet
         offer = self.forge("chat", chat["id"], "offers")["offers"][0]
         self.assertEqual((offer["kind"], offer["action"], offer["from_name"]), ("material", "new", "PLA"))

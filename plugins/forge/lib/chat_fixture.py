@@ -84,9 +84,9 @@ def build(home):
         ("user", "Make PLA+ settings, 230–250 temperature, print speed 40–100 mm/s"),
         ("assistant", "A PLA+ made from PLA: nozzle 240 °C, the middle of 230–250, and the first layer 5 ° hotter as "
                       "PLA's is. A print speed isn't a material's setting, so its top went in as the most flow: 100 mm/s "
-                      "at 0.2 mm layers is about 8.8 mm³/s, which holds it no faster. The lowest, 40 mm/s, can't be kept.")])
+                      "at 0.2 mm layers is about 7.9 mm³/s, which holds it no faster. The lowest, 40 mm/s, can't be kept.")])
     forge(env, "chat", "material", chat=plus["key"], stdin=json.dumps({
-        "action": "new", "name": "PLA+", "from": "pla", "settings": {"nozzle": 240, "max_volumetric_speed": 8.8},
+        "action": "new", "name": "PLA+", "from": "pla", "settings": {"nozzle": 240, "max_volumetric_speed": 7.9},
         "why": "From the label: 230–250 °C, up to 100 mm/s"}))
     return {"hook": hook, "shelf": shelf, "one": one["id"], "both": both["id"], "plus": plus["id"]}
 
