@@ -409,8 +409,8 @@ a site of its own (`localhost:3000 on devbox`: [Tasks](../plugins/tasks/README.m
 | Signals and rules | the [signals](signals.md) there are, the latest of those the other areas let it read (Allow only), your rules, the alarms up | make a rule † (the card shows it whole; a command among its actions: †), remove one, acknowledge an alarm | |
 | Appearance | wallpaper and theme now | wallpaper, theme, colour, night light, bar style | |
 | Sound and display | volume, outputs, screens, network, places, Bluetooth, battery, computers to wake | volume, output (a speaker on the network: †), brightness; Bluetooth on or off, connect a paired device; join a Wi-Fi network (saved or open; with a password †); a screen's scale or resolution, Low Power Mode, Wi-Fi or networking off †; add a place; wake another computer † | a place |
-| What's on screen | **a picture of a window** (the apps you tick: without asking) | | |
-| Apps and files | windows, newest files (in the folders it can use: a choice), Claude Code sessions, what's scheduled | open an app or a file, bring a window forward; make a folder, move or rename files (a folder, over 50 files or from one of its folders into another asks); open a web address (the first on each site asks; a redirect, a long query or `mailto:`: †); schedule a command or a message to Claude for later, also on arriving at or leaving a place † (`nightdrive schedule`: it shows as by Claude), cancel one | **files to the trash** |
+| What's on screen | **a picture of a window** (the apps you tick: without asking) | save a screenshot (the screen, a display, or a region you pick) into Screenshots, always on the card, with Undo; none with a window it never sees in it | |
+| Apps and files | windows, newest files (in the folders it can use: a choice), Claude Code sessions, what's scheduled | open an app or a file, bring a window forward; copy a text to the clipboard (Undo puts back what was there, but never a password manager's copy); make a folder, move or rename files (a folder, over 50 files or from one of its folders into another asks); open a web address (the first on each site asks; a redirect, a long query or `mailto:`: †); schedule a command or a message to Claude for later, also on arriving at or leaving a place † (`nightdrive schedule`: it shows as by Claude), cancel one | **files to the trash** |
 | Printers | the printers on this network, their state, toner and paper, the jobs | print a file (in the folders it can use) †, cancel a print job † | |
 | Forge | the materials and their values; the print under way (progress, heat, the last one's outcome) and the printer's camera; the models in [Forge's own Claude](../plugins/forge/README.md#claude-beside-your-models), which only proposes | make or rename a material of your own (with Undo); Claude's watch over the print on or off (with Undo); pause the print or go on with it † | a material of your own (its prints go back to its base; with Undo) |
 | Software | search, details, what an install would change | install a package, Flatpak or plugin † (from other repositories, unverified Flathub apps, others' plugins: choices) | **remove a package or Flatpak †** (what Nightdrive needs: a choice) |
@@ -436,7 +436,7 @@ while it is empty; if something new is in the way, nothing moves back.
   internet or import as they open); you can, in Files.
 - Anything that can't be taken back without asking: no permanent delete (mail goes to Trash, files and notes to the
   trash), no recurring events deleted, no attachments Claude adds to a mail (your own draft's go, and the card names them).
-- Shutting down, users, the clipboard history.
+- Shutting down, users, the clipboard and its history: it can copy to the clipboard, never read it.
 
 The server has no network port: it runs only when Claude Code on this computer starts it, and what a tool returns goes
 to Anthropic as part of that session, like anything else Claude reads.

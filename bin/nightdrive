@@ -53,7 +53,8 @@ usage() {
   row "arrange [COMMAND]"        "Where the screens are (--json): move, step, side ID SIDE [OF], away, main, reset"
   row "sound [COMMAND]"          "Volume and output as JSON: volume [PCT] [--mute on|off], output [NAME]"
   row "brightness [PCT]"         "Screen brightness in percent (JSON), set when given"
-  row "screenshot [MODE]"        "region, window, full: saved and copied; clip, winclip, fullclip: copied; text: a region's text (OCR)"
+  row "screenshot [MODE]"        "region, window, full: saved and copied; clip, winclip, fullclip: copied; text: a region's text (OCR); save AREA: Claude's, into a file"
+  row "clipboard COMMAND"        "copy (stdin's text, --json), restore KEY --if SHA: Claude's clipboard_copy and its undo"
   row "network [COMMAND]"        "Wi-Fi and network state as JSON; wifi|all on|off [--keep]; connect SSID [--password] [--keep]; wifi reset (a chip that stopped answering)"
   row "connect [NAME]"           "Another computer's own screen in a window here, over ssh (--output SCREEN, --wake); without a name, your computers (--json)"
   row "wake NAME"                "Start another computer over the network (Wake-on-LAN), at home or through a helper there: learn NAME [--via HOST] first, list, forget (--json)"
@@ -189,6 +190,7 @@ case ${1:-} in
   theme|display|wallpaper|bar-style|notifications|arrange) exec "$scripts/$1" "${@:2}" ;;   # the desktop's own scripts (hypr/scripts)
   settings) exec python3 -I "$scripts/ndsettings.py" "${@:2}" ;;   # the shared settings' one reader and writer (#3358)
   sync) exec python3 -I "$scripts/ndsync.py" "${@:2}" ;;           # the shared settings between machines (#3359)
+  clipboard) exec "$scripts/clipboard" "${@:2}" ;;                    # Claude's clipboard_copy (#5543)
   windows|files) exec "$scripts/$1" "${@:2}" ;;                       # also Claude's apps and files tools
   nightlight|appearance) exec "$scripts/$1" "${@:2}" ;;                # Claude's appearance tools use them too
   screenshot) exec "$scripts/screenshot" "${@:2}" ;;                  # launcher › Tools › Screenshot, ⌘⇧S…

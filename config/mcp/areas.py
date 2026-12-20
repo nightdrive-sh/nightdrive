@@ -178,6 +178,7 @@ AREAS = {
                       "delete": "removes places"},
     "screen": {"name": "What's on screen", "glyph": "scan-eye",
                "read": "takes a picture of a window on screen and looks at it",
+               "modify": "saves a picture of the screen in Screenshots (always asks)",
                "options": [
                    {"id": "apps", "name": "Apps it sees without asking", "list": True, "offer": "windows",
                     "item_words": "a window class",
@@ -189,7 +190,7 @@ AREAS = {
                ]},
     "apps-files": {"name": "Apps and files", "glyph": "folder",
                    "read": "lists your open windows, your Claude Code sessions and the newest files in your folders",
-                   "modify": "opens apps, files and web addresses, brings a window forward; makes folders, moves and "
+                   "modify": "opens apps, files and web addresses, brings a window forward, copies text to the clipboard; makes folders, moves and "
                              "renames files (a folder, or many files, asks); schedules a command or a message to "
                              "Claude for later (always asks) and cancels one",
                    "delete": "moves files to the trash",

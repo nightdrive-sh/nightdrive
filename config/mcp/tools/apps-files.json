@@ -57,6 +57,49 @@
       "area": "screen"
     },
     {
+      "name": "screenshot_save",
+      "title": "Save a screenshot",
+      "description": "Saves a picture of the screen as a file in ~/Pictures/Screenshots (the user's own screenshots' folder), at the screen's own size, for sending on (with Ferry to their phone) or opening; the picture isn't given to you (windows_view shows you a window). area: screen (every display), a display's name, or pick: the user drags a region, clicks a window or right-clicks a display themselves once they've allowed it. The user is asked on screen every time. Refused when a window Claude never sees (a password manager, a private browser window, the apps the user listed) is anywhere in it: that is the user's choice, so don't try another way. Gives path, name and size.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "area": {"type": "string", "maxLength": 64, "title": "Area", "description": "screen, a display's name (eDP-1), or pick (the user picks a region or a window)"}
+        },
+        "required": ["area"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "screenshot", "save", "{area}", "--json"],
+      "card": ["nightdrive", "screenshot", "save", "{area}", "--check"],
+      "card_note": "The picture shows all that is on screen there, a notification or a menu too, saved where your own screenshots are; Claude may read or send the file.",
+      "asks_if": ["nightdrive", "screenshot", "save", "{area}", "--asks"],
+      "undo": ["nightdrive", "screenshot", "unsave", "{path}", "--sha", "{sha}"],
+      "notice": "Saved a screenshot of {what}",
+      "needs": "read",
+      "timeout": 120,
+      "stops_on_cancel": true,
+      "class": "change",
+      "area": "screen"
+    },
+    {
+      "name": "clipboard_copy",
+      "title": "Copy to the clipboard",
+      "description": "Puts a text on the clipboard, for the user to paste (an address, a command, a reply). Undo puts back what was copied before (a password manager's copy is never read nor put back: Undo clears it then), and only while your text is still there. You can't read the clipboard.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {"type": "string", "minLength": 1, "maxLength": 100000, "title": "Text", "description": "The text, exactly as it should be pasted"}
+        },
+        "required": ["text"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "clipboard", "copy", "--json"],
+      "stdin": "{text}",
+      "undo": ["nightdrive", "clipboard", "restore", "{previous}", "--if", "{sha}"],
+      "notice": "Copied {what} to the clipboard",
+      "class": "change",
+      "area": "apps-files"
+    },
+    {
       "name": "windows_focus",
       "title": "Bring a window forward",
       "description": "Brings a window forward and gives it the focus, switching to its workspace (one hidden in the background comes to the current one). While the user is typing it waits for a pause (up to 30 s), so what they type doesn't go to another window; if they type on, it refuses: then call it again a little later, without asking them.",

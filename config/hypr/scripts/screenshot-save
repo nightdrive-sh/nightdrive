@@ -1,0 +1,211 @@
+#!/usr/bin/python3 -I
+"""Claude's screenshot_save (#5543): a picture of the screen into Screenshots, as the user's own screenshot keeps it,
+for Claude to send on (ferry_send_files) or open. windows_view gives Claude one window's picture and no file; this
+gives a file and no picture to Claude. `nightdrive screenshot save|unsave …` runs it (scripts/screenshot); the tool
+is config/mcp/tools/apps-files.json.
+
+  screenshot-save save AREA [--json]   AREA: screen (every display of the user's), a display's name (eDP-1), or pick:
+                                   the user drags a region, clicks a window or right-clicks a display, as with ⌘⇧S
+                                   (screenshot-pick). Saved as ~/Pictures/Screenshots/DATE_TIME.png (the localised
+                                   Pictures folder), at the screen's own size, with the shutter. Never with a window
+                                   Claude never sees (claude-write blocked: a password manager, a private window, the
+                                   user's own list) anywhere in the area: then none is taken, and one that came while
+                                   grim ran throws it away. --json: {path, name, what, width, height, sha}
+  screenshot-save save AREA --check    the card's rows ({Picture, Saved in}); fails as save would before it
+  screenshot-save save AREA --asks     asks_if: yes. Every picture asks, whatever Access allows: it may show anything
+  screenshot-save unsave PATH --sha SHA   the undo: the file to the trash, if it is still that picture
+"""
+import argparse, hashlib, importlib.machinery, importlib.util, json, os, shutil, subprocess, sys, tempfile, time
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+WRITE = SCRIPTS / "claude-write"   # `claude-write blocked CLASS TITLE`: the windows Claude never sees
+SOUNDS = SCRIPTS / "sounds"
+SUBDIR = "Screenshots"             # in the Pictures folder, as scripts/screenshot saves
+NAME_TRIES = 99                    # two in one second get -2, -3 (#4749)
+TIMEOUT = 10
+
+_loader = importlib.machinery.SourceFileLoader("screenshot_pick", str(SCRIPTS / "screenshot-pick"))
+pick = importlib.util.module_from_spec(importlib.util.spec_from_loader("screenshot_pick", _loader))
+_loader.exec_module(pick)
+
+
+def die(msg, code=1):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def hypr(what):
+    try:
+        p = subprocess.run(["hyprctl", "-j", what], capture_output=True, text=True, timeout=5)
+        return json.loads(p.stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        die("Hyprland doesn't answer (hyprctl): is this a Nightdrive desktop?")
+
+
+def blocked(c):
+    """Whether Claude never sees the window; 1 is the only "no", as in scripts/windows."""
+    try:
+        return subprocess.run([WRITE, "blocked", c.get("class", ""), c.get("title", "")],
+                              capture_output=True, timeout=5).returncode != 1
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+
+
+def user_displays(monitors):
+    return [m for m in monitors if not m["name"].startswith(pick.TEST_SCREEN)]
+
+
+def target(area, monitors):
+    """(rectangle, words) of an AREA that isn't pick; dies on an unknown one."""
+    if area == "screen":
+        box = pick.every_display(monitors)
+        if not box:
+            die("Hyprland tells no display: no picture was taken.")
+        n = len(user_displays(monitors))
+        return box, "the screen" if n == 1 else f"every display ({n})"
+    m = next((m for m in user_displays(monitors) if m["name"].lower() == area.lower()), None)
+    if not m:
+        names = ", ".join(m["name"] for m in user_displays(monitors)) or "none"
+        die(f"No display {area!r} (screen, pick, or one of: {names}).")
+    return pick.display_rect(m), f"the display {m['name']}"
+
+
+def hidden_by(rect):
+    """The app of a window Claude never sees that shows in rect, or "". A window under another counts too: the safe side."""
+    monitors = hypr("monitors")
+    shown = [c for c in hypr("clients") if c.get("mapped", True) and not c.get("hidden")]
+    for c in shown:
+        # Where it is first, as claude-write is a process per window
+        if any(pick.overlap(r, rect) for r in pick.windows([c], monitors)) and blocked(c):
+            return c.get("class") or "a window"
+    return ""
+
+
+def refuse_hidden(rect, after=False):
+    app = hidden_by(rect)
+    if app:
+        when = "came on screen while the picture was taken: it was thrown away" if after else "is on screen there"
+        die(f"A window Claude never sees ({app}: a password manager, a private window, or one of the user's list) "
+            f"{when}. No picture was taken; that is the user's rule, so don't try another way.")
+
+
+def picked():
+    """What the user picks with the pointer: (rectangle, words, grim's arguments); dies when they pick nothing."""
+    p = subprocess.run([SCRIPTS / "screenshot-pick", "region"], capture_output=True, text=True)
+    if p.returncode != 0 or not p.stdout.strip():
+        die("The user picked nothing (Esc): no picture was taken.")
+    kind, flag, value = p.stdout.strip().split(maxsplit=2)
+    monitors = hypr("monitors")
+    if flag == "-o":
+        rect, words = target(value, monitors)
+        return rect, words, ["-o", value]
+    xy, wh = value.split()
+    x, y = map(int, xy.split(","))
+    w, h = map(int, wh.split("x"))
+    return (x, y, x + w, y + h), "a window" if kind == "window" else "a region", ["-g", value]
+
+
+def new_file():
+    """A new, empty file in Screenshots, claimed so that two in the same second don't write over each other."""
+    try:
+        pictures = subprocess.run(["xdg-user-dir", "PICTURES"], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        pictures = ""
+    folder = Path(pictures or Path.home() / "Pictures") / SUBDIR
+    folder.mkdir(parents=True, exist_ok=True)
+    base = time.strftime("%Y-%m-%d_%H-%M-%S")
+    for n in range(1, NAME_TRIES + 1):
+        path = folder / (f"{base}.png" if n == 1 else f"{base}-{n}.png")
+        try:
+            os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644))
+            return path
+        except FileExistsError:
+            continue
+    die("Too many screenshots in one second: no picture was taken.")
+
+
+def png_size(path):
+    with open(path, "rb") as f:
+        head = f.read(24)
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def cmd_save(a):
+    if a.asks:
+        print("yes")
+        return
+    monitors = hypr("monitors")
+    if a.check:
+        if a.area == "pick":
+            print(json.dumps({"Picture": "A region you pick next (drag, or click a window)", "Saved in": f"~/Pictures/{SUBDIR}"}))
+            return
+        rect, words = target(a.area, monitors)
+        refuse_hidden(rect)
+        print(json.dumps({"Picture": words[0].upper() + words[1:], "Saved in": f"~/Pictures/{SUBDIR}"}))
+        return
+    if a.area == "pick":
+        rect, words, grim_area = picked()
+    else:
+        rect, words = target(a.area, monitors)
+        grim_area = ["-g", f"{rect[0]},{rect[1]} {rect[2] - rect[0]}x{rect[3] - rect[1]}"]
+    refuse_hidden(rect)
+    # Taken into the runtime folder first and copied into Screenshots only once it is checked: a call stopped
+    # meanwhile (a cancel, the timeout during a pick) leaves no picture behind there, with no Undo for it
+    with tempfile.TemporaryDirectory(dir=os.environ.get("XDG_RUNTIME_DIR")) as tmp:
+        shot = Path(tmp) / "shot.png"
+        try:
+            p = subprocess.run(["grim", *grim_area, "-t", "png", str(shot)], capture_output=True, text=True,
+                               timeout=TIMEOUT)
+            ok = p.returncode == 0 and shot.is_file() and shot.stat().st_size > 0
+            why = p.stderr.strip() or f"exit status {p.returncode}"
+        except (OSError, subprocess.TimeoutExpired) as e:
+            ok, why = False, str(e)
+        if not ok:
+            die(f"grim couldn't take the picture ({why}): no picture was taken.")
+        refuse_hidden(rect, after=True)
+        out = new_file()
+        try:
+            shutil.copyfile(shot, out)
+        except OSError as e:
+            out.unlink(missing_ok=True)
+            die(f"The picture couldn't be saved in Screenshots ({e}).")
+    # The shutter, as the user's own screenshot plays it: a picture of their screen was just taken
+    subprocess.Popen([SOUNDS, "event", "screenshot"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+    w, h = png_size(out)
+    info = {"path": str(out), "name": out.name, "what": words, "width": w, "height": h, "sha": sha(out)}
+    print(json.dumps(info, ensure_ascii=False) if a.json else str(out))
+
+
+def cmd_unsave(a):
+    path = Path(a.path)
+    if not path.is_file():
+        print("The screenshot is gone already.")
+        return
+    if path.suffix != ".png" or path.parent.name != SUBDIR or sha(path) != a.sha:
+        die("That file isn't the screenshot Claude saved any more: it was left as it is.")
+    p = subprocess.run(["gio", "trash", "--", str(path)], capture_output=True, text=True)
+    if p.returncode != 0:
+        die("It couldn't be moved to the trash: " + (p.stderr.strip() or "no message"))
+    print(f"Moved {path.name} to the trash.")
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="nightdrive screenshot", description="Claude's screenshots into a file.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("save"); p.add_argument("area"); p.add_argument("--json", action="store_true")
+    p.add_argument("--check", action="store_true"); p.add_argument("--asks", action="store_true")
+    p.set_defaults(fn=cmd_save)
+    p = sub.add_parser("unsave"); p.add_argument("path"); p.add_argument("--sha", required=True)
+    p.set_defaults(fn=cmd_unsave)
+    a = ap.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

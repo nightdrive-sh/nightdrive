@@ -7,11 +7,14 @@
 # screenshot winclip  → window to the clipboard only, no file (⌘⌥S)
 # screenshot fullclip → whole screen to the clipboard only, no file (⌘⌥⇧S)
 # screenshot text     → region's text to the clipboard (OCR), no picture (⌘⌃S, launcher; screenshot-text)
+# screenshot save AREA → Claude's: into ~/Pictures/Screenshots, never with a password manager on it (screenshot-save)
 # --by WHO (key, launcher, command; default command) says what asked, for the rules (below).
 #
 # Each one asks the signal bus first (screenshot.request, docs/signals.md, #3760): a rule may hold it or do something
 # else instead. With no rule the answer comes in ~15 ms, and with no bus or no answer in 300 ms it is taken anyway
 # (request.py). A picture taken sends screenshot.taken {path, kind, saved, by}; the OCR one sends none (no picture).
+# Claude's screenshot_save and its undo: a file and no clipboard, with checks of their own (#5543)
+[[ $1 == save || $1 == unsave ]] && exec "$(dirname "$0")/screenshot-save" "$@"
 mode=${1:-full}
 by="command"
 [[ $2 == --by && -n $3 ]] && by=$3

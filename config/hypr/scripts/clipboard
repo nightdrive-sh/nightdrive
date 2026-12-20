@@ -1,0 +1,159 @@
+#!/usr/bin/python3 -I
+"""The clipboard for Claude's clipboard_copy (#5543): copy a text there, and undo it by putting back what was copied
+before. `nightdrive clipboard …` runs it; the tool is config/mcp/tools/apps-files.json.
+
+  clipboard copy [--json]          the text on stdin (never an argument: a command line is readable by every user,
+                                   #1947) onto the clipboard. What was there before is kept for the undo, in the
+                                   runtime folder (gone at logout) for KEEP_HOURS: an image or a text, as it was.
+                                   A password manager's copy (SECRET_HINT) is never read nor kept, nor one over
+                                   KEEP_MAX. --json: {copied: characters, what: its start, previous: a key, "none",
+                                   "secret" or "big", sha: the text's SHA-256}
+  clipboard restore PREVIOUS --if SHA
+                                   the undo: puts back what PREVIOUS kept, or clears the clipboard when nothing was
+                                   kept (a password is never brought back). Only while the clipboard still holds the
+                                   text copied (SHA): something copied since is the user's, and stays
+"""
+import argparse, hashlib, json, os, re, secrets, shutil, subprocess, sys, tempfile, time
+from pathlib import Path
+
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR")
+KEPT = Path(RUNTIME) / "nightdrive/clipboard" if RUNTIME else None
+KEEP_HOURS = 24          # an undo later than this finds nothing kept, and clears instead
+KEEP_MAX = 32 * 1024 * 1024   # bytes: a bigger copy (a huge image) isn't kept; the undo clears
+SECRET_HINT = "x-kde-passwordManagerHint"   # a password manager's copy: never read (draft.py's, vm-clipboard's rule)
+# What is kept of the clipboard, the first type it offers of these: an image as an image, else its text
+TYPES = ("image/png", "image/jpeg", "image/webp", "image/gif",
+         "text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT")
+TEXT_TYPE = "text/plain;charset=utf-8"
+WHAT_MAX = 40            # characters of the text the notice shows
+KEY = re.compile(r"^[0-9a-f]{16}$")
+TIMEOUT = 5
+
+
+def die(msg, code=1):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+def paste(*args):
+    """wl-paste's output as bytes, None when it has nothing or can't say (no clipboard, no wl-paste)."""
+    try:
+        p = subprocess.run(["wl-paste", *args], capture_output=True, timeout=TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return p.stdout if p.returncode == 0 else None
+
+
+def copy(data, mime=TEXT_TYPE):
+    """Onto the clipboard through wl-copy's stdin. wl-copy forks a child that stays behind to serve the clipboard,
+    keeping its stderr: a pipe would wait for that child until the timeout, so its messages go to a file instead."""
+    if not shutil.which("wl-copy"):
+        die("wl-copy isn't installed (wl-clipboard): nothing was copied.")
+    with tempfile.TemporaryFile() as err:
+        try:
+            p = subprocess.run(["wl-copy", "--type", mime], input=data, stdout=subprocess.DEVNULL, stderr=err,
+                               timeout=TIMEOUT)
+        except subprocess.TimeoutExpired:
+            die("wl-copy didn't answer: nothing was copied.")
+        if p.returncode != 0:
+            err.seek(0)
+            die("wl-copy couldn't copy: " + (err.read().decode(errors="replace").strip() or "no message"))
+
+
+def clear():
+    try:
+        subprocess.run(["wl-copy", "--clear"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=TIMEOUT)
+    except (OSError, subprocess.TimeoutExpired):
+        die("wl-copy couldn't clear the clipboard.")
+
+
+def tidy():
+    """Throws away what was kept longer ago than KEEP_HOURS."""
+    if not KEPT or not KEPT.is_dir():
+        return
+    old = time.time() - KEEP_HOURS * 3600
+    for d in KEPT.iterdir():
+        try:
+            if d.stat().st_mtime < old:
+                shutil.rmtree(d, ignore_errors=True)
+        except OSError:
+            pass
+
+
+def keep():
+    """What is on the clipboard now, kept for the undo: its key, or "none", "secret" or "big"."""
+    listed = paste("--list-types")
+    types = listed.decode(errors="replace").split("\n") if listed else []
+    if SECRET_HINT in types:
+        return "secret"
+    mime = next((t for t in TYPES if t in types), None)
+    if not mime or not KEPT:
+        return "none"
+    data = paste("--no-newline", "--type", mime)
+    if not data:
+        return "none"
+    if len(data) > KEEP_MAX:
+        return "big"
+    key = secrets.token_hex(8)
+    d = KEPT / key
+    d.mkdir(parents=True, mode=0o700)
+    os.chmod(KEPT, 0o700)
+    (d / "type").write_text(mime)
+    fd = os.open(d / "data", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    return key
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def cmd_copy(a):
+    text = sys.stdin.buffer.read()
+    try:
+        shown = text.decode("utf-8")
+    except UnicodeDecodeError:
+        die("The text isn't UTF-8: nothing was copied.")
+    if not text:
+        die("No text to copy: nothing was copied.")
+    tidy()
+    try:
+        previous = keep()
+    except OSError as e:
+        die(f"What is on the clipboard now couldn't be kept for the undo ({e}): nothing was copied.")
+    copy(text)
+    line = " ".join(shown.split())
+    what = "“" + (line if len(line) <= WHAT_MAX else line[:WHAT_MAX - 1] + "…") + "”"
+    info = {"copied": len(shown), "what": what, "previous": previous, "sha": sha(text)}
+    print(json.dumps(info, ensure_ascii=False) if a.json else f"Copied {len(shown)} characters.")
+
+
+def cmd_restore(a):
+    now = paste("--no-newline", "--type", TEXT_TYPE)
+    if now is None or sha(now) != a.sha:
+        die("Something else has been copied since: the clipboard was left as it is.")
+    d = KEPT / a.previous if KEPT and KEY.match(a.previous) else None
+    if d is None or not d.is_dir():
+        # Nothing to put back (it was empty, a password, too big, or kept too long ago): Claude's text goes at least
+        clear()
+        print("Cleared the clipboard" + (" (a password is never put back)." if a.previous == "secret" else "."))
+        return
+    mime = (d / "type").read_text().strip()
+    copy((d / "data").read_bytes(), mime if mime in TYPES else TEXT_TYPE)
+    shutil.rmtree(d, ignore_errors=True)
+    print("Put back what was copied before.")
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="nightdrive clipboard", description="Copy a text to the clipboard, and undo it.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("copy"); p.add_argument("--json", action="store_true"); p.set_defaults(fn=cmd_copy)
+    p = sub.add_parser("restore"); p.add_argument("previous"); p.add_argument("--if", dest="sha", required=True)
+    p.set_defaults(fn=cmd_restore)
+    a = ap.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()
