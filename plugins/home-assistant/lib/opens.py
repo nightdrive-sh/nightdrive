@@ -13,11 +13,15 @@ import urllib.parse
 from presence import words_of
 
 ENTITY = re.compile(r"[a-z_]+\.[a-z0-9_]+")
-# What opens or unlocks: the domains the unlock choice covers. A group of them counts as they do
-OPENS = ("lock", "cover")
+# What opens or unlocks: the domains the unlock choice covers. A group of them counts as they do. An alarm panel
+# too (#5553): disarming one is opening the house, so only arming it goes without the choice
+OPENS = ("lock", "cover", "alarm_control_panel")
+ARMS = ("alarm_arm_away", "alarm_arm_home", "alarm_arm_night", "alarm_arm_vacation", "alarm_arm_custom_bypass")
 # What a script or automation may tell a lock or a cover without the unlock choice: as much as Claude's own set may
-SAFE = {"lock.lock", "cover.close_cover", "cover.close_cover_tilt", "cover.stop_cover", "cover.stop_cover_tilt"}
-SAFE_DEVICE = {"lock", "close", "close_tilt", "stop", "stop_tilt"}   # a device action's type
+SAFE = {"lock.lock", "cover.close_cover", "cover.close_cover_tilt", "cover.stop_cover", "cover.stop_cover_tilt",
+        *("alarm_control_panel." + a for a in ARMS)}
+SAFE_DEVICE = {"lock", "close", "close_tilt", "stop", "stop_tilt",
+               *(a.removeprefix("alarm_") for a in ARMS)}   # a device action's type
 # Keys that hold conditions or triggers, not actions: a lock's state in an "if" opens nothing
 NOT_ACTIONS = {"if", "conditions", "condition", "while", "until", "wait_for_trigger", "wait_template", "triggers",
                "trigger"}
@@ -182,11 +186,28 @@ def opens(c, eid, now=None, seen=None):
     if kind not in ("script", "automation"):
         return []
     cfg = config(c, eid, now)
-    actions = (cfg.get("sequence") if kind == "script" else cfg.get("actions", cfg.get("action"))) if cfg else None
+    hits = in_config(c, kind, cfg, seen)
+    return [eid + UNREAD] if hits is None else hits
+
+
+def actions_of(kind, cfg):
+    """A script's sequence or an automation's actions, None when the config has none to read"""
+    actions = (cfg.get("sequence") if kind == "script" else cfg.get("actions", cfg.get("action"))) \
+        if isinstance(cfg, dict) else None
     # A blueprint's automation or script is {alias, use_blueprint: {path, input}}: its actions are in the blueprint,
     # which the API doesn't give, so what it does can't be read; nor can a config with no actions at all
-    if cfg is None or "use_blueprint" in cfg or not isinstance(actions, (list, dict)):
-        return [eid + UNREAD]
+    if not isinstance(cfg, dict) or "use_blueprint" in cfg or not isinstance(actions, (list, dict)):
+        return None
+    return actions
+
+
+def in_config(c, kind, cfg, seen=None):
+    """What a script's or an automation's config would open or unlock, as opens() tells it; None when its actions
+    can't be read. A config Claude is about to save is checked here too (lib/configs.py, #5553)"""
+    actions = actions_of(kind, cfg)
+    if actions is None:
+        return None
+    seen = set() if seen is None else seen
     calls = []
     calls_in(actions, calls)
     hits = []

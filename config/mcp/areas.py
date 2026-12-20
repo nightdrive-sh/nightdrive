@@ -121,18 +121,19 @@ AREAS = {
               "options": [SECRETS]},
     "home-assistant": {"name": "Home Assistant", "glyph": "house", "app": True,
                        "read": "reads your devices and sensors, and Home's pages",
-                       "modify": "switches devices, runs scenes and automations, arranges Home's pages",
+                       "modify": "switches devices, runs scenes and automations, writes scripts and automations, "
+                                 "arranges Home's pages",
                        "options": [
                            {"id": "unlock", "name": "Unlock and open",
-                            "on": "Claude may also unlock a lock and open a cover (a door, a gate, blinds), on "
-                                  "the card.",
-                            "off": "Claude only locks and closes, and runs nothing that would open: unlocking and "
-                                   "opening are yours to do."},
+                            "on": "Claude may also unlock a lock, open a cover (a door, a gate, blinds) and "
+                                  "disarm an alarm, on the card.",
+                            "off": "Claude only locks, closes and arms, and runs or writes nothing that would open: "
+                                   "unlocking, opening and disarming are yours to do."},
                            {"id": "automations", "name": "Turn automations on or off",
-                            "on": "Claude may also turn an automation on or off: one turned off stops running by "
-                                  "itself.",
-                            "off": "Claude runs an automation but can't turn one on or off, so one that guards (a "
-                                   "leak alarm) keeps working."},
+                            "on": "Claude may also turn an automation on or off, change or delete one: one turned "
+                                  "off stops running by itself.",
+                            "off": "Claude runs an automation and makes new ones, but can't turn one on or off, "
+                                   "change or delete one, so one that guards (a leak alarm) keeps working."},
                            {"id": "presence", "name": "Presence and location",
                             "on": "Claude reads presence, occupancy and motion sensors too, and where your phones "
                                   "are (Home Assistant's app: address, distance, Wi-Fi): whether anyone is home goes "

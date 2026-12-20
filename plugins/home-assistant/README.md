@@ -31,14 +31,24 @@ The installer asks whether the network you're on is your home network. On a netw
 | `home-assistant toggle ID` | Switches a device the other way, as Enter in the Launcher does |
 | `home-assistant brightness ID PCT` | Sets a light's brightness, 0–100 (0 turns it off) |
 | `home-assistant home` | Your home networks, as JSON; `home add` / `home not` / `home forget` for the network you're on |
+| `home-assistant scripts [ID]` | The scripts, or one's config as JSON; `automations [ID]` the same for automations |
+| `home-assistant script save ID CONFIG` | Creates or replaces a script from its JSON (`automation save` too); `delete ID` removes one |
+| `home-assistant call SERVICE [--data JSON]` | Calls any service, such as `vacuum.send_command` |
 
 Claude (Settings › Claude › Access › Home Assistant) can read the states, and switch a device only after you allow it on
 Nightdrive's confirmation card, which shows the device's name and room from Home Assistant beside its id, and the new
 state. It dims a dimmable light on the card too (its brightness now and the new one), with Undo back to what it was.
+
+Claude also writes scripts and automations ("a script that vacuums the rooms one at a time"): the card shows what one
+does (and when an automation runs) before it is saved, and Undo puts back the one before, or removes the new one. It
+reads, saves and deletes those in Home Assistant's own `scripts.yaml` and `automations.yaml` (what its editor makes),
+so the token must be an admin's. For what the ready-made actions don't do (a vacuum's room, a thermostat's
+temperature), it calls any service, on the card each time.
+
 Unless you turn them on in Access › Home Assistant › (they are on only on the Open level), Claude may not:
 
-- unlock a lock or open a cover (a door, a gate, blinds): it only locks and closes, and runs no scene that sets one, nor a script or automation that would, also through a scene or script it starts (it reads what they do from Home Assistant, and doesn't run one it can't read: one made in YAML outside the UI's files or from a blueprint),
-- turn an automation on or off: it can run one, but not stop one that guards (a leak alarm),
+- unlock a lock, open a cover (a door, a gate, blinds) or disarm an alarm: it only locks, closes and arms, and runs or writes no scene, script or automation that would, also through a scene or script it starts (it reads what they do from Home Assistant, and doesn't run one it can't read: one made in YAML outside the UI's files or from a blueprint),
+- turn an automation on or off, or change or delete one: it can run one and make new ones, but not stop one that guards (a leak alarm),
 - read presence, occupancy or motion sensors, read or switch an `input_boolean` that says whether anyone is home (`someone_home`, `away_mode`), or see where your phones are (the companion app's location, distance, Wi-Fi and activity sensors).
 
 These hold for Claude's calls only: the Launcher, the Home menu and `home-assistant` in a terminal do as before. A door

@@ -236,13 +236,15 @@ Launcher › Settings › Claude › *Access*, much like the privacy settings of
   parts of a card, below). Space turns the picked one on or off;
   `nightdrive mcp access option home-assistant unlock on` in a terminal.
   Home Assistant has three:
-  - *Unlock and open*: off, Claude only locks locks and closes covers (doors, gates, blinds), and runs no scene that
-    sets one, nor a script or automation that would unlock or open one (read from Home Assistant, with what it
-    starts; one it can't read, such as one in YAML outside the UI's files, isn't run either). Opening is yours. A
+  - *Unlock and open*: off, Claude only locks locks, closes covers (doors, gates, blinds) and arms an alarm, and runs
+    no scene that sets one, nor a script or automation that would unlock, open or disarm one (read from Home
+    Assistant, with what it starts; one it can't read, such as one in YAML outside the UI's files, isn't run either),
+    nor writes one that would. Opening is yours. A
     script, button or switch whose name says a door, gate or lock gets a warning on its card: a switch that is a
     door's relay is a switch to Home Assistant.
   - *Turn automations on or off*: off, Claude can run an automation but not stop one from running by itself (a leak
-    alarm). One Claude runs keeps its conditions ("only at night").
+    alarm), so it makes new automations but doesn't change or delete one. One Claude runs keeps its conditions
+    ("only at night").
   - *Presence and location*: off, Claude doesn't get presence, occupancy or motion sensors, nor where your phones are
     (Home Assistant's app: address, distance, Wi-Fi), which tell whether anyone is home; nor a sensor or
     `input_boolean` whose name says it (`binary_sensor.jari_home`, "Someone home", `input_boolean.away_mode`), and
@@ -381,7 +383,7 @@ a site of its own (`localhost:3000 on devbox`: [Tasks](../plugins/tasks/README.m
 | Recorder | **recordings, transcripts (`~/Recordings`)**, transcriptions under way | transcribe, rename | |
 | Deck | what plays, search, albums | play, queue, pause and skip, like, Pick for me | |
 | Ferry | whether it's on, devices, the box | send files or a text to a device † | |
-| Home Assistant | devices and sensors (presence and location: a choice), [Home](../plugins/home/README.md)'s pages | arrange Home's pages (with Undo), switch a device, dim a light (with Undo), lock, close, run a scene or an automation † (unlock, open, an automation on or off: choices) | |
+| Home Assistant | devices and sensors (presence and location: a choice), [Home](../plugins/home/README.md)'s pages, scripts and automations | arrange Home's pages (with Undo), switch a device, dim a light (with Undo), lock, close, run a scene or an automation †, call any service † (unlock, open, disarm, an automation on or off: choices); write a script or an automation, on the card, with Undo (changing an existing automation: the automations choice) | a script or an automation, on the card, with Undo |
 | Notifications | **the latest** (without the apps you list, nor Mail's of blocked mail), reminders waiting and those that came and aren't done | send one, Do Not Disturb off, set a reminder (in minutes, at a time, on waking, at login, on arriving at or leaving a place), cancel one or mark one done (with Undo); Do Not Disturb on † | |
 | Inbox | the messages in [Inbox](inbox.md) | leave you a message, add to one it left | |
 | Signals and rules | the [signals](signals.md) there are, the latest of those the other areas let it read (Allow only), your rules, the alarms up | make a rule † (the card shows it whole; a command among its actions: †), remove one, acknowledge an alarm | |

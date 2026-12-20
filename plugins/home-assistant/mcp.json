@@ -56,6 +56,149 @@
       "notice": "{name} at {brightness}%",
       "class": "change",
       "area": "home-assistant"
+    },
+    {
+      "name": "home_assistant_scripts",
+      "title": "Home Assistant scripts",
+      "description": "The user's Home Assistant scripts, as JSON [{id, entity, name, state, last}], or with id one script's whole config {id, entity, name, config} (what Home Assistant's \"Edit in YAML\" shows, as JSON). Read a script before changing it with home_assistant_script_save. A script made in YAML outside the UI's scripts.yaml has no config here.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "One script's id (its entity is script.ID): its config", "pattern": "^[a-z0-9_]{1,100}$"},
+          "search": {"type": "string", "description": "Only scripts whose name or id has this text (any case)"}
+        },
+        "additionalProperties": false
+      },
+      "command": ["home-assistant", "scripts", ["{id}"], ["--search", "{search}"]],
+      "class": "read",
+      "area": "home-assistant"
+    },
+    {
+      "name": "home_assistant_automations",
+      "title": "Home Assistant automations",
+      "description": "The user's Home Assistant automations, as JSON [{id, entity, name, state, last}] (id: the config's, not the entity's; null for one made in YAML outside the UI's automations.yaml, which can't be read or changed here), or with id one automation's whole config {id, entity, name, config}. Read one before changing it with home_assistant_automation_save.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "One automation's config id, as the list gives it: its config", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,99}$"},
+          "search": {"type": "string", "description": "Only automations whose name or id has this text (any case)"}
+        },
+        "additionalProperties": false
+      },
+      "command": ["home-assistant", "automations", ["{id}"], ["--search", "{search}"]],
+      "class": "read",
+      "area": "home-assistant"
+    },
+    {
+      "name": "home_assistant_script_save",
+      "title": "Save a Home Assistant script",
+      "description": "Creates a script in the user's Home Assistant, or replaces the one with this id, as its UI's script editor would (Home Assistant checks the config and reloads its scripts). config is the script as JSON: {\"alias\": \"…\", \"sequence\": [steps], \"mode\": \"single\"}, steps as in Home Assistant's YAML (action with target and data, delay, wait_template with timeout, repeat with for_each, choose, if). Read the entities' ids with home_assistant_states first, and an existing script with home_assistant_scripts before replacing it, so nothing of it is lost. The user allows each save on Nightdrive's card, which shows what the script does; a refusal there is their answer. Without Access's choices it may not unlock, open or disarm, turn an automation on or off, or set whether anyone is home. The user can undo it (the script before, or none). Answers {id, entity, name, created, state}; run it with home_assistant_set run.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "title": "Id", "description": "The script's id: lowercase letters, digits and _; its entity is script.ID (vacuum_rooms_one_by_one)", "pattern": "^[a-z0-9_]{1,100}$"},
+          "config": {"type": "object", "title": "Script", "description": "The script as JSON: alias, sequence, and mode, description, fields, icon when it needs them"}
+        },
+        "required": ["id", "config"],
+        "additionalProperties": false
+      },
+      "command": ["home-assistant", "script", "save", "{id}", "{config}"],
+      "card": ["home-assistant", "script", "save", "{id}", "{config}", "--check"],
+      "asks_if": ["home-assistant", "asks"],
+      "before": ["home-assistant", "script", "save", "{id}", "{config}", "--before"],
+      "undo": ["home-assistant", "script", "restore", "{id}", "{was}"],
+      "notice": "Saved the script {name}",
+      "timeout": 60,
+      "class": "change",
+      "area": "home-assistant"
+    },
+    {
+      "name": "home_assistant_automation_save",
+      "title": "Save a Home Assistant automation",
+      "description": "Creates an automation in the user's Home Assistant, or replaces the one with this config id, as its UI's automation editor would (Home Assistant checks the config and reloads its automations). config is the automation as JSON: {\"alias\": \"…\", \"description\": \"…\", \"triggers\": [...], \"conditions\": [...], \"actions\": [...], \"mode\": \"single\"}, as in Home Assistant's YAML. A new one gets an id of your choosing (a short name, or a number as the UI's); read an existing one with home_assistant_automations before replacing it. Replacing or deleting an existing automation needs Access's Turn automations on or off choice, as that could stop one that guards. The user allows each save on Nightdrive's card, which shows when it runs and what it does; a refusal there is their answer. The user can undo it. Answers {id, entity, name, created, state}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "title": "Id", "description": "The automation's config id (not its entity's): a new one's of your choosing, letters, digits, _ and -", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,99}$"},
+          "config": {"type": "object", "title": "Automation", "description": "The automation as JSON: alias, triggers, conditions, actions, mode"}
+        },
+        "required": ["id", "config"],
+        "additionalProperties": false
+      },
+      "command": ["home-assistant", "automation", "save", "{id}", "{config}"],
+      "card": ["home-assistant", "automation", "save", "{id}", "{config}", "--check"],
+      "asks_if": ["home-assistant", "asks"],
+      "before": ["home-assistant", "automation", "save", "{id}", "{config}", "--before"],
+      "undo": ["home-assistant", "automation", "restore", "{id}", "{was}"],
+      "notice": "Saved the automation {name}",
+      "timeout": 60,
+      "class": "change",
+      "area": "home-assistant"
+    },
+    {
+      "name": "home_assistant_script_delete",
+      "title": "Delete a Home Assistant script",
+      "description": "Deletes a script from the user's Home Assistant (one in the UI's scripts.yaml). The user allows it on Nightdrive's card, which shows what the script does, and can undo it. Answers {id, entity, name}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "title": "Id", "description": "The script's id, as home_assistant_scripts gives it", "pattern": "^[a-z0-9_]{1,100}$"}
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "command": ["home-assistant", "script", "delete", "{id}"],
+      "card": ["home-assistant", "script", "delete", "{id}", "--check"],
+      "asks_if": ["home-assistant", "asks"],
+      "before": ["home-assistant", "script", "delete", "{id}", "--before"],
+      "undo": ["home-assistant", "script", "restore", "{id}", "{was}"],
+      "notice": "Deleted the script {name}",
+      "deletes": true,
+      "timeout": 60,
+      "class": "change",
+      "area": "home-assistant"
+    },
+    {
+      "name": "home_assistant_automation_delete",
+      "title": "Delete a Home Assistant automation",
+      "description": "Deletes an automation from the user's Home Assistant (one in the UI's automations.yaml), by its config id. Needs Access's Turn automations on or off choice, as it stops the automation. The user allows it on Nightdrive's card, which shows what it does, and can undo it. Answers {id, entity, name}.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "title": "Id", "description": "The automation's config id, as home_assistant_automations gives it", "pattern": "^[A-Za-z0-9_][A-Za-z0-9_-]{0,99}$"}
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "command": ["home-assistant", "automation", "delete", "{id}"],
+      "card": ["home-assistant", "automation", "delete", "{id}", "--check"],
+      "asks_if": ["home-assistant", "asks"],
+      "before": ["home-assistant", "automation", "delete", "{id}", "--before"],
+      "undo": ["home-assistant", "automation", "restore", "{id}", "{was}"],
+      "notice": "Deleted the automation {name}",
+      "deletes": true,
+      "timeout": 60,
+      "class": "change",
+      "area": "home-assistant"
+    },
+    {
+      "name": "home_assistant_service",
+      "title": "Call a Home Assistant service",
+      "description": "Calls any Home Assistant service with its data, for what home_assistant_set and home_assistant_brightness don't do: vacuum.send_command or vacuum.return_to_base, script.turn_on with variables, climate.set_temperature, media_player.volume_set, notify.mobile_app_…. data is the service's data with the target's ids in it ({\"entity_id\": \"vacuum.robot\", \"command\": \"app_segment_clean\", \"params\": [16]}). Prefer home_assistant_set for on, off and run. The user allows each call on Nightdrive's card, which shows the devices it names; a refusal there is their answer. Access keeps the same limits as home_assistant_set: without its choices no unlocking, opening or disarming (also through a script or scene it starts), no automation turned on or off, nothing that says whether anyone is home. Answers {service, changed: [{id, state}], response} (response: a service that answers with data).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "service": {"type": "string", "title": "Service", "description": "domain.service (vacuum.send_command)", "pattern": "^[a-z0-9_]+\\.[a-z0-9_]+$"},
+          "data": {"type": "object", "title": "Data", "description": "The service's data, with entity_id (or area_id, device_id) in it"}
+        },
+        "required": ["service"],
+        "additionalProperties": false
+      },
+      "command": ["home-assistant", "call", "{service}", ["--data", "{data}"]],
+      "card": ["home-assistant", "call", "{service}", ["--data", "{data}"], "--check"],
+      "timeout": 60,
+      "class": "act",
+      "area": "home-assistant"
     }
   ]
 }

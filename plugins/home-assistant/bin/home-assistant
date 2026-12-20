@@ -23,6 +23,10 @@
       --check                      changes nothing: {Device, Room, Now, New} for the card
       --before                     changes nothing: {was_brightness} now, 0 when off (its undo sets that back)
       --asks                       "yes": a device's change always asks on the card (mcp.json's asks_if)
+  home-assistant scripts|automations [ID]   Home Assistant's scripts or automations, or one's config (lib/configs.py)
+  home-assistant script|automation save|delete|restore ID …   writes one through its config API (lib/configs.py)
+  home-assistant call SERVICE [--data JSON]   calls any service (lib/service.py): Claude's home_assistant_service
+  home-assistant asks              "yes": the call always asks on the card (mcp.json's asks_if)
   home-assistant fav ID [on|off]   pins a device to the top bar's Home menu (no on/off: flips it)
   home-assistant bar               the top bar module's state line (modules.jsonc format)
   home-assistant open              opens the Home Assistant webapp (focuses it if already open)
@@ -62,6 +66,10 @@ from opens import ENTITY, opening  # noqa: E402
 # The config, the token and the address it may go to on this network (#1748)
 import client, network  # noqa: E402,E401
 from client import Client, die, load_config, request  # noqa: E402
+# Access's choices for Claude's calls (#1830)
+from claude_access import allowed, claude_options  # noqa: E402,F401
+# Scripts and automations through the config API, and any service (#5553)
+import configs, service  # noqa: E402,E401
 
 HOME = os.environ["HOME"]
 # The shared settings (config/hypr/scripts/ndsettings.py), from the repo this plugin is in
@@ -103,23 +111,6 @@ from presence import presence  # noqa: E402
 
 # Whose card gets that line: what runs or switches something it doesn't name
 INDIRECT = ("script", "button", "input_button", "switch", "input_boolean")
-
-
-def claude_options():
-    """Access's choices for Claude's call, {option: on}; None when this isn't Claude's (no limits). What can't be read
-    is {}: every choice off, as they only ever allow more."""
-    if os.environ.get("NIGHTDRIVE_MCP") != "1":
-        return None
-    try:
-        options = json.loads(os.environ.get("NIGHTDRIVE_MCP_OPTIONS", ""))
-    except ValueError:
-        return {}
-    return options if isinstance(options, dict) else {}
-
-
-def allowed(option):
-    options = claude_options()
-    return options is None or options.get(option) is True
 
 
 def favorites():
@@ -477,6 +468,12 @@ def run(a):
         if not re.fullmatch(r"\d+(\.\d+)?", a[2]):
             die(f"{a[2]!r} isn't a brightness: 0–100", 2)
         brightness(None if a[3:] == ["--asks"] else Client(), a[1], a[2], a[3] if len(a) == 4 else None)
+    elif cmd in ("scripts", "automations", "script", "automation") and configs.main(a):
+        pass
+    elif cmd == "call" and service.main(a):
+        pass
+    elif cmd == "asks" and len(a) == 1:
+        print("yes")   # writing a script or an automation, or deleting one: the card shows what it does first
     elif cmd == "fav" and len(a) in (2, 3):
         set_fav(a[1], None if len(a) == 2 else a[2] == "on")
     elif cmd == "bar":
