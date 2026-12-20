@@ -50,7 +50,8 @@ class HelpersTest(unittest.TestCase):
     def test_between_pages_up_to_the_window(self):
         net = fake(450)
         got = search.between(net, "#x", net.stamp(10), net.stamp(400))
-        self.assertEqual([str(i) for i in range(11, 400)], [ln["id"] for ln in got])
+        # up to the window's oldest millisecond, which the window may not have whole: its own lines go by their id
+        self.assertEqual([str(i) for i in range(11, 401)], [ln["id"] for ln in got])
 
     def test_around_puts_the_hit_with_the_page_before_it(self):
         net = fake(450)
@@ -58,8 +59,30 @@ class HelpersTest(unittest.TestCase):
         event, kw = net.told[-1]
         self.assertEqual("around", event)
         ids = [ln["id"] for ln in kw["lines"]]
-        self.assertEqual([str(i) for i in range(300 - history.PAGE + 1, 400)], ids)
+        self.assertEqual([str(i) for i in range(300 - history.PAGE + 1, 401)], ids)
         self.assertEqual((True, net.stamp(300 - history.PAGE + 1)), (kw["more"], kw["edge"]))
+
+    def test_a_millisecond_shared_across_pages(self):
+        """A burst in one millisecond across a page's end, and in the window's oldest millisecond: none of it lost."""
+        net = fake(250)
+        for i in range(108, 113):         # the first page (from 11) ends at 110
+            net.sess.msgs[i].tags["time"] = net.stamp(108)
+        for i in range(200, 204):
+            net.sess.msgs[i].tags["time"] = net.stamp(200)
+        got = search.between(net, "#x", net.stamp(10), net.stamp(200))
+        self.assertEqual([str(i) for i in range(11, 204)], [ln["id"] for ln in got])
+
+    def test_a_terminal_search_never_shows_nickserv(self):
+        sess = types.SimpleNamespace(isupport={}, nick="me")
+        net = search._Net(sess)
+        msg = lambda nick, to, text, cmd="PRIVMSG": types.SimpleNamespace(   # noqa: E731
+            command=cmd, nick=nick, params=[to, text], tags={"time": "t", "msgid": "1"})
+        self.assertIsNone(net.line(msg("me", "NickServ", "REGISTER hunter2 a@example.org"), sess))
+        self.assertIsNone(net.line(msg("NickServ", "me", "Account created"), sess))
+        self.assertIsNone(net.line(msg("", "me", "*** server notice", "NOTICE"), sess))
+        self.assertEqual(("otso", "action", "waves"), tuple(net.line(msg("otso", "me", "\x01ACTION waves\x01"), sess)[k]
+                                                         for k in ("target", "kind", "text")))
+        self.assertEqual("#x", net.line(msg("otso", "#x", "\x02bold\x02 hi"), sess)["target"])
 
     def test_too_far_back_is_told(self):
         net = fake(450)

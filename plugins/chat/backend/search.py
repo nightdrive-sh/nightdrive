@@ -24,6 +24,8 @@ sys.path.insert(0, HERE)
 import history  # noqa: E402
 import hubconf  # noqa: E402
 import ircclient  # noqa: E402
+from network import plain  # noqa: E402
+from reserve import SERVICES  # noqa: E402
 from soju_service import Soju  # noqa: E402
 
 LIMIT = 100         # hits asked for: soju gives the newest that many
@@ -50,20 +52,40 @@ def hits(net, target, text, limit=LIMIT):
     return list(reversed(shown(net, got)))
 
 
+# Run on a network's thread: every failure is told to the window, which would otherwise wait for an answer; a lost
+# connection is raised on after it, for the thread to connect again
 def found(net, target, text):
     try:
         lines = hits(net, target, text) if text.strip() else []
-    except (ircclient.IRCError, ValueError) as e:
-        net.emit("found", target=target, text=text, lines=[], error=str(e))
+    except (ircclient.IRCError, ValueError, OSError) as e:
+        net.emit("found", target=target, text=text, lines=[], error=str(e) or type(e).__name__)
+        if isinstance(e, OSError):
+            raise
         return
     net.emit("found", target=target, text=text, lines=lines)
 
 
+def earlier(stamp):
+    """The time a millisecond before an IRCv3 server-time; the stamp itself for one that isn't."""
+    from datetime import datetime, timedelta, timezone
+    for form in ("%Y-%m-%dT%H:%M:%S.%fZ", "%Y-%m-%dT%H:%M:%SZ"):
+        try:
+            t = datetime.strptime(stamp, form).replace(tzinfo=timezone.utc) - timedelta(milliseconds=1)
+            return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}Z"
+        except ValueError:
+            pass
+    return stamp
+
+
 def between(net, target, start, until, most=None):
-    """The lines after start and before until, oldest first, a page at a time; None past `most` of them."""
+    """The lines after start up to until's millisecond, oldest first, a page at a time; None past `most` of them.
+    BETWEEN leaves both ends out, and lines of one burst can share a millisecond: each page starts a millisecond before
+    the last one's newest and ends a millisecond past until, so none of a shared millisecond is skipped; those already
+    taken go by their msgid (and the window's own by theirs)."""
     size = history.page_size(net.sess)
     most = REACH if most is None else most
-    out, ids = [], set()
+    until = history.later(until) or until
+    out, ids, last = [], set(), ""
     while start < until:
         got = net.sess._batch(f"CHATHISTORY BETWEEN {target} timestamp={start} timestamp={until} {size}", "chathistory")
         for ln in shown(net, got):
@@ -73,19 +95,23 @@ def between(net, target, start, until, most=None):
         if len(out) > most:
             return None
         stamps = [m.tags["time"] for m in got if m.tags.get("time")]
-        # A full page in one millisecond reaches no further: what is left of it comes again with the window's lines
-        if len(got) < size or not stamps or stamps[-1] <= start:
+        # A page that reaches no further than the last (a full page in one millisecond) can't go on
+        if len(got) < size or not stamps or stamps[-1] <= last:
             break
-        start = stamps[-1]
+        last = stamps[-1]
+        start = earlier(last)
     return out
 
 
 def around(net, target, time_, until):
     try:
+        ircclient.check_target(target)
         lines, more, edge = history.page(net, target, time_)       # the hit and the page before it
-        after = between(net, target, time_, until) if until else []
-    except ircclient.IRCError as e:
-        net.emit("around", target=target, time=time_, lines=[], error=str(e))
+        after = between(net, target, earlier(time_), until) if until else []
+    except (ircclient.IRCError, ValueError, OSError) as e:
+        net.emit("around", target=target, time=time_, lines=[], error=str(e) or type(e).__name__)
+        if isinstance(e, OSError):
+            raise
         return
     if after is None:
         net.emit("around", target=target, time=time_, lines=[], error="too far back to show it with the rest")
@@ -118,19 +144,29 @@ def soju(home):
 
 
 class _Net:
-    """What hits() wants of a network for one search from a terminal: its session and the window's rule for a line."""
+    """What hits() wants of a network for one search from a terminal: its session and the window's rule for a line
+    (network.Network.line): no CTCP, no server notices, and never Chat's own words with NickServ and soju, whose
+    REGISTER carries the password soju keeps in its history."""
 
     def __init__(self, sess):
         self.sess = sess
 
     def line(self, m, sess):
-        text = m.params[-1]
+        text, kind = plain(m.params[-1]), "msg"
         if text.startswith("\x01"):
-            if not text.strip("\x01").startswith("ACTION "):
+            body = text.strip("\x01")
+            if not body.startswith("ACTION "):
                 return None
-            text = text.strip("\x01")[7:]
-        return {"target": m.params[0], "from": m.nick, "text": text, "time": m.tags.get("time", ""),
-                "id": m.tags.get("msgid", ""), "kind": "msg"}
+            text, kind = body[7:], "action"
+        to = m.params[0] if m.params else ""
+        channel = to[:1] in (sess.isupport.get("CHANTYPES") or "#&")
+        if m.command == "NOTICE" and not m.nick or "." in m.nick and not channel:
+            return None
+        if m.nick.lower() in SERVICES or to.lower() in SERVICES:
+            return None
+        where = to if channel or m.nick == sess.nick else m.nick
+        return {"target": where, "from": m.nick, "text": text, "time": m.tags.get("time", ""),
+                "id": m.tags.get("msgid", ""), "kind": kind}
 
 
 def pick(nets, name):
@@ -164,21 +200,24 @@ def main(argv=None):
         if not nets:
             print(f"no network {a.network}" if a.network else "no networks in Chat yet", file=sys.stderr)
             return 2
-        out, asked = [], 0
+        out, failed = [], []
         for n in nets:
             s = ircclient.Session(*conn, n["id"])
             try:
                 got = hits(_Net(s), a.target, text, a.limit)
-            except ircclient.IRCError:
-                got = []            # a target that network hasn't: the others may
+            except ircclient.IRCError as e:
+                got = []            # a target that network hasn't: the others may; said if none answers
+                failed.append(f"{n.get('name', n['id'])}: {e}")
             finally:
                 s.close()
-            asked += 1
             for h in got:
                 h["network"] = n.get("name", n["id"])
             out += got
     except (Off, ircclient.IRCError, OSError, ValueError) as e:
         print(str(e), file=sys.stderr)
+        return 1
+    if failed and len(failed) == len(nets):
+        print("Couldn't search: " + "; ".join(failed), file=sys.stderr)
         return 1
     out.sort(key=lambda h: h["time"], reverse=True)
     out = out[:a.limit]
