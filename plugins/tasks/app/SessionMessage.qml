@@ -118,6 +118,9 @@ Rectangle {
         text: (card.from.note || "").replace(/\n\s*\n/g, "\n")   // no blank line to spend a line on
         textFormat: Text.PlainText
         wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
+        // The font's own line spacing left the three lines loose under the head (#5637); a little under it they read
+        // as one block, descenders still clear of the next line's capitals
+        lineHeight: 0.88
         font.family: card.c.font; font.pixelSize: Theme.size.body
         color: card.c.dim
     }
