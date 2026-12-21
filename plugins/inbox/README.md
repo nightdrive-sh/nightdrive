@@ -1,9 +1,8 @@
 # Inbox
 
-The messages Claude's sessions and apps leave for you to look at when you have time, in a window: a "done, have a look"
-with screenshots, a summary of what changed, a build to start. Newest first, the unread ones marked, with who left each
-one, so you can go back to the session. The messages themselves are Nightdrive's ([Inbox](../../docs/inbox.md)): a
-session can leave one whether this window is installed or not.
+Claude's sessions and apps leave here what you should look at when you have time: screenshots, what changed, a build
+to start. The newest come first, and one key (`S`) takes you back to the session that left it. The messages are
+Nightdrive's own ([Inbox](../../docs/inbox.md)), so a session can leave one even without this window.
 
 ![Inbox: five messages from Claude's sessions and apps, one open with its buttons and two header pictures](inbox.jpg)
 
