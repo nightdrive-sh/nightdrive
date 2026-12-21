@@ -367,7 +367,8 @@ class Cli(cli_test.Cli):
         """A window Claude's nightforge starts doesn't carry the conversation's variable, or the user's Stop is refused (#4789)"""
         with tempfile.TemporaryDirectory() as tmp:
             with open(os.path.join(tmp, "qs"), "w") as f:
-                f.write('#!/bin/sh\necho "${NIGHTDRIVE_CHAT-none}" > "%s/seen"\n' % tmp)
+                # moved into place whole: the test looked between the shell's > and its echo, and read it empty (#5642)
+                f.write('#!/bin/sh\necho "${NIGHTDRIVE_CHAT-none}" > "%s/seen.tmp" && mv "%s/seen.tmp" "%s/seen"\n' % (tmp, tmp, tmp))
             os.chmod(os.path.join(tmp, "qs"), 0o755)
             kit = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "kit", "app.sh")
             env = dict(self.env, NIGHTDRIVE_CHAT="forge:/x/clip#1", PATH=tmp + ":" + os.environ["PATH"])

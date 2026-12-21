@@ -103,12 +103,17 @@ def serve(undo, path=SOCKET, lock=LOCK, idle=IDLE, stop=None):
             return
         path.unlink(missing_ok=True)   # one from a helper that died: the lock says none runs
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        # Bound under another name and moved into place once it listens: a send() that finds the path between the
+        # bind and the listen was refused (#5642)
+        bound = path.with_name(f"{path.name}.{os.getpid()}")
+        bound.unlink(missing_ok=True)
         old = os.umask(0o077)
         try:
-            listener.bind(str(path))
+            listener.bind(str(bound))
         finally:
             os.umask(old)
         listener.listen(16)
+        os.replace(bound, path)
         rows, quiet_since = Rows(undo), time.monotonic()
         try:
             while not (stop and stop.is_set()):

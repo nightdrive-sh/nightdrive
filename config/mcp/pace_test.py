@@ -328,10 +328,11 @@ class Helper(unittest.TestCase):
         self.assertFalse((self.dir / "other.sock").exists())
 
     def test_it_ends_when_idle(self):
-        t = self.start(idle=0.3)
+        # 1.5 s, not less: under CI's load the send came after a shorter idle had already ended the helper (#5642)
+        t = self.start(idle=1.5)
         self.assertTrue(notices.send(1, "undo", self.sock))
         self.undo.go.setdefault(1, threading.Event()).set()
-        t.join(5)
+        t.join(10)
         self.assertFalse(t.is_alive())
         self.assertFalse(self.sock.exists())
         self.assertFalse(notices.send(2, "undo", self.sock))

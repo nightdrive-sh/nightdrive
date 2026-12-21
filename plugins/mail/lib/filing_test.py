@@ -60,8 +60,18 @@ class CutOff(SendBase):
         return p
 
     def bodies(self):
-        return [message_from_bytes(p.read_bytes(), policy=policy.default).get_body(("plain",)).get_content().strip()
-                for p in self.in_folder("Drafts")]
+        """The drafts filed: what is in tmp/ is still being written, and a file may move (new/ to cur/) or go while
+        it is read, as the filing goes on after the test's process was killed (#5642)"""
+        got = []
+        for p in self.in_folder("Drafts"):
+            if p.parent.name == "tmp":
+                continue
+            try:
+                got.append(message_from_bytes(p.read_bytes(), policy=policy.default).get_body(("plain",))
+                           .get_content().strip())
+            except FileNotFoundError:
+                return None   # moved meanwhile: until() looks again
+        return got
 
     def until(self, test):
         end = time.monotonic() + 10

@@ -20,6 +20,8 @@ sys.dont_write_bytecode = True
 import devices  # noqa: E402
 
 GRACE = 0.2
+SLOW = 2       # a grace no sleep of the test outlasts on a loaded machine, where a 0.1 s one took longer (#5642)
+WAIT = 10      # how long a timer that should fire may take under CI's load
 NODES = {"100.0.0.1": {"device": "ipad", "name": "ipad", "kind": "ipad"},
          "100.0.0.2": {"device": "iphone", "name": "iphone", "kind": "iphone"}}
 
@@ -34,13 +36,20 @@ class Unit(unittest.TestCase):
         self.sent = []
         self.make()
 
-    def make(self):
+    def make(self, grace=GRACE):
         self.d = devices.Devices(send=lambda t, k, data, key: self.sent.append((t, key, data)),
                                  whois=NODES.get, active_file=os.path.join(self.dir, "active.json"),
-                                 known_file=os.path.join(self.dir, "known.json"), grace=GRACE)
+                                 known_file=os.path.join(self.dir, "known.json"), grace=grace)
 
     def topics(self):
         return [(t, key) for t, key, _ in self.sent]
+
+    def until(self, test):
+        """Waits for the grace timer's sends: under load it fires late, and its two sends come one after the other,
+        so a fixed sleep saw none of them (#5642)."""
+        end = time.monotonic() + WAIT
+        while not test() and time.monotonic() < end:
+            time.sleep(0.02)
 
     def test_node_names(self):
         whois = {"Node": {"Name": "ipad.tail.ts.net.", "Hostinfo": {"OS": "iOS", "Hostname": "localhost"}}}
@@ -57,22 +66,23 @@ class Unit(unittest.TestCase):
         self.assertEqual(self.sent, [])
 
     def test_connect_and_coalesced_drops(self):
+        self.make(grace=SLOW)
         a = self.d.opened(headers("100.0.0.1"))
         self.assertEqual(self.topics(), [("companion.connected", "ipad"), ("companion.active", "ipad")])
         self.assertEqual(self.sent[1][2]["on"], True)
         b = self.d.opened(headers("100.0.0.1"))     # a second page on the same device
         self.d.closed(a)
         self.d.closed(b)                           # a drop: back before the grace time is over
-        time.sleep(GRACE / 2)
+        time.sleep(0.05)
         self.d.closed(self.d.opened(headers("100.0.0.1")))
-        time.sleep(GRACE / 2)
+        time.sleep(0.05)
         self.d.opened(headers("100.0.0.1"))
-        time.sleep(GRACE * 1.5)
+        time.sleep(SLOW * 1.5)
         self.assertEqual(len(self.sent), 2, self.sent)
 
     def test_gone_after_grace(self):
         self.d.closed(self.d.opened(headers("100.0.0.2")))
-        time.sleep(GRACE * 2)
+        self.until(lambda: len(self.sent) >= 4)
         self.assertEqual(self.topics()[2:], [("companion.disconnected", "iphone"), ("companion.active", "iphone")])
         self.assertEqual(self.sent[3][2]["on"], False)
         self.d.opened(headers("100.0.0.2"))         # and back: a connection again
@@ -82,9 +92,11 @@ class Unit(unittest.TestCase):
         self.d.opened(headers("100.0.0.1"))
         self.d.opened(headers("100.0.0.2"))
         del self.sent[:]
-        self.make()                                  # the server restarted; the iPad comes back, the iPhone doesn't
+        # the server restarted; the iPad comes back, the iPhone doesn't. SLOW: the iPad's timer from the restart mustn't
+        # fire before it is back
+        self.make(grace=SLOW)
         self.d.opened(headers("100.0.0.1"))
-        time.sleep(GRACE * 2)
+        self.until(lambda: len(self.sent) >= 2)
         self.assertEqual(self.topics(), [("companion.disconnected", "iphone"), ("companion.active", "iphone")])
 
     def test_new_device_but_not_the_first(self):
@@ -103,7 +115,7 @@ class Unit(unittest.TestCase):
         self.d.touched(headers("100.0.0.2"))
         new = [(key, data["new"]) for t, key, data in self.sent if t == "companion.connected"]
         self.assertEqual(new, [("ipad", False), ("iphone", True)])
-        time.sleep(GRACE * 2)
+        self.until(lambda: ("companion.disconnected", "iphone") in self.topics())
         self.assertIn(("companion.disconnected", "iphone"), self.topics())
         self.d.touched(headers(None))                # can't be told: nothing
 

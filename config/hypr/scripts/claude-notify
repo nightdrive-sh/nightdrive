@@ -166,16 +166,18 @@ if [[ $event == PermissionRequest ]]; then
   # Anything else leaves its whole input too (<addr>.input, before .perm so it is there when the page looks): Companion
   # shows every key of it in full and only then offers Allow, so an edit, a write or an MCP tool can be allowed from
   # there (#3137); this notification can't show them, so its own Allow stays as above
+  # Each file is moved into place whole: Companion (and the tests) read it while it was still empty (#5642)
+  put() { cat > "$1.$$" && mv -f "$1.$$" "$1"; }
   whole=
   if [[ -n $ask ]]; then
     jq -c --arg req "$req" '{request: $req, questions: [.tool_input.questions[]? | {question, header, multiSelect: (.multiSelect == true),
-      options: [.options[]? | {label, description}]}]}' <<<"$in" > "$state/$addr.ask"
+      options: [.options[]? | {label, description}]}]}' <<<"$in" | put "$state/$addr.ask"
   else
     input=$(jq -c --arg req "$req" '{request: $req, input: .tool_input}' <<<"$in")
-    if (( ${#input} <= WHOLE )) && printf '%s\n' "$input" > "$state/$addr.input"; then whole=1; fi
+    if (( ${#input} <= WHOLE )) && printf '%s\n' "$input" | put "$state/$addr.input"; then whole=1; fi
     jq -nc --arg tool "$tool" --arg what "$what" --arg project "$project" --arg req "$req" \
       --argjson allow "$(( ${#allow[@]} > 0 ))" --argjson whole "${whole:-0}" \
-      '{tool: $tool, what: $what, project: $project, request: $req, allow: ($allow == 1), whole: ($whole == 1)}' > "$state/$addr.perm"
+      '{tool: $tool, what: $what, project: $project, request: $req, allow: ($allow == 1), whole: ($whole == 1)}' | put "$state/$addr.perm"
   fi
   ns=''
   if [[ -z ${here-}${quiet} ]]; then
@@ -187,7 +189,7 @@ if [[ $event == PermissionRequest ]]; then
   # session's record changing ends it within a second (over, above), else your going to the window (active), and the
   # notification goes with it
   # Only this request's files and answer: a newer request of the session (its own hook) may have put its own there
-  mine() { local j=''; read -r -d '' j < "$1" 2>/dev/null; [[ $j == *"\"request\":\"$req\""* || $j == *" $req"* ]]; }
+  mine() { local j=''; read -r -d '' j 2>/dev/null < "$1"; [[ $j == *"\"request\":\"$req\""* || $j == *" $req"* ]]; }
   cleanup() {
     close "$(sed -n 1p "$out" 2>/dev/null)"; [[ -n $ns ]] && kill "$ns" 2>/dev/null; rm -f "$out"
     for f in "$state/$addr".{perm,input,ask,answer}; do mine "$f" && rm -f "$f"; done
