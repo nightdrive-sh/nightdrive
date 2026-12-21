@@ -242,6 +242,7 @@ def article_text(it):
         data["blocks"], better = samepic.drop_hero(data["blocks"], it.get("image"))
         data["deduped"] = changed = True
         if better:
+            better["shade"] = images.shade_of(better["path"])
             it["image"] = better
             set_image(it["id"], better)
     if changed and data.get("source"):
@@ -252,14 +253,18 @@ def article_text(it):
 
 
 def turn_webps():
-    """The stories' WebP pictures fetched before #5453, which Qt can't show, turned into JPEGs or PNGs once: the
-    decoding outside the lock, as it takes a moment each, then their new paths in."""
-    turned = {}
+    """The stories' WebP pictures fetched before #5453, which Qt can't show, turned into JPEGs or PNGs once, and the
+    shade of those fetched before #5651 read once: the decoding outside the lock, as it takes a moment each, then the
+    new paths and shades in."""
+    turned, shades = {}, {}
     for iid, it in store.load(store.ITEMS, {}).items():
-        new = images.turned((it.get("image") or {}).get("path"))
+        image = it.get("image") or {}
+        new = images.turned(image.get("path"))
         if new:
             turned[iid] = new
-    if not turned:
+        if image.get("path") and "shade" not in image:
+            shades[iid] = images.shade_of(new or image["path"])
+    if not turned and not shades:
         return
     with _merge, store.locked():
         items = store.load(store.ITEMS, {})
@@ -267,6 +272,10 @@ def turn_webps():
             image = (items.get(iid) or {}).get("image")
             if image and image.get("path", "").endswith(".webp"):
                 image["path"] = new
+        for iid, sh in shades.items():
+            image = (items.get(iid) or {}).get("image")
+            if image and "shade" not in image:
+                image["shade"] = sh
         store.save(store.ITEMS, items)
 
 

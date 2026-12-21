@@ -47,15 +47,19 @@ Rectangle {
         opacity: status !== Image.Ready ? 0 : card.read ? 0.6 : 1
         Behavior on opacity { NumberAnimation { duration: 180 } }
     }
-    // Over a cover: dark from the bottom, so a white headline reads on any picture
+    // Over a cover: dark from the bottom, so a white headline reads on any picture. A light one (a white app's
+    // screenshot) showed through the words: its shade, read once from its lower half by the backend (images.shade,
+    // #5651), makes the gradient darker and reach higher; 0 (a photo, a dark picture, one not read) keeps the usual
+    readonly property real shade: hasImage && story.image.shade > 0 ? Math.min(1, story.image.shade) : 0
     Rectangle {
         visible: card.kind === "cover" && card.hasImage
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-        height: Math.max(text.height + 2 * card.pad + 40, card.height * 0.62)
+        height: Math.min(card.height, Math.max(text.height + 2 * card.pad + 40 + 80 * card.shade,
+                                               card.height * (0.62 + 0.3 * card.shade)))
         gradient: Gradient {
             GradientStop { position: 0.0; color: "transparent" }
-            GradientStop { position: 0.45; color: Qt.rgba(0, 0, 0, 0.55) }
-            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.88) }
+            GradientStop { position: 0.45 - 0.2 * card.shade; color: Qt.rgba(0, 0, 0, 0.55 + 0.27 * card.shade) }
+            GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.88 + 0.08 * card.shade) }
         }
     }
 

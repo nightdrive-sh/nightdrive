@@ -80,7 +80,7 @@ class WebP(unittest.TestCase):
         with open(base + ".webp", "wb") as f:
             f.write(SOLID)
         got = images.fetch(url)
-        self.assertEqual(got, {"path": base + ".jpg", "w": 200, "h": 180, "url": url})
+        self.assertEqual(got, {"path": base + ".jpg", "w": 200, "h": 180, "url": url, "shade": 0.0})
         self.assertFalse(os.path.exists(base + ".webp"))
         self.assertEqual(images.fetch(url), got)        # and found as the JPEG after
 

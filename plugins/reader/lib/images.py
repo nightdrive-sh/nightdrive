@@ -4,6 +4,9 @@ loaded one. The size is read from the file's header (JPEG, PNG, GIF, WebP), so n
 A WebP is kept as a JPEG (a PNG if it has see-through parts): Qt reads WebP only with qt6-qtimageformats, which isn't
 installed, as it would put some twenty readers into every Qt app, Mail's pictures from strangers too (#5153). GdkPixbuf's
 glycin loaders read it instead, in a sandbox of their own, as Files' preview does (#5453); about 0.1 s a picture, once.
+
+A picture's shade (0..1) is how much darker the front page's gradient under a cover's headline has to be: a light picture
+(a white app's screenshot) showed through the white words (#5651). Read once here, from the lower half, where they sit.
 """
 import contextlib
 import hashlib
@@ -17,6 +20,11 @@ import store
 MAX_BYTES = 6 * 1024 * 1024     # a bigger picture isn't fetched
 MIN_SIDE = 160                  # smaller ones are icons, avatars and tracking pixels, not an article's picture
 MAX_PIXELS = 40_000_000         # a WebP bigger than this isn't decoded: a few KB may claim 16383², a GB of pixels
+# Mean luminance of the lower half (0..1) where the gradient starts to deepen, and where it is at its strongest:
+# a dark or ordinary photo keeps the usual gradient, a white page gets the strong one
+LIGHT_FROM = 0.4
+LIGHT_FULL = 0.75
+SHADE_SIDE = 48                 # the picture is read at this width: a mean needs no more
 TYPES = {b"\xff\xd8": ".jpg", b"\x89P": ".png", b"GI": ".gif", b"RI": ".webp"}
 
 
@@ -69,6 +77,41 @@ def _pixbuf(data):
         return loader.get_pixbuf()
     except Exception:           # ImportError, ValueError (no GdkPixbuf), GLib.Error (damaged, or no loader for it)
         return None
+
+
+def light(path):
+    """Mean luminance (0..1) of the picture's lower half, or None where it can't be read. Transparent parts count as
+    dark, as the card under them is."""
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf
+        pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(path, SHADE_SIDE, -1, True)
+    except Exception:           # ImportError, ValueError (no GdkPixbuf), GLib.Error (damaged, or no loader for it)
+        return None
+    w, h, n, stride = pb.get_width(), pb.get_height(), pb.get_n_channels(), pb.get_rowstride()
+    px = pb.get_pixels()
+    total, count = 0.0, 0
+    for y in range(h // 2, h):
+        row = y * stride
+        for x in range(w):
+            i = row + x * n
+            a = px[i + 3] / 255 if n == 4 else 1.0
+            # Rec. 709 luma of the sRGB values: how light it looks, not its linear light
+            total += a * (0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]) / 255
+            count += 1
+    return total / count if count else None
+
+
+def shade(lum):
+    """How strong the gradient under a cover's words is (0 the usual, 1 the strongest) for a lower half this light."""
+    if lum is None:
+        return 0.0
+    return round(min(1.0, max(0.0, (lum - LIGHT_FROM) / (LIGHT_FULL - LIGHT_FROM))), 2)
+
+
+def shade_of(path):
+    return shade(light(path))
 
 
 def write(data, base):
@@ -149,7 +192,7 @@ def fetch(url, referer="", local=False, strict=False):
                     return None
                 with open(p, "rb") as f:
                     wh = size(f.read(65536))
-            return {"path": p, "w": wh[0], "h": wh[1], "url": url} if wh else None
+            return {"path": p, "w": wh[0], "h": wh[1], "url": url, "shade": shade_of(p)} if wh else None
     if os.path.exists(base + ".none"):          # tried before: not a picture, or too small
         return None
     try:
@@ -165,4 +208,5 @@ def fetch(url, referer="", local=False, strict=False):
         open(base + ".none", "w").close()
         return None
     # Its address too: samepic.py knows the hero again in the text by it (#5413)
-    return {"path": write(data, base), "w": wh[0], "h": wh[1], "url": url}
+    p = write(data, base)
+    return {"path": p, "w": wh[0], "h": wh[1], "url": url, "shade": shade_of(p)}
