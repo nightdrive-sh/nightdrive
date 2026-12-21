@@ -84,6 +84,8 @@ CASES = {
               "| [site](https://a.b) | `a \\| b` and a\\|b | |\nshort | row\n\nAfter"),
     "not_table": "a | b\n\n| x |\n| --- | --- |\n\n---",
     # #4775: emphasis marks inside an address stay in its href; a label keeps its own; a file: link is its text alone
+    # A one-letter span closes at its own marks, not the next span's (#5600)
+    "one_letter": "**A** keeps the waves; **B** is calmer. *x* or *y*, ~~a~~ and ~~b~~",
     "link_marks": "See https://example.com/_foo_ and [**bold** label](https://a.b/x_y_z) or [f](file:///etc/passwd)",
     # #4040: code in the look's monospace, not fontconfig's
     "code": "Run `fc-match monospace` here.\n\n```\nlet a = 1\n```",
@@ -221,6 +223,13 @@ class Lists(unittest.TestCase):
         self.assertIn(">https://example.com/_foo_</a>", html)
         self.assertIn('<span style="font-weight:600">bold</span> label</a>', html)
         self.assertNotIn("file:", html)
+
+    def test_one_letter_emphasis(self):
+        html = self.out["one_letter"]["html"]
+        self.assertIn('<span style="font-weight:600">A</span> keeps the waves; <span style="font-weight:600">B</span>', html)
+        self.assertIn("<i>x</i> or <i>y</i>", html)
+        self.assertIn("<s>a</s> and <s>b</s>", html)
+        self.assertNotIn("*", html)
 
     def cells(self, name):
         rows = re.findall(r"<tr>(.*?)</tr>", self.out[name]["html"])

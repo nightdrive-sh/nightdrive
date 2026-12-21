@@ -40,10 +40,11 @@ function inline(text, c) {
     })
     s = s.replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g,
                   (m, before, url) => before + hold(`<a href="${url}" style="color:${c.primary}; text-decoration:none">${url}</a>`))
-    s = s.replace(/\*\*(\S(?:.*?\S)?)\*\*|__(\S(?:.*?\S)?)__/g, (m, a, b) => `<span style="font-weight:${strong(c)}">${a || b}</span>`)
-    s = s.replace(/(^|[^\w*])\*(\S(?:.*?\S)?)\*(?!\w)|(^|[^\w_])_(\S(?:.*?\S)?)_(?!\w)/g,
+    // The tail is lazy (??): a greedy one made "**A** x **B**" one span, "A** x **B", as a lone letter tries it first (#5600)
+    s = s.replace(/\*\*(\S(?:.*?\S)??)\*\*|__(\S(?:.*?\S)??)__/g, (m, a, b) => `<span style="font-weight:${strong(c)}">${a || b}</span>`)
+    s = s.replace(/(^|[^\w*])\*(\S(?:.*?\S)??)\*(?!\w)|(^|[^\w_])_(\S(?:.*?\S)??)_(?!\w)/g,
                   (m, p1, a, p2, b) => `${p1 || p2 || ""}<i>${a || b}</i>`)
-    s = s.replace(/~~(\S(?:.*?\S)?)~~/g, "<s>$1</s>")
+    s = s.replace(/~~(\S(?:.*?\S)??)~~/g, "<s>$1</s>")
     s = tags(s, c).replace(/\u0001(\d+)\u0001/g, (m, i) => links[+i])
     return s.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code style="${mono(c)}color:${c.accent}">${escape(codes[+i])}</code>`)
 }
