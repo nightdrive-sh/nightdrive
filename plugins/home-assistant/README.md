@@ -36,9 +36,11 @@ The installer asks whether the network you're on is your home network. On a netw
 | `home-assistant call SERVICE [--data JSON]` | Calls any service, such as `vacuum.send_command` |
 | `home-assistant history ID [--from WHEN] [--to WHEN] [--period day]` | An entity's changes, or with `--period` (`5minute`, `hour`, `day`, `week`, `month`) its statistics; WHEN is `today`, `yesterday`, a date or a date and time |
 
-Claude (Settings › Claude › Access › Home Assistant) can read the states, and switch a device only after you allow it on
-Nightdrive's confirmation card, which shows the device's name and room from Home Assistant beside its id, and the new
-state. It dims a dimmable light on the card too (its brightness now and the new one), with Undo back to what it was.
+Claude (Settings › Claude › Access › Home Assistant) can read the states, and switch a device only after you allow it
+on Nightdrive's confirmation card. The card shows the device's name and room from Home Assistant beside its id, and
+the new state. It dims a dimmable light on the card too (its brightness now and the new one), with Undo back to what
+it was.
+
 It reads the past too ("how much electricity did we use yesterday", "when was the front door opened"): an entity's
 changes from Home Assistant's history, which it keeps about 10 days, or a meter's or a temperature's statistics by the
 hour, day, week or month, kept for good.
@@ -61,16 +63,13 @@ one's name says a door, gate or lock, but keep such a relay out of Claude's reac
 
 ## Signals
 
-An entity a rule names passes on the [signal bus](../../docs/signals.md) as the state `home_assistant.state` (`entity`,
-`state`, `old`, `name`), so "when the doorbell rings, alarm me" is `nightdrive rules add home_assistant.state --if
-'entity eq binary_sensor.doorbell' --if 'state eq on' --alarm 'Doorbell'`, and "when I unlock the computer while the
-front door is open" a `--while 'home_assistant.state@binary_sensor.front_door state eq on'`. Only those entities: a
-rule must name its entity (`eq`, or `in` a list), and one that doesn't gets nothing, so a home's thousands of changes
-an hour stay in Home Assistant. A while's entity has its value from the start, an `on`'s from its first change.
-`home-assistant states --sensors` lists the ids. One service keeps a single connection to Home Assistant while any
-rule names one (`nightdrive-home-assistant-signals.service`), and none while no rule does. Claude sees a person's,
-a phone's or a presence sensor's state on the bus only with Access › Home Assistant › Presence. Home Assistant lets
-only an admin's token follow the changes: with an ordinary user's, a notification says the rules on devices don't run.
+- **A rule's entity:** an entity a rule names passes on the [signal bus](../../docs/signals.md) as the state `home_assistant.state` (`entity`, `state`, `old`, `name`).
+- **Examples:** "when the doorbell rings, alarm me" is `nightdrive rules add home_assistant.state --if 'entity eq binary_sensor.doorbell' --if 'state eq on' --alarm 'Doorbell'`, and "when I unlock the computer while the front door is open" a `--while 'home_assistant.state@binary_sensor.front_door state eq on'`.
+- **Only those entities:** a rule must name its entity (`eq`, or `in` a list), and one that doesn't gets nothing, so a home's thousands of changes an hour stay in Home Assistant. `home-assistant states --sensors` lists the ids.
+- **When values come:** a while's entity has its value from the start, an `on`'s from its first change.
+- **One connection:** one service keeps a single connection to Home Assistant while any rule names one (`nightdrive-home-assistant-signals.service`), and none while no rule does.
+- **Presence:** Claude sees a person's, a phone's or a presence sensor's state on the bus only with Access › Home Assistant › Presence.
+- **An admin's token:** Home Assistant lets only an admin's token follow the changes. With an ordinary user's, a notification says the rules on devices don't run.
 
 Homepage: https://www.home-assistant.io
 Needs: a Home Assistant server

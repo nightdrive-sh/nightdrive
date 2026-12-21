@@ -4,7 +4,11 @@ Use an iPad, an iPhone or any tablet, phone or computer with a VNC app as one mo
 
 ## On the computer
 
-Add the device in Settings › Other displays › Add a display: an iPad, iPhone, MacBook Pro 16-inch or 4K display, or Other device for the rest (an Android tablet, a laptop): its screen's width and height in pixels, and a scale shown as the size things look (Tab and ⇧Tab move between the fields). Its row there turns its display on and off, and shows how to connect: Show QR code puts a code for the device's camera on your display, with the password beside it. The password shows only when you ask for it. Or in a terminal, which prints the address, user name and password:
+Add the device in Settings › Other displays › Add a display: an iPad, iPhone, MacBook Pro 16-inch or 4K display, or Other device for the rest (an Android tablet, a laptop). Other device asks for its screen's width and height in pixels, and a scale shown as the size things look (Tab and ⇧Tab move between the fields).
+
+Its row there turns its display on and off, and shows how to connect. Show QR code puts a code for the device's camera on your display, with the password beside it. The password shows only when you ask for it.
+
+Or in a terminal, which prints the address, user name and password:
 
     vnc-display add ipad               # an iPad, beside your displays
     vnc-display add iphone             # an iPhone, a display for when you're away from the desk
@@ -26,7 +30,12 @@ In RealVNC Viewer, Touch panel mode under the connection's settings makes your f
 
 Another device works the same way with Tailscale and any VNC app: RealVNC Viewer on Android, Remmina or TigerVNC on Linux.
 
-On a Mac, use TigerVNC Viewer (free, no account: tigervnc.org, or `brew install --cask tigervnc-viewer`). macOS's own Screen Sharing (Finder › ⌘K, `vnc://nightdrive:5903`) connects over Tailscale once macOS Screen Sharing is on on the device's page in Settings › Other displays (on by itself for a MacBook Pro 16-inch): it asks only for the password, and only its first 8 characters count. RealVNC Viewer on a Mac wants an account. TigerVNC draws one pixel per point, not Retina's two, so `macbook-16` is 1728 × 1080 at scale 1: in full screen (F8 › Full screen) it fills the screen below the notch at the Mac's default size, softer than the Mac's own apps. It asks for the password every time.
+### On a Mac
+
+- **TigerVNC Viewer** (free, no account: tigervnc.org, or `brew install --cask tigervnc-viewer`) is the one to use. It asks for the password every time.
+- **Its size:** TigerVNC draws one pixel per point, not Retina's two, so `macbook-16` is 1728 × 1080 at scale 1. In full screen (F8 › Full screen) it fills the screen below the notch at the Mac's default size, softer than the Mac's own apps.
+- **macOS's own Screen Sharing** (Finder › ⌘K, `vnc://nightdrive:5903`) connects over Tailscale once macOS Screen Sharing is on on the device's page in Settings › Other displays (on by itself for a MacBook Pro 16-inch). It asks only for the password, and only its first 8 characters count.
+- **RealVNC Viewer** on a Mac wants an account.
 
 ## Limits
 

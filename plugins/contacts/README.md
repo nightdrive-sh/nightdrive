@@ -46,7 +46,9 @@ Your contacts from iCloud, Google or another CardDAV server, kept in sync both w
 
 ## Setting up an account
 
-Contacts reads your accounts from `~/.config/contacts/accounts.conf`, one section each, and signs in with an app password kept in the login keyring. Claude can do these steps with you: Contacts' first start offers it (Esc puts it aside, and Settings' Add an account offers it again), and so do Welcome to Nightdrive (Launcher › System › Set up Nightdrive) and `contacts setup`, which open Claude Code in a terminal and go through them a step at a time. Your password goes only into the login keyring, by a command you run yourself. Without Claude, Welcome shows the steps one at a time.
+Contacts reads your accounts from `~/.config/contacts/accounts.conf`, one section each, and signs in with an app password kept in the login keyring.
+
+Claude can do these steps with you, a step at a time in a terminal. Contacts' first start offers it (Esc puts it aside, and Settings' Add an account offers it again), and so do Welcome to Nightdrive (Launcher › System › Set up Nightdrive) and `contacts setup`. Your password goes only into the login keyring, by a command you run yourself. Without Claude, Welcome shows the steps one at a time.
 
 1. Contacts comes with Nightdrive. If you removed it, install it again (Launcher › System › Install › Recommended › Contacts, or `nightdrive apps install contacts`): it installs vdirsyncer, python3-vobject, libsecret (secret-tool) and ImageMagick (for iCloud's photos).
 
@@ -86,7 +88,12 @@ Google's CardDAV with an app password works, but Google's own documentation asks
 
 ## Claude
 
-With Nightdrive's tools for Claude on (Settings › Claude › Access › Contacts), Claude can search your contacts and read a card, add people and change their cards. It gets the name and the parts of a card you tick in Access › Contacts: company, job title, email addresses and phone numbers on the Normal level; street addresses, birthday, web addresses and the note only if you turn them on (the note, company, title and nickname with card numbers, codes and passwords masked). What is off isn't searched or looked up by either. Its search needs a word of at least two characters (a number three digits) and gives at most 25 people, and searches and cards give it at most 100 different people an hour. On Normal, reading asks you each time. These hold for Claude's calls only: `contacts find` and `contacts card` in a terminal give everything.
+With Nightdrive's tools for Claude on (Settings › Claude › Access › Contacts), Claude can search your contacts and read a card, add people and change their cards.
+
+- **What it sees:** the name and the parts of a card you tick in Access › Contacts. Company, job title, email addresses and phone numbers are on at the Normal level; street addresses, birthday, web addresses and the note only if you turn them on.
+- **Masked:** card numbers, codes and passwords in the note, company, title and nickname. What is off isn't searched or looked up either.
+- **Limits:** a search needs a word of at least two characters (a number three digits) and gives at most 25 people. Searches and cards give it at most 100 different people an hour. On Normal, reading asks you each time.
+- **Claude's calls only:** `contacts find` and `contacts card` in a terminal give everything.
 
 - Claude adds a person ("save this signature's details") and changes a card ("Matti's new number"): a field replaced, lines added or removed, the note only added to. It writes only the parts Access gives it, every card of the person at once (one per account), and the server gets it at once.
 - Each change shows a notification with Undo. Undo puts the cards back only while they are as Claude left them, so it never overwrites an edit made since, here or on the phone.

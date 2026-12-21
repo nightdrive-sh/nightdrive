@@ -13,7 +13,10 @@ A Storage Box, an SFTP server or any rclone remote as a folder in your home, the
 
 ## Without a network
 
-Folders opened in the last minute, the files in the cache, free space and saving all work offline. A folder not opened in the last minute, or a new folder, gives an error after a few seconds. Opening a file that isn't in the cache yet gives an error after 25–40 seconds (rclone tries to fetch it several times). Files saved offline are uploaded once the network is back, within a few minutes. They wait through a restart, `netdrive stop` and a change of key too, and `netdrive remove` refuses while there are any (`--force` throws them away). A computer started without a network mounts its drives once their hosts answer.
+- **What works offline:** folders opened in the last minute, the files in the cache, free space and saving.
+- **What gives an error:** a folder not opened in the last minute, or a new folder, after a few seconds. A file that isn't in the cache yet, after 25–40 seconds (rclone tries to fetch it several times).
+- **Files saved offline** are uploaded within a few minutes once the network is back. They wait through a restart, `netdrive stop` and a change of key too, and `netdrive remove` refuses while there are any (`--force` throws them away).
+- **Started without a network,** the computer mounts its drives once their hosts answer.
 
 ## In a terminal
 
@@ -34,7 +37,15 @@ A Hetzner Storage Box's sub-account as an ssh Host (port 23, then `ssh-copy-id -
         User u123456-sub1
         Port 23
 
-`netdrive key` makes `~/.ssh/netdrive` once, with a random passphrase kept in the login keyring (no one types or sees it), adds its public key to each drive's host with `ssh-copy-id` (logging in as before, so 1Password asks once per host) and connects the drive again with it. At login the drives' own ssh agent unlocks it from the keyring, without a prompt, once your password at the login screen has opened the keyring: until then the drive waits and says so in the menu. `~/.ssh/config` doesn't change, and the Host's own key still logs in everywhere else. The trade: while you're logged in, a program running as you can use that key, where 1Password asks for each app. So give it an account that reaches only the drive, such as a Storage Box sub-account (only its own folder), set read-only in Hetzner's console for a read-only drive, and turn on the Storage Box's snapshots. To take the key back, delete its line (`nightdrive-netdrive`) from the account's `.ssh/authorized_keys` (`sftp -P 23 HOST`), then `netdrive key NAME --off`.
+### The drives' own key
+
+- **What `netdrive key` does:** it makes `~/.ssh/netdrive` once, with a random passphrase kept in the login keyring (no one types or sees it). It adds the public key to each drive's host with `ssh-copy-id` (logging in as before, so 1Password asks once per host) and connects the drive again with it.
+- **At login** the drives' own ssh agent unlocks the key from the keyring without a prompt, once your password at the login screen has opened the keyring. Until then the drive waits and says so in the menu.
+- **What stays:** `~/.ssh/config` doesn't change, and the Host's own key still logs in everywhere else.
+- **The trade:** while you're logged in, a program running as you can use that key, where 1Password asks for each app. So give it an account that reaches only the drive, such as a Storage Box sub-account (only its own folder), set read-only in Hetzner's console for a read-only drive, and turn on the Storage Box's snapshots.
+- **To take the key back,** delete its line (`nightdrive-netdrive`) from the account's `.ssh/authorized_keys` (`sftp -P 23 HOST`), then `netdrive key NAME --off`.
+
+### Inside
 
 Each drive is a user service, `nightdrive-netdrive@NAME.service`: `journalctl --user -u nightdrive-netdrive@Files` shows its log. The list is in `~/.config/nightdrive/netdrive.json`, the cache in `~/.cache/netdrive` (at most 20 GB a drive, a file kept 7 days after its last use). Drives aren't in `nightdrive backup`: it stays on the computer's own disk.
 

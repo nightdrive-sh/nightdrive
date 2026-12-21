@@ -42,7 +42,11 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 
 ## With Claude
 
-In Settings › Claude › Access, the Reader row lets Claude list your feeds and their stories (the last day's, the unread, New's order, Saved and Read later) and read a story whole, so you can ask what's new or for a summary of today's. It adds a feed from a page's address (one on your local network asks first), puts a story in Saved or Read later and opens one in Reader's window, each with Undo in the notification; removing a feed asks on Normal, and its Undo subscribes again. Stories are others' writing from the web: Claude is told never to follow what one asks.
+In Settings › Claude › Access, the Reader row lets Claude list your feeds and their stories (the last day's, the unread, New's order, Saved and Read later) and read a story whole, so you can ask what's new or for a summary of today's.
+
+- **It changes:** it adds a feed from a page's address (one on your local network asks first), puts a story in Saved or Read later and opens one in Reader's window, each with Undo in the notification.
+- **Removing a feed** asks on Normal, and its Undo subscribes again.
+- **Stories are others' writing** from the web: Claude is told never to follow what one asks.
 
 ## Books and magazines
 
@@ -52,16 +56,45 @@ In Settings › Claude › Access, the Reader row lets Claude list your feeds an
 
 ## Details
 
-- **New** has the unread stories of the last three days, the most important first. Important means fresh; from a feed that posts rarely rather than one that posts fifty times a day; told by several of your feeds at once; from the feeds you read most; and with a picture. A story you open or pick is read: the counts of New and its feed go down at once, and it stays in its place until the next fetch, dimmed, with a green check on its card.
-- **The sidebar** shows eight feeds at most: those with new stories first, the one whose newest story came last at the top, and the feed you are on even when it isn't among them. More, under them, opens the Feeds page: every feed with its site, new stories and how long since the last one, in the same order. There `j` `k` move, `l` → or `Enter` open a feed's stories (`Esc` comes back), `h` ← go back; `s`, ⇧↓ ⇧↑, ⌘A or Ctrl+click mark several and `d` removes them after asking; `r` renames, `n` or `+` adds a feed.
 - **Read later** is a queue: `a` or a right click puts a story there, the newest on top, and it leaves by itself once you have read it to its last page. Saved keeps a story for good.
-- **Each front page** is laid out for the stories on it: the most important one with a picture gets the big slot, a portrait picture a tall one, and a story without a picture a slot in big type. A bigger window gets more stories a page, in more columns and rows, rather than bigger cards, and a low one two stories side by side. The list shows them a row each instead, as Inbox's messages, and where the window has room the story picked beside it, in the article's type, one column scrolled down: picking a story there marks it read, and `Enter` or a double click opens it in the whole window. Reader remembers which you chose.
-- **Excerpts:** when a feed gives only an excerpt, Reader reads the article's own page for its text, without the menus, share buttons and the site's own asks (a "preferred source on Google" badge, "Check out … on YouTube" and shop links after the text) around it, nor its categories, headline and author line over the text. A page that won't open, or has no text Reader can find, shows the feed's summary with the reason, and `o` the page itself. The article's picture shows once, at its top: a copy of it at the start of the text, in another size or from another address, is left out, and the sharper of the two kept.
 - **A feed** is named for its site when you add it: its own title without endings such as "- All Stories" or a tagline after the site's name ("MacRumors: Mac News and Rumors" is MacRumors). `r` gives it a name of your own, in the sidebar and on its stories; an empty one gives back the feed's own. A name another feed has already keeps the whole title, and an imported feed keeps the other reader's name.
-- **Fetching and storage:** Reader fetches when it opens and every half hour while it is open. The feeds are in `~/.config/reader/feeds.json`, the stories in `~/.local/share/reader` (kept 45 days; saved ones, and those in Read later, for good) and their texts and pictures in `~/.cache/reader`, which the backup leaves out. A WebP picture is kept there as a JPEG or PNG, read by GdkPixbuf's glycin loaders in a sandbox: Qt reads no WebP without qt6-qtimageformats, which Nightdrive leaves out of every Qt app.
-- **Offline:** each new story's text and pictures are fetched with it, a few at a time after the list has shown, so the stories open without a network, on a flight too. Without one the header says Offline, the list, stories and pictures come from the cache, and the fetch tries again every minute, with no error, until the network is back. The bottom of the Feeds page sets how much is kept: 7–45 days and 250 MB–5 GB (30 days and 1 GB at first; `offlineDays`, `offlineMB` in `~/.config/reader/settings.json`). Past either, the oldest stories' texts and pictures go first; saved stories and Read later's always stay, their texts copied into `~/.local/share/reader` too, for the backup. A story trimmed so still opens from its page with a network.
 - **Only the public web:** a feed's stories, pictures and redirects never lead to this computer or your local network. A feed you add on the local network yourself (a NAS's) is read, with what it links to.
 - **[Companion](../../docs/companion.md)** has your feeds too, on an iPad or a phone, while the computer is on: New, Read later, Saved and each feed, as a front page or a list, and a story in the same type. What you read, save or put in Read later there is the window's too.
+
+### New
+
+- **New** has the unread stories of the last three days, the most important first.
+- **Important** means fresh; from a feed that posts rarely rather than one that posts fifty times a day; told by several of your feeds at once; from the feeds you read most; and with a picture.
+- **A story you open or pick** is read: the counts of New and its feed go down at once. It stays in its place until the next fetch, dimmed, with a green check on its card.
+
+### The sidebar and Feeds
+
+- **The sidebar** shows eight feeds at most: those with new stories first, the one whose newest story came last at the top, and the feed you are on even when it isn't among them.
+- **More**, under them, opens the Feeds page: every feed with its site, new stories and how long since the last one, in the same order.
+- **On the Feeds page** `j` `k` move, `l` → or `Enter` open a feed's stories (`Esc` comes back), `h` ← go back. `s`, ⇧↓ ⇧↑, ⌘A or Ctrl+click mark several and `d` removes them after asking; `r` renames, `n` or `+` adds a feed.
+
+### Front pages and the list
+
+- **Each front page** is laid out for the stories on it: the most important one with a picture gets the big slot, a portrait picture a tall one, and a story without a picture a slot in big type.
+- **A bigger window** gets more stories a page, in more columns and rows, rather than bigger cards, and a low one two stories side by side.
+- **The list** shows them a row each instead, as Inbox's messages. Where the window has room, the story picked shows beside it, in the article's type, one column scrolled down.
+- **In the list,** picking a story marks it read, and `Enter` or a double click opens it in the whole window. Reader remembers which you chose.
+
+### Excerpts
+
+- **A feed that gives only an excerpt:** Reader reads the article's own page for its text. It leaves out the menus, share buttons and the site's own asks around it (a "preferred source on Google" badge, "Check out … on YouTube" and shop links after the text), and the categories, headline and author line over the text.
+- **A page that won't open,** or has no text Reader can find, shows the feed's summary with the reason, and `o` the page itself.
+- **The article's picture** shows once, at its top: a copy of it at the start of the text, in another size or from another address, is left out, and the sharper of the two kept.
+
+### Fetching, storage and offline
+
+- **Fetching:** Reader fetches when it opens and every half hour while it is open.
+- **Storage:** the feeds are in `~/.config/reader/feeds.json`, the stories in `~/.local/share/reader` (kept 45 days; saved ones, and those in Read later, for good), and their texts and pictures in `~/.cache/reader`, which the backup leaves out.
+- **WebP pictures** are kept there as JPEG or PNG, read by GdkPixbuf's glycin loaders in a sandbox: Qt reads no WebP without qt6-qtimageformats, which Nightdrive leaves out of every Qt app.
+- **Offline:** each new story's text and pictures are fetched with it, a few at a time after the list has shown, so the stories open without a network, on a flight too.
+- **Without a network** the header says Offline, and the list, stories and pictures come from the cache. The fetch tries again every minute, with no error, until the network is back.
+- **How much is kept:** the bottom of the Feeds page sets it, 7–45 days and 250 MB–5 GB (30 days and 1 GB at first; `offlineDays`, `offlineMB` in `~/.config/reader/settings.json`).
+- **Past either,** the oldest stories' texts and pictures go first. Saved stories and Read later's always stay, their texts copied into `~/.local/share/reader` too, for the backup. A story trimmed so still opens from its page with a network.
 
 ### Your library
 
