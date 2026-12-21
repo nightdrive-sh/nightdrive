@@ -86,7 +86,8 @@
   F3                 Notification center (hamburger menu)
   F4                 Launcher (like ⌘Space)
   F5 / Fn / Insert   Dictation, held: speak, let go to type it (F5 or Fn on a Mac, Insert on a PC)
-  ⌘ ⌥ F5 / Fn / Insert   Dictation to Ask Claude, held: let go and it's sent, the bottom bar's robot shows Claude working, then red once answered (into the field when Ask Claude is open)
+  Hyper F5 / Fn / Insert   Dictation to Ask Claude, held: let go and it's sent, the bottom bar's robot shows Claude working, then red once answered (into the field when Ask Claude is open)
+  ⌘ ⌥ F5 / Fn / Insert   Dictation to Ask Claude, like Hyper F5 / Fn / Insert
   ⌘ F5              Mic on/off (toast)
   F6                 Do not disturb (hides notifications, toast shows state)
   ⌃ + click          In the terminal: a link, or a file or folder path in the output (Claude Code's too): a folder in Files, a file in the code editor at its line (file.py:42)

@@ -120,9 +120,9 @@ until you do. Write your question, and Enter sends both.
 
 ### By voice
 
-Hold ⌘⌥ with the [dictation](dictation.md) key (⌘⌥F5 or ⌘⌥Fn on a Mac, ⌘⌥Insert on a PC), speak, and let go: what you said
-is sent at once, as a new request, and you can go on with your work. The robot in the bar shows Claude working, then red once
-it has answered.
+Hold Hyper (Caps Lock) with the [dictation](dictation.md) key (Hyper F5 or Hyper Fn on a Mac, Hyper Insert on a PC; ⌘⌥
+in place of Hyper works too), speak, and let go: what you said is sent at once, as a new request, and you can go on with
+your work. The robot in the bar shows Claude working, then red once it has answered.
 
 - **Undo** on the notification of a request that changed something (a task added, the volume set) takes back all of that
   request's changes at once.

@@ -113,6 +113,13 @@ hl.bind(mod .. " + ALT + XF86AudioMicMute", hl.dsp.exec_cmd(scripts .. "/dictate
 hl.bind(mod .. " + ALT + Insert", hl.dsp.exec_cmd(scripts .. "/dictate claude-start"), { locked = true })
 hl.bind(mod .. " + ALT + XF86Fn", hl.dsp.exec_cmd(scripts .. "/dictate claude-fn-down"), { locked = true })
 hl.bind(mod .. " + ALT + F19",    hl.dsp.exec_cmd(scripts .. "/dictate claude-fn-down"), { locked = true })
+-- Hyper + the same key does the same (#5609): easier to remember, as Hyper Space is Ask Claude. Hyper is Caps Lock as
+-- XKB's Mod3 (input.lua), an ordinary modifier, so it holds with F5, Fn (keyd's F19) and Insert alike; keyd passes Caps
+-- Lock through. The releases above ignore modifiers, so letting go with Hyper still down sends it.
+hl.bind("MOD3 + XF86AudioMicMute", hl.dsp.exec_cmd(scripts .. "/dictate claude-start"), { locked = true })
+hl.bind("MOD3 + Insert", hl.dsp.exec_cmd(scripts .. "/dictate claude-start"), { locked = true })
+hl.bind("MOD3 + XF86Fn", hl.dsp.exec_cmd(scripts .. "/dictate claude-fn-down"), { locked = true })
+hl.bind("MOD3 + F19",    hl.dsp.exec_cmd(scripts .. "/dictate claude-fn-down"), { locked = true })
 -- A PC keyboard has neither F5's mic key nor a Fn the system sees: Insert, held, is its dictation key (a Mac keyboard has
 -- no Insert). Plain Insert only, so Shift+Insert / Ctrl+Insert (paste, copy, and ⌘V / ⌘C above) still reach the app.
 hl.bind("Insert", hl.dsp.exec_cmd(scripts .. "/dictate start"), { locked = true })
