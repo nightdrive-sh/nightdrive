@@ -24,21 +24,31 @@ Virtual machines from a ready-made Fedora image or any ISO, fast enough to forge
 | ⌘, | Memory, CPUs, disk, ISO and ssh user of a stopped VM |
 | `r` or F2 | Rename a stopped VM |
 
-- A ready-made image (Fedora 44 Minimal on a Mac, Cloud Base on a PC) needs no installer: its first boot makes your user, with sudo and your ssh key (~/.ssh/id_*.pub, else your ssh agent's first, as 1Password's; New VM says which). Or pick an ISO from Downloads (or ~/vm): one for another architecture (a PC's x86_64 on a Mac) is refused, as it wouldn't boot.
-- The top bar's garage icon lights up while a VM runs, and blinks while one boots or shuts down; a click lists your VMs to start or show.
-- A VM is *Booting up* until its guest agent or sshd answers (at most two minutes), and *Shutting down* until qemu has gone. A shutdown that hasn't happened in a minute offers Force off.
-- The clipboard is shared with a running VM by its window's focus: copy here, click the VM, paste there; copy there, click another window, paste here. Or send it by hand with `p`, or from the top bar's menu, and fetch the VM's with `garage clip --from`. What you copy here while the VM has the keyboard (a screenshot) stays. Text only, at most 256 KB, and never what a password manager marks as a password. Anything in the VM can then read and replace what you have copied: turn it off in the Settings (⌘,) of a VM you don't trust. It needs qemu-guest-agent in the VM and a Wayland desktop logged in there with wl-clipboard (Arch, Omarchy).
-- With the pointer in a VM's window, your keys go to the VM, except those that arrange windows: ⌘ arrows (focus), ⌘⇧ arrows (move), ⌘⇧T (float), ⌘⇧F (fullscreen), ⌘⌥− ⌘⌥+ (width), ⌘ 1–0 and ⌘⇧ 1–0 (workspaces), ⌘ drag and ⌘ right-drag. The VM doesn't get these.
-- To leave the window, push the pointer over any edge with a window or screen beyond it (not while a button is down). Ctrl-Alt-G gives the keyboard back with the pointer still in it, until it next moves.
-- A paused VM frees its CPUs but keeps its memory. Resume sets its clock (with qemu-guest-agent in it); snapshots and settings still need it shut down.
-- Nightdrive in a VM follows its window's size, as in UTM and Parallels, from its login screen on, and its scale is that of the screen the window is on (2 on a Mac's, 1.5 once you move it to an external screen at 1.5), until you pick one in its Settings › Display. That needs the guest agent in it and a Nightdrive newer than 0.6.1.
-- A VM's sound plays through your speakers, as an app of its own in the mixer; it gets no microphone.
-- A disk grown in Settings grows the VM's root partition and filesystem at its next start, nothing to do in it: a Linux with systemd 256 or newer (Fedora 41+, Arch), its root the disk's last partition (ext4, xfs or btrfs; not LVM or encrypted). Another guest (Ubuntu 24.04, Windows) sees the new space unpartitioned: grow it there.
-- A snapshot's duplicate shares its space on the disk. Beside each snapshot is the space it alone keeps.
-- Closing the window doesn't stop a machine being made or a snapshot being copied. If one is cut short anyway (a crash, a power cut), the next start or change puts the VM's disk back as it was.
-- `ssh NAME` reaches a running VM: each has a port of its own, kept in ~/.ssh/config.d/garage (Garage adds `Include config.d/garage` to ~/.ssh/config). It forwards the VM's port 22.
-- Your VMs live in ~/.local/share/nightdrive/garage, and stay there if you remove Garage.
-- A VM reaches your computer's local services too: 10.0.2.2 in it is the host's 127.0.0.1. Keep that in mind before running something you don't trust in one.
+- **Ready in a minute:** a ready-made Fedora image boots straight into your user, with sudo and your ssh key; or install from any ISO.
+- **Snapshots:** take one before you try something (`t`), and go back to it if that went wrong.
+- **The top bar** shows when a VM runs or boots, and its menu starts or shows one.
+- **A shared clipboard:** copy here, paste in the VM, and back.
+- **Your keys go to the VM** while the pointer is in its window; push the pointer over an edge to leave it.
+- **Fits its window:** Nightdrive in a VM follows the window's size and scale, and its sound plays here.
+- **`ssh NAME`** reaches a running VM.
+
+## Details
+
+- **New VM:** a ready-made image (Fedora 44 Minimal on a Mac, Cloud Base on a PC) needs no installer: its first boot makes your user, with sudo and your ssh key (~/.ssh/id_*.pub, else your ssh agent's first, as 1Password's; New VM says which). Or pick an ISO from Downloads (or ~/vm): one for another architecture (a PC's x86_64 on a Mac) is refused, as it wouldn't boot.
+- **The top bar:** its garage icon lights up while a VM runs, and blinks while one boots or shuts down; a click lists your VMs to start or show.
+- **Starting and stopping:** a VM is *Booting up* until its guest agent or sshd answers (at most two minutes), and *Shutting down* until qemu has gone. A shutdown that hasn't happened in a minute offers Force off.
+- **The clipboard:** it is shared with a running VM by its window's focus: copy here, click the VM, paste there; copy there, click another window, paste here. Or send it by hand with `p`, or from the top bar's menu, and fetch the VM's with `garage clip --from`. What you copy here while the VM has the keyboard (a screenshot) stays. Text only, at most 256 KB, and never what a password manager marks as a password. Anything in the VM can then read and replace what you have copied: turn it off in the Settings (⌘,) of a VM you don't trust. It needs qemu-guest-agent in the VM and a Wayland desktop logged in there with wl-clipboard (Arch, Omarchy).
+- **Keys:** with the pointer in a VM's window, your keys go to the VM, except those that arrange windows: ⌘ arrows (focus), ⌘⇧ arrows (move), ⌘⇧T (float), ⌘⇧F (fullscreen), ⌘⌥− ⌘⌥+ (width), ⌘ 1–0 and ⌘⇧ 1–0 (workspaces), ⌘ drag and ⌘ right-drag. The VM doesn't get these.
+- **Leaving the window:** push the pointer over any edge with a window or screen beyond it (not while a button is down). Ctrl-Alt-G gives the keyboard back with the pointer still in it, until it next moves.
+- **Pause:** a paused VM frees its CPUs but keeps its memory. Resume sets its clock (with qemu-guest-agent in it); snapshots and settings still need it shut down.
+- **Nightdrive in a VM:** it follows its window's size, as in UTM and Parallels, from its login screen on, and its scale is that of the screen the window is on (2 on a Mac's, 1.5 once you move it to an external screen at 1.5), until you pick one in its Settings › Display. That needs the guest agent in it and a Nightdrive newer than 0.6.1.
+- **Sound:** a VM's sound plays through your speakers, as an app of its own in the mixer; it gets no microphone.
+- **A bigger disk:** a disk grown in Settings grows the VM's root partition and filesystem at its next start, nothing to do in it: a Linux with systemd 256 or newer (Fedora 41+, Arch), its root the disk's last partition (ext4, xfs or btrfs; not LVM or encrypted). Another guest (Ubuntu 24.04, Windows) sees the new space unpartitioned: grow it there.
+- **Snapshots:** a snapshot's duplicate shares its space on the disk. Beside each snapshot is the space it alone keeps.
+- **Closing the window** doesn't stop a machine being made or a snapshot being copied. If one is cut short anyway (a crash, a power cut), the next start or change puts the VM's disk back as it was.
+- **`ssh NAME`:** each running VM has a port of its own, kept in ~/.ssh/config.d/garage (Garage adds `Include config.d/garage` to ~/.ssh/config). It forwards the VM's port 22.
+- **Where they live:** your VMs live in ~/.local/share/nightdrive/garage, and stay there if you remove Garage.
+- **The host:** a VM reaches your computer's local services too: 10.0.2.2 in it is the host's 127.0.0.1. Keep that in mind before running something you don't trust in one.
 
 ## In a terminal
 
