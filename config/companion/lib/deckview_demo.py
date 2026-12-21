@@ -4,8 +4,8 @@ import time
 
 import deckview
 
-ALBUM = ("Harbour Lights", "The Night Ferries")
-TRACKS = [("Low Tide", 214000), ("Signal Fires", 187000), ("Across the Sound", 262000), ("Last Crossing", 239000)]
+ALBUM = ("Bitter Oblivion", "Mummypowder")
+TRACKS = [("Bitter Oblivion", 247000), ("Dust Hymn", 198000), ("Hollow Crown", 263000), ("Ashen", 231000)]
 COVER = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
 <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2b53"/>
 <stop offset="1" stop-color="#e07a5f"/></linearGradient></defs>

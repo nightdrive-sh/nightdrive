@@ -4,7 +4,7 @@ computer's Deck and sound aren't asked."""
 import hashlib
 
 SHELF = [
-    ("Harbour Lights", "The Night Ferries", 2019, ["Low Tide", "Signal Fires", "Across the Sound", "Last Crossing"]),
+    ("Bitter Oblivion", "Mummypowder", 2019, ["Bitter Oblivion", "Dust Hymn", "Hollow Crown", "Ashen"]),
     ("Paper Lanterns", "The Night Ferries", 2016, ["Paper Lanterns", "Slow Boat", "North Pier"]),
     ("Glass Orchard", "Marla Ives", 2021, ["Glass Orchard", "Windfall", "Pale Blossom", "The Ladder"]),
     ("Sodium Skies", "Kilometre", 2018, ["Sodium Skies", "Night Bus", "Overpass", "Tail Lights", "Dawn Shift"]),
