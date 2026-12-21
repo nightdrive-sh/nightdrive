@@ -212,6 +212,9 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
          display: flex; align-items: center; justify-content: center; }
 .log { flex: 1; min-height: 0; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
        padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; -webkit-user-select: text; user-select: text; }
+/* A phone's thread on the page's own ground (#5658): no panel around it, so the text runs the screen's width but for the
+   view's side padding and a little of its own; an iPad keeps the panel. Tasks' thread does the same (taskpage.css) */
+@media (max-width: 719px) { .log { background: none; border: 0; border-radius: 0; padding: 4px 4px 12px; } }
 /* The round ↓ over a conversation's end while you read back (toend.js, #4952; the desktop's kit/ClaudeToEnd.qml): the
    box takes the log's place in the view and holds it whole; the ↓ in the page's own colour with the line's edge, so
    it reads over a reply's text and a bubble */

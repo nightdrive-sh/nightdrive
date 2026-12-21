@@ -111,6 +111,8 @@ button.tp-pick:active { background: var(--hover); }
 .tt-log { flex: 1; min-height: 0; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px;
           padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .tk-page:not(.wide) .tt-log { min-height: 240px; }
+/* On a phone without its panel, as a session's view (app.css .log, #5658): the page's padding is its edge */
+@media (max-width: 719px) { .tt-log { background: none; border: 0; border-radius: 0; padding: 4px 4px 12px; } }
 .tt-empty { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 8px; max-width: 28em; color: var(--dim);
             font-size: var(--fs-body); }
 .tt-empty b { color: var(--muted); font-weight: 500; font-size: var(--fs-text); }
