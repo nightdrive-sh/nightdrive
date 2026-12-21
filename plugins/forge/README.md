@@ -1,6 +1,6 @@
 # Forge
 
-3D printing without a slicer to learn: a model in, its material, how many, Print. Your prints stay in a library, and the same one comes out again with one key. Don't know where to start or what to do? Just ask Claude.
+3D printing without a slicer to learn: a model in, its material, how many, Print. Your prints stay in a library, and the same one comes out again with one key. Don't know where to start or what to do? Just ask Claude. Or describe what you need, and [Claude designs it](#designing-with-claude) for you to print.
 
 ![Forge's menu in the top bar while it prints](forge.jpg)
 
