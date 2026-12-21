@@ -81,20 +81,19 @@ The parts of one whole (a case's lid and base halves, its locks) can be one row 
 
 Press `t` in "Ready to print?" and type when you want the print, and Forge starts it by itself in time. A print that would finish in the quiet hours (23–7, ⌘, changes them) is offered for their end: "Finishes 3:10. Start at 5:00, so it is ready at 7:00?" Enter takes it, `n` prints now.
 
-- Leave the printer on and the bed empty. Forge doesn't start if something else was printed meanwhile, or the printer is off or has an error: you get a notification that says why.
-- With Forge on the printer's computer, that one starts the print and stays awake for it, and the computer you set it on may sleep: with Companion on the printer's computer too, the phone still hears when it is ready. Without, the one you set it on does both: keep it on. The window's foot says which.
-- After a restart it goes on once you have logged in. A start missed by more than 15 minutes is left out, and you are told.
-- One print waits at a time. Until then its file is in OctoPrint's `forge` folder, and while the printer's computer prints it, a small `end.…` file there says which computer tells its end.
+- **Leave the printer on and the bed empty;** if it can't start, a notification says why.
+- **The printer's computer starts it** when Forge is on it, and the one you set it on may sleep.
+- **After a restart** it goes on once you have logged in.
+- **One print waits** at a time.
 
 ### Claude watches the print
 
 Claude can keep an eye on a print through the printer's camera, and pause it when it fails. It's off until you turn it on for a print: tick **Claude watches it** before printing (`w`), press `w` on the Printing page, pick it in the top bar's menu, or ask Ask Claude to "watch the print".
 
-- Forge looks once the first layer is done, then every 10 minutes (sooner after a doubt, or once a paused print goes on). Each look sends one camera picture and the model's picture to Claude, with nothing else.
-- When Claude is sure the print has failed (it came loose, spaghetti, the nozzle printing in the air), Forge pauses it and raises an alarm. The notification has **Go on** and **Stop**. Claude never stops a print itself.
-- When Claude isn't sure, or the picture is too dark to see, you get a notification and the print goes on.
-- Settings (⌘,) chooses what a sure fault does: pause and alarm, pause only, or only tell you (`nightforge guard sure alarm|pause|tell`). A rule can do more with the signals: see [Signals](#signals).
-- A look takes about 2,000–3,000 tokens of your Claude plan. The Printing page, History and the print's page show how many looks there were and their tokens. It needs [Claude Code](../../docs/claude.md), signed in, and a camera in OctoPrint.
+- **A look every 10 minutes** after the first layer: one camera picture and the model's go to Claude.
+- **A sure fault pauses the print** and raises an alarm, with Go on and Stop; Claude never stops a print itself.
+- **Not sure:** a notification, and the print goes on.
+- **About 2,000–3,000 tokens a look,** counted on the print's page.
 
 ## Your own model with Claude
 
@@ -149,6 +148,20 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 - **From Claude:** when files you drop on Claude are parts of one whole, its card adds them as one group named for the whole; a part of a whole that has a group goes in it. One part alone gets none.
 - **The group** is kept in each part's own folder, so it goes along when the library is copied or backed up.
 - **Your prints** are in ~/Prints, a folder each: the model, the plate (`plate.3mf`, which any slicer opens) and the history. They stay there if you remove Forge, and so do the printer's address and key.
+
+### Ready at a time, in detail
+
+- **Before it starts:** leave the printer on and the bed empty. Forge doesn't start if something else was printed meanwhile, or the printer is off or has an error: you get a notification that says why.
+- **Which computer:** with Forge on the printer's computer, that one starts the print and stays awake for it, and the computer you set it on may sleep: with Companion on the printer's computer too, the phone still hears when it is ready. Without, the one you set it on does both: keep it on. The window's foot says which.
+- **A restart:** after a restart it goes on once you have logged in. A start missed by more than 15 minutes is left out, and you are told.
+- **Waiting:** one print waits at a time. Until then its file is in OctoPrint's `forge` folder, and while the printer's computer prints it, a small `end.…` file there says which computer tells its end.
+
+### Claude watches, in detail
+
+- **Looking:** Forge looks once the first layer is done, then every 10 minutes (sooner after a doubt, or once a paused print goes on). Each look sends one camera picture and the model's picture to Claude, with nothing else.
+- **A sure fault:** when Claude is sure the print has failed (it came loose, spaghetti, the nozzle printing in the air), Forge pauses it and raises an alarm. The notification has **Go on** and **Stop**. Claude never stops a print itself.
+- **What a sure fault does:** Settings (⌘,) chooses: pause and alarm, pause only, or only tell you (`nightforge guard sure alarm|pause|tell`). A rule can do more with the signals: see [Signals](#signals).
+- **Tokens:** a look takes about 2,000–3,000 tokens of your Claude plan. The Printing page, History and the print's page show how many looks there were and their tokens. It needs [Claude Code](../../docs/claude.md), signed in, and a camera in OctoPrint.
 
 ### Designing with Claude
 
