@@ -22,6 +22,7 @@ import store
 WORKERS = 6             # feeds fetched at once
 PAGES_PER_FEED = 10     # article pages read per feed and fetch, newest first (the first fetch of a feed has many)
 FULL_WORDS = 150        # a feed's content with fewer words is an excerpt, and the page is read for the text
+PLACEHOLDERS = 20       # a feed's site pictures (its logo as og:image) remembered, so a story alone gets none either
 FEED_BUDGET = 120       # seconds a feed's pages and pictures may take: then its stories are kept as they are
 _merge = threading.Lock()
 
@@ -110,23 +111,39 @@ def _fetch_feed(feed, st):
     for rec, _ in fresh:
         rec["local"] = local
     until = time.monotonic() + FEED_BUDGET
-    for n, (rec, image_url) in enumerate(fresh):
+    # Pages read, not stories passed: a feed whose newest stories have their pictures and text (IGN's) still has its
+    # older ones' pages read, whose feed picture was only a thumbnail (160 × 90, images.MIN_SIDE) (#5646)
+    pages = 0
+    # A site's page names its logo as og:image where a story has no picture of its own (IGN's red pad): the same picture
+    # for two stories of a fetch is that, not theirs, and is remembered in the feed's state (#5646)
+    placeholders = set(st.get("placeholders", []))
+    from_page = {}
+    for rec, image_url in fresh:
         if time.monotonic() > until:        # a slow site: the rest without their pictures, their pages read when opened
             break
         if image_url:
             rec["image"] = images.fetch(image_url, referer=rec["link"], local=local)
-        if (rec["partial"] or not rec["image"]) and rec["link"] and n < PAGES_PER_FEED:
+        if (rec["partial"] or not rec["image"]) and rec["link"] and pages < PAGES_PER_FEED:
+            pages += 1
             try:
                 page = read_page(rec["link"], local=local)
             except net.Error:
                 page = None
             if page:
-                if not rec["image"] and page["image"]:
+                if not rec["image"] and page["image"] and page["image"] not in placeholders:
                     rec["image"] = images.fetch(page["image"], referer=rec["link"], local=local)
+                    if rec["image"]:
+                        from_page.setdefault(page["image"], []).append(rec)
                 words = article.words(page["blocks"])
                 if rec["partial"] and words > max(rec["words"], 60):
                     save_content(rec["id"], page["blocks"], "page")
                     rec["words"], rec["partial"] = words, False
+    shared = [url for url, recs in from_page.items() if len(recs) > 1]
+    for url in shared:
+        for rec in from_page[url]:
+            rec["image"] = None
+    if shared:
+        st["placeholders"] = (st.get("placeholders", []) + shared)[-PLACEHOLDERS:]
     with _merge, store.locked():
         # Removed while it was fetched (reader.py remove): its stories don't come back as orphans
         if not any(f["id"] == feed["id"] for f in store.feeds()):

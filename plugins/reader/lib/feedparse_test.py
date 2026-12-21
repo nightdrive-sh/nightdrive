@@ -84,5 +84,23 @@ class Blocks(unittest.TestCase):
         self.assertEqual([x["t"] for x in got["blocks"]], ["p", "p", "p"])
 
 
+class LostLetter(unittest.TestCase):
+    """IGN's descriptions say "Pok¿mon" where its content says "Pokémon" (#5646): the excerpt from the content then."""
+    FEED = ("<?xml version='1.0' encoding='UTF-8'?><rss version='2.0' xmlns:content='http://purl.org/rss/1.0/modules/content/'>"
+            "<channel><title>G</title><link>https://g.example/</link>"
+            "<item><title>Silver</title><link>https://g.example/s</link><description>Pok¿mon Gold is here.</description>"
+            "<content:encoded><![CDATA[<p><em>Pokémon Gold</em> is here to stay.</p>]]></content:encoded></item>"
+            "<item><title>Only</title><link>https://g.example/o</link><description>Pok¿mon alone.</description></item>"
+            "<item><title>Pregunta</title><link>https://g.example/p</link><description>Dice: ¿qué pasa?</description>"
+            "<content:encoded><![CDATA[<p>Otro texto.</p>]]></content:encoded></item>"
+            "</channel></rss>").encode()
+
+    def test_content_for_a_lost_letter(self):
+        s, o, p = (it["summary"] for it in feedparse.parse(self.FEED, "https://g.example/feed")["items"])
+        self.assertEqual(s, "Pokémon Gold is here to stay.")
+        self.assertEqual(o, "Pok¿mon alone.")             # nothing better: as the source has it
+        self.assertEqual(p, "Dice: ¿qué pasa?")           # a Spanish question is no lost letter
+
+
 if __name__ == "__main__":
     unittest.main()

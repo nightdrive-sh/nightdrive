@@ -70,6 +70,10 @@ Rectangle {
         height: card.kind === "cover" ? Math.min(card.height * 0.6, kicker.height + 10 + head.contentHeight + (excerpt.visible ? 10 + excerpt.height : 0))
                                       : card.height - topY - 2 * card.pad + (card.kind === "top" ? 6 : 0)
         y: card.kind === "cover" ? card.height - height - card.pad : topY + card.pad - (card.kind === "top" ? 6 : 0)
+        // A story without a picture whose words don't fill its slot (a tall one, a short excerpt: IGN's old reviews)
+        // stands in its middle, not at the top over an empty block (#5646). A transform, not y: the box keeps its size
+        readonly property real used: excerpt.visible ? excerpt.y + excerpt.contentHeight : head.y + head.contentHeight
+        transform: Translate { y: card.kind === "text" ? Math.max(0, Math.round((text.height - text.used) / 2)) : 0 }
 
         // A short bar in the theme's colour over a story without a picture, as a section mark in print
         Rectangle {

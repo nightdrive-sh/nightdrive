@@ -2,13 +2,15 @@
 """fetch.py and store.sweep against what a feed may hold and what may happen meanwhile: a page nested thousands deep, or
 one that fails to read in a way no one expected, costs only that story or that feed; a story older than the store keeps
 isn't new at every fetch (its page isn't read again and again); a feed removed while it is fetched doesn't come back as
-orphan stories; the cache's pictures and texts that no story has go, once a day.
+orphan stories; the cache's pictures and texts that no story has go, once a day; a feed's older stories, whose feed picture
+is only a thumbnail, get their page's picture even when the newer ones before them needed no page (IGN's, #5646).
 On a throwaway home, with a server on 127.0.0.1 only."""
 
 import http.server
 import os
 import shutil
 import socketserver
+import struct
 import sys
 import tempfile
 import threading
@@ -27,6 +29,27 @@ import store  # noqa: E402
 
 DEEP = "<html><body>" + "<div>" * 30000 + "<p>%s</p>" % ("Deep words here. " * 40) + "</div>" * 30000 + "</body></html>"
 HITS = []
+WORDS = "<p>%s</p>" % ("Words of a whole story. " * 40)     # past fetch.FULL_WORDS: the feed's text is the story
+
+
+def png(w, h):
+    """A PNG's header, as much of it as images.size reads."""
+    return b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", w, h) + b"\x08\x02\x00\x00\x00"
+
+
+def ign(base, new, old, logo=0):
+    """A feed as IGN's: every story's whole text, the new ones with a big picture, the old ones with a thumbnail only
+    (160 × 90), whose pages have the big one (og:image), and the last logo ones with a thumbnail whose pages name only
+    the site's logo"""
+    out = ""
+    for i in range(new + old + logo):
+        pic = "%s/pic/%s%d.png" % (base, "big" if i < new else "thumb", i)
+        out += ("<item><title>s%d</title><guid>s%d</guid><link>%s/ign-page/%d</link><pubDate>%s</pubDate>"
+                "<content:encoded><![CDATA[<img src='%s'/>%s]]></content:encoded></item>" % (
+                    i, i, base, i, time.strftime("%a, %d %b %Y %H:%M:%S +0000", time.gmtime(time.time() - 3600 * (i + 1))),
+                    pic, WORDS))
+    return ("<?xml version='1.0'?><rss version='2.0' xmlns:content='http://purl.org/rss/1.0/modules/content/'><channel>"
+            "<title>I</title><link>%s/</link>%s</channel></rss>" % (base, out)).encode()
 
 
 def rss(base, *items):
@@ -45,7 +68,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         HITS.append(self.path)
         base = "http://127.0.0.1:%d" % self.server.server_address[1]
-        if self.path == "/old":
+        if self.path == "/ign":
+            body, kind = ign(base, fetch.PAGES_PER_FEED + 2, 2, 2), "application/rss+xml"
+        elif self.path.startswith("/pic/"):
+            body, kind = png(*((1280, 720) if "/big" in self.path else (160, 90))), "image/png"
+        elif self.path.startswith("/ign-page/"):
+            n = int(self.path.rsplit("/", 1)[1])
+            pic = "logo" if n >= fetch.PAGES_PER_FEED + 4 else "page%d" % n
+            body, kind = ("<html><head><meta property='og:image' content='%s/pic/big-%s.png'></head><body><article>%s"
+                          "</article></body></html>" % (base, pic, WORDS)).encode(), "text/html"
+        elif self.path == "/old":
             body, kind = rss(base, ("fresh", 1), ("old", 400)), "application/rss+xml"
         elif self.path == "/many":
             body, kind = rss(base, *[("m%d" % i, i) for i in range(5)], ("undated", None)), "application/rss+xml"
@@ -124,6 +156,24 @@ class Fetch(unittest.TestCase):
         self.assertIn("a feed no one expected", done[b]["error"])
         self.assertEqual(len(self.by_feed(BASE + "/feed-a")), 1)
         self.assertEqual(set(store.load(store.FEED_STATE, {})), {a, b})
+
+    def test_thumbnail_gets_the_pages_picture(self):
+        store.save_feeds([{"url": BASE + "/ign", "title": ""}])
+        fetch.fetch_all()
+        items = {v["title"]: v for v in self.by_feed(BASE + "/ign").values()}
+        new = fetch.PAGES_PER_FEED + 2
+        self.assertEqual(len(items), new + 4)
+        for i in range(new):                                  # the feed's own picture, and no page read for it
+            self.assertEqual(items["s%d" % i]["image"]["url"], "%s/pic/big%d.png" % (BASE, i))
+        for i in (new, new + 1):                              # the thumbnail passed over for the page's
+            self.assertEqual(items["s%d" % i]["image"]["url"], "%s/pic/big-page%d.png" % (BASE, i))
+            self.assertEqual((items["s%d" % i]["image"]["w"], items["s%d" % i]["image"]["h"]), (1280, 720))
+        self.assertEqual(sorted(h for h in HITS if h.startswith("/ign-page/")),
+                         sorted("/ign-page/%d" % i for i in range(new, new + 4)))
+        for i in (new + 2, new + 3):                          # the site's logo, two stories': no picture of theirs
+            self.assertIsNone(items["s%d" % i]["image"])
+        st = store.load(store.FEED_STATE, {})[store.feed_id(BASE + "/ign")]
+        self.assertEqual(st["placeholders"], [BASE + "/pic/big-logo.png"])
 
     def test_old_story_not_new_again(self):
         store.save_feeds([{"url": BASE + "/old", "title": ""}])

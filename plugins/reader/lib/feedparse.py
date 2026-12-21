@@ -79,6 +79,19 @@ def first_img(s):
     return html.unescape(m.group(1)) if m else ""
 
 
+# A letter lost to a wrong charset at the source: "Pok¿mon" (IGN's descriptions), "Pok�mon". An ¿ opens a Spanish
+# question and so never stands inside a word; the replacement character is never meant at all (#5646)
+LOST_LETTER = re.compile(r"\w[¿\ufffd]\w|\ufffd")
+
+
+def summary_of(desc, content):
+    """The card's excerpt: the feed's description, or its content's start when there is none, or when the description
+    lost a letter the content has (the source's own slip: the text itself isn't guessed at)."""
+    if desc and content and LOST_LETTER.search(plain(desc)) and not LOST_LETTER.search(plain(content)):
+        return excerpt(content)
+    return excerpt(desc or content)
+
+
 def when(s):
     """A feed's date (RFC 822 or ISO 8601) as seconds since the epoch, 0 if it can't be read."""
     s = (s or "").strip()
@@ -183,7 +196,7 @@ def _rss(channel, holder, url):
             "link": urljoin(site, link) if link else "",
             "author": plain(text_of(_child(it, "dc:creator", "author"))),
             "published": when(text_of(_child(it, "pubDate", "dc:date"))),
-            "summary": excerpt(desc or content),
+            "summary": summary_of(desc, content),
             "content": content or desc,
             "image": media_image(it) or first_img(content or desc),
         })
@@ -219,7 +232,7 @@ def _atom(root, url):
             "link": urljoin(site, link) if link else "",
             "author": plain(text_of(author)),
             "published": when(text_of(e.find("atom:published", NS)) or text_of(e.find("atom:updated", NS))),
-            "summary": excerpt(summary or content),
+            "summary": summary_of(summary, content),
             "content": content or summary,
             "image": media_image(e) or first_img(content or summary),
         })
