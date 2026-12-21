@@ -18,7 +18,7 @@ Item {
     // --- Tunables ---
     readonly property int bot: 22
     readonly property int gap: 12               // the answer's column: bot + gap, as AskClaudeTurnTop's indent
-    readonly property int above: 6
+    property int above: 0                       // the thread's: where an answer coming next would begin (#5579)
     readonly property int below: 6
     readonly property int changeMs: 3500        // a line's time
     readonly property int fadeMs: 220

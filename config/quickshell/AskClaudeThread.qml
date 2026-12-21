@@ -8,7 +8,7 @@ import qs.kit as Kit
 // line beside it (AskClaudeWorking, #5555), kept in view. Turns are kept apart by a faint line. Under a turn's answer, the result
 // cards Claude added while it ran (AskClaudeResults.qml, #2245), and a short request's card (AskClaudeConfirm).
 // The demo's Pop, for a turn sent from here (expecting): the request rises in and the robot pops up spinning
-// (AskClaudeTurnTop), the steps slide in from the left, and the answer comes word by word (AskClaudeRevealer). A
+// (AskClaudeTurnTop), the steps slide in from the left, and the answer comes a line at a time (AskClaudeRevealer, #5579). A
 // conversation opened from the history shows as it is. Under the last answer, hint says how to go on while the field
 // is folded away ("Type to go on · Esc closes").
 // It knows nothing of where it is shown (Ask Claude's card, AskClaudePanel.qml): give it a width, maxHeight and the font.
@@ -75,13 +75,41 @@ Item {
     // Nothing of Claude's yet after entry i: its robot is in the turn's own row. Not while Claude works on it, when
     // the robot is AskClaudeWorking's at the end
     function aloneAt(i) { return i === session.entries.length - 1 && session.live === "" && !working }
+    // Claude's robot beside a turn's last answer (#5579): from the moment the answer begins it stays there, where it was
+    // while Claude worked, rather than at the end under the coming text and then at the turn's top once it was done
+    // (it dropped down and jumped back up). Not the running turn's while Claude works on after it (a step: the robot is
+    // AskClaudeWorking's again), nor an entry's while the live answer after it is newer
+    function botAt(i) {
+        const es = session.entries
+        if (i < 0 || i >= es.length || (es[i].kind !== "text" && es[i].kind !== "error")) return false
+        for (let k = i + 1; k < es.length; k++) {
+            if (es[k].kind === "you") return true
+            if (es[k].kind === "text" || es[k].kind === "error") return false
+        }
+        // The last turn's: a request on its way (provisional) isn't in entries yet, so this answer is the turn's before
+        return provisional || (session.live === "" && !(working && !answering))
+    }
+    // The turn of the request at entry i has an answer, whose robot it is (botAt): the turn's top has none then
+    function answeredAt(i) {
+        const es = session.entries
+        for (let k = i + 1; k < es.length; k++) {
+            if (es[k].kind === "you") return false
+            if (es[k].kind === "text" || es[k].kind === "error") return true
+        }
+        return i >= 0 && session.live !== ""
+    }
+    // The robot beside the running turn's answer moves (nods as it types) while Claude works
+    function botRunningAt(i) { return working && i > lastYou }
+    readonly property string botMood: typing ? "type" : "look"
     // Claude works: the robot and its line at the end (#5555). Not while its card waits on your answer (the robot is
     // at the turn's top then), nor in the moment before a request sent rises in, where the robot pops in with it
     readonly property bool working: session.busy && !session.pendingCard && !(session.starting && !expecting)
     readonly property bool typing: session.live !== "" || revealer.active
+    readonly property bool liveShown: session.live !== ""
     // The running turn's newest part is its answer (no step after it): the view stays at its first line (#3704), also
     // after it is written, until the turn is done; while Claude thinks or runs a tool it follows the end, the robot
     readonly property bool answering: {
+        if (provisional) return false   // the newest text is the turn before's
         if (typing) return true
         const es = session.entries
         for (let i = es.length - 1; i >= 0 && es[i].kind !== "you"; i--) {
@@ -122,7 +150,7 @@ Item {
         // view there with the new request's robot under the card's edge (#5555)
         function answerTop() {
             if (t.provisional) return -1
-            if (liveAnswer.visible) return liveAnswer.y
+            if (t.liveShown) return liveAnswer.y
             const es = t.session.entries
             for (let i = es.length - 1; i >= 0 && es[i].kind !== "you"; i--)
                 if (es[i].kind === "text") {
@@ -215,6 +243,7 @@ Item {
                         heard: visible && !!entry.modelData.heard
                         first: entry.index === 0
                         alone: t.aloneAt(entry.index)
+                        answered: visible && t.answeredAt(entry.index)
                         fontSize: t.fontSize - 2
                     }
                     AskClaudeStep {
@@ -249,9 +278,12 @@ Item {
                         text: visible ? entry.modelData.text || "" : ""   // || "": a window's, as it closes (#4502)
                         markdown: entry.kind === "text"
                         revealing: entry.index === t.revealAt && t.revealer.active
-                        revealed: t.revealer.html
+                        reveal: t.revealer
                         color: entry.kind === "error" ? Theme.warning : Theme.text
                         fontSize: t.fontSize - 1
+                        bot: visible && t.botAt(entry.index)
+                        botRunning: bot && t.botRunningAt(entry.index)
+                        botMood: t.botMood
                     }
                 }
             }
@@ -262,14 +294,16 @@ Item {
                 width: t.width
                 height: visible ? lastTop.implicitHeight : 0
             }
+            // Shown by the session's live text itself: bound to liveAnswer.visible, which is false while this is
+            // (an item's visible is its parents' too), it never showed once hidden, and the answer came only as an
+            // entry once its block ended (#5579)
             Item {
-                visible: liveAnswer.visible
+                visible: t.liveShown
                 width: t.width
                 height: liveAnswer.implicitHeight + liveAnswer.y + 6
                 AskClaudeAnswer {
                     id: liveAnswer
                     readonly property var last: t.session.entries.length ? t.session.entries[t.session.entries.length - 1] : null
-                    visible: t.session.live !== ""
                     thread: t
                     x: t.indent
                     y: last && last.kind === "step" ? 4 : 0
@@ -277,8 +311,11 @@ Item {
                     text: t.session.live.trim()
                     live: true
                     revealing: t.revealAt === t.session.entries.length && t.revealer.active
-                    revealed: t.revealer.html
+                    reveal: t.revealer
                     fontSize: t.fontSize - 1
+                    bot: true
+                    botRunning: t.working
+                    botMood: t.botMood
                 }
             }
             // The running turn's cards as Claude adds them; at its end they move under its answer (a "results" entry)
@@ -298,9 +335,10 @@ Item {
                     session: t.session
                 }
             }
-            // Claude's robot while it works, and its line (#5555): the last thing in the view
+            // Claude's robot while it works, and its line (#5555): the last thing in the view. Not once its answer
+            // begins: the robot is beside the answer then (botAt, #5579)
             Item {
-                visible: t.working
+                visible: t.working && !t.answering
                 width: t.width
                 height: visible ? working.implicitHeight : 0
                 AskClaudeWorking {
@@ -312,6 +350,8 @@ Item {
                     toolId: t.runningStep ? String(t.runningStep.id || "") : ""
                     typing: t.typing
                     fontSize: t.fontSize - 3
+                    // Its robot where an answer coming next begins, so it stays put as the text comes (#5579)
+                    above: liveAnswer.y
                 }
             }
             // Claude's card for a short request (Enter and Esc in the field answer it), in the answer's column
@@ -387,6 +427,7 @@ Item {
             heard: !t.provisional && entry !== null && !!entry.heard
             first: t.provisional ? t.session.entries.length === 0 : t.lastYou === 0
             alone: t.provisional || t.aloneAt(t.lastYou)
+            answered: !t.provisional && t.answeredAt(t.lastYou)
             working: t.working
             fontSize: t.fontSize - 2
         }

@@ -3,7 +3,9 @@
 
 While Claude thinks or runs a tool, its robot (moving by its line's mood, #5556) and a changing line ("Thinking…", AskClaudeThinking.js) are the last
 thing in AskClaudeThread, wholly in view. Before, a new request in a long conversation left the view at the last
-answer's first line (#3704's stop), with the new request's robot under the card's edge. The thread runs in Quickshell
+answer's first line (#3704's stop), with the new request's robot under the card's edge. Once the answer begins, the
+robot stays where it is, beside the answer's first line, through the turn's end (#5579): sampled every frame, it is in
+one place, and the answer comes a line at a time. The thread runs in Quickshell
 offscreen with askclaude_toend_test.py's stub session, the turn played as the session gives it, and the numbers come
 back as JSON."""
 
@@ -57,7 +59,7 @@ ShellRoot {
         function find(it) {
             for (const k of it.children) {
                 if (!working && k.pop !== undefined && k.typing !== undefined) working = k
-                if (!glyph && k.playing !== undefined && k.mood !== undefined) glyph = k
+                if (!glyph && k.playing !== undefined && k.mood !== undefined && k.parent === working) glyph = k   // the end's, not an answer's
                 if (k.rise !== undefined && k.working !== undefined && k.alone !== undefined) tops.push(k)
                 if (!view && k.pinned !== undefined && k.glideToEnd !== undefined) view = k
                 find(k)
@@ -69,6 +71,33 @@ ShellRoot {
             const p = working.mapToItem(t, 0, 0)
             return { shown: working.visible && working.parent.visible, top: Math.round(p.y), bottom: Math.round(p.y + working.height - t.height),
                      line: working.shown, mood: working.mood, playing: glyph.playing, topsWorking: tops.filter(k => k.working).length, pinned: view.pinned, y: Math.round(view.contentY), end: Math.round(view.contentHeight - view.height) }
+        }
+        // The robots in sight in the last turn, where they are in the view's content (#5579): opacity 0 isn't in sight
+        function robots() {
+            // Laid out as a frame would be: a Column places its items only before it is drawn, after the timer's turn
+            const lay = it => { for (const k of it.children) { lay(k); if (k.forceLayout !== undefined) k.forceLayout() } }
+            lay(t)
+            const acc = []
+            const walk = it => {
+                for (const k of it.children) {
+                    if (k.playing !== undefined && k.mood !== undefined && k.visible) {
+                        let o = 1
+                        for (let p = k; p && p !== t; p = p.parent) o *= p.opacity
+                        const at = k.mapToItem(view.contentItem, 0, 0)
+                        if (o > 0.01 && at.y >= t.lastYouY) acc.push({ x: Math.round(at.x), y: Math.round(at.y) })
+                    }
+                    walk(k)
+                }
+            }
+            walk(t)
+            return acc
+        }
+        // Sampled every frame between watch(name) and watch(""): where the robot was each time
+        property string watching: ""
+        function watch(name) { watching = name; if (name) out[name] = [] }
+        Timer {
+            running: w.watching !== ""; repeat: true; interval: 16
+            onTriggered: w.out[w.watching].push(w.robots())
         }
         // A robot made running: it moves from the start, with no change to set it off
         property var born: null
@@ -100,14 +129,16 @@ ShellRoot {
             () => { out.toolAgain = snap() },
             () => { t.session.entries = t.session.entries.slice(0, -1).concat([{ kind: "step", name: "mcp__nightdrive__mail_search", text: "Searching mail: Mikko", state: "done" }]) },
             () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
-            () => { out.later = snap() },
+            () => { out.later = snap(); out.laterBot = robots(); watch("afterSteps") },
+            // The answer as it streams: a line, half of the next, then the rest
+            () => { t.session.live = "The first line.\n\nAnd the sec" },
+            () => { out.typing = snap(); out.typingText = t.revealer.html },
             () => { t.session.live = words(30) },
-            () => { out.typing = snap() },
             () => { t.session.live = ""; add({ kind: "text", text: words(300) }) },
             () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
-            () => { out.answered = snap(); out.answerTop = Math.round(view.answerTop()) },
+            () => { out.answered = snap(); out.answerTop = Math.round(view.answerTop()); out.answeredBot = robots() },
             () => { t.session.pendingCard = true },
-            () => { out.card = snap() },
+            () => { out.card = snap(); out.cardBot = robots(); watch("") },
             () => { t.session.pendingCard = false; add({ kind: "step", text: "Looking at the home", state: "run" }) },
             () => { out.afterAnswer = snap() },
             // Side by side: the newer one done first, the older one still running
@@ -120,6 +151,25 @@ ShellRoot {
             () => { out.readBack = snap() },
             () => send("another"),
             () => { out.sentAgain = snap() },
+            // A turn with no steps: the robot from the request to the turn's end, its answer read from above (#5518)
+            () => { t.session.starting = false; add({ kind: "you", text: "another" }) },
+            () => { out.plainThinking = snap(); out.plainThinkingBot = robots(); watch("plain") },
+            () => { t.session.live = "One line.\n\nTwo li" },
+            () => {}, () => { t.session.live = "One line.\n\nTwo lines.\n\n" + words(60) },
+            () => {}, () => {},
+            () => { const l = t.session.live; t.session.live = ""; add({ kind: "text", text: l }) },
+            () => {}, () => { t.session.busy = false },
+            () => {}, () => { watch(""); out.plainDone = snap(); out.plainDoneBot = robots() },
+            // Read back while an answer comes in: the view stays where you are
+            () => { send("a third"); },
+            () => { t.session.starting = false; add({ kind: "you", text: "a third" }) },
+            () => { view.contentY = 100 },
+            () => { t.session.live = words(80) },
+            () => {}, () => {},
+            () => { out.readingWhileAnswer = { y: Math.round(view.contentY), pinned: view.pinned } },
+            () => { const l = t.session.live; t.session.live = ""; add({ kind: "text", text: l }); t.session.busy = false },
+            () => {},
+            () => { out.readingAfter = { y: Math.round(view.contentY), pinned: view.pinned } },
         ]
         property int at: 0
         Timer {
@@ -218,10 +268,44 @@ class AskClaudeWorking(unittest.TestCase):
         self.assertNotIn(self.r["nextNone"], self.r["mailLines"] + ["Thinking…"])
 
     def test_typing_reads_the_answer_from_its_start(self):
-        # Writing its answer, the view stays at the answer's first line (#3704) rather than following the robot
+        # Writing its answer, the view stays at the answer's first line (#3704); the robot is beside it (#5579)
         s = self.r["typing"]
-        self.assertTrue(s["shown"])
+        self.assertFalse(s["shown"], "the end's robot gives way to the answer's")
         self.assertTrue(s["pinned"], s)
+
+    def one_place(self, name, samples):
+        # Exactly one robot in the turn at each frame, always at the same place
+        self.assertTrue(samples, name)
+        for i, bots in enumerate(samples):
+            self.assertEqual(len(bots), 1, (name, i, bots, [j for j, b in enumerate(samples) if len(b) != 1][-3:], samples[-1]))
+        places = {(b[0]["x"], b[0]["y"]) for b in samples}
+        self.assertEqual(len(places), 1, ("the robot moved", name, sorted(places)))
+        return places.pop()
+
+    def test_the_robot_stays_put_as_the_answer_comes(self):
+        # After steps: from thinking at the end, through the answer coming in, to the card waiting (#5579). It
+        # dropped under the coming text and jumped back up to the turn's top once the turn was done
+        at = self.one_place("afterSteps", self.r["afterSteps"])
+        self.assertEqual([at], [(b["x"], b["y"]) for b in self.r["laterBot"]])
+        self.assertEqual([at], [(b["x"], b["y"]) for b in self.r["answeredBot"]])
+        # The answer's own robot at the end, beside its first line, and still once the turn is done
+        self.assertEqual([at], [(b["x"], b["y"]) for b in self.r["cardBot"]])
+
+    def test_the_robot_stays_put_in_a_turn_with_no_steps(self):
+        at = self.one_place("plain", self.r["plain"])
+        self.assertEqual([at], [(b["x"], b["y"]) for b in self.r["plainThinkingBot"]])
+        self.assertEqual([at], [(b["x"], b["y"]) for b in self.r["plainDoneBot"]])
+        self.assertFalse(self.r["plainDone"]["shown"])
+
+    def test_a_half_written_line_waits(self):
+        # Line by line: the first line is in, the second only once it ends
+        self.assertIn("first line", self.r["typingText"])
+        self.assertNotIn("sec", self.r["typingText"])
+
+    def test_reading_back_while_an_answer_comes_stays(self):
+        # #5518: reading above, the answer coming in below doesn't move the view
+        self.assertEqual(self.r["readingWhileAnswer"], {"y": 100, "pinned": False})
+        self.assertEqual(self.r["readingAfter"], {"y": 100, "pinned": False})
 
     def test_hidden_until_the_request_rises(self):
         # The robot pops in with the request (#5487), not a moment before under the answer before it

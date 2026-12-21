@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Ask Claude's Pop in the conversation (#5487): `.github/ci/check.py --test config/quickshell/askclaude_pop_test.py`.
 
-A request sent from Ask Claude shows at once (provisional) and rises in, its steps slide in and its answer comes word
-by word (AskClaudeThread, AskClaudeRevealer); one read back doesn't. The review's cases (#5487):
+A request sent from Ask Claude shows at once (provisional) and rises in, its steps slide in and its answer comes a
+line at a time (AskClaudeThread, AskClaudeRevealer); one read back doesn't. The review's cases (#5487):
 - a request that never starts (busy goes before starting does) leaves nothing behind: the next one rises as its own;
 - while a follow-up is on its way, the turn before keeps its request and robot;
 - a step's slide goes on when its row is made anew (entries change within it), rather than snapping in.
@@ -79,8 +79,8 @@ ShellRoot {
             [60, () => { s.entries = s.entries.map(e => e.id === "a" ? Object.assign({}, e, { text: "Looked twice" }) : e) }],
             [40, () => { const k = w.step("Looked twice"); out.slide = { opacity: k ? k.opacity : -1 } }],
             [500, () => { const k = w.step("Looked twice"); out.slid = { opacity: k ? k.opacity : -1 } }],
-            // The answer, word by word
-            [10, () => { s.live = "one two three four five six seven eight" }],
+            // The answer, a line at a time (#5579)
+            [10, () => { s.live = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n" }],
             [150, () => { out.revealing = { shown: w.reveal().shown, active: w.reveal().active } }],
             [1200, () => { out.revealed = { shown: w.reveal().shown, active: w.reveal().active } }],
             [10, () => { const l = s.live; s.live = ""; s.entries = s.entries.concat([{ kind: "text", text: l }]); s.busy = false }],
@@ -145,7 +145,7 @@ class AskClaudePop(unittest.TestCase):
         self.assertLess(self.r["slide"]["opacity"], 1, "still sliding in, not snapped")
         self.assertEqual(self.r["slid"]["opacity"], 1)
 
-    def test_the_answer_comes_word_by_word(self):
+    def test_the_answer_comes_line_by_line(self):
         self.assertTrue(self.r["revealing"]["active"])
         self.assertLess(self.r["revealing"]["shown"], 8)
         self.assertEqual(self.r["revealed"], {"shown": 8, "active": False})

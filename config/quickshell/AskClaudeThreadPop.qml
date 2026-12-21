@@ -6,7 +6,7 @@ import "kit/ClaudePasted.js" as Pasted
 // (the history, a restart) doesn't. Until its request's entry comes, the request is provisional (asked, askedFiles),
 // shown by the thread's last turn's top, which rises in (rise) once the words have faded up out of the field. bornAt
 // gives each entry when it came in view, so its delegate plays its coming in from there, and the revealer brings the
-// answer's words one by one (AskClaudeRevealer, revealAt: which entry).
+// answer's lines one by one (AskClaudeRevealer, revealAt: which entry).
 Item {
     id: t
     required property Item thread         // AskClaudeThread: its session and font
@@ -53,7 +53,7 @@ Item {
             if (t.session.entries.length <= t.revealAt) { t.revealAt = -1; revealer.finish() }
             if (t.session.entries.length - 1 < t.playedTo) t.playedTo = t.session.entries.length - 1
         }
-        // A new block of the answer: its words come one by one, the live text and then the entry it becomes
+        // A new block of the answer: its lines come one by one, the live text and then the entry it becomes
         function onLiveChanged() {
             if (t.session.live === "" || !t.expecting || t.revealAt === t.session.entries.length) return
             t.revealAt = t.session.entries.length
@@ -76,7 +76,8 @@ Item {
     AskClaudeRevealer {
         id: revealer
         readonly property var entry: t.revealAt >= 0 && t.revealAt < t.session.entries.length ? t.session.entries[t.revealAt] : null
-        source: t.session.live !== "" ? t.session.live.trim() : entry && entry.kind === "text" ? entry.text || "" : ""
+        // The live text untrimmed: a line ends with its newline, and only then comes in (AskClaudeReveal.count)
+        source: t.session.live !== "" ? t.session.live.replace(/^\s+/, "") : entry && entry.kind === "text" ? entry.text || "" : ""
         streaming: t.session.live !== ""
         size: t.thread.fontSize - 1
     }

@@ -7,7 +7,8 @@ import qs.kit as Kit
 // answer come (they are the thread's next entries; the robot hangs over them). alone: nothing has come yet, so the
 // robot's row is part of this one.
 // rise() plays the demo's Pop: the request rises into the card (qIn); the robot pops in spinning at the conversation's
-// end (AskClaudeWorking), where it is while Claude works, and comes back here once the turn is done (#5555). A dictated request (heard) has a dim microphone where the robot's column is.
+// end (AskClaudeWorking), where it is while Claude works, and comes back here once the turn is done (#5555) if the
+// turn has no answer: the robot of one with an answer is beside it (#5579). A dictated request (heard) has a dim microphone where the robot's column is.
 Item {
     id: top
     required property Item thread
@@ -17,6 +18,7 @@ Item {
     property bool first: true
     property bool alone: false
     property bool working: false          // Claude works on it: its robot is AskClaudeWorking's at the end, not here
+    property bool answered: false         // it has an answer: its robot is beside that (AskClaudeAnswer, #5579), not here
     property int fontSize: 14
 
     // --- Tunables: the demo's ---
@@ -85,7 +87,7 @@ Item {
         y: top.botY + 1
         size: top.bot
         color: Theme.accent
-        opacity: top.working ? 0 : 1
+        opacity: top.working || top.answered ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: top.botBackMs } }
     }
 
