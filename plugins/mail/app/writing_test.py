@@ -89,6 +89,17 @@ class Leaving(Base):
         self.m.wait(lambda: "Not sent: Hi" in self.m.notices(), "no notification")
         self.assertIn("kept in Drafts", self.m.notices())
 
+    def test_a_mail_gone_is_said_at_once(self):
+        """The harness's own: a wait on a Mail that has died fails now, naming how (#5655), not after its 20 s as a
+        condition never met. SIGKILL stands in for a crash's SIGSEGV, which a desktop's crash reporter would tell of."""
+        self.m.start()
+        self.m.proc.kill()
+        self.m.proc.wait()
+        began = time.monotonic()
+        with self.assertRaisesRegex(AssertionError, "Mail killed by SIGKILL"):
+            self.m.until("win.threads.length === 99")
+        self.assertLess(time.monotonic() - began, 10)
+
     def test_ctrl_q_while_writing(self):
         self.m.start()
         self.write()

@@ -6,6 +6,7 @@ import base64
 import json
 import os
 import shutil
+import signal
 import socket
 import ssl
 import stat
@@ -179,7 +180,8 @@ class Mail:
         env = dict(self.env, NIGHTMAIL_COMPOSE_ONLY="1") if compose_only else self.env
         with open(self.dir / "log", "ab") as log:
             self.proc = subprocess.Popen(["qs", "-p", str(self.app)], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
-        self.wait(lambda: self.ipc("test", "js", base64.b64encode(b"1").decode()).returncode == 0, "Mail didn't start")
+        self.wait(lambda: self.alive() and self.ipc("test", "js", base64.b64encode(b"1").decode()).returncode == 0,
+                  "Mail didn't start")
         if not compose_only:
             self.until("win.accounts.length === 2")
 
@@ -214,9 +216,20 @@ class Mail:
                 return self.js(code)
             except AssertionError as e:
                 if "Not ready" in str(e) or "No running instances" in str(e):
-                    return False
+                    return not self.alive()
                 raise
         self.wait(test, f"never: {code}")
+
+    def alive(self):
+        """True while Mail runs; else fails at once, with how it ended. A Quickshell that crashes (SIGSEGV, as one built
+        against another Qt may: its log warns so) writes nothing more to its log, and IPC only says "No running
+        instances", which until() took for a reload's moment: the test waited out its 20 s and blamed the condition
+        (#5655)."""
+        code = self.proc.poll() if self.proc else None
+        if code is None:
+            return True
+        how = f"killed by {signal.Signals(-code).name}" if code < 0 else f"exited with {code}"
+        raise AssertionError(f"Mail {how}\n{self.tail()}")
 
     def ended(self):
         self.wait(lambda: self.proc.poll() is not None, "Mail didn't quit")
