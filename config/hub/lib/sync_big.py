@@ -37,9 +37,10 @@ class BigFiles:
     def pull_big(self, c, here, m, way):
         """Fetches the Hub's big file of change c (here: this side's hash or None; way: fresh.py's answer)."""
         path = c["path"]
-        st, part = transfer.download(self.hub, self.name, path, c["hash"])
+        st, part = transfer.download(self.hub, self.name, path, c["hash"], c.get("size"))
         if part is None:
             return      # deleted since the list was made: its tombstone is in a later page
+        hubclient.checked_listed(c, st)
         both = here is not None and not (m and m["h"] == here) and way != fresh.HUBS
         self.place(path, st, part, here, keep_ours=both)
         self.pulled.append(path)

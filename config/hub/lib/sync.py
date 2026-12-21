@@ -254,6 +254,7 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
         st = self.hub.get(self.name, path)
         if st.deleted or st.version == 0:
             return      # deleted since the list was made: its tombstone is in a later page
+        hubclient.checked_listed(c, st)
         if here is None and m and m["h"] and self.rule.deletion_wins(path):
             # Deleted here, edited on another device: the deletion wins, made by the push on the edit's version
             self.agreed(path, st.version, st.hash, st.body)

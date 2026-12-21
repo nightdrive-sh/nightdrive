@@ -33,6 +33,7 @@ class Memory:
         self.cut_read = None    # bytes: a read of a file sends this many of its body and breaks off
         self.garbage = set()    # collections whose changes are answered with a page that isn't JSON (a proxy's)
         self.read_hash = {}     # path: the Hub-Hash a read of it sends instead of its own (a hostile Hub, #4347)
+        self.list_size = {}     # path: the size its changes row lists instead of its own (a hostile Hub, #5622)
 
     def lose(self, coll, path):
         """The live version's content lost (a disk fault): listed as damaged, a read 500, a 409 without content, and
@@ -110,7 +111,8 @@ class Handler(BaseHTTPRequestHandler):
                 page = rows[:self.mem.page]
                 cursor = page[-1][1]["version"] if page else since
                 return self.send(200, {"changes": [dict({"path": p, "version": f["version"], "hash": f["hash"],
-                                                         "size": len(f["body"]), "deleted": f["deleted"]},
+                                                         "size": self.mem.list_size.get(p, len(f["body"])),
+                                                         "deleted": f["deleted"]},
                                                         **({"replaced_lost": f["replaced_lost"]}
                                                            if f.get("replaced_lost") else {}))
                                                    for p, f in page],

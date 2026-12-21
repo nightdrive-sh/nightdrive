@@ -5,8 +5,11 @@ must be one, every path must stay inside, and a file's content must match its ha
 """
 import hashlib
 import os
+import socket
 import sys
 import tempfile
+import threading
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -102,6 +105,77 @@ class HostileHub(unittest.TestCase):
         self.dev.run("sync", "--json", ok=False)
         self.assertEqual(self.dev.status()["state"], "error")
         self.assertIsNone(self.dev.read("home/evil.ics"))
+
+    def test_a_read_of_another_content_than_listed_isnt_agreed(self):
+        # The read's body matches the read's Hub-Hash, but not the hash its change listed at the same version: agreed,
+        # it would go back to the Hub as this computer's edit (#5622)
+        self.put("tasks", "home/x.ics", b"evil", hash_=sha(b"good"))
+        self.hub.mem.read_hash["home/x.ics"] = sha(b"evil")
+        self.dev.run("sync", "--json", ok=False)
+        self.assertEqual(self.dev.status()["state"], "error")
+        self.assertIsNone(self.dev.read("home/x.ics"))
+        # Nothing agreed: once the Hub answers right, the file comes
+        del self.hub.mem.read_hash["home/x.ics"]
+        self.hub.mem.files[("tasks", "home/x.ics")]["body"] = b"good"
+        self.assertEqual(self.dev.sync()["state"], "ok")
+        self.assertEqual(self.dev.read("home/x.ics"), "good")
+
+    def test_a_big_download_past_its_listed_size_stops(self):
+        body = b"RIFF" + b"x" * (BIG * 3)
+        self.put("recorder", "Long.wav", body)
+        self.hub.mem.list_size["Long.wav"] = BIG + 1
+        self.dev.run("sync", "--json", ok=False)
+        self.assertEqual(self.dev.status()["state"], "error")
+        self.assertNotIn("Long.wav", os.listdir(self.rec))
+        partial = os.path.join(self.state, "partial/recorder")
+        self.assertEqual(os.listdir(partial) if os.path.isdir(partial) else [], [])
+
+
+class Caps(unittest.TestCase):
+    """Answers read into memory are capped (client.MAX_BODY, #5622), set small here."""
+
+    def setUp(self):
+        self.old = getattr(hubclient, "MAX_BODY", None)       # none before #5622: the test fails on the old code too
+        hubclient.MAX_BODY = 1000
+        self.srv = socket.socket()
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(1)
+        self.answer = b""
+        threading.Thread(target=self.serve, daemon=True).start()
+        self.hub = hubclient.Client("http://127.0.0.1:%d" % self.srv.getsockname()[1], timeout=3)
+
+    def tearDown(self):
+        hubclient.MAX_BODY = self.old
+        self.hub.close()
+        self.srv.close()
+
+    def serve(self):
+        try:
+            conn, _ = self.srv.accept()
+        except OSError:
+            return
+        with conn:
+            conn.recv(65536)
+            conn.sendall(self.answer)
+            time.sleep(4)       # past the client's timeout: a client waiting for the rest times out (Offline)
+
+    def get(self, head, body):
+        self.answer = b"HTTP/1.1 200 OK\r\nHub-Version: 1\r\nHub-Hash: %s\r\n%s\r\n%s" % (
+            sha(body).encode(), head, body)
+        return self.hub.get("tasks", "a.ics")
+
+    def test_a_promised_length_over_the_cap_is_refused_unread(self):
+        with self.assertRaises(hubclient.HubError) as e:
+            self.get(b"Content-Length: 100000000\r\n", b"x" * 10)
+        self.assertEqual(e.exception.code, "protocol")
+
+    def test_a_body_without_length_over_the_cap_is_refused(self):
+        with self.assertRaises(hubclient.HubError) as e:
+            self.get(b"Connection: close\r\n", b"x" * 2000)
+        self.assertEqual(e.exception.code, "protocol")
+
+    def test_under_the_cap_is_read(self):
+        self.assertEqual(self.get(b"Content-Length: 10\r\n", b"x" * 10).body, b"x" * 10)
 
 
 class Paths(unittest.TestCase):

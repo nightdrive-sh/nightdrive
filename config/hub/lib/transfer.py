@@ -26,6 +26,7 @@ WHOLE_MAX = 64 << 20        # the most a Hub takes in one write (protocol.md ›
 PIECE = 8 << 20             # the most sent in one piece; the Hub's own `chunk` when that is less
 READ = 1 << 16
 PARTIAL_DAYS = 7            # a partial download not gone on with in a week is dropped (the Hub's uploads too)
+REWINDS = 3                 # times an upload may go back to an earlier byte the Hub says it has (its 409 offset)
 
 
 class Changed(Exception):
@@ -59,14 +60,22 @@ def upload(hub, collection, path, full, base, hash_):
 def _upload(hub, collection, path, full, base, hash_, size):
     up = hub.upload_start(collection, path, hash_, size)
     piece = max(1, min(PIECE, up.get("chunk") or PIECE, hub.chunk))
-    received = up["received"]
+    received = _received(up.get("received"), size)
+    rewinds = 0
     with open(full, "rb") as f:
         while received < size:
             f.seek(received)
             data = f.read(min(piece, size - received))
             if not data:
                 raise Changed(path)     # shorter than it was: changed since the scan
-            received = hub.upload_piece(up["upload"], received, data)
+            sent = received
+            received = _received(hub.upload_piece(up["upload"], sent, data), size)
+            if received <= sent:
+                # Not past the piece sent: a 409 telling the bytes the Hub has. Gone on from there a few times; a Hub
+                # that keeps answering so would have this loop for ever (#5622)
+                rewinds += 1
+                if rewinds > REWINDS:
+                    raise hubclient.protocol_error("The Hub's upload of %s doesn't go forward" % path)
     try:
         return hub.upload_commit(up["upload"], base)
     except hubclient.HubError as e:
@@ -76,10 +85,18 @@ def _upload(hub, collection, path, full, base, hash_, size):
         raise       # path_clash and the rest: the sync says it in the status, not tried as a change (#4685)
 
 
-def download(hub, collection, path, expect):
+def _received(n, size):
+    """The Hub's `received`, which must be a byte of the file: past its size or not a count, the protocol has none."""
+    if not isinstance(n, int) or isinstance(n, bool) or not 0 <= n <= size:
+        raise hubclient.protocol_error("The Hub says it has %.40r bytes of an upload of %d" % (n, size))
+    return n
+
+
+def download(hub, collection, path, expect, size=None):
     """Reads path into its partial file, going on from what an earlier sync got of the same content. Returns (State
     without body, partial file's path); the file is the Hub's content now, checked against its hash. State version 0
-    or deleted: nothing there any more (no file)."""
+    or deleted: nothing there any more (no file). size: the listed size of content `expect`, which a read of that
+    content may not go past (a Hub's body without end would fill the disk, #5622)."""
     folder = partial_dir(collection)
     folder.mkdir(parents=True, exist_ok=True)
     part = _partial(folder, expect)
@@ -100,7 +117,12 @@ def download(hub, collection, path, expect):
             raise hub._error(status, data)
         if st.hash != expect:
             part = _partial(folder, st.hash)    # changed since the list: the Hub's content now, under its own name
-        _receive(hub, resp, part, append=status == 206)
+        limit = size if size is not None and st.hash == expect else None
+        try:
+            _receive(hub, resp, part, append=status == 206, limit=limit)
+        except hubclient.HubError:
+            part.unlink(missing_ok=True)
+            raise
         if mf.file_hash(part) != st.hash:
             part.unlink(missing_ok=True)
             # This file's trouble, not the Hub's being away: it waits and the rest goes on (trouble.py)
@@ -119,7 +141,7 @@ def _partial(folder, hash_):
     return part
 
 
-def _receive(hub, resp, part, append):
+def _receive(hub, resp, part, append, limit=None):
     with open(part, "ab" if append else "wb") as f:
         try:
             while True:
@@ -127,6 +149,9 @@ def _receive(hub, resp, part, append):
                 if not data:
                     break
                 f.write(data)
+                if limit is not None and f.tell() > limit:
+                    hub.close()     # the rest left unread
+                    raise hubclient.protocol_error("The Hub sent more of %s than its size" % part.name)
         except (OSError, hubclient.http.client.HTTPException) as e:
             hub.close()     # the connection is half way through an answer: no use for the next request
             raise hubclient.Offline("The download broke off (%d bytes kept, the next sync goes on): %s"

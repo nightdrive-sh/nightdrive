@@ -28,6 +28,10 @@ GATEWAY_DOWN = (502, 503, 504)
 # A file's hash as the protocol has it (protocol.md › Terms). The client names partial files by it and compares it, so
 # anything else from the Hub ("../../.bashrc") is refused before it reaches a path (#4347)
 HASH = re.compile(r"[0-9a-f]{64}")
+# The most an answer read into memory may be: a whole write's limit (protocol.md › Write a file), so a read of a file
+# the sync holds in memory, and far more than any JSON answer. A hostile or broken Hub's longer one (a Content-Length
+# of gigabytes, or a body without end) is refused, not read until memory runs out (#5622)
+MAX_BODY = 64 << 20
 
 
 class Offline(Exception):
@@ -76,6 +80,16 @@ def checked_changes(changes):
         if c.get("replaced_lost") is not None:
             checked_hash(c["replaced_lost"])
     return changes
+
+
+def checked_listed(change, state):
+    """The state a read gave of a listed change (not deleted since): its version can't be older than the list's, and
+    the same version has the same content. A read with another hash at the listed version would be agreed as that
+    version and its content pushed back as this computer's edit (#5622): the Hub's error, nothing agreed. A newer
+    version is a write since the list was made, its own hash checked with its body."""
+    if state.version < change["version"] or (state.version == change["version"] and state.hash != change["hash"]):
+        raise protocol_error("The Hub's %s isn't the version or content it listed" % change["path"])
+    return state
 
 
 class State:
@@ -158,11 +172,18 @@ class Client:
     def request(self, method, url, body=None, headers=None):
         """(status, headers, body). Opens the connection again once when a kept one has gone stale."""
         status, hdrs, resp = self.open(method, url, body, headers)
+        length = hdrs.get("Content-Length")
+        if length is not None and (not length.isdigit() or int(length) > MAX_BODY):
+            self.close()        # its body left unread: the connection is no use for the next request
+            raise protocol_error("The Hub's answer is over %d MiB (%.20s bytes)" % (MAX_BODY >> 20, length))
         try:
-            data = resp.read()
+            data = resp.read(MAX_BODY + 1)      # no Content-Length (read to the end): never more than the cap
         except (OSError, http.client.HTTPException) as e:
             self.close()
             raise Offline("The answer from the Hub broke off: %s" % e)
+        if len(data) > MAX_BODY:
+            self.close()
+            raise protocol_error("The Hub's answer is over %d MiB" % (MAX_BODY >> 20))
         if hdrs.get("Connection", "").lower() == "close":
             self.close()
         return status, hdrs, data
