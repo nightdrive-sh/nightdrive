@@ -102,7 +102,9 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 ## Details
 
 - **Dragging a thread out:** a thread dragged out of the window (or a message by its header) goes as a line of text: its subject, sender, date and id. Dropped in a Claude Code terminal, it tells Claude which mail you mean, and Claude reads it with its mail tools, as Access allows. Picked threads go a line each.
-- **A right click on a thread** (or the Menu key, ⇧F10): Copy Message ID puts that same line on the clipboard, to paste into Ask Claude or a task ("remind me of this on Friday"), and Reply, Forward, Archive, Move to Folder, read or unread, and apart at the end Spam and Move to Trash, as their keys do; with several selected, it acts on them all. ⌘C in the list copies the same line (a line each for the selected threads) when no text in the message is selected.
+- **A right click on a thread** (or the Menu key, ⇧F10): Reply, Forward, Archive, Move to Folder, read or unread, and apart at the end Spam and Move to Trash, as their keys do; with several selected, it acts on them all.
+  - Its Copy Message ID puts that same line on the clipboard, to paste into Ask Claude or a task ("remind me of this on Friday").
+  - ⌘C in the list copies the same line (a line each for the selected threads) when no text in the message is selected.
 - **Folders hidden:** while the folders hide (a narrow window, ⌘B), the list's head has Mail's logo with a search button (`/`, ⌘F) and one for the folders.
 - **A narrow window:** the list and the thread take turns: `Enter` or → opens the thread, `Esc` or ← goes back. Moving in the list marks nothing read, and `r` or `f` there answers the thread the list is on.
 - **A paperclip** after a thread's date: a file is attached to a message in it. An invitation's own `.ics` doesn't count, nor do pictures in the text (a signature's logo).
@@ -111,17 +113,29 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 - **New in the open thread:** a message that arrives in the thread you are reading, in the main window or a thread's own, shows in it at once, and is marked read when that window is in front (or once it is).
 - **Recipients:** under a message's sender, whom it went to (To, Cc, and Bcc when your sent copy kept it), by name, many as "Anna, Pekka and 3 more". A click opens each with their address and the Contacts button; a click on a name closes it.
 - **A right click on the sender or a recipient:** New Message to them, Copy Email Address, Copy Name and Address (and Open in or Add to Contacts); on a closed To or Cc line of several, the same for them all, the new message to all but you.
-- **Folding:** under a thread's subject, who takes part and how many messages it has. In a thread of three or more, every message but the newest folds to a thin tile (sender, a snippet, the time; a dot when unread): a click opens it in place, a click on its header folds it again. A reply's quoted history (Outlook's From/Sent block and everything under it, Gmail's and Apple's "On … wrote:", a run of `>` lines at the end) folds behind Show earlier messages, in the text and the HTML view: a click or `.` opens it in place. A forward stays whole, and nothing folds when Mail isn't sure where the quote starts.
+- **Folding:** under a thread's subject, who takes part and how many messages it has.
+  - In a thread of three or more, every message but the newest folds to a thin tile (sender, a snippet, the time; a dot when unread): a click opens it in place, a click on its header folds it again.
+  - A reply's quoted history (Outlook's From/Sent block and everything under it, Gmail's and Apple's "On … wrote:", a run of `>` lines at the end) folds behind Show earlier messages, in the text and the HTML view: a click or `.` opens it in place.
+  - A forward stays whole, and nothing folds when Mail isn't sure where the quote starts.
 - **Blank lines:** the text view shows a run of blank lines as one (also lines of only invisible characters, which newsletters pad with), and so does a reply's quote. The message itself stays as it came.
 - **The text view:** a message sent as format=flowed shows its paragraphs whole, re-wrapped to the window; other messages keep their line breaks, as joining lines by guesswork would break lists, addresses and code. A link written as `[https://…]` shows without its brackets, and Outlook's `name<https://…>` (a shared file) as the name, linked, without the file icon's address before it.
 - **Links:** a right click on a link in a message: Open Link or Copy URL (on an email link, New Message or Copy Email Address). Resting the pointer on a link shows where it goes, and a link whose words are another site's address (`www.bank.fi` going elsewhere) shows its real address beside them.
 - **Remote images** stay off, and so does the sender's tracking: Mail keeps only a message's text, blocks, lists and tables, nothing that loads from the network. In the browser (⇧H), Load images brings them, still without scripts.
-- **Attachments:** a click on one (or Save all) saves it straight to your Downloads folder (`xdg-user-dir DOWNLOAD`) without asking; a double click opens it. Right-click it for Open, Save to… a folder you pick (it starts in the one picked last) and, with two or more, Save All to…. A name already there gets a number (`invoice (2).pdf`): nothing is overwritten. A notice says where it went, with Open and Show in folder; no folder opens by itself. Claude's `mail_save_attachments` saves there too, unless told another folder.
+- **Attachments:** a click on one (or Save all) saves it straight to your Downloads folder (`xdg-user-dir DOWNLOAD`) without asking; a double click opens it.
+  - Right-click it for Open, Save to… a folder you pick (it starts in the one picked last) and, with two or more, Save All to….
+  - A name already there gets a number (`invoice (2).pdf`): nothing is overwritten. A notice says where it went, with Open and Show in folder; no folder opens by itself.
+  - Claude's `mail_save_attachments` saves there too, unless told another folder.
 - **Dragging an attachment:** drag one out of the message to put it somewhere else: onto a folder in Files, the desktop, a chat or a message being written. It goes as a copy of the file.
-- **View Source** (⌘⌥U, or View Source in a thread's right-click menu) shows the newest message's whole source over the window in monospace, as the server has it: Received, Authentication-Results (DKIM, SPF), Message-ID, List-* and X-* headers, then the body. `/` or ⌘F finds in it (⏎ or `n` the next, ⇧⏎ or ⇧N the one before), ⌘C copies what is selected, Copy headers (`c`) the header block, and Save .eml (⌘S) the whole message to Downloads. A long message shows its first 256 kB; Save .eml has all of it. `Esc` closes. In a thread's own window, ⌘⌥U does the same. Claude's `mail_thread` gives the headers too when asked (`headers: true`).
+- **View Source** (⌘⌥U, or View Source in a thread's right-click menu) shows the newest message's whole source over the window in monospace, as the server has it: Received, Authentication-Results (DKIM, SPF), Message-ID, List-* and X-* headers, then the body. In a thread's own window, ⌘⌥U does the same.
+  - `/` or ⌘F finds in it (⏎ or `n` the next, ⇧⏎ or ⇧N the one before), ⌘C copies what is selected, Copy headers (`c`) the header block, and Save .eml (⌘S) the whole message to Downloads. `Esc` closes.
+  - A long message shows its first 256 kB; Save .eml has all of it.
+  - Claude's `mail_thread` gives the headers too when asked (`headers: true`).
 - **A message forwarded as an attachment** shows under the text with its headers; its files are with the others, and it is one itself (`Subject.eml`). What you open or drag out is copied to `~/.cache/nightmail/parts` first: Mail clears what is over a day old there, but for what a message being written or waiting to be sent attaches.
 - **Unsubscribe:** a newsletter has an Unsubscribe button in the bar above it, after Spam (in the message's header, beside the attachments, when the bar has no room): its List-Unsubscribe header's link, else the body's own unsubscribe link; the newest message's in a thread. A web link opens in the browser, an email one as a new message for you to send; nothing goes out without you.
-- **Invitations:** with Nightdrive Calendar, an invitation (an `.ics` in the message: a meeting, a train ticket) shows as a card under the header: what, when, where and from whom. Add to calendar puts it in the calendar picked. When it is in one already, an updated invitation offers Update and a cancelled one Remove: nothing changes in your calendar until you press it. Accept, Maybe and Decline send your answer to the organiser (a reply their calendar reads, from the account the invitation came to; the card says to whom), and Calendar keeps it with the event; Accept or Maybe also puts a new one in the calendar picked, which the card names. Nothing goes until you press one; if something fails, the card keeps the reason until the next press.
+- **Invitations:** with Nightdrive Calendar, an invitation (an `.ics` in the message: a meeting, a train ticket) shows as a card under the header: what, when, where and from whom.
+  - Add to calendar puts it in the calendar picked. When it is in one already, an updated invitation offers Update and a cancelled one Remove: nothing changes in your calendar until you press it.
+  - Accept, Maybe and Decline send your answer to the organiser (a reply their calendar reads, from the account the invitation came to; the card says to whom), and Calendar keeps it with the event. Accept or Maybe also puts a new one in the calendar picked, which the card names.
+  - Nothing goes until you press one; if something fails, the card keeps the reason until the next press.
 
 ### Writing a message
 
@@ -162,7 +176,12 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 - **Notifications:** new mail in the inbox gets a notification with Reply, Reply with Claude, Archive and Delete, also with Mail closed. More than three at once come as one. The notification is Nightdrive's default rule for `mail.inbox`: `nightdrive rules mute default:mail.inbox` turns it off, and a rule of your own with `--instead` replaces it, say an alarm for one sender (docs/signals.md).
 - **Fetching:** inbox mail arrives within seconds (IMAP IDLE); the other folders, and a server without IDLE, sync every 5 minutes. ⌘R fetches now; a turning icon beside Mail's name shows a fetch in progress.
 - **The notmuch hook:** notmuch's post-new hook runs `nightmail notify`, which sorts new mail by your rules first. A hook of your own is left alone: add `nightmail notify` to it.
-- **Signals:** Mail is on the signal bus ([docs/signals.md](../../docs/signals.md)): `mail.new` for each new message in any folder but Spam and Trash (`from`, `name`, `to`, `subject`, `thread`, `folder`, `account`), `mail.inbox` for each one Mail notifies you of (unread in an inbox after your rules, `name`, `from`, `subject`, `thread`), `mail.sent` for what you send, `mail.filed` when your sorting rules move a new message into a folder (`from`, `subject`, `folder`), `mail.sync.failed` when a fetch fails, `mail.send.failed` when a message you send doesn't go (`to`, `subject`, `account`, `error`; its notification, with only the writing window open, is a default rule: `nightdrive rules mute default:mail.send.failed`, or a rule of yours with `--instead`), and with Calendar `calendar.invitation` when an invitation comes (its README › Signals). So a rule can act on mail: `nightdrive rules add mail.new --if 'from contains matti' --alarm 'Matti replied'`, or ask Claude for it in a sentence. Mail that Access › Mail keeps from Claude isn't among the signals Claude reads.
+- **Signals:** Mail is on the signal bus ([docs/signals.md](../../docs/signals.md)), so a rule can act on mail: `nightdrive rules add mail.new --if 'from contains matti' --alarm 'Matti replied'`, or ask Claude for it in a sentence. Mail that Access › Mail keeps from Claude isn't among the signals Claude reads.
+  - `mail.new` for each new message in any folder but Spam and Trash (`from`, `name`, `to`, `subject`, `thread`, `folder`, `account`).
+  - `mail.inbox` for each one Mail notifies you of (unread in an inbox after your rules, `name`, `from`, `subject`, `thread`).
+  - `mail.sent` for what you send, and `mail.filed` when your sorting rules move a new message into a folder (`from`, `subject`, `folder`).
+  - `mail.sync.failed` when a fetch fails, and `mail.send.failed` when a message you send doesn't go (`to`, `subject`, `account`, `error`). Its notification, with only the writing window open, is a default rule: `nightdrive rules mute default:mail.send.failed`, or a rule of yours with `--instead`.
+  - With Calendar, `calendar.invitation` when an invitation comes (its README › Signals).
 
 ### Watches
 
@@ -178,7 +197,9 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 
 ## Setting up an account
 
-Mail reads the mail that mbsync has fetched into `~/Mail` and notmuch has indexed, and sends through your provider's SMTP server. These steps set up one account; each command can be run as it is, after putting your own values in place of the examples (you@example.com, mail.example.com, the account name `example`). Claude can do them with you: Mail's first start, before an account, offers Set up with Claude, which opens Claude Code in a terminal to go through them a step at a time and then offers to add more accounts (`nightmail setup` does the same, and so do Welcome to Nightdrive, Launcher › System › Set up Nightdrive, and asking Claude to set up Nightdrive Mail by this page). Your password goes only into the login keyring, by a command you run yourself.
+Mail reads the mail that mbsync has fetched into `~/Mail` and notmuch has indexed, and sends through your provider's SMTP server. These steps set up one account; each command can be run as it is, after putting your own values in place of the examples (you@example.com, mail.example.com, the account name `example`).
+
+Claude can do them with you: Mail's first start, before an account, offers Set up with Claude, which opens Claude Code in a terminal to go through them a step at a time and then offers to add more accounts. `nightmail setup` does the same, and so do Welcome to Nightdrive, Launcher › System › Set up Nightdrive, and asking Claude to set up Nightdrive Mail by this page. Your password goes only into the login keyring, by a command you run yourself.
 
 1. Mail comes with Nightdrive; on an install without it, `nightdrive apps install mail` installs it: notmuch, isync (mbsync), libsecret (secret-tool) and zenity, and it says what is still missing. Many providers want an app password for mail apps (Gmail, iCloud, Fastmail): make one in the provider's account settings first.
 
@@ -240,7 +261,11 @@ mbsync -a
 notmuch new
 ```
 
-6. Tell Mail how to send: `~/.config/nightmail/account.conf`. `sent` and `drafts` are the folders under `~/Mail` that mbsync made (a copy of each sent message goes there, and the next sync uploads it). `signature` is optional: its further lines are indented, it goes under what you write after a `-- ` line Mail adds, and Settings (⌘,) edits it. `suggest-model` is optional too: the Claude model that writes replies (sonnet by default). Mail checks the server's certificate when it sends, as mbsync does when it syncs, so nothing goes out to a server whose certificate isn't valid. A server with a self-signed certificate can't be used for sending: mbsync and the inbox watch trust the one in the account's `CertificateFile` in `isyncrc`, sending doesn't.
+6. Tell Mail how to send: `~/.config/nightmail/account.conf`.
+   - `sent` and `drafts` are the folders under `~/Mail` that mbsync made (a copy of each sent message goes there, and the next sync uploads it).
+   - `signature` is optional: its further lines are indented, it goes under what you write after a `-- ` line Mail adds, and Settings (⌘,) edits it.
+   - `suggest-model` is optional too: the Claude model that writes replies (sonnet by default).
+   - Mail checks the server's certificate when it sends, as mbsync does when it syncs, so nothing goes out to a server whose certificate isn't valid. A server with a self-signed certificate can't be used for sending: mbsync and the inbox watch trust the one in the account's `CertificateFile` in `isyncrc`, sending doesn't.
 
 ```
 [account example]
@@ -272,9 +297,16 @@ SyncState *
 
 ### More accounts
 
-Each account gets its own folder under `~/Mail` and its own section in `account.conf`: repeat steps 2, 3 and 6 with another name in place of `example` (`[account work]`, `~/Mail/work/`, `sent = work/Sent`), then `mbsync -a` and `notmuch new`. Mail finds an account's mail by its folder (the one `sent` is in, or `maildir = …`), shows the first account in the file when it opens, and remembers the one you looked at last. In notmuch's config, `primary_email` is one of your addresses and `other_email` lists the rest (`other_email=work@example.com`), so replies to all leave every one of them out.
+Each account gets its own folder under `~/Mail` and its own section in `account.conf`: repeat steps 2, 3 and 6 with another name in place of `example` (`[account work]`, `~/Mail/work/`, `sent = work/Sent`), then `mbsync -a` and `notmuch new`.
 
-A Gmail or Google Workspace account (with an app password, if the Workspace allows them) is `imap.gmail.com` and `smtp.gmail.com:465`, with a channel per folder in place of `Patterns *`: `INBOX`, and `[Gmail]/Sent Mail`, `[Gmail]/Drafts`, `[Gmail]/Spam` and `[Gmail]/Trash` as `Sent`, `Drafts`, `Spam` and `Trash`. The names follow the language of the Gmail account (`[Gmail]/Lähetetyt viestit`, `[Gmail]/Roskakori` …): `mbsync -l CHANNEL` shows them. Archive is `[Gmail]/All Mail`, which holds every message, so a message deleted there is gone for good. Its channel only brings mail down and sends read marks up, and `all-mail = yes` in the account's section of `account.conf` tells Mail to copy messages out of it and never move them. Archiving is then leaving the inbox, as in Gmail:
+- Mail finds an account's mail by its folder (the one `sent` is in, or `maildir = …`), shows the first account in the file when it opens, and remembers the one you looked at last.
+- In notmuch's config, `primary_email` is one of your addresses and `other_email` lists the rest (`other_email=work@example.com`), so replies to all leave every one of them out.
+
+**Gmail** or Google Workspace (with an app password, if the Workspace allows them):
+
+- `imap.gmail.com` and `smtp.gmail.com:465`, with a channel per folder in place of `Patterns *`: `INBOX`, and `[Gmail]/Sent Mail`, `[Gmail]/Drafts`, `[Gmail]/Spam` and `[Gmail]/Trash` as `Sent`, `Drafts`, `Spam` and `Trash`.
+- The names follow the language of the Gmail account (`[Gmail]/Lähetetyt viestit`, `[Gmail]/Roskakori` …): `mbsync -l CHANNEL` shows them.
+- Archive is `[Gmail]/All Mail`, which holds every message, so a message deleted there is gone for good. Its channel only brings mail down and sends read marks up, and `all-mail = yes` in the account's section of `account.conf` tells Mail to copy messages out of it and never move them. Archiving is then leaving the inbox, as in Gmail:
 
 ```
 Channel example-archive
@@ -286,7 +318,9 @@ Expunge Near
 SyncState *
 ```
 
-An iCloud account (with an app-specific password) is `imap.mail.me.com` and `smtp.mail.me.com:587`, with a channel per folder: `INBOX`, `Drafts` and `Archive` as they are, and `Sent Messages`, `Junk` and `Deleted Messages` as `Sent`, `Spam` and `Trash`. Mail sends with TLS from the start on port 465 and with STARTTLS on any other port, such as 587.
+**iCloud** (with an app-specific password) is `imap.mail.me.com` and `smtp.mail.me.com:587`, with a channel per folder: `INBOX`, `Drafts` and `Archive` as they are, and `Sent Messages`, `Junk` and `Deleted Messages` as `Sent`, `Spam` and `Trash`. 
+
+Mail sends with TLS from the start on port 465 and with STARTTLS on any other port, such as 587.
 
 ## In a terminal
 
@@ -312,6 +346,12 @@ An iCloud account (with an app-specific password) is `imap.mail.me.com` and `smt
 | `nightmail enable`, `disable` | Mail among the apps, its notifications and the sync, on or off (your mail and settings stay). Run `enable` again after changing `isyncrc`. |
 | `nightmail restart`, `quit`, `log` | After a change to Mail (what you are writing is saved in Drafts first), and its QML errors |
 
-Claude Code uses these too, with Nightdrive's tools for Claude (Settings › Claude › Access › Mail): it reads and searches your mail and the invitations in it (and answers one when you allow it on the card), writes drafts (with files attached from the folders Access › Apps and files lets it use, or /tmp; asked again, it writes a new version of the reply's draft, keeping your changes to it, never a second draft), archives and saves attachments or a message as PDF (in those folders), sets an account's signature, makes and renames your own folders and sorts senders into them, or stops sorting one, which you can undo, and sends, deletes, empties Spam or deletes one of your folders only after you allow it on Nightdrive's card, which shows exactly what goes out: a message Claude reads can't send or delete anything. Access › Mail › *Mail Claude never gets* keeps senders, domains and tags from it whole (`maija@example.com`, `bank.fi`, `tag:health`): that mail, and mail you sent them, isn't in its unread, searches or threads, nor its notifications in the latest notifications. Empty at first. These commands in a terminal give everything.
+Claude Code uses these too, with Nightdrive's tools for Claude (Settings › Claude › Access › Mail). These commands in a terminal give everything.
+
+- **It reads** and searches your mail and the invitations in it (and answers one when you allow it on the card).
+- **It writes drafts**, with files attached from the folders Access › Apps and files lets it use, or /tmp. Asked again, it writes a new version of the reply's draft, keeping your changes to it, never a second draft.
+- **With Undo**, it archives, saves attachments or a message as PDF (in those folders), sets an account's signature, makes and renames your own folders and sorts senders into them, or stops sorting one.
+- **Only after you allow it** on Nightdrive's card, which shows exactly what goes out, it sends, deletes, empties Spam or deletes one of your folders: a message Claude reads can't send or delete anything.
+- **Access › Mail › *Mail Claude never gets*** keeps senders, domains and tags from it whole (`maija@example.com`, `bank.fi`, `tag:health`): that mail, and mail you sent them, isn't in its unread, searches or threads, nor its notifications in the latest notifications. Empty at first.
 
 Needs: notmuch, isync (mbsync), an IMAP account; Claude Code for Claude's replies

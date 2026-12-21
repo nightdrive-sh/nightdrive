@@ -122,15 +122,19 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 
 - **Files:** it takes STL, 3MF, OBJ and STEP files, and the zip they came in. Files' Open with has Forge for them too.
 - **Made ready:** Forge turns a model the right way up, makes one that doesn't fit smaller, and adds a brim or supports where it needs them. The print's page says what was changed.
-- **Templates:** without a model of your own, press `t`: a name tag, a box with a lid, a hook and a cable holder are made from a few fields: Settings (`e`) opens them over the model, and the 3D view follows as you type. Enter prints it, ⌘Enter only puts it in the library. The models are made by [OpenSCAD](https://openscad.org), which Forge's installer puts in.
+- **Templates:** without a model of your own, press `t`: a name tag, a box with a lid, a hook and a cable holder are made from a few fields. Settings (`e`) opens them over the model, and the 3D view follows as you type. Enter prints it, ⌘Enter only puts it in the library. The models are made by [OpenSCAD](https://openscad.org), which Forge's installer puts in.
 - **Infill, supports and way up** are Forge's own until you choose them on the page: the designer's or the profile's infill, supports where parts hang in the air, and the way that leaves the least hanging. A way up you choose is a side of the model as its file has it.
 - **Size** is a percentage of the file's own: the file stays as it is, and the print is laid out and sliced at that size. The page offers a few steps; Claude or `nightforge set NAME scale 120` (or `width 50`, in mm as it lies on the bed) gives any other. One too big for the bed is still made smaller.
 - **Mirror** makes a left-hand version of a right-hand model: left to right, or front to back, its way up kept. The file stays as it is; `nightforge set NAME mirror x` (`off` takes it away).
 - **A plate:** marked models go on one plate, each with its own copies, brim and supports, in one material (Forge asks when theirs differ). One that has no room stays marked for the next plate. The plate is a print of its own in the library, so `p` prints it again, also when its models are gone.
-- **The top bar** shows how far the print is and the time left, only while there is one; its icon breathes slowly while it prints. Its menu has the camera's picture (opened again, it shows the last still with its age until a new one comes), Pause, Claude's watch and Stop. A right click on the icon goes on to the next of what it can show: the percent only, the time left only, the time to the half hour ("1½ h"), the icon alone, and back: the same on all your machines. A print begun on OctoPrint's own page shows within a minute.
+- **The top bar** shows how far the print is and the time left, only while there is one; its icon breathes slowly while it prints. A print begun on OctoPrint's own page shows within a minute.
+  - Its menu has the camera's picture (opened again, it shows the last still with its age until a new one comes), Pause, Claude's watch and Stop.
+  - A right click on the icon goes on to the next of what it can show: the percent only, the time left only, the time to the half hour ("1½ h"), the icon alone, and back: the same on all your machines.
 - **[Companion](../../docs/companion.md)** on the phone or iPad has a Forge card on its home while there is a print, with the percent and time left: it opens the camera, the time, the layers and the heat, with Pause and Stop.
 - **While you're away:** a print goes on with Forge closed, or with this computer asleep when the printer is on another one. When it is ready you get a notification that asks how it came out, and a message in Inbox if you were away.
-- **History** lists every print, the latest first: the finished print's photo (or the model's picture), when and how long, material and copies, how it ended (Done, Stopped, Failed, Printing) and what you said of it. A model sent to the trash in Forge (or with `nightforge trash`) stays there as deleted. A print from before Forge kept a photo of each shows the model's picture, but its latest finished one the last photo. The photo is the camera's last still before the print ended, so a print lifted off the moment it is done is still in it.
+- **History** lists every print, the latest first: the finished print's photo (or the model's picture), when and how long, material and copies, how it ended (Done, Stopped, Failed, Printing) and what you said of it.
+  - A model sent to the trash in Forge (or with `nightforge trash`) stays there as deleted.
+  - The photo is the camera's last still before the print ended, so a print lifted off the moment it is done is still in it. A print from before Forge kept a photo of each shows the model's picture, but its latest finished one the last photo.
 - **A print's page** lists its latest few prints under Printed (the day, how long, how it ended and the photo); All in History shows only its own there.
 
 ### Your materials
@@ -139,7 +143,10 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 - **A first layer** you leave alone moves with its nozzle or bed: PLA at 195 °C has its first layer at 200 °C, as the profile's is 5 °C hotter.
 - **Sliced again:** the open print is sliced again at once. Your values are in the shared settings, so every computer that prints to the printer slices the same.
 - **A print's own values:** a print can have values of its own too, through Claude or `nightforge set`: they show under Its own settings on its page, each with the default it overrides, and ✕ gives one back.
-- **A material of your own** (PLA+ for a filament that wants it hotter) is made from one there is: Duplicate in its menu asks the copy's name ("PLA copy") and opens its values, or `nightforge material new "PLA+" --from pla nozzle=235 bed=65`. Yours come after PLA and PETG; Rename and Delete in the menu are only theirs, and Delete says how many prints go back to its base first. It is sliced with its base's profile and its values over it, and starts with the values the one it was made from has. Its prints keep it when it is renamed; deleted, they go back to its base (PLA), with their own values kept, on every computer. PLA and PETG can't be renamed or deleted.
+- **A material of your own** (PLA+ for a filament that wants it hotter) is made from one there is: Duplicate in its menu asks the copy's name ("PLA copy") and opens its values, or `nightforge material new "PLA+" --from pla nozzle=235 bed=65`.
+  - It starts with the values the one it was made from has, and is sliced with its base's profile and its values over it.
+  - Yours come after PLA and PETG. Rename and Delete in the menu are only theirs: PLA and PETG can't be renamed or deleted.
+  - Its prints keep it when it is renamed. Deleted, they go back to its base (PLA), with their own values kept, on every computer; Delete says how many first.
 
 ### Groups of parts
 
@@ -171,18 +178,31 @@ Press `t`, then `n`, and write what you need: "a headphone hook for the edge of 
 - **Good for** holders, boxes, adapters and spare parts. Figures and other sculpted shapes don't come out well this way: add a ready model of those.
 - **Forge's templates:** ⌘J, or the robot in the corner, on one of Forge's templates changes a copy of it, which is yours.
 - **Yours:** they are under Yours in the templates, each with its conversation. `r` renames one (going back skips a version that differs only in its name), and `d` puts it in the trash; one asked for again afterwards begins a conversation of its own.
-- **What it needs:** it needs [Claude Code](../../docs/claude.md) with its sandbox (bubblewrap and socat), signed in, and uses your Claude plan. Claude never starts a print: its commands run in the sandbox, with no network and no keyring, writing only in the template's folder. Its own work there (editing the template, checking it) isn't asked; anything else it wants to change is asked in the pane. `d` waits for a running answer to stop.
+- **What it needs:** [Claude Code](../../docs/claude.md) with its sandbox (bubblewrap and socat), signed in; it uses your Claude plan.
+- **What it may do:** Claude never starts a print. Its commands run in the sandbox, with no network and no keyring, writing only in the template's folder. Its own work there (editing the template, checking it) isn't asked; anything else it wants to change is asked in the pane. `d` waits for a running answer to stop.
 
 ### Claude's proposals
 
-- **The card:** what it would change comes as a card that shows each value now and after: material, infill, supports, way up, size, mirror, copies, a plate of the marked ones, and any other setting `nightforge set` takes (layer height, brim, walls, top and bottom layers, infill pattern, seam, ironing, a temperature, fan, flow, retraction). One press takes it to the print's page, which slices it again, and you still press Print. Nothing changes before that.
+- **The card:** what it would change comes as a card that shows each value now and after. One press takes it to the print's page, which slices it again, and you still press Print. Nothing changes before that.
+  - It can propose material, infill, supports, way up, size, mirror, copies, a plate of the marked ones, and any other setting `nightforge set` takes (layer height, brim, walls, top and bottom layers, infill pattern, seam, ironing, a temperature, fan, flow, retraction).
 - **A material's value** (a temperature, the fan) asks first: "this print only, or PLA's default?". This print only goes under its Its own settings; PLA's default changes it for every PLA print, as the [material editor](#materials) does.
-- **A material of your own** from a filament's label: "make PLA+ settings, 230–250 °C, print speed 40–100 mm/s". Claude proposes one made from PLA, picks one value inside each range and says which; its card shows each value against PLA's, and Make keeps it. A print speed isn't a material's setting: its top goes in as the most flow (100 mm/s at 0.2 mm layers is about 7.9 mm³/s; thinner layers go faster), and Claude says so. It can rename or delete one of yours the same way.
+- **A material of your own** from a filament's label: "make PLA+ settings, 230–250 °C, print speed 40–100 mm/s". Claude proposes one made from PLA, picks one value inside each range and says which; its card shows each value against PLA's, and Make keeps it.
+  - A print speed isn't a material's setting: its top goes in as the most flow (100 mm/s at 0.2 mm layers is about 7.9 mm³/s; thinner layers go faster), and Claude says so.
+  - It can rename or delete one of yours the same way.
 - **Scaling:** it can scale a model: "make it 120 %", "50 mm wide", or in your own words ("to fit Schleich horses"), when it tells you the size it aimed for and why before you accept. Its card shows the size now and after.
 - **Mirroring:** it can mirror one: "make the left-hand one too" makes a new print of the same file, mirrored, beside it (in its group), and the one you have stays as it is; "mirror this one" changes it. Claude says when a model's mirror is the same shape.
-- **Splitting:** a model whose file holds several parts (a base and its four key caps) can be split: ask Claude to separate them, and its card names each part, with copies for those of one shape ("Key cap ×4"). Split makes each a print of its own with the model's settings, in a group named for it, so the parts can be printed in different colours. The model itself goes to the trash; Undo (⌘Z) brings it back and takes the parts away. Claude can't glue pieces into one shape, nor change the printer's own speeds or settings: it says so, and offers the nearest it can.
-- **Cutting:** Claude can also cut a model in two: one too big for the bed into halves that fit ("cut it so it fits"), or a part in two colours by height ("the base red, the top white"), a material for each half. Its card shows the cut on the model, the halves drawn apart, with each half's size and whether it fits. PrusaSlicer's cut closes the cut faces, so it must be installed. The halves lie as cut, in a group named for the model; the model goes to the trash, and Undo brings it back.
-- **Joining** is the opposite: mark two or more prints, or right-click a group, and pick **Join into one print**, or ask Claude ("put the clicker back together"). A split's parts go back where the whole had them, with its way up, size, mirror and copies, so it is the same model again; other prints lie side by side as their pages have them, one copy each, to print as one. The joined prints go to the trash, and Undo brings them back.
+- **Splitting:** a model whose file holds several parts (a base and its four key caps) can be split: ask Claude to separate them, and its card names each part, with copies for those of one shape ("Key cap ×4").
+  - Split makes each a print of its own with the model's settings, in a group named for it, so the parts can be printed in different colours.
+  - The model itself goes to the trash; Undo (⌘Z) brings it back and takes the parts away.
+- **What it can't change:** Claude can't glue pieces into one shape, nor change the printer's own speeds or settings: it says so, and offers the nearest it can.
+- **Cutting:** Claude can also cut a model in two: one too big for the bed into halves that fit ("cut it so it fits"), or a part in two colours by height ("the base red, the top white"), a material for each half.
+  - Its card shows the cut on the model, the halves drawn apart, with each half's size and whether it fits.
+  - The halves lie as cut, in a group named for the model; the model goes to the trash, and Undo brings it back.
+  - PrusaSlicer's cut closes the cut faces, so it must be installed.
+- **Joining** is the opposite: mark two or more prints, or right-click a group, and pick **Join into one print**, or ask Claude ("put the clicker back together").
+  - A split's parts go back where the whole had them, with its way up, size, mirror and copies, so it is the same model again.
+  - Other prints lie side by side as their pages have them, one copy each, to print as one.
+  - The joined prints go to the trash, and Undo brings them back.
 - **A picture:** paste one with ⌘V, or drop one on Claude, and it goes with your message: where the print goes, a part it must fit. It shows under the field until you send it, and Claude sees it. Pictures only: Claude here can't open other files.
 - **Model files:** drop model files on Claude, or press ⌘O there, to talk them over before they are added; its card then adds them with their settings. A print added so opens that conversation on its page, with its words and the card of what it added, until it has one of its own.
 - **What a card added** (files, a plate) stays in the conversation as a card of the print: its picture, size and print time. A click opens its page.
@@ -232,7 +252,16 @@ Your own run apart from the rest of the computer ([bubblewrap](https://github.co
 
 ## Signals
 
-On the signal bus ([docs/signals.md](../../docs/signals.md)): `forge.print.started`, `forge.print.paused`, `forge.print.done`, `forge.print.failed` and `forge.print.missed` (one that was to start by itself and didn't), `forge.watch.failed` and `forge.watch.unsure` (what Claude's watch saw, in `says`), each with the print's `name`, and `forge.printer.state`, whose `busy` is true while something is on the printer. So a rule can act on them: `nightdrive rules add forge.print.done --notify '{name} is ready'`. With Companion's notifications on ([docs/companion.md](../../docs/companion.md)), a print that is ready, failed or was stopped also comes to the phone while nobody is at the computer. It comes from the computer the print was started on, as soon as that one knows: keep it awake until the end. A print that waited for its time and was begun by the printer's computer is the exception: if the computer you set it on sleeps through the end, the printer's computer tells the phone about a minute and a half later, when its own Companion has the phone (and nobody is at it), and the other one doesn't tell that phone again on waking.
+On the signal bus ([docs/signals.md](../../docs/signals.md)), so a rule can act on them: `nightdrive rules add forge.print.done --notify '{name} is ready'`.
+
+- `forge.print.started`, `forge.print.paused`, `forge.print.done`, `forge.print.failed` and `forge.print.missed` (one that was to start by itself and didn't), each with the print's `name`.
+- `forge.watch.failed` and `forge.watch.unsure` (what Claude's watch saw, in `says`), with the print's `name`.
+- `forge.printer.state`, whose `busy` is true while something is on the printer.
+
+With Companion's notifications on ([docs/companion.md](../../docs/companion.md)), a print that is ready, failed or was stopped also comes to the phone while nobody is at the computer:
+
+- It comes from the computer the print was started on, as soon as that one knows: keep it awake until the end.
+- The exception is a print that waited for its time and was begun by the printer's computer. If the computer you set it on sleeps through the end, the printer's computer tells the phone about a minute and a half later, when its own Companion has the phone (and nobody is at it), and the other one doesn't tell that phone again on waking.
 
 ## Troubleshooting
 
