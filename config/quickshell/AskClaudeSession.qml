@@ -70,9 +70,6 @@ Singleton {
     // The sessions bar's Ask Claude button (SessionsAsk.qml, #3704): its centre's x on its screen, -1 without the bar
     // (then the top bar's robot and dictation's own card show Claude's state)
     property real barButtonX: -1
-    // A dictation to Ask Claude is listening (AskClaudeToast.listenOnly), and its Dictation, for the button's meter
-    property bool listening: false
-    property var dictation: null
     property string barButtonScreen: ""
     readonly property bool viewing: toastViewing
     property var card: null              // set by ClaudeConfirm as it is made, cleared as it is destroyed (a reload)

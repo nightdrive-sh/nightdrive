@@ -45,7 +45,6 @@ Singleton {
     property var saved: ({})
     property bool toastViewing: true
     property real barButtonX: -1
-    property bool listening: false
     property var dictation: null
     property string draft: ""
     property bool undoable: false

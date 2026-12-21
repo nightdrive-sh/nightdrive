@@ -26,7 +26,6 @@ Item {
     id: p
     property int maxHeight: 600
     property bool dictating: false
-    property bool listenOnly: false       // opened to listen (#1996): no keys yet, so no footer either
     property var dictation: null          // Dictation, for the listening wave
     readonly property alias field: fieldBox.field
     // ⌘H over a conversation: the list of earlier requests (AskClaudeStart) in the card where the conversation was, the
@@ -81,7 +80,7 @@ Item {
     // A new conversation's start, opened with ↑ from the empty field: not in a window (one conversation), nor while it
     // only listens, nor over the history or what is missing
     property bool startOpen: false
-    readonly property bool startable: !hasThread && !browsing && !needs && !windowed && !listenOnly
+    readonly property bool startable: !hasThread && !browsing && !needs && !windowed
     readonly property bool starting: startOpen && startable
     // The start's card pops in and out (AskClaudeCardPop), shown meanwhile (leaving)
     readonly property bool startLeaving: cardPop.leaving
@@ -101,7 +100,7 @@ Item {
     property bool copied: false
     Timer { id: copiedTimer; interval: 1500; onTriggered: p.copied = false }
     readonly property string copyKey: copied ? "Cmd+C: copied" : thread.selectedText !== "" ? "Cmd+C: copy" : ""
-    readonly property bool canSend: !listenOnly && !session.pendingCard && !session.busy && !needs
+    readonly property bool canSend: !session.pendingCard && !session.busy && !needs
 
     // --- The field folded away under a conversation (#5487) ---
     // Until you go on: a key, a click on the card, or what mustn't be lost meanwhile (words, a dictation, what is
@@ -109,7 +108,7 @@ Item {
     // they wait in the folded field, unchanged, for the next request. A window's field stays: it has no other way in
     property bool replying: false
     readonly property bool folded: hasThread && !windowed && !replying && !browsing && !sendHold.running
-                                   && field.text === "" && !needs && !dictating && !listenOnly && session.look === ""
+                                   && field.text === "" && !needs && !dictating && session.look === ""
                                    && !thread.empty    // a request from the launcher has no sendHold: not before the card shows
     readonly property int foldMs: 280        // the demo's .fold: its rows .28 s, its opacity .21 s
     readonly property int foldFadeMs: 210
@@ -144,7 +143,7 @@ Item {
         // Typed into while folded: the field stays out once it has words, even if they're deleted again
         function onTextChanged() { if (field.text !== "") p.replying = true }
     }
-    readonly property string keys: Keys.footer({ listenOnly: listenOnly, browsing: browsing, windowed: windowed, card: session.pendingCard,
+    readonly property string keys: Keys.footer({ browsing: browsing, windowed: windowed, card: session.pendingCard,
                                                  busy: session.busy, needs: needs ? AskClaudeReady.missing : "", copy: copyKey })
 
     // The demo's two shadows under each box

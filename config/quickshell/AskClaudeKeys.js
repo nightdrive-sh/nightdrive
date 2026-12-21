@@ -11,11 +11,10 @@
 var TERMINAL = "Cmd+Enter: open in terminal"
 var STOP = "Ctrl+C: stop"
 
-// p: { listenOnly, browsing, needs (what is missing, AskClaudeReady: its keys are on its buttons), windowed, card (a
+// p: { browsing, needs (what is missing, AskClaudeReady: its keys are on its buttons), windowed, card (a
 // confirmation in the conversation), busy, copy (the copy key's text, or "") }. The list of earlier requests
 // (AskClaudeStart, ↑ or ⌘H: browsing over a conversation, #5611) has none: its rows are the card, as the demo's (#5508). The copy key last, so the main key stays at the right edge
 function footer(p) {
-    if (p.listenOnly) return ""
     if (p.browsing) return ""
     // Claude Code in a terminal does without the tools
     if (p.needs) return p.needs === "tools" && !p.windowed ? TERMINAL : ""

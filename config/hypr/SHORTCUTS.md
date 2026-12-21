@@ -86,7 +86,7 @@
   F3                 Notification center (hamburger menu)
   F4                 Launcher (like ⌘Space)
   F5 / Fn / Insert   Dictation, held: speak, let go to type it (F5 or Fn on a Mac, Insert on a PC)
-  Hyper F5 / Fn / Insert   Dictation to Ask Claude, held: let go and it's sent, the bottom bar's robot shows Claude working, then red once answered (into the field when Ask Claude is open)
+  Hyper F5 / Fn / Insert   Dictation to Ask Claude, held: its field opens listening, let go and it's sent, the answer in its card (into the field to check when Ask Claude was already open)
   ⌘ ⌥ F5 / Fn / Insert   Dictation to Ask Claude, like Hyper F5 / Fn / Insert
   ⌘ F5              Mic on/off (toast)
   F6                 Do not disturb (hides notifications, toast shows state)

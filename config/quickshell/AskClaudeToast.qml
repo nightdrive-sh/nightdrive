@@ -7,21 +7,22 @@ import "kit/Words.js" as Words
 // Ask Claude, open or closed, on a surface of its own (AskClaudeStack, #5486): its field at the bottom centre, the
 // conversation's card above it (AskClaudePanel). The name is from when it was dictation's toast grown large (Dashboard
 // #1895); it no longer is a Toast, and the dictation's own card is DictationToast.qml.
-// - ⌘⌥ + the dictation key (hypr/scripts/dictate) makes the dictation Claude's (dictating), "say and forget" (Dashboard
-//   #3122): with Ask Claude closed nothing takes a key, and the text (draft) is sent at once as a new request, without
-//   Enter; the bottom bar's robot (SessionsAsk.qml) shows it listening, then working, then red once answered. Claude busy
-//   with an earlier one: Ask Claude opens with the text in its field instead, to send once it's done. With it open (and
-//   its keys) the dictation is a reply: a listening wave stands in for the field (AskClaudeListening.qml, #1997) and the
-//   text goes into it to check before Enter sends it.
+// - Hyper or ⌘⌥ + the dictation key (hypr/scripts/dictate) makes the dictation Claude's (dictating): Ask Claude opens
+//   at once, its field with the keys, and a listening wave stands in for the field (AskClaudeListening.qml, #1997)
+//   while you speak (#5609; until then it stayed closed and the bottom bar's robot listened). Opened so, the text
+//   (draft) is sent as you let go, as a new request of its own without Enter ("say and forget", Dashboard #3122), and
+//   the answer comes in the card; Claude busy with an earlier one: the text waits in its field to send once it's done.
+//   Already open, the dictation is a reply: the text goes into the field to check before Enter sends it.
 // - Esc, or a click beside it, closes it without stopping Claude; what was written stays in the field for next time.
 //   While Claude works the robot in the bar says so, and that it has answered; a click on it, or Hyper Space
 //   (AskClaudeHotkey.qml, #5508; `ask-claude --toggle` from a shell), opens it again. Without the bottom bar, the top bar's robot has it.
 // - A dictated request that ends in an error, or that Claude marked unsure (AskClaudeSession.look, #3155), opens it
 //   with the keys instead: what was heard and Claude's question are in the conversation, to answer by writing or by
 //   dictating into the field. Not while you dictate into a window: it waits until that's done.
-//   qs ipc call askClaude dictating     a dictation to Claude has started
-//   qs ipc call askClaude draft TEXT    its text: sent, or into the field (after what was there) when it is open
-//   qs ipc call askClaude cancel        it gave no text
+//   qs ipc call askClaude dictating     a dictation to Claude has started: opens it, listening
+//   qs ipc call askClaude draft TEXT    its text: sent when the dictation opened it, else into the field (after what
+//                                       was there)
+//   qs ipc call askClaude cancel        it gave no text: closes it again when the dictation opened it
 //   qs ipc call askClaude toggle        opens it with the conversation (a new one after AskClaudeSession.freshAfter),
 //                                       or closes it: "ok"
 //   qs ipc call askClaude open          opens it, as the notification of a turn that ended does (ask-claude.d/notify.sh)
@@ -41,7 +42,7 @@ Item {
     // drawn (its first frame with the keys is on screen) and outsideClicked (a click beside it)
     // Out of sight while + has the desktop's file picker up (AskClaudePanel.picking), all else kept
     readonly property bool shown: asking && !panel.picking
-    readonly property bool takesKeys: shown && !stepAside && !listenOnly
+    readonly property bool takesKeys: shown && !stepAside
     signal outsideClicked()
     signal drawn()
     property bool stepAside: false        // a password prompt or Claude's full card is up: they get the keys
@@ -58,10 +59,9 @@ Item {
     readonly property int listenGrace: 3000        // ms the card waits for the text after Voxtype is done
 
     property bool asking: false           // Ask Claude's size, with its field and conversation
-    // A dictation to Claude is on, before its text. listenOnly: it began with the toast closed, so its text is sent
-    // as it comes, and nothing takes the keys meanwhile (what you type goes to your window)
+    // A dictation to Claude is on, before its text. sendDictated: it opened Ask Claude, so its text is sent as it comes
     property bool listening: false
-    property bool listenOnly: false
+    property bool sendDictated: false
     // A dictated request's answer needs a look (AskClaudeSession.look): the toast opens large as soon as no dictation
     // is typing into a window, which would otherwise type into its field
     property bool lookPending: false
@@ -70,9 +70,6 @@ Item {
     onLookNowChanged: if (lookNow) Qt.callLater(() => { if (toast.lookNow) toast.open(panel.field.text) })
 
     property alias dictation: vt
-    // The sessions bar's button listens with it (SessionsAsk.qml)
-    Binding { target: AskClaudeSession; property: "listening"; value: toast.listenOnly && vt.shown }
-    Binding { target: AskClaudeSession; property: "dictation"; value: vt }
     // Its own surface (AskClaudeStack, #5486) puts it at the bottom centre of the focused screen and keeps where it was
     // dragged. It draws nothing itself: its field and the conversation's card are black boxes of their own
     // (AskClaudePanel), each with its shadow
@@ -126,7 +123,7 @@ Item {
         panel.browsing = false              // it opens again on the conversation
         panel.dropOffer()                   // an offer is the window's of that moment: the next open gathers again
         listening = false
-        listenOnly = false
+        sendDictated = false
     }
     // Back to the conversation, or a new one when it's been quiet for a while (AskClaudeSession.freshAfter)
     function reopen() {
@@ -146,35 +143,36 @@ Item {
         AskClaudeSession.ask(text)
     }
 
-    // A dictation to Claude starts. Closed, it stays closed (listenOnly: the bottom bar's robot listens, or dictation's
-    // card with Claude's glyph), as the text will be sent without a look at it (#3122); open, it listens on with its keys
+    // A dictation to Claude starts. Closed, it opens as Hyper Space does, its field listening (#5609), and the text
+    // will be sent without a look at it (#3122); open, it listens on and the text waits in the field
     function listen() {
+        sendDictated = !asking
+        if (sendDictated) reopen()
         listening = true
-        listenOnly = !asking
     }
-    // It gave no text: nothing was opened for it, so nothing to close
+    // It gave no text (dictate's cancel): opened for it, Ask Claude closes again; else it stays as it was
     function cancel() {
         listening = false
-        listenOnly = false
+        if (sendDictated) close()
     }
-    // A dictation's text. Into the open field after what was written there, to check before Enter; else sent at once
-    // as a request of its own (#3122), and the bar's robot shows its progress and answer. Its call lost
-    // (listening never set) counts as closed too.
+    // A dictation's text. Sent at once as a request of its own (#3122) when the dictation opened Ask Claude; else into
+    // the field after what was written there, to check before Enter. Its call lost (listening never set) while closed:
+    // sent too, after opening, so the words aren't lost.
     function draft(text) {
+        const sendIt = sendDictated || !asking
         listening = false
-        listenOnly = false
-        if (asking) {
-            const before = panel.field.text.trim()
-            panel.field.begin(before !== "" ? before + " " + text : text)
-            return
-        }
-        send(text)
+        sendDictated = false
+        if (sendIt) { send(text); return }
+        const before = panel.field.text.trim()
+        panel.field.begin(before !== "" ? before + " " + text : text)
     }
-    // Say and forget: a new conversation that runs while Ask Claude is closed. While an earlier request still runs
-    // nothing can be sent, so Ask Claude opens with the text in its field, with the error sound (as the launcher's request does).
+    // Say and forget: a new conversation, its answer in the card. What was written in the field stays there. While an
+    // earlier request still runs nothing can be sent, so the text goes into the field, with the error sound (as the
+    // launcher's request does).
     function send(text) {
         lookPending = false
         if (AskClaudeSession.busy) { open(text); panel.refuse(); return }
+        if (!asking) reopen()
         AskClaudeSession.reset()
         AskClaudeSession.ask(text, true)
     }
@@ -184,7 +182,8 @@ Item {
     Timer {
         interval: toast.listenGrace
         running: toast.listening && !vt.busy
-        onTriggered: toast.cancel()
+        // Only the wave stops: a text that comes later is still sent (sendDictated stays), and Ask Claude stays open
+        onTriggered: toast.listening = false
     }
 
     AskClaudePanel {
@@ -196,7 +195,6 @@ Item {
         maxHeight: Math.min(Math.round((Screen.height || 900) * toast.screenShare) + toast.extraHeight,
                             (Screen.height || 900) - 3 * Theme.barHeight)
         dictating: toast.asking && (vt.shown || toast.listening)
-        listenOnly: toast.listenOnly
         dictation: vt
         open: toast.asking
         onClose: toast.close()

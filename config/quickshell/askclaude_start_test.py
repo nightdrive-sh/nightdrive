@@ -71,7 +71,7 @@ CASES = {
     "inView": {"first": [20, False], "grown": [20, True], "few": [2, True], "few_first": [2, False]},
     "steps": {"up_from_last": [2, -1, 3], "up_at_top": [0, -1, 3], "down_past_last": [2, 1, 3], "down": [0, 1, 3]},
 }
-BASE = {"listenOnly": False, "browsing": False, "windowed": False, "card": False, "busy": False, "needs": "",
+BASE = {"browsing": False, "windowed": False, "card": False, "busy": False, "needs": "",
         "copy": "", "picking": False}
 FOOTERS = {
     "new": BASE,

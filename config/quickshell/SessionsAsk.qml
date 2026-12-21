@@ -4,18 +4,16 @@ import QtQuick
 // (#4945: Jari 10.12., the icon alone was small and anonymous for what is meant to be used all the time). With the bar
 // showing it is where Ask Claude's state is (#3428):
 // The name can be turned off (Settings › Ask Claude › Name in the bottom bar, AskClaudePrefs.showLabel): the robot alone
-// then, its words only while it listens or works.
+// then, its words only while it works.
 //   idle       the robot dim, as Inbox's mailbox is with nothing unread (#3790), its name in the text colour; both in
 //              the accent colour, as the mailbox with mail, while its conversation is open or anything below goes on
-//   listening  a dictation to Claude (⌘⌥ + the dictation key): the microphone's level (DictationMeter) comes between the
-//              robot and its word, "Listening", as dictation's own card (DictationToast.qml)
 //   working    "Working" in the name's place, the robot looking about and blinking
 //   answered   (an answer you haven't seen: AskClaudeSession.unseen) the robot red, knocking with two small hops
 //              now and then, as a session asking you does (SessionChip.qml)
 // A click opens Ask Claude, or closes it, as Hyper Space does; it opens at the bottom centre of the focused screen
 // (AskClaudeStack, #5486). While it is open, a click here lands on AskClaudeStack's click catcher, which closes it: the
-// same toggle. Where it is goes to AskClaudeSession (barButtonX, barButtonScreen), for DictationToast to leave a
-// dictation to Claude to it, and for the top bar's robot to stand aside (askClaude state: "bar").
+// same toggle. Where it is goes to AskClaudeSession (barButtonX, barButtonScreen), for the top bar's robot to stand
+// aside (askClaude state: "bar"). A dictation to Claude opens Ask Claude, its field listening (#5609): nothing here.
 // Files dragged onto it (from Files, Mail, anywhere) go with the next question, as dropped on the card (#4999): it
 // lights up while they hover, and the drop opens the conversation with them by the field. A drag of text isn't taken.
 Rectangle {
@@ -31,13 +29,12 @@ Rectangle {
     readonly property int hopEvery: 6000  // as SessionChip's asking hop
     readonly property int hopHeight: 3
 
-    readonly property bool listening: AskClaudeSession.listening && AskClaudeSession.dictation !== null
-    readonly property bool working: AskClaudeSession.busy && !listening
-    readonly property bool answered: AskClaudeSession.unseen && !working && !listening
-    readonly property bool idle: !listening && !working && !answered && !AskClaudeSession.toastViewing
+    readonly property bool working: AskClaudeSession.busy
+    readonly property bool answered: AskClaudeSession.unseen && !working
+    readonly property bool idle: !working && !answered && !AskClaudeSession.toastViewing
 
-    readonly property bool labelled: listening || working || AskClaudePrefs.showLabel
-    width: pad + iconW + (listening ? labelGap + meter.width : 0) + (labelled ? labelGap + label.implicitWidth : 0) + pad
+    readonly property bool labelled: working || AskClaudePrefs.showLabel
+    width: pad + iconW + (labelled ? labelGap + label.implicitWidth : 0) + pad
     Behavior on width { NumberAnimation { duration: btn.resizeMs; easing.type: Easing.OutCubic } }
     radius: 6
     // Active while its conversation is open, as a bar button is while its menu is (the workspace's highlight)
@@ -66,33 +63,18 @@ Rectangle {
             onRunningChanged: if (!running) lift.y = 0
         }
     }
-    // The microphone's level while it listens; only then, as its Dictation comes from Ask Claude's toast
-    Loader {
-        id: meter
-        anchors { left: glyph.right; leftMargin: btn.labelGap; verticalCenter: parent.verticalCenter }
-        active: btn.listening
-        width: active ? implicitWidth : 0
-        sourceComponent: DictationMeter {
-            dictation: AskClaudeSession.dictation
-            running: btn.bar.visible
-            cols: 10
-            barHeight: 14
-        }
-    }
     Text {
         id: label
-        anchors { left: btn.listening ? meter.right : glyph.right; leftMargin: btn.labelGap; verticalCenter: parent.verticalCenter }
-        // Listening as dictation's own card says it (DictationIndicator.qml); Working quieter; else its name, as the
-        // sessions' chips beside it have theirs
-        text: btn.listening ? "LISTENING" : btn.working ? "Working" : "Ask Claude"
+        anchors { left: glyph.right; leftMargin: btn.labelGap; verticalCenter: parent.verticalCenter }
+        // Working quieter; else its name, as the sessions' chips beside it have theirs
+        text: btn.working ? "Working" : "Ask Claude"
         opacity: btn.labelled ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: btn.resizeMs } }
-        color: btn.listening ? Theme.primary : btn.working ? Theme.dim : btn.idle ? Theme.text : Theme.accent
+        color: btn.working ? Theme.dim : btn.idle ? Theme.text : Theme.accent
         font {
             family: Theme.font
-            pixelSize: btn.listening ? 10 : Theme.size.body   // as the sessions' names
-            letterSpacing: btn.listening ? 0.6 : 0
-            weight: btn.listening || btn.working ? Theme.weight.normal : Theme.weight.medium
+            pixelSize: Theme.size.body   // as the sessions' names
+            weight: btn.working ? Theme.weight.normal : Theme.weight.medium
         }
     }
     MouseArea {
