@@ -2,6 +2,8 @@
 
 Your home from Home Assistant in a window of its own, and only what you choose: no list of every entity Home Assistant has, just your own groups (a room, a floor, whatever belongs together), each a page of its lights, buttons, heating, blinds, locks and sensors, live as they change. Launcher › Home shows the same groups, to switch from the keyboard without opening the window.
 
+![Home: the Home page with its chips, a light, a scene, the heating, a lock, blinds and a slider, and the Doors section below](home.jpg)
+
 ## Using it
 
 | Keys | |

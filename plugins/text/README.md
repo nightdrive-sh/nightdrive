@@ -4,6 +4,8 @@ Nightdrive's editor for plain text: a `.txt`, `.csv`, `.json`, a config file or 
 or `text FILE`, unless you chose another text editor in Launcher › Settings › Apps › Default apps (source code too,
 until you choose a code editor there). Several files open side by side, listed on the left once there are two.
 
+![Text: three files open, a deploy script shown and the others listed on the left](text.jpg)
+
 ## Using it
 
 | Keys | |

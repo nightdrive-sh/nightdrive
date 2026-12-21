@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A made-up home for the README's and the website's pictures of the apps (#5124): one person's week in Mail, Calendar,
-Tasks, Notes and Files, nothing of anyone's, dated from today so a picture taken any day looks current.
+Tasks, Notes and Files (and Reader's feeds and Inbox's messages: demo_apps.py), nothing of anyone's, dated from today so a picture taken any day looks current.
 
     demo-home.py HOME [--disk]   builds it (--disk: and ~900 MB of big files for Disk Usage); then e.g. `nightdrive testwin --fill HOME -- qs -p plugins/mail/app`
 
@@ -18,7 +18,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "plugins/calendar/lib"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chat_fixture as cal  # noqa: E402
+import demo_apps  # noqa: E402
 
 ME, ADDRESS = "Alex Rivera", "alex@example.com"
 TZ = "+0200"
@@ -185,12 +187,33 @@ NOTES = {
 FILES = {
     "Documents/Quarterly report draft.md": "# Q4 report\n\nDraft.\n",
     "Documents/Lease agreement.pdf": "%PDF-1.4\n% made-up\n",
-    "Documents/Budget 2027.csv": "month,rent,food\nJanuary,950,400\n",
-    "Documents/Cabin packing list.txt": "Sleeping bag\nHeadlamp\nWool socks\n",
+    # Text's picture opens these two (#5595), so they are long enough to fill its window
+    "Documents/Budget 2027.csv": "month,rent,food,transport,savings\n" + "".join(
+        f"{m},950,{f},{t},{v}\n" for m, f, t, v in [
+            ("January", 410, 62, 300), ("February", 385, 62, 300), ("March", 420, 75, 250), ("April", 398, 62, 300),
+            ("May", 445, 90, 200), ("June", 470, 120, 150), ("July", 520, 140, 100), ("August", 430, 62, 300),
+            ("September", 405, 62, 300), ("October", 415, 62, 300), ("November", 400, 62, 350),
+            ("December", 560, 95, 150)]),
+    "Documents/Cabin packing list.txt": (
+        "Cabin weekend, 9-11 January\n\nTo bring\n- Sleeping bag and a liner\n- Headlamp, spare batteries\n"
+        "- Wool socks, two pairs\n- Camping stove and a gas can\n- Matches in a jar\n- Coffee, oat milk, rye bread\n"
+        "- Board games (the short ones)\n\nAsk Lena\n- Sauna wood: enough for two evenings?\n- The key: under the "
+        "blue pot\n\nLeave by four on Friday to beat the traffic.\n"),
     "Downloads/Boarding-pass.pdf": "%PDF-1.4\n% made-up\n",
     "Downloads/receipt-oak-pine.pdf": "%PDF-1.4\n% made-up\n",
     "Projects/website/index.html": "<!doctype html><title>Hello</title>\n",
     "Projects/website/README.md": "# website\n",
+    "Projects/website/deploy.sh": (
+        "#!/usr/bin/env bash\n# Builds the site and copies it to the server. Run from the project's folder:\n"
+        "#   ./deploy.sh            to the staging site\n#   ./deploy.sh --live     to www.example.com\n"
+        "set -euo pipefail\n\nSTAGING=deploy@staging.example.com:/srv/www\nLIVE=deploy@www.example.com:/srv/www\n"
+        "OUT=build\n\ntarget=$STAGING\n[[ ${1:-} == --live ]] && target=$LIVE\n\n"
+        "echo \"Building into $OUT…\"\nrm -rf \"$OUT\"\nmkdir -p \"$OUT\"\ncp index.html \"$OUT/\"\n"
+        "cp -r assets \"$OUT/\" 2>/dev/null || true\n\n"
+        "# Pictures over 400 KB slow the first page down: say which, but don't stop\n"
+        "find \"$OUT\" -name '*.jpg' -size +400k -printf 'large: %p (%k KB)\\n'\n\n"
+        "echo \"Copying to $target…\"\nrsync -az --delete \"$OUT/\" \"$target/\"\n"
+        "echo \"Done: $(date '+%H:%M')\"\n"),
     "Music/.keep": "",
 }
 
@@ -301,6 +324,8 @@ def build(home, today=None):
     notes_and_files(home)
     recordings(home)
     contacts(home)
+    demo_apps.reader(home)
+    demo_apps.inbox(home)
 
 
 if __name__ == "__main__":

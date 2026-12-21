@@ -5,6 +5,8 @@ with screenshots, a summary of what changed, a build to start. Newest first, the
 one, so you can go back to the session. The messages themselves are Nightdrive's ([Inbox](../../docs/inbox.md)): a
 session can leave one whether this window is installed or not.
 
+![Inbox: five messages from Claude's sessions and apps, one open with its buttons and two header pictures](inbox.jpg)
+
 ## Using it
 
 | Keys | |

@@ -2,6 +2,8 @@
 
 Your RSS and Atom feeds read like a magazine, and your books and magazines beside them. Paste a site's address and Reader finds its feed. New puts the stories of the last days on a front page, the most important ones biggest, and a story opens as an article in columns that you turn a page at a time, in a large serif. EPUB books are set the same way, a chapter at a time; a magazine's PDF opens as its printed spreads.
 
+![Reader: the New front page, a winter week in the fells as the big story beside three others, and the feeds on the left](reader.jpg)
+
 ## Using it
 
 | Keys | |
