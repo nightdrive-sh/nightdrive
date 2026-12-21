@@ -167,6 +167,8 @@ selected, it asks what to write.
 
 ## Claude beside an app's own work
 
+![Mail with its Claude beside the list (⌘J): asked which mails wait for an answer, it names Mikko's Slides for Thursday and Priya's recipe as links to the threads](screenshots/app-claude.jpg)
+
 Notes, Mail, Calendar, Files, Home, Deck, Story and Forge have a Claude of their own on ⌘J (in Tasks, the Project Manager): a conversation beside what
 you are doing, with that app's tools only. In Mail it searches, reads and proposes; you accept, and you send. While
 Access › Mail › Read is Ask, one yes there covers what it reads for the message you just wrote, and the next message asks
