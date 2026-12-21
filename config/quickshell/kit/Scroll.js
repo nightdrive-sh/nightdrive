@@ -9,8 +9,10 @@
 // - Faster fingers get a gain that rises smoothly from 1 (accelFrom) to accelMax (accelFull): a quick swipe goes far.
 // - After the fingers lift, the content glides on at the swipe's last speed and slows by a constant friction per 8 ms,
 //   as WebKit's 0.975 (weaker swipes stop sooner, its 0.91 at a standstill), until it is slower than stopSpeed.
-// - Fingers back on the touchpad stop it: the next swipe's first event (Wayland sends nothing for resting fingers).
-//   A new swipe the same way while it glides adds its speed on, so repeated flicks build up (carry).
+// - Fingers back on the touchpad stop it at once: libinput's hold gesture, which Qt's wayland client ignores, so
+//   TouchScroll hears it through Quickshell's PointerHold (#5645; Nightdrive's Quickshell package adds it). Without
+//   one, the next swipe's first event stops it. A new swipe the same way while it glides adds its speed on, so
+//   repeated flicks build up (carry), also when the fingers landing on it stopped it a moment before (caught).
 
 var TUNING = {
     touchScale: 0.8,     // content px per touchpad px at slow speed (Hyprland's scroll_factor 1.0; hypr/scroll.lua)
@@ -22,6 +24,7 @@ var TUNING = {
     releaseWindow: 100,  // ms of events the glide's speed is read from
     liftGap: 60,         // ms: fingers that stopped this long before lifting don't glide
     swipeGap: 150,       // ms without events that start a new swipe
+    catchWindow: 200,    // ms: a swipe this soon after fingers landed on a glide (and stopped it) still carries it
     friction: 0.975,     // the glide's speed kept per 8 ms (WebKit's trackpad value: a time constant of ~0.32 s)
     slowFriction: 0.91,  // the same for a glide slower than weakBelow, so a nudge settles quickly
     weakBelow: 250,      // px/s
@@ -78,4 +81,11 @@ function decay(speed, dt, t) {
     const alpha = t.friction - (t.friction - t.slowFriction) * weak
     const v = speed * Math.pow(alpha, dt / 0.008)
     return Math.abs(v) < t.stopSpeed ? 0 : v
+}
+
+// The carry of a swipe that starts after fingers landing on a glide stopped it at `heldT` (a hold): the glide's speed
+// then, if the swipe followed within catchWindow (a flick: the fingers move as they land), none after a rest.
+function caught(speed, heldT, now, t) {
+    t = t || TUNING
+    return now - heldT <= t.catchWindow ? speed : 0
 }

@@ -2,7 +2,8 @@
 """Touchpad scrolling's arithmetic (Scroll.js, #3411): `python3 config/quickshell/kit/scroll_test.py`. Slow fingers move
 the content by their own distance, quick ones further and smoothly so; the glide after a lift slows the way WebKit's
 macOS glide does and ends; fingers that rested before lifting don't glide; a swipe the same way adds to a glide. And
-TouchScroll.qml, which every app links, loads with it in a ListView.
+TouchScroll.qml, which every app links, loads with it in a ListView, and fingers landing on the touchpad over its
+window (PointerHold's began, #5645) stop its glide before the next frame.
 
 Scroll.js is QML's JavaScript, so it runs in Quickshell (offscreen) and the results come back as JSON."""
 
@@ -23,16 +24,26 @@ import QtQuick
 import Quickshell
 import "kit/Scroll.js" as S
 ShellRoot {
+    id: root
+    property var out: ({})
+    property real heldY: 0
     FloatingWindow {
         implicitWidth: 200; implicitHeight: 200
-        ListView { id: list; anchors.fill: parent; model: 100; delegate: Text { text: index }
+        ListView { id: list; anchors.fill: parent; model: 1000; delegate: Text { text: index }
                    TouchScroll { id: ts; view: list } }
     }
+    FloatingWindow { implicitWidth: 50; implicitHeight: 50; Item { id: otherItem } }
     Timer {
         running: true; interval: 1
         onTriggered: {
             const t = S.TUNING
-            const out = { t: t, loaded: ts.view === list }
+            const out = root.out
+            out.t = t
+            out.loaded = ts.view === list
+            // offscreen there is no hold gesture: no PointerHold (an unpatched Quickshell) or one not available
+            out.hold = ts.hold ? ts.hold.available : null
+            out.caughtSoon = S.caught(900, 1000, 1000 + t.catchWindow)
+            out.caughtLate = S.caught(900, 1000, 1001 + t.catchWindow)
             out.gain = [0, 100, t.accelFrom, (t.accelFrom + t.accelFull) / 2, t.accelFull, 99999, -99999]
                 .map(v => S.gain(v))
             out.gains = []
@@ -58,7 +69,32 @@ ShellRoot {
             out.decay8 = S.decay(1000, 0.008)
             out.decayWeak = S.decay(-100, 0.008)
             out.decayStop = S.decay(t.stopSpeed - 1, 0.001)
-            console.warn("RESULT " + JSON.stringify(out))
+            // A glide down the list, then fingers landing over another window and over the list's own
+            ts.speed = -3000   // + moves the content down (towards the top): this way it leaves the top
+            ts.setY = list.contentY
+            ts.glide.start()
+            landing.start()
+        }
+    }
+    Timer {
+        id: landing; interval: 100
+        onTriggered: {
+            const out = root.out
+            out.glided = list.contentY
+            ts.holdWatch.onBegan(otherItem.Window.window)
+            out.otherWindow = ts.glide.running
+            ts.holdWatch.onBegan(list.Window.window)
+            out.landed = { running: ts.glide.running, speed: ts.speed, caught: ts.caught,
+                           sinceCaught: Date.now() - ts.caughtT }
+            root.heldY = list.contentY
+            settle.start()
+        }
+    }
+    Timer {
+        id: settle; interval: 100
+        onTriggered: {
+            root.out.movedAfter = list.contentY - root.heldY
+            console.warn("RESULT " + JSON.stringify(root.out))
             Qt.quit()
         }
     }
@@ -136,6 +172,23 @@ class ScrollTest(unittest.TestCase):
         tau = -0.008 / math.log(f)
         self.assertLess(g["frames"], 2000, "the glide ends")
         self.assertAlmostEqual(g["dist"], 3000 * tau, delta=3000 * tau * 0.1)
+
+    def test_fingers_landing_stop_the_glide(self):
+        self.assertGreater(self.r["glided"], 0, "the glide moved the list")
+        self.assertTrue(self.r["otherWindow"], "fingers over another window leave the glide alone")
+        landed = self.r["landed"]
+        self.assertFalse(landed["running"])
+        self.assertEqual(landed["speed"], 0)
+        self.assertLess(landed["caught"], 0, "its speed is kept for a flick's carry")
+        self.assertLess(landed["sinceCaught"], 50)
+        self.assertEqual(self.r["movedAfter"], 0, "not a frame more")
+
+    def test_a_flick_right_after_landing_still_carries(self):
+        self.assertEqual(self.r["caughtSoon"], 900)
+        self.assertEqual(self.r["caughtLate"], 0)
+
+    def test_no_hold_gesture_offscreen(self):
+        self.assertIn(self.r["hold"], (None, False))
 
 
 if __name__ == "__main__":

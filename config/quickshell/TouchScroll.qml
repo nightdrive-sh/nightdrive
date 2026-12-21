@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Wayland
 import "kit/Scroll.js" as Scroll
 
 // Touchpad scrolling for a Flickable (ListView, GridView): put it inside the view. Qt's own touchpad scrolling is slow
@@ -18,6 +19,8 @@ WheelHandler {
     property real carry: 0          // the glide's speed when this swipe started (px/s, + = content moves down)
     property real speed: 0          // the glide's current speed
     property real setY: 0           // the contentY we set last: anything else (keys, hover) stops the glide
+    property real caught: 0         // the glide's speed when fingers landing on it stopped it, for a flick's carry
+    property double caughtT: 0
     signal scrolled()               // the fingers or their glide moved the view (ClaudeFollow: the user, not the layout)
     target: null
     acceptedDevices: PointerDevice.TouchPad
@@ -36,6 +39,23 @@ WheelHandler {
     }
 
     function stop() { glide.stop(); speed = 0 }
+
+    // Fingers came to rest on the touchpad: the glide stops now, not at their first move (#5645).
+    function fingersDown() {
+        if (!glide.running) return
+        caught = speed
+        caughtT = Date.now()
+        stop()
+    }
+
+    // Quickshell's PointerHold: libinput's hold gesture, which Qt's own wayland client doesn't listen to. Only a
+    // Quickshell with Nightdrive's patch has it: elsewhere the name is undefined, caught here, and the next swipe's
+    // first event stops the glide instead. A hold over another window of the same app leaves this glide alone.
+    property var hold: { try { return PointerHold } catch (e) { return null } }
+    property Connections holdWatch: Connections {
+        target: h.hold
+        function onBegan(window) { if (!window || window === h.view.Window.window) h.fingersDown() }
+    }
 
     property FrameAnimation glide: FrameAnimation {
         onTriggered: {
@@ -68,7 +88,8 @@ WheelHandler {
             return
         }
         if (samples.length === 0 || now - lastT > t.swipeGap) {      // a new swipe: catch the glide
-            carry = glide.running ? speed : 0
+            carry = glide.running ? speed : Scroll.caught(caught, caughtT, now)
+            caught = 0
             samples = []; raw = []
         }
         stop()
