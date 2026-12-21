@@ -1,12 +1,14 @@
 # Recorder
 
-Record from a microphone into `~/Recordings`: pause and go on as often as you like, and the pieces are saved as one WAV (48 kHz mono). The recording goes on with the window closed. Each one can be transcribed into text beside it, offline with Voxtype.
+You talk, Recorder records. Pause and go on whenever you like, and it is still one recording; close the window and it keeps going. When you are done, you get the text too, written offline on your own computer.
 
 ![Recorder: the microphone's level and Record, the recordings, and one with its transcript](recorder.jpg)
 
 ## The window
 
 Its launcher row opens it, and Launcher › Settings › Apps › App shortcuts gives it a Hyper key of your own ([App shortcuts](../../docs/desktop.md#app-shortcuts)); Hyper R is Reader's. It shows the recordings, newest first, under the microphone's level and Record. While it records, the window is a low strip (the time, the level, the microphone, Pause, Save, New) and grows back once saved; `Tab` shows the recordings meanwhile. When it isn't recording, the level listens to the microphone only while the window has the keyboard.
+
+Recordings are saved in `~/Recordings` (Settings › the folder), each as one WAV (48 kHz mono), however often it was paused.
 
 | Key | What it does |
 | --- | --- |
@@ -29,7 +31,7 @@ A Bluetooth headset (AirPods and the like) is in the microphone list even while 
 
 ## Transcripts
 
-A saved recording is transcribed at once (Settings › Transcribe when saved) into `NAME.txt` beside it: a paragraph for
+A saved recording is transcribed at once (Settings › Transcribe when saved), offline with Voxtype's models, into `NAME.txt` beside it: a paragraph for
 each minute or so, cut where you paused, each with its time (`[01:30]`); a click on the time plays it from there. It
 runs in the background with the window closed, one recording at a time, and goes through your own corrections as
 dictation does (Dictation › Your own corrections).
