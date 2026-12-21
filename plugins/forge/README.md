@@ -92,7 +92,7 @@ Claude can keep an eye on a print through the printer's camera, and pause it whe
 
 - **A look every 10 minutes** after the first layer: one camera picture and the model's go to Claude.
 - **A sure fault pauses the print** and raises an alarm, with Go on and Stop; Claude never stops a print itself.
-- **Not sure:** a notification, and the print goes on.
+- **Not sure,** or the picture too dark to see: a notification, and the print goes on.
 - **About 2,000–3,000 tokens a look,** counted on the print's page.
 
 ## Your own model with Claude
