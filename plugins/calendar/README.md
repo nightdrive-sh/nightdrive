@@ -28,21 +28,13 @@ Your iCloud and Google calendars on your computer: the month, the week, the day 
 | ⌘B | Hide or show the sidebar |
 | ⌘J | Claude beside the calendar (also the robot at the top right); again, hides it |
 
-- A new or edited event: `Tab` moves between its fields, `Enter` or Ctrl+Enter saves it, `Esc` leaves it. Days and times are shown and typed the way Launcher › Settings › Region writes them (5.11.2026 and 9:30, or 11/5/2026 and 9:30 AM); 2026-11-05 and 930 are read too, and a day without its year (5.11.) is this year's. A click into a day's field, or `↓` there, opens the month to pick from: the arrows move a day or a week, `PgUp`/`PgDn` a month, `Enter` picks, `Esc` closes it. The end moves with the start. Weeks start on the region's day (Sunday in the US). It goes in a calendar that isn't read only (below), the one you used last.
-- An event you haven't saved yet is kept when the window closes or crashes: Calendar opens its editor with it next time. `Esc` throws it away.
-- **Reminders**: an event's reminder (its alarm, set here or on the phone) comes as a notification at its time, also with the window closed: Open shows the event, Snooze brings it back in 5 minutes, and Join, for an event with a meeting link, opens the call. Such an event also gets a notification with Join a minute before it starts, unless its own reminder comes then; Settings turns it off. One missed while the computer slept or was off comes when it wakes, if the event hasn't ended yet; more than three at once come as one notification. A new or edited event's Reminder picks one (an all-day event's: 9:00 on the day or the day before); changing it replaces the alarms the event had, even two the phone set. Settings (⌘,) turns them off, or gives a timed event without one a reminder before it (none by default). The notification is Nightdrive's default rule for `calendar.reminder`: `nightdrive rules mute default:calendar.reminder` turns it off, and a rule of your own can replace it (docs/signals.md).
-- The top bar's clock menu lists today's events under the month; a click opens one in Calendar.
-- The Launcher's search (⌘Space) has a New event row that starts one. With Settings › Launcher › Include calendar events on (off by default) it also finds the next 30 days' events by title or place, one line each, and `Enter` opens one here.
-- **Invitations** in Mail (an `.ics` in a message) show as a card there, with Add to calendar; an update to one you added offers Update, a cancellation Remove (Mail's README › Reading). An update or cancellation older than the event in your calendar, or from another organiser than its own, offers neither: the card says so. Only the event's own fields are kept: not the sender's alarms (your reminder, or the default in Settings, applies), attachments or links. An update keeps the reminder you gave the event, and the calendar it is in. Accept, Maybe and Decline on the card answer the organiser, and the event keeps your answer.
-- An event's place and notes show their web links clickable: a click opens one in the browser. An invitation's long addresses show short, and Outlook's and Teams' `Join the meeting<https://…>` as the words alone. An event with a meeting link, in its URL, place or notes, has Join (`j`), which opens the call in the browser.
-- The day view (⇧D) is the week's hours for one day, wide enough for each event's time and place beside its title.
-- The agenda (⇧A) lists the 30 days from the day picked that have events, under Today, Tomorrow and the days' names.
-- Search (`/`) finds the events whose title, place or notes have every word you type, half a year back and ahead of today, in the calendar picked in the sidebar. `↓` or `Enter` goes to the results, `/` back to the words, `Esc` leaves.
-- In a narrow window the buttons show as icons, and below about 500 px the month or week shows as a list of its days; the day keeps its hours.
-- Editing keeps what Calendar doesn't show (invitees, the phone's own fields); another calendar moves the event there. An event a sync changed while you edited it isn't saved over: the editor says so, and you open it again. An edit made offline that a phone also changes before the next sync is lost to the phone's. One in a read-only calendar isn't changed or deleted here: the card says so. A deleted event goes from the server too, and the window has no undo for it (a change of Claude's you accepted has one).
-- **Repeating events**: a new or edited event's Repeat makes it repeat (every day, weekday, week, two weeks, month or year), Until ends it on a day (empty: no end). A recurring event shows at each of its times; its card says how it repeats and asks which times Edit and Delete are for. This time changes or deletes that one only (it keeps its calendar and the repeat); every time changes them all, and moving the time you opened moves each by as much (an hour later, or to Wednesdays). Only what you change is changed: a time changed on its own keeps its changes. A rule the phone made that Repeat can't say (the second Tuesday) shows as its own choice in Repeat and stays as it is.
-- A calendar's colour, picked with ⇧C, is one of the theme's colours, or its own again (the one its server gives). It is kept on this computer, in `~/.config/calendar/colors.json`, so a sync doesn't change it, and your phone keeps its own. ⌘Z or Undo just after puts the one before back.
-- The events are kept as `.ics` files in `~/.local/share/calendar`, a folder per account and calendar, and vdirsyncer syncs them. khal reads them, recurring events and all.
+- **Month, week, day or agenda,** each a key away, and `/` searches half a year back and ahead.
+- **Reminders** come as notifications with the window closed too, with Open and Snooze.
+- **Invitations** in Mail add to the calendar with a click, and their updates follow.
+- **Meeting links** in an event's place and notes are a click away.
+- **Repeating events,** changed this time or every time.
+- **Today's events** in the top bar's clock menu, and New event in the Launcher.
+- **Nothing lost:** an event not yet saved, or changed by a sync meanwhile, is kept.
 
 ## Your calendars
 
@@ -65,14 +57,10 @@ caldav-url = https://caldav.example.com/
 
 ![Claude's proposals, faint in the week, and their card](calendar-claude.jpg)
 
-- Claude only reads and proposes. What it would add shows in the calendar faint with a dashed edge, an event it would move both in its old place (struck through) and its new one, one it would remove struck through in red. Nothing is written to iCloud or Google before you accept.
-- The card beside the field lists each change: ✓ makes one, ✕ drops it, *Accept all* makes them all, *Drop all* leaves the calendar as it was. A click on a change, in the card or in the calendar, shows its day. Ask Claude for another plan and it takes the card's place. ⇧Tab in the field goes to the card: ↑ ↓ a change, `Enter` accepts it, `d` drops it, ← → the buttons, `Esc` back.
-- Accepted changes are made as your own: the sync takes them to the server, and Undo in the notice (⌘Z) takes back what you just accepted, all of it. A change to an event the phone changed meanwhile isn't made: the notice says so.
-- An event you accept adding stays in the conversation as a card where you accepted it, its time and calendar as they are now: a click opens it. A move or a removal leaves none.
-- The card says what the calendar says, not what Claude does: a repeating event's change is *only this time* or *every time*, an event with invited people says they hear of it, and a `shared` calendar's change says others see it and asks once more before it is made. A read-only calendar gets no proposals.
-- An invitation can carry anyone's words, so Claude has no tool that writes, sends mail, runs commands or reads files or the web, and its links are plain text. "Plan from my tasks" reads your open tasks only when Settings › Claude › Access › Tasks lets it.
-- Settings › Claude › Access › Calendar applies: with Read at Ask, one card for each message you write; at No, the panel only says so. With Modify at No it proposes nothing.
-- There is one conversation, kept when you close Calendar; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md).
+- **Proposals you see** in the calendar, faint, before anything changes.
+- **You accept each change,** or all of them, and Undo takes them back.
+- **It says what follows:** a repeating event, invited people, a shared calendar.
+- **Only proposes:** it can't write, send mail or run commands, and Access applies.
 
 ## Claude
 
@@ -89,6 +77,35 @@ until the start; also with the notifications off), `calendar.reminder` with each
 Each has the event's `title`, `start`, `end`, `calendar` and `uid`. With Mail, `calendar.invitation` (`title`, `from`,
 `start`) when an invitation comes. "10 minutes before a meeting, turn on Do Not Disturb", "when a meeting is moved,
 tell me". A start or end that passed while the computer slept sends nothing.
+
+## Details
+
+- **A new or edited event:** `Tab` moves between its fields, `Enter` or Ctrl+Enter saves it, `Esc` leaves it. Days and times are shown and typed the way Launcher › Settings › Region writes them (5.11.2026 and 9:30, or 11/5/2026 and 9:30 AM); 2026-11-05 and 930 are read too, and a day without its year (5.11.) is this year's. A click into a day's field, or `↓` there, opens the month to pick from: the arrows move a day or a week, `PgUp`/`PgDn` a month, `Enter` picks, `Esc` closes it. The end moves with the start. Weeks start on the region's day (Sunday in the US). It goes in a calendar that isn't read only (below), the one you used last.
+- **Not saved yet:** an event you haven't saved yet is kept when the window closes or crashes: Calendar opens its editor with it next time. `Esc` throws it away.
+- **Reminders:** an event's reminder (its alarm, set here or on the phone) comes as a notification at its time, also with the window closed: Open shows the event, Snooze brings it back in 5 minutes, and Join, for an event with a meeting link, opens the call. Such an event also gets a notification with Join a minute before it starts, unless its own reminder comes then; Settings turns it off. One missed while the computer slept or was off comes when it wakes, if the event hasn't ended yet; more than three at once come as one notification. A new or edited event's Reminder picks one (an all-day event's: 9:00 on the day or the day before); changing it replaces the alarms the event had, even two the phone set. Settings (⌘,) turns them off, or gives a timed event without one a reminder before it (none by default). The notification is Nightdrive's default rule for `calendar.reminder`: `nightdrive rules mute default:calendar.reminder` turns it off, and a rule of your own can replace it (docs/signals.md).
+- **The top bar's clock menu** lists today's events under the month; a click opens one in Calendar.
+- **The Launcher's search** (⌘Space) has a New event row that starts one. With Settings › Launcher › Include calendar events on (off by default) it also finds the next 30 days' events by title or place, one line each, and `Enter` opens one here.
+- **Invitations** in Mail (an `.ics` in a message) show as a card there, with Add to calendar; an update to one you added offers Update, a cancellation Remove (Mail's README › Reading). An update or cancellation older than the event in your calendar, or from another organiser than its own, offers neither: the card says so. Only the event's own fields are kept: not the sender's alarms (your reminder, or the default in Settings, applies), attachments or links. An update keeps the reminder you gave the event, and the calendar it is in. Accept, Maybe and Decline on the card answer the organiser, and the event keeps your answer.
+- **Links:** an event's place and notes show their web links clickable: a click opens one in the browser. An invitation's long addresses show short, and Outlook's and Teams' `Join the meeting<https://…>` as the words alone. An event with a meeting link, in its URL, place or notes, has Join (`j`), which opens the call in the browser.
+- **The day view** (⇧D) is the week's hours for one day, wide enough for each event's time and place beside its title.
+- **The agenda** (⇧A) lists the 30 days from the day picked that have events, under Today, Tomorrow and the days' names.
+- **Search** (`/`) finds the events whose title, place or notes have every word you type, half a year back and ahead of today, in the calendar picked in the sidebar. `↓` or `Enter` goes to the results, `/` back to the words, `Esc` leaves.
+- **A narrow window:** the buttons show as icons, and below about 500 px the month or week shows as a list of its days; the day keeps its hours.
+- **Editing** keeps what Calendar doesn't show (invitees, the phone's own fields); another calendar moves the event there. An event a sync changed while you edited it isn't saved over: the editor says so, and you open it again. An edit made offline that a phone also changes before the next sync is lost to the phone's. One in a read-only calendar isn't changed or deleted here: the card says so. A deleted event goes from the server too, and the window has no undo for it (a change of Claude's you accepted has one).
+- **Repeating events:** a new or edited event's Repeat makes it repeat (every day, weekday, week, two weeks, month or year), Until ends it on a day (empty: no end). A recurring event shows at each of its times; its card says how it repeats and asks which times Edit and Delete are for. This time changes or deletes that one only (it keeps its calendar and the repeat); every time changes them all, and moving the time you opened moves each by as much (an hour later, or to Wednesdays). Only what you change is changed: a time changed on its own keeps its changes. A rule the phone made that Repeat can't say (the second Tuesday) shows as its own choice in Repeat and stays as it is.
+- **A calendar's colour**, picked with ⇧C, is one of the theme's colours, or its own again (the one its server gives). It is kept on this computer, in `~/.config/calendar/colors.json`, so a sync doesn't change it, and your phone keeps its own. ⌘Z or Undo just after puts the one before back.
+- **Storage:** the events are kept as `.ics` files in `~/.local/share/calendar`, a folder per account and calendar, and vdirsyncer syncs them. khal reads them, recurring events and all.
+
+### Claude beside the calendar
+
+- **Proposals:** Claude only reads and proposes. What it would add shows in the calendar faint with a dashed edge, an event it would move both in its old place (struck through) and its new one, one it would remove struck through in red. Nothing is written to iCloud or Google before you accept.
+- **The card** beside the field lists each change: ✓ makes one, ✕ drops it, *Accept all* makes them all, *Drop all* leaves the calendar as it was. A click on a change, in the card or in the calendar, shows its day. Ask Claude for another plan and it takes the card's place. ⇧Tab in the field goes to the card: ↑ ↓ a change, `Enter` accepts it, `d` drops it, ← → the buttons, `Esc` back.
+- **Accepting:** accepted changes are made as your own: the sync takes them to the server, and Undo in the notice (⌘Z) takes back what you just accepted, all of it. A change to an event the phone changed meanwhile isn't made: the notice says so.
+- **Added events:** an event you accept adding stays in the conversation as a card where you accepted it, its time and calendar as they are now: a click opens it. A move or a removal leaves none.
+- **What the card says:** it says what the calendar says, not what Claude does: a repeating event's change is *only this time* or *every time*, an event with invited people says they hear of it, and a `shared` calendar's change says others see it and asks once more before it is made. A read-only calendar gets no proposals.
+- **No tools that act:** an invitation can carry anyone's words, so Claude has no tool that writes, sends mail, runs commands or reads files or the web, and its links are plain text. "Plan from my tasks" reads your open tasks only when Settings › Claude › Access › Tasks lets it.
+- **Access:** Settings › Claude › Access › Calendar applies: with Read at Ask, one card for each message you write; at No, the panel only says so. With Modify at No it proposes nothing.
+- **The conversation:** there is one, kept when you close Calendar; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md).
 
 ## In a terminal
 
