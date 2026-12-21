@@ -14,6 +14,9 @@ export DBUS_SESSION_BUS_ADDRESS=unix:path=$XDG_RUNTIME_DIR/bus
 export WAYLAND_DISPLAY=wayland-1   # Hyprland's socket (KWin's is wayland-kwin)
 export QT_QPA_PLATFORM="wayland;xcb"   # as hyprland.lua sets it: qs log and qs ipc only find instances with the same display connection
 export PATH=$HOME/.local/bin:$PATH
+# A UTF-8 locale, as a desktop has: under "C" Quickshell prints a warning on stdout with every `qs ipc`, and a script
+# reading its answer (the top bar's askclaude, send-capture's Files selection) read the warning instead (#5587)
+export LANG=C.UTF-8
 OUTPUT=WAYLAND-1   # Hyprland's output: its window in KWin
 hypr_env() { HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -1); export HYPRLAND_INSTANCE_SIGNATURE; }
 hypr_env
