@@ -51,7 +51,7 @@ check_state() {
 }
 ci_run() {   # the CI run of dev's push on the commit, for its link and a rerun
   gh run list -R "$slug" --commit "$sha" --workflow ci.yml --event push --json databaseId,url \
-    --jq '.[0] | "\(.databaseId) \(.url)"' 2>/dev/null || true
+    --jq '.[0] // empty | "\(.databaseId) \(.url)"' 2>/dev/null || true
 }
 
 if (( dry )); then

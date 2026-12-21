@@ -13,7 +13,8 @@ For the session that makes a release. A release, and pushing, are the user's dec
   publishing (its `tools/publish.sh`). `--dry-run` shows what it would do.
 - A red `check` (a flaky test) stops it with `dev` and the tag pushed: rerun the failed jobs (`gh run rerun ID
   --failed`, the command it prints) or fix it, then `nightdrive release --finish X.Y.Z` waits again and does the rest.
-  `check` is ci.yml's aggregate job, the only one the ruleset requires: adding a share of the tests leaves it alone.
+  Push nothing to `dev` until `main` has moved: CI cancels the release commit's run for a newer one, and its `check`
+  goes red. `check` is ci.yml's aggregate job, the only one the ruleset requires: adding a share of the tests leaves it alone.
 - Release notes are for users, in plain words: what they can now do, what works better, what they need to do. Never
   the commit messages as such. Write them from the commits (`--dry-run` lists them), let the user read them, also as
   the website's Changelog page (`nightdrive release … --notes FILE --preview`, or with `--dry-run`: built in throwaway

@@ -45,6 +45,7 @@ class FinishTest(unittest.TestCase):
         scripts = os.path.join(repo, "config/hypr/scripts")
         os.makedirs(scripts)
         shutil.copy(SCRIPT, scripts)
+        shutil.copy(os.path.join(HERE, "release"), scripts)
         with open(os.path.join(repo, "CHANGELOG.md"), "w") as f:
             f.write(CHANGELOG)
         bin_dir = os.path.join(self.tmp, "bin")
@@ -89,6 +90,13 @@ class FinishTest(unittest.TestCase):
         r = self.finish("0.3.0", "--dry-run")
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("isn't tagged", r.stderr)
+
+    def test_dry_run_before_finish_stays_dry(self):
+        # release --dry-run --finish: the flag came before --finish, and a dropped one would push main
+        r = subprocess.run([os.path.join(os.path.dirname(self.run_script), "release"), "--dry-run", "--finish", "0.2.0"],
+                           env=dict(self.env, GH_STATE="success"), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("GitHub: Nightdrive 0.2 Afterglow", r.stdout)
 
     def test_usage(self):
         self.assertEqual(self.finish("--bogus").returncode, 2)

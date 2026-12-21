@@ -32,7 +32,8 @@ while (( $# )); do
     --yes) yes=1 ;;
     --notes) notes_from=$(readlink -f "${2:?--notes needs a file}"); shift ;;
     --name) name=${2:?--name needs a name}; shift ;;
-    --finish) exec "$repo/config/hypr/scripts/release-finish" "${@:2}" ;;
+    # A --dry-run before --finish goes along: dropped, the dry run would push main (review, #5639)
+    --finish) shift; (( !dry )) || set -- "$@" --dry-run; exec "$repo/config/hypr/scripts/release-finish" "$@" ;;
     *) echo "Usage: nightdrive release [patch|minor|major] [--name NAME] [--dry-run] [--preview] [--notes FILE] [--yes]" >&2
        echo "       nightdrive release --finish X.Y.Z [--dry-run]" >&2; exit 2 ;;
   esac
