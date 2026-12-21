@@ -92,12 +92,12 @@ Item {
     readonly property bool canSend: !listenOnly && !session.pendingCard && !session.busy && !needs
 
     // --- The field folded away under a conversation (#5487) ---
-    // Until you go on: a key, a click on the card, or something for the next request (words, pieces, an offer, what is
-    // missing, a dictation, Claude's question about one). A window's field stays: it has no other way in
+    // Until you go on: a key, a click on the card, or what mustn't be lost meanwhile (words, a dictation, what is
+    // missing, whose button waits for you, Claude's question about a look). Pieces and an offer don't hold it out (#5584):
+    // they wait in the folded field, unchanged, for the next request. A window's field stays: it has no other way in
     property bool replying: false
     readonly property bool folded: hasThread && !windowed && !replying && !browsing && !sendHold.running
-                                   && field.text === "" && pieces.files.length === 0 && capture.offered === ""
-                                   && !needs && !dictating && !listenOnly && session.look === ""
+                                   && field.text === "" && !needs && !dictating && !listenOnly && session.look === ""
                                    && !thread.empty    // a request from the launcher has no sendHold: not before the card shows
     readonly property int foldMs: 280        // the demo's .fold: its rows .28 s, its opacity .21 s
     readonly property int foldFadeMs: 210
@@ -115,6 +115,8 @@ Item {
         replying = true
         takeKeys()
     }
+    // Something just put in the field by you (a drop, an attach, pieces back from a turn that didn't start) shows it
+    function unfold() { if (hasThread && !windowed) replying = true }
     // Ask Claude opening (AskClaudeToast.open, #5508): its field shows at once and at full, unfolded under a conversation
     // too, as it is opened to write in; the fold's motion is the turn's (Pop), not the opening's. settling holds the
     // motion off meanwhile: a conversation gone stale is reset just before, which would otherwise unfold it in 280 ms
@@ -340,7 +342,10 @@ Item {
     Connections {
         target: p.session
         // The turn didn't start (an attachment too big, too many): they wait in the field again, before any added since
-        function onPiecesReturned(files) { p.pieces.files = files.concat(p.pieces.files) }
+        function onPiecesReturned(files) {
+            p.pieces.files = files.concat(p.pieces.files)
+            p.unfold()
+        }
         // Nor did it without Claude Code or the tools: the words wait too, after any written there, until they're on
         function onNotReady(text) {
             const before = field.text.trim()
@@ -369,7 +374,12 @@ Item {
         look: look
         anchorItem: fieldBox
     }
-    function attach(dir) { return capture.attach(dir) }
+    // Attached on purpose (About this window): the field comes out to show it, as a drop does
+    function attach(dir) {
+        const r = capture.attach(dir)
+        if (r === "ok") unfold()
+        return r
+    }
     // What Hyper Space gathered (askClaude offer, #5156): offered, not attached. "nothing" when there is no offer
     function offer(dir) { return capture.offer(dir) }
     function dropOffer() { capture.dropOffer(); startOpen = false }
@@ -393,6 +403,7 @@ Item {
     // The drop, the picker's, and the bottom bar's button's (AskClaudeToast, #4999): the field takes the keys for the question
     function dropFiles(paths) {
         if (!p.pieces.drop(paths)) return false
+        p.unfold()
         p.takeKeys()
         return true
     }

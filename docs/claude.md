@@ -19,7 +19,7 @@ there to bring it back. **+** in the field attaches files.
 On Enter the field folds away and the conversation shows in a card above it: each step Claude takes, then its answer
 as it is written, a line at a time. While Claude works, its robot stays at the conversation's end with a line saying what it is up to, and moves a little by it (a twitch, a spark, zzz); a tool of Home Assistant, Forge, Mail, Deck or Calendar brings lines of its own. Once the answer begins, the robot stays beside its first line.
 Once it has answered, just type to go on (or click the card): the field comes back under it, as it
-is whenever Ask Claude opens. The card
+is whenever Ask Claude opens. Files attached or a picture offered wait in it, folded away too, for your next message. The card
 lists no keys but ⌃C while Claude works: the rest are these.
 
 | Keys in Ask Claude | |
