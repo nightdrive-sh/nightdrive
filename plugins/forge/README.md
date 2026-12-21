@@ -49,7 +49,7 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 
 - It takes STL, 3MF, OBJ and STEP files, and the zip they came in. Files' Open with has Forge for them too.
 - Forge turns a model the right way up, makes one that doesn't fit smaller, and adds a brim or supports where it needs them. The print's page says what was changed.
-- Without a model of your own, press `t`: a name tag, a box with a lid, a hook and a cable holder are made from a few fields: Settings (`e`) opens them over the model, and the 3D view follows as you type. Enter prints it, ⌘Enter only puts it in the library. The models are made by [OpenSCAD](https://openscad.org), which Forge's installer puts in; if Forge was installed before it had templates: `sudo dnf install openscad`.
+- Without a model of your own, press `t`: a name tag, a box with a lid, a hook and a cable holder are made from a few fields: Settings (`e`) opens them over the model, and the 3D view follows as you type. Enter prints it, ⌘Enter only puts it in the library. The models are made by [OpenSCAD](https://openscad.org), which Forge's installer puts in.
 - For what no template is, say it to Claude: see [Your own model with Claude](#your-own-model-with-claude).
 - Infill, supports and way up are Forge's own until you choose them on the page: the designer's or the profile's infill, supports where parts hang in the air, and the way that leaves the least hanging. A way up you choose is a side of the model as its file has it.
 - Size is a percentage of the file's own: the file stays as it is, and the print is laid out and sliced at that size. The page offers a few steps; Claude or `nightforge set NAME scale 120` (or `width 50`, in mm as it lies on the bed) gives any other. One too big for the bed is still made smaller.
@@ -178,6 +178,10 @@ Your own run apart from the rest of the computer ([bubblewrap](https://github.co
 ## Signals
 
 On the signal bus ([docs/signals.md](../../docs/signals.md)): `forge.print.started`, `forge.print.paused`, `forge.print.done`, `forge.print.failed` and `forge.print.missed` (one that was to start by itself and didn't), `forge.watch.failed` and `forge.watch.unsure` (what Claude's watch saw, in `says`), each with the print's `name`, and `forge.printer.state`, whose `busy` is true while something is on the printer. So a rule can act on them: `nightdrive rules add forge.print.done --notify '{name} is ready'`. With Companion's notifications on ([docs/companion.md](../../docs/companion.md)), a print that is ready, failed or was stopped also comes to the phone while nobody is at the computer. It comes from the computer the print was started on, as soon as that one knows: keep it awake until the end. A print that waited for its time and was begun by the printer's computer is the exception: if the computer you set it on sleeps through the end, the printer's computer tells the phone about a minute and a half later, when its own Companion has the phone (and nobody is at it), and the other one doesn't tell that phone again on waking.
+
+## Troubleshooting
+
+- **A template makes no model:** Forge was installed before it had templates, without OpenSCAD: `sudo dnf install openscad`.
 
 Homepage: https://octoprint.org
 Needs: a printer on OctoPrint; PrusaSlicer and OpenSCAD (its installer puts them in); Claude Code for designing your own models

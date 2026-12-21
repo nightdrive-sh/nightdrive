@@ -9,8 +9,6 @@ A Storage Box, an SFTP server or any rclone remote as a folder in your home, the
 - `--read-only` mounts a drive that nothing can change through, e.g. a photo library.
 - The top bar shows an icon only when a drive needs a look: orange while one waits for its host (offline) or another program disconnected it, red when one failed or its server refuses a saved file, and a count while files upload. Its menu lists the drives and has Connect again.
 - Files connects a drive only when you open it, so with 1Password locked it asks to unlock then, not when Files opens. Nautilus and GTK apps' own Open dialogs start GNOME's disk monitor, which connects every drive at once.
-- Eject in Nautilus or another program can disconnect a drive: the menu says *Disconnected by another program*, and it stays so until Connect again or the next login.
-- While a drive isn't mounted, its folder is an empty local folder. Something saved there keeps the drive from mounting, and the menu says so, rather than vanishing under the drive: move it away and Connect again.
 - Claude can tell how the drives are, and mount, unmount or connect one again (Settings › Claude › Access › Netdrive): a notification with Undo, which puts it back as it was.
 
 ## Without a network
@@ -41,6 +39,11 @@ A Hetzner Storage Box's sub-account as an ssh Host (port 23, then `ssh-copy-id -
 Each drive is a user service, `nightdrive-netdrive@NAME.service`: `journalctl --user -u nightdrive-netdrive@Files` shows its log. The list is in `~/.config/nightdrive/netdrive.json`, the cache in `~/.cache/netdrive` (at most 20 GB a drive, a file kept 7 days after its last use). Drives aren't in `nightdrive backup`: it stays on the computer's own disk.
 
 A drive sends `netdrive.mounted` (`name`, `path`) when it is mounted and `netdrive.failed` (`name`, `reason`) when it fails, once until it mounts again, on the signal bus ([docs/signals.md](../../docs/signals.md)).
+
+## Troubleshooting
+
+- **Disconnected by another program:** Eject in Nautilus or another program disconnected the drive, and it stays so until Connect again or the next login.
+- **A drive doesn't mount, as its folder isn't empty:** while a drive isn't mounted, its folder is an empty local folder. Something saved there keeps the drive from mounting, and the menu says so, rather than vanishing under the drive: move it away and Connect again.
 
 Homepage: https://rclone.org
 Needs: rclone and fuse3 (installed with it), and a server or an rclone remote

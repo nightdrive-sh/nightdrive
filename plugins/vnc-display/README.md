@@ -23,7 +23,7 @@ Add the device in Settings › Other displays › Add a display: an iPad, iPhone
 2. Install RealVNC Viewer from the App Store (free; other VNC apps work too).
 3. Scan the QR code from Settings › Other displays with the camera, or add a connection by hand with the address, such as `nightdrive:5900` (this computer's Tailscale name). Type the user name and password, and let the app remember them. The first time, the app asks whether to trust the computer: yes.
 
-In RealVNC Viewer, Touch panel mode under the connection's settings makes your finger a touchpad, which is easier for small targets. If the name doesn't connect (MagicDNS off in Tailscale), use the IP address Settings › Other displays shows.
+In RealVNC Viewer, Touch panel mode under the connection's settings makes your finger a touchpad, which is easier for small targets.
 
 Another device works the same way with Tailscale and any VNC app: RealVNC Viewer on Android, Remmina or TigerVNC on Linux.
 
@@ -60,6 +60,10 @@ Claude can list the devices and whether they're connected (Settings › Claude �
 - A connection that hasn't logged in within a minute is closed, and its display goes. One device may connect 10 times a minute.
 - The QR code holds only the address. Every device has its own random password; `remove` makes it useless. The passwords are kept in `~/.config/nightdrive/vnc-display`, readable only by you.
 - The connection is encrypted (RSA-AES). Apps that use Apple's own login (such as Screens), and macOS's Screen Sharing with the old VNC password for a device that has it on, are let in without it over Tailscale, which encrypts everything anyway, but not on the home Wi-Fi.
+
+## Troubleshooting
+
+- **The name doesn't connect** (MagicDNS off in Tailscale): use the IP address Settings › Other displays shows.
 
 Homepage: https://github.com/any1/wayvnc
 Needs: Tailscale on this computer and on the device, and a VNC app on the device

@@ -12,11 +12,11 @@ A private network between your own devices: reach your home server, NAS or Home 
 
 ## Setting up
 
-Log in once after installing: Welcome to Nightdrive (Launcher › System › *Set up Nightdrive*) walks you through it, with Claude or without. Or pick *Log in* in the top bar menu. The installer makes you Tailscale's operator, so no password is needed. If the switch says *Permission denied*, run once:
+Log in once after installing: Welcome to Nightdrive (Launcher › System › *Set up Nightdrive*) walks you through it, with Claude or without. Or pick *Log in* in the top bar menu. The installer makes you Tailscale's operator, so no password is needed.
 
-```
-sudo tailscale set --operator=$USER
-```
+## Troubleshooting
+
+- **The switch says *Permission denied*:** make yourself Tailscale's operator once, `sudo tailscale set --operator=$USER`.
 
 Homepage: https://tailscale.com
 Needs: a Tailscale account (free for personal use)

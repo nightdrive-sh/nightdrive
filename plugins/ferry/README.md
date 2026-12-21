@@ -24,13 +24,6 @@ Pick Add Device in the pill's list, scan the QR code (or open the address) in th
 - **Aa**, **Send Clipboard** and **+** send as on the computer. iOS doesn't give a page a photo copied from Photos: send it with +.
 - With Ferry on several computers, the phone sends to the one you're using (the latest key press or mouse move). Tap its name above the bar to pick another for one send.
 
-If Ferry's menu says Tailscale needs permission, run these once:
-
-```
-sudo tailscale set --operator=$USER
-ferry enable
-```
-
 ## In a terminal
 
 `ferry help` lists all of it.
@@ -59,6 +52,15 @@ Claude sends only files in your home folder, by the same rules as its file tools
 ## Privacy
 
 Only you can get in. The page isn't on the internet (tailscale serve, not Funnel), and it answers only the Tailscale user who owns the computer. Nothing that arrives is opened or run by itself. The phone is the key: if it's lost unlocked, remove it in Tailscale's admin console. Ferry suits a computer that is yours alone, and its tailnet name (computer.tailXXXX.ts.net) shows in public certificate logs.
+
+## Troubleshooting
+
+- **Ferry's menu says Tailscale needs permission:** run these once:
+
+  ```
+  sudo tailscale set --operator=$USER
+  ferry enable
+  ```
 
 Homepage: https://github.com/nightdrive-sh/ferry
 Needs: Tailscale on the computer and the phone, with HTTPS certificates turned on for the tailnet ([Tailscale's admin console › DNS](https://login.tailscale.com/admin/dns)), then `ferry enable`
