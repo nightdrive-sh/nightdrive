@@ -26,7 +26,7 @@ import "kit/Words.js" as Words
 //                                       or closes it: "ok"
 //   qs ipc call askClaude open          opens it, as the notification of a turn that ended does (ask-claude.d/notify.sh)
 //   qs ipc call askClaude shown         "open" or "closed": whether that notification is needed
-//   qs ipc call askClaude history       opens it on its history (AskClaudeHistory.qml), as ⌘H in it does
+//   qs ipc call askClaude history       opens it on its history (AskClaudeStart.qml, grown), as ⌘H in it does
 //   qs ipc call askClaude offer DIR     opens it offering what hypr/scripts/send-capture --offer gathered in DIR
 //                                       (Hyper Space, #5156) beside the field's +, attached only once Tab or a click
 //                                       takes it (AskClaudeOffer.qml): "ok", or "nothing" when there's nothing to offer

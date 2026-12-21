@@ -43,8 +43,8 @@ lists no keys but ⌃C while Claude works: the rest are these.
 | ⌘N | A new chat; a request from the search starts one too, and so does one after 15 minutes |
 | ⌘Enter | Go on in Claude Code in a terminal |
 | ⌘O | Move the conversation into a window of its own |
-| ⌘H | The conversations of the last 7 days |
-| ↑ in the empty field | Your last requests above it, the newest nearest the field: ↑↓ or J K move, ↑ on the top one (or the wheel at the top) adds five older ones, Enter brings one back, Esc closes them |
+| ↑ in the empty field | Your last three requests above it, the newest nearest the field: ↑↓ or J K move, ↑ on the top one (or the wheel at the top) shows eight, and from there the list scrolls back over the last 7 days; PgUp PgDn Home End go further, Enter brings one back, Esc or ⌘H closes it |
+| ⌘H | The same list at once at eight, over a conversation too |
 | ↓ on the field's last line | The keys on its **+**: Enter picks files to attach, ← → reach the offer beside it, ↑, Esc or typing goes back to the text |
 | ⌘, | Settings › Ask Claude |
 | PgUp, PgDn | Scroll a long answer; text dragged over with the mouse is copied with ⌘C |
@@ -52,8 +52,9 @@ lists no keys but ⌃C while Claude works: the rest are these.
 | A click on a link | Open it in the browser (a site named bare, `lwn.net`, too); a right click: Open Link, Copy URL, Copy Link Text |
 
 - **A new conversation** is the field alone. ↑ in it shows your last three requests in the card above it, the newest
-  at the foot: ↑ on the top one or the wheel adds five older ones at a time, and a click or Enter brings one's
-  conversation back. **Settings › Ask Claude** (⌘,) turns them off (↑ then opens nothing), and
+  at the foot: ↑ on the top one or the wheel shows eight, and from there the list scrolls as far back as the history
+  goes (7 days). A click or Enter brings one's conversation back, or its window forward; a row says "in window",
+  "working…", or how it ended when not well. **Settings › Ask Claude** (⌘,) turns ↑ off (⌘H still opens the list), and
   the button's name in the bottom bar (the robot alone then).
 - **With Ask Claude closed**, the bottom bar's robot looks about while Claude is working, and turns red once it has
   answered. A click on it opens Ask Claude again. A notification says so too, and its Open brings the conversation back. Without the bottom bar
@@ -61,8 +62,8 @@ lists no keys but ⌃C while Claude works: the rest are these.
 - **A request runs on its own**, so it carries on through a restart of the desktop. After 15 minutes it is stopped.
 - **In a terminal** (⌘Enter) Claude has its usual tools again, in manual mode: what the tools read came along, so each
   tool asks first until you change the mode (⇧Tab).
-- **The history** (⌘H) lists the newest first: ↑↓ or J K move, Enter (or L) brings one back with its cards, and Esc (or H)
-  goes back. **Ask Claude History** in the Launcher is the same list, where typing searches the requests.
+- **The history** (⌘H) is the same list, opened at eight rows with the newest selected, over a conversation too; Esc or
+  ⌘H goes back to it. **Ask Claude History** in the Launcher lists them too, where typing searches the requests.
 - **On a phone or an iPad**, [Companion](companion.md)'s Ask Claude card shows the same conversation and goes on with it.
 - Each turn's end sends `askclaude.answered` on the [signal bus](signals.md): how it ended, never the words.
 

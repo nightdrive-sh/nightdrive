@@ -24,7 +24,7 @@ Item {
     readonly property var parents: ({})
 
     // Its row, found by searching (LauncherSearch.qml): only when there is a conversation to go back to. ⌘H in Ask
-    // Claude's card shows the same list in the card itself (AskClaudeHistory.qml, #3713)
+    // Claude's card shows the same list in the card itself (AskClaudeStart.qml, ↑ or ⌘H, #5611)
     function rootRows() {
         if (!hint || !hint.installed || convs.length === 0) return []
         return [{ kind: "nav", name: "Ask Claude History", glyph: "history", target: "askhistory",

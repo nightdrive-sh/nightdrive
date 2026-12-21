@@ -3,16 +3,18 @@ import Quickshell
 import "AskClaudeHistory.js" as Hist
 import "AskClaudeStartRows.js" as Rows
 
-// A new conversation's start in Ask Claude's card (#4945), opened with ↑ from the empty field (AskClaudePanel): your last
-// requests, from `ask-claude list --json` as the history's, as rows in the conversation's black card above the field.
+// Ask Claude's history in its card (#4945, #5611): your earlier requests, from `ask-claude list --json` (kept 7 days),
+// as rows in the conversation's black card above the field. ↑ from the empty field opens it (AskClaudePanel), and ⌘H
+// opens the same list grown (enter(true)), over a conversation too: since #5611 there is no other history in the card.
 // Since #5508 nothing else: the heading, Try's suggestions and the key hints went with the demo's new look (#5486,
-// #5487), where the card is the conversation alone. The rows can be turned off (launcher › Settings › Ask Claude,
-// AskClaudePrefs): then ↑ opens nothing.
-// The newest is at the foot, nearest the field, where ↑ puts the keys (#5569). ↑↓ or k j move (AskClaudeStartRows.js);
-// ↑ on the top row lists MORE older ones above it and goes on into them, as the wheel at the top does, until there are
-// no more (the list scrolls once it is taller than maxHeight). Enter brings a request's conversation back, as the
-// history's Enter does (AskClaudeSession.openAnywhere); Esc or ↓ past the last gives the keys back to the field and
-// closes the card, and a letter typed goes on in the field. A click takes a row too.
+// #5487), where the card is the conversation alone. ↑ can be turned off (launcher › Settings › Ask Claude,
+// AskClaudePrefs, which AskClaudePanel asks): ⌘H still opens it. Searching them is the launcher's Ask Claude › History.
+// The newest is at the foot, nearest the field, where the keys start (#5569). ↑↓ or k j move, PgUp PgDn Home End
+// further (AskClaudeStartRows.js); ↑ on the top row of the first MAX grows the list once to VIEW rows and goes on into
+// them, as the wheel at the top does; from there the list keeps its height and scrolls, as far back as there are
+// (#5611). Enter brings a request's conversation back, or its window forward (AskClaudeSession.openAnywhere); Esc, ⌘H or
+// ↓ past the last gives the keys back to the field and closes the list, and a letter typed goes on in the field. A
+// click takes a row too. Each row says its age, "working…" or "in window", and how it ended when not well.
 FocusScope {
     id: st
     property var session: AskClaudeSession
@@ -34,21 +36,22 @@ FocusScope {
     readonly property int wheelHoldMs: 300    // the wheel at the top lists older ones at most this often
 
     property var convs: []        // `ask-claude list --json`: [{ id, title, last, status }], the newest first
-    // All it could list, the newest first, and the rows listed now: count of them, the newest at the foot
-    readonly property var all: AskClaudePrefs.showRecent ? Rows.rows(convs, session.sessionId, id => session.windows.kept(id), convs.length) : []
-    property int count: Rows.MAX
-    readonly property var items: Rows.shown(all, count)
+    // All it could list, the newest first, and the rows listed now, the newest at the foot: MAX until grown, then all
+    readonly property var all: Rows.rows(convs, session.sessionId)
+    property bool grown: false
+    readonly property var items: Rows.shown(all, grown ? all.length : Rows.MAX)
     readonly property real contentH: items.length * rowH
     property int current: -1      // the row the keys are on; -1: none, the field has them
     readonly property bool picking: activeFocus && current >= 0
 
-    implicitHeight: Math.min(contentH, maxHeight)
+    // MAX rows, VIEW once grown: what is above them scrolls (#5611)
+    implicitHeight: Math.min(Rows.inView(items.length, grown) * rowH, maxHeight)
 
     function refresh() { listProc.running = true }
-    // ↑ from the empty field: the last row, nearest the field. false: nothing to pick
-    function enter() {
-        // Each opening lists MAX again, from the foot; the rows made anew come in as the panel's playIn has them
-        if (count !== Rows.MAX) { count = Rows.MAX; playIn() }
+    // ↑ from the empty field, or ⌘H grown: the keys on the last row, nearest the field. false: nothing to pick
+    function enter(grow) {
+        // Each opening starts again from the foot; the rows made anew come in as the panel's playIn has them
+        if (grown !== !!grow) { grown = !!grow; playIn() }
         scrollTo(contentH)
         if (!items.length) return false
         current = items.length - 1
@@ -67,10 +70,18 @@ FocusScope {
         if (current < 0) leave()
         else reveal(current)
     }
-    // MORE older ones above the rows, those in view and the keys' row staying where they are: how many came
+    // PgUp PgDn Home End: further, never out of the list
+    function jump(by) {
+        if (by < 0 && current + by < 0) older()
+        current = Math.max(0, Math.min(items.length - 1, current + by))
+        reveal(current)
+    }
+    // The first ↑ past the top grows the list once (#5611): the older ones above the rows, those in view and the keys'
+    // row staying where they are, VIEW rows high from then on. How many came
     function older() {
+        if (grown) return 0
         const before = items.length
-        count = Rows.grow(items.length, all.length)
+        grown = true
         const added = items.length - before
         if (!added) return 0
         if (current >= 0) current += added
@@ -108,13 +119,19 @@ FocusScope {
     onActiveFocusChanged: if (!activeFocus) current = -1
 
     readonly property var keyNames: ({ [Qt.Key_Up]: "Up", [Qt.Key_Down]: "Down", [Qt.Key_Tab]: "Tab", [Qt.Key_Return]: "Return",
-                                       [Qt.Key_Enter]: "Enter", [Qt.Key_Escape]: "Escape", [Qt.Key_J]: "J", [Qt.Key_K]: "K" })
+                                       [Qt.Key_Enter]: "Enter", [Qt.Key_Escape]: "Escape", [Qt.Key_J]: "J", [Qt.Key_K]: "K",
+                                       [Qt.Key_H]: "H", [Qt.Key_PageUp]: "PageUp", [Qt.Key_PageDown]: "PageDown",
+                                       [Qt.Key_Home]: "Home", [Qt.Key_End]: "End" })
     Keys.onPressed: event => {
         const cmd = (event.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
         if (event.key === Qt.Key_Comma && cmd) { settings(); event.accepted = true; return }   // ⌘, as in the field
         const a = Rows.action(keyNames[event.key] || "", event.text, cmd)
         if (a === "up") move(-1)
         else if (a === "down") move(1)
+        else if (a === "pageup") jump(-(Rows.VIEW - 1))
+        else if (a === "pagedown") jump(Rows.VIEW - 1)
+        else if (a === "first") jump(-items.length)
+        else if (a === "last") jump(items.length)
         else if (a === "choose") activate(current)
         else if (a === "back") leave()
         else if (a === "type") { current = -1; typed(event.text) }
@@ -187,8 +204,11 @@ FocusScope {
                     Text {
                         id: age
                         anchors { right: parent.right; rightMargin: st.rowPad; verticalCenter: parent.verticalCenter }
-                        text: Hist.when(row.modelData, "", false)
-                        color: Theme.dim
+                        // How it ended when not well, as the old history said (#3713): red only when it went wrong,
+                        // stopped was your own doing
+                        readonly property string failed: Hist.failure(row.modelData)
+                        text: (failed !== "" ? failed + " · " : "") + Hist.when(row.modelData, "", st.session.windows.kept(row.modelData.id))
+                        color: failed !== "" && row.modelData.status !== "cancelled" ? Theme.danger : Theme.dim
                         font { family: Theme.font; pixelSize: Theme.size.caption }
                     }
                     HoverHandler { id: rowHover; cursorShape: Qt.PointingHandCursor }
@@ -198,14 +218,14 @@ FocusScope {
         }
     }
 
-    // The wheel over the rows: up at the top lists older ones first. Over the Flickable, which isn't interactive, and no
+    // The wheel over the rows: up at the top grows the list first. Over the Flickable, which isn't interactive, and no
     // button, so a row's click and hover go on to it
     MouseArea {
         anchors.fill: flick
         acceptedButtons: Qt.NoButton
         onWheel: event => {
             const dy = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 120 * st.rowH
-            // One lot per moment: a touchpad's swipe is many small events, each at the top while the list still fits
+            // Once a moment: a touchpad's swipe is many small events, each at the top while the list still fits
             if (dy > 0 && flick.contentY <= 0 && !wheelHold.running) { st.older(); wheelHold.restart() }
             st.scrollTo(flick.contentY - dy)
         }

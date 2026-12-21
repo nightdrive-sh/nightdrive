@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """A new Ask Claude conversation's start (#4945): `.github/ci/check.py --test config/quickshell/askclaude_start_test.py`.
-Since #5508 the start (↑ in the empty field) is your last requests alone (AskClaudeStartRows.js): never the one open
-nor one in a window of its own, at most MAX at first and MORE more each time older ones are asked for (#5569), the
-newest at the foot, and ↑↓ / k j, Tab, Enter and Esc do there what they did; a letter goes on
-in the field. The keys under the field (AskClaudeKeys.js) list none of the conversation's ⌘ keys (the demo's card has no
+Since #5508 the start (↑ in the empty field) is your last requests alone (AskClaudeStartRows.js): never the one open,
+MAX in view at first and VIEW once older ones are asked for, then it scrolls (#5611), the newest at the foot, and ↑↓ /
+k j, Tab, PgUp PgDn Home End, Enter and Esc or ⌘H do there what they did; a letter goes on in the field. ⌘H opens the
+same list (the card's separate history went in #5611), so one in a window of its own is listed too. The keys under the field (AskClaudeKeys.js) list none of the conversation's ⌘ keys (the demo's card has no
 row of them, #5488), only stop while Claude works and copy, and the start has none (no Try, heading or key hints).
 
 The .js files are QML's JavaScript, so they run in Quickshell (offscreen), as askclaude_unsure_test.py does."""
@@ -28,18 +28,18 @@ ShellRoot {
     Timer {
         running: true; interval: 1
         onTriggered: {
-            const out = { max: Rows.MAX, more: Rows.MORE, rows: {}, actions: {}, steps: {}, footers: {}, shown: {}, grow: {} }
+            const out = { max: Rows.MAX, view: Rows.VIEW, rows: {}, actions: {}, steps: {}, footers: {}, shown: {}, inView: {} }
             const c = %s
             for (const [name, k] of Object.entries(c.rows))
-                out.rows[name] = Rows.rows(c.convs, k.open, id => k.kept.indexOf(id) >= 0, k.max).map(r => r.id)
+                out.rows[name] = Rows.rows(c.convs, k.open).map(r => r.id)
             for (const [name, k] of Object.entries(c.keys))
                 out.actions[name] = Rows.action(k[0], k[1], k[2])
             for (const [name, k] of Object.entries(c.steps))
                 out.steps[name] = Rows.step(k[0], k[1], k[2])
             for (const [name, k] of Object.entries(c.shown))
                 out.shown[name] = Rows.shown(c.convs.slice(0, 6), k).map(r => r.id)
-            for (const [name, k] of Object.entries(c.grow))
-                out.grow[name] = Rows.grow(k[0], k[1])
+            for (const [name, k] of Object.entries(c.inView))
+                out.inView[name] = Rows.inView(k[0], k[1])
             for (const [name, p] of Object.entries(%s))
                 out.footers[name] = Keys.footer(p)
             console.warn("RESULT " + JSON.stringify(out))
@@ -53,23 +53,22 @@ CONVS = [{"id": f"c{i}", "title": f"Request {i}", "last": 1000 - i, "status": "o
 CASES = {
     "convs": CONVS + [None, {"title": "no id"}],
     "rows": {
-        "fresh": {"open": "", "kept": []},
-        "open_one": {"open": "c0", "kept": []},
-        "in_window": {"open": "", "kept": ["c1", "c2"]},
-        "five": {"open": "", "kept": [], "max": 5},
+        "fresh": {"open": ""},
+        "open_one": {"open": "c0"},
     },
     # [Qt key's name, its text, Ctrl or ⌘ held]
     "keys": {
         "up": ["Up", "", False], "k": ["K", "k", False], "down": ["Down", "", False], "j": ["J", "j", False],
         "tab": ["Tab", "\t", False], "return": ["Return", "\r", False], "enter": ["Enter", "\r", False],
         "esc": ["Escape", "\u001b", False], "letter": ["", "w", False], "ctrl_j": ["J", "\n", True],
-        "ctrl_letter": ["", "w", True],
+        "ctrl_letter": ["", "w", True], "cmd_h": ["H", "h", True], "h": ["H", "h", False],
+        "pgup": ["PageUp", "", False], "pgdn": ["PageDown", "", False], "home": ["Home", "", False], "end": ["End", "", False],
     },
     # [current, by, rows]
     # how many listed
     "shown": {"three": 3, "all": 10},
-    # [listed, all there are]
-    "grow": {"first": [3, 20], "near_end": [8, 10], "at_end": [10, 10], "few": [2, 2]},
+    # [rows listed, grown]
+    "inView": {"first": [20, False], "grown": [20, True], "few": [2, True], "few_first": [2, False]},
     "steps": {"up_from_last": [2, -1, 3], "up_at_top": [0, -1, 3], "down_past_last": [2, 1, 3], "down": [0, 1, 3]},
 }
 BASE = {"listenOnly": False, "browsing": False, "windowed": False, "card": False, "busy": False, "needs": "",
@@ -99,38 +98,37 @@ class AskClaudeStart(unittest.TestCase):
             raise AssertionError("AskClaudeStartRows.js or AskClaudeKeys.js didn't run:\n" + log)
         cls.out = json.loads(found.group(1))
 
-    def test_the_last_requests_newest_first_at_most_max(self):
-        self.assertEqual(self.out["rows"]["fresh"], [f"c{i}" for i in range(self.out["max"])])
-        self.assertEqual(len(self.out["rows"]["five"]), 5)
+    def test_every_request_newest_first(self):
+        self.assertEqual(self.out["rows"]["fresh"], [f"c{i}" for i in range(6)])
 
     def test_the_newest_at_the_foot(self):
         self.assertEqual(self.out["shown"]["three"], ["c2", "c1", "c0"])
         self.assertEqual(self.out["shown"]["all"], ["c5", "c4", "c3", "c2", "c1", "c0"])
 
-    def test_older_ones_come_more_at_a_time_until_there_are_none(self):
-        g = self.out["grow"]
-        self.assertEqual(self.out["more"], 5)
-        self.assertEqual(g["first"], 3 + self.out["more"])
-        self.assertEqual(g["near_end"], 10)
-        self.assertEqual(g["at_end"], 10)
-        self.assertEqual(g["few"], 2)
+    def test_three_then_a_few_more_then_it_scrolls(self):
+        v = self.out["inView"]
+        self.assertEqual(v["first"], 3)
+        self.assertEqual(v["grown"], self.out["view"])
+        self.assertGreater(self.out["view"], 3)
+        self.assertEqual([v["few"], v["few_first"]], [2, 2])
 
-    def test_not_the_open_one_nor_one_in_a_window(self):
-        self.assertNotIn("c0", self.out["rows"]["open_one"])
-        self.assertEqual(self.out["rows"]["in_window"], ["c0", "c3", "c4"])
+    def test_not_the_open_one(self):
+        self.assertEqual(self.out["rows"]["open_one"], ["c1", "c2", "c3", "c4", "c5"])
 
     def test_keys_move_choose_and_go_back(self):
         a = self.out["actions"]
         self.assertEqual([a["up"], a["k"]], ["up", "up"])
         self.assertEqual([a["down"], a["j"], a["tab"]], ["down", "down", "down"])
         self.assertEqual([a["return"], a["enter"]], ["choose", "choose"])
-        self.assertEqual(a["esc"], "back")
+        self.assertEqual([a["esc"], a["cmd_h"]], ["back", "back"])
+        self.assertEqual([a["pgup"], a["pgdn"], a["home"], a["end"]], ["pageup", "pagedown", "first", "last"])
 
     def test_a_letter_goes_on_in_the_field(self):
         a = self.out["actions"]
         self.assertEqual(a["letter"], "type")
         self.assertEqual(a["ctrl_j"], "")         # ⌘J / Ctrl+J isn't j
         self.assertEqual(a["ctrl_letter"], "")
+        self.assertEqual(a["h"], "type")          # h is a letter; ⌘H closes
 
     def test_down_past_the_last_gives_the_keys_back(self):
         st = self.out["steps"]
@@ -152,8 +150,8 @@ class AskClaudeStart(unittest.TestCase):
     def test_the_start_has_no_key_hints(self):
         self.assertEqual(self.out["footers"]["new"], "")
 
-    def test_the_history_keeps_its_own_keys(self):
-        self.assertIn("Enter: open", self.out["footers"]["browsing_history"])
+    def test_the_history_is_the_same_list_without_key_hints(self):
+        self.assertEqual(self.out["footers"]["browsing_history"], "")
 
 
 if __name__ == "__main__":

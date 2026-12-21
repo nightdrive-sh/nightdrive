@@ -7,7 +7,8 @@ import "AskClaudeKeys.js" as Keys
 // lays it out (#5486): the field in a black box of its own at the foot (AskClaudeFieldBox: the text, +, the pieces as
 // chips, the send arrow), and above it, once there is one, the conversation in a card of its own (AskClaudeThread, from
 // AskClaudeSession), at its foot only the keys at hand (KeyFooter, AskClaudeKeys.js). A new conversation is the field
-// alone; ↑ from the empty field opens your last requests above it (AskClaudeStart, #4945, #5508), ⌘H the history (AskClaudeHistory).
+// alone; ↑ from the empty field opens your last requests above it (AskClaudeStart, #4945, #5508), and ⌘H the same list
+// grown, over a conversation too (browsing, #5611).
 // While you dictate, a wave in the field (AskClaudeListening) stands in its place. A long conversation scrolls inside
 // its card: the whole stays within maxHeight.
 // The pieces that go with the next request sit beside the + (#4440, the kit's ClaudePaste): a picture pasted (⌘V),
@@ -28,7 +29,8 @@ Item {
     property bool listenOnly: false       // opened to listen (#1996): no keys yet, so no footer either
     property var dictation: null          // Dictation, for the listening wave
     readonly property alias field: fieldBox.field
-    // ⌘H: the earlier conversations in the card, where the conversation was; the field goes meanwhile (AskClaudeHistory, #3713)
+    // ⌘H over a conversation: the list of earlier requests (AskClaudeStart) in the card where the conversation was, the
+    // field under it as for ↑ (#3713, one list since #5611). Without a conversation ⌘H opens it as ↑ does (startOpen)
     property bool browsing: false
     property bool windowed: false
     property color cardColor: Theme.bg            // the boxes' (a window's are on its own glass: transparent)
@@ -38,10 +40,20 @@ Item {
     signal dragged(real dx, real dy, bool done)
     signal recentred()
 
-    function showHistory() { if (!windowed) { browsing = true; history.start() } }
+    // Grown, the keys on the newest (#5611). Nothing to list, or a window's (one conversation): the error sound
+    function showHistory() {
+        if (windowed || needs || listenOnly) { refuse(); return }
+        if (!hasThread) {
+            startOpen = true
+            if (!start.enter(true)) { startOpen = false; refuse() }
+            return
+        }
+        browsing = true
+        if (!start.enter(true)) { browsing = false; refuse(); takeKeys() }
+    }
     function hideHistory() { browsing = false; takeKeys() }
     // The keys back, to the list or the field (from a card or prompt that had them)
-    function takeKeys() { if (browsing) history.forceActiveFocus(); else if (needs) fieldBox.setup.forceActiveFocus(); else field.edit.forceActiveFocus() }
+    function takeKeys() { if (browsing) start.forceActiveFocus(); else if (needs) fieldBox.setup.forceActiveFocus(); else field.edit.forceActiveFocus() }
     // Something Ask Claude needs is missing. Not over a running turn, nor a card of another Claude's, which Enter answers
     readonly property bool needs: AskClaudeReady.missing !== "" && !session.busy && !session.pendingCard
     onNeedsChanged: takeKeys()
@@ -81,7 +93,7 @@ Item {
     }
     // A conversation or the history takes the card: as itself, whatever the start's motion was
     onHasThreadChanged: { if (hasThread) cardPop.settle(); else replying = false }
-    onBrowsingChanged: if (browsing) cardPop.settle()
+    onBrowsingChanged: if (browsing) { cardPop.settle(); start.playIn() }
     AskClaudeCardPop { id: cardPop; box: card }
     implicitHeight: col.implicitHeight
 
@@ -150,14 +162,14 @@ Item {
             width: col.width
             radius: p.boxRadius
             color: p.cardColor
-            readonly property real bodyH: p.browsing ? history.implicitHeight : p.hasThread ? thread.height : start.implicitHeight
+            readonly property real bodyH: p.browsing || !p.hasThread ? start.implicitHeight : thread.height
             property real lift: 0
             property real pop: 1
             transform: [Scale { origin.x: card.width / 2; origin.y: card.height; xScale: card.pop; yScale: card.pop }, Translate { y: card.lift }]
             readonly property real footerPart: footer.visible ? p.footerGap + footer.height : 0
             // The start's rows (↑) sit nearer its top and foot, as far from them as their highlight is from its sides
             // (Jari 19.12., #5508): the card is their list alone
-            readonly property real padV: p.startShown && !p.hasThread && !p.browsing ? p.pad - start.rowPad : p.pad
+            readonly property real padV: start.visible ? p.pad - start.rowPad : p.pad
             readonly property real fullH: padV + bodyH + footerPart + padV
             // A conversation's card grows to its content (from nothing, at its first request), as the demo's thread
             // does; the start and the history show at their height. Clipped meanwhile, its newest part in view
@@ -193,7 +205,7 @@ Item {
             }
             AskClaudeStart {
                 id: start
-                visible: p.startShown && !p.hasThread && !p.browsing
+                visible: p.browsing || (p.startShown && !p.hasThread)
                 x: p.pad; y: card.padV
                 width: card.width - 2 * x
                 // Ask Claude's own: a window's conversation has no history of its own to start from, nor a start
@@ -205,20 +217,9 @@ Item {
                 onTyped: text => field.begin(field.text + text)
                 onRefused: p.refuse()
                 onSettings: field.settings()
-                // Done picking (a choice, Esc, ↓ past the last, a letter typed): the field is alone again
-                onPickingChanged: if (!picking) p.startOpen = false
-            }
-            AskClaudeHistory {
-                id: history
-                visible: p.browsing
-                x: p.pad; y: p.pad
-                width: card.width - 2 * x
-                maxHeight: Math.max(120, p.maxHeight - 2 * p.pad - p.footerH)
-                fontSize: p.threadFontSize
-                selColor: p.fieldColor
-                onBack: p.hideHistory()
-                onOpened: p.hideHistory()
-                onRefused: p.refuse()
+                // Done picking (a choice, Esc, ↓ past the last, a letter typed): the field is alone again, or under
+                // the conversation the list was over
+                onPickingChanged: if (!picking) { p.startOpen = false; p.browsing = false }
             }
             KeyFooter {
                 id: footer
@@ -242,7 +243,6 @@ Item {
             id: fold
             property real open: p.folded ? 0 : 1
             Behavior on open { enabled: !p.settling; NumberAnimation { duration: p.foldMs; easing.type: Easing.BezierSpline; easing.bezierCurve: p.foldCurve } }
-            visible: !p.browsing
             width: col.width
             height: Math.round((fieldBox.height + gap) * open)
             readonly property int gap: p.cardShown ? p.boxGap : 0
@@ -309,7 +309,7 @@ Item {
         field.copyElsewhere = () => { if (!thread.copySelection()) return false; p.copied = true; copiedTimer.restart(); return true }
         // ↑ in the empty field: the start opens above it with the keys on its last item, nearest the field
         field.upward = () => {
-            if (!p.startable || !start.items.length) return false
+            if (!p.startable || !AskClaudePrefs.showRecent || !start.items.length) return false
             p.startOpen = true
             if (!start.enter()) p.startOpen = false
             return p.startOpen

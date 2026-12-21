@@ -1,7 +1,7 @@
 .pragma library
 
 // What Ask Claude's history says of a conversation (`ask-claude list --json`, #2246), for the launcher's Ask Claude ›
-// History (AskClaudeHistoryLevels.qml) and the card's own list (AskClaudeHistory.qml, #3713) alike.
+// History (AskClaudeHistoryLevels.qml) and the card's list of earlier requests (AskClaudeStart.qml, ↑ or ⌘H, #5611) alike.
 
 // How long ago its last turn was, short: "now", "12 min", "3 h", "2 d"
 function ago(ms) {
