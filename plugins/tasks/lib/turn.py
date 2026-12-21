@@ -27,6 +27,7 @@ from pathlib import Path
 
 import only_tools
 import message_pictures
+import permit_check
 import plan_mode
 import private
 import system_prompt
@@ -128,8 +129,16 @@ def argv(spec, resume, extras=False):
     for flag in ("model", "effort"):
         if spec.get(flag):
             a += [f"--{flag}", spec[flag]]
+    # Claude Code gives an MCP server only the variables named here (and a few of its own): the taken log's too
+    penv = {"NIGHTDRIVE_RUNS": str(RUNS), **({TAKEN_ENV: "1"} if os.environ.get(TAKEN_ENV) else {})}
+    # timeout: Claude Code gives up on a call that sends nothing for 30 min (its idle limit), and the card outlived it
+    # with Allow spinning (#4243). A server's own timeout lifts its idle limit too: a minute past permit.WAIT, so its
+    # "Nobody answered" comes before Claude Code gives up
+    tasks = {"command": sys.executable, "args": [str(PERMIT), spec["sid"]], "env": penv, "timeout": ASK_MS + 60_000}
+    # One that doesn't start would fail every tool call as the prompt tool (#5612): left out then, and Claude told
+    fault = permit_check.fault(tasks)
     # A project manager's rules (pm.py), an app's (chat.py): this turn's, not the conversation's first (#5078)
-    a += system_prompt.args(spec, child_env(spec))
+    a += system_prompt.args(with_note(spec, fault), child_env(spec))
     # Auto as the user's terminal sessions, or plan for Create plan (Claude looks and asks before it changes
     # anything). What auto would still ask goes to permit.py: Allow and Deny on the task's page
     denied = [] if extras else list(EXTRAS)
@@ -152,13 +161,7 @@ def argv(spec, resume, extras=False):
         a += ["--disallowedTools", *denied]
     if not extras or only:
         a += ["--disable-slash-commands"]
-    # Claude Code gives an MCP server only the variables named here (and a few of its own): the taken log's too
-    penv = {"NIGHTDRIVE_RUNS": str(RUNS), **({TAKEN_ENV: "1"} if os.environ.get(TAKEN_ENV) else {})}
-    # timeout: Claude Code gives up on a call that sends nothing for 30 min (its idle limit), and the card outlived it
-    # with Allow spinning (#4243). A server's own timeout lifts its idle limit too: a minute past permit.WAIT, so its
-    # "Nobody answered" comes before Claude Code gives up
-    permit = {"mcpServers": {"tasks": {"command": sys.executable, "args": [str(PERMIT), spec["sid"]], "env": penv,
-                                       "timeout": ASK_MS + 60_000}}}
+    permit = {"mcpServers": {} if fault else {"tasks": tasks}}
     # On another computer, Nightdrive's tools as calls the mirror makes on Tasks' computer (remote_tools.py, #4204)
     if spec.get("remote_tools"):
         permit["mcpServers"]["nightdrive"] = {"command": sys.executable, "args": [str(REMOTE_TOOLS), spec["sid"]],
@@ -169,9 +172,18 @@ def argv(spec, resume, extras=False):
         a += ["--strict-mcp-config"]
     # A file of its own, 0600, not the JSON itself: a server's env and headers hold its tokens, and a command line is
     # anyone's to read in ps for the whole turn (#4707). Gone as turn.py ends (main)
-    a += ["--mcp-config", str(private.write(mcp_file(spec["sid"]), json.dumps(permit, ensure_ascii=False))),
-          "--permission-prompts", "host", "--permission-prompt-tool", "mcp__tasks__ask"]
+    a += ["--mcp-config", str(private.write(mcp_file(spec["sid"]), json.dumps(permit, ensure_ascii=False)))]
+    if not fault:
+        a += ["--permission-prompts", "host", "--permission-prompt-tool", "mcp__tasks__ask"]
     return a
+
+
+def with_note(spec, fault):
+    """The spec with permit_check's note after its rules, when the permission server doesn't start"""
+    if not fault:
+        return spec
+    note = permit_check.NOTE.format(why=fault)
+    return dict(spec, system=f"{spec['system']}\n\n{note}" if spec.get("system") else note)
 
 
 def mcp_file(sid):

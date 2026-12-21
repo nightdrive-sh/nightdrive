@@ -157,6 +157,7 @@ folder on this computer, and what Claude sends to your Needs you, Inbox and Mail
 
 - ⋯ menu › **Claude in this project** › **Folder** › **On another computer…**, or `tasks folder LIST HOST:PATH` (HOST as ssh knows it: a `Host` in `~/.ssh/config`, or `user@host`).
 - The host needs Claude Code (signed in; found in `~/.local/bin` or on its PATH), `python3` (3.9 is enough), and an ssh key that logs in without a question. Tasks brings what runs there itself.
+- Should its Allow and Deny not start there, the session goes on without them (what it would ask is refused) and Claude's first line says why.
 - Lingering keeps a run going after your last login there ends (`sudo loginctl enable-linger USER` on the host; `tasks folder` warns when it's off).
 - **Terminal** tells you the `ssh` command that opens the session there.
 

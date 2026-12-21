@@ -21,6 +21,7 @@ when the host hasn't this version yet (it asks for it with a line, "bundle") and
 whose answers are JSON lines on stdout.
 """
 
+import ast
 import base64
 import fcntl
 import hashlib
@@ -46,11 +47,13 @@ import runs
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 MIRROR = HERE / "mirror.py"
-# What runs on the host, as the repo has it (permit.py finds config/mcp two folders up): turn.py, permit.py and the
-# part of Nightdrive's MCP server permit.py is built on (modulefinder's list; remote_test checks it imports alone)
-BUNDLE = tuple(f"plugins/tasks/lib/{n}.py" for n in ("turn", "sent", "message_queue", "pid_check", "permit", "plan_mode", "only_tools", "message_pictures", "system_prompt", "claude_files", "session_allow", "signal_emit", "remote_agent", "remote_tools", "private")) + tuple(
-    f"config/mcp/{n}.py" for n in ("server", "confirm", "registry", "access", "allowed", "areas", "levels", "mask",
-                                   "invisible", "pace", "phone", "hub_profile", "run", "filelock"))
+# What runs on the host, as the repo has it (permit.py finds config/mcp two folders up): these programs and what they
+# import of the repo (bundle_files), so the part of Nightdrive's MCP server permit.py is built on too. Not a list kept
+# by hand: #5554's config/mcp/grants.py, new to registry.py and missing from one, broke every remote session's
+# permission server, and with it each tool call (#5612). remote_test checks the bundle runs alone
+ENTRIES = tuple(f"plugins/tasks/lib/{n}.py" for n in ("remote_agent", "turn", "permit", "remote_tools"))
+# Where an import is looked for, after the importing file's own folder: the folders these programs put on sys.path
+IMPORT_DIRS = ("plugins/tasks/lib", "config/mcp")
 # ssh itself; a test gives another command (one that runs it here), and an option or two can come with it
 SSH = shlex.split(os.environ.get("NIGHTDRIVE_TASKS_SSH") or "ssh")
 # No password question (nobody sees it), and a dead link noticed within ~30 s, so the mirror connects again
@@ -157,13 +160,38 @@ def terminal_hint(where, sid):
 
 # The connection
 
+def bundle_files():
+    """ENTRIES and every file of the repo they import, at any depth (a function's own imports too): the names an
+    import gives, looked for as NAME.py in the importing file's folder and then IMPORT_DIRS', as Python would find
+    them there; the standard library's are none of them"""
+    found, todo = [], list(ENTRIES)
+    while todo:
+        rel = todo.pop(0)
+        if rel in found:
+            continue
+        found.append(rel)
+        for node in ast.walk(ast.parse((REPO / rel).read_text(encoding="utf-8"), rel)):
+            if isinstance(node, ast.Import):
+                names = [a.name.split(".")[0] for a in node.names]
+            elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+                names = [node.module.split(".")[0]]
+            else:
+                continue
+            for name in names:
+                for folder in (str(Path(rel).parent), *IMPORT_DIRS):
+                    if (REPO / folder / f"{name}.py").is_file():
+                        todo.append(f"{folder}/{name}.py")
+                        break
+    return tuple(found)
+
+
 def bundle():
     """(hash, the line that carries it): the files a host runs, as a gzipped tar, base64 on one line"""
     global _bundle
     if _bundle is None:
         buf = io.BytesIO()
         with tarfile.open(fileobj=buf, mode="w") as tar:
-            for rel in BUNDLE:
+            for rel in sorted(bundle_files()):     # sorted: the same files give the same hash
                 data = (REPO / rel).read_bytes()
                 info = tarfile.TarInfo(rel)
                 info.size, info.mode, info.mtime = len(data), 0o644, 0

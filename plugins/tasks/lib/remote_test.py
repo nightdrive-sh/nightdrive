@@ -87,6 +87,60 @@ class Bundle(unittest.TestCase):
             answers = [json.loads(l) for l in p.stdout.splitlines()]
             self.assertEqual(answers[1]["result"]["tools"][0]["name"], "ask", p.stderr)
 
+    # turn.argv as the host's turn.py makes it, from the unpacked bundle: its flags, its MCP config and its rules
+    ARGV = """import json, sys
+sys.path.insert(0, "plugins/tasks/lib")
+import turn
+a = turn.argv({"sid": "s1", "name": "Sanoma PM", "mode": "do", "claude": "/bin/true", "dir": ".", "project": "p",
+               "system": "Rules.", "remote_tools": True, "mcp": None}, False)
+mcp = json.load(open(a[a.index("--mcp-config") + 1]))["mcpServers"]
+print(json.dumps({"argv": a, "mcp": mcp}))
+"""
+
+    def host_argv(self, without=()):
+        import remote
+        with tempfile.TemporaryDirectory() as d:
+            _, line = remote.bundle()
+            tarfile.open(fileobj=io.BytesIO(zlib.decompress(base64.b64decode(line)))).extractall(d)
+            for rel in without:
+                Path(d, rel).unlink()
+            p = subprocess.run([sys.executable, "-S", "-c", self.ARGV], text=True, capture_output=True, timeout=60,
+                               cwd=d, env={"HOME": d, "PATH": os.environ.get("PATH", ""), "NIGHTDRIVE_RUNS": d})
+            self.assertEqual(p.returncode, 0, p.stderr)
+            return json.loads(p.stdout)
+
+    def test_a_remote_start_has_tasks_tools_and_cards(self):
+        """A remote run and project manager get the permission server (Allow and Deny in Tasks) and Nightdrive's
+        tools for its task, both from the bundle (#5612: the permission server failed there)"""
+        out = self.host_argv()
+        a = out["argv"]
+        self.assertEqual(a[a.index("--permission-prompt-tool") + 1], "mcp__tasks__ask")
+        self.assertEqual(set(out["mcp"]), {"tasks", "nightdrive"})
+        self.assertTrue(out["mcp"]["tasks"]["args"][0].endswith("plugins/tasks/lib/permit.py"))
+        self.assertTrue(out["mcp"]["nightdrive"]["args"][0].endswith("plugins/tasks/lib/remote_tools.py"))
+        self.assertEqual(a[a.index("--append-system-prompt") + 1], "Rules.")
+
+    def test_a_server_that_doesnt_start_is_left_out_and_said(self):
+        """Without its permission server a session starts without the prompt tool, whose absence failed every tool
+        call, and its rules say what is missing and why, for Claude to tell the user"""
+        out = self.host_argv(without=("config/mcp/grants.py",))
+        a = out["argv"]
+        self.assertNotIn("--permission-prompt-tool", a)
+        self.assertEqual(set(out["mcp"]), {"nightdrive"})
+        rules = a[a.index("--append-system-prompt") + 1]
+        self.assertTrue(rules.startswith("Rules.\n\n"), rules)
+        self.assertIn("permission server", rules)
+        self.assertIn("No module named 'grants'", rules)
+
+    def test_every_import_of_the_repo_goes_along(self):
+        """Each module the bundle's files import, found as the host's Python would, is in the bundle: a list kept by
+        hand missed config/mcp/grants.py (#5612)"""
+        import remote
+        files = set(remote.bundle_files())
+        self.assertIn("config/mcp/grants.py", files)
+        self.assertIn("plugins/tasks/lib/permit_check.py", files)
+        self.assertFalse({f for f in files if not (remote.REPO / f).is_file()})
+
 
 class Queue(unittest.TestCase):
     def test_copy_waits_for_what_was_taken(self):
