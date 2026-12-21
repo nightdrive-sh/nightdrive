@@ -1,5 +1,10 @@
 # How it works
 
+Quickshell draws the top bar, its menus and the Launcher, which use ordinary command-line tools such as `wpctl`, `nmcli`
+and `dnf`. Hyprland's config is Lua, and one script derives every shade of the theme from one colour. The config is linked
+from `~/dotfiles` into `~/.config`, so an edit shows as you save it. No credentials are stored in the repo: tokens stay
+with each app or in 1Password.
+
 ## The top bar and its menus
 
 **Quickshell** draws them. The modules are listed in `config/topbar/modules.jsonc`. Each gets its state from

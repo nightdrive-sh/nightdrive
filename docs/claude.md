@@ -10,6 +10,20 @@ Claude writes (⌘⇧C) and Mail's replies don't get the tools: what they read c
 
 Your Claude Code sessions, their place in the bottom bar and a second account are in [Claude sessions](sessions.md).
 
+In short, Claude is part of the desktop as far as you let it be:
+
+- **Ask Claude**: Hyper Space anywhere, or type in the Launcher and press ⌘Enter. Claude does it with Nightdrive's tools,
+  and what's selected in the window is offered to attach ([Ask Claude](#ask-claude)).
+- **Sessions**: the bottom bar shows every Claude Code session and which one needs you ([Claude sessions](sessions.md)).
+- **Tasks' runs**: *Do task* hands a task to a session; its questions and its report wait on the task's page
+  ([Tasks](../plugins/tasks/README.md)).
+- **Claude writes** (⌘⇧C): a rough draft in any app, written out in a tone that fits ([Claude writes](#claude-writes)).
+- **Access**: each area (Mail, Files…) is *Allow*, *Ask* or *No*; sending, installing and devices always ask, and
+  passwords are never there ([Settings › Claude › Access](#settings--claude--access)).
+
+It needs a Claude Pro or Max plan; the rest of Nightdrive works without one. The tools are experimental, and what Claude
+reads goes to Anthropic ([What reaches Anthropic](#what-reaches-anthropic)).
+
 ## Ask Claude
 
 The quick way: type a request in the Launcher ("Open three Finnish news sites") and press ⌘Enter, or Enter on the **Ask

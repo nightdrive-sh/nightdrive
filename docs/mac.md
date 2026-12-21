@@ -12,7 +12,7 @@ curl --proto '=https' --tlsv1.2 https://fedora-asahi-remix.org/install | sh
 ```
 
 2. Boot into Fedora, finish its first-boot setup (your user) and log in on the text console.
-3. Install as in [Install](../README.md#install). The installer first asks for the keyboard layout, as Asahi
+3. Install as in [Install](install.md). The installer first asks for the keyboard layout, as Asahi
    Minimal leaves it `us` and the login screen's password is typed with it (`--keyboard "fi mac"` answers in advance).
 
 Fedora Asahi Remix with KDE Plasma works too, KDE staying as a fallback.

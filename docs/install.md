@@ -1,6 +1,43 @@
-# Installing: what changes, the options and the way back
+# Install
 
-The install itself is in the README ([Install](../README.md#install)); this page has the details.
+On [a computer that fits](requirements.md): a PC, an Apple Silicon Mac or a virtual machine ([On a PC](pc.md),
+[On a Mac](mac.md), [In a virtual machine](vm.md)). Once it runs, it keeps itself up to date ([Updating](updating.md)).
+
+## The one-line install
+
+On a fresh Fedora 44, logged in as your user on its text console, with a network connection:
+
+```sh
+nmcli device wifi connect "Network name" --ask   # on Wi-Fi; a cable needs nothing
+curl --proto '=https' --tlsv1.2 -fsSL https://nightdrive.sh/install | bash
+```
+
+It clones Nightdrive into `~/dotfiles`, says what it is about to do and waits for Enter. Then sudo asks for the password
+once and the rest runs unattended: the system update takes a while. If it stops (a lost connection), it says where: run it
+again. On a Mac it may first ask for the keyboard layout. At the end, **reboot**.
+
+**Trying it on the system you already use?** Nightdrive removes none of your packages, apps or files. It does change:
+
+- Your settings that it has its own for (`~/.config/hypr`, `kitty`…) are moved to `<name>.bak-<time>`.
+- The login screen and the boot splash become Nightdrive's (`--no-greeter` and `--no-splash` keep yours).
+- GTK apps get its fonts, icons and colours, in your other desktops too.
+- SSH is limited or turned off, and a computer without a firewall gets one.
+
+[What it changes, and the way back](#what-it-changes-and-the-way-back) has the whole list with the command
+that undoes each. `--dry-run` shows what it would do, and `--choose` lets you pick the optional parts: they go after `--`,
+as in `… | bash -s -- --dry-run` ([all the options](#installer-options), and
+[installing by hand](#the-same-by-hand)).
+
+If the login screen doesn't come up, log in on the text console (Ctrl+Alt+F3) and run `start-hyprland`
+([more](#the-login-screen)).
+
+## First login
+
+**Welcome to Nightdrive** opens and helps you set up Tailscale, Mail, Contacts, Deck and Ferry: with Claude, a session for
+each, or by yourself, a step at a time. Leave what you don't need. Launcher › System › *Set up Nightdrive* opens it again.
+
+With Claude, you also choose how much it may use of your desktop ([Claude and your desktop](claude.md)). 1Password
+and Thunderbird need [a step of your own](#what-stays-manual).
 
 ## The same by hand
 

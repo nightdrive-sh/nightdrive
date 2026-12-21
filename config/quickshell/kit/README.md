@@ -145,7 +145,7 @@ are its own; Calendar's hjkl and ← → move in its grid (j joins an event's me
 a screen in Displays, ← → h l a column in Claude access and the cards of Today's Overview; ⏎ is the text's in Notes and Story while writing, does the
 task on a Tasks page, saves while Recorder records, closes or saves a Calendar event, restores a Garage snapshot, turns a light in Home on or off (← → dim it) and prints on a Forge print's page (p prints again in its library, and w a s d fly and the arrows turn with its model full screen);
 Story's c goes to Claude and its Esc from the tree into the text; Ask Claude's window's ⏎ sends (and allows Claude's card in it) and Esc denies the card; Today's r asks Claude's suggestions again; Studio's r records, l takes the loop away and s solos, as in a DAW, and with notes selected ← → ↑ ↓ and ⇧↑ ⇧↓ move them; Reader's ← → turn its pages and its s saves a story; Viewer's ⏎ after a page number goes to that page and its n ⇧N step through the search's matches; where nothing is selected s is the app's
-own (Garage, Story), and where it is, what s did moved to ⇧S. The user's side of this list is the README's Keys in
+own (Garage, Story), and where it is, what s did moved to ⇧S. The user's side of this list is docs/app-keys.md, Keys in
 every app; both name every key and exception, as `sharedkeys_test.py` checks.
 
 A key sheet (KeySheet, ?) takes its shared rows from the list, in the app's own words: `import "kit/SharedKeys.js" as

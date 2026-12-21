@@ -89,7 +89,7 @@ The files, settings, keyring passwords and programs come back, in the time of an
 You need the repository's password and the server's, both from your password manager: the old computer's keyring and SSH
 keys are inside the backup.
 
-1. **Install Fedora and Nightdrive** ([Install](../README.md#install)), with **the same user name and password** as on
+1. **Install Fedora and Nightdrive** ([Install](install.md)), with **the same user name and password** as on
    the old computer: links and settings have your home's path in them, and the old keyring opens with the old login
    password. Reboot and log in, but don't join the Hub or open your apps yet: the old ones' files are coming.
 2. **Reach the repository** from a terminal. For a server over SSH, put its host in `~/.ssh/config` under the name it

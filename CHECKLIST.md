@@ -48,7 +48,7 @@ no (nothing to set)". Each line links to how it is done; this file only asks.
 - Documentation: README, `docs/*.md` or the plugin's README, in the same commit, short? (AGENTS.md › Documentation, [plugins/README.md › The page](plugins/README.md#the-page-readmemd))
 - A new `##` section or `docs/` file given a place in the website's `data/docs.json` (nightdrive-website)? (AGENTS.md › Documentation)
 - A line for the next release's notes? (AGENTS.md › Done)
-- Reaches an existing install: `nightdrive update` (an app installed once, `install --update`), and `link.sh` for a new linked file? ([plugins/README.md › plugin.conf](plugins/README.md#pluginconf), AGENTS.md › Pitfalls, [README › Updating](README.md#updating))
+- Reaches an existing install: `nightdrive update` (an app installed once, `install --update`), and `link.sh` for a new linked file? ([plugins/README.md › plugin.conf](plugins/README.md#pluginconf), AGENTS.md › Pitfalls, [Updating](docs/updating.md))
 - Installs, turns off and on, and removes cleanly: `install` run again is safe, `installed` quick, `units` stopped, nothing left behind? ([plugins/README.md › plugin.conf](plugins/README.md#pluginconf), [Off and on](plugins/README.md#off-and-on))
 - Fine installed and never set up, and on a machine without its hardware or account? ([plugins/README.md › plugin.conf](plugins/README.md#pluginconf))
 - Its `version` raised? ([plugins/README.md › Versions](plugins/README.md#versions))

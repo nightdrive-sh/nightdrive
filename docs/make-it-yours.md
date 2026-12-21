@@ -1,7 +1,12 @@
 # Make it yours: the config files
 
-Most choices are in Launcher › Settings. This page is for the rest: the files to edit, and where your own additions go so
-that an update doesn't touch them.
+Most choices are in Launcher › Settings (⌘Space › Settings): the theme, the bars, displays, default apps and which app
+each Hyper key opens. The theme and the top bar are kept in `~/.config/nightdrive/settings/`, a JSON file each
+([where settings are kept](#where-settings-are-kept)). `nightdrive sync` makes them the same on every computer joined to
+your [Hub](hub.md), and installs the programs you installed on another (Settings › Hub › Sync settings;
+[Settings on several machines](sync.md)).
+
+This page is for the rest: the files to edit, and where your own additions go so that an update doesn't touch them.
 
 ## This machine's settings
 

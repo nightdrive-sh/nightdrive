@@ -113,7 +113,7 @@ hl.config({
         no_update_news = true,
     },
     -- X11 apps (REAPER, Steam, Discord) draw at the screen's own resolution instead of 1× stretched by the scale,
-    -- which made them blurry. They come out small unless they scale themselves (README › Make it yours).
+    -- which made them blurry. They come out small unless they scale themselves (docs/make-it-yours.md).
     xwayland = {
         force_zero_scaling = true,
     },

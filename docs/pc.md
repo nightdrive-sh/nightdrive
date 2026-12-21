@@ -12,7 +12,7 @@ e.g. `Machine: PC (x86_64, graphics: nvidia, keyboard: fi)`.
    - **Software Selection**: *Fedora Custom Operating System*, and on the right **Common NetworkManager Submodules**.
      Without them a computer with only Wi-Fi has no network before Nightdrive installs it (a cable works either way).
    - **User Creation**: your user, with *Make this user administrator* ticked.
-3. Reboot, log in on the text console and install as in [Install](../README.md#install).
+3. Reboot, log in on the text console and install as in [Install](install.md).
 
 Fedora 44 KDE works too, KDE staying as a fallback.
 
