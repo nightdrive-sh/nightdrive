@@ -104,6 +104,15 @@ Item {
     function editQueued() { focusMessage(); return thread.editQueued() ? thread.editing : "" }
     // →: Claude's question card if one waits, else the message field (#3947)
     function focusForward() { pane = 1; thread.focusForward() }
+    // ⌘J, as every app's Claude beside its work (#5131): where the note and Claude take turns, a switch to Claude with
+    // the keys in its field, and again back to the note (#5591). True when the keys should go back to the page; a wide
+    // page, both showing, has nothing to switch
+    function turnClaude() {
+        if (!task.id || wide) return false
+        if (pane === 1) { pane = 0; return true }
+        focusMessage()
+        return false
+    }
     // ⌘End: the conversation to its newest line (ClaudeThread.toEnd, #4948), on its side of a narrow page
     function threadToEnd() { pane = 1; thread.toEnd() }
     function letGo(scenePoint) { thread.letGo(scenePoint); noteWrite.letGo(scenePoint) }

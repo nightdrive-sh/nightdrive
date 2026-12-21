@@ -210,9 +210,11 @@ ShellRoot {
         readonly property bool pmBeside: pmShown && pmWide && !sideOnly
         function focusPm() { if (view.kind !== "list") return; pmChoice = true; Qt.callLater(pmPane.focusForward) }
         // ⌘J, as in every app with a Claude beside its work (#5131): a toggle (#5509). Shown, the manager hides and the
-        // keys go back to the list, wherever they were; hidden, it shows with them in its field
+        // keys go back to the list, wherever they were; hidden, it shows with them in its field. On a task's page, its
+        // Note / Claude switch (TaskPage.turnClaude)
         function turnPm() {
-            if (view.kind !== "list" || openTask || covered()) return
+            if (openTask) { if (!covered() && taskPage.visible && taskPage.turnClaude()) keysBack(); return }   // #5591
+            if (view.kind !== "list" || covered()) return
             if (pmShown) { pmChoice = false; keysBack() } else focusPm()
         }
         Shortcut { sequences: ["Ctrl+J", "Meta+J"]; onActivated: win.turnPm() }

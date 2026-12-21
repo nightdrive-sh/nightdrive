@@ -248,6 +248,12 @@ FloatingWindow {
         }
 
         AppPointer { c: tw.look }
+        // ⌘J: Note or Claude where they take turns, as the main window's page (TaskPage.turnClaude, #5591)
+        Shortcut {
+            sequences: ["Ctrl+J", "Meta+J"]
+            enabled: !(ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown || sheet.shown)
+            onActivated: if (taskPage.turnClaude()) tw.keysBack()
+        }
         // A press outside the message field takes the keys from it (shell.qml's, #3947): passive, it only watches
         Item {
             anchors.fill: parent
@@ -343,7 +349,7 @@ FloatingWindow {
                 { title: "This window", keys: [Shared.line("close", "Close it (or back to the task before)"), ["⌘W", "Close it"], ["⌘R", "Read the tasks again"]] },
                 { title: "Claude", keys: [["⏎", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧⏎", "Do task of the task inside picked (j k)"], ["⇧P", "Create plan"], ["a", "Ask"],
                                           ["m  i", "Write to the session (Esc: back to the keys)"],
-                                          ["⇧Tab", "Note or Claude, the keys into it: from the page, the note or the field"], Shared.like("open", "→  l", "To Claude's question, else the field"),
+                                          ["⇧Tab", "Note or Claude, the keys into it: from the page, the note or the field"], Shared.like("claude", "⌘J", "Claude in a narrow window, the keys in its field; again, the note"), Shared.like("open", "→  l", "To Claude's question, else the field"),
                                           ["t", "Try its change"], ["⇧T", "The session in a terminal of its own"]] },
                 { title: "Changing", keys: [["Ctrl D", "Done (closes the window), or open again"], ["⇧N", "A task inside it"],
                                             Shared.line("copy", "Copy the number"), ["⇧C", "Copy the note"], Shared.line("rename"), Shared.like("delete", "d  ⌘⌫", "To the trash"),

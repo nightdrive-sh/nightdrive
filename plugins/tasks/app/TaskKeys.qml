@@ -273,6 +273,7 @@ QtObject {
                                   ["a", "Ask: Create plan, or a question (Still relevant?, Next step? …); Edit… at its foot"],
                                   ["m  i", "Write to the session (Esc, or ← in an empty field: back to the keys)"],
                                   ["⇧Tab {on a page}", "Note or Claude, the keys into it: from the page, the note or the field"],
+                                  Shared.like("claude", "⌘J {on a narrow page}", "Claude, the keys in its field; again, the note"),
                                   Shared.like("open", "→  l {on a page}", "To Claude's question, else the field"),
                                   Shared.like("move", "↓ ↑  j k {while Claude asks}", "Its options and buttons, one by one; ↓ past the last: the field, to answer in your own words (Other)"),
                                   ["Space {on Claude's card}", "Pick the option (several in a multiple choice); Allow, Deny"],
