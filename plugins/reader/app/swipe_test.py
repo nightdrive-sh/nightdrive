@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Reader's two-finger page swipe (#5652): a short quick flick turns the page, a slow short one doesn't, a long one
 does at any speed, and a vertical scroll with some sideways drift never does; the page follows the fingers meanwhile
-and springs back when it doesn't turn. And the wheel reaches PageSwipe at all: a vertical WheelHandler (the old one)
-wasn't given a purely sideways event, which went to the ListView's own scrolling, so a swipe turned the page only past
-half its width.
+and springs back when it doesn't turn. And every wheel event reaches PageSwipe, clicks still reach the page, and a
+page set while it springs back stays: a WheelHandler at rest wasn't given an event off its orientation (the old,
+vertical one no purely sideways swipe), which went to the ListView's own scrolling, so a swipe turned the page only
+past half its width.
 
 Swipe.js and PageSwipe.qml run in Quickshell (offscreen) in a horizontal ListView as Pages.qml's; the touchpad's events
 are fed to PageSwipe.feed and lift with their times (a test can't send pixelDelta), the wheel's are sent with QtTest's
@@ -27,6 +28,7 @@ import "Swipe.js" as S
 ShellRoot {
     id: root
     property var out: ({})
+    property int taps: 0
     FloatingWindow {
         implicitWidth: 400; implicitHeight: 300
         ListView {
@@ -38,7 +40,8 @@ ShellRoot {
             highlightMoveDuration: 0
             boundsBehavior: Flickable.StopAtBounds
             model: 10
-            delegate: Rectangle { width: list.width; height: list.height; color: index % 2 ? "red" : "blue" }
+            delegate: Rectangle { width: list.width; height: list.height; color: index % 2 ? "red" : "blue"
+                                  TapHandler { onTapped: root.taps++ } }
             PageSwipe {
                 id: sw
                 listView: list
@@ -93,11 +96,19 @@ ShellRoot {
 
             // The wheel, as the window gets it: sideways and down a notch each turn a page, the ListView not moving
             list.currentIndex = 3
-            tc.mouseWheel(list, 200, 150, -120, 0)
-            out.wheelSideways = list.currentIndex
-            sw.cool.stop()
             tc.mouseWheel(list, 200, 150, 0, -120)
             out.wheelDown = list.currentIndex
+            sw.cool.stop()
+            tc.mouseWheel(list, 200, 150, -120, 0)
+            out.wheelSideways = list.currentIndex
+            // A click goes through to the page under it
+            tc.mouseClick(list, 200, 150)
+            out.taps = root.taps
+            // A page set while a swipe that didn't turn springs back stays (a key's turn, a book's part put in place)
+            for (let i = 0; i < 8; i++) { root.clock += 40; sw.feed(root.clock, -4, 0) }
+            sw.lift(root.clock + 5)
+            out.springing = sw.spring.running
+            list.currentIndex = 8
             settle.start()
         }
     }
@@ -106,6 +117,7 @@ ShellRoot {
         id: settle; interval: 300
         onTriggered: {
             root.out.wheelRest = list.contentX - list.currentItem.x
+            root.out.afterSpring = list.currentIndex
             console.warn("RESULT " + JSON.stringify(root.out))
             Qt.quit()
         }
@@ -182,8 +194,16 @@ class SwipeTest(unittest.TestCase):
         self.assertEqual(g["restedAt"], 0)
 
     def test_the_wheel_reaches_it_and_turns_a_page_a_notch(self):
-        self.assertEqual(self.r["wheelSideways"], 4)
-        self.assertEqual(self.r["wheelDown"], 5)
+        # Down first, from rest: a horizontal WheelHandler wasn't given it
+        self.assertEqual(self.r["wheelDown"], 4)
+        self.assertEqual(self.r["wheelSideways"], 5)
+
+    def test_clicks_reach_the_page(self):
+        self.assertEqual(self.r["taps"], 1)
+
+    def test_a_page_set_while_springing_back_stays(self):
+        self.assertTrue(self.r["springing"])
+        self.assertEqual(self.r["afterSpring"], 8)
         self.assertEqual(self.r["wheelRest"], 0)
 
 

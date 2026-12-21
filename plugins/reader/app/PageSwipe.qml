@@ -6,17 +6,19 @@ import "kit/Scroll.js" as Scroll
 // ListView that shows a page at a time (Front's pages, an article's or book's pages, a PDF's spreads) and turn on
 // turn(d). The page follows the fingers and turns when they lift after a short swipe or a quick flick; a vertical
 // scroll doesn't turn it (the rule: Swipe.js). A wheel's notch turns a page, either axis.
-WheelHandler {
+// A MouseArea over the list, not a WheelHandler: a WheelHandler at rest isn't given an event off its orientation (a
+// vertical one, the old handler here, no purely sideways swipe; a horizontal one no wheel notch down, nor the
+// touchpad's zero ScrollBegin), and those went to the ListView's own wheel scrolling, which turned the page only once
+// dragged past half its width (#5652). This one takes every wheel event, so the ListView gets none, and no buttons:
+// clicks, taps and hover reach the pages under it.
+MouseArea {
     id: h
     required property ListView listView
     signal turn(int d)
 
-    target: null
-    // Horizontal, not the default vertical: a vertical handler isn't given a purely sideways event, which then went to
-    // the ListView's own wheel scrolling, and that turned the page only once dragged past half its width (#5652). A
-    // horizontal one is given the vertical wheel's events too, and keeps them all from the ListView.
-    orientation: Qt.Horizontal
-    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+    parent: listView                // the Flickable itself, over its content, not in the content that moves
+    anchors.fill: parent
+    acceptedButtons: Qt.NoButton
 
     // The touchpad's gesture, from the fingers' first move to their lift
     property real dx: 0             // content px, + = fingers to the right (the page before comes in)
@@ -75,5 +77,12 @@ WheelHandler {
     property Timer idle: Timer { interval: 500; onTriggered: h.lift(h.lastT + Swipe.TUNING.liftGap + 1) }
     property NumberAnimation spring: NumberAnimation {
         target: h.listView; property: "contentX"; duration: 220; easing.type: Easing.OutCubic
+    }
+    // A page set meanwhile (a key, the wheel, a book's next part put in place) is where the list goes now: the spring
+    // would pull it back to the old page's place
+    Connections {
+        target: h.listView
+        function onCurrentIndexChanged() { h.spring.stop() }
+        function onCountChanged() { h.spring.stop() }
     }
 }
