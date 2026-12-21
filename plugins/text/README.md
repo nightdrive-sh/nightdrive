@@ -1,8 +1,7 @@
 # Text
 
-Nightdrive's editor for plain text: a `.txt`, `.csv`, `.json`, a config file or a script opens here from Files, a link
-or `text FILE`, unless you chose another text editor in Launcher › Settings › Apps › Default apps (source code too,
-until you choose a code editor there). Several files open side by side, listed on the left once there are two.
+Text is Nightdrive's editor for plain text: a list, a CSV, a config file or a script. It opens at once from Files, a
+link or `text FILE`, and keeps several files side by side, for the quick change that doesn't need a code editor.
 
 ![Text: three files open, a deploy script shown and the others listed on the left](text.jpg)
 
@@ -20,6 +19,7 @@ until you choose a code editor there). Several files open side by side, listed o
 | ⌘B | Show or hide the list of open files |
 | ⌘Q | Quit, asking first about files that aren't saved |
 
+- Files and links open text files here unless you chose another text editor in Launcher › Settings › Apps › Default apps (source code too, until you choose a code editor there). Several open files are listed on the left.
 - It saves only on ⌘S, never by itself: a config file half written would be read at once by what watches it (Hyprland and the top bar reload on save).
 - A file changed elsewhere (another editor, Claude, git) shows its new text at once. If you have unsaved changes in it, the bar says so: Keep mine writes yours over it, Take theirs drops yours.
 - What isn't saved is kept as you write, at most a couple of seconds behind: after ⌘W (which closes without asking), a crash or a power cut the files open again with it, still unsaved, the next time Text opens. Saving the file, or answering Don't save, forgets it. One whose file is gone by then (moved, deleted, a drive that is away) opens as an untitled file with your text. An untitled file comes back untitled; an empty one closes without asking.
