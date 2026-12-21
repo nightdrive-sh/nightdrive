@@ -29,7 +29,9 @@ while (( $# )); do
 done
 if [[ $cmd == set ]]; then
   (( save )) && echo "$cur" > "$FAKE_STATE.saved"
-  echo "$name $class $val $max" > "$FAKE_STATE"
+  # Whole or not at all: a fade's step writes while a key's run reads it, and a read between the truncation and the
+  # write found no value, so that run said there was no screen brightness and exited 1 (CI, #5632)
+  echo "$name $class $val $max" > "$FAKE_STATE.$$" && mv -f "$FAKE_STATE.$$" "$FAKE_STATE"
   echo "$val" >> "$FAKE_STATE.log"
 else
   echo "$name,$class,$cur,$(( cur * 100 / max ))%,$max"
@@ -108,8 +110,9 @@ class BrightnessTest(unittest.TestCase):
             return int(f.read().split()[2])
 
     def run_(self, *args, dev="screen"):
-        out = subprocess.run([SCRIPT, dev, *args], env=self.env, capture_output=True, text=True, check=True).stdout
-        return json.loads(out)["brightness"]
+        r = subprocess.run([SCRIPT, dev, *args], env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, f"brightness {dev} {' '.join(args)}: {r.stderr.strip()}")
+        return json.loads(r.stdout)["brightness"]
 
     def test_linear_panel_reads_through_the_curve(self):
         # 400 of 500 is 80 % of the light, which the eye sees as about 89 %
