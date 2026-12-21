@@ -62,6 +62,8 @@ Item {
     // A dictation to Claude is on, before its text. sendDictated: it opened Ask Claude, so its text is sent as it comes
     property bool listening: false
     property bool sendDictated: false
+    // Closed (Esc, a click beside it) while a dictation was on: its text, when it comes, is dropped, not sent
+    property bool dismissed: false
     // A dictated request's answer needs a look (AskClaudeSession.look): the toast opens large as soon as no dictation
     // is typing into a window, which would otherwise type into its field
     property bool lookPending: false
@@ -122,6 +124,7 @@ Item {
         asking = false
         panel.browsing = false              // it opens again on the conversation
         panel.dropOffer()                   // an offer is the window's of that moment: the next open gathers again
+        if (listening || sendDictated) dismissed = true
         listening = false
         sendDictated = false
     }
@@ -146,6 +149,7 @@ Item {
     // A dictation to Claude starts. Closed, it opens as Hyper Space does, its field listening (#5609), and the text
     // will be sent without a look at it (#3122); open, it listens on and the text waits in the field
     function listen() {
+        dismissed = false
         sendDictated = !asking
         if (sendDictated) reopen()
         listening = true
@@ -154,14 +158,16 @@ Item {
     function cancel() {
         listening = false
         if (sendDictated) close()
+        dismissed = false
     }
     // A dictation's text. Sent at once as a request of its own (#3122) when the dictation opened Ask Claude; else into
     // the field after what was written there, to check before Enter. Its call lost (listening never set) while closed:
-    // sent too, after opening, so the words aren't lost.
+    // sent too, after opening, so the words aren't lost. Closed by the user meanwhile (dismissed): dropped.
     function draft(text) {
         const sendIt = sendDictated || !asking
         listening = false
         sendDictated = false
+        if (dismissed) { dismissed = false; return }
         if (sendIt) { send(text); return }
         const before = panel.field.text.trim()
         panel.field.begin(before !== "" ? before + " " + text : text)
