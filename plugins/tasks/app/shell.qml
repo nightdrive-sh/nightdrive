@@ -487,11 +487,12 @@ ShellRoot {
                 // list's place under the head, which keeps its toggle
                 anchors.top: parent.top; anchors.topMargin: taskList.listTop - 19
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 24
-                // Wide: its column (the pane and its margin) half the window, the list and sidebar the other half (Jari,
-                // #5585; a little under half of the list's room before). The pane keeps at least 520 px and the list
-                // pmListMin; pmWide's threshold already leaves both, so these only guard. Narrow: the list's place
-                width: win.pmWide ? Math.round(Math.min(Math.max(parent.width / 2, 520 + pmMargin),
-                                                        parent.width - side.width - pmListMin) - pmMargin)
+                // Wide: as wide as a task page's Claude pane (TaskPage's leftWidth: half the room beside the sidebar
+                // less its sides and the 36 px gap), the same margin at the right (Jari, #5585: before, a little under
+                // half). The pane keeps at least 520 px in a tight window (#4173) and the list pmListMin, which
+                // pmWide's threshold already leaves. Narrow: the list's place
+                width: win.pmWide ? Math.round(Math.min(Math.max((parent.width - side.width - 2 * pmMargin - 36) / 2, 520),
+                                                        parent.width - side.width - pmListMin - pmMargin))
                                   : parent.width - side.width - 1 - 2 * pmMargin
                 readonly property real pmMargin: win.look.pad + 16
                 readonly property int pmListMin: 400
