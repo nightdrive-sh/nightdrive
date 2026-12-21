@@ -618,7 +618,8 @@ The app's Desktop view shows the computer's own screen over VNC (`lib/vncshare.p
 
 ## The app
 
-Nightdrive's iOS app (iPhone and iPad; its own repo, `nightdrive-companion`) shows this page in a web view and adds,
+Nightdrive's iOS app (iPhone and iPad; its own repo,
+[nightdrive-companion](https://github.com/nightdrive-sh/nightdrive-companion)) shows this page in a web view and adds,
 before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 6, device: "iPad", SpeechRecognition,
 microphone, settings, desktop, recorder }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
 app's first, version 2 has no `settings`, version 3 (build 112) doesn't bring new files on a reload, version 4 has no

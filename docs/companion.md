@@ -170,6 +170,7 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
 - **With a Hub,** it keeps its own copy of Tasks, Notes and Inbox and syncs them in the background. A change made without the Hub waits and goes when it answers.
 - **Offline:** it keeps a copy of the page, so it opens with the computer off. Sessions, Dictate and Actions are dimmed then. With a Hub, Sessions and Today show what the computer last wrote there (when they change, at most once a minute, and before it sleeps), dimmed and read only, with the time (a Tasks run's tile opens its task in Tasks).
 - **Updates:** a change to the page on the computer reaches the app the next time it opens (or *Reload*), with no update of the app.
+- **Its code** is open, MIT-licensed: [nightdrive-sh/nightdrive-companion](https://github.com/nightdrive-sh/nightdrive-companion), with how to build it yourself.
 
 ## Limits
 

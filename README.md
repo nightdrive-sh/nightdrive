@@ -34,7 +34,8 @@ Nightdrive puts all of that together into one opinionated desktop.
 ### Your computer on your phone and tablet
 
 Companion brings your tasks, today's events, notes, Inbox, music, dictation and Claude Code sessions to a phone or tablet,
-over Tailscale from anywhere ([public beta in TestFlight](https://testflight.apple.com/join/RyMRtfJw); [Companion](docs/companion.md)).
+over Tailscale from anywhere ([public beta in TestFlight](https://testflight.apple.com/join/RyMRtfJw); [Companion](docs/companion.md);
+[the app's code](https://github.com/nightdrive-sh/nightdrive-companion)).
 
 ![Companion on an iPad: the home with your tasks, today's events, music and dictation, and a Claude Code session's question](docs/releases/0.7.0-companion.jpg)
 
