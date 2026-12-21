@@ -1,10 +1,14 @@
 # Hub
 
 Nightdrive Hub keeps your apps' data the same on all your computers, through a small server of your own instead of a
-paid cloud. It syncs Tasks and the launcher's Snippets, and Notes, Inbox, Recorder, Deck and Studio's songs where their plugins are on. Every computer
-keeps a full copy and works on it, online or not: the Hub only carries the changes between them and keeps every
-version. It carries the settings too, for [`nightdrive sync`](sync.md). A task's attachments (files dropped on it, Claude's screenshots) sync with it, and a note's pictures with it. With [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
-when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
+paid cloud. Every computer keeps a full copy and works on it, online or not: the Hub only carries the changes between
+them and keeps every version.
+
+- **What syncs:** Tasks (with their attachments) and the launcher's Snippets, and Notes (with their pictures), Inbox,
+  Recorder, Deck and Studio's songs where their plugins are on.
+- **Settings:** the Hub carries them too, for [`nightdrive sync`](sync.md).
+- **Companion:** with [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
+  when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
 
 ![The Hub in the middle: a laptop, a desktop, a phone and a tablet send their changes to it, and it passes each one on to the others](screenshots/hub.svg)
 
@@ -17,9 +21,10 @@ nightdrive hub setup             # or Settings › Hub › Set up a Hub…
 ```
 
 It asks where the Hub goes: this computer, another Linux machine (a home server, a VM) over ssh, or one that runs a Hub
-already. Each way checks first and names every fix in a line before anything changes, and ends with this computer
-joined. Running it again changes nothing once it is done: it keeps the Hub's data folder and owner, and stops
-rather than move a Hub served on another port (say that one with `--port`). The choices as commands:
+already. Each way checks first, names every fix in a line before anything changes, and ends with this computer joined.
+
+Running it again changes nothing once it is done: it keeps the Hub's data folder and owner, and stops rather than move
+a Hub served on another port (say that one with `--port`). The choices as commands:
 
 ```sh
 nightdrive hub setup here        # this computer; --port N (default 8470), --owner LOGIN on a tagged machine
@@ -60,15 +65,19 @@ nightdrive hub join
 ```
 
 Without an address it looks for the Hub in your tailnet (every machine on port 8470) and asks to join the one it finds
-(No unless you say yes), or which one when there are more; `nightdrive hub find [--json]` only lists them, with each
-machine's Tailscale owner. Only your own machines are offered: a Hub on someone else's (shared into your tailnet, or a
-tagged machine) is listed with its owner and joined only by its address, if you trust it, since the Hub gets every
-app's files. A Hub on another port is joined by its address too: `nightdrive hub join https://<machine>.<tailnet>.ts.net:PORT`.
+(No unless you say yes), or which one when there are more. `nightdrive hub find [--json]` only lists them, with each
+machine's Tailscale owner.
+
+- Only your own machines are offered. A Hub on someone else's (shared into your tailnet, or a tagged machine) is listed
+  with its owner and joined only by its address, if you trust it: the Hub gets every app's files.
+- A Hub on another port is joined by its address too: `nightdrive hub join https://<machine>.<tailnet>.ts.net:PORT`.
 
 That syncs once and then on every change: a task added or done on one computer (or on the Hub, from the phone) is on
 the others within seconds. A quiet Hub costs one request a minute, and a sync every few minutes catches what that
-missed (the computer asleep, the Hub away). **Settings › Hub** shows the Hub, when the last sync went through, what each
-app's last sync did, and *Sync now*. In a terminal:
+missed (the computer asleep, the Hub away).
+
+**Settings › Hub** shows the Hub, when the last sync went through, what each app's last sync did, and *Sync now*. In a
+terminal:
 
 ```sh
 nightdrive hub sync              # now (--json for the result)
@@ -210,32 +219,36 @@ computers number one task at once, the number that reached the Hub first stays.
   `nightdrive hub sync --allow-deletes` sends them.
 - An app's folder gone altogether, or empty where it had more than one file (a disk not mounted, its mount point
   left as an empty folder), stops that app's sync until it is back: nothing is fetched into it and nothing deleted.
-  Tasks and Inbox keep their folders themselves, so for them only a folder gone or a disk missing under it stops it.
-  `nightdrive hub status` says so; if you emptied it on purpose, `nightdrive hub sync --allow-deletes` deletes the files
-  on the Hub and the other computers too.
+  For Tasks and Inbox, which keep their folders themselves, only a folder gone or a disk missing under it stops it.
+- `nightdrive hub status` says so. If you emptied the folder on purpose, `nightdrive hub sync --allow-deletes` deletes
+  the files on the Hub and the other computers too.
 - Another folder for an app (Recorder's changed in its settings) is synced afresh: the new folder gets everything from
   the Hub, and nothing is deleted anywhere. The old folder keeps its files.
 
 ## When the Hub is lost
 
-Every computer has all the files, so losing the Hub loses no tasks, notes or recordings. Set up a new one (`install-server.sh`, the same
-address or another) and join it on each computer (`nightdrive hub join URL`). At the same address the sync stops
-when it notices another Hub there, since a machine given the old one's name would answer the same way: the top bar
-shows a red shield, Settings › Hub says so, and joining again (*Use the new Hub…* there, or `nightdrive hub join URL`)
-says whose machine it is and asks before syncing. [Ask Claude on the Hub](#ask-claude-on-the-hub) has nobody to
-ask, so it stops syncing too: once a computer has joined the new Hub, run `nightdrive hub setup you@server ask on` again
-there, which points it at the Hub that computer syncs with. The first computer fills the new Hub, and the others add what only they have. Nothing is deleted on any
-of them, even a task deleted while the Hub was gone (it comes back: delete it again). Each computer remembers what its
-files were before, so a task changed on only one computer takes that change everywhere; only one changed on two is
-merged or kept twice, as above.
+Every computer has all the files, so losing the Hub loses no tasks, notes or recordings. Set up a new one
+(`install-server.sh`, the same address or another) and join it on each computer (`nightdrive hub join URL`).
+
+- **At the same address** the sync stops when it notices another Hub there, since a machine given the old one's name
+  would answer the same way. The top bar shows a red shield and Settings › Hub says so. Joining again (*Use the new
+  Hub…* there, or `nightdrive hub join URL`) says whose machine it is and asks before syncing.
+- **[Ask Claude on the Hub](#ask-claude-on-the-hub)** has nobody to ask, so it stops syncing too. Once a computer has
+  joined the new Hub, run `nightdrive hub setup you@server ask on` again there: it points it at the Hub that computer
+  syncs with.
+- **Filling it:** the first computer fills the new Hub, and the others add what only they have. Nothing is deleted on
+  any of them, even a task deleted while the Hub was gone (it comes back: delete it again).
+- **Changes:** each computer remembers what its files were before, so a task changed on only one computer takes that
+  change everywhere; only one changed on two is merged or kept twice, as above.
 
 ## Backup and restore
 
 The Hub keeps every version of every file. Each night it lets go of versions replaced over 90 days ago, copies its
-data to `~/nightdrive-hub-backup` on the same machine, and checks the data (`install-server.sh` sets this up; a run
-that finds a problem shows in `systemctl --user --failed` there). That copy is a guard against mistakes, not against
-losing the machine: [`nightdrive backup`](backup.md) on the Hub's machine takes it elsewhere every day. The commands, on
-the Hub's machine:
+data to `~/nightdrive-hub-backup` on the same machine, and checks the data. `install-server.sh` sets this up; a run
+that finds a problem shows in `systemctl --user --failed` there.
+
+That copy guards against mistakes, not against losing the machine: [`nightdrive backup`](backup.md) on the Hub's
+machine takes it elsewhere every day. The commands, on the Hub's machine:
 
 ```sh
 cd ~/.local/share/nightdrive-hub
@@ -245,10 +258,12 @@ python3 -m hub restore DEST --data NEWDIR [--json]                 # a Hub again
 python3 -m hub prune --data ~/nightdrive-hub [--days 90] [--dry-run] [--json]
 ```
 
-You need a backup only when the computers lost their files too, or for an old version. A restored Hub gets a new id,
-so each computer is joined to it again (above) and syncs with it as with a new Hub: nothing is deleted, and an edit made after the copy isn't rolled
-back to the copy's older version. Restore into a new folder, then stop the Hub (`systemctl --user stop
-nightdrive-hub`), put the folder in place of `~/nightdrive-hub`, and start it again.
+You need a backup only when the computers lost their files too, or for an old version.
+
+- **Restoring:** restore into a new folder, then stop the Hub (`systemctl --user stop nightdrive-hub`), put the folder
+  in place of `~/nightdrive-hub`, and start it again.
+- **After it:** a restored Hub gets a new id, so each computer is joined to it again (above) and syncs with it as with a
+  new Hub: nothing is deleted, and an edit made after the copy isn't rolled back to the copy's older version.
 
 A new Hub, or one restored from an older copy, doesn't add to the copy an earlier Hub left in `~/nightdrive-hub-backup`:
 the first night it moves that copy whole into `~/nightdrive-hub-backup/_earlier/<date>-<id>` and starts a new one
@@ -276,10 +291,12 @@ newer (EL9 is fine) and Claude Code installed for your user (`curl -fsSL https:/
 
 - **What runs:** `nightdrive-hub-ask`, a system service that runs as your user beside the Hub, not inside it. It is a Hub
   client like a computer, named `hub`, with its own copy of Tasks, Notes and Inbox in
-  `~/.local/share/nightdrive/hub-ask/home`. It syncs before and after each request, with the Hub (address and id)
-  this computer synced with when you ran `ask on`; a sync that fails is said in the conversation. A request runs `claude -p` as the
-  desktop's Ask Claude does, but with only these tools. Claude can read and change, but not delete, run commands, use
-  the web or reach Mail, Deck or devices; secrets stay hidden from it. Every change can be undone: ask Claude to undo it.
+  `~/.local/share/nightdrive/hub-ask/home`.
+- **Its sync:** before and after each request, with the Hub (address and id) this computer synced with when you ran
+  `ask on`. A sync that fails is said in the conversation.
+- **What Claude may do:** a request runs `claude -p` as the desktop's Ask Claude does, but with only these tools. Claude
+  can read and change, but not delete, run commands, use the web or reach Mail, Deck or devices; secrets stay hidden
+  from it. Every change can be undone: ask Claude to undo it.
 - **Who gets in:** `tailscale serve` on port 8471 (`https://server.tailnet.ts.net:8471`), for your own Tailscale login
   only, as with the Hub.
 - **The token:** `claude setup-token` runs on this computer (a sign-in in the browser), and you paste the token it

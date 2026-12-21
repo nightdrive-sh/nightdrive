@@ -6,29 +6,12 @@ keyboards and audio devices.
 
 Today it syncs the settings already in the shared folder: the theme, the top bar, app keys, the launcher's apps,
 notifications and their sounds, the screensaver, Home's favorites, the plugins turned off, your themes, the Claude
-accounts turned off and Claude's write instructions ([Where settings are kept](make-it-yours.md#where-settings-are-kept)). The rest of the table below
-(mail and calendar accounts among them) is still in its old place and moves in area by area; until then this page is
+accounts turned off and Claude's write instructions ([Where settings are kept](make-it-yours.md#where-settings-are-kept)).
+The rest of the table below (mail and calendar accounts among them) moves in area by area; until then this page is
 also the plan for them.
 
-A change comes to a machine only when you run `nightdrive sync` there: the Hub carries what each machine sent in the
-background, but nothing is changed on a machine without you.
-
-## How it works
-
-- **Where a file is decides whether it syncs.** Shared settings live in `~/.config/nightdrive/settings/`; everything
-  else, `~/.local/state/nightdrive/` and the rest of `~/.config/nightdrive/` among it, stays on its machine. There is
-  no list of what syncs beside the folder itself.
-- **The folder is a git repository**, so every machine has the whole history and merges changes itself.
-- **Nightdrive Hub carries it**: your own small server, the same one that syncs the apps' data (Tasks, Notes). Each
-  machine uploads only its own file, `<machine>.bundle` (a *git bundle*: the repository's history in a single file),
-  and downloads the others'. As no two machines ever write the same file, the Hub needs nothing of its own for settings.
-- **A sync** commits this machine's changes, downloads the others' bundles, merges them, applies what changed (the
-  tables below) and uploads its own bundle.
-- **A conflict is shown, never guessed**: the same setting changed to different values on two machines since they last
-  synced. Sync stops before applying anything and shows both values; you pick one for each.
-- **Joining**: `nightdrive sync join` (once the machine has joined the Hub) names the machine, by default its hostname,
-  which no other machine may use, and takes the settings already on the Hub. This machine's earlier values stay in
-  the history. The bundles go in the Hub's collection `settings`, and wait in `~/.local/state/nightdrive/sync/bundles/`.
+A change comes to a machine only when you run `nightdrive sync` there: the Hub carries what each machine sent, but
+nothing changes on a machine without you.
 
 ## Using it
 
@@ -41,12 +24,12 @@ nightdrive sync --dry-run        # what a sync would send and change, without ch
 nightdrive sync status [--json]  # what isn't sent yet, a conflict, and what changed on the others (as last fetched)
 ```
 
-The first machine to join puts its settings on the Hub; the next one takes them (its own stay in the history), so
-join first on the machine set up the way you like. A
-sync prints each setting it changed here (`theme.json › color: "violet" → "teal"`) and says when this machine's
-bundle is on the Hub. What the others changed that this machine doesn't use (their own values, or a setting it has its
-own value of) is listed apart. Settings › Hub has *Sync settings* with the last sync's time.
-
+- **Join first on the machine set up the way you like.** The first machine to join puts its settings on the Hub; the
+  next one takes them, and its own stay in the history.
+- **A sync prints each setting it changed here** (`theme.json › color: "violet" → "teal"`) and says when this
+  machine's bundle is on the Hub. What the others changed that this machine doesn't use (their own values, or a
+  setting it has its own value of) is listed apart.
+- **Settings › Hub** has *Sync settings* with the last sync's time.
 - **A conflict** stops the sync before it writes anything. In a terminal it shows both values and asks which to keep;
   elsewhere (the launcher's row, a script) it lists them and exits 3, and Settings › Hub's *Choose between two
   values…* opens the terminal. `--keep here` or `--keep there` keeps one side for every conflict.
@@ -69,11 +52,11 @@ nightdrive settings overrides                    # this machine's own values
 nightdrive plugins off keyd --here               # a plugin off here only (on undoes it)
 ```
 
-They live in `machines/<machine>/` and sync with the rest, but only that machine uses them. A reinstalled machine gets
-them back by joining under its old name: in a terminal `sync join` asks whether the machine of that name is this one
-(`--reinstalled` says so without asking). A change to a key this machine has its own value of stays its own; any
-other change goes to every machine. Before `sync join` the folder has the hostname as its name; joining under another
-name moves it.
+- They live in `machines/<machine>/` and sync with the rest, but only that machine uses them.
+- A change to a key this machine has its own value of stays its own; any other change goes to every machine.
+- **A reinstalled machine** gets them back by joining under its old name: in a terminal `sync join` asks whether the
+  machine of that name is this one (`--reinstalled` says so without asking).
+- Before `sync join` the folder has the hostname as its name; joining under another name moves it.
 
 ## Programs
 
@@ -89,18 +72,20 @@ nightdrive sync programs add dnf htop             # one installed before the lis
 ```
 
 - **The list follows you**: what you install or remove from the launcher (Install, Remove, Webapp), with
-  `nightdrive software`, Claude's tools or `nightdrive plugins install|remove` goes on it or off it. What a machine
-  had before is read once, at its first sync: your own Flatpak apps and web apps, and the plugins you installed that
-  don't come by default. dnf packages from before aren't, as Fedora's and Nightdrive's own would come along, nor is
-  one installed with `sudo dnf install` in a terminal: add those with `sync programs add dnf NAME`.
+  `nightdrive software`, Claude's tools or `nightdrive plugins install|remove` goes on it or off it.
+- **What a machine had before** is read once, at its first sync: your own Flatpak apps and web apps, and the plugins
+  you installed that don't come by default. dnf packages aren't (Fedora's and Nightdrive's own would come along), nor
+  is one installed with `sudo dnf install` in a terminal: add those with `sync programs add dnf NAME`.
 - **Asked first**: in a terminal a sync lists what comes and asks. Elsewhere (Settings › Hub's *Sync settings*, a
   script) it only says what is missing, and Settings › Hub has *Install programs from your other computers…*, which
-  opens a terminal: dnf asks for your password there, and a plugin's installer may ask its own questions. A plugin
-  from elsewhere asks first whether you trust its address (`plugins add`'s question), as its code runs as you.
+  opens a terminal: dnf asks for your password there, and a plugin's installer may ask its own questions.
+- **A plugin from elsewhere** asks first whether you trust its address (`plugins add`'s question), as its code runs
+  as you.
 - **Not for this machine**: a package that isn't in this machine's repositories (another architecture's, Asahi's ARM
   or a PC's x86, or a repository only the other machine has) and a Flatpak that Flathub hasn't got for it are skipped
-  and named, and Settings › Hub doesn't offer it again (`unavailable` on the list; an install looks again, whatever
-  you answer it). A failed install is named too; the rest go on, and it is offered again with the next sync.
+  and named. Settings › Hub doesn't offer it again (`unavailable` on the list); an install looks again, whatever you
+  answer it.
+- **A failed install** is named; the rest go on, and it is offered again with the next sync.
 - **Not here**: `skip` keeps one off this machine and on the list for the others: it is this machine's own value
   (`machines/<machine>/programs.json`, the program's key set to `null`).
 - **Removed elsewhere**: a program removed on another machine leaves the list. A sync here, `sync status` and
@@ -108,36 +93,6 @@ nightdrive sync programs add dnf htop             # one installed before the lis
   only takes it off the list: it stays installed where it is, and the other machines say nothing.
 - An install through `nightdrive software` (or Claude) that is still running after its wait isn't put on the list:
   `sync programs add` puts it there.
-
-## Folders
-
-```
-~/.config/nightdrive/settings/    the git repository that syncs
-  theme.json  bar.json  …         one file per area (the tables below)
-  mail/  calendar/  claude/  …    an app's own files in a folder of its own
-  programs.json                   the programs to install where they are missing (Programs, above)
-  machines/<machine>/             one machine's own values over the shared ones
-~/.local/state/nightdrive/sync/   this machine's name, the last sync, the bundles downloaded
-```
-
-A file in `machines/<machine>/` wins over the shared file of the same name, only on that machine, key by key (only
-the top-level keys it has; `null` there means not set on this machine). Programs read settings through one helper
-(`config/hypr/scripts/ndsettings.py`: Python imports it, shell and Lua run it as `nightdrive settings`, QML has
-`NdSettings.qml`), which does this overlay, and a change is written to the override when this machine has one for that
-key, else to the shared file. A write takes a lock and lands with a rename, so no reader sees half a file.
-
-## File format
-
-- **JSON, written the same way every time**: keys sorted, two-space indent, one key per line, a newline at the end, so
-  a change is one readable line in the history.
-- **Merged key by key** (by sync itself, beside the files: a git merge in the folder would leave conflict markers
-  where the bar reads them): changes to different keys on two
-  machines merge by themselves, even keys next to each other, and objects merge the same way inside. A list is one
-  value, except a list of things that has no order (startup apps, hidden bar modules), which merges as a set: what
-  either machine added or removed. The same key changed to two values is a conflict.
-- **Other text files** (the accounts' `.conf` files, Claude's write instructions) merge line by line, as git does.
-- **The program list** has a key per program (`"dnf:htop": {}`, `"flatpak:org.gimp.GIMP": {}`, a web app's
-  `"webapp:clockify": {"name": …, "url": …}`), so it merges as a set: what any machine added or removed.
 
 ## What syncs
 
@@ -224,3 +179,51 @@ themselves.
   where it is; elsewhere the wallpaper stays as it was.
 - **Screensaver** times are shared, a preference like the theme. A machine that wants others overrides them.
 - **Mail, Contacts and Calendar**: accounts and settings are shared, signatures with them; passwords are not (above).
+
+## How it works
+
+- **Where a file is decides whether it syncs.** Shared settings live in `~/.config/nightdrive/settings/`; everything
+  else, `~/.local/state/nightdrive/` and the rest of `~/.config/nightdrive/` among it, stays on its machine. There is
+  no list of what syncs beside the folder itself.
+- **The folder is a git repository**, so every machine has the whole history and merges changes itself.
+- **Nightdrive Hub carries it**: your own small server, the same one that syncs the apps' data (Tasks, Notes). Each
+  machine uploads only its own file, `<machine>.bundle` (a *git bundle*: the repository's history in a single file),
+  and downloads the others'. As no two machines ever write the same file, the Hub needs nothing of its own for settings.
+- **A sync** commits this machine's changes, downloads the others' bundles, merges them, applies what changed (the
+  tables above) and uploads its own bundle.
+- **A conflict is shown, never guessed**: the same setting changed to different values on two machines since they last
+  synced. Sync stops before applying anything and shows both values; you pick one for each.
+- **Joining**: `nightdrive sync join` (once the machine has joined the Hub) names the machine, by default its hostname,
+  which no other machine may use, and takes the settings already on the Hub. This machine's earlier values stay in
+  the history. The bundles go in the Hub's collection `settings`, and wait in `~/.local/state/nightdrive/sync/bundles/`.
+
+## Folders
+
+```
+~/.config/nightdrive/settings/    the git repository that syncs
+  theme.json  bar.json  …         one file per area (the tables above)
+  mail/  calendar/  claude/  …    an app's own files in a folder of its own
+  programs.json                   the programs to install where they are missing (Programs, above)
+  machines/<machine>/             one machine's own values over the shared ones
+~/.local/state/nightdrive/sync/   this machine's name, the last sync, the bundles downloaded
+```
+
+- **A file in `machines/<machine>/` wins** over the shared file of the same name, only on that machine, key by key
+  (only the top-level keys it has; `null` there means not set on this machine).
+- **Programs read settings through one helper**, which does this overlay: `config/hypr/scripts/ndsettings.py`
+  (Python imports it, shell and Lua run it as `nightdrive settings`, QML has `NdSettings.qml`).
+- **A change** is written to the override when this machine has one for that key, else to the shared file. A write
+  takes a lock and lands with a rename, so no reader sees half a file.
+
+## File format
+
+- **JSON, written the same way every time**: keys sorted, two-space indent, one key per line, a newline at the end, so
+  a change is one readable line in the history.
+- **Merged key by key** by sync itself, beside the files (a git merge in the folder would leave conflict markers where
+  the bar reads them). Changes to different keys on two machines merge by themselves, even keys next to each other,
+  and objects merge the same way inside. The same key changed to two values is a conflict.
+- **A list is one value**, except a list of things that has no order (startup apps, hidden bar modules), which merges
+  as a set: what either machine added or removed.
+- **Other text files** (the accounts' `.conf` files, Claude's write instructions) merge line by line, as git does.
+- **The program list** has a key per program (`"dnf:htop": {}`, `"flatpak:org.gimp.GIMP": {}`, a web app's
+  `"webapp:clockify": {"name": …, "url": …}`), so it merges as a set: what any machine added or removed.

@@ -27,14 +27,20 @@ reads goes to Anthropic ([What reaches Anthropic](#what-reaches-anthropic)).
 ## Ask Claude
 
 The quick way: type a request in the Launcher ("Open three Finnish news sites") and press ⌘Enter, or Enter on the **Ask
-Claude** row. Hyper Space (Caps Lock + Space) opens it anywhere to write in, and closes it. It opens at the bottom
-centre of the screen you're on: drag it by its empty parts to put it elsewhere (kept for each screen), and double-click
-there to bring it back. **+** in the field attaches files.
-On Enter the field folds away and the conversation shows in a card above it: each step Claude takes, then its answer
-as it is written, a line at a time. While Claude works, its robot stays at the conversation's end with a line saying what it is up to, and moves a little by it (a twitch, a spark, zzz); a tool of Home Assistant, Forge, Mail, Deck or Calendar brings lines of its own. Once the answer begins, the robot stays beside its first line.
-Once it has answered, just type to go on (or click the card): the field comes back under it, as it
-is whenever Ask Claude opens. Files attached or a picture offered wait in it, folded away too, for your next message. The card
-lists no keys but ⌃C while Claude works: the rest are these.
+Claude** row. Hyper Space (Caps Lock + Space) opens it anywhere to write in, and closes it. **+** in the field attaches
+files.
+
+- **Where**: it opens at the bottom centre of the screen you're on. Drag it by its empty parts to move it (kept for each
+  screen); double-click there to bring it back.
+- **On Enter** the field folds away and the conversation shows in a card above it: each step Claude takes, then its
+  answer, a line at a time.
+- **While Claude works**, its robot stays at the conversation's end with a line saying what it is up to, and moves a
+  little by it (a twitch, a spark, zzz). Home Assistant, Forge, Mail, Deck and Calendar tools bring lines of their own.
+  Once the answer begins, the robot stays beside its first line.
+- **To go on**, just type (or click the card): the field comes back under it. Files attached or a picture offered wait
+  in it, folded away too, for your next message.
+
+The card lists no keys but ⌃C while Claude works: the rest are these.
 
 | Keys in Ask Claude | |
 |---|---|
@@ -51,11 +57,12 @@ lists no keys but ⌃C while Claude works: the rest are these.
 | Esc, or a click beside it | Close Ask Claude, without stopping Claude |
 | A click on a link | Open it in the browser (a site named bare, `lwn.net`, too); a right click: Open Link, Copy URL, Copy Link Text |
 
-- **A new conversation** is the field alone. ↑ in it shows your last three requests in the card above it, the newest
-  at the foot: ↑ on the top one or the wheel shows eight, and from there the list scrolls as far back as the history
-  goes (7 days). A click or Enter brings one's conversation back, or its window forward; a row says "in window",
-  "working…", or how it ended when not well. **Settings › Ask Claude** (⌘,) turns ↑ off (⌘H still opens the list), and
-  the button's name in the bottom bar (the robot alone then).
+- **A new conversation** is the field alone. ↑ in it shows your last three requests above it, the newest at the foot;
+  ↑ on the top one or the wheel shows eight, and the list scrolls back as far as the history goes (7 days).
+- **A row** says "in window", "working…", or how it ended when not well. A click or Enter brings its conversation back,
+  or its window forward.
+- **Settings › Ask Claude** (⌘,) turns ↑ off (⌘H still opens the list), and the button's name in the bottom bar (the
+  robot alone then).
 - **With Ask Claude closed**, the bottom bar's robot looks about while Claude is working, and turns red once it has
   answered. A click on it opens Ask Claude again. A notification says so too, and its Open brings the conversation back. Without the bottom bar
   it is in the top bar, its name beside it.
@@ -170,14 +177,17 @@ selected, it asks what to write.
 
 ![Mail with its Claude beside the list (⌘J): asked which mails wait for an answer, it names Mikko's Slides for Thursday and Priya's recipe as links to the threads](screenshots/app-claude.jpg)
 
-Notes, Mail, Calendar, Files, Home, Deck, Story and Forge have a Claude of their own on ⌘J (in Tasks, the Project Manager): a conversation beside what
-you are doing, with that app's tools only. In Mail it searches, reads and proposes; you accept, and you send. While
-Access › Mail › Read is Ask, one yes there covers what it reads for the message you just wrote, and the next message asks
-again ([Mail](../plugins/mail/README.md#claude-beside-the-list)). In Files the open folder and the selected files go with
-each message, and moves, renames and the trash are proposals you accept; a file you select outside the folders Claude
-can use goes as an attachment would ([Files](../plugins/files/README.md#claude-beside-the-files)). In Forge it talks
-over the models before you print them and proposes their settings, which one press takes to the print's page
-([Forge](../plugins/forge/README.md#claude-beside-your-models)).
+Notes, Mail, Calendar, Files, Home, Deck, Story and Forge have a Claude of their own on ⌘J (in Tasks, the Project
+Manager): a conversation beside what you are doing, with that app's tools only.
+
+- **Mail**: it searches, reads and proposes; you accept, and you send. While Access › Mail › Read is Ask, one yes covers
+  what it reads for the message you just wrote; the next message asks again
+  ([Mail](../plugins/mail/README.md#claude-beside-the-list)).
+- **Files**: the open folder and the selected files go with each message. Moves, renames and the trash are proposals
+  you accept. A file you select outside the folders Claude can use goes as an attachment would
+  ([Files](../plugins/files/README.md#claude-beside-the-files)).
+- **Forge**: it talks over the models before you print them and proposes their settings, which one press takes to the
+  print's page ([Forge](../plugins/forge/README.md#claude-beside-your-models)).
 
 ## Signing in again
 
@@ -187,11 +197,14 @@ After the dates, they stop working until you sign in.
 
 ## What reaches Anthropic
 
-Nightdrive's tools are **experimental**: use them at your own risk. When Claude reads your mail, contacts, calendars,
-notes, files or a picture of a window, that goes to Claude's service (Anthropic) as part of the conversation, as
-anything else Claude reads does. Only what a tool returns goes, and only when Claude uses one: nothing is sent in the
-background. Limit it with the level and the areas in Settings › Claude › Access, below (on Normal, reading what is
-private asks each time), and turn it all off with its switch ([Turning it off](#turning-it-off)).
+Nightdrive's tools are **experimental**: use them at your own risk.
+
+When Claude reads your mail, contacts, calendars, notes, files or a picture of a window, that goes to Claude's service
+(Anthropic) as part of the conversation, as anything else Claude reads does. Only what a tool returns goes, and only
+when Claude uses one: nothing is sent in the background.
+
+Limit it with the level and the areas in Settings › Claude › Access, below (on Normal, reading what is private asks
+each time), and turn it all off with its switch ([Turning it off](#turning-it-off)).
 
 What you attach to Ask Claude yourself (a picture pasted, files dropped, what you attached from a window) goes the same
 way, when Claude reads it with `ask_attachment`: a picture as a picture, text with codes and keys masked. Each piece
@@ -211,40 +224,55 @@ Any read, change or delete can ask on the card too: that is your choice in Acces
 Normal level, reading what is private (mail, contacts, calendar, notes, recordings, notifications, a window on screen)
 and every delete do.
 
-**The card** shows exactly what will be done: the recipients and the text, the device and its new state, every package
-dnf would install, every path a trash takes (a folder with how many files are in it), the app and title of the window
-Claude wants to see. **Enter** allows, **Esc** refuses, and so does no answer in 60 seconds, a locked screen (the lock
-covers the card and takes the keys) and stopping Claude in Claude Code (Esc there, or its own timeout for a tool):
-the card closes then, so nothing is allowed that Claude no longer waits for. While you are away from the computer
-(locked, no input for 5 minutes, or *Away* set in [Companion](companion.md)) and Companion is open on your phone or
-iPad, or its app takes notifications, the card comes there too, and waits 5 minutes: the first answer counts, from the
-phone or the screen (which shows it only while it isn't locked). The phone's Allow comes only through Tailscale from
-your own login: nothing on the computer can allow a card for you. While you type elsewhere, the card
-shows but leaves your keys where they go: Enter and Esc reach it once you pause for a second, or click it. A card too long for the screen
-allows only once you have scrolled to its end. The card is Nightdrive's, not
-Claude Code's, so no Claude Code setting skips it, and a mail or a web page Claude reads can't send or switch anything
-without you seeing it first. A screen or network change (joining a Wi-Fi network too) also asks afterwards whether to keep it, and goes back by itself
-in 20 seconds unless you do; a screen's new scale or resolution is saved only once you keep it, so a restart in between
-brings back the one before.
+### The card
 
-**Undo** is on the notification for an hour; then Redo undoes the undo. Changes a conversation makes in one area in a
-row (seven tasks; less than a minute and a half apart, for at most ten minutes) share one notification, "Added 7 tasks",
-whose Undo undoes them all. Claude keeps the last 100 changes (and a
-deletion as long as its Undo is on screen), so you can also ask it later ("undo the wallpaper"); "undo that" is the
-conversation's own last change. Undo runs only what the change's tool would: a log edited by hand runs nothing else.
-A change that couldn't be undone isn't offered as a change at all. An undo that does what only the card allows (Do Not
-Disturb back on, deleting an event Claude added) asks on the card too, and one that would move the focus
-waits while you type: **Try again** on the notification runs it. When you ask Claude to undo, the area's Access
-applies as it is now: Modify No refuses, Ask shows the card. A Redo that would put the sound on a speaker on the
-network, or an event in a calendar others see, asks on the card as the change itself did, and so does Claude's
-undo that puts the sound back on such a speaker or a light back to its brightness. Asked which changes it made, Claude sees what a change
-was made with (a draft's text) only for an area it may read now without asking, masked as that area's reads are.
+It shows exactly what will be done: the recipients and the text, the device and its new state, every package dnf would
+install, every path a trash takes (a folder with how many files are in it), the app and title of the window Claude
+wants to see. **Enter** allows, **Esc** refuses.
 
-**How much:** an area takes 20 changes a minute without asking; past that each one asks on the card, which says how
-many there were. When you asked for them (fifty tasks), **Allow all** (⇧ Enter) on that card lets the area take up to
-100 changes, this one among them, without a card for a minute; what Access sets to Ask still asks. A call you refused on the card isn't shown to you again for two minutes (Claude is told to ask you in
-the chat), and a text Claude gives a tool is at most 100 000 characters. The last 20 notifications keep their Undo
-button; an older one says to ask Claude, who can still undo each change.
+- **It refuses by itself** after 60 seconds with no answer, on a locked screen (the lock covers the card and takes the
+  keys), and when you stop Claude in Claude Code (Esc there, or its own timeout for a tool). The card closes then, so
+  nothing is allowed that Claude no longer waits for.
+- **While you type elsewhere**, the card shows but leaves your keys where they go: Enter and Esc reach it once you pause
+  for a second, or click it. A card too long for the screen allows only once you have scrolled to its end.
+- **No Claude Code setting skips it**: the card is Nightdrive's, not Claude Code's, so a mail or a web page Claude reads
+  can't send or switch anything without you seeing it first.
+- **A screen or network change** (joining a Wi-Fi network too) also asks afterwards whether to keep it, and goes back
+  by itself in 20 seconds unless you do. A screen's new scale or resolution is saved only once you keep it, so a restart
+  in between brings back the one before.
+
+**On your phone**: while you are away from the computer (locked, no input for 5 minutes, or *Away* set in
+[Companion](companion.md)) and Companion is open on your phone or iPad, or its app takes notifications, the card comes
+there too and waits 5 minutes. The first answer counts, from the phone or the screen (which shows it only while it
+isn't locked). The phone's Allow comes only through Tailscale from your own login: nothing on the computer can allow a
+card for you.
+
+### Undo
+
+Undo is on the notification for an hour; then Redo undoes the undo.
+
+- **Changes in a row** in one area (seven tasks; less than a minute and a half apart, for at most ten minutes) share one
+  notification, "Added 7 tasks", whose Undo undoes them all.
+- **Ask Claude later** ("undo the wallpaper"): it keeps the last 100 changes, and a deletion as long as its Undo is on
+  screen. "Undo that" is the conversation's own last change. The last 20 notifications keep their Undo button; an older
+  one says to ask Claude, who can still undo each change.
+- **Undo runs only what the change's tool would**: a log edited by hand runs nothing else. A change that couldn't be
+  undone isn't offered as a change at all.
+- **An undo that does what only the card allows** (Do Not Disturb back on, deleting an event Claude added) asks on the
+  card too. So does a Redo that would put the sound on a speaker on the network or an event in a calendar others see,
+  and Claude's undo that puts the sound back on such a speaker or a light back to its brightness.
+- **One that would move the focus** waits while you type: **Try again** on the notification runs it.
+- **When you ask Claude to undo**, the area's Access applies as it is now: Modify No refuses, Ask shows the card.
+- **Asked which changes it made**, Claude sees what a change was made with (a draft's text) only for an area it may read
+  now without asking, masked as that area's reads are.
+
+### How much
+
+- An area takes 20 changes a minute without asking; past that each one asks on the card, which says how many there were.
+- When you asked for them (fifty tasks), **Allow all** (⇧ Enter) on that card lets the area take up to 100 changes, this
+  one among them, without a card for a minute. What Access sets to Ask still asks.
+- A call you refused on the card isn't shown to you again for two minutes (Claude is told to ask you in the chat).
+- A text Claude gives a tool is at most 100 000 characters.
 
 ## Settings › Claude › Access
 
@@ -266,134 +294,183 @@ Launcher › Settings › Claude › *Access*, much like the privacy settings of
   - *Ask*: Nightdrive's card asks you each time, showing what Claude wants to read, change or delete. A read's card
     can't show what will be found, only what Claude looks for.
   - *No*: Claude doesn't see those tools. It knows the area is off, though, and when you ask for something only they
-    could do, it asks on Nightdrive's card: the area, what Claude would then do and why. **Once** (Enter) allows its
-    next call, **This session** (⇧ Enter) for that conversation (resumed too, until a week unused), **Always** (Ctrl+Enter) sets the choice to
-    *Allow* here, marked *allowed on Claude's card* until you set it again; **Deny** (Esc) keeps it off, and Claude can't ask again for ten minutes. Sending and
-    devices still ask on their own card. On the Hub, while your computer is off, nothing more can be allowed.
+    could do, it asks on Nightdrive's card: the area, what Claude would then do and why. Sending and devices still ask
+    on their own card. On the Hub, while your computer is off, nothing more can be allowed. That card's answers:
+    - **Once** (Enter) allows its next call.
+    - **This session** (⇧ Enter) allows it for that conversation (resumed too, until a week unused).
+    - **Always** (Ctrl+Enter) sets the choice to *Allow* here, marked *allowed on Claude's card* until you set it again.
+    - **Deny** (Esc) keeps it off, and Claude can't ask again for ten minutes.
 
   The picked row says in plain words what its choices let Claude do, and **More ›** lists every tool in the area. A dot
   marks a choice of your own; picking a level again puts them back to the level's (it asks first), but for what you hide from Claude (Mail's blocked senders, apps' notifications), which stays hidden. An app's area shows
   while the app is installed.
-- **An area's own choices**, in its details (**More ›**), are on or off, and the level sets them too: off on Strict and Normal, on
-  on Open (but *Remove what Nightdrive needs* and *Codes, card numbers and passwords*, off on every level, and Contacts'
-  parts of a card, below). Space turns the picked one on or off;
-  `nightdrive mcp access option home-assistant unlock on` in a terminal.
-  Home Assistant has three:
-  - *Unlock and open*: off, Claude only locks locks, closes covers (doors, gates, blinds) and arms an alarm, and runs
-    no scene that sets one, nor a script or automation that would unlock, open or disarm one (read from Home
-    Assistant, with what it starts; one it can't read, such as one in YAML outside the UI's files, isn't run either),
-    nor writes one that would. Opening is yours. A
-    script, button or switch whose name says a door, gate or lock gets a warning on its card: a switch that is a
-    door's relay is a switch to Home Assistant.
-  - *Turn automations on or off*: off, Claude can run an automation but not stop one from running by itself (a leak
-    alarm), so it makes new automations but doesn't change or delete one. One Claude runs keeps its conditions
-    ("only at night").
-  - *Presence and location*: off, Claude doesn't get presence, occupancy or motion sensors, nor where your phones are
-    (Home Assistant's app: address, distance, Wi-Fi), which tell whether anyone is home; nor a sensor or
-    `input_boolean` whose name says it (`binary_sensor.jari_home`, "Someone home", `input_boolean.away_mode`), and
-    it doesn't switch one either, nor write a script or automation, or call a service, that reads or sets one.
-
-  Its card also shows the device's name and room from Home Assistant beside the id Claude gave, so `switch.sonoff_…`
-  can't hide the oven.
-
-  Contacts has a box for each part of a card beside the name: *Company*, *Job title*, *Email addresses* and *Phone
-  numbers*, on on Normal, as they are what Claude needs to write or call someone; *Street addresses*, *Birthday*, *Web
-  addresses* and *Note*, off on Normal, as they are other people's. A part that is off isn't given, nor searched or
-  looked up by: Claude can't find who a number or a street belongs to. A note, when on, and the company, title and
-  nickname (a shared address book's are anyone's text) come with card numbers, codes and passwords masked. Claude's
-  search needs a word of two characters or more (a number three digits) and gives at most 25 people, and searches and
-  cards give it at most 100 different people an hour, so the address book isn't read a letter or two at a time.
-
-  Mail, Calendar, Notes, Recorder, Tasks, Ferry and Notifications have *Codes, card numbers and passwords*, off on
-  every level: what Claude reads there comes with them hidden, before it leaves your computer. One-time codes and
-  meeting passcodes (`[code hidden]`), login and password reset links (`[login link hidden]`), card numbers with their
-  expiry and CVV (`•••• 4242`), IBANs (`FI •••• 0785`), Finnish identity codes, passwords and API keys after
-  their name (`Password: …`, `DB_PASSWORD=…`, JSON) and a password in an address (`https://user:…@host`); a Ferry text
-  that is a code or a password is hidden whole. Order and phone numbers, dates, prices and other links stay as they are. Invisible
-  characters are taken out first and digits of other forms (`４`, `⁴`) read as 0–9, so a code split by them or spaced
-  out (`4 8 2 9 1 3`, `4.8.2.9.1.3`, a thin space) is hidden too, as is a number to sign in with ("Use 482913 to log
-  in"). A reply Claude drafts comes back with its quote hidden the same way: the card that
-  sends it shows `[code hidden]` where the mail has the code, and the draft goes out whole: a line on the card says
-  what goes out so (*Hidden from Claude*), and such a reply goes only to you and those on the mail it answers (to
-  anyone else, send it from Mail). It goes by patterns, so a
-  code written in an unusual way may get through, and now and then a number that isn't one is hidden.
-  Turn it on for an area whose codes Claude should read (`nightdrive mcp access option mail secrets on`).
-
-  What's on screen has a list instead, empty on every level: *Apps it sees without asking*. Its rows are the apps open
-  now, and Space or a click ticks one. Claude's picture of a window asks each time on Normal, and the card names the app
-  and the window's title; a ticked app's windows Claude sees without the card. Password managers and private windows
-  never, ticked or not. The picture is of the window alone: another window, a menu or a notification over it isn't in
-  it. But all that window shows is: a password manager's browser extension pops up inside the browser's window, and so
-  does a password you made visible on a page, so close those first. The list of windows names a private window's app
-  (not its title), so Claude can tell a password manager is open. Claude gets the window the card showed with the title
-  it showed, or none (a tab switched meanwhile, or while the picture was taken), and a ticked app's window showing a
-  title Claude hasn't pictured before asks again: the bank tab after Wikipedia. In a terminal: `nightdrive mcp access
-  option screen apps add kitty` (a window class or the app's name), `remove` to take it off.
-
-  Mail has a list too, empty at first: *Mail Claude never gets*. Type an address (`maija@example.com`), a domain
-  (`bank.fi`, which takes `mail.bank.fi` along) or a tag (`tag:health`) in the field under it and press Enter; Space
-  takes the picked one off. Mail from or to an address or domain on it, and mail with a tag on it, isn't in Claude's
-  unread, searches or threads: a thread shows only its other messages, and a draft can't answer one. Claude can send or
-  throw away a draft you wrote too (the card shows all of it), but not one with Bcc, which Mail doesn't send. Its
-  notifications are left out of the latest notifications as well, as they name the sender and the subject. Your own
-  `nightmail` in a terminal still shows everything. `nightdrive mcp access option mail blocked add bank.fi`.
-
-  Notifications has *Apps whose notifications Claude doesn't see*, at first the password managers and authenticators
-  (1Password, Bitwarden, KeePassXC, Authenticator, Aegis…): its rows are the apps in the notification history. `nightdrive mcp access option notifications apps add Signal` (the name a notification shows,
-  exactly: a web app whose notifications name it differently each time isn't caught).
-
-  A list that hides can't be read (edited by hand, say): its area's Read goes to *No* until it is fixed.
-
-  Apps and files has *Folders Claude can use*: Claude finds, opens, moves, trashes and sends (Ferry) files, and takes a new
-  wallpaper, only in these folders and those inside them. Strict has none, Normal Downloads, Documents, Pictures and
-  Desktop, wherever they are (`~/Lataukset` in Finnish), Open the whole home. A path counts where it really is: a link
-  can't lead into one of them or out of one, and a hard link (a file with another name too, which could be anywhere)
-  isn't opened or sent, nor read as a note: copy it instead. Hidden files never, whatever the list. `~/Projects` isn't
-  on Normal's on purpose: it holds code, repositories and settings with their keys, and Claude Code reaches it with
-  its own tools.
-  The rows are home's own folders and those at its top, Space ticks one; type a deeper one (`~/Work/Invoices`) in the
-  field. A refusal names the folders and this place. Notes, Mail, Calendar, Tasks and the wallpapers keep their own,
-  and Claude Code's own commands aren't limited by it. Ferry, the wallpaper and Mail's saved attachments and PDFs keep
-  to it even when Apps and files is *No*. A new wallpaper must be a picture by its content too, not just its name.
-  `nightdrive mcp access option apps-files folders add ~/Projects`. A list that can't be read gives Claude no folder.
-  A file is checked just before it is opened or sent, so a program of yours that swaps it in that moment could get
-  past the check; Claude's tools can't.
-
-  Software has three. What they leave out you install or remove yourself: the Launcher's Install and Remove are as
-  they were.
-  - *Install from any source*: off, every package of an install, dependencies too, comes from Fedora's own
-    repositories, Nightdrive's COPR or, on a Mac, Fedora Asahi Remix's; a Flathub app's publisher is verified. Not RPM
-    Fusion, other COPRs or repositories you added. Claude's search marks what it can't install.
-  - *Remove what Nightdrive needs*: off, nothing goes that Nightdrive installs (Hyprland, Quickshell, PipeWire, Firefox,
-    kitty…, the lists `install.sh` uses), nor what would take one along.
-  - *Plugins from other repositories*: off, Claude installs only Nightdrive's own plugins.
-
-  Its card says where the software comes from (Fedora, Flathub and whom it verified), for a Flatpak app what its
-  sandbox lets it reach (`files: home` is all your files), and for a plugin the repositories its installer adds. dnf
-  then installs only the packages and versions it found when it checked, from the repositories on the card, and
-  imports no signing key (one not imported yet is yours to accept, from the Launcher), and with the choice off it
-  won't remove what Nightdrive needs whatever the transaction has come to. Looking at what an install would change
-  asks Flathub about the app, as a search does.
+- **An area's own choices**, in its details (**More ›**), are on or off, and the level sets them too: off on Strict and
+  Normal, on on Open. *Remove what Nightdrive needs* and *Codes, card numbers and passwords* are off on every level, and
+  Contacts' parts of a card are set as below. Space turns the picked one on or off; in a terminal,
+  `nightdrive mcp access option home-assistant unlock on`. Each area's are below.
 
 Sending, devices, installing and turning Do Not Disturb on (it hides alerts) **always ask**, whatever the level or
 your choice: where all of an area's Modify or Delete is such, the choice is only *Ask* or *No*. Turning it off is a
 change with Undo. What Claude reads goes to Anthropic with its answer.
 
-**These choices cover only Nightdrive's tools** (and Web, Ask Claude's). What Claude Code may do with its own, running commands and editing
-files, is set in Claude Code, and a command can do what a tool here can't without asking: `nightmail` sends mail, `nightdrive
-mcp access level open` changes these choices. Keep Claude Code asking before commands: if your `~/.claude/settings.json`
-or `settings.local.json` allows any command (`Bash`, `Bash(*)`, or any arguments to a shell, an interpreter,
-`nightdrive` or a command that runs or writes anything: `Bash(nightdrive *)`, `Bash(timeout *)`, `Bash(find *)`,
-`Bash(cp *)`, `Bash(uv run *)`), runs a command the card or these choices keep back (`Bash(nightmail send *)`,
-`Bash(nightdrive mcp *)`), types or clicks (`Bash(wtype *)`, `Bash(ydotool *)`: Enter on the card allows), lets Edit
-or Write change these settings, Claude Code's own or the code the tools run (`Edit`, `Edit(~/.config/**)`,
-`Write(~/.cache/**)`, `Edit(~/dotfiles/plugins/**)`), or has `defaultMode` `bypassPermissions` or `acceptEdits`, the
-Access window, its page in Settings and `nightdrive mcp status` warn you, naming each rule. A project's own
-`.claude/settings` aren't read: look at them yourself.
+### Home Assistant
+
+Its card shows the device's name and room from Home Assistant beside the id Claude gave, so `switch.sonoff_…` can't
+hide the oven. It has three choices:
+
+- *Unlock and open*, off: Claude only locks locks, closes covers (doors, gates, blinds) and arms an alarm. Opening is
+  yours.
+  - It runs no scene that sets one, nor a script or automation that would unlock, open or disarm one, and writes none
+    that would. What one starts is read from Home Assistant; one it can't read (such as one in YAML outside the UI's
+    files) isn't run either.
+  - A script, button or switch whose name says a door, gate or lock gets a warning on its card: a switch that is a
+    door's relay is a switch to Home Assistant.
+- *Turn automations on or off*, off: Claude can run an automation but not stop one from running by itself (a leak
+  alarm), so it makes new automations but doesn't change or delete one. One Claude runs keeps its conditions ("only at
+  night").
+- *Presence and location*, off: Claude doesn't get what tells whether anyone is home.
+  - Not presence, occupancy or motion sensors, nor where your phones are (Home Assistant's app: address, distance,
+    Wi-Fi).
+  - Not a sensor or `input_boolean` whose name says it (`binary_sensor.jari_home`, "Someone home",
+    `input_boolean.away_mode`). It doesn't switch one either, nor write a script or automation, or call a service, that
+    reads or sets one.
+
+### Contacts
+
+A box for each part of a card beside the name:
+
+- *Company*, *Job title*, *Email addresses* and *Phone numbers* are on on Normal: Claude needs them to write or call
+  someone.
+- *Street addresses*, *Birthday*, *Web addresses* and *Note* are off on Normal: they are other people's.
+- A part that is off isn't given, nor searched or looked up by: Claude can't find who a number or a street belongs to.
+- A note, when on, and the company, title and nickname (a shared address book's are anyone's text) come with card
+  numbers, codes and passwords masked.
+- Claude's search needs a word of two characters or more (a number three digits) and gives at most 25 people. Searches
+  and cards give it at most 100 different people an hour, so the address book isn't read a letter or two at a time.
+
+### Codes, card numbers and passwords
+
+Mail, Calendar, Notes, Recorder, Tasks, Ferry and Notifications have this choice, off on every level: what Claude reads
+there comes with these hidden, before it leaves your computer. Turn it on for an area whose codes Claude should read
+(`nightdrive mcp access option mail secrets on`).
+
+- **Hidden**: one-time codes and meeting passcodes (`[code hidden]`), login and password reset links
+  (`[login link hidden]`), card numbers with their expiry and CVV (`•••• 4242`), IBANs (`FI •••• 0785`), Finnish
+  identity codes, passwords and API keys after their name (`Password: …`, `DB_PASSWORD=…`, JSON) and a password in an
+  address (`https://user:…@host`). A Ferry text that is a code or a password is hidden whole.
+- **Kept**: order and phone numbers, dates, prices and other links.
+- **Tricks don't help**: invisible characters are taken out first and digits of other forms (`４`, `⁴`) read as 0–9, so
+  a code split by them or spaced out (`4 8 2 9 1 3`, `4.8.2.9.1.3`, a thin space) is hidden too, as is a number to sign
+  in with ("Use 482913 to log in").
+- **A reply Claude drafts** comes back with its quote hidden the same way. The card that sends it shows `[code hidden]`
+  where the mail has the code, and a line on it (*Hidden from Claude*) says what goes out so: the draft goes out whole.
+  Such a reply goes only to you and those on the mail it answers (to anyone else, send it from Mail).
+- **It goes by patterns**, so a code written in an unusual way may get through, and now and then a number that isn't
+  one is hidden.
+
+### What's on screen
+
+It has a list instead, empty on every level: *Apps it sees without asking*. Its rows are the apps open now; Space or a
+click ticks one. In a terminal: `nightdrive mcp access option screen apps add kitty` (a window class or the app's name),
+`remove` to take it off.
+
+- **On Normal** Claude's picture of a window asks each time, and the card names the app and the window's title. A
+  ticked app's windows Claude sees without the card. Password managers and private windows never, ticked or not.
+- **The picture is of the window alone**: another window, a menu or a notification over it isn't in it. But all that
+  window shows is: a password manager's browser extension pops up inside the browser's window, and so does a password
+  you made visible on a page, so close those first.
+- **The list of windows** names a private window's app (not its title), so Claude can tell a password manager is open.
+- **Claude gets the window the card showed** with the title it showed, or none (a tab switched meanwhile, or while the
+  picture was taken). A ticked app's window showing a title Claude hasn't pictured before asks again: the bank tab after
+  Wikipedia.
+
+### Mail
+
+Mail has a list too, empty at first: *Mail Claude never gets*. Type an address (`maija@example.com`), a domain
+(`bank.fi`, which takes `mail.bank.fi` along) or a tag (`tag:health`) in the field under it and press Enter; Space takes
+the picked one off. In a terminal: `nightdrive mcp access option mail blocked add bank.fi`.
+
+- Mail from or to an address or domain on it, and mail with a tag on it, isn't in Claude's unread, searches or threads:
+  a thread shows only its other messages, and a draft can't answer one.
+- Its notifications are left out of the latest notifications as well, as they name the sender and the subject.
+- Your own `nightmail` in a terminal still shows everything.
+
+Claude can send or throw away a draft you wrote too (the card shows all of it), but not one with Bcc, which Mail
+doesn't send.
+
+### Notifications
+
+*Apps whose notifications Claude doesn't see*, at first the password managers and authenticators (1Password, Bitwarden,
+KeePassXC, Authenticator, Aegis…). Its rows are the apps in the notification history. In a terminal:
+`nightdrive mcp access option notifications apps add Signal` (the name a notification shows, exactly: a web app whose
+notifications name it differently each time isn't caught).
+
+A list that hides can't be read (edited by hand, say): its area's Read goes to *No* until it is fixed.
+
+### Apps and files
+
+*Folders Claude can use*: Claude finds, opens, moves, trashes and sends (Ferry) files, and takes a new wallpaper, only
+in these folders and those inside them.
+
+- **By level**: Strict has none; Normal has Downloads, Documents, Pictures and Desktop, wherever they are
+  (`~/Lataukset` in Finnish); Open the whole home. `~/Projects` isn't on Normal's on purpose: it holds code,
+  repositories and settings with their keys, and Claude Code reaches it with its own tools.
+- **Adding one**: the rows are home's own folders and those at its top, Space ticks one; type a deeper one
+  (`~/Work/Invoices`) in the field. In a terminal: `nightdrive mcp access option apps-files folders add ~/Projects`. A
+  refusal names the folders and this place.
+- **Where it applies**: Notes, Mail, Calendar, Tasks and the wallpapers keep their own, and Claude Code's own commands
+  aren't limited by it. Ferry, the wallpaper and Mail's saved attachments and PDFs keep to it even when Apps and files is
+  *No*. A list that can't be read gives Claude no folder.
+- **A path counts where it really is**: a link can't lead into one of them or out of one. A hard link (a file with
+  another name too, which could be anywhere) isn't opened or sent, nor read as a note: copy it instead. Hidden files
+  never, whatever the list.
+- **A new wallpaper** must be a picture by its content too, not just its name.
+- **A file is checked just before** it is opened or sent, so a program of yours that swaps it in that moment could get
+  past the check; Claude's tools can't.
+
+### Software
+
+Three choices. What they leave out you install or remove yourself: the Launcher's Install and Remove are as they were.
+
+- *Install from any source*, off: every package of an install, dependencies too, comes from Fedora's own repositories,
+  Nightdrive's COPR or, on a Mac, Fedora Asahi Remix's; a Flathub app's publisher is verified. Not RPM Fusion, other
+  COPRs or repositories you added. Claude's search marks what it can't install.
+- *Remove what Nightdrive needs*, off: nothing goes that Nightdrive installs (Hyprland, Quickshell, PipeWire, Firefox,
+  kitty…, the lists `install.sh` uses), nor what would take one along.
+- *Plugins from other repositories*, off: Claude installs only Nightdrive's own plugins.
+
+Its card says where the software comes from (Fedora, Flathub and whom it verified), for a Flatpak app what its sandbox
+lets it reach (`files: home` is all your files), and for a plugin the repositories its installer adds.
+
+- dnf then installs only the packages and versions it found when it checked, from the repositories on the card, and
+  imports no signing key (one not imported yet is yours to accept, from the Launcher).
+- With the choice off it won't remove what Nightdrive needs, whatever the transaction has come to.
+- Looking at what an install would change asks Flathub about the app, as a search does.
+
+### Claude Code's own permissions
+
+**These choices cover only Nightdrive's tools** (and Web, Ask Claude's). What Claude Code may do with its own, running
+commands and editing files, is set in Claude Code. A command can do what a tool here can't without asking: `nightmail`
+sends mail, `nightdrive mcp access level open` changes these choices.
+
+So keep Claude Code asking before commands. The Access window, its page in Settings and `nightdrive mcp status` warn
+you, naming each rule, if your `~/.claude/settings.json` or `settings.local.json`:
+
+- allows any command (`Bash`, `Bash(*)`), or any arguments to a shell, an interpreter, `nightdrive` or a command that
+  runs or writes anything (`Bash(nightdrive *)`, `Bash(timeout *)`, `Bash(find *)`, `Bash(cp *)`, `Bash(uv run *)`);
+- runs a command the card or these choices keep back (`Bash(nightmail send *)`, `Bash(nightdrive mcp *)`);
+- types or clicks (`Bash(wtype *)`, `Bash(ydotool *)`: Enter on the card allows);
+- lets Edit or Write change these settings, Claude Code's own or the code the tools run (`Edit`, `Edit(~/.config/**)`,
+  `Write(~/.cache/**)`, `Edit(~/dotfiles/plugins/**)`);
+- or has `defaultMode` `bypassPermissions` or `acceptEdits`.
+
+A project's own `.claude/settings` aren't read: look at them yourself.
+
+### Where the choices are kept
 
 The choices are in `~/.config/nightdrive/claude-access.json`, which `nightdrive mcp install` writes at *Normal* when
-there is none. Once it has, a missing file means *Strict*, as a broken one does, until you choose a level again.
-The next choice over a broken file keeps it beside as `claude-access.json.broken`, so what you wrote isn't lost.
+there is none. Once it has, a missing file means *Strict*, as a broken one does, until you choose a level again. The
+next choice over a broken file keeps it beside as `claude-access.json.broken`, so what you wrote isn't lost.
 
 A change applies at once: a session already open may still list a tool you set to *No*, but its use is refused; a new
 session sees the new list. Welcome to Nightdrive asks for the level once, at the first login, with *Off* picked.
@@ -401,15 +478,20 @@ In a terminal: `nightdrive mcp access` shows what applies (`custom` once you cha
 access level strict|normal|open`, `set mail read allow` (an area, `read`, `modify` or `delete`, and `allow`, `ask` or
 `no`).
 
-Some calls ask once: the first event Claude adds to a calendar shows the card, and once you allow it, Claude adds to
-that calendar without asking (a calendar marked shared asks every time). Web addresses are the same per site, the exact
-host (`github.com`; `gist.github.com` is another site), but an address that holds another address (a redirect such as
-`google.com/url?q=https://…`), has a long query, or whose host isn't plain (`user@`, `%`, letters outside ASCII) asks
-every time, as a `mailto:` does: what Claude puts in an address goes to whichever site opens it. A refusal remembers
-nothing, and *Ask* in Access asks every time. `nightdrive mcp access allowed` lists what you allowed this way (in
-`~/.config/nightdrive/claude-allowed.json`), and `nightdrive mcp access forget calendar_add` forgets it, or `forget
-calendar_add "Family (icloud/family)"` one calendar, `forget open_address github.com` one site. A Tasks session on another computer asks the same way, and its localhost is
-a site of its own (`localhost:3000 on devbox`: [Tasks](../plugins/tasks/README.md)).
+### Some calls ask once
+
+- **A calendar**: the first event Claude adds to it shows the card; once you allow it, Claude adds to that calendar
+  without asking. A calendar marked shared asks every time.
+- **A web site**, the exact host (`github.com`; `gist.github.com` is another site), the same way. An address that holds
+  another address (a redirect such as `google.com/url?q=https://…`), has a long query, or whose host isn't plain
+  (`user@`, `%`, letters outside ASCII) asks every time, as a `mailto:` does: what Claude puts in an address goes to
+  whichever site opens it.
+- **A Tasks session on another computer** asks the same way, and its localhost is a site of its own
+  (`localhost:3000 on devbox`: [Tasks](../plugins/tasks/README.md)).
+- A refusal remembers nothing, and *Ask* in Access asks every time.
+- `nightdrive mcp access allowed` lists what you allowed this way (in `~/.config/nightdrive/claude-allowed.json`), and
+  `nightdrive mcp access forget calendar_add` forgets it, or `forget calendar_add "Family (icloud/family)"` one
+  calendar, `forget open_address github.com` one site.
 
 ## What each area gives
 

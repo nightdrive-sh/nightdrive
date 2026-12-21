@@ -1,35 +1,11 @@
 # Signals
 
 Nightdrive's events go into one stream, the signal bus: the computer is about to sleep, mail came, a session waits for
-you, a download finished. You can follow it in a terminal, your scripts can send to it, and rules act on it: "when
-Matti replies, tell me", "when the computer is unlocked at home, play music quietly and dim the living room", "before
-I put the computer to sleep, remind me to put the phone on the charger". So far the desktop sends sleep and wake, lock
-and unlock, the lid, whether you are at the computer, Sleep, Lock, Log out, Restart, Shut down, Do Not Disturb, Game
-mode and Low power as requests, and Claude Code sessions starting, asking you, finishing and ending. Mail sends new
-and sent mail (its README › Notifications). A screenshot asks first too (`screenshot.request`: a rule may stop it) and
-sends `screenshot.taken` with its picture; Recorder sends a recording started, paused, saved (`recording.done`) and
-transcribed; Deck the track, whether it plays, a like and the music running out; Ferry what arrives and what you send
-(never a text's words); Inbox a message new, updated, read and archived. Calendar, Tasks, Notes and Contacts send
-their events' times and their changes (each one's README › Signals). Devices, the network and places pass too (below),
-with the battery's charge (`battery.level`, at most once a minute), each sound output's volume and mute
-(`audio.volume`, `audio.muted`) and each Tailscale device online or not (`tailscale.peer.online`, asked every minute).
+you, a download finished. You can follow it in a terminal, your scripts can send to it, and rules act on it:
 
-Plugins send their own: Garage a VM started, up or stopped and a snapshot taken; Forge a 3D print started,
-paused, done or failed and what the printer does; Files a long copy or move done;
-Games whether a game runs; Logs an error in a log you picked (`log.error`); LocalSend files received; AirPlay Receiver and Screen Mirroring whether they stream; Network
-Drives a drive mounted or failed; Home Assistant the states of the entities a rule names, and only those (its
-README › Signals). `nightdrive signals list` has them all, with their data.
-
-The system sends its own: a program crashed (`app.crashed`, with crash reports off too), a Nightdrive service failed
-or works again (`unit.failed`, `unit.recovered`), a disk is almost full (`disk.low`, checked every 10 minutes, with a
-notification), a backup done or failed, a Nightdrive update waiting or installed, whether a restart is needed after one
-(`reboot.required`), and software or a plugin installed or removed through `nightdrive software` and `nightdrive plugins`.
-
-The desktop tells how it is set, too: the keyboard layout in use (`keyboard.layout`), a theme you change
-(`theme.changed`) and Night Light (`nightlight`), and the sun rising and setting (`sun.rise`, `sun.set`) at your time
-zone's city, as Nightdrive knows no location of its own. A dictation sends `dictation.done` with its length, never its words,
-and an Ask Claude turn `askclaude.answered` as it ends. Another of your computers looking at this one's screen through
-`nightdrive connect` sends `screen.viewed` (who, and when it stops).
+- "When Matti replies, tell me."
+- "When the computer is unlocked at home, play music quietly and dim the living room."
+- "Before I put the computer to sleep, remind me to put the phone on the charger."
 
 ```sh
 nightdrive signals watch                 # every signal from now on, as it comes (Ctrl+C stops)
@@ -38,9 +14,60 @@ nightdrive signals emit user.hello name=Matti count:=3
 ```
 
 In a window, the Logs app (Install › Recommended) follows them too, filtered by words and with each rule that fired
-under its signal: `logs open signals`.
-With Logs installed, a failing service's notification (`unit.failed`) opens its log there, at the failed run (its
-`at`); without it, the journal in a terminal.
+under its signal: `logs open signals`. With Logs installed, a failing service's notification (`unit.failed`) opens its
+log there, at the failed run (its `at`); without it, the journal in a terminal.
+
+## What sends signals
+
+`nightdrive signals list` has them all, with their data. [Signals in detail](#signals-in-detail) has more on the ones
+rules use most.
+
+**The desktop**
+
+- Sleep and wake, lock and unlock, the lid, and whether you are at the computer.
+- Sleep, Lock, Log out, Restart, Shut down, Do Not Disturb, Game mode and Low power, as requests a rule may stop.
+- Claude Code sessions starting, asking you, finishing and ending.
+- Devices, the network and places (below); the battery's charge (`battery.level`, at most once a minute); each sound
+  output's volume and mute (`audio.volume`, `audio.muted`); each Tailscale device online or not
+  (`tailscale.peer.online`, asked every minute).
+- How it is set: the keyboard layout in use (`keyboard.layout`), a theme you change (`theme.changed`), Night Light
+  (`nightlight`), and the sun rising and setting (`sun.rise`, `sun.set`) at your time zone's city, as Nightdrive knows
+  no location of its own.
+- A dictation sends `dictation.done` with its length, never its words; an Ask Claude turn sends `askclaude.answered` as
+  it ends.
+- Another of your computers looking at this one's screen through `nightdrive connect` sends `screen.viewed` (who, and
+  when it stops).
+- A screenshot asks first (`screenshot.request`: a rule may stop it) and sends `screenshot.taken` with its picture.
+
+**Apps**
+
+- Mail: new and sent mail (its README › Notifications).
+- Recorder: a recording started, paused, saved (`recording.done`) and transcribed.
+- Deck: the track, whether it plays, a like and the music running out.
+- Ferry: what arrives and what you send (never a text's words).
+- Inbox: a message new, updated, read and archived.
+- Calendar, Tasks, Notes and Contacts: their events' times and their changes (each one's README › Signals).
+
+**Plugins**
+
+- Garage: a VM started, up or stopped, and a snapshot taken.
+- Forge: a 3D print started, paused, done or failed, and what the printer does.
+- Files: a long copy or move done.
+- Games: whether a game runs.
+- Logs: an error in a log you picked (`log.error`).
+- LocalSend: files received.
+- AirPlay Receiver and Screen Mirroring: whether they stream.
+- Network Drives: a drive mounted or failed.
+- Home Assistant: the states of the entities a rule names, and only those (its README › Signals).
+
+**The system**
+
+- A program crashed (`app.crashed`, with crash reports off too).
+- A Nightdrive service failed or works again (`unit.failed`, `unit.recovered`).
+- A disk is almost full (`disk.low`, checked every 10 minutes, with a notification).
+- A backup done or failed.
+- A Nightdrive update waiting or installed, and whether a restart is needed after one (`reboot.required`).
+- Software or a plugin installed or removed through `nightdrive software` and `nightdrive plugins`.
 
 ## Commands
 
@@ -69,17 +96,19 @@ One JSON line: `{"v":1,"t":"mail.new","kind":"event","id":"a1b2c3d4","ts":176424
   latest, so `signals state` tells how things stand without waiting for a change.
 - **request**: an action asked for that a rule may hold or cancel before it happens (`sleep.request`). The Power
   dialog, the launcher's Power, ⌘⌃L, the companion's Lock and `nightdrive power` ask first, then do it themselves on
-  `go`. With no rule that takes ~10 ms; with no bus, or no answer in 300 ms, the answer is go, so the bus can never
-  keep a button from working. `signals emit sleep.request` only asks and prints the answer, `go` (exit 0) or `cancel`
-  (exit 1).
+  `go`.
+  - With no rule that takes ~10 ms. With no bus, or no answer in 300 ms, the answer is go, so the bus can never keep a
+    button from working.
+  - `signals emit sleep.request` only asks and prints the answer, `go` (exit 0) or `cancel` (exit 1).
 
 A signal may have a `key`: which one of many it is about (the display `DP-1`, a sound output, a VM). The bus keeps a
 state's latest value per key, so two displays don't overwrite each other, and `watch` shows it in brackets.
 
 ## Rules
 
-A rule waits for a signal and does something when it comes, without Claude: Nightdrive runs it. You can write one
-with `nightdrive rules add`, but the easy way is to ask Claude in a sentence; it knows the signals and makes the rule.
+A rule waits for a signal and does something when it comes, without Claude: Nightdrive runs it. The easy way to make
+one is to ask Claude in a sentence; it knows the signals and makes the rule. You can also write one with `nightdrive
+rules add`:
 
 ```sh
 nightdrive rules add mail.new --if 'from contains matti' --notify 'Matti replied' --body '{subject}'
@@ -110,145 +139,227 @@ nightdrive rules add mail.sent --if 'to contains matti' --unless 'mail.new threa
 | `--login` | On a state: fires on how it stands as you log in too, not only when it changes (below) |
 | `--instead` | Nightdrive's own notification for that signal doesn't show when this rule fires (below). On a request, the request doesn't happen and the rule's actions do |
 
-Actions run in the order given. `--remind`, `--claude` and `--run` wait for the screen to be unlocked
-(a day at most, then a notification says it failed); notifications and tools don't. A rule fires at most 10 times at once and 10 a minute after.
-A rule on a state fires when it changes: the same value sent again (as a sensor does when it starts) fires nothing, nor
-does the first value each state has as you log in, as nothing changed ("when the charger is plugged in" doesn't fire
-if it already was). With `--login` it does: `nightdrive rules add place.current --if 'place eq work' --login --run
-'systemctl --user start lan-mouse.service'` starts Lan Mouse on getting to work and on logging in there. A `--for`
-count starts from that first value all the same. Each firing passes the bus as `rule.fired`, and a failed action leaves a notification. `rules list`, `show ID`, `remove ID` (then `restore ID`)
-and `rules test TOPIC key=value` (which rules would fire now) look after them; `--json` everywhere. The launcher's Tools ›
-Rules lists them too, with the alarms up (Enter acknowledges) and the default notifications (Enter mutes one);
-Enter twice on a rule removes it. The rules are kept
-in `~/.local/state/nightdrive/rules.json`; `rules add --rule JSON` takes one whole, in the form `list --json` shows.
-A rule edited there by hand into something the bus can't use (no `id`, a wrong type) is left out but stays in the file,
-and `rules list` and the journal say why (`journalctl --user -u nightdrive-signals`). If the whole file isn't valid JSON,
-no rule or reminder runs until it is fixed; the next one added starts a new file, keeps yours as
-`rules.json.broken-TIME` beside it, and a notification says so.
+### Rules from Claude
 
-`rules remove all` removes your own rules (Claude's too), not reminders, scheduled commands, Mail's watches or quick tasks'
-rules. The last 20 removals can be restored, each with everything it took.
+Claude has tools for all of this (Settings › Claude › Access › Signals and rules). It reads the catalogue and makes the
+rule from your sentence: "when I get home, play Foo Fighters quietly and dim the living room lights" is one rule.
+Nightdrive's card shows it whole, in words, before it is made; then it runs without Claude.
+
+- Claude sees the latest signals only of the areas it may read without asking, and so too what a rule made of one: an
+  alarm's text ("Matti: {subject}") or a wait for a reply is hidden from it when Mail is.
+- It can remove rules and acknowledge alarms; a rule that runs a command asks each time.
+
+### How a rule runs
+
+- Actions run in the order given.
+- `--remind`, `--claude` and `--run` wait for the screen to be unlocked (a day at most, then a notification says it
+  failed); notifications and tools don't.
+- A rule fires at most 10 times at once and 10 a minute after.
+- Each firing passes the bus as `rule.fired`, and a failed action leaves a notification.
+
+A rule on a state fires when it changes. The same value sent again (as a sensor does when it starts) fires nothing, nor
+does the first value each state has as you log in, as nothing changed: "when the charger is plugged in" doesn't fire if
+it already was. A `--for` count starts from that first value all the same.
+
+With `--login` the first value fires too: `nightdrive rules add place.current --if 'place eq work' --login --run
+'systemctl --user start lan-mouse.service'` starts Lan Mouse on getting to work and on logging in there.
+
+### Looking after rules
+
+- `rules list`, `show ID`, `remove ID` (then `restore ID`) and `rules test TOPIC key=value` (which rules would fire
+  now); `--json` everywhere.
+- The launcher's Tools › Rules lists them too, with the alarms up (Enter acknowledges) and the default notifications
+  (Enter mutes one). Enter twice on a rule removes it.
+- `rules remove all` removes your own rules (Claude's too), not reminders, scheduled commands, Mail's watches or quick
+  tasks' rules. The last 20 removals can be restored, each with everything it took.
+
+The rules are kept in `~/.local/state/nightdrive/rules.json`; `rules add --rule JSON` takes one whole, in the form
+`list --json` shows.
+
+- A rule edited there by hand into something the bus can't use (no `id`, a wrong type) is left out but stays in the
+  file; `rules list` and the journal say why (`journalctl --user -u nightdrive-signals`).
+- If the whole file isn't valid JSON, no rule or reminder runs until it is fixed. The next one added starts a new file,
+  keeps yours as `rules.json.broken-TIME` beside it, and a notification says so.
+
+### Schedule, reminders and Mail's watches
 
 `nightdrive schedule` and `nightdrive remind` keep theirs as rules too (`schedule-ID`, `remind-ID` in `rules list`,
-with the row in `row`): a time as `timer.fired` from the row's own timer, `wake`, `login`, `place.arrive` or
-`place.leave`, and `--from` as `@ts ge`. Make and change them with those commands, which keep their missed ones,
-**Run** or **Skip** and the week's limit; `rules remove ID` takes one away as `cancel` would. Each runs once, whoever
-starts it: it is taken out of the rules before it acts, and under the lock it is marked `unlock` and waits, however long, so a
-session that ends first leaves it for the next login. With the bus down its timer runs it itself, and a login runs
-what is still due; a wake or a place passed while the bus was down waits for the next one.
+with the row in `row`). Make and change them with those commands, which keep their missed ones, **Run** or **Skip** and
+the week's limit; `rules remove ID` takes one away as `cancel` would.
 
-Mail's watches (Claude's `mail_watch`) are rules too, `mail-ID` on `mail.new`: Mail resolves the watch's notmuch query
-as it sends the signal and names the watches a message wakes in its `watches`, and the time-out is the rule's expiry.
-They are claimed as schedule's rows are, so the waking and the time-out act once between them. With the bus down Mail
-runs the rule itself. Make and stop them with `nightmail watch` or Claude's tools.
+- A time comes as `timer.fired` from the row's own timer; the other triggers are `wake`, `login`, `place.arrive` or
+  `place.leave`, and `--from` is `@ts ge`.
+- Each runs once, whoever starts it: it is taken out of the rules before it acts. Under the lock it is marked `unlock`
+  and waits, however long, so a session that ends first leaves it for the next login.
+- With the bus down its timer runs it itself, and a login runs what is still due; a wake or a place passed while the bus
+  was down waits for the next one.
+
+Mail's watches (Claude's `mail_watch`) are rules too, `mail-ID` on `mail.new`. Make and stop them with `nightmail
+watch` or Claude's tools.
+
+- Mail resolves the watch's notmuch query as it sends the signal and names the watches a message wakes in its
+  `watches`; the time-out is the rule's expiry.
+- They are claimed as schedule's rows are, so the waking and the time-out act once between them. With the bus down Mail
+  runs the rule itself.
+
+### When something doesn't happen
 
 A rule with `--unless` fires when something does *not* happen: "if Matti doesn't answer in 3 days, remind me" is the
-example above. Each `mail.sent` starts a wait (`rule.wait.started`); a `mail.new` in the same thread within 3 days
-cancels it (`rule.wait.cancelled`), and otherwise the rule's actions run then, with the sent message's fields. A wait is
-kept in the rules file (`wait-ID` in `rules list`), so it outlives a restart; one whose time passed while the bus was
-down fires as it starts, but a signal that passed meanwhile doesn't cancel it. Another start for the same thing
-starts its wait again: a rule on `backup.done` unless `backup.done` within `3d` tells you when backups stop.
-`rules remove wait-ID` cancels one; removing the rule removes its waits too (`restore` brings them back).
+last example above.
+
+- Each `mail.sent` starts a wait (`rule.wait.started`). A `mail.new` in the same thread within 3 days cancels it
+  (`rule.wait.cancelled`); otherwise the rule's actions run then, with the sent message's fields.
+- A wait is kept in the rules file (`wait-ID` in `rules list`), so it outlives a restart. One whose time passed while
+  the bus was down fires as it starts, but a signal that passed meanwhile doesn't cancel it.
+- Another start for the same thing starts its wait again: a rule on `backup.done` unless `backup.done` within `3d`
+  tells you when backups stop.
+- `rules remove wait-ID` cancels one; removing the rule removes its waits too (`restore` brings them back).
+
+### Alarms
 
 An alarm is for what a notification isn't enough for ("alarm me when Matti replies"): it sounds under the lock too,
 and its card waits until you are back. `nightdrive alarm TEXT [--title T]` raises one by hand or from a script,
 `alarm list` shows the ones up and `alarm ack ID` (or `all`) acknowledges, as the card's button does.
 
+### Before sleep
+
 "Before I put the computer to sleep, remind me…" is a hold on `sleep.request`: `nightdrive rules add sleep.request
---hold 'Phone on the charger'`. Closing the lid or an idle sleep asks nothing, as logind sleeps at once: then the text
-comes as a reminder banner after waking, once you have unlocked. With the top bar not running there is no card, so the
-request goes and the text comes as a reminder. A rule on `sleep.before` (the computer is about to sleep, for whatever
-reason) gets a moment, under a second, to start before the sleep; with none the sleep waits for nothing.
+--hold 'Phone on the charger'`.
 
-Claude Code sessions pass as the bottom bar sees them (whether it shows or not): `session.started`,
-`session.waiting` (`reason` question or permission), `session.done` (its last line signs off with ✅), `session.ended`,
-and the state `session.status` per session; each carries `name`, `dir` and `task`, the task number in its name.
-"Alarm me when #3747's session is done" is `nightdrive rules add session.done --if 'task eq 3747' --alarm 'Done'`.
-Nightdrive's confirmation card for Claude's tools passes `claude.card.waiting` and `claude.card.answered`, to take it to
-your phone while it waits.
+- Closing the lid or an idle sleep asks nothing, as logind sleeps at once: then the text comes as a reminder banner
+  after waking, once you have unlocked.
+- With the top bar not running there is no card, so the request goes and the text comes as a reminder.
+- A rule on `sleep.before` (the computer is about to sleep, for whatever reason) gets a moment, under a second, to
+  start before the sleep; with none the sleep waits for nothing.
 
-Nightdrive's own notifications about things that happen are rules too, the default ones: `rules list` shows them
-after yours, as `default:TOPIC`. `rules mute default:mail.inbox` turns one off (`unmute` back on), and a rule of your
-own with `--instead` replaces it, say with a louder one for one sender only. The desktop's are among them: Bluetooth
-(`bluetooth.connected`, `.disconnected`), the internet (`network.down`, `network.portal`), the battery (`battery.low`),
-a wireless device's battery (`device.battery_low`), a service that keeps failing (`unit.failed`), a sleep that failed (`sleep.failed`) or
-that a program holds off (`sleep.held`), a Nightdrive update
-(`update.available`) and, with crash reports on, a crash (`app.crashed`). What only answers something you just did (Copied, a setting that couldn't change) and a question
-waiting for your answer (Claude's permission requests, Bluetooth pairing) stay plain notifications.
+### Default notifications
+
+Nightdrive's own notifications about things that happen are rules too, the default ones: `rules list` shows them after
+yours, as `default:TOPIC`. `rules mute default:mail.inbox` turns one off (`unmute` back on), and a rule of your own with
+`--instead` replaces it, say with a louder one for one sender only.
+
+The desktop's are among them: Bluetooth (`bluetooth.connected`, `.disconnected`), the internet (`network.down`,
+`network.portal`), the battery (`battery.low`), a wireless device's battery (`device.battery_low`), a service that keeps
+failing (`unit.failed`), a sleep that failed (`sleep.failed`) or that a program holds off (`sleep.held`), a Nightdrive
+update (`update.available`) and, with crash reports on, a crash (`app.crashed`).
+
+What only answers something you just did (Copied, a setting that couldn't change) and a question waiting for your
+answer (Claude's permission requests, Bluetooth pairing) stay plain notifications.
+
+## Signals in detail
+
+### Claude Code sessions
+
+Sessions pass as the bottom bar sees them (whether it shows or not): `session.started`, `session.waiting` (`reason`
+question or permission), `session.done` (its last line signs off with ✅), `session.ended`, and the state
+`session.status` per session. Each carries `name`, `dir` and `task`, the task number in its name.
+
+- "Alarm me when #3747's session is done" is `nightdrive rules add session.done --if 'task eq 3747' --alarm 'Done'`.
+- Nightdrive's confirmation card for Claude's tools passes `claude.card.waiting` and `claude.card.answered`, to take it
+  to your phone while it waits.
+
+### Notifications
 
 Every notification an app shows passes as `notification.received` (`app`, `summary` the title, `body` the text,
-`urgency`), so "when Slack mentions Nightdrive, alarm me" is `nightdrive rules add notification.received --if 'app eq
-slack' --if 'body contains nightdrive' --alarm 'Slack: {summary}'`. Nightdrive's own from rules and alarms don't pass,
-so a rule can't set itself off. Claude sees it as Access › Notifications lets it read the notifications themselves,
-without the apps hidden there and Mail's blocked mail.
+`urgency`). "When Slack mentions Nightdrive, alarm me" is `nightdrive rules add notification.received --if 'app eq
+slack' --if 'body contains nightdrive' --alarm 'Slack: {summary}'`.
+
+- Nightdrive's own from rules and alarms don't pass, so a rule can't set itself off.
+- Claude sees it as Access › Notifications lets it read the notifications themselves, without the apps hidden there and
+  Mail's blocked mail.
+
+### Windows and apps
 
 Windows and apps pass as Hyprland sees them: `app.opened` and `app.closed` (an app's first window opened, its last
 closed; `app` its name, `class` the window class), `window.opened`, `window.closed`, `window.urgent`, and the states
-`window.focused`, `window.fullscreen` and `workspace.changed`. "When Zoom closes, turn Do Not Disturb off" is
-`nightdrive rules add app.closed --if 'app eq zoom' --tool notifications_dnd_off`. A window's `title` is Access ›
-What's on screen's, beside Apps and files for the rest, and a window Claude never sees (a password manager, a
-private browser window) has none on the bus at all.
+`window.focused`, `window.fullscreen` and `workspace.changed`.
 
-The microphone and the camera pass as PipeWire sees them: the states `mic.in_use` and `camera.in_use`, one per app
-(`app`, `on`), true while it records and false once it stops. Nightdrive's own level meters, sound filters and
-what records the speakers' sound don't count; an app that opens the camera itself, not through PipeWire, isn't seen.
-"When I'm in a call, turn Do Not Disturb on" is `nightdrive rules add mic.in_use --if 'on eq true' --for 10s --tool
-notifications_dnd_on`: the microphone on for 10 s, not a voice message's moment.
+- "When Zoom closes, turn Do Not Disturb off" is `nightdrive rules add app.closed --if 'app eq zoom' --tool
+  notifications_dnd_off`.
+- Claude sees a window's `title` as Access › What's on screen allows, the rest as Apps and files does. A window Claude
+  never sees (a password manager, a private browser window) has none on the bus at all.
 
-Do Not Disturb, Game mode and Low power are requests too: `dnd.request`, `gamemode.request` and `lowpower.request`
-(`on`, and `by`: key, menu, launcher, games, game, companion, notification, claude or command), from F6, the menus,
-Settings, Games, the companion, Claude's tools and `nightdrive notifications dnd`, `game-mode` and `low-power`
-(`--by WHO`), so a rule can hold or cancel one. By `game` is Game mode set to While playing, as a game starts or ends;
-the choice itself is the state `gamemode.mode`. The charger turning Low power off asks nothing. Their states `dnd`,
-`gamemode` and `lowpower` (`on`) change whatever changed them, a profile set in another app too. "When Do Not Disturb goes off, tell me what
-came" is `nightdrive rules add dnd --if 'on eq false' --claude 'Do Not Disturb went off: tell me in short what
-notifications came while it was on'`.
+### Microphone and camera
 
-Devices and the network pass as they change, never by polling: `display.added` and `.removed` (`name` the
-connector, `description` the model), `bluetooth.connected` and `.disconnected`, `usb.added` and `.removed`,
-`storage.mounted` and `.unmounted` (a disk or card, not the computer's own), `battery.low` (`level` low at 10 %,
-critical at 5 %), `device.battery_low` (a mouse's, keyboard's, headphones': `name`, `kind`, `level` low at 20 %,
-critical at 10 %, `percent` null when the device tells only steps), `battery.full` (or at the charge limit), and the
-states `power.ac` (`on`), `audio.output`
-(`device`, `kind` speakers, headphones, bluetooth or airplay) and `time.zone`. The network: `network.up` and
-`.down` (the internet works or doesn't; a drop counts after 10 s, never at sleep or just after waking),
-`network.portal` (a sign-in page wants you), `vpn.up` and `.down`, `tailscale.up` and `.down`, and the state
-`wifi.ssid`. Companion: `companion.connected` and `.disconnected` (`device` its Tailscale name: ipad,
-iphone) and the state `companion.active` (`on`) per device; a device back within 2 minutes of a drop (a network change,
-the app in the background) was never away, and one never seen before (`new`) shows a notification. Places (`nightdrive places`): `place.arrive`, `place.leave` and the state `place.current` (`place`,
-empty at none), so "when the computer is unlocked at home" is `unlock` with `--while 'place.current place eq
-home'`. Keep Awake's state is `keep_awake` (`on`, `until`, and `held`, why a program
-keeps the computer from sleeping). `nightdrive signals list` has each one's data.
+They pass as PipeWire sees them: the states `mic.in_use` and `camera.in_use`, one per app (`app`, `on`), true while it
+records and false once it stops.
 
-A download passes as `download.done` (`path`, `name`, `size`, `mime`) once it is whole in the Downloads folder (the
-one in `~/.config/user-dirs.dirs`): when the browser renames its `.part` or `.crdownload` to the real name, or, for a
-file written there straight (wget, an app saving), once it is closed and unchanged for 2 s. A file moved in counts
-too; one renamed inside the folder, an empty or hidden one and what goes into its subfolders don't. "When a PDF
-downloads, open it" is `nightdrive rules add download.done --if 'mime eq application/pdf' --run 'xdg-open {path}'`.
+- Nightdrive's own level meters, sound filters and what records the speakers' sound don't count. An app that opens the
+  camera itself, not through PipeWire, isn't seen.
+- "When I'm in a call, turn Do Not Disturb on" is `nightdrive rules add mic.in_use --if 'on eq true' --for 10s --tool
+  notifications_dnd_on`: the microphone on for 10 s, not a voice message's moment.
 
-Claude has tools for all of this (Settings › Claude › Access › Signals and rules): it reads the catalogue and makes
-the rule from your sentence, "when I get home, play Foo Fighters quietly and dim the living room lights" is one rule,
-and Nightdrive's card shows it whole, in words, before it is made. Then it runs without Claude. Claude sees the
-latest signals only of the areas it may read without asking, and so too what a rule made of one: an alarm's
-text ("Matti: {subject}") or a wait for a reply is hidden from it when Mail is. It can remove rules and acknowledge
-alarms; a rule that runs a command asks each time.
+### Do Not Disturb, Game mode and Low power
+
+They are requests: `dnd.request`, `gamemode.request` and `lowpower.request`, so a rule can hold or cancel one. Each
+carries `on` and `by`: key, menu, launcher, games, game, companion, notification, claude or command.
+
+- They come from F6, the menus, Settings, Games, the companion, Claude's tools and `nightdrive notifications dnd`,
+  `game-mode` and `low-power` (`--by WHO`).
+- By `game` is Game mode set to While playing, as a game starts or ends; the choice itself is the state
+  `gamemode.mode`. The charger turning Low power off asks nothing.
+- Their states `dnd`, `gamemode` and `lowpower` (`on`) change whatever changed them, a profile set in another app too.
+- "When Do Not Disturb goes off, tell me what came" is `nightdrive rules add dnd --if 'on eq false' --claude 'Do Not
+  Disturb went off: tell me in short what notifications came while it was on'`.
+
+### Devices
+
+Devices pass as they change, never by polling:
+
+- `display.added` and `.removed` (`name` the connector, `description` the model).
+- `bluetooth.connected` and `.disconnected`, `usb.added` and `.removed`.
+- `storage.mounted` and `.unmounted` (a disk or card, not the computer's own).
+- `battery.low` (`level` low at 10 %, critical at 5 %) and `battery.full` (or at the charge limit).
+- `device.battery_low`: a mouse's, keyboard's or headphones' (`name`, `kind`, `level` low at 20 %, critical at 10 %,
+  `percent` null when the device tells only steps).
+- The states `power.ac` (`on`), `audio.output` (`device`, `kind` speakers, headphones, bluetooth or airplay) and
+  `time.zone`.
+- Keep Awake's state `keep_awake` (`on`, `until`, and `held`, why a program keeps the computer from sleeping).
+
+### Network, Companion and places
+
+- `network.up` and `.down`: the internet works or doesn't. A drop counts after 10 s, never at sleep or just after
+  waking.
+- `network.portal` (a sign-in page wants you), `vpn.up` and `.down`, `tailscale.up` and `.down`, and the state
+  `wifi.ssid`.
+- Companion: `companion.connected` and `.disconnected` (`device` its Tailscale name: ipad, iphone) and the state
+  `companion.active` (`on`) per device. A device back within 2 minutes of a drop (a network change, the app in the
+  background) was never away, and one never seen before (`new`) shows a notification.
+- Places (`nightdrive places`): `place.arrive`, `place.leave` and the state `place.current` (`place`, empty at none).
+  "When the computer is unlocked at home" is `unlock` with `--while 'place.current place eq home'`.
+
+`nightdrive signals list` has each one's data.
+
+### Downloads
+
+A download passes as `download.done` (`path`, `name`, `size`, `mime`) once it is whole in the Downloads folder (the one
+in `~/.config/user-dirs.dirs`):
+
+- when the browser renames its `.part` or `.crdownload` to the real name;
+- for a file written there straight (wget, an app saving), once it is closed and unchanged for 2 s;
+- a file moved in counts too; one renamed inside the folder, an empty or hidden one and what goes into its subfolders
+  don't.
+
+"When a PDF downloads, open it" is `nightdrive rules add download.done --if 'mime eq application/pdf' --run 'xdg-open
+{path}'`.
 
 ## Limits and privacy
 
-The bus is one small process (`nightdrive-signals.service`, in the session) and nothing it does makes a sender wait:
-sending a signal takes under 10 ms as a command. It remembers the last 1000 signals and the latest of each state, in
-memory only: nothing is written to disk, and logging out forgets them. A restart of the bus forgets the signals but
-keeps the states (in `$XDG_RUNTIME_DIR`, which is memory too), and the sensors send again a state that changed while it
-was down, so `signals state` and a rule's `--while` hold across it. Each topic passes at most 20 a
-second; a flood beyond that is dropped and told in its log (`journalctl --user -u nightdrive-signals`). A state is
-never dropped: when it changes faster (focus, a slider), its latest value passes a few times a second, so the last
-one always arrives. Its sockets
-in `$XDG_RUNTIME_DIR/nightdrive/` are yours only.
+- The bus is one small process (`nightdrive-signals.service`, in the session), and nothing it does makes a sender
+  wait: sending a signal takes under 10 ms as a command.
+- It remembers the last 1000 signals and the latest of each state, in memory only: nothing is written to disk, and
+  logging out forgets them.
+- A restart of the bus forgets the signals but keeps the states (in `$XDG_RUNTIME_DIR`, which is memory too), and the
+  sensors send again a state that changed while it was down, so `signals state` and a rule's `--while` hold across it.
+- Each topic passes at most 20 a second; a flood beyond that is dropped and told in its log (`journalctl --user -u
+  nightdrive-signals`). A state is never dropped: when it changes faster (focus, a slider), its latest value passes a
+  few times a second, so the last one always arrives.
+- Its sockets in `$XDG_RUNTIME_DIR/nightdrive/` are yours only.
 
 ## For plugins and scripts
 
 A plugin describes the signals it sends in `signals.json` beside its `mcp.json`, and they join the catalogue (core:
-`config/signals/*.json`):
+`config/signals/*.json`). `nightdrive plugin check` checks the file.
 
 ```json
 {"signals": [{"name": "localsend.received", "kind": "event", "area": "apps-files",
@@ -256,27 +367,37 @@ A plugin describes the signals it sends in `signals.json` beside its `mcp.json`,
               "examples": ["when the photos arrive from my phone"], "source": "LocalSend's receiver"}]}
 ```
 
-`area` is the Access area (Settings › Claude › Access) that may read it, or `signals` for the desktop's own;
-`examples` are what a person would say, so Claude can pick the signal. `"hide_unless": {"field": "presence", "option":
-"presence"}` keeps a signal whose field is true from Claude unless the area's own choice is on in Access (Home
-Assistant's presence). `"notify": {"title": "{name} is done", "body":
-…, "icon": "lucide:check", "urgency": "normal", "actions": [{"label": "Open", "run": ["xdg-open", "{path}"]}]}` is the
-notification Nightdrive shows for it, as a default rule the user can mute or replace: send the signal with `signals
-emit … --or-notify` (or `rules_defaults.emit_or_notify` from Python) instead of calling `notify-send`, and with no
-bus running the same notification shows anyway. With an app's own icon as `icon`, `"glyph": "mail"` names the
-Lucide icon its quick task (the card's *Later*) shows. A button with `"click": true` is the click on the card; with `"if": "field"` it shows only when the signal has that
-field, and when two with `click` are left the first is the click. A notification that lives on after it shows (taken back, updated, its
-button answering the source) names its source, `"shown_by": "my-watcher"`: the bus leaves it to the source, which shows
-its own only when `signals shows TOPIC [--json DATA]` exits 0 (not muted, not replaced). A field more private than its signal names its
-own area, `"title": {"desc": "the window's title", "area": "screen"}`, and Claude sees it only when that area may be
-read. `"sent_on": {"on": "day.first_unlock", "run": ["today", "invite"]}` is the default rule that sends a signal from
-another one (Today's morning invitation): on that topic the command runs, and muting the signal's notification stops it
-too. `"key": "name"` names the field that tells instances apart (the bus fills the signal's key from it), and a
-state that changes fast says how often it may pass, `"coalesce_ms": 300`: its first value at once, then the latest
-once a period. `nightdrive plugin check` checks the file.
+- `area` is the Access area (Settings › Claude › Access) that may read it, or `signals` for the desktop's own.
+- `examples` are what a person would say, so Claude can pick the signal.
+- `"hide_unless": {"field": "presence", "option": "presence"}` keeps a signal whose field is true from Claude unless the
+  area's own choice is on in Access (Home Assistant's presence).
+- A field more private than its signal names its own area, `"title": {"desc": "the window's title", "area":
+  "screen"}`, and Claude sees it only when that area may be read.
+- `"key": "name"` names the field that tells instances apart (the bus fills the signal's key from it).
+- A state that changes fast says how often it may pass, `"coalesce_ms": 300`: its first value at once, then the latest
+  once a period.
+- `"sent_on": {"on": "day.first_unlock", "run": ["today", "invite"]}` is the default rule that sends a signal from
+  another one (Today's morning invitation): on that topic the command runs, and muting the signal's notification stops
+  it too.
+
+### Its notification
+
+`"notify": {"title": "{name} is done", "body": …, "icon": "lucide:check", "urgency": "normal", "actions": [{"label":
+"Open", "run": ["xdg-open", "{path}"]}]}` is the notification Nightdrive shows for it, as a default rule the user can
+mute or replace.
+
+- Send the signal with `signals emit … --or-notify` (or `rules_defaults.emit_or_notify` from Python) instead of calling
+  `notify-send`; with no bus running the same notification shows anyway.
+- With an app's own icon as `icon`, `"glyph": "mail"` names the Lucide icon its quick task (the card's *Later*) shows.
+- A button with `"click": true` is the click on the card. With `"if": "field"` it shows only when the signal has that
+  field, and when two with `click` are left the first is the click.
+- A notification that lives on after it shows (taken back, updated, its button answering the source) names its source,
+  `"shown_by": "my-watcher"`. The bus leaves it to the source, which shows its own only when `signals shows TOPIC
+  [--json DATA]` exits 0 (not muted, not replaced).
+
+### Sending without the command
 
 A sender inside Nightdrive calls `~/.config/hypr/scripts/signals emit …`, or sends a datagram itself to
 `$XDG_RUNTIME_DIR/nightdrive/emit.sock` (one JSON signal; missing fields are filled in). The stream socket
 `signals.sock` takes one JSON command a line, `{"op": "emit" | "watch" | "recent" | "state" | "request" | "decide" |
-"held" | "alarm" | "alarms" | "ack", …}`
-(`config/signals/broker.py` has the details).
+"held" | "alarm" | "alarms" | "ack", …}` (`config/signals/broker.py` has the details).
