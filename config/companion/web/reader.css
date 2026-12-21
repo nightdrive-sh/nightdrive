@@ -100,7 +100,9 @@
   .ra-in { animation: ra-in .45s ease-out both; animation-delay: calc(min(var(--i, 0), 12) * 70ms); }
 }
 @keyframes ra-in { from { opacity: 0; transform: translateY(8px); } }
+/* A phone: the body a step bigger than it was (#5657), as it read small there; the headline, byline, headings, code
+   and captions keep their own sizes, and the iPad's 20px stays */
 @media (max-width: 600px) {
-  .ra-page { padding: 12px 6px 48px; font-size: 19px; }
+  .ra-page { padding: 12px 6px 48px; font-size: 20.5px; }
   .ra-page h1 { font-size: 28px; }
 }

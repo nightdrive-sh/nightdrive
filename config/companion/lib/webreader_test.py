@@ -81,7 +81,8 @@ await sleep(500);
 out.article = await ev(`JSON.stringify({ title: document.querySelector('.reader .ra-page h1').textContent,
   heading: document.querySelector('.reader .ra-text h3')?.textContent, link: document.querySelector('.reader .ra-text a')?.getAttribute('target'),
   pics: document.querySelectorAll('.reader .ra-pic img').length, listShown: !!document.querySelector('.reader .rd-list')?.offsetParent,
-  font: getComputedStyle(document.querySelector('.reader .ra-page')).fontFamily })`);
+  font: getComputedStyle(document.querySelector('.reader .ra-page')).fontFamily,
+  size: getComputedStyle(document.querySelector('.reader .ra-text p')).fontSize })`);
 await shot("article");
 await ev(`document.querySelector('.reader .ra-act[data-mark="later"]').click()`);
 out.laterOn = await until(`document.querySelector('.reader .ra-act[data-mark="later"]')?.classList.contains('on')`);
@@ -210,6 +211,7 @@ class ReaderPageTest(unittest.TestCase):
         self.assertEqual(2, art["pics"])                            # its picture and the one in its text
         self.assertFalse(art["listShown"])                          # over the cards
         self.assertIn("Newsreader", art["font"])
+        self.assertEqual("20px" if wide else "20.5px", art["size"])  # the body a step bigger on a phone (#5657)
         self.assertTrue(s["laterOn"])
         self.assertTrue(s["back"])                                  # dimmed in its place
         self.assertEqual("3", s["newCount"])
