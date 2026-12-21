@@ -126,7 +126,7 @@ command, and ends with `--name ID down`. `nightdrive sandbox list` shows them al
 **Done**: a new app or feature is planned with [`CHECKLIST.md`](CHECKLIST.md), its plan saying which of its questions
 apply (a launcher row, Settings, keys, Claude's tools, `--json`, signals, Hub, Companion, docs, tests …), and is finished
 when each of those is answered. Its release line, when users will see it: a `- [ ] ` line at the end of the release's
-task in Nightdrive Tasks (now #5640, "Nightdrive: seuraava julkaisu"), added with `tasks_edit` `note_append` (English, at
+task in Nightdrive Tasks (now #5656, "Nightdrive: seuraava julkaisu"), added with `tasks_edit` `note_append` (English, at
 most 250 characters, its task number and commit at the end). Only add it: don't read that task, to save context; only
 the release-notes work reads them all. After a release the task is done and a new "Nightdrive: seuraava julkaisu" takes
 its place (no version: patch or minor is picked when releasing), with its number here.
