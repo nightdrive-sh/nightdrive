@@ -63,7 +63,7 @@ class FinishTest(unittest.TestCase):
         git("-c", "user.name=T", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "Release 0.2.0")
         git("tag", "v0.2.0")
         git("tag", "v0.1.0")
-        git("remote", "add", "origin", "https://github.com/example/nightdrive.git")
+        git("remote", "add", "origin", os.path.join(self.tmp, "no-origin.git"))  # a path: a regression pushes nowhere
         self.run_script = os.path.join(scripts, "release-finish")
 
     def finish(self, *args, state="success"):
