@@ -38,7 +38,7 @@ Usage: reader [command]
   remove ID|URL  remove a feed (its saved stories stay)
   rename ID NAME  a feed's name in the window ("" for the feed's own, tidied)
   feeds [--json]  the feeds: id, address, name
-  fetch [ID…]    fetch the new stories of every feed (or these) now
+  fetch [ID…]    fetch the new stories of every feed (or these) now, their texts and pictures kept for offline
   import FILE    add the feeds of an OPML file (another reader's export)
   export         the feeds as OPML
   saved [--json]  the saved stories, the newest saved first

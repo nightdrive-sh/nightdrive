@@ -14,8 +14,9 @@ from concurrent.futures import ThreadPoolExecutor
 import article
 import feedparse
 import images
-import samepic
 import net
+import offline
+import samepic
 import store
 
 WORKERS = 6             # feeds fetched at once
@@ -87,6 +88,7 @@ def _fetch_feed(feed, st):
         return st
     except (net.Error, feedparse.NotAFeed) as e:
         st["error"] = str(e)
+        st["down"] = isinstance(e, net.Unreachable)     # fetch_all's, not kept: every feed so is Reader offline
         return st
     st.update(error="", etag=headers.get("etag", ""), modified=headers.get("last-modified", ""),
               title=parsed["title"], site=parsed["site"])
@@ -152,6 +154,13 @@ def fetch_all(only=None):
     states = store.load(store.FEED_STATE, {})
     with ThreadPoolExecutor(WORKERS) as pool:
         done = dict(zip([f["id"] for f in feeds], pool.map(lambda f: fetch_feed(f, states.get(f["id"], {})), feeds)))
+    down = [st.pop("down", False) for st in done.values()]
+    # Not one feed answered (no network, a flight): Reader is offline, and the feeds keep their states, so no error shows
+    # on them; the window tries again every minute meanwhile (Store.qml), and the first fetch that reaches one is online
+    if done and all(down):
+        offline.set_offline(True)
+        return done
+    offline.set_offline(False)
     with _merge, store.locked():
         states = store.load(store.FEED_STATE, {})
         states.update(done)
@@ -178,20 +187,29 @@ def article_text(it):
                     data["error"] = "no article text on it"
             except net.Error as e:
                 data["error"] = str(e)
+                data["down"] = isinstance(e, net.Unreachable)
         if not data["blocks"] and it.get("summary"):
             data["blocks"] = [{"t": "p", "h": article.esc(it["summary"])}]
             data["partial"] = True
     changed = False
     if not data.get("imaged"):
-        keep = []
+        keep, missed = [], False
         for b in data["blocks"]:
             if b["t"] == "img" and "path" not in b:
-                got = images.fetch(b["src"], referer=it.get("link", ""), local=local)
+                try:
+                    got = images.fetch(b["src"], referer=it.get("link", ""), local=local, strict=True)
+                except net.Unreachable:
+                    # No network now: its place stays, to be fetched the next time (offline.py's next run, or opened)
+                    keep.append(b)
+                    missed = True
+                    continue
+                except net.Error:
+                    got = None
                 if not got:
                     continue
                 b.update(path=got["path"], iw=got["w"], ih=got["h"])     # "h" is a text block's words
             keep.append(b)
-        data["blocks"], data["imaged"] = keep, True
+        data["blocks"], data["imaged"] = keep, not missed
         changed = True
     for b in data["blocks"]:        # a text's WebPs, kept before they were turned (#5453)
         new = images.turned(b.get("path")) if b["t"] == "img" else None
@@ -207,6 +225,8 @@ def article_text(it):
             set_image(it["id"], better)
     if changed and data.get("source"):
         store.save(path, data)
+    if data.get("down") is None:
+        data["down"] = not data.get("imaged")   # a picture missed for want of a network
     return data
 
 

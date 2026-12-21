@@ -172,7 +172,9 @@ function render() {
   if (rows !== shown.list) el.querySelector(".rd-list").innerHTML = rows;
   shown = { side, list: rows };
   const name = SOURCES.find(s => s.key === view.source)?.name || feedName(view.source) || "Reader";
-  setHead(el, esc(name), data.loaded && !data.error ? esc(subtitle(list)) : "");
+  // The computer's Reader reached no feed at its last fetch: its kept stories read as ever, and it fetches once back
+  const sub = (data.offline ? "Offline · " : "") + subtitle(list);
+  setHead(el, esc(name), data.loaded && !data.error ? esc(sub) : "");
   const mode = el.querySelector(".rd-mode");
   mode.innerHTML = glyph(isFront ? "list" : "layout-grid");
   mode.setAttribute("aria-label", isFront ? "As a list" : "As a front page");

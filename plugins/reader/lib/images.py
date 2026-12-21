@@ -129,8 +129,10 @@ def path_for(url):
     return os.path.join(store.IMAGE_DIR, hashlib.sha1(url.encode()).hexdigest()[:20])
 
 
-def fetch(url, referer="", local=False):
-    """{ path, w, h, url } of the picture at url, fetched once into the cache; None if it isn't one worth showing."""
+def fetch(url, referer="", local=False, strict=False):
+    """{ path, w, h, url } of the picture at url, fetched once into the cache; None if it isn't one worth showing.
+    strict: a picture that didn't come (no network, the server's error) raises net.Error rather than None, so an
+    article's text keeps its place to fetch it again (fetch.article_text, offline.py)."""
     if not url or not url.startswith(("http://", "https://")):
         return None
     base = path_for(url)
@@ -153,6 +155,8 @@ def fetch(url, referer="", local=False):
     try:
         data = net.get(url, limit=MAX_BYTES, referer=referer, local=local)[0]
     except net.Error:
+        if strict:
+            raise
         return None
     ext = TYPES.get(data[:2])
     wh = size(data) if ext else None

@@ -108,6 +108,7 @@ FocusScope {
         subtitle: !root.feeds.length ? "" : root.markedIds.length ? root.markedIds.length + " of " + root.feeds.length + " marked"
                   : root.feeds.length + (root.feeds.length === 1 ? " feed" : " feeds") + "  ·  fetched every half hour"
         subtitleShort: true
+        OfflineMark { c: root.c; visible: root.app.store.offline }
         AppIconButton { c: root.c; glyph: "refresh-cw"; tip: root.app.store.fetching ? "Fetching…" : "Fetch now"; keys: "⌘R"; onClicked: root.app.refresh() }
         AppIconButton { c: root.c; glyph: "plus"; tip: "Add a feed"; keys: "n  +"; tipAlign: "right"; onClicked: root.app.addFeed() }
     }
@@ -128,7 +129,11 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         highlightMoveDuration: 0
         delegate: FeedRow { c: root.c; page: root }
-        footer: Item { width: view.width; height: 24 }     // room under the last row; the README has import and export
+        // Under the last row, how much is kept for reading offline; the README has import and export
+        footer: Item {
+            width: view.width; height: limit.height + 64
+            OfflineLimit { id: limit; x: 16; y: 36; width: Math.min(parent.width - 32, 640); c: root.c; app: root.app }
+        }
     }
 
     AppEmpty {

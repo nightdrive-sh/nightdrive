@@ -55,7 +55,7 @@ class Hero(unittest.TestCase):
     def setUp(self):
         self.pics = {}          # address → the file images.fetch "fetched" for it
         self.real = images.fetch
-        images.fetch = lambda url, referer="", local=False: dict(self.pics[url], url=url) if url in self.pics else None
+        images.fetch = lambda url, referer="", local=False, strict=False: dict(self.pics[url], url=url) if url in self.pics else None
 
     def tearDown(self):
         images.fetch = self.real

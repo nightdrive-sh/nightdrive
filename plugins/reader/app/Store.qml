@@ -11,6 +11,8 @@ Item {
     property var items: []          // newest first: [{ id, feed, title, link, author, published, summary, image, words, read, saved, score }]
     property bool loaded: false
     property bool fetching: false
+    property bool keeping: false        // the new stories' texts and pictures being kept for reading offline
+    property bool offline: false        // the last fetch reached no feed: the header says so, and it tries every minute
     property bool adding: false
     property double lastFetch: 0
     signal reloaded()
@@ -28,6 +30,7 @@ Item {
                 try { d = JSON.parse(text) } catch (e) { console.warn("reader.py view: " + e); return }
                 s.feeds = d.feeds
                 s.items = d.items
+                s.offline = !!d.offline
                 s.loaded = true
                 s.reloaded()
             }
@@ -39,11 +42,23 @@ Item {
         fetching = true
         fetchProc.running = true
     }
+    // The feeds first, and the list shows their new stories; then their texts and pictures for reading offline, in a
+    // process of their own (lib/offline.py), and the view again for what they brought
     Process {
         id: fetchProc
-        command: ["python3", s.helper, "fetch"]
-        onExited: { s.fetching = false; s.lastFetch = Date.now(); s.load() }
+        command: ["python3", s.helper, "fetch", "--feeds"]
+        onExited: {
+            s.fetching = false; s.lastFetch = Date.now(); s.load()
+            if (!s.keeping) { s.keeping = true; keepProc.running = true }
+        }
     }
+    Process {
+        id: keepProc
+        command: ["python3", s.helper, "offline"]
+        onExited: { s.keeping = false; s.load() }
+    }
+    // Offline, a fetch every minute finds the network once it is back (one with none fails at once), with no error
+    Timer { interval: 60000; repeat: true; running: s.offline; onTriggered: s.fetch() }
 
     // url: what was pasted, a feed's or a site's address
     function add(url) {

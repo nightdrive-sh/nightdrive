@@ -13,7 +13,7 @@ export const FeedOrder = await import("./shared/FeedOrder.js").catch(() => null)
 const ReadMarks = await import("./shared/ReadMarks.js").catch(() => null);
 
 export const FETCH_AFTER = 30 * 60;    // seconds: the newest fetch older than this, the view asks for one (as the window's half hour)
-export const data = { loaded: false, error: "", feeds: [], items: [], order: [], version: "", fetching: false, now: 0 };
+export const data = { loaded: false, error: "", feeds: [], items: [], order: [], version: "", fetching: false, offline: false, now: 0 };
 const listeners = [];
 export function onReader(fn) { listeners.push(fn); }
 const changed = () => { for (const fn of listeners) fn(); };
@@ -33,6 +33,7 @@ export async function load() {
       data.feeds = got.feeds || [];
       data.items = got.items || [];
       data.version = got.version || "";
+      data.offline = !!got.offline;
       // The feeds' order is taken when the list comes, not as stories are read: a feed doesn't move meanwhile
       data.order = FeedOrder ? FeedOrder.order(data.feeds) : data.feeds.map(f => f.id);
     }

@@ -5,7 +5,9 @@
   remove ID|URL     a feed and its articles (saved ones and those in Read later stay)
   rename ID|URL NAME   the feed's name in the window ("" for its own, tidied as when added)
   feeds [--json]    the feeds, one a line: id, address, name
-  fetch [ID…]       new articles of every feed (or these)
+  fetch [--feeds] [ID…]   new articles of every feed (or these), then their texts and pictures kept for reading
+                    offline (offline.py; --feeds: not, the window runs `offline` after, as the list shows first)
+  offline           the stories' texts and pictures kept for reading offline, the cache held to its limit (JSON)
   view              feeds and articles as the window shows them (JSON)
   article ID        an article's text as blocks (JSON); read from its page if the fetch didn't keep it
   seen ID… | unseen ID… | seen-feed ID|all | opened ID | save ID | unsave ID
@@ -32,6 +34,7 @@ import feedname
 import feedparse
 import fetch
 import net
+import offline
 import rank
 import store
 
@@ -191,11 +194,14 @@ def view():
     rows += [x for x in items.values() if x["feed"] not in known and x["id"] in kept]    # kept from a removed feed
     rows.sort(key=lambda x: x["published"], reverse=True)
     for x in rows:
+        # A picture trimmed from the cache (offline.py) isn't shown as an empty frame
+        if x.get("image") and not os.path.exists(x["image"].get("path") or ""):
+            x["image"] = None
         x["read"] = x["id"] in read
         x["saved"] = x["id"] in saved
         x["later"] = later.get(x["id"], 0)      # when it went into Read later (0: not there); the newest first there
         x["score"] = scores.get(x["id"], 0)
-    out({"now": int(time.time()), "feeds": feed_rows, "items": rows})
+    out({"now": int(time.time()), "offline": offline.since(), "feeds": feed_rows, "items": rows})
 
 
 def mark(ids, key, on):
@@ -246,7 +252,9 @@ def article_cmd(iid):
         raise SystemExit("No such article: " + iid)
     data = fetch.article_text(it)
     # Its picture too: article_text may have taken a bigger copy of it from the text (#5413)
-    out({"id": iid, "blocks": data["blocks"], "partial": bool(data.get("partial")), "error": data.get("error", ""),
+    # A picture not fetched for want of a network has no file yet: left out, not an empty frame (fetched later)
+    blocks = [b for b in data["blocks"] if b["t"] != "img" or b.get("path")]
+    out({"id": iid, "blocks": blocks, "partial": bool(data.get("partial")), "error": data.get("error", ""),
          "image": it.get("image")})
 
 
@@ -291,11 +299,19 @@ def main(argv):
     elif cmd == "feeds":
         list_feeds("--json" in args)
     elif cmd == "fetch":
-        done = fetch.fetch_all(set(args) or None)
+        done = fetch.fetch_all(set(a for a in args if a != "--feeds") or None)
+        if offline.since():
+            print("Offline: no feed answered. Fetched again once there is a network.")
+            return
         for fid, st in done.items():
             if st.get("error"):
                 print("%s: %s" % (fid, st["error"]), file=sys.stderr)
         print("%d new articles" % sum(st.get("new", 0) for st in done.values()))
+        if "--feeds" not in args:
+            got = offline.run()
+            print("%d stories kept for reading offline" % got["ready"])
+    elif cmd == "offline":
+        out(offline.run())
     elif cmd == "view":
         view()
     elif cmd == "article" and args:

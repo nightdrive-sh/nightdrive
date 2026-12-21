@@ -5,7 +5,8 @@ Reader plugin's own commands, so the page has the desktop's stories, their order
     GET  /api/reader/article/ID      {id, blocks, partial, error}: the text as the window's article shows it
     GET  /api/reader/img/NAME        a picture from Reader's cache (~/.cache/reader/images)
     POST /api/reader/MARK  {id}      MARK: opened, seen, unseen, save, unsave, later, unlater
-    POST /api/reader/fetch           `reader fetch` started, in the background (the view's `fetching` while it runs)
+    POST /api/reader/fetch           `reader fetch` started, in the background (the view's `fetching` while it runs);
+                                     then the new stories' texts and pictures kept for reading offline (`offline`)
 
 The view is `reader.py view` cut to what the page draws: a summary shortened, a picture's path made the address the
 page asks for it by. Pictures come only from Reader's cache, never from the sites themselves: the page's CSP allows
@@ -108,11 +109,11 @@ def slim(view):
                       "summary": _short(x.get("summary")), "image": _picture(x.get("image")),
                       "words": x.get("words") or 0, "read": bool(x.get("read")), "saved": bool(x.get("saved")),
                       "later": x.get("later") or 0, "score": x.get("score") or 0})
-    out = {"now": view.get("now", 0), "feeds": feeds, "items": items}
+    out = {"now": view.get("now", 0), "offline": bool(view.get("offline")), "feeds": feeds, "items": items}
     # Without the scores, which rank.py ages a little every second: the list changes with a fetch or a mark, and the
     # page keeps the order it got until then, as the window keeps its own until it loads again
     bare = [{k: v for k, v in x.items() if k != "score"} for x in items]
-    out["version"] = hashlib.sha1(json.dumps([feeds, bare], sort_keys=True).encode()).hexdigest()[:16]
+    out["version"] = hashlib.sha1(json.dumps([feeds, bare, out["offline"]], sort_keys=True).encode()).hexdigest()[:16]
     return out
 
 
@@ -120,12 +121,13 @@ def view(since=None, run=_run):
     got = slim(run(["view"], VIEW_TIMEOUT))
     if since and since == got["version"]:
         got = {"same": True, "version": got["version"], "now": got["now"]}    # now: for the page's stale()
-    got["fetching"] = _fetcher is not None and _fetcher.is_alive()
+    got["fetching"] = _fetcher is not None and _fetcher.is_alive() and not _fed.is_set()
     return got
 
 
 _fetcher = None
 _fetch_lock = threading.Lock()
+_fed = threading.Event()        # the feeds are in: the stories kept for offline come after, the list no longer waits
 
 
 def fetch():
@@ -135,9 +137,12 @@ def fetch():
         if _fetcher is None or not _fetcher.is_alive():
             def run():
                 try:
-                    subprocess.run([str(COMMAND), "fetch"], capture_output=True, timeout=FETCH_TIMEOUT)
+                    subprocess.run([str(COMMAND), "fetch", "--feeds"], capture_output=True, timeout=FETCH_TIMEOUT)
+                    _fed.set()
+                    subprocess.run(["python3", str(HELPER), "offline"], capture_output=True, timeout=FETCH_TIMEOUT)
                 except (OSError, subprocess.SubprocessError):
                     pass
+            _fed.clear()
             _fetcher = threading.Thread(target=run, name="reader-fetch", daemon=True)
             _fetcher.start()
     return {"fetching": True}

@@ -8,6 +8,7 @@ import fcntl
 import hashlib
 import json
 import os
+import shutil
 import time
 
 HOME = os.path.expanduser("~")
@@ -19,7 +20,10 @@ FEEDS = os.path.join(CONFIG_DIR, "feeds.json")      # [{ url, title }]: the user
 ITEMS = os.path.join(DATA_DIR, "items.json")        # { id: article without its text }
 STATE = os.path.join(DATA_DIR, "state.json")        # { read: {id: t}, saved: {id: t}, later: {id: t}, opens: {feed: n}, gone: {id: feed} }
 FEED_STATE = os.path.join(DATA_DIR, "feeds-state.json")  # { feed id: { etag, modified, fetched, error, site } }
-CONTENT_DIR = os.path.join(DATA_DIR, "content")     # an article's text as blocks, one file each (article.py)
+# An article's text as blocks, one file each (article.py): in the cache with its pictures, as the backup leaves the cache
+# out and offline.py holds both to the user's limit (#5580); before that in the data folder (OLD_CONTENT, moved once)
+CONTENT_DIR = os.path.join(CACHE_DIR, "content")
+OLD_CONTENT = os.path.join(DATA_DIR, "content")
 IMAGE_DIR = os.path.join(CACHE_DIR, "images")
 LOCK = os.path.join(DATA_DIR, ".lock")
 SWEPT = os.path.join(DATA_DIR, ".swept")             # when sweep last went through the cache
@@ -80,8 +84,39 @@ def save_feeds(rows):
     save(FEEDS, {"feeds": [{"url": f["url"], "title": f.get("title", "")} for f in rows]})
 
 
+_moved = False
+
+
 def content_path(iid):
+    moved()
     return os.path.join(CONTENT_DIR, iid + ".json")
+
+
+def moved():
+    """The old texts moved in, the first time a process asks for one (move_old_content)."""
+    global _moved
+    if not _moved:
+        _moved = True
+        move_old_content()
+
+
+def move_old_content():
+    """The texts kept in the data folder before #5580 into the cache, once: a rename on the same disk, else a copy.
+    Two processes at it at once each move what the other hasn't."""
+    try:
+        names = os.listdir(OLD_CONTENT)
+    except OSError:
+        return
+    os.makedirs(CONTENT_DIR, exist_ok=True)
+    for name in names:
+        src, dst = os.path.join(OLD_CONTENT, name), os.path.join(CONTENT_DIR, name)
+        with contextlib.suppress(OSError):
+            if os.path.exists(dst):         # fetched again meanwhile: the newer one stays
+                os.remove(src)
+            else:
+                shutil.move(src, dst)
+    with contextlib.suppress(OSError):
+        os.rmdir(OLD_CONTENT)
 
 
 RELEASE_KEEP = 3600     # a story Claude took out of Saved or Read later stays this long, for its Undo (#5548)
@@ -119,6 +154,7 @@ def sweep(now=None):
     last = load(SWEPT, 0)
     if isinstance(last, (int, float)) and 0 <= now - last < SWEEP_EVERY:
         return
+    moved()
     with locked():
         items = load(ITEMS, {})
         used = {(it.get("image") or {}).get("path") for it in items.values()}

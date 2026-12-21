@@ -27,6 +27,11 @@ class Error(Exception):
     pass
 
 
+class Unreachable(Error):
+    """No answer at all: no network, the name not found, the connection refused or timed out. Every feed failing so
+    is Reader offline (offline.py), not each feed's error."""
+
+
 class NotModified(Exception):
     pass
 
@@ -170,7 +175,7 @@ def get(url, limit=PAGE_LIMIT, etag="", modified="", referer="", accept="*/*", l
         # HTTPException: a server's broken reply (no status line, a header too long) fails this feed, not the fetch
         if rq.late:
             raise Error("Too slow")
-        raise Error(str(getattr(e, "reason", e)) or type(e).__name__)
+        raise Unreachable(str(getattr(e, "reason", e)) or type(e).__name__)
     finally:
         timer.cancel()
     if rq.late:                 # cut off: what came may be only a part

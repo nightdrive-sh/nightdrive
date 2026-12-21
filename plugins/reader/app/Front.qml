@@ -160,6 +160,7 @@ FocusScope {
         title: front.title
         subtitle: front.subtitle
         subtitleShort: true
+        OfflineMark { c: front.c; visible: front.app.store.offline }
         AppSegments {
             c: front.c; compact: true; tipAlign: "right"
             options: [{ label: "Front page", glyph: "layout-dashboard", tip: "Front page", keys: "⇧F" },
