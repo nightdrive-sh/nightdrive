@@ -34,8 +34,8 @@ Plugins add menus of their own.
 - **A keyboard's code** to type shows in the menu, or as a notification while the menu is closed.
 - **A controller (Xbox)** remembers one computer. To move it here from another, forget it there, hold its pair button
   until the light flashes fast, and pair it in the menu.
-- **pair again** on a controller: it connects but does nothing, as its key wasn't kept. Click it with the controller in
-  pairing mode.
+- **pair again** on a controller: it connects but does nothing, as its key wasn't kept (often after moving it from
+  another computer). Click it with the controller in pairing mode.
 
 ## Displays
 
