@@ -117,7 +117,7 @@ function M.migrate(list)
         end
     end
     if not changed then return false end
-    local tmp = M.STATE .. ".tmp"
+    local tmp = M.STATE .. ".migrate"   -- not scripts/display's .tmp, which may be written meanwhile
     local f = io.open(tmp, "w")
     if not f then return false end
     f:write(table.concat(out, "\n") .. (#out > 0 and "\n" or ""))

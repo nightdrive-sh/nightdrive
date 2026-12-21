@@ -39,6 +39,7 @@ here=$(dirname "$(readlink -f "$0")")
 # external display, the output for the laptop's panel, a virtual screen, one without a description and each of two
 # displays that share one
 keyof() {
+  [[ -n ${NIGHTDRIVE_DISPLAY_KEY:-} ]] && { echo "$NIGHTDRIVE_DISPLAY_KEY"; return; }   # keep's pin
   local k
   k=$(hyprctl -j monitors 2>/dev/null | jq -r --arg o "$1" '
     ([.[].description | select(. != null and . != "")] | group_by(.) | map(select(length > 1)[0])) as $twins |
@@ -76,10 +77,14 @@ put() {
 }
 # keep <what> <out> <new> <old>: ask whether to keep the new value, and save it (the same command without --keep);
 # else set the old one again
+# Both commands are pinned to the display asked about (NIGHTDRIVE_DISPLAY_KEY, keyof): one plugged into the port in
+# its stead while the card waits would take the old value, and the asked one's trial would stay
 keep() {
+  local pin; pin="NIGHTDRIVE_DISPLAY_KEY=$(keyof "$2")"
   exec python3 "$here/../../mcp/keep.py" --title "Keep this display $1?" --field Display "$2" \
-    --field "New $1" "$3" --field "Before" "$4" --kept "$(jq -nc '$ARGS.positional' --args "$here/display" "$1" "$2" "$3")" \
-    -- "$here/display" "$1" "$2" "$4"
+    --field "New $1" "$3" --field "Before" "$4" \
+    --kept "$(jq -nc '$ARGS.positional' --args env "$pin" "$here/display" "$1" "$2" "$3")" \
+    -- env "$pin" "$here/display" "$1" "$2" "$4"
 }
 
 # Hyprland again with the saved values, then the arrangement fitted to the new sizes (a scale or resolution makes a

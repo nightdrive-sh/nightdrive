@@ -114,6 +114,16 @@ class Screens(unittest.TestCase):
         self.display("scale", "eDP-1", "2")
         self.assertEqual(self.state.read_text(), "scale 2 eDP-1\n")
 
+    def test_keep_card_pinned_to_the_display_asked_about(self):
+        # The card's revert runs with the TV's key though the work display came onto the port meanwhile
+        self.state.write_text(f"scale 1.5 desc:{WORK}\n")
+        self.plug(mon("HDMI-A-1", WORK))
+        p = subprocess.run(["bash", str(SCRIPTS / "display"), "scale", "HDMI-A-1", "1.2"], capture_output=True,
+                           text=True, timeout=30, env={**self.env, "NIGHTDRIVE_DISPLAY_KEY": f"desc:{TV}"})
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(sorted(self.state.read_text().splitlines()),
+                         [f"scale 1.2 desc:{TV}", f"scale 1.5 desc:{WORK}"])
+
     # --- the old port lines -----------------------------------------------------------------------------------------
 
     def test_port_lines_become_the_display_there(self):
