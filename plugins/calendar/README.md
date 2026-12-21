@@ -96,7 +96,7 @@ tell me". A start or end that passed while the computer slept sends nothing.
 - **A calendar's colour**, picked with ⇧C, is one of the theme's colours, or its own again (the one its server gives). It is kept on this computer, in `~/.config/calendar/colors.json`, so a sync doesn't change it, and your phone keeps its own. ⌘Z or Undo just after puts the one before back.
 - **Storage:** the events are kept as `.ics` files in `~/.local/share/calendar`, a folder per account and calendar, and vdirsyncer syncs them. khal reads them, recurring events and all.
 
-### Claude beside the calendar
+### Claude's proposals
 
 - **Proposals:** Claude only reads and proposes. What it would add shows in the calendar faint with a dashed edge, an event it would move both in its old place (struck through) and its new one, one it would remove struck through in red. Nothing is written to iCloud or Google before you accept.
 - **The card** beside the field lists each change: ✓ makes one, ✕ drops it, *Accept all* makes them all, *Drop all* leaves the calendar as it was. A click on a change, in the card or in the calendar, shows its day. Ask Claude for another plan and it takes the card's place. ⇧Tab in the field goes to the card: ↑ ↓ a change, `Enter` accepts it, `d` drops it, ← → the buttons, `Esc` back.

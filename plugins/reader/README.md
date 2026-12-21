@@ -63,7 +63,7 @@ In Settings › Claude › Access, the Reader row lets Claude list your feeds an
 - **Only the public web:** a feed's stories, pictures and redirects never lead to this computer or your local network. A feed you add on the local network yourself (a NAS's) is read, with what it links to.
 - **[Companion](../../docs/companion.md)** has your feeds too, on an iPad or a phone, while the computer is on: New, Read later, Saved and each feed, as a front page or a list, and a story in the same type. What you read, save or put in Read later there is the window's too.
 
-### Books and magazines
+### Your library
 
 - **The library** is `~/Documents/Books` (your Documents folder's, in another language too), or the folder named by `"library"` in `~/.config/reader/settings.json`. Reader looks in it, and in its subfolders, when it opens and on ⌘R.
 - **Adding:** drop EPUBs, PDFs or a folder of them on the window to add them: they are copied into the library (the originals stay), a folder's with its subfolders and its name, so a `Magazines` folder's go to Magazines. A name the library already has gets " 2"; a file it already has, byte for byte, is skipped, and other files are left out. One book dropped opens.

@@ -122,7 +122,7 @@ GNOME's file manager stays installed as Files (Nautilus), out of the Launcher's 
 - **G-code** (`.gcode`, `.gco`) shows the thumbnail its slicer put in it (PrusaSlicer, OrcaSlicer, Bambu Studio, Cura, Creality Print), else its toolpath drawn from the front (needs numpy too), and the preview's lines give the print time, filament and layer height the slicer wrote. One too big to draw in 25 s shows its text.
 - **The trash** is the desktop's, the one other file managers and `gio trash` use (a USB stick's stays on the stick, and so does a network drive's mounted in home). `d` asks before anything goes to it, a drop on Trash too (Undo brings it back), and says so when home's own folders (Documents…), the sidebar's or home's hidden ones (`.config`…) are among them; home itself, the folders above it and the trash never go. In it, `u` puts the picked files back where they were, `d` deletes them for good after asking, and ⌘⇧⌫ or Empty empties it; what can't be deleted (no permission) stays, and the message says which.
 
-### Claude beside the files
+### Claude's proposals
 
 - **The card:** Claude reads and proposes. Moves, renames, new folders, the trash and pictures converted come as a card that lists each change, from → to, as the disk has it: ✓ makes one, ✕ drops it, *Accept all* and *Drop all*. ⇧Tab in the field goes to the card: ↑ ↓ a change, `Enter` accepts it, `d` drops it, ← → the buttons, `Esc` back. Ask for another plan and it takes the card's place.
 - **What an accept made** (a folder, a file moved, renamed or converted) is a card in the conversation, with its folder, kind and size; a click shows it in its folder (a folder opens). More than six are their folders instead.
@@ -133,7 +133,7 @@ GNOME's file manager stays installed as Files (Nautilus), out of the Launcher's 
 - **No tools that act:** a file's name and text can be anyone's, so Claude has no tool that writes, sends mail, runs commands or opens the web, and its links are plain text. It reads text, PDF, ODT and DOCX, and a picture's date (exiv2).
 - **The conversation:** there is one for every Files window, kept when you close Files; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md). Hyper Space over Files still offers the selected files to Ask Claude.
 
-### Open and Save
+### The Open and Save window
 
 - **Which apps:** those that ask the desktop's portal get it: Brave and Chromium, Flatpak apps. While it is on, apps started from then on ask it too: GTK 4 (zenity: Nightdrive's own pickers, Ferry) through `GDK_DEBUG=portals`, GTK 3 and Firefox through `GTK_USE_PORTAL=1`; apps already open keep GTK's until they start again, the launcher's until a new login. Qt apps and LibreOffice draw their own.
 - **Turning it on:** the first `on`, and `remove`, start the desktop's portal (xdg-desktop-portal) again, which cuts what is open on it: screen sharing stops, and Lan Mouse gives the mouse and keyboard back. They list those apps first and ask (`--yes` to go ahead without a terminal). `off` and `on` after that are instant: when off, Files' backend hands each request to GTK's window.
