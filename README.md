@@ -105,7 +105,7 @@ More in [The Launcher](docs/launcher.md).
 - **Access**: each area (Mail, Files…) is *Allow*, *Ask* or *No*; sending, installing and devices always ask, and
   passwords are never there.
 
-![Ask Claude over Files: the three pictures marked there went with the question, and Claude's answer says the reply with them is in Drafts; the field waits below](docs/screenshots/ask-claude.jpg)
+![Ask Claude over Files: the three pictures marked there went with the question, and Claude's answer says the mail to Aino with them is in Drafts; the field waits below](docs/screenshots/ask-claude.jpg)
 
 It needs a Claude Pro or Max plan; the rest of Nightdrive works without one. The tools are experimental, and what Claude
 reads goes to Anthropic ([Claude and your desktop](docs/claude.md), [What reaches Anthropic](docs/claude.md#what-reaches-anthropic)).
