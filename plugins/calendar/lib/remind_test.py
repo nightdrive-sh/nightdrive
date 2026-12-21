@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 # CI runs the tests with python3 -I, which leaves the script's own folder off the path
@@ -71,7 +72,11 @@ class AsTheService(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         seen = json.loads((self.home / ".local/state/calendar/reminded.json").read_text())
         # The reminder came from Calendar's default_reminder: Contacts' settings have no such key
-        at = (self.start - dt.timedelta(minutes=DEFAULT)).astimezone(write.local_zone())   # as the plan writes it
+        # As the plan writes it, in the system's zone: the command ran without TZ, and local_zone() follows one
+        with mock.patch.dict(os.environ):
+            os.environ.pop("TZ", None)
+            zone = write.local_zone()
+        at = (self.start - dt.timedelta(minutes=DEFAULT)).astimezone(zone)
         self.assertTrue(any(k.startswith("family/default|remind-test|") and k.endswith(at.isoformat()) for k in seen),
                         seen)
 

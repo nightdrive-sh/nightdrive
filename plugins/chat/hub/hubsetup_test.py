@@ -55,7 +55,9 @@ class HubSetupTest(unittest.TestCase):
         self.mine.mkdir(parents=True)
         (self.mine / "soju.db").write_bytes(b"SQLite format 3\0 the history")
         (self.mine / "account").write_text("me\nlocalpass\n")
-        self.patched = {"answers": lambda host, pw, timeout=None: True}
+        # can_build: the build is faked (build_fn), so this computer counts as one with Go and git, as a desktop that
+        # set the Hub up has; CI's container has no Go, and update's by-hand hint came up there (#5632)
+        self.patched = {"answers": lambda host, pw, timeout=None: True, "can_build": lambda: True}
         self.old = {k: getattr(hubsetup, k) for k in self.patched}
         for k, v in self.patched.items():
             setattr(hubsetup, k, v)

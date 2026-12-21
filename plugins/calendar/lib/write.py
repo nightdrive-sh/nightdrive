@@ -27,6 +27,7 @@ it recurring; changing an event is change.py's.
 
 import datetime as dt
 import json
+import os
 import re
 import subprocess
 import sys
@@ -49,7 +50,15 @@ NAME_MAX = 100   # of a calendar's name in calendar_add's first-time key: the ke
 
 
 def local_zone():
-    """The system's zone by name (Europe/Helsinki), so the phone shows the event in it rather than in UTC"""
+    """The system's zone by name (Europe/Helsinki), so the phone shows the event in it rather than in UTC. A TZ that
+    names a zone comes first, as the rest of the process's local time follows it (events.py's, which khal reads too):
+    otherwise a time read in TZ's zone was written in /etc/localtime's (#5632)"""
+    tz = os.environ.get("TZ", "").removeprefix(":")
+    if tz and not tz.startswith("/"):
+        try:
+            return zoneinfo.ZoneInfo(tz)
+        except (ValueError, zoneinfo.ZoneInfoNotFoundError):
+            pass
     target = Path("/etc/localtime").resolve()
     try:
         return zoneinfo.ZoneInfo(str(target).split("/zoneinfo/", 1)[1])

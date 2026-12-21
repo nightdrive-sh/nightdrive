@@ -124,7 +124,15 @@ stop_fade() {
   read -r tok pid 2>/dev/null < "$DIM_STATE.fade" || return 0
   rm -f "$DIM_STATE.fade"
   [[ -n $pid ]] && kill "$pid" 2>/dev/null || return 0
-  for _ in {1..100}; do kill -0 "$pid" 2>/dev/null || return 0; sleep 0.01; done
+  for _ in {1..100}; do kill -0 "$pid" 2>/dev/null && ! zombie "$pid" || return 0; sleep 0.01; done
+}
+# An ended process not reaped yet still takes kill -0. The fade is detached, so where nothing reaps orphans (a
+# container whose first process is no init, as CI's) it stays a zombie, and the wait above ran its full second (#5632).
+zombie() {
+  local stat
+  read -r stat 2>/dev/null < "/proc/$1/stat" || return 1
+  stat=${stat##*) }
+  [[ ${stat:0:1} == Z ]]
 }
 fade() {
   local tok=$1 vals=$2 t0=${EPOCHREALTIME/./} i=0 v last=$cur now w cur_tok

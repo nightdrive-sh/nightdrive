@@ -151,7 +151,9 @@ class Proposals(unittest.TestCase):
         self.propose({"action": "trash", "path": str(self.dl / "receipt-ferry.txt")},
                      {"action": "move", "path": str(self.dl / "rental-contract-2023.txt"), "into": str(self.home / "Documents")})
         (self.dl / "receipt-ferry.txt").write_text("edited since, a longer text")
-        (self.dl / "rental-contract-2023.txt").unlink()
+        # Moved aside, not unlinked: overlayfs (CI's container) gives a new file the inode just freed, and the
+        # check then sees the same file changed (#5632)
+        (self.dl / "rental-contract-2023.txt").rename(self.home / "old-contract.txt")
         (self.dl / "rental-contract-2023.txt").write_text("another file by that name")
         r = fx.window(self.home, "offer-accept", self.offer()["id"], "all")
         self.assertEqual(r["accepted"], 0)

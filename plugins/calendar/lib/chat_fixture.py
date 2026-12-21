@@ -105,8 +105,10 @@ def build(home, today=None):
 
 
 def run(home, *args, stdin=None):
+    # TZ: the events are in Europe/Helsinki and the times given here are local ones, so the command reads them in that
+    # zone wherever it runs (CI's container is UTC: no event started at the 09:00 asked for, #5632)
     env = {"HOME": str(home), "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "LANG": "C.UTF-8",
-           "XDG_RUNTIME_DIR": str(home), "NIGHTDRIVE_CLAUDE": "/bin/true"}
+           "XDG_RUNTIME_DIR": str(home), "NIGHTDRIVE_CLAUDE": "/bin/true", "TZ": "Europe/Helsinki"}
     r = subprocess.run([str(COMMAND), *args], cwd=home, env=env, input=json.dumps(stdin) if stdin is not None else None,
                        capture_output=True, text=True, timeout=180)
     if r.returncode:

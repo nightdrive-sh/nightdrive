@@ -137,11 +137,17 @@ class Convert(unittest.TestCase):
     def test_a_dropped_conversion_keeps_its_original(self):
         conv = next(i for i in self.offer["items"] if i["action"] == "convert" and i["state"] == "open")
         fx.run(self.home, "drop", self.offer["id"], str(conv["n"]))
-        [o] = fx.run(self.home, "offers")["offers"]
-        states = {i["n"]: i["state"] for i in o["items"]}
-        dep = next(i for i in o["items"] if i.get("after") == conv["n"])
-        self.assertEqual((states[conv["n"]], states[dep["n"]]), ("dropped", "dropped"))
-        fx.window(self.home, "offer-accept", o["id"], "all")
+        offers = fx.run(self.home, "offers")["offers"]
+        if not self.heic:
+            # Without the HEICs (no libx265, as in CI) the AVIF's was the one conversion open, the WebP's skipped for
+            # the JPG by its name: its trash dropped with it, nothing waits and the offer closes (#5632)
+            self.assertEqual(offers, [], "the trash went with its conversion")
+        else:
+            [o] = offers
+            states = {i["n"]: i["state"] for i in o["items"]}
+            dep = next(i for i in o["items"] if i.get("after") == conv["n"])
+            self.assertEqual((states[conv["n"]], states[dep["n"]]), ("dropped", "dropped"))
+            fx.window(self.home, "offer-accept", o["id"], "all")
         self.assertTrue(Path(conv["path"]).exists())
         self.assertFalse(Path(conv["path"]).with_suffix(".jpg").exists())
 

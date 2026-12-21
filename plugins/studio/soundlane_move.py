@@ -100,7 +100,14 @@ def alive(pid):
         return False
     except PermissionError:
         pass
-    return True
+    # An ended process its parent hasn't reaped yet still takes signals: a zombie has quit. Where nothing reaps
+    # orphans (a container whose first process is no init, as CI's) it stays one for good (#5632). The real /proc,
+    # not PROC, which a test fills with made-up command lines only.
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+        return stat[stat.rindex(")") + 2:][:1] != "Z"
+    except (OSError, ValueError):
+        return True
 
 
 def wait_gone(pid, seconds):
