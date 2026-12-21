@@ -65,7 +65,7 @@ and answers like `100 eur in usd` ([The Launcher](docs/launcher.md)).
 anywhere, the bottom bar shows your sessions, and a task can be handed to Claude. It needs a Claude Pro or Max plan, and
 what Claude reads goes to Anthropic ([Claude and your desktop](docs/claude.md)).
 
-![Ask Claude over Files: the three pictures marked there went with the question, and Claude's answer says the mail to Aino with them is in Drafts; the field waits below](docs/screenshots/ask-claude.jpg)
+![Ask Claude over Files: the three pictures marked there went with the question, and Claude's answer says the mail to Aino with them is in Drafts; the field waits below, and three Claude Code sessions run in the bottom bar](docs/screenshots/ask-claude.jpg)
 
 ## Install
 
