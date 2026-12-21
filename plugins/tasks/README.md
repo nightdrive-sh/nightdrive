@@ -102,6 +102,8 @@ Beside a project's list sits its Project Manager, a Claude session of its own. T
 work with you one question at a time, splits it into tasks, starts their runs, keeps them in order and tells you where
 things stand. Each run reports back to it when it is done, so you talk to one session while the work goes on in many.
 
+![The Website project's tasks with its Project Manager beside them: it planned the launch, started #120's run and says it is ready to review](tasks-pm.jpg)
+
 Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right, as wide as a task page's Claude pane; in a narrow
 window, under the project's head). Its button at the head's right end (the robot, lit while it shows) or `⇧M` shows or hides it; `⌘J` too, opening it with the keys in its field. **Start** in its empty pane (`⇧S`) starts it with a short review of where
 the project stands (what runs, what waits for you, what is due, where the last session left off) and what it would do
@@ -138,6 +140,8 @@ A project's folder can be on another computer: a bigger machine at home, a build
 and its Project Manager then work there, over ssh (a [Tailscale](../tailscale/README.md) name will do), and go on when
 your laptop sleeps or the connection drops. Here, the thread, Allow and Deny, Stop and your messages work as for a
 folder on this computer, and what Claude sends to your Needs you, Inbox and Mail's drafts lands on this one.
+
+![A task's run working on mac-mini, another computer, with its thread and Stop on this one](tasks-remote.jpg)
 
 To set one up: ⋯ menu › **Claude in this project** › **Folder** › **On another computer…**, or `tasks folder LIST
 HOST:PATH` (HOST as ssh knows it: a `Host` in `~/.ssh/config`, or `user@host`). Its runs then work there, in a systemd
