@@ -53,14 +53,16 @@ class Damaged:
             self.agreed(path, c["version"], None)
             return
         if self.is_big(path):
-            st, part = sync_big.transfer.download(self.hub, self.name, path, c["hash"])
+            st, part = sync_big.transfer.download(self.hub, self.name, path, c["hash"], c.get("size"))
             if part is not None:
+                hubclient.checked_listed(c, st)
                 self.place(path, st, part, here, keep_ours=True)       # this side aside first (sync_big.py)
                 self.pulled.append(path)
             return
         st = self.hub.get(self.name, path)
         if st.deleted or st.version == 0:
             return      # deleted since the list was made: its tombstone is in a later page
+        hubclient.checked_listed(c, st)
         self.keep_both(path, self.read(path))
         self.write(path, st.body, here)
         self.agreed(path, st.version, st.hash, st.body)

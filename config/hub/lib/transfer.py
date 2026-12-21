@@ -70,9 +70,10 @@ def _upload(hub, collection, path, full, base, hash_, size):
                 raise Changed(path)     # shorter than it was: changed since the scan
             sent = received
             received = _received(hub.upload_piece(up["upload"], sent, data), size)
-            if received <= sent:
-                # Not past the piece sent: a 409 telling the bytes the Hub has. Gone on from there a few times; a Hub
-                # that keeps answering so would have this loop for ever (#5622)
+            if received != sent + len(data):
+                # Not the end of the piece sent: a 409 telling the bytes the Hub has. Gone on from there a few times;
+                # a Hub that kept answering so (going back, or a byte forward per piece) would have this loop for
+                # ever (#5622)
                 rewinds += 1
                 if rewinds > REWINDS:
                     raise hubclient.protocol_error("The Hub's upload of %s doesn't go forward" % path)
@@ -117,6 +118,11 @@ def download(hub, collection, path, expect, size=None):
             raise hub._error(status, data)
         if st.hash != expect:
             part = _partial(folder, st.hash)    # changed since the list: the Hub's content now, under its own name
+        if hdrs.get("Content-Length") is None:
+            # Read to the connection's end, it could be without end and fill the disk: the protocol's every body has
+            # one (protocol.md › Requests). With one, http.client reads no further (#5622)
+            hub.close()     # its body left unread: no use for the next request
+            raise hubclient.protocol_error("The Hub's read of %s has no Content-Length" % path)
         limit = size if size is not None and st.hash == expect else None
         try:
             _receive(hub, resp, part, append=status == 206, limit=limit)

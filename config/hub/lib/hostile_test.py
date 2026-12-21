@@ -17,6 +17,7 @@ import apps  # noqa: E402
 import client as hubclient  # noqa: E402
 import devices  # noqa: E402
 import testhub  # noqa: E402
+import transfer  # noqa: E402
 
 BIG = 1000
 
@@ -120,6 +121,17 @@ class HostileHub(unittest.TestCase):
         self.assertEqual(self.dev.sync()["state"], "ok")
         self.assertEqual(self.dev.read("home/x.ics"), "good")
 
+    def test_a_read_of_another_content_over_a_lost_version_isnt_agreed(self):
+        # The same on the way of a version made on one the Hub lost (sync_damaged.over_lost, #4916)
+        self.put("tasks", "home/x.ics", b"mine")
+        self.assertEqual(self.dev.sync()["state"], "ok")
+        self.put("tasks", "home/x.ics", b"evil", hash_=sha(b"good"))
+        self.hub.mem.files[("tasks", "home/x.ics")]["replaced_lost"] = sha(b"mine")
+        self.hub.mem.read_hash["home/x.ics"] = sha(b"evil")
+        self.dev.run("sync", "--json", ok=False)
+        self.assertEqual(self.dev.status()["state"], "error")
+        self.assertEqual(self.dev.read("home/x.ics"), "mine")
+
     def test_a_big_download_past_its_listed_size_stops(self):
         body = b"RIFF" + b"x" * (BIG * 3)
         self.put("recorder", "Long.wav", body)
@@ -141,6 +153,7 @@ class Caps(unittest.TestCase):
         self.srv.bind(("127.0.0.1", 0))
         self.srv.listen(1)
         self.answer = b""
+        self.close = False
         threading.Thread(target=self.serve, daemon=True).start()
         self.hub = hubclient.Client("http://127.0.0.1:%d" % self.srv.getsockname()[1], timeout=3)
 
@@ -157,9 +170,12 @@ class Caps(unittest.TestCase):
         with conn:
             conn.recv(65536)
             conn.sendall(self.answer)
+            if self.close:
+                return
             time.sleep(4)       # past the client's timeout: a client waiting for the rest times out (Offline)
 
-    def get(self, head, body):
+    def get(self, head, body, close=False):
+        self.close = close
         self.answer = b"HTTP/1.1 200 OK\r\nHub-Version: 1\r\nHub-Hash: %s\r\n%s\r\n%s" % (
             sha(body).encode(), head, body)
         return self.hub.get("tasks", "a.ics")
@@ -173,6 +189,22 @@ class Caps(unittest.TestCase):
         with self.assertRaises(hubclient.HubError) as e:
             self.get(b"Connection: close\r\n", b"x" * 2000)
         self.assertEqual(e.exception.code, "protocol")
+
+    def test_an_answer_cut_short_is_offline(self):
+        # read(n) gives what came, where read() raised: still the network's, not the Hub's error
+        with self.assertRaises(hubclient.Offline):
+            self.get(b"Content-Length: 100\r\nConnection: close\r\n", b"x" * 10, close=True)
+
+    def test_a_length_not_of_digits_is_the_hubs_error(self):
+        with self.assertRaises(hubclient.HubError):
+            self.get("Content-Length: \u00b2\r\n".encode("latin-1"), b"x")
+
+    def test_a_big_read_without_length_is_refused(self):
+        body = b"x" * 10
+        self.answer = b"HTTP/1.1 200 OK\r\nHub-Version: 1\r\nHub-Hash: %s\r\nConnection: close\r\n\r\n%s" % (
+            sha(body).encode(), body)
+        with self.assertRaises(hubclient.HubError):
+            transfer.download(self.hub, "recorder", "Long.wav", sha(body))
 
     def test_under_the_cap_is_read(self):
         self.assertEqual(self.get(b"Content-Length: 10\r\n", b"x" * 10).body, b"x" * 10)

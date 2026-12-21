@@ -70,7 +70,8 @@ class Backwards:
         self.pieces += 1
         if self.pieces > self.most:
             raise AssertionError("looped")
-        return self.answers[min(self.pieces, len(self.answers)) - 1]
+        a = self.answers[min(self.pieces, len(self.answers)) - 1]
+        return a(offset) if callable(a) else a
 
     def upload_commit(self, up, base):
         return {"version": 1}
@@ -88,6 +89,7 @@ class ReceivedTest(FileCase):
     def test_a_received_that_stays_behind_is_an_error_not_a_loop(self):
         self.assertRefused(Backwards([0]))
         self.assertRefused(Backwards([4, 2]))
+        self.assertRefused(Backwards([lambda sent: sent + 1]))      # a byte forward per piece: 10^8 pieces for 100 MiB
 
     def test_a_received_past_the_size_is_an_error(self):
         self.assertRefused(Backwards([11]))

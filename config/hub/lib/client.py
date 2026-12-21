@@ -28,6 +28,7 @@ GATEWAY_DOWN = (502, 503, 504)
 # A file's hash as the protocol has it (protocol.md › Terms). The client names partial files by it and compares it, so
 # anything else from the Hub ("../../.bashrc") is refused before it reaches a path (#4347)
 HASH = re.compile(r"[0-9a-f]{64}")
+DIGITS = re.compile(r"[0-9]+")      # a Content-Length: str.isdigit() takes "²" too, which int() refuses
 # The most an answer read into memory may be: a whole write's limit (protocol.md › Write a file), so a read of a file
 # the sync holds in memory, and far more than any JSON answer. A hostile or broken Hub's longer one (a Content-Length
 # of gigabytes, or a body without end) is refused, not read until memory runs out (#5622)
@@ -173,7 +174,7 @@ class Client:
         """(status, headers, body). Opens the connection again once when a kept one has gone stale."""
         status, hdrs, resp = self.open(method, url, body, headers)
         length = hdrs.get("Content-Length")
-        if length is not None and (not length.isdigit() or int(length) > MAX_BODY):
+        if length is not None and (not DIGITS.fullmatch(length) or int(length) > MAX_BODY):
             self.close()        # its body left unread: the connection is no use for the next request
             raise protocol_error("The Hub's answer is over %d MiB (%.20s bytes)" % (MAX_BODY >> 20, length))
         try:
@@ -184,6 +185,10 @@ class Client:
         if len(data) > MAX_BODY:
             self.close()
             raise protocol_error("The Hub's answer is over %d MiB" % (MAX_BODY >> 20))
+        if length is not None and len(data) != int(length):
+            # read(n) returns what came when the connection ends early, where read() raised IncompleteRead
+            self.close()
+            raise Offline("The answer from the Hub broke off (%d of %s bytes)" % (len(data), length))
         if hdrs.get("Connection", "").lower() == "close":
             self.close()
         return status, hdrs, data
