@@ -481,16 +481,20 @@ ShellRoot {
                 id: pmPane
                 onUndoAdded: sids => undoSteps.undo({ sid: sids[0], sids: sids })
                 visible: win.pmShown && !win.sideOnly
-                anchors.right: parent.right; anchors.rightMargin: win.look.pad + 16
+                anchors.right: parent.right; anchors.rightMargin: pmMargin
                 // Under the project's head and its buttons (#4400), its title level with the list's first heading (Jari,
                 // #4402: the title stands 19 px lower in the pane than the heading's letters in the list); narrow, in the
                 // list's place under the head, which keeps its toggle
                 anchors.top: parent.top; anchors.topMargin: taskList.listTop - 19
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 24
-                // Wide: beside the list, a little under half (half up to 520 px in a tight window); narrow: the list's place
-                width: win.pmWide ? Math.round(Math.max((parent.width - side.width) * 0.42,
-                                                        Math.min(520, (parent.width - side.width) * 0.5)))
-                                  : parent.width - side.width - 1 - 2 * (win.look.pad + 16)
+                // Wide: its column (the pane and its margin) half the window, the list and sidebar the other half (Jari,
+                // #5585; a little under half of the list's room before). The pane keeps at least 520 px and the list
+                // pmListMin; pmWide's threshold already leaves both, so these only guard. Narrow: the list's place
+                width: win.pmWide ? Math.round(Math.min(Math.max(parent.width / 2, 520 + pmMargin),
+                                                        parent.width - side.width - pmListMin) - pmMargin)
+                                  : parent.width - side.width - 1 - 2 * pmMargin
+                readonly property real pmMargin: win.look.pad + 16
+                readonly property int pmListMin: 400
                 c: win.look
                 app: win; cli: cli; toast: toast
                 view: win.view

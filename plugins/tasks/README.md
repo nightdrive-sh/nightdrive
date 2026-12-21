@@ -212,7 +212,7 @@ It is one line, who sent it and the task's title, without its text: a click (or 
 folds it again. A run's first message, Do task's or Create plan's, is such a card too: the task's #N, title and its note's first
 lines, the instructions every run gets only when opened.
 
-Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right; in a narrow
+Each project can have a **Project Manager**: a Claude session beside the project's tasks (on the right, half the window; in a narrow
 window, under the project's head). Its button at the head's right end (the robot, lit while it shows) or `⇧M` shows or hides it; `⌘J` too, opening it with the keys in its field. **Start** in its empty pane (`⇧S`) starts it with a short review of where
 the project stands (what runs, what waits for you, what is due, where the last session left off) and what it would do
 next; it starts nothing until you answer. Or write to it there: the first line starts it, in the project's folder. It
