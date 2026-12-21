@@ -80,7 +80,7 @@ ShellRoot {
             [40, () => { const k = w.step("Looked twice"); out.slide = { opacity: k ? k.opacity : -1 } }],
             [500, () => { const k = w.step("Looked twice"); out.slid = { opacity: k ? k.opacity : -1 } }],
             // The answer, a line at a time (#5579)
-            [10, () => { s.live = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n" }],
+            [10, () => { s.live = "- one\n- two\n- three\n- four\n- five\n- six\n- seven\n- eight\n" }],
             [150, () => { out.revealing = { shown: w.reveal().shown, active: w.reveal().active } }],
             [1200, () => { out.revealed = { shown: w.reveal().shown, active: w.reveal().active } }],
             [10, () => { const l = s.live; s.live = ""; s.entries = s.entries.concat([{ kind: "text", text: l }]); s.busy = false }],

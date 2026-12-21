@@ -21,6 +21,7 @@ Item {
     property bool bot: false        // the robot beside it, in the column left of it
     property bool botRunning: false
     property string botMood: "look"
+    property string waiting: ""     // said beside the robot while none of the text is in yet (its first line is written)
 
     // --- Tunables ---
     readonly property int rise: 6           // how far a coming line rises into place
@@ -28,7 +29,7 @@ Item {
     readonly property int botGap: 12
 
     readonly property bool coming: revealing && reveal !== null && reveal.progress < 1
-    implicitHeight: coming ? Math.max(body.implicitHeight, over.implicitHeight) : body.implicitHeight
+    implicitHeight: a.coming ? Math.max(body.implicitHeight, over.implicitHeight) : body.implicitHeight
 
     AskClaudeSaid {
         id: body
@@ -69,6 +70,15 @@ Item {
             color: a.color
             font.pixelSize: a.fontSize
         }
+    }
+    // Until its first line is in, what Claude does, as the working row said before the answer took its robot (review)
+    Text {
+        visible: a.revealing && a.reveal !== null && a.reveal.html === "" && a.waiting !== ""
+        y: Math.round(1 + (a.botSize - height) / 2)
+        textFormat: Text.PlainText
+        text: a.waiting
+        color: Theme.dim
+        font { family: Theme.font; pixelSize: a.fontSize - 2 }
     }
     AskClaudeGlyph {
         visible: a.bot

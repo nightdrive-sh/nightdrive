@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ask Claude's answer coming in a line at a time (AskClaudeReveal.js, #5579; word by word before, #5487):
-`.github/ci/check.py --test config/quickshell/askclaude_reveal_test.py`. The lines with something on them are counted,
-a line still being written only once it ends, and the text is cut after a whole line with nothing after it.
+`.github/ci/check.py --test config/quickshell/askclaude_reveal_test.py`. The blocks are counted (a paragraph's lines one),
+a line still being written only once it ends, and the text is cut after a whole block with nothing after it.
 
 The .js is QML's JavaScript, so it runs in Quickshell (offscreen), as askclaude_markdown_test.py does."""
 
@@ -43,6 +43,7 @@ CASES = {
         "half": ["Done.\n\n- one\n- tw", True],
         "ended": ["Done.\n\n- one\n", True],
         "blank_tail": ["Done.\n  ", True],
+        "soft_break": ["One\ngoes on\n\nTwo\n===\n- a\n- b\n```\nx\ny\n```\n| a |\n| b |", False],
     },
     "cut": {
         "none": ["Done.\n\nMore", 0],
@@ -50,6 +51,7 @@ CASES = {
         "two": ["  \nDone.\n\n- one  \n- two", 2],
         "past": ["Done.\nMore\n\n", 9],
         "code": ["```\na\nb\n```", 2],
+        "paragraph": ["One\ngoes on\n\nTwo", 1],
     },
 }
 
@@ -70,7 +72,10 @@ class AskClaudeReveal(unittest.TestCase):
         cls.out = json.loads(found.group(1))
 
     def test_count(self):
-        self.assertEqual(self.out["count"], {"empty": 0, "spaces": 0, "lines": 3, "half": 2, "ended": 2, "blank_tail": 1})
+        self.assertEqual(self.out["count"], {"empty": 0, "spaces": 0, "lines": 3, "half": 2, "ended": 2, "blank_tail": 1,
+                                             # a paragraph's soft break and underline go with it; a list's, code's and
+                                             # table's lines are blocks of their own
+                                             "soft_break": 10})
 
     def test_cut_ends_after_a_whole_line(self):
         cut = self.out["cut"]
@@ -80,6 +85,7 @@ class AskClaudeReveal(unittest.TestCase):
         self.assertEqual(cut["past"], "Done.\nMore")
         # Half a code block: AskClaudeMarkdown's ready() closes it, as it does a streamed answer's
         self.assertEqual(cut["code"], "```\na")
+        self.assertEqual(cut["paragraph"], "One\ngoes on")
 
 
 if __name__ == "__main__":

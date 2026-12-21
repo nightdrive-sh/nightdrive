@@ -150,7 +150,8 @@ Item {
         // view there with the new request's robot under the card's edge (#5555)
         function answerTop() {
             if (t.provisional) return -1
-            if (t.liveShown) return liveAnswer.y
+            // In the content: liveAnswer's own y is only within its row (review: the view went to the top)
+            if (t.liveShown) return liveAnswer.parent.y + liveAnswer.y
             const es = t.session.entries
             for (let i = es.length - 1; i >= 0 && es[i].kind !== "you"; i--)
                 if (es[i].kind === "text") {
@@ -313,26 +314,10 @@ Item {
                     revealing: t.revealAt === t.session.entries.length && t.revealer.active
                     reveal: t.revealer
                     fontSize: t.fontSize - 1
+                    waiting: working.shown
                     bot: true
                     botRunning: t.working
                     botMood: t.botMood
-                }
-            }
-            // The running turn's cards as Claude adds them; at its end they move under its answer (a "results" entry)
-            Item {
-                visible: liveResults.visible
-                width: t.width
-                height: liveResults.height + 10
-                AskClaudeResults {
-                    id: liveResults
-                    x: t.cardX
-                    y: 4
-                    width: t.cardW
-                    active: t.session.busy
-                    from: t.session.turnAt
-                    player: player
-                    fontSize: t.fontSize
-                    session: t.session
                 }
             }
             // Claude's robot while it works, and its line (#5555): the last thing in the view. Not once its answer
@@ -352,6 +337,25 @@ Item {
                     fontSize: t.fontSize - 3
                     // Its robot where an answer coming next begins, so it stays put as the text comes (#5579)
                     above: liveAnswer.y
+                }
+            }
+            // The running turn's cards as Claude adds them, under the robot, so the robot is where the answer begins
+            // (#5579); at its end they move under its answer (a "results" entry)
+            // By its cards, not liveResults.visible, which its own hiding kept false (as liveAnswer's row, #5579)
+            Item {
+                visible: liveResults.cards.length > 0
+                width: t.width
+                height: liveResults.height + 10
+                AskClaudeResults {
+                    id: liveResults
+                    x: t.cardX
+                    y: 4
+                    width: t.cardW
+                    active: t.session.busy
+                    from: t.session.turnAt
+                    player: player
+                    fontSize: t.fontSize
+                    session: t.session
                 }
             }
             // Claude's card for a short request (Enter and Esc in the field answer it), in the answer's column

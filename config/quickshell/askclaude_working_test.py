@@ -27,6 +27,7 @@ SESSION = toend.SESSION.replace("    property real turnAt: 0\n", """    property
     property bool starting: false
     property string pending: ""
     property var pendingFiles: []
+    property var cards: []
 """)
 
 SHELL = r'''
@@ -92,6 +93,22 @@ ShellRoot {
             walk(t)
             return acc
         }
+        // The live answer's line while none of it is in yet: a visible Text of the answer beside the robot
+        function waitingLine() {
+            const acc = []
+            const walk = it => { for (const k of it.children) {
+                if (k.waiting !== undefined && k.reveal !== undefined && k.visible)
+                    for (const c of k.children) if (c.text !== undefined && c.font !== undefined && c.visible && c.text === k.waiting) acc.push(c.text)
+                walk(k) } }
+            walk(t)
+            return acc
+        }
+        function cardRows() {
+            const acc = []
+            const walk = it => { for (const k of it.children) { if (k.cards !== undefined && k.from !== undefined && k.active) acc.push([k.cards.length, k.visible && k.height > 0]); walk(k) } }
+            walk(t)
+            return acc
+        }
         // Sampled every frame between watch(name) and watch(""): where the robot was each time
         property string watching: ""
         function watch(name) { watching = name; if (name) out[name] = [] }
@@ -128,11 +145,12 @@ ShellRoot {
             () => { t.session.entries = t.session.entries.slice(0, -1).concat([{ kind: "step", id: "m2", name: "mcp__nightdrive__mail_search", text: "Searching mail: Mikko", state: "run" }]) },
             () => { out.toolAgain = snap() },
             () => { t.session.entries = t.session.entries.slice(0, -1).concat([{ kind: "step", name: "mcp__nightdrive__mail_search", text: "Searching mail: Mikko", state: "done" }]) },
-            () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
+            // Past a line's 3.5 s with room to spare: at 3.6 s a slow run still had the first line (flaky)
+            () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
             () => { out.later = snap(); out.laterBot = robots(); watch("afterSteps") },
             // The answer as it streams: a line, half of the next, then the rest
             () => { t.session.live = "The first line.\n\nAnd the sec" },
-            () => { out.typing = snap(); out.typingText = t.revealer.html },
+            () => { out.typing = snap(); out.typingText = t.revealer.html; out.typingBot = robots() },
             () => { t.session.live = words(30) },
             () => { t.session.live = ""; add({ kind: "text", text: words(300) }) },
             () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {}, () => {},
@@ -154,6 +172,11 @@ ShellRoot {
             // A turn with no steps: the robot from the request to the turn's end, its answer read from above (#5518)
             () => { t.session.starting = false; add({ kind: "you", text: "another" }) },
             () => { out.plainThinking = snap(); out.plainThinkingBot = robots(); watch("plain") },
+            // A result card while it works: under the robot, so the answer still begins where the robot is
+            () => { t.session.cards = [{ type: "file", title: "notes.txt", path: "/tmp/notes.txt", added: new Date().toISOString() }] },
+            () => { out.plainCard = robots(); out.cardShown = cardRows() },
+            () => { t.session.live = "One li" },
+            () => { out.firstLineWaits = waitingLine() },
             () => { t.session.live = "One line.\n\nTwo li" },
             () => {}, () => { t.session.live = "One line.\n\nTwo lines.\n\n" + words(60) },
             () => {}, () => {},
@@ -296,6 +319,22 @@ class AskClaudeWorking(unittest.TestCase):
         self.assertEqual([at], [(b["x"], b["y"]) for b in self.r["plainThinkingBot"]])
         self.assertEqual([at], [(b["x"], b["y"]) for b in self.r["plainDoneBot"]])
         self.assertFalse(self.r["plainDone"]["shown"])
+
+    def test_the_view_stays_at_the_answer_while_it_streams(self):
+        # review: the live answer's own y (within its row) put the followed view at the conversation's top
+        s = self.r["typing"]
+        self.assertGreater(s["y"], 0, s)
+        bot = self.r["typingBot"][0]["y"]
+        self.assertGreaterEqual(bot - s["y"], 0, (bot, s))
+        self.assertLess(bot - s["y"], 400, (bot, s))
+
+    def test_a_card_while_it_works(self):
+        # The card shows while the turn runs, and the robot doesn't move for it (one_place in the plain turn)
+        self.assertEqual(self.r["cardShown"], [[1, True]])
+        self.assertEqual(self.r["plainCard"], self.r["plainThinkingBot"])
+
+    def test_the_first_line_being_written_says_so(self):
+        self.assertEqual(self.r["firstLineWaits"], ["Typing response…"])
 
     def test_a_half_written_line_waits(self):
         # Line by line: the first line is in, the second only once it ends
