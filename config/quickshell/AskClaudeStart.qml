@@ -103,9 +103,11 @@ FocusScope {
     function activate(i) {
         const c = items[i]
         if (!c) return
+        // Refused (another conversation is running), the list stays open with the keys on it: closing it first would
+        // leave them on the hidden list (review)
+        if (!session.openAnywhere(c.id)) { refused(); return }
         current = -1
-        if (session.openAnywhere(c.id)) back()
-        else refused()
+        back()
     }
 
     onVisibleChanged: if (visible) refresh()
@@ -130,7 +132,7 @@ FocusScope {
         else if (a === "down") move(1)
         else if (a === "pageup") jump(-(Rows.VIEW - 1))
         else if (a === "pagedown") jump(Rows.VIEW - 1)
-        else if (a === "first") jump(-items.length)
+        else if (a === "first") { older(); current = 0; reveal(0) }   // grown first: the oldest there is (review)
         else if (a === "last") jump(items.length)
         else if (a === "choose") activate(current)
         else if (a === "back") leave()
