@@ -440,8 +440,10 @@ for _, key in ipairs({ "section", "grave" }) do
     hl.bind(mod .. " + SHIFT + " .. key, function() if side() then NIGHTDRIVE_MOVE_TO_WORKSPACE(i) end end, { dont_inhibit = true })
     hl.bind(mod .. " + SHIFT + ALT + " .. key, function() if side() then move_all_windows(i) end end, { dont_inhibit = true })
 end
-hl.bind(mod .. " + TAB",         hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mod .. " + SHIFT + TAB", hl.dsp.focus({ workspace = "e-1" }))
+-- ⌘Tab / ⌘⇧Tab: the next / previous workspace the user can see, not a test screen's (workspace-cycle.lua, #5647)
+local WorkspaceCycle = require("workspace-cycle")
+hl.bind(mod .. " + TAB",         function() WorkspaceCycle.go(1) end)
+hl.bind(mod .. " + SHIFT + TAB", function() WorkspaceCycle.go(-1) end)
 
 -- Drawer: a special workspace that slides up over the windows (look in appearance.lua)
 -- ⌘⇧D puts the active window in the drawer (a tab alone, out of its group), or takes it back out; ⌘D shows/hides the
