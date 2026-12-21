@@ -3,6 +3,19 @@
 What each release of Nightdrive changed, newest first. `nightdrive update` shows the new ones when it's done, and
 each is also the release's page on [GitHub](https://github.com/nightdrive-sh/nightdrive/releases).
 
+## 0.7.1 – 2026-12-21
+
+**Fixes from Overdrive's first day.** Scrolling and turning pages feel right, each display keeps its own settings, and a handful of small things work as they should.
+
+- **Ask Claude's ↓ button** no longer stays over an answer's last line once you've scrolled to the end, and pressed partway through an answer it scrolls down, not back up to its start.
+- **Each display keeps its own scale and resolution,** on any port: a TV at home and a display at work taking turns on one HDMI port no longer get each other's.
+- **Touchpad scrolling in Nightdrive's apps:** putting your fingers back on the touchpad stops a fling's glide at once, as on macOS. Needs Quickshell 0.3.2-3 from Nightdrive's COPR, which your system's updates bring.
+- **Reader turns the page with a short two-finger swipe sideways** or a quick flick, the page following your fingers; scrolling up and down no longer turns it by accident.
+- **⌘Tab** goes straight to the next workspace you can see, instead of stopping first on a screen you can't.
+- **Reader's pictures:** stories whose feed gives only a thumbnail get their page's picture, a site's logo isn't taken for one, a story without a picture no longer sits over an empty block, and a headline over a light picture gets a darker shade under it, so it reads. Odd characters in a feed's excerpt read right ("Pokémon").
+- **Tasks:** ⌘K (go to a project or a task's number) works from the message fields too, and Esc returns to the field with your text kept. The note under a run's Do task card is easier to read again.
+- **Mail:** a reply draft reopened from Claude's card keeps its link to the message it answers (and ⌘⇧C with it).
+
 ## 0.7.0 Overdrive – 2026-12-21
 
 **Overdrive.** Nightdrive goes everywhere you do: Companion puts your computer on your phone and tablet, the Hub keeps your
