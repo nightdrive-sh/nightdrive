@@ -152,17 +152,12 @@ FocusScope {
             }
             TapHandler { onDoubleTapped: view.zoomed = !view.zoomed }
         }
-        WheelHandler {
+        // Two fingers sideways on the touchpad turn the page, and so does the wheel (PageSwipe.qml)
+        PageSwipe {
+            listView: list
             enabled: !view.zoomed
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            property real acc: 0
-            onWheel: e => {
-                if (cool.running) { cool.restart(); return }
-                acc += Math.abs(e.angleDelta.x) > Math.abs(e.angleDelta.y) ? -e.angleDelta.x : -e.angleDelta.y
-                if (Math.abs(acc) >= 120) { view.turn(acc > 0 ? 1 : -1); acc = 0; cool.restart() }
-            }
+            onTurn: d => view.turn(d)
         }
-        Timer { id: cool; interval: 280 }
     }
     // The zoomed spread's scroll, shared with its Flickable so the keys can scroll it too
     QtObject { id: scroller; property real contentY: 0 }

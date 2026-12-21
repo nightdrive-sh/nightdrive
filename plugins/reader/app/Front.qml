@@ -260,18 +260,11 @@ FocusScope {
                 }
             }
         }
-        // A sideways swipe on the touchpad turns the page, and so does the wheel; one turn a swipe (the touchpad sends a
-        // stream of small steps, and then a glide)
-        WheelHandler {
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            property real acc: 0
-            onWheel: e => {
-                if (cool.running) { cool.restart(); return }
-                acc += Math.abs(e.angleDelta.x) > Math.abs(e.angleDelta.y) ? -e.angleDelta.x : -e.angleDelta.y
-                if (Math.abs(acc) >= 120) { front.turn(acc > 0 ? 1 : -1); acc = 0; cool.restart() }
-            }
+        // Two fingers sideways on the touchpad turn the page, and so does the wheel (PageSwipe.qml)
+        PageSwipe {
+            listView: pager
+            onTurn: d => front.turn(d)
         }
-        Timer { id: cool; interval: 280 }
     }
 
     // Where we are: a dot a page (a count past twenty)

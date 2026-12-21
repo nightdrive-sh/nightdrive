@@ -10,7 +10,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | --- | --- |
 | `?` | Reader's keys |
 | Arrows or `h` `j` `k` `l` | On the front page, the story that way; → from the right edge goes on to the next page, ← from the left to the one before. In the list, ↑ ↓ pick a story, and → `l` or `Tab` go to the story beside it, where ↑ ↓ `j` `k`, `Space` ⇧`Space` and PgUp PgDn scroll it (⇧Tab, `Esc` or ← come back) |
-| `PgUp` `PgDn` or `Space` ⇧Space | Turn the page: the front page's or the article's (a sideways swipe or the wheel too, and a click in the article's margin) |
+| `PgUp` `PgDn` or `Space` ⇧Space | Turn the page: the front page's or the article's (a short two-finger swipe sideways on the touchpad or the wheel too, and a click in the article's margin) |
 | ← → ↑ ↓ | In an article, the page; ← on an article's or a book's first page goes back to the list or the shelf |
 | `Enter` | Read the story (in the whole window, from the list's pane too), open the book (`l` too on the shelf) |
 | `Esc` or `h` | Back to the front page or the shelf |

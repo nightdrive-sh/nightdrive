@@ -191,16 +191,11 @@ Item {
                 view: list.parent       // these pages (in here "view" would name the page's own property)
             }
         }
-        WheelHandler {
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            property real acc: 0
-            onWheel: e => {
-                if (cool.running) { cool.restart(); return }
-                acc += Math.abs(e.angleDelta.x) > Math.abs(e.angleDelta.y) ? -e.angleDelta.x : -e.angleDelta.y
-                if (Math.abs(acc) >= 120) { view.turn(acc > 0 ? 1 : -1); acc = 0; cool.restart() }
-            }
+        // Two fingers sideways on the touchpad turn the page, and so does the wheel (PageSwipe.qml)
+        PageSwipe {
+            listView: list
+            onTurn: d => view.turn(d)
         }
-        Timer { id: cool; interval: 280 }
     }
 
     // The mouse selects the text (#5411), over the spread only: the margins are the turn's. A selection runs over one
