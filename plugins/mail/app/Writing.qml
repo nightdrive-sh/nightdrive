@@ -56,6 +56,7 @@ QtObject {
                 // A reply's draft keeps ⌘⇧C, when the message it answers is here.
                 const answers = r.in_reply_to.replace(/[<>\s]/g, "")
                 if (answers && all.some(m => m.id === answers)) composer.replyId = answers
+                else if (answers) answeredIndexed(answers)
                 showCompose()
                 markOutside(answers)
                 warnTwins(all, answers, d.id)
@@ -95,6 +96,15 @@ QtObject {
     }
     // A draft, or a message back from the outbox, whose reply Claude had proposed: the receivers it added are still marked,
     // and it isn't sent before that is known (Strangers.qml)
+    // The thread read for a resumed draft can lack the message it answers: opening the thread marks it read, and
+    // notmuch renaming that message's file (synchronize_flags) while `show` reads leaves it out (Claude's reply card
+    // in CI, #5632). Asked by id, which opens no file: in the index, it is the reply's still.
+    function answeredIndexed(answers) {
+        const mine = composer.message
+        nm.run(["count", "--exclude=false", nm.idQuery(answers)], t => {
+            if (mine === composer.message && parseInt(t) > 0) composer.replyId = answers
+        })
+    }
     function markOutside(inReplyTo) {
         const mine = composer.message, answers = (inReplyTo || "").replace(/[<>\s]/g, "")
         if (!answers) return
