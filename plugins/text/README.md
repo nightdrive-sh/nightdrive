@@ -1,7 +1,7 @@
 # Text
 
-Text is a plain, quick editor with real power: several files open at once, side by side, and a config file, a CSV or a
-script as much at home as a list. It opens at once from Files, a link or `text FILE`.
+Text is a plain, quick editor that does more than it shows: several files open at once, side by side, and a config
+file, a CSV or a script as much at home as a list. It opens at once from Files, a link or `text FILE`.
 
 ![Text: three files open, a deploy script shown and the others listed on the left](text.jpg)
 
