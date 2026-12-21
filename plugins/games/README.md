@@ -23,30 +23,16 @@ screen and the controller.
 - **The Xbox button** opens Games from any controller that has one (Xbox, PlayStation), over Bluetooth or a cable.
 - **Rules:** "when a game starts, turn Do Not Disturb on".
 
-Needs: nothing to set up; a controller for the Xbox button
 
 ## Details
 
-- **Steam:** a game Steam is still downloading shows how far, and A opens it in Steam. Library leaves out the games you
-  hid in Steam and its tools, demos and soundtracks; A on one not installed opens Steam's install dialog, and the game
-  then shows in Installed as it downloads. Each view keeps its own picked game. Steam games start through Steam, which
-  may take a while (more so on an ARM Mac, where Steam runs emulated); a notification says it is on its way.
-- **A running game** says so under its cover, and the Launcher and `nightdrive games launch` switch to it too. Games
-  knows its window by the `StartupWMClass` in its `.desktop` file, or by having started it.
-- **Game Mode** goes on when a game starts and off when it ends, and its switch at the top right says Active meanwhile.
-  It uses more power and battery. Settings has the same choice and Always ([Game Mode](../../docs/desktop.md#games)).
-  No switch: this computer has no performance profile (tuned-ppd).
-- **The Xbox button** works after the controller reconnects too. While a Steam game runs, the button is Steam's; while
-  Games shows, the controller moves only in it, and a game behind it doesn't see the presses. Pairing a controller:
-  [Bluetooth](../../docs/top-bar.md#bluetooth).
-- **A cover of your own** for a game that isn't Steam's: in its `.desktop` file (`~/.local/share/applications`),
-  `X-Nightdrive-Cover=/path/cover.png`, a 2:3 picture such as 600×900, and if you like
-  `X-Nightdrive-Hero=/path/backdrop.png`, a wide one shown behind the covers (without it, the cover is). Without them
-  the card shows the game's icon.
-- **The Launcher** has the same games without the covers: Launcher › Games, and searching finds Steam's games by name.
-  Without this app, the Xbox button opens that page instead.
-- **Commands:** `nightdrive games` lists the games (`--json`; `games list --all` adds the ones you own in Steam
-  but haven't installed) and `nightdrive games launch ID` starts one, or opens Steam's install dialog. `games` opens the window,
-  `games quit` closes it. Claude can list them and, once you allow it, start or install one.
-- **Rules:** whether a game runs is on the signal bus as the state `game.running` (`on`, `game`, `id`;
-  [docs/signals.md](../../docs/signals.md)).
+- **Steam:** a game Steam is still downloading shows how far, and A opens it in Steam. Library leaves out the games you hid in Steam and its tools, demos and soundtracks; A on one not installed opens Steam's install dialog, and the game then shows in Installed as it downloads. Each view keeps its own picked game. Steam games start through Steam, which may take a while (more so on an ARM Mac, where Steam runs emulated); a notification says it is on its way.
+- **A running game** says so under its cover, and the Launcher and `nightdrive games launch` switch to it too. Games knows its window by the `StartupWMClass` in its `.desktop` file, or by having started it.
+- **Game Mode** goes on when a game starts and off when it ends, and its switch at the top right says Active meanwhile. It uses more power and battery. Settings has the same choice and Always ([Game Mode](../../docs/desktop.md#games)). No switch: this computer has no performance profile (tuned-ppd).
+- **The Xbox button** works after the controller reconnects too. While a Steam game runs, the button is Steam's; while Games shows, the controller moves only in it, and a game behind it doesn't see the presses. Pairing a controller: [Bluetooth](../../docs/top-bar.md#bluetooth).
+- **A cover of your own** for a game that isn't Steam's: in its `.desktop` file (`~/.local/share/applications`), `X-Nightdrive-Cover=/path/cover.png`, a 2:3 picture such as 600×900, and if you like `X-Nightdrive-Hero=/path/backdrop.png`, a wide one shown behind the covers (without it, the cover is). Without them the card shows the game's icon.
+- **The Launcher** has the same games without the covers: Launcher › Games, and searching finds Steam's games by name. Without this app, the Xbox button opens that page instead.
+- **Commands:** `nightdrive games` lists the games (`--json`; `games list --all` adds the ones you own in Steam but haven't installed) and `nightdrive games launch ID` starts one, or opens Steam's install dialog. `games` opens the window, `games quit` closes it. Claude can list them and, once you allow it, start or install one.
+- **Rules:** whether a game runs is on the signal bus as the state `game.running` (`on`, `game`, `id`; [docs/signals.md](../../docs/signals.md)).
+
+Needs: nothing to set up; a controller for the Xbox button
