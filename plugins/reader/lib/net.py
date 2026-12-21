@@ -6,11 +6,13 @@ machine or the local network (a router's page, a service on 127.0.0.1), checked 
 name that resolves once to a public address and then to a local one gets no further. A feed the user added on the
 local network themselves is theirs to read, with what it points at (get's local=True: is_local of the feed's address).
 """
+import errno
 import functools
 import http.client
 import ipaddress
 import re
 import socket
+import ssl
 import threading
 import urllib.error
 import urllib.request
@@ -175,7 +177,8 @@ def get(url, limit=PAGE_LIMIT, etag="", modified="", referer="", accept="*/*", l
         # HTTPException: a server's broken reply (no status line, a header too long) fails this feed, not the fetch
         if rq.late:
             raise Error("Too slow")
-        raise Unreachable(str(getattr(e, "reason", e)) or type(e).__name__)
+        why = str(getattr(e, "reason", e)) or type(e).__name__
+        raise (Unreachable if unreachable(e) else Error)(why)
     finally:
         timer.cancel()
     if rq.late:                 # cut off: what came may be only a part
@@ -186,6 +189,17 @@ def get(url, limit=PAGE_LIMIT, etag="", modified="", referer="", accept="*/*", l
     elif enc == "deflate":
         data = unpack(data, zlib.MAX_WBITS, limit) or unpack(data, -zlib.MAX_WBITS, limit)
     return data[:limit], final, headers
+
+
+def unreachable(e):
+    """Whether a failure is the network's: the name not found, no route, the connection refused or timed out. Not a
+    certificate refused, a connection reset or a broken reply: those are the server's, and its feed's error."""
+    r = getattr(e, "reason", e)
+    if isinstance(r, ssl.SSLError):
+        return False
+    if isinstance(r, (socket.gaierror, TimeoutError, ConnectionRefusedError)):
+        return True
+    return isinstance(r, OSError) and r.errno in (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ENETDOWN)
 
 
 def unpack(data, wbits, limit):

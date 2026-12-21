@@ -24,6 +24,7 @@ FEED_STATE = os.path.join(DATA_DIR, "feeds-state.json")  # { feed id: { etag, mo
 # out and offline.py holds both to the user's limit (#5580); before that in the data folder (OLD_CONTENT, moved once)
 CONTENT_DIR = os.path.join(CACHE_DIR, "content")
 OLD_CONTENT = os.path.join(DATA_DIR, "content")
+SAVED_CONTENT = os.path.join(DATA_DIR, "saved")     # a saved story's text copied here too, for the backup (offline.py)
 IMAGE_DIR = os.path.join(CACHE_DIR, "images")
 LOCK = os.path.join(DATA_DIR, ".lock")
 SWEPT = os.path.join(DATA_DIR, ".swept")             # when sweep last went through the cache
@@ -92,6 +93,10 @@ def content_path(iid):
     return os.path.join(CONTENT_DIR, iid + ".json")
 
 
+def saved_path(iid):
+    return os.path.join(SAVED_CONTENT, iid + ".json")
+
+
 def moved():
     """The old texts moved in, the first time a process asks for one (move_old_content)."""
     global _moved
@@ -111,10 +116,16 @@ def move_old_content():
     for name in names:
         src, dst = os.path.join(OLD_CONTENT, name), os.path.join(CONTENT_DIR, name)
         with contextlib.suppress(OSError):
-            if os.path.exists(dst):         # fetched again meanwhile: the newer one stays
+            if os.path.exists(dst):         # fetched again, or moved by another process: whole, as written by a rename
                 os.remove(src)
-            else:
-                shutil.move(src, dst)
+                continue
+            try:
+                os.rename(src, dst)
+            except OSError:                 # another disk: copied under a hidden name first, then renamed
+                tmp = dst + ".tmp%d" % os.getpid()
+                shutil.copy2(src, tmp)
+                os.replace(tmp, dst)
+                os.remove(src)
     with contextlib.suppress(OSError):
         os.rmdir(OLD_CONTENT)
 

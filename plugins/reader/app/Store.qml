@@ -12,6 +12,7 @@ Item {
     property bool loaded: false
     property bool fetching: false
     property bool keeping: false        // the new stories' texts and pictures being kept for reading offline
+    property bool keepAgain: false      // a fetch ended meanwhile: its stories weren't in the run, which goes again
     property bool offline: false        // the last fetch reached no feed: the header says so, and it tries every minute
     property bool adding: false
     property double lastFetch: 0
@@ -49,13 +50,18 @@ Item {
         command: ["python3", s.helper, "fetch", "--feeds"]
         onExited: {
             s.fetching = false; s.lastFetch = Date.now(); s.load()
-            if (!s.keeping) { s.keeping = true; keepProc.running = true }
+            if (s.keeping) s.keepAgain = true
+            else { s.keeping = true; keepProc.running = true }
         }
     }
     Process {
         id: keepProc
         command: ["python3", s.helper, "offline"]
-        onExited: { s.keeping = false; s.load() }
+        onExited: {
+            s.load()
+            if (s.keepAgain) { s.keepAgain = false; Qt.callLater(() => { keepProc.running = true }) }
+            else s.keeping = false
+        }
     }
     // Offline, a fetch every minute finds the network once it is back (one with none fails at once), with no error
     Timer { interval: 60000; repeat: true; running: s.offline; onTriggered: s.fetch() }

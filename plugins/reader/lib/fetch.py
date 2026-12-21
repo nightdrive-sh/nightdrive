@@ -157,10 +157,12 @@ def fetch_all(only=None):
     down = [st.pop("down", False) for st in done.values()]
     # Not one feed answered (no network, a flight): Reader is offline, and the feeds keep their states, so no error shows
     # on them; the window tries again every minute meanwhile (Store.qml), and the first fetch that reaches one is online
-    if done and all(down):
+    # Only a fetch of them all tells: one feed's server gone (`reader add`, `fetch ID`) is that feed's error
+    if not only and done and all(down):
         offline.set_offline(True)
         return done
-    offline.set_offline(False)
+    if not all(down):
+        offline.set_offline(False)
     with _merge, store.locked():
         states = store.load(store.FEED_STATE, {})
         states.update(done)
@@ -174,7 +176,8 @@ def fetch_all(only=None):
 def article_text(it):
     """{ blocks, partial } of an article, read from its page now if the fetch didn't keep its text, with its pictures."""
     path = store.content_path(it["id"])
-    data = store.load(path, None)
+    # A saved story's copy in the data folder, which the backup has (offline.keep_saved), where the cache lost it
+    data = store.load(path, None) or store.load(store.saved_path(it["id"]), None)
     local = bool(it.get("local"))       # its feed's server was on the local network (_fetch_feed)
     if data is None:
         data = {"blocks": [], "source": ""}
@@ -215,7 +218,8 @@ def article_text(it):
         new = images.turned(b.get("path")) if b["t"] == "img" else None
         if new:
             b["path"], changed = new, True
-    if not data.get("deduped"):     # texts imaged before #5413 get it too, once
+    # Texts imaged before #5413 get it too, once; one with a picture still to come once it has come, as it may be the copy
+    if not data.get("deduped") and data.get("imaged"):
         # The article's own picture again in its text, in any size, is the window's (shown above the headline), and the
         # bigger of the two becomes that one
         data["blocks"], better = samepic.drop_hero(data["blocks"], it.get("image"))

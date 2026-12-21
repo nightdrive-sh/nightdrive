@@ -6,7 +6,7 @@ the last fetch reached no feed at all (Reader offline: the window says so and tr
              does), then trim(). After the feeds' fetch, in a process of its own (`reader.py offline`), so the list
              shows the new stories before their pages and pictures come.
   trim()     the oldest stories' texts and pictures go first: past the days kept, then past the megabytes. Saved
-             stories and those in Read later always stay. A story trimmed stays in the list; opened with a network
+             stories and those in Read later always stay, their texts copied into the data folder too, for the backup. A story trimmed stays in the list; opened with a network
              its page is read as before.
 
 The limit is "offlineDays" and "offlineMB" in ~/.config/reader/settings.json (the Feeds page sets them).
@@ -158,4 +158,26 @@ def trim(now=None):
             trimmed[iid] = int(now)
         kept["trimmed"] = trimmed
         store.save(KEPT, kept)
+        keep_saved(set(state.get("saved", {})) | set(state.get("later", {})))
     return len(drop)
+
+
+def keep_saved(ids):
+    """The texts of the saved stories and Read later's copied into the data folder too (store.SAVED_CONTENT), which
+    the backup has and the cache isn't: a story whose page is gone still reads after a restore. Pictures stay in the
+    cache. A copy goes once its story is no longer saved."""
+    for iid in ids:
+        src, dst = store.content_path(iid), store.saved_path(iid)
+        try:
+            if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src):
+                continue
+            data = store.load(src, None)
+        except OSError:         # no text in the cache (not fetched, or lost): the copy there stays
+            continue
+        if data:
+            store.save(dst, data)
+    with contextlib.suppress(OSError):
+        for name in os.listdir(store.SAVED_CONTENT):
+            if name.endswith(".json") and name[:-5] not in ids:
+                with contextlib.suppress(OSError):
+                    os.remove(os.path.join(store.SAVED_CONTENT, name))

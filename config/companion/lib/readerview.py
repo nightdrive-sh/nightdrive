@@ -121,28 +121,41 @@ def view(since=None, run=_run):
     got = slim(run(["view"], VIEW_TIMEOUT))
     if since and since == got["version"]:
         got = {"same": True, "version": got["version"], "now": got["now"]}    # now: for the page's stale()
-    got["fetching"] = _fetcher is not None and _fetcher.is_alive() and not _fed.is_set()
+    got["fetching"] = _fetcher is not None and _fetcher.is_alive() and (not _fed.is_set() or _again.is_set())
     return got
 
 
 _fetcher = None
 _fetch_lock = threading.Lock()
 _fed = threading.Event()        # the feeds are in: the stories kept for offline come after, the list no longer waits
+_again = threading.Event()      # a fetch asked for while the stories were being kept: the thread fetches once more
 
 
 def fetch():
     """`reader fetch` in a thread of its own, one at a time: it takes a while, and the view says while it runs"""
     global _fetcher
     with _fetch_lock:
-        if _fetcher is None or not _fetcher.is_alive():
+        if _fetcher is not None and _fetcher.is_alive():
+            if _fed.is_set():
+                _again.set()
+        else:
             def run():
-                try:
-                    subprocess.run([str(COMMAND), "fetch", "--feeds"], capture_output=True, timeout=FETCH_TIMEOUT)
-                    _fed.set()
-                    subprocess.run(["python3", str(HELPER), "offline"], capture_output=True, timeout=FETCH_TIMEOUT)
-                except (OSError, subprocess.SubprocessError):
-                    pass
+                while True:
+                    _fed.clear()
+                    _again.clear()
+                    try:
+                        subprocess.run([str(COMMAND), "fetch", "--feeds"], capture_output=True, timeout=FETCH_TIMEOUT)
+                        _fed.set()
+                        subprocess.run(["python3", str(HELPER), "offline"], capture_output=True, timeout=FETCH_TIMEOUT)
+                    except (OSError, subprocess.SubprocessError):
+                        pass
+                    with _fetch_lock:
+                        if not _again.is_set():
+                            global _fetcher
+                            _fetcher = None     # gone, under the lock: a fetch asked from now starts a thread again
+                            return
             _fed.clear()
+            _again.clear()
             _fetcher = threading.Thread(target=run, name="reader-fetch", daemon=True)
             _fetcher.start()
     return {"fetching": True}

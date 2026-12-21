@@ -181,6 +181,8 @@ class Offline(unittest.TestCase):
         data = fetch.article_text(self.items()[iid])
         self.assertTrue(data["down"])
         self.assertFalse(offline.ready(iid))
+        # Not taken for the hero's copy while it isn't there: that is told once it has come
+        self.assertFalse(store.load(store.content_path(iid), {}).get("deduped"))
         self.assertFalse(any(b["t"] == "img" and "path" not in b for b in article(iid)["blocks"]))  # no empty frame
         SERVER["port"] = port
         start()
@@ -218,6 +220,46 @@ class Offline(unittest.TestCase):
                    for f in os.listdir(d))
         self.assertLessEqual(size, 1024 * 1024)
         self.assertEqual(len(view()["items"]), STORIES)    # the stories themselves stay in the list
+
+    def test_one_feed_gone_is_its_error_not_offline(self):
+        store.save_feeds([{"url": self.base + "/feed", "title": "T"}, {"url": "http://127.0.0.1:9/feed", "title": "D"}])
+        dead = store.feed_id("http://127.0.0.1:9/feed")
+        fetch.fetch_all({dead})                 # `reader add`, `fetch ID`: one feed alone tells nothing of the network
+        self.assertFalse(offline.since())
+        self.assertTrue(store.load(store.FEED_STATE, {})[dead]["error"])
+        fetch.fetch_all()
+        self.assertFalse(offline.since())
+
+    def test_only_the_networks_failures_are_unreachable(self):
+        import errno
+        import socket
+        import ssl
+        import urllib.error
+        import net
+        for e, want in ((urllib.error.URLError(socket.gaierror(-2, "Name or service not known")), True),
+                        (urllib.error.URLError(ConnectionRefusedError(111, "refused")), True),
+                        (TimeoutError("timed out"), True),
+                        (OSError(errno.ENETUNREACH, "Network is unreachable"), True),
+                        (urllib.error.URLError(ssl.SSLCertVerificationError(1, "certificate has expired")), False),
+                        (ConnectionResetError(104, "reset"), False),
+                        (ValueError("bad"), False)):
+            self.assertEqual(net.unreachable(e), want, repr(e))
+
+    def test_saved_texts_are_copied_for_the_backup(self):
+        self.fetched()
+        iid, other = list(self.items())[:2]
+        reader.mark([iid], "saved", True)
+        offline.trim()
+        self.assertTrue(os.path.exists(store.saved_path(iid)))
+        self.assertFalse(os.path.exists(store.saved_path(other)))
+        self.assertTrue(store.saved_path(iid).startswith(store.DATA_DIR))
+        os.remove(store.content_path(iid))      # the cache lost (a restore from the backup, which leaves it out)
+        stop()
+        SERVER.pop("httpd")
+        self.assertIn("Words of", " ".join(b.get("h", "") for b in article(iid)["blocks"]))
+        reader.mark([iid], "saved", False)
+        offline.trim()
+        self.assertFalse(os.path.exists(store.saved_path(iid)))
 
     def test_bad_settings_are_the_defaults(self):
         store.save(offline.SETTINGS, {"offlineDays": "x", "offlineMB": -1})
