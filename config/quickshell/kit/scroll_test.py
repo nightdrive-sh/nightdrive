@@ -42,6 +42,9 @@ ShellRoot {
             out.loaded = ts.view === list
             // offscreen there is no hold gesture: no PointerHold (an unpatched Quickshell) or one not available
             out.hold = ts.hold ? ts.hold.available : null
+            // A Quickshell with the module (Nightdrive's package, 0.3.2-3) must give TouchScroll its PointerHold
+            try { Qt.createQmlObject("import QtQuick; import Quickshell.Wayland._PointerHold; QtObject {}", root)
+                  out.holdModule = true } catch (e) { out.holdModule = false }
             out.caughtSoon = S.caught(900, 1000, 1000 + t.catchWindow)
             out.caughtLate = S.caught(900, 1000, 1001 + t.catchWindow)
             out.gain = [0, 100, t.accelFrom, (t.accelFrom + t.accelFull) / 2, t.accelFull, 99999, -99999]
@@ -187,8 +190,9 @@ class ScrollTest(unittest.TestCase):
         self.assertEqual(self.r["caughtSoon"], 900)
         self.assertEqual(self.r["caughtLate"], 0)
 
-    def test_no_hold_gesture_offscreen(self):
-        self.assertIn(self.r["hold"], (None, False))
+    def test_hold_found_where_quickshell_has_it(self):
+        # Offscreen there is no gesture: PointerHold exists but isn't available, or (an older Quickshell) is undefined
+        self.assertIs(self.r["hold"], False if self.r["holdModule"] else None)
 
 
 if __name__ == "__main__":

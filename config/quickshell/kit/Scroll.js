@@ -24,7 +24,7 @@ var TUNING = {
     releaseWindow: 100,  // ms of events the glide's speed is read from
     liftGap: 60,         // ms: fingers that stopped this long before lifting don't glide
     swipeGap: 150,       // ms without events that start a new swipe
-    catchWindow: 200,    // ms: a swipe this soon after fingers landed on a glide (and stopped it) still carries it
+    catchWindow: 120,    // ms: a swipe this soon after fingers landed on a glide (and stopped it) still carries it
     friction: 0.975,     // the glide's speed kept per 8 ms (WebKit's trackpad value: a time constant of ~0.32 s)
     slowFriction: 0.91,  // the same for a glide slower than weakBelow, so a nudge settles quickly
     weakBelow: 250,      // px/s
@@ -84,7 +84,8 @@ function decay(speed, dt, t) {
 }
 
 // The carry of a swipe that starts after fingers landing on a glide stopped it at `heldT` (a hold): the glide's speed
-// then, if the swipe followed within catchWindow (a flick: the fingers move as they land), none after a rest.
+// then, if the swipe followed within catchWindow, none after a rest. libinput begins two fingers' hold as they touch
+// and cancels it when they move, so a flick always stops the glide first: this keeps repeated flicks building up.
 function caught(speed, heldT, now, t) {
     t = t || TUNING
     return now - heldT <= t.catchWindow ? speed : 0
