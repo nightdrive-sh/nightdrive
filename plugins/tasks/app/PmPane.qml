@@ -268,6 +268,7 @@ Item {
         anchors.fill: parent
         c: pane.c
         title: "Project Manager"
+        jumper: pane.app.jumper
         lines: outbox.merged(pane.listId, pane.info.thread || [])
         loading: pane.listId !== "" && pane.readFor !== pane.listId
         tasks: pane.app.tasks

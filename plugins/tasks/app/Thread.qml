@@ -18,6 +18,15 @@ ClaudeThread {
     property var outside: null
     signal showOutside()
     readonly property bool inTerminal: !hasSession && !askedIn && !!outside
+    // ⌘K in the field opens the window's jumper (JumpMenu, #5648) rather than Qt's delete to the line's end, as it
+    // does outside it (TaskKeys); ⌘ comes as Ctrl or Meta. None (a task's own window): the field's own key
+    property var jumper: null
+    appKey: e => {
+        if (!jumper || e.key !== Qt.Key_K || !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))
+            || (e.modifiers & (Qt.ShiftModifier | Qt.AltModifier))) return false
+        jumper.jump()
+        return true
+    }
     property bool reopens: false       // a done task's: a message opens it again and is its session's turn (#4015)
     // A task's #N in the conversation, Claude's or yours, is a link (ClaudeReply.refs, #4148): a click opens the task,
     // a right click copies #N. Not inside a word (a page's #12), nor past six digits (a colour's #123456)

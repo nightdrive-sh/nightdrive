@@ -407,7 +407,7 @@ In a terminal:
 | Drag out | A task dragged out of the window, into a terminal with Claude Code, goes as a line: `Task #42: "…" (Nightdrive; read it with tasks_get)` |
 | Drop in | A mail dragged from Mail's list (or any text, a link, files) let go on the task list or a project in the sidebar opens New task there, the mail's line as the title, `Mail: "…" – Name, 3.12.2026 (thread:…, read it with mail_thread)`, so Claude reads the mail when it does the task (more lines go in the note, files are attached). On the Project Manager's pane, or a task's Claude field, it goes into the message instead |
 | ⌘Z | Undo the last changes, one by one |
-| ⌘K | Go to a project: type a few letters of its name, ⏎. Or a task: type its number (4143 or #4143), ⏎ |
+| ⌘K | Go to a project: type a few letters of its name, ⏎. Or a task: type its number (4143 or #4143), ⏎. Works from the message fields too (a task's, the PM's): Esc goes back to the field, its text kept |
 | ⌥← ⌥→, the mouse's back and forward buttons | Back and forward through the views and tasks you opened, as in a browser (not while the keys are in a field with words in it, or in the note). A message written and not sent, or a note left with Keep mine or Keep theirs unanswered, stays with its task or project, and is there again when you come back to it |
 | `1`–`9`, ⌃↑ ⌃↓ | A row of the sidebar; ⌘B hides or shows it. Under 640 px it hides: ⌘B, `h` or the list's sidebar button opens it in the list's place, and a view picked (or Esc) brings the list back |
 

@@ -17,6 +17,9 @@ Item {
     property bool forNew: false
     property var draft: null            // New task from an Inbox message (#3955): handed on with the project picked
     readonly property bool shown: menu.shown
+    // Opened from a message field (#5648): Esc gives the keys back to it, the text as it was (AppMenu's focusBefore),
+    // so closed() waits for a pick, which goes elsewhere and gives them to the window
+    property bool fromField: false
     signal closed()
 
     // A new task in the project named (`tasks new LIST`), else the open task's (on its page, whatever the view:
@@ -54,11 +57,13 @@ Item {
         })
     }
     function pickProject(d) {
+        fromField = false
         draft = d || null
         forNew = true
         menu.open(null, projects("New task in"))
     }
     function jump() {
+        fromField = TextKeys.typing(root.Window.activeFocusItem)
         forNew = false
         draft = null
         const views = app.sources.map((s, i) => ({ text: s.name, detail: s.count ? String(s.count) : "", index: i,
@@ -80,11 +85,13 @@ Item {
         menuWidth: 360
         typed: q => root.byNumber(q)
         onPicked: item => {
+            // AppMenu closes before it tells the pick: the window's keys now, before the page or project changes
+            if (root.fromField) { root.fromField = false; root.closed() }
             if (item.number) root.app.openNumber(item.number)
             else if (root.forNew) root.edits.add("", item.id, item.text, root.draft)
             else if (item.id) root.app.pinner.show(item.id)
             else root.app.pickSource(item.index)
         }
-        onClosed: root.closed()
+        onClosed: if (!root.fromField) root.closed()
     }
 }

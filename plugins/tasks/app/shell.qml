@@ -517,6 +517,7 @@ ShellRoot {
             Reorder { id: reorder; view: taskList.listView; app: win; cli: cli; toast: toast; undos: undoSteps; c: win.look }
             TaskPage {
                 id: taskPage
+                jumper: jumpMenu
                 anchors.left: side.right
                 anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
                 visible: win.openTask !== null && !win.sideOnly

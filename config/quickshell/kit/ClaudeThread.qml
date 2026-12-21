@@ -41,6 +41,9 @@ Rectangle {
     property var pasteWhere: []       // where a pasted picture is kept (ClaudePaste.where): the task's, the project's
     signal pasted()
     signal leave()                    // Esc in the field
+    // (e) => bool: a key the app takes from the field before the field's own, which would swallow it (Tasks' ⌘K, the
+    // jumper, #5648: Qt's TextEdit deletes to the line's end with Ctrl+K). True: taken
+    property var appKey: null
     property bool upLeaves: false     // ↑ in the empty field, with no card or queued line to go to, leaves it too (#5397)
     // ⌘Z (back) or ⇧⌘Z in the empty field with nothing of its own to undo, for an app whose window has an undo (Home's,
     // #5070): a TextEdit takes the keys whether or not it can, so the window's Shortcut never had them
@@ -416,6 +419,7 @@ Rectangle {
                         thread.undoAsked(back); e.accepted = true; return
                     }
                     if (TextKeys.key(e, field)) return
+                    if (thread.appKey && thread.appKey(e)) { e.accepted = true; return }
                     // ⌘End: the conversation to its newest line (#4948); the cursor's end of the text is End, ⌘⇧End selects
                     if (e.key === Qt.Key_End && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) && !(e.modifiers & Qt.ShiftModifier)) {
                         thread.toEnd(); e.accepted = true; return
