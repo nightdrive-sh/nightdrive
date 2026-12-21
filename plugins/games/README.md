@@ -11,13 +11,13 @@ screen and the controller.
 | Keys | Controller | |
 | --- | --- | --- |
 | ← → ↑ ↓ | d-pad, left stick | Pick a game |
-| `Enter` | A | Play it, or install one not installed |
+| `Enter` | A | Play it; one not installed: twice to install |
 | `Tab`, `⇧Tab` | LB, RB | Installed · Library |
 | `M` | Y (PlayStation: triangle) | Game Mode while playing, on or off |
 | `Esc` | B, or the Xbox button again | Close |
 
 - **Your games:** Steam's and every app whose category is Game, a Flatpak game too.
-- **Installed · Library:** Library adds every game you own in Steam; A on one not installed starts its download.
+- **Installed · Library:** Library adds every game you own in Steam; A twice on one not installed starts its download.
 - **A game already running:** A switches to its window instead of starting it again.
 - **Game Mode while playing** turns CPU power saving off while a game runs, so it stutters less.
 - **The Xbox button** opens Games from any controller that has one (Xbox, PlayStation), over Bluetooth or a cable.
@@ -26,7 +26,7 @@ screen and the controller.
 
 ## Details
 
-- **Steam:** a game Steam is still downloading shows how far, and A opens it in Steam. Library leaves out the games you hid in Steam and its tools, demos and soundtracks; A on one not installed opens Steam's install dialog, and the game then shows in Installed as it downloads. Each view keeps its own picked game. Steam games start through Steam, which may take a while (more so on an ARM Mac, where Steam runs emulated); a notification says it is on its way.
+- **Steam:** a game Steam is still downloading shows how far, and A opens it in Steam. Library leaves out the games you hid in Steam and its tools, demos and soundtracks; A on one not installed asks first (A again, or the toast's Install, so a stray press while looking around starts nothing), then opens Steam's install dialog, and the game then shows in Installed as it downloads. Each view keeps its own picked game. Steam games start through Steam, which may take a while (more so on an ARM Mac, where Steam runs emulated); a notification says it is on its way.
 - **A running game** says so under its cover, and the Launcher and `nightdrive games launch` switch to it too. Games knows its window by the `StartupWMClass` in its `.desktop` file, or by having started it.
 - **Game Mode** goes on when a game starts and off when it ends, and its switch at the top right says Active meanwhile. It uses more power and battery. Settings has the same choice and Always ([Game Mode](../../docs/desktop.md#games)). No switch: this computer has no performance profile (tuned-ppd).
 - **The Xbox button** works after the controller reconnects too. While a Steam game runs, the button is Steam's; while Games shows, the controller moves only in it, and a game behind it doesn't see the presses. Pairing a controller: [Bluetooth](../../docs/top-bar.md#bluetooth).

@@ -11,7 +11,7 @@ import qs.kit
 // Once a game starts the window closes, so the game has the screen and the controller. No key hints at the foot: the
 // keys are the console's own and the README's, and the covers have the room.
 // Two views (#4453): Installed, what plays now (and what Steam downloads), where it opens, and Library, every game you
-// own in Steam too, the uninstalled ones dimmed; A on one of those opens Steam's install dialog. Tab, or LB and RB,
+// own in Steam too, the uninstalled ones dimmed; A on one of those, twice, opens Steam's install dialog. Tab, or LB and RB,
 // switch them (ViewTabs.qml), and each keeps its own picked game.
 // At the top right the switch of Game Mode while playing (#4589; GameMode.qml its state, GameModeSwitch.qml its looks): M, or the
 // controller's Y. On a machine without the performance profile it isn't there.
@@ -60,9 +60,27 @@ ShellRoot {
 
         // A path as a URL, each part encoded: a cover's path with #, ? or % in it would load nothing (#4805)
         function fileUrl(p) { return "file://" + p.split("/").map(encodeURIComponent).join("/") }
+        // A game not installed (Library) asks for a second press, or the toast's Install: installing starts Steam (a
+        // minute under FEX on an ARM Mac) and a download, too much for a stray Enter, Space or double-click while
+        // looking around the library (#5628). The second press must come for the same game while the toast shows.
+        property string armedId: ""
+        Timer { id: armTimer; interval: 7000; onTriggered: win.armedId = "" }   // the toast's time with a button
         function play() {
             const g = picked
             if (!g || closeTimer.running || store.launching) return
+            if (g.state === "library" && armedId !== g.id) {
+                armedId = g.id
+                armTimer.restart()
+                toast.show((tv ? "A" : "Enter") + " again to install " + g.name + " in Steam",
+                           { action: "Install", run: () => win.install(g) })
+                return
+            }
+            install(g)
+        }
+        function install(g) {
+            armedId = ""
+            armTimer.stop()
+            if (closeTimer.running || store.launching) return
             store.launch(g)
         }
         function move(dir) {
