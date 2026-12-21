@@ -1,16 +1,14 @@
-"""The demo's Deck (deckview.py): a made-up album that plays, its controls working on it, and a drawn cover; the
+"""The demo's Deck (deckview.py): an album that plays (Mummypowder's, its own cover), its controls working on it; the
 computer's Deck isn't asked. The Deck view's demo (decklib_demo.py) plays its albums here: `album`, `tracks`."""
 import time
+from pathlib import Path
 
 import deckview
 
 ALBUM = ("Bitter Oblivion", "Mummypowder")
-TRACKS = [("Bitter Oblivion", 247000), ("Dust Hymn", 198000), ("Hollow Crown", 263000), ("Ashen", 231000)]
-COVER = b"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
-<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d2b53"/>
-<stop offset="1" stop-color="#e07a5f"/></linearGradient></defs>
-<rect width="300" height="300" fill="url(#g)"/><circle cx="150" cy="170" r="48" fill="#f2cc8f"/>
-<rect y="190" width="300" height="110" fill="#14213d"/></svg>"""
+TRACKS = [("Bitter Oblivion", 209302), ("Stars In The Snow", 225640)]
+# The album's own cover (Jari gave it for the pictures, #5590): 300 px, as Deck's covers are
+COVER = (Path(__file__).with_name("demo-cover.jpg").read_bytes(), "image/jpeg")
 
 
 class Demo:
@@ -58,7 +56,7 @@ class Demo:
 
     def cover(self, cid):
         if cid == "demo":
-            return COVER, "image/svg+xml"
+            return COVER
         if self.album["uri"].endswith(":" + str(cid)):
             return self.art(self.album["uri"])
         raise LookupError("No such cover")

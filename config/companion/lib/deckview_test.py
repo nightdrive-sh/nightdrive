@@ -181,8 +181,8 @@ class View(unittest.TestCase):
         self.assertEqual((got["playing"], got["liked"]), (False, True))
         self.assertEqual(deckview.post(demo, ["control"], {"action": "quit"})[0], 400)
         status, data, ctype = deckview.get(demo, ["cover"], {"v": [got["cover"]]})
-        self.assertEqual((status, ctype), (200, "image/svg+xml"))
-        self.assertTrue(data.startswith(b"<svg"))
+        self.assertEqual((status, ctype), (200, "image/jpeg"))
+        self.assertTrue(data.startswith(b"\xff\xd8"))     # the album's own cover (#5590)
 
 
 if __name__ == "__main__":

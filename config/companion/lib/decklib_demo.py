@@ -1,10 +1,12 @@
 """The demo's Deck view (decklib.py, deckart.py): a made-up shelf, Curated list, history, genres, search, queue and
-speakers, each cover drawn from its URI. Playing an album plays it in the demo's Now playing (deckview_demo.py); the
-computer's Deck and sound aren't asked."""
+speakers, each cover drawn from its URI but the first album's, Mummypowder's own. Playing an album plays it in the
+demo's Now playing (deckview_demo.py); the computer's Deck and sound aren't asked."""
 import hashlib
 
+import deckview_demo
+
 SHELF = [
-    ("Bitter Oblivion", "Mummypowder", 2019, ["Bitter Oblivion", "Dust Hymn", "Hollow Crown", "Ashen"]),
+    ("Bitter Oblivion", "Mummypowder", 2026, deckview_demo.TRACKS),     # its own tracks and lengths
     ("Paper Lanterns", "The Night Ferries", 2016, ["Paper Lanterns", "Slow Boat", "North Pier"]),
     ("Glass Orchard", "Marla Ives", 2021, ["Glass Orchard", "Windfall", "Pale Blossom", "The Ladder"]),
     ("Sodium Skies", "Kilometre", 2018, ["Sodium Skies", "Night Bus", "Overpass", "Tail Lights", "Dawn Shift"]),
@@ -38,8 +40,10 @@ def album(name, artist, year, tracks, reason=None):
          "year": year}
     if reason:
         a["reason"] = reason
-    a["tracks"] = [{"uri": "spotify:track:" + sid(artist, name, t), "name": t, "artist": artist,
-                    "duration_ms": 150000 + int(sid(t)[:4], 16) % 150000} for t in tracks]
+    # a track is its name, its length made up from it, or (name, ms)
+    tracks = [t if isinstance(t, tuple) else (t, 150000 + int(sid(t)[:4], 16) % 150000) for t in tracks]
+    a["tracks"] = [{"uri": "spotify:track:" + sid(artist, name, t), "name": t, "artist": artist, "duration_ms": ms}
+                   for t, ms in tracks]
     return a
 
 
@@ -48,7 +52,9 @@ BY_URI = {a["uri"]: a for a in ALBUMS}
 
 
 def cover(uri):
-    """A drawn cover: two colours and a sun from the URI's hash"""
+    """A drawn cover: two colours and a sun from the URI's hash; the album that plays first has its own"""
+    if uri == ALBUMS[0]["uri"]:
+        return deckview_demo.COVER
     h = hashlib.sha256(uri.encode()).hexdigest()
     c1, c2, c3 = f"#{h[:6]}", f"#{h[6:12]}", f"#{h[12:18]}"
     y = 90 + int(h[18:20], 16) % 120
