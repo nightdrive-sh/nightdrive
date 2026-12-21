@@ -52,10 +52,10 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 - **Templates** (`t`): a name tag, a box, a hook or a cable holder from a few fields; for anything else, [ask Claude](#your-own-model-with-claude).
 - **Size and mirror** a print, its file left as it is.
 - **Several models on one plate,** each with its own copies.
-- **Nothing sent unchecked:** Forge asks whether the bed is empty and the filament the right one.
+- **Nothing sent unchecked:** Forge asks whether the bed is empty and the filament the right one: only you can see it.
 - **[Ready at a time](#ready-at-a-time):** say when it should finish instead of starting it now.
 - **In the top bar and on your phone:** how far the print is and the time left, with the camera, Pause and Stop.
-- **History** of every print with its photo and how it came out; type a print's name in the Launcher to print it again.
+- **History** of every print with its photo and how it came out; type a print's name in the Launcher to print it again or open it.
 
 ### Materials
 
@@ -73,7 +73,7 @@ The parts of one whole (a case's lid and base halves, its locks) can be one row 
 
 - **One row** with its parts' count, how many are printed and their time; open it for the parts.
 - **Add and take out** prints with the menu or a drag; ⌘Z undoes it.
-- **Search** finds the parts inside groups too.
+- **Search** finds the parts inside groups too, each with its group's name.
 - **From Claude:** files you drop that are parts of one whole come in as a group.
 - **Your prints are in ~/Prints,** a folder each, the group kept with them.
 
