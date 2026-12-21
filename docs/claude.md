@@ -91,7 +91,7 @@ Hyper Space opens Ask Claude offering what you're looking at, beside the field's
 text you just selected, else the picture on the clipboard ("Attach 3 files"). Tab or a click attaches it; nothing goes
 until you do. Write your question, and Enter sends both.
 
-![Ask Claude over Files, offering the three pictures marked there to attach to the question](screenshots/ask-claude.jpg)
+![Ask Claude over Files: the three pictures marked there went with the question, and Claude's answer says the reply with them is in Drafts; the field waits below](screenshots/ask-claude.jpg)
 
 - **The offer's ▾**, and the attached piece's (or a right click), offer the rest instead: a screenshot of the window, an
   older selection, the clipboard's text.
