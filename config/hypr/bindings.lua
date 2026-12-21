@@ -196,7 +196,7 @@ hl.bind(mod .. " + CTRL + S",    hl.dsp.exec_cmd(scripts .. "/screenshot text --
 hl.bind(mod .. " + SHIFT + SPACE", hl.dsp.exec_cmd("qs ipc call menu nav"))   -- top bar via keyboard: ←/→ menu, ↑/↓ row, Enter, Esc
 hl.bind(mod .. " + SHIFT + K",     hl.dsp.exec_cmd(scripts .. "/terminal --class floating-help -- sh -c '" .. scripts .. "/shortcuts | less'"))   -- SHORTCUTS.md for the installed parts
 
--- Universal copy/paste/cut ⌘C/⌘V/⌘X in every app (the Omarchy way)
+-- Universal copy/paste/cut ⌘C/⌘V/⌘X in every app
 hl.bind(mod .. " + C", hl.dsp.send_shortcut({ mods = "CTRL",  key = "Insert" }))
 -- In a terminal, a picture on the clipboard goes in as Ctrl+V (scripts/paste): asked there, not here, so that reading the
 -- clipboard doesn't hold up Hyprland

@@ -11,7 +11,7 @@ at every click (a send by hand always goes: the guest's own clipboard may have c
 
 Two ways into the guest, whichever its agent allows (guest-info says):
   exec   guest-exec runs a shell script as root that hands the text to wl-copy as the user whose Wayland desktop is
-         running (Arch, Omarchy)
+         running (Arch)
   file   Fedora's agent refuses guest-exec, or runs it with SELinux keeping it from becoming the user (Fedora 44: the
          script says so, CONFINED, #3442), but writes in /run: the text goes to CLIP_FILE, after a line with the time,
          and Nightdrive in the guest puts it on its clipboard (config/hypr/scripts/vm-clipboard). Another desktop on

@@ -19,7 +19,7 @@ style = { shape = "Block", blinking = "Never" }
 [bell]
 duration = 0
 
-# --- Tokyo Night (Omarchy's default theme), as in kitty ---
+# --- Tokyo Night, as in kitty ---
 [colors.primary]
 background = "#171822"
 foreground = "#c0caf5"

@@ -10,8 +10,8 @@ hl.config({
         border_size = 2,
         col = {
             -- Borders and shadow below: until the theme's look.lua (after this block) has been written
-            active_border   = "rgba(7aa2f7ff)",       -- Omarchy's Tokyo Night: theme accent
-            inactive_border = "rgba(595959aa)",       -- Omarchy default
+            active_border   = "rgba(7aa2f7ff)",       -- Tokyo Night: theme accent
+            inactive_border = "rgba(595959aa)",       -- dim grey
         },
         resize_on_border = true,
         allow_tearing = false,

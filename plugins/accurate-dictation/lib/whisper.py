@@ -11,7 +11,7 @@ import os
 import socket
 import uuid
 
-PROMPT = ("Nightdrive, Hyprland, Claude, Claude Code, Quickshell, Waybar, Omarchy, Ghostty, Fedora, Asahi, GitHub, "
+PROMPT = ("Nightdrive, Hyprland, Claude, Claude Code, Quickshell, Waybar, Ghostty, Fedora, Asahi, GitHub, "
           "Parakeet, Voxtype, macOS, iPhone, Wi-Fi, JSON, MCP, SSH.")
 PROMPT_FILE = os.path.expanduser("~/.config/voxtype/whisper-prompt")
 LANGUAGE = "fi"

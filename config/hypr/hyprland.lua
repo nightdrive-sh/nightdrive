@@ -1,4 +1,4 @@
--- Hyprland – Omarchy-style setup for a MacBook (Fedora Asahi)
+-- Hyprland – setup for a MacBook (Fedora Asahi)
 -- ⌘ = SUPER. Cheat sheet: ~/.config/hypr/SHORTCUTS.md
 
 -----------------

@@ -341,12 +341,11 @@ frontend = "gtk4"
 style = "default"
 
 # Palette source for Quickshell recipes. Leave unset to let a selected
-# package manifest choose its palette, falling back to Omarchy.
-# - omarchy: inherit colors from ~/.config/omarchy/current/theme/colors.toml
+# package manifest choose its palette.
 # - fallback: use VoxType's built-in palette
 # - package: use package colors when a style package provides them
 # - custom: use literal recipe colors
-# palette = "omarchy"
+# palette = "fallback"
 
 # Quickshell host layout: compact, wide, minimal, tile, orb, or custom.
 layout = "compact"
@@ -366,7 +365,7 @@ layout = "compact"
 # [[osd.visual.layers]]
 # type = "bars"       # shadow, waveform, bars, pulse, ring, meter, background, icon, label
 # source = "peak"     # peak, rms, vad, state
-# color = "accent"    # Omarchy token or literal color
+# color = "accent"    # theme token or literal color
 # order = 10
 # gain = 1.0
 # opacity = 1.0
@@ -390,7 +389,6 @@ layout = "compact"
 #     - "material"  - Material Design Icons (requires MDI font)
 #     - "phosphor"  - Phosphor Icons (requires Phosphor font)
 #     - "codicons"  - VS Code icons (requires Codicons font)
-#     - "omarchy"   - Omarchy distro icons
 #   Universal (no special fonts needed):
 #     - "minimal"   - Simple Unicode (○ ● ◐ ×)
 #     - "dots"      - Geometric shapes (◯ ⬤ ◔ ◌)
