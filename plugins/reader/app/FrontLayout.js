@@ -25,6 +25,11 @@ var NARROW = [
     [[0, 0, 1, 2], [1, 0, 1, 1], [1, 1, 1, 1], [0, 2, 2, 1]],
     [[0, 0, 2, 1], [0, 1, 2, 1], [0, 2, 1, 1], [1, 2, 1, 1]]
 ]
+// A low window's page (#5583): under three rows of a usable height a row across the block (a side card) is too
+// cramped for its feed's name and headline, so the page is two rows, each block two stories side by side
+var SHORT = [
+    [[0, 0, 1, 2], [1, 0, 1, 2]]
+]
 // The blocks two columns wide that fill the rows under the lead's block, by their height in rows (three: NARROW's)
 var BLOCKS = {
     1: [[[0, 0, 2, 1]], [[0, 0, 1, 1], [1, 0, 1, 1]]],
@@ -44,6 +49,11 @@ function bands(n, most) {
 // The blocks of a page cols × rows cells: [{ x, y, tpls, key }], the lead's first, then those beside it, then the bands
 // under it row by row. key names the place for variety (the same template not twice running there)
 function plan(cols, rows) {
+    if (rows < 3) {
+        var low = []
+        for (var sx = 0; sx + 2 <= cols; sx += 2) low.push({ x: sx, y: 0, tpls: SHORT, key: "short" })
+        return low
+    }
     var lead = cols >= 4 ? 4 : 2
     var out = [{ x: 0, y: 0, tpls: cols >= 4 ? WIDE : NARROW, key: "lead" }]
     for (var x = lead; x + 2 <= cols; x += 2) out.push({ x: x, y: 0, tpls: NARROW, key: "3" })
@@ -109,11 +119,12 @@ function fill(tpl, queue, stories, cellAspect) {
 }
 
 // stories: [{ title, image: { w, h } | null }] in the order they should come; cols: 2, 4 or more (even); cellAspect: a
-// cell's width / height in pixels; rows: 3 or more. Returns [{ slots: [{ x, y, w, h, story, style, block }], template }]
-// (template: the lead block's).
+// cell's width / height in pixels; rows: 3 or more, or 2 for a low window (SHORT). Returns
+// [{ slots: [{ x, y, w, h, story, style, block }], template }] (template: the lead block's).
 function pages(stories, cols, cellAspect, rows) {
     cols = cols >= 4 ? cols - cols % 2 : 2
-    rows = Math.max(3, Math.floor(rows || 3))
+    rows = Math.floor(rows || 3)
+    rows = rows === 2 ? 2 : Math.max(3, rows)
     // Before the window has its size the cells have none: any shape will do until it has
     if (!(cellAspect > 0.1 && cellAspect < 10)) cellAspect = 1
     var blocks = plan(cols, rows)

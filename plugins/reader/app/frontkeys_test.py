@@ -3,7 +3,7 @@
 slots' places and not their order, every story of every template is reached with the arrows alone, and the page's
 edge is where → goes on to the next page (← to the one before), coming in at the slot of the same rows. A bigger window
 gets more columns and rows of blocks, not bigger cards (#5419): every grid is tiled whole, the lead stays its biggest,
-and the keys work on those pages the same way.
+and the keys work on those pages the same way. A low window has two rows, its stories side by side (#5583).
 
 FrontLayout.js is QML's JavaScript, so it runs in Quickshell (offscreen) and its answers are read back here."""
 
@@ -42,7 +42,7 @@ ShellRoot {
             // Bigger grids: the pages of 60 stories, each page's slots with their neighbours and edges as above
             const many = []
             for (let i = 0; i < 60; i++) many.push({ title: "Story " + i, image: i %% 4 ? { w: 1200, h: i %% 5 ? 800 : 1500 } : null })
-            const grids = [[4, 3], [2, 3], [4, 4], [4, 5], [4, 6], [6, 3], [6, 6], [8, 4], [2, 5], [2, 6], [2, 9], [5, 7]].map(g => {
+            const grids = [[4, 3], [2, 3], [4, 4], [4, 5], [4, 6], [6, 3], [6, 6], [8, 4], [2, 5], [2, 6], [2, 9], [5, 7], [2, 2], [4, 2], [6, 2]].map(g => {
                 const ps = Layout.pages(many, g[0], 1.3, g[1])
                 return { cols: g[0], rows: g[1], pages: ps.map(p => {
                     const slots = p.slots
@@ -180,8 +180,18 @@ class FrontKeys(unittest.TestCase):
                 continue
             area = [s["w"] * s["h"] for s in p["slots"]]
             self.assertEqual(area[0], max(area), name)
-            if cols >= 4:                       # a narrow page's lead may be a row across it, as before
+            if cols >= 4 and rows >= 3:         # a narrow page's lead may be a row across it, as before
                 self.assertGreaterEqual(area[0], 4, name)
+
+    def test_a_low_window_has_stories_side_by_side(self):
+        # Two rows (#5583): every story a column two rows high, two to a block, no row across a block
+        for name, cols, rows, p, last in self.grid_pages():
+            if rows != 2:
+                continue
+            for s in p["slots"]:
+                self.assertEqual((s["w"], s["h"], s["y"]), (1, 2, 0), "%s: %s" % (name, s))
+            if not last:
+                self.assertEqual(len(p["slots"]), cols, name)
 
     def test_keys_on_bigger_grids(self):
         for name, cols, rows, p, last in self.grid_pages():

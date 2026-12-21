@@ -46,8 +46,12 @@ FocusScope {
     readonly property int sideMargin: width >= 880 ? 40 : 24
     readonly property real gridW: width - 2 * sideMargin
     readonly property real gridH: pager.height
+    // A low window (#5583): three rows would be under this high each, a side card's feed name and headline cut short,
+    // so its pages are two rows of stories side by side (FrontLayout.SHORT); a big window's grid stays as it was
+    readonly property int lowCellH: 130
+    readonly property bool low: (gridH - 2 * gap) / 3 < lowCellH
     readonly property int cols: width < 880 ? 2 : 2 * Math.max(2, Math.ceil((gridW + gap) / (maxCellW + gap) / 2))
-    readonly property int rows: Math.max(3, Math.ceil((gridH + gap) / (maxCellH + gap)))
+    readonly property int rows: low ? 2 : Math.max(3, Math.ceil((gridH + gap) / (maxCellH + gap)))
     readonly property real cellW: (gridW - (cols - 1) * gap) / cols
     readonly property real cellH: (gridH - (rows - 1) * gap) / rows
     property var pages: []

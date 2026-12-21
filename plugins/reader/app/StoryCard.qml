@@ -78,7 +78,11 @@ Rectangle {
         }
         Text {
             id: kicker
-            width: parent.width
+            // In a side or text card it runs along the card's top, where the marks in the corner are: it ends before
+            // them rather than under them (#5583)
+            readonly property real marksX: marks.visible ? marks.x : readMark.visible ? readMark.x : card.width
+            readonly property bool besideMarks: card.kind === "side" || card.kind === "text"
+            width: besideMarks ? Math.max(0, Math.min(parent.width, marksX - 10 - parent.x)) : parent.width
             textFormat: Text.PlainText
             elide: Text.ElideRight
             text: (card.app.feedName(card.story.feed) + "  ·  " + card.app.ago(card.story.published)).toUpperCase()
@@ -145,6 +149,7 @@ Rectangle {
     }
     // Read later and Saved, left of the check when there is one
     Text {
+        id: marks
         visible: !!card.story.saved || !!card.story.later
         anchors.top: readMark.visible ? undefined : parent.top; anchors.topMargin: 12
         anchors.right: readMark.visible ? readMark.left : parent.right
