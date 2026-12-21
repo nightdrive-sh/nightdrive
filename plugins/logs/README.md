@@ -4,6 +4,8 @@ The journal, log files and the signal bus in one place: Nightdrive's own service
 the system journal, any log file (Laravel's `storage/logs` under `~/Projects` is found by itself), Apache's, nginx's
 and PHP-FPM's logs, your Docker and Podman containers, your servers' logs over ssh, and the signals as they pass. A stack trace is folded into its error's row (a very long one, such as a dump, keeps its first 2000 lines and last 500).
 
+![Logs: a Laravel shop's log, a failed job's error opened to its stack trace, and the sources on the left](logs.jpg)
+
 ## Using it
 
 Open it with Hyper L, from the launcher, or `logs open SOURCE` on a source. The sidebar lists the sources: all your units,

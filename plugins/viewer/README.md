@@ -6,6 +6,8 @@ as wide as the window until you zoom. The sidebar has them small, and the docume
 text can be searched, selected and copied, and its links followed. It prints, saves a copy, and opens a PDF again
 where you left it.
 
+![Viewer: a made-up field guide open at its third page, the pages small in the sidebar](viewer.jpg)
+
 ## Using it
 
 | Keys | |

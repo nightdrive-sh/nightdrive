@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A made-up home for the README's and the website's pictures of the apps (#5124): one person's week in Mail, Calendar,
-Tasks, Notes and Files (and Reader's feeds and Inbox's messages: demo_apps.py), nothing of anyone's, dated from today so a picture taken any day looks current.
+Tasks, Notes and Files (and Reader's feeds and Inbox's messages: demo_apps.py; Viewer's PDF: demo_viewer.py; Logs' sources: demo_logs.py), nothing of anyone's, dated from today so a picture taken any day looks current.
 
     demo-home.py HOME [--disk]   builds it (--disk: and ~900 MB of big files for Disk Usage); then e.g. `nightdrive testwin --fill HOME -- qs -p plugins/mail/app`
 
@@ -21,6 +21,8 @@ sys.path.insert(0, str(REPO / "plugins/calendar/lib"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chat_fixture as cal  # noqa: E402
 import demo_apps  # noqa: E402
+import demo_logs  # noqa: E402
+import demo_viewer  # noqa: E402
 
 ME, ADDRESS = "Alex Rivera", "alex@example.com"
 TZ = "+0200"
@@ -326,6 +328,8 @@ def build(home, today=None):
     contacts(home)
     demo_apps.reader(home)
     demo_apps.inbox(home)
+    demo_viewer.viewer(home)
+    demo_logs.logs(home)
 
 
 if __name__ == "__main__":
