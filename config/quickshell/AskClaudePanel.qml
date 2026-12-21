@@ -41,7 +41,7 @@ Item {
 
     // Grown, the keys on the newest (#5611). Nothing to list, or a window's (one conversation): the error sound
     function showHistory() {
-        if (windowed || needs || listenOnly) { refuse(); return }
+        if (windowed || needs) { refuse(); return }
         if (!hasThread) {
             startOpen = true
             if (!start.enter(true)) { startOpen = false; refuse() }
