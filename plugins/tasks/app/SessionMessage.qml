@@ -118,9 +118,9 @@ Rectangle {
         text: (card.from.note || "").replace(/\n\s*\n/g, "\n")   // no blank line to spend a line on
         textFormat: Text.PlainText
         wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
-        // A shade under the thread's other text (ClaudeReply, ClaudeSaid: 1.3), Jari's pick (#5650): #5637's 0.88 packed
-        // the three lines too tight to read, 1.3 left them a little loose for a preview
-        lineHeight: 1.2
+        // A little under the thread's other text (ClaudeReply, ClaudeSaid: 1.3), Jari's pick (#5650): #5637's 0.88 packed
+        // the three lines too tight to read, 1.3 and 1.2 left them loose for a preview
+        lineHeight: 1.1
         font.family: card.c.font; font.pixelSize: Theme.size.body
         color: card.c.dim
     }
