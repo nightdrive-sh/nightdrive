@@ -3,6 +3,159 @@
 What each release of Nightdrive changed, newest first. `nightdrive update` shows the new ones when it's done, and
 each is also the release's page on [GitHub](https://github.com/nightdrive-sh/nightdrive/releases).
 
+## 0.7.0 Overdrive – 2026-12-21
+
+**Overdrive.** Nightdrive goes everywhere you do: Companion puts your computer on your phone and tablet, the Hub keeps your
+tasks, notes and more the same on all your devices through a server of your own, and a dozen apps of Nightdrive's own
+now come with every install. The whole story is on [nightdrive.sh](https://nightdrive.sh/news/overdrive/).
+
+- **Companion: your computer on your phone and tablet.** Over Tailscale, from anywhere, as an iOS app (a public beta in
+  [TestFlight](https://testflight.apple.com/join/RyMRtfJw), with a demo to try without a computer) or a web app on the
+  home screen. Its home is a grid of live tiles: what needs you in Tasks, today's events with Join for
+  video calls, what Deck plays with the whole of Deck a tap away, Notes, Inbox, Reader, Recorder (record an idea on the phone, the
+  computer turns it into text), Studio's songs, Forge's print and Ask Claude. Dictate types into
+  the computer, your own buttons run what you give them, and Desktop shows the computer's screen, or extends it onto the
+  iPad as a screen of its own. Your Claude Code sessions and Tasks' runs are there too: answer their questions and
+  permission requests, write or talk to them. Away from the computer, its notifications reach your iPhone and Apple Watch,
+  encrypted end to end. With a Hub, Tasks, Notes, Inbox, Today and Ask Claude work with the computer off.
+  The iOS app's code is [open source](https://github.com/nightdrive-sh/nightdrive-companion) (MIT), with how to build it
+  yourself. Settings › Companion; [Companion](docs/companion.md).
+
+![Companion on an iPad: the home with your tasks, today's events, music and dictation, and a Claude Code session's question](docs/releases/0.7.0-companion.jpg)
+
+- **The Hub: your own cloud.** A small server of your own (a home server, a virtual machine or one of your computers)
+  keeps Tasks, Notes, Inbox, Recorder, Deck and your snippets the same on all your computers and your phone, within
+  seconds of a change. Every device keeps a full copy and works offline; the Hub carries the changes, keeps every
+  version and backs itself up each night. `nightdrive hub setup` puts it on this computer or, with `you@server`, on
+  another over ssh, and `nightdrive hub join` finds it in your tailnet. With it, `nightdrive sync` makes your theme, keys,
+  apps and settings the same everywhere, and installs the programs you added on another machine, asking first. The
+  Hub's code is [public](https://github.com/nightdrive-sh/nightdrive-hub); [Hub](docs/hub.md).
+
+- **Apps of its own, in every install.** Files, Mail, Calendar, Contacts, Tasks, Today, Inbox, Notes, Text, Viewer,
+  Recorder, Deck, Ferry, Games and Disk Usage come with Nightdrive, and `nightdrive update` adds a missing one once (one you
+  removed stays removed). They share one look in the Inter font, and one set of keys: j k to move, h l between the
+  sidebar and the list, s to select, x c v to cut, copy and paste, d to delete, n for new, ? for the rest. In Notes,
+  Calendar, Mail, Files, Deck and Home, ⌘J opens Claude beside what you're looking at; what it proposes waits for your
+  OK, with Undo.
+  - **Tasks** is new: Claude plans and does a task inside the window, its conversation on the task's page. Each project
+    has a project manager that plans with you and starts the work; in a git repo each run works in a worktree of its
+    own, which you Try and then Land. Needs you lists what waits for you. Tasks inside tasks, repeating tasks,
+    attachments (⌘V pastes a screenshot or files copied in Files), and ⌘⌥Space adds a task from anywhere. Hyper T.
+  - **Today** (new): the day in one window: events, tasks due, mail, Inbox and the sessions waiting for you, with a
+    morning notification on the first unlock.
+  - **Mail** shows invitations as cards (Accept, Maybe, Decline), sorts a sender's mail into a folder of your own when you
+    drag it there, searches every folder, keeps what you write in Drafts as you go, folds a reply's quoted history, and
+    has signatures and View Source.
+  - **Calendar** adds, edits and repeats events, reminds you even with the window closed, joins Teams, Meet, Zoom and
+    Webex calls, and writes to Google calendars.
+  - **Notes** is an editor: you write in the text as it reads, with a format bar, pictures and tables, and ⌘Space finds
+    notes.
+  - **Inbox** (new, Hyper I): Claude's sessions leave you messages to look at when you have time, with pictures and
+    buttons; ⇧T makes one a task.
+  - **Text** (new): a text editor for .txt, .csv, .json and code, so they no longer open in LibreOffice.
+  - **Viewer** (new): a PDF viewer with thumbnails, contents, search and printing; PDFs from Mail and Files open there.
+  - **Recorder** (new): record, pause, export, and turn it into text offline.
+  - **Games** (new): your games' covers, Steam's library too, played with a controller; the Xbox button opens it and
+    Game Mode keeps the CPU at full speed while you play. A game not yet installed asks before Steam installs it.
+  - **Disk Usage** (new): what takes your space, folder by folder, and Clean up for caches and the trash.
+  - Optional, from Launcher › System › Install › Recommended: **Logs** (Hyper L) follows the journal, log files,
+    containers and your servers' logs, and Claude explains an error; **Reader** (Hyper R) shows your RSS feeds as a
+    magazine's front page, saved to read offline, and your EPUBs and PDFs a page at a time; **Forge** (Hyper D) prints a 3D model, or a name
+    tag or box you describe, without a slicer to learn (OctoPrint and a Creality Ender-3 V3 SE for now): Claude
+    scales, mirrors, splits, cuts and groups models, and watches a print through the camera, pausing one that came
+    loose; **Home** (Hyper H) shows the Home Assistant rooms, lights and sensors you choose, arranged by you or by Claude.
+
+![Mail, Calendar, Files and Tasks, each in a window of its own](docs/screenshots/apps.jpg)
+
+- **Files, Nightdrive's own file manager** (Hyper F): list, grid and columns with thumbnails, and on Space a big preview
+  of pictures (iPhone photos too), PDFs, sound, video and 3D models. f searches all of home, a zip opens as a folder,
+  c compresses, Open with picks the app, and dragging moves as in Finder (⌥ copies). Yazi's keys work beside the ⌘ ones,
+  a right click shows every action, and ⇧V brings back an earlier version of a file from your backup. It can also be the
+  Open and Save window of your browsers and other apps (`files picker on`).
+
+- **The Launcher** (⌘Space) does more: Add task, Ask Claude and every Claude Code session (Sessions) at the top; Remind
+  ("in 15 minutes", "at 22:45", "when I get to work") and Schedule; your notes in the search (events too, if you turn
+  them on); Open in
+  Browser when nothing matches; and the new Translate plugin. ⌘⌃S copies the text in a region of the screen, ⌘⇧S takes
+  a region, a window or the whole display, and `clean keyboard` locks the keys while you wipe them.
+
+- **Claude, in one place.** It all needs a Claude Pro or Max plan; the rest of Nightdrive works without one.
+  - **Ask Claude** (Hyper Space, or the Launcher's first row) opens a field at the bottom of the screen, and Claude does
+    it with Nightdrive's tools: finds a mail and drafts the reply, adds a task, plays an album, adds a contact, runs your
+    Home Assistant's scripts and reads its history, connects your AirPods, searches the web. Ask it to keep an eye on
+    something ("tell me when the print is done") and it comes back to it in the background. What's
+    selected in the window, or files dropped on it, go with your question; hold Hyper (or ⌘⌥) and the dictation key to ask by
+    voice. The answer appears as it is written; a change it made has Undo. ↑ in the empty field or ⌘H brings back an
+    earlier request, ⌘O moves a conversation into a window of its own.
+  - **Claude's tools** reach more of the desktop: it tells you what updates wait and runs one in a terminal, backs up
+    before it and brings back a file's earlier version from the backup beside the present one; it reads what's new in
+    Reader and saves or subscribes; and it knows whether Jottacloud is in sync and which Tailscale devices are online,
+    and mounts a network drive.
+  - **Access** (Settings › Claude › Access) sets what Claude may read, change and delete in each area: Allow, Ask or No.
+    Sending, installing and devices always ask on a card, which shows everything it would allow. What you said No to is
+    asked on the card too: once, for the session or always.
+  - **The bottom bar** shows your Claude Code sessions, quick tasks and Ask Claude, with a soft sound when a session asks
+    or finishes; Hyper ← → go between sessions. A project manager session gets a workspace of its own, and two Claude
+    accounts each get their own icon in the top bar.
+  - **Signals and rules:** the desktop's events pass through one bus, and a rule acts on them, made with `nightdrive
+    rules` or by telling Claude ("when Matti replies, tell me").
+  - Claude's tools are experimental: what Claude reads with them (mail, notes, files, a window's picture) goes to
+    Anthropic as part of the conversation ([What reaches Anthropic](docs/claude.md#what-reaches-anthropic)).
+
+![Ask Claude over Files: the three pictures marked there went with the question, and Claude's answer says the mail to Aino with them is in Drafts; the field waits below, and three Claude Code sessions run in the bottom bar](docs/screenshots/ask-claude.jpg)
+
+- **The desktop:**
+  - Window tabs (⌘⇧G), and ⌘⇧T floats a small window at a usable size. Settings › Apps › In the background picks the
+    apps (WhatsApp, Slack) that ⌘W only hides and that never pop up over your windows.
+  - Settings › Display › Arrange displays: drag your screens to where they stand. A second external display gets a
+    workspace of its own (⌘§), and the displays move together when one goes missing.
+  - Reminders come as banners with Done and Later; Later on any notification keeps it as a quick task in Tasks and the
+    bottom bar.
+  - Printers on your network work in every app with no setup.
+  - `nightdrive backup`: a daily encrypted backup to a server, a bucket or a disk, with Settings › Backup to follow it.
+  - Network Drives (a new plugin): a Storage Box, an SFTP server or a cloud as a folder in your home, working offline.
+  - `nightdrive connect NAME` (or Screen in the Tailscale menu) opens another Nightdrive computer's screen in a window,
+    and `nightdrive wake NAME` starts one with Wake-on-LAN.
+  - Dictation with the lid closed listens through the next microphone (Companion, AirPods, a webcam), and pauses the
+    music while you speak. Accurate Dictation (a new plugin) halves Finnish errors on a GPU, and ⌘⌃S's copied text
+    reads your own language too.
+  - Lan Mouse (a new plugin): one mouse and keyboard for this computer and another beside it, a Mac too.
+  - The terminal: Hyper Enter opens one in your home folder, ⌘⇧O copies the last command's output, Ctrl+T and Alt+C
+    find files with fd, and `y` opens Yazi, leaving you in the folder you closed it in.
+  - The keys reach every notification and its buttons (⌘Esc), and with the lid closed the lock screen stays on the
+    external display. The screen fades smoothly when it dims, and the top bar's counts are dots.
+  - Low Power Mode at 10 % battery, a warning when your mouse's or headphones' battery runs low, and a notification
+    when the internet drops.
+  - With Mac Keyboard Shortcuts, ⌘N, ⌘O, ⌘P, ⌘L, ⌘B, ⌘+ and the rest do in every app what Ctrl does there.
+  - Hyprland 0.57.2, and Inter as the font of the whole desktop, apps and browsers included.
+- **Also new:** Deck 0.3: its Christmas list and Curated without Last.fm; Garage's VM sound, a clipboard both ways and
+  disks that grow; Contacts sorted by last name; VNC Display, an iPad or a Mac as an extra display; Reset Wi-Fi for a
+  stuck Wi-Fi chip; Ferry 1.0.0 beta 4. Previews to try from Install › Plugins: Chat for IRC, with search and a top bar
+  icon for mentions; and Studio for making music: draw it or play it on a MIDI keyboard (a Launchkey MK3 or Komplete
+  Kontrol A as its control surface), record your voice or guitar, with synths, effects, a mixer and song sections.
+- **Safer:** a security audit led to fixes across the board. The installer says what it will do and turns on a firewall
+  if you have none; Ferry's and the Hub's code are checked before they install; Remote login trusts no network by itself
+  and SSH refuses passwords once you have a key; plugins run none of their code until you install them; Mail and Inbox
+  load no pictures from the network; more passwords are hidden from what Claude reads.
+- **Fixes:** hundreds of them, among them work that is never lost (Mail, Notes, Text, Tasks and Calendar keep what you
+  were writing over a crash), sturdier sync and Files, a lock screen that no longer gets stuck, an NVIDIA PC that boots
+  every time, Bluetooth controllers that pair, and apps that no longer crash after an update.
+- **Gone:** the Shelf (copy and paste files instead), and Send to Claude's ⌘⌃C: Ask Claude offers what's selected.
+- **After updating:**
+  - Log out and back in, for Hyprland 0.57.2.
+  - The keys that moved: Hyper Space is Ask Claude, ⌘⌥Space is Add task, Hyper T opens Tasks and Hyper R Reader (give
+    Teams and Recorder a key in Settings › Apps › App shortcuts), and moving all windows to another workspace is ⌘⌥⇧ + a
+    number.
+  - If the screen is locked while you update from 0.6.1, its lock screen may ask for your password again once.
+  - Home Assistant asks once whether you're at home (This is home or Not here).
+  - Garage, if you had it: `sudo dnf install qemu-audio-pipewire` for sound from VMs. Forge's templates need
+    `sudo dnf install openscad`.
+  - VNC Display: if a Mac's Screen Sharing stops working, turn on its macOS Screen Sharing switch in Settings › Other
+    displays.
+  - Tasks' lists show in the order the tasks were made until you sort them.
+  - Calendar events no longer show in the Launcher's search: Settings › Launcher › Include calendar events.
+  - A `local.lua` of your own: drop `NIGHTDRIVE_BINDS` from it.
+
 ## 0.6.1 – 2026-10-28
 
 **A safer Afterglow.** The password prompt works again, and a security audit by [@tommimarkus](https://github.com/tommimarkus), made with [his audit skills](https://github.com/tommimarkus/skills), led to a round of fixes in how Nightdrive installs and updates, and in Mail, LocalSend, AirPlay and Claude's notifications. Thank you, Tommi.
