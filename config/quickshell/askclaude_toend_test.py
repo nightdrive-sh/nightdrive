@@ -56,7 +56,7 @@ ShellRoot {
             }
         }
         function words(n) { let s = ""; for (let i = 0; i < n; i++) s += "word" + i % 13 + (i % 9 === 8 ? ".\n\n" : " "); return s }
-        function state() { return { shown: toEnd.shown, opacity: toEnd.opacity, pinned: view.pinned, y: Math.round(view.contentY), target: Math.round(view.target()) } }
+        function state() { return { shown: toEnd.shown, opacity: toEnd.opacity, pinned: view.pinned, y: Math.round(view.contentY), target: Math.round(view.target()), end: Math.round(view.contentHeight - view.height) } }
         property var steps: [
             () => {
                 find(t)
@@ -76,6 +76,16 @@ ShellRoot {
             () => { out.clicked = state() },
             () => { t.session.entries = t.session.entries.concat([{ kind: "you", text: "more" }, { kind: "text", text: words(10) }]) },
             () => { out.grown = state() },
+            // A long answer, done: held at its first line, then read to its end and a little back up (#5644)
+            () => { t.session.entries = t.session.entries.concat([{ kind: "you", text: "long" }, { kind: "text", text: words(400) }]) },
+            () => { out.long = state() },
+            () => { view.contentY = view.contentHeight - view.height },
+            () => { out.readEnd = state() },
+            () => { view.contentY -= 120 },
+            () => { out.readUp = state() },
+            () => events.mouseClick(toEnd, toEnd.width / 2, toEnd.height / 2, Qt.LeftButton, Qt.NoModifier, -1),
+            () => {},
+            () => { out.downClicked = state() },
         ]
         property int at: 0
         Timer {
@@ -141,6 +151,24 @@ class AskClaudeToEnd(unittest.TestCase):
         n = self.r["grown"]
         self.assertEqual((n["pinned"], n["y"]), (True, n["target"]), "it follows what comes next")
         self.assertGreater(n["target"], c["target"])
+
+    def test_hidden_at_a_done_answers_end(self):
+        # A done answer is held at its first line; read to its end there is nothing below, so no ↓ (#5644)
+        s = self.r["long"]
+        self.assertEqual((s["pinned"], s["shown"], s["y"]), (True, False, s["target"]), s)
+        self.assertGreater(s["end"], s["target"] + 200, "the answer is longer than the view")
+        e = self.r["readEnd"]
+        self.assertEqual((e["shown"], e["y"]), (False, e["end"]), e)
+
+    def test_shown_a_little_above_the_end(self):
+        s = self.r["readUp"]
+        self.assertEqual((s["pinned"], s["shown"]), (False, True), s)
+        self.assertGreater(s["y"], s["target"], "still below the answer's first line")
+
+    def test_a_click_below_the_answers_top_goes_down(self):
+        # ↓ takes you down to the end, not back up to the answer's first line
+        c = self.r["downClicked"]
+        self.assertEqual((c["shown"], c["opacity"], c["y"]), (False, 0, c["end"]), c)
 
 
 if __name__ == "__main__":

@@ -172,19 +172,29 @@ Item {
         function toEnd() { placing = true; contentY = placedY = target(); placing = false }
         // The ↓ button's way back (#4953): a glide rather than a jump, from at most two screens above so a long way
         // back doesn't take long; pinned again once there, and the end taken again in case the thread grew meanwhile
+        // Already below where it follows (reading on in a done answer, which it holds at its first line): a ↓ that
+        // took you back up would be the wrong way, so it glides on down to the end instead, and leaves you reading there
         function glideToEnd() {
-            const to = target(), from = contentY
-            if (Math.abs(to - from) < 2) { toEnd(); return }
+            const end = Math.max(0, contentHeight - height), from = contentY
+            const down = from > target() + 4
+            const to = down ? end : target()
+            if (Math.abs(to - from) < 2) { if (!down) toEnd(); return }
             contentY = Math.abs(to - from) > height * 2 ? to + (from < to ? -1 : 1) * height * 2 : from
             glide.to = to
-            pinned = true   // the button fades at once, as the kit's does
+            glide.down = down
+            if (!down) pinned = true   // the button fades at once, as the kit's does
             glide.restart()
         }
         NumberAnimation {
             id: glide
+            property bool down: false
             target: view; property: "contentY"; duration: 260; easing.type: Easing.OutCubic
-            onFinished: { view.toEnd(); view.pinned = true }
+            onFinished: if (!down) { view.toEnd(); view.pinned = true }
         }
+        // At the content's very end there is nothing below for the ↓ to take you to (#5644). Not the same as pinned:
+        // a done answer is held at its first line, so reading it to its end left the view unpinned and the ↓ over its
+        // last line. Pinning there instead would take the view back up to that first line at the next change
+        readonly property bool atEnd: contentY >= contentHeight - height - 2
         onContentYChanged: if (!glide.running && !placing && !(pinned && Math.abs(contentY - placedY) < 1)) pinned = Math.abs(contentY - target()) <= 4
         onContentHeightChanged: if (pinned && !glide.running) toEnd()
         onHeightChanged: if (pinned) toEnd()
@@ -450,7 +460,7 @@ Item {
     // back (not pinned), a click glides back to where the view follows, the answer's first line or the end (#4953)
     QtObject {
         id: followView
-        readonly property bool pinned: view.pinned
+        readonly property bool pinned: view.pinned || view.atEnd
         readonly property int count: t.session.entries.length
         readonly property real contentHeight: view.contentHeight
         readonly property real height: view.height
