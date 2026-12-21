@@ -14,7 +14,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - run: gh api repos/nightdrive-sh/nightdrive-website/dispatches -f event_type=nightdrive-main -f "client_payload[sha]=$GITHUB_SHA"
+      # Say why it failed: a missing secret leaves GH_TOKEN empty, and a token that can't see the website's repo (it is
+      # private) gets a 404 rather than a 403 (#5638).
+      - run: |
+          if [[ -z $GH_TOKEN ]]; then
+            echo "::error::The secret WEBSITE_DISPATCH_TOKEN is missing or empty: set it in Settings › Secrets and variables › Actions"
+            exit 1
+          fi
+          gh api repos/nightdrive-sh/nightdrive-website/dispatches -f event_type=nightdrive-main -f "client_payload[sha]=$GITHUB_SHA" && exit
+          echo "::error::WEBSITE_DISPATCH_TOKEN can't dispatch to nightdrive-website: it has expired, its resource owner isn't nightdrive-sh, nightdrive-website isn't among its repositories, it lacks Contents: write, or the organization hasn't approved it yet"
+          exit 1
         env:
           # A fine-grained token with Contents: read and write on nightdrive-website only.
           GH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
