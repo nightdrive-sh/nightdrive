@@ -8,6 +8,8 @@ For what Claude may do on your desktop, see [Claude and your desktop](claude.md)
 The robot in the top bar opens your sessions and your plan's usage limits. It reads the limits with Claude Code's own
 sign-in, so Claude Code must have been run once.
 
+![The Claude menu: three sessions, one of them working, then the 5-hour session's, the week's and Opus's usage with when each resets](screenshots/claude-menu.jpg)
+
 - **A red dot** on the robot: a session is asking you something, or finished while you were elsewhere. A click on the
   session goes to its window.
 - **A right click** picks what shows beside the robot: the 5-hour or weekly usage as a number or a thin bar, the number

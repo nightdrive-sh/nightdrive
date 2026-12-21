@@ -202,6 +202,8 @@ shows in the field with its ×, so nothing goes that you didn't see.
 | **Changes** | the wallpaper, the volume, a new task, a note, a draft, files moved into a new folder, a file to the trash | at once, with a notification that has **Undo** |
 | **Actions with consequences** | sending mail, a Home Assistant device, installing software, a screen's resolution, Do Not Disturb on | only after you allow it on Nightdrive's card |
 
+![Asked in the background to make the desktop teal with a teal wallpaper from Pictures, Claude has done both: its answer above, and the notification of the two changes in Appearance with Undo below it](screenshots/claude-undo.jpg)
+
 Any read, change or delete can ask on the card too: that is your choice in Access, area by area (below). On the
 Normal level, reading what is private (mail, contacts, calendar, notes, recordings, notifications, a window on screen)
 and every delete do.
@@ -242,6 +244,8 @@ the chat), and a text Claude gives a tool is at most 100 000 characters. The las
 button; an older one says to ask Claude, who can still undo each change.
 
 ## Settings › Claude › Access
+
+![The Access window on the Normal level: each area's Read, Modify and Delete, Allow or Ask; Notifications and What's on screen ask before a read](screenshots/claude-access.jpg)
 
 Launcher › Settings › Claude › *Access*, much like the privacy settings of a phone:
 
