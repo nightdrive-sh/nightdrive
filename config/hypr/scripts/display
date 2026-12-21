@@ -1,7 +1,9 @@
 #!/bin/bash
 # Display scale, refresh rate and arrangement (launcher Settings › Display). Chosen: ~/.local/state/nightdrive/display
-# ("<output> <scale>" per line, "mode <output> <width>x<height>@<hz>" and "builtin <side>"), which display.lua reads on
-# every (re)load, so a choice survives a reboot and wins over MONITOR_SCALE and local.lua.
+# ("scale <scale> <screen>" per line, "mode <width>x<height>@<hz> <screen>" and "builtin <side>"), which display.lua
+# reads on every (re)load, so a choice survives a reboot and wins over MONITOR_SCALE and local.lua. <screen> is an
+# external display's desc:<description>, so it keeps its own on any port, else its output (hypr/display-state.lua,
+# #5636); the commands below take the output the display is on now.
 #   display list              one line per output: name, description, current scale, then "scale:width×height" for every scale
 #                             that divides the panel evenly (Hyprland adjusts any other value, which blurs text); a VM's
 #                             screen (Virtual-N) gets 1 to 2.5 whatever its size, as it takes its window's size cut to
@@ -29,18 +31,48 @@ state="$HOME/.local/state/nightdrive/display"
 trial="${XDG_RUNTIME_DIR:-/run/user/$UID}/nightdrive/display-trial"
 # The Hyprland config that reads the trial: one from an older checkout (this one's tools on a desktop that runs
 # another's config) doesn't, and then the value is saved at once, as before
-grep -qs display-trial "$HOME/.config/hypr/display.lua" "$HOME/.config/hypr/hyprland.lua" && trying=1 || trying=0
+grep -qs display-trial "$HOME/.config/hypr/display-state.lua" "$HOME/.config/hypr/display.lua" \
+  "$HOME/.config/hypr/hyprland.lua" && trying=1 || trying=0
 here=$(dirname "$(readlink -f "$0")")
 
-saved() {   # saved <scale|mode> <out>: the value on trial, else the saved one, or auto
+# keyof <out>: the key the display on that output goes by, as display-state.lua's keyOf: "desc:<description>" for an
+# external display, the output for the laptop's panel, a virtual screen, one without a description and each of two
+# displays that share one
+keyof() {
+  local k
+  k=$(hyprctl -j monitors 2>/dev/null | jq -r --arg o "$1" '
+    ([.[].description | select(. != null and . != "")] | group_by(.) | map(select(length > 1)[0])) as $twins |
+    .[] | select(.name == $o) | (.description // "") as $d |
+    if (.name | test("^(eDP|LVDS|DSI|HEADLESS)-")) or $d == "" or ($twins | index($d)) then .name else "desc:" + $d end' |
+    head -1)
+  echo "${k:-$1}"
+}
+# The lines' parts in awk: a screen's line is "scale|mode <value> <key>" (a value starts with a digit, or is auto on
+# trial); before #5636 they were "<out> <scale>" and "mode <out> <mode>", read for the display on that port now
+LINES='
+  function rest(s) { sub(/^[^ ]+ +[^ ]+ +/, "", s); return s }
+  { own = ($1 == "scale" || $1 == "mode") && NF >= 3 && ($2 ~ /^[0-9]/ || $2 == "auto") }
+  function mine(k, key, o) {
+    if (own) return $1 == k && rest($0) == key
+    if (k == "scale") return NF == 2 && $1 == o && $1 != "builtin"
+    return $1 == "mode" && NF == 3 && $2 == o
+  }'
+saved() {   # saved <scale|mode> <out>: the value on trial, else the saved one, or auto; a screen's own over its port's
   local files=(); for f in "$state" "$trial"; do [[ -f $f ]] && files+=("$f"); done
   (( ${#files[@]} )) || { echo auto; return; }
-  awk -v k="$1" -v o="$2" '(k == "scale" && $1 == o) || (k == "mode" && $1 == "mode" && $2 == o) { v = $NF } END { print v ? v : "auto" }' "${files[@]}" 2>/dev/null || echo auto
+  awk -v k="$1" -v key="$(keyof "$2")" -v o="$2" "$LINES"'
+    FNR == 1 { fi++ }
+    mine(k, key, o) { if (own) mv[fi] = $2; else pv[fi] = $NF }
+    END { for (i = fi; i >= 1; i--) { if (i in mv) { print mv[i]; exit } if (i in pv) { print pv[i]; exit } } print "auto" }' \
+    "${files[@]}" 2>/dev/null || echo auto
 }
-# put <file> <key> [line]: the file without the lines that start with key ("eDP-1 ", "mode eDP-1 "), then the line
+# put <file> <scale|mode> <out> [value]: the file without that display's line of that kind (nor its port's old one),
+# then its new line
 put() {
+  local key; key=$(keyof "$3")
   mkdir -p "${1%/*}"
-  { grep -v "^$2" "$1" 2>/dev/null || true; [[ -z ${3:-} ]] || echo "$3"; } > "$1.tmp" && mv "$1.tmp" "$1"
+  { awk -v k="$2" -v key="$key" -v o="$3" "$LINES"' !mine(k, key, o)' "$1" 2>/dev/null || true
+    [[ -z ${4:-} ]] || echo "$2 $4 $key"; } > "$1.tmp" && mv "$1.tmp" "$1"
 }
 # keep <what> <out> <new> <old>: ask whether to keep the new value, and save it (the same command without --keep);
 # else set the old one again
@@ -95,13 +127,13 @@ case ${1:-} in
     fi
     old=$(saved scale "$out")
     if [[ ${4:-} == --keep && $old != "$s" ]]; then
-      if (( trying )); then put "$trial" "$out " "$out $s"   # auto as it is: on trial it stands for the saved value too
-      else put "$state" "$out " "$([[ $s == auto ]] || echo "$out $s")"; fi
+      if (( trying )); then put "$trial" scale "$out" "$s"   # auto as it is: on trial it stands for the saved value too
+      else put "$state" scale "$out" "${s/#auto/}"; fi
       reload "$out"
       keep scale "$out" "$s" "$old"
     fi
-    put "$state" "$out " "$([[ $s == auto ]] || echo "$out $s")"
-    put "$trial" "$out "
+    put "$state" scale "$out" "${s/#auto/}"
+    put "$trial" scale "$out"
     reload "$out" ;;
   mode)
     out=${2:?output}; m=${3:?resolution}
@@ -116,13 +148,13 @@ case ${1:-} in
     [[ $m == auto ]] || grep -qxF "$m" <<<"$modes" || { echo "$out has no mode $m" >&2; exit 1; }
     old=$(saved mode "$out")
     if [[ ${4:-} == --keep && $old != "$m" ]]; then
-      if (( trying )); then put "$trial" "mode $out " "mode $out $m"
-      else put "$state" "mode $out " "$([[ $m == auto ]] || echo "mode $out $m")"; fi
+      if (( trying )); then put "$trial" mode "$out" "$m"
+      else put "$state" mode "$out" "${m/#auto/}"; fi
       reload "$out"
       keep mode "$out" "$m" "$old"
     fi
-    put "$state" "mode $out " "$([[ $m == auto ]] || echo "mode $out $m")"
-    put "$trial" "mode $out "
+    put "$state" mode "$out" "${m/#auto/}"
+    put "$trial" mode "$out"
     reload "$out" ;;
   json)
     "$0" list | while IFS=$'\t' read -r name _ _ opts; do
@@ -135,8 +167,11 @@ case ${1:-} in
         (if .name | test("^(eDP|LVDS|DSI)-") then {brightness: $b.brightness} else {} end)]' \
         --argjson b "$("$here/brightness" screen 2>/dev/null || echo '{"brightness": null}')" ;;
   rates)
-    hyprctl -j monitors | jq -r --slurpfile chosen <(awk '$1 == "mode" { print "{\"" $2 "\": \"" $3 "\"}" }' "$state" 2>/dev/null || true) '
-      ($chosen | add // {}) as $c | .[] | . as $m |
+    # The chosen mode of each (its own, on trial or saved), by output
+    chosen=$(hyprctl -j monitors | jq -r '.[].name' | while read -r n; do
+      jq -nc --arg n "$n" --arg m "$(saved mode "$n")" '{($n): $m}'; done | jq -sc 'add // {}')
+    hyprctl -j monitors | jq -r --argjson c "$chosen" '
+      .[] | . as $m |
       # One rate per whole number (60.00 and 59.94 Hz are both 60), the highest; below 50 Hz only for films
       [.availableModes[] | capture("^(?<w>[0-9]+)x(?<h>[0-9]+)@(?<r>[0-9.]+)Hz$") |
        select((.w | tonumber) == $m.width and (.h | tonumber) == $m.height) | .r | tonumber | select(. >= 50)] |
@@ -154,8 +189,8 @@ case ${1:-} in
         awk -F@ -v s="$size" -v hz="$hz" '$1 == s && ($2 - hz) ^ 2 < 0.0001 { print; exit }')
     [[ -n $m ]] || m="$size@$hz"     # one it doesn't list (a virtual screen): as before, Hyprland picks the nearest
     if [[ ${4:-} == --keep ]]; then exec "$0" mode "$out" "$m" --keep; fi
-    put "$state" "mode $out " "mode $out $m"
-    put "$trial" "mode $out "
+    put "$state" mode "$out" "$m"
+    put "$trial" mode "$out"
     reload ;;
   side)
     if [[ -z ${2:-} ]]; then
@@ -172,5 +207,5 @@ case ${1:-} in
       exec "$here/arrange" side builtin "${side/auto/right}" main >/dev/null
     fi
     hyprctl reload >/dev/null ;;
-  *) sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

@@ -19,38 +19,10 @@ local Arrangement = require("arrangement")
 -- it takes neither workspaces 1–9 from the laptop's own screen nor the place beside it
 local function isVirtual(m) return m.name:match("^HEADLESS%-") ~= nil end
 
--- Chosen in the launcher (Settings › Display, hypr/scripts/display): "<output> <scale>" per line, "mode <output>
--- <width>x<height>@<hz>" for a refresh rate other than the display's preferred one (a TV's is often 60 Hz though it does
--- 120), and "builtin <side>" for where the laptop's own screen is next to the external one. A named output's rule wins
--- over the "" rule below and those in local.lua.
-local scales, modes, builtinSide = {}, {}, nil
-local state = io.open(HOME .. "/.local/state/nightdrive/display")
-if state then
-    for line in state:lines() do
-        local output, scale = line:match("^(%S+)%s+([%d.]+)$")
-        if output then scales[output] = tonumber(scale) end
-        local mo, mode = line:match("^mode%s+(%S+)%s+(%S+)$")
-        if mo then modes[mo] = mode end
-        builtinSide = line:match("^builtin%s+(%a+)$") or builtinSide
-    end
-    state:close()
-end
--- A scale or resolution on trial (display … --keep): Claude's change while the card asks whether to keep it, over the
--- saved one. It is in the runtime dir, which a restart empties, so a hard restart on a black screen comes back with the
--- saved value; Keep saves it (#1887). "auto" there is the default again.
-local trial = io.open((os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/nightdrive/display-trial")
-if trial then
-    for line in trial:lines() do
-        local mo, mode = line:match("^mode%s+(%S+)%s+(%S+)$")
-        if mo then
-            modes[mo] = mode ~= "auto" and mode or nil
-        else
-            local output, scale = line:match("^(%S+)%s+(%S+)$")
-            if output then scales[output] = tonumber(scale) end
-        end
-    end
-    trial:close()
-end
+-- The scales and resolutions chosen for each screen, and the builtin side (Settings › Display, hypr/scripts/display):
+-- by the display's description, so each display keeps its own on any port (display-state.lua, #5636). A named
+-- output's rule wins over the "" rule below and those in local.lua.
+local DisplayState = require("display-state")
 
 -- Lid closed with an external display (logind: docked, so it doesn't suspend): the built-in screen is turned off, so the
 -- windows, workspaces and the pointer move to the external one instead of staying under the lid. scripts/lid follows
@@ -84,6 +56,10 @@ end
 
 return function(machine)
     local MONITOR_SCALE, BUILTIN_DISPLAY = machine.scale, machine.builtin
+    -- A port's old line becomes its display's first, so the load below finds it under the display's own key
+    DisplayState.migrate(hl.get_monitors())
+    -- By output for the screens here, by "desc:…" (a rule waiting for it) for those not
+    local scales, modes, builtinSide = DisplayState.load(hl.get_monitors())
 
     hl.monitor({
         output   = "",

@@ -38,7 +38,7 @@ class Rate(unittest.TestCase):
     def test_rate_saved_as_listed(self):
         out = self.display("rate", "DP-1", "59.95")
         self.assertEqual(out.returncode, 0, out.stderr)
-        self.assertEqual(self.state.read_text(), "mode DP-1 2560x1440@59.95\n")
+        self.assertEqual(self.state.read_text(), "mode 2560x1440@59.95 desc:Dell\n")
 
     def test_auto_drops_it(self):
         self.display("rate", "DP-1", "59.95")

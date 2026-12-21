@@ -44,8 +44,9 @@ where they stand on your desk, the laptop's too with the lid closed, and the poi
 applies at once.
 
 Beside the picture are the picked display's resolution, scale and refresh rate. A new resolution or refresh rate asks
-to be kept, and goes back in 20 seconds unless you do, so a screen left dark comes back by itself. Two displays of one
-model without distinct serial numbers keep their places by the port they are plugged into.
+to be kept, and goes back in 20 seconds unless you do, so a screen left dark comes back by itself. Each display keeps
+its own scale, resolution and place on any port: a TV at home and a display at work can take turns on one HDMI port.
+Two displays of one model without distinct serial numbers keep theirs by the port they are plugged into.
 
 - **The main display** (Make main, or `m`) has workspaces 1–9, and shows the notifications, Ask Claude, volume,
   brightness and reminders. Unplugged, the next one takes over.

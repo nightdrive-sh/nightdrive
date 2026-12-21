@@ -257,7 +257,8 @@ class DisplayTrial(unittest.TestCase):
         self.state.parent.mkdir(parents=True)
         self.state.write_text("eDP-1 1.6\nbuiltin left\n")
         (self.home / ".config/hypr").mkdir(parents=True)   # as link.sh links it: the config that reads the trial
-        for name in ("hyprland.lua", "display.lua"):   # display.lua reads the trial, required from hyprland.lua
+        # display-state.lua reads the trial, required from display.lua, from hyprland.lua
+        for name in ("hyprland.lua", "display.lua", "display-state.lua"):
             (self.home / ".config/hypr" / name).symlink_to(REPO / "config/hypr" / name)
 
     def tearDown(self):
@@ -279,48 +280,48 @@ class DisplayTrial(unittest.TestCase):
         self.assertEqual(json.loads(out)["kept"], True)
         # While the card asked: the saved value as it was, the new one on trial (a restart would find 1.6)
         self.assertEqual(self.during("display"), "eDP-1 1.6\nbuiltin left\n")
-        self.assertEqual(self.during("display-trial"), "eDP-1 2\n")
+        self.assertEqual(self.during("display-trial"), "scale 2 eDP-1\n")
         # Kept: saved, and nothing on trial
-        self.assertEqual(sorted(self.state.read_text().split("\n")), ["", "builtin left", "eDP-1 2"])
+        self.assertEqual(sorted(self.state.read_text().split("\n")), ["", "builtin left", "scale 2 eDP-1"])
         self.assertEqual(self.trial.read_text(), "")
 
     def test_not_kept_goes_back(self):
         status, out, err = self.scale("2", "deny")
         self.assertEqual(json.loads(out)["kept"], False)
-        self.assertEqual(sorted(self.state.read_text().split("\n")), ["", "builtin left", "eDP-1 1.6"])
+        self.assertEqual(sorted(self.state.read_text().split("\n")), ["", "builtin left", "scale 1.6 eDP-1"])   # going back writes it in the new form
         self.assertEqual(self.trial.read_text(), "")
 
     def test_auto_on_trial(self):
         self.scale("auto", "allow")
-        self.assertEqual(self.during("display-trial"), "eDP-1 auto\n")
+        self.assertEqual(self.during("display-trial"), "scale auto eDP-1\n")
         self.assertEqual(self.state.read_text(), "builtin left\n")
 
     def test_a_config_that_doesnt_read_the_trial_saves_at_once(self):
         (self.home / ".config/hypr/display.lua").unlink()   # an older one: no display.lua yet
+        (self.home / ".config/hypr/display-state.lua").unlink()
         (self.home / ".config/hypr/hyprland.lua").unlink()
         (self.home / ".config/hypr/hyprland.lua").write_text("-- an older one\n")
         status, out, err = self.scale("2", "deny")
-        self.assertEqual(self.during("display"), "builtin left\neDP-1 2\n")   # the screen changes while asked
+        self.assertEqual(self.during("display"), "builtin left\nscale 2 eDP-1\n")   # the screen changes while asked
         self.assertEqual(self.during("display-trial"), "")
-        self.assertIn("eDP-1 1.6", self.state.read_text())                   # and goes back
+        self.assertIn("scale 1.6 eDP-1", self.state.read_text())             # and goes back
 
     def test_without_keep_saves_at_once(self):
         status, _, err = self.scale("2", "deny", keep=False)
         self.assertEqual(status, 0, err)
-        self.assertIn("eDP-1 2", self.state.read_text())
+        self.assertIn("scale 2 eDP-1", self.state.read_text())
         self.assertFalse((self.t / "request").exists())
 
     def test_hyprland_reads_the_trial_over_the_saved(self):
-        lua = (REPO / "config/hypr/display.lua").read_text()
-        start = lua.index("local scales, modes, builtinSide")
-        end = lua.index("trial:close()\nend\n") + len("trial:close()\nend\n")
-        block = lua[start:end] + ('for k, v in pairs(scales) do print("scale", k, v) end\n'
-                                  'for k, v in pairs(modes) do print("mode", k, v) end\n')
+        # display-state.lua, as display.lua loads it; the old port lines are read too (#5636)
         self.state.write_text("eDP-1 1.6\nDP-2 1.25\nmode DP-2 3840x2160@60\nmode HDMI-A-1 1920x1080@120\n")
         self.trial.parent.mkdir(parents=True, exist_ok=True)
-        self.trial.write_text("eDP-1 2\nDP-2 auto\nmode HDMI-A-1 auto\nbad line here\n")
-        p = subprocess.run(["lua", "-e", f'HOME = "{self.home}"\n' + block], env=self.env, capture_output=True,
-                           text=True, timeout=10)
+        self.trial.write_text("scale 2 eDP-1\nDP-2 auto\nmode auto HDMI-A-1\nbad line here\n")
+        code = (f'package.path = "{REPO}/config/hypr/?.lua;" .. package.path\n'
+                'local scales, modes = require("display-state").load({})\n'
+                'for k, v in pairs(scales) do print("scale", k, v) end\n'
+                'for k, v in pairs(modes) do print("mode", k, v) end\n')
+        p = subprocess.run(["lua", "-e", code], env=self.env, capture_output=True, text=True, timeout=10)
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(sorted(p.stdout.splitlines()),
                          ["mode\tDP-2\t3840x2160@60", "scale\teDP-1\t2"])   # DP-2's scale and HDMI's mode: default
