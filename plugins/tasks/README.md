@@ -172,7 +172,7 @@ minute; what it had begun may go on there.
 Ask a session there to open its site in your browser and it opens here (`open_address`), after one Allow per site on a
 card that says which computer asks:
 - **A site with an address** this computer reaches (http, https) opens as it is.
-- **A dev server on that computer's localhost** (`http://localhost:3000`) comes here over ssh, on this computer's localhost only, and opens as `http://HOST.localhost:3000`, or on another port when 3000 is in use here. Allow is for that port of that computer, not another's nor this one's. After sleep or a dropped link, reload the page. The forward ends once unused for an hour, not with the session; `systemctl --user stop 'nightdrive-forward-*'` ends them all now. The host's ssh server must allow forwarding (`AllowTcpForwarding`, on by default), and a server that answers only to names it knows needs `.localhost` among them.
+- **A dev server on that computer's localhost** (`http://localhost:3000`) comes here over ssh, on this computer's localhost only, and opens as `http://HOST.localhost:3000`, or on another port when 3000 is in use here. Allow is for that port of that computer, not another's nor this one's. The forward ends once unused for an hour, not with the session; `systemctl --user stop 'nightdrive-forward-*'` ends them all now. The host's ssh server must allow forwarding (`AllowTcpForwarding`, on by default).
 - **A page that is only a file** there isn't copied: Claude serves its folder on the host's localhost and opens that.
 
 Of your mail a session there reads (`mail_thread`) only what you gave it: a mail dragged from Mail into a message to it
@@ -386,6 +386,11 @@ ends (`name`, `project`, `result`: `ok` or `failed`, `seen`: Tasks in front show
 - Quick tasks put off from a notification are VTODOs too, in a folder of their own there (`quick-tasks`, marked by its `quick` file, so no list shows it), and Hub syncs them too: one cleared on one computer is gone on the others. A cleared one stays a week for its Undo.
 - A task moved to the trash stays in `~/.local/state/nightdrive/tasks/trash` for 30 days.
 - `tasks disable` stops the notifications and takes Tasks out of the apps; your tasks stay.
+
+## Troubleshooting
+
+- **A forwarded dev server's page stops answering** after sleep or a dropped link: reload the page.
+- **A dev server refuses the forwarded page:** one that answers only to names it knows needs `.localhost` among them.
 
 Needs: nothing to set up (Python and notify-send, which Nightdrive has)
 Keys: Hyper T, ⌘⌥Space (a new task)
