@@ -1,7 +1,7 @@
 # Text
 
-Text is Nightdrive's editor for plain text: a list, a CSV, a config file or a script. It opens at once from Files, a
-link or `text FILE`, and keeps several files side by side, for the quick change that doesn't need a code editor.
+Text is a plain, quick editor with real power: several files open at once, side by side, and a config file, a CSV or a
+script as much at home as a list. It opens at once from Files, a link or `text FILE`.
 
 ![Text: three files open, a deploy script shown and the others listed on the left](text.jpg)
 
