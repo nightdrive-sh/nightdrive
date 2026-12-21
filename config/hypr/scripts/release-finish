@@ -1,0 +1,107 @@
+#!/bin/bash
+# The second half of a release (release, RELEASING.md), once dev and the tag vX.Y.Z are on origin:
+#   release-finish X.Y.Z [--dry-run]       (nightdrive release --finish X.Y.Z)
+# waits for CI's "check" on the tagged commit, then moves origin's main to it, publishes the GitHub release with the
+# release's CHANGELOG.md section as its notes, and publishes the website. main is pushed only after CI: the ruleset
+# "main: CI green" requires "check" on the commit, which a release commit made a moment ago can't have yet (#5639).
+# Everything comes from the tag, so after a red check (a flaky test: rerun it) the same command finishes the release.
+# --dry-run only shows the check's state, the title and the notes.
+set -euo pipefail
+
+WEBSITE=$HOME/Projects/nightdrive-website   # as in release
+CHECK=check            # the aggregate job's name in .github/workflows/ci.yml
+WAIT_MAX=$((45 * 60))  # CI's shares take ~10 minutes; a queue on GitHub's side can add some
+POLL=30
+
+repo=$(cd "$(dirname "$(readlink -f "$0")")/../../.." && pwd)
+new="" dry=0
+for a in "$@"; do
+  case $a in
+    --dry-run) dry=1 ;;
+    [0-9]*.[0-9]*.[0-9]*) new=$a ;;
+    *) echo "Usage: nightdrive release --finish X.Y.Z [--dry-run]" >&2; exit 2 ;;
+  esac
+done
+[[ -n $new ]] || { echo "Usage: nightdrive release --finish X.Y.Z [--dry-run]" >&2; exit 2; }
+g() { git -C "$repo" "$@"; }
+die() { echo "$*" >&2; exit 1; }
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+
+command -v gh >/dev/null || die "Finishing a release needs the GitHub CLI (gh)"
+slug=$(g remote get-url origin | sed -E 's#^(https://github\.com/|git@[^:]+:)##; s#\.git$##')
+sha=$(g rev-parse -q --verify "refs/tags/v$new^{commit}") || die "v$new isn't tagged here"
+(( dry )) || g ls-remote --exit-code -q origin "refs/tags/v$new" >/dev/null || die "v$new isn't on origin: push it first (git -C $repo push origin v$new)"
+
+# The notes and the title as release made them: its section of CHANGELOG.md at the tag, "## X.Y.Z [Name] – date",
+# without the heading and the blank lines around it; a named release's title is the number people say (0.6 Afterglow)
+g show "v$new:CHANGELOG.md" > "$tmp/changelog" 2>/dev/null || die "v$new has no CHANGELOG.md"
+heading=$(grep -m1 -E "^## ${new//./\\.}( |\$)" "$tmp/changelog") || die "CHANGELOG.md at v$new has no section for $new"
+awk -v h="$heading" '$0 == h { s = 1; next } s && /^## / { exit } s' "$tmp/changelog" |
+  sed -e '/./,$!d' | tac | sed -e '/./,$!d' | tac > "$tmp/body"
+name=${heading#"## $new"}; name=${name% – *}; name=${name# }
+title="Nightdrive $new"
+[[ -z $name ]] || title="Nightdrive ${new%.0} $name"
+
+# The state of "check" on the commit: "success" once one of its runs passed (dev's push, a pull request's or a
+# rerun), "failure" once all of them ended otherwise, "" while one runs or none has started yet
+check_state() {
+  gh api "repos/$slug/commits/$sha/check-runs?check_name=$CHECK&filter=all&per_page=100" --jq '
+    [.check_runs[]] | if any(.[]; .conclusion == "success") then "success"
+    elif length > 0 and all(.[]; .status == "completed") then "failure" else "" end'
+}
+ci_run() {   # the CI run of dev's push on the commit, for its link and a rerun
+  gh run list -R "$slug" --commit "$sha" --workflow ci.yml --event push --json databaseId,url \
+    --jq '.[0] | "\(.databaseId) \(.url)"' 2>/dev/null || true
+}
+
+if (( dry )); then
+  echo "==> v$new: $sha"
+  echo "    CI's $CHECK: $(check_state || echo "unknown (gh failed)")"
+  echo "    GitHub: $title"
+  sed 's/^/    | /' "$tmp/body"
+  exit 0
+fi
+
+echo "==> Waiting for CI's $CHECK on v$new (${sha:0:9}): main moves only once it's green"
+waited=0 state=""
+while :; do
+  state=$(check_state 2>/dev/null) || state=""
+  [[ -z $state ]] || break
+  (( waited < WAIT_MAX )) || break
+  sleep "$POLL"; waited=$((waited + POLL))
+  (( waited % 300 )) || echo "    still running after $((waited / 60)) minutes"
+done
+if [[ $state != success ]]; then
+  read -r run url <<<"$(ci_run)"
+  if [[ $state == failure ]]; then echo "CI's $CHECK failed on v$new${url:+: $url}" >&2
+  else echo "CI's $CHECK on v$new didn't finish in $((WAIT_MAX / 60)) minutes${url:+: $url}" >&2; fi
+  echo "dev and v$new are pushed; main and the GitHub release wait. Fix it or, for a flaky test, rerun it:" >&2
+  [[ -z ${run:-} ]] || echo "  gh run rerun $run --failed -R $slug" >&2
+  echo "then finish the release: nightdrive release --finish $new" >&2
+  exit 1
+fi
+echo "    green"
+
+# main moves only forward: an earlier point of the release, as AGENTS.md › Branches has it
+g fetch -q origin main || die "Couldn't fetch origin's main"
+g merge-base --is-ancestor origin/main "$sha" || die "origin/main isn't an earlier point of v$new: main not moved"
+pushed=$(date -u +%FT%TZ)   # the website's rebuild starts after this (publish.sh --since)
+if [[ $(g rev-parse origin/main) != "$sha" ]]; then
+  g push -q origin "$sha:refs/heads/main" || die "The push of main failed: git -C $repo push origin v$new^{commit}:refs/heads/main, then nightdrive release --finish $new"
+fi
+# The local main too, if there is one that can simply move (not one with commits of its own)
+if g rev-parse -q --verify refs/heads/main >/dev/null && g merge-base --is-ancestor main "$sha"; then g branch -f main "$sha"; fi
+
+# GitHub's release shows the notes' pictures from the tag (a path in the repo means nothing on the release page)
+if gh release view "v$new" -R "$slug" >/dev/null 2>&1; then
+  echo "    the GitHub release v$new exists already"
+else
+  sed -E "s#^!\[([^]]*)\]\((docs/[^)]+)\)\$#![\1](https://raw.githubusercontent.com/$slug/v$new/\2)#" "$tmp/body" > "$tmp/ghbody"
+  gh release create "v$new" -R "$slug" --title "$title" --notes-file "$tmp/ghbody" --verify-tag >/dev/null \
+    || die "main is pushed, but the GitHub release wasn't made: nightdrive release --finish $new"
+fi
+echo "Nightdrive $new is out: https://github.com/$slug/releases/tag/v$new"
+# The website rebuilds its pages from the new main by itself; publishing them on its server is the maintainer's step
+if [[ -x $WEBSITE/tools/publish.sh ]]; then
+  "$WEBSITE/tools/publish.sh" --since "$pushed" || echo "The website isn't published (see above): $WEBSITE/tools/publish.sh" >&2
+fi

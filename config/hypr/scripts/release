@@ -1,11 +1,14 @@
 #!/bin/bash
 # A Nightdrive release (AGENTS.md › Branches), made from dev:
 #   nightdrive release [patch|minor|major] [--name NAME] [--dry-run] [--preview] [--notes FILE] [--yes]
+#   nightdrive release --finish X.Y.Z
 # It raises the plugins' versions (plugin-version bump), drafts the release's section of CHANGELOG.md from the commits
 # since the last release and opens it in the editor, checks that the website can build its docs from dev, and then, after
-# one question, commits, tags vX.Y.Z, moves main to it, pushes dev, main and the tag, and publishes the GitHub release
-# with the section as its notes. Last, the website's tools/publish.sh (if there is a checkout of it) waits for the
-# website's rebuild from the new main and publishes it on its server. --notes FILE takes the notes from a file instead of the editor, --yes answers the
+# one question, commits, tags vX.Y.Z and pushes dev and the tag. release-finish then waits for CI's check on that commit,
+# moves main to it (the ruleset "main: CI green" takes no commit before that, #5639), publishes the GitHub release
+# with the section as its notes and, with the website's tools/publish.sh (if there is a checkout of it), waits for the
+# website's rebuild from the new main and publishes it on its server. --finish X.Y.Z does only that, after a red check
+# was rerun green. --notes FILE takes the notes from a file instead of the editor, --yes answers the
 # question (both for an agent, with notes the maintainer has read). --dry-run only shows what it would do, warns
 # when Deck or Ferry has a newer release than the one pinned (release-pins; the release warns too), reminds of the
 # security audit that comes before a release, and with --notes also opens the website's Changelog page with them
@@ -29,7 +32,9 @@ while (( $# )); do
     --yes) yes=1 ;;
     --notes) notes_from=$(readlink -f "${2:?--notes needs a file}"); shift ;;
     --name) name=${2:?--name needs a name}; shift ;;
-    *) echo "Usage: nightdrive release [patch|minor|major] [--name NAME] [--dry-run] [--preview] [--notes FILE] [--yes]" >&2; exit 2 ;;
+    --finish) exec "$repo/config/hypr/scripts/release-finish" "${@:2}" ;;
+    *) echo "Usage: nightdrive release [patch|minor|major] [--name NAME] [--dry-run] [--preview] [--notes FILE] [--yes]" >&2
+       echo "       nightdrive release --finish X.Y.Z [--dry-run]" >&2; exit 2 ;;
   esac
   shift
 done
@@ -126,6 +131,7 @@ if (( dry )); then
   echo "==> Commits"; g log --no-merges --reverse --format='    %h %s' "$range" | tail -40
   pins
   docs_check || echo "    fails: the release would stop here"
+  echo "==> After the commit: dev and v$new pushed, CI's check on it waited for, then main and the GitHub release"
   if [[ -x $WEBSITE/tools/publish.sh ]]; then echo "==> Website: published after its rebuild ($WEBSITE/tools/publish.sh)"
   else echo "==> Website: not published from here (no $WEBSITE/tools/publish.sh)"; fi
   # The commits go to every machine with sudo in nightdrive update, so a security read of them comes first: a
@@ -174,7 +180,7 @@ undo() {
 }
 if (( !yes )); then
   { : </dev/tty; } 2>/dev/null || { echo "No terminal to ask on (--yes answers)." >&2; undo; }
-  read -rp "Release $new: commit to dev, tag v$new, move main to it, push dev, main and the tag, publish on GitHub? [y/N] " a </dev/tty
+  read -rp "Release $new: commit to dev, tag v$new, push them, move main to it once CI is green, publish on GitHub? [y/N] " a </dev/tty
   [[ $a =~ ^[Yy] ]] || undo
 fi
 
@@ -184,22 +190,12 @@ g add -u -- plugins
 [[ -d $repo/docs/releases ]] && g add -- docs/releases
 g commit -q -m "Release $new"
 g tag -a "v$new" -m "Nightdrive $new"
-# One push for all three: either origin has the whole release or none of it (main moves only forward, checked above)
-pushed=$(date -u +%FT%TZ)   # the website's rebuild starts after this (publish.sh --since)
-if ! g push -q --atomic origin HEAD:refs/heads/dev HEAD:refs/heads/main "refs/tags/v$new"; then
+# dev and the tag in one push: origin has both or neither. main waits for CI (release-finish), as the ruleset on it
+# requires a green check on the commit, which this one, made a moment ago, can't have yet (#5639)
+if ! g push -q --atomic origin HEAD:refs/heads/dev "refs/tags/v$new"; then
   echo "The push failed: the release is committed and tagged here only. Push it with" >&2
-  echo "  git -C $repo push --atomic origin dev:dev dev:main v$new" >&2
-  echo "then publish it: gh release create v$new -R $slug --title '$title' --notes-file <notes>" >&2
+  echo "  git -C $repo push --atomic origin dev:dev v$new" >&2
+  echo "then finish it: nightdrive release --finish $new" >&2
   exit 1
 fi
-# The local main too, if there is one that can simply move (not one with commits of its own)
-if g rev-parse -q --verify refs/heads/main >/dev/null && g merge-base --is-ancestor main HEAD; then g branch -f main HEAD; fi
-# GitHub's release shows the notes' pictures from the tag (a path in the repo means nothing on the release page)
-sed -E "s#^!\[([^]]*)\]\((docs/[^)]+)\)\$#![\1](https://raw.githubusercontent.com/$slug/v$new/\2)#" "$tmp/body" > "$tmp/ghbody"
-gh release create "v$new" -R "$slug" --title "$title" --notes-file "$tmp/ghbody" --verify-tag >/dev/null \
-  || { echo "Pushed, but the GitHub release wasn't made: gh release create v$new -R $slug --title '$title' --notes-from-tag" >&2; exit 1; }
-echo "Nightdrive $new is out: https://github.com/$slug/releases/tag/v$new"
-# The website rebuilds its pages from the new main by itself; publishing them on its server is the maintainer's step
-if [[ -x $WEBSITE/tools/publish.sh ]]; then
-  "$WEBSITE/tools/publish.sh" --since "$pushed" || echo "The website isn't published (see above): $WEBSITE/tools/publish.sh" >&2
-fi
+"$repo/config/hypr/scripts/release-finish" "$new"

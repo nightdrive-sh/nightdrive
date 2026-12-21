@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  parts:
     name: ${{ matrix.part }}
     runs-on: ubuntu-24.04
     # GitHub ends a container's job without a signal, so nothing says what was running: --limit below ends the tests
@@ -65,3 +65,18 @@ jobs:
           .github/ci/check.py $ARGS
         env:
           ARGS: ${{ matrix.args }}
+
+  # The one check the "main: CI green" ruleset requires, under a name that stays when the shares change: it required
+  # "check" while that was the matrix's own name, and sharding broke 0.7.0's push (#5639). always(), as a skipped
+  # job counts as passed there: it fails unless every share passed.
+  check:
+    name: check
+    needs: parts
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Every part passed
+        run: '[ "$RESULT" = success ] || { echo "The parts: $RESULT"; exit 1; }'
+        env:
+          RESULT: ${{ needs.parts.result }}

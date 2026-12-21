@@ -7,8 +7,13 @@ For the session that makes a release. A release, and pushing, are the user's dec
   plugins/README.md › Versions), the notes as a new section of `CHANGELOG.md`, the website's docs check, a warning when
   Deck, Ferry or the Hub has a newer release than the one pinned (`DECK_REF` in `plugins/deck/install.sh`,
   `plugins/ferry/pin`, `HUB_REF`/`HUB_TAG` in `config/hub/lib/setup.py`, the code `nightdrive hub setup` installs;
-  `config/hypr/scripts/release-pins`), then the commit, the tag `vX.Y.Z`, `main` moved to it, the push, the GitHub
-  release and, once the website has rebuilt, its publishing (its `tools/publish.sh`). `--dry-run` shows what it would do.
+  `config/hypr/scripts/release-pins`), then the commit, the tag `vX.Y.Z` and the push of `dev` and the tag. Then it
+  waits for CI's `check` on that commit (`release-finish`): the ruleset "main: CI green" takes `main` only to a commit
+  with a green `check`, so `main` moves after it, then the GitHub release and, once the website has rebuilt, its
+  publishing (its `tools/publish.sh`). `--dry-run` shows what it would do.
+- A red `check` (a flaky test) stops it with `dev` and the tag pushed: rerun the failed jobs (`gh run rerun ID
+  --failed`, the command it prints) or fix it, then `nightdrive release --finish X.Y.Z` waits again and does the rest.
+  `check` is ci.yml's aggregate job, the only one the ruleset requires: adding a share of the tests leaves it alone.
 - Release notes are for users, in plain words: what they can now do, what works better, what they need to do. Never
   the commit messages as such. Write them from the commits (`--dry-run` lists them), let the user read them, also as
   the website's Changelog page (`nightdrive release … --notes FILE --preview`, or with `--dry-run`: built in throwaway
