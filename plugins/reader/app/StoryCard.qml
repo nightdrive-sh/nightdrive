@@ -113,7 +113,8 @@ Rectangle {
             // stories themselves keep the magazine's type
             font.family: card.t.display
             font.weight: card.kind === "cover" && card.cells >= 4 ? Font.DemiBold : Font.Medium
-            lineHeight: 1.06
+            // A lead's big type stays tight; the smaller cards' headlines need more air between their lines (#5662)
+            lineHeight: card.cells >= 4 ? 1.06 : 1.18
             verticalAlignment: Text.AlignTop
             text: card.story.title || ""
             color: card.kind === "cover" ? "#ffffff" : c.title
@@ -137,7 +138,7 @@ Rectangle {
             lineHeight: lineH
             text: card.story.summary || ""
             font.family: card.t.text
-            font.pixelSize: card.cells >= 4 && card.kind === "text" ? 17 : 15
+            font.pixelSize: card.cells >= 4 && card.kind === "text" ? 19 : 17
             color: card.kind === "cover" ? Qt.rgba(1, 1, 1, 0.82) : c.dim
         }
     }
