@@ -16,6 +16,9 @@ sign-in, so Claude Code must have been run once.
   of sessions, or nothing.
 - **runs out Tue** after Weekly's reset: at your pace the week's limit ends before it. It needs half a day of use first,
   and then goes by your earlier weeks (`~/.local/state/nightdrive/claude-usage`).
+- **Tokens**: a bar for each of the last 7 days, today at the right; point at one for its count. It is what this
+  account's sessions on this computer sent, received and wrote to the cache. Cache reads aren't in it, as they are many
+  times the rest.
 
 ## The bottom bar
 

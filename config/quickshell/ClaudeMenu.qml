@@ -5,10 +5,10 @@ import Quickshell.Io
 
 // Claude: one Claude Code account's sessions on this desktop (Claude.qml: a click goes to its window; the ones that
 // finished while you were elsewhere first) and a new one on it, then its plan's usage: 5-hour session, week and
-// per-model week (topbar/scripts/claude-usage, Claude Code's own sign-in; ClaudeUsage.qml). The bar's claude icon
-// opens it for the first account (the default, ~/.claude), claude2's for the second (Claude2Menu.qml: accountIndex 1;
-// claude-accounts, #3038). Claude writes' settings (⌘⇧C) live in the launcher (ClaudeWriteLevels.qml): the button at
-// the bottom opens them.
+// per-model week (topbar/scripts/claude-usage, Claude Code's own sign-in; ClaudeUsage.qml), and its tokens a day
+// (topbar/scripts/claude-tokens, from the transcripts; ClaudeTokens.qml). The bar's claude icon opens it for the first
+// account (the default, ~/.claude), claude2's for the second (Claude2Menu.qml: accountIndex 1; claude-accounts, #3038).
+// Claude writes' settings (⌘⇧C) live in the launcher (ClaudeWriteLevels.qml): the button at the bottom opens them.
 Column {
     id: m
     width: parent ? parent.width : 300
@@ -17,6 +17,8 @@ Column {
     property int accountIndex: 0      // its place in Claude.accounts
     property var usage: []            // claude-usage --all: [{ account, plan, windows: [{ key, percent, resetsAt, model }], fetchedAt, error }]
     property bool loaded: false
+    property var tokens: []           // claude-tokens: [{ account, days: [{ date, tokens }] }]
+    property bool counted: false
     property string offError: ""      // what Turn this account off said when it failed
     signal close()
 
@@ -27,6 +29,9 @@ Column {
     // Its usage by name; the first (the default's) until the accounts are read
     readonly property var accountUsage: account.name ? usage.find(u => u.account === account.name) || null
                                                      : accountIndex === 0 ? usage[0] || null : null
+
+    readonly property var accountTokens: account.name ? tokens.find(t => t.account === account.name) || null
+                                                      : accountIndex === 0 ? tokens[0] || null : null
 
     function refresh() { proc.running = true }
     Component.onCompleted: { refresh(); Claude.refreshAccounts() }
@@ -40,6 +45,19 @@ Column {
             try { v = JSON.parse(text) || [] } catch (e) {}
             if (JSON.stringify(v) !== JSON.stringify(m.usage)) m.usage = v   // every 5 s: no rebuild when nothing changed
             m.loaded = true
+        }
+    }
+
+    // The day's tokens, seldomer than the limits: a day's bar barely moves in a minute
+    Timer { interval: 60000; repeat: true; running: true; triggeredOnStart: true; onTriggered: tokensProc.running = true }
+    Sh {
+        id: tokensProc
+        command: [Quickshell.env("HOME") + "/.config/topbar/scripts/claude-tokens"]
+        onResult: text => {
+            let v = []
+            try { v = JSON.parse(text) || [] } catch (e) {}
+            if (JSON.stringify(v) !== JSON.stringify(m.tokens)) m.tokens = v
+            m.counted = true
         }
     }
 
@@ -79,6 +97,11 @@ Column {
         width: m.width
         usage: m.accountUsage
         loaded: m.loaded
+    }
+    ClaudeTokens {
+        width: m.width
+        days: m.accountTokens ? m.accountTokens.days : []
+        loading: !m.counted
     }
 
     MenuButton {

@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Each Claude account's tokens a day over the last 7 days, for the Claude menu's bars (ClaudeTokens.qml; #5681).
+
+  claude-tokens     [{account, days: [{date, tokens} × 7, today last]}], in claude-accounts' order
+
+Counted from this computer's Claude Code transcripts (<config dir>/projects/**/*.jsonl): input + output + cache writes.
+Cache reads are left out, as they are many times the rest and would hide it. A message is written as a line per content
+block, each with the whole message's usage, and a forked session copies its messages: each message id counts once.
+
+Whose a message is: the accounts may share one projects folder (a symlink), so the folder doesn't tell. Claude Code
+writes a session-owner line (account and organization) in a session's transcript, again when it goes on with another
+account: what follows is that account's. A subagent's transcript has none: it goes by its session's at the time. Without
+any (an older Claude Code), it is the first account's whose projects folder it is in.
+
+A week is easily 2 GB, so CACHE keeps where the reading of each file ended and what was found: the transcripts only grow,
+and the next time only what was added is read.
+"""
+import bisect
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timedelta
+
+HOME = os.path.expanduser("~")
+CACHE = os.path.join(HOME, ".cache", "nightdrive", "claude-tokens.json")
+CACHE_VERSION = 1         # a new one when what is kept of a file changes: everything is read again
+DAYS = 7
+COUNTED = ("input_tokens", "output_tokens", "cache_creation_input_tokens")
+
+
+def midnights(now):
+    """The start of each day, local time, the first day's first (a day is 23 or 25 h when the clocks change)."""
+    today = datetime.fromtimestamp(now).date()
+    return [datetime.combine(today - timedelta(days=n), datetime.min.time()).timestamp() for n in range(DAYS - 1, -1, -1)]
+
+
+# ---------------------------------------------------------------- accounts
+
+def identity(folder):
+    """The account signed in to a config dir, as a session-owner line names it, or None when it doesn't tell."""
+    places = [folder + "/.claude.json"]
+    if folder == HOME + "/.claude":
+        places.insert(0, HOME + "/.claude.json")     # the default's, without CLAUDE_CONFIG_DIR, is beside its folder
+    for path in places:
+        try:
+            with open(path) as f:
+                who = json.load(f).get("oauthAccount") or {}
+            if who.get("accountUuid"):
+                return owner_key(who)
+        except (OSError, ValueError, AttributeError):
+            continue
+    return None
+
+
+def owner_key(o):
+    # The organization too: one person's own plan and their team's have the same account
+    return f"{o.get('accountUuid')}/{o.get('organizationUuid') or ''}"
+
+
+def accounts():
+    """[{name, owner, projects}] of the accounts that are on (claude-accounts)."""
+    script = os.path.join(os.path.dirname(os.path.realpath(__file__)), "claude-accounts")
+    out = subprocess.run([script], capture_output=True, text=True).stdout
+    found = []
+    for line in out.splitlines():
+        name, _, folder = line.partition("\t")
+        found.append({"name": name, "owner": identity(folder), "projects": os.path.realpath(folder + "/projects")})
+    return found
+
+
+def account_of(owner, projects, accs):
+    """The index of the account a message is counted for, or None (an account that is off or no longer signed in)."""
+    if owner:
+        for i, a in enumerate(accs):
+            if a["owner"] == owner:
+                return i
+    for i, a in enumerate(accs):
+        if a["projects"] == projects and (owner is None or a["owner"] is None):
+            return i
+    return None
+
+
+# ---------------------------------------------------------------- transcripts
+
+def parse_time(iso):
+    try:
+        return datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def read_on(path, seen, since):
+    """What a transcript holds, going on from seen (what this returned last time) when the file has only grown.
+    end: where to go on; owners: [[from when, owner]]; messages: {id: [time, tokens, owner]}, from since on."""
+    st = os.stat(path)
+    if not seen or seen["inode"] != st.st_ino or st.st_size < seen["end"]:
+        seen = {"inode": st.st_ino, "end": 0, "last": 0, "owners": [], "messages": {}}
+    messages = seen["messages"] = {i: m for i, m in seen["messages"].items() if m[0] >= since}
+    if st.st_size == seen["end"]:
+        return seen
+    with open(path, "rb") as f:
+        f.seek(seen["end"])
+        for line in f:
+            if not line.endswith(b"\n"):
+                break                     # still being written: next time
+            seen["end"] += len(line)
+            # Most of the bytes are lines of neither kind: a look at the text before the slower parsing
+            is_owner = b'"session-owner"' in line
+            if not is_owner and not (b'"assistant"' in line and b'"usage"' in line):
+                continue
+            try:
+                o = json.loads(line)
+                if o.get("type") == "session-owner":
+                    owner = owner_key(o) if o.get("accountUuid") else None
+                    if not seen["owners"] or seen["owners"][-1][1] != owner:
+                        seen["owners"].append([seen["last"], owner])
+                elif o.get("type") == "assistant":
+                    add(o, seen, messages, since)
+            except (ValueError, AttributeError, TypeError):
+                continue                  # a torn or odd line: the rest still counts
+    return seen
+
+
+def add(o, seen, messages, since):
+    m = o["message"] if isinstance(o.get("message"), dict) else {}
+    t = parse_time(o.get("timestamp"))
+    if t is None or not m.get("id") or not m.get("usage"):
+        return
+    seen["last"] = max(seen["last"], t)
+    tokens = sum(m["usage"].get(k) or 0 for k in COUNTED)
+    if t < since or not tokens:
+        return
+    old = messages.get(m["id"])
+    owner = seen["owners"][-1][1] if seen["owners"] else None
+    messages[m["id"]] = [old[0], max(old[1], tokens), old[2]] if old else [t, tokens, owner]
+
+
+def session_of(path):
+    """A subagent's session's transcript (<session>/subagents/….jsonl → <session>.jsonl), or None for a session's own."""
+    head, sep, _ = path.rpartition("/subagents/")
+    return head + ".jsonl" if sep else None
+
+
+def owner_at(owners, t):
+    """The owner at that time: the last one from before it (each starts after the message at its time), or the first."""
+    found = owners[0][1] if owners else None
+    for start, owner in owners:
+        if start < t:
+            found = owner
+    return found
+
+
+def transcripts(root, since):
+    """(mtime, path) of those written to since then, and the sessions of the subagents among them."""
+    found = {}
+    for folder, _, names in os.walk(root):
+        for n in names:
+            if not n.endswith(".jsonl"):
+                continue
+            path = os.path.join(folder, n)
+            try:
+                mtime = os.stat(path).st_mtime
+                if mtime < since:
+                    continue
+                found[path] = mtime
+                session = session_of(path)
+                if session and session not in found:
+                    found[session] = os.stat(session).st_mtime
+            except OSError:
+                continue
+    return [(m, p) for p, m in found.items()]
+
+
+def load_cache():
+    try:
+        with open(CACHE) as f:
+            c = json.load(f)
+        return c["files"] if c["version"] == CACHE_VERSION else {}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def save_cache(files):
+    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+    # Two menus may count at once: each writes a file of its own, and the last one stays
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(CACHE), prefix="claude-tokens.")
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump({"version": CACHE_VERSION, "files": files}, f, separators=(",", ":"))
+        os.replace(tmp, CACHE)
+    except OSError:
+        os.unlink(tmp)
+
+
+# ---------------------------------------------------------------- count
+
+def count(accs, now):
+    starts = midnights(now)
+    since = starts[0]
+    totals = [[0] * DAYS for _ in accs]
+    cache, files, order = load_cache(), {}, []
+    for root in dict.fromkeys(a["projects"] for a in accs):
+        order += [(mtime, path, root) for mtime, path in transcripts(root, since)]
+    order.sort()          # a fork's copy after what it was copied from: the message stays with the account that sent it
+    for _, path, _ in order:
+        try:
+            files[path] = read_on(path, cache.get(path), since)
+        except OSError:
+            continue
+    counted = set()
+    for _, path, root in order:
+        if path not in files:
+            continue
+        session = files.get(session_of(path))
+        for mid, (t, tokens, owner) in files[path]["messages"].items():
+            if mid in counted:
+                continue
+            counted.add(mid)
+            if session and owner is None:
+                owner = owner_at(session["owners"], t)
+            i = account_of(owner, root, accs)
+            if i is not None:
+                totals[i][bisect.bisect_right(starts, t) - 1] += tokens
+    save_cache(files)
+    dates = [datetime.fromtimestamp(s).strftime("%Y-%m-%d") for s in starts]
+    return [{"account": a["name"], "days": [{"date": d, "tokens": n} for d, n in zip(dates, row)]}
+            for a, row in zip(accs, totals)]
+
+
+if __name__ == "__main__":
+    json.dump(count(accounts(), datetime.now().timestamp()), sys.stdout)
+    print()

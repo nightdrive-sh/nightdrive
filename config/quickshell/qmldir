@@ -111,6 +111,7 @@ singleton Home 1.0 Home.qml
 singleton Plugins 1.0 Plugins.qml
 SharePicker 1.0 SharePicker.qml
 ClaudeWrite 1.0 ClaudeWrite.qml
+ClaudeTokens 1.0 ClaudeTokens.qml
 ClaudeUsage 1.0 ClaudeUsage.qml
 ClaudeMenu 1.0 ClaudeMenu.qml
 ClaudeWritePlace 1.0 ClaudeWritePlace.qml
