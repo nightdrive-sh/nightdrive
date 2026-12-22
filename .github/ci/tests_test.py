@@ -56,6 +56,15 @@ class Repo(unittest.TestCase):
         return p.returncode, out
 
 
+class Heavy(Repo):
+    def test_the_apps_key_tests_come_after_the_rest(self):
+        ok = "import time, unittest\nclass T(unittest.TestCase):\n    def test_it(self): time.sleep(%s)\nunittest.main()\n"
+        self.files(a_appkeys=ok % 0, b_slow=ok % 1.5, c_quick=ok % 0)
+        code, out = self.whole()
+        self.assertEqual(code, 0, out)
+        self.assertLess(out.index("ok   b_slow_test.py"), out.index("ok   a_appkeys_test.py"), out)
+
+
 class Report(Repo):
     def test_a_result_comes_while_others_run(self):
         self.files(a=SLOW, b=OK)

@@ -249,7 +249,15 @@ def run(root, jobs=None, only=None, shard=None, limit=None):
     if shard:
         files = files[shard[0] - 1::shard[1]]
     todo = [f for f in files if f not in SKIP]
-    results, cut = run_files(root, todo, jobs or min(8, len(os.sched_getaffinity(0))), limit and start + limit)
+    # The ones that keep every core busy by themselves come after the rest, never beside them: a test that drags and waits
+    # in a window (Home's columns_test) timed out there (#5667)
+    heavy = [f for f in todo if f.endswith(LONGER[0])]
+    results, cut = [], []
+    light = [f for f in todo if f not in heavy]
+    for part in (light, heavy):
+        if part and (part is light or len(results) == len(light)):      # not after a run cut short
+            more, cut = run_files(root, part, jobs or min(8, len(os.sched_getaffinity(0))), limit and start + limit)
+            results += more
     for f in sorted(SKIP):
         if f in files:
             say(f"test: skip {f}: {SKIP[f]}")
