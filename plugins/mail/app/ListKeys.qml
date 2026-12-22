@@ -74,6 +74,12 @@ QtObject {
         const plain = !(ctrl || alt || shift || e.modifiers & Qt.MetaModifier)
         // A held ⌘⌫ trashes once: its repeats (keyd's real key, or send_shortcut's lost release) would go on down the list (#4806)
         if ((ctrl || e.modifiers & Qt.MetaModifier) && k === Qt.Key_Backspace && e.isAutoRepeat) { e.accepted = true; return }
+        // ⌘X ⌘V as x v (#5667); ⌘V comes as Shift+Insert (hypr/bindings.lua)
+        const cmd = (ctrl || e.modifiers & Qt.MetaModifier) && !alt && !shift
+        if (cmd && k === Qt.Key_X) { cut.take(); e.accepted = true; return }
+        if (cmd && k === Qt.Key_V || shift && !ctrl && k === Qt.Key_Insert) { cut.paste(); e.accepted = true; return }
+        // A letter with ⌘ or Ctrl held isn't the bare letter's: ⌘E archived, ⌘U marked unread. ⌘A and ⌘C are taken below
+        if ((ctrl || e.modifiers & Qt.MetaModifier) && k >= Qt.Key_A && k <= Qt.Key_Z && k !== Qt.Key_A && !reader.isCopy(e)) return
         // Before the folders' keys, as gg ⇧G Home End go to the first and last folder there
         const to = edge(e, k, plain)
         if (to >= 0) { goTo(to); e.accepted = true; return }
@@ -116,8 +122,8 @@ QtObject {
         else if (k === Qt.Key_Period && !ctrl) reader.toggleQuotes()
         // ⌘C copies the text selected in the message (Thread.copy), and never starts a new message; with none selected,
         // the threads' lines, as the right-click menu's Copy Message ID (RowMenu.qml, #4296)
-        else if (reader.isCopy(e)) { if (reader.selecting && reader.selecting.selectedText) reader.copy(); else if (win.targets().length) win.threadMenu.copy(win.targets()) }
-        // n and ⌘N: c copies in every app (#4097), so it no longer starts a message
+        else if (reader.isCopy(e) || plain && k === Qt.Key_C) { if (reader.selecting && reader.selecting.selectedText) reader.copy(); else if (win.targets().length) win.threadMenu.copy(win.targets()) }
+        // n and ⌘N: c copies, as in every app (#4097)
         else if (k === Qt.Key_N && !ctrl) win.compose("new")
         else if (k === Qt.Key_F) win.compose("forward")
         // Enter opens the thread in a window of its own; in one pane, first in the window. o and l (Files' open) too.

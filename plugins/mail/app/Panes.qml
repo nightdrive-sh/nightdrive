@@ -4,7 +4,8 @@ import QtQuick
 // Ctrl+Tab and Ctrl+⇧Tab show the next and previous account's folders.
 // The list keeps the keys in both: focus in the thread's text stopped the window's keys (Thread.qml), so `pane` only
 // says which part they act on. h and ← go there from the list too, as in Tasks and the other apps (#4129). In the
-// folders ↑ ↓ (j k) pick a folder, l, →, Enter or Esc go back to the list, and every other key works as it does there.
+// folders ↑ ↓ (j k) pick a folder, l, o, →, h, ←, Enter or Esc go back to the list, and every other key works as it does there,
+// but for s and ⌘A: nothing is marked in the folders.
 QtObject {
     id: root
     required property var win
@@ -27,10 +28,10 @@ QtObject {
         else if (at !== "folders") return false
         else if (k === Qt.Key_Down || k === Qt.Key_J) { if (win.folder < win.folders.length - 1) win.pickFolder(win.folder + 1, true) }
         else if (k === Qt.Key_Up || k === Qt.Key_K) { if (win.folder > 0) win.pickFolder(win.folder - 1, true) }
-        else if (k === Qt.Key_Escape || k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || plain && k === Qt.Key_L) pane = "list"
-        else if (back) {}      // there already
-        // One of your own folders: ⌫ deletes it, after asking (SortMenus.qml), as its menu does
-        else if ((k === Qt.Key_Backspace || k === Qt.Key_Delete) && win.folders[win.folder].own) win.menus.askDelete(win.folder)
+        else if (k === Qt.Key_Escape || k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || back || plain && (k === Qt.Key_L || k === Qt.Key_O)) pane = "list"
+        else if (plain && k === Qt.Key_S || k === Qt.Key_A && e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) {}
+        // One of your own folders: ⌫ or d deletes it, after asking (SortMenus.qml), as its menu does
+        else if ((k === Qt.Key_Backspace || k === Qt.Key_Delete || plain && k === Qt.Key_D) && win.folders[win.folder].own) win.menus.askDelete(win.folder)
         else if (k === Qt.Key_F2 && win.folders[win.folder].own) win.menus.askRename(win.folder)
         else return false
         return true

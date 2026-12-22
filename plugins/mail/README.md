@@ -16,7 +16,7 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | ⌥F, or `Tab` in the search | While searching: only the folder picked (also how Spam and Trash are searched), or all again |
 | `1`–`9` or Ctrl+↑ Ctrl+↓ | Inbox, Sent, Drafts, Archive, Spam, Trash, then your own folders |
 | ⌘B | Hide or show the folders |
-| `h` ← or `Tab` | Keys to the folders, where `j` `k` (↑ ↓) pick one; `l` → `Enter` `Esc` or `Tab` go back to the list |
+| `h` ← or `Tab` | Keys to the folders, where `j` `k` (↑ ↓) pick one; `l` `o` → `Enter` `Esc` or `Tab` go back to the list |
 | Ctrl+Tab Ctrl+⇧Tab | The next account |
 | `Enter` or `o` `l` | The thread in a window of its own (in Drafts, the draft) |
 | `t` | Text, HTML on the dark page, or HTML as it was sent |
@@ -175,7 +175,7 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 - **Dragging back:** dragged back to the inbox, the sender's mail comes to the inbox again. Into another of your folders, it goes there instead. Archive and Trash leave the rule as it is.
 - **Why it's there:** in one of your folders, a line under the subject says why a message is there, with Stop. `m` moves the open thread (or the selected ones) to one of your folders, a new one or the inbox and has All mail from its domain (shop.fi takes mail.shop.fi too; not for gmail.com and the like) and Stop sorting.
 - **Renaming:** a double click on one of your folders, or F2 on it after Tab, renames it, on the server too; its rules follow the new name.
-- **Deleting:** ⌫ on one of your folders after Tab deletes it, after asking: it is synced first, its mail goes back to the inbox, unannounced, its rules end, and it is deleted on the server too. Only if every message made it back: a server out of reach, mail on the server Mail hasn't fetched yet, or a folder inside it (Offers/2025) leaves it as it is, with the reason.
+- **Deleting:** ⌫ or `d` on one of your folders after Tab deletes it, after asking: it is synced first, its mail goes back to the inbox, unannounced, its rules end, and it is deleted on the server too. Only if every message made it back: a server out of reach, mail on the server Mail hasn't fetched yet, or a folder inside it (Offers/2025) leaves it as it is, with the reason.
 - **The rules:** Settings (⌘,) lists the account's rules, each with ✕ (or ⌫).
 - **Sorting:** Mail sorts new mail on this computer, as it arrives: while it is off, new mail waits in the inbox, on your phone too, and is sorted at the next sync. The rules are kept in `~/.config/nightmail/rules.json`.
 - **Channels:** an account whose `isyncrc` syncs each folder by a channel of its own (Gmail, iCloud) gets a channel for each new folder in Mail's own `~/.config/nightmail/isyncrc-folders`, never in `isyncrc`, which stays as you wrote it; renaming the folder renames it, deleting the folder takes it away again. One with `Patterns *` and `Create Both` needs none. mbsync reads one file, so Mail's sync joins the two (`nightmail sync`); a plain `mbsync -a` leaves those folders out.
