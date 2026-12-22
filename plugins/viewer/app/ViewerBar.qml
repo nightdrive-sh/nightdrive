@@ -22,6 +22,9 @@ Item {
     property bool searching: false          // the search is open
     readonly property alias find: findBar
     readonly property bool cramped: searching && width < 640
+    // A narrow bar's buttons sit closer, or the page's field ran out over the left edge and the name was cut to nothing
+    readonly property bool narrow: width < 600
+    readonly property int buttonWidth: narrow ? 28 : 36
     property int endRoom: 0                 // kept free at the right end: the sidebar's button over it (shell.qml)
     signal goTo(int index)
     signal zoomIn()
@@ -84,7 +87,7 @@ Item {
         id: tools
         anchors.right: parent.right; anchors.rightMargin: 16 + root.endRoom
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 14
+        spacing: root.narrow ? 8 : 14
         visible: root.count > 0
 
         // The page: its number a field, " / 12" after it
@@ -139,6 +142,7 @@ Item {
             visible: !root.cramped
             AppHeaderButton {
                 anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: root.buttonWidth
                 c: root.c; glyph: "minus"; tip: "Smaller"; keys: "⌘−"; tipAlign: "right"
                 onClicked: root.zoomOut()
             }
@@ -152,6 +156,7 @@ Item {
             }
             AppHeaderButton {
                 anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: root.buttonWidth
                 c: root.c; glyph: "plus"; tip: "Larger"; keys: "⌘+"; tipAlign: "right"
                 onClicked: root.zoomIn()
             }
@@ -178,11 +183,13 @@ Item {
             visible: !root.cramped
             AppHeaderButton {
                 anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: root.buttonWidth
                 c: root.c; glyph: "printer"; tip: "Print"; keys: "⌘P"; tipAlign: "right"
                 onClicked: root.printDoc()
             }
             AppHeaderButton {
                 anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: root.buttonWidth
                 c: root.c; glyph: "download"; tip: "Save a copy"; keys: "⌘S"; tipAlign: "right"
                 onClicked: root.saveCopy()
             }
