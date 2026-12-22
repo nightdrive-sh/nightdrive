@@ -158,16 +158,20 @@ class AnswerTest(Case):
 
     def test_done_before_the_unlock_that_comes_after_it(self):
         """The phone heard as it began to wait, long before it opened here."""
-        r = self.a.add("Tea")
-        made = int(time.time()) - 600
-        self.a.set_at(r["id"], made - 30)
-        self.hub.server.shutdown()
-        self.hub.server.server_close()
-        self.a.behind_the_lock(r["id"], lambda: None)
-        self.assertEqual({r["id"]}, set(self.a.lists()[0]))
-        self.a.put("answers/%s/%s.json" % (self.host, r["id"]), {"id": r["id"], "action": "done", "made": made})
-        self.a.remind("answers")
-        self.assertEqual({}, self.a.lists()[0])
+        opened = os.path.join(self.a.home, ".local/state/nightdrive/reminders-open.json")
+        for add in (["10"], ["wake"]):
+            r = self.a.remind("add", *add, "Tea", "--json")
+            self.a.set_at(r["id"], int(time.time()) - 5)        # on time, so not one the Hub is asked about
+            self.a.behind_the_lock(r["id"], lambda: None)
+            with open(opened) as f:
+                rows = json.load(f)
+            rows["reminders"][0]["came"] += 600                 # the unlock was ten minutes later
+            with open(opened, "w") as f:
+                json.dump(rows, f)
+            self.a.put("answers/%s/%s.json" % (self.host, r["id"]),
+                       {"id": r["id"], "action": "done", "made": time.time()})
+            self.a.remind("answers")
+            self.assertEqual({}, self.a.lists()[0], add)
 
     def test_done_on_the_phone_never_shows_here(self):
         r = self.a.add("Tea")
