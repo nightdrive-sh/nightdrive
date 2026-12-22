@@ -83,6 +83,7 @@ ShellRoot {
         }
         // Ctrl ↑ ↓: the row before or after, the keys staying where they are, a field too
         function stepView(d) {
+            if (!store.rows.length) return      // nowhere to go: a search keeps its field
             const searching = store.view !== "conv" && !sideKeys.activeFocus
             store.pickAt(store.index < 0 ? 0 : store.index + d)
             if (searching) toField()            // the search's field went out of sight with the keys in it
@@ -342,7 +343,7 @@ ShellRoot {
             Item { id: sideKeys }
             // The panes are Chat's own (Panes: who is here takes the sidebar's place), so the kit gets no sidebar to turn. does
             // is for the fields, Find a channel's Other networks, and sideKeys with the sidebar out of sight (one pane on a
-            // conversation, or who is here): only the way back and on there, as the rows' keys would act on rows unseen
+            // conversation, or who is here): none that acts on a row there, as it would be one unseen
             AppKeys {
                 id: keys
                 enabled: chat.started
@@ -390,7 +391,7 @@ ShellRoot {
                 own: ({
                     w: () => { if (!page) win.people() },
                     PgDn: () => page ? page.step(8) : conv.scroll(1), PgUp: () => page ? page.step(-8) : conv.scroll(-1),
-                    "⌘End": () => conv.toLatest()
+                    "⌘End": () => { if (!page) conv.toLatest() }
                 })
                 // ⌘End: the conversation's latest line (#5228); End alone is the sidebar's last row
                 navOwn: ({ w: () => win.people(), PgDn: () => conv.scroll(1), PgUp: () => conv.scroll(-1), "⌘End": () => conv.toLatest() })

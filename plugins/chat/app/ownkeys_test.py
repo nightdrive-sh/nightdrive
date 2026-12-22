@@ -97,6 +97,13 @@ class OwnKeys(unittest.TestCase):
         self.assertEqual((self.on(s), s["field"]), (1, True))
         self.assertEqual(self.press("x")["typed"], "x")
 
+    def test_ctrl_down_with_no_rows(self):
+        """Nothing to go to: the search keeps its field and what is typed."""
+        for _ in self.app.state()["nav"]:
+            self.press("d")
+        s = self.press("/", "a", "ctrl+Down", "ctrl+Up", "b")
+        self.assertEqual((s["nav"], s["field"], s["typed"]), ([], True, "ab"))
+
     def test_message_search(self):
         s = self.press("ctrl+f")
         self.assertTrue(s["field"] and any(t.startswith("Search ") for t in s["texts"]))
