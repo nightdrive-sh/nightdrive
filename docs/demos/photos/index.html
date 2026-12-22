@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Photos – the timeline and a photo open (#5720)</title>
+<!--
+  A design demo for Photos (#3284), a photo library app of Nightdrive's own: its timeline, going far back in it, a photo
+  open. The decisions it builds on are in #3284's note: folders are real directories in ~/Pictures, Screenshots and
+  Wallpapers stay off the timeline, Photos has a Trash of its own (30 days), a folder can be hidden.
+  The photos are drawn by scenes.js, about 5000 of them, made up; nothing done here changes anything outside the page.
+  Not agreed yet. The bottom bar switches between the ways to choose from (also in the address, for pictures:
+  ?tiles=squares&zoom=levels&scrub=years&photo=pane&width=420&view=trash):
+    tiles   rows (each photo its own shape) or squares
+    zoom    smooth (the same photos ever smaller, by day, month and year) or levels (pages of years and months)
+    scrub   waves (a bar a month), years (their names) or thumb (nothing until the page scrolls)
+    photo   window (over the whole window) or pane (beside the sidebar, with a strip of the photos around it)
+    width   the window's: full, 1400, 720, 560, 420
+  Keys: ? shows them in the page. Files: data.js the library, scenes.js the pictures, layout.js where each tile goes,
+  grid.js the timeline, scrub.js the strip at its edge, viewer.js a photo open, app.js the rest.
+-->
+<link rel="stylesheet" href="../kit/desk.css">
+<link rel="stylesheet" href="photos.css">
+</head>
+<body>
+<script src="../kit/desk.js"></script>
+<div id="app" data-photo="window">
+  <div id="side"><div class="logo">Photos</div><div id="rows"></div></div>
+  <div id="main">
+    <div id="head"><button class="hb" id="navbtn" data-act="nav" title="Sidebar  ⌘B"></button><div class="names"><div id="title"></div><div id="sub"></div></div><div id="actions"></div></div>
+    <div id="page"><canvas id="grid"></canvas><div id="scroll"><div id="sizer"></div></div><canvas id="scrub"></canvas><div id="scrubhit"></div><div id="empty"></div></div>
+  </div>
+  <div id="viewer">
+    <div id="stagebox"><canvas id="stage"></canvas></div>
+    <div class="vbar"><button class="hb" data-act="back" title="Back  Esc" data-i="chevron-left"></button><div class="names"><div id="vtitle"></div><div id="vsub"></div></div>
+      <button id="zoomlabel" data-act="fit" title="Fit, or pixel for pixel  Z"></button><button class="hb" data-act="info" title="Info  I" data-i="info"></button><button class="hb" data-act="move" title="Move to a folder  M" data-i="folder-input"></button><button class="hb" data-act="delete" title="Move to Trash  D" data-i="trash-2"></button></div>
+    <button class="turn l" data-act="prev" data-i="chevron-left"></button><button class="turn r" data-act="next" data-i="chevron-right"></button>
+    <canvas id="strip"></canvas>
+    <div id="info"></div>
+  </div>
+  <div id="veil"></div><div id="menu"></div><div id="toast"></div><div id="ask"></div>
+  <div id="keys"><div class="card"><h2>Keys</h2><dl>
+    <dt>← → ↑ ↓</dt><dd>From photo to photo</dd><dt>⏎ or Space</dt><dd>Open it, and back</dd><dt>⌘+ ⌘− or pinch</dt><dd>Larger, smaller: on the timeline and in a photo</dd><dt>Z</dt><dd>A photo pixel for pixel, or whole</dd><dt>I</dt><dd>Info</dd><dt>S, ⌘ or ⇧ click</dt><dd>Mark</dd><dt>M</dt><dd>Move to a folder (or drag onto the sidebar)</dd><dt>D</dt><dd>To Trash</dd><dt>⌘Z</dt><dd>Undo</dd><dt>1–9</dt><dd>The sidebar’s rows</dd><dt>⌘B</dt><dd>Sidebar</dd></dl></div></div>
+</div>
+<div id="ghost"></div>
+<script>document.querySelectorAll("[data-i]").forEach(b => { b.innerHTML = Desk.icon(b.dataset.i, 18); }); document.getElementById("navbtn").innerHTML = Desk.icon("panel-left", 18);</script>
+<script src="data.js"></script>
+<script src="scenes.js"></script>
+<script src="layout.js"></script>
+<script src="grid.js"></script>
+<script src="scrub.js"></script>
+<script src="viewer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
