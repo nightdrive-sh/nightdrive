@@ -89,6 +89,8 @@ def look(args):
 
 
 def line(done, text):
+    """The notification's line, which undo_change gives Claude as it is: so only a text Claude wrote itself, never a
+    deleted note's, which may have a code it saw hidden."""
     first = text.split("\n")[0]
     return f"{done} a note in Mail: {first[:200]}"      # the notification cuts it to its length
 
@@ -109,7 +111,7 @@ def run(args):
         words = line("Changed", new["text"])
     else:
         new = mailnotes.delete(old["id"], old["text"])
-        step, words = {"undo": "delete", "note": new}, line("Deleted", new["text"])
+        step, words = {"undo": "delete", "note": new}, "Deleted a note in Mail"
     return {"action": action, "note": new["id"], "message": new["message"], "line": words,
             "step": json.dumps(step, ensure_ascii=False)}
 

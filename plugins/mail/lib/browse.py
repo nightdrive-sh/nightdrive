@@ -186,7 +186,8 @@ def thread(ident, raw_headers=False):
             rows[-1]["headers"] = block
             if left:
                 rows[-1]["headers_cut"] = left
-    budget = THREAD_MAX
+    # Your notes come whole, so the texts get what they leave: past the server's own limit the newest would be cut
+    budget = THREAD_MAX - sum(len(n["text"]) for row in rows for n in row.get("notes", []))
     for row in reversed(rows):
         cap = max(0, min(TEXT_MAX, budget))
         if len(row["text"]) > cap:

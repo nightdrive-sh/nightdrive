@@ -107,6 +107,19 @@ class Reads(Box):
                 got = [t["id"] for t in self.ok("search", q)["threads"]]
                 self.assertEqual(got.count(self.box.thread("boat")), n)
 
+    def test_long_notes_cut_the_oldest_texts(self):
+        for i in range(4):
+            self.box.insert("two/Archive", chat_mailbox.mail("Olli <olli@timber.example>", chat_mailbox.ME, "Long", f"{i} " + "word " * 3800,
+                                                             10 + i, mid=f"long{i}@timber.example", answers="long0@timber.example" if i else ""))
+        self.before = self.box.state()
+        for i in range(3):
+            self.write(f"long{i}@timber.example", "note " * 1900)
+        got = self.nightmail("thread", "long3@timber.example").stdout
+        self.assertLess(len(got), run.OUTPUT_MAX)
+        cut = [m.get("cut", 0) for m in json.loads(got)["messages"]]
+        self.assertGreater(cut[0], 0)
+        self.assertEqual(cut[-1], 0)
+
     def test_masked(self):
         self.assertIn("messages.notes.text", TOOLS["mail_thread"].spec["mask"])
 
@@ -143,6 +156,7 @@ class Writes(Box):
     def test_delete_and_undo(self):
         n = self.write(BOAT, "Paid")
         got = self.note(action="delete", note=n["id"])
+        self.assertEqual(got["line"], "Deleted a note in Mail")      # undo_change gives it unmasked
         self.assertEqual(self.notes(), [])
         self.assertEqual(self.undo(got).returncode, 0)
         self.assertEqual(self.ok("note", "list", "--json", claude=False)["notes"], [n])
@@ -250,6 +264,8 @@ class Query(unittest.TestCase):
     def test_many_notes(self):
         many = [{"message": f"m{i}", "text": "a"} for i in range(1000)]
         self.assertEqual(notesearch.query("a", many).count("id:"), notesearch.MOST)
+        long = [{"message": f"{'m' * 80}{i}@example.com", "text": "a b c d e f g h"} for i in range(1000)]
+        self.assertLess(len(notesearch.query('a b "c d" e f g h', long)), notesearch.ROOM + 200)
 
 
 if __name__ == "__main__":
