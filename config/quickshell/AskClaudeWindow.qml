@@ -108,6 +108,7 @@ FloatingWindow {
                 ["⏎", "Allow"],
                 ["Esc", "Deny"]] },
             { title: "Window", keys: [
+                Shared.line("settings", "Ask Claude's settings, in the launcher"),
                 ["⌃?  F1", "These keys (? alone is typed into the field)"],
                 ["⌘W", "Close: the conversation stays in Ask Claude's history"]] }
         ]
