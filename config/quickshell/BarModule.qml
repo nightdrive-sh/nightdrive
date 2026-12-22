@@ -25,7 +25,7 @@ Item {
     property int frame: 0
     readonly property string shownIcon: frames[frame % frames.length]
     Timer { running: mod.frames.length > 1; interval: 350; repeat: true; onTriggered: mod.frame++ }
-    Timer { running: mod.frames.length > 1 || mod.pulsing; interval: 1000; repeat: true; onTriggered: TopBar.refresh(mod.name) }
+    Timer { running: mod.frames.length > 1 || mod.pulsing || (!!mod.def.live && mod.present); interval: 1000; repeat: true; onTriggered: TopBar.refresh(mod.name) }
     readonly property string label: st && st.text ? st.text : ""
     readonly property string cls: st && st.class ? st.class : ""
     // "pulse" is active whose icon fades in and out, smoothly (a VM booting in Garage): asked for every second meanwhile too
@@ -69,9 +69,11 @@ Item {
                               : cls === "critical" ? Theme.danger
                               : TopBar.c("fg")
     function snap(v) { return Math.round(v * dpr) / dpr }
+    // A dot with a text and no icon goes before the text, as if it were the icon (a screen recording's time)
+    readonly property bool dotFirst: icon === "" && label !== "" && !!(st && st.dot)
 
     height: Theme.pillHeight
-    width: present ? Math.max(icon && !label ? 34 : 0, pad + (icon ? isz.size : 0) + (icon && label ? gap : 0) + (label ? txt.implicitWidth : 0) + pad) : 0
+    width: present ? Math.max(icon && !label ? 34 : 0, pad + (icon ? isz.size : 0) + (icon && label ? gap : 0) + (dotFirst ? lead.width + gap : 0) + (label ? txt.implicitWidth : 0) + pad) : 0
 
     Rectangle {
         anchors.fill: parent
@@ -126,6 +128,14 @@ Item {
                      && Claude.wantingIn(mod.claudeAccount) + Claude.askingIn(mod.claudeAccount) > 0))
         }
 
+        BarDot {
+            id: lead
+            on: img
+            dpr: mod.dpr
+            visible: mod.dotFirst
+            x: mod.snap(mod.pad); y: mod.snap((mod.height - height) / 2)
+        }
+
         BarText {
             id: txt
             visible: mod.label !== ""
@@ -133,7 +143,7 @@ Item {
             color: mod.fg
             dpr: mod.dpr
             font.letterSpacing: mod.def.spacing || 0   // modules.jsonc "spacing"
-            x: mod.snap(mod.icon ? img.x + img.width + mod.gap : (mod.width - implicitWidth) / 2)
+            x: mod.snap(mod.icon ? img.x + img.width + mod.gap : mod.dotFirst ? lead.x + lead.width + mod.gap : (mod.width - implicitWidth) / 2)
         }
     }
 

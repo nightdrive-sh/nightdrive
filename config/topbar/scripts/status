@@ -165,6 +165,16 @@ case $kind in
     if (( looking )) || [[ -f $f && $(jq -r '.watched' "$f" 2>/dev/null) == true ]]; then emit screen-share "" warning
     elif [[ -f $f ]]; then emit screen-share "" off
     else emit "" ""; fi ;;
+  screenrecord)
+    # Only while the screen is recorded (hypr/scripts/screen-record, ⌘⌥R: its state is "PID SECONDS"): the bar's red dot
+    # and the time. No icon, so BarModule.qml draws the dot before the time. It refreshes the bar as it starts and stops,
+    # and the bar asks every second meanwhile ("live" in modules.jsonc); a click stops it
+    read -r pid since 2>/dev/null <"${XDG_RUNTIME_DIR:-/nonexistent}/nightdrive/screen-record" || { emit "" ""; exit; }
+    [[ $(cat "/proc/$pid/comm" 2>/dev/null) == wf-recorder ]] || { emit "" ""; exit; }   # killed outright: a stale state
+    secs=$((EPOCHSECONDS - since)); ((secs < 0)) && secs=0
+    if ((secs >= 3600)); then t=$(printf '%d:%02d:%02d' $((secs / 3600)) $((secs / 60 % 60)) $((secs % 60)))
+    else t=$(printf '%d:%02d' $((secs / 60)) $((secs % 60))); fi
+    emit "" "$t" "" on ;;
   microphone|camera)
     # Only while an app is recording (scripts/privacy), in orange like macOS's dot; the microphone's fills up with the
     # input level (BarModule.qml). Both poll every 2 s (modules.jsonc): one scan serves the two (cached, #3999), kept

@@ -79,6 +79,7 @@
   ⌘ ⌥ S              Straight to a window (click it)
   ⌘ ⌥ ⇧ S            Straight to the whole screen, every display (Save in the notification keeps a copy in Downloads)
   ⌘ ⌃ S              Text in a region to the clipboard (OCR; no picture is kept)
+  ⌘ ⌥ R              Record the screen, without sound: pick it as with ⌘⇧S; again, or a click on the red dot in the top bar, stops (MP4 in Videos)
   ⌘ Space → Tools › Screenshot   Region, window or whole screen (saved to a file and the clipboard), or Text
 
 ## Other

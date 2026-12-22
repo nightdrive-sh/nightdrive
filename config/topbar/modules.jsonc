@@ -15,6 +15,7 @@
 //             size, label and glyph for Settings › Top bar › Items; plugins/README.md)
 //   first     optional: true = always at the left end of the modules, whatever the order (for one that comes and goes:
 //             appearing there doesn't shift the others)
+//   live      optional: true = asked for every second while it shows (a time that runs), whatever its interval
 //   drop      optional: a shell command that takes files dropped on the icon as arguments; dragging files over the icon
 //             also opens its menu, so they can be dropped there
 //
@@ -27,9 +28,11 @@
 //   class  optional: off (dimmed), warning (orange), critical (red), active (highlighted background), stale (faded),
 //          pulse (highlighted, fading in and out), busy (breathing slowly in its own colour: a print, #5385)
 //   dot    optional: true or a count = the bar's red dot on the icon's corner (quickshell/BarDot.qml), for something
-//          unread; a count in the text instead would widen the icon and move the icons beside it (#5281)
+//          unread; a count in the text instead would widen the icon and move the icons beside it (#5281). With a text
+//          and no icon the dot is before the text (a screen recording's time)
 // No icon and no text hides the module.
 [
+  { "name": "screenrecord",  "interval": 60, "first": true, "live": true, "menu": "", "click": "~/.config/hypr/scripts/screen-record stop", "label": "Screen recording", "glyph": "video" },
   { "name": "camera",        "interval": 2,  "first": true },
   { "name": "microphone",    "interval": 2,  "first": true },
   { "name": "screenshare",   "interval": 5,  "first": true, "label": "Screen shared", "glyph": "screen-share" },

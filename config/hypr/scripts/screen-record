@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+"""Records a part of the screen as an MP4 in the videos folder (⌘⌥R, #5761), silent.
+
+    screen-record toggle    pick what to record, as ⌘⇧S does, and record it: drag a region, click a window, right click
+                            for the whole display. While it records: stop. While the pick is open: cancel it
+    screen-record stop      stop the recording, if there is one (a click on the top bar's red dot)
+
+The toggle that starts a recording stays until it has ended, then says where the file is. STATE has the recorder's pid
+and when it began, for the top bar (topbar/scripts/status › screenrecord) and for the call that stops it.
+
+wf-recorder is in Fedora itself; gpu-screen-recorder isn't, and its gain is a GPU's encoder, which an Apple Silicon Mac
+has none of under Linux. The processor encodes: x264 where the user's ffmpeg has it (RPM Fusion's), else OpenH264.
+"""
+import fcntl
+import importlib.machinery
+import importlib.util
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RUNTIME = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "nightdrive")
+STATE = os.path.join(RUNTIME, "screen-record")          # "PID SECONDS": bash reads it every second, so no JSON
+LOCK = os.path.join(RUNTIME, "screen-record.lock")      # held from the pick to the end of the recording
+# The encoding keeps up with 30 pictures a second at any size, with 60 to about 2560x1440 (3024x1964 on an M2 Max: 45 with
+# OpenH264, 32 with x264). It has to: what still waits for it when the recording stops, wf-recorder leaves out
+FPS, FPS_LARGE = 60, 30
+LARGE = 2560 * 1440
+MAX_PIXELS = 4096 * 2304    # OpenH264's largest picture (level 5.2), and the largest many players decode: a 5K display is scaled
+BITS_PER_PIXEL = 0.1        # OpenH264 has no constant quality, so its bitrate follows the size (3024x1964 at 30: 18 Mbit/s)
+MIN_BITRATE = 4_000_000
+START_S = 10                # it opens the file once the first frame has come, on a large display after half a second
+OPENED = "Output #0"        # what it says then; before that it may still end: no such codec, a region too small
+STOP_S = 10                 # the end of the file is written in a few ms
+OPEN_S = 1800               # how long the notification's buttons work
+NO_CODEC = "Failed to find the given codec"
+
+
+def picker():
+    """screenshot-pick as a module: its geometry of displays and rectangles."""
+    sys.dont_write_bytecode = True   # it would be written beside it, in the repo
+    loader = importlib.machinery.SourceFileLoader("screenshot_pick", os.path.join(HERE, "screenshot-pick"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+def area(flag, value, monitors, geo):
+    """(wf-recorder's arguments, how many pixels) of the pick's answer. A region over two displays is cut to the one with
+    most of it: wf-recorder records one, and given such a region the whole of it."""
+    if flag == "-o":
+        m = next(m for m in monitors if m["name"] == value)
+        return ["-o", value], m["width"] * m["height"]
+    x, y, w, h = map(int, re.fullmatch(r"(-?\d+),(-?\d+) (\d+)x(\d+)", value).groups())
+    parts = [(geo.overlap((x, y, x + w, y + h), geo.display_rect(m)), m) for m in monitors]
+    parts = [(r, m) for r, m in parts if r]
+    if not parts:
+        raise ValueError("The region is on no display")
+    r, m = max(parts, key=lambda p: geo.area(p[0]))
+    return geo.grim_geometry(r).split(" ", 1), round(geo.area(r) * m["scale"] ** 2)
+
+
+def command(codec, where, pixels, path):
+    """-D: every frame, not only the changed ones, or a still end would be missing from the video. The colours are
+    converted and marked as BT.709: wf-recorder's own are unmarked BT.601, which browsers show with the reds off."""
+    fps = FPS if pixels <= LARGE else FPS_LARGE
+    # Only leaves pictures out: the fps filter would also fill the gaps of a busy machine with copies, more to encode.
+    # The 3 ms: a frame that comes a little early is still the next one
+    thin = f"select='isnan(prev_selected_t)+gte(t-prev_selected_t,1/{fps}-0.003)'"
+    size = min(1, (MAX_PIXELS / pixels) ** 0.5)
+    even = "scale=" + ":".join(f"trunc({side}*{size:.5f}/2)*2" for side in ("iw", "ih")) if size < 1 else \
+           "crop=trunc(iw/2)*2:trunc(ih/2)*2"      # H.264's 4:2:0 has no odd sizes
+    quality = {"libx264": ["preset=veryfast", "crf=20"],
+               "libopenh264": [f"b={max(MIN_BITRATE, round(min(pixels, MAX_PIXELS) * fps * BITS_PER_PIXEL))}"]}[codec]
+    params = quality + ["colorspace=bt709", "color_primaries=bt709", "color_trc=bt709", "color_range=tv"]
+    return ["wf-recorder", "-D", "-c", codec, *where,
+            "-F", f"{thin},{even},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+            *[a for p in params for a in ("-p", p)], "-f", path]
+
+
+def videos():
+    """~/Videos as the locale names it; xdg-user-dir answers the home itself when it has none."""
+    try:
+        d = subprocess.run(["xdg-user-dir", "VIDEOS"], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        d = ""
+    home = os.path.expanduser("~")
+    return d if d and os.path.realpath(d) != os.path.realpath(home) else os.path.join(home, "Videos")
+
+
+def new_file():
+    folder = videos()
+    os.makedirs(folder, exist_ok=True)
+    base = os.path.join(folder, time.strftime("screen-recording_%Y-%m-%d_%H-%M-%S"))
+    path, n = base + ".mp4", 1
+    while os.path.exists(path):   # only one records at a time, so nothing takes the name in between
+        n += 1
+        path = f"{base}-{n}.mp4"
+    return path
+
+
+def notify(title, body, path=None):
+    """With a file, Open and Show in Files; a shell of its own waits for the click, so this can end.
+    default is a click on the card, which shows no button of its own (NotificationCard.qml)."""
+    args = ["-a", "Screen Recording", "-i", "lucide:video"]
+    script = 'notify-send "$@"'
+    if path:
+        args += ["-A", "default=Open", "-A", "open=Open", "-A", "show=Show in Files", "-w"]
+        script = (f'f=$1; shift; case $(timeout {OPEN_S} notify-send "$@") in '
+                  'default|open) exec xdg-open "$f" ;; show) exec nautilus --select "$f" ;; esac')
+    subprocess.Popen(["bash", "-c", script, "_", *([path] if path else []), *args, "--", title, body],
+                     start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
+
+
+def refresh_bar():
+    subprocess.run(["qs", "ipc", "call", "bar", "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def length(seconds):
+    m, s = divmod(int(seconds), 60)
+    return f"{m // 60}:{m % 60:02d}:{s:02d}" if m >= 60 else f"{m}:{s:02d}"
+
+
+def start(where, pixels, path, log):
+    """The running wf-recorder, with the first codec it has; None when none works (log says why)."""
+    for codec in ("libx264", "libopenh264"):
+        log.seek(0)
+        log.truncate()
+        p = subprocess.Popen(command(codec, where, pixels, path), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        end = time.monotonic() + START_S
+        while p.poll() is None and time.monotonic() < end:
+            if OPENED in said(log):
+                return p
+            time.sleep(0.03)
+        if p.poll() is None:   # no frame came
+            p.kill()
+            p.wait()
+        if NO_CODEC not in said(log):
+            break
+    return None
+
+
+def said(log):
+    """What it has printed. pread: the running wf-recorder writes at the file position it shares with this process."""
+    return os.pread(log.fileno(), 1 << 20, 0).decode(errors="replace")
+
+
+def fail(log, path):
+    lines = [line for line in said(log).splitlines() if line.strip()]
+    notify("Screen recording failed", lines[-1] if lines else "wf-recorder ended without a file")
+    if os.path.exists(path) and not os.path.getsize(path):
+        os.remove(path)
+    return 1
+
+
+def record():
+    got = subprocess.run([os.path.join(HERE, "screenshot-pick"), "region"], stdout=subprocess.PIPE, text=True)
+    if got.returncode:
+        return 0   # cancelled
+    _, flag, value = got.stdout.strip().split(" ", 2)
+    geo = picker()
+    try:
+        where, pixels = area(flag, value, geo.hypr("monitors"), geo)
+    except (ValueError, StopIteration) as e:
+        notify("Screen recording failed", str(e) or f"No display {value}")
+        return 1
+    path = new_file()
+    with tempfile.TemporaryFile() as log:
+        try:
+            p = start(where, pixels, path, log)
+        except FileNotFoundError:
+            notify("Screen recording failed", "wf-recorder isn't installed: nightdrive update installs it")
+            return 1
+        if not p:
+            return fail(log, path)
+        began = time.time()
+        with open(STATE + ".new", "w") as f:
+            f.write(f"{p.pid} {int(began)}\n")
+        os.replace(STATE + ".new", STATE)
+        refresh_bar()
+        try:
+            p.wait()
+        finally:
+            os.remove(STATE)
+            refresh_bar()
+        # It ends by itself when its display goes: what it had until then is a whole file too
+        if not os.path.exists(path) or not os.path.getsize(path) or p.returncode < 0:
+            return fail(log, path)
+        notify("Screen recording saved", f"{length(time.time() - began)}, in {os.path.basename(os.path.dirname(path))}", path)
+    return 0
+
+
+def recorder():
+    """The running recorder's pid, or None. A state left by a crash may name a pid that is another program's now."""
+    try:
+        with open(STATE) as f:
+            pid = int(f.read().split()[0])
+        with open(f"/proc/{pid}/comm") as f:
+            return pid if f.read().strip() == "wf-recorder" else None
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def stop():
+    """Ends the recording: SIGINT has wf-recorder write the end of the file. True when there was one."""
+    pid = recorder()
+    if not pid:
+        return False
+    os.kill(pid, signal.SIGINT)
+    end = time.monotonic() + STOP_S
+    while recorder() == pid and time.monotonic() < end:
+        time.sleep(0.05)
+    return True
+
+
+def toggle():
+    if stop():
+        return 0
+    # A pick is open, this one's or a screenshot's: the key cancels it, as the screenshot keys do
+    if subprocess.run(["pkill", "-x", "slurp"]).returncode == 0:
+        return 0
+    with open(LOCK, "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return 0   # pressed twice: the first is just opening its pick, or writing its file's end
+        return record()
+
+
+def main(argv):
+    os.makedirs(RUNTIME, mode=0o700, exist_ok=True)
+    if argv == ["toggle"]:
+        return toggle()
+    if argv == ["stop"]:
+        stop()
+        return 0
+    print("usage: screen-record toggle|stop", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
