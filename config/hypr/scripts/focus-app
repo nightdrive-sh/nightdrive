@@ -2,7 +2,7 @@
 # focus-app <app name> [desktop-entry] [window class]
 # Clicking a row in the notification centre: focuses the app's window (class matches the name or desktop entry as a whole word, e.g. firefox -> org.mozilla.firefox; case-insensitive);
 # if there is no window, launches the app from its desktop entry (if given).
-# The window class (the entry's StartupWMClass) is for the windows named after neither, webapps: chrome-<site>-Default.
+# The window class (the entry's StartupWMClass) is for the windows named after neither, webapps: chrome-<site>-Default, brave-<site>-Default.
 # --background: only a background app's window (scripts/background-apps), and nothing launched. A click on a notification
 # with its own action (quickshell/Notifs.qml): the app raises itself through activation, which rules.lua ignores for
 # background apps (#5266), so this brings it up instead.

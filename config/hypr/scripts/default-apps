@@ -11,7 +11,8 @@
                                     again)
   default-apps open KIND [--focus]  start the kind's app (Hyper B / F / E); --focus brings an open window up instead
   default-apps refresh              rewrite the browser's new-window entry for the chosen browser (setup-user.sh, at
-                                    every update: a Chromium browser chosen before it existed gets one)
+                                    every update: a Chromium browser chosen before it existed gets one), and move the
+                                    web apps to it (webapp-browser), as set browser does
   default-apps follow               write down text/plain's app for the source code types no code editor was chosen
                                     for (setup-user.sh, at every update; set text does it too): see follow()
 
@@ -284,6 +285,11 @@ def refresh_browser():
         set_default("browser", unwrap(cur))
 
 
+def move_webapps(*args):
+    """The web apps open in the default browser when they can (webapp-browser)."""
+    subprocess.run([SCRIPTS + "/webapp-browser", "move", *args])
+
+
 def set_default(kind, app_id, if_unset=False):
     k = next((k for k in KINDS if k[0] == kind), None)
     if k is None: sys.exit(f"Unknown kind: {kind} ({', '.join(k[0] for k in KINDS)})")
@@ -492,12 +498,14 @@ def launch(app_id, keys, focus=False):
 def main(args):
     if args[:1] == ["set"] and len(args) >= 3:
         set_default(args[1], args[2], "--if-unset" in args[3:])
+        if args[1] == "browser": move_webapps("--notify")
     elif args[:1] == ["forget"] and len(args) == 3:
         forget(args[1], args[2])
     elif args[:1] == ["open"] and len(args) >= 2:
         open_kind(args[1], "--focus" in args[2:])
     elif args == ["refresh"]:
         refresh_browser()
+        move_webapps()
     elif args == ["follow"]:
         follow()
     elif args == ["--json"]:

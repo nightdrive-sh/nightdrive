@@ -224,8 +224,9 @@ Singleton {
 
     // Chromium sends every site's notification as its own (app name Chromium, desktop entry chromium-browser, its logo as
     // the app icon) and puts the site's address first in the body: "app.slack.com\n\nNew message". That address is all
-    // that tells the webapps apart: Quickshell doesn't give the sender's process, whose --user-data-dir would.
-    function chromium(n) { return /^chromium/i.test(n.desktopEntry || "") }
+    // that tells the webapps apart: Quickshell doesn't give the sender's process, whose --user-data-dir would. The other
+    // browsers webapps open in (scripts/webapp-browser) send theirs the same way.
+    function chromium(n) { return /^(chromium|brave|google-chrome|microsoft-edge|vivaldi)/i.test(n.desktopEntry || "") }
     function site(n) {
         if (!chromium(n)) return ""
         const m = (n.body || "").match(/^([^\s\/]+)\n\n/)
@@ -247,7 +248,7 @@ Singleton {
     function bodyOf(n) {
         return webapp(n) ? n.body.slice(site(n).length + 2) : n.body
     }
-    // The webapp whose site sent it (webapp-add: Exec=chromium-browser … --app=https://<site>/…)
+    // The webapp whose site sent it (webapp-add: Exec=<browser> … --app=https://<site>/…)
     function webapp(n) {
         const host = site(n).toLowerCase().replace(/^www\./, "")
         if (!host) return null

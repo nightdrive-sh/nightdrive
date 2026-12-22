@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Usage: webapp-links setup     sets up every web app's links to other sites to open in the default browser
-#                               (webapp-add, and setup-user.sh at each update)
-# A web app (webapp-add) is a Chromium app window, and Chromium has no setting to send its links elsewhere: they open
-# in Chromium even when Firefox is the default browser. So each web app's profile loads a small extension of ours
-# (hypr/webapp-links), which gives a link to another site to webapp-links-host, and that to xdg-open. A web app that was
-# running during setup picks the extension up at its next start.
+#                               (webapp-add, and webapp-browser move, so at each update)
+# A web app (webapp-add) is a Chromium browser's app window, with no setting to send its links elsewhere: they open in
+# that browser with the web app's own profile, not in the default browser with the user's. So each web app's profile
+# loads a small extension of ours (hypr/webapp-links), which gives a link to another site to webapp-links-host, and that
+# to xdg-open. A web app that was running during setup picks the extension up at its next start. Google Chrome ignores --load-extension (since 137), so
+# there a web app's links stay in its own profile.
 set -euo pipefail
 
 apps="$HOME/.local/share/applications"
@@ -16,15 +17,20 @@ ext_id="mloopcljlbndalpmknikpbkahhkngcmh"   # from the "key" in the extension's 
 [[ ${1:-} == setup ]] || { sed -n '2,3p' "$0" >&2; exit 1; }
 
 for f in "$apps"/webapp-*.desktop; do
-  [[ -f $f ]] && grep -q '^Exec=chromium-browser .*--app=' "$f" || continue
+  [[ -f $f ]] && grep -qE '^Exec=[^ ]*(chromium|brave|google-chrome|microsoft-edge|vivaldi)[^ /]* .*--app=' "$f" || continue
   if ! grep -q -- '--load-extension=' "$f"; then
     sed -i "/^Exec=/s#--app=#--load-extension=$ext --app=#" "$f" && echo "Fixed: $(basename "$f") (links)"
   fi
-  # Chromium looks for a profile's native hosts in its own folder (--user-data-dir), not in ~/.config/chromium
+  # Chromium looks for a profile's native hosts in the profile's folder (--user-data-dir), Brave always in its own in
+  # ~/.config: both get it. Only our extension may call it (allowed_origins).
   profile=$(sed -nE 's/^Exec=.*--user-data-dir=([^ ]+).*/\1/p' "$f")
   [[ -n $profile ]] || continue
-  mkdir -p "$profile/NativeMessagingHosts"
-  cat > "$profile/NativeMessagingHosts/$host_name.json" <<JSON
+  prog=$(sed -nE 's/^Exec=([^ ]+) .*/\1/p' "$f" | head -1)
+  dirs=("$profile")
+  [[ ${prog##*/} == chromium* ]] || dirs+=("$("$(dirname "$0")/webapp-browser" config-dir "$prog")")
+  for dir in "${dirs[@]}"; do
+    mkdir -p "$dir/NativeMessagingHosts"
+    cat > "$dir/NativeMessagingHosts/$host_name.json" <<JSON
 {
   "name": "$host_name",
   "description": "Nightdrive: web apps' links to the default browser",
@@ -33,4 +39,5 @@ for f in "$apps"/webapp-*.desktop; do
   "allowed_origins": ["chrome-extension://$ext_id/"]
 }
 JSON
+  done
 done

@@ -34,7 +34,8 @@ PanelWindow {
     // The app's icon by its window class: StartupWMClass first (webapps: chrome-<site>-Default), then the .desktop id,
     // then Quickshell's guess; "" = the generic window glyph
     // A Chromium webapp's window on Wayland is named after its address, not --class:
-    // --app=https://app.slack.com/client/T0 → chrome-app.slack.com__client_T0-default (lowercase); without the port
+    // --app=https://app.slack.com/client/T0 → chrome-app.slack.com__client_T0-default (lowercase); without the port.
+    // Another browser's name first (brave-…) is read as chrome
     function webappClass(d) {
         // % doubled (webapp-add's exec_url, #4749); the class has no query
         const m = (d.execString || "").match(/--app="?https?:\/\/([^\/\s:"]+)(?::\d+)?(\/[^\s"?#]*)?/)
@@ -46,7 +47,7 @@ PanelWindow {
         const all = DesktopEntries.applications.values
         const e = all.find(d => (d.startupClass || "").toLowerCase() === c)
                || all.find(d => d.id.replace(/\.desktop$/, "").toLowerCase() === c)
-               || all.find(d => webappClass(d) === c)
+               || all.find(d => webappClass(d) === c.replace(/^(brave|msedge|vivaldi)-/, "chrome-"))
                || DesktopEntries.heuristicLookup(cls)
         return e ? e.icon : ""
     }

@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""The browser web apps open in (#1916): the default browser when it is Chromium-based, else Chromium.
+
+  webapp-browser                    its program, for webapp-add
+  webapp-browser profile SLUG       the folder of the web app's profile in it, for webapp-add
+  webapp-browser config-dir PROGRAM the browser's own folder in ~/.config, for webapp-links
+  webapp-browser prepare            each web app's profile made ready for the browser its .desktop file starts:
+                                    see seed_origin() (webapp-add)
+  webapp-browser move [--notify]    every web app's .desktop file rewritten to open in it (default-apps: when the
+                                    browser is changed, and refresh, at each update); --notify says so on screen
+
+Only a browser with an app mode will do (--app): Brave, Chrome, Edge and Vivaldi beside Chromium, known by the program
+the .desktop file runs. Firefox has none on Linux. A Flatpak won't do either: its sandbox sees neither the profile's
+folder nor the links extension's host.
+
+Each browser has a profile of its own for a web app: Chromium's is ~/.local/share/webapps/SLUG, as before there was a
+choice, another's a folder in it. They can't share one: each encrypts its cookies with a key of its own, so the other's
+logins are lost in it, and one that still runs would take the other's start. So a login is needed once in the new browser,
+and going back finds the old one as it was.
+"""
+import glob, json, os, re, shlex, shutil, subprocess, sys
+from importlib.machinery import SourceFileLoader
+from importlib.util import module_from_spec, spec_from_loader
+
+SCRIPTS = os.path.dirname(os.path.realpath(__file__))
+HOME = os.path.expanduser("~")
+APPS = HOME + "/.local/share/applications"
+PROFILES = HOME + "/.local/share/webapps"
+CHROMIUM = "chromium-browser"
+# The programs with an app window, each channel too (brave-origin-beta, google-chrome-unstable)
+APP_MODE = re.compile(r"^(chromium(-browser)?|brave(-browser|-origin)?|google-chrome|microsoft-edge|vivaldi)"
+                      r"(-(stable|beta|dev|nightly|unstable|snapshot))?$")
+EXEC = re.compile(r"^Exec=(\S+) (.*--app=\S+.*)$", re.M)
+
+
+def script(name):
+    """A script beside this one as a module (no .py: loaded by its path, no __pycache__ in the repo)."""
+    sys.dont_write_bytecode = True
+    loader = SourceFileLoader(name.replace("-", "_"), f"{SCRIPTS}/{name}")
+    mod = module_from_spec(spec_from_loader(loader.name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+def program(exe):
+    """The program of an Exec line when web apps can open in it, else ""."""
+    try:
+        prog = shlex.split(exe)[0]
+    except (ValueError, IndexError):
+        return ""
+    # Unquoted in the web app's own Exec line, so nothing that would need a quote there
+    ok = APP_MODE.match(os.path.basename(prog)) and re.fullmatch(r"[\w./+-]+", prog) and shutil.which(prog)
+    return prog if ok else ""
+
+
+def browser():
+    """The program web apps open in, its name, and whether the default browser is known at all."""
+    da = script("default-apps")
+    default = da.current("x-scheme-handler/https")
+    keys = da.entries().get(default, {})
+    prog = program(keys.get("Exec", ""))
+    if not prog or folder(prog) == "":
+        return CHROMIUM, "Chromium", bool(default)     # by its bare name, as web apps have always had it
+    return prog, keys.get("Name", "the default browser"), True
+
+
+def folder(prog):
+    """The browser's own folder in a web app's profile folder: brave-origin; "" for Chromium."""
+    name = re.sub(r"-stable$", "", os.path.basename(prog))
+    return "" if name.startswith("chromium") else name
+
+
+def profile(slug, prog):
+    return "/".join(p for p in (PROFILES, slug, folder(prog)) if p)
+
+
+def webapps():
+    """(path, text, slug, program, arguments) of each web app webapp-add made. One edited to run something else, or with
+    its profile elsewhere, is the user's own and left alone."""
+    for path in sorted(glob.glob(APPS + "/webapp-*.desktop")):
+        slug = os.path.basename(path)[len("webapp-"):-len(".desktop")]
+        try:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        m = EXEC.search(text)
+        if m and APP_MODE.match(os.path.basename(m[1])) and f"--user-data-dir={profile(slug, m[1])}" in m[2].split(" "):
+            yield path, text, slug, m[1], m[2]
+
+
+def seed_origin(prog, prof):
+    """Brave Origin asks in each new profile whether to buy it or go on with it for free (Linux), in place of the page
+    asked for, and --no-first-run doesn't skip it. Answered already in the user's own Origin, that answer (free, as it is
+    on Linux; never a purchase) goes in the web app's new profile too. Not answered: Origin asks, as is its to do."""
+    path = prof + "/Local State"
+    if not folder(prog).startswith("brave-origin") or os.path.exists(path):
+        return
+    try:
+        with open(config_dir(prog) + "/Local State", encoding="utf-8") as f:
+            own = json.load(f)["brave"]["origin"]
+        answered = own.get("free_tier_accepted") is True or own.get("purchase_validated") is True
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return
+    if answered:
+        os.makedirs(prof, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"brave": {"origin": {"free_tier_accepted": True}}}, f)
+
+
+def config_dir(prog):
+    return script("web-search").chromium_dir(os.path.basename(prog))
+
+
+def prepare():
+    for _, _, slug, prog, _ in webapps():
+        seed_origin(prog, profile(slug, prog))
+
+
+def move(notify=False):
+    new, name, known = browser()
+    moved = 0
+    for path, text, slug, old, args in list(webapps()):
+        # No default found (none set, or gio didn't answer in time): no reason to take a web app from a browser that works
+        if old == new or not known and shutil.which(old):
+            continue
+        args = args.replace(f"--user-data-dir={profile(slug, old)}", f"--user-data-dir={profile(slug, new)}")
+        text = EXEC.sub(lambda m: f"Exec={new} {args}", text, count=1)
+        with open(path + ".tmp", "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(path + ".tmp", path)
+        moved += folder(old) != folder(new)     # /usr/bin/brave-origin-stable for brave-origin is no news
+    prepare()
+    # At each move, though nothing moved: a run cut short is made whole by the next
+    subprocess.run([SCRIPTS + "/webapp-add", "--fix-classes"], stdout=subprocess.DEVNULL)
+    subprocess.run([SCRIPTS + "/webapp-links", "setup"], stdout=subprocess.DEVNULL)
+    if not moved:
+        return
+    title = f"Web apps open in {name}"
+    body = "From their next start. Each needs its login once there."
+    print(f"{title}: {body[0].lower()}{body[1:]}")
+    if notify:
+        subprocess.run(["notify-send", "-a", "Default apps", "-i", "lucide:globe", title, body])
+
+
+def main(args):
+    if not args:
+        print(browser()[0])
+    elif len(args) == 2 and args[0] == "profile":
+        print(profile(args[1], browser()[0]))
+    elif len(args) == 2 and args[0] == "config-dir":
+        print(config_dir(args[1]))
+    elif args == ["prepare"]:
+        prepare()
+    elif args[:1] == ["move"] and args[1:] in ([], ["--notify"]):
+        move("--notify" in args)
+    else:
+        sys.exit(__doc__.strip())
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

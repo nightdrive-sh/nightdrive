@@ -47,6 +47,12 @@ def parse(text):
     return out
 
 
+def any_browser(regex):
+    """A web app's class (chrome-app.slack.com__client-Default) in whichever browser it opens: the default browser may
+    change (webapp-browser), and a choice made here is synced to machines with another one."""
+    return re.sub(r"(?<![^\^(|])(chrome|brave|msedge|vivaldi)-", "(chrome|brave|msedge|vivaldi)-", regex)
+
+
 def from_files():
     """{name: (regex, source)} from the two files; the .local file's line wins over Nightdrive's of the same name."""
     apps = {}
@@ -76,12 +82,12 @@ def entries():
     for name, (regex, source) in files.items():
         c = chosen.get(name)
         if c == OFF:
-            out.append({"name": name, "class": regex, "from": source, "on": False})
+            out.append({"name": name, "class": any_browser(regex), "from": source, "on": False})
         else:
-            out.append({"name": name, "class": c or regex, "from": source, "on": True})
+            out.append({"name": name, "class": any_browser(c or regex), "from": source, "on": True})
     for name, c in chosen.items():
         if name not in files and c != OFF:
-            out.append({"name": name, "class": c, "from": "chosen", "on": True})
+            out.append({"name": name, "class": any_browser(c), "from": "chosen", "on": True})
     return out
 
 

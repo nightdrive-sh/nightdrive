@@ -12,7 +12,7 @@
 # it weren't installed and stops its folder's units; `on` undoes it.
 #
 # id|Name|Lucide icon|One-line description|Default (on/off)|Installer|Installed when this shell test succeeds|Group
-#   Installer: `flatpak APP-ID` (Flathub, per user), `webapp URL` (a Chromium app window named after the Name column), or
+#   Installer: `flatpak APP-ID` (Flathub, per user), `webapp URL` (an app window of the default browser or Chromium, named after the Name column), or
 #   any other shell command; run in the repo root. A part that needs a script of its own is a folder (its install.sh).
 #   Group: where it is listed (launcher and install.sh):
 #     app          Nightdrive's own app (Mail, Contacts, Deck, Ferry): comes with every install and isn't listed in Install. `nightdrive

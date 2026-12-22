@@ -87,7 +87,8 @@ echo "==> Default apps, where you haven't chosen one"
 # The terminal: kitty (Nightdrive's settings and colours) until another is chosen; unset, xdg-terminal-exec would pick any
 "$repo/config/hypr/scripts/default-apps" set terminal kitty.desktop --if-unset
 # A Chromium browser (Brave…) chosen as the browser: links from other apps in a new window (its own entry, rewritten as
-# its Exec may change with the browser's update)
+# its Exec may change with the browser's update). The web apps move to it too when they can, with the window class their
+# browser gives them and their links to other sites to the default browser (webapp-browser)
 "$repo/config/hypr/scripts/default-apps" refresh
 # Source code (.json, .py…) with no code editor chosen: text/plain's app written down for xdg-open, which can't find it
 # through the types' parents as Files does, and opened a .json in Ferry
@@ -98,9 +99,3 @@ echo "==> Default apps, where you haven't chosen one"
 # Archives (.zip, .tar.gz) from other apps: with Files installed, unpacked beside themselves in a Files window as its ⏎
 # does, not opened in Nautilus; a default the user chose stays (#3719)
 "$repo/plugins/files/lib/archive_default.py" sync || true
-
-# The window class Chromium gives them, by which their notifications, the launcher and Share find the window
-echo "==> Web apps"
-"$repo/config/hypr/scripts/webapp-add" --fix-classes
-# and their links to other sites to the default browser
-"$repo/config/hypr/scripts/webapp-links" setup

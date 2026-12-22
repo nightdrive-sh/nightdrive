@@ -139,10 +139,12 @@ for key, app in pairs(hyperKeys.chosen) do
     if app ~= "-" then bind("MOD3 + " .. key, hl.dsp.exec_cmd(scripts .. "/app-keys open " .. app)) end
 end
 -- Optional parts' apps (plugins.txt ids; SHORTCUTS.md tags the same lines with {id}), Hyper + the letter
+-- A web app's window class starts with its browser's name: the default browser's (scripts/webapp-browser)
+local WEBAPP = "(chrome|brave|msedge|vivaldi)"
 local optional = {
-    { "whatsapp",    "W", "'^chrome-web\\.whatsapp\\.com' gtk-launch webapp-whatsapp" },   -- WhatsApp webapp
-    { "slack",       "S", "'^chrome-app\\.slack\\.com' gtk-launch webapp-slack" },         -- Slack webapp
-    { "youtube",     "Y", "'^chrome-www\\.youtube\\.com' gtk-launch webapp-youtube" },     -- YouTube webapp
+    { "whatsapp",    "W", "'^" .. WEBAPP .. "-web\\.whatsapp\\.com' gtk-launch webapp-whatsapp" },   -- WhatsApp webapp
+    { "slack",       "S", "'^" .. WEBAPP .. "-app\\.slack\\.com' gtk-launch webapp-slack" },         -- Slack webapp
+    { "youtube",     "Y", "'^" .. WEBAPP .. "-www\\.youtube\\.com' gtk-launch webapp-youtube" },     -- YouTube webapp
 }
 for _, o in ipairs(optional) do
     if plugins[o[1]] then hl.bind("MOD3 + " .. o[2], hl.dsp.exec_cmd(scripts .. "/launch-or-focus " .. o[3])) end
@@ -254,7 +256,9 @@ end
 if not plugins.keyd then
     local WORD_ARROW_APPS = { ["org.gnome.gitlab.somas.Apostrophe"] = true, chromium = true, ["chromium-browser"] = true }
     local function word_arrow_app(class)
-        return class and (WORD_ARROW_APPS[class] or class:match("^chrome%-.*%-Default$")) and true or false
+        if not class then return false end
+        local brand = class:match("^(%a+)%-.*%-Default$")   -- a web app, in any browser they open in
+        return WORD_ARROW_APPS[class] or brand == "chrome" or brand == "brave" or brand == "msedge" or brand == "vivaldi"
     end
     for _, key in ipairs({ "left", "right" }) do
         for _, shift in ipairs({ "", " SHIFT" }) do

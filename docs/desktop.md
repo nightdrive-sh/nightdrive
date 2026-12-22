@@ -42,9 +42,13 @@ default, Nightdrive's or a plugin's, and a key in your own config ([the order](m
 
 Launcher › System › Install › Webapp makes any site an app window. System › Remove › Webapps removes one, with its logins.
 
+- They open in your default browser when it is Brave, Chrome, Edge or Vivaldi (not as a Flatpak), else in Chromium:
+  Firefox has no app windows. Change the default and they move along at their next start (`nightdrive defaults refresh`
+  moves them if you changed it elsewhere). Each web app has a profile of its own in each browser, so log in once in the
+  new one; the old logins are there if you go back.
 - Its notifications have the web app's own name and icon.
 - A link to another site opens in your default browser. A window of the app's own site (Slack's sign-in to another
-  workspace) stays an app window.
+  workspace) stays an app window. Not in Chrome, which doesn't load the extension this takes.
 - A page that tries to open Slack's, Zoom's or Teams' desktop app, which have no Linux version here, gets a notification
   instead: use the page's link to the web version.
 
