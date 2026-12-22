@@ -28,16 +28,15 @@ Item {
             Layout.leftMargin: root.c.pad + 8; Layout.rightMargin: root.c.pad + 6
             Layout.topMargin: root.c.top - (root.c.compact ? 0 : 2) - 7     // level with the sidebar's logo (its titleY - 5)
             Layout.preferredHeight: 36
-            spacing: 6
-            AppIconButton {
+            spacing: 2
+            AppHeaderButton {
                 visible: root.app.trail.length > 1
-                implicitWidth: 36; implicitHeight: 36; glyphSize: 17
                 c: root.c; glyph: "arrow-left"; tip: "Up a folder"; keys: "←"
                 onClicked: root.app.up()
             }
             Row {
                 Layout.fillWidth: true
-                Layout.leftMargin: root.app.trail.length > 1 ? 2 : 8
+                Layout.leftMargin: root.app.trail.length > 1 ? 6 : 8
                 clip: true
                 spacing: 6
                 Text {
@@ -70,14 +69,12 @@ Item {
                     }
                 }
             }
-            AppIconButton {
+            AppHeaderButton {
                 visible: root.app.tree !== null
-                implicitWidth: 36; implicitHeight: 36; glyphSize: 17
                 c: root.c; glyph: "folder-open"; tip: "Show in Files"; keys: "o"; tipAlign: "right"
                 onClicked: root.app.showInFiles(-1)
             }
-            AppIconButton {
-                implicitWidth: 36; implicitHeight: 36; glyphSize: 17
+            AppHeaderButton {
                 c: root.c; glyph: "refresh-cw"; tip: "Scan again"; keys: "⌘R"; tipAlign: "right"
                 onClicked: root.app.rescan()
             }
