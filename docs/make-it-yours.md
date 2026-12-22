@@ -23,8 +23,7 @@ keyboard layout there, and the login screen uses the layout too. Your own Hyprla
 X11 apps (REAPER, Steam, Discord) draw at the screen's full resolution, so they are sharp but small on a scaled screen.
 Turn up the app's own scale or zoom in its settings.
 
-Steam gets the main display's scale by itself. It reads it as it starts, and a new scale reaches the Launcher's Steam at
-the next login. `STEAM_SCALE = 1.5` in `local.lua` picks another, `STEAM_SCALE = false` leaves it to you.
+In Steam it is the UI scale slider in Steam › Settings › Accessibility: 200% matches a display at scale 2.
 
 ## Where settings are kept
 
