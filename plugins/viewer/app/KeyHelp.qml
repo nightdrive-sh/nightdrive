@@ -10,9 +10,9 @@ QtObject {
             ["Space  PgDn", "The next page"],
             ["⇧Space  PgUp", "This page's top, or the one before"],
             Shared.line("ends", "The first page, the last"),
-            ["0–9 {then} ⏎", "Go to that page"],
+            Shared.like(["views", "open"], "1–9 {then} ⏎", "Go to that page"),
             ["⌘L", "Type a page to go to"],
-            ["⌘B  ⇧F", "Show or hide the sidebar: the pages small, the contents"]] },
+            Shared.like("sidebar", "⌘B  ⇧F", "Show or hide the sidebar: the pages small, the contents")] },
         { title: "Text", keys: [
             Shared.line("search", "Search the text"),
             ["⏎  ⇧⏎", "In the search: the next match, the one before"],
