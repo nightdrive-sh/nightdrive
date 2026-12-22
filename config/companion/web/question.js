@@ -4,7 +4,7 @@
 // (detail.js) it sits above its buttons; a tile's Question opens it in a box of its own (openQuestion).
 // One question with one choice to pick is answered at the tap, as in the terminal; otherwise the picks wait for Send.
 // The answers go back as the terminal gives them (protocol.md › Sessions, reply): a choice's label, several joined
-// with ", ", your own words after them.
+// with ", ", your own words after them; "None of these" for a multiple choice with nothing picked.
 import { esc, post, sheet, store, subscribe, toast } from "./api.js";
 import { icon } from "./icons.js";
 import { compose } from "./compose.js";
@@ -33,11 +33,14 @@ function atOnce(q) {
   return q.questions.length === 1 && !q.questions[0].multiSelect;
 }
 
-// The answer to question i, as the terminal would give it; "" while none is picked
+// A multiple choice with nothing picked is an answer too, in words Claude reads as one (#5737); ClaudePermit.qml's noneWords
+const NONE = "None of these";
+
+// The answer to question i, as the terminal would give it; "" while a single choice has none
 function answerOf(q, i) {
   const p = picked(q)[i];
   const labels = q.questions[i].options.map(o => o.label).filter(l => p.labels.has(l));
-  return [...labels, p.own].filter(Boolean).join(", ");
+  return [...labels, p.own].filter(Boolean).join(", ") || (q.questions[i].multiSelect ? NONE : "");
 }
 
 export function questionHTML(s) {

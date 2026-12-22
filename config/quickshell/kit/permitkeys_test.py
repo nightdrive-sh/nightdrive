@@ -6,6 +6,8 @@ The kit's ClaudeThread with its ClaudePermit card runs in Quickshell offscreen, 
   back to the window, and ↑ in the empty field comes back to the last button; a held ↓ stops at the last.
 - One question, one choice: ⏎ answers with the framed option.
 - A multiple choice: Space picks and unpicks the framed option, ⏎ answers with what is picked.
+- Send with nothing picked in a multiple choice answers it "None of these" (#5737); a single choice left open keeps
+  Send from sending, and ⏎ on an option still goes on to a multiple choice with nothing picked.
 - Two questions: ⏎ on the first picks it and goes on to the second's first option, ⏎ there answers both.
 - Allow and Deny: ⏎ presses nothing, Space does.
 - A card longer than its pane (#5678) stays between the title and the field and scrolls: each framed button is in
@@ -91,6 +93,26 @@ ShellRoot {
                 out.multiBeforeEnter = w.answers.length
                 w.press(card, Qt.Key_Return)
                 out.multi = w.answers
+
+                // Four multiple choices, the last left empty, and Send (#5737)
+                const many = n => ({ question: "Q" + n, multiSelect: true, options: w.opts("A" + n, "B" + n) })
+                const sendKey = () => { card.keyAt = card.actionAt("send"); w.press(card, Qt.Key_Space) }
+                w.fresh(card, { tool: "AskUserQuestion", id: "2b", input: { questions: [1, 2, 3, 4].map(many) } })
+                t.focusCard()
+                w.press(card, Qt.Key_Return)
+                out.enterGoesOn = { keyAt: card.keyAt, answers: w.answers.length }
+                card.pick(1, "A2"); card.pick(1, "B2"); card.pick(2, "B3")
+                sendKey()
+                out.oneEmpty = w.answers
+                w.fresh(card, { tool: "AskUserQuestion", id: "2c", input: { questions: [many(1)] } })
+                t.focusCard(); sendKey()
+                out.onlyEmpty = w.answers
+                // A single choice beside it left open: Send waits for it
+                w.fresh(card, { tool: "AskUserQuestion", id: "2d", input: { questions: [{ question: "One?", options: w.opts("A", "B") }, many(2)] } })
+                t.focusCard(); sendKey()
+                out.singleOpen = { answers: w.answers.length, sending: card.sending }
+                card.pick(0, "B"); sendKey()
+                out.singlePicked = w.answers
 
                 // Two questions: ⏎ picks the first and goes on, ⏎ on the second answers both
                 w.fresh(card, { tool: "AskUserQuestion", id: "3", input: { questions: [
@@ -195,6 +217,17 @@ class PermitKeys(unittest.TestCase):
         self.assertEqual(self.r["multiPicked"], [["A", "C"]])
         self.assertEqual(self.r["multiBeforeEnter"], 0, "Space only picks")
         self.assertEqual(self.r["multi"], [[True, ["A, C"]]])
+
+    def test_send_answers_an_empty_multiple_choice(self):
+        self.assertEqual(self.r["oneEmpty"], [[True, ["A1", "A2, B2", "B3", "None of these"]]])
+        self.assertEqual(self.r["onlyEmpty"], [[True, ["None of these"]]])
+
+    def test_send_waits_for_a_single_choice(self):
+        self.assertEqual(self.r["singleOpen"], {"answers": 0, "sending": False})
+        self.assertEqual(self.r["singlePicked"], [[True, ["B", "None of these"]]])
+
+    def test_enter_on_an_option_goes_on_to_an_empty_multiple_choice(self):
+        self.assertEqual(self.r["enterGoesOn"], {"keyAt": 2, "answers": 0})
 
     def test_enter_goes_on_to_the_next_open_question(self):
         self.assertEqual(self.r["twoAfterFirst"], {"keyAt": 2, "answers": 0})

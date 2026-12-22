@@ -6,7 +6,8 @@ import "PermitInput.js" as PermitInput
 
 // What Claude waits for in a turn (permit.py), over the message field. Something its auto mode would ask: the tool
 // and what it would run, with Allow and Deny. A question with choices (AskUserQuestion, #3868): each question with
-// its options as buttons; one question is answered by its option's click, several by Send once each has one, or by
+// its options as buttons; one question is answered by its option's click, several by Send once each has one (a multiple
+// choice may have none: it is answered with noneWords, #5737), or by
 // what is written in the message field (shell.qml send). The turn waits until one is pressed.
 // The keys reach its buttons too (#3947): → from a task's page (takeKeys) frames the first, ↓ ↑ j k (and ← → h l Tab)
 // move between them (#5392), ↓ past the last goes on to the message field, where your own words answer (Other), and ↑
@@ -84,17 +85,17 @@ Rectangle {
         else pick(b.q, b.label)
     }
     // ⏎ (#5392): one question, one choice: the framed option, sent. Otherwise the framed option is picked when its
-    // question has nothing picked yet, and then the answers go once every question has one; while one has none, the
-    // keys go on to its first option rather than send half an answer. Send, Show all: pressed
+    // question has nothing picked yet, and then the answers go once every question has one; while one has none, a
+    // multiple choice too, the keys go on to its first option rather than send half an answer. Send, Show all: pressed
     function enterKey() {
         const b = keyButtons[keyAt]
         if (!b || sending) return
         if (b.act !== undefined) { pressKey(); return }
         if (questions.length === 1 && !questions[0].multiSelect) { pick(b.q, b.label); return }
         if (!(picked[b.q] || []).length) pick(b.q, b.label)
-        if (ready()) { send(); return }
         const open = picked.findIndex(p => !p.length)
         if (open >= 0) keyAt = optionAt(open, 0)
+        else send()
     }
     // Answered, the card goes: the keys go back to the window rather than nowhere
     onVisibleChanged: if (!visible && keyAt >= 0) { keyAt = -1; leave() }
@@ -171,8 +172,11 @@ Rectangle {
         picked = now
         if (questions.length === 1 && !q.multiSelect) send()
     }
-    function ready() { return questions.length > 0 && picked.every(p => p.length > 0) }
-    function send() { if (ready()) reply(true, picked.map(p => p.join(", "))) }
+    // A multiple choice with nothing picked is answered too (#5737), in words: Claude can't tell an empty answer from
+    // one that went missing, and the CLI and Companion refuse it. Companion's question.js says the same
+    readonly property string noneWords: "None of these"
+    function ready() { return questions.length > 0 && questions.every((q, i) => q.multiSelect || (picked[i] || []).length > 0) }
+    function send() { if (ready()) reply(true, picked.map(p => p.join(", ") || noneWords)) }
 
     // All of the card, scrolled when it is higher than maxHeight. Inside the edge line, so what scrolls doesn't cover it
     Flickable {
