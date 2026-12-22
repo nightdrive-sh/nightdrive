@@ -41,6 +41,8 @@ QtObject {
         // The first g of gg stays on the row: picked again, its list would start from the top
         if (i >= 0) { if (i !== win.source) win.pickSource(i, true) }
         else if (navKeys.leaves(e)) pane = "list"
+        // The contact beside the sidebar isn't what the keys are on: d asked to delete it (#5667)
+        else if (k === Qt.Key_Delete || k === Qt.Key_Backspace || plain && (t === "d" || t === "e" || t === "w")) {}
         else return false
         return true
     }

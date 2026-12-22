@@ -46,6 +46,14 @@ class Contacts(appkeys_case.Case):
             uid = "made-up-%d" % i
             (folder / (uid + ".vcf")).write_text(CARD % (uid, name + " Example", "Example", name))
 
+    def test_from_the_sidebar(self):
+        """With the keys in the sidebar, no key acts on what shows beside them (#5667)."""
+        app, was = self.go("sidebar")
+        for key in ("d", "Delete", "ctrl+BackSpace", "e"):
+            now = app.press(key, quiet=300)
+            self.assertEqual((now["rows"], now["texts"], now["panels"], now["field"], self.side(now)),
+                             (was["rows"], was["texts"], was["panels"], was["field"], True), key)
+
 
 if __name__ == "__main__":
     appkeys_case.main()
