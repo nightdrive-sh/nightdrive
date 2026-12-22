@@ -38,6 +38,14 @@ class Notes(appkeys_case.Case):
             path.write_text("# %s\n\nMade up.\n" % path.stem)
             os.utime(path, (1767260000 - i * 60,) * 2)      # the list's order: the newest first
 
+    def test_from_the_sidebar(self):
+        """With the keys in the sidebar, no key acts on what shows beside them (#5667)."""
+        app, was = self.go("sidebar")
+        for key in ("r", "F2"):
+            now = app.press(key, quiet=300)
+            self.assertEqual((now["rows"], now["texts"], now["panels"], now["field"], self.side(now)),
+                             (was["rows"], was["texts"], was["panels"], was["field"], True), key)
+
 
 if __name__ == "__main__":
     appkeys_case.main()

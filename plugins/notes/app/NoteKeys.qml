@@ -25,7 +25,7 @@ QtObject {
     // The folders' keys that are the window's, as here: the rest of them act on the list, which hasn't the keys then
     function fromFolders(e) {
         const cmd = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
-        if (cmd ? e.key === Qt.Key_Z : e.text && "/nr".includes(e.text)) e.accepted = press(e)
+        if (cmd ? e.key === Qt.Key_Z : e.text && "/n".includes(e.text)) e.accepted = press(e)
     }
 
     function press(e) {
