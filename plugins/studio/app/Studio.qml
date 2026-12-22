@@ -147,6 +147,7 @@ Item {
     // and its d would have moved a song to the trash unseen
     onShowSongsChanged: if (!showSongs) forceActiveFocus()
     readonly property bool recording: (recorder.on || takes.recording) && !counting
+    readonly property bool canRecord: engine.midiPorts.length > 0 || takes.canRecord     // something to record from
     readonly property Item toast: toastCard
 
     readonly property var project: song.project
@@ -473,7 +474,7 @@ Item {
                     countLeft: studio.countLeft
                     countIn: studio.countIn
                     onSetCountIn: bars => studio.setCountIn(bars)
-                    canRecord: studio.engine.midiPorts.length > 0 || takes.canRecord
+                    canRecord: studio.canRecord
                     grid: studio.grid
                     onPlay: studio.play()
                     onStop: studio.stop()

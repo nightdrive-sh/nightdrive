@@ -2,7 +2,8 @@
 open in Studio. A finger on a slider turns the synth's knob there and back, two fingers turn two at once, and all of it
 is one step of Undo; a touch alone changes nothing and a double tap puts a value back; a preset, another track, Play and
 Vary are tapped with a finger on a slider; an FM synth's, an instrument's and a kit's own pages; the song replaced in the
-middle of a drag lets go of it; Studio closed offers Open Studio; ← goes back to the songs. All of it fits an iPad either
+middle of a drag lets go of it; Record counts in and takes, in and out as the
+song plays, beside the metronome; Studio closed offers Open Studio; ← goes back to the songs. All of it fits an iPad either
 way up without a scroll. The demo's made-up song (studiolive_demo.py) in a headless Chromium, driven through DevTools
 with real touches; STUDIO_SHOTS=DIR keeps its pictures.
 
@@ -149,6 +150,50 @@ if (WHAT === "closed") {
   out.groove = await ev(`document.querySelector('.sc-groove').clientHeight`);
   await shot("brightness");
 }
+out.head = await ev(`(() => { const h = document.querySelector('.sc-head').getBoundingClientRect(), u = document.querySelector('[data-b="undo"]').getBoundingClientRect();
+  return u.right <= h.right + 1 && [...document.querySelectorAll('.sc-hb')].every(b => b.offsetWidth >= 44); })()`);
+if (WHAT === "take") {
+  // A take with nothing else touched: Rec from a stop counts in 4 3 2 1 and records, a finger resting on a slider
+  const has = (sel, c) => `document.querySelector('${sel}').classList.contains('${c}')`, where = `document.querySelector('.sc-where').textContent`;
+  await tap(0, '[data-b="click"]');
+  await until(has(".sc-click", "on"));
+  await ev(`(() => { const w = document.querySelector('.sc-where'), c = document.querySelector('.sc-click'); window.saw = []; window.lit = 0;
+    new MutationObserver(() => { if (w.classList.contains('count')) saw.push(w.textContent); }).observe(w, { childList: true, attributes: true, attributeFilter: ["class"] });
+    new MutationObserver(l => { if (c.classList.contains('beat') && !/beat/.test(l[0].oldValue)) lit++; }).observe(c, { attributes: true, attributeOldValue: true, attributeFilter: ["class"] }); })()`);
+  await press(1, knob("Edge"));
+  await beside(".sc-rec");
+  await until(has(".sc-rec", "wait"));
+  await lift(1);
+  await shot("counting");
+  await until(has(".sc-rec", "on"));
+  out.count = await ev(`[...new Set(saw)].join("")`);
+  out.flashes = await ev("lit");
+  await until(`${where} === "1.2"`);
+  await shot("recording");
+  // Out as it plays, and in again at once; Stop ends both
+  await tap(0, ".sc-rec");
+  await until("!" + has(".sc-rec", "on"));
+  out.goesOn = await ev(has(".sc-play", "on"));
+  await tap(0, ".sc-rec");
+  await until(has(".sc-rec", "on"));
+  out.atOnce = await ev(`!document.querySelector('.sc-where').classList.contains('count')`);
+  await tap(0, ".sc-play");
+  await until(`!${has(".sc-play", "on")} && !${has(".sc-rec", "on")}`);
+  // A second press ends the count, recording nothing
+  await tap(0, ".sc-rec");
+  await until(has(".sc-rec", "wait"));
+  await tap(0, ".sc-rec");
+  await until(`!${has(".sc-rec", "wait")} && !${has(".sc-play", "on")}`);
+  await tap(0, '[data-b="click"]');
+  await until("!" + has(".sc-click", "on"));
+  // No keyboard: said, and nothing starts
+  await ev(`fetch("/test/nokeys").then(r => r.text())`);
+  await until(has(".sc-rec", "off"));
+  await tap(0, ".sc-rec");
+  out.noKeys = await until(`/no MIDI keyboard/.test(document.querySelector('.toast')?.textContent)`);
+  await sleep(300);
+  out.still = await ev(`!${has(".sc-play", "on")} && !${has(".sc-rec", "wait")}`);
+}
 if (WHAT === "play") {
   // A touch alone
   await tap(0, knob("Rest"));
@@ -274,6 +319,11 @@ class Handler(server.Handler):
                 demo.era += 1
             demo._tell()
             return self._send(200, {})
+        if self.path == "/test/nokeys":
+            with demo.lock:
+                demo.transport["canRecord"] = False
+            demo._tell()
+            return self._send(200, {})
         if self.path == "/test/slow":
             demo.slow = 0.4
             return self._send(200, {})
@@ -353,6 +403,7 @@ class Control(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         runs = {"play": (1180, 820, "play"), "upright": (820, 1180, "look"), "phone": (390, 844, "look"),
+                "take": (1180, 820, "take"),
                 "closed": (1180, 820, "closed", True)}
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             jobs = {k: pool.submit(drive, *a) for k, a in runs.items()}
@@ -368,6 +419,16 @@ class Control(unittest.TestCase):
         self.assertEqual((self.saw["play"]["lines"], self.saw["play"]["groove"]), (1, 210))
         self.assertEqual((self.saw["upright"]["lines"], self.saw["upright"]["groove"]), (1, 210))
         self.assertEqual(self.saw["phone"]["lines"], 2)
+
+    def test_the_head_fits(self):
+        for name in ("play", "upright", "phone"):
+            self.assertTrue(self.saw[name]["head"], name)
+
+    def test_a_take(self):
+        s = self.saw["take"]
+        self.assertEqual(s["count"], "4321")
+        self.assertGreaterEqual(s["flashes"], 4)
+        self.assertTrue(s["goesOn"] and s["atOnce"] and s["noKeys"] and s["still"], s)
 
     def test_fingers(self):
         s = self.saw["play"]

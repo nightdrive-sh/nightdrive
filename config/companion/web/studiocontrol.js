@@ -12,7 +12,22 @@ import * as Sound from "./studiosound.js";
 
 export const available = libs !== null;
 const OPENING_MS = 20000;       // how long Open Studio says it opens before it can be pressed again
-let view = null;                // { el, page, shown, tracks, note, asked, opening, sizes }
+const FLASH_MS = 120;           // the metronome's light on a beat
+let view = null;                // { el, page, shown, tracks, note, asked, opening, sizes, beat }
+
+const PRESS = {
+  restart: () => button("restart"),
+  // Counting in is already on its way: Stop, though the song may not have said it plays yet
+  play: t => button(t.playing || t.counting ? "stop" : "play"),
+  // A keyboard's Rec (KeyboardRec.qml punch): from a stop after the count-in, which a second press ends; while the song
+  // plays in and out at once, the song going on
+  punch(t) {
+    if (records(t) || t.recording || t.counting) button("punch");
+    else toast("Nothing to record from: no MIDI keyboard on the computer, and no audio track armed in Studio", true);
+  },
+  click: () => button("click"),
+};
+const records = t => t.canRecord !== false;
 
 // Into el (the Studio view's); back(): to the songs. Returns what closes it
 export function open(el, back) {
@@ -21,15 +36,17 @@ export function open(el, back) {
   root.innerHTML = `<div class="sc-head">${backButton()}
       <button class="sc-hb" data-b="restart" aria-label="Play from the start">${glyph("skip-back")}</button>
       <button class="sc-hb sc-play" data-b="play" aria-label="Play">${glyph("play")}</button>
+      <button class="sc-hb sc-rec" data-b="punch" aria-label="Record" aria-pressed="false"><i></i></button>
+      <button class="sc-hb sc-click" data-b="click" aria-label="Metronome" aria-pressed="false">${glyph("metronome")}</button>
       <div class="sc-where" aria-label="Position"></div><div class="sc-name"></div>
       <button class="sc-hb" data-b="undo" aria-label="Undo">${glyph("undo-2")}</button></div>
     <div class="sc-tracks"></div><div class="sc-page"></div><div class="sc-note"></div>`;
   el.append(root);
-  view = { el: root, page: null, shown: "", tracks: "", note: "", asked: false, opening: 0 };
+  view = { el: root, page: null, shown: "", tracks: "", note: "", asked: false, opening: 0, beat: "" };
   tap(root.querySelector("[data-back]"), back);
   // On the finger down, not up: they are timed by hand
-  for (const b of root.querySelectorAll('[data-b="play"], [data-b="restart"]')) {
-    const press = () => button(b.dataset.b === "play" && live.parts.transport?.playing ? "stop" : b.dataset.b);
+  for (const b of root.querySelectorAll('[data-b]:not([data-b="undo"])')) {
+    const press = () => PRESS[b.dataset.b](live.parts.transport || {});
     b.addEventListener("pointerdown", e => { if (!e.button) press(); });
     b.addEventListener("click", e => { if (e.detail === 0) press(); });
   }
@@ -75,13 +92,15 @@ function draw(at) {
   note(bad);
   if (bad && !bad.over) { view.shown = view.tracks = ""; view.page = null; return; }
 
-  const play = el.querySelector(".sc-play");
-  if (play.classList.contains("on") !== !!t.playing || !play.dataset.set) {
+  const play = el.querySelector(".sc-play"), going = !!(t.playing || t.counting);
+  if (play.classList.contains("on") !== going || !play.dataset.set) {
     play.dataset.set = "1";
-    play.classList.toggle("on", !!t.playing);
-    play.innerHTML = glyph(t.playing ? "square" : "play");
-    play.setAttribute("aria-label", t.playing ? "Stop" : "Play");
+    play.classList.toggle("on", going);
+    play.innerHTML = glyph(going ? "square" : "play");
+    play.setAttribute("aria-label", going ? "Stop" : "Play");
   }
+  record(t);
+  metronome(t, going);
   const bpb = p.song.beatsPerBar || 4, beat = Math.max(0, t.beat || 0);
   text(".sc-where", t.counting ? String(t.countLeft) : `${Math.floor(beat / bpb) + 1}.${beat % bpb + 1}`);
   el.querySelector(".sc-where").classList.toggle("count", !!t.counting);
@@ -92,6 +111,25 @@ function draw(at) {
   const now = Sound.signature();
   if (now !== view.shown) page(now);
   view.page.draw(at);
+}
+function record(t) {
+  const b = view.el.querySelector(".sc-rec");
+  b.classList.toggle("on", !!t.recording);
+  b.classList.toggle("wait", !!t.counting);
+  b.classList.toggle("off", !records(t) && !t.recording && !t.counting);
+  b.setAttribute("aria-pressed", String(!!(t.recording || t.counting)));
+  b.setAttribute("aria-label", t.counting ? "Stop the count-in" : t.recording ? "Stop recording" : "Record");
+}
+// Lit while on, and on each beat it clicks: the count-in's too, which are heard with it off
+function metronome(t, going) {
+  const b = view.el.querySelector(".sc-click"), beat = going ? `${t.beat} ${t.countLeft}` : "";
+  b.classList.toggle("on", !!t.metronome);
+  b.setAttribute("aria-pressed", String(!!t.metronome));
+  if (beat === view.beat) return;
+  view.beat = beat;
+  if (!beat || !t.metronome && !t.counting) return;
+  b.classList.add("beat");
+  setTimeout(() => b.classList.remove("beat"), FLASH_MS);
 }
 function text(sel, words) {
   const e = view.el.querySelector(sel);

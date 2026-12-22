@@ -77,8 +77,8 @@ class Demo(studiolive.Live):
                                 for t in copy.deepcopy(TRACKS)], "master": []}
         self.undo, self.redo, self.dragged = [], [], False
         self.picked, self.era = 2, 1
-        self.transport = {"playing": False, "recording": False, "counting": False, "countLeft": 0, "metronome": False,
-                          "beat": 0}
+        self.transport = {"playing": False, "recording": False, "counting": False, "countLeft": 0, "canRecord": True,
+                          "metronome": False, "beat": 0}
         self.presets, self.programs = presets(), programs()
         self.ticking = None
 
@@ -134,12 +134,18 @@ class Demo(studiolive.Live):
             p.told(self.era, {k: v for k, v in parts.items() if p.parts.get(k) != v})
 
     def _tick(self, stop):
-        """The beats while it plays, round the song"""
+        """The beats while it plays, round the song, and the count-in's before a take"""
         while not stop.wait(60 / TEMPO):
             with self.lock:
                 if stop.is_set():
                     return
-                self.transport["beat"] = (self.transport["beat"] + 1) % 128
+                tr = self.transport
+                if tr["counting"]:
+                    tr["countLeft"] -= 1
+                    tr["counting"] = tr["countLeft"] > 0
+                    tr["recording"] = not tr["counting"]
+                else:
+                    tr["beat"] = (tr["beat"] + 1) % 128
             self._tell()
 
     def _op(self, op):
@@ -182,10 +188,14 @@ class Demo(studiolive.Live):
                 self.dragged = False
         elif name == "click":
             tr["metronome"] = not tr["metronome"]
-        elif name in ("record", "punch"):
+        elif name == "punch" and tr["playing"] and not tr["counting"]:
             tr["recording"] = not tr["recording"]
-            tr["playing"] = True
+        elif name in ("record", "punch"):
+            # After a bar's count-in, which a press during it ends
+            counts = not tr["counting"]
+            tr.update(playing=counts, counting=counts, countLeft=4 if counts else 0, recording=False)
         elif name in ("play", "stop", "restart"):
+            tr.update(counting=False, countLeft=0)
             tr["playing"] = name == "restart" or name == "play" and not tr["playing"]
             tr["recording"] = tr["recording"] and tr["playing"]
             if name == "restart":

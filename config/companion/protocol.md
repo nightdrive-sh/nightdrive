@@ -449,7 +449,7 @@ The stream's events:
 The parts: `song` `{ name, tempo, bars, beatsPerBar, undo, redo }` (null with none open), `tracks`
 `[{ id, name, kind, volume, pan, mute, solo }]`, `picked` (a track's id), `sound` of the picked track
 (`{ track, kind }` and its `synth`, `fm`, `kit`, or `program` and `sound`), its `effects` and the `master`'s
-(`[{ type, on, params }]`), `transport` `{ playing, recording, counting, countLeft, metronome, beat }` (`beat`: whole beats from the song's start, the playhead's or the marker's, so once a beat while playing) and `instruments`
+(`[{ type, on, params }]`), `transport` `{ playing, recording, counting, countLeft, canRecord, metronome, beat }` (`countLeft`: the count-in's beats left in its bar, 4 3 2 1; `canRecord`: a MIDI keyboard is there or an audio track armed; `beat`: whole beats from the song's start, the playhead's or the marker's, so once a beat while playing) and `instruments`
 `{ kits, programs }`. Never the notes.
 
 `ops` is a list of changes, made all or none. Values are the song's own (`synthrows.js`, `fm_presets.js`, `effects.js`,
@@ -461,7 +461,7 @@ The parts: `song` `{ name, tempo, bars, beatsPerBar, undo, redo }` (null with no
 | `mix` | `track`, `values`: `volume`, `pan`, `mute`, `solo` |
 | `effect` | `track` (or `"master"`), `index`, `type`, and any of `values`, `preset`, `on` |
 | `preset`, `kit`, `program`, `pick` | `track`, and `name`, `kit` or `program` |
-| `button` | `name`: `play`, `stop`, `restart`, `record`, `punch`, `click`; `undo` and `redo`, each alone |
+| `button` | `name`: `play`, `stop`, `restart`, `punch` (Record: from a stop after the count-in, while playing in and out at once), `record` (a take again from the marker after the count-in), `click` (the metronome); `undo` and `redo`, each alone |
 
 - `era` is the one last told in the stream: a change made for a song since replaced (another opened, an undo) is refused.
   Only the transport's buttons need none. Take it from the stream alone, never guess the next.

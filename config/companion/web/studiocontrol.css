@@ -15,6 +15,17 @@ body.studio-control .side-btn { visibility: hidden; }
 .sc-hb:disabled { opacity: .3; }
 .sc-play { width: 72px; background: var(--primary); color: var(--bg); }
 .sc-play:active { background: var(--primary); filter: brightness(1.15); }
+/* Record: its dot red at rest, the button red while it records, and the dot pulsing while it counts in, as in Studio */
+.sc-rec { color: var(--danger); }
+.sc-rec i { width: 17px; height: 17px; border-radius: 50%; background: currentColor; }
+.sc-rec.on, .sc-rec.on:active { background: var(--danger); color: #fff; }
+.sc-rec.wait { background: color-mix(in srgb, var(--danger) 25%, transparent); }
+.sc-rec.wait i { animation: sc-wait .25s ease-in-out infinite alternate; }
+.sc-rec.off { opacity: .3; }
+@keyframes sc-wait { to { opacity: .3; } }
+.sc-click { color: var(--dim); }
+.sc-click.on { color: var(--accent); }
+.sc-click.beat { background: var(--sel); }
 .sc-where { flex: none; min-width: 76px; padding-left: 8px; font-size: 24px; font-weight: 600; color: var(--title); font-variant-numeric: tabular-nums; }
 .sc-where.count { color: var(--danger); }
 .sc-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--dim); }
@@ -83,6 +94,11 @@ body.studio-control .side-btn { visibility: hidden; }
 .sc.lost :is(.sc-hb, .sc-where, .sc-tracks, .sc-page) { opacity: .35; pointer-events: none; }
 
 @media (max-width: 600px) {
-  .sc-where { min-width: 56px; font-size: 20px; }
+  /* The transport takes a phone's whole width: the song's name is left out */
+  .sc-head { gap: 2px; }
+  .sc-hb { width: 44px; }
+  .sc-play { width: 52px; }
+  .sc-name { visibility: hidden; }
+  .sc-where { min-width: 52px; padding-left: 4px; font-size: 20px; }
   .sc-names { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
 }
