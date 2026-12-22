@@ -279,9 +279,9 @@ DRIVER = r"""
 PREVIEW = "import QtQuick\nItem { property var c; signal dismissed(); function open(list, i) {} }\n"
 
 
-def run_window(driver, width=None, imports=""):
+def run_window(driver, width=None, imports="", change=lambda shell: shell):
     """The whole window (app/shell.qml) offscreen with DRIVER's TestCase, WIDTH px wide (offscreen it keeps the size it
-    starts with), IMPORTS among its own, and what it printed as RESULT, with the log"""
+    starts with), IMPORTS among its own, its text CHANGEd, and what it printed as RESULT, with the log"""
     with tempfile.TemporaryDirectory() as tmp:
         # The app among links of its own, so its paths (the kit, ../bin/nighthome) are as in the repo
         home = Path(tmp) / "plugins/home"
@@ -298,7 +298,7 @@ def run_window(driver, width=None, imports=""):
             if f.name != "AppImagePreview.qml":
                 (home / "app/kit" / f.name).symlink_to(f)
         (home / "app/kit/AppImagePreview.qml").write_text(PREVIEW)
-        shell = (HERE / "app/shell.qml").read_text().rstrip()
+        shell = change((HERE / "app/shell.qml").read_text()).rstrip()
         if width:
             shell = shell.replace("implicitWidth: 860", f"implicitWidth: {width}", 1)
         (home / "app/shell.qml").write_text("import QtTest\n" + imports + shell[:-1].replace("    AppReload {}\n", "") + driver)

@@ -49,6 +49,9 @@ Item {
     property var navOwn: ({})
     property var ownRepeats: []                 // those of own (or s, where it marks on down the list) that go on while held, beside `repeats` below
     readonly property string pass: "pass"
+    // Whether a key, as the sheet writes it, is taken now: false leaves it be, where what it acts on is out of sight (Home's
+    // page under Claude). The sheet's ? and the ⌘ keys that work from anywhere go on
+    property var takes: t => true
     // The window's AppOption, where own has ⌥ + a character ("⌥1"): a Mac layout's ⌥ comes as another character, with no Alt
     property var option: null
     // Marks an app keeps itself: { count, rows(), toggle(i), set(i, on), all(), clear() }, rows() the marked ones; marks: false has none
@@ -220,6 +223,7 @@ Item {
             if (shown && sheetTakes) e.accepted = true      // the key that closes it does nothing else
             if (e.accepted) return
         }
+        if (!takes(t)) { pending = false; return }
         const gg = pending && t === "g"
         pending = false
         if (e.isAutoRepeat && !repeats.test(t) && ownRepeating.indexOf(t) < 0) { e.accepted = true; return }
@@ -269,6 +273,7 @@ Item {
     // The ⌘ keys as Shortcuts: a field would take Meta + a letter as text. The content is off while a panel is open over it
     // (AppPanel.behind), and they with it, but for the ids in overPanel
     property var overPanel: []
+    property var inFields: []                   // ids whose ⌘ keys work in a text field now, though a field has its own (Home's ⌘Z in Claude's empty one)
     component Cmd: Shortcut {
         required property string does
         property bool inField: true             // in a text field too, whose own ⌘C ⌘Z these aren't
@@ -277,7 +282,7 @@ Item {
         // Off where the app has nothing for it: the key is then free, and an app's own Shortcut on it isn't ambiguous
         // And with the key sheet up: the key then comes to pressed(), which closes it and does nothing else
         enabled: (root.enabled || root.overPanel.indexOf(does) >= 0) && !(root.sheet && root.sheet.shown && root.sheetTakes)
-                 && root.has(does) && (inField || !root.typing()) && !(does === "select" && root.reading())
+                 && root.has(does) && (inField || root.inFields.indexOf(does) >= 0 || !root.typing()) && !(does === "select" && root.reading())
         onActivated: {
             root.c.pointedRow = null            // as c.moved(e) does for the keys: j after ⌘A goes on from the pick
             root.act(does, sequences[0].endsWith("+A") ? "⌘a" : "")
