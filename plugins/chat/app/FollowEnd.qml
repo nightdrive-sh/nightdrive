@@ -36,10 +36,10 @@ QtObject {
         const row = view.itemAtIndex(i)
         settleAt(row ? row.y + (row.height - view.height) / 2 : view.contentY)
     }
-    // The view at y, or at the end where y is past it
+    // The view at y, no further up than its first line, or at the end where y is past it
     function settleAt(y) {
         if (y >= endY - 1) { toEnd(); return }
-        view.contentY = y
+        view.contentY = Math.max(view.originY - view.topMargin, y)
         on = atEnd()
         moved()
     }

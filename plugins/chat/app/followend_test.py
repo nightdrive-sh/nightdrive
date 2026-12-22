@@ -5,7 +5,7 @@ Rows of long wrapped lines, bursts and links get their full height while the vie
 short of the end with the ↓ showing; that spot was then kept as the place one was reading, so it came back each time.
 ConversationView runs in Quickshell (offscreen) on made-up channels, read to their ends, and goes from one to another
 20 times: each must end up at its end with no ↓. A channel scrolled up comes back where it was (#5228), one whose
-New line is near its end opens at the end, and a line that comes to one at its end keeps it there."""
+New line is near its end opens at the end (near its start, at the start), and a line that comes to one at its end keeps it there."""
 
 import json
 import os
@@ -117,6 +117,8 @@ ShellRoot { FloatingWindow {
         s.push({ name: "away again", act: () => store.pick("net/#c0") })
         s.push({ name: "back", back: true, act: () => store.pick("net/#c2") })
         s.push({ name: "End", act: () => conv.toLatest() })
+        // All but its first lines not read yet: the New line's place in the middle would be above the first line
+        s.push({ name: "new line at the top", early: true, act: () => { const l = chat.log["net/#c4"]; l.read = 1; l.marker = l.lines[0].time; store.pick("net/#c4") } })
         steps = s
         store.pick("net/#c4")
         tick.start()
@@ -139,8 +141,9 @@ ShellRoot { FloatingWindow {
                 return
             }
             const s = win.steps[win.at]
-            if (s.up || s.back) {
+            if (s.up || s.back || s.early) {
                 if (++win.tries < 6) return
+                if (s.early) { win.out.above = win.list.originY - win.list.topMargin - win.list.contentY; win.next(); return }
                 if (s.up) win.place = win.top()
                 else win.out.place = [win.place, win.top()]
                 win.out.ball = win.ball.shown
@@ -200,6 +203,11 @@ class OpensAtItsEnd(unittest.TestCase):
                 self.assertGreaterEqual(before["off"], 0)
                 self.assertEqual(before["i"], after["i"])
                 self.assertAlmostEqual(before["off"], after["off"], delta=1.5)
+
+    def test_a_new_line_near_the_top_leaves_no_room_above(self):
+        for size, out in zip(RUNS, self.results):
+            with self.subTest(size=size):
+                self.assertLessEqual(out["above"], 1, "px of nothing above the first line")
 
 
 if __name__ == "__main__":
