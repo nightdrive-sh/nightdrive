@@ -213,11 +213,11 @@ ShellRoot {
 
         readonly property QtObject look: c
         readonly property var keyHelp: [
-            { title: "Browse", keys: [Shared.line("move", "Move"), Shared.line("ends"), Shared.like("open", "⏎", "Open, or play a song (in the Queue: from there)"), Shared.like("open", "l", "Open"), Shared.like("back", "h", "Back; at a section: the sections (j k there, l back)"), Shared.like("close", "Esc  ⌫", "Back; at a section, narrow: the sections"), ["1 … 6  ⌘1 … ⌘6", "Shelf, Curated, Radio, Search, Queue, History"], ["Ctrl ↑ ↓", "Previous, next section"], ["Tab ⇧Tab", "To the sections, and back"], ["⌘B", "Show or hide the sections"], Shared.line("search", "Search Spotify"), ["n", "What plays: its album or radio"], ["r", "Pick for me: an album you haven't played lately"],
-                                      ["f", "A favourite genre, or not"], Shared.like("delete", "d", "Out of the queue; Not for me in Curated")] },
+            { title: "Browse", keys: [Shared.line("move", "Move"), Shared.line("ends"), Shared.like("open", "⏎", "Open, or play a song (in the Queue: from there)"), Shared.like("open", "l", "Open"), Shared.like("back", "h", "Back; at a section: the sections (j k there, l back)"), Shared.like("close", "Esc  ⌫", "Back; at a section, narrow: the sections"), Shared.line("views", "Shelf, Curated, Radio, Search, Queue, History"), ["⌘1 … ⌘6", "The same, from the search field too"], Shared.line("stepView", "Previous, next section"), Shared.line("panes", "To the sections, and back"), Shared.line("sidebar", "Show or hide the sections"), Shared.line("search", "Search Spotify"), ["n", "What plays: its album or radio"], ["r", "Pick for me: an album you haven't played lately"],
+                                      ["f", "A favourite genre, or not"], Shared.line("delete", "Out of the queue; Not for me in Curated")] },
             { title: "Claude", keys: [Shared.line("claude", "Claude: your taste, a Curated list, more for the queue; again, hide it")] },
             { title: "Play", keys: [["Space", "Play, pause"], ["← →", "Previous, next track"], [", .", "Back, ahead 10 seconds"], ["p", "Play the album, song or radio"], ["e", "Queue the album or song"], ["a", "On the shelf, or off it"],
-                                    ["⌘L  Ctrl L", "Like the playing track"], ["o", "Where the sound plays"], Shared.like("help", "?  Ctrl ?", "These keys")] }
+                                    ["⌘L  Ctrl L", "Like the playing track"], ["o", "Where the sound plays"], Shared.like("help", "?  Ctrl ?", "These keys"), Shared.line("quit", "Quit, the music too (⌘W: only the window)")] }
         ]
         KeySheet { id: keySheet; c: win.look; groups: win.keyHelp }
 

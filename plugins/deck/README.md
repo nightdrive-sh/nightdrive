@@ -22,13 +22,14 @@ A fast, clean Spotify player for whole albums. Keep the ones you love on a shelf
 | `Esc` or ⌫ | Back |
 | Mouse back | Back to the view before, within a section |
 | `h` | Back; at a section's own list, to the sidebar, where `j` `k` move and `l` or `Enter` come back |
+| `Tab` | To the sidebar, and back |
 | `Space` | Play or pause |
 | ← → | Previous or next track |
 | `,` `.` | 10 seconds back or ahead |
 | `p` | Play the album (or the song) |
 | `e` | Queue the album or the song |
 | `a` | Put the album on your shelf, or take it off |
-| `d` | Remove from the queue; in Curated, Not for me |
+| `d`, `Delete` or ⌘⌫ | Remove from the queue; in Curated, Not for me |
 | `r` | Pick for me |
 | ⌘L or Ctrl+L | Like what plays |
 | `n` | Open what plays |

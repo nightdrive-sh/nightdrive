@@ -77,12 +77,13 @@ QtObject {
         pickSection(sections[i].id)
         return true
     }
-    // A key while the sections show: whether it was theirs
-    function sectionKey(k) {
+    // A key while the sections show: whether it was theirs. text: what it types, "gg" for the pair's second g (gg and ⇧G
+    // moved the view's rows, out of the keys' reach, #5667)
+    function sectionKey(k, text) {
         if (k === Qt.Key_Down || k === Qt.Key_J) stepCursor(1)
         else if (k === Qt.Key_Up || k === Qt.Key_K) stepCursor(-1)
-        else if (k === Qt.Key_Home) sectionCursor = sections[0].id
-        else if (k === Qt.Key_End) sectionCursor = sections[sections.length - 1].id
+        else if (k === Qt.Key_Home || text === "gg") sectionCursor = sections[0].id
+        else if (k === Qt.Key_End || text === "G") sectionCursor = sections[sections.length - 1].id
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) pickSection(sectionCursor)
         else if (k === Qt.Key_L) stepIn()
         else if (k === Qt.Key_H) {}          // already out: not a step back in the view out of sight
@@ -117,7 +118,9 @@ QtObject {
         stack = stack.slice(0, -1)
     }
     // Ctrl+↑ ↓ the previous and next section, as Mail's folders
+    // … and while the keys are on the sections, the row there, as j k: the keys stay
     function stepSection(d) {
+        if (sectionsOpen || sectionsKeyed) { stepCursor(d); return }
         const i = sections.findIndex(s => s.id === section) + d
         if (i >= 0 && i < sections.length) pickSection(sections[i].id)
     }
