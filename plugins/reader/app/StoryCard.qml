@@ -71,7 +71,7 @@ Rectangle {
         x: leftX + card.pad
         width: card.width - leftX - 2 * card.pad
         // A cover's words sit at its bottom, as high as they need; the others fill what the picture leaves
-        height: card.kind === "cover" ? Math.min(card.height * 0.6, kicker.height + 10 + head.contentHeight + (excerpt.visible ? 10 + excerpt.height : 0))
+        height: card.kind === "cover" ? Math.min(card.height * 0.6, kicker.height + 16 + head.contentHeight + (excerpt.visible ? 10 + excerpt.height : 0))
                                       : card.height - topY - 2 * card.pad + (card.kind === "top" ? 6 : 0)
         y: card.kind === "cover" ? card.height - height - card.pad : topY + card.pad - (card.kind === "top" ? 6 : 0)
         // A story without a picture whose words don't fill its slot (a tall one, a short excerpt: IGN's old reviews)
@@ -99,7 +99,7 @@ Rectangle {
         }
         Text {
             id: head
-            y: kicker.height + 8
+            y: kicker.height + 14
             width: parent.width
             height: card.kind === "cover" ? card.height * 0.5
                   : Math.max(30, parent.height - y - (card.kind === "text" ? Math.min(parent.height * 0.35, 90) : 0))
