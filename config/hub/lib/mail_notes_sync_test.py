@@ -182,9 +182,52 @@ class Scenarios:
         whole = json.dumps({**self.na.all()[0], "id": N2, "text": "TEXT"})
         self.hub_put(N2, whole.replace("TEXT", "\\ud800").encode())     # half a character: Mail couldn't list it
         self.hub_put("20261222-140000-0000000c", whole.encode())        # another note's id in it
+        far = {**self.na.all()[0], "id": "20261222-150000-0000000d", "created": "0001-01-01T00:00:00+14:00"}
+        self.hub_put(far["id"], json.dumps(far).encode())               # a time no zone can show
         rep = self.b.sync()["collections"]["mail-notes"]
-        self.assertEqual(len(rep["skipped"]), 2, rep["skipped"])
+        self.assertEqual(len(rep["skipped"]), 3, rep["skipped"])
         self.assertEqual(self.nb.texts(), ["good"])
+
+    def version(self, note):
+        hub = hubclient.Client(self.url)
+        try:
+            return hub.get("mail-notes", note + ".json").version
+        finally:
+            hub.close()
+
+    def test_a_note_edited_here_goes_over_the_hubs_broken_one(self):
+        self.na.new(N1, "good")
+        self.join()
+        self.hub_put(N1, b'{"id": "cut o', self.version(N1))
+        self.na.cmd("edit", N1, "edited")
+        self.round()
+        for notes in (self.na, self.nb):
+            self.assertEqual([(n["id"], n["text"]) for n in notes.all()], [(N1, "edited")])
+
+    def test_a_note_deleted_here_goes_though_the_hubs_is_broken(self):
+        self.na.new(N1, "good")
+        self.join()
+        self.hub_put(N1, b'{"id": "cut o', self.version(N1))
+        self.na.cmd("delete", N1)
+        self.round()
+        self.assertFalse(os.path.exists(self.na.file(N1)))
+        self.assertEqual(self.nb.all(), [])
+
+    def test_a_text_kept_before_and_edited_since_is_kept_again(self):
+        self.na.new(N1, "old")
+        self.join()
+        self.na.cmd("edit", N1, "from a")
+        self.nb.cmd("edit", N1, "T")
+        self.round()
+        copy = next(n["id"] for n in self.nb.all() if n["text"] == "T")
+        self.nb.cmd("edit", copy, "T changed")
+        self.b.sync()
+        self.round()
+        self.nb.cmd("edit", N1, "T")
+        self.na.cmd("edit", N1, "a again")
+        self.round()
+        self.assertEqual(self.nb.texts(), ["T", "T changed", "a again"])
+        self.assertEqual(self.na.all(), self.nb.all())
 
 
 class MailNotesSyncTest(Scenarios, unittest.TestCase):

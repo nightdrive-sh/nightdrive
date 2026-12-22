@@ -455,6 +455,10 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
                 # Its newest version's content is lost on the Hub: no edit to bring back, so the deletion goes on it
                 self.agreed(path, st.version, st.hash)
                 self.delete_one(path)
+            elif self.rule.refuses(path, st.body):
+                # What the pull didn't take must not come back here in the deleted file's place: the deletion goes on it
+                self.agreed(path, st.version, st.hash)
+                self.delete_one(path)
             elif self.rule.deletion_wins(path):
                 # Edited on another device since the pull, and this deletion wins: made again on the edit's version
                 self.agreed(path, st.version, st.hash, st.body)

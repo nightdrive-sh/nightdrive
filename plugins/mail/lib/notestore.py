@@ -45,8 +45,10 @@ def valid(d):
                                                                                       "updated")):
         return False
     try:
-        return bool(NOTE_ID.fullmatch(d["id"])) and all(datetime.fromisoformat(d[k]).tzinfo for k in ("created", "updated"))
-    except ValueError:
+        return bool(NOTE_ID.fullmatch(d["id"])) and all(
+            # astimezone: a time at the end of the calendar reads, but can't be shown in this computer's zone
+            datetime.fromisoformat(d[k]).tzinfo and datetime.fromisoformat(d[k]).astimezone() for k in ("created", "updated"))
+    except (ValueError, OverflowError):
         return False
 
 

@@ -66,7 +66,9 @@ class MailNotesRule(apps.Rule):
     def merge(self, path, base, mine, theirs):
         m, t = store.parse(mine, note_of(path)), store.parse(theirs, note_of(path))
         b = store.parse(base, note_of(path)) if base is not None else None
-        if not m or not t:
+        if m and not t:
+            return mine     # the Hub's isn't a note (refuses): this side's goes over it, as the Hub keeps every version
+        if not m:
             return None
         if m["text"] == t["text"]:
             older, newer = newest(m, t)
@@ -83,11 +85,19 @@ class MailNotesRule(apps.Rule):
         note = store.parse(data, note_of(path))
         if not note:
             return super().keep_both(path, data)
-        mark = hashlib.sha256((note["id"] + "\0" + note["text"]).encode("utf-8")).hexdigest()[:8]
-        copy = {**note, "id": note["id"][:-8] + mark}
         with self.locked():
-            if not store.place(copy["id"]).exists():
-                store.write(copy)
+            n = 0
+            while True:
+                mark = hashlib.sha256(("%s\0%s\0%d" % (note["id"], note["text"], n)).encode("utf-8")).hexdigest()[:8]
+                copy = {**note, "id": note["id"][:-8] + mark}
+                place = store.place(copy["id"])
+                if not place.exists():
+                    store.write(copy)
+                    break
+                there = store.read(place)
+                if there and there["text"] == note["text"]:
+                    break       # kept already, by a sync that broke off
+                n += 1          # that copy was edited since: this text needs one of its own
         return copy["id"] + ".json"
 
     def refuses(self, path, data):
