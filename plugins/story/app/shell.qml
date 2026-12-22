@@ -269,6 +269,8 @@ ShellRoot {
         Shortcut { sequence: "F2"; enabled: !namePanel.visible; onActivated: win.rename() }
         Shortcut { sequences: ["Ctrl+O", "Meta+O"]; enabled: !namePanel.visible; onActivated: win.storyMenu(null) }
         Shortcut { sequences: ["Ctrl+\\", "Meta+\\"]; enabled: !win.asking; onActivated: win.turnTree() }
+        // While writing, ⌘B is bold (the kit's MarkdownHelp.qml)
+        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; enabled: !win.asking && !editor.writing; onActivated: win.turnTree() }
         // Shown and in it: hidden; else into its field
         Shortcut {
             sequences: ["Ctrl+J", "Meta+J"]
@@ -301,6 +303,7 @@ ShellRoot {
                 onClaudeAsked: win.toClaude()
                 onActiveFocusChanged: if (activeFocus) panes.go("tree")
 
+                NavKeys { id: navKeys }
                 Keys.onPressed: e => {
                     const k = e.key, shift = e.modifiers & Qt.ShiftModifier
                     const alt = e.modifiers & Qt.AltModifier
@@ -308,8 +311,16 @@ ShellRoot {
                     win.look.moved(e)
                     sheet.pressed(e)
                     if (e.accepted) return
+                    // Hidden (⌘B), it keeps the keys but none acts on it out of sight (d would trash): ⏎ and Esc write
+                    if (!panes.tree) {
+                        e.accepted = !ctrl && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape].indexOf(k) >= 0
+                        if (e.accepted) win.write()
+                        return
+                    }
                     // A held ⌘⌫ trashes once: its repeats (keyd's real key, or send_shortcut's lost release) would go on down the list (#4806)
                     if (ctrl && k === Qt.Key_Backspace && e.isAutoRepeat) { e.accepted = true; return }
+                    // ⌘ with a letter isn't the letter: ⌘R renamed, ⌘A made a file (#5667)
+                    if (ctrl && k >= Qt.Key_A && k <= Qt.Key_Z && k !== Qt.Key_Z) return
                     if (alt && k === Qt.Key_Up) win.move("up")
                     else if (alt && k === Qt.Key_Down) win.move("down")
                     else if ((alt && k === Qt.Key_Right) || k === Qt.Key_Tab) win.move("in")
@@ -317,20 +328,22 @@ ShellRoot {
                     // The row the pointer last moved onto, else on from the picked one (AppLook.stepFrom, #4155)
                     else if (k === Qt.Key_Down || k === Qt.Key_J) store.pickAt(c.stepFrom(tree.view, store.index, 1))
                     else if (k === Qt.Key_Up || k === Qt.Key_K) store.pickAt(c.stepFrom(tree.view, store.index, -1))
-                    else if (k === Qt.Key_Home) store.step(-store.rows.length)
-                    else if (k === Qt.Key_End) store.step(store.rows.length)
                     else if (k === Qt.Key_Left || k === Qt.Key_H) win.fold(true)
                     else if (k === Qt.Key_Right || k === Qt.Key_L) win.fold(false)
-                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "e") win.write()
+                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "e" || e.text === "o") win.write()
                     else if (e.text === "N" || e.text === "a") win.newFile(true)
                     else if (e.text === "n") win.newFile(false)
                     else if (e.text === "r") win.rename()
                     else if (e.text === "s") win.storyMenu(null)
                     else if (e.text === "c") win.toClaude()
-                    else if (k === Qt.Key_Delete || (k === Qt.Key_Backspace && ctrl)) win.trash()
+                    else if (k === Qt.Key_Delete || e.text === "d" || (k === Qt.Key_Backspace && ctrl)) win.trash()
                     else if (k === Qt.Key_Z && ctrl && toast.act()) {}
                     else if (k === Qt.Key_Escape) win.write()
-                    else return
+                    else {
+                        const row = navKeys.row(e, store.index, store.shown.length)      // gg ⇧G Home End, 1–9
+                        if (row < 0) return
+                        if (row !== store.index) store.pickAt(row)
+                    }
                     e.accepted = true
                 }
             }

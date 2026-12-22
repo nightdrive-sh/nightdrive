@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""The shared keys in Story's window (kit/appkeys_case.py, #5667), on a made-up story of six rows. Its tree is the
+sidebar and the list in one, and in the text the letters are typed: the keys are pressed in the tree."""
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "config/quickshell/kit"))
+import appkeys  # noqa: E402
+import appkeys_case  # noqa: E402
+
+
+@unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
+class Story(appkeys_case.Case):
+    APP, FOLDER = "story", "plugins/story/app"
+    PLACES = {"tree": ["j"], "narrow tree": ["j"]}
+    SKIP = {k: "the tree marks nothing: ⇧ held moves as without it" for k in ("⇧↑", "⇧↓")}
+
+    @classmethod
+    def fill(cls, home, env):
+        story = home / "Documents/Stories/Island"
+        (story / "Chapter 1").mkdir(parents=True)
+        for name in ("Overview", "Chapter 1/Day 1", "Chapter 1/Day 2", "Chapter 2", "Epilogue"):
+            (story / (name + ".md")).write_text("# %s\n\nMade up.\n" % name.split("/")[-1])
+
+    def ready(self, s):
+        return len(s["nav"]) == 7
+
+    # The first row is the story's name, which opens the stories' menu: not one of the tree's
+    def tree(self, s):
+        return [n for n in s["nav"] if n["label"] != "Island"]
+
+    def nav(self, s):
+        return super().nav({**s, "nav": self.tree(s)})
+
+    def count(self, s):
+        return len(self.tree(s))
+
+    def right(self, token, a, b):
+        if token == "⌘J" and "Claude" in a["texts"]:
+            return "Claude" not in b["texts"]       # a wide window has it beside the text already: it hides
+        return super().right(token, *({**s, "nav": self.tree(s)} for s in (a, b)))
+
+
+if __name__ == "__main__":
+    appkeys_case.main()

@@ -7,15 +7,18 @@ QtObject {
     readonly property var groups: [
         { title: "The tree", keys: [
             Shared.line("move", "Move, opening each file"),
+            Shared.like("stepView", "Ctrl ↑ ↓", "The same: the file before, after"),
+            Shared.line("ends"),
+            Shared.line("views", "The tree's rows, by their place"),
             Shared.like(["back", "open"], "← →  h l", "Fold a group, unfold it (←: to its group)"),
-            Shared.like("open", "⏎  e  Esc", "Write in it (a group: a text of its own)"),
+            Shared.like("open", "⏎  o  e  Esc", "Write in it (a group: a text of its own)"),
             Shared.line("new", "New file after it (a day after a day)"),
             Shared.like("newFolder", "⇧N  a  ⌘⇧N", "New file in it (a file in a day); a file gets a group"),
             Shared.line("rename"),
             ["⌥↑ ⌥↓", "Move up, down"],
             ["⌥→  Tab", "Move into the one above"],
             ["⌥←  ⇧Tab", "Move out of its group"],
-            Shared.like("delete", "Del  ⌘⌫", "Move to the trash (⌘Z puts it back)"),
+            Shared.like("delete", "d  Del  ⌘⌫", "Move to the trash (⌘Z puts it back)"),
             ["s  ⌘O", "Another story, or a new one"],
             ["c", "To Claude's field (its question, when it asks one)"],
             ["{Click a group's glyph}", "Fold it, unfold it"],
@@ -43,7 +46,7 @@ QtObject {
             Shared.line("claude", "Into Claude's field; again, hide Claude"),
             ["⌘End {in the field}", "The conversation to its newest line (or its round ↓)"]] },
         { title: "Window", keys: [
-            ["⌘\\", "Show or hide the tree (narrow: in Claude's or the text's place)"],
+            Shared.like("sidebar", "⌘B  ⌘\\", "Show or hide the tree (narrow: in Claude's or the text's place; while writing ⌘B is bold)"),
             Shared.line("help"),
             Shared.line("quit")] }
     ]
