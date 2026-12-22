@@ -59,7 +59,7 @@ ShellRoot {
         }
         // From the sidebar's keys (l ⏎ → Esc Tab) the entries come with one picked, as the other apps' lists (#4435)
         function fromSources(keys) { navOpen = false; list.forceActiveFocus(); if (keys) showPicked() }
-        // → l with no entry picked step into the list: while following, the newest (where the eye is), else the top one
+        // → l o ⏎ with no entry picked step into the list: while following, the newest (where the eye is), else the top one
         // in sight; it stops following, as j k do, so the entry stays put while more come (#4435)
         function showPicked() {
             if (store.index >= 0 || !store.shown.count) return
@@ -209,6 +209,7 @@ ShellRoot {
             anchors.fill: parent
             spacing: 0
             AppPointer { c: win.look }
+            Keys.onPressed: e => win.anywhere(e)
 
             SourceSidebar {
                 id: nav
@@ -244,13 +245,27 @@ ShellRoot {
             }
         }
 
+        // What the sidebar leaves alone, as the entries have it
+        function anywhere(e) {
+            sheet.pressed(e)
+            if (e.accepted || e.text !== "/") return
+            win.find()
+            e.accepted = true
+        }
         function key(e) {
             const k = e.key, shift = e.modifiers & Qt.ShiftModifier
             const cmd = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
             const enter = k === Qt.Key_Return || k === Qt.Key_Enter
             win.look.moved(e)
             sheet.pressed(e)
-            if (e.accepted || cmd) return
+            if (e.accepted) return
+            if (cmd) {
+                if (k === Qt.Key_Down || k === Qt.Key_Up) nav.stepView(k === Qt.Key_Down ? 1 : -1)
+                else if (k === Qt.Key_Backspace) win.removeFile(store.current)
+                else return
+                e.accepted = true
+                return
+            }
             const gg = win.gPending && e.text === "g"
             win.gPending = false
             if (shift && (k === Qt.Key_Down || k === Qt.Key_Up)) win.markMove(k === Qt.Key_Down ? 1 : -1)
@@ -259,8 +274,7 @@ ShellRoot {
             else if (k === Qt.Key_Home || gg) win.first()
             else if (e.text === "g") { win.gPending = true; gTimer.restart() }
             else if (k === Qt.Key_End || e.text === "G") win.last()
-            else if ((e.text === "l" || k === Qt.Key_Right) && store.index < 0) win.showPicked()
-            else if (enter || e.text === "o" || e.text === "l" || k === Qt.Key_Right) store.toggle(store.index)
+            else if (enter || e.text === "o" || e.text === "l" || k === Qt.Key_Right) store.index < 0 ? win.showPicked() : store.toggle(store.index)
             else if (e.text === "h" || k === Qt.Key_Left || k === Qt.Key_Tab || k === Qt.Key_Backtab) { win.look.keyboard = true; win.toSources() }
             else if (k >= Qt.Key_1 && k <= Qt.Key_9) nav.openAt(k - Qt.Key_1)
             else if (e.text === "/") win.find()

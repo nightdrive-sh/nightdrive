@@ -6,7 +6,7 @@ import qs.kit
 // The sources, as `logs sources` lists them, in the order one looks for them: all of your units, the system journal and
 // the signals first (1–3), then the log files (+ adds one, or another computer's log), the web servers' (Apache, nginx,
 // PHP-FPM: their services and logs; a lock on one only root may read), the containers (docker's and podman's, running
-// ones first), the other computers' logs, Nightdrive's own units and the rest of your units, the last five folding. From the keyboard (Tab, h or ←: shell.qml): j k and 1–9 pick and open, l ⏎ → Esc or
+// ones first), the other computers' logs, Nightdrive's own units and the rest of your units, the last five folding. From the keyboard (Tab, h or ←: shell.qml): j k and 1–9 pick and open, l o ⏎ → Esc or
 // Tab back to the entries (the newest picked), n adds a file or a remote log, d takes out one you added, a turns its log.error on or off.
 AppSidebar {
     id: root
@@ -49,27 +49,23 @@ AppSidebar {
             : s.kind === "docker" || s.kind === "podman" ? "box" : s.kind === "ssh" ? "globe"
             : s.title.endsWith(".timer") ? "clock" : "cog"
     }
-    function step(d) {
-        if (!rows.length) return
-        const i = current < 0 ? (d > 0 ? 0 : rows.length - 1) : Math.max(0, Math.min(rows.length - 1, current + d))
-        store.open(rows[i].id)
-    }
+    // By the keys: the open one again (at an end, a first g) would only read it anew
+    function go(i) { if (i !== current) openAt(i) }
+    function stepView(d) { if (rows.length) go(Math.max(0, Math.min(rows.length - 1, current + d))) }      // Ctrl ↑ ↓ from the entries
     function openAt(i) { if (i >= 0 && i < rows.length) store.open(rows[i].id) }
 
+    NavKeys { id: navKeys }
+
     Keys.onPressed: e => {
-        const k = e.key
         root.c.moved(e)
-        if (k === Qt.Key_Down || k === Qt.Key_J) step(1)
-        else if (k === Qt.Key_Up || k === Qt.Key_K) step(-1)
-        else if (k === Qt.Key_Home) step(-rows.length)
-        else if (k === Qt.Key_End) step(rows.length)
-        else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)))
-            openAt(k - Qt.Key_1)                                  // as in the entries, rather than nothing (#4435)
-        else if (e.text === "n") root.addFile()
-        else if (e.text === "a") root.alertToggled()
-        else if (e.text === "d" || k === Qt.Key_Delete) { if (store.current) root.removeFile(store.current) }
-        else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Right].indexOf(k) >= 0
-                 || e.text === "l" || e.text === "h") root.done()
+        const i = navKeys.row(e, current, rows.length)
+        const del = navKeys.plain(e) ? e.text === "d" || e.key === Qt.Key_Delete
+            : e.key === Qt.Key_Backspace && !(e.modifiers & Qt.AltModifier)        // ⌘⌫
+        if (i >= 0) go(i)
+        else if (navKeys.leaves(e)) root.done()
+        else if (navKeys.plain(e) && e.text === "n") root.addFile()
+        else if (navKeys.plain(e) && e.text === "a") root.alertToggled()
+        else if (del) { if (store.current) root.removeFile(store.current) }
         else return
         e.accepted = true
     }
