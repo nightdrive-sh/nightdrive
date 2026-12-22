@@ -2,7 +2,8 @@
 // The keys every Nightdrive app shares (#4245), as vim and ranger have them (#4097): one learnt in one app works in the
 // next. The apps' key sheets (? , kit/KeySheet.qml) take their shared rows from here, so a sheet can't drift from the
 // list, and sharedkeys_test.py fails when an app's sheet gives a shared key to something else without an exception
-// below. The sheets are the apps' keys as data (KeyHelp: "shell.qml does what they say"); the handlers aren't checked.
+// below. The sheets are the apps' keys as data (KeyHelp: "shell.qml does what they say"); each app's
+// appkeys_test.py presses the keys (#5667).
 //
 //   import "kit/SharedKeys.js" as Shared                 (beside the app's kit link)
 //   Shared.line("new", "New note")   → ["n  ⌘N", "New note"]: the shared keys, the app's own words
@@ -11,7 +12,8 @@
 //                                                         the app's own (⌫), where not all of them work or more do
 //
 // A wording never changes the key: an app that needs another key for a shared meaning, or a shared key for another
-// meaning, says so in exceptions, with why. The body between the markers is plain JSON, so the test reads it without
+// meaning, says so in exceptions, with why. places: the places of the app's appkeys_test.py it holds in ([]: none of them, only
+// a form's field, say); without it the key isn't held to its meaning anywhere in the app. The body between the markers is plain JSON, so the test reads it without
 // Quickshell: keep it JSON (quoted names, no comments, no trailing commas). `keys` is KeyCap's format: alternatives two
 // spaces apart, Shift written (⇧G).
 

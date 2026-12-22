@@ -68,6 +68,11 @@ def on_sheet(app):
     return out
 
 
+def excepted(app, place, token):
+    """An exception holds in the places it names ("places"; none of the test's: a form's field), else in the whole app."""
+    return any(e["app"] == app and e["key"] == token and place in e.get("places", [place]) for e in DATA["exceptions"])
+
+
 # What the window says ------------------------------------------------------------------------------------------------
 
 def in_sidebar(s):
@@ -211,6 +216,8 @@ class Case(unittest.TestCase):
             return "other"                                  # the window closed, or the app died
         if self.same(a, b):
             return "nothing"
+        if token in ("⇧↑", "⇧↓") and not self.marked(b) and self.right(token[1:], a, b):
+            return "nothing"                                # marks nothing: ⇧ held changes nothing of ↑ ↓
         return "right" if self.right(token, a, b) else "other"
 
     def pressed(self, place, tokens, quiet=60):
@@ -257,20 +264,20 @@ class Case(unittest.TestCase):
     def wrong(self, results):
         """{what is wrong, in words: the (place, key)s it was seen from}"""
         sheet = on_sheet(self.APP)
-        allowed = {e["key"] for e in DATA["exceptions"] if e["app"] == self.APP}
+        allowed = {t for p, t in results if excepted(self.APP, p, t)}
         wrong, works, where = {}, {}, {}
         for (place, token), (did, a, b) in results.items():
             if did == "right":
                 works.setdefault(token, []).append((place, token))
                 where.setdefault((place, OWNER[token]), []).append(token)
-            if did == "other" and token not in allowed:
+            if did == "other" and not excepted(self.APP, place, token):
                 wrong["%s in the %s: not “%s” but %s" % (
                     token, place, next(k["what"] for k in DATA["keys"] if k["id"] == OWNER[token]), change(a, b))] = [(place, token)]
         for (place, token), (did, a, _) in results.items():
             kind = OWNER[token]
-            if did != "nothing" or token in allowed or (place, token) in self.STILL:
+            if did != "nothing" or excepted(self.APP, place, token) or (place, token) in self.STILL:
                 continue
-            others = [t for t in where.get((place, kind), []) if t not in allowed]
+            others = [t for t in where.get((place, kind), []) if not excepted(self.APP, place, t)]
             # Already at that end, or that row picked: another key of the same direction says so too
             # (or the sidebar isn't there to say)
             at_end = kind in ("move", "ends", "stepView") and self.right(token, a, a) or kind == "stepView" and self.nav(a) < 0
@@ -309,10 +316,10 @@ def main(module="__main__"):
         for test in case:
             if test._testMethodName != "test_shared_keys":
                 continue
-            sheet, allowed = on_sheet(test.APP), {e["key"] for e in DATA["exceptions"] if e["app"] == test.APP}
+            sheet = on_sheet(test.APP)
             try:
                 for (place, token), (did, a, b) in test.results().items():
-                    note = " ".join(w for w, on in (("sheet", token in sheet), ("exception", token in allowed)) if on)
+                    note = " ".join(w for w, on in (("sheet", token in sheet), ("exception", excepted(test.APP, place, token))) if on)
                     print("%-9s %-5s %-8s %-15s %s" % (place, token, did, note, change(a, b) if did == "other" else ""))
             finally:
                 test.doCleanups()
