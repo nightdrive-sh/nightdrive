@@ -38,7 +38,8 @@ code](https://github.com/nightdrive-sh/nightdrive-hub) at the commit this Nightd
 enable-linger`; run them and `setup here` again.
 
 **Over ssh**, that machine needs Linux with systemd, Python 3.9 or newer with sqlite3, tar, Tailscale logged in to your
-tailnet, and a user of yours who may use sudo (not root). Nothing changes there until you answer yes to what setup
+tailnet, and a user of yours who may use sudo (not root). It logs in first: answer the password, or approve the key in
+1Password, within two minutes. Nothing changes there until you answer yes to what setup
 lists, which names the Hub's code; then it copies that code's tracked files there, runs `install-server.sh` and the two sudo steps there (sudo asks for that
 machine's password). On a tagged machine the Hub's owner is your Tailscale login here.
 

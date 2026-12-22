@@ -329,8 +329,8 @@ def update(where, ssh=None, batch=False):
             return 1
         if not copy_code(ssh) or not restart(ssh):
             return 1
-    except subprocess.TimeoutExpired:
-        print("%s didn't answer in time" % ssh.target, file=sys.stderr)
+    except remote.SshError as e:
+        print(e, file=sys.stderr)
         return 1
     finally:
         ssh.close()

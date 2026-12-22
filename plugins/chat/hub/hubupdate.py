@@ -16,7 +16,6 @@ unit stay as `chat on` left them, and nothing needs sudo.
                             line, the command that does it by hand (nightdrive update lists it as a missed step)
 """
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -131,8 +130,8 @@ def update(where, ssh=None, build_fn=hubsetup.build, batch=False):
     ssh = ssh or connect(where, batch)
     try:
         return _update(ssh, where, h, commit, build_fn)
-    except subprocess.TimeoutExpired:
-        print("%s didn't answer in time" % ssh.target, file=sys.stderr)
+    except remote.SshError as e:
+        print(e, file=sys.stderr)
         return 1
     finally:
         ssh.close()

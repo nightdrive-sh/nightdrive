@@ -143,9 +143,7 @@ class Local:
         if tty:
             sys.stdout.flush()
             return subprocess.run(["sh", "-c", command], cwd=str(Path.home())).returncode, "", ""
-        r = subprocess.run(["sh", "-c", command], input=input, capture_output=True, text=True, timeout=120,
-                           cwd=str(Path.home()))
-        return r.returncode, r.stdout, r.stderr
+        return remote.captured(["sh", "-c", command], input, self.target, cwd=str(Path.home()))
 
     def cmd(self, command, tty=False):
         return ["sh", "-c", command]

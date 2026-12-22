@@ -127,7 +127,7 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/cli.py` | the command, status, timer |
 | `lib/find.py` | finding the Hub in the tailnet for `join` without an address and `find` (`find_test.py`) |
 | `lib/setup.py` | `hub setup`: Tailscale's checks, the Hub's code fetched and `install-server.sh` run, joining (`setup_test.py`: a fake tailscale and installer) |
-| `lib/remote.py` | `hub setup USER@HOST`: the same on another machine over one shared ssh connection, its checks before a yes, sudo steps with `ssh -t` (`remote_test.py`: a fake ssh into a second throwaway home) |
+| `lib/remote.py` | `hub setup USER@HOST`: the same on another machine over one shared ssh connection, its checks before a yes, sudo steps with `ssh -t` (`remote_test.py`, `sshlogin_test.py`: a fake ssh into a second throwaway home, `remotecase.py`) |
 | `lib/sync.py` | one sync of one collection: first from the Hub, then to it |
 | `lib/trouble.py` | an error: one file's or everyone's, and its words (`trouble_test.py`, and between two devices `trouble_sync_test.py`) |
 | `lib/live.py` | the service that starts a sync on a change here or on the Hub |
