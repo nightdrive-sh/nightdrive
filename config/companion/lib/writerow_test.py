@@ -145,6 +145,20 @@ out.undockedWords = [barEl.hidden, barArea.value, view.classList.contains("writi
 bar.dock(true); barArea.value = ""; document.activeElement = null;
 bar.dock(false);
 out.undockedEmpty = barEl.hidden;
+// Behind Write: a tap on the conversation puts it away with its words kept, but not one on something in it, nor the
+// one that ends selecting its text
+const talk = view.parts[".log"], plain = { closest: () => null }, link = { closest: () => ({}) };
+let picked = "";
+globalThis.getSelection = () => picked;
+bar.open(); barArea.value = "half";
+talk.fire("click", { target: link });
+out.tapLink = barEl.hidden;
+picked = "some words"; talk.fire("click", { target: plain });
+out.tapSelecting = barEl.hidden;
+picked = ""; talk.fire("click", { target: plain });
+out.tapLog = [barEl.hidden, barArea.value];
+bar.dock(true); talk.fire("click", { target: plain });
+out.tapDocked = barEl.hidden;
 console.log(JSON.stringify(out));
 """
 
@@ -196,6 +210,10 @@ class WriteRow(unittest.TestCase):
     def test_back_at_the_computer_keeps_words(self):
         self.assertEqual(self.got["undockedWords"], [False, "half written", True])
         self.assertTrue(self.got["undockedEmpty"])
+
+    def test_tap_on_the_conversation_puts_the_field_away(self):
+        self.assertEqual(self.got["tapLog"], [True, "half"])
+        self.assertEqual([self.got[k] for k in ("tapLink", "tapSelecting", "tapDocked")], [False, False, False])
 
 
 if __name__ == "__main__":

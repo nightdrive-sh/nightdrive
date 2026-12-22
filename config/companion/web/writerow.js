@@ -2,7 +2,8 @@
 // The row for writing to Claude under a conversation (#4990), one for every thread: a task's and a project manager's
 // (taskthread.js) and a session's or Ask Claude's (writebar.js). The Picture button (msgpics.js, #4793), the words
 // growing with them up to MAX_LINES, and at the field's right edge inside it the microphone while it is empty
-// (fieldmic.js: dictation into it) or Send once it has words or a picture.
+// (fieldmic.js: dictation into it) or Send once it has words or a picture: the kit's arrow (AppSendButton.qml), as the
+// desktop's fields have it (#5752).
 // Send sends the pictures first (the message names them by the paths the computer kept them at), then the words through
 // send(words, files, ctx); its false brings the words back into the field (unless something new was written
 // meanwhile), and the pictures stay for Send again, sent already. ⌘ or Ctrl + Enter sends (an iPad's keyboard); Enter
@@ -22,13 +23,13 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
   const el = document.createElement("div");
   el.className = "wrow";
   // Every button inside the field's box (Jari 10.12.: beside it they took a phone's row from the words), all at its
-  // right so the words always start at its left edge: the view's own (tools(), a session's End and Stop), Picture,
+  // right so the words always start at its left edge: the view's own (tools(), a session's Stop), Picture,
   // then the microphone or Send
   el.innerHTML = `<div class="wr-field"><textarea rows="1" enterkeyhint="enter" aria-label="${label}"></textarea>
       <span class="wr-tools"></span>
       <button class="wr-pic" aria-label="Picture">${icon("image-plus", 19)}</button>
       <button class="wr-mic" aria-label="Dictate">${icon("mic", 19)}</button>
-      <button class="wr-go" aria-label="Send">${icon("send", 17)}</button></div>`;
+      <button class="wr-go" aria-label="Send">${icon("arrow-up", 20, 1.75)}</button></div>`;
   const area = el.querySelector("textarea"), picBtn = el.querySelector(".wr-pic");
   const micBtn = el.querySelector(".wr-mic"), goBtn = el.querySelector(".wr-go");
   let uploading = false, sending = false, pics = null, mic = null;
@@ -118,7 +119,7 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
     typing: () => document.activeElement === area,
     placeholder(text) { area.placeholder = text; },
     refresh: swap,          // pictures() may say otherwise now (the computer came or went)
-    // the view's buttons in the box, before Picture (a session's End and Stop away, detail.js); "" for none
+    // the view's buttons in the box, before Picture (a session's Stop away, detail.js); "" for none
     tools(html) {
       const t = el.querySelector(".wr-tools");
       if (t.innerHTML !== html) t.innerHTML = html;

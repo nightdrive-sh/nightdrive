@@ -137,10 +137,10 @@ function label(s) {
 
 // End first, apart from the rest: it ends the session (its request is close, protocol.md)
 const END = `<button class="pill quiet danger" data-act="close">${icon("x", 16)}End</button>`;
-const END_SMALL = `<button class="danger" data-act="close" aria-label="End">${icon("x", 17)}</button>`;
-// End and Stop inside the docked field's box, at its right before Picture (writerow.js tools)
-const tools = s => `${s.run ? "" : END_SMALL}${s.state === "working"
-  ? `<button data-act="stop" aria-label="Stop">${icon("square", 14, 2.2)}</button>` : ""}`;
+// Stop inside the docked field's box, at its right before Picture (writerow.js tools). End is in the head then: a bare ×
+// in the field took the words' room and read as one that clears it (#5752)
+const tools = s => s.state === "working"
+  ? `<button data-act="stop" aria-label="Stop">${icon("square", 14, 2.2)}</button>` : "";
 
 function buttons(s, docked) {
   const CLOSE = s.run ? "" : END;     // a Tasks run has no window to close (#3919)
@@ -156,8 +156,8 @@ function buttons(s, docked) {
         : p.allow ? `<button class="pill main" data-act="allow" data-request="${esc(p.request)}">${icon("check", 16, 2.2)}Allow</button>` : ""}`;
   }
   if (s.question) return `${questionHTML(s)}${CLOSE}`;    // its own answers in place of Answer: the terminal waits on it
-  // Away, the field is always there with its microphone (writebar.js docked, #4990), End and Stop inside it (tools()
-  // below): no Write or Answer
+  // Away, the field is always there with its microphone (writebar.js docked, #4990), Stop inside it (tools()
+  // above) and End in the head: no Write or Answer
   if (docked) return s.asks ? `<span class="meta">${ASKS}</span>` : "";
   // At work it still takes words, as its terminal does mid-turn: Stop beside Write and Answer. Four on a phone's row:
   // Stop and Write give up their words there (.squeeze, app.css)
@@ -182,17 +182,18 @@ function frame(state) {
   const [text, colour] = s ? label(s) : [state ? "Ended" : "", "var(--dim)"];
   // Under the name, after its project: what it is doing (Working · 5 min), where the eye already is
   const what = `<em style="color:${colour}">${esc(text)}</em>`;
-  // The head as the apps' frame's (#4372, appframe.css .af-head): ← back where it was opened from (the home, Sessions,
-  // a task's page), the name over its line, a Tasks run's Done and the connection's dot (a phone's) at its end
-  const head = `${backButton()}<div class="af-names"><h2 class="af-name">${esc(name)}</h2>
-    <div class="af-count">${s?.name ? `${esc(s.project)} · ${what}` : what}</div></div>
-    ${s?.run ? taskButtonHTML(s.task, "dtask") : ""}${linkMark()}`;
   // Away from the computer (presence.js) the field is always there, at the computer behind Write (#4990); the change
   // comes as the switch does, the words written kept
   const docked = away();
-  const foot = s ? buttons(s, docked) : "";
   // the field for writing while the session takes words: not while a question or a permission waits on its answer
   const free = !!s && !s.question && s.state !== "permission";
+  // The head as the apps' frame's (#4372, appframe.css .af-head): ← back where it was opened from (the home, Sessions,
+  // a task's page), the name over its line, a Tasks run's Done (another's End, while the field is docked) and the
+  // connection's dot (a phone's) at its end
+  const head = `${backButton()}<div class="af-names"><h2 class="af-name">${esc(name)}</h2>
+    <div class="af-count">${s?.name ? `${esc(s.project)} · ${what}` : what}</div></div>
+    ${s?.run ? taskButtonHTML(s.task, "dtask") : docked && free ? END : ""}${linkMark()}`;
+  const foot = s ? buttons(s, docked) : "";
   view.bar.shown(free);
   view.bar.dock(docked);
   view.el.classList.toggle("dock-row", docked && free);

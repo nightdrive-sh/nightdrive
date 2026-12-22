@@ -18,5 +18,9 @@
 /* listening: lit, a tap stops it (fieldmic.js) */
 .wr-mic.on { background: var(--primary); color: var(--bg); animation: wr-listen 1.4s ease-in-out infinite; }
 @keyframes wr-listen { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 25%, transparent); } }
-.wr-field .wr-go { background: var(--sel); color: var(--accent); }
-.wr-go:active { filter: brightness(1.25); }
+/* Send as the kit's AppSendButton: the arrow in the primary colour once there is something to send, faint before; no
+   fill until pressed, or under an iPad's pointer. 36 px for a finger (the kit's 28). */
+.wr-field .wr-go { border-radius: 10px; color: color-mix(in srgb, var(--dim) 71%, black); }   /* Theme.faint */
+.has-words .wr-field .wr-go { color: var(--primary); }
+@media (hover: hover) { .has-words .wr-field .wr-go:hover { background: var(--hover); } }
+.has-words .wr-field .wr-go:active { background: var(--sel); }

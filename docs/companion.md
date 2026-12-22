@@ -48,7 +48,7 @@ A tile for each Claude Code session, in places that stay put: project managers' 
   - Another session's message (a task's report to its project manager) is a card, one line high until tapped.
   - What it did before its newest text is one line, *14 steps, 3 notes · Bash, Read, Edit*, that a tap opens. The newest step shows while it works; a failed or denied one is counted in red.
   - Scrolled back, a round ↓ glides to the newest and follows again.
-- **Writing:** *Answer* to hold and talk, *Write* (or a tap on *Answer*) to type in a field under the conversation; ⌘ or Ctrl + Enter sends from a keyboard. While *Away* the field is there at once, with *End* and *Stop* inside it. *End* closes the session's window on the computer.
+- **Writing:** *Answer* to hold and talk, *Write* (or a tap on *Answer*) to type in a field under the conversation (a tap on the conversation puts it away, your words kept); ⌘ or Ctrl + Enter sends from a keyboard. While *Away* the field is there at once with *Stop* inside it, and *End* is at the top. *End* closes the session's window on the computer.
 - **The microphone in a field** (a session's, a task's, a project manager's) shows while it is empty: tap and talk, and the words come into the field to check; hold it, and they go when you let go. What you send shows at once, faded until the session has it; words that don't get there have *Send again*.
 
 **Tasks' runs** (Do task, `tasks_run`, a project's manager) are tiles too, with the task's number and title:
