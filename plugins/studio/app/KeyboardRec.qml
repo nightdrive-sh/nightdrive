@@ -17,31 +17,46 @@ QtObject {
     required property QtObject takes
 
     function punch() {
-        if (!engine.playing || studio.counting) { studio.record(); return }
+        if (!engine.playing || studio.counting || studio.stopping) { studio.record(); return }
         if (recorder.on || takes.recording) {
             takes.stop()
             recorder.stop()
             return
         }
-        takes.start(engine.beat)
+        punchIn()
+    }
+    // The notes at once; the audio once the take before is put down (out and in again before the engine has closed its
+    // file, #5728): its `recorded`, coming late, would end the new take in the window while the engine recorded on
+    function punchIn() {
         recorder.start(-1)
+        takes.finish(() => { if (recorder.on && engine.playing && !takes.recording) takes.start(engine.beat) })
     }
 
-    property bool waiting: false             // stopped for ⇧ Rec, the count-in to begin once the engine has
+    property bool waiting: false             // stopped for Record, the count-in to begin once the engine has
+    // Record pressed after Stop, before the engine has stopped (an iPad's presses may come together, #5728). Again
+    // takes it back
+    function afterStop() {
+        if (waiting) { waiting = false; return }
+        waiting = true
+        settle.restart()
+    }
     function again() {
         if (waiting) return
         if (studio.counting) { studio.stop(); return }
-        if (!engine.playing) { studio.record(); return }
+        if (!engine.playing || studio.stopping) { studio.record(); return }
+        studio.stop()                       // before waiting, which a Stop ends
         waiting = true
-        studio.stop()
         settle.restart()
     }
     function begin() {
         if (!waiting) return
         waiting = false
         settle.stop()
-        // A take still being put down first, so the next starts in a file of its own after it (AudioTakes.finish)
-        takes.finish(() => kr.studio.recordFromMarker())
+        fromStop()
+    }
+    // A take still being put down first, so the next starts in a file of its own after it (AudioTakes.finish)
+    function fromStop() {
+        takes.finish(() => { if (!kr.studio.counting && !kr.recorder.on) kr.studio.recordFromMarker() })
     }
     property Connections stopped: Connections {
         target: kr.engine

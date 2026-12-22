@@ -250,7 +250,7 @@ Item {
     // ---- Doing
 
     function play() {
-        if (engine.playing) { stop(); return }
+        if (engine.playing || counting) { stop(); return }
         engine.send({ cmd: "play", from: marker })
     }
     // Enter, as in Logic: from the loop's start when there is a loop (the engine's own test, Project::loop_range), else
@@ -259,11 +259,16 @@ Item {
         const p = project
         const looped = p && p.loopEnd > p.loopStart + 0.01 && p.loopEnd <= p.bars * p.beatsPerBar
         marker = looped ? Math.max(0, p.loopStart) : 0
-        engine.send(engine.playing ? { cmd: "locate", beat: marker } : { cmd: "play", from: marker })
+        // In a count-in the engine records from there at once; told here, as its `counting` may never have been heard on
+        engine.send(engine.playing || counting ? { cmd: "locate", beat: marker } : { cmd: "play", from: marker })
+        counting = false
     }
     // The marker put at beat b (a click on the bar numbers or a section), the playhead there too while playing
     function seek(b) { marker = b; if (engine.playing) engine.send({ cmd: "locate", beat: b }) }
+    property bool stopping: false             // told to stop, the engine not yet saying it has
     function stop() {
+        stopping = engine.playing
+        keyboardRec.waiting = false
         // The take first, so it ends where the song did, not after
         takes.stop(counting)
         engine.send({ cmd: "stop" })
@@ -277,8 +282,9 @@ Item {
     // it onto the start (Recorder.qml). Stop or Esc during it records nothing.
     function record() {
         if (counting || recorder.on || takes.recording) { stop(); return }
-        if (engine.playing) { takes.start(engine.beat); recorder.start(-1); return }
-        recordFromMarker()
+        if (stopping) keyboardRec.afterStop()
+        else if (engine.playing) keyboardRec.punchIn()
+        else keyboardRec.fromStop()
     }
     // Record's start from a stop: the count-in, or at once without one (a keyboard's ⇧ Rec while playing comes here
     // once the song has stopped, KeyboardRec.qml)
@@ -306,7 +312,7 @@ Item {
     Connections {
         target: studio.engine
         function onCountingChanged() { if (!studio.engine.counting && studio.engine.playing) studio.counting = false }
-        function onPlayingChanged() { if (!studio.engine.playing) studio.counting = false }
+        function onPlayingChanged() { studio.stopping = false; if (!studio.engine.playing) studio.counting = false }
     }
     // a: the picked audio track armed, or no longer
     function toggleArm() { if (audioTrack) takes.toggle(track.id) }

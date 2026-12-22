@@ -48,10 +48,14 @@ ShellRoot {
         property real peak: 0
         property var sent: []
         signal midi(var m)
+        signal recorded(var m)
+        property bool slow: false           // as the real one: it says it has stopped a moment later
+        property int took: 0                // takes begun (record)
         function send(o) {
             // Only the transport: the song itself goes to the engine on every edit
             if (["play", "stop", "locate"].indexOf(o.cmd) >= 0) sent.push(o)
-            if (o.cmd === "stop") { playing = false; counting = false }
+            if (o.cmd === "record") took++
+            if (o.cmd === "stop" && !slow) { playing = false; counting = false }
         }
         function quit() {}
     }
@@ -122,6 +126,24 @@ ShellRoot {
                 () => { root.playAt(22)
                         findNamed(studio, "studioKeys").pressed({ key: Qt.Key_R, text: "r", modifiers: 0, isAutoRepeat: false, accepted: false })
                         o.rKey = { sent: root.sent(), state: root.state() }; studio.stop() },
+                // Stop and Rec before the engine has stopped (#5728): the count-in once it has, not a punch-in
+                () => { root.playAt(6); eng.slow = true; studio.stop(); root.press("punch")
+                        o.stopRec = { sent: root.sent(), state: root.state() }; eng.playing = false },
+                () => { o.stopRecThen = { sent: root.sent(), state: root.state() }; studio.stop(); root.sent() },
+                // And a Stop after them takes it back
+                () => { root.playAt(6); studio.stop(); root.press("punch"); studio.stop(); root.sent(); eng.playing = false },
+                () => { o.takenBack = { sent: root.sent(), state: root.state() } },
+                // Rec and Play, or from the start, before the engine has said a word: stopped; recording from there
+                () => { root.press("punch"); root.press("play"); o.recPlay = { sent: root.sent(), state: root.state() } },
+                () => { root.press("punch"); root.press("restart"); o.recRestart = { sent: root.sent(), state: root.state() }
+                        studio.stop(); root.sent() },
+                // An audio take: out and in again before the first is put down, the second after it and ended by Stop
+                () => { studio.audioTakes.armed = 1; eng.armed = 1; eng.took = 0; root.playAt(2)
+                        root.press("punch"); root.press("punch"); root.press("punch")
+                        o.outIn = [eng.took, studio.audioTakes.recording, studio.recording]
+                        eng.recorded({ track: 1, path: "", start: 2, len: 0, dropped: 0 })
+                        o.outInThen = [eng.took, studio.audioTakes.recording, studio.recording]
+                        studio.stop(); o.outInStop = [studio.audioTakes.ending, studio.recording] },
             ]
             tick.start()
         }
@@ -187,6 +209,28 @@ class KeyboardRec(unittest.TestCase):
             o = self.out[name]
             self.assertEqual(o["sent"], [], name)
             self.assertEqual(o["state"], {"counting": False, "recording": True, "playing": True}, name)
+
+    def test_rec_right_after_stop_counts_in_once_stopped(self):
+        still = {"counting": False, "recording": False}
+        o = self.out["stopRec"]
+        self.assertEqual((o["sent"], o["state"]), ([{"cmd": "stop"}], dict(still, playing=True)))
+        o = self.out["stopRecThen"]
+        self.assertEqual(o["sent"][0]["countIn"], 4)
+        self.assertTrue(o["state"]["counting"])
+        self.assertEqual(self.out["takenBack"], {"sent": [], "state": dict(still, playing=False)})
+
+    def test_play_or_restart_right_after_rec(self):
+        o = self.out["recPlay"]
+        self.assertEqual([s["cmd"] for s in o["sent"]], ["play", "stop"])
+        self.assertEqual(o["state"], {"counting": False, "recording": False, "playing": False})
+        o = self.out["recRestart"]
+        self.assertEqual([s["cmd"] for s in o["sent"]], ["play", "locate"])
+        self.assertEqual(o["state"], {"counting": False, "recording": True, "playing": False})
+
+    def test_an_audio_take_waits_for_the_one_before(self):
+        self.assertEqual(self.out["outIn"], [1, False, True])
+        self.assertEqual(self.out["outInThen"], [2, True, True])
+        self.assertEqual(self.out["outInStop"], [True, False])
 
 
 if __name__ == "__main__":
