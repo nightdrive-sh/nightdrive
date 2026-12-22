@@ -235,5 +235,37 @@ class Window(unittest.TestCase):
         self.assertEqual(out, {"entered": "inOne", "back": [1, "inOne"], "top": 1, "forward": "inOne",
                                "end": "inOne", "left": 1, "panel": 1, "after": "inOne"})
 
+    def test_what_the_keys_do_past_the_shared_list(self):
+        """What the kit's test doesn't press (#5697): h goes a folder up first, the sidebar's rows are walked without
+        opening them, ⌘C copies the list's path from there too and c doesn't, ⌘R and ⌘B work over Clean up"""
+        for n in range(12):
+            (self.home / "One" / f"small{n:02}").write_bytes(b"x" * (1_000_000 - n * 10_000))
+        (self.tmp / "bin/wl-copy").write_text('#!/bin/sh\necho "copied ${1##*/}" >> "$CALLS"\n')
+        (self.tmp / "bin/wl-copy").chmod(0o755)
+        out = self.play('''
+            const key = (k, m) => tc.keyClick(k, m || Qt.NoModifier)
+            then(() => win.scan && !scanner.busy, () => win.openPlace(place("One")))
+            then(() => win.scan && !scanner.busy, () => {
+                key(Qt.Key_PageDown); out.page = win.current; key(Qt.Key_PageUp); out.back = win.current
+                key(Qt.Key_L); out.into = win.here.n; key(Qt.Key_H); out.up = [win.trail.length, win.pane]
+                key(Qt.Key_L); key(Qt.Key_Backspace); out.rubbed = [win.trail.length, win.pane]
+                key(Qt.Key_Backspace); out.top = win.pane
+                key(Qt.Key_H); out.side = win.pane
+                key(Qt.Key_End); out.last = win.sideIndex - scanner.places.length; key(Qt.Key_Home)
+                out.walked = [win.sideIndex, win.placeName]
+                key(Qt.Key_C); key(Qt.Key_Delete); out.asked = confirm.visible
+                key(Qt.Key_C, Qt.ControlModifier)
+                key(Qt.Key_Escape); out.left = win.pane
+                cleanPanel.open(); key(Qt.Key_B, Qt.ControlModifier); out.shown = win.sidebarShown
+                key(Qt.Key_Tab); out.tab = win.pane
+                key(Qt.Key_R, Qt.ControlModifier); out.again = scanner.busy })
+            then(() => !scanner.busy, () => {})
+            wait(200)''')
+        self.assertEqual(out, {"page": 10, "back": 0, "into": "inOne", "up": [1, "list"], "rubbed": [1, "list"],
+                               "top": "list", "side": "side", "last": 1, "walked": [0, "One"], "asked": False,
+                               "left": "list", "shown": False, "tab": "list", "again": True})
+        self.assertEqual([c for c in self.calls.read_text().splitlines() if c.startswith("copied")], ["copied inOne"])
+
+
 if __name__ == "__main__":
     unittest.main()

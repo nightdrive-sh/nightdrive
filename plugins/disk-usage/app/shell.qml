@@ -9,7 +9,8 @@ import "kit/SharedKeys.js" as Shared
 
 // Disk Usage: what takes up the space in a place (Home, the system disk, a folder you choose), folder by folder, biggest
 // first. lib/scan.py walks it and keeps the result, so the window opens on the last scan at once; Clean up empties what
-// is safe to (CleanPanel, lib/clean.py). This file holds the tree on show, where in it you are, and the keys.
+// is safe to (CleanPanel, lib/clean.py). This file holds the tree on show, where in it you are, and what the
+// keys do (kit/AppKeys).
 ShellRoot {
     FloatingWindow {
         id: win
@@ -200,12 +201,8 @@ ShellRoot {
             enter(i)
             folder.listView.positionViewAtIndex(current, ListView.Contain)
         }
-        // The row the pointer last moved onto, else on from the one picked (AppLook.stepFrom, #4155)
-        function move(d) {
-            if (!rows.length) return
-            current = Math.max(0, Math.min(rows.length - 1, c.stepFrom(folder.listView, current, d)))
-            folder.listView.positionViewAtIndex(current, ListView.Contain)
-        }
+        function pick(i) { current = i; folder.listView.positionViewAtIndex(i, ListView.Contain) }
+        function move(d) { keys.step(d) }
 
         // Files: the entry selected in its folder (the file manager's ShowItems), or the folder opened
         function showInFiles(i) {
@@ -268,11 +265,8 @@ ShellRoot {
             function cleanUp(): void { win.cleanUp() }
         }
 
-        Shortcut { sequences: ["Ctrl+R", "Meta+R"]; onActivated: win.rescan() }
         Shortcut { sequences: ["Ctrl+O", "Meta+O"]; onActivated: win.chooseFolder() }
         Shortcut { sequences: ["Ctrl+Shift+Backspace", "Meta+Shift+Backspace"]; onActivated: win.cleanUp() }
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
 
         // The sidebar's keys (#4129): Tab, and h ← at the top of a scan, go there, j k walk its rows (the places, then Choose a
         // folder and Clean up) without opening them, as a place may not be scanned yet; l o ⏎ → open the one picked,
@@ -285,59 +279,10 @@ ShellRoot {
             sideIndex = Math.max(0, scanner.places.findIndex(p => p.path === placePath)); pane = "side"
             c.keyboard = true                  // the picked row's frame, as Tab's: the kit's moved() frames only arrows, j k
         }
-        function sideMove(d) { sideIndex = Math.max(0, Math.min(scanner.places.length + 1, sideIndex + d)) }
         function sideOpen() {
             const i = sideIndex, n = scanner.places.length
             pane = "list"
             if (i < n) pickPlace(i); else if (i === n) chooseFolder(); else cleanUp()
-        }
-        // g starts a pair, as in every Nightdrive app: gg the first row (⇧G the last)
-        property bool gPending: false
-        Timer { id: gTimer; interval: 800; onTriggered: win.gPending = false }
-
-        // The list's keys (KeySheet below lists them)
-        function pressed(e) {
-            const k = e.key, t = e.text, ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
-            c.moved(e)                         // the arrows show the keys' frame (AppPointer)
-            if (sheet.shown && k !== Qt.Key_Question) { sheet.pressed(e); e.accepted = true; return }
-            const side = pane === "side"
-            if (gPending && !ctrl) {
-                gPending = false; gTimer.stop()
-                if (t === "g") { side ? sideMove(-99) : move(-rows.length); e.accepted = true; return }
-            }
-            if (ctrl && k === Qt.Key_Down) stepPlace(1)
-            else if (ctrl && k === Qt.Key_Up) stepPlace(-1)
-            else if (ctrl && k === Qt.Key_C) copyPath(current)
-            // ⌘⌫ (Meta+Backspace from keyd or Hyprland, #4806): the picked entry to the Trash, as Delete, after asking
-            else if (ctrl && k === Qt.Key_Backspace && !(e.modifiers & Qt.ShiftModifier) && !side) trashItem(current)
-            else if (ctrl) return
-            else if (t === "g") { gPending = true; gTimer.restart() }
-            else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) { if (side) pane = "list"; else toSide() }
-            else if (k >= Qt.Key_1 && k <= Qt.Key_9) { pane = "list"; pickPlace(k - Qt.Key_1) }
-            else if (side) {
-                if (k === Qt.Key_Down || k === Qt.Key_J) sideMove(1)
-                else if (k === Qt.Key_Up || k === Qt.Key_K) sideMove(-1)
-                else if (k === Qt.Key_Home) sideMove(-99)
-                else if (k === Qt.Key_End || t === "G") sideMove(99)
-                else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_O) sideOpen()
-                else if (k === Qt.Key_Left || k === Qt.Key_H || k === Qt.Key_Escape) pane = "list"
-                else { sheet.pressed(e); return }
-            }
-            else if (k === Qt.Key_Down || k === Qt.Key_J) move(1)
-            else if (k === Qt.Key_Up || k === Qt.Key_K) move(-1)
-            else if (k === Qt.Key_PageDown) move(10)
-            else if (k === Qt.Key_PageUp) move(-10)
-            else if (k === Qt.Key_Home) move(-rows.length)
-            else if (k === Qt.Key_End || t === "G") move(rows.length)
-            else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || k === Qt.Key_L) enter(current)
-            else if ((k === Qt.Key_Left || k === Qt.Key_H) && trail.length <= 1) toSide()
-            else if (k === Qt.Key_Left || k === Qt.Key_H || k === Qt.Key_Backspace) up()
-            else if (k === Qt.Key_Escape) { if (scanning) stopScan(); else up() }
-            else if (k === Qt.Key_O) showInFiles(current)
-            else if (k === Qt.Key_C) copyPath(current)
-            else if (k === Qt.Key_Delete || t === "d") trashItem(current)       // asks first
-            else { sheet.pressed(e); return }
-            e.accepted = true
         }
 
         // A narrow window hides the sidebar (⌘B shows it all the same)
@@ -356,6 +301,48 @@ ShellRoot {
             anchors.fill: parent
             spacing: 0
             AppPointer { c: win.look }
+            AppKeys {
+                id: keys
+                app: "disk-usage"
+                c: win.look
+                sheet: sheet; list: folder.list; view: folder.listView
+                inSidebar: win.pane === "side"
+                marks: false
+                overPanel: ["reload", "sidebar"]     // Clean up says "⌘R scans again" while it is still open
+                count: win.rows.length; index: win.current
+                onPicked: i => win.pick(i)
+                // The places, Choose a folder and Clean up: picked only, as a place may not be scanned yet
+                navCount: scanner.places.length + 2; navIndex: win.sideIndex
+                onNavPicked: i => win.sideIndex = i
+                readonly property var both: ({
+                    views: i => { win.pane = "list"; win.pickPlace(i) },
+                    stepView: d => win.stepPlace(d),
+                    sidebar: () => win.sidebarChoice = !win.sidebarShown
+                })
+                does: Object.assign({
+                    open: () => win.enter(win.current),
+                    back: () => win.trail.length > 1 ? win.up() : win.toSide(),
+                    panes: () => win.toSide(),
+                    close: () => win.scanning ? win.stopScan() : win.up(),
+                    copy: () => win.copyPath(win.current),
+                    "delete": () => win.trashItem(win.current),         // asks first
+                    reload: () => win.rescan()
+                }, both)
+                navDoes: Object.assign({
+                    open: () => win.sideOpen(),
+                    back: () => win.pane = "list",
+                    panes: () => win.pane = "list",
+                    close: () => win.pane = "list",
+                    // ⌘C copies the list's path from here too, c alone doesn't
+                    copy: (i, key) => key ? keys.pass : win.copyPath(win.current)
+                }, both)
+                own: ({
+                    o: () => win.showInFiles(win.current),
+                    "⌫": () => win.up(),
+                    PgDn: () => win.move(10), PgUp: () => win.move(-10)
+                })
+                ownRepeats: ["⌫"]
+            }
 
             PlaceList {
                 Layout.preferredWidth: win.width < 900 ? 190 : 220

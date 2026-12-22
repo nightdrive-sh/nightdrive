@@ -6,7 +6,7 @@ import "Fmt.js" as Fmt
 
 // The folder on show: where it is (a trail back to the place, each part a click away), its size in big figures, how it
 // splits (SplitBar), and its entries biggest first (ItemRow). While a scan runs, its progress shows instead (ScanView).
-// The window (shell.qml, `app`) holds the tree and the keys; this draws them.
+// The window (shell.qml, `app`) holds the tree and what the keys do; this draws them.
 Item {
     id: root
     required property QtObject c
@@ -114,7 +114,6 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             focus: true
-            Keys.onPressed: e => root.app.pressed(e)
             ListView {
                 id: listView
                 anchors.fill: parent

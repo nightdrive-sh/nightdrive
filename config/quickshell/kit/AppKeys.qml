@@ -40,7 +40,7 @@ Item {
     // By SharedKeys' ids. open and rename get the picked row and its index; delete, cut and copy the marked rows, else the
     // picked one, in an array; move ±1, ends whether the last, views the row's index (the one picked too, to open it anew). In the sidebar only new, newFolder, undo, claude, reload,
     // settings and search of these work, so d there never deletes the row beside it: navDoes is the sidebar's own, given the
-    // index picked there
+    // index picked there and the key ("" for a ⌘ key). stepView gets ±1 in either
     property var does: ({})
     property var navDoes: ({})
     // The app's own keys, as the sheet writes them ("⇧C", "Ctrl D", "Space"), given the event; navOwn in the sidebar
@@ -63,7 +63,9 @@ Item {
     property bool sidebarChoice: true
     readonly property bool navShown: onePane ? navOpen : sidebarChoice
     readonly property bool listShown: !(onePane && navOpen)
-    readonly property bool inSidebar: !!sidebar && sidebar.activeFocus
+    // An app whose sidebar never takes the focus says itself when the keys are there (Disk Usage's pane), with no sidebar
+    // given: panes, back, open and close in does and navDoes then change it
+    property bool inSidebar: !!sidebar && sidebar.activeFocus
     onOnePaneChanged: { const was = inSidebar; navOpen = false; if (was && !navShown) list.forceActiveFocus() }
 
     function toSidebar() {
@@ -117,10 +119,10 @@ Item {
         return !!(does[id] || navDoes[id]) || (id === "search" ? !!search : id === "sidebar" ? !!sidebar : id === "select" && !!marker)
     }
     function args(id, t, side) {
-        if (id === "move") return [/[k↑]$/.test(t) ? -1 : 1]
-        if (id === "ends") return [t === "⇧g" || t === "End"]
+        if (id === "move" || id === "stepView") return [/[k↑]$/.test(t) ? -1 : 1]
         if (id === "views") return [Number(t) - 1]
-        if (side) return [navIndex]
+        if (id === "ends") return [t === "⇧g" || t === "End"]
+        if (side) return [navIndex, t]
         if (id === "open" || id === "rename") return [rows[index], index]
         if (id === "select") return [t]
         return id === "delete" || id === "cut" || id === "copy" ? [targets()] : []
@@ -237,7 +239,8 @@ Item {
     }
 
     // The ⌘ keys as Shortcuts: a field would take Meta + a letter as text. The content is off while a panel is open over it
-    // (AppPanel.behind), and they with it
+    // (AppPanel.behind), and they with it, but for the ids in overPanel
+    property var overPanel: []
     component Cmd: Shortcut {
         required property string does
         property bool inField: true             // in a text field too, whose own ⌘C ⌘Z these aren't
@@ -245,8 +248,8 @@ Item {
         autoRepeat: false
         // Off where the app has nothing for it: the key is then free, and an app's own Shortcut on it isn't ambiguous
         // And with the key sheet up: the key then comes to pressed(), which closes it and does nothing else
-        enabled: root.enabled && !(root.sheet && root.sheet.shown && root.sheetTakes) && root.has(does) && (inField || !root.typing())
-                 && !(does === "select" && root.reading())
+        enabled: (root.enabled || root.overPanel.indexOf(does) >= 0) && !(root.sheet && root.sheet.shown && root.sheetTakes)
+                 && root.has(does) && (inField || !root.typing()) && !(does === "select" && root.reading())
         onActivated: {
             root.c.pointedRow = null            // as c.moved(e) does for the keys: j after ⌘A goes on from the pick
             root.act(does, sequences[0].endsWith("+A") ? "⌘a" : "")
