@@ -5,7 +5,8 @@ Rows of long wrapped lines, bursts and links get their full height while the vie
 short of the end with the ↓ showing; that spot was then kept as the place one was reading, so it came back each time.
 ConversationView runs in Quickshell (offscreen) on made-up channels, read to their ends, and goes from one to another
 20 times: each must end up at its end with no ↓. A channel scrolled up comes back where it was (#5228), one whose
-New line is near its end opens at the end (near its start, at the start), and a line that comes to one at its end keeps it there."""
+New line is near its end opens at the end (near its start, at the start), and a line that comes to one at its end keeps
+it there. A switch in the middle of a scroll or of the ↓'s glide ends up right too, and a page down moves a page at most."""
 
 import json
 import os
@@ -90,7 +91,7 @@ ShellRoot { FloatingWindow {
     property var steps: []
     property int at: -1
     property int tries: 0
-    property var out: ({ short: [], opened: 0 })
+    property var out: ({ short: [], opened: 0, places: [], pages: [] })
     property var place: null
     function gap() { return list.originY + list.contentHeight + list.bottomMargin - list.height - list.contentY }
     function there() { return Math.abs(gap()) <= 1 && !ball.shown }
@@ -106,6 +107,12 @@ ShellRoot { FloatingWindow {
             log[id] = { lines: lines, read: lines.length, marker: lines[lines.length - 1].time }
             channels.push({ id: id, name: "#c" + i, network: "net", networkName: "net", topic: "Topic " + i, people: 3 })
         }
+        // Short lines, then a long paste (one row): how far the end is can't be guessed from the rows on screen
+        const paste = [], from = Date.now() - 86400000
+        for (let i = 0; i < 70; i++) paste.push({ from: i %% 2 ? "mika" : "noor", kind: "msg", time: new Date(from + i * 60000).toISOString(), text: "ok " + i })
+        for (let i = 0; i < 80; i++) paste.push({ from: "tess", kind: "msg", time: new Date(from + 80 * 60000 + i * 10).toISOString(), text: "pasted line " + i })
+        log["net/#paste"] = { lines: paste, read: paste.length, marker: paste[paste.length - 1].time }
+        channels.push({ id: "net/#paste", name: "#paste", network: "net", networkName: "net", topic: "", people: 3 })
         chat.log = log; chat.channels = channels
         const s = []
         for (let i = 0; i < 21; i++) s.push({ name: "switch " + i, act: () => store.pick("net/#c" + (i * 2 + Math.floor(i / 5)) %% 5) })
@@ -119,6 +126,30 @@ ShellRoot { FloatingWindow {
         s.push({ name: "End", act: () => conv.toLatest() })
         // All but its first lines not read yet: the New line's place in the middle would be above the first line
         s.push({ name: "new line at the top", early: true, act: () => { const l = chat.log["net/#c4"]; l.read = 1; l.marker = l.lines[0].time; store.pick("net/#c4") } })
+        // A switch while the view still moves (a wheel's scroll): the end is followed as the pane gets narrower
+        for (const id of ["net/#c1", "net/#c3", "net/#c0"]) {
+            s.push({ name: "flick", wait: 1, act: () => list.flick(0, 2500) })
+            s.push({ name: "switched in a flick", act: () => store.pick(id) })
+            s.push({ name: "narrower", act: () => { conv.anchors.rightMargin = conv.anchors.rightMargin ? 0 : 200 } })
+        }
+        s.push({ name: "wide again", act: () => { conv.anchors.rightMargin = 0 } })
+        // A switch while the ↓ glides: the other one's place stays
+        s.push({ name: "to c2", act: () => { store.pick("net/#c2"); conv.toLatest() } })
+        s.push({ name: "scrolled up", up: true, act: () => conv.scroll(-1.5) })
+        s.push({ name: "to c0", act: () => store.pick("net/#c0") })
+        s.push({ name: "up in it", wait: 2, act: () => conv.scroll(-3) })
+        s.push({ name: "back in a glide", back: true, act: () => { conv.toLatest(); store.pick("net/#c2") } })
+        // Pages down from a few starts near the top
+        s.push({ name: "to paste", act: () => store.pick("net/#paste") })
+        for (const off of [0, 150, 300, 450]) {
+            s.push({ name: "to the top", wait: 2, act: () => { conv.scroll(-50); conv.scroll(-50) } })
+            s.push({ name: "from " + off, wait: 1, act: () => conv.scroll(off / (list.height * 0.85)) })
+            for (let i = 0; i < 9; i++) s.push({ name: "page", wait: 1, act: () => {
+                const y = list.contentY
+                conv.scroll(1)
+                out.pages.push((list.contentY - y) / (list.height * 0.85))
+            } })
+        }
         steps = s
         store.pick("net/#c4")
         tick.start()
@@ -141,12 +172,12 @@ ShellRoot { FloatingWindow {
                 return
             }
             const s = win.steps[win.at]
+            if (s.wait) { if (++win.tries >= s.wait) win.next(); return }
             if (s.up || s.back || s.early) {
                 if (++win.tries < 6) return
                 if (s.early) { win.out.above = win.list.originY - win.list.topMargin - win.list.contentY; win.next(); return }
                 if (s.up) win.place = win.top()
-                else win.out.place = [win.place, win.top()]
-                win.out.ball = win.ball.shown
+                else win.out.places.push([win.place, win.top(), win.ball.shown])
                 win.next()
                 return
             }
@@ -193,21 +224,28 @@ class OpensAtItsEnd(unittest.TestCase):
         for size, out in zip(RUNS, self.results):
             with self.subTest(size=size):
                 self.assertEqual(out["short"], [], "left short of the end (px)")
-                self.assertEqual(out["opened"], 26)
+                self.assertEqual(out["opened"], 36)
 
     def test_scrolled_up_comes_back_there(self):
         for size, out in zip(RUNS, self.results):
             with self.subTest(size=size):
-                before, after = out["place"]
-                self.assertTrue(out["ball"], "no ↓ on a channel scrolled up")
-                self.assertGreaterEqual(before["off"], 0)
-                self.assertEqual(before["i"], after["i"])
-                self.assertAlmostEqual(before["off"], after["off"], delta=1.5)
+                self.assertEqual(len(out["places"]), 2)      # a plain switch, and one while the ↓ glided
+                for before, after, ball in out["places"]:
+                    self.assertTrue(ball, "no ↓ on a channel scrolled up")
+                    self.assertGreaterEqual(before["off"], 0)
+                    self.assertEqual(before["i"], after["i"])
+                    self.assertAlmostEqual(before["off"], after["off"], delta=1.5)
 
     def test_a_new_line_near_the_top_leaves_no_room_above(self):
         for size, out in zip(RUNS, self.results):
             with self.subTest(size=size):
                 self.assertLessEqual(out["above"], 1, "px of nothing above the first line")
+
+    def test_a_page_down_moves_a_page_at_most(self):
+        for size, out in zip(RUNS, self.results):
+            with self.subTest(size=size):
+                self.assertEqual(len(out["pages"]), 36)
+                self.assertLessEqual(max(out["pages"]), 1.02, "pages moved by one PageDown")
 
 
 if __name__ == "__main__":

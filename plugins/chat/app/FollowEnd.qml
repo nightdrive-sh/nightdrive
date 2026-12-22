@@ -21,26 +21,38 @@ QtObject {
     // A pixel's slack: a fractional scale leaves contentY a hair above the bottom
     function atEnd() { return view.atYEnd || view.contentHeight <= view.height || view.contentY >= endY - 1 }
 
-    // One call may stop short, as the rows it makes grow: again until it is there, a few times at most
+    // The end is known only once the last row is made: before that contentHeight guesses the rows below by the ones made,
+    // and a long paste among short lines put the "end" far above the real one
+    function lastMade() { return view.count === 0 || !!view.itemAtIndex(view.count - 1) }
+
+    // One call may stop short, as the rows it makes grow: again until it is there, a few times at most. Moving the view
+    // ends a scroll still running, whose movementEnded comes before the view is there: not the user's (putting)
+    property bool putting: false
     function toEnd() {
         glide.stop()
+        putting = true
         on = true
         view.positionViewAtEnd()
         for (let i = 0; i < 4 && !atEnd(); i++) { view.forceLayout(); view.positionViewAtEnd() }
+        putting = false
         moved()
     }
     // Row i in the middle of the view, or the end where the lines under it don't fill the rest
     function centre(i) {
-        glide.stop()
         view.positionViewAtIndex(i, ListView.Center)
         const row = view.itemAtIndex(i)
         settleAt(row ? row.y + (row.height - view.height) / 2 : view.contentY)
     }
     // The view at y, no further up than its first line, or at the end where y is past it
     function settleAt(y) {
-        if (y >= endY - 1) { toEnd(); return }
-        view.contentY = Math.max(view.originY - view.topMargin, y)
-        on = atEnd()
+        glide.stop()
+        if (y < endY - 1 || !lastMade()) {
+            putting = true
+            view.contentY = Math.max(view.originY - view.topMargin, y)
+            putting = false
+        }
+        if (Math.max(y, view.contentY) >= endY - 1 && lastMade()) { toEnd(); return }
+        on = false
         moved()
     }
     // The ball and End (⌘End): to the latest line, gliding the last two screens of the way as the Claude threads do
@@ -58,8 +70,9 @@ QtObject {
         onFinished: follow.toEnd()
     }
     function scrolled() {
+        if (putting) return
         glide.stop()                    // the user's own scroll wins over the glide
-        on = atEnd()
+        on = atEnd() && lastMade()
         moved()
     }
 

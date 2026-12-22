@@ -92,7 +92,7 @@ Item {
     function namedAt(i) { return i >= 0 && i < lines.length && !!lines[i].named }
     function markerOf(id) { return chat.marker ? chat.marker(id) : "" }
     // The place of the one left is kept; not where none follows (the window going: its list may be emptied already)
-    onIdChanged: { if (id) { keepPlace(shownId); places.flush() } hitKey = ""; seeking = null; seekPages = 0; readAt = chat.read(id); leftAt = markerOf(id); settled = false; rebuild(); info.open = false }
+    onIdChanged: { if (id) { keepPlace(shownId); places.flush() } follow.glide.stop(); hitKey = ""; seeking = null; seekPages = 0; readAt = chat.read(id); leftAt = markerOf(id); settled = false; rebuild(); info.open = false }
     function arrive() {
         const i = lines.findIndex(l => l.type === "new")
         const msgs = chat.messages(id)
@@ -252,8 +252,9 @@ Item {
     function scroll(pages) {
         const top = list.originY - list.topMargin, bottom = list.originY + list.contentHeight - list.height
         const y = list.contentY + pages * list.height * 0.85
-        if (y >= bottom) { follow.toEnd(); return }
-        list.contentY = Math.max(top, y)
+        // At most the page asked for: the bottom is a guess until the last row is made (FollowEnd.lastMade)
+        if (y >= bottom && follow.lastMade()) { follow.toEnd(); return }
+        list.contentY = Math.max(top, Math.min(bottom, y))
         follow.scrolled()
     }
 
