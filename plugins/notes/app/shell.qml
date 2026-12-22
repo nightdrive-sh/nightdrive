@@ -41,13 +41,8 @@ ShellRoot {
         NoteDrag { id: drag; c: win.look; sidebar: nav
                    onDropped: (id, folder) => batch.move(marks.ids[id] ? batch.targets() : [id], folder) }
         KeyHelp { id: keyHelp }
-        Marks { id: marks; store: store; step: d => win.step(d) }
+        Marks { id: marks; store: store }
         Batch { id: batch; win: win; store: store; actions: actions; view: view; marks: marks; toast: toast }
-        NoteKeys {
-            id: keys
-            win: win; store: store; view: view; nav: nav; marks: marks; batch: batch
-            search: search; toast: toast; movePanel: movePanel
-        }
         readonly property QtObject look: c
 
         // The list is read again every few seconds: Apostrophe, Files or a sync may add, rename or remove a note
@@ -105,8 +100,9 @@ ShellRoot {
         // f: the folders and tags shown and the keys in them (NavSidebar's), or back to the notes; hidden again on the
         // way back only if f showed them
         property bool navForKeys: false
-        function toFolders() {
+        function toFolders(framed) {
             if (nav.activeFocus) return fromFolders()
+            if (framed) c.keyboard = true       // the picked row's frame shows where the keys went
             roomForLists()
             view.release()
             navForKeys = !navShown
@@ -122,8 +118,6 @@ ShellRoot {
         }
         // Another note leaves the one shown, saved (not with a conflict to settle: NoteView.leave)
         function pick(id) { if (!view.leave()) return; store.picked = id; listOpen = false; navOpen = false; view.home() }
-        // ↓ ↑ j k: the note the pointer last moved onto, else on from the one picked (AppLook.stepFrom, #4155)
-        function step(d) { if (!view.leave()) return; store.step(c.stepFrom(list.view, store.index, d) - store.index); view.home() }
 
         // Search (/, ⌘F): the field in the sidebar, shown first if it was hidden; what was written saved first.
         // ⏎ or ↓ there goes to the notes found (the keys move in them), Esc ends the search: every note again.
@@ -246,25 +240,17 @@ ShellRoot {
             function find(words: string): void { win.find(); list.field.text = words; search.query = words }
         }
 
-        // While writing, ⌘B is bold (the kit's MarkdownHelp.qml)
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; enabled: !view.editing; onActivated: win.toggleSidebar() }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: win.quit() }
-        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: !namePanel.visible && !movePanel.visible; onActivated: win.newNote("") }
-        // ⌘⇧N: a new folder, as in Files and every app whose sidebar has folders (#4248)
-        Shortcut { sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; enabled: !namePanel.visible && !movePanel.visible; onActivated: win.newFolder() }
-        Shortcut { sequence: "F2"; enabled: !nav.activeFocus && !namePanel.visible && !movePanel.visible; onActivated: win.renameNote() }
-        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: !namePanel.visible && !movePanel.visible; onActivated: win.find() }
-
-        Shortcut {
-            sequences: ["Ctrl+J", "Meta+J"]; enabled: !namePanel.visible && !movePanel.visible
-            onActivated: claude.turn(win.claudeShown, on => win.showClaude(on))
-        }
-
         RowLayout {
             id: content
             anchors.fill: parent
             spacing: 0
             AppPointer { c: win.look }      // the pointer hides the keys' frame
+            NoteKeys {
+                id: keys
+                c: win.look; sheet: sheet; view: list.view
+                win: win; store: store; note: view; nav: nav; noteMarks: marks; batch: batch
+                finder: search; claude: claude; toast: toast; movePanel: movePanel
+            }
 
             NavSidebar {
                 id: nav
@@ -277,8 +263,6 @@ ShellRoot {
                 active: activeFocus
                 onNewFolder: win.newFolder()
                 onRemoveFolder: path => win.removeFolder(path)
-                onDone: win.fromFolders()
-                onOtherKey: e => { sheet.pressed(e); if (!e.accepted) keys.fromFolders(e) }
                 onChosen: if (win.onePane) win.navOpen = false
             }
             NoteList {
@@ -327,21 +311,6 @@ ShellRoot {
                 onWroteIn: (id, was) => win.refile(id, was)
                 onTagPicked: tag => win.pickTag(tag)
                 onMessage: (text, danger) => toast.show(text, { danger: danger })
-
-                Keys.onPressed: e => {
-                    win.look.moved(e)              // Tab and the arrows show the keys' frame (AppPointer)
-                    sheet.pressed(e)
-                    // Writing: the editor has the keys, and what it lets through (an arrow at the text's end) isn't one of these
-                    if (e.accepted || view.editing) return
-                    // One pane, Claude's: the note and the list are out of sight, so no key may reach them (d would trash)
-                    if (win.covered) {
-                        if (e.key === Qt.Key_Escape) win.showClaude(false)
-                        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) claude.focusForward()
-                        e.accepted = !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))
-                        return
-                    }
-                    e.accepted = keys.press(e)
-                }
             }
             // A card with room around it, as Home's
             NotesClaude {

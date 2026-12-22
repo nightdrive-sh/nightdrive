@@ -7,9 +7,7 @@ import qs.kit
 // one and the list beside shows only its notes (Store.scope*). + by Folders makes one in the folder picked; an empty
 // folder has a trash button under the pointer. A note dragged from the list is dropped on a folder here (NoteDrag.qml).
 //
-// From the keyboard (f, Tab, h or ← in the list: NoteKeys.qml): ↑ ↓ j k pick as they move, l → ⏎ h Esc or Tab go back to the
-// notes, 1–9 pick the rows in order (from the list too), Delete takes an empty folder away. What isn't the sidebar's (? / n)
-// is the window's (otherKey).
+// Its keys are NoteKeys.qml's: ↑ ↓ j k pick as they move, l → ⏎ h Esc or Tab go back to the notes, d takes an empty folder away.
 AppSidebar {
     id: root
     required property QtObject store
@@ -17,8 +15,6 @@ AppSidebar {
     property string dropPath: "\u0000"   // the folder under a note being dragged ("" the top), "\0" for none
     signal newFolder()
     signal removeFolder(string path)
-    signal otherKey(var e)               // a key that isn't the sidebar's
-    signal done()                        // back to the notes (the keyboard's)
     signal chosen()                      // a click picked a row: a narrow window shows the list again
     title: "Notes"
     // The logo as Tasks' (#3977): 19 px, in its place, the rows as there
@@ -39,27 +35,6 @@ AppSidebar {
         ? entries.findIndex(e => e.kind === "tag" && e.key.toLowerCase() === store.scopeTag.toLowerCase())
         : entries.findIndex(e => e.kind !== "tag" && e.key === store.scopeFolder)
     function pick(e) { if (e.kind === "tag") store.pickTag(e.key); else store.pickFolder(e.key) }
-    function step(d) {
-        const i = Math.max(0, Math.min(entries.length - 1, current + d))
-        pick(entries[i])
-    }
-    NavKeys { id: navKeys }              // as in every app's sidebar (#5667)
-    // 1–9 (#4130): All notes, then the folders, then the tags, as they are listed
-    function pickAt(i) { if (i < entries.length) pick(entries[i]) }
-
-    Keys.onPressed: e => {
-        const k = e.key
-        root.c.moved(e)                  // j k and the arrows show the keys' frame here too (AppPointer)
-        const row = navKeys.row(e, current, entries.length)
-        const cmd = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
-        const del = k === Qt.Key_Delete || !cmd && e.text === "d" || cmd && k === Qt.Key_Backspace
-        if (row >= 0) { if (row !== current) pick(entries[row]) }
-        else if (del && store.scopeFolder && !store.scopeTag) { if (!e.isAutoRepeat) root.removeFolder(store.scopeFolder) }
-        // Back to the notes: l → as into them, h as Tasks' sidebar (#4129), f as it came
-        else if (navKeys.leaves(e) || !cmd && e.text === "f") root.done()
-        else return root.otherKey(e)
-        e.accepted = true
-    }
 
     // The folder (path) a note dragged to pos (in the window) would land in, "\0" for none: every folder row and
     // All notes, which is the top

@@ -1,7 +1,7 @@
 import QtQuick
 import "kit/SharedKeys.js" as Shared
 
-// The window's keys for its key sheet (? and Ctrl+?, kit/KeySheet.qml). shell.qml does what they say: change a key
+// The window's keys for its key sheet (? and Ctrl+?, kit/KeySheet.qml). NoteKeys.qml does what they say: change a key
 // there, and its line here.
 QtObject {
     readonly property var groups: [

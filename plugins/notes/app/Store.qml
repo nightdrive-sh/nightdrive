@@ -130,8 +130,6 @@ Item {
     property bool late: false
     onHeldChanged: if (!held && late) { late = false; refresh() }
 
-    function step(d) { const n = shown.length; if (n) picked = shown[Math.max(0, Math.min(n - 1, index + d))].id }
-
     Process {
         id: lister
         command: [store.command, "list", "--json", "--limit", "0", "--bodies"]

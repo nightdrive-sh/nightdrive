@@ -60,7 +60,7 @@ ShellRoot {
                 view.marks = ["more"]
                 out.marked = (ed.markdown.doc.area.text.match(/background-color/g) || []).length
                 view.marks = []
-                if (view.leave()) store.step(1)
+                if (view.leave()) store.picked = store.shown[store.index + 1].id
             })
             then(() => ed.open && ed.noteId !== out.opened.id, () => {
                 out.stepped = { id: ed.noteId, picked: store.picked, editing: view.editing }

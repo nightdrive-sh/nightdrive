@@ -1,89 +1,110 @@
 import QtQuick
+import qs.kit
 
-// The list's keys while the keyboard isn't in the note's text (their sheet: KeyHelp.qml), the apps' shared ones
-// (kit/README.md, #4097): j k move, gg ⇧G (Home End) the first and last, h ← Tab the folders (NavSidebar's keys there),
-// 1–9 the sidebar's rows, s ⇧J ⇧K ⌘A mark (Marks.qml), d m x act on the marked ones or the picked one and p moves
-// what x cut here (Batch.qml), Esc lets go. press(e) does what e asks and answers whether it was one of these.
-QtObject {
+// Notes' keys: the shared ones from the kit's AppKeys (#5689), here only what they do, and Notes' own (their sheet:
+// KeyHelp.qml). Two places have them: the folders and tags (NavSidebar), and the list, whose keys the note's view holds
+// while the keyboard isn't in its text (NoteView: j k go on in the notes at any width). In a text (the note's, its title, the search,
+// Claude's field) they are the text's own, but for F2 and the ⌘ keys that work from anywhere. d m x act on the marked
+// notes (Marks.qml) or the picked one, and p moves what x cut here (Batch.qml).
+AppKeys {
     id: root
-    required property var win           // the window: step(), pick(), find(), newNote() …
+    required property var win               // the window: find(), newNote(), toFolders() …
     required property QtObject store
-    required property QtObject view
-    required property QtObject nav      // NavSidebar
-    required property QtObject marks
+    required property NoteView note         // the open note; the kit's `view` is the list's rows
+    required property NavSidebar nav
+    required property QtObject noteMarks
     required property QtObject batch
-    required property QtObject search
+    required property QtObject finder       // NoteSearch
+    required property NotesClaude claude
     required property QtObject toast
     required property QtObject movePanel
-    property bool gPending: false
-    readonly property Timer gTimer: Timer { interval: 800; onTriggered: root.gPending = false }
 
-    // As ↑ ↓: in one pane the list stays (win.pick shows the note in its place)
-    function to(i) { if (store.shown[i] && view.leave()) { store.picked = store.shown[i].id; view.home() } }
-    function first() { to(0) }
-    function last() { to(store.shown.length - 1) }
-    // The folders' keys that are the window's, as here: the rest of them act on the list, which hasn't the keys then
-    function fromFolders(e) {
-        const cmd = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
-        if (cmd ? e.key === Qt.Key_Z : e.text && "/n".includes(e.text)) e.accepted = press(e)
+    // Where the keys are: "" in a text and in Claude's pane, whose keys aren't the list's
+    readonly property string here: nav.activeFocus ? "nav" : note.activeFocus ? "list" : ""
+    // One pane, the list in the note's place
+    readonly property bool listAlone: win.onePane && win.listOpen
+
+    // Another note shown: the one in the editor is left first, saved (not with a conflict to settle). In one pane the
+    // list stays (win.pick shows the note in its place)
+    function to(i) { if (store.shown[i] && note.leave()) { store.picked = store.shown[i].id; note.home() } }
+    function page(d) { note.scroll(d * (note.height - 120)) }
+    // Esc: Claude over the note, the marks, a cut, the note (one pane) and the search, the first of them there is
+    function letGo() {
+        if (win.covered) win.showClaude(false)
+        else if (noteMarks.count) noteMarks.clear()
+        else if (batch.uncut()) return
+        else if (win.onePane && !win.listOpen && store.notes.length) win.listOpen = true
+        else if (finder.active) win.searchDone(true)
     }
 
-    function press(e) {
-        const k = e.key, t = e.text, shift = e.modifiers & Qt.ShiftModifier
-        // ⌘: Hyprland turns only some ⌘ keys into Ctrl (⌘A ⌘X ⌘V ⌘Z …, bindings.lua); the rest come as Meta
-        const ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
-        const enter = k === Qt.Key_Return || k === Qt.Key_Enter
-        // A held ⌘⌫ trashes once: its repeats (keyd's real key, or send_shortcut's lost release) would go on down the list (#4806)
-        if (ctrl && k === Qt.Key_Backspace && e.isAutoRepeat) return true
-        if (gPending) {
-            gPending = false; gTimer.stop()
-            if (t === "g") { first(); return true }
-        }
+    app: "notes"
+    list: note
+    inSidebar: here === "nav"               // no `sidebar`: the window's own turns show and hide it (toFolders)
+    sheetTakes: false                       // with the sheet up a key does its own thing too
+    navCount: here ? nav.entries.length : 0
+    navIndex: nav.current
+    onNavPicked: i => nav.pick(nav.entries[i])
+    count: here === "list" ? store.shown.length : 0
+    index: store.index
+    onPicked: i => to(i)
+    enter: () => {}                         // no note picked: s marks none
+    marking: ({ count: noteMarks.count, rows: () => noteMarks.notes, toggle: i => noteMarks.toggleAt(i),
+                set: (i, on) => noteMarks.set(store.shown[i], on), all: () => noteMarks.all(), clear: () => noteMarks.clear() })
+
+    // One pane, Claude's: the note and the list are out of sight, so no key may reach them (d would trash)
+    takes: t => t === "F2" || (here === "list" && win.covered ? ["Esc", "⏎", "⇧⏎"].indexOf(t) >= 0 : here !== "")
+    // These act on the list, so only from it, and not in Claude's pane: no Shortcuts, which work from anywhere. While
+    // writing ⌘B is bold (the kit's MarkdownHelp.qml)
+    asKeys: ["select", "delete", "cut", "paste", "undo"].concat(note.editing ? ["sidebar"] : [])
+    overPanel: ["sidebar"]
+    inFields: ["F2"]
+    ownRepeats: ["s", "⇧J", "⇧K", "⌘Z", "⌘⇧Z"]
+
+    readonly property var anyplace: ({
+        "new": () => win.newNote(""),
+        newFolder: () => win.newFolder(),
+        search: () => win.find(),
+        sidebar: () => win.toggleSidebar(),
+        claude: () => claude.turn(win.claudeShown, on => win.showClaude(on)),
+        rename: () => win.renameNote(),
+        // What the toast offers, else Claude's last change in the note shown (#5131)
+        undo: () => { if (!toast.act()) note.undoOutside(false) },
+        quit: () => win.quit()
+    })
+    readonly property var listDoes: ({
+        // One pane: → too shows the note, from the list; with Claude over them ⏎ goes to its field
+        open: (row, i, t) => {
+            if (win.covered) claude.focusForward()
+            else if (listAlone) win.listOpen = false
+            else if (t !== "→") note.edit()
+        },
+        back: () => win.toFolders(true), panes: () => win.toFolders(true),
         // One pane with the note alone: marked there out of sight, ⌘A and d trashed every note. The list shows first
-        const marking = ctrl ? k === Qt.Key_A : t === "s" || t === "J" || t === "K" || shift && (k === Qt.Key_Down || k === Qt.Key_Up)
-        if (marking && win.onePane && store.notes.length) win.listOpen = true
-        if (ctrl) {
-            if (k === Qt.Key_A) marks.all()
-            else if (k === Qt.Key_X) batch.cutNotes()
-            else if (k === Qt.Key_V) batch.paste()
-            else if (k === Qt.Key_Down || k === Qt.Key_Up) nav.step(k === Qt.Key_Down ? 1 : -1)
-            else if (k === Qt.Key_Backspace) batch.trash(batch.targets())
-            // What the toast offers, else Claude's last change in the note shown (#5131)
-            else if (k === Qt.Key_Z) return !shift && toast.act() || view.undoOutside(!!shift)
-            else return false
-            return true
-        }
-        // Marks first: ⇧J ⇧K are J K with ⇧, which would move. s marks in every app (#4244)
-        if (t === "s") marks.toggle()
-        else if ((k === Qt.Key_Down && shift) || t === "J") marks.markMove(1)
-        else if ((k === Qt.Key_Up && shift) || t === "K") marks.markMove(-1)
-        else if (k === Qt.Key_Escape && marks.count) marks.clear()
-        else if (k === Qt.Key_Escape && batch.uncut()) {}
-        else if (k === Qt.Key_Down || k === Qt.Key_J) win.step(1)
-        else if (k === Qt.Key_Up || k === Qt.Key_K) win.step(-1)
-        else if (k === Qt.Key_Home) first()
-        else if (k === Qt.Key_End || t === "G") last()
-        else if (t === "g") { gPending = true; gTimer.restart() }
-        // h ←: the folders and tags, as f (NavSidebar: j k pick, l → ⏎ back); the frame shows where the keys went
-        else if (t === "h" || k === Qt.Key_Left || k === Qt.Key_Tab || k === Qt.Key_Backtab) { win.look.keyboard = true; win.toFolders() }
-        else if (k >= Qt.Key_1 && k <= Qt.Key_9) nav.pickAt(k - Qt.Key_1)
-        else if (t === "/") win.find()
-        else if (t === "n") win.newNote("")
-        else if (t === "r") win.renameNote()
-        else if (t === "m") batch.askMove(movePanel)
-        else if (t === "x") batch.cutNotes()
-        else if (t === "v" || t === "p") batch.paste()     // v as ⌘V, p beside it (#4244)
-        else if (t === "f") win.toFolders()
-        else if (t === "d" || k === Qt.Key_Delete) batch.trash(batch.targets())
-        else if (k === Qt.Key_Space) view.scroll((shift ? -1 : 1) * (view.height - 120))
-        else if (k === Qt.Key_PageDown) view.scroll(view.height - 120)
-        else if (k === Qt.Key_PageUp) view.scroll(-(view.height - 120))
-        else if (win.onePane && win.listOpen && (enter || t === "l" || t === "o" || k === Qt.Key_Right)) win.listOpen = false
-        else if (enter && shift) store.edit()
-        else if (enter || t === "e" || t === "l" || t === "o") view.edit()
-        else if (win.onePane && !win.listOpen && k === Qt.Key_Escape && store.notes.length) win.listOpen = true
-        else if (k === Qt.Key_Escape && search.active) win.searchDone(true)
-        else return false
-        return true
-    }
+        select: () => { if (win.onePane && store.notes.length) win.listOpen = true; return pass },
+        "delete": () => batch.trash(batch.targets()),
+        cut: () => batch.cutNotes(),
+        paste: () => batch.paste(),
+        close: () => letGo()
+    })
+    does: Object.assign({}, anyplace, here === "list" ? listDoes : {})
+    navDoes: ({
+        open: () => win.fromFolders(), back: () => win.fromFolders(), panes: () => win.fromFolders(), close: () => win.fromFolders(),
+        sidebar: () => win.toggleSidebar(),
+        quit: () => win.quit(),             // the kit's own would leave what is being saved
+        "delete": () => { if (store.scopeFolder && !store.scopeTag) win.removeFolder(store.scopeFolder) }
+    })
+
+    readonly property var redo: ({ "⌘⇧Z": () => note.undoOutside(true) })
+    own: here !== "list" ? ({}) : Object.assign({
+        e: () => note.edit(),
+        f: () => win.toFolders(),
+        m: () => batch.askMove(movePanel),
+        "⇧⏎": () => { if (win.covered || listAlone) act("open", "⏎"); else store.edit() },
+        "⇧J": () => act("select", "⇧↓"), "⇧K": () => act("select", "⇧↑"),
+        Space: () => page(1), "⇧Space": () => page(-1), PgDn: () => page(1), PgUp: () => page(-1)
+    }, redo)
+    navOwn: Object.assign({
+        f: () => win.fromFolders(), "⇧⏎": () => win.fromFolders(),
+        "⇧J": () => act("move", "↓"), "⇧K": () => act("move", "↑")
+    }, redo)
 }
