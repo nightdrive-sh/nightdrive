@@ -182,6 +182,22 @@ class Window(unittest.TestCase):
                 out.held = runPanel.visible && runPanel.action.label })''')
         self.assertEqual(out, {"alone": False, "held": "Second"})
 
+    def test_select_all_forgets_the_row_pointed_at(self):
+        """⌘A comes as a Shortcut, past the keys: j after it went to the row the pointer was last on"""
+        for title in ("One", "Two", "Three", "Four", "Five"):
+            self.post(title)
+        out = self.play('''
+            const press = (k, mods) => Qt.createQmlObject("import QtTest; TestEvent {}", view).keyClick(k, mods, -1)
+            then(() => open() === "Five", () => {
+                view.forceActiveFocus()
+                c.pointedRow = list.view.itemAtIndex(3)
+                out.pointed = !!c.pointedRow
+                press(Qt.Key_A, Qt.ControlModifier)
+                out.all = store.selection.count
+                press(Qt.Key_J, Qt.NoModifier)
+                out.index = store.index })''')
+        self.assertEqual(out, {"pointed": True, "all": 5, "index": 1})
+
     def test_a_picture_with_signs_in_its_name_shows(self):
         pic = self.home / "a#b?c 50%25.svg"
         pic.write_text(SVG)

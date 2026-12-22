@@ -246,7 +246,10 @@ Item {
         // And with the key sheet up: the key then comes to pressed(), which closes it and does nothing else
         enabled: root.enabled && !(root.sheet && root.sheet.shown) && root.has(does) && (inField || !root.typing())
                  && !(does === "select" && root.reading())
-        onActivated: root.act(does, sequences[0].endsWith("+A") ? "⌘a" : "")
+        onActivated: {
+            root.c.pointedRow = null            // as c.moved(e) does for the keys: j after ⌘A goes on from the pick
+            root.act(does, sequences[0].endsWith("+A") ? "⌘a" : "")
+        }
     }
     Cmd { does: "search" }
     Cmd { does: "new" }
