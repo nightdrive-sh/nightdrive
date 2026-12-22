@@ -25,15 +25,14 @@ FocusScope {
     function step(d) { current = Math.max(0, Math.min(books.length - 1, current + d)); grid.positionViewAtIndex(current, GridView.Contain) }
     function row(d) { step(d * Math.max(1, Math.floor(grid.width / grid.cellWidth))) }
 
-    // The kit's page header, as the front page's: the shelf's name, and how many and where under it
+    // The kit's page header, as the front page's: the shelf's name alone (an empty shelf says where its folder is)
     AppPageHeader {
         id: header
         width: shelf.width
         indent: shelf.sideMargin
         c: shelf.c
         title: shelf.title
-        subtitle: (shelf.books.length ? shelf.books.length + (shelf.kind === "magazine" ? " magazine" : " book") + (shelf.books.length === 1 ? "" : "s") + "  ·  " : "")
-                  + shelf.dir.replace(Quickshell.env("HOME"), "~")
+        subtitleRoom: false
     }
     Rectangle { x: shelf.sideMargin; y: header.height + 18; width: shelf.width - 2 * shelf.sideMargin; height: 1; color: c.divider }
 

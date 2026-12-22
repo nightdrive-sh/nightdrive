@@ -98,16 +98,16 @@ FocusScope {
         e.accepted = true
     }
 
-    // The kit's page header, as the shelf's: how many, how many marked, and Add and Fetch now at its right
+    // The kit's page header, as the shelf's: how many are marked, while some are, and Add and Fetch now at its right
     AppPageHeader {
         id: header
         width: root.width
         indent: root.sideMargin
         c: root.c
         title: "Feeds"
-        subtitle: !root.feeds.length ? "" : root.markedIds.length ? root.markedIds.length + " of " + root.feeds.length + " marked"
-                  : root.feeds.length + (root.feeds.length === 1 ? " feed" : " feeds") + "  ·  fetched every half hour"
+        subtitle: root.markedIds.length ? root.markedIds.length + " of " + root.feeds.length + " marked" : ""
         subtitleShort: true
+        subtitleRoom: false
         OfflineMark { c: root.c; visible: root.app.store.offline }
         AppIconButton { c: root.c; glyph: "refresh-cw"; tip: root.app.store.fetching ? "Fetching…" : "Fetch now"; keys: "⌘R"; onClicked: root.app.refresh() }
         AppIconButton { c: root.c; glyph: "plus"; tip: "Add a feed"; keys: "n  +"; tipAlign: "right"; onClicked: root.app.addFeed() }

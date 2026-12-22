@@ -20,6 +20,9 @@ Item {
     // The subtitle ends before the buttons, on one line cut at its end (Chat's topic: it ran under them, Jari #5182),
     // a little further under the name; false: as wide as the page, cut in its middle (a folder)
     property bool subtitleShort: false
+    // false: without a subtitle the header ends at the name and the page moves up (Reader, whose line shows only when it
+    // has something to say, #5669); true: the line's room stays, so the page doesn't move as the subtitle comes and goes
+    property bool subtitleRoom: true
     // false: the name and subtitle make way for something in their place (a search field), which lines up with nameItem
     property bool titleShown: true
     readonly property Item nameItem: heading
@@ -29,7 +32,7 @@ Item {
     // The name and the line under it this much higher than level with the sidebar's name, what follows the header
     // staying where it was (Tasks: 4, beside its bigger logo, #3977)
     property int lift: 0
-    implicitHeight: sub.y + sub.height + lift
+    implicitHeight: (subtitle || subtitleRoom ? sub.y + sub.height : heading.y + heading.height) + lift
 
     // The sidebar's name is the kit's wordmark: its capitals' top, measured, puts this name's capitals level with it
     FontMetrics { id: sideName; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }

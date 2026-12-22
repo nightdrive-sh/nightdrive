@@ -153,7 +153,7 @@ FocusScope {
         pager.currentIndex = 0; if (pages.length) current = pageOrder(0)[0]
     }
 
-    // The header: the source's name and under it the date or what it holds; at its right the page or the list
+    // The header: the source's name, and under it why a feed didn't load; at its right the page or the list
     AppPageHeader {
         id: header
         width: front.split ? front.listW : front.width
@@ -162,6 +162,7 @@ FocusScope {
         title: front.title
         subtitle: front.subtitle
         subtitleShort: true
+        subtitleRoom: false
         OfflineMark { c: front.c; visible: front.app.store.offline }
         AppSegments {
             c: front.c; compact: true; tipAlign: "right"

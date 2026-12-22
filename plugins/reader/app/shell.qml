@@ -273,13 +273,10 @@ ShellRoot {
             if (shelving) { library.scan(); shelfView.current = 0; shelfView.forceActiveFocus() }
             else { front.first(); front.takeKeys() }       // the list, not the story beside it
         }
+        // Under a source's name only what isn't elsewhere (#5669): the counts are in the sidebar
         readonly property string subtitle: {
             const s = sources[source] || {}
-            if (s.kind === "new") return Qt.formatDate(new Date(), "dddd d MMMM") + (newCount ? "  ·  " + newCount + " unread" : "")
-            if (s.kind === "saved") return stories.length + " saved"
-            if (s.kind === "later") return stories.length + " to read"
-            if (s.error) return "Didn't load: " + s.error
-            return stories.length + " stories" + (s.count ? "  ·  " + s.count + " unread" : "")
+            return s.kind === "feed" && s.error ? "Didn't load: " + s.error : ""
         }
 
         // Reading: a story open as an article over the front page, or a book or magazine over the shelf
