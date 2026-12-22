@@ -15,7 +15,12 @@ Item {
     // Who @ offers and who an "@nick" is sent to (#5226): function() → { people [{ nick, here, self }], spoke, me }, or null
     property var mentionSource: null
     signal sent(string text)
-    implicitHeight: box.height + 32
+    // The field's room at the sides, ConversationView's column's (colLeft, colRight), and under it: more than over it, as
+    // the sides are wide (#5714)
+    property real side: 20
+    property real sideEnd: 20
+    readonly property int foot: 28
+    implicitHeight: box.y + box.height + foot
     function focusField() { input.forceActiveFocus() }
     function write(t) { input.forceActiveFocus(); input.insert(input.cursorPosition, t) }
     // Mention from a name's menu (#5227): "nick: " at the start, the cursor after all that is written
@@ -24,7 +29,7 @@ Item {
 
     Rectangle {
         id: box
-        x: 20; width: parent.width - 40
+        x: root.side; width: parent.width - root.side - root.sideEnd
         y: 14
         height: Math.min(input.implicitHeight, 140) + 22
         radius: 12

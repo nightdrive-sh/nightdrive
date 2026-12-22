@@ -233,15 +233,13 @@ Item {
             placeSoon.restart()
         }
     }
-    // The column the lines keep (MessageLine's and BubbleLine's), for the dividers to match. A narrow pane has 26 at
-    // each side, as before; a wider one grows its sides up to the header's: the left under the header's name, the marks
-    // level with the title (#5211), the right where the header's buttons end, so the column fills the pane (Jari,
-    // #5273: capped and centred, it left wide empty sides). Its text keeps a readable width of its own (lineMax,
-    // bubbleMax), counted in characters of the messages' font, so it follows the text's size
-    readonly property real columnMax: bubbles ? 760 : 720     // the width at which the sides start to grow
-    function colLeft(w) { return Math.max(26, Math.min((w - columnMax) / 2, header.nameItem.x)) }
-    function colRight(w) { return Math.max(26, Math.min((w - columnMax) / 2, header.indent)) }
-    function colSpan(w) { return Math.max(0, w - colLeft(w) - colRight(w)) }
+    // The column the lines, the dividers, the cards and the message field share, at every width: from the header's # (or
+    // the person's mark) to its buttons' end (Jari, #5714: nothing indented under the name). The left counts the glyph's
+    // own empty side (4 of Lucide's 24), so the edges meet what is seen of the #. The text keeps a readable width of its
+    // own (lineMax, bubbleMax), counted in characters of the messages' font, so it follows the text's size
+    readonly property real colLeft: header.indent + Math.round(header.titleSize * 0.95 * 4 / 24)
+    readonly property real colRight: header.indent
+    function colSpan(w) { return Math.max(0, w - colLeft - colRight) }
     // A character's width in running text: the font's averageCharacterWidth is a third wider than a sentence's letters
     FontMetrics { id: textMetrics; font.family: root.c.font; font.pixelSize: Theme.size.text }
     readonly property string sample: "the quick brown fox jumps over the lazy dog, The Quick Brown Fox Jumps Over 1234567890."
@@ -337,17 +335,17 @@ Item {
                         id: privacy
                         visible: root.person !== null
                         // Centred over the column the lines keep
-                        x: root.colLeft(list.width) + (root.colSpan(list.width) - width) / 2
+                        x: root.colLeft + (root.colSpan(list.width) - width) / 2
                         y: begins.height + 6
                         spacing: 8
-                        width: Math.min(implicitWidth, list.width - 48)
+                        width: Math.min(implicitWidth, root.colSpan(list.width))
                         Text {
                             text: Icons.g("lock-open"); font.family: Icons.familyLight; font.pixelSize: 14
                             color: root.c.faint; anchors.verticalCenter: words.verticalCenter
                         }
                         Text {
                             id: words
-                            width: Math.min(implicitWidth, list.width - 72)
+                            width: Math.min(implicitWidth, root.colSpan(list.width) - 22)     // past the lock
                             wrapMode: Text.Wrap
                             textFormat: Text.PlainText
                             text: "Only the two of you see this, but it isn't end-to-end encrypted: the network's admins could read it."
@@ -366,7 +364,7 @@ Item {
                     Rectangle {
                         visible: slot.modelData.key === root.hitKey
                         z: -1
-                        x: root.colLeft(slot.width) - 12; width: root.colSpan(slot.width) + 24
+                        x: root.colLeft - 12; width: root.colSpan(slot.width) + 24
                         y: 2; height: slot.height - 4
                         radius: 12
                         color: Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.20)
@@ -378,7 +376,7 @@ Item {
                         id: message
                         MessageLine {
                             c: root.c; line: slot.modelData; linkMenu: root.linkMenu
-                            side: root.colLeft(width); end: side + root.colSpan(width); textMax: root.lineMax
+                            side: root.colLeft; end: side + root.colSpan(width); textMax: root.lineMax
                             named: root.namedAt(slot.index)
                             // A run's lines naming the user one after another share one tint
                             joinUp: named && !slot.modelData.head && root.namedAt(slot.index - 1)
@@ -386,7 +384,7 @@ Item {
                             onNickClicked: (anchor, nick) => root.nickClicked(anchor, nick)
                         }
                     }
-                    Component { id: bubble; BubbleLine { c: root.c; line: slot.modelData; linkMenu: root.linkMenu; side: root.colLeft(width); end: side + root.colSpan(width); textMax: root.bubbleMax } }
+                    Component { id: bubble; BubbleLine { c: root.c; line: slot.modelData; linkMenu: root.linkMenu; side: root.colLeft; end: side + root.colSpan(width); textMax: root.bubbleMax } }
                 }
             }
 
@@ -399,7 +397,7 @@ Item {
                     readonly property var view: list
                 }
                 count: root.below
-                x: root.colLeft(parent.width) + root.colSpan(parent.width) / 2 - width / 2
+                x: root.colLeft + root.colSpan(parent.width) / 2 - width / 2
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 14
                 onClicked: root.toLatest()
             }
@@ -410,9 +408,8 @@ Item {
             id: nameCard
             Layout.fillWidth: true
             Layout.maximumWidth: 760
-            // Under the lines' column, its left edge with theirs in a wide pane
             Layout.alignment: Qt.AlignLeft
-            Layout.leftMargin: Math.max(20, root.colLeft(root.width) - 6); Layout.rightMargin: 20; Layout.bottomMargin: 2
+            Layout.leftMargin: root.colLeft; Layout.rightMargin: root.colRight; Layout.bottomMargin: 2
             c: root.c
             chat: root.chat
             network: root.ch ? root.ch.network : root.person ? root.person.network : ""
@@ -422,7 +419,7 @@ Item {
         Rectangle {
             visible: root.person !== null && !root.person.here
             Layout.fillWidth: true
-            Layout.leftMargin: 20; Layout.rightMargin: 20
+            Layout.leftMargin: root.colLeft; Layout.rightMargin: root.colRight
             implicitHeight: away.implicitHeight + 18
             radius: 10
             color: Qt.rgba(root.c.warning.r, root.c.warning.g, root.c.warning.b, 0.12)
@@ -440,6 +437,7 @@ Item {
         Composer {
             id: composer
             Layout.fillWidth: true
+            side: root.colLeft; sideEnd: root.colRight
             c: root.c
             enabled: root.person ? root.person.here : root.ch !== null
             placeholder: root.person ? (root.person.here ? "Message " + root.person.nick : root.person.nick + " isn't here")
@@ -472,7 +470,7 @@ Item {
         Item {
             implicitHeight: 40
             readonly property var line: parent ? parent.modelData : null
-            Rectangle { id: dayRule; anchors.verticalCenter: parent.verticalCenter; x: root.colLeft(parent.width); width: root.colSpan(parent.width); height: 1; color: root.c.divider }
+            Rectangle { id: dayRule; anchors.verticalCenter: parent.verticalCenter; x: root.colLeft; width: root.colSpan(parent.width); height: 1; color: root.c.divider }
             Rectangle {
                 anchors.centerIn: dayRule
                 width: dayText.implicitWidth + 20; height: 20; radius: 10
@@ -499,7 +497,7 @@ Item {
         id: newLine
         Item {
             implicitHeight: 28
-            Rectangle { anchors.verticalCenter: parent.verticalCenter; id: newRule; x: root.colLeft(parent.width); width: root.colSpan(parent.width); height: 1; color: root.c.primary; opacity: 0.6 }
+            Rectangle { anchors.verticalCenter: parent.verticalCenter; id: newRule; x: root.colLeft; width: root.colSpan(parent.width); height: 1; color: root.c.primary; opacity: 0.6 }
             // Centred on the rule itself, as the day's chip is, so it stays in its middle at every width (#5305)
             Rectangle {
                 anchors.centerIn: newRule
@@ -527,7 +525,7 @@ Item {
             Text {
                 visible: ev.own
                 // Centred in the posts' marks' column (MessageLine's 36), or before the text where bubbles have none
-                x: root.colLeft(parent.width) + (root.bubbles ? 0 : 18 - width / 2)
+                x: root.colLeft + (root.bubbles ? 0 : 18 - width / 2)
                 y: quiet.y + (quiet.lineCount > 1 ? 1 : (quiet.height - height) / 2)
                 textFormat: Text.PlainText
                 text: Icons.g(ev.line && ev.line.own ? ev.line.own : "info"); font.family: Icons.family; font.pixelSize: 16
@@ -538,8 +536,8 @@ Item {
                 // In line with the posts' text, past their marks (MessageLine's textX); bubbles have none (Chat's own
                 // line: past its icon). Wrapped at the messages' readable width: a new channel's line (#5197) says how to
                 // keep it, and must be read whole
-                x: root.colLeft(parent.width) + (root.bubbles ? (ev.own ? 26 : 0) : 50)
-                width: Math.min(root.colLeft(parent.width) + root.colSpan(parent.width) - x, root.bubbles ? root.bubbleMax : root.lineMax)
+                x: root.colLeft + (root.bubbles ? (ev.own ? 26 : 0) : 50)
+                width: Math.min(root.colLeft + root.colSpan(parent.width) - x, root.bubbles ? root.bubbleMax : root.lineMax)
                 anchors.verticalCenter: parent.verticalCenter
                 wrapMode: Text.Wrap
                 maximumLineCount: ev.own ? 5 : 3

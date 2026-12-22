@@ -6,9 +6,9 @@ import "Nick.js" as Nick
 // A message as a channel shows it (#5147), and a conversation with one person "like a channel", in the way of a social
 // feed's posts (Threads, Jari's pick): a run starts with a round mark of the person (their initials in their colour:
 // IRC has no pictures), their name bold and how long ago faint on one line, the text under it, and room (no
-// line, Jari #5206) between one person's run and the next. The rest of a run follows under the same name as paragraphs. In a wide pane
-// the column spans the pane from under the header's name (ConversationView's colLeft, #5211, #5273), its text to
-// the left and wrapped at a readable width (textMax). A line naming the user is tinted across the row; an action (/me) is one quiet line in italics. A click on
+// line, Jari #5206) between one person's run and the next. The rest of a run follows under the same name as paragraphs. The column
+// spans the pane from under the header's # (ConversationView's colLeft, #5714), its text to the left and wrapped at a
+// readable width (textMax). A line naming the user is tinted across the row; an action (/me) is one quiet line in italics. A click on
 // the name or the mark: that person's menu; a right click anywhere on the line too (#5205), but on a link, whose own menu it is.
 Item {
     id: root
