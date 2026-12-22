@@ -12,6 +12,10 @@ import { send } from "./compose.js";
 import { withPictures } from "./msgpics.js";
 import { writeRow } from "./writerow.js";
 
+// What in a conversation takes a tap for itself: links, folds, pictures, players, another session's message
+// (threadline.js) and an added task's card (addedcard.js)
+const OWN_TAP = "a, button, img, input, label, summary, audio, video, [role=button], [data-from], [data-added]";
+
 // The bar inside the view's element el, for session id. atEnd() and toEnd() keep the conversation's end in sight
 // as the field opens, grows and shrinks; to(words, pictures): where the words go instead of the session (Ask Claude's
 // view, ask.js), true once they got there; pictures(): where a picture goes (msgpics.js's to), null while none can.
@@ -52,7 +56,8 @@ export function writeBar(el, id, { atEnd, toEnd, to = (words, files) => send(id,
   // A tap on the conversation, not on what does something of its own there (a link, steps to unfold, a picture), nor
   // the end of selecting its text
   el.querySelector(".log").addEventListener("click", e => {
-    if (!opened || docked || e.target.closest("a, button, img, input, summary") || String(getSelection())) return;
+    // hidden: a question or a permission waits, and the field comes back after it
+    if (bar.hidden || docked || e.target.closest(OWN_TAP) || String(getSelection())) return;
     close();
   });
   // The bar's clicks are its own: the view's handler (detail.js) acts on the buttons under it, and on the view's own
