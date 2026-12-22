@@ -57,6 +57,19 @@ class Studio(appkeys_case.Case):
             return not b["panels"] and not b["rows"]
         return super().right(token, a, b)
 
+    def test_cut_notes(self):
+        app = self.fresh()
+        notes = lambda: [(n["t"], n["key"]) for n in json.loads(app.call("studio", "song"))["tracks"][0]["notes"]]
+        app.press("Home")
+        app.call("studio", "selectBox", 0, 40, 4, 80, "true")
+        app.press("ctrl+x")
+        self.assertEqual(notes(), [], "cut")
+        app.call("studio", "setMarker", 8)
+        app.press("ctrl+v")
+        self.assertEqual(notes(), [(8, 60)], "pasted at the marker")
+        app.press("ctrl+z", "ctrl+z")
+        self.assertEqual(notes(), [(2, 60)], "undone")
+
     @classmethod
     def fill(cls, home, env):
         env["STUDIO_SONGS"] = str(home / "Music/Studio")

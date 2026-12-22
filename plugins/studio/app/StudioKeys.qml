@@ -29,6 +29,9 @@ Item {
     // ⌘C and ⌘V come as Ctrl+Insert and Shift+Insert (hypr/bindings.lua: copy and paste in every app), Ctrl+C and
     // Ctrl+V as themselves
     Shortcut { sequences: ["Ctrl+C", "Meta+C", "Ctrl+Ins"]; enabled: !keys.studio.panelOpen && keys.roll.sel.length > 0; onActivated: keys.roll.copySelected() }
+    // ⌘X: its ⌘V is a copy of their own, as the notes it would link to are gone (regions.js pasteLinked)
+    Shortcut { sequences: ["Ctrl+X", "Meta+X"]; enabled: !keys.studio.panelOpen && keys.roll.sel.length > 0
+               onActivated: { keys.roll.copySelected(); keys.roll.deleteSelected() } }
     // ⌘V pastes a copy linked to the notes copied, ⌘⌥V one of their own (#5323; ⌘⇧V is the desktop's clipboard history)
     Shortcut { sequences: ["Ctrl+V", "Meta+V", "Shift+Ins"]; enabled: !keys.studio.panelOpen && keys.roll.clip.length > 0; onActivated: keys.roll.paste() }
     Shortcut { sequences: ["Ctrl+Alt+V", "Meta+Alt+V"]; enabled: !keys.studio.panelOpen && keys.roll.clip.length > 0; onActivated: keys.roll.pastePlain() }
