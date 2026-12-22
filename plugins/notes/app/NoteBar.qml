@@ -62,10 +62,10 @@ Item {
     }
     AppButton { id: newFull; visible: false; large: true; c: root.c; glyph: "plus"; label: "New note" }
 
-    AppIconButton {
+    AppHeaderButton {
         id: backButton
         visible: root.onePane
-        anchors.left: parent.left; anchors.leftMargin: 16; anchors.verticalCenter: parent.verticalCenter
+        anchors.left: parent.left; anchors.leftMargin: 11; anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: root.lineOffset
         c: root.c; glyph: "arrow-left"; tip: "The notes"; keys: "Esc"; tipAlign: "left"
         onClicked: root.back()
