@@ -116,6 +116,7 @@ class Keep(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         folder = Path(tmp.name)
+        self.window = False                                    # whether it still has one as the clipboard empties
         self.app = subprocess.Popen(["sleep", "60"])           # the program copied in: its window is the active one
         self.addCleanup(self.end_app)
         (folder / "hypr" / "sig").mkdir(parents=True)
@@ -140,8 +141,8 @@ class Keep(unittest.TestCase):
             except OSError:
                 return
             with c:
-                c.recv(100)
-                c.sendall(json.dumps({"pid": self.app.pid}).encode())
+                asked, me = c.recv(100), {"pid": self.app.pid}
+                c.sendall(json.dumps([me] * self.window if asked == b"j/clients" else me).encode())
 
     def end_app(self):
         self.app.kill()
@@ -184,6 +185,47 @@ class Keep(unittest.TestCase):
         self.wl.copy({TEXT: b"a"})
         self.wl.empty()                                        # the program lives on
         self.assertNotKept()
+
+    def test_emptied_then_ended(self):
+        """`wl-copy --clear; exit`, or a program that clears a password as it quits"""
+        self.window = True
+        self.wl.copy({TEXT: b"a"})
+        self.wl.empty()
+        time.sleep(0.3)
+        self.end_app()
+        self.assertNotKept()
+
+    def test_slow_to_end(self):
+        self.wl.copy({TEXT: b"a"})
+        self.wl.empty()
+        time.sleep(6)
+        self.end_app()
+        self.assertKept(TEXT, b"a")
+
+    def test_cut_short(self):
+        """A long type whose pipe ended with the program isn't given as if it were whole; the short one is"""
+        self.wl.data, self.wl.asked = {TEXT: b"a", "image/png": b"p" * 100_000}, []
+        self.wl.show(self.wl.data)
+        while "image/png" not in self.wl.asked:
+            time.sleep(0.005)
+        time.sleep(0.05)
+        self.end_app()
+        self.wl.empty()
+        self.assertKept(TEXT, b"a")
+        self.assertEqual(self.wl.offered[self.wl.source], [TEXT, MARK])
+
+    def test_kde_cut(self):
+        kde = "application/x-kde-cutselection"
+        self.wl.copy({"text/uri-list": b"file:///a", kde: b"1"})
+        self.wl.empty()
+        self.end_app()
+        self.assertNotKept()
+
+    def test_kde_copy(self):
+        self.wl.copy({"text/uri-list": b"file:///a", "application/x-kde-cutselection": b"0"})
+        self.wl.empty()
+        self.end_app()
+        self.assertKept("text/uri-list", b"file:///a")
 
     def test_newer_copy_wins(self):
         self.wl.copy({TEXT: b"old"})

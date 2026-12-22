@@ -10,7 +10,8 @@ take from the programs the types only they can give, and the knowledge that the 
 
 An empty clipboard may also be meant: a password manager clearing a password, Files after a cut was pasted, wl-copy
 --clear. Wayland doesn't say which it was, so the copy comes back only if the program whose window was active at the copy
-ended at the same moment (NEAR). Never kept: a password (its hint), cut files (pasted again, they would be moved again).
+had no window left as the clipboard emptied, and ended at about the same time. Never kept: a password marked as one (its
+hint), cut files (pasted again, they would be moved again).
 """
 
 import fcntl
@@ -28,7 +29,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from wl_clipboard import Wayland, data_control, read_string, string, take  # noqa: E402
 
-NEAR = 5.0                     # seconds between the clipboard emptying and its program's end, either way round
+ENDED_BEFORE = 2.0             # seconds from the program's end to the clipboard emptying
+ENDS_IN = 15.0                 # and from its emptying to the end: a browser writes its profile after its windows are gone
+PIPE = 65536                   # what a pipe holds: a program that ends has written this much whole, or none of it
 READ_TIME = 5.0                # seconds a program has to give one type
 MAX_BYTES = 64 * 1024 * 1024   # of one copy, all its types together: a type that would pass this is left out
 MAX_TYPES = 24
@@ -42,30 +45,41 @@ X_TEXT = ("UTF8_STRING", "STRING", "TEXT")
 def wanted(types):
     """The types worth reading, text first; [] for a copy that isn't kept. Not every one: each is made as it is asked
     for, and an office program offers a dozen of its own, a browser one picture in several formats."""
-    if SECRET in types or CUT in types:
+    if SECRET in types:
         return []
     texts = [t for t in types if t.startswith("text/") or t in X_TEXT]
-    files = [t for t in types if t == FILES or t.startswith("x-nightdrive/") or t == "application/rtf"]
+    files = [t for t in types if t in (CUT, FILES) or t.startswith("x-nightdrive/") or t == "application/rtf"]
     images = [t for t in types if t.startswith("image/")]
     image = ["image/png"] if "image/png" in images else images[:1]
     return list(dict.fromkeys(files + texts + image))[:MAX_TYPES]
 
 
-def active_pid():
-    """The process of the active window: the one copied in, as far as can be known. 0 when there is none."""
+def hyprland(what):
+    """Hyprland's answer (`hyprctl -j what`), None without one."""
     path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "hypr",
                         os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", ""), ".socket.sock")
     try:
         with socket.socket(socket.AF_UNIX) as s:
             s.settimeout(1)
             s.connect(path)
-            s.sendall(b"j/activewindow")
+            s.sendall(b"j/" + what.encode())
             said = b""
             while part := s.recv(65536):
                 said += part
-        return max(0, int(json.loads(said).get("pid", 0)))
-    except (OSError, ValueError, AttributeError):
-        return 0
+        return json.loads(said)
+    except (OSError, ValueError):
+        return None
+
+
+def active_pid():
+    """The process of the active window: the one copied in, as far as can be known. 0 when there is none."""
+    return max(0, (hyprland("activewindow") or {}).get("pid", 0))
+
+
+def has_window(pid):
+    """Whether it has a window; yes when Hyprland doesn't say, as then nothing is brought back."""
+    clients = hyprland("clients")
+    return clients is None or any(c.get("pid") == pid for c in clients)
 
 
 def give(fd, data):
@@ -104,6 +118,8 @@ class Keeper:
         if self.offer:
             self.drop_offer(self.offer)
         self.kept = {}         # type -> bytes
+        self.pid = 0           # its program
+        self.last = ("", 0)    # the type read last, and when
         self.queue = []        # the types still to read
         self.offer = self.pidfd = 0
         self.ended = self.emptied = None    # when its program ended, and when the clipboard emptied
@@ -122,10 +138,10 @@ class Keeper:
         self.offer, self.queue = offer, wanted(types)
         if not self.queue:
             return
-        pid = active_pid()
-        if pid:
+        self.pid = active_pid()
+        if self.pid:
             try:
-                self.pidfd = os.pidfd_open(pid)
+                self.pidfd = os.pidfd_open(self.pid)
                 self.sel.register(self.pidfd, selectors.EVENT_READ, "ended")
             except OSError:
                 pass
@@ -136,9 +152,16 @@ class Keeper:
             self.source_gone()
             self.forget()
             return
+        if self.ended is None and has_window(self.pid):        # emptied while it lives on: on purpose
+            self.forget()
+            return
         self.stop_reading()                                    # half a type is worse than none
         self.queue = []
         self.emptied = time.monotonic()
+        # A program's end ends its pipe as a whole type does: a long one that ended just now may be cut short
+        mime, at = self.last
+        if self.emptied - at < 0.2 and len(self.kept.get(mime, b"")) > PIPE:
+            del self.kept[mime]
         self.bring_back()
 
     def program_ended(self):
@@ -151,7 +174,7 @@ class Keeper:
     def bring_back(self):
         if self.emptied is None or self.ended is None:
             return
-        kept, near = self.kept, abs(self.emptied - self.ended) <= NEAR
+        kept, near = self.kept, -ENDS_IN <= self.emptied - self.ended <= ENDED_BEFORE
         self.forget()
         if near and kept:
             self.data = kept
@@ -194,11 +217,12 @@ class Keeper:
             return
         self.stop_reading()
         data = b"".join(self.got)
-        if self.reading == FILES and data.startswith(b"cut"):
+        if (self.reading == FILES and data.startswith(b"cut")) or (self.reading == CUT and data.startswith(b"1")):
             self.kept, self.queue = {}, []
             return
         if data and self.room >= 0:
             self.kept[self.reading] = data
+            self.last = (self.reading, time.monotonic())
         self.read_next()
 
     # ---- The loop
@@ -235,7 +259,7 @@ class Keeper:
         if self.pipe:
             waits.append(self.until - now)
         if self.emptied is not None:
-            waits.append(self.emptied + NEAR - now)
+            waits.append(self.emptied + ENDS_IN - now)
         ready = {key.data for key, _ in self.sel.select(max(0, min(waits)) if waits else None)}
         # One a round, the compositor's word first: it may close the others, whose numbers the next ones then get
         if "wayland" in ready:
@@ -250,7 +274,7 @@ class Keeper:
         if self.pipe and now >= self.until:                    # no answer: the next type
             self.stop_reading()
             self.read_next()
-        if self.emptied is not None and now >= self.emptied + NEAR:
+        if self.emptied is not None and now >= self.emptied + ENDS_IN:
             self.forget()                                      # its program lives on: it was emptied on purpose
 
 
