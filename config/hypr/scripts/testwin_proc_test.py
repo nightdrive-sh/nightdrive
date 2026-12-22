@@ -137,6 +137,28 @@ class Keeper(unittest.TestCase):
                 self.assertTrue(gone(pid))
                 os.unlink(self.file)
 
+    def test_sigterm_once_to_the_program(self):
+        # To the keeper alone or to its group: once to the program, in time to save, in a session of its own or not
+        count = 'trap "echo x >>$1.term" TERM; echo $$ >"$1"; for i in 1 2 3 4 5; do sleep 0.1; done; ' \
+                'until [ -e "$1.term" ]; do sleep 0.1; done; sleep 0.3; exit 7'
+        for end in (os.kill, os.killpg):
+            for own in ((), ("setsid", "-w")):
+                with self.subTest(end=end.__name__, own=own):
+                    p = self.keep(*own, "sh", "-c", count, "sh", self.file)
+                    self.pid()
+                    end(p.pid, signal.SIGTERM)
+                    p.wait(tp.KILL_AFTER + SOON)
+                    with open(self.file + ".term") as f:
+                        self.assertEqual(f.read(), "x\n")
+                    os.unlink(self.file)
+                    os.unlink(self.file + ".term")
+
+    def test_the_program_goes_with_a_killed_keeper(self):
+        p = self.keep("sh", "-c", 'echo $$ >"$1"; exec sleep 60', "sh", self.file)
+        pid = self.pid()
+        p.kill()
+        wait_for(lambda: gone(pid))
+
     def test_a_program_that_ignores_sigterm(self):
         p = self.keep("sh", "-c", 'trap "" TERM; echo $$ >"$1"; while :; do sleep 0.1; done', "sh", self.file)
         pid = self.pid()

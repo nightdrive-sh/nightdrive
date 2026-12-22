@@ -66,7 +66,7 @@ from testwin_slots import (DIR, PREFIX, WINDOW, Lock, free_spot, read_slot, scre
 from testwin_shot import LOCKED, blank, covering, locked  # noqa: E402
 from testwin_keys import KeyRefused, lua, quiet_keys, refused  # noqa: E402
 from testwin_keys import chord as key_chord  # noqa: E402
-from testwin_proc import descendants, send, test_name  # noqa: E402
+from testwin_proc import descendants, send, stat, test_name  # noqa: E402
 import testwin_home  # noqa: E402
 import testwin_proc  # noqa: E402
 
@@ -140,7 +140,7 @@ def make_home(name, args):
     """The environment for test window name's program, in a throwaway home of its own unless --real-home."""
     if args.real_home:
         print("testwin: --real-home: the program runs on your real files and session: opening it, keys sent to it and "
-              "closing it may change or lose your data", file=sys.stderr)
+              "closing it may change or lose your data, and what it starts (a browser for a link) ends with it", file=sys.stderr)
         return {**{k: v for k, v in os.environ.items() if k not in testwin_home.X11}, "NIGHTDRIVE_TESTWIN": name}
     def note(root):     # first of all, so close() removes one left half made
         with open(state_path(name) + ".home", "w") as f:
@@ -161,13 +161,8 @@ def clients_on(name):
 
 
 def alive(pid):
-    try:
-        os.kill(pid, 0)
-        return True
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
+    """Not one that has ended and waits for its parent: close() waited 6 s for each window testwin itself had opened."""
+    return (stat(pid) or "Z")[0] not in "ZX"
 
 
 def die(msg, code=1):
@@ -280,13 +275,18 @@ def give_back(monitor, at, window):
 
 
 def layer_closed(name):
-    """Exit 1 if test-layers.lua closed the program: a layer of its asked for the keyboard, which Hyprland gives it on
-    the test screen too, out of the user's sight (#4261). Its file says "<namespace> exclusive"."""
+    """Exit 1 if Hyprland closed the program, its file saying why: "<namespace> exclusive", a layer of its asked for the
+    keyboard, which Hyprland gives it on the test screen too, out of the user's sight (#4261); "<namespace> desk", a
+    layer of its came on the user's screen, and "window desk", a window of its moved there (#5747)."""
     try:
         with open(state_path(name) + ".layer") as f:
-            namespace = (f.read().split() or ["?"])[0]
+            namespace, why = (f.read().split() + ["?", "?"])[:2]
     except OSError:
         return
+    if why == "desk":
+        what = "a window of its moved" if namespace == "window" else f"its layer {namespace} came"
+        die(f"{name} was closed: {what} to your desk. Under testwin keep to the test screen: a layer needs its window's "
+            "screen (screen: win.screen), and full screen the one the window is on")
     die(f"{name} was closed: its layer {namespace} asked for the keyboard, which Hyprland gives a layer on the test "
         "screen too, away from the user. Ask for none under testwin (NIGHTDRIVE_TESTWIN is set): "
         "WlrKeyboardFocus.None, as Files' Quick Look does")
@@ -479,12 +479,13 @@ def start(name, cmd, env, w, h, timeout):
     screen = read_slot(name)["output"]
     while not (wins := clients_on(name)):
         if proc.poll() is not None or time.monotonic() > end:
+            layer_closed(name)
             why = f"it ended ({proc.returncode})" if proc.returncode is not None else f"none in {timeout:g} s"
             log.flush()
             with open(log.name, errors="replace") as f:
                 tail = "".join(f.readlines()[-LOG_LINES:])
-            die(f"no window came to the test screen: {why}. A program that already runs (a browser, Ghostty) "
-                f"opens its window from there, not on the test screen." + (f" Its output:\n{tail}" if tail else ""))
+            die(f"no window came to the test screen: {why}. The command must stay as long as its window (no setsid -f), "
+                f"and one that hands over to a program you already run opens its window from there." + (f" Its output:\n{tail}" if tail else ""))
         time.sleep(0.1)
     # agent-windows.lua moves it as it maps, so one seen elsewhere wasn't known to a Hyprland with an older config
     if any(c.get("workspace", {}).get("name") != screen for c in wins):

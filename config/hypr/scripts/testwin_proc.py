@@ -21,6 +21,7 @@ import time
 VARIABLE = "NIGHTDRIVE_TESTWIN"
 DEPTH = 64                    # ancestors looked at, at most
 PR_SET_CHILD_SUBREAPER = 36   # linux/prctl.h
+PR_SET_PDEATHSIG = 1
 # Together under testwin's CLOSE_GRACE (3 s), after which it kills this process and nothing would end the rest
 KILL_AFTER = 1.5              # s from SIGTERM for the program to end by itself
 REST_GRACE = 0.5              # s from the program's end for what it left behind, before SIGKILL
@@ -80,16 +81,16 @@ def send(sig, pids):
             pass
 
 
-def end_rest():
-    """What the program left behind: asked to end, then killed. Until none is left, as one may start another."""
+def end_rest(asked):
+    """What the program left behind: asked to end (but those asked already), then killed. Until none is left, as one
+    may start another."""
     kill_at = time.monotonic() + REST_GRACE
-    asked = set()
     while rest := descendants(os.getpid()):
         if time.monotonic() > kill_at:
             send(signal.SIGKILL, rest)
         else:
             send(signal.SIGTERM, set(rest) - asked)
-            asked |= set(rest)
+            asked = asked | set(rest)
         time.sleep(0.02)
         try:
             while os.waitpid(-1, os.WNOHANG)[0]:
@@ -99,24 +100,42 @@ def end_rest():
 
 
 def keep(cmd):
-    """Run cmd and wait for it: its exit code, 128 + the signal that ended it, 127 when it can't be run. testwin
-    signals the whole group, so on SIGTERM the program has its own already, and is killed if it stays."""
-    if ctypes.CDLL(None, use_errno=True).prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
+    """Run cmd and wait for it: its exit code, 128 + the signal that ended it, 127 when it can't be run. SIGTERM is
+    passed on to all it started, whatever their groups, once: the program is in a session of its own, so a signal to
+    this one's group doesn't reach it twice (Chromium takes a second one as a kill). If it stays, it is killed."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(PR_SET_CHILD_SUBREAPER, 1, 0, 0, 0) != 0:
         print(f"testwin: prctl: {os.strerror(ctypes.get_errno())}", file=sys.stderr)
         return 127
-    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
-        signal.signal(sig, lambda *_: signal.setitimer(signal.ITIMER_REAL, KILL_AFTER))
+    asked = set()
+
+    def end(*_):
+        if not asked:
+            signal.setitimer(signal.ITIMER_REAL, KILL_AFTER)
+        new = set(descendants(os.getpid())) - asked
+        asked.update(new)
+        send(signal.SIGTERM, new)
+
+    ending = (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)
+    signal.pthread_sigmask(signal.SIG_BLOCK, ending)      # until there is a program to pass it on to
     try:
-        program = subprocess.Popen(cmd)
+        # Killed with this process (SIGKILL), as nothing would know it for a test window's after
+        program = subprocess.Popen(cmd, start_new_session=True, preexec_fn=lambda: (
+            signal.pthread_sigmask(signal.SIG_UNBLOCK, ending), libc.prctl(PR_SET_PDEATHSIG, signal.SIGKILL, 0, 0, 0)))
     except OSError as e:
         print(f"testwin: {cmd[0]}: {e.strerror}", file=sys.stderr)
         return 127
     signal.signal(signal.SIGALRM, lambda *_: send(signal.SIGKILL, [program.pid]))
+    for sig in ending:
+        signal.signal(sig, end)
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, ending)
     while True:
         pid, status = os.waitpid(-1, 0)     # the orphans' too, or they would stay as zombies
         if pid == program.pid:
             break
-    end_rest()
+    for sig in (*ending, signal.SIGALRM):       # its pid may be another process's from here on
+        signal.signal(sig, signal.SIG_IGN)
+    end_rest(asked)
     code = os.waitstatus_to_exitcode(status)
     return code if code >= 0 else 128 - code
 

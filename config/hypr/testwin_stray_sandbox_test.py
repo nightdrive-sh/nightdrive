@@ -6,7 +6,7 @@
 Every window Hyprland maps meanwhile is noted with its workspace, as it opens and by a look every LOOK s, so one that
 only flashes on the desk counts too:
 - Stray: a window of a daemon with nothing in its environment goes to the test screen, and one with no place there (its
-  slot has gone) is killed;
+  slot has gone) is killed, as is one that leaves the test screen for full screen on the desk's;
 - Browsers: Chromium, which writes over its environment, and Brave Origin where it is (copy /opt/brave.com into the
   container) with a throwaway profile: on the test screen, and in its picture.
 
@@ -41,6 +41,23 @@ FloatingWindow {
     implicitWidth: 300; implicitHeight: 200; title: "%s"; color: "#252"
     Rectangle { width: 50; height: 50 }
 }"""
+# Full screen on the desk's screen, some time after testwin has returned. GTK's, as Qt only asks for the one it is on
+FULL_SCREEN = """
+import sys
+import gi
+gi.require_version("Gtk", "4.0")
+from gi.repository import GLib, Gtk
+def full(win):
+    screens = list(win.get_display().get_monitors())
+    win.fullscreen_on_monitor(next(m for m in screens if not m.get_connector().startswith("HEADLESS-AGENT-")))
+def activate(app):
+    win = Gtk.ApplicationWindow(application=app, title=sys.argv[1])
+    win.present()
+    GLib.timeout_add(3000, full, win)
+app = Gtk.Application()
+app.connect("activate", activate)
+app.run([])
+"""
 # What a program needs to open a window, and nothing else: no NIGHTDRIVE_TESTWIN, a session of its own, no parent
 BARE = ('env -i PATH="$PATH" HOME="$HOME" XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" WAYLAND_DISPLAY="$WAYLAND_DISPLAY" '
         'QT_QPA_PLATFORM=wayland setsid -f sh -c \'sleep %s; exec qs -p "$1"\' sh "$1"; exec sleep 60')
@@ -124,6 +141,18 @@ class Stray(Base):
                 f.write(kept)
         self.assertEqual([c["workspace"]["name"][:len(SCREEN)] for c in left], [SCREEN])
         self.assertOnlyOnTheTestScreen()
+
+
+    def test_full_screen_on_the_desk(self):
+        name = json.loads(self.open("--keep", "--json", "--size", "300x200", "--", "python3", "-c", FULL_SCREEN,
+                                    self.id()))["output"]
+        self.addCleanup(subprocess.run, [TESTWIN, "close", name], capture_output=True, timeout=30)
+        time.sleep(3.5)
+        self.assertEqual([c for c in clients() if self.mine(c)], [])
+        r = subprocess.run([TESTWIN, "shot", name, os.path.join(self.tmp, "x.png")], capture_output=True, text=True,
+                           timeout=30)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("a window of its moved to your desk", r.stderr)
 
 
 class Browsers(Base):

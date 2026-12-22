@@ -61,7 +61,8 @@ For a window of an app, not the desktop itself, there is a lighter way on a runn
 - It opens what CMD starts on a headless screen far off the desk, at that size and without the keyboard, takes its picture with `--shot` and closes it.
 - The screen is made once and kept, the sessions' windows side by side on it (one waits while it's full), so the desk's screens don't change with each test.
 - `--keep` leaves the window open: then `testwin shot NAME FILE`, `ipc NAME call …`, `close NAME`, `list`.
-- Every window of what CMD starts goes there, a browser's and a daemon's too (`-- brave-origin --user-data-dir=/tmp/profile`); one with no place there is killed, never shown on the desk. CMD gets Wayland only, no X server.
+- Every window of what CMD starts goes there, a browser's too (`-- brave-origin --user-data-dir=/tmp/profile`). A window or layer that comes or moves to your screen instead (a layer that names no screen, full screen on another one) closes with its program, and the next shot or keys exits 1 saying so.
+- CMD must stay as long as its window (no `setsid -f`): what it started ends with it. It gets Wayland only, no X server.
 - It can't hold a program that hands over to one you already run (a browser given a profile that is open, `--real-home` with Ghostty): that window opens where the running one is.
 - `testwin check` says whether Qt's timers, animations and keys work on such a screen as on the desk (exit 1 if not).
 - While the session is locked (the login screen after a start too) no window is drawn there: a shot, keys and check exit 4 saying so.

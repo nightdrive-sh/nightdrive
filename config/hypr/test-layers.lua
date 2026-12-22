@@ -14,16 +14,18 @@
 -- - An exclusive one closes with its program (SIGTERM, then SIGKILL if it stays), and testwin says why, from
 --   <testwin dir>/<NAME>.layer ("<namespace> exclusive"), on its next shot or keys. A layer may turn exclusive while it
 --   stays open (Hyprland then gives it the keyboard, with no event), so a short timer looks for those too.
+-- - One on the user's screen (Hyprland puts a layer that names no screen on the focused one) closes with its program at
+--   once, whatever it asks for: a test program shows nothing on the desk (#5747).
 -- Nightdrive's own apps ask for no keyboard on a test screen (Files' QuickLook.qml, kit/AppImagePreview.qml), so this
 -- only catches what didn't.
 -- A test program is known by NIGHTDRIVE_TESTWIN in its environment or an ancestor's (test-process.lua), as
 -- agent-windows.lua knows its windows.
 
-local DIR = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/nightdrive/testwin"
 local POLL_MS = 250       -- how soon a layer that turned exclusive is closed; a loop over a handful of layers
 local KILL_AFTER_MS = 1000  -- after SIGTERM, before SIGKILL
 local NONE, EXCLUSIVE = 0, 1  -- keyboard_interactivity: 0 none, 1 exclusive, 2 on demand
 
+local TestDisplay = require("test-display")
 local TestProcess = require("test-process")
 local quiet_focus = require("quiet-focus")   -- gives the keyboard back without moving the pointer
 
@@ -41,13 +43,12 @@ end
 
 local function signal(sig, pid) os.execute("kill -" .. sig .. " " .. math.floor(pid) .. " 2>/dev/null") end
 
+-- In one word, for the file
+local function namespace(l) return l.namespace and l.namespace:match("%S+") or "?" end
+
 -- An exclusive layer: why, for testwin, then its program goes
 local function shut(l, name)
-    local f = io.open(DIR .. "/" .. name .. ".layer", "w")
-    if f then
-        f:write((l.namespace ~= "" and l.namespace or "?") .. " exclusive\n")
-        f:close()
-    end
+    TestDisplay.why(name, namespace(l), "exclusive")
     local pid, address = tonumber(l.pid), l.address
     signal("TERM", pid)
     hl.timer(function ()
@@ -68,6 +69,14 @@ end
 
 local function look(l, opened)
     if not (l and l.mapped) then return end
+    if opened and l.monitor and not TestDisplay.is(l.monitor.name) then
+        local name = TestProcess.name(l.pid)
+        if name then
+            TestDisplay.why(name, namespace(l), "desk")
+            signal("KILL", l.pid)
+            return
+        end
+    end
     local kind = l.keyboard_interactivity or NONE
     if kind == NONE or (kind ~= EXCLUSIVE and not opened) then return end
     local key = l.address .. " " .. kind

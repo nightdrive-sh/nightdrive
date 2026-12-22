@@ -95,3 +95,14 @@ hl.on("window.open", function (w)
         end
     end
 end)
+
+-- A test window that leaves the test screen later: full screen on a screen the program picked (a player, a page's
+-- requestFullscreen) takes it there, past window.open. It is refused as one with no place, after the move is over.
+hl.on("window.move_to_workspace", function (w)
+    local ws = w and w.workspace and w.workspace.name
+    if not ws or TestDisplay.is(ws) or TestDisplay.nowhere(ws) or mapping[w.address] then return end
+    local test = w.pid and TestProcess.name(w.pid)
+    if not test then return end
+    TestDisplay.why(test, "window", "desk")
+    hl.timer(function () TestDisplay.refuse(w) end, { timeout = 1, type = "oneshot" })
+end)
