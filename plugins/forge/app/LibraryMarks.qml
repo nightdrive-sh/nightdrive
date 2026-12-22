@@ -23,11 +23,6 @@ QtObject {
     }
     function only(list) { const m = {}; for (const id of list) m[id] = true; ids = m }
     function toggleAt(i) { const p = store.shown[i]; set(p, !has(p)) }
-    function toggle() { if (store.index >= 0) { toggleAt(store.index); store.pickAt(store.index + 1) } }
-    function markMove(d) {
-        if (store.index < 0) { store.pickAt(0); return }
-        set(store.current, true); store.pickAt(store.index + d); set(store.current, true)
-    }
     function markTo(i, add) {
         const a = Math.max(0, store.index)
         only((add ? Object.keys(ids) : []).concat(flat(store.shown.slice(Math.min(a, i), Math.max(a, i) + 1))))

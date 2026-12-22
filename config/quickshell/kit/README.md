@@ -176,23 +176,25 @@ A new app starts from `config/quickshell/kit-example` (copy the folder to `plugi
   `id`), `index`, `onPicked`, and `navCount`, `navIndex`, `onNavPicked`: it moves, marks, searches and changes panes.
 - `does`: what can be done, by the list's ids (`open`, `new`, `rename`, `delete`, `cut`, `copy`, `paste`, `undo`,
   `reload`, `settings`, `claude` …). `delete`, `cut` and `copy` get the marked rows, else the picked one. An id left out does
-  nothing. `open` and `paste` are told the key too, where one of theirs does something else. In the sidebar the keys that act on a row are off; what they do to a sidebar's row goes in `navDoes`.
+  nothing. `open`, `paste`, `delete`, `cut` and `copy` are told the key too, where one of theirs does something else. In the sidebar the keys that act on a row are off; what they do to a sidebar's row goes in `navDoes`.
 - `own` (`navOwn` in the sidebar): the app's own keys, as the sheet writes them (`"⇧C"`, `"Ctrl D"`). A shared key there needs
   the app's exception in `SharedKeys.js`, with why; without one it keeps its shared meaning and the log says so. One that
   goes on while held is in `ownRepeats` too.
 - A function that returns `keys.pass` leaves the key to the kit: Today's h goes a card left, and from the left one to
   the sidebar.
 - `option`, the window's `AppOption`, where `own` has ⌥ + a character (Inbox's `"⌥1"`).
-- `sheetTakes: false`, where the keys go on working with the key sheet up (Text, Viewer).
+- `sheetTakes: false`, where the keys go on working with the key sheet up (Text, Viewer, Forge).
 - `sheetKeys`: more keys that show the key sheet, in a text field too (Ask Claude's F1).
 - `takes`, a function of the key (and its event): false where it does nothing now, as what it acts on is out of sight (Home's page under Claude).
 - `inSidebar`, where the sidebar never takes the focus (Disk Usage's `pane`, Deck's sections; no `sidebar` then), and `overPanel`: the ids
   whose ⌘ keys work while a panel is open too; `inFields`: those that work in a text field though it has its own (Home's ⌘Z
-  in Claude's empty one).
+  in Claude's empty one), or keys the field leaves alone (Forge's `"⌘G"`).
+- `asKeys`: the ids whose ⌘ keys are no Shortcuts but come from where the focus is (Forge's ⌘⌫: not with the model full
+  screen over the list).
 - `marking`, where the app keeps its marks itself (Logs; its `rows()` gives the marked ones); `marks: false`, where nothing is marked.
 
 The sheet's rows are still written (`KeyHelp.qml`), and the app's `appkeys_test.py` holds the two together. The example, Logs,
-Today, Inbox, Disk Usage, Garage, Home, Recorder and Claude's access (no sidebar), Story (its tree is both: `AppKeys` is in it, as the list), Displays (nor a list: its keys are `own`), Text (no list: its `AppKeys` is in the start screen), Viewer (nor there: it is in the pages, which scroll), Deck (its keys: `DeckKeys.qml`), Calendar (`CalendarKeys.qml`: days in two directions, or a list) and Ask Claude's window (a chat: only the sheet's keys) are on it; the other apps have handlers of their own yet (tasks inside #4253), a sidebar's from `NavKeys`.
+Today, Inbox, Disk Usage, Forge, Garage, Home, Recorder and Claude's access (no sidebar), Story (its tree is both: `AppKeys` is in it, as the list), Displays (nor a list: its keys are `own`), Text (no list: its `AppKeys` is in the start screen), Viewer (nor there: it is in the pages, which scroll), Deck (its keys: `DeckKeys.qml`), Calendar (`CalendarKeys.qml`: days in two directions, or a list) and Ask Claude's window (a chat: only the sheet's keys) are on it; the other apps have handlers of their own yet (tasks inside #4253), a sidebar's from `NavKeys`.
 
 j k (↑ ↓) pick the row the pointer last moved onto, if it moved there after the list's pick (on from it if it is the
 pick already), else go on from the picked row, else start at the top row in sight, never the list's start (#4155). A list scrolling under a still pointer isn't a

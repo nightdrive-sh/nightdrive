@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """x, v and c in Forge's library (#5531; app/WindowKeys.qml, GroupActions.qml): prints marked with s (or the picked one)
 are cut with x and moved with v into the group whose list is open, or out of their group in the library; ⌘X ⌘V do the
-same, Esc lets a cut go, and c says a print isn't copied. The keys are given to WindowKeys.handle() over the real
+same, Esc lets a cut go, and c says a print isn't copied. The keys are given to WindowKeys.pressed() over the real
 Store, LibraryMarks, GroupActions and nightforge, offscreen, on a made-up library with one group:
 `.github/ci/check.py --test plugins/forge/lib/cutpaste_test.py`."""
 import json
@@ -27,6 +27,7 @@ import Quickshell
 ShellRoot {
     Item {
         id: win
+        property bool templateOpen: false
         property string view: "library"
         property bool pageOpen: false
         property bool inSidebar: false
@@ -43,9 +44,10 @@ ShellRoot {
             function ask(title, initial, then) { asked = asked.concat([title + " | " + initial]); then(initial) }
         }
         GroupActions { id: groups; store: store; marks: marks; toast: toast; prompt: prompt }
+        QtObject { id: look; property var pointedRow: null; function moved(e) {} function stepFrom(view, i, d) { return i + d } }
         WindowKeys {
             id: keys
-            app: win; store: store; draft: null; actions: null; marks: marks; library: null; history: null
+            c: look; list: win; win: win; store: store; draft: null; actions: null; toast: toast; printMarks: marks; library: null; history: null
             page: null; templates: null; templatePage: null; designs: null; groups: groups
         }
         TestCase {
@@ -55,7 +57,7 @@ ShellRoot {
                 const k = { s: Qt.Key_S, x: Qt.Key_X, v: Qt.Key_V, c: Qt.Key_C, esc: Qt.Key_Escape }[t]
                 const e = { key: k, text: t === "esc" || ctrl ? "" : t, isAutoRepeat: false, accepted: false,
                             modifiers: ctrl ? Qt.ControlModifier : Qt.NoModifier }
-                keys.handle(e)
+                keys.pressed(e)
                 return e.accepted
             }
             function id(name) { return (store.prints.find(p => p.name === name) || {}).id }

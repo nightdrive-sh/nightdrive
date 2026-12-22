@@ -39,7 +39,7 @@ Item {
     signal navPicked(int index)
 
     // By SharedKeys' ids. open and rename get the picked row, its index and the key; delete, cut and copy the marked rows,
-    // else the picked one, in an array; move ±1, ends whether the last, views the row's index (the one picked too, to open
+    // else the picked one, in an array, and the key; move ±1, ends whether the last, views the row's index (the one picked too, to open
     // it anew), paste and search the key ("/", "" for ⌘F). In the sidebar only new, newFolder, undo, claude, reload,
     // settings and search of these work, so d there never deletes the row beside it: navDoes is the sidebar's own, given the
     // index picked there and the key ("" for a ⌘ key). stepView gets ±1 in either
@@ -130,7 +130,7 @@ Item {
         if (side) return [navIndex, t]
         if (id === "open" || id === "rename") return [rows[index], index, t]
         if (id === "select" || id === "search" || id === "paste") return [t]
-        return id === "delete" || id === "cut" || id === "copy" ? [targets()] : []
+        return id === "delete" || id === "cut" || id === "copy" ? [targets(), t] : []
     }
     // Whether the meaning id did something: the app's function, else the kit's part
     function act(id, t) {
@@ -208,7 +208,7 @@ Item {
         const t = option && option.level3(e) ? "⌥" + option.places[e.nativeScanCode] : Tokens.token(e)
         if (!t) return
         if (sheet && sheetTokens.indexOf(t) >= 0) { sheet.shown = !sheet.shown; e.accepted = true; return }
-        if (typing()) {
+        if (typing() && inFieldKeys.indexOf(t) < 0) {
             // What the field left alone: the sidebar's rows from anywhere, the ways out, the sheet (Ctrl+?; ? is a letter
             // here), and in a field of one line the list beside it (↑ ↓, PgUp PgDn)
             const line = Window.activeFocusItem.lineCount === undefined, page = t === "PgUp" || t === "PgDn"
@@ -277,7 +277,13 @@ Item {
     // The ⌘ keys as Shortcuts: a field would take Meta + a letter as text. The content is off while a panel is open over it
     // (AppPanel.behind), and they with it, but for the ids in overPanel
     property var overPanel: []
-    property var inFields: []                   // ids whose ⌘ keys work in a text field now, though a field has its own (Home's ⌘Z in Claude's empty one)
+    // Ids whose ⌘ keys work in a text field now, though a field has its own (Home's ⌘Z in Claude's empty one), and keys the
+    // field leaves alone that go on working from it (Forge's "⌘G", "F2")
+    property var inFields: []
+    readonly property var inFieldKeys: inFields.map(Tokens.norm)
+    // Ids whose ⌘ keys come as the plain ones do, from where the focus is, and not as Shortcuts, which work from anywhere
+    // in the window: Forge's ⌘⌫ with the model full screen over the list
+    property var asKeys: []
     component Cmd: Shortcut {
         required property string does
         property bool inField: true             // in a text field too, whose own ⌘C ⌘Z these aren't
@@ -286,7 +292,7 @@ Item {
         // Off where the app has nothing for it: the key is then free, and an app's own Shortcut on it isn't ambiguous
         // And with the key sheet up: the key then comes to pressed(), which closes it and does nothing else
         enabled: (root.enabled || root.overPanel.indexOf(does) >= 0) && !(root.sheet && root.sheet.shown && root.sheetTakes)
-                 && root.has(does) && (inField || root.inFields.indexOf(does) >= 0 || !root.typing()) && !(does === "select" && root.reading())
+                 && root.has(does) && root.asKeys.indexOf(does) < 0 && (inField || root.inFields.indexOf(does) >= 0 || !root.typing()) && !(does === "select" && root.reading())
         onActivated: {
             root.c.pointedRow = null            // as c.moved(e) does for the keys: j after ⌘A goes on from the pick
             root.act(does, sequences[0].endsWith("+A") ? "⌘a" : "")

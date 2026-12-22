@@ -36,7 +36,6 @@ ShellRoot {
         readonly property bool atEase: content.activeFocus
         onAtEaseChanged: Qt.callLater(actions.lookForFinished)
         KeyHelp { id: keyHelp }
-        WindowKeys { id: keys; app: win; store: store; draft: draft; actions: actions; marks: marks; library: library; history: history; page: page; templates: templates; templatePage: desk.page; designs: designs; groups: groups }
 
         // --- What shows: a view of the sidebar, and over the library one print's page ---
         readonly property var views: [{ id: "library", label: "Library", glyph: "library" }, { id: "templates", label: "Templates", glyph: "shapes" },
@@ -106,6 +105,7 @@ ShellRoot {
         }
         function closePage() { pageOpen = false; if (pageFrom) view = pageFrom; pageFrom = ""; toList() }
         function say(text) { toast.show(text) }
+        function quit() { unsent.quit() }
         // A print went to the trash: its page goes too, and the list picks the next
         function gone(id) { if (draft.printId === id) closePage() }
 
@@ -153,14 +153,6 @@ ShellRoot {
             function result(id: string): void { actions.showResult(id) }       // how it came out: DonePanel
         }
 
-        Shortcut { sequence: "Ctrl+Q"; onActivated: unsent.quit() }
-        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: win.makeNew() }
-        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; onActivated: win.toSearch() }
-        Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: win.openSettings() }
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
-        Shortcut { sequences: ["Ctrl+J", "Meta+J"]; onActivated: win.turnClaude() }
-        Shortcut { sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: toast.act() }      // the toast's Undo
-
         // Under the content, so Claude's pane takes what is dropped on it: a DropArea above would take it all
         DropArea {
             id: dropper
@@ -174,12 +166,24 @@ ShellRoot {
             anchors.fill: parent
             spacing: 0
             focus: true
-            Keys.onPressed: e => {
-                win.look.moved(e)                  // Tab and the arrows show the keys' frame (AppPointer)
-                sheet.pressed(e)
-                if (!e.accepted) keys.handle(e)
-            }
             AppPointer { c: win.look }             // the pointer hides the keys' frame
+            WindowKeys {
+                c: win.look
+                list: content; sheet: sheet
+                win: win
+                store: store
+                draft: draft
+                actions: actions
+                toast: toast
+                printMarks: marks
+                library: library
+                history: history
+                page: page
+                templates: templates
+                templatePage: desk.page
+                designs: designs
+                groups: groups
+            }
 
             Sidebar {
                 visible: win.sidebarShown

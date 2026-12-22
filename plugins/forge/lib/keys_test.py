@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A held d in the window (app/WindowKeys.qml, Actions.qml) trashes one print, and its toast keeps the Undo (#4790):
 `.github/ci/check.py --test plugins/forge/lib/keys_test.py`. Qt makes a held key's repeats itself, which testwin's keys
-can't, so the key events are given to WindowKeys.handle() here, against a slow stand-in for nightforge."""
+can't, so the key events are given to WindowKeys.pressed() here, against a slow stand-in for nightforge."""
 import json
 import os
 import re
@@ -24,6 +24,8 @@ ShellRoot {
         property var prints: [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }]
         // As in Store.qml, the list shows a trashed one until it is read again: a list read after each change
         readonly property var current: prints[0] || null
+        readonly property var shown: prints
+        readonly property int index: prints.length ? 0 : -1
         property string picked: ""
         function find(id) { return prints.find(p => p.id === id) || null }
         // Answers 150 ms later, as AppCli does one call after another: a second trash of an id fails
@@ -52,6 +54,7 @@ ShellRoot {
         property bool inSidebar: false
         property var views: [{ id: "library" }]
         function gone(id) {}
+        function openFromHistory(h) { root.toasts = root.toasts.concat(["opened " + h.id]) }
     }
     QtObject {
         id: toast
@@ -60,12 +63,16 @@ ShellRoot {
     }
     Actions { id: actions; app: app; store: store; toast: toast; prompt: null; stopper: null }
     QtObject { id: marks; property int count: 0; property var prints: [] }
-    WindowKeys {
-        id: keys
-        app: app; store: store; draft: null; actions: actions; marks: marks
-        library: null; history: null; page: null; templates: null; templatePage: null; designs: null
+    QtObject { id: look; property var pointedRow: null; function moved(e) {} function stepFrom(view, i, d) { return i + d } }
+    Item {
+        id: content
+        WindowKeys {
+            id: keys
+            c: look; list: content; win: app; store: store; draft: null; actions: actions; toast: toast; printMarks: marks
+            library: null; history: null; page: null; templates: null; templatePage: null; designs: null; groups: null
+        }
     }
-    function key(k, t, repeat) { keys.handle({ key: k, text: t, modifiers: Qt.NoModifier, isAutoRepeat: repeat, accepted: false }) }
+    function key(k, t, repeat) { keys.pressed({ key: k, text: t, modifiers: Qt.NoModifier, isAutoRepeat: repeat, accepted: false }) }
     Timer {
         property var steps: %(steps)s
         property int i: 0
@@ -120,6 +127,13 @@ class HeldKeys(unittest.TestCase):
         # The trash's answer has come (150 ms), the list read hasn't (300 ms): a is still on show
         r = self.run_steps((D % "false", 220), (D % "false", 1))
         self.assertEqual((r["acts"], r["toasts"]), (["trash a"], ["Moved a to the trash [Undo]"]))
+
+    def test_a_held_right_opens_nothing_in_history(self):
+        # Held from the sidebar, it stops at the list
+        there = "app.view = 'history'; keys.history = { list: null, rows: [{ id: 'a' }], index: 0, current: { id: 'a' } }"
+        right = "root.key(Qt.Key_Right, '', %s)"
+        self.assertEqual(self.run_steps((there, 1), (right % "true", 1), (right % "true", 1))["toasts"], [])
+        self.assertEqual(self.run_steps((there, 1), (right % "false", 1))["toasts"], ["opened a"])
 
     def test_separate_presses_trash_each(self):
         r = self.run_steps((D % "false", 400), (D % "false", 400))

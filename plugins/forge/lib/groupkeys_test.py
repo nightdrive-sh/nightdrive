@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """⌘G and ⌘⇧G in Forge's library (#5462; app/WindowKeys.qml): ⌘G gives the marked prints, or the picked one, to Group…
 with their shared beginning offered; ⌘⇧G takes a group's row apart, and takes prints in a group out of it. The keys are
-given to WindowKeys.handle() over the real Store, LibraryMarks, GroupActions and nightforge, offscreen, on a made-up
+given to WindowKeys.pressed() over the real Store, LibraryMarks, GroupActions and nightforge, offscreen, on a made-up
 library: `.github/ci/check.py --test plugins/forge/lib/groupkeys_test.py`."""
 import json
 import os
@@ -26,6 +26,7 @@ import Quickshell
 ShellRoot {
     Item {
         id: win
+        property bool templateOpen: false
         property string view: "library"
         property bool pageOpen: false
         property bool inSidebar: false
@@ -42,9 +43,10 @@ ShellRoot {
             function ask(title, initial, then) { asked = asked.concat([title + " | " + initial]); then(initial) }
         }
         GroupActions { id: groups; store: store; marks: marks; toast: toast; prompt: prompt }
+        QtObject { id: look; property var pointedRow: null; function moved(e) {} function stepFrom(view, i, d) { return i + d } }
         WindowKeys {
             id: keys
-            app: win; store: store; draft: null; actions: null; marks: marks; library: null; history: null
+            c: look; list: win; win: win; store: store; draft: null; actions: null; toast: toast; printMarks: marks; library: null; history: null
             page: null; templates: null; templatePage: null; designs: null; groups: groups
         }
         TestCase {
@@ -53,7 +55,7 @@ ShellRoot {
             function key(shift) {
                 const e = { key: Qt.Key_G, text: shift ? "G" : "g", isAutoRepeat: false, accepted: false,
                             modifiers: Qt.ControlModifier | (shift ? Qt.ShiftModifier : 0) }
-                keys.handle(e)
+                keys.pressed(e)
                 return e.accepted
             }
             function id(name) { return (store.prints.find(p => p.name === name) || {}).id }
