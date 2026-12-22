@@ -10,7 +10,8 @@ import "Words.js" as Words
 // through Nightdrive's tools. The level at the top (LevelBar); then a row per area (AreaRow) with Read, Modify and
 // Delete, each Allow, Ask or No in a drop-down (ChoiceMenu), and the picked row's choices in plain words under it; ›
 // shows an area in full (AreaPanel). What applies, and every write, is config/mcp/access.py's (Store).
-// This file holds the window together: the keys (their sheet: KeyHelp.qml), the level's question and the IPC.
+// This file holds the window together: what the keys do (kit/AppKeys; their sheet: KeyHelp.qml), the level's question and
+// the IPC.
 ShellRoot {
     FloatingWindow {
         id: win
@@ -32,10 +33,6 @@ ShellRoot {
         property int col: 0                         // its column: 0–2 Read, Modify, Delete; 3 the panel
         property string askLevel: ""                // a level waiting for its yes (it would undo the user's own choices)
         readonly property var areas: store.areas
-
-        // g starts a pair, as in every Nightdrive app: gg the first area (⇧G the last)
-        property bool gPending: false
-        Timer { id: gTimer; interval: 800; onTriggered: win.gPending = false }
 
         function rights(i) { return areas[i] ? areas[i].rights : {} }
         // The column on a right the row has, nearest to where it was: a row without Delete doesn't hold the keys on a dash
@@ -73,6 +70,8 @@ ShellRoot {
                 store.set(areas[cur].id, Words.RIGHTS[col], value)
             list.forceActiveFocus()
         }
+        // 1 to 3: the picked right's choice; the details have none
+        function chooseKey(value) { if (col === 3) return keys.pass; choose(value) }
         // A level replaces the user's own choices: with some, it asks first
         function level(id) {
             if (!store.now) return
@@ -89,7 +88,7 @@ ShellRoot {
             function details(id: string): void { area(id); if (win.areas[win.cur] && win.areas[win.cur].id === id) win.open(win.cur, 3) }
         }
 
-        Shortcut { sequences: ["Ctrl+Q", "Meta+Q"]; onActivated: Qt.quit() }
+        // Shortcuts, not AppKeys' own: they work over an area's details too
         Shortcut { sequences: ["Ctrl+1", "Meta+1"]; onActivated: win.level("strict") }
         Shortcut { sequences: ["Ctrl+2", "Meta+2"]; onActivated: win.level("normal") }
         Shortcut { sequences: ["Ctrl+3", "Meta+3"]; onActivated: win.level("open") }
@@ -98,6 +97,26 @@ ShellRoot {
             anchors.fill: parent
             spacing: 0
             AppPointer { c: win.look }
+            // The shared keys (kit/AppKeys). The areas are a grid: ← → h l go among a row's rights, and there is no sidebar.
+            // view: null, as j k go on from the picked area wherever the pointer is
+            AppKeys {
+                id: keys
+                app: "claude-access"
+                c: win.look
+                sheet: sheet; sheetTakes: false
+                list: list; view: null; marks: false
+                rows: win.areas; index: win.cur
+                onPicked: i => win.pickRow(i)
+                does: ({ open: () => win.open(win.cur, win.col), close: () => Qt.quit() })
+                own: ({
+                    "←": () => win.moveCol(-1), "→": () => win.moveCol(1), h: () => win.moveCol(-1), l: () => win.moveCol(1),
+                    "⇧←": () => win.moveCol(-1), "⇧→": () => win.moveCol(1),
+                    Space: () => win.open(win.cur, win.col), "⇧Space": () => win.open(win.cur, win.col),
+                    i: () => win.open(win.cur, 3),
+                    "1": () => win.chooseKey("allow"), "2": () => win.chooseKey("ask"), "3": () => win.chooseKey("no")
+                })
+                ownRepeats: ["h", "l"]
+            }
 
             ColumnLayout {
                 id: page
@@ -179,28 +198,6 @@ ShellRoot {
                         active: list.activeFocus
                         col: win.col
                         onCellClicked: (c, cell) => { if (c < 0) win.pickRow(index); else win.open(index, c, cell) }
-                    }
-
-                    Keys.onPressed: e => {
-                        const k = e.key
-                        win.look.moved(e)
-                        sheet.pressed(e)
-                        if (e.accepted || e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
-                        const gg = win.gPending && e.text === "g"
-                        win.gPending = false; gTimer.stop()
-                        if (k === Qt.Key_Down || k === Qt.Key_J) win.pickRow(win.cur + 1)
-                        else if (k === Qt.Key_Up || k === Qt.Key_K) win.pickRow(win.cur - 1)
-                        else if (k === Qt.Key_Home || gg) win.pickRow(0)
-                        else if (e.text === "g") { win.gPending = true; gTimer.restart() }
-                        else if (k === Qt.Key_End || e.text === "G") win.pickRow(win.areas.length - 1)
-                        else if (k === Qt.Key_Right || k === Qt.Key_L) win.moveCol(1)
-                        else if (k === Qt.Key_Left || k === Qt.Key_H) win.moveCol(-1)
-                        else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space || e.text === "o") win.open(win.cur, win.col)
-                        else if (e.text === "i") win.open(win.cur, 3)
-                        else if (k >= Qt.Key_1 && k <= Qt.Key_3 && win.col < 3) win.choose(["allow", "ask", "no"][k - Qt.Key_1])
-                        else if (k === Qt.Key_Escape) Qt.quit()
-                        else return
-                        e.accepted = true
                     }
                 }
                 Text {
