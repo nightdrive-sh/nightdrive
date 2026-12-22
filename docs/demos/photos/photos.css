@@ -11,9 +11,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* --- The sidebar --- */
 #side { width: var(--side); flex: none; position: relative; z-index: 6; display: flex; flex-direction: column; background: #1b1c28; border-right: 1px solid var(--divider); transition: margin .2s cubic-bezier(.2, .8, .3, 1); }
 #app.nosidebar #side { margin-left: calc(var(--side) * -1); }
-.logo { height: 26px; margin: 30px 0 17px 28px; display: flex; align-items: center; gap: 4px; font: 700 17px var(--mono); letter-spacing: -.8px; color: var(--title); }
-.compact .logo { margin: 22px 0 14px 24px; }
-.logo::after { content: ""; width: 9px; height: 18px; background: var(--primary); }
+/* As Files' and Notes': 19 px, its capitals level with the page's name */
+.logo { height: 25px; margin: 26px 0 28px 28px; display: flex; align-items: center; gap: 5px; font: 700 19px/25px var(--mono); letter-spacing: -.9px; color: var(--title); }
+.compact .logo { margin: 20px 0 18px 24px; }
+.logo::after { content: ""; width: 10px; height: 20px; background: var(--primary); }
 #rows { flex: 1; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 2px; padding-bottom: 18px; }
 .row { flex: none; height: 36px; margin: 0 var(--inset); padding: 0 12px; border: 1px solid transparent; border-radius: 8px; display: flex; align-items: center; gap: 12px; font-size: 14px; cursor: pointer; }
 .compact .row { height: 32px; }
@@ -41,15 +42,17 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* --- The page --- */
 #main { flex: 1; min-width: 0; position: relative; display: flex; flex-direction: column; }
+/* The name's capitals level with the logo's, as AppPageHeader and AppTitle at AppLook.top */
 #head { flex: none; height: 92px; padding: 26px var(--pad) 0; display: flex; align-items: flex-start; gap: 12px; }
-.compact #head { height: 78px; padding-top: 18px; }
+.compact #head { height: 78px; padding-top: 19px; }
 #head .names { flex: 1; min-width: 0; }
 #title { font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -.4px; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .compact #title { font-size: 21px; line-height: 28px; }
 #sub { margin-top: 3px; font-size: 13px; color: var(--dim); white-space: pre; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-#actions { display: flex; align-items: center; gap: 6px; }
+#actions { margin-top: -2px; display: flex; align-items: center; gap: 6px; }
 .hb { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; color: var(--dim); flex: none; } .hb:hover { background: var(--rowhover); color: var(--text); }
-#navbtn { display: none; margin: -2px 0 0 -8px; } .drawer #navbtn { display: grid; }
+.compact #actions { margin-top: -4px; }
+#navbtn { display: none; margin: -4px 0 0 -8px; } .drawer #navbtn { display: grid; }
 .btn { height: 28px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--divider); background: var(--raised); display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 500; white-space: nowrap; }
 .btn:hover { background: #2b2338; } .btn.big { height: 36px; padding: 0 15px; font-size: 14px; gap: 8px; }
 .btn.strong { background: var(--primary); border-color: transparent; color: var(--solid); font-weight: 600; } .btn.strong:hover { background: #cb86ef; }
