@@ -28,7 +28,7 @@ FocusScope {
         error = ""
         // The feed's summary at once, the text when lib/reader.py has it (often at once too: the fetch kept it)
         text.openAt(null)
-        blocks = withHero(st.summary ? [{ t: "p", h: esc(st.summary) }] : [])
+        setBlocks(st.summary ? [{ t: "p", h: esc(st.summary) }] : [])
         loading = true
         text.goTo(0)
         scroller.toTop()
@@ -38,10 +38,22 @@ FocusScope {
     // the first paragraph, as tall as a column lets it be
     readonly property bool portrait: !!(story.image && story.image.w && story.image.h > story.image.w * 0.95)
     function withHero(list) {
-        if (!portrait) return list
+        if (!portrait || text.beside) return list
         const i = list.findIndex(b => b.t === "p")
         const pic = { t: "img", path: story.image.path, iw: story.image.w, ih: story.image.h, cap: "" }
         return list.slice(0, i + 1).concat([pic], list.slice(i + 1))
+    }
+    property var given: []                  // the text's blocks without it
+    function setBlocks(list) { given = list; blocks = withHero(list) }
+    // At the left in a wide window (Pages.qml's beside), so out of the column there. A window made wider or narrower
+    // keeps the line the page opened with, whose block's number moves by the picture's
+    function moveHero() {
+        const had = blocks.length, i = given.findIndex(b => b.t === "p") + 1
+        const at = text.held || text.anchor()
+        const now = withHero(given)
+        if (now.length === had) return
+        if (at && at.b >= i) text.openAt({ b: Math.max(0, at.b + now.length - had), start: at.start })
+        blocks = now
     }
     function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") }
     Connections {
@@ -53,7 +65,7 @@ FocusScope {
             // The text's bigger copy of the picture became the story's (lib/samepic.py, #5413): the top shows it now
             if (data.image && view.story.image && data.image.path !== view.story.image.path)
                 view.story = Object.assign({}, view.story, { image: data.image })
-            if (data.blocks && data.blocks.length) { text.openAt(null); view.blocks = view.withHero(data.blocks) }
+            if (data.blocks && data.blocks.length) { text.openAt(null); view.setBlocks(data.blocks) }
         }
     }
     function turn(d) { text.turn(d) }
@@ -123,9 +135,13 @@ FocusScope {
         ArticleHero {
             c: view.c; t: view.t; app: view.app
             story: view.story; pageH: view.preview ? scroller.height : text.pageH; showStandfirst: view.standfirst
-            minutes: view.minutes; showImage: !view.portrait
+            minutes: view.minutes; showImage: !view.portrait && !beside; beside: !view.preview && text.beside
             sel: view.preview ? scroller.sel : text.sel
         }
+    }
+    Component {
+        id: leadPicture
+        ArticlePicture { image: view.story.image; pageH: text.pageH }
     }
     // In the window the pages; beside the list one column scrolled. Each gets the blocks only where it shows
     Pages {
@@ -140,6 +156,11 @@ FocusScope {
         footer: pages.length > 1
         hero: view.preview ? null : opening
         story: view.story
+        picture: !view.preview && view.story.image && view.story.image.w ? leadPicture : null
+        onBesideChanged: view.moveHero()
+        // The text ends clear of the line under it, as a book's does (#5463, #5663); a line less in one column, whose
+        // first page has only a few lines under the opening
+        bottomRoom: (perPage > 1 ? 2 : 1) * view.t.bodyLine
     }
     ArticleScroll {
         id: scroller

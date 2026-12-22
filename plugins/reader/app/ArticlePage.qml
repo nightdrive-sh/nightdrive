@@ -10,11 +10,18 @@ Item {
     required property int index
     readonly property var page: view.pages[index] || { cols: [] }
 
+    // The article's picture at its left (Pages.qml's beside)
+    Loader {
+        active: pg.index === 0 && view.beside
+        x: view.spreadX; y: 0
+        width: view.colW
+        sourceComponent: view.picture
+    }
     // The opening (an article's headline, a chapter's name), the view's own
     Loader {
         active: pg.index === 0 && !!view.hero
-        x: view.spreadX; y: 0
-        width: view.spreadW
+        x: view.spreadX + view.heroX; y: 0
+        width: view.spreadW - view.heroX
         sourceComponent: view.hero
     }
 
@@ -23,7 +30,7 @@ Item {
         delegate: Item {
             id: col
             required property int index
-            x: view.spreadX + index * (view.colW + view.colGap)
+            x: view.spreadX + (pg.index === 0 ? view.heroX : 0) + index * (view.colW + view.colGap)
             y: pg.index === 0 ? view.heroH : 0
             width: view.colW
             height: view.pageH - y

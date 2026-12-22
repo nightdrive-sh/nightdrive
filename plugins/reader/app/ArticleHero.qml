@@ -16,6 +16,7 @@ Column {
     property real pageH: 600
     property bool showStandfirst: true
     property bool showImage: true           // a portrait picture goes in the column instead (ArticleView.qml)
+    property bool beside: false             // the picture is at its left (ArticlePicture.qml): the two start level
     property int minutes: 0
     property var sel: null
     spacing: 0
@@ -34,7 +35,7 @@ Column {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
     }
-    Item { width: 1; height: hero.hasImage ? 34 : 40 }       // the headline needs air above it, as on a printed page
+    Item { width: 1; height: hero.beside ? 0 : hero.hasImage ? 34 : 40 }       // the headline needs air above it, as on a printed page
     Text {
         width: hero.width
         textFormat: Text.PlainText

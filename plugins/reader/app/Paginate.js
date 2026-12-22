@@ -14,21 +14,23 @@
 //            keep, stay (lines, split ones) }]
 // returns [{ cols: [[{ b, start, n, y, h }]] }]: b the block's index, start and n its lines in this piece, y its top
 
-function paginate(blocks, perPage, firstH, colH, unit) {
+// firstCols: the first page's columns when a picture takes one of its (Pages.qml's beside); the others have perPage
+function paginate(blocks, perPage, firstH, colH, unit, firstCols) {
     var pages = []
     var page = 0, col = 0, y = 0
+    function colsOn(p) { return p === 0 && firstCols ? firstCols : perPage }
     function cap() { return page === 0 ? firstH : colH }
     function ensure() {
         while (pages.length <= page) {
             var cols = []
-            for (var i = 0; i < perPage; i++) cols.push([])
+            for (var i = 0; i < colsOn(pages.length); i++) cols.push([])
             pages.push({ cols: cols })
         }
     }
     var floats = []        // pictures that didn't fit where they came: the next column starts with them
     function nextCol() {
         col++; y = 0
-        if (col >= perPage) { col = 0; page++ }
+        if (col >= colsOn(page)) { col = 0; page++ }
         while (floats.length) {
             var f = floats[0]
             var fh = Math.min(f.height, cap())

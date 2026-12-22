@@ -3,7 +3,7 @@ import qs
 import "Paginate.js" as Pager
 import "Flow.js" as Flow
 
-// Text set in pages and turned like a magazine's: the columns (two side by side in a wide window, one in a narrow one),
+// Text set in pages and turned like a magazine's: the columns (side by side in a wide window, one in a narrow one),
 // the turn with a swipe, the wheel or a click in the margin, and a line under them that fills as the text goes on.
 // The blocks (lib/article.py's) are measured here at the column's width and Paginate.js cuts them into pages on the
 // body's line grid; ArticlePage.qml shows one. An article (ArticleView.qml) and a book's part (BookView.qml) use it,
@@ -18,6 +18,9 @@ Item {
     property var blocks: []
     property bool loading: false
     property Component hero: null           // over the first page's columns; its height is measured
+    // An article's picture, down the left of the first page when there is room for it and two columns beside it, which
+    // the opening then heads (#5663); the pages after it have three columns, as wide as those two
+    property Component picture: null
     property real imageMax: 0.6             // a picture's height at most, of a page's
     property bool dropCaps: true
     property bool oneColumn: false          // one column, in the middle, whatever the width (a book's cover)
@@ -59,10 +62,14 @@ Item {
     readonly property int footerH: 46
     readonly property int sideMargin: width >= 1000 ? 64 : 32
     readonly property real inner: width - 2 * sideMargin
-    readonly property int perPage: inner >= 860 && !oneColumn ? 2 : 1
     readonly property int colGap: 52
-    readonly property real colW: Math.floor(perPage === 2 ? Math.min(540, (inner - colGap) / 2) : Math.min(inner, 680))
-    readonly property real spreadW: perPage === 2 ? 2 * colW + colGap : colW
+    readonly property real third: Math.floor(Math.min(540, (inner - 2 * colGap) / 3))
+    // A third too narrow for the text size (some 32 letters a line) keeps the picture on top
+    readonly property bool beside: !!picture && !oneColumn && inner >= 1100 && third >= 14 * t.body
+    readonly property int perPage: beside ? 3 : inner >= 860 && !oneColumn ? 2 : 1
+    readonly property real colW: beside ? third : Math.floor(perPage === 2 ? Math.min(540, (inner - colGap) / 2) : Math.min(inner, 680))
+    readonly property real spreadW: perPage * colW + (perPage - 1) * colGap
+    readonly property real heroX: beside ? colW + colGap : 0        // in the spread: where the opening and its text start
     readonly property real spreadX: Math.round((width - spreadW) / 2)
     readonly property real pageH: height - footerH - bottomRoom
     readonly property int unit: t.bodyLine
@@ -91,7 +98,7 @@ Item {
         z: -1
         Loader {
             id: heroMeasure
-            width: view.spreadW
+            width: view.spreadW - view.heroX
             sourceComponent: view.hero
             onHeightChanged: view.schedule()
         }
@@ -119,6 +126,7 @@ Item {
     Timer { id: pageTimer; interval: 30; onTriggered: view.paginate() }
     onColWChanged: schedule()
     onPageHChanged: schedule()
+    onBesideChanged: schedule()
     onBlocksChanged: { sel.deselect(); schedule() }
     onCapBlockChanged: schedule()
     Connections { target: view.t; function onScaleChanged() { view.schedule() } }
@@ -154,7 +162,7 @@ Item {
         const first = Math.floor((pageH - heroH) / unit) * unit
         const all = Math.floor(pageH / unit) * unit
         repaging = true   // a new model resets currentIndex: not the reader turning
-        let got = Pager.paginate(spec, perPage, first, all, unit)
+        let got = Pager.paginate(spec, perPage, first, all, unit, beside ? perPage - 1 : perPage)
         if (!got.length) got = [{ cols: [] }]       // an opening alone (a part's title page) is a page too
         pages = got
         let to = 0

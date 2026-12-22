@@ -86,7 +86,7 @@ In Settings › Claude › Access, the Reader row lets Claude list your feeds an
 - **A feed that gives only an excerpt:** Reader reads the article's own page for its text. It leaves out the menus, share buttons and the site's own asks around it (a "preferred source on Google" badge, "Check out … on YouTube" and shop links after the text), and the categories, headline and author line over the text.
 - **A page that won't open,** or has no text Reader can find, shows the feed's summary with the reason, and `o` the page itself.
 - **A story's picture** is the feed's, or its page's when the feed gives only a thumbnail (under 160 px) or none. A site's logo that its pages give many stories isn't one: such a story is shown in type.
-- **The article's picture** shows once, at its top: a copy of it at the start of the text, in another size or from another address, is left out, and the sharper of the two kept.
+- **The article's picture** shows once, at its top, or in a wide window at the left of the headline and two columns of text: a copy of it at the start of the text, in another size or from another address, is left out, and the sharper of the two kept.
 
 ### Fetching, storage and offline
 
