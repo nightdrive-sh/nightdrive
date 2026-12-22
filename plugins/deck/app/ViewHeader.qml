@@ -30,12 +30,12 @@ Item {
             // The way back: a button the size of the album buttons, its arrow where the title starts
             // in a section's own view. In one pane a finger's size, and in a section's own view too,
             // to the sections.
-            AppIconButton {
+            AppHeaderButton {
                 visible: root.nav.stack.length > 1 || root.nav.onePane
                 Layout.leftMargin: root.nav.onePane ? -16 : -8
-                implicitWidth: root.nav.onePane ? 40 : 36; implicitHeight: root.nav.onePane ? 40 : 36; radius: 8
+                hitSize: root.nav.onePane ? 44 : 0
                 c: root.c
-                glyph: "arrow-left"; glyphSize: 17
+                glyph: "arrow-left"
                 tip: root.nav.stack.length > 1 ? "Back" : "Sections"; keys: "Esc"
                 onClicked: root.nav.back()
             }
