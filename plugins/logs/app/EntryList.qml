@@ -70,12 +70,12 @@ Item {
             c: root.c
             title: root.title()
             subtitle: root.subtitle()
-            AppIconButton {
+            AppHeaderButton {
                 visible: !root.navShown
                 c: root.c; glyph: "panel-left"; tip: "Sources"; keys: "Tab"; tipAlign: "right"
                 onClicked: root.showNav()
             }
-            AppIconButton {
+            AppHeaderButton {
                 visible: !!root.store.current && root.store.current.kind !== "signals"
                 readonly property bool on: !!root.store.current && !!root.store.current.alert
                 c: root.c; glyph: on ? "bell-ring" : "bell"; tipAlign: "right"; keys: "a"
@@ -84,7 +84,7 @@ Item {
                 onClicked: root.alertToggled()
             }
             AppButton {
-                c: root.c; glyph: root.store.following ? "pause" : "arrow-down-to-line"
+                c: root.c; large: true; glyph: root.store.following ? "pause" : "arrow-down-to-line"
                 label: root.narrow ? "" : root.store.following ? "Pause" : "Follow"
                 tip: root.store.following ? "Stop at what is on show" : "Keep to the newest"; keys: "f"
                 onClicked: root.store.following = !root.store.following
