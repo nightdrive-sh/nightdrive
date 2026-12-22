@@ -73,6 +73,7 @@ class App:
             path.write_text(text)
             path.chmod(0o755)
         self.proc = self.sock = None
+        self.steady = set()
         try:
             self.folder = mirror(root, folder, os.path.join(self.root, "tree"), {**STAND_INS, **(stand_ins or {})})
             if fill:
@@ -122,10 +123,33 @@ class App:
                            cwd=self.home, capture_output=True, text=True, timeout=20)
         return r.stdout.strip()
 
-    def press(self, *chords, quiet=60, width=0):
-        """The keys, and the window's state once it holds still for quiet ms; {} when the program ended."""
+    def busy(self):
+        """The commands of the app that run now (a store's reread, a delete), but for those that stay (a watch)."""
         try:
-            self.sock.sendall((json.dumps({"keys": chords, "quiet": quiet, "width": width}) + "\n").encode())
+            pids = set(Path("/proc/%d/task/%d/children" % (self.proc.pid, self.proc.pid)).read_text().split())
+            for task in os.listdir("/proc/%d/task" % self.proc.pid):
+                pids |= set(Path("/proc/%d/task/%s/children" % (self.proc.pid, task)).read_text().split())
+        except OSError:
+            return set()
+        return pids - self.steady
+
+    def press(self, *chords, quiet=60, width=0):
+        """The keys, and the window's state once the commands they started are done and it holds still for quiet ms; {}
+        when the program ended. A machine busy with other tests is slow to show what a key did: time alone can't tell."""
+        s = self.ask({"keys": chords, "quiet": quiet, "width": width})
+        end = time.monotonic() + 4
+        while s and (left := self.busy()):
+            if time.monotonic() > end:
+                self.steady |= left
+                break
+            time.sleep(0.02)
+            if not self.busy():
+                s = self.ask({"keys": [], "quiet": quiet})
+        return s
+
+    def ask(self, request):
+        try:
+            self.sock.sendall((json.dumps(request) + "\n").encode())
             line = self.lines.readline()
         except (BrokenPipeError, ConnectionResetError):
             line = ""

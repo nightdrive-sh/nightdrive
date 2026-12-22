@@ -213,19 +213,19 @@ class Case(unittest.TestCase):
             return "nothing"
         return "right" if self.right(token, a, b) else "other"
 
-    def pressed(self, place, tokens):
+    def pressed(self, place, tokens, quiet=60):
         """{(place, key): (what it did, the window before, after)}, each key from the same state."""
         out, sheet = {}, on_sheet(self.APP)
         app, base = self.go(place)
-        now = base
+        now = base = app.state(200)
         for token in tokens:
             if now is None:
                 app.close()
                 app, now = self.go(place)
-                base = now
-            b = app.press(*([self.digit(now)] if token == "1–9" else chords(token)))
+                base = now = app.state(200)
+            b = app.press(*([self.digit(now)] if token == "1–9" else chords(token)), quiet=quiet)
             if b and self.same(now, b):
-                # What a program answers takes longer to show, on a busy machine a second
+                # A program's answer takes longer to show, on a busy machine a second
                 slow = OWNER[token] in BY_PROGRAM and token in sheet
                 b = app.until(lambda s: not self.same(now, s), 2) if slow else app.state(quiet=200)
             out[place, token] = (self.did(token, now, b), now, b)
@@ -237,22 +237,35 @@ class Case(unittest.TestCase):
         """Every place's, in parts side by side, each with a window and a home of its own."""
         tokens = [t for t in OWNER if t not in self.SKIP]
         parts = [(place, tokens[i::PARTS]) for place in self.PLACES for i in range(PARTS)]
-        with ThreadPoolExecutor(len(parts)) as pool:
+        with ThreadPoolExecutor(min(len(parts), os.cpu_count() or 4)) as pool:
             done = {k: v for part in pool.map(lambda p: self.pressed(*p), parts) for k, v in part.items()}
         return {(place, t): done[place, t] for place in self.PLACES for t in tokens}
 
     def test_shared_keys(self):
+        results = self.results()
+        wrong = self.wrong(results)
+        # Once more, alone and slowly, what was wrong: a deviation is there again, what a busy machine made of it isn't
+        suspects = {}
+        for place, token in sorted({at for ats in wrong.values() for at in ats}):
+            suspects.setdefault(place, []).append(token)
+        for place, tokens in suspects.items():
+            results.update(self.pressed(place, tokens, quiet=250))
+        if suspects:
+            wrong = self.wrong(results)
+        self.assertEqual(sorted(wrong), [], "\n" + "\n".join(sorted(wrong)))
+
+    def wrong(self, results):
+        """{what is wrong, in words: the (place, key)s it was seen from}"""
         sheet = on_sheet(self.APP)
         allowed = {e["key"] for e in DATA["exceptions"] if e["app"] == self.APP}
-        results = self.results()
-        wrong, works, where = [], set(), {}
+        wrong, works, where = {}, {}, {}
         for (place, token), (did, a, b) in results.items():
             if did == "right":
-                works.add(token)
+                works.setdefault(token, []).append((place, token))
                 where.setdefault((place, OWNER[token]), []).append(token)
             if did == "other" and token not in allowed:
-                wrong.append("%s in the %s: not “%s” but %s" % (
-                    token, place, next(k["what"] for k in DATA["keys"] if k["id"] == OWNER[token]), change(a, b)))
+                wrong["%s in the %s: not “%s” but %s" % (
+                    token, place, next(k["what"] for k in DATA["keys"] if k["id"] == OWNER[token]), change(a, b))] = [(place, token)]
         for (place, token), (did, a, _) in results.items():
             kind = OWNER[token]
             if did != "nothing" or token in allowed or (place, token) in self.STILL:
@@ -262,15 +275,16 @@ class Case(unittest.TestCase):
             # (or the sidebar isn't there to say)
             at_end = kind in ("move", "ends", "stepView") and self.right(token, a, a) or kind == "stepView" and self.nav(a) < 0
             if kind not in APART and others and not at_end:
-                wrong.append("%s does nothing in the %s, where %s works" % (token, place, " ".join(others)))
+                wrong["%s does nothing in the %s, where %s works" % (token, place, " ".join(others))] = \
+                    [(place, t) for t in (token, *others)]
             elif kind in EVERYWHERE and token in sheet and not others and not at_end:
-                wrong.append("%s does nothing in the %s" % (token, place))
+                wrong["%s does nothing in the %s" % (token, place)] = [(place, token)]
         quiet = {t for t in OWNER if OWNER[t] in QUIET}
-        for token in sheet.keys() - works - allowed - self.SKIP.keys() - quiet:
-            wrong.append("%s is on the sheet but does nothing in: %s" % (token, ", ".join(self.PLACES)))
-        for token in works - sheet.keys() - allowed - quiet:
-            wrong.append("%s works but isn't on the sheet" % token)
-        self.assertEqual(sorted(wrong), [], "\n" + "\n".join(sorted(wrong)))
+        for token in sheet.keys() - works.keys() - allowed - self.SKIP.keys() - quiet:
+            wrong["%s is on the sheet but does nothing in: %s" % (token, ", ".join(self.PLACES))] = [(p, token) for p in self.PLACES]
+        for token in works.keys() - sheet.keys() - allowed - quiet:
+            wrong["%s works but isn't on the sheet" % token] = works[token]
+        return wrong
 
 
 def change(a, b):
