@@ -11,9 +11,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 ND = os.path.join(REPO, "bin/nightdrive")
 
-# Logs its name and arguments to $LOG, one call a line; rpm prints the names after -- as if installed
+# Logs its name and arguments to $LOG, one call a line, in one write as calls overlap; rpm prints the names after -- as if installed
 STUB = """#!/bin/bash
-printf '%s' "${0##*/}" >> "$LOG"; printf ' %s' "$@" >> "$LOG"; echo >> "$LOG"
+line=${0##*/}; for a; do line+=" $a"; done; printf '%s\\n' "$line" >> "$LOG"
 if [[ ${0##*/} == rpm ]]; then seen=0; for a; do (( seen )) && echo "$a"; [[ $a == -- ]] && seen=1; done; fi
 exit 0
 """
