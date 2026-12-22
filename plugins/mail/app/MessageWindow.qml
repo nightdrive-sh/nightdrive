@@ -40,7 +40,7 @@ FloatingWindow {
             if (n === 0 || n === known) return
             known = n
             win.mailer.show(threadId, m => {
-                if (!m.length) return
+                if (!m.length || !thread.holds(m)) return
                 const was = mw.msgs
                 mw.msgs = m
                 seen.arrived(was, m)
@@ -90,6 +90,9 @@ FloatingWindow {
     Shortcut { sequences: ["Meta+Shift+C", "Ctrl+Shift+C"]; onActivated: win.compose("claude", mw.msgs) }
     Shortcut { sequence: "Ctrl+Z"; onActivated: ops.undo() }      // a note deleted here comes back
     Shortcut { sequences: ["Ctrl+Alt+U", "Meta+Alt+U"]; onActivated: source.show(mw.msgs) }     // as in Mail's window
+    // What is said of what was done here (a note not saved) shows here, not only in the main window behind
+    AppToast { id: toast; c: win.look }
+    Connections { target: mw.win; function onSaid(text, opts) { if (thread.Window.active) toast.show(text, opts) } }
     SourcePanel { id: source; win: mw.win; behind: thread; returnFocus: thread }
     KeySheet {
         id: keys

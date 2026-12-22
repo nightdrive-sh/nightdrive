@@ -76,6 +76,21 @@ class Notes(unittest.TestCase):
         self.assertIn("already", self.fails("restore", data=json.dumps(gone)))
         self.assertEqual(self.ok("list")["notes"], [e])
 
+    def test_change_only_what_was_seen(self):
+        n = self.ok("add", "a@example.com", "one")
+        ask = lambda **k: json.dumps({"note": n["id"], **k})  # noqa: E731
+        self.assertEqual(self.ok("change", data=ask(was="one", text="two"))["id"], n["id"])
+        self.assertIn("changed elsewhere", self.fails("change", data=ask(was="one", text="three")))
+        self.assertIn("changed elsewhere", self.fails("change", data=ask(was="one", text=None)))
+        self.assertEqual(self.texts(), ["two"])
+        beside = self.ok("change", data=ask(was="one", text="three", message="a@example.com"))
+        self.assertNotEqual(beside["id"], n["id"])
+        self.assertEqual(sorted(self.texts()), ["three", "two"])
+        self.ok("change", data=ask(was="two", text=None))
+        self.assertEqual(self.ok("change", data=ask(was="two", text="four", message="a@example.com"))["text"], "four")
+        self.assertIn("isn't there", self.fails("change", data=ask(was="two", text="four")))
+        self.assertIn("change takes", self.fails("change", data="[]"))
+
     def test_by_message_and_thread(self):
         self.ok("add", "a@example.com", "on a")
         thread = self.notmuch("search", "--output=threads", "id:a@example.com").strip()

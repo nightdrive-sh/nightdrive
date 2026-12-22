@@ -31,7 +31,8 @@ QtObject {
     // The search with the messages whose notes have its words (Search.qml)
     function query(text) { return Notes.query(text, list, nm.idQuery) }
 
-    // The notes being written: { key: { message, note, text } }, note "" for a new one
+    // The notes being written: { key: { message, note, text, was } }, note "" for a new one; was: the note's
+    // text as the field opened
     property var open: ({})
     function key(message, note) { return (note || "") + " " + message }
     function writing(message, note) { return open[key(message, note)] || null }
@@ -39,10 +40,11 @@ QtObject {
         if (writing(message, note)) return
         const n = note ? get(note) : null
         if (note && !n) return
-        type(message, note, n ? n.text : "")
+        type(message, note, n ? n.text : "", n ? n.text : "")
     }
-    function type(message, note, text) {
-        open = Object.assign({}, open, { [key(message, note)]: { message: message, note: note || "", text: text } })
+    function type(message, note, text, was) {
+        const o = writing(message, note)
+        open = Object.assign({}, open, { [key(message, note)]: { message: message, note: note || "", text: text, was: was ?? (o ? o.was : "") } })
     }
     function cancel(message, note) {
         const o = Object.assign({}, open)
@@ -59,47 +61,51 @@ QtObject {
     }
     // Back from the disk. After a crash or a closed window the way to it is offered, as its thread may be anywhere
     function putBack(l, reloaded) {
-        for (const o of l) type(o.message, o.note, o.text)
+        for (const o of l) type(o.message, o.note, o.text, o.was || "")
         if (!reloaded && l.length)
             win.say("A note you were writing is kept", { actions: [{ label: "Show", run: () => win.openMessage(l[0].message, null) }] })
     }
 
-    // The field's save. It closes once the note is on the disk, so a failure leaves the text where it was
-    property var saving: ({})
+    // The field's save. The field closes at once, so nothing typed or Esc comes between it and a save that waits in
+    // Mail's queue; a save that fails opens it again with the text
     function save(message, note, done) {
-        const o = writing(message, note), k = key(message, note)
-        if (!o || saving[k]) return
-        const old = note ? get(note) : null
+        const o = writing(message, note), old = note ? get(note) : null
+        if (!o) return
+        cancel(message, note)
+        if (done) done()
+        const text = o.text.trim()
         // Emptied: a note's text taken away is the note taken away; nothing written is nothing to save
-        if (o.text.trim() === "") { if (old) { remove(note); cancel(message, note) } else cancel(message, note); if (done) done(); return }
-        if (old && old.text === o.text.trim()) { cancel(message, note); if (done) done(); return }
-        saving[k] = true
-        // Deleted on the way (another window, the Hub's sync): what was written becomes a new note rather than nothing
-        const args = note && old ? ["edit", "--json", "--", note, "-"] : ["add", "--json", "--", message, "-"]
-        run(args, o.text, r => {
-            delete saving[k]
-            if (r.error) return
-            // Typed on while it was saved: the field stays open with the rest
-            const last = writing(message, note)
-            if (last && last.text !== o.text) { if (!note) { cancel(message, ""); type(message, r.id, last.text) } }
-            else { cancel(message, note); if (done) done() }
-        }, r => old ? { text: "Note edited", undo: end => ask(["edit", "--json", "--", note, "-"], old.text, end) }
-                    : { text: "Note added", undo: end => ask(["delete", "--json", "--", r.id], null, end) })
+        if (text === "") { if (old) remove(note); return }
+        if (old && old.text === text) return
+        const failed = () => {
+            const now = writing(message, note)
+            type(message, note, now && now.text.trim() !== "" ? o.text + "\n\n" + now.text : o.text, o.was)
+        }
+        const added = r => ({ text: "Note added", undo: end => ask("change", { note: r.id, was: r.text, text: null }, end) })
+        if (!note) { run("add", { message: message, text: o.text }, added, failed); return }
+        // Changed or deleted elsewhere since the field opened (o.was): what was written becomes a note beside that
+        run("change", { note: note, was: o.was, text: o.text, message: message },
+            r => r.id === note ? { text: "Note edited", undo: end => ask("change", { note: note, was: r.text, text: o.was }, end) }
+                               : Object.assign(added(r), { text: "The note was changed elsewhere: yours was added beside it" }), failed)
     }
     function remove(note) {
-        run(["delete", "--json", "--", note], null, null,
-            r => ({ text: "Note deleted", undo: end => ask(["restore", "--json"], JSON.stringify(r), end) }))
+        const n = get(note)
+        if (n) run("change", { note: note, was: n.text, text: null },
+                   r => ({ text: "Note deleted", undo: end => ask("restore", r, end) }))
     }
-    // In Mail's queue of steps, so ⌘Z right after takes back this one (Steps.qml)
-    function run(args, input, done, step) {
+    // In Mail's queue of steps, so ⌘Z right after takes back this one (Steps.qml). step(answer): the step it makes
+    function run(cmd, what, step, failed) {
         const steps = win.operations.steps
-        steps.queue(next => nm.python(script, args, r => {
-            if (r.error) win.say(r.error, { danger: true })
+        steps.queue(next => call(cmd, what, r => {
+            if (r.error) { win.say(r.error, { danger: true }); if (failed) failed() }
             else steps.done(step(r))
-            load(() => { if (done) done(r); next() })
-        }, input === null ? undefined : input))
+            load(next)
+        }))
     }
-    function ask(args, input, end) {
-        nm.python(script, args, r => load(() => end(r.error || "")), input === null ? undefined : input)
+    function ask(cmd, what, end) { call(cmd, what, r => load(() => end(r.error || ""))) }
+    // Texts go on stdin, not on a command line every process can read
+    function call(cmd, what, done) {
+        const add = cmd === "add"
+        nm.python(script, [cmd, "--json"].concat(add ? ["--", what.message, "-"] : []), done, add ? what.text : JSON.stringify(what))
     }
 }

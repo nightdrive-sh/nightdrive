@@ -69,6 +69,46 @@ class Kept(Base):
         self.still()
         self.assertEqual(self.stored(), [("b", "first, and more")])
 
+    def test_changed_elsewhere_is_never_written_over(self):
+        self.write("first")
+        note = self.m.js("win.notes.list[0].id")
+        self.key("B")
+        self.key("Return")
+        self.type("mine")
+        self.assertEqual(self.m.nightmail("note", "edit", note, "theirs").returncode, 0)
+        self.m.js(f"{FIELD}.save(); 0")
+        self.still()
+        self.assertEqual(sorted(self.stored()), [("b", "mine"), ("b", "theirs")])
+        # ⌘Z takes back mine; the first one's own undo finds it changed and leaves it
+        for _ in range(2):
+            self.m.js("ops.undo(); 0")
+            self.still()
+        self.assertEqual(self.stored(), [("b", "theirs")])
+        self.assertIn("changed elsewhere", self.m.js("toast.text"))
+
+    def test_thread_archived_elsewhere_while_writing(self):
+        """The thread stays under the typing, and its keys out of the list, until the note is done."""
+        self.key("I")
+        self.type("half a")
+        self.assertEqual(self.m.nightmail("archive", "a@example.com", "b@example.com").returncode, 0)
+        self.m.js("win.reload(true); 0")
+        self.still()
+        self.m.until(f"{FIELD} !== null && {FIELD}.children[0].input.activeFocus")
+        self.assertEqual(self.m.js("[win.threads.length, win.messages.length]"), [2, 2])
+        self.m.js(f"{FIELD}.save(); 0")
+        self.still()
+        self.m.until("win.threads.length === 1 && win.messages[0].subject === 'c'")
+        self.assertEqual(self.stored(), [("b", "half a")])
+
+    def test_failed_save_gives_the_text_back(self):
+        self.key("I")
+        self.type("x" * 10_001)
+        self.m.js(f"{FIELD}.save(); 0")
+        self.assertTrue(self.m.js("win.list.activeFocus"))
+        self.still()
+        self.assertEqual(self.m.js(f"{FIELD}.children[0].text.length"), 10_001)
+        self.assertIn("at most", self.m.js("toast.text"))
+
     def test_draft_takes_none(self):
         self.mail("e", 50, "In-Reply-To: <b@example.com>\n", "two/Drafts", ("+draft", "-inbox", "-unread"))
         self.m.js("win.reload(true); 0")

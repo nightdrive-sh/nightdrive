@@ -34,6 +34,9 @@ Flickable {
     signal noteFinished()
     signal source(var msg)              // a message's View Source
     function askNote(key) { noteKeys = key; noteAsked() }
+    // Whether list still has the message a note is being written on. One read again by itself (a sync) that hasn't mustn't
+    // replace the thread: the keys would go to the list in mid-word, and the rest of the words archive and trash
+    function holds(list) { return noteKeys === "" || list.some(m => m.id === noteKeys.slice(noteKeys.indexOf(" ") + 1)) }
     function noteDone() { noteKeys = ""; noteFinished() }
     // The item of a message (its header or tile) or of a note, for reveal
     function placeOf(message, note) {
@@ -87,12 +90,12 @@ Flickable {
         const first = messages.length ? messages[0].id : ""
         if (first !== shownThread) {
             unfolded = ({}); quotesShown = ({}); pick.clear()
-            // A field with the keys went with the last thread (NoteBook keeps its text): they go back to the window, and
-            // the thread on show again doesn't take them, or j k through the list would stop there
-            if (noteKeys !== "") noteDone()
         }
         shownThread = first
         pick.settle()
+        // A field with the keys went with the last thread (NoteBook keeps its text): they go back to the window, and
+        // the thread on show again doesn't take them, or j k through the list would stop there
+        if (!holds(messages)) noteDone()
         loadUnsubscribes()
     }
     // A newsletter's unsubscribe link, by message id (lib/unsubscribe.py, #2393): read for the whole thread in one go

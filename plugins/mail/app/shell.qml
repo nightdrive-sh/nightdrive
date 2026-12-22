@@ -353,7 +353,8 @@ ShellRoot {
 
         // What just happened, in the kit's toast at the top of the window (a line under the list went unnoticed);
         // say("") takes it away; opts are AppToast.show's (danger: a failure, which stays longer)
-        function say(t, opts) { toast.show(t, opts) }
+        signal said(string text, var opts)      // for a message window in front (MessageWindow.qml)
+        function say(t, opts) { toast.show(t, opts); said(t, opts) }
 
         // stay: picked from the keyboard in the folders (Panes.qml), which keep it; a click goes back to the list
         function pickFolder(i, stay) { folder = i; search.text = ""; reload(false); if (!stay) panes.pane = "list"; list.forceActiveFocus() }
@@ -438,8 +439,11 @@ ShellRoot {
         // i: a note under the open thread's message. Its messages may not be on show yet, or only the list is
         function threadShown() { return !listOnly && !reading.turning && messages.length > 0 && reading.isCurrent(reading.shown) }
         function writeNote() {
-            if (threadShown()) reader.pick.write()
-            else if (threads[current] && !reading.turning) reading.open(current, () => reader.pick.write())
+            // The thread the menu is on: a marked one isn't where the keyboard is (s went on to the next)
+            const t = targets()[0], i = t ? threads.indexOf(t) : -1
+            if (i < 0) return
+            if (i === current && !picked.length && threadShown()) reader.pick.write()
+            else reading.open(i, () => reader.pick.write())
         }
         // The thread the keys are on, as r and f take it (Writing.withThread): the messages on show may be another's
         // (a narrow window's list alone, a thread just opened whose messages haven't come)
@@ -486,7 +490,7 @@ ShellRoot {
                     sortRule: win.openRule
                     onStopSorting: ops.stopSorting(win.openRule)
                     onSource: m => sourcePanel.show([m])
-                    onNoteFinished: win.list.forceActiveFocus()
+                    onNoteFinished: { win.list.forceActiveFocus(); win.reload(true) }
                 }
                 PickedPane { win: win; ops: ops }
                 // In the corner also over what is picked, and over an empty folder

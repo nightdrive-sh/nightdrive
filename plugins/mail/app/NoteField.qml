@@ -43,8 +43,8 @@ Column {
     // The field is gone once it is saved or cancelled, so what comes after is the thread's. The keys go back to the
     // window's only if they were still here when the save came through
     function save() {
-        const t = thread, k = key
-        book.save(message, note, () => { if (t.noteKeys === k) { t.pick.clear(); t.noteDone() } })
+        const t = thread, had = t.noteKeys === key
+        book.save(message, note, () => { if (had) { t.pick.clear(); t.noteDone() } })
     }
     function cancel() { const t = thread; book.cancel(message, note); t.noteDone() }
 

@@ -60,6 +60,10 @@ QtObject {
             if (j >= 0) { win.setThreads(list, true); open(j, w.then, { quiet: w.quiet, again: true }); win.reloaded(); return }
             if (w.then) win.say("That message is gone")     // not a reply to whichever thread is there now
         }
+        // The open thread left the list by itself (archived on a phone) while a note is written on it: it stays until
+        // the note is done (shell.qml reads the list again then), as the next one would open under the typing (#5670)
+        if (t && win.readerView.noteKeys !== "" && shown === t.thread && !list.some(x => x.thread === t.thread))
+            list.splice(Math.min(win.current, list.length), 0, t)
         arrange(list, true)
         win.reloaded()
     }
@@ -140,7 +144,7 @@ QtObject {
         // Out of sight it is read when it is next needed (messagesOf)
         if (win.listOnly) { if (shown === id) shown = ""; return }
         nm.show(id, m => {
-            if (!m.length || !isCurrent(id)) return
+            if (!m.length || !isCurrent(id) || !win.readerView.holds(m)) return
             const was = shown === id ? win.messages : []
             show(id, m)
             seen.arrived(was, m)

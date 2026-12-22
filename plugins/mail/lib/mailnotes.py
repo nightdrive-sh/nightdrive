@@ -5,6 +5,10 @@
     mailnotes.py add [--json] ID TEXT       a new note on a message (a thread: on its newest message)
     mailnotes.py edit [--json] NOTE TEXT    another text for a note
     mailnotes.py delete [--json] NOTE       a note away; prints it, for restore
+    mailnotes.py change [--json]            the window's edit and delete, from JSON on stdin: {note, was, text}, text null
+                                            to delete. Only while the note's text is still was, what the user saw:
+                                            else it fails, or with message in it text becomes a new note there, so an
+                                            edit made elsewhere meanwhile is never written over
     mailnotes.py restore [--json]           a deleted note back, from the JSON delete printed, on stdin
 
 TEXT "-" is read from stdin; ID is a message's id or thread:…, exactly (ids.py), NOTE a note's id as list gives it.
@@ -36,6 +40,10 @@ import ids
 NOTE_ID = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{8}")     # a file's name too, so nothing else reaches the disk
 TEXT_MAX = 10_000       # characters: a note, not a document
 LOCK = ".lock"          # hidden, which the Hub's scan leaves alone
+
+
+class Changed(ValueError):
+    """The note isn't as the user saw it when they began to change it"""
 
 
 def root():
@@ -162,10 +170,16 @@ def add(ident, text):
     return note
 
 
-def edit(note, text):
+def unchanged(d, was):
+    if was is not None and d["text"] != was:
+        raise Changed("The note was changed elsewhere meanwhile")
+
+
+def edit(note, text, was=None):
     text = clean(text)
     with locked():
         d = existing(note)
+        unchanged(d, was)
         if d["text"] == text:
             return d
         d = {**d, "text": text, "updated": now()}
@@ -173,11 +187,25 @@ def edit(note, text):
     return d
 
 
-def delete(note):
+def delete(note, was=None):
     with locked():
         d = existing(note)
+        unchanged(d, was)
         place(note).unlink()
     return d
+
+
+def change(what):
+    if not isinstance(what, dict) or not isinstance(what.get("was"), str):
+        raise ValueError("change takes {note, was, text} as JSON")
+    if what.get("text") is None:
+        return delete(what.get("note"), what["was"])
+    try:
+        return edit(what.get("note"), what["text"], what["was"])
+    except (Changed, LookupError):
+        if not what.get("message"):
+            raise
+        return add(what["message"], what["text"])
 
 
 def restore(note):
@@ -209,6 +237,7 @@ def arguments(argv):
     command("add", "id", "text", help="a new note on a message, or a thread's newest (TEXT -: from stdin)")
     command("edit", "note", "text", help="another text for a note")
     command("delete", "note", help="a note away")
+    command("change", help="the window's edit or delete, from JSON on stdin")
     command("restore", help="a deleted note back, from delete --json on stdin")
     return p.parse_args(argv)
 
@@ -217,7 +246,9 @@ def run(a):
     if a.cmd == "list":
         found = listed(a.id)
         return {"notes": found}, "\n\n".join(map(shown, found)) or "No notes"
-    if a.cmd == "restore":
+    if a.cmd == "change":
+        note = change(json.load(sys.stdin))
+    elif a.cmd == "restore":
         note = restore(json.load(sys.stdin))
     elif a.cmd == "delete":
         note = delete(a.note)

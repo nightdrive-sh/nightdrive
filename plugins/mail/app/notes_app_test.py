@@ -106,6 +106,28 @@ class Notes(Base):
         self.still()
         self.assertEqual(self.stored(), [("a", "on a")])
 
+    def test_in_a_message_window(self):
+        """The thread's own window shows the notes too (its errors would be in the log, setUp)."""
+        self.write("both")
+        self.m.js("win.openWindow(0); 0")
+        self.m.until("Object.keys(win.notes.list).length === 1")
+        self.m.js("win.say('to both windows'); 0")
+        self.key("I")
+        self.type("again")
+        self.m.js(f"{FIELD}.save(); 0")
+        self.still()
+        self.assertEqual(len(self.stored()), 2)
+
+    def test_menu_on_a_marked_thread(self):
+        """s marks the thread and goes on to the next: the menu's Add Note is the marked one's."""
+        self.m.js("win.markNext(); 0")
+        self.assertEqual(self.m.js("[win.current, win.picked.length]"), [1, 1])
+        self.m.js("win.writeNote(); 0")
+        self.type("on the marked one")
+        self.m.js(f"{FIELD}.save(); 0")
+        self.still()
+        self.assertEqual(self.stored(), [("b", "on the marked one")])
+
     def test_under_the_selected_message(self):
         self.key("W")
         self.write("on a")
