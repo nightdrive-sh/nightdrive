@@ -211,17 +211,14 @@ ShellRoot {
             function leave(): void { keep.leave(true) }     // `text quit`, `text restart`: unasked, what isn't saved kept
         }
 
+        // The app's own; the shared ones are in AppKeys below
         Shortcut { sequences: ["Ctrl+S", "Meta+S"]; enabled: !!win.doc && !confirm.visible; onActivated: win.doc.conflicted ? win.doc.keepMine() : win.doc.save() }
         Shortcut { sequences: ["Ctrl+O", "Meta+O"]; enabled: !confirm.visible; onActivated: win.pickOpen() }
-        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: !confirm.visible; onActivated: win.newDoc() }
         Shortcut { sequences: ["Ctrl+Shift+W", "Meta+Shift+W"]; enabled: !confirm.visible; onActivated: win.close(win.doc) }
-        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: !!win.doc && !confirm.visible; onActivated: finder.show() }
         Shortcut { sequences: ["Ctrl+G", "Meta+G"]; enabled: !!win.doc && !confirm.visible; onActivated: win.find(false) }
         Shortcut { sequences: ["Ctrl+Shift+G", "Meta+Shift+G"]; enabled: !!win.doc && !confirm.visible; onActivated: win.find(true) }
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
         Shortcut { sequences: ["Ctrl+Tab"]; onActivated: win.step(1) }
         Shortcut { sequences: ["Ctrl+Shift+Tab", "Ctrl+Backtab"]; onActivated: win.step(-1) }
-        Shortcut { sequences: ["Ctrl+Q", "Meta+Q"]; onActivated: win.quit() }
         Shortcut { sequences: ["Ctrl+?", "Ctrl+Shift+/"]; onActivated: sheet.shown = !sheet.shown }
 
         RowLayout {
@@ -291,16 +288,25 @@ ShellRoot {
                         function onDocsChanged() { win.currentChanged() }
                     }
                     // With no file open nothing takes the keys (a doc's text area does otherwise): the start screen
-                    // takes them, so the shared n makes a new file as its New button does (#5006). In a file n is a
-                    // letter to type, so it is only here.
+                    // takes them, so the shared n makes a new file as its New button does (#5006). AppKeys is in it, not
+                    // beside AppPointer as in the other apps: in a file every plain key is the text's, in one only to
+                    // read too, where n would otherwise come through. Its ⌘ keys work in a file as well.
                     Item {
                         id: startKeys
                         focus: !win.doc
-                        enabled: !win.doc && !confirm.visible
-                        Keys.onPressed: e => {
-                            sheet.pressed(e)
-                            if (e.accepted || e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
-                            if (e.key === Qt.Key_N) { win.newDoc(); e.accepted = true }
+                        AppKeys {
+                            app: "text"
+                            c: win.look
+                            sheet: sheet; list: startKeys
+                            sheetTakes: false       // the text is written in with the sheet up, so its ⌘ keys work too
+                            marks: false
+                            does: ({
+                                "new": () => win.newDoc(),
+                                search: () => { if (win.doc) finder.show() },
+                                sidebar: () => win.sidebarChoice = !win.sidebarShown,
+                                quit: () => win.quit()
+                            })
+                            own: ({ "⇧N": () => win.newDoc() })      // as n: the start screen has nothing else for it
                         }
                         // Back to it once the last file closes (the closed doc had the focus)
                         Connections {

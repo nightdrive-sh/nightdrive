@@ -23,6 +23,7 @@ Item {
     required property Item list                 // what has the keys beside the sidebar
     property Item sidebar: null
     property Item sheet: null                   // the KeySheet
+    property bool sheetTakes: true              // the key that closes the sheet does nothing else; false: it does its own thing too
     property Item search: null                  // an AppSearchField: / ⌘F go there, ⏎ ↓ to the list, Esc empties it too
 
     // The list's rows and the one picked. Marks are kept by the rows' `id`
@@ -213,7 +214,7 @@ Item {
         if (sheet) {
             const shown = sheet.shown
             sheet.pressed(e)
-            if (shown) e.accepted = true        // the key that closes it does nothing else
+            if (shown && sheetTakes) e.accepted = true      // the key that closes it does nothing else
             if (e.accepted) return
         }
         const gg = pending && t === "g"
@@ -244,7 +245,7 @@ Item {
         autoRepeat: false
         // Off where the app has nothing for it: the key is then free, and an app's own Shortcut on it isn't ambiguous
         // And with the key sheet up: the key then comes to pressed(), which closes it and does nothing else
-        enabled: root.enabled && !(root.sheet && root.sheet.shown) && root.has(does) && (inField || !root.typing())
+        enabled: root.enabled && !(root.sheet && root.sheet.shown && root.sheetTakes) && root.has(does) && (inField || !root.typing())
                  && !(does === "select" && root.reading())
         onActivated: {
             root.c.pointedRow = null            // as c.moved(e) does for the keys: j after ⌘A goes on from the pick
