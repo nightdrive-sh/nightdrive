@@ -190,12 +190,12 @@ RowLayout {
     }
     AppBarButton {
         visible: root.app.trashShown && root.app.rows.length > 0
-        c: root.c; glyph: "undo-2"; label: root.compact ? "" : "Put back"; compact: root.compact; tip: "Put back where it was"; keys: "u"
+        c: root.c; large: true; glyph: "undo-2"; label: root.compact ? "" : "Put back"; compact: root.compact; tip: "Put back where it was"; keys: "u"
         onClicked: root.app.acts.restorePicked()
     }
     AppBarButton {
         visible: root.app.trashShown && root.app.rows.length > 0
-        c: root.c; glyph: "trash"; label: root.compact ? "" : "Empty"; compact: root.compact; tip: "Empty the trash"; keys: "⌘⇧⌫"; tipAlign: "right"
+        c: root.c; large: true; glyph: "trash"; label: root.compact ? "" : "Empty"; compact: root.compact; tip: "Empty the trash"; keys: "⌘⇧⌫"; tipAlign: "right"
         onClicked: root.app.acts.askEmpty()
     }
     AppHeaderButton {

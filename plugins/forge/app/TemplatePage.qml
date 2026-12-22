@@ -52,6 +52,7 @@ Item {
         // Last: the window's corner, as in every app (#5131); a bare glyph as its neighbours (#5433)
         ClaudeButton {
             c: page.c; visible: page.claudeButton
+            bare: true          // alone too, until the model and its Full screen come
             asks: page.asks
             tip: page.empty ? "Design it with Claude" : page.t && page.t.own ? "Change it with Claude" : "Change a copy with Claude"
             onClicked: page.toClaude()

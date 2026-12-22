@@ -53,7 +53,7 @@ Rectangle {
     property bool panelAnswer: false
     readonly property bool labelShown: label !== "" && !compact
     // From wordGlyph (Lucide's glyphs are as wide as their size), not the glyph drawn, which compact changes
-    readonly property real fullWidth: (glyph !== "" ? wordGlyph : 0)
+    readonly property real fullWidth: large && label === "" && cap === "" ? implicitHeight : (glyph !== "" ? wordGlyph : 0)
         + (label !== "" ? labelText.implicitWidth + (glyph !== "" ? row.spacing : 0) + (large ? 30 : 24) : (large ? 18 : 14))
         + (cap !== "" ? capKey.implicitWidth + row.spacing : 0)
     readonly property alias hovered: hover.hovered

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """A page header's buttons are the kit's, of one size and on one line (#5682). In the source: no app builds one from
-AppIconButton (26 px) in an AppPageHeader or by giving an AppIconButton a header's size, and the pills there are large.
+AppIconButton (26 px) in an AppPageHeader or in a file that is a header of the app's own (HEADERS), or by giving an
+AppIconButton a header's size, and the pills there are large.
 In Quickshell, offscreen: AppPageHeader centres what it is given, and ClaudeButton is a bare glyph among bare glyphs,
 a pill beside pills and while Claude asks.
 Run it with `.github/ci/check.py --test config/quickshell/kit/headerglyph_test.py`."""
@@ -20,6 +21,13 @@ ROOT = HERE.parents[2]
 SMALL = re.compile(r"\b(AppIconButton|AppBarButton)\s*\{")
 BY_HAND = re.compile(r"\bimplicit(?:Width|Height):\s*(?:3[2-9]|4[0-4])\b")
 
+# The apps' own headers and page bars, whole files: a new one goes here
+HEADERS = ["plugins/calendar/app/Header.qml", "plugins/deck/app/ViewHeader.qml", "plugins/deck/app/HeaderButtons.qml",
+           "plugins/disk-usage/app/FolderView.qml", "plugins/files/app/PathHeader.qml", "plugins/inbox/app/MessageBar.qml",
+           "plugins/notes/app/NoteBar.qml", "plugins/reader/app/ArticleView.qml", "plugins/reader/app/BookView.qml",
+           "plugins/reader/app/PdfView.qml", "plugins/studio/app/Transport.qml", "plugins/tasks/app/TaskPageBar.qml",
+           "plugins/viewer/app/ViewerBar.qml"]
+
 
 def blocks(src, name):
     """Each `name { … }` in the source: (its line, its text), strings and comments blanked so their braces don't count."""
@@ -32,8 +40,12 @@ def blocks(src, name):
         yield src.count("\n", 0, m.start()) + 1, src[m.end():i - 1]
 
 
-def findings(src):
+def findings(src, header=False):
     out = []
+    if header:
+        out += [f"{line}: AppIconButton in a header: AppHeaderButton" for line, _ in blocks(src, "AppIconButton")]
+        out += [f"{line}: {name} in a header without large: true" for name in ("AppButton", "AppBarButton")
+                for line, b in blocks(src, name) if not re.search(r"\blarge:\s*true\b", b)]
     for line, body in blocks(src, "AppPageHeader"):
         out += [f"{line}: {m[1]} in AppPageHeader: AppHeaderButton" for m in SMALL.finditer(body)]
         out += [f"{line}: AppButton in AppPageHeader without large: true" for _, b in blocks(body, "AppButton")
@@ -72,6 +84,7 @@ ShellRoot {
                 const out = {
                     off: [win.mid(glyph, bare), win.mid(small, bare), win.mid(robot, bare), win.mid(pill, pills), win.mid(robotPill, pills)],
                     sizes: [glyph, robot, dots, robotPill].map(b => [b.width, b.height]),
+                    full: dots.fullWidth,
                     glyphs: [glyph.glyphSize, dots.glyphSize, robotPill.glyphSize],
                     bare: [robot.bare && robot.quiet, robotPill.bare]
                 }
@@ -90,13 +103,15 @@ class Source(unittest.TestCase):
     def test_headers_take_the_kit(self):
         files = [f for d in ("plugins", "config") for f in (ROOT / d).rglob("*.qml") if not f.is_symlink()]
         found = [f"{f.relative_to(ROOT)}:{x}" for f in sorted(set(files)) if HERE not in f.parents
-                 for x in findings(f.read_text())]
+                 for x in findings(f.read_text(), str(f.relative_to(ROOT)) in HEADERS)]
         self.assertEqual(found, [])
+        self.assertEqual([h for h in HEADERS if not (ROOT / h).is_file()], [])
 
     def test_what_it_finds(self):
         self.assertEqual(len(findings('AppPageHeader { title: "}"\n AppIconButton { c: c } }')), 1)
         self.assertEqual(len(findings("AppPageHeader { AppButton { c: c } AppButton { large: true } }")), 1)
         self.assertEqual(len(findings("AppIconButton { implicitWidth: 36; implicitHeight: 36 }")), 1)
+        self.assertEqual(len(findings("AppIconButton { c: c } AppBarButton { c: c }", True)), 2)
         self.assertEqual(findings("AppPageHeader { AppHeaderButton {} } AppIconButton { implicitWidth: 26 }"), [])
 
 
@@ -120,6 +135,7 @@ class Drawn(unittest.TestCase):
             self.assertLessEqual(abs(off), 0.5, r)       # an odd height is half a pixel off
         self.assertEqual(r["sizes"], [[36, 36]] * 4)
         self.assertEqual(r["glyphs"], [18, 18, 18])
+        self.assertEqual(r["full"], 36)      # what a bar measures is what is drawn
         self.assertEqual(r["bare"], [True, False])
         self.assertTrue(r["asking"])
 

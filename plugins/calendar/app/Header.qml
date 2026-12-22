@@ -39,7 +39,7 @@ Item {
     // The buttons are the kit's large ones, as Tasks' page top (#3977): 36 high, 14 px words; a narrow window has their
     // glyphs alone, as large (#5682: small ones sat beside Claude's large one there)
     // One pane as narrow as a phone: the switch and the arrows give up some room, or the name has none
-    readonly property bool tiny: width < 480
+    readonly property bool tiny: width < 530
     readonly property int iconSize: tiny ? 26 : 36     // the arrows' width
     readonly property int apart: tiny ? 2 : 8          // between the buttons at the right
     // What the words take, measured in the theme's font so a wider font turns to glyphs sooner. The buttons are the

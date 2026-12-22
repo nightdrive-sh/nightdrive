@@ -14,7 +14,7 @@ RowLayout {
     readonly property var lib: win.lib
     readonly property var setup: win.setup
     readonly property var act: win.act
-    spacing: 10
+    spacing: nav.onePane ? 4 : 10       // a long album name and Claude's button need the room
     // Repeater.count rather than the layout's own width: an invisible layout has no width to tell
     visible: buttons.count > 0 || curated.count > 0 || busy.shown
 

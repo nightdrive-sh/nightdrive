@@ -26,7 +26,7 @@ Item {
             Layout.rightMargin: root.c.pad + 16
             // As high as the tallest it holds (an album's cover, the large buttons), so it centres in the bar
             Layout.preferredHeight: root.nav.onePane ? 40 : 36
-            spacing: 10
+            spacing: root.nav.onePane ? 6 : 10
             // The way back: a button the size of the album buttons, its arrow where the title starts
             // in a section's own view. In one pane a finger's size, and in a section's own view too,
             // to the sections.
