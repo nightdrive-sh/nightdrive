@@ -79,6 +79,9 @@ class Handler(BaseHTTPRequestHandler):
         # Each small write at once: Studio's control surface sends several a second, and Nagle's algorithm holds one back
         # until the last one's acknowledgement, up to 40 ms (#5726). Not on the old Unix socket, which knows no such option
         self.disable_nagle_algorithm = self.request.family == socket.AF_INET
+        # The request's own from here to its end: a test puts a new State on the class while the last one's event stream is
+        # still closing, and that stream's watch(-1) taken off the new one stopped its looks (#5749)
+        self.state = type(self).state
         super().setup()
 
     def log_message(self, fmt, *args):
