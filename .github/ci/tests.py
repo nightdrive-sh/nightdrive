@@ -33,6 +33,8 @@ SKIP = {}
 
 TIMEOUT = 300    # seconds per file; the slowest (config/backup/lib/versions_test.py) takes 112 alone on a fast machine
 NEWS = 60        # seconds between the lines that name the files running now
+# An app's keys pressed in five places are a few windows at once: on a machine's 4 cores, beside three others (#5667)
+LONGER = ("appkeys_test.py", 480)
 SLOWEST = 15     # files in the list of the slowest at the end
 # The desktop's variables, left out so a test can't reach the user's live session or tell it is on one.
 DESKTOP_ENV = ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "DBUS_SESSION_BUS_ADDRESS",
@@ -149,6 +151,7 @@ def run_one(root, f, running=None):
     running = running or Running()
     start = time.monotonic()
     ok, out = False, ""
+    limit = LONGER[1] if f.endswith(LONGER[0]) else TIMEOUT
     # The output goes to a file, not a pipe: a process the test left behind would hold a pipe open, and reading it to
     # its end after the timeout waited for that process with no limit at all (#5053)
     with (tempfile.TemporaryDirectory(prefix="ci-test-", ignore_cleanup_errors=True) as home,
@@ -158,9 +161,9 @@ def run_one(root, f, running=None):
                           stdin=subprocess.DEVNULL)
         if p:
             try:
-                ok, late = p.wait(TIMEOUT) == 0, ""
+                ok, late = p.wait(limit) == 0, ""
             except subprocess.TimeoutExpired:
-                late = f"\ntimed out after {TIMEOUT} s"
+                late = f"\ntimed out after {limit} s"
             kill_group(p)
             p.wait()
             running.end(f)
@@ -246,7 +249,7 @@ def run(root, jobs=None, only=None, shard=None, limit=None):
     if shard:
         files = files[shard[0] - 1::shard[1]]
     todo = [f for f in files if f not in SKIP]
-    results, cut = run_files(root, todo, jobs or min(8, os.cpu_count() or 2), limit and start + limit)
+    results, cut = run_files(root, todo, jobs or min(8, len(os.sched_getaffinity(0))), limit and start + limit)
     for f in sorted(SKIP):
         if f in files:
             say(f"test: skip {f}: {SKIP[f]}")

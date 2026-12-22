@@ -13,6 +13,7 @@ works must be on the sheet. `python3 appkeys_test.py --table` prints what each k
 import os
 import re
 import sys
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -149,13 +150,33 @@ class Case(unittest.TestCase):
     def back(self, app, now, base, place):
         """The window as it was before a key, by the app's own keys, or None: then a fresh one. It is compared whole, so
         a key that doesn't do its part costs a start and hides nothing."""
-        steps = [["Escape"], ["Escape"], ["Tab"] if self.side(now) != self.side(base) else [], ["Home"], self.PLACES[place][-1:]]
+        path = self.PLACES[place]
+        steps = [["Escape"], ["Escape"], ["Tab"] if self.side(now) != self.side(base) else [], ["Home"], path[-1:]]
         for keys in steps:
             if keys:
                 now = app.press(*keys)
             if not now or self.same(now, base):
                 break
+        if now and not self.same(now, base):
+            now = self.again(app, now, base, path)
         return now if now and self.same(now, base) else None
+
+    def again(self, app, now, base, path):
+        """The longer way back, still far shorter than a start (Mail's takes 6 s): what was taken out put back, the
+        sidebar's first row, the list's, and the place's own keys from there; then a toast waited away."""
+        if self.count(now) < self.count(base):
+            now = app.press("ctrl+z")
+        for keys in (["Escape"], ["Escape"], ["Tab"], ["Home"], ["Escape"], ["Home"], path):
+            if not now:
+                return now
+            if keys == ["Home"] and len(now["panels"]) > len(base["panels"]) or now["field"] and not base["field"]:
+                return None                         # a panel or a field that Esc left: no more keys into it
+            now = app.press(*keys) if keys else now
+        end = time.monotonic() + 5
+        while now and not self.same(now, base) and {**now, "texts": 0} == {**base, "texts": 0} and time.monotonic() < end:
+            time.sleep(0.2)
+            now = app.state()
+        return now
 
     def digit(self, a):
         """A number key that picks another row of the sidebar than the one picked."""
@@ -246,7 +267,7 @@ class Case(unittest.TestCase):
         """Every place's, in parts side by side, each with a window and a home of its own."""
         tokens = [t for t in OWNER if t not in self.SKIP]
         parts = [(place, tokens[i::PARTS]) for place in self.PLACES for i in range(PARTS)]
-        with ThreadPoolExecutor(min(len(parts), os.cpu_count() or 4)) as pool:
+        with ThreadPoolExecutor(min(len(parts), 2 * len(os.sched_getaffinity(0)))) as pool:
             done = {k: v for part in pool.map(lambda p: self.pressed(*p), parts) for k, v in part.items()}
         return {(place, t): done[place, t] for place in self.PLACES for t in tokens}
 

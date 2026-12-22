@@ -92,7 +92,8 @@ class App:
 
     def start(self, seconds=20):
         self.log = open(os.path.join(self.root, "log"), "a")
-        self.proc = subprocess.Popen(["qs", "-p", str(self.folder)], env=self.env, cwd=self.home, stdout=self.log,
+        # Its windows take what other tests leave: beside them one that times its steps failed (Home's columns_test)
+        self.proc = subprocess.Popen(["nice", "-n", "10", "qs", "-p", str(self.folder)], env=self.env, cwd=self.home, stdout=self.log,
                                      stderr=subprocess.STDOUT)
         end = time.monotonic() + seconds
         # The path from its folder: a socket's whole path may be 107 characters at most
