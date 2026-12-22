@@ -42,6 +42,18 @@ class Story(appkeys_case.Case):
             return "Claude" not in b["texts"]       # a wide window has it beside the text already: it hides
         return super().right(token, *({**s, "nav": self.tree(s)} for s in (a, b)))
 
+    def test_tab_on_a_group(self):
+        """Tab on a group with no text of its own makes none: only ⏎ does (#5667)."""
+        app, was = self.go("tree")
+        files = sorted(p.name for p in (app.home / "Documents/Stories/Island").rglob("*"))
+        app.press("g", "g")
+        for _ in range(self.count(was)):
+            s = app.press("Tab", quiet=300)
+            if s["field"]:
+                app.press("Escape")
+            app.press("j")
+        self.assertEqual(files, sorted(p.name for p in (app.home / "Documents/Stories/Island").rglob("*")))
+
 
 if __name__ == "__main__":
     appkeys_case.main()
