@@ -261,7 +261,7 @@ ShellRoot {
             if (e.accepted) return
             if (cmd) {
                 if (k === Qt.Key_Down || k === Qt.Key_Up) nav.stepView(k === Qt.Key_Down ? 1 : -1)
-                else if (k === Qt.Key_Backspace) win.removeFile(store.current)
+                else if (k === Qt.Key_Backspace) { if (!e.isAutoRepeat) win.removeFile(store.current) }
                 else return
                 e.accepted = true
                 return

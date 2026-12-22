@@ -65,7 +65,7 @@ AppSidebar {
         else if (navKeys.leaves(e)) root.done()
         else if (navKeys.plain(e) && e.text === "n") root.addFile()
         else if (navKeys.plain(e) && e.text === "a") root.alertToggled()
-        else if (del) { if (store.current) root.removeFile(store.current) }
+        else if (del) { if (store.current && !e.isAutoRepeat) root.removeFile(store.current) }
         else return
         e.accepted = true
     }
