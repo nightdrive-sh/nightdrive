@@ -134,8 +134,8 @@ function toggle(k) {
 
 function label(s) {
   if (s.state === "permission") return ["Permission", "var(--caution)"];
-  if (s.state === "working") return ["", ""];       // the conversation's last line says it, as on the desktop (#5765)
   if (s.question) return ["Question", "var(--primary)"];
+  if (s.state === "working") return ["", ""];       // the conversation's last line says it, as on the desktop (#5765)
   if (s.wants && !s.done) return ["Your turn", "var(--primary)"];
   return s.done ? ["Done", "var(--ok)"] : ["Waiting", "var(--dim)"];
 }

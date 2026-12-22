@@ -7,7 +7,7 @@
 // A task no computer has numbered yet (added on the phone) reads "new" until one does. In the app the tasks are its
 // own copy, synced through the Hub (taskdata.js), so this view works with the computer off and with no network; its
 // line at the top says how the sync stands. The computer adds its sessions' states while it answers (tasklive.py).
-import { ask, esc, toast } from "./api.js";
+import { ask, esc, subscribe, toast } from "./api.js";
 import { glyph } from "./glyph.js";
 import { clock } from "./region.js";
 import { data, edit, inside, load, onTasks, ticked } from "./taskdata.js";
@@ -262,6 +262,12 @@ async function copyLook() {
 }
 
 onTasks(render);
+// An open page shows what its session does and asks (taskthread.js): with the sessions' state as it comes, or an
+// answered card would stay there, its buttons live, until the next look (#5765)
+subscribe(() => {
+  if (page.isOpen()) page.render(model());
+  if (pm.isOpen()) pm.render();
+});
 onApp(id => { if (id === "tasks" || id === "home") look(); });
 render();
 let lastLook = 0;

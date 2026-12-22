@@ -34,7 +34,7 @@ export function pmPage(box, on) {
     if (!q) return null;
     return async text => {
       if ((q.questions || []).length !== 1) {
-        toast("It asks several things: answer them with Answer", true);
+        toast("It asks several things: answer them in the card above", true);
         return false;
       }
       const ok = await post(`/api/sessions/${encodeURIComponent(s.id)}/reply`,
@@ -84,7 +84,7 @@ export function pmPage(box, on) {
     // Not Working: the conversation's last line says it. Answer only where the card over the field can't
     const status = st.kind && st.kind !== "working" ? `<span class="tp-status ${st.kind === "asking" ? "danger" : "caution"}">
         ${glyph(st.kind === "asking" ? "message-circle-question" : "shield-alert")}
-        <span>${esc(st.words)}</span>${asksHere(s) ? "" : `<button class="pill tint tp-answer">Answer</button>`}</span>` : "";
+        <span>${esc(st.words)}</span>${asksHere(s) && thread.on() ? "" : `<button class="pill tint tp-answer">Answer</button>`}</span>` : "";
     const h = `<h1 class="tp-title">${glyph("bot")} ${esc(pm.name)}</h1>${status ? `<div class="tp-meta">${status}</div>` : ""}`;
     const b = s && st.kind === "working"
       ? `<button class="pill quiet tp-stop" aria-label="Stop">${glyph("square")}<span>Stop</span></button>` : "";

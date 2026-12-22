@@ -2,7 +2,6 @@
 between the log and the message field, not under the title, and goes when the turn ends; what it asks (a question, a
 permission) is a card in the same place, answered there. On a project manager's page, a task's Claude pane and a
 session's own view, the demo's server in WebKit at a phone's size (WebKitGTK on Broadway, as webhomescroll_test.py).
-WORKING_SHOTS=DIR keeps its pictures.
 
     .github/ci/check.py --test config/companion/lib/webworking_test.py
 """
@@ -24,14 +23,14 @@ from webhomescroll_test import BROADWAY, WEBKITGTK, free_port  # noqa: E402
 PERMISSION = {"tool": "Bash", "what": "make check", "request": "perm", "allow": True}
 QUESTION = dict(DEMO_QUESTION, request="ask")
 
-# argv: the page's port, the script (an async function's body, `shot(name)` in it), the shots' folder or ""
+# argv: the page's port, the script (an async function's body)
 WEBKIT = r"""
 import sys
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("WebKit", "6.0")
 from gi.repository import GLib, Gtk, WebKit
-port, script, shots = sys.argv[1:]
+port, script = sys.argv[1:]
 loop, code = GLib.MainLoop(), [1]
 Gtk.Settings.get_default().props.gtk_enable_animations = False     # views open in place, without their slide
 view = WebKit.WebView()
@@ -44,22 +43,6 @@ def done(v, r):
     except GLib.Error as e:
         print(e.message, file=sys.stderr)
     loop.quit()
-def shot(manager, value, reply):
-    name = value.to_string()
-    def got(v, r):
-        try:
-            v.get_snapshot_finish(r).save_to_png(f"{shots}/{name}.png")
-        except GLib.Error as e:
-            print(e.message, file=sys.stderr)
-        reply.return_value(value)
-    if shots:
-        view.get_snapshot(WebKit.SnapshotRegion.VISIBLE, WebKit.SnapshotOptions.NONE, None, got)
-    else:
-        reply.return_value(value)
-    return True
-manager = view.get_user_content_manager()
-manager.connect("script-message-with-reply-received::shot", shot)
-manager.register_script_message_handler_with_reply("shot", None)
 view.connect("load-changed", lambda v, e: e == WebKit.LoadEvent.FINISHED and
              v.call_async_javascript_function(script, -1, None, None, None, None, done))
 view.load_uri(f"http://127.0.0.1:{port}/")
@@ -72,10 +55,6 @@ SCRIPT = r"""
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const until = async (what, f) => { for (let i = 0; i < 100; i++) { if (f()) return; await sleep(100); } throw new Error("never came: " + what); };
   const $ = q => document.querySelector(q);
-  const shot = async name => {      // again and again: with no screen to draw on, the first are frames before
-    if (!SHOTS) return;
-    for (let i = 0; i < 5; i++) { await sleep(150); await webkit.messageHandlers.shot.postMessage(name); }
-  };
   const now = kind => fetch("/test/" + kind);       // what the sessions do from here on
   const seen = e => !!e && !!e.getClientRects().length;
   // root's Working line or card (what), between its log and its field, all on the screen
@@ -99,7 +78,6 @@ SCRIPT = r"""
   const pm = ".tk-pm", line = `${pm} .cworking`, card = `${pm} .tt-ask`;
   await until("its thread", () => $(`${pm} .tt-log .msg`));
   await sleep(600);
-  await shot("pm-working");
   await until("Working", () => seen($(line)));
   out.pm = { ...look(pm, ".cworking", ".wrow"), head: $(`${pm} .pm-head`).textContent, stop: seen($(`${pm} .tp-stop`)) };
   await now("ended");
@@ -107,17 +85,22 @@ SCRIPT = r"""
   out.pmEnded = { stop: seen($(`${pm} .tp-stop`)), card: seen($(card)) };
   await now("question");
   await until("the question", () => seen($(`${card} .qs`)));
-  await shot("pm-question");
   out.pmQuestion = { ...look(pm, ".tt-ask", ".wrow"), working: seen($(line)), head: $(`${pm} .pm-head`).textContent };
   $(`${card} .opt`).click();
   $(`${card} .opt.on`) ? $(`${card} [data-send]`).click() : null;      // drawn again with the pick, its Send lit
   await until("the answer", () => !seen($(card)));
   await now("permission");
   await until("the permission", () => seen($(`${card} [data-act="allow"]`)));
-  await shot("pm-permission");
   out.pmPermission = { ...look(pm, ".tt-ask", ".wrow"), working: seen($(line)), head: $(`${pm} .pm-head`).textContent };
-  $(`${card} [data-act="deny"]`).click();
-  await until("the denial", () => !seen($(card)));
+  // gone with the sessions' state, whenever the view's own look comes: five in a row, each soon
+  out.gone = [];
+  for (let i = 0; i < 5; i++) {
+    const t = Date.now();
+    $(`${card} [data-act="deny"]`).click();
+    await until("the denial", () => !seen($(card)));
+    out.gone.push(Date.now() - t);
+    if (i < 4) { await now("permission"); await until("the next", () => seen($(card))); }
+  }
 
   // A task's page: the dot on the switch over the note, the line in Claude's pane
   await now("working");
@@ -126,7 +109,8 @@ SCRIPT = r"""
   await until("its dot", () => seen($(".tk-page .tp-dot")));
   $(".tk-page .tp-segs [data-pane='1']").click();
   await until("the task's Working", () => seen($(".tk-page .cworking")));
-  await shot("task-working");
+  await until("its thread", () => $(".tk-page .tt-log .msg"));
+  await sleep(300);
   out.task = { ...look(".tk-page", ".cworking", ".wrow"), head: $(".tk-page .tp-head .tp-meta").textContent };
 
   // A session's own view
@@ -134,11 +118,9 @@ SCRIPT = r"""
   await until("the session", () => $("body > .detail .log .msg"));
   await until("the session's Working", () => seen($("body > .detail .cworking")));
   await sleep(600);
-  await shot("session-working");
   out.session = { ...look("body > .detail", ".cworking", ".dbottom"), head: $("body > .detail .dhead").textContent };
   await now("ended");
   await until("the session's end", () => !seen($("body > .detail .cworking")));
-  await shot("session-ended");
   return JSON.stringify(out);
 """
 
@@ -203,7 +185,6 @@ class WorkingLineTest(unittest.TestCase):
 
     @classmethod
     def drive(cls):
-        shots = os.environ.get("WORKING_SHOTS", "")
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             os.chmod(tmp, 0o700)
             # nothing of the user's session, its bus and screen included
@@ -215,8 +196,7 @@ class WorkingLineTest(unittest.TestCase):
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
             try:
                 time.sleep(0.5)
-                p = subprocess.run([sys.executable, "-c", WEBKIT, str(cls.port),
-                                    SCRIPT.replace("SHOTS", json.dumps(shots)), shots],
+                p = subprocess.run([sys.executable, "-c", WEBKIT, str(cls.port), SCRIPT],
                                    capture_output=True, text=True, timeout=120, env=env)
             finally:
                 under.terminate()
@@ -251,6 +231,7 @@ class WorkingLineTest(unittest.TestCase):
                 self.assertIn(label, s["head"])             # the title's line says it too, as the desktop's
                 self.assertNotIn("Answer", s["head"])       # the card has the answers
                 self.assertGreater(s["log"], 100, s)        # the conversation keeps some of the screen
+        self.assertLess(max(self.seen["gone"]), 1500, self.seen["gone"])
         self.assertIn("make check", self.seen["pmPermission"]["words"])
 
 

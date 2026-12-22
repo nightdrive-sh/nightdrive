@@ -119,7 +119,8 @@ button.tp-pick:active { background: var(--hover); }
             font-size: var(--fs-body); }
 .tt-empty b { color: var(--muted); font-weight: 500; font-size: var(--fs-text); }
 /* What it asks, over the field (askcard.js): the conversation gives it room, a long question scrolls inside */
-.tt-ask { flex: none; }
+/* On a low screen the card gives way too, never the field */
+.tt-ask { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
 .tt-ask[hidden] { display: none; }
 .tt-ask .qs { max-height: calc(var(--vh, 100vh) * .44); }
 .tk-page .asks .te-box, .tk-page .asks .tt-log, .tk-page.pm-kb .te-box { min-height: 0; }

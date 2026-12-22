@@ -66,7 +66,7 @@ export function taskPage(box, on) {
     // Not Working: the conversation's last line says it, as on the desktop (#5765), and the switch's dot over the note
     const words = st.kind && st.kind !== "working" ? Status.labelWith(st) : "";
     const status = words ? `<span class="tp-status ${TINT[st.kind] || "primary"}">${glyph(MARKS[st.kind] || "circle")}<span>${esc(words)}</span>
-      ${(st.kind === "asking" || st.kind === "permission") && sessionId(t) && (!box.classList.contains("wide") && pane === 0 || !asksHere(sessionOf(t))) ? `<button class="pill tint tp-answer">Answer</button>` : ""}</span>` : "";
+      ${(st.kind === "asking" || st.kind === "permission") && sessionId(t) && (!box.classList.contains("wide") && pane === 0 || !asksHere(sessionOf(t)) || !thread.on()) ? `<button class="pill tint tp-answer">Answer</button>` : ""}</span>` : "";
     const waits = t.waiting && !t.shownDone ? `<div class="tp-waits"><b class="${t.waiting_by ? "tp-asks" : ""}"${t.waiting_by ? ` data-number="${t.waiting_by}"` : ""}>${t.waiting_by ? `Asks in #${t.waiting_by} →` : "Waits for you"}</b><span>${esc(t.waiting)}</span></div>` : "";
     // the status on the number's line, as the desktop has it where it fits; a phone's line wraps it under
     return `<h1 class="tp-title">${esc(t.title)}</h1><div class="tp-meta">${parts}${status}</div>${waits}`;
