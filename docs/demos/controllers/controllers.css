@@ -1,0 +1,54 @@
+/* Controllers as the apps' kit draws it (config/quickshell/kit: AppLook, AppSidebar, AppNavRow, AppPageHeader, AppMenu,
+   AppToast), over desk.css. The size classes (app.js fit()) are by the window's width: compact, drawer, narrow. */
+:root { --solid: #171822; --raised: #1f202e; --line: #252636; --divider: rgba(37, 38, 54, .9); --rowhover: rgba(53, 37, 61, .45); --faint: #6a6074; --title: #fff; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; outline: none; }
+#stage { position: fixed; top: calc(var(--top-h) + 10px); bottom: calc(var(--bar-h) + 10px); left: 10px; right: 10px; display: flex; justify-content: center; }
+#window { position: relative; display: flex; width: 100%; max-width: 100%; overflow: hidden; background: var(--solid); border: 2px solid var(--primary); border-radius: 6px; --side: 252px; --pad: 40px; }
+#window.compact { --side: 226px; --pad: 24px; } #window.narrow { --pad: 14px; }
+.t { flex: 1; min-width: 0; } .t b, .t span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* --- The sidebar: a device's state at its row's end --- */
+.side { width: var(--side); flex: none; background: #1b1c28; border-right: 1px solid var(--divider); z-index: 30; }
+.logo { height: 25px; margin: 26px 0 14px 28px; display: flex; align-items: center; gap: 5px; font: 700 19px/25px var(--mono); letter-spacing: -.9px; color: var(--title); } .logo::after { content: ""; width: 10px; height: 20px; background: var(--primary); }
+.sec { height: 34px; padding: 0 0 6px 28px; display: flex; align-items: flex-end; font-size: 11px; line-height: 18px; font-weight: 600; letter-spacing: 1.1px; text-transform: uppercase; color: var(--faint); }
+.row { height: 36px; margin: 0 10px 2px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; gap: 11px; font-size: 14px; cursor: pointer; } .row:hover { background: var(--rowhover); }
+.row svg { flex: none; color: var(--dim); stroke-width: 1.7; } .row span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .row b { display: flex; align-items: center; gap: 6px; font: 400 12px var(--font); color: var(--dim); } .row b i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); } .row b.held { color: var(--caution); } .row b.held i { background: var(--caution); }
+.row.on { background: var(--sel); font-weight: 600; color: var(--title); } .row.on svg { color: var(--accent); }
+.drawer .side { position: absolute; top: 0; bottom: 0; left: 0; width: 252px; translate: -260px 0; background: var(--raised); transition: translate .2s cubic-bezier(.2, .8, .3, 1); } .drawer.nav .side { translate: 0 0; box-shadow: 12px 0 40px rgba(0, 0, 0, .5); }
+.veil { position: absolute; inset: 0; z-index: 29; background: rgba(11, 11, 13, .5); opacity: 0; pointer-events: none; transition: opacity .2s; } .drawer.nav .veil { opacity: 1; pointer-events: auto; }
+
+/* --- The page --- */
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.head { flex: none; min-height: 92px; padding: 26px var(--pad) 0; display: flex; gap: 12px; } .hb { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; color: var(--dim); flex: none; } .hb:hover { background: var(--rowhover); color: var(--text); }
+.names { min-width: 0; } .navbtn { display: none; margin: -3px 0 0 -8px; } .drawer .navbtn { display: grid; }
+.title { font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -.4px; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .narrow .title { font-size: 21px; line-height: 28px; }
+.sub { margin-top: 3px; font-size: 13px; color: var(--dim); } .sub.warn { color: var(--caution); }
+.page { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 12px var(--pad); display: flex; flex-direction: column; }
+.stand { flex: none; margin: auto; } [data-view=list] .stand, .narrow .stand { margin: 0 auto; } .stand.bare { width: 100%; overflow: hidden; display: flex; justify-content: center; } .stand.bare .device { flex: none; }
+
+/* --- A control's actions: the pane at the side, or a card at the control --- */
+.picker { display: flex; flex-direction: column; padding: 22px 18px 0; } .phead { display: flex; align-items: flex-start; } .phead .t b { font-size: 17px; line-height: 24px; font-weight: 600; color: var(--title); } .phead .t span { font: 12px/18px var(--mono); color: var(--dim); }
+[data-view=side] .picker { width: 330px; flex: none; background: #1b1c28; border-left: 1px solid var(--divider); } .compact[data-view=side] .picker { width: 290px; } [data-view=side] .close { display: none; }
+[data-view=card] .picker, [data-view=list] .picker { position: absolute; z-index: 20; width: 330px; padding-top: 16px; border-radius: 14px; background: var(--raised); box-shadow: 0 14px 50px rgba(0, 0, 0, .65); }
+.nowrow { margin-top: 14px; min-height: 54px; padding: 8px 12px; display: flex; align-items: center; gap: 12px; border-radius: 10px; background: var(--sel); } .nowrow svg { color: var(--accent); flex: none; } .nowrow b { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--title); } .nowrow .t span { font-size: 12px; line-height: 17px; color: var(--dim); } .nowrow strong { font-size: 13px; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.meter { height: 4px; margin: 10px 2px 0; border-radius: 2px; background: var(--border); overflow: hidden; } .meter i { display: block; height: 100%; background: var(--primary); }
+.about { margin: 10px 2px 0; font-size: 12.5px; line-height: 18px; color: var(--muted); } .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 2px 0; font-size: 12px; color: var(--dim); } .legend span { display: flex; align-items: center; gap: 5px; } .legend i { width: 9px; height: 9px; border-radius: 3px; }
+.field { flex: none; margin-top: 14px; height: 36px; padding: 0 11px; display: flex; align-items: center; gap: 9px; border-radius: 9px; border: 1px solid var(--border); color: var(--dim); } .field:focus-within { border-color: var(--primary); } .field input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font: 13.5px var(--font); color: var(--title); } .field input::placeholder { color: var(--faint); }
+.list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; margin: 8px -8px 0; padding-bottom: 14px; } .list h4 { margin: 12px 10px 4px; font-size: 12px; font-weight: 500; color: var(--faint); }
+.opt { height: 34px; padding: 0 10px; border-radius: 8px; display: flex; align-items: center; gap: 11px; font-size: 13.5px; cursor: pointer; } .opt svg { flex: none; color: var(--dim); } .opt span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .opt small { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; } .dot { width: 9px; height: 9px; border-radius: 50%; }
+.opt:hover, .opt.cur { background: var(--rowhover); } .opt.is { color: var(--title); font-weight: 500; } .opt.is svg { color: var(--accent); } .field:focus-within ~ .list .opt.cur { background: var(--sel); }
+
+/* --- The third way: every control in words --- */
+.controls { margin-top: 22px; columns: 300px; column-gap: 26px; } .controls h3 { margin: 0 0 6px 10px; font-size: 13px; font-weight: 600; color: var(--muted); } .controls section { margin-bottom: 20px; break-inside: avoid; }
+.crow { height: 34px; padding: 0 10px; border-radius: 8px; display: flex; align-items: center; gap: 10px; font-size: 13.5px; cursor: pointer; } .crow > span { flex: 0 0 118px; color: var(--dim); white-space: nowrap; } .crow em { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; font-style: normal; color: var(--title); } .crow q { quotes: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .crow em.none { color: var(--faint); } .crow svg { flex: none; color: var(--dim); } .crow > svg { opacity: 0; } .crow:hover { background: var(--rowhover); } .crow.on { background: var(--sel); } .crow:hover > svg, .crow.on > svg { opacity: 1; }
+.lamp { width: 9px; height: 9px; border-radius: 3px; flex: none; } .lamp[data-light=dim] { opacity: .45; }
+
+/* --- Narrow: the pane under the drawing, a card as a sheet from below --- */
+.narrow[data-view=side] { flex-direction: column; } .narrow[data-view=side] .main { flex: none; } .narrow[data-view=side] .page { flex: none; } .narrow[data-view=side] .picker { width: auto; flex: 1; min-height: 0; border: 0; border-top: 1px solid var(--divider); padding-top: 14px; }
+.narrow:not([data-view=side]) .picker { left: 8px; right: 8px; bottom: 8px; width: auto; height: 62%; }
+
+.toast { position: absolute; z-index: 40; bottom: 18px; left: 50%; translate: -50% 10px; height: 36px; max-width: calc(100% - 24px); padding: 0 18px; border-radius: 18px; background: #2b2338; border: 1px solid var(--border); display: flex; align-items: center; gap: 12px; font-size: 12.5px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .16s, translate .2s; } .toast.on { opacity: 1; translate: -50% 0; pointer-events: auto; } .toast span { overflow: hidden; text-overflow: ellipsis; } .toast button { color: var(--accent); font-weight: 600; }
+#keys { position: fixed; inset: 0; z-index: 50; display: none; place-items: center; background: rgba(11, 11, 13, .7); } #keys.on { display: grid; } #keys .card { width: 470px; padding: 24px; border-radius: 14px; background: var(--solid); border: 1px solid var(--line); } #keys h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--title); } #keys dl { display: grid; grid-template-columns: 90px 1fr; gap: 7px 12px; margin: 12px 0 20px; font-size: 13px; } #keys dl:last-child { margin-bottom: 0; } #keys dt { color: var(--accent); } #keys dd { margin: 0; }
+
+/* --- The demo's own switches, not part of the design --- */
+#bottombar .left { gap: 20px; overflow-x: auto; scrollbar-width: none; padding: 0 12px; } .choice { display: flex; align-items: center; gap: 2px; flex: none; font-size: 12px; } .choice span { color: var(--dim); margin-right: 5px; } .choice button { height: 24px; padding: 0 8px; border-radius: 6px; color: rgba(255, 255, 255, .6); white-space: nowrap; } .choice button:hover { background: var(--hover); } .choice .on { background: var(--bar-ws-bg); color: #fff; }
