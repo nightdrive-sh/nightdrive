@@ -47,6 +47,17 @@ class Chat(appkeys_case.Case):
                 self.assertTrue(self.side(d))
                 self.assertEqual(self.nav(d), self.nav(a) + 1)
 
+    def test_someone_not_here(self):
+        """Ctrl ↓ from a field on to someone not here, who has none: the keys go on working (#5667)."""
+        app, a = self.go("sidebar")
+        app.press("Home")
+        s, gone = app.press("Tab"), 0
+        for i in range(1, len(a["nav"])):
+            s = app.press("ctrl+Down", quiet=300)
+            self.assertEqual(self.nav(s), i)
+            gone += not s["field"]
+        self.assertTrue(gone, "everyone in the demo is here")
+
 
 if __name__ == "__main__":
     appkeys_case.main()

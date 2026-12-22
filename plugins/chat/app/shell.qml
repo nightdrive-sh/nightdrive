@@ -82,7 +82,11 @@ ShellRoot {
             else if (store.picked) toField()
         }
         // Ctrl ↑ ↓: the row before or after, the keys staying where they are, a field too
-        function stepView(d) { store.pickAt(store.index < 0 ? 0 : store.index + d) }
+        function stepView(d) {
+            store.pickAt(store.index < 0 ? 0 : store.index + d)
+            // Someone not here has no field: it would take the keys with it
+            if (store.view === "conv" && !conv.field.enabled) sideKeys.forceActiveFocus()
+        }
         // What is written and not sent stays with its conversation
         property var drafts: ({})
         property string draftOf: ""
