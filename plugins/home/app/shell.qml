@@ -33,7 +33,7 @@ ShellRoot {
         property bool inPage: false          // the keys are on the page, not in the sidebar
 
         function pickRoom(id) { roomId = id }
-        function stepRoom(d) { const n = store.rooms.length; if (n) pickRoom(store.rooms[(roomIndex + d + n) % n].id) }
+        function stepRoom(d) { roomAt(roomIndex + d) }
         function roomAt(i) { if (store.rooms.length) pickRoom(store.rooms[Math.max(0, Math.min(store.rooms.length - 1, i))].id) }
         function toPage() { if (page.places.length) inPage = true }
 
@@ -85,8 +85,11 @@ ShellRoot {
         Shortcut { enabled: !win.asking && !win.writing; sequences: ["Ctrl+Z", "Meta+Z"]; onActivated: edits.turn(true) }
         Shortcut { enabled: !win.asking && !win.writing; sequences: ["Ctrl+Shift+Z", "Meta+Shift+Z"]; onActivated: edits.turn(false) }
         // ⌥, as Tasks moves its tasks: ⌘ + an arrow is the desktop's (the window that way), and moves nothing here (#5136)
-        Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Alt+Up", "Ctrl+Up"]; onActivated: edits.move(-1) }
-        Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequences: ["Alt+Down", "Ctrl+Down"]; onActivated: edits.move(1) }
+        Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequence: "Alt+Up"; onActivated: edits.move(-1) }
+        Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequence: "Alt+Down"; onActivated: edits.move(1) }
+        // Ctrl ↑ ↓: the group before or after, from its page too, as every app's sidebar (#5667)
+        Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequence: "Ctrl+Up"; onActivated: win.stepRoom(-1) }
+        Shortcut { enabled: !win.asking && !claude.activeFocus && !win.covered; sequence: "Ctrl+Down"; onActivated: win.stepRoom(1) }
         // Along its row or line, and to the column beside (#5129)
         readonly property bool moving: inPage && !asking && !claude.activeFocus && !covered
         Shortcut { enabled: win.moving; sequences: ["Alt+Left", "Ctrl+Left"]; onActivated: edits.moveAlong(-1) }
@@ -214,6 +217,7 @@ ShellRoot {
                 else if (k === Qt.Key_End || t === "G") win.inPage ? page.ends(true) : win.roomAt(store.rooms.length - 1)
                 else if (t === "g") { win.gPending = true; gTimer.restart() }
                 else if (t.length === 1 && t >= "1" && t <= "9") win.roomAt(Number(t) - 1)
+                else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) { if (win.inPage) win.inPage = false; else win.toPage() }
                 else if (t === "a") { if (win.room) store.switchRoom(win.room) }
                 else if (t === "n") edits.add()
                 else if (t === "m") edits.openMenu(win.inPage ? page.face : sidebar.visible ? sidebar.pickedRow : null)

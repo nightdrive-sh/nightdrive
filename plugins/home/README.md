@@ -10,8 +10,8 @@ Your home from Home Assistant in a window of its own, and only what you choose: 
 | --- | --- |
 | Hyper H | Open Home |
 | `?` | Home's keys |
-| ↑ ↓ or `j` `k` | The group, or what is on its page, above or below (`gg` `G` Home End: first, last); `1`–`9` the group by its place in the sidebar |
-| → `l` or `Enter` | From the groups to the group's page, where `h` or Esc come back |
+| ↑ ↓ or `j` `k` | The group, or what is on its page, above or below (`gg` `G` Home End: first, last); `1`–`9` the group by its place in the sidebar, Ctrl ↑ ↓ the one before or after, from its page too |
+| → `l` `o` or `Enter` | From the groups to the group's page, where `h` or Esc come back; Tab goes both ways |
 | `Enter` or Space | Turn it on or off, run it, lock or unlock it, open or close it |
 | ← → | Dim or brighten, colder or warmer, a step down or up (⇧← ⇧→ the lowest, the highest) |
 | `o` | Open the lights under several as one, or a closed section |
