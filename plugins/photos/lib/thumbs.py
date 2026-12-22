@@ -49,8 +49,8 @@ def _fit(w, h, box):
     return max(1, round(w * k)), max(1, round(h * k))
 
 
-def _load(path, width, height, turn):
-    """The picture the right way up, at the large size, and its own size as it is looked at"""
+def load(path, width, height, turn, box=SIZES["large"]):
+    """The picture the right way up, small enough for the box, and its own size as it is looked at"""
     P = _pixbuf()
     if not width or not height:
         _, w, h = P.Pixbuf.get_file_info(path)
@@ -59,7 +59,7 @@ def _load(path, width, height, turn):
         width, height = (h, w) if turn >= 5 else (w, h)
     # Asked for by its longer side, which is the same before and after a turn: the loader scales before the EXIF turn,
     # but an iPhone's HEIC, which says its turn twice, comes from it turned already
-    side = max(_fit(width, height, SIZES["large"]))
+    side = max(_fit(width, height, box))
     pb = P.Pixbuf.new_from_file_at_scale(path, side, side, True)
     pb = pb.apply_embedded_orientation() or pb
     # Turned though the headers didn't say so: its shape is nearer the other way round. Not by which side is longer,
@@ -95,6 +95,11 @@ def _save(pb, d, size, key):
     w, h = _fit(pb.get_width(), pb.get_height(), SIZES[size])
     if (w, h) != (pb.get_width(), pb.get_height()):
         pb = pb.scale_simple(w, h, P.InterpType.BILINEAR)
+    write(pb, d, key, "85")
+
+
+def write(pb, d, key, quality):
+    """The picture as d/key, whole or not at all"""
     d.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, tmp = tempfile.mkstemp(dir=library.cache(), prefix=".thumb-")     # beside, so made() never lists half a one
     os.close(fd)
@@ -103,10 +108,10 @@ def _save(pb, d, size, key):
         if _seen_through(pb):
             pb.savev(tmp, "png", [], [])
         else:
-            _opaque(pb).savev(tmp, "jpeg", ["quality"], ["85"])
+            _opaque(pb).savev(tmp, "jpeg", ["quality"], [quality])
         os.replace(tmp, d / key)
     except glib_error() as e:      # not the picture's fault: a full disk
-        raise OSError(f"can't write a thumbnail: {e.message}") from None
+        raise OSError(f"can't write a picture: {e.message}") from None
     finally:
         with contextlib.suppress(OSError):
             os.unlink(tmp)
@@ -119,7 +124,7 @@ def draw(source, path, key, size, mtime, width, height, turn):
     got = None
     if size <= MAX_BYTES:
         with contextlib.suppress(glib_error(), ValueError):     # half a file, a kind without its reader
-            got = _load(path, width, height, turn)
+            got = load(path, width, height, turn)
     try:
         st = os.stat(path)
     except OSError:

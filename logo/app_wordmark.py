@@ -25,7 +25,7 @@ TRACKING = -0.8 / 17        # AppTitle's letterSpacing, in em
 KIT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "quickshell", "kit")
 # Every AppTitle's fixed text: the apps' sidebars, and the windows that show a name of their own
 NAMES = ["Calendar", "Chat", "Contacts", "Deck", "Disk Usage", "Files", "Forge", "Games", "Garage", "Home", "Inbox", "Logs", "Mail", "Notes", "Story", "Studio", "Tasks", "Today",
-         "Text", "Displays", "Claude's access", "Welcome to Nightdrive", "Reader"]
+         "Text", "Displays", "Claude's access", "Welcome to Nightdrive", "Reader", "Photos"]
 
 
 def wordmark(text, size=17, fill="flat", font=FONT, tracking=TRACKING):

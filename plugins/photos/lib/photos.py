@@ -13,6 +13,7 @@ import index  # noqa: E402
 import library  # noqa: E402
 import query  # noqa: E402
 import thumbs  # noqa: E402
+import view  # noqa: E402
 
 BUDGET = 1.5        # s an answer waits for new photos to be read; the rest go on in the background
 WAIT = 2            # s it waits for another scan to end
@@ -74,7 +75,8 @@ def cmd_folders(db, source, args):
     def show(got):
         for f in got["folders"]:
             print(f"{f['count']:>6}  {f['folder']}{'  (hidden)' if f['hidden'] else ''}")
-    return {"root": source.root, "folders": query.folders(db), "pending": pending or 0}, show
+    return {"root": source.root, "timeline": query.months(db, source, counts=True)["count"],
+            "folders": query.folders(db), "pending": pending or 0}, show
 
 
 def cmd_info(db, source, args):
@@ -121,6 +123,14 @@ def cmd_thumbs(db, source, args):
     return None, None
 
 
+def cmd_view(db, source, args):
+    file = in_library(source, args.file)
+    path = view.picture(db, source, file, args.copy)
+    if not path:
+        raise library.LibraryError(f"{args.file} isn't a photo in {source.root}.")
+    return {"file": file, "path": path}, lambda got: print(got["path"])
+
+
 def cmd_watch(_db, source, _args):
     import follow
     follow.run(source)
@@ -136,7 +146,7 @@ def parser():
     p = argparse.ArgumentParser(prog="photos")
     sub = p.add_subparsers(dest="cmd", required=True)
     for name, run in (("timeline", cmd_timeline), ("folder", cmd_timeline), ("folders", cmd_folders),
-                      ("info", cmd_info), ("sync", cmd_sync), ("thumbs", cmd_thumbs), ("watch", cmd_watch)):
+                      ("info", cmd_info), ("sync", cmd_sync), ("thumbs", cmd_thumbs), ("view", cmd_view), ("watch", cmd_watch)):
         s = sub.add_parser(name)
         s.set_defaults(run=run)
         s.add_argument("--json", action="store_true")
@@ -146,8 +156,10 @@ def parser():
             s.add_argument("--counts", action="store_true")
         if name == "folder":
             s.add_argument("folder")
-        if name == "info":
+        if name in ("info", "view"):
             s.add_argument("file")
+        if name == "view":
+            s.add_argument("--copy", action="store_true")
         if name == "thumbs":
             s.add_argument("files", nargs="+")
         if name == "sync":

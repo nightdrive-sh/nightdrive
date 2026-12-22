@@ -1,6 +1,6 @@
 """A made-up library, for the tests and for trying the window out (testwin --fill, PHOTOS_DIR):
 
-    sample.py DIR [COUNT] [--size WxH]
+    sample.py DIR [COUNT] [--size WxH | --scenes]
 
 A few drawn pictures, each photo one of them under its own EXIF (date, turn, camera) and so with a fingerprint of its
 own: thousands are written in a second. Spread over ten years, in folders, Screenshots and Wallpapers."""
@@ -86,10 +86,39 @@ def library(top, count=3000, size=(800, 600), seed=5744):
     return out
 
 
+def scenes(top, count=1200, seed=5745):
+    """A library to look at: drawn landscapes (scenes.py) of trips and of days between them, up to today"""
+    import scenes as drawn
+    rnd, top = random.Random(seed), Path(top)
+    looks = [drawn.scene(i) for i in range(60)]
+    day, out = datetime.datetime.now().replace(hour=9, minute=0, second=0), []
+    while len(out) < count:
+        folder, days, most = rnd.choice(((None, 1, 6), (None, 1, 3), ("Garden", 1, 8), ("Family", 1, 14), ("Norway", 6, 26),
+                                         ("Norway/Lofoten", 4, 30), ("Lapland", 5, 22)))
+        make, model = rnd.choice(CAMERAS[:3])
+        for _ in range(days):
+            t = day
+            for _ in range(rnd.randint(1, most)):
+                t += datetime.timedelta(minutes=rnd.uniform(.3, 40))
+                out.append((f"{folder or ''}/IMG_{9999 - len(out):04}.jpg".lstrip("/"), t, make, model))
+            day -= datetime.timedelta(days=1)
+        day -= datetime.timedelta(days=rnd.choice((1, 2, 4, 9, 20)))
+    for i in range(40):
+        out.append((f"{'Screenshots' if i % 5 else 'Wallpapers'}/shot-{i:02}.jpg", day + datetime.timedelta(days=i * 9), "", ""))
+    for i, (file, t, make, model) in enumerate(out):
+        p = top / file
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(with_exif(rnd.choice(looks), taken=t.strftime("%Y:%m:%d %H:%M:%S"), make=make, model=model) + str(i).encode())
+        os.utime(p, (t.timestamp(), t.timestamp()))
+    return [f for f, *_ in out]
+
+
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("dir")
     a.add_argument("count", type=int, nargs="?", default=3000)
     a.add_argument("--size", default="800x600")
+    a.add_argument("--scenes", action="store_true", help="drawn landscapes, of trips and days up to today")
     o = a.parse_args()
-    print(len(library(o.dir, o.count, tuple(map(int, o.size.split("x"))))), "photos in", o.dir)
+    made = scenes(o.dir, o.count) if o.scenes else library(o.dir, o.count, tuple(map(int, o.size.split("x"))))
+    print(len(made), "photos in", o.dir)

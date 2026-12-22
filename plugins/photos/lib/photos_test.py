@@ -37,6 +37,7 @@ class Command(Case):
         self.add("a.jpg"), self.add("Norway/a.jpg"), self.add("Norway/Lofoten/c.jpg"), self.add("Shots/x.jpg")
         (self.top / "Empty").mkdir()
         self.hide("Shots")
+        self.assertEqual(self.photos("folders")["timeline"], self.photos("timeline")["count"])
         got = {f["folder"]: f for f in self.photos("folders")["folders"]}
         self.assertEqual(list(got), ["Empty", "Norway", "Norway/Lofoten", "Shots", "Screenshots", "Wallpapers"])
         self.assertEqual([f["count"] for f in got.values()], [0, 2, 1, 1, 0, 0])

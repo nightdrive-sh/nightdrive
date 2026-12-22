@@ -11,12 +11,36 @@ QS_DIR=$APP_DIR/app                                     # Photos' own Quickshell
 APP_TITLE=Photos
 # shellcheck disable=SC2034  # the same
 APP_IPC=photos
-. "$(dirname "$(dirname "$APP_DIR")")/config/quickshell/kit/app.sh"
+. "$QS_DIR/kit/app.sh"
+
+# Puts Photos among the desktop's apps (share/photos.desktop), with Exec's full path filled in: the compositor's PATH may
+# not have ~/.local/bin
+install_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
+  mkdir -p "$apps" "$icons"
+  cp "$APP_DIR/share/photos.svg" "$icons/nightdrive-photos.svg"
+  sed "s|^Exec=photos|Exec=$HOME/.local/bin/photos|" "$APP_DIR/share/photos.desktop" > "$apps/nightdrive-photos.desktop"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Installed: $apps/nightdrive-photos.desktop"
+}
+
+# Takes Photos out of the desktop's apps; the photos stay, and so does the cache, which it would only make again
+uninstall_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  app_command quit >/dev/null 2>&1 || true
+  rm -f "$data/applications/nightdrive-photos.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-photos.svg"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Photos is out of your apps; your photos stay where they are."
+}
 
 usage() {
   cat <<USAGE
-Usage: photos COMMAND
+Usage: photos [command]
 
+  (none), open       open Photos, or bring it forward if it is open
   timeline           every photo by month, newest first, but for Screenshots, Wallpapers and the hidden folders
   folder NAME        a folder's photos the same way, those in the folders in it too (Norway, Norway/Lofoten)
                      both: --month YYYY-MM one month; --counts only how many each month has
@@ -24,22 +48,25 @@ Usage: photos COMMAND
   info FILE          one photo: when it was taken, its dimensions, size, camera and thumbnails
   sync               read what is new and make every missing thumbnail now, rather than in the background
   thumbs FILE...     these photos' thumbnails first, a JSON line as each is ready
+  view FILE          the photo as a file Qt can show: itself, or a copy of a HEIC, WebP, AVIF or TIFF in the cache
   watch              stay and print a JSON line at each change in the library (the window's)
+  install            Photos among the desktop's apps (the installer)
+  uninstall          take it out again (your photos stay)
+  restart            close and open again (after a change to the app)
+  quit               close Photos
+  log                follow the app's log (QML errors show up here)
   help               this text
 
-  --json             the answer as JSON (timeline, folder, folders, info, sync)
+  --json             the answer as JSON (timeline, folder, folders, info, view, sync)
   --cached           from the index as it is, without looking for new photos first
 USAGE
 }
 
 case ${1:-open} in
-  timeline|folder|folders|info|sync|thumbs|watch) exec "$APP_DIR/lib/photos.py" "$@" ;;
+  timeline|folder|folders|info|sync|thumbs|view|watch) exec "$APP_DIR/lib/photos.py" "$@" ;;
   help|-h|--help) usage ;;
-  *)
-    # The window comes with #5745; until then there is only the library
-    [[ -f $QS_DIR/shell.qml ]] || { usage >&2; exit 2; }
-    app_command "$@"; status=$?
-    ((status == 2)) && { usage >&2; exit 2; }
-    exit $status
-    ;;
+  install)   install_app ;;
+  uninstall) uninstall_app ;;
+  open|restart|quit|log) app_command "$@" ;;
+  *) usage >&2; exit 2 ;;
 esac
