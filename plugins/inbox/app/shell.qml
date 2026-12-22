@@ -9,7 +9,7 @@ import qs.kit
 // on by the core's `nightdrive inbox`, config/inbox): Inbox, Unread and Archive (NavSidebar), the messages
 // newest first (MessageList), and the open one with its text, buttons and pictures (MessageView). A run button asks
 // first (RunPanel), a land one too (TaskButtons), a picture opens over the window (ImageViewer). This file holds the window together: the narrow
-// window's turns, the IPC, the keys (their sheet: KeyHelp.qml) and what the bar's and the message's buttons do.
+// window's turns, the IPC, what the keys do (kit/AppKeys; their sheet: KeyHelp.qml) and what the bar's and the message's buttons do.
 ShellRoot {
     FloatingWindow {
         id: win
@@ -52,10 +52,9 @@ ShellRoot {
             : sidebarShown && (navChoice !== null ? navChoice : width >= navMin)
         onOnePaneChanged: { listOpen = true; navOpen = false }
         function toggleSidebar() { if (onePane) { listOpen = !listOpen; navOpen = false } else sidebarChoice = !sidebarShown }
+        readonly property bool narrowList: onePane && listOpen && !navOpen
+        readonly property bool narrowMessage: onePane && !listOpen
         property bool navForKeys: false
-        // g starts a pair, as in Files and Tasks: gg the newest message
-        property bool gPending: false
-        Timer { id: gTimer; interval: 800; onTriggered: win.gPending = false }
         function toFolders() {
             if (nav.activeFocus) return fromFolders()
             navForKeys = !navShown
@@ -77,12 +76,6 @@ ShellRoot {
         function searchDone(clear) {
             if (clear) { list.field.text = ""; store.setSearch("") }
             view.forceActiveFocus()
-        }
-        // 1–3 and Ctrl+↑ Ctrl+↓: the sidebar's first rows (NavSidebar.views), as Mail's folders
-        readonly property var views: ["inbox", "unread", "archive"]
-        function stepView(d) {
-            const i = views.indexOf(store.view) + d
-            if (i >= 0 && i < views.length) store.pickView(views[i])
         }
 
         function failed(text) { toast.show(text, { danger: true }) }
@@ -126,18 +119,71 @@ ShellRoot {
             // `press N`: the open message's button N (0 the first), as a click: a run or land one asks on its card first
             function press(n: int): void { win.ask(n) }
         }
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
-        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: !runPanel.visible && !confirm.visible && !taskButtons.asking
-                   onActivated: win.find() }
-        Shortcut { sequences: ["Ctrl+Z", "Meta+Z"]; enabled: !list.field.activeFocus; onActivated: toast.act() }
 
         RowLayout {
             id: content
             anchors.fill: parent
             spacing: 0
             AppPointer { c: win.look }
-            Keys.onPressed: e => win.anywhere(e)
+            // The message has the keys, not the list beside it. The window's three panes and the selection are its own
+            // (above, Selection.qml): AppKeys has two panes and marks without a ⇧ range's anchor
+            AppKeys {
+                id: keys
+                app: "inbox"
+                c: win.look
+                sheet: sheet; sidebar: nav; list: view; view: list.view; option: option
+                onePaneMax: 0
+                marks: false
+                navCount: nav.views.length; navIndex: nav.current
+                onNavPicked: i => nav.openAt(i)
+                rows: store.messages; index: store.index
+                onPicked: i => { win.sel.clear(); store.pickAt(i) }
+                does: ({
+                    // After s the keys move and keep what is selected; otherwise moving on leaves it, as Mail's arrows do
+                    move: d => win.sel.marking ? win.sel.moveMarking(d) : keys.pass,
+                    // Narrow: the message in the list's place (Mail's and Files' open), and back to the list
+                    open: () => { if (!win.narrowList) return keys.pass; if (store.message) win.listOpen = false },
+                    back: () => { if (win.narrowMessage) win.listOpen = true; else win.toFolders() },
+                    panes: () => win.toFolders(),
+                    views: i => nav.openAt(i),
+                    search: () => win.find(),
+                    close: () => win.letGo(),
+                    select: t => {
+                        if (t === "⌘a") win.sel.all()
+                        else if (t !== "s") win.sel.range(store.index + (t === "⇧↑" ? -1 : 1))
+                        else if (!win.narrowMessage) win.sel.markNext()
+                    },
+                    "delete": () => win.askDelete(),
+                    undo: () => toast.act(),
+                    sidebar: () => win.toggleSidebar()
+                })
+                navDoes: ({
+                    open: () => win.fromFolders(), back: () => win.fromFolders(), panes: () => win.fromFolders(), close: () => win.fromFolders(),
+                    views: i => nav.openAt(i),
+                    sidebar: () => win.toggleSidebar()
+                })
+                ownRepeats: ["⇧J", "⇧K", "s"]
+                own: ({
+                    "⇧J": () => win.sel.range(store.index + 1), "⇧K": () => win.sel.range(store.index - 1),
+                    a: () => win.archive(),
+                    u: () => win.toggleRead(), "⇧U": () => ops.allRead(),
+                    "⌫": () => win.askDelete(),
+                    // The message's buttons, on ⌥ since 1–3 are the views as in Mail (#3672)
+                    "⌥1": () => win.ask(0), "⌥2": () => win.ask(1), "⌥3": () => win.ask(2), "⌥4": () => win.ask(3),
+                    "⌥5": () => win.ask(4), "⌥6": () => win.ask(5), "⌥7": () => win.ask(6), "⌥8": () => win.ask(7),
+                    "⇧S": () => { if (store.message && store.message.from.kind === "claude") win.press("session") },
+                    t: () => { if (store.message && store.message.task) win.press("task") },
+                    // Make a task from it (#3955), or once made, open that task
+                    "⇧T": () => { if (store.message) win.press(store.message.made ? "made" : "make") },
+                    i: () => win.firstImage(),
+                    // The message's sounds: p plays or pauses, ← → the one before or after (to compare a few quickly)
+                    p: () => { if (!view.sounds.any) return keys.pass; view.sounds.toggle() },
+                    "←": () => { if (!view.sounds.any) return keys.pass; view.sounds.step(-1) },
+                    "→": () => { if (win.narrowList || !view.sounds.any) return keys.pass; view.sounds.step(1) },
+                    Space: () => view.scroll(view.height - 120), "⇧Space": () => view.scroll(120 - view.height),
+                    PgDn: () => view.scroll(view.height - 120), PgUp: () => view.scroll(120 - view.height)
+                })
+            }
 
             NavSidebar {
                 id: nav
@@ -152,7 +198,6 @@ ShellRoot {
                 titleY: win.logoTop
                 contentTop: win.rowsTop
                 active: activeFocus
-                onDone: win.fromFolders()
                 onChosen: if (win.onePane) win.navOpen = false
             }
             MessageList {
@@ -197,84 +242,15 @@ ShellRoot {
                 onAsk: i => win.ask(i)
                 onViewImage: (images, i) => viewer.show(images, i)
                 onNotice: (text, danger) => toast.show(text, { danger: danger })
-                Keys.onPressed: e => win.key(e)
-                Keys.onReleased: e => option.released(e)
             }
         }
 
-        // What the sidebar leaves alone, as the messages have it
-        function anywhere(e) {
-            sheet.pressed(e)
-            if (e.accepted || e.text !== "/") return
-            win.find()
-            e.accepted = true
-        }
-        function key(e) {
-            const k = e.key, shift = e.modifiers & Qt.ShiftModifier
-            const enter = k === Qt.Key_Return || k === Qt.Key_Enter
-            option.pressed(e)                  // a Mac layout's ⌥ (AppOption): ⌥1 … ⌥8 below
-            win.look.moved(e)                  // Tab and the arrows show the keys' frame (AppPointer)
-            sheet.pressed(e)
-            if (e.accepted) return
-            const cmd = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
-            const alt = option.alt(e), digit = option.key(e)
-            const gg = win.gPending && e.text === "g"
-            win.gPending = false
-            // Mail's keys where they mean the same (#3672): 1–3 the views as Mail's 1–6 its folders, Tab the sidebar,
-            // s selects and goes on, o l open; the message's buttons moved to ⌥1 … ⌥8 for them
-            const narrowList = win.onePane && win.listOpen && !win.navOpen
-            const narrowMessage = win.onePane && !win.listOpen
-            // ⇧↓ ⇧↑ (⇧J ⇧K) select from the open message on, ⌘A (Ctrl+A) every one, Esc none (Selection.qml)
-            if (shift && (k === Qt.Key_Down || k === Qt.Key_J)) sel.range(store.index + 1)
-            else if (shift && (k === Qt.Key_Up || k === Qt.Key_K)) sel.range(store.index - 1)
-            else if (cmd && k === Qt.Key_A) sel.all()
-            else if (k === Qt.Key_Escape && sel.any) sel.clear()
-            else if (cmd && (k === Qt.Key_Up || k === Qt.Key_Down)) win.stepView(k === Qt.Key_Down ? 1 : -1)
-            // Any other key with ⌘ or Ctrl held isn't the letter's: ⌘J (Claude in the apps that have one) went to the next message
-            else if (cmd && k !== Qt.Key_Backspace) return
-            else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) win.toFolders()
-            else if (alt && digit >= Qt.Key_1 && digit <= Qt.Key_8) win.ask(digit - Qt.Key_1)
-            else if (!cmd && !alt && k >= Qt.Key_1 && k <= Qt.Key_3) store.pickView(win.views[k - Qt.Key_1])
-            // Files' s (#4244): select and go on; j k then keep what is selected. Moving on otherwise leaves it, as Mail's arrows do
-            else if (e.text === "s" && !narrowMessage) sel.markNext()
-            else if (sel.marking && (k === Qt.Key_Down || k === Qt.Key_J)) sel.moveMarking(1)
-            else if (sel.marking && (k === Qt.Key_Up || k === Qt.Key_K)) sel.moveMarking(-1)
-            // The message the pointer last moved onto, else on from the one picked (AppLook.stepFrom, #4155)
-            else if (k === Qt.Key_Down || k === Qt.Key_J) { sel.clear(); store.step(c.stepFrom(list.view, store.index, 1) - store.index) }
-            else if (k === Qt.Key_Up || k === Qt.Key_K) { sel.clear(); store.step(c.stepFrom(list.view, store.index, -1) - store.index) }
-            else if (k === Qt.Key_Home) { sel.clear(); store.pickAt(0) }
-            else if (k === Qt.Key_End) { sel.clear(); store.pickAt(store.messages.length - 1) }
-            else if (gg) { sel.clear(); store.pickAt(0) }
-            else if (e.text === "g") { win.gPending = true; gTimer.restart() }
-            else if (e.text === "G" || shift && k === Qt.Key_G) { sel.clear(); store.pickAt(store.messages.length - 1) }
-            // Narrow: Enter, o, l or → open the message in the list's place (Mail's and Files' open), Esc or ← back;
-            // ← → stay the sounds' while a message with sounds is on show
-            else if (narrowList && (enter || e.text === "o" || e.text === "l" || k === Qt.Key_Right)) { if (store.message) win.listOpen = false }
-            else if (narrowMessage && (e.text === "h" || k === Qt.Key_Left && !view.sounds.any)) win.listOpen = true
-            // h (← where the sounds don't have it) a step out to the sidebar, as in Tasks: j k pick there, l ⏎ → back
-            // The frame shows where the keys went: the kit's moved() sets it for the arrows, Tab and j k, not for h
-            else if (!narrowMessage && (e.text === "h" || k === Qt.Key_Left && !view.sounds.any)) { win.look.keyboard = true; win.toFolders() }
-            else if (e.text === "/") win.find()
-            else if (e.text === "a") win.archive()
-            else if (e.text === "U" || shift && k === Qt.Key_U) ops.allRead()
-            else if (e.text === "u") win.toggleRead()
-            else if (e.text === "d" || k === Qt.Key_Delete || k === Qt.Key_Backspace) win.askDelete()
-            else if (e.text === "S" && store.message && store.message.from.kind === "claude") win.press("session")   // ⇧S: s selects
-            else if (e.text === "t" && store.message && store.message.task) win.press("task")
-            // ⇧T: Make a task from it (#3955), or once made, open that task
-            else if ((e.text === "T" || shift && k === Qt.Key_T) && store.message) win.press(store.message.made ? "made" : "make")
-            else if (e.text === "i") win.firstImage()
-            // The message's sounds: p plays or pauses, ← → the one before or after (to compare a few quickly)
-            else if (e.text === "p" && view.sounds.any) view.sounds.toggle()
-            else if (k === Qt.Key_Left && view.sounds.any) view.sounds.step(-1)
-            else if (k === Qt.Key_Right && view.sounds.any) view.sounds.step(1)
-            else if (k === Qt.Key_Space) view.scroll((shift ? -1 : 1) * (view.height - 120))
-            else if (k === Qt.Key_PageDown) view.scroll(view.height - 120)
-            else if (k === Qt.Key_PageUp) view.scroll(-(view.height - 120))
-            else if (narrowMessage && k === Qt.Key_Escape) win.listOpen = true
-            else if (k === Qt.Key_Escape && store.search) win.searchDone(true)
-            else return
-            e.accepted = true
+        // Esc, a step at a time: the selection, the narrow window's message, the search
+        function letGo() {
+            if (sel.any) sel.clear()
+            else if (narrowMessage) listOpen = true
+            else if (store.search) searchDone(true)
+            else return keys.pass
         }
 
         AppConfirm {

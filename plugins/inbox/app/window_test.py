@@ -170,6 +170,18 @@ class Window(unittest.TestCase):
         self.assertEqual(out["shown"], ["touch", "mine"])
         self.assertEqual([p.name for p in self.home.iterdir() if p.is_file()], [])
 
+    def test_a_mac_layouts_option_presses_the_button(self):
+        """Its ⌥1 comes as another character with no Alt, after an AltGr (kit/AppOption.qml, AppKeys' option)"""
+        self.post("Top", "--action", "run", "First", "true", "--action", "run", "Second", "true")
+        out = self.play('''
+            const key = (k, text, code) => { const e = { key: k, modifiers: 0, text: text, nativeScanCode: code, accepted: false }; keys.pressed(e) }
+            then(() => open() === "Top", () => {
+                key(Qt.Key_At, "@", 11)
+                out.alone = runPanel.visible
+                key(Qt.Key_AltGr, "", 108); key(Qt.Key_At, "@", 11)
+                out.held = runPanel.visible && runPanel.action.label })''')
+        self.assertEqual(out, {"alone": False, "held": "Second"})
+
     def test_a_picture_with_signs_in_its_name_shows(self):
         pic = self.home / "a#b?c 50%25.svg"
         pic.write_text(SVG)

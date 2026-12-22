@@ -37,7 +37,7 @@ Item {
     signal navPicked(int index)
 
     // By SharedKeys' ids. open and rename get the picked row and its index; delete, cut and copy the marked rows, else the
-    // picked one, in an array; move ±1, ends whether the last. In the sidebar only new, newFolder, undo, claude, reload,
+    // picked one, in an array; move ±1, ends whether the last, views the row's index (the one picked too, to open it anew). In the sidebar only new, newFolder, undo, claude, reload,
     // settings and search of these work, so d there never deletes the row beside it: navDoes is the sidebar's own, given the
     // index picked there
     property var does: ({})
@@ -45,8 +45,10 @@ Item {
     // The app's own keys, as the sheet writes them ("⇧C", "Ctrl D", "Space"), given the event; navOwn in the sidebar
     property var own: ({})
     property var navOwn: ({})
-    property var ownRepeats: []                 // those of own that go on while held, beside `repeats` below
+    property var ownRepeats: []                 // those of own (or s, where it marks on down the list) that go on while held, beside `repeats` below
     readonly property string pass: "pass"
+    // The window's AppOption, where own has ⌥ + a character ("⌥1"): a Mac layout's ⌥ comes as another character, with no Alt
+    property var option: null
     // Marks an app keeps itself: { count, rows(), toggle(i), set(i, on), all(), clear() }, rows() the marked ones; marks: false has none
     property var marking: null
     property bool marks: true
@@ -116,6 +118,7 @@ Item {
     function args(id, t, side) {
         if (id === "move") return [/[k↑]$/.test(t) ? -1 : 1]
         if (id === "ends") return [t === "⇧g" || t === "End"]
+        if (id === "views") return [Number(t) - 1]
         if (side) return [navIndex]
         if (id === "open" || id === "rename") return [rows[index], index]
         if (id === "select") return [t]
@@ -191,7 +194,8 @@ Item {
     function reading() { const i = Window.activeFocusItem; return !!i && typeof i.cursorPosition === "number" && i.readOnly === true }
 
     function pressed(e) {
-        const t = Tokens.token(e)
+        if (option) option.pressed(e)
+        const t = option && option.level3(e) ? "⌥" + option.places[e.nativeScanCode] : Tokens.token(e)
         if (!t) return
         if (typing()) {
             // What the field left alone: the sidebar's rows from anywhere, the ways out, the sheet (Ctrl+?; ? is a letter
@@ -223,6 +227,7 @@ Item {
         if (id) e.accepted = act(id, gg ? "gg" : t)
     }
     Keys.onPressed: e => pressed(e)
+    Keys.onReleased: e => { if (option) option.released(e) }
     Component.onCompleted: {
         for (const id in Object.assign({}, does, navDoes)) if (!Tokens.known(id)) console.error("AppKeys: no shared key " + id)
         parent.Keys.forwardTo = [root]
