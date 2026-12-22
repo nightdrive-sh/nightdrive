@@ -384,7 +384,7 @@ FloatingWindow {
     }
     // Shows and hides the sidebar, at the window's top right: in the sidebar's empty header, or at the
     // bar's end (which keeps room for it) while the sidebar is hidden
-    AppIconButton {
+    AppHeaderButton {
         id: sideButton
         anchors.right: content.right; anchors.rightMargin: 12
         y: (bar.height - height) / 2

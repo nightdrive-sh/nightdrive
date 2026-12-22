@@ -137,7 +137,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             visible: !root.cramped
-            AppIconButton {
+            AppHeaderButton {
                 anchors.verticalCenter: parent.verticalCenter
                 c: root.c; glyph: "minus"; tip: "Smaller"; keys: "⌘−"; tipAlign: "right"
                 onClicked: root.zoomOut()
@@ -150,7 +150,7 @@ Item {
                 font.family: root.c.font; font.pixelSize: Theme.size.small; font.features: { "tnum": 1 }
                 color: root.c.dim
             }
-            AppIconButton {
+            AppHeaderButton {
                 anchors.verticalCenter: parent.verticalCenter
                 c: root.c; glyph: "plus"; tip: "Larger"; keys: "⌘+"; tipAlign: "right"
                 onClicked: root.zoomIn()
@@ -176,12 +176,12 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             visible: !root.cramped
-            AppIconButton {
+            AppHeaderButton {
                 anchors.verticalCenter: parent.verticalCenter
                 c: root.c; glyph: "printer"; tip: "Print"; keys: "⌘P"; tipAlign: "right"
                 onClicked: root.printDoc()
             }
-            AppIconButton {
+            AppHeaderButton {
                 anchors.verticalCenter: parent.verticalCenter
                 c: root.c; glyph: "download"; tip: "Save a copy"; keys: "⌘S"; tipAlign: "right"
                 onClicked: root.saveCopy()
