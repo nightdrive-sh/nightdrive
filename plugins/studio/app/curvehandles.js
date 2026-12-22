@@ -16,6 +16,10 @@ var BRIGHT_OCT = 8.3                        // the picture's height in octaves (
 var HELD = 0.85
 // The last point of the picture still easy to take hold of
 var END = 0.985
+// A knob may stand past what the picture has room for (a tail of 12 s): its point waits at the edge. Dragged back in it
+// takes up what is over within this much of the picture's width or height, then follows the pointer: no jump in the
+// sound, and no long drag with the point standing still
+var TAKE_UP = { t: 0.04, v: 0.15 }
 
 // Each curve's points, left to right: x and y are the knobs its two ways turn
 var POINTS = {
@@ -35,32 +39,35 @@ function kneeAt(rise, fall, hold) { return Math.min(rise + fall * KNEE, rise + (
 function pitchY(st) { return 0.5 + 0.5 * Math.sign(st) * Math.sqrt(Math.min(1, Math.abs(st) / Rows.BEND_SEMI)) }
 
 // Where point `p` of curve `id` stands for the mapped sound m: t in seconds, v 0–1 of the picture's height; null when it
-// would change nothing heard (no fall to time, the key let go before the rise is over)
+// would change nothing heard; overT and overV: how far past there its knobs really are, when it waits at an edge (no fall to time, the key let go before the rise is over)
 function at(id, p, m, total, hold) {
     const end = total * END
     if (id === "loud") {
         const env = t => held(t, m.attack, m.decay, m.sustain)
-        if (p === "rise") { const t = Math.min(m.attack, hold); return { t: t, v: Math.min(1, t / Math.max(m.attack, 1e-4)) } }
+        if (p === "rise") { const t = Math.min(m.attack, hold); return { t: t, v: Math.min(1, t / Math.max(m.attack, 1e-4)), overT: m.attack - t } }
         if (p === "tail") {
             const t = Math.min(hold + m.release * KNEE, end)
-            return { t: t, v: env(hold) * fallen(t - hold, m.release) }
+            return { t: t, v: env(hold) * fallen(t - hold, m.release), overT: hold + m.release * KNEE - t }
         }
         if (m.attack >= hold) return null
         if (p === "hold") return { t: hold, v: env(hold) }
         if (m.sustain > 0.98) return null
         const t = kneeAt(m.attack, m.decay, hold)
-        return { t: t, v: env(t) }
+        return { t: t, v: env(t), overT: m.attack + m.decay * KNEE - t }
     }
     if (id === "bright") {
         const rest = Rows.cutoffKnob(m.cutoff), oct = m.fenvOct / BRIGHT_OCT
         const env = t => t < hold ? held(t, m.fenvAttack, m.fenvDecay, 0)
                                   : held(hold, m.fenvAttack, m.fenvDecay, 0) * fallen(t - hold, m.fenvDecay)
-        const on = (t, e) => ({ t: t, v: Rows.clamp(rest + e * oct) })
-        if (p === "peak") { const t = Math.min(m.fenvAttack, hold); return on(t, Math.min(1, t / Math.max(m.fenvAttack, 1e-4))) }
-        if (p === "rest") return on(end, env(end))
+        const on = (t, e, real) => {
+            const v = rest + e * oct
+            return { t: t, v: Rows.clamp(v), overT: real - t, overV: v - Rows.clamp(v) }
+        }
+        if (p === "peak") { const t = Math.min(m.fenvAttack, hold); return on(t, Math.min(1, t / Math.max(m.fenvAttack, 1e-4)), m.fenvAttack) }
+        if (p === "rest") return on(end, env(end), end)
         if (m.fenvOct < 0.05 || m.fenvAttack >= hold) return null
         const t = kneeAt(m.fenvAttack, m.fenvDecay, hold)
-        return on(t, env(t))
+        return on(t, env(t), m.fenvAttack + m.fenvDecay * KNEE)
     }
     if (id === "pitch") {
         if (p === "bend") return { t: 0, v: pitchY(m.bend) }
@@ -71,9 +78,19 @@ function at(id, p, m, total, hold) {
     return null
 }
 
+// A drag of d where the knob is `over` past the point: back in (d < 0), what is over goes first, within `room`
+function takenUp(d, over, room) {
+    if (d >= 0 || over <= 0) return d
+    const s = Math.min(room, over)
+    return d > -s ? d * over / s : d + s - over
+}
+
 // Point p moved from where it stood with sound m by dt seconds and dv of the height: its knobs' new places (0–1). A way
 // not moved (null) leaves its knob out, so a drag straight up doesn't touch the time.
-function moved(id, p, m, dt, dv, hold) {
+function moved(id, p, m, dt, dv, total, hold) {
+    const a = at(id, p, m, total, hold) || {}
+    if (dt !== null) dt = takenUp(dt, a.overT || 0, TAKE_UP.t * total)
+    if (dv !== null) dv = takenUp(dv, a.overV || 0, TAKE_UP.v)
     const o = {}, lvl = Rows.clamp
     if (id === "loud") {
         if (p === "rise" && dt !== null) o.ampRise = Rows.RISE.knob(m.attack + dt)

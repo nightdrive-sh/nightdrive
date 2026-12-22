@@ -185,6 +185,7 @@ Item {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 c: studio.look
                 synth: studio.track ? studio.track.synth : null
+                sound: (studio.track ? studio.track.id : "") + ":" + bottom.song.era      // era: an undo, or a song opened
                 ghosts: bottom.recorder.ghosts
                 touched: bottom.recorder.touched
                 playing: studio.engine.playing

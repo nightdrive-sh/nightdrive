@@ -13,6 +13,7 @@ Item {
     property string curve: ""               // the picked tile's id (synthrows.js ROWS)
     property var m: null                    // the mapped setting
     property var presetAt: ({})             // where a double click puts a knob (synthrows.js presetKnobs)
+    property string sound: ""               // whose sound it is: another one mid-drag ends the drag
     property color colour: c.primary
     property real total: 4.0                // as SoundScope.qml's
     property real hold: 2.0
@@ -44,6 +45,8 @@ Item {
     }
     // Another tile picked mid-drag (a keyboard's ▲ ▼): the point held is gone
     onCurveChanged: end()
+    // Another track picked, a song opened or an undo mid-drag: the next move would write the old sound's level into it
+    onSoundChanged: end()
 
     // ---- The drag. Measured from where it began, so a value stopped at its end comes back where the pointer turned
 
@@ -71,7 +74,7 @@ Item {
         const k = fine ? fineFactor : 1
         if (!turning) { turning = true; started() }
         change(Handles.moved(curve, p.id, from, xFree ? (x - start.x) / k / width * total : null,
-                             yFree ? (start.y - y) / k / (height - 2 * inset) : null, hold))
+                             yFree ? (start.y - y) / k / (height - 2 * inset) : null, total, hold))
     }
     function end() {
         if (held < 0) return

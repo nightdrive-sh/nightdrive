@@ -17,6 +17,7 @@ Item {
     id: page
     required property QtObject c
     property var synth: null
+    property string sound: ""               // whose synth it is (BottomPanel.qml): a drag on the curve ends when it changes
     property bool playing: false
     property var touched: ({})              // the controls a touched hardware knob turns (Recorder.qml, #5424)
     property var ghosts: ({})               // where a MIDI keyboard's uncaught knobs are, by control (Recorder.qml)
@@ -146,6 +147,7 @@ Item {
                     objectName: "curveHandles"
                     anchors.fill: parent
                     c: page.c; m: page.m
+                    sound: page.sound
                     curve: page.rowNow.id; colour: page.rowNow.colour
                     presetAt: page.presetAt
                     total: scope.total; hold: scope.hold

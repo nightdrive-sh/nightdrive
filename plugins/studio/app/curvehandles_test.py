@@ -78,7 +78,7 @@ const s = { ampRise: 0.7, ampFall: 0.55, ampHold: 0.5, ampTail: 0.6, cutRest: 0.
             pitchBend: 0.75, pitchSlide: 0.6, ampWobble: 0, cutWobble: 0, pitchWobble: 0 }
 const m = Rows.mapped(s), out = []
 for (const id in POINTS) for (const p of POINTS[id]) for (const [dt, dv] of [[0.05, 0.06], [-0.04, -0.05]]) {
-    const o = moved(id, p.id, m, p.x ? dt : null, p.y ? dv : null, 2)
+    const o = moved(id, p.id, m, p.x ? dt : null, p.y ? dv : null, 4, 2)
     const a = at(id, p.id, m, 4, 2), b = at(id, p.id, Rows.mapped(Object.assign({}, s, o)), 4, 2)
     out.push([id + ":" + p.id, Object.keys(o).sort().join(), [p.x, p.y].filter(k => k).sort().join(),
               p.x ? b.t - a.t - dt : 0, p.y ? b.v - a.v - dv : 0])
@@ -91,11 +91,32 @@ process.stdout.write(JSON.stringify(out))
             self.assertLess(abs(off_t), 1e-6, name)
             self.assertLess(abs(off_v), 1e-6, name)
 
+    def test_back_from_past_the_picture(self):
+        # A knob past what the picture shows: a first px back is no jump, and once what was over is taken up the point
+        # trails the pointer by no more than that room
+        got = run(r'''
+const base = { ampWobble: 0, cutWobble: 0, pitchWobble: 0, ampHold: 0.5, ampRise: 0.3, cutRise: 0.3 }, out = []
+for (const [id, p, set, dt, dv] of [["loud", "tail", { ampTail: 1 }, -1, null], ["loud", "fall", { ampFall: 1 }, -1, null],
+        ["loud", "rise", { ampRise: 1 }, -1, null], ["bright", "peak", { cutRest: 0.8, cutPeak: 1 }, null, -0.3],
+        ["bright", "fall", { cutFall: 1, cutPeak: 0.5, cutRest: 0.2 }, -1, null]]) {
+    const s = Object.assign({}, base, set), m = Rows.mapped(s), a = at(id, p, m, 4, 2)
+    const go = f => Object.assign({}, s, moved(id, p, m, dt && dt * f, dv && dv * f, 4, 2))
+    const b = at(id, p, Rows.mapped(go(1)), 4, 2), near = go(0.005), k = Object.keys(set).pop()
+    out.push([p, Math.abs(near[k] - s[k]), dt ? (b.t - a.t - dt) / 4 : b.v - a.v - dv])
+}
+process.stdout.write(JSON.stringify(out))
+''')
+        self.assertEqual(len(got), 5)
+        for name, jump, trail in got:
+            self.assertLess(jump, 0.05, name)
+            self.assertGreater(trail, -1e-6, name)
+            self.assertLess(trail, 0.151 if name == "peak" else 0.041, name)
+
     def test_past_the_ends_it_stops(self):
         got = run(SOUNDS + r'''
 let bad = 0
 for (const [s, id, p] of all) for (const d of [-9, 9]) {
-    const o = moved(id, p.id, Rows.mapped(s), p.x ? d : null, p.y ? d : null, 2)
+    const o = moved(id, p.id, Rows.mapped(s), p.x ? d : null, p.y ? d : null, 4, 2)
     for (const k in o) if (!(o[k] === (d < 0 ? 0 : 1))) bad++
 }
 process.stdout.write(JSON.stringify(bad))
@@ -123,6 +144,7 @@ ShellRoot {
                 anchors.fill: parent
                 c: look
                 synth: song.track ? song.track.synth : null
+                sound: (song.track ? song.track.id : "") + ":" + song.era
                 onPickRow: i => page.row = i
                 onEdit: ch => song.setSynth(song.picked, ch)
                 onStarted: song.beginGesture()
@@ -182,6 +204,23 @@ ShellRoot {
                 page.row = 2; wait(20)
                 out.left = [began, song.gesture]
                 mouseRelease(all, a.x, a.y - 20)
+                // Another track picked, or an undo, mid-drag: the pointer's next move writes nothing there
+                song.addTrack("synth"); song.pick(0); page.row = 0; wait(600)
+                const other = JSON.stringify(song.project.tracks[1].synth)
+                a = where("hold")
+                mousePress(all, a.x, a.y); mouseMove(all, a.x, a.y + 20, -1, Qt.LeftButton)
+                const before = song.gesture
+                song.pick(1); wait(20)
+                mouseMove(all, a.x, a.y + 40, -1, Qt.LeftButton); mouseRelease(all, a.x, a.y + 40)
+                out.other = [before, JSON.stringify(song.project.tracks[1].synth) === other, song.gesture]
+                song.pick(0); wait(600)      // not a double click with the press before
+                a = where("hold")
+                const was = JSON.stringify(song.track.synth)
+                mousePress(all, a.x, a.y); mouseMove(all, a.x, a.y + 20, -1, Qt.LeftButton)
+                const turned = JSON.stringify(song.track.synth) !== was
+                song.undo(); wait(20)
+                mouseMove(all, a.x, a.y + 40, -1, Qt.LeftButton); mouseRelease(all, a.x, a.y + 40)
+                out.undo = [turned, JSON.stringify(song.track.synth) === was, song.gesture]
                 return out
             }
         }
@@ -226,6 +265,8 @@ class Mouse(unittest.TestCase):
         self.assertEqual(out["peakBoth"], ["cutPeak", "cutRise"])
         self.assertEqual(out["tone"], 0)
         self.assertEqual(out["left"], [True, False])
+        self.assertEqual(out["other"], [True, True, False])
+        self.assertEqual(out["undo"], [True, True, False])
 
 
 if __name__ == "__main__":
