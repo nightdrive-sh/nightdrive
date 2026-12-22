@@ -39,6 +39,7 @@ class Studio(appkeys_case.Case):
     SKIP = {"⌘A": "it selects the roll's notes, drawn on a canvas (select_test.py)"}
     STILL = {("song", "Del"): "it deletes the selected notes; a whole track goes only with ⌘⌫, never by a missed selection"}
     STUBS = {"nightstudio-engine": ENGINE}
+    STAYS = ("nightstudio-engine serve",)
 
     def ready(self, s):
         return len(s["nav"]) == 4

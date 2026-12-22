@@ -32,6 +32,17 @@ STAND_INS = {
 }
 
 
+# AppReload's watch, in every app
+STAYS = ("reload_watch.py",)
+
+
+def stays(cmdline, names):
+    """Whether a /proc cmdline is one of the commands named: each word of a name ends one of its arguments, so
+    "cli.py watch" is python3 /…/lib/cli.py watch --json, and neither `cli.py devices` nor another program's watch."""
+    args = cmdline.decode(errors="replace").split("\0")
+    return any(all(any(a.endswith(word) for a in args) for word in name.split()) for name in names)
+
+
 def mirror(root, folder, to, stand_ins):
     """The checkout root under to, linked but for the app's folder and the kit, whose files are linked one by one with
     the stand-ins among them. The app's folder there: a kit link that leads out of it leads to the mirror's kit."""
@@ -59,9 +70,10 @@ def mirror(root, folder, to, stand_ins):
 
 class App:
     """qs -p folder in a home that fill(home, env) wrote. stubs: commands that answer in place of the real ones, name →
-    script. stand_ins: files of the checkout in the app's own words, path in the repo → QML (over STAND_INS). Use as a context; press() and state() go to the window."""
+    script. stand_ins: files of the checkout in the app's own words, path in the repo → QML (over STAND_INS). stays: the
+    app's commands that run as long as it does (stays()). Use as a context; press() and state() go to the window."""
 
-    def __init__(self, folder, fill=None, stubs=None, env=None, root=ROOT, stand_ins=None):
+    def __init__(self, folder, fill=None, stubs=None, env=None, root=ROOT, stand_ins=None, stays=()):
         self.log = None
         self.root, self.env = testwin_home.make(repo=str(root), window=NAME)
         for k in ("WAYLAND_DISPLAY", "DISPLAY"):
@@ -74,7 +86,7 @@ class App:
             path.write_text(text)
             path.chmod(0o755)
         self.proc = self.sock = None
-        self.steady = set()
+        self.steady, self.stays = set(), (*STAYS, *stays)
         try:
             self.folder = mirror(root, folder, os.path.join(self.root, "tree"), {**STAND_INS, **(stand_ins or {})})
             if fill:
@@ -126,8 +138,8 @@ class App:
         return r.stdout.strip()
 
     def busy(self):
-        """The commands of the app that run now (a store's reread, a delete), but for those that stay (a watch).
-        AppReload's stays in every app: known by its name, as finding it out cost each window press()'s 4 s (#5713)."""
+        """The commands of the app that run now (a store's reread, a delete), but for those that stay (a watch),
+        known by their names: finding one out costs press()'s 4 s each time it starts (#5713, #5715)."""
         try:
             pids = set(Path("/proc/%d/task/%d/children" % (self.proc.pid, self.proc.pid)).read_text().split())
             for task in os.listdir("/proc/%d/task" % self.proc.pid):
@@ -136,7 +148,7 @@ class App:
             return set()
         for pid in pids - self.steady:
             try:
-                if b"reload_watch.py" in Path("/proc", pid, "cmdline").read_bytes():
+                if stays(Path("/proc", pid, "cmdline").read_bytes(), self.stays):
                     self.steady.add(pid)
             except OSError:             # it ended in between
                 pass
@@ -150,11 +162,22 @@ class App:
         while s and (left := self.busy()):
             if time.monotonic() > end:
                 self.steady |= left
+                self.tell(left)
                 break
             time.sleep(0.02)
             if not self.busy():
                 s = self.ask({"keys": [], "quiet": quiet})
         return s
+
+    def tell(self, pids):
+        """What a key was waited 4 s for, on stderr: a command that stays and isn't in stays, or a slow one."""
+        for pid in pids:
+            try:
+                args = Path("/proc", pid, "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+            except OSError:
+                continue
+            if args:                    # one that just ended has none
+                print("appkeys: waited 4 s for %s" % args.strip(), file=sys.stderr)
 
     def ask(self, request):
         try:

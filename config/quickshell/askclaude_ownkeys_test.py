@@ -15,7 +15,8 @@ import askclaude_appkeys_test as base  # noqa: E402
 class OwnKeys(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = appkeys.App("config/quickshell", base.AskClaude.fill, stand_ins=base.AskClaude.STAND_INS)
+        cls.app = appkeys.App("config/quickshell", base.AskClaude.fill, stand_ins=base.AskClaude.STAND_INS,
+                              stays=base.AskClaude.STAYS)
         cls.addClassCleanup(cls.app.close)
         cls.app.until(lambda s: s["field"])
 

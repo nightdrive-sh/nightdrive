@@ -31,6 +31,8 @@ class Logs(appkeys_case.Case):
     PLACES = {"list": ["Home", "j"], "sidebar": ["Tab"], "narrow list": ["Home", "j"], "narrow sidebar": ["Tab"]}
     STUBS = {"journalctl": JOURNAL, "systemctl": UNITS, "docker": NONE, "podman": NONE, "wl-copy": "#!/bin/sh\ncat >/dev/null\n"}
 
+    STAYS = ("cli.py show -f",)     # started anew for each log opened. The rows come through it: loading() tells when
+
     @classmethod
     def fill(cls, home, env):
         files = []
@@ -54,6 +56,14 @@ class Logs(appkeys_case.Case):
         app.until(lambda s: len(s["rows"]) == 6)
         return app, app.press(*self.PLACES[place])
 
+    @staticmethod
+    def loading(s):
+        return any("loading" in t for t in s["texts"])
+
+    def back(self, app, now, base, place):
+        # A log opened or read anew shows its rows a moment later, and no command's end says so
+        return super().back(app, app.until(lambda s: not self.loading(s)) if self.loading(now) else now, base, place)
+
     def pick(self, s):
         # Following (⇧G, End), no row is picked: the list keeps to the newest, its last
         following = any(t.endswith("following") for t in s["texts"])
@@ -61,7 +71,7 @@ class Logs(appkeys_case.Case):
 
     def right(self, token, a, b):
         if appkeys_case.OWNER[token] == "reload":       # its entries come anew, from the newest
-            return self.side(a) == self.side(b) and self.nav(a) == self.nav(b) and any("loading" in t for t in b["texts"])
+            return self.side(a) == self.side(b) and self.nav(a) == self.nav(b) and self.loading(b)
         if appkeys_case.OWNER[token] == "delete":       # a log is taken out of the sidebar, not an entry of the list
             return len(b["nav"]) < len(a["nav"]) or any("Took out" in t for t in b["texts"])
         return super().right(token, a, b)

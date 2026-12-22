@@ -26,6 +26,7 @@ class AskClaude(appkeys_case.Case):
     SKIP = {**{t: "typed into the field" for t in appkeys_case.OWNER if len(t) == 1 and t.isascii() or t in ("gg", "⇧G", "1–9", "⌥A–Z")},
             "⌘,": "it opens the launcher's page, in the desktop's own shell"}
     STAND_INS = {"config/quickshell/shell.qml": SHELL}
+    STAYS = ("tail -F",)
 
     @classmethod
     def fill(cls, home, env):

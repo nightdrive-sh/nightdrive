@@ -101,6 +101,7 @@ class Case(unittest.TestCase):
     FOLDER = ""             # its Quickshell config, from the repo
     PLACES = {"list": [], "sidebar": ["Tab"]}       # the keys that lead there from a fresh window
     STUBS, ENV, STAND_INS = {}, {}, {}       # appkeys.App's
+    STAYS = ()              # its commands that run as long as it does, which no key is waited for (appkeys.stays)
     SKIP = {}               # key: why it can't be read here (an outside program, a device)
     STILL = {}              # (place, key): why it rightly does nothing there, where another key of its meaning works
     ROOT = Path(os.environ.get("APPKEYS_ROOT") or appkeys.ROOT)     # another checkout's app, to see an old one fail
@@ -134,7 +135,8 @@ class Case(unittest.TestCase):
 
     # The window ------------------------------------------------------------------------------------------------------
     def fresh(self):
-        app = appkeys.App(self.FOLDER, self.fill, self.STUBS, self.ENV, root=self.ROOT, stand_ins=self.STAND_INS)
+        app = appkeys.App(self.FOLDER, self.fill, self.STUBS, self.ENV, root=self.ROOT, stand_ins=self.STAND_INS,
+                          stays=self.STAYS)
         self.addCleanup(app.close)
         s = app.until(self.ready)
         if not s or not self.ready(s):

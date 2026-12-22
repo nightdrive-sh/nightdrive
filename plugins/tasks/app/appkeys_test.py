@@ -24,6 +24,7 @@ class Tasks(appkeys_case.Case):
     PLACES = {"list": ["j", "j"], "project": ["7", "j"], "sidebar": ["j", "h"], "page": ["j", "Return"],
               "narrow list": ["j", "j"], "narrow sidebar": ["j", "h"]}
     STUBS = {name: "#!/bin/sh\nexit 1\n" for name in ("systemctl", "systemd-run", "wl-copy", "wl-paste", "xdg-open")}
+    STAYS = ("lib/watch.py",)
 
     STILL = {("page", "o"): "the page is open: → l go on to its message field, o has nothing to open"}
 

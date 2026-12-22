@@ -34,7 +34,8 @@ class OwnKeys(unittest.TestCase):
     @classmethod
     def window(cls, name):
         own = name == "test_own_server"
-        app = appkeys.App("plugins/chat/app", stand_ins={"plugins/chat/backend/chatd.py": OWN} if own else WAITS)
+        app = appkeys.App("plugins/chat/app", stand_ins={"plugins/chat/backend/chatd.py": OWN} if own else WAITS,
+                          stays=("chatd.py",))
         cls.addClassCleanup(app.close)
         app.until(lambda s: s["focus"])
         if not own and name != "test_first_start":
