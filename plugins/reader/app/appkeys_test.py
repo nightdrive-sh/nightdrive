@@ -61,6 +61,9 @@ exec %s "$@"
         if a["place"] and b["place"] and token in ("↑", "↓", "j", "k"):
             way = 1 if token in "↓j" else -1            # the front page is a grid: the story below isn't the next one
             return (b["place"]["current"] - a["place"]["current"]) * way > 0
+        if a["place"] and b["place"] and token in ("gg", "⇧G", "Home", "End"):
+            # the last page's last card, by where it is, isn't the last story
+            return b["place"]["page"] == (0 if token in ("gg", "Home") else b["place"]["pages"] - 1)
         if "Front" in a["focus"] and token in ("⇧↑", "⇧↓"):
             return self.marked(b) == 0 and super().right(token[1:], a, b)   # stories aren't marked: ⇧ changes nothing
         if appkeys_case.OWNER[token] == "open" and "FeedsPage" in a["focus"]:

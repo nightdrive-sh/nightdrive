@@ -176,7 +176,7 @@ FocusScope {
 
     Keys.onPressed: e => {
         const k = e.key, shift = e.modifiers & Qt.ShiftModifier
-        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
+        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { app.windowKey(e); return }
         view.app.look.moved(e)
         // Beside the list the column scrolls: ↓ ↑ j k a little, Space ⇧Space PgDn PgUp a screen; ← back to the list
         if (preview && (k === Qt.Key_Down || k === Qt.Key_J)) scroller.lines(1)

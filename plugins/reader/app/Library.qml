@@ -117,7 +117,7 @@ FocusScope {
 
     Keys.onPressed: e => {
         const k = e.key
-        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
+        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { shelf.app.windowKey(e); return }
         shelf.app.look.moved(e)
         if (k === Qt.Key_Right || k === Qt.Key_Space) step(1)
         // ← from the first book, and h, to the sidebar; a held ← stops at the first book

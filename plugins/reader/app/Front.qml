@@ -153,6 +153,13 @@ FocusScope {
         pager.currentIndex = 0; if (pages.length) current = pageOrder(0)[0]
     }
 
+    function last() {
+        if (listMode) { if (stories.length) current = stories.length - 1; return }
+        if (!pages.length) return
+        pager.currentIndex = pages.length - 1
+        current = pageOrder(pages.length - 1).slice(-1)[0]
+    }
+
     // The header: the source's name, and under it why a feed didn't load; at its right the page or the list
     AppPageHeader {
         id: header

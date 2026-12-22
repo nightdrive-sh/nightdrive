@@ -133,7 +133,7 @@ FocusScope {
 
     Keys.onPressed: e => {
         const k = e.key, shift = e.modifiers & Qt.ShiftModifier
-        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
+        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { app.windowKey(e); return }
         view.app.look.moved(e)
         if (k === Qt.Key_Right || k === Qt.Key_PageDown || k === Qt.Key_Down || k === Qt.Key_J || (k === Qt.Key_Space && !shift)) turn(1)
         // ← on the book's first page goes back to the shelf, as h and Esc do; a held one stops there

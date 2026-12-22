@@ -28,7 +28,14 @@ AppSidebar {
         const at = app.sideOrder.indexOf(app.feedsPage ? "more" : app.source)
         const gg = gPending && e.text === "g"
         gPending = false
-        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { app.windowKey(e); return }
+        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) {
+            // Ctrl ↑ ↓ as ↑ ↓: the window's own would take the keys to the page
+            if (k === Qt.Key_Down || k === Qt.Key_Up) pickAt(at + (k === Qt.Key_Down ? 1 : -1))
+            else if (k === Qt.Key_Backspace) { if (!app.feedsPage && !e.isAutoRepeat) app.askRemove(app.source) }
+            else { app.windowKey(e); return }
+            e.accepted = true
+            return
+        }
         app.look.moved(e)
         if (k === Qt.Key_Escape && app.sheetShown) app.toggleSheet()    // the key sheet over the window first
         else if (k === Qt.Key_Down || k === Qt.Key_J) pickAt(at + 1)
