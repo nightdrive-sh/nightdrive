@@ -297,6 +297,8 @@ def close(name):
     st = read_slot(name)
     if st and st["pid"] != os.getpid() and alive(st["pid"]):
         for sig in (signal.SIGTERM, signal.SIGKILL):
+            if sig == signal.SIGKILL:       # testwin_proc.py didn't end them in time, and won't now
+                send(sig, descendants(st["pid"]))
             try:
                 os.killpg(st["pid"], sig)
             except (ProcessLookupError, PermissionError):

@@ -25,6 +25,7 @@
 local MARK = "\0CLAUDECODE=1\0"   -- in /proc/PID/environ, NUL-separated (a NUL is put before the first variable)
 
 local held = require("keyboard-layer").held
+local DeskRestore = require("desk-restore")
 local TestDisplay = require("test-display")
 local TestProcess = require("test-process")
 local quiet_focus = require("quiet-focus")   -- gives the keyboard back without moving the pointer
@@ -61,6 +62,8 @@ hl.on("window.open_early", function (w)
     if not kind then return end
     local p = { kind = kind, regroup = hl.get_config("group.auto_group") == true }
     mapping[w.address] = p
+    -- A test window that opens full screen is so on the user's workspace first, before window.open moves it
+    local desk = kind ~= true and DeskRestore.note()
     local win = "address:" .. w.address
     hl.dispatch(hl.dsp.window.set_prop({ prop = "no_focus", value = "1", window = win }))
     if p.regroup then hl.config({ group = { auto_group = false } }) end
@@ -70,6 +73,7 @@ hl.on("window.open_early", function (w)
         regroup(p)
         if mapping[w.address] == p then mapping[w.address] = nil end
         pcall(hl.dispatch, hl.dsp.window.set_prop({ prop = "no_focus", value = "unset", window = win }))
+        if desk then DeskRestore.put_back(desk) end
     end, { timeout = 1, type = "oneshot" })
 end)
 
@@ -97,12 +101,18 @@ hl.on("window.open", function (w)
 end)
 
 -- A test window that leaves the test screen later: full screen on a screen the program picked (a player, a page's
--- requestFullscreen) takes it there, past window.open. It is refused as one with no place, after the move is over.
+-- requestFullscreen) takes it there, past window.open. It is refused as one with no place, after the move is over, and
+-- the desk put back: the event comes before Hyprland focuses that screen and ends the user's own full screen there.
 hl.on("window.move_to_workspace", function (w)
     local ws = w and w.workspace and w.workspace.name
-    if not ws or TestDisplay.is(ws) or TestDisplay.nowhere(ws) or mapping[w.address] then return end
+    if not ws or TestDisplay.is(ws) or TestDisplay.nowhere(ws) then return end
     local test = w.pid and TestProcess.name(w.pid)
     if not test then return end
     TestDisplay.why(test, "window", "desk")
-    hl.timer(function () TestDisplay.refuse(w) end, { timeout = 1, type = "oneshot" })
+    local desk, address, pid = DeskRestore.note(), w.address, w.pid
+    hl.timer(function ()
+        -- A dispatch to a window that has closed would be an error on the user's screen
+        if hl.get_window("address:" .. address) then TestDisplay.refuse({ address = address, pid = pid }) end
+        DeskRestore.put_back(desk)
+    end, { timeout = 1, type = "oneshot" })
 end)

@@ -41,7 +41,7 @@ FloatingWindow {
     implicitWidth: 300; implicitHeight: 200; title: "%s"; color: "#252"
     Rectangle { width: 50; height: 50 }
 }"""
-# Full screen on the desk's screen, some time after testwin has returned. GTK's, as Qt only asks for the one it is on
+# Full screen on the desk's screen, as it opens (0) or that many ms later. GTK's, as Qt only asks for the one it is on
 FULL_SCREEN = """
 import sys
 import gi
@@ -52,8 +52,11 @@ def full(win):
     win.fullscreen_on_monitor(next(m for m in screens if not m.get_connector().startswith("HEADLESS-AGENT-")))
 def activate(app):
     win = Gtk.ApplicationWindow(application=app, title=sys.argv[1])
+    if sys.argv[2] == "0":
+        full(win)
     win.present()
-    GLib.timeout_add(3000, full, win)
+    if sys.argv[2] != "0":
+        GLib.timeout_add(int(sys.argv[2]), full, win)
 app = Gtk.Application()
 app.connect("activate", activate)
 app.run([])
@@ -143,9 +146,30 @@ class Stray(Base):
         self.assertOnlyOnTheTestScreen()
 
 
+    def users_full_screen(self):
+        """A window of the user's, full screen on the desk: a function that says whether it still is, with the focus."""
+        env = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "NIGHTDRIVE_TESTWIN")}
+        user = subprocess.Popen(["kitty", "--start-as=fullscreen", "sleep", "60"], env=env, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL)
+        self.addCleanup(user.wait)
+        self.addCleanup(user.kill)
+
+        def state():
+            focused = json.loads(subprocess.run(["hyprctl", "-j", "activewindow"], capture_output=True, text=True,
+                                                timeout=10).stdout or "{}")
+            return [(c["fullscreen"], c["address"] == focused.get("address")) for c in clients() if c["pid"] == user.pid]
+        for _ in range(50):
+            if state() == [(2, True)]:
+                return state
+            time.sleep(0.1)
+        self.fail(f"the user's window isn't full screen: {state()}")
+
+    def full_screen(self, after):
+        return self.open("--keep", "--json", "--size", "300x200", "--", "python3", "-c", FULL_SCREEN, self.id(), after)
+
     def test_full_screen_on_the_desk(self):
-        name = json.loads(self.open("--keep", "--json", "--size", "300x200", "--", "python3", "-c", FULL_SCREEN,
-                                    self.id()))["output"]
+        user = self.users_full_screen()
+        name = json.loads(self.full_screen("3000"))["output"]
         self.addCleanup(subprocess.run, [TESTWIN, "close", name], capture_output=True, timeout=30)
         time.sleep(3.5)
         self.assertEqual([c for c in clients() if self.mine(c)], [])
@@ -153,6 +177,14 @@ class Stray(Base):
                            timeout=30)
         self.assertEqual(r.returncode, 1)
         self.assertIn("a window of its moved to your desk", r.stderr)
+        self.assertEqual(user(), [(2, True)], "the user's own full screen")
+
+    def test_opened_full_screen(self):
+        user = self.users_full_screen()
+        name = json.loads(self.full_screen("0"))["output"]
+        self.addCleanup(subprocess.run, [TESTWIN, "close", name], capture_output=True, timeout=30)
+        self.assertOnlyOnTheTestScreen()
+        self.assertEqual(user(), [(2, True)], "the user's own full screen")
 
 
 class Browsers(Base):
