@@ -5,7 +5,7 @@ import qs.kit
 
 // The songs in Studio's folder (~/Music/Studio), newest first: a click opens one. New song starts an empty one with a
 // drum, a bass, a keys and a lead track; Demo song writes the first song a new user gets again, under a free name.
-// Each song has Rename, Duplicate and Move to Trash, in its right click's menu and on the kit's keys (#5301):
+// Each song has Rename, Duplicate and Move to Trash, in its right click's menu and on its keys (StudioKeys.qml, #5301):
 // SongFiles.qml does them. The open song's row is filled; the keys' cursor is the picked row. At the kit's larger sizes,
 // as the transport bar (#5316): a heading, large buttons, taller rows in the main text's size, the menu's rows too.
 // Under the list, Sync songs to Hub (HubSync.qml, #5328).
@@ -41,44 +41,17 @@ AppPanel {
     function indexOf(path) { return songs.findIndex(s => s.path === path) }
     function pick(path) { wanted = path; onSongsChanged() }
     function at() { return cursor >= 0 && cursor < songs.length ? songs[cursor] : null }
-    function step(d) {
-        if (!songs.length) return
-        cursor = Math.max(0, Math.min(songs.length - 1, c.stepFrom(list, cursor, d)))
-        list.positionViewAtIndex(cursor, ListView.Contain)
+    function goTo(i) {
+        cursor = i
+        list.positionViewAtIndex(i, ListView.Contain)
     }
+    readonly property Item view: list
     function act(id, s) {
         if (!s) return
         if (id === "open") panel.open(s.path)
         else if (id === "rename") editing = indexOf(s.path)
         else if (id === "duplicate") panel.duplicate(s.path)
         else if (id === "trash") panel.trash(s.path)
-    }
-
-    // The kit's shared keys (kit/SharedKeys.js): j k move, l o ⏎ open, r F2 rename, d Del ⌘⌫ to the trash, n new;
-    // ⌘D duplicates, as it does a track in Studio (Ctrl D: ⌘D is Hyprland's and doesn't reach the window)
-    // gg: the first song, as Home
-    property bool gPending: false
-    Timer { id: gTimer; interval: 800; onTriggered: panel.gPending = false }
-    Keys.onPressed: e => {
-        c.moved(e)
-        const k = e.key, t = e.text, ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
-        const gg = gPending && t === "g"
-        gPending = false
-        if (k === Qt.Key_Escape) panel.done()
-        else if (ctrl && k === Qt.Key_D) act("duplicate", at())
-        else if (ctrl && k === Qt.Key_Backspace) act("trash", at())
-        else if (ctrl) return
-        else if (k === Qt.Key_Down || t === "j") step(1)
-        else if (k === Qt.Key_Up || t === "k") step(-1)
-        else if (t === "g" && !gg) { gPending = true; gTimer.restart() }
-        else if (k === Qt.Key_Home || gg) { cursor = songs.length ? 0 : -1; list.positionViewAtBeginning() }
-        else if (k === Qt.Key_End || t === "G") { cursor = songs.length - 1; list.positionViewAtEnd() }
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter || t === "l" || t === "o") act("open", at())
-        else if (t === "r" || k === Qt.Key_F2) act("rename", at())
-        else if (t === "d" || k === Qt.Key_Delete) act("trash", at())
-        else if (t === "n") panel.newSong()
-        else return
-        e.accepted = true
     }
 
     RowLayout {

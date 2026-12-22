@@ -415,8 +415,7 @@ Item {
     }
 
     // ---- Keys (StudioKeys.qml; KeyHelp.qml lists them)
-    StudioKeys { id: keys; objectName: "studioKeys"; studio: studio; song: song; roll: editView.roll; lane: editView.lane; sheet: sheet; sections: sectionStrip }
-    Keys.onPressed: e => keys.pressed(e)
+    StudioKeys { id: keys; objectName: "studioKeys"; studio: studio; song: song; roll: editView.roll; lane: editView.lane; sheet: sheet; sections: sectionStrip; songs: songsPanel }
 
     // h, the track's menu and the eye on its row (#5348): the track's notes out of the faint background behind the
     // others', or back. Nothing is said: the crossed-out eye on the track's row shows it (#5357).

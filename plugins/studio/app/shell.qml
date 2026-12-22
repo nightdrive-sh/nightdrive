@@ -245,7 +245,5 @@ ShellRoot {
         }
         // kit/app.sh's stop (`nightstudio quit`, restart) asks this first, before it kills the window
         IpcHandler { target: "leave"; function quit(): void { studio.leave() } }
-
-        Shortcut { sequence: "Ctrl+Q"; onActivated: studio.leave() }
     }
 }

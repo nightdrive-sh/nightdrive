@@ -156,7 +156,7 @@ ShellRoot {
         }
         Item { id: sheet; property bool shown: false; function pressed(e) {} }
         StudioKeys { id: keys; studio: studio; song: song; roll: roll; lane: sheet; sheet: sheet; sections: sheet }
-        function press(text) { keys.pressed({ key: 0, text: text, modifiers: Qt.NoModifier, accepted: false }) }
+        function press(text) { keys.pressed({ key: 0, text: text, modifiers: text === "Q" ? Qt.ShiftModifier : Qt.NoModifier, accepted: false }) }
         function ts() { return song.project.tracks[0].notes.map(n => n.t) }
         function vels() { return song.project.tracks[0].notes.map(n => n.vel) }
         function go() {

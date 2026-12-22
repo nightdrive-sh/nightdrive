@@ -39,7 +39,7 @@ Item {
     signal navPicked(int index)
 
     // By SharedKeys' ids. open and rename get the picked row, its index and the key; delete, cut and copy the marked rows,
-    // else the picked one, in an array, and the key; move ±1, ends whether the last, views the row's index (the one picked too, to open
+    // else the picked one, in an array, and the key; move ±1, ends whether the last and the key, views the row's index (the one picked too, to open
     // it anew), paste, panes and search the key ("/", "" for ⌘F). In the sidebar only new, newFolder, undo, claude, reload,
     // settings and search of these work, so d there never deletes the row beside it: navDoes is the sidebar's own, given the
     // index picked there and the key ("" for a ⌘ key). stepView gets ±1 in either
@@ -49,7 +49,8 @@ Item {
     property var own: ({})
     property var navOwn: ({})
     property bool escCloses: false              // Esc in a text field is does.close, not only the way to the list (Chat's panes)
-    property var ownRepeats: []                 // those of own (or s, where it marks on down the list) that go on while held, beside `repeats` below
+    property var ownRepeats: []                 // those of own (or s, where it marks on down the list) that go on while held, beside `repeats` below; and ids whose
+                                                // ⌘ keys do (Studio's held ⌘Z)
     readonly property string pass: "pass"
     // Whether a key, as the sheet writes it (and its event), is taken now: false leaves it be, where what it acts on is out of sight (Home's
     // page under Claude). The sheet's ? and the ⌘ keys that work from anywhere go on
@@ -127,7 +128,7 @@ Item {
     function args(id, t, side) {
         if (id === "move" || id === "stepView") return [/[k↑]$/.test(t) ? -1 : 1]
         if (id === "views") return [Number(t) - 1]
-        if (id === "ends") return [t === "⇧g" || t === "End"]
+        if (id === "ends") return [t === "⇧g" || t === "End", t]
         if (side) return [navIndex, t]
         if (id === "open" || id === "rename") return [rows[index], index, t]
         if (id === "select" || id === "search" || id === "paste" || id === "panes") return [t]
@@ -296,7 +297,7 @@ Item {
         required property string does
         property bool inField: true             // in a text field too, whose own ⌘C ⌘Z these aren't
         sequences: Tokens.sequences(does)
-        autoRepeat: false
+        autoRepeat: root.ownRepeats.indexOf(does) >= 0
         // Off where the app has nothing for it: the key is then free, and an app's own Shortcut on it isn't ambiguous
         // And with the key sheet up: the key then comes to pressed(), which closes it and does nothing else
         enabled: (root.enabled || root.overPanel.indexOf(does) >= 0) && !(root.sheet && root.sheet.shown && root.sheetTakes)
