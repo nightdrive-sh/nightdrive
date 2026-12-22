@@ -79,7 +79,8 @@ ShellRoot {
                 else if (k === Qt.Key_Tab) win.cycle(1)
                 else if (k === Qt.Key_Backtab) win.cycle(-1)
                 else if (k === Qt.Key_Escape) Qt.quit()
-                else if (!s) return
+                // The arrows move a screen by themselves only: with ⌘ or Ctrl held they are the desktop's (#5667)
+                else if (!s || e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
                 else if (k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Up || k === Qt.Key_Down) {
                     if (s.away) win.toggleAway(s)
                     else screens.step(s.id, { [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "above", [Qt.Key_Down]: "below" }[k])
