@@ -4,6 +4,8 @@ message is when the accounts share their projects folder, and the cache going on
 Runs in a throwaway home with made-up transcripts.
 Run with `.github/ci/check.py --test config/topbar/scripts/claude_tokens_test.py`."""
 
+import importlib.machinery
+import importlib.util
 import json
 import os
 import shutil
@@ -13,6 +15,7 @@ import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 SCRIPT = str(Path(__file__).resolve().parent / "claude-tokens")
 ZONE = "Europe/Helsinki"      # not UTC, so a day counted in UTC would show
@@ -154,7 +157,43 @@ class Tokens(unittest.TestCase):
         self.write("b.jsonl", self.message("m2", 30), root=work / "projects")
         self.assertEqual(self.today(), {"default": 100, "work": 30})
 
+    def test_a_forks_copy_stays_the_originals_after_it_goes_on(self):
+        self.second_account()
+        self.write("a.jsonl", self.owner("A"), self.message("m1", 1000))
+        time.sleep(0.05)          # apart in birth time, whose clock ticks every few ms
+        self.write("b.jsonl", self.owner("B"), self.message("m1", 1000), self.message("m2", 10))
+        time.sleep(0.05)
+        self.write("a.jsonl", self.message("m3", 5))
+        self.assertEqual(self.today(), {"default": 1005, "work": 10})
+        self.assertEqual(self.today(), {"default": 1005, "work": 10})     # from the cache too
+
     # ---- the cache
+
+    def test_a_count_cut_short_keeps_what_it_read(self):
+        for name in "abc":
+            self.write(name + ".jsonl", self.owner("A"), self.message(name, 100))
+        with mock.patch.dict(os.environ, HOME=str(self.home)):
+            loader = importlib.machinery.SourceFileLoader("claude_tokens", SCRIPT)
+            mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("claude_tokens", loader))
+            with mock.patch("sys.dont_write_bytecode", True):
+                loader.exec_module(mod)
+        read_on, reads = mod.read_on, []
+
+        def cut_short(path, *args):
+            if len(reads) == 2:
+                raise KeyboardInterrupt
+            reads.append(path)
+            return read_on(path, *args)
+        with mock.patch.object(mod, "read_on", cut_short), mock.patch.object(mod, "SAVE_EVERY", 0):
+            with self.assertRaises(KeyboardInterrupt):
+                mod.count([{"name": "default", "owner": None, "projects": str(self.projects)}], time.time())
+        self.assertEqual(sorted(mod.load_cache()), sorted(reads))
+        self.assertEqual(self.today(), {"default": 300})
+
+    def test_without_a_place_for_the_cache_it_still_counts(self):
+        (self.home / ".cache").write_text("")
+        self.write("a.jsonl", self.owner("A"), self.message("m1", 100))
+        self.assertEqual(self.today(), {"default": 100})
 
     def test_only_what_was_added_is_read(self):
         path = self.write("a.jsonl", self.owner("A"), self.message("m1", 100))

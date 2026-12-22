@@ -21,11 +21,13 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta
 
 HOME = os.path.expanduser("~")
 CACHE = os.path.join(HOME, ".cache", "nightdrive", "claude-tokens.json")
 CACHE_VERSION = 1         # a new one when what is kept of a file changes: everything is read again
+SAVE_EVERY = 1            # seconds of reading between saves: the menu closed ends the count, which then goes on from there
 DAYS = 7
 COUNTED = ("input_tokens", "output_tokens", "cache_creation_input_tokens")
 
@@ -173,6 +175,21 @@ def transcripts(root, since):
     return [(m, p) for p, m in found.items()]
 
 
+def births(paths):
+    """{path: when the file was made}, as Python's stat has no birth time on Linux (0 where the file system has none)."""
+    found = {}
+    if paths:
+        out = subprocess.run(["stat", "-c", "%.W %n", "--", *paths], capture_output=True, text=True,
+                             env=dict(os.environ, LC_ALL="C")).stdout
+        for line in out.splitlines():
+            born, _, path = line.partition(" ")
+            try:
+                found[path] = float(born)
+            except ValueError:
+                continue
+    return found
+
+
 def load_cache():
     try:
         with open(CACHE) as f:
@@ -183,9 +200,13 @@ def load_cache():
 
 
 def save_cache(files):
-    os.makedirs(os.path.dirname(CACHE), exist_ok=True)
-    # Two menus may count at once: each writes a file of its own, and the last one stays
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(CACHE), prefix="claude-tokens.")
+    # Without a cache (a full disk) the count is still right, only slow
+    try:
+        os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+        # Two menus may count at once: each writes a file of its own, and the last one stays
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(CACHE), prefix="claude-tokens.")
+    except OSError:
+        return
     try:
         with os.fdopen(fd, "w") as f:
             json.dump({"version": CACHE_VERSION, "files": files}, f, separators=(",", ":"))
@@ -203,12 +224,22 @@ def count(accs, now):
     cache, files, order = load_cache(), {}, []
     for root in dict.fromkeys(a["projects"] for a in accs):
         order += [(mtime, path, root) for mtime, path in transcripts(root, since)]
-    order.sort()          # a fork's copy after what it was copied from: the message stays with the account that sent it
+    order.sort(reverse=True)     # the newest first, so a count that is cut short has read what is likeliest asked again
+    born = births([path for _, path, _ in order if path not in cache])
+    saved = time.monotonic()
     for _, path, _ in order:
         try:
             files[path] = read_on(path, cache.get(path), since)
         except OSError:
             continue
+        if "born" not in files[path]:        # new here, or made anew under the same name
+            files[path]["born"] = born.get(path) or births([path]).get(path, 0)
+        if time.monotonic() - saved >= SAVE_EVERY:
+            save_cache({**cache, **files})
+            saved = time.monotonic()
+    # A fork's copy after what it was copied from, so a message stays with the account that sent it. Not by when they
+    # were written to: the original may go on after the fork
+    order.sort(key=lambda o: (files[o[1]]["born"] if o[1] in files else 0, o[0]))
     counted = set()
     for _, path, root in order:
         if path not in files:

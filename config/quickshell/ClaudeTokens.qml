@@ -9,10 +9,11 @@ Column {
     id: t
     width: parent ? parent.width : 300
     spacing: 10
-    visible: loading || days.length > 0
+    visible: loading || failed || days.length > 0
 
     property var days: []
     property bool loading: false     // the first count reads a week of transcripts: a few seconds
+    property bool failed: false
     property int hovered: -1
 
     readonly property real biggest: days.reduce((most, d) => Math.max(most, d.tokens), 0)
@@ -27,7 +28,7 @@ Column {
 
     MenuSection { apart: true; title: "Tokens"; subtitle: "last 7 days" }
 
-    MenuNote { text: t.loading && t.days.length === 0 ? "Counting…" : "" }
+    MenuNote { text: t.days.length > 0 ? "" : t.loading ? "Counting…" : t.failed ? "The tokens couldn't be counted" : "" }
 
     Row {
         id: chart

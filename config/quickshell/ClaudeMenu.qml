@@ -19,6 +19,7 @@ Column {
     property bool loaded: false
     property var tokens: []           // claude-tokens: [{ account, days: [{ date, tokens }] }]
     property bool counted: false
+    property bool countFailed: false
     property string offError: ""      // what Turn this account off said when it failed
     signal close()
 
@@ -54,9 +55,10 @@ Column {
         id: tokensProc
         command: [Quickshell.env("HOME") + "/.config/topbar/scripts/claude-tokens"]
         onResult: text => {
-            let v = []
-            try { v = JSON.parse(text) || [] } catch (e) {}
-            if (JSON.stringify(v) !== JSON.stringify(m.tokens)) m.tokens = v
+            let v = null
+            try { v = JSON.parse(text) } catch (e) {}
+            m.countFailed = !v   // the bars from before stay
+            if (v && JSON.stringify(v) !== JSON.stringify(m.tokens)) m.tokens = v
             m.counted = true
         }
     }
@@ -102,6 +104,7 @@ Column {
         width: m.width
         days: m.accountTokens ? m.accountTokens.days : []
         loading: !m.counted
+        failed: m.countFailed
     }
 
     MenuButton {
