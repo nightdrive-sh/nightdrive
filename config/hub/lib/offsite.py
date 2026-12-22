@@ -18,13 +18,13 @@ def hours_since(stamp, now=None):
 
 def read(info):
     """{"last_ok", "failed", "late"} from the Hub's Info, None where it has no copy off its machine. late: none has
-    gone in LATE_HOURS, or never, with the first try failed."""
+    gone in LATE_HOURS, counted from when it was set up before the first."""
     d = info.get("offsite")
     if not isinstance(d, dict):
         return None
     hours, failed = hours_since(d.get("last_ok")), bool(d.get("failed"))
     return {"last_ok": d["last_ok"] if hours is not None else None, "failed": failed,
-            "late": failed if hours is None else hours >= LATE_HOURS}
+            "late": (hours_since(d.get("since")) or 0 if hours is None else hours) >= LATE_HOURS}
 
 
 def line(d):

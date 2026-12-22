@@ -68,8 +68,15 @@ class CliTest(unittest.TestCase):
         self.assertIn("the last try failed", text)
         said, bar, _ = look({"last_ok": stamp(80), "last_try": stamp(80), "failed": False})
         self.assertEqual((said["late"], bar), (True, True))
-        said, bar, _ = look({"last_ok": None, "last_try": stamp(1), "failed": True})
+        said, bar, _ = look({"since": stamp(9), "last_ok": None, "last_try": stamp(1), "failed": True})
+        self.assertEqual((said["late"], bar), (False, False))
+        said, bar, _ = look({"since": stamp(80), "last_ok": None, "last_try": None, "failed": False})
         self.assertEqual((said["late"], bar), (True, True))
+        # A Hub left is no concern of the bar's
+        self.d.run("leave")
+        self.assertEqual(json.loads(subprocess.run(["bash", BAR_STATUS, "hub"], env=self.d.env, capture_output=True,
+                                                   text=True, check=True).stdout)["icon"], "")
+        self.d.run("join", self.hub.url)
         # Not what the protocol says: no trouble for the sync
         self.assertEqual(look({"last_ok": 5, "failed": False})[0], {"last_ok": None, "failed": False, "late": False})
         self.assertIsNone(look("x")[0])

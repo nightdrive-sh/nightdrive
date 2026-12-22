@@ -468,6 +468,10 @@ def cmd_leave(a):
     except (OSError, settings.Busy) as e:
         settings.forget_config()        # whatever stays here is another Hub's no longer: its first sync forgets it
         print("This computer's reminders stay on the Hub: %s" % e, file=sys.stderr)
+    # What the bar warns of is that Hub's: its copy off its machine, or another Hub at its address
+    st = settings.read_json(settings.status_file(), None)
+    if st:
+        settings.write_json(settings.status_file(), dict(st, state=None, error=None, offsite=None))
     print("Left the Hub. Every file stays on this computer; nightdrive hub join joins again.")
     return 0
 
