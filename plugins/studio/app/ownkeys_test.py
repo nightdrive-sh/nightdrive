@@ -110,6 +110,7 @@ ShellRoot {
         studio.songModel.open({ version: 1, name: "One", tempo: 120, bars: 16, beatsPerBar: 4, loopStart: 0, loopEnd: 8,
             scale: { root: 0, mode: "major" }, sections: [{ name: "A", start: 0, len: 16 }],
             tracks: [track(1, "synth"), track(2, "synth"), track(3, "synth"), track(4, "audio")] }, folder + "/One.studio")
+        studio.songModel.saveTimer.stop()       // the key before's edit, saved a while after it
         studio.songModel.pick(1)
         studio.songList = ["One", "Three", "Two"].map(n => ({ name: n, path: folder + "/" + n + ".studio", modified: 0 }))
         studio.pianoRoll.sel = []; studio.pianoRoll.clip = []
