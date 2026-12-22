@@ -9,8 +9,8 @@ import "Drafts.js" as Drafts
 // Story, Nightdrive's writing app for stories in ~/Documents/Stories: the story's groups and files in a tree on the
 // left (TreeSidebar: chapters, days, their files), the one picked written in the middle (StoryEditor, Notes' Markdown
 // editing from the kit), and the story's own Claude on the right (StoryClaude, #4117: the kit's ClaudeThread). This
-// file holds the window together: the tree's keys (the kit's AppKeys; their sheet: KeyHelp.qml), the changes to the tree
-// through story.py (Actions), the IPC, and quitting once what was written is saved. In a narrow window the three take turns: Panes.qml.
+// file holds the window together: the tree's keys (their sheet: KeyHelp.qml), the changes to the tree through story.py
+// (Actions), the IPC, and quitting once what was written is saved. In a narrow window the three take turns: Panes.qml.
 ShellRoot {
     FloatingWindow {
         id: win
@@ -263,61 +263,26 @@ ShellRoot {
 
         // A prompt or a menu has the keys: a turn of the panes would take them from it
         readonly property bool asking: namePanel.visible || menu.shown
-        // From the text and Claude's field too: what AppKeys does only where the tree has the keys, or has no word for.
-        // Not over the key sheet: the key then closes it, as any does (⌘\ went to the text under it, and letters into the file)
-        Shortcut { sequence: "F2"; enabled: !namePanel.visible && !sheet.shown; onActivated: win.rename() }
-        Shortcut { sequences: ["Ctrl+O", "Meta+O"]; enabled: !namePanel.visible && !sheet.shown; onActivated: win.storyMenu(null) }
-        Shortcut { sequences: ["Ctrl+\\", "Meta+\\"]; enabled: !win.asking && !sheet.shown; onActivated: win.turnTree() }
+        Shortcut { sequence: "Ctrl+Q"; onActivated: win.quit() }
+        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: !namePanel.visible; onActivated: win.newFile(false) }
+        Shortcut { sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; enabled: !namePanel.visible; onActivated: win.newFile(true) }
+        Shortcut { sequence: "F2"; enabled: !namePanel.visible; onActivated: win.rename() }
+        Shortcut { sequences: ["Ctrl+O", "Meta+O"]; enabled: !namePanel.visible; onActivated: win.storyMenu(null) }
+        Shortcut { sequences: ["Ctrl+\\", "Meta+\\"]; enabled: !win.asking; onActivated: win.turnTree() }
+        // While writing, ⌘B is bold (the kit's MarkdownHelp.qml)
+        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; enabled: !win.asking && !editor.writing; onActivated: win.turnTree() }
+        // Shown and in it: hidden; else into its field
+        Shortcut {
+            sequences: ["Ctrl+J", "Meta+J"]
+            enabled: !win.asking
+            onActivated: claude.turn(panes.claude, on => { if (on) win.toClaude(); else win.showClaude(false) })
+        }
 
         RowLayout {
             id: content
             anchors.fill: parent
             spacing: 0
             AppPointer { c: win.look }
-
-            // The tree is the sidebar and the list in one, so it is the list here. In the tree, not beside it: what the text
-            // and Claude's field leave alone must not come to it (Ctrl ↓ would open another file under the writing)
-            AppKeys {
-                id: keys
-                parent: tree
-                app: "story"
-                c: win.look
-                sheet: sheet; list: tree; view: tree.view
-                marks: false
-                rows: store.shown; index: store.index
-                onPicked: i => store.pickAt(i)
-                // The ⌘ keys come from the whole window: ⌘⌫ and ⌘Z are the tree's only while it shows and has the keys
-                readonly property bool here: tree.activeFocus && panes.tree
-                does: ({
-                    stepView: d => keys.step(d),
-                    views: i => { if (i < store.shown.length) store.pickAt(i) },
-                    open: (row, i, key) => key === "l" || key === "→" ? win.fold(false) : win.write(),
-                    back: () => win.fold(true),
-                    // To the text, as between the sidebar and the page in every app; there Tab nests a list item, and Esc
-                    // comes back (a group with no text stays: only ⏎ makes it one)
-                    panes: () => { if (store.file) win.write() },
-                    close: () => win.write(),
-                    "new": () => win.newFile(false),
-                    newFolder: () => win.newFile(true),
-                    rename: () => win.rename(),
-                    "delete": here ? () => win.trash() : null,
-                    undo: here ? () => toast.act() : null,
-                    // Shown: hidden; else into its field
-                    claude: win.asking ? null : () => claude.turn(panes.claude, on => { if (on) win.toClaude(); else win.showClaude(false) }),
-                    // While writing, ⌘B is bold (the kit's MarkdownHelp.qml)
-                    sidebar: win.asking || editor.writing ? null : () => win.turnTree(),
-                    quit: () => win.quit()
-                })
-                own: ({
-                    e: () => win.write(),
-                    a: () => win.newFile(true), "⇧N": () => win.newFile(true),
-                    s: () => win.storyMenu(null),
-                    c: () => win.toClaude(),
-                    "⌥↑": () => win.move("up"), "⌥↓": () => win.move("down"),
-                    "⌥→": () => win.move("in"), "⌥←": () => win.move("out")
-                })
-                ownRepeats: ["⌥↑", "⌥↓", "⌥→", "⌥←", "h"]      // h goes on up, group by group, as ← does
-            }
 
             TreeSidebar {
                 id: tree
@@ -338,17 +303,52 @@ ShellRoot {
                 onClaudeAsked: win.toClaude()
                 onActiveFocusChanged: if (activeFocus) panes.go("tree")
 
-                // Hidden (⌘B), it keeps the keys but none acts on it out of sight (d would trash): AppKeys, in it, gets none
-                // then. ⏎ and Esc write
+                NavKeys { id: navKeys }
                 Keys.onPressed: e => {
-                    if (panes.tree) return
+                    const k = e.key, shift = e.modifiers & Qt.ShiftModifier
+                    const alt = e.modifiers & Qt.AltModifier
+                    const ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
                     win.look.moved(e)
-                    const shown = sheet.shown
                     sheet.pressed(e)
-                    if (shown) e.accepted = true        // the key that closes it does nothing else, as in AppKeys
-                    if (e.accepted || e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
-                    e.accepted = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape].indexOf(e.key) >= 0
-                    if (e.accepted) win.write()
+                    if (e.accepted) return
+                    // Hidden (⌘B), it keeps the keys but none acts on it out of sight (d would trash): ⏎ and Esc write
+                    if (!panes.tree) {
+                        e.accepted = !ctrl && [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape].indexOf(k) >= 0
+                        if (e.accepted) win.write()
+                        return
+                    }
+                    // A held ⌘⌫ trashes once: its repeats (keyd's real key, or send_shortcut's lost release) would go on down the list (#4806)
+                    // So does a held d or Del
+                    if ((ctrl && k === Qt.Key_Backspace || k === Qt.Key_Delete || !ctrl && e.text === "d") && e.isAutoRepeat) { e.accepted = true; return }
+                    // ⌘ with a letter isn't the letter: ⌘R renamed, ⌘A made a file (#5667)
+                    if (ctrl && k >= Qt.Key_A && k <= Qt.Key_Z && k !== Qt.Key_Z) return
+                    if (alt && k === Qt.Key_Up) win.move("up")
+                    else if (alt && k === Qt.Key_Down) win.move("down")
+                    else if (alt && k === Qt.Key_Right) win.move("in")
+                    else if (alt && k === Qt.Key_Left) win.move("out")
+                    // To the text, as between the sidebar and the page in every app; there Tab nests a list item, and Esc comes back
+                    // (a group with no text stays: only ⏎ makes it one)
+                    else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) { if (store.file) win.write() }
+                    // The row the pointer last moved onto, else on from the picked one (AppLook.stepFrom, #4155)
+                    else if (k === Qt.Key_Down || k === Qt.Key_J) store.pickAt(c.stepFrom(tree.view, store.index, 1))
+                    else if (k === Qt.Key_Up || k === Qt.Key_K) store.pickAt(c.stepFrom(tree.view, store.index, -1))
+                    else if (k === Qt.Key_Left || k === Qt.Key_H) win.fold(true)
+                    else if (k === Qt.Key_Right || k === Qt.Key_L) win.fold(false)
+                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "e" || e.text === "o") win.write()
+                    else if (e.text === "N" || e.text === "a") win.newFile(true)
+                    else if (e.text === "n") win.newFile(false)
+                    else if (e.text === "r") win.rename()
+                    else if (e.text === "s") win.storyMenu(null)
+                    else if (e.text === "c") win.toClaude()
+                    else if (k === Qt.Key_Delete || e.text === "d" || (k === Qt.Key_Backspace && ctrl)) win.trash()
+                    else if (k === Qt.Key_Z && ctrl && toast.act()) {}
+                    else if (k === Qt.Key_Escape) win.write()
+                    else {
+                        const row = navKeys.row(e, store.index, store.shown.length)      // gg ⇧G Home End, 1–9
+                        if (row < 0) return
+                        if (row !== store.index) store.pickAt(row)
+                    }
+                    e.accepted = true
                 }
             }
 

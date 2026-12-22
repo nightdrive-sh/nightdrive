@@ -37,7 +37,7 @@ QtObject {
     property var sidebarChoice: null            // ⌘B's, in a wide window
     property bool sectionsOpen: false           // in one pane: the sections show instead of the view
     property string sectionCursor: "shelf"      // the section the keys point at while they show
-    // Two panes: Tab takes the keys to the sections beside the view, as in one pane (sectionKey), and back
+    // Two panes: Tab takes the keys to the sections beside the view, as in one pane (DeckKeys' navDoes), and back
     property bool sectionsKeyed: false
     function tabSections() {
         if (onePane) toggleSidebar()
@@ -66,34 +66,11 @@ QtObject {
     // l from the sections: back to the view as it was when the cursor is still on its section (an album opened in it
     // stays), else that section, as Enter
     function stepIn() {
-        if (sectionCursor !== section) { pickSection(sectionCursor); return }
-        sectionsOpen = false
-        sectionsKeyed = false
+        if (sectionCursor !== section) pickSection(sectionCursor)
+        else leaveSections()
     }
-    // 1–6 as ⌘1–6 (#4130): the list's keys only, so a digit typed in the search stays text
-    function pickNumber(k) {
-        const i = k - Qt.Key_1
-        if (i < 0 || i >= sections.length) return false
-        pickSection(sections[i].id)
-        return true
-    }
-    // A key while the sections show: whether it was theirs. text: what it types, "gg" for the pair's second g (gg and ⇧G
-    // moved the view's rows, out of the keys' reach, #5667)
-    function sectionKey(k, text) {
-        if (k === Qt.Key_Down || k === Qt.Key_J) stepCursor(1)
-        else if (k === Qt.Key_Up || k === Qt.Key_K) stepCursor(-1)
-        else if (k === Qt.Key_Home || text === "gg") sectionCursor = sections[0].id
-        else if (k === Qt.Key_End || text === "G") sectionCursor = sections[sections.length - 1].id
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter) pickSection(sectionCursor)
-        else if (k === Qt.Key_L) stepIn()
-        else if (k === Qt.Key_H) {}          // already out: not a step back in the view out of sight
-        else if (k === Qt.Key_Escape || k === Qt.Key_Backspace) { sectionsOpen = false; sectionsKeyed = false }
-        // The keys are on a section: its view's row isn't taken out from here (#5667)
-        else if (k === Qt.Key_D || k === Qt.Key_Delete) {}
-        // Out of sight in one pane, the view's row isn't acted on; beside the sections (Tab) it is
-        else return sectionsOpen && [Qt.Key_P, Qt.Key_E, Qt.Key_A, Qt.Key_F].indexOf(k) >= 0
-        return true
-    }
+    // Esc on the sections: back to the view as it was
+    function leaveSections() { sectionsOpen = false; sectionsKeyed = false }
     function moveTo(i) { cursor = Math.max(0, Math.min(i, win.page.rows.length - 1)); win.list.currentIndex = cursor }
     function pickSection(id) {
         sectionsOpen = false

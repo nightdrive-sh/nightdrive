@@ -70,13 +70,7 @@ ShellRoot {
             }
         }
 
-        // ⌘F and / search, ⌘1–6 the sections (plain 1–6 too, in the list's keys: ViewList); Ctrl+Q closes the window (the music plays on). ⌘Q, Hyprland's, quits the player
-        // too (plugins/deck/quit-commands)
-        Shortcut { sequences: ["Ctrl+F", "/"]; onActivated: win.nav.pickSection("search") }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: unsent.quit() }     // what is written to Claude is kept first
-        // ⌘J: Claude (DeckClaude.qml), every app's key: shows it, goes to it, and from there hides it
-        Shortcut { sequences: ["Ctrl+J", "Meta+J"]; enabled: content.enabled; onActivated: claude.turn(win.claudeShown, on => win.showClaude(on)) }
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.nav.toggleSidebar() }
+        // The keys are DeckKeys'. Here those that work from a text field too: ⌘1–6 the sections (plain 1–6 outside one)
         // Like: ⌘L or Ctrl+L, as plain l opens a row in every app's list (#4097)
         Shortcut { sequences: ["Ctrl+L", "Meta+L"]; onActivated: win.player.toggleLike() }
         Shortcut { sequences: ["Ctrl+1", "Meta+1"]; onActivated: win.nav.pickSection("shelf") }
@@ -86,9 +80,6 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+5", "Meta+5"]; onActivated: win.nav.pickSection("queue") }
         Shortcut { sequences: ["Ctrl+6", "Meta+6"]; onActivated: win.nav.pickSection("history") }
         Shortcut { sequences: ["Ctrl+7", "Meta+7"]; enabled: win.lib.christmasSeason; onActivated: win.nav.pickSection("christmas") }
-        // Ctrl+↑ ↓ the previous and next section, as Mail's folders
-        Shortcut { sequence: "Ctrl+Up"; onActivated: win.nav.stepSection(-1) }
-        Shortcut { sequence: "Ctrl+Down"; onActivated: win.nav.stepSection(1) }
 
         // Claude beside the music, as Calendar's: the sections make way for it below claudeSidebarMin (⌘B brings them
         // back), and in one pane it takes the whole window
@@ -99,6 +90,10 @@ ShellRoot {
         readonly property bool claudeCovers: claudeShown && nav.onePane
         readonly property bool claudeAsks: claude.ask !== null
         readonly property bool sidebarRoom: !claudeShown || width >= claudeSidebarMin || nav.sidebarChoice === true
+        function toggleClaude() { claude.turn(claudeShown, on => showClaude(on)) }
+        // Ctrl+Q closes the window, what is written to Claude kept first; the music plays on. ⌘Q, Hyprland's, quits the
+        // player too (plugins/deck/quit-commands)
+        function quit() { unsent.quit() }
         function showClaude(on) {
             // Without a Claude (no Claude Code, no Tasks, or not asked yet) nothing would show: the sections stay, and why
             if (on && !claude.can) { claude.turn(false, shown => { if (shown) win.showClaude(true) }); return }
@@ -110,8 +105,7 @@ ShellRoot {
             id: content          // what a panel turns off while it shows (AppPanel.behind)
             anchors.fill: parent
             spacing: 0
-            // ? and Ctrl+? show the keys, as in Mail (KeySheet.qml)
-            Keys.onPressed: e => keySheet.pressed(e)
+            DeckKeys { win: win }
             AppPointer { c: win.look }      // the pointer hides the keys' frame
 
             RowLayout {

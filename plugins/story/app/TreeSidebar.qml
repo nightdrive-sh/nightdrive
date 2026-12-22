@@ -8,8 +8,8 @@ import qs.kit
 // A click opens a file, or a group's own text, to write in; a click on a group's glyph folds it; a right click has
 // what can be done to it (the same as the keys, shell.qml).
 //
-// From the keyboard (Esc in the text, shell.qml): ↑ ↓ open as they move, ⏎ back to the text; the rest are in
-// shell.qml's AppKeys.
+// From the keyboard (Esc in the text, shell.qml): ↑ ↓ open as they move, ⏎ back to the text; the rest are
+// TreeKeys' (shell.qml hands them on).
 AppSidebar {
     id: root
     required property QtObject store

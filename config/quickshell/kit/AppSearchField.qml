@@ -54,7 +54,8 @@ FocusScope {
                 if (root.keyFilter) { e.accepted = false; root.keyFilter(e); if (e.accepted) return }
                 e.accepted = true
                 if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.returnPressed()
-                else if (e.key === Qt.Key_Down) root.downPressed()
+                // Ctrl ↓ is the sidebar's next row, as Ctrl ↑ its previous one: AppKeys has them (#5694)
+                else if (e.key === Qt.Key_Down && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) root.downPressed()
                 else if (e.key === Qt.Key_Escape) root.escapePressed()
                 else { e.accepted = false; TextKeys.key(e, input) }
             }

@@ -9,6 +9,13 @@ import qs.kit
 ClaudeChat {
     id: pane
     required property var win
+    // What its question's buttons and its field leave alone would act on the music behind (d takes a song out): only ?,
+    // / and the ⌘ keys go on to the window's
+    Keys.onPressed: e => {
+        if (e.key === Qt.Key_Question || e.key === Qt.Key_Slash || e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { e.accepted = false; return }
+        win.sheet.pressed(e)            // any key closes the key sheet
+        e.accepted = true
+    }
     command: [Quickshell.shellDir + "/../bin/deck-window"]
     failure: "That didn't work: deck-window log says why."
     canArgs: ["chat", "can"]
