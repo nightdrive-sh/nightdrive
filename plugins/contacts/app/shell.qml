@@ -138,22 +138,22 @@ ShellRoot {
             filter(p.id)
             if (onePane) openCard(); else { card.contentY = 0; list.forceActiveFocus() }
         }
-        // stay: picked from the keyboard in the sidebar (Panes.qml), which keeps it; a click goes back to the list
+        // stay: picked from the keyboard in the sidebar (ContactsKeys), which keeps it; a click goes back to the list
         function pickSource(i, stay) {
             if (i < 0 || i >= sources.length) return
             source = i; searchField.text = ""; filter("")
             cardOpen = false        // in one pane its list shows, not the card of the one before with the keys behind it
-            if (!stay) panes.pane = "list"
+            if (!stay) keys.pane = "list"
             list.forceActiveFocus()
         }
-        readonly property QtObject panes: Panes { win: win; list: list; card: card }
-        // The contact the pointer last moved onto, else on from the one picked (AppLook.stepFrom, #4155)
-        function move(d) {
-            if (!shown.length) return
-            current = Math.max(0, Math.min(shown.length - 1, c.stepFrom(listView, current, d)))
-            listView.positionViewAtIndex(current, ListView.Contain)
+        function pick(i) {
+            current = i
+            listView.positionViewAtIndex(i, ListView.Contain)
             card.contentY = 0
         }
+        // The contact the pointer last moved onto, else on from the one picked (AppLook.stepFrom, #4155)
+        function move(d) { if (shown.length) pick(Math.max(0, Math.min(shown.length - 1, c.stepFrom(listView, current, d)))) }
+        function quit() { keep.quit() }
         function scrollCard(dy) {
             card.cancelFlick()
             card.contentY = Math.max(0, Math.min(card.contentHeight - card.height, card.contentY + dy))
@@ -258,14 +258,6 @@ ShellRoot {
                             win.store.remove(cards.map(x => x.id))
                         })
         }
-        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: win.newContact() }
-        Shortcut { sequences: ["Ctrl+E", "Meta+E"]; onActivated: win.edit() }
-
-        Shortcut { sequences: ["/", "Ctrl+F"]; onActivated: searchField.forceActiveFocus() }
-        Shortcut { sequence: "Ctrl+R"; onActivated: win.load() }
-        Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: win.showSettings = !win.showSettings }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: keep.quit() }
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
 
         // Narrow windows: the sidebar hides below sidebarMin (⌘B shows it all the same), and below twoPanes the list and
         // the card take turns: Enter or a click opens the card, Esc or ← goes back to the list
@@ -282,8 +274,8 @@ ShellRoot {
         RowLayout {
             id: content          // what a panel turns off while it shows (AppPanel.behind)
             anchors.fill: parent
-            Keys.onPressed: e => sheet.pressed(e)
             AppPointer { c: win.look }      // the pointer hides the keys' frame
+            ContactsKeys { id: keys; win: win; c: win.look; sheet: sheet; list: list; view: listView; card: card; field: searchField }
             spacing: 0
 
             AppSidebar {
@@ -310,7 +302,7 @@ ShellRoot {
                         label: modelData.name
                         count: modelData.count
                         selected: index === win.source
-                        active: win.panes.at === "sources" && list.activeFocus     // Tab's (Panes.qml)
+                        active: keys.inSidebar     // Tab's (ContactsKeys)
                         onClicked: win.pickSource(index)
                     }
                 }
@@ -363,34 +355,6 @@ ShellRoot {
                         id: list
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        Keys.onPressed: e => {
-                            const k = e.key
-                            win.look.moved(e)              // Tab and the arrows show the keys' frame (AppPointer)
-                            if (win.cheats && k !== Qt.Key_Question && sheet.modifierKeys.indexOf(k) < 0) win.cheats = false
-                            if (win.panes.pressed(e)) { e.accepted = true; return }
-                            const ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
-                            if (ctrl && k === Qt.Key_Down) win.pickSource(win.source + 1)
-                            else if (ctrl && k === Qt.Key_Up) win.pickSource(win.source - 1)
-                            // A letter with ⌘ or Ctrl held isn't the bare letter's: ⌘J went to the next contact
-                            else if (ctrl && k >= Qt.Key_A && k <= Qt.Key_Z) return
-                            else if (k === Qt.Key_Down || k === Qt.Key_J) win.move(1)
-                            else if (k === Qt.Key_Up || k === Qt.Key_K) win.move(-1)
-                            else if (k === Qt.Key_PageDown) win.move(10)
-                            else if (k === Qt.Key_PageUp) win.move(-10)
-                            else if (k === Qt.Key_Home) win.move(-win.shown.length)
-                            else if (k === Qt.Key_End) win.move(win.shown.length)
-                            else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_O) { if (win.onePane) win.openCard(); else win.panes.toCard() }
-                            else if (k === Qt.Key_Space) win.scrollCard((e.modifiers & Qt.ShiftModifier ? -1 : 1) * (card.height - 80))
-                            else if (k === Qt.Key_Escape && searchField.text !== "") { searchField.text = ""; win.filter(win.contact ? win.contact.id : "") }
-                            else if (k === Qt.Key_Question) win.cheats = !win.cheats
-                            else if (k === Qt.Key_E) win.edit()
-                            else if (k === Qt.Key_W) win.write()
-                            else if (k === Qt.Key_Delete || k === Qt.Key_Backspace || k === Qt.Key_D) win.askDelete()
-                            else if (k === Qt.Key_N) win.newContact()
-                            else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !ctrl) win.pickSource(k - Qt.Key_1)
-                            else return
-                            e.accepted = true
-                        }
                         focus: true
                         ListView {
                             id: listView
@@ -420,8 +384,8 @@ ShellRoot {
                                 implicitHeight: 52
                                 c: win.look
                                 selected: index === win.current
-                                active: list.activeFocus && win.panes.at === "list"     // the kit's frame while the keys are here
-                                TapHandler { onTapped: { win.current = row.index; card.contentY = 0; win.panes.toList(); win.openCard() } }
+                                active: list.activeFocus && keys.at === "list"     // the kit's frame while the keys are here
+                                TapHandler { onTapped: { win.current = row.index; card.contentY = 0; keys.toRows(); win.openCard() } }
                                 Avatar {
                                     id: face
                                     anchors.left: parent.left; anchors.leftMargin: 12; anchors.verticalCenter: parent.verticalCenter
@@ -524,7 +488,6 @@ ShellRoot {
         }
 
         property alias cheats: sheet.shown
-        function sheetKey(e) { sheet.pressed(e) }      // for the card's keys (ContactCard)
         KeySheet {
             id: sheet
             c: win.look

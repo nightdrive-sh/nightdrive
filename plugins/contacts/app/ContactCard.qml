@@ -6,14 +6,14 @@ import qs.kit
 // click copies, writes to or opens. Narrow, the picture goes above the name and each line's label above its value.
 Flickable {
     id: card
-    required property var app           // the window: the contact, its helpers (lineActions, use, when) and keys
+    required property var app           // the window: the contact, and its helpers (lineActions, use, when)
     required property QtObject c
     signal edit()
     clip: true
     contentHeight: body.y + body.implicitHeight + 64
     readonly property int margin: width < 520 ? 24 : 40
     readonly property bool narrow: body.width < 420
-    // The line the keys are on, after Tab (Panes.qml): ↑ ↓ move, ⏎ does its first button's (write, open, copy), c copies
+    // The line the keys are on (ContactsKeys): ↑ ↓ move, ⏎ does its first button's (write, open, copy), c copies
     property int line: -1
     onActiveFocusChanged: if (!activeFocus) line = -1
     onLinesChanged: if (line >= lines.length) line = lines.length - 1
@@ -39,40 +39,8 @@ Flickable {
         .concat(card.p.urls.map(x => ({ kind: "url", glyph: "link", label: x.label || "web", value: x.value })))
         .concat(card.p.birthday ? [{ kind: "birthday", glyph: "cake", label: "birthday", value: app.when(card.p.birthday) }] : [])
         : []
-    // Its keys in one pane, where the list is away: back, scrolling, editing
-    Keys.onPressed: e => {
-        const k = e.key
-        const l = card.lines[card.line]
-        card.c.moved(e)
-        app.sheetKey(e)
-        const cmd = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier), back = k === Qt.Key_Left || e.text === "h"
-        if (k === Qt.Key_Question) {}
-        // The sidebar's row before, after, as from the list
-        else if (cmd && (k === Qt.Key_Down || k === Qt.Key_Up)) app.pickSource(app.source + (k === Qt.Key_Down ? 1 : -1))
-        // A letter with ⌘ or Ctrl held isn't the bare letter's: ⌘J went to the next line. ⌘C copies the line
-        else if (cmd && k >= Qt.Key_A && k <= Qt.Key_Z && !(l && k === Qt.Key_C)) return
-        else if (k === Qt.Key_Tab && card.line < 0 && app.onePane && card.lines.length) card.line = 0
-        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) app.panes.fromCard()
-        else if (l && (k === Qt.Key_Down || k === Qt.Key_J)) card.line = Math.min(card.line + 1, card.lines.length - 1)
-        else if (l && (k === Qt.Key_Up || k === Qt.Key_K)) card.line = Math.max(card.line - 1, 0)
-        else if (l && (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "o" || e.text === "l")) { const a = app.lineActions(l.kind); card.act(card.line, a.length ? a[0].id : "copy") }
-        else if (l && k === Qt.Key_C) card.act(card.line, "copy")
-        else if (l && (k === Qt.Key_Escape || back) && !app.onePane) app.panes.toList()
-        else if (l && k === Qt.Key_Escape) card.line = -1
-        else if (k === Qt.Key_Escape || back || k === Qt.Key_Backspace && !cmd) app.closeCard()
-        else if (k === Qt.Key_E) card.edit()
-        else if (k === Qt.Key_W) app.write()
-        else if (k === Qt.Key_Delete || k === Qt.Key_Backspace || k === Qt.Key_D) app.askDelete()
-        else if (k === Qt.Key_N) app.newContact()
-        else if (k === Qt.Key_J) { app.move(1); card.contentY = 0 }
-        else if (k === Qt.Key_K) { app.move(-1); card.contentY = 0 }
-        else if (k === Qt.Key_PageDown || k === Qt.Key_PageUp) app.scrollCard((k === Qt.Key_PageUp ? -1 : 1) * (card.height - 80))
-        else if (k === Qt.Key_Down) app.scrollCard(app.arrowStep)
-        else if (k === Qt.Key_Up) app.scrollCard(-app.arrowStep)
-        else if (k === Qt.Key_Space) app.scrollCard((e.modifiers & Qt.ShiftModifier ? -1 : 1) * (card.height - 80))
-        else return
-        e.accepted = true
-    }
+    // ⏎ on a line: its first button's
+    function first(i) { const a = app.lineActions(lines[i].kind); act(i, a.length ? a[0].id : "copy") }
     // A finger's size, as the only way back for the mouse
     AppHeaderButton {
         visible: app.onePane
