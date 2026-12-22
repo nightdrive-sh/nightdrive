@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import qs
 import qs.kit
 import "Running.js" as Running
@@ -26,6 +27,9 @@ ShellRoot {
         // The reading place written first (#5228): the window's last scroll may not be on the disk yet
         function quit() { conv.keepNow(); Qt.quit() }
 
+        // No one at the conversation: another window has the keyboard, or nothing was touched for a minute (#5716). A
+        // video playing elsewhere (an inhibitor) doesn't make them a reader
+        IdleMonitor { id: idle; timeout: 60; respectInhibitors: false }
         AppLook { id: c; compact: win.width < 900 }
         readonly property QtObject look: c
         IrcChat { id: chat; focused: win.active }
@@ -426,6 +430,7 @@ ShellRoot {
                     store: store
                     chat: chat
                     onePane: panes.onePane
+                    userAway: !win.active || idle.isIdle
                     peopleShown: panes.people
                     linkMenu: linkMenu
                     onBack: win.toSide()

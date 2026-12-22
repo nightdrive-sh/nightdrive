@@ -13,6 +13,10 @@ QtObject {
     required property TouchScroll touch
     property bool ready: true           // the lines are placed: before that, the one placing them moves the view
     property bool on: true
+    // Lines came while the user was away (#5716): the end is followed only until row stop, the New line, is in the middle
+    // of the view, so they find where they were. Their own scroll, or the ↓, ends it
+    property bool marked: false
+    property int stop: -1
     signal moved()                      // the view was put at its end, or the user scrolled
 
     readonly property real endY: view.originY + view.contentHeight + view.bottomMargin - view.height
@@ -37,6 +41,7 @@ QtObject {
         putting = false
         moved()
     }
+    function keepUp() { if (marked && stop > 0) centre(stop); else toEnd() }
     // Row i in the middle of the view, or the end where the lines under it don't fill the rest
     function centre(i) {
         view.positionViewAtIndex(i, ListView.Center)
@@ -58,6 +63,7 @@ QtObject {
     // The ball and End (⌘End): to the latest line, gliding the last two screens of the way as the Claude threads do
     function glideToEnd() {
         const from = view.contentY
+        marked = false
         toEnd()
         const to = view.contentY
         if (Math.abs(to - from) < 2) return
@@ -71,6 +77,7 @@ QtObject {
     }
     function scrolled() {
         if (putting) return
+        marked = false
         glide.stop()                    // the user's own scroll wins over the glide
         on = atEnd() && lastMade()
         moved()
@@ -78,7 +85,7 @@ QtObject {
 
     // Once what changes now has changed, and before it is drawn; still following then (a scroll meanwhile let go of it)
     function hold() { if (on && ready) Qt.callLater(stick) }
-    function stick() { if (on && ready && !glide.running && !atEnd()) toEnd() }
+    function stick() { if (on && ready && !glide.running && !atEnd()) keepUp() }
 
     property Connections ofTouch: Connections {
         target: follow.touch

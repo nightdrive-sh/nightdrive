@@ -194,7 +194,8 @@ ShellRoot { FloatingWindow {
 RUNS = [(985, 854, "1", 7), (985, 1000, "2", 21), (700, 700, "1.25", 33)]
 
 
-def run(w, h, scale, seed):
+def run(w, h, scale, seed, shell=SHELL):
+    source = shell
     with tempfile.TemporaryDirectory() as tmp:
         shell, run_dir = Path(tmp) / "shell", Path(tmp) / "run"
         shell.mkdir()
@@ -202,7 +203,7 @@ def run(w, h, scale, seed):
         for f in HERE.iterdir():
             if f.name != "shell.qml" and not f.name.endswith(".py"):
                 (shell / f.name).symlink_to(f)
-        (shell / "shell.qml").write_text(SHELL % {"w": w, "h": h, "seed": seed})
+        (shell / "shell.qml").write_text(source % {"w": w, "h": h, "seed": seed})
         env = dict(os.environ, HOME=tmp, CHAT_HOME=tmp + "/chat", XDG_CACHE_HOME=tmp + "/cache", XDG_DATA_HOME=tmp + "/data",
                    XDG_RUNTIME_DIR=str(run_dir), QT_QPA_PLATFORM="offscreen", QT_QPA_PLATFORMTHEME="",
                    QT_SCALE_FACTOR=scale, NO_COLOR="1")

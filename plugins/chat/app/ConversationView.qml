@@ -19,6 +19,7 @@ Item {
     required property QtObject chat
     property bool peopleShown: false
     property bool onePane: false
+    property bool userAway: false       // no one at the window (shell.qml): lines coming don't take away the place they read to
     property var linkMenu: null
     readonly property alias field: composer
     readonly property alias nameCard: nameCard
@@ -44,6 +45,7 @@ Item {
     property string shownId: ""
     property string shownNick: ""
     property var shownFirst: null       // the oldest message drawn: another before it is an older page (#5234)
+    property var shownLast: null        // and the last one said, for where the user was when they went away (#5716)
     property bool settled: false        // placed where the user left off: only then does the top load older lines
     property bool placing: false        // new lines given to the list put it at its top until placed: no load then
     function rebuild() {
@@ -57,42 +59,66 @@ Item {
         const first = same && shownCount === 0 && msgs.length > 0
         // At the end, or the user's own line just sent, or what is wrong with it (#5202): the end, to see it
         const last = msgs.length ? msgs[msgs.length - 1] : null
-        const end = follow.on || follow.atEnd() || !!last && (last.from === chat.me || !!last.answer)
+        const own = !!last && !sameLine(last, shownLast) && (last.from === chat.me || !!last.answer)
+        const end = follow.on || follow.atEnd() || own
         // An older page put before the lines (scrolled to the top): the place where the user left off moves down by
         // as many, and the view stays on the line it showed
         const grown = same && shownFirst && msgs.length && msgs[0] !== shownFirst ? msgs.indexOf(shownFirst) : -1
-        const anchor = grown > 0 && list.contentHeight > list.height ? topRow() : null
+        // A reconnect's history starting elsewhere: the lines are counted anew
+        const replaced = same && shownFirst !== null && msgs.length > 0 && msgs[0] !== shownFirst && grown < 0
+        if (replaced && leftAt && lines.some(l => l.type === "new")) readAt = msgs.filter(m => m.time <= leftAt).length
+        const anchor = (grown > 0 || replaced) && list.contentHeight > list.height ? topRow() : null
         // Where the user left off was further back than the lines opened with (past history.py's CAP): found in a page
         if (grown > 0) readAt = readAt > 0 ? readAt + grown : leftAt ? msgs.filter(m => m.time <= leftAt).length : 0
         // The history came after the conversation opened (from soju, a moment later): where the user left off is
         // known only now. And one's own lines right after that place are read: no New line before what one just sent
         if (same && shownCount === 0 && msgs.length) { readAt = chat.read(id); leftAt = markerOf(id) }
-        // nor before a service's note (#5193): it isn't anything to read
-        while (readAt < msgs.length && (msgs[readAt].from === chat.me || msgs[readAt].kind === "note")) readAt++
+        // At the end when they went away, all of it read: the New line moves to what comes now, and the view follows only
+        // until that line is in its middle, as on opening (FollowEnd.keepUp), so the place isn't scrolled away (#5716)
+        if (!userAway || own) follow.marked = false
+        else if (same && !first && end && !follow.marked && shownLast) {
+            const seen = lastIndex(msgs, m => sameLine(m, shownLast))
+            readAt = seen >= 0 ? seen + 1 : msgs.filter(m => m.time <= shownLast.time).length
+            leftAt = shownLast.time
+            follow.marked = true
+        }
+        // nor before a service's note (#5193), or a join while away: it isn't anything to read
+        while (readAt < msgs.length && (msgs[readAt].from === chat.me || msgs[readAt].kind === "note"
+                                        || follow.marked && !said(msgs[readAt]))) readAt++
         shownId = id
         shownCount = msgs.length
         shownFirst = msgs.length ? msgs[0] : null
+        shownLast = msgs[lastIndex(msgs, said)] || null
         placing = true
         // A channel's lines naming the user are tinted (MessageLine, #5228)
         const net = ch ? ch.network : ""
         const rows = Lines.build(msgs, readAt, chat.me, 0, ch ? text => chat.named(text, net) : null)
         // Another conversation's rows are others, though a day's or the New line's key is the same there
         for (const r of rows) r.key = id + "|" + r.key
+        follow.stop = rows.findIndex(l => l.type === "new")
         lines = rows
         if (!same || first || seeking) Qt.callLater(arrive)
         else if (anchor && !follow.on) Qt.callLater(() => keep(anchor))
         // Scrolled back, nothing to do: the rows shown keep their places as rows come under them
-        else Qt.callLater(() => { if (end) follow.toEnd(); placing = false; nearTop() })
+        else Qt.callLater(() => { if (end) follow.keepUp(); placing = false; nearTop() })
         Qt.callLater(countBelow)
     }
-    // Where the user left off, as it was on opening: seen at once, the New line stays until another is opened
+    function said(m) { return m.kind === "msg" || m.kind === "action" }
+    // (QML's engine has no findLastIndex)
+    function lastIndex(list, is) { let i = list.length - 1; while (i >= 0 && !is(list[i])) i--; return i }
+    // The same line, read again by a reconnect too
+    function sameLine(a, b) { return !!b && (a === b || !!a.id && a.id === b.id) }
+    // Gone away: what comes from now on is new to them
+    onUserAwayChanged: if (userAway) follow.marked = false
+    // Where the user left off, as it was on opening: seen at once, the New line stays until another is opened, or until
+    // lines come while they are away
     property int readAt: 0
     property string leftAt: ""          // the read marker's time then
     // A line naming the user (MessageLine's tint; Lines.js says which)
     function namedAt(i) { return i >= 0 && i < lines.length && !!lines[i].named }
     function markerOf(id) { return chat.marker ? chat.marker(id) : "" }
     // The place of the one left is kept; not where none follows (the window going: its list may be emptied already)
-    onIdChanged: { if (id) { keepPlace(shownId); places.flush() } follow.glide.stop(); hitKey = ""; seeking = null; seekPages = 0; readAt = chat.read(id); leftAt = markerOf(id); settled = false; rebuild(); info.open = false }
+    onIdChanged: { if (id) { keepPlace(shownId); places.flush() } follow.glide.stop(); follow.marked = false; hitKey = ""; seeking = null; seekPages = 0; readAt = chat.read(id); leftAt = markerOf(id); settled = false; rebuild(); info.open = false }
     function arrive() {
         const i = lines.findIndex(l => l.type === "new")
         const msgs = chat.messages(id)
@@ -250,6 +276,7 @@ Item {
     function scroll(pages) {
         const top = list.originY - list.topMargin, bottom = list.originY + list.contentHeight - list.height
         const y = list.contentY + pages * list.height * 0.85
+        follow.marked = false
         // At most the page asked for: the bottom is a guess until the last row is made (FollowEnd.lastMade)
         if (y >= bottom && follow.lastMade()) { follow.toEnd(); return }
         list.contentY = Math.max(top, Math.min(bottom, y))
