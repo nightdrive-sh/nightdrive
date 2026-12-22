@@ -145,6 +145,7 @@ SessionsLevels 1.0 SessionsLevels.qml
 ClipPicker 1.0 ClipPicker.qml
 AppearanceLevels 1.0 AppearanceLevels.qml
 BottomBarLevels 1.0 BottomBarLevels.qml
+ScreenRecordLevels 1.0 ScreenRecordLevels.qml
 DisplayLevels 1.0 DisplayLevels.qml
 RemoveLevels 1.0 RemoveLevels.qml
 PasswordLevels 1.0 PasswordLevels.qml

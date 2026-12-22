@@ -62,6 +62,8 @@ Item {
                 statics.tools.map(t => ({ item: t, text: t.name })),
                 // Screenshot actions ("region", "screenshot", "capture")
                 statics.screenshot.map(t => ({ item: Object.assign({}, t, { from: "Screenshot" }), text: t.name, extra: "screenshot capture screen" })),
+                // Screen Recording's, by its own words ("record", "video"): its Region and Window come after Screenshot's
+                lv.screenRec.rows().map(t => ({ item: Object.assign({}, t, { from: "Screen Recording" }), text: t.name, extra: "screen recording video record capture " + t.extra })),
                 // Settings items ("wallpaper" → Background, "wifi" → Wi-Fi) plus Theme and Top bar sub-items ("opacity")
                 statics.settings.filter(t => t.kind !== "header").map(t => ({ item: Object.assign({}, t, { from: "Settings" }), text: t.name, extra: "settings " + (settingsAliases[t.name] || "") })),
                 // (an app's own settings named so, not to come before the app: "mail" finds Mail first, then Mail settings)

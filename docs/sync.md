@@ -116,6 +116,7 @@ nightdrive sync programs add dnf htop             # one installed before the lis
 | Places | `~/.config/nightdrive/places.json` | `places.json` | – |
 | Machines to wake | `~/.config/nightdrive/wake.json` | `wake.json` | – |
 | Text from a screenshot | `~/.config/nightdrive/ocr-languages` | `screenshot.json` | – |
+| Screen recording's sound | in `settings/`: the microphone and the computer's sound, recorded or not | `screen-recording.json` | – (read when it records) |
 | Translate | `~/.config/nightdrive/translate/` | `translate/` | – |
 | Files | `~/.config/nightdrive/files/` | `files/` | – (when it starts) |
 | Companion's buttons | `~/.config/nightdrive/companion.json` | `companion.json` | – |

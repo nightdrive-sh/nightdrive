@@ -8,11 +8,16 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.dont_write_bytecode = True
+from screen_record_sound_test import DESK, recording_stream  # noqa: E402
+
 SCRIPT = os.path.join(HERE, "screen-record")
 STATUS = os.path.join(HERE, "../../topbar/scripts")
 
@@ -33,6 +38,8 @@ STUBS = {
     "nautilus": 'echo "nautilus $*" >> "$STUB_LOG"',
     "xdg-user-dir": 'echo "$STUB_VIDEOS"',
     "qs": 'echo "qs $*" >> "$STUB_LOG"',
+    "pw-dump": 'cat "$STUB_DIR/graph" 2>/dev/null || echo "[]"',
+    "pw-link": 'echo "pw-link $*" >> "$STUB_LOG"',
     "pkill": 'exit ${STUB_PKILL:-1}',
 }
 DISPLAY = {"id": 0, "name": "eDP-1", "x": 0, "y": 0, "width": 2000, "height": 1200, "scale": 2, "transform": 0,
@@ -181,6 +188,48 @@ class ScreenRecord(unittest.TestCase):
     def test_the_key_again_cancels_the_pick(self):
         self.run_it("toggle", STUB_PKILL="0")
         self.assertFalse(self.lines("slurp"))
+
+    def sound(self, graph=(), **values):
+        os.makedirs(os.path.join(self.tmp, ".config/nightdrive/settings"), exist_ok=True)
+        self.write(".config/nightdrive/settings/screen-recording.json", json.dumps(values))
+        self.write("graph", json.dumps(list(graph)))
+
+    def test_silent_until_a_sound_is_chosen(self):
+        self.sound(DESK)
+        self.assertNotIn(" -a", self.recorded())
+        for value in ({"microphone": True}, "@DEFAULT_SOURCE@"), ({"computer_sound": True}, "@DEFAULT_MONITOR@"):
+            self.sound(DESK, **value[0])
+            self.assertIn(f" -a{value[1]} -C aac ", self.recorded())
+        self.assertFalse(self.lines("pw-link"))
+
+    def test_both_sounds_link_the_microphone_to_the_recording(self):
+        self.sound(DESK, microphone=True, computer_sound=True)
+        p = self.begin()
+        with open(self.state) as f:
+            pid = int(f.read().split()[0])
+        self.write("graph", json.dumps(DESK + recording_stream(pid)))
+        self.until(lambda: len(self.lines("pw-link")) >= 2, "the microphone wasn't linked")
+        self.run_it("stop")
+        self.assertEqual(p.wait(20), 0)
+        self.assertEqual(self.lines("pw-link")[:2], ["pw-link 21 31", "pw-link 21 32"])
+        self.assertIn(" -a@DEFAULT_MONITOR@ ", self.lines("wf-recorder")[0])
+
+    def test_a_sound_that_is_not_there_is_left_out_and_told(self):
+        self.sound([o for o in DESK if o["id"] != 20], microphone=True)
+        self.assertNotIn(" -a", self.recorded())
+        self.until(lambda: self.lines("notify"), "no notification")
+        with open(self.log) as f:
+            self.assertIn("No microphone was found to record: it has no sound", f.read())
+
+    def test_the_launchers_screen_takes_the_pointers_display_without_a_pick(self):
+        p = subprocess.Popen([SCRIPT, "toggle", "screen"], env=self.env)
+        self.until(self.recording, "no recording began")
+        status = subprocess.run([SCRIPT, "status"], env=self.env, capture_output=True, text=True).stdout
+        self.run_it("stop")
+        self.assertEqual((p.wait(20), status), (0, "recording\n"))
+        self.assertIn("-o eDP-1 ", self.lines("wf-recorder")[0])
+        self.assertFalse(self.lines("slurp"))
+        self.assertEqual(self.run_it("toggle", "nothing").returncode, 2)
 
     def test_the_bar_shows_the_dot_and_the_time_while_it_records(self):
         self.assertEqual((self.bar()["icon"], self.bar()["text"]), ("", ""))

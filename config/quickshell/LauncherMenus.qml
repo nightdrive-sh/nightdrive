@@ -47,6 +47,7 @@ Item {
         ],
         tools: [
             { kind: "nav", name: "Screenshot", glyph: "camera", target: "screenshot" },
+            lv.screenRec.toolRow,   // ScreenRecordLevels.qml: a region, a window or a display as a video, and its sound
             { kind: "nav", name: "Emoji", glyph: "smile", target: "emoji" },
             { kind: "nav", name: "Snippets", glyph: "text-cursor-input", target: "snippets", extra: "text expansion replacement abbreviation autotext" },
             lv.remind.toolRow,   // RemindLevels.qml: a reminder banner in N minutes

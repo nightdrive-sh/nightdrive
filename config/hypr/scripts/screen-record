@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Records a part of the screen as an MP4 in the videos folder (⌘⌥R, #5761), silent.
+"""Records a part of the screen as an MP4 in the videos folder (⌘⌥R, #5761), silent unless
+Tools › Screen Recording has the microphone or the computer's sound on (screen_record_sound.py, #5762).
 
-    screen-record toggle    pick what to record, as ⌘⇧S does, and record it: drag a region, click a window, right click
-                            for the whole display. While it records: stop. While the pick is open: cancel it
+    screen-record toggle [region|window|screen]
+                            pick what to record, as ⌘⇧S does, and record it: drag a region, click a window, right click
+                            for the whole display. window: a click only; screen: the pointer's display, no pick.
+                            While it records: stop. While the pick is open: cancel it
     screen-record stop      stop the recording, if there is one (a click on the top bar's red dot)
+    screen-record status    "recording" while it records, for the launcher
 
 The toggle that starts a recording stays until it has ended, then says where the file is. STATE has the recorder's pid
 and when it began, for the top bar (topbar/scripts/status › screenrecord) and for the call that stops it.
@@ -22,6 +26,9 @@ import sys
 import tempfile
 import time
 
+sys.dont_write_bytecode = True   # it would be written beside the scripts, in the repo
+import screen_record_sound as sound  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNTIME = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "nightdrive")
 STATE = os.path.join(RUNTIME, "screen-record")          # "PID SECONDS": bash reads it every second, so no JSON
@@ -36,13 +43,14 @@ MIN_BITRATE = 4_000_000
 START_S = 10                # it opens the file once the first frame has come, on a large display after half a second
 OPENED = "Output #0"        # what it says then; before that it may still end: no such codec, a region too small
 STOP_S = 10                 # the end of the file is written in a few ms
+LINK_S = 2                  # how often the microphone beside the computer's sound is checked to be the default one
+MODES = ("region", "window", "screen")
 OPEN_S = 1800               # how long the notification's buttons work
 NO_CODEC = "Failed to find the given codec"
 
 
 def picker():
     """screenshot-pick as a module: its geometry of displays and rectangles."""
-    sys.dont_write_bytecode = True   # it would be written beside it, in the repo
     loader = importlib.machinery.SourceFileLoader("screenshot_pick", os.path.join(HERE, "screenshot-pick"))
     module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
     loader.exec_module(module)
@@ -64,7 +72,7 @@ def area(flag, value, monitors, geo):
     return geo.grim_geometry(r).split(" ", 1), round(geo.area(r) * m["scale"] ** 2)
 
 
-def command(codec, where, pixels, path):
+def command(codec, where, pixels, path, audio=()):
     """-D: every frame, not only the changed ones, or a still end would be missing from the video. The colours are
     converted and marked as BT.709: wf-recorder's own are unmarked BT.601, which browsers show with the reds off."""
     fps = FPS if pixels <= LARGE else FPS_LARGE
@@ -77,7 +85,7 @@ def command(codec, where, pixels, path):
     quality = {"libx264": ["preset=veryfast", "crf=20"],
                "libopenh264": [f"b={max(MIN_BITRATE, round(min(pixels, MAX_PIXELS) * fps * BITS_PER_PIXEL))}"]}[codec]
     params = quality + ["colorspace=bt709", "color_primaries=bt709", "color_trc=bt709", "color_range=tv"]
-    return ["wf-recorder", "-D", "-c", codec, *where,
+    return ["wf-recorder", "-D", "-c", codec, *where, *audio,
             "-F", f"{thin},{even},scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
             *[a for p in params for a in ("-p", p)], "-f", path]
 
@@ -126,12 +134,12 @@ def length(seconds):
     return f"{m // 60}:{m % 60:02d}:{s:02d}" if m >= 60 else f"{m}:{s:02d}"
 
 
-def start(where, pixels, path, log):
+def start(where, pixels, path, log, audio):
     """The running wf-recorder, with the first codec it has; None when none works (log says why)."""
     for codec in ("libx264", "libopenh264"):
         log.seek(0)
         log.truncate()
-        p = subprocess.Popen(command(codec, where, pixels, path), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        p = subprocess.Popen(command(codec, where, pixels, path, audio), stdin=subprocess.DEVNULL, stdout=log, stderr=log)
         end = time.monotonic() + START_S
         while p.poll() is None and time.monotonic() < end:
             if OPENED in said(log):
@@ -181,21 +189,35 @@ def fail(log, path):
     return 1
 
 
-def record():
-    got = subprocess.run([os.path.join(HERE, "screenshot-pick"), "region"], stdout=subprocess.PIPE, text=True)
-    if got.returncode:
-        return 0   # cancelled
-    _, flag, value = got.stdout.strip().split(" ", 2)
+def pick(mode, geo, monitors):
+    """grim's flag and value of what to record, None when nothing was picked. screen: the pointer's display, as
+    screenshot-pick's own answer is every display in one, which wf-recorder can't record."""
+    if mode == "screen":
+        name = geo.pointer_display(monitors) or next((m["name"] for m in monitors if m.get("focused")), None)
+        if not name:
+            raise ValueError("No display found")
+        return "-o", name
+    got = subprocess.run([os.path.join(HERE, "screenshot-pick"), mode], stdout=subprocess.PIPE, text=True)
+    return None if got.returncode else got.stdout.strip().split(" ", 2)[1:]
+
+
+def record(mode):
     geo = picker()
     try:
-        where, pixels = area(flag, value, geo.hypr("monitors"), geo)
+        monitors = geo.hypr("monitors") if mode == "screen" else []
+        got = pick(mode, geo, monitors)
+        if not got:
+            return 0   # cancelled
+        flag, value = got
+        where, pixels = area(flag, value, monitors or geo.hypr("monitors"), geo)
     except (ValueError, StopIteration) as e:
         notify("Screen recording failed", str(e) or f"No display {value}")
         return 1
     path = new_file()
+    audio, link, missing = sound.plan()
     with tempfile.TemporaryFile() as log:
         try:
-            p = start(where, pixels, path, log)
+            p = start(where, pixels, path, log, audio)
         except FileNotFoundError:
             notify("Screen recording failed", "wf-recorder isn't installed: nightdrive update installs it")
             return 1
@@ -207,6 +229,12 @@ def record():
         os.replace(STATE + ".new", STATE)
         refresh_bar()
         try:
+            while link and p.poll() is None:
+                sound.link(p.pid)
+                try:
+                    p.wait(LINK_S)
+                except subprocess.TimeoutExpired:
+                    pass
             p.wait()
         finally:
             os.remove(STATE)
@@ -214,7 +242,10 @@ def record():
         # By the file, not the exit code: it ends by itself when its display goes, with a whole file until then
         if not whole(path):
             return fail(log, path)
-        notify("Screen recording saved", f"{length(time.time() - began)}, in {os.path.basename(os.path.dirname(path))}", path)
+        text = f"{length(time.time() - began)}, in {os.path.basename(os.path.dirname(path))}"
+        if missing:   # chosen, but not on this machine now: recorded all the same, and said
+            text += f"\nNo {' or '.join(missing)} was found to record" + ("" if audio else ": it has no sound")
+        notify("Screen recording saved", text, path)
     return 0
 
 
@@ -241,7 +272,7 @@ def stop():
     return True
 
 
-def toggle():
+def toggle(mode):
     if stop():
         return 0
     # A pick is open, this one's or a screenshot's: the key cancels it, as the screenshot keys do
@@ -252,21 +283,24 @@ def toggle():
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             return 0   # pressed twice: the first is just opening its pick, or writing its file's end
-        return record()
+        return record(mode)
 
 
 def main(argv):
     os.makedirs(RUNTIME, mode=0o700, exist_ok=True)
-    if argv == ["toggle"]:
+    if argv[:1] == ["toggle"] and len(argv) < 3 and (argv[1:] or ["region"])[0] in MODES:
         try:
-            return toggle()
+            return toggle(*argv[1:] or ["region"])
         except OSError as e:   # no Videos folder to write in (an unmounted drive), a full /tmp: no one sees a traceback
             notify("Screen recording failed", str(e))
             return 1
     if argv == ["stop"]:
         stop()
         return 0
-    print("usage: screen-record toggle|stop", file=sys.stderr)
+    if argv == ["status"]:
+        print("recording" if recorder() else "")
+        return 0
+    print("usage: screen-record toggle [region|window|screen]|stop|status", file=sys.stderr)
     return 2
 
 
