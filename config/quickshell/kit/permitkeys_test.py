@@ -7,7 +7,9 @@ The kit's ClaudeThread with its ClaudePermit card runs in Quickshell offscreen, 
 - One question, one choice: ⏎ answers with the framed option.
 - A multiple choice: Space picks and unpicks the framed option, ⏎ answers with what is picked.
 - Two questions: ⏎ on the first picks it and goes on to the second's first option, ⏎ there answers both.
-- Allow and Deny: ⏎ presses nothing, Space does."""
+- Allow and Deny: ⏎ presses nothing, Space does.
+- A card longer than its pane (#5678) stays between the title and the field and scrolls: each framed button is in
+  sight, the last one shows the card's end, and a new ask starts from the top. A short one is as high as its content."""
 
 import json
 import os
@@ -46,6 +48,7 @@ ShellRoot {
             }
             return null
         }
+        function opts(...l) { return l.map(x => ({ label: x })) }
         function ev(key, text) { return { key: key, text: text || "", modifiers: 0, isAutoRepeat: false } }
         function press(card, key, text) { return card.key(ev(key, text)) }
         function fresh(card, ask) { t.ask = null; t.ask = ask; card.failed(); w.answers = [] }
@@ -54,12 +57,11 @@ ShellRoot {
             onTriggered: {
                 const out = {}
                 const card = w.find(t, k => typeof k.reply === "function" && k.sending !== undefined)
-                const opts = (...l) => l.map(x => ({ label: x }))
                 let toField = 0
                 card.toField.connect(() => toField++)
 
                 // One question, three options
-                w.fresh(card, { tool: "AskUserQuestion", id: "1", input: { questions: [{ question: "Which?", options: opts("A", "B", "C") }] } })
+                w.fresh(card, { tool: "AskUserQuestion", id: "1", input: { questions: [{ question: "Which?", options: w.opts("A", "B", "C") }] } })
                 out.took = t.focusCard()
                 const path = [card.keyAt]
                 w.press(card, Qt.Key_Down); path.push(card.keyAt)
@@ -81,7 +83,7 @@ ShellRoot {
                 out.single = w.answers
 
                 // A multiple choice: Space picks two, ⏎ sends them
-                w.fresh(card, { tool: "AskUserQuestion", id: "2", input: { questions: [{ question: "Which?", multiSelect: true, options: opts("A", "B", "C") }] } })
+                w.fresh(card, { tool: "AskUserQuestion", id: "2", input: { questions: [{ question: "Which?", multiSelect: true, options: w.opts("A", "B", "C") }] } })
                 t.focusCard()
                 w.press(card, Qt.Key_Space); w.press(card, Qt.Key_Down); w.press(card, Qt.Key_Down)
                 w.press(card, Qt.Key_Space); w.press(card, Qt.Key_Space); w.press(card, Qt.Key_Space)  // C picked, unpicked, picked
@@ -92,7 +94,7 @@ ShellRoot {
 
                 // Two questions: ⏎ picks the first and goes on, ⏎ on the second answers both
                 w.fresh(card, { tool: "AskUserQuestion", id: "3", input: { questions: [
-                    { question: "One?", options: opts("A", "B") }, { question: "Two?", options: opts("X", "Y") }] } })
+                    { question: "One?", options: w.opts("A", "B") }, { question: "Two?", options: w.opts("X", "Y") }] } })
                 t.focusCard()
                 w.press(card, Qt.Key_Down); w.press(card, Qt.Key_Return)
                 out.twoAfterFirst = { keyAt: card.keyAt, answers: w.answers.length }
@@ -106,6 +108,36 @@ ShellRoot {
                 out.permitEnter = w.answers.length
                 w.press(card, 0, "j"); w.press(card, Qt.Key_Space)
                 out.permit = w.answers
+
+                // Five long questions: laid out first, then walked through by the keys
+                out.short = { height: card.height, whole: w.scrollOf(card).contentHeight + 2, scrolls: w.scrollOf(card).scrolls }
+                w.fresh(card, { tool: "AskUserQuestion", id: "5", input: { questions: [1, 2, 3, 4, 5].map(n => ({
+                    question: "Question " + n + "\n\n- one\n- two\n- three\n- four", options: w.opts("A" + n, "B" + n) })) } })
+                w.out = out; w.card = card
+                walk.start()
+            }
+        }
+        property var out: null
+        property var card: null
+        function scrollOf(card) { return w.find(card, k => k.scrolls !== undefined) }
+        Timer {
+            id: walk
+            interval: 300
+            onTriggered: {
+                const out = w.out, card = w.card, view = w.scrollOf(card)
+                const top = card.mapToItem(t, 0, 0).y
+                out.long = { top: top, bottom: top + card.height, scrolls: view.scrolls }
+                t.focusCard()
+                const seen = () => { const y = view.framed.mapToItem(view, 0, 0).y; return y >= 0 && y + view.framed.height <= view.height }
+                const down = [seen()], up = []
+                for (let i = 1; i < card.keyButtons.length; i++) { w.press(card, Qt.Key_Down); down.push(seen()) }
+                out.atEnd = Math.abs(view.contentY + view.height - view.contentHeight) < 1
+                for (let i = 1; i < card.keyButtons.length; i++) { w.press(card, Qt.Key_Up); up.push(seen()) }
+                out.seen = { down: down, up: up }
+                out.backAtTop = view.contentY
+                card.takeKeys(true)
+                w.fresh(card, { tool: "AskUserQuestion", id: "6", input: { questions: [{ question: "Which?", options: w.opts("A") }] } })
+                out.freshTop = view.contentY
                 console.warn("RESULT " + JSON.stringify(out))
                 Qt.quit()
             }
@@ -171,6 +203,22 @@ class PermitKeys(unittest.TestCase):
     def test_allow_and_deny_take_space_only(self):
         self.assertEqual(self.r["permitEnter"], 0)
         self.assertEqual(self.r["permit"], [[False, []]])
+
+    def test_a_short_card_is_as_high_as_its_content(self):
+        self.assertFalse(self.r["short"]["scrolls"])
+        self.assertAlmostEqual(self.r["short"]["height"], self.r["short"]["whole"], delta=1)
+
+    def test_a_long_card_stays_in_its_pane(self):
+        long = self.r["long"]
+        self.assertTrue(long["scrolls"])
+        self.assertGreater(long["top"], 40, "under the pane's title")
+        self.assertLess(long["bottom"], 600 - 14 - 46, "over the field")
+
+    def test_the_framed_button_is_in_sight(self):
+        self.assertEqual(self.r["seen"], {"down": [True] * 11, "up": [True] * 10})
+        self.assertTrue(self.r["atEnd"], "the last button shows the card's end")
+        self.assertEqual(self.r["backAtTop"], 0)
+        self.assertEqual(self.r["freshTop"], 0, "a new ask from its start")
 
 
 if __name__ == "__main__":

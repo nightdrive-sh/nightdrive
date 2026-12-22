@@ -325,6 +325,10 @@ Rectangle {
         c: thread.c
         ask: thread.ask
         bodyMax: thread.height * 0.4        // shown all, a long input leaves the thread room above it (#4705)
+        // At most the pane's room between its title and the field (#5678), less what stands over the card; then it
+        // scrolls. Never under 80, in a pane too low for both
+        maxHeight: Math.max(80, box.y - 10 - (head.y + head.height + list.anchors.topMargin)
+                                - (overSlot.height + workingSlot.height + workingSlot.anchors.bottomMargin))
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: box.top
         anchors.leftMargin: 14; anchors.rightMargin: 14; anchors.bottomMargin: visible ? 10 : 0
         onAnswered: (allow, chosen, request) => thread.answered(allow, chosen, request)
