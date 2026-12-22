@@ -220,7 +220,13 @@ Item {
                 clip: true
                 selectionColor: strip.c.textSel; selectedTextColor: strip.c.textSelText
                 onVisibleChanged: if (visible) { forceActiveFocus(); selectAll() }
-                onAccepted: strip.rename(block.index, text)
+                // ⏎ taken here, not through onAccepted, as in TrackList: it went on to the window's keys too. Accepted
+                // first: the rename may build this field anew
+                Keys.onPressed: e => {
+                    if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter) return
+                    e.accepted = true
+                    strip.rename(block.index, text)
+                }
                 Keys.onEscapePressed: { strip.editing = -1; strip.finished() }
                 onActiveFocusChanged: if (!activeFocus && strip.editing === block.index) strip.editing = -1
             }

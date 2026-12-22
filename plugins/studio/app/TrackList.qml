@@ -88,7 +88,13 @@ AppSidebar {
                 color: side.c.title
                 selectionColor: side.c.textSel; selectedTextColor: side.c.textSelText
                 onVisibleChanged: if (visible) { forceActiveFocus(); selectAll() }
-                onAccepted: { side.rename(row.index, text.trim() || row.modelData.name); side.editing = -1 }
+                // ⏎ taken here, not through onAccepted: it went on to the window's keys too, which play from the start
+                Keys.onPressed: e => {
+                    if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter) return
+                    e.accepted = true
+                    side.rename(row.index, text.trim() || row.modelData.name)
+                    side.editing = -1
+                }
                 Keys.onEscapePressed: side.editing = -1
                 onActiveFocusChanged: if (!activeFocus && side.editing === row.index) side.editing = -1
             }

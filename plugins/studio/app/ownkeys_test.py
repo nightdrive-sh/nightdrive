@@ -2,8 +2,8 @@
 """What Studio's keys do in each place (#5707), beside appkeys_test.py: on the song with and without notes or a clip selected,
 in Songs, over a panel, while a track is renamed, in a count-in and with the key sheet up. Every key is
 pressed inside one window, offscreen, the song and the window put back before each, with a stand-in for the sound engine that
-writes down what it is told. Passes on the handlers before AppKeys too (APPKEYS_ROOT=<checkout>), but for test_sheet_up
-and test_renaming_keeps_the_track."""
+writes down what it is told. Passes on the handlers before AppKeys too (APPKEYS_ROOT=<checkout>), but for test_sheet_up,
+test_renaming_keeps_the_track and test_return_takes_the_name."""
 import json
 import os
 import re
@@ -68,6 +68,7 @@ ShellRoot {
     }
     property var songs: null
     property var tracks: null
+    property var strip: null
     property var sheet: null
     property var files: null
 
@@ -99,12 +100,13 @@ ShellRoot {
         settings: () => { studio.showSettings = true },
         scale: () => { studio.showScale = true },
         "track name": () => { root.tracks.editing = 1 },
+        "section name": () => { root.strip.editing = 0 },
         sheet: () => { root.sheet.shown = true }
     })
     function reset() {
         root.sheet.shown = false
         studio.showSettings = studio.showScale = studio.showSongs = false
-        root.songs.editing = root.tracks.editing = -1
+        root.songs.editing = root.tracks.editing = root.strip.editing = -1
         studio.stop()
         eng.playing = eng.counting = false
         const note = (t, key) => ({ t: t, len: 1, key: key, vel: 100 })
@@ -130,7 +132,7 @@ ShellRoot {
         const at = studio.Window.activeFocusItem
         const field = !!at && typeof at.cursorPosition === "number"
         return {
-            name: p.name, tracks: t.map(x => x.id).join(" "), picked: studio.songModel.picked,
+            name: p.name, named: t.map(x => x.name).concat(p.sections.map(x => x.name)).join("|"), tracks: t.map(x => x.id).join(" "), picked: studio.songModel.picked,
             notes: t.map(x => (x.notes || x.clips || []).map(n => n.key ? Math.round(n.t * 100) / 100 + ":" + n.key + (n.r ? "r" : "") : n.start + "+" + n.len).join(" ")).join(" | "),
             mix: t.map(x => (x.mute ? "m" : "") + (x.solo ? "s" : "") + (x.hidden ? "h" : "")).join("|"), loop: p.loopStart + "-" + p.loopEnd,
             marker: studio.marker, grid: studio.grid, tool: studio.tool, metronome: studio.metronome, page: studio.panelPage,
@@ -139,7 +141,7 @@ ShellRoot {
             recording: studio.recording, counting: studio.counting, said: studio.message,
             jobs: root.files.queue.map(j => j.args[0] + " " + root.files.nameOf(j.args.find(a => a.endsWith(".studio")))).join(", "), panels: [studio.showSongs && "songs", studio.showSettings && "settings", studio.showScale && "scale"].filter(x => x).join(" "),
             sheet: root.sheet.shown, song: root.songs.visible ? root.songs.cursor : -1,
-            renaming: root.songs.editing >= 0 ? "song " + root.songs.editing : root.tracks.editing >= 0 ? "track " + root.tracks.editing : "",
+            renaming: root.songs.editing >= 0 ? "song " + root.songs.editing : root.tracks.editing >= 0 ? "track " + root.tracks.editing : root.strip.editing >= 0 ? "section " + root.strip.editing : "",
             typed: field ? at.text : null, sent: eng.sent.join(", ")
         }
     }
@@ -174,6 +176,7 @@ ShellRoot {
         onTriggered: {
             root.songs = root.find(studio, o => o.editing !== undefined && o.wanted !== undefined)
             root.tracks = root.find(studio, o => o.editing !== undefined && o.midiPorts !== undefined)
+            root.strip = root.find(studio, o => o.editing !== undefined && o.leftW !== undefined)
             root.files = root.find(studio, o => o.objectName === "songFiles")
             root.sheet = root.find(studio, o => o.groups !== undefined && o.shown !== undefined)
             root.reset()
@@ -212,7 +215,8 @@ SONG = {
     "+": {"zoom": 5.1}, "-": {"zoom": 3.26}, "r": {"counting": True, "sent": "play 4"},
     "Space": {"sent": "play 4"}, "shift+Space": {"sent": "play 4"}, "Return": {"marker": 0, "sent": "play 0"},
     "Left": {"marker": 3.75}, "shift+Left": {"marker": 0}, "ctrl+Right": {"marker": 8}, "ctrl+shift+Right": {"marker": 8},
-    "ctrl+a": {"selected": "0 1"}, "meta+BackSpace": {"tracks": "1 3 4", "notes": "%s | %s | 0+4" % (NOTES, NOTES), "mix": "||"},
+    "ctrl+a": {"selected": "0 1"}, "meta+BackSpace": {"tracks": "1 3 4", "notes": "%s | %s | 0+4" % (NOTES, NOTES), "mix": "||",
+                                                            "named": "Track 1|Track 3|Track 4|A"},
     "ctrl+o": {"panels": "songs", "song": 0}, "ctrl+,": {"panels": "settings", "typed": "One"}, "ctrl+e": {"said": "Exporting…", "sent": "export"},
     "m ctrl+z": {}, "m ctrl+z ctrl+shift+z": {"mix": "|m||"}, "?": {"sheet": True},
     # The shared keys that mean nothing in a roll; ⌘ + an arrow is the desktop's
@@ -246,6 +250,11 @@ SCALE = {"Space": {"sent": "play 4"}, "ctrl+Right": {"marker": 8}, "Escape": {"p
 OVER = {"song menu": dict.fromkeys(["ctrl+d", "meta+BackSpace", "d", "j", "Down"], {}),
         "settings over songs": {"ctrl+d": {}, "Down": {}, "j": {"typed": "Onej"}, "Escape": {"panels": "songs", "typed": None}}}
 RENAMING = {"s": {"typed": "s"}, "Escape": {"renaming": ""}, "Delete": {"typed": ""}, "meta+z": {}}
+# ⏎ takes the name and does no more: it went on to the window, which played the song from its start (#5717)
+NAMED = {"s Return": {"named": "Track 1|s|Track 3|Track 4|A", "renaming": "", "typed": None},
+         "Return": {"renaming": "", "typed": None}, "s Return Space": {"named": "Track 1|s|Track 3|Track 4|A", "renaming": "", "typed": None, "sent": "play 4"}}
+SECTION = {"s Return": {"named": "Track 1|Track 2|Track 3|Track 4|s", "renaming": "", "typed": None},
+           "Return": {"renaming": "", "typed": None}, "s Escape": {"renaming": "", "typed": None}}
 TABLE = {"song": SONG, "notes": SELECTED, "copied": COPIED, "clip": CLIP, "playing": PLAYING, "count": {"Escape": {"counting": False, "sent": "stop"}},
          "songs": SONGS, **OVER, "scale": SCALE, "track name": RENAMING, "settings": {"Escape": {"panels": "", "typed": None}, "s": {"typed": "Ones"}, "meta+z": {}}}
 
@@ -267,6 +276,9 @@ class OwnKeys(unittest.TestCase):
         """With the key sheet up a key closes it and does nothing else, a ⌘ key too."""
         self.check({"sheet": dict.fromkeys(["s", "shift+r", "ctrl+Right", "shift+?", "ctrl+n", "ctrl+d", "ctrl+e", "ctrl+o", "ctrl+shift+z",
                                             "meta+BackSpace"], {"sheet": False})})
+
+    def test_return_takes_the_name(self):
+        self.check({"track name": NAMED, "section name": SECTION})
 
     def test_renaming_keeps_the_track(self):
         """⌘⌫ in a track's name deletes in the name, not the track."""
