@@ -35,4 +35,5 @@ look at each one after it.
 | `ask-claude-robot` | Ask Claude's robot: a small motion for each thinking line (moods), and lines of the running tool's area | #5556 |
 | `bottom-bar` | What comes and goes in the bottom bar (sessions, prints, music, quick tasks), tried and not taken: the split stays (the page says why) | #5503 |
 | `photos` | Photos, a photo library to come: the timeline, zooming out, going years back, a photo open; it opens with what was picked, the bottom bar has the ways not taken | #5720 |
+| `podcasts` | Podcasts, an app to come: the same app in the window and on the phone, kept in step; the strip over the bottom bar has the choices still open | #5738 |
 | `template` | Where a new demo starts | #5502 |
