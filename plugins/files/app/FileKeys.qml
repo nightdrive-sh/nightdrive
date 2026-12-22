@@ -1,7 +1,7 @@
 import QtQuick
 
 // Files' keys, yazi's letters and the desktop's ⌘ keys side by side (⌘ reaches the app as Ctrl or Meta). Moving and opening
-// take hjkl and the arrows alone: ⌘ + an arrow is the window manager's. g starts a pair: gg the first row, gh home,
+// take hjkl and the arrows alone: ⌘ + an arrow is the window manager's, and Ctrl ↑ ↓ the sidebar's row before and after. g starts a pair: gg the first row, gh home,
 // gd Downloads. Space is the big preview (Quick Look's key), so marking is s, ⇧↑ ⇧↓ and Ctrl-click. press(e) does what e asks and answers whether it was one of these; the window's handler passes on the
 // rest. In the sidebar (Tab, or h at a place's top) the moving keys walk its rows instead; 1–9 pick its rows.
 QtObject {
@@ -34,14 +34,17 @@ QtObject {
         // 1–9: the sidebar's places (#4130); digits typed in the filter or Save's name stay theirs (their fields take them)
         if (!ctrl && !alt && t.length === 1 && t >= "1" && t <= "9") { a.pickPlace(Number(t) - 1); return true }
 
-        if (a.pane === "side") {
+        // The window's own ⌘ keys (search, a new window or folder, the path, read again) work there too: the pane changes nothing of them
+        const windows = ctrl && [Qt.Key_F, Qt.Key_N, Qt.Key_L, Qt.Key_R].indexOf(k) >= 0
+        if (a.pane === "side" && !windows) {
             const n = a.places.entries.length
             if (k === Qt.Key_Down || t === "j") a.sideMove(1)
             else if (k === Qt.Key_Up || t === "k") a.sideMove(-1)
             else if (k === Qt.Key_Home) a.sideMove(-n)
             else if (k === Qt.Key_End || t === "G") a.sideMove(n)
             else if (t === "g") { gPending = true; gTimer.restart() }
-            else if (enter || k === Qt.Key_Right || t === "l") a.sideOpen()
+            else if (enter || k === Qt.Key_Right || t === "l" || t === "o") a.sideOpen()
+            else if (t === "/") a.startFilter()
             else if (k === Qt.Key_Escape || k === Qt.Key_Left || t === "h") a.toList()
             else return false
             return true
@@ -53,7 +56,8 @@ QtObject {
         if (k === Qt.Key_Insert && shift && !ctrl) { a.acts.paste(); return true }
         // With ⌘ (Ctrl)
         if (ctrl) {
-            if (k === Qt.Key_C || k === Qt.Key_Insert) a.acts.copy(false)
+            if (k === Qt.Key_Down || k === Qt.Key_Up) a.stepPlace(k === Qt.Key_Down ? 1 : -1)
+            else if (k === Qt.Key_C || k === Qt.Key_Insert) a.acts.copy(false)
             else if (k === Qt.Key_X) a.acts.copy(true)
             else if (k === Qt.Key_V) a.acts.paste()
             else if (k === Qt.Key_O) a.openPicked(true)

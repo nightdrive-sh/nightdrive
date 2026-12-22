@@ -47,8 +47,9 @@ new window on the workspace you are on.
 | `V` | Previous versions of the picked file or folder, from the backup ([below](#previous-versions)) |
 | ⌘Z | Undo the last change (also Undo in the message at the top) |
 | `b` | Bookmark the picked folder (with a file picked, the one you're in), or take it away |
-| `Tab` | Keys between the sidebar and the list. In the sidebar ↑ ↓ `j` `k` move (`gg` `G` Home End: first, last), ⏎ → `l` go there, Esc ← `h` back to the list |
+| `Tab` ⇧Tab | Keys between the sidebar and the list. In the sidebar ↑ ↓ `j` `k` move (`gg` `G` Home End: first, last), ⏎ → `l` `o` go there, Esc ← `h` back to the list |
 | `1`–`9` | The sidebar's places by their order, from the list or the sidebar (digits typed in the filter stay text) |
+| Ctrl ↑ ↓ | The place before or after the one you are in (a disk not mounted is passed by) |
 | ⌘N | A new window, in the same folder |
 | `T` | A terminal in the folder on show (the one chosen in Settings › Apps › Default apps); in an archive, the folder it is in |
 | ⌘B ⌘R | Hide the sidebar, read the folder again |
