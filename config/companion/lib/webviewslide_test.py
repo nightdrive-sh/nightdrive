@@ -8,7 +8,9 @@ one pane as the side panel opens) is still a page the swipe takes back one step,
 screen; a column view opened again while it slides off comes in whole; and a note closed with its ← slides off as
 the note, not an empty page. The browser's own swipe back (WKWebView's in the app, #5517) is followed by no slide of
 the page's own, and a view slow to paint its first frame slides in from the edge. The demo's server in a headless
-Chromium with touch, driven through DevTools; each slide is held a moment into it (its animations paused) to be measured.
+Chromium with touch, driven through DevTools; each slide is held a moment into it to be
+measured, by the page itself as it begins (a DevTools call later it could be over: a busy machine takes longer for one
+than the slide's 500 ms, #5750), and a step waits for what moves to end, not for a time.
 
     .github/ci/check.py --test config/companion/lib/webviewslide_test.py
 """
@@ -34,7 +36,7 @@ NODE = shutil.which("node")
 DRIVE = r"""
 const [, , PORT, CDP, W, H, REDUCE] = process.argv;
 let list = [];
-for (let i = 0; i < 100 && !list.some(t => t.type === "page"); i++) {
+for (let i = 0; i < 600 && !list.some(t => t.type === "page"); i++) {
   try { const j = await (await fetch(`http://127.0.0.1:${CDP}/json/list`)).json(); if (Array.isArray(j)) list = j; } catch { }
   await new Promise(r => setTimeout(r, 100));
 }
@@ -54,11 +56,24 @@ const ev = async e => {
   if (r.result?.exceptionDetails) errors.push(r.result.exceptionDetails.exception?.description || e);
   return r.result?.result?.value;
 };
-const until = async (e, ms = 8000) => { for (let t = 0; t < ms; t += 50) { if (await ev(e)) return true; await sleep(50); } return false; };
-// The slides (Web Animations; not CSS transitions such as Deck's bar), held at ms into them; then let go
+const until = async (e, ms = 30000) => { for (let t = 0; t < ms; t += 50) { if (await ev(e)) return true; await sleep(50); } return false; };
+// The slides (Web Animations; not CSS transitions such as Deck's bar). While __hold is set, one that begins is held that
+// many ms into it (viewslide.js's painted() plays only those still at their start); go lets them on, to their end
 const sliding = `document.getAnimations().filter(a => a instanceof CSSTransition === false && a instanceof CSSAnimation === false)`;
-const hold = ms => ev(`${sliding}.forEach(a => { a.pause(); a.currentTime = ${ms}; }), ${sliding}.length`);
-const go = async () => { await ev(`${sliding}.forEach(a => a.play()), true`); await sleep(700); };
+const HOLD = `{ const animate = Element.prototype.animate;
+  Element.prototype.animate = function (...args) {
+    const a = animate.apply(this, args);
+    if (window.__hold) { a.pause(); a.currentTime = window.__hold; }
+    return a;
+  }; }`;
+const held = async (click, there) => { await ev(`window.__hold = 120, ${click}`); if (there) await until(there); return ev(`${sliding}.length`); };
+const play = `window.__hold = 0, ${sliding}.forEach(a => a.play())`;
+// Nothing moves any more, and what a slide leaves behind is gone; ms: what may begin only a moment after the click
+const settle = async (ms = 200) => {
+  await sleep(ms);
+  await until(`!${sliding}.length && !document.querySelector(".swiping, .leaving, .vs-ghost") && !document.querySelector(".detail.inbox")?.style.transform`);
+};
+const go = async () => { await ev(`${play}, true`); await settle(); };
 const box = s => `(() => { const e = document.querySelector(${JSON.stringify(s)}); if (!e || !e.getClientRects().length) return null;
   const r = e.getBoundingClientRect(); return { x: Math.round(r.left), w: Math.round(r.width) }; })()`;
 const look = async () => JSON.parse(await ev(`JSON.stringify({
@@ -81,6 +96,7 @@ if (REDUCE === "reduce") await cmd("Emulation.setEmulatedMedia", { features: [{ 
 // The browser's own swipe back (WKWebView's, Safari's), as WebKit tells it: the real popstate replaced by one that says
 // the browser has slid the page already
 await cmd("Page.enable");
+await cmd("Page.addScriptToEvaluateOnNewDocument", { source: HOLD });
 await cmd("Page.addScriptToEvaluateOnNewDocument", { source: `addEventListener("popstate", e => {
   if (!window.__ua || e.__re) return;
   e.stopImmediatePropagation();
@@ -97,23 +113,23 @@ const tp = (type, x) => cmd("Input.dispatchTouchEvent", { type, touchPoints: /En
 const swipeBack = async () => {
   await tp("touchStart", 4);
   for (let x = 20; x <= Math.round(W * 0.85); x += 30) { await tp("touchMove", x); await sleep(16); }
-  await tp("touchEnd"); await sleep(1200);
+  await tp("touchEnd"); await settle(600);
 };
-// The view's x (its transform's) at each painted frame for ms after run
+// The view's x (its transform's) at each painted frame for ms after run, and to the end of a slide still going then
 const frames = (sel, ms, run) => ev(`new Promise(res => { const out = [], t0 = performance.now();
   const x = () => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null;
     const m = getComputedStyle(e).transform; return Math.round(m === "none" ? 0 : new DOMMatrix(m).m41); };
   const tick = () => { const t = performance.now() - t0; out.push([Math.round(t), x()]);
-    if (t < ${ms}) requestAnimationFrame(tick); else res(JSON.stringify(out)); };
+    if (t < ${ms} || t < 20000 && ${sliding}.length) requestAnimationFrame(tick); else res(JSON.stringify(out)); };
   ${run}; tick(); })`).then(JSON.parse);
 if (REDUCE === "ua") {
   const inbox = `document.querySelector('.tile[data-app=inbox]').click()`;
   // Tasks in the page's column on a phone: its slide's keyframes, and where it stands once in
   out.columnKf = await ev(`document.querySelector('.tile[data-app=tasks]').click(),
     document.querySelector('section.tasks').getAnimations().map(a => a.effect.getKeyframes().map(k => [k.transform, k.clipPath || ""]))`);
-  await sleep(800);
+  await settle();
   out.columnLeft = await ev(`document.querySelector('section.tasks').getBoundingClientRect().left`);
-  await ev(back); await sleep(900);
+  await ev(back); await settle();
   // Inbox opened with a heavy first frame, as a phone's new view has (its rows laid out, pictures decoded)
   out.heavy = await frames(".detail.inbox", 700,
     `${inbox}; requestAnimationFrame(() => { const e = performance.now() + 200; while (performance.now() < e); })`);
@@ -121,54 +137,54 @@ if (REDUCE === "ua") {
   out.uaBack = await frames(".detail.inbox", 400, `window.__ua = true; history.back()`);
   out.uaGone = await look();
   // the same where WebKit doesn't say so: a touch from the left edge the browser took, then its step back
-  await ev(inbox); await sleep(900);
+  await ev(inbox); await settle();
   await tp("touchStart", 4); await tp("touchCancel", 4);
   out.edgeBack = await frames(".detail.inbox", 400, `history.back()`);
   out.edgeGone = await look();
   // a message over Inbox's list on a phone: the browser's swipe back from it shows the list with no slide of its own
-  await ev(inbox); await sleep(900);
+  await ev(inbox); await settle();
   await until(`!!document.querySelector('.irows [data-id]')`);
   await ev(`document.querySelector('.irows [data-id]').click()`);
-  await until(`!!document.querySelector('.detail.inbox.reading')`); await sleep(800);
+  await until(`!!document.querySelector('.detail.inbox.reading')`); await settle();
   await ev(`window.__ua = true; history.back()`); await sleep(60);
+  await until(`!document.querySelector('.detail.inbox.reading')`);
   out.msgBack = await look();
   // and ← a moment later still slides
-  await sleep(200); await ev(back); await sleep(60);
-  out.arrowSlides = (await look()).slides;
+  await sleep(200);
+  out.arrowSlides = await held(back);
   out.errors = errors;
   console.log(JSON.stringify(out));
   process.exit(0);
 }
 if (REDUCE === "edges") {
   // Tasks opened again while it slides off home
-  await ev(`document.querySelector('.tile[data-app=tasks]').click()`); await sleep(800);
-  await ev(back); await sleep(150);
-  await ev(`document.querySelector('.tile[data-app=tasks]').click()`); await sleep(900);
+  await ev(`document.querySelector('.tile[data-app=tasks]').click()`); await settle();
+  await held(back);
+  await ev(`${play}, document.querySelector('.tile[data-app=tasks]').click()`); await settle();
   out.reopened = await look();
   out.reopenedInert = await ev(`document.querySelector('section.tasks').inert`);
-  await ev(back); await sleep(900);
+  await ev(back); await settle();
   // Inbox side by side (the side panel closed), a message, then one pane (the panel opened), and the swipe back
   if (W > 700) {
-    await ev(`document.querySelector('.tile[data-app=inbox]').click()`); await sleep(900);
-    await ev(`document.body.classList.contains('side-beside') && document.querySelector('.side-btn').click()`); await sleep(600);
+    await ev(`document.querySelector('.tile[data-app=inbox]').click()`); await settle();
+    await ev(`document.body.classList.contains('side-beside') && document.querySelector('.side-btn').click()`); await settle();
     out.wideBefore = await ev(`!document.body.classList.contains('one-pane')`);
     await until(`!!document.querySelector('.irows [data-id]')`);
     await ev(`document.querySelector('.irows [data-id]').click()`);
-    await until(`!!document.querySelector('.detail.inbox.reading')`); await sleep(700);
-    await ev(`document.querySelector('.side-btn').click()`); await sleep(900);
+    await until(`!!document.querySelector('.detail.inbox.reading')`); await settle();
+    await ev(`document.querySelector('.side-btn').click()`); await settle();
     out.onePane = await ev(`document.body.classList.contains('one-pane')`);
     await swipeBack();
     out.panesSwiped = await look();
-    await ev(`document.querySelector('.detail.inbox').dispatchEvent(new CustomEvent("leave"))`); await sleep(900);
+    await ev(`document.querySelector('.detail.inbox').dispatchEvent(new CustomEvent("leave"))`); await settle();
   } else {
     // Notes on a phone: a note, then its ←: the picture sliding off is the note's
-    await ev(`document.querySelector('.tile[data-app=notes]').click()`); await sleep(900);
+    await ev(`document.querySelector('.tile[data-app=notes]').click()`); await settle();
     await until(`!!document.querySelector('.nrow[data-id]')`);
     await ev(`document.querySelector('.nrow[data-id]').click()`);
-    await until(`!!document.querySelector('.detail.notes.reading')`); await sleep(800);
+    await until(`!!document.querySelector('.detail.notes.reading')`); await settle();
     out.noteText = await ev(`document.querySelector('.detail.notes .af-pane').innerText.trim().slice(0, 40)`);
-    await ev(`document.querySelector('.detail.notes .nback').click()`);
-    await until(`!!document.querySelector('.vs-ghost')`, 3000);
+    await held(`document.querySelector('.detail.notes .nback').click()`, `!!document.querySelector('.vs-ghost')`);
     out.noteGhost = await ev(`document.querySelector('.vs-ghost')?.innerText || ""`);
   }
   out.errors = errors;
@@ -177,22 +193,16 @@ if (REDUCE === "edges") {
 }
 
 // Tasks in the column, and home again
-await ev(`document.querySelector('.tile[data-app=tasks]').click()`);
-out.tasksSlides = await hold(120); out.tasksIn = await look(); await go(); out.tasksOpen = await look();
-await ev(back);
-out.homeSlides = await hold(120); out.homeIn = await look(); await go(); out.homeBack = await look();
+out.tasksSlides = await held(`document.querySelector('.tile[data-app=tasks]').click()`); out.tasksIn = await look(); await go(); out.tasksOpen = await look();
+out.homeSlides = await held(back); out.homeIn = await look(); await go(); out.homeBack = await look();
 
 // Inbox over the whole screen, a message over its list, the swipe back from it, and out
-await ev(`document.querySelector('.tile[data-app=inbox]').click()`);
-out.inboxSlides = await hold(120); out.inboxIn = await look(); await go(); out.inboxOpen = await look();
+out.inboxSlides = await held(`document.querySelector('.tile[data-app=inbox]').click()`); out.inboxIn = await look(); await go(); out.inboxOpen = await look();
 await until(`!!document.querySelector('.irows [data-id]')`);
-await ev(`document.querySelector('.irows [data-id]').click()`);
-await until(`!!document.querySelector('.detail.inbox.reading')`);
-out.msgSlides = await hold(120); out.msgIn = await look(); await go(); out.msgOpen = await look();
+out.msgSlides = await held(`document.querySelector('.irows [data-id]').click()`, `!!document.querySelector('.detail.inbox.reading')`); out.msgIn = await look(); await go(); out.msgOpen = await look();
 await swipeBack();
 out.swiped = await look();
-await ev(back);
-out.outSlides = await hold(120); out.inboxOut = await look(); await go(); out.inboxGone = await look();
+out.outSlides = await held(back); out.inboxOut = await look(); await go(); out.inboxGone = await look();
 out.errors = errors;
 console.log(JSON.stringify(out));
 process.exit(0);
@@ -232,7 +242,7 @@ class ViewSlideTest(unittest.TestCase):
                 with open(script, "w") as f:
                     f.write(DRIVE)
                 p = subprocess.run([NODE, script, str(server.Handler.port), str(cdp), str(width), str(height),
-                                    mode], capture_output=True, text=True, timeout=120)
+                                    mode], capture_output=True, text=True, timeout=280)
             finally:
                 browser.terminate()
                 browser.wait(10)

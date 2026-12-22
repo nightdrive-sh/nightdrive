@@ -6,7 +6,6 @@ APPKEYS_ROOT: another checkout's app, `--table`: what they did."""
 import json
 import os
 import shutil
-import subprocess
 import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
@@ -29,14 +28,20 @@ PROBE = r"""
             function pdfY() { const l = find(pdfView, "QQuickListView"); return l && l.currentItem ? Math.round(l.currentItem.contentY) : 0 }
             function scroller() { return find(front.preview, "ArticleScroll") }
         }
-        // The three steps of a place, each once the one before has been laid out
+        // The three steps of a place, each once the one before has been laid out: before the last its pages are there and as
+        // they were a step ago (on a busy machine a page was turned before there was a second one)
         Timer {
             id: steps
             property var place: ({})
             property int at: 0
+            property string laid: ""
+            readonly property var pages: place.story !== undefined ? article.pages : place.book ? (pdfView.book.id ? pdfView.shown : bookView.pages) : [0]
             interval: 100; repeat: true
             onTriggered: {
                 if (at > 0 && (bookView.loading || article.loading)) { at = 1; return }
+                const was = laid
+                laid = pages.length + " " + front.pages.length
+                if (at === 3 && (laid !== was || !pages.length || place.turned && !pdfView.book.id && pages.length < 2)) return
                 at++
                 if (at === 1) probe.on(place)
                 else if (at === 4) { probe.then(place); stop() }
@@ -208,7 +213,10 @@ class Window:
     def __init__(self, place):
         text = (HERE / SHELL).read_text()
         mark = "        AppTestKeys {}"
-        assert mark in text
+        note = "id: noteTimer; interval: 3500;"
+        assert mark in text and note in text
+        # The note is read by a program of its own, on a busy machine after its 3.5 s: here it stays until put
+        text = text.replace(note, "id: noteTimer; interval: 3600000;")
         self.app = appkeys.App("plugins/reader/app", fill, stubs={"python3": STUB}, root=HERE,
                                stand_ins={SHELL: text.replace(mark, PROBE.replace("FEED", "f1") + mark, 1)})
         self.place, self.fresh = place, False
@@ -219,11 +227,7 @@ class Window:
     def state(self):
         # Offscreen nothing opens a link: Qt's word of it is what tells
         log = Path(self.app.root, "log").read_text(errors="replace")
-        try:
-            said = self.app.call("probe", "state")
-        except subprocess.TimeoutExpired:       # a machine busy with other tests: asked again, as asking changes nothing
-            said = self.app.call("probe", "state")
-        return dict(json.loads(said), browser=log.count("QPlatformServices::openUrl()"))
+        return dict(json.loads(self.app.call("probe", "state")), browser=log.count("QPlatformServices::openUrl()"))
 
     def put(self, **more):
         """The window in the place, and what it says there."""

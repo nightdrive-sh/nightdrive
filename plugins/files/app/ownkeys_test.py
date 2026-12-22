@@ -249,7 +249,7 @@ class Window:
         return json.loads(out)
 
     def put(self):
-        end = time.monotonic() + 10
+        end = time.monotonic() + appkeys.DATA
         while (out := self.app.call("probe", "put", self.place)) != "ok":
             assert out == "wait" and time.monotonic() < end, out + self.app.output()
             time.sleep(0.03)
