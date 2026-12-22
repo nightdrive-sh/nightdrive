@@ -58,6 +58,17 @@ class Example(appkeys_case.Case):
             s = app.press(key)
             self.assertEqual((s["sheet"], len(names(s)), "Cut Thing 1" in s["texts"]), (False, 4, False), key)
 
+    def test_sheet_open_over_the_field(self):
+        app = self.fresh()
+        app.press("/", "1")
+        for key in ("0", "BackSpace", "Return", "Escape", "Tab", "Down", "Left", "ctrl+BackSpace", "ctrl+n", "?"):
+            self.assertTrue(app.press("ctrl+?")["sheet"], key)
+            s = app.press(key)          # closes the sheet; the field keeps its text and the keys
+            self.assertEqual((s["sheet"], s["field"], s["typed"], s["panels"]), (False, True, "1", []), key)
+        self.assertEqual(app.press("0")["typed"], "10")         # and is written in again
+        s = app.press("Escape")
+        self.assertEqual((s["field"], len(names(s))), (False, 4))
+
     def test_cut_then_changed(self):
         app = self.fresh()
         app.press("x", "r", "A", "Return")

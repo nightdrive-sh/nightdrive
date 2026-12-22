@@ -229,6 +229,33 @@ Item {
         const id = gg ? "ends" : t === "→" ? "open" : Tokens.owner(t)
         if (id) e.accepted = act(id, gg ? "gg" : t)
     }
+
+    // The sheet open over a text: a key there is the text's before it comes to pressed() (a letter is written, ⏎ sends in
+    // Claude's field), so while it is up the text hands its keys here first, and they do as outside one (#5711). The focus
+    // stays in the text, as some fields close or save as they lose it
+    readonly property Item covered: {
+        const i = sheet && sheet.shown && sheetTakes ? Window.activeFocusItem : null
+        return i && typeof i.cursorPosition === "number" ? i : null
+    }
+    property Item handing: null                 // the text that hands its keys over now
+    property var handedTo: []                   // and whom it gave them to before
+    onCoveredChanged: {
+        if (handing) handing.Keys.forwardTo = handedTo
+        handing = covered
+        if (!handing) return
+        handedTo = Array.from(handing.Keys.forwardTo)       // a copy: the list itself changes with the next line
+        handing.Keys.forwardTo = [cover]
+    }
+    Item {
+        id: cover
+        Keys.onPressed: e => {
+            if (root.option) root.option.pressed(e)         // it follows ⌥ up and down
+            root.sheet.pressed(e)
+            e.accepted = true
+        }
+        Keys.onReleased: e => { if (root.option) root.option.released(e); e.accepted = true }
+    }
+
     Keys.onPressed: e => pressed(e)
     Keys.onReleased: e => { if (option) option.released(e) }
     Component.onCompleted: {
