@@ -56,6 +56,14 @@ class Deck(appkeys_case.Case):
             "queue": [{"uri": "spotify:track:q%d" % i, "title": "Queued %d" % i, "artist": "Artist 1", "duration_ms": 60000}
                       for i in range(4)]}}))
 
+    def test_from_the_sections(self):
+        """With the keys in the sections, no key acts on what shows beside them (#5667)."""
+        app, was = self.go("sections")
+        for key in ("d", "Delete", "ctrl+BackSpace"):
+            now = app.press(key, quiet=300)
+            self.assertEqual((now["rows"], now["texts"], now["panels"], now["field"], self.side(now)),
+                             (was["rows"], was["texts"], was["panels"], was["field"], True), key)
+
 
 if __name__ == "__main__":
     appkeys_case.main()

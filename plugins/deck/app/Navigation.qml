@@ -88,8 +88,10 @@ QtObject {
         else if (k === Qt.Key_L) stepIn()
         else if (k === Qt.Key_H) {}          // already out: not a step back in the view out of sight
         else if (k === Qt.Key_Escape || k === Qt.Key_Backspace) { sectionsOpen = false; sectionsKeyed = false }
+        // The keys are on a section: its view's row isn't taken out from here (#5667)
+        else if (k === Qt.Key_D || k === Qt.Key_Delete) {}
         // Out of sight in one pane, the view's row isn't acted on; beside the sections (Tab) it is
-        else return sectionsOpen && [Qt.Key_P, Qt.Key_E, Qt.Key_A, Qt.Key_D, Qt.Key_Delete, Qt.Key_F].indexOf(k) >= 0
+        else return sectionsOpen && [Qt.Key_P, Qt.Key_E, Qt.Key_A, Qt.Key_F].indexOf(k) >= 0
         return true
     }
     function moveTo(i) { cursor = Math.max(0, Math.min(i, win.page.rows.length - 1)); win.list.currentIndex = cursor }

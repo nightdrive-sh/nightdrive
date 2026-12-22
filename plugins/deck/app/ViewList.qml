@@ -36,6 +36,8 @@ ListView {
         win.look.moved(e)              // Tab and the arrows show the keys' frame (AppPointer)
         // ⌘⌫ takes a row out as d and Del do; the other keys with ⌘ are the window's
         const out = k === Qt.Key_Backspace && (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
+        // Held, its repeats would take the next ones out too (#4806)
+        if ((out || k === Qt.Key_D || k === Qt.Key_Delete) && e.isAutoRepeat) { e.accepted = true; return }
         if (!out && e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
         // The list takes most keys before they reach the sheet: any but ? closes it here
         if (sheet.shown && k !== Qt.Key_Question && sheet.modifierKeys.indexOf(k) < 0) sheet.shown = false
