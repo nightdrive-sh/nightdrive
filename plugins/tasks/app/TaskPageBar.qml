@@ -48,7 +48,7 @@ Item {
         id: backButton
         visible: page.backShown
         c: page.c
-        x: page.side - (label ? 15 : 10)      // its glyph over the title's first letter
+        x: page.side - (label ? 15 : 7)      // its glyph over the title's first letter
         quiet: true
         glyph: "chevron-left"
         glyphSize: label ? 15 : 22       // alone in a small window, the chevron is the whole button: bigger (Jari, #3881)

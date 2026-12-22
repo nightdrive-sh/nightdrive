@@ -132,11 +132,10 @@ Item {
             return [count, page.folder ? page.folder.replace(/^\/home\/[^/]+/, "~") : ""]
                    .filter(x => x).join("   ·   ")
         }
-        AppIconButton {
+        AppHeaderButton {
             c: page.c
-            anchors.verticalCenter: parent.verticalCenter
             visible: page.sidebarHidden && !page.searching
-            glyph: "panel-left-open"; glyphSize: 17
+            glyph: "panel-left-open"
             hitSize: 44
             tip: "Views and projects"
             keys: "⌘B"
@@ -148,10 +147,8 @@ Item {
             id: more
             large: true
             c: page.c
-            anchors.verticalCenter: parent.verticalCenter
             visible: page.view.kind === "list"
-            glyph: "ellipsis"; glyphSize: 16
-            width: Math.max(implicitWidth, pmButton.implicitWidth)
+            glyph: "ellipsis"
             // No tip (Jari, #3881): the menu it opens says what is in it
             onClicked: page.projectMenu(more)
         }
@@ -160,7 +157,6 @@ Item {
             id: actionsButton
             large: true
             c: page.c
-            anchors.verticalCenter: parent.verticalCenter
             visible: page.view.kind === "list"
             compact: page.width < 640          // the name and New task need the room
             glyph: page.actionRuns ? "loader-circle" : "zap"
@@ -190,7 +186,6 @@ Item {
             large: true
             id: add
             c: page.c
-            anchors.verticalCenter: parent.verticalCenter
             glyph: "plus"
             label: "New task"
             compact: page.width < 480 && page.view.kind === "list"     // beside Actions: the name keeps some room
@@ -207,7 +202,6 @@ Item {
             id: pmButton
             large: true
             c: page.c
-            anchors.verticalCenter: parent.verticalCenter
             visible: page.view.kind === "list" && !page.searching
             on: page.pmOn
             quiet: !page.pmOn
