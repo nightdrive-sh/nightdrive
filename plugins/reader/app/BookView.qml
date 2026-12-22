@@ -91,9 +91,9 @@ FocusScope {
         Row {
             id: tools
             anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
-            spacing: 4
-            AppIconButton { c: view.c; glyph: "a-large-small"; glyphSize: 15; tip: "Text size"; keys: "⌘+  ⌘−"; tipAlign: "right"; onClicked: view.app.textSize(view.t.scale >= 1.38 ? -9 : 1) }
-            AppIconButton { c: view.c; glyph: "table-of-contents"; glyphSize: 15; tip: "Contents"; keys: "t"; tipAlign: "right"; onClicked: view.app.openContents() }
+            spacing: 2
+            AppHeaderButton { c: view.c; glyph: "a-large-small"; tip: "Text size"; keys: "⌘+  ⌘−"; tipAlign: "right"; onClicked: view.app.textSize(view.t.scale >= 1.38 ? -9 : 1) }
+            AppHeaderButton { c: view.c; glyph: "table-of-contents"; tip: "Contents"; keys: "t"; tipAlign: "right"; onClicked: view.app.openContents() }
         }
     }
 

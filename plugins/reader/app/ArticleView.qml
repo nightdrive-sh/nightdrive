@@ -121,12 +121,12 @@ FocusScope {
         Row {
             id: tools
             anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
-            spacing: 4
-            AppIconButton { visible: view.preview; c: view.c; glyph: "maximize-2"; glyphSize: 15; tip: "Open in the whole window"; keys: "Enter"; tipAlign: "right"; onClicked: view.expand() }
-            AppIconButton { c: view.c; glyph: "a-large-small"; glyphSize: 15; tip: "Text size"; keys: "⌘+  ⌘−"; tipAlign: "right"; onClicked: view.app.textSize(view.t.scale >= 1.38 ? -9 : 1) }
-            AppIconButton { c: view.c; glyph: view.story.later ? "clock-check" : "clock-plus"; glyphSize: 15; glyphColor: view.story.later ? c.accent : c.dim; tip: view.story.later ? "In Read later" : "Read later"; keys: "a"; tipAlign: "right"; onClicked: view.app.toggleLater(view.story) }
-            AppIconButton { c: view.c; glyph: view.story.saved ? "bookmark-check" : "bookmark"; glyphSize: 15; glyphColor: view.story.saved ? c.accent : c.dim; tip: view.story.saved ? "Saved" : "Save"; keys: "s"; tipAlign: "right"; onClicked: view.app.toggleSaved(view.story) }
-            AppIconButton { c: view.c; glyph: "external-link"; glyphSize: 15; tip: "Open in the browser"; keys: "o"; tipAlign: "right"; onClicked: view.app.openLink(view.story) }
+            spacing: 2
+            AppHeaderButton { visible: view.preview; c: view.c; glyph: "maximize-2"; tip: "Open in the whole window"; keys: "Enter"; tipAlign: "right"; onClicked: view.expand() }
+            AppHeaderButton { c: view.c; glyph: "a-large-small"; tip: "Text size"; keys: "⌘+  ⌘−"; tipAlign: "right"; onClicked: view.app.textSize(view.t.scale >= 1.38 ? -9 : 1) }
+            AppHeaderButton { c: view.c; glyph: view.story.later ? "clock-check" : "clock-plus"; glyphColor: view.story.later ? c.accent : c.dim; tip: view.story.later ? "In Read later" : "Read later"; keys: "a"; tipAlign: "right"; onClicked: view.app.toggleLater(view.story) }
+            AppHeaderButton { c: view.c; glyph: view.story.saved ? "bookmark-check" : "bookmark"; glyphColor: view.story.saved ? c.accent : c.dim; tip: view.story.saved ? "Saved" : "Save"; keys: "s"; tipAlign: "right"; onClicked: view.app.toggleSaved(view.story) }
+            AppHeaderButton { c: view.c; glyph: "external-link"; tip: "Open in the browser"; keys: "o"; tipAlign: "right"; onClicked: view.app.openLink(view.story) }
         }
     }
 

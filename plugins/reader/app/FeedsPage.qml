@@ -109,8 +109,8 @@ FocusScope {
         subtitleShort: true
         subtitleRoom: false
         OfflineMark { c: root.c; visible: root.app.store.offline }
-        AppIconButton { c: root.c; glyph: "refresh-cw"; tip: root.app.store.fetching ? "Fetching…" : "Fetch now"; keys: "⌘R"; onClicked: root.app.refresh() }
-        AppIconButton { c: root.c; glyph: "plus"; tip: "Add a feed"; keys: "n  +"; tipAlign: "right"; onClicked: root.app.addFeed() }
+        AppHeaderButton { c: root.c; glyph: "refresh-cw"; tip: root.app.store.fetching ? "Fetching…" : "Fetch now"; keys: "⌘R"; onClicked: root.app.refresh() }
+        AppHeaderButton { c: root.c; glyph: "plus"; tip: "Add a feed"; keys: "n  +"; tipAlign: "right"; onClicked: root.app.addFeed() }
     }
     Rectangle { x: root.sideMargin; y: header.height + 18; width: root.width - 2 * root.sideMargin; height: 1; color: c.divider }
 

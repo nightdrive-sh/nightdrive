@@ -165,7 +165,7 @@ FocusScope {
         subtitleRoom: false
         OfflineMark { c: front.c; visible: front.app.store.offline }
         AppSegments {
-            c: front.c; compact: true; tipAlign: "right"
+            c: front.c; compact: true; large: true; tipAlign: "right"
             options: [{ label: "Front page", glyph: "layout-dashboard", tip: "Front page", keys: "⇧F" },
                       { label: "List", glyph: "list", tip: "List", keys: "⇧L" }]
             current: front.listMode ? 1 : 0

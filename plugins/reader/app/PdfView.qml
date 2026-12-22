@@ -88,7 +88,7 @@ FocusScope {
         Row {
             id: tools
             anchors.right: parent.right; anchors.rightMargin: 20; anchors.verticalCenter: parent.verticalCenter
-            AppIconButton { c: view.c; glyph: view.zoomed ? "zoom-out" : "zoom-in"; glyphSize: 15; tip: view.zoomed ? "The whole spread" : "Bigger"; keys: "z"; tipAlign: "right"; onClicked: view.zoomed = !view.zoomed }
+            AppHeaderButton { c: view.c; glyph: view.zoomed ? "zoom-out" : "zoom-in"; tip: view.zoomed ? "The whole spread" : "Bigger"; keys: "z"; tipAlign: "right"; onClicked: view.zoomed = !view.zoomed }
         }
     }
 
