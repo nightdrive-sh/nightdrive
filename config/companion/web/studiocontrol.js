@@ -42,7 +42,7 @@ export function open(el, back) {
       <button class="sc-hb" data-b="undo" aria-label="Undo">${glyph("undo-2")}</button></div>
     <div class="sc-tracks"></div><div class="sc-page"></div><div class="sc-note"></div>`;
   el.append(root);
-  view = { el: root, page: null, shown: "", tracks: "", note: "", asked: false, opening: 0, beat: "" };
+  view = { el: root, page: null, shown: "", tracks: "", note: "", asked: false, opening: 0, beat: null };
   tap(root.querySelector("[data-back]"), back);
   // On the finger down, not up: they are timed by hand
   for (const b of root.querySelectorAll('[data-b]:not([data-b="undo"])')) {
@@ -100,7 +100,7 @@ function draw(at) {
     play.setAttribute("aria-label", going ? "Stop" : "Play");
   }
   record(t);
-  metronome(t, going);
+  metronome(t);
   const bpb = p.song.beatsPerBar || 4, beat = Math.max(0, t.beat || 0);
   text(".sc-where", t.counting ? String(t.countLeft) : `${Math.floor(beat / bpb) + 1}.${beat % bpb + 1}`);
   el.querySelector(".sc-where").classList.toggle("count", !!t.counting);
@@ -120,14 +120,15 @@ function record(t) {
   b.setAttribute("aria-pressed", String(!!(t.recording || t.counting)));
   b.setAttribute("aria-label", t.counting ? "Stop the count-in" : t.recording ? "Stop recording" : "Record");
 }
-// Lit while on, and on each beat it clicks: the count-in's too, which are heard with it off
-function metronome(t, going) {
-  const b = view.el.querySelector(".sc-click"), beat = going ? `${t.beat} ${t.countLeft}` : "";
+// Lit while on, and on each beat it clicks: the count-in's too, which are heard with it off. By the beat alone: the
+// count's number comes in a message of its own, a moment after its beat
+function metronome(t) {
+  const b = view.el.querySelector(".sc-click"), beat = t.playing ? t.beat : null;
   b.classList.toggle("on", !!t.metronome);
   b.setAttribute("aria-pressed", String(!!t.metronome));
   if (beat === view.beat) return;
   view.beat = beat;
-  if (!beat || !t.metronome && !t.counting) return;
+  if (beat === null || !t.metronome && !t.counting) return;
   b.classList.add("beat");
   setTimeout(() => b.classList.remove("beat"), FLASH_MS);
 }

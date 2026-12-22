@@ -427,7 +427,7 @@ class Control(unittest.TestCase):
     def test_a_take(self):
         s = self.saw["take"]
         self.assertEqual(s["count"], "4321")
-        self.assertGreaterEqual(s["flashes"], 4)
+        self.assertIn(s["flashes"], (4, 5))         # one a beat; the take's first may be in already
         self.assertTrue(s["goesOn"] and s["atOnce"] and s["noKeys"] and s["still"], s)
 
     def test_fingers(self):

@@ -140,12 +140,11 @@ class Demo(studiolive.Live):
                 if stop.is_set():
                     return
                 tr = self.transport
+                tr["beat"] = (tr["beat"] + 1) % 128 if tr["beat"] >= 0 else tr["beat"] + 1
                 if tr["counting"]:
                     tr["countLeft"] -= 1
                     tr["counting"] = tr["countLeft"] > 0
                     tr["recording"] = not tr["counting"]
-                else:
-                    tr["beat"] = (tr["beat"] + 1) % 128
             self._tell()
 
     def _op(self, op):
@@ -191,10 +190,12 @@ class Demo(studiolive.Live):
         elif name == "punch" and tr["playing"] and not tr["counting"]:
             tr["recording"] = not tr["recording"]
         elif name in ("record", "punch"):
-            # After a bar's count-in, which a press during it ends
+            # From where it stands after a bar's count-in, its beats run up to there; a press during it ends it
             counts = not tr["counting"]
+            tr["beat"] += -4 if counts else tr["countLeft"]
             tr.update(playing=counts, counting=counts, countLeft=4 if counts else 0, recording=False)
         elif name in ("play", "stop", "restart"):
+            tr["beat"] += tr["countLeft"]
             tr.update(counting=False, countLeft=0)
             tr["playing"] = name == "restart" or name == "play" and not tr["playing"]
             tr["recording"] = tr["recording"] and tr["playing"]
