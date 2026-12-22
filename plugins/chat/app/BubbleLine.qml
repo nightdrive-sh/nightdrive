@@ -46,8 +46,7 @@ Item {
         height: body.implicitHeight - tail.height * (body.lineHeight - 1) + 16
         x: root.line.mine ? root.end - width : root.side
         radius: 17
-        color: root.line.mine ? Qt.tint(root.c.raised, Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.55))
-                              : root.c.raised
+        color: root.line.mine ? root.c.ownBubble : root.c.raised   // as in Claude's threads (#5666)
         AppText {
             id: body
             x: 14; y: 8
@@ -55,6 +54,8 @@ Item {
             c: root.c
             content: root.line.kind === "action" ? root.line.from + " " + root.line.text : root.line.text
             links: true
+            // On the user's own, the theme's colour is link on tint of the same: the text's own colour, underlined (#5666)
+            linkColor: root.line.mine ? root.c.title : null
             linkMenu: root.linkMenu
             lineHeight: 1.25
             font.pixelSize: Theme.size.text

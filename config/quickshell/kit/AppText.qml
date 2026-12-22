@@ -22,6 +22,7 @@ TextEdit {
     property bool rich: false             // content is HTML (Markdown.js), else plain text
     property real lineHeight: 1           // proportional, as Text's
     property bool links: false            // plain text: its http(s) addresses become links
+    property var linkColor: null          // plain text: its links in this colour and underlined, not the theme's
     property var linkMenu: null           // an AppLinkMenu for a right click on a link
     property var refs: null               // plain text: a RegExp of an app's own names, made ref: links (ClaudeReply)
     property var linkTip: null            // link => the words of its tip, "" for none
@@ -34,7 +35,8 @@ TextEdit {
     // #N in Tasks' thread, #4148), each part escaped. The end of an address leaves out the punctuation that closes a
     // sentence or a bracket, as Markdown.js does.
     function linked(s) {
-        const look = "color:" + (c.primary !== undefined ? c.primary : color) + "; text-decoration:none"
+        const look = "color:" + (linkColor || (c.primary !== undefined ? c.primary : color))
+                   + "; text-decoration:" + (linkColor ? "underline" : "none")
         const a = (href, text) => "<a href=\"" + href + "\" style=\"" + look + "\">" + text + "</a>"
         const own = part => refs ? escaped(part).replace(refs, (all, id) => a("ref:" + encodeURIComponent(id), all))
                                  : escaped(part)

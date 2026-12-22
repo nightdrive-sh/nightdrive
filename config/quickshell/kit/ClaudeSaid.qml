@@ -83,7 +83,7 @@ Item {
         opacity: said.pending && !said.failed ? 0.5 : 1
         color: !said.mine ? "transparent"
              : said.failed ? Qt.rgba(pane.c.danger.r, pane.c.danger.g, pane.c.danger.b, 0.16)
-                           : Qt.rgba(pane.c.primary.r, pane.c.primary.g, pane.c.primary.b, 0.16)
+                           : pane.c.ownBubble
         border.width: said.failed ? 1 : 0
         border.color: Qt.rgba(pane.c.danger.r, pane.c.danger.g, pane.c.danger.b, 0.5)
         AppText {

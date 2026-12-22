@@ -13,6 +13,8 @@ QtObject {
     // A code block's background in Claude's replies (ClaudeReply), a shade over raised. Not named code: Markdown.js takes
     // c.code as an opt-in to boxed code blocks, which a note (Notes, Inbox) doesn't have; Tasks' Look opts in with it (#4138)
     readonly property color codeBlock: Qt.lighter(solid, 1.5)
+    // The user's own message in a conversation: Claude's threads (ClaudeSaid) and Chat's bubbles, one colour (#5666)
+    readonly property color ownBubble: Qt.rgba(primary.r, primary.g, primary.b, 0.16)
     readonly property color divider: Qt.rgba(line.r, line.g, line.b, 0.55)   // the lines between the panes, quieter
     // Under the pointer: the selected row's colour, fainter, so a row you point at never looks picked
     readonly property color hover: Qt.rgba(sel.r, sel.g, sel.b, 0.45)

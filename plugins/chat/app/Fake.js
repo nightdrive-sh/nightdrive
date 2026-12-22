@@ -156,7 +156,9 @@ const CONVERSATIONS = [
         [63, "otso", "will tell you tomorrow"],
         [62, "{me}", "👍"],
         [4, "otso", "trains look ok, I'll be there"],
-        [3, "otso", "bring the laptop, I want to see your setup"]] },
+        [3, "otso", "bring the laptop, I want to see your setup"],
+        // The user's own link, to see it on their own bubble (#5666)
+        [2, "{me}", "I will! the notes for it are here: https://example.org/aurora/meetup"]] },
     { network: "libera", nick: "lumi", read: 3, lines: [
         [2000, "lumi", "hi! are you the one who made the wallpaper pack?"],
         [1990, "{me}", "not me, I think it was hazel"],
