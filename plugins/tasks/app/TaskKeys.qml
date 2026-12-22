@@ -146,8 +146,9 @@ QtObject {
             else if (k === Qt.Key_Space) a.pinner.toggle()        // More, open or closed (#3908)
             // A project picked here: m i to its Project Manager as from its list, ⇧M shows or hides it (#5397: the keys
             // stay in the sidebar after a project is picked with j k or a click, and m did nothing)
+            else if ((t === "m" || t === "i") && a.openTask) a.focusMessage()       // the page beside it covers the manager
             else if ((t === "m" || t === "i") && a.view.kind === "list") a.focusPm()
-            else if (t === "M" && a.view.kind === "list") a.togglePm()
+            else if (t === "M" && a.view.kind === "list" && !a.openTask) a.togglePm()
             else if (pick(k)) {}                                  // 1–9 as in the list; → l then go into it (#4434)
             else return false
             return true

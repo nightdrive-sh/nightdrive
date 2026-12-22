@@ -58,6 +58,10 @@ class Tasks(appkeys_case.Case):
         back = app.press("Tab")
         self.assertFalse(self.side(back))
         self.assertEqual(back["texts"], page["texts"])
+        # Its field takes the keys with it: Esc there is back on the page, not on the project
+        app.press("Tab")
+        self.assertTrue(app.press("m", quiet=300)["field"])
+        self.assertFalse(self.side(app.press("Escape")))
 
     def ready(self, s):
         return any(n["label"] == "Plain" for n in s["nav"])
