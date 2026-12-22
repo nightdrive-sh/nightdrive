@@ -93,7 +93,7 @@ class Case(unittest.TestCase):
     APP = ""                # its name in SharedKeys.js and sharedkeys_test's APPS
     FOLDER = ""             # its Quickshell config, from the repo
     PLACES = {"list": [], "sidebar": ["Tab"]}       # the keys that lead there from a fresh window
-    STUBS, ENV = {}, {}
+    STUBS, ENV, STAND_INS = {}, {}, {}       # appkeys.App's
     SKIP = {}               # key: why it can't be read here (an outside program, a device)
     STILL = {}              # (place, key): why it rightly does nothing there, where another key of its meaning works
     ROOT = Path(os.environ.get("APPKEYS_ROOT") or appkeys.ROOT)     # another checkout's app, to see an old one fail
@@ -127,7 +127,7 @@ class Case(unittest.TestCase):
 
     # The window ------------------------------------------------------------------------------------------------------
     def fresh(self):
-        app = appkeys.App(self.FOLDER, self.fill, self.STUBS, self.ENV, root=self.ROOT)
+        app = appkeys.App(self.FOLDER, self.fill, self.STUBS, self.ENV, root=self.ROOT, stand_ins=self.STAND_INS)
         self.addCleanup(app.close)
         s = app.until(self.ready)
         if not s or not self.ready(s):

@@ -2,8 +2,8 @@
 """The apps' shared keys (SharedKeys.js, #4245): the list holds together, every app's key sheet is known here, and a
 converted app's sheet gives no shared key to something else without an exception in the list.
 
-The sheets are checked, not the handlers: an app declares its keys as data there (["keys", "what"]), and its handlers
-match keys in ways of their own (Qt.Key_*, e.text, a context per pane), too varied to read. An app is converted when its
+The sheets are read here, where an app declares its keys as data (["keys", "what"]). What the keys do is pressed in each
+app's window by its appkeys_test.py (appkeys_case.py, #5667), which every app must have. An app is converted when its
 sheet takes its shared rows with Shared.line / Shared.group; until then it is in PENDING with the task that converts it,
 and PENDING may only shrink. A Shared.like row may hold some of its ids' keys and keys of the app's own, but no
 other shared key. The list's body is JSON between two marker lines, read here without Quickshell; the helpers
@@ -156,7 +156,7 @@ class List(unittest.TestCase):
         for name, (path, start, end) in DOCS.items():
             text = section(path, start, end)
             for k in self.data["keys"]:
-                self.assertTrue(any(mentions(text, t) for t in tokens(k["keys"])),
+                self.assertTrue(any(mentions(text, t) for t in tokens(k["keys"]) + re.split(r"\s{2,}", k["keys"])),
                                 "%s doesn't mention %s (%s)" % (name, k["id"], k["keys"]))
             for app in sorted({e["app"] for e in self.data["exceptions"]}):
                 self.assertTrue(mentions(text, app.replace("-", " ")), "%s doesn't name %s's exceptions" % (name, app))
@@ -187,6 +187,11 @@ class Sheets(unittest.TestCase):
                 if re.search(r"\bKeySheet\s*\{", p.read_text(errors="replace")):
                     users.add(rel)
         self.assertEqual(sorted(users - listed), [], "a key sheet not in APPS: list its app and files")
+
+    def test_every_app_pressed(self):
+        # The sheet said "Tab: the next story" and nothing held Reader to the rest (#5664): each app's keys are pressed
+        pressed = "\n".join(p.read_text() for top in ("plugins", "config") for p in (ROOT / top).rglob("*appkeys_test.py"))
+        self.assertEqual([app for app in APPS if '"%s"' % app not in pressed], [], "no appkeys_test.py (kit/appkeys_case.py)")
 
     def test_pending(self):
         for app, task in PENDING.items():

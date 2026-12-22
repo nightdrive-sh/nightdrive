@@ -7,8 +7,10 @@ learnt in one works in the next. `?` shows an app's own.
 |---|---|
 | `j` `k`, ↑ ↓ | Move in a list |
 | `l` `o` ⏎ / `h` ← | Open / back (from the list to the sidebar) |
+| Tab ⇧Tab | Between the sidebar and the list or page |
 | `gg` `G`, Home End | First, last |
 | `1`–`9` | The sidebar's rows |
+| Ctrl ↑ ↓ | The sidebar's row before, after |
 | `/` ⌘F | Search |
 | `s` | Select and go on to the next; ⇧↑ ⇧↓ on the way, ⌘A all, `Esc` lets go |
 | `c` `x` `v` | Copy, cut, paste (or move there), as ⌘C ⌘X ⌘V; `p` pastes too |
@@ -17,6 +19,9 @@ learnt in one works in the next. `?` shows an app's own.
 | ⌘Z | Undo |
 | ⌘J | The app's Claude, where it has one (Notes, Mail, Calendar, Files, Deck, Story, Forge, Home; in Tasks the Project Manager): shows it, the keys in its field, or hides it |
 | `Esc` | Close or go back |
+| ⌘B | Show or hide the sidebar |
+| ⌘R | Read again (mail, feeds, the calendar…) |
+| ⌘, | Settings |
 | `?` ⌘Q | The app's keys; quit |
 
 ## The exceptions

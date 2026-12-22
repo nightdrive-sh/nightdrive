@@ -135,11 +135,12 @@ default), restart, quit, log and settings. The app's own commands come first in 
 
 The apps share their keys, as vim and ranger have them (#4097), so a key learnt in one works in the next. The list is
 `SharedKeys.js` (#4245): each key's meaning, and the exceptions, each with why. In brief: j k (↑ ↓) move in a list, l ⏎ o
-open, h ← back (from a list to the sidebar, where j k move and l returns), 1–9 the sidebar's rows, gg ⇧G and Home End
+open, h ← back (from a list to the sidebar, where j k move and l returns), Tab ⇧Tab between the sidebar and the list or
+page, both ways, 1–9 the sidebar's rows, Ctrl ↑ ↓ its row before and after from anywhere, gg ⇧G and Home End
 the first and last, / ⌘F search, Esc closes or goes back, n ⌘N new, ⌘⇧N a new folder where the sidebar has them (Files,
 Notes, Mail; Tasks' projects; #4248), r (F2) rename, d (Del ⌘⌫) delete, s selects (marks) and goes on (⇧↑ ⇧↓, ⌘A, Esc
-lets go), ⌘J the app's Claude (#5131), x cuts, c copies, v pastes or moves there, as ⌘X ⌘C ⌘V (p too, as in ranger; #4244), ⌘Z undoes, ? shows the
-keys, ⌘Q quits. A new app takes these, and gives a key of its own only to what none of them means there. The exceptions
+lets go), ⌘J the app's Claude (#5131), x cuts, c copies, v pastes or moves there, as ⌘X ⌘C ⌘V (p too, as in ranger; #4244), ⌘Z undoes, ⌘B shows or
+hides the sidebar, ⌘R reads it all again, ⌘, opens the settings, ? shows the keys, ⌘Q quits. A new app takes these, and gives a key of its own only to what none of them means there. The exceptions
 today: Mail's r replies; Files' ⌘N opens a window; p plays where nothing can be pasted (Deck, Recorder, Inbox, Files'
 preview; in the last three ← → seek, in Inbox step through the sounds, in Deck through the tracks), and Deck's n, r and o
 are its own; Calendar's hjkl and ← → move in its grid (j joins an event's meeting, ↓ opens a date's month); ← → ↑ ↓ move
@@ -152,11 +153,18 @@ every app; both name every key and exception, as `sharedkeys_test.py` checks.
 A key sheet (KeySheet, ?) takes its shared rows from the list, in the app's own words: `import "kit/SharedKeys.js" as
 Shared`, then `Shared.line("new", "New note")` gives `["n  ⌘N", "New note"]` and `Shared.group("Window", ["help",
 "quit"])` a whole group; `Shared.like("back", "← ⌫  h", "Up a folder")` a row with some of a meaning's keys, or keys
-of the app's own beside them, where not all of the shared ones work there; a row of the app's own is written as before. The sheet is where the test looks, not the
-handlers, so keep it saying what `shell.qml` does. `sharedkeys_test.py` fails when a sheet gives a shared key to a row
+of the app's own beside them, where not all of the shared ones work there; a row of the app's own is written as before. `sharedkeys_test.py` reads the sheets: it fails when a sheet gives a shared key to a row
 of its own without an exception, when an app with a sheet isn't in its `APPS`, and when an app in `PENDING` (not
 converted yet, with the task that converts it) already takes the shared rows. ⌘D is Hyprland's (the Drawer) and never
 reaches an app: Tasks' Done is Ctrl D.
+
+What the keys do is pressed (#5667): each app has an `appkeys_test.py`, an `appkeys_case.Case` with its folder, made-up
+data and places (the list, the sidebar, a narrow window's panes: the keys that lead there). It runs the window offscreen
+in testwin's throwaway home, presses every shared key in every place, and reads from the window what it did
+(`AppTestProbe.qml`: the focus, the picked rows, panels, fields). A key that does something else than the list says fails
+it, unless it is an exception; so does one that works but isn't on the sheet, or the other way round, or works in the
+list and not in the sidebar. `python3 appkeys_test.py --table` prints what each key did. A sidebar takes its keys from
+`NavKeys` (`row`, `leaves`) and leaves the rest to the item around it (`?`, `/`: Inbox's `anywhere`).
 
 j k (↑ ↓) pick the row the pointer last moved onto, if it moved there after the list's pick (on from it if it is the
 pick already), else go on from the picked row, else start at the top row in sight, never the list's start (#4155). A list scrolling under a still pointer isn't a

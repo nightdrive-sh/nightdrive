@@ -19,13 +19,49 @@ import testwin_home  # noqa: E402
 NAME = "TESTWIN-appkeys"
 OFFSCREEN = {"QT_QPA_PLATFORM": "offscreen", "QT_QPA_PLATFORMTHEME": "generic", "NO_COLOR": "1"}
 
+# A layer over the screen (PanelWindow) has no backend offscreen, and one fails the whole config: an Item with the
+# same calls in its place. By the file's path in the repo
+STAND_INS = {
+    "config/quickshell/kit/AppImagePreview.qml":
+        "import QtQuick\nItem { property var c; property var files: []; property int index: 0; signal dismissed()\n"
+        "    function open(list, i, win) {} function step(n) {} }\n",
+    "plugins/files/app/QuickLook.qml":
+        "import QtQuick\nItem { property QtObject c; property var app; property bool open: false\n"
+        "    function toggle() { open = !open } function close() { open = false } }\n",
+}
+
+
+def mirror(root, folder, to, stand_ins):
+    """The checkout root under to, linked but for the app's folder and the kit, whose files are linked one by one with
+    the stand-ins among them. The app's folder there: a kit link that leads out of it leads to the mirror's kit."""
+    root, to, whole = Path(root), Path(to), {}
+    for rel in {folder, "config/quickshell/kit", *(os.path.dirname(f) for f in stand_ins)}:
+        whole[rel] = True
+        while rel:
+            rel = os.path.dirname(rel)
+            whole.setdefault(rel, False)
+    for rel in sorted(whole):
+        (to / rel).mkdir(parents=True, exist_ok=True)
+        for f in (root / rel).iterdir():
+            name = os.path.normpath(os.path.join(rel, f.name))
+            here = to / name
+            if name in whole or f.name == ".git":
+                continue
+            if name in stand_ins:
+                here.write_text(stand_ins[name])
+            elif f.is_symlink() and not os.path.isabs(os.readlink(f)):
+                here.symlink_to(os.readlink(f))         # the kit's link, and Theme.qml's: into the mirror
+            else:
+                here.symlink_to(f)
+    return to / folder
+
 
 class App:
     """qs -p folder in a home that fill(home, env) wrote. stubs: commands that answer in place of the real ones, name →
-    script. Use as a context; press() and state() go to the window."""
+    script. stand_ins: files of the checkout in the app's own words, path in the repo → QML (over STAND_INS). Use as a context; press() and state() go to the window."""
 
-    def __init__(self, folder, fill=None, stubs=None, env=None, root=ROOT):
-        self.folder, self.log = Path(root) / folder, None
+    def __init__(self, folder, fill=None, stubs=None, env=None, root=ROOT, stand_ins=None):
+        self.log = None
         self.root, self.env = testwin_home.make(repo=str(root), window=NAME)
         for k in ("WAYLAND_DISPLAY", "DISPLAY"):
             self.env.pop(k, None)
@@ -38,6 +74,7 @@ class App:
             path.chmod(0o755)
         self.proc = self.sock = None
         try:
+            self.folder = mirror(root, folder, os.path.join(self.root, "tree"), {**STAND_INS, **(stand_ins or {})})
             if fill:
                 fill(self.home, self.env)
             self.start()
