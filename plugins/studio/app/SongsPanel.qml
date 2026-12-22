@@ -56,16 +56,22 @@ AppPanel {
 
     // The kit's shared keys (kit/SharedKeys.js): j k move, l o ⏎ open, r F2 rename, d Del ⌘⌫ to the trash, n new;
     // ⌘D duplicates, as it does a track in Studio (Ctrl D: ⌘D is Hyprland's and doesn't reach the window)
+    // gg: the first song, as Home
+    property bool gPending: false
+    Timer { id: gTimer; interval: 800; onTriggered: panel.gPending = false }
     Keys.onPressed: e => {
         c.moved(e)
         const k = e.key, t = e.text, ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
+        const gg = gPending && t === "g"
+        gPending = false
         if (k === Qt.Key_Escape) panel.done()
         else if (ctrl && k === Qt.Key_D) act("duplicate", at())
         else if (ctrl && k === Qt.Key_Backspace) act("trash", at())
         else if (ctrl) return
         else if (k === Qt.Key_Down || t === "j") step(1)
         else if (k === Qt.Key_Up || t === "k") step(-1)
-        else if (k === Qt.Key_Home) { cursor = songs.length ? 0 : -1; list.positionViewAtBeginning() }
+        else if (t === "g" && !gg) { gPending = true; gTimer.restart() }
+        else if (k === Qt.Key_Home || gg) { cursor = songs.length ? 0 : -1; list.positionViewAtBeginning() }
         else if (k === Qt.Key_End || t === "G") { cursor = songs.length - 1; list.positionViewAtEnd() }
         else if (k === Qt.Key_Return || k === Qt.Key_Enter || t === "l" || t === "o") act("open", at())
         else if (t === "r" || k === Qt.Key_F2) act("rename", at())

@@ -87,9 +87,10 @@ QtObject {
             Shared.line("new", "New song"),
             ["⌘O", "Songs"],
             ["⌘E", "Export as WAV"],
-            ["⌘,", "Name, Revert, length, tempo"]] },
+            Shared.line("settings", "Name, Revert, length, tempo")] },
         { title: "In Songs (⌘O)", keys: [
             Shared.line("move", "Pick a song"),
+            Shared.line("ends", "The first song, the last"),
             Shared.line("open", "Open it"),
             Shared.line("rename", "Rename it"),
             ["⌘D", "Duplicate it, as NAME copy (not opened)"],

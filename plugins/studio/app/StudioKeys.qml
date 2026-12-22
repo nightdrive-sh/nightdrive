@@ -46,6 +46,9 @@ Item {
             stepMarker(k === Qt.Key_Right ? 1 : -1, true); e.accepted = true; return
         }
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { sheet.pressed(e); return }
+        // Over an open panel (Songs, Settings, Scale) a letter it doesn't have isn't the song's behind it: h hid a track
+        // and s soloed one out of sight (#5667). Space still plays
+        if (s.panelOpen && k !== Qt.Key_Space) { sheet.pressed(e); return }
         // Esc during recording's count-in cancels it, before the selection's or a clip's Esc (#5378)
         if (k === Qt.Key_Escape && s.counting) { s.stop(); e.accepted = true; return }
         if (roll.sel.length && selectionKey(e)) { e.accepted = true; return }
