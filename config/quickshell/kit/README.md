@@ -181,7 +181,7 @@ A new app starts from `config/quickshell/kit-example` (copy the folder to `plugi
   the app's exception in `SharedKeys.js`, with why; without one it keeps its shared meaning and the log says so.
 - A function that returns `keys.pass` leaves the key to the kit: Today's h goes a card left, and from the left one to
   the sidebar.
-- `marking`, where the app keeps its marks itself (Logs); `marks: false`, where nothing is marked.
+- `marking`, where the app keeps its marks itself (Logs; its `rows()` gives the marked ones); `marks: false`, where nothing is marked.
 
 The sheet's rows are still written (`KeyHelp.qml`), and the app's `appkeys_test.py` holds the two together. The example, Logs and
 Today are on it; the other apps have handlers of their own yet (tasks inside #4253), a sidebar's from `NavKeys`.

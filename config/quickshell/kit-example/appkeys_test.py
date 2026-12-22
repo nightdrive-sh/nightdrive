@@ -51,6 +51,27 @@ class Example(appkeys_case.Case):
             s = app.press(key)
             self.assertEqual((len(names(s)), s["field"], appkeys_case.checked(s)), (4, False, 0), key)
 
+    def test_sheet_open(self):
+        app = self.fresh()
+        for key in ("ctrl+BackSpace", "ctrl+x", "d"):       # closes the sheet and does nothing under it
+            self.assertTrue(app.press("?")["sheet"], key)
+            s = app.press(key)
+            self.assertEqual((s["sheet"], len(names(s)), "Cut Thing 1" in s["texts"]), (False, 4, False), key)
+
+    def test_cut_then_changed(self):
+        app = self.fresh()
+        app.press("x", "r", "A", "Return")
+        self.assertEqual(names(app.press("2", "v"))[-1], "A")
+        app.press("x", "d")
+        self.assertEqual(len(names(app.press("v"))), 4)
+
+    def test_from_the_field(self):
+        app = self.fresh()
+        s = app.press("/", "Down")
+        self.assertFalse(s["field"])
+        self.assertTrue(appkeys_case.in_sidebar(app.press("/", "Tab")))
+        self.assertTrue(app.press("l", "/", "ctrl+?")["sheet"])
+
     def test_search_and_new(self):
         app = self.fresh()
         s = app.press("/", "1", "0")
@@ -79,8 +100,9 @@ ShellRoot {
             anchors.fill: parent
             AppKeys {
                 app: "mail"; c: win.contentLook; list: list; view: null; count: 5; index: win.at
+                marking: ({ count: 2, rows: () => ["a", "b"], toggle: () => {}, set: () => {}, all: () => {}, clear: () => {} })
                 onPicked: i => win.at = i
-                does: ({ rename: () => win.did += " rename", nonsense: () => {} })
+                does: ({ rename: () => win.did += " rename", nonsense: () => {}, "delete": rows => win.did += " " + rows.join("+") })
                 own: ({ r: () => win.did += " reply", n: () => win.did += " stolen", "\\u21e7C": () => win.did += " own", "Ctrl D": () => win.did += " done",
                         f: () => "pass" })
             }
@@ -103,6 +125,7 @@ class Own(unittest.TestCase):
             s = app.press("r", "F2", "n", "shift+c", "ctrl+d", "f", "j")
             self.assertEqual(s["texts"], ["did: reply rename own done at 2"])
             self.assertEqual(app.press("End", "g", "g")["texts"], ["did: reply rename own done at 0"])
+            self.assertEqual(app.press("d")["texts"], ["did: reply rename own done a+b at 0"])     # the app's own marks
             self.assertIn("mail takes n, the shared key of new", app.output())
             self.assertIn("no shared key nonsense", app.output())
             self.assertNotIn("mail takes r", app.output())

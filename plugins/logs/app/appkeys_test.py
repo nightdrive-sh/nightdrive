@@ -66,6 +66,15 @@ class Logs(appkeys_case.Case):
             return len(b["nav"]) < len(a["nav"]) or any("Took out" in t for t in b["texts"])
         return super().right(token, a, b)
 
+    def test_from_the_filter_and_unpicked(self):
+        app = self.fresh()
+        self.assertTrue(self.side(app.press("/", "J", "Tab")))
+        app.press("l", "Escape", "Escape")
+        s = app.press("End", "shift+Up")
+        self.assertEqual(self.marked(s), 0, "⇧↑ with none picked only picks")
+        s = app.press("End", "f", "s")
+        self.assertEqual([r["checked"] for r in s["rows"]].index(True), self.count(s) - 1, "s marks the newest")
+
 
 if __name__ == "__main__":
     appkeys_case.main()

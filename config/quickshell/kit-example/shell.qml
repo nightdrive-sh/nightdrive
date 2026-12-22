@@ -28,7 +28,7 @@ ShellRoot {
         property var things: Array.from({ length: 12 }, (_, i) => ({ id: i + 1, box: i % 3, name: "Thing " + (i + 1) }))
         readonly property var shown: things.filter(t => t.box === box && t.name.toLowerCase().includes(search.text.toLowerCase()))
         onShownChanged: index = Math.max(0, Math.min(shown.length - 1, index))
-        property var clip: ({ rows: [], cut: false })
+        property var clip: ({ ids: [], cut: false })
 
         // Every change goes through here, so ⌘Z takes it back
         function change(next, said) {
@@ -47,16 +47,17 @@ ShellRoot {
         function remove(rows) { if (rows.length) change(things.filter(t => !rows.includes(t)), "Deleted " + some(rows)) }
         function take(rows, cut) {
             if (!rows.length) return
-            clip = { rows: rows, cut: cut }
+            clip = { ids: rows.map(r => r.id), cut: cut }
             keys.clearMarks()
             toast.show((cut ? "Cut " : "Copied ") + some(rows))
         }
         function paste() {
-            if (!clip.rows.length) return
-            const ids = clip.cut ? clip.rows.map(r => r.id) : []
-            change(things.filter(t => !ids.includes(t.id)).concat(clip.rows.map(r => ({ id: clip.cut ? r.id : ++lastId, box: box, name: r.name }))),
-                   (clip.cut ? "Moved " : "Pasted ") + some(clip.rows))
-            if (clip.cut) clip = { rows: [], cut: false }
+            // The things as they are now: renamed since, or gone
+            const rows = things.filter(t => clip.ids.includes(t.id))
+            if (!rows.length) return
+            change(things.filter(t => !clip.cut || !rows.includes(t)).concat(rows.map(r => ({ id: clip.cut ? r.id : ++lastId, box: box, name: r.name }))),
+                   (clip.cut ? "Moved " : "Pasted ") + some(rows))
+            if (clip.cut) clip = { ids: [], cut: false }
         }
 
         RowLayout {

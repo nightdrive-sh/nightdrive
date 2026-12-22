@@ -37,6 +37,7 @@ ShellRoot {
         // In the grid of cards; from the left ones, and in a list, h l ← → are the shared keys
         function cardLeft() { if (!list.gridShown || !list.sideways(-1)) return keys.pass }
         function cardRight() { if (!list.gridShown) return keys.pass; list.sideways(1) }
+        function markDone() { store.done(store.index) || toast.show("Ctrl D marks a task done") }
         function showSettings() { settings.visible = true }
         // ⇧C: Claude's own review in Ask Claude, which reads the day with its tools (as Access lets it) and can act on it
         function askClaude() {
@@ -81,7 +82,7 @@ ShellRoot {
                 app: "today"
                 c: win.look
                 sheet: sheet; sidebar: nav; list: list; view: null
-                navCount: nav.views.length; navIndex: Math.max(0, nav.current)
+                navCount: nav.views.length; navIndex: nav.current
                 onNavPicked: i => nav.openAt(i)
                 index: store.index
                 enter: () => {}
@@ -95,12 +96,13 @@ ShellRoot {
                 })
                 own: ({
                     h: () => win.cardLeft(), "←": () => win.cardLeft(), l: () => win.cardRight(), "→": () => win.cardRight(),
-                    "Ctrl D": () => store.done(store.index) || toast.show("Ctrl D marks a task done"),
+                    "Ctrl D": () => win.markDone(),
                     t: () => { if (!store.forToday(store.index)) toast.show("t puts a task on today") },
                     w: () => win.moveOff(),
                     r: () => win.suggestAgain(),
                     "⇧C": () => win.askClaude()
                 })
+                navOwn: ({ "Ctrl D": () => win.markDone() })
             }
 
             Sidebar {

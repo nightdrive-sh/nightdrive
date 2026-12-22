@@ -64,6 +64,16 @@ class Today(appkeys_case.Case):
                                  [{"overview": "open-event c 1 " + DAY, "list": "task 2"}[place]] * n, "%s in the %s" % (key, place))
             app.close()
 
+    def test_view_not_in_the_sidebar(self):
+        app = self.fresh()
+        app.call("today", "openView", "suggest")
+        self.assertEqual(self.nav(app.state(200)), -1)
+        self.assertEqual(self.nav(app.press("1")), 0)
+
+    def test_done_from_the_sidebar(self):
+        app, _ = self.go("sidebar")
+        self.assertTrue(any("marks a task done" in t for t in app.press("Home", "ctrl+d")["texts"]))
+
 
 if __name__ == "__main__":
     appkeys_case.main()

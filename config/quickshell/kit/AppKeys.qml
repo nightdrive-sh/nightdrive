@@ -46,7 +46,7 @@ Item {
     property var own: ({})
     property var navOwn: ({})
     readonly property string pass: "pass"
-    // Marks an app keeps itself: { count, toggle(i), set(i, on), all(), clear() }; marks: false has none
+    // Marks an app keeps itself: { count, rows(), toggle(i), set(i, on), all(), clear() }, rows() the marked ones; marks: false has none
     property var marking: null
     property bool marks: true
     // Come to the list by the keys with no row picked: the first in sight is, unless the app picks its own way
@@ -97,7 +97,7 @@ Item {
     function clearMarks() { if (marker) marker.clear() }
     // What the keys act on: the marked rows, else the picked one
     function targets() {
-        const m = rows.filter(isMarked)
+        const m = marking ? marking.rows() : rows.filter(isMarked)
         return m.length ? m : rows[index] ? [rows[index]] : []
     }
 
@@ -155,6 +155,7 @@ Item {
         if (side || !marker) return arrow && act("move", t)
         if (t === "⌘a") marker.all()
         else {
+            if (index < 0 && arrow) return act("move", t)       // nothing to mark on the way from
             if (index < 0) enter()
             if (index < 0) return true
             if (arrow) marker.set(index, true); else marker.toggle(index)
@@ -189,9 +190,15 @@ Item {
         const t = Tokens.token(e)
         if (!t) return
         if (typing()) {
-            // The field's own keys, but for the sidebar's rows from anywhere and the way out
-            if (Tokens.owner(t) === "stepView") e.accepted = act("stepView", t)
+            // What the field left alone: the sidebar's rows from anywhere, the ways out, the sheet (Ctrl+?; ? is a letter
+            // here), and in a field of one line the list beside it (↑ ↓, PgUp PgDn)
+            const line = Window.activeFocusItem.lineCount === undefined, page = t === "PgUp" || t === "PgDn"
+            if (e.key === Qt.Key_Question && sheet) sheet.pressed(e)
+            else if (Tokens.owner(t) === "stepView") e.accepted = act("stepView", t)
+            else if (Tokens.owner(t) === "panes") e.accepted = act("panes", t)
             else if (t === "Esc") e.accepted = toList()
+            else if (line && (t === "↑" || t === "↓")) e.accepted = act("move", t)
+            else if (line && page && ownKeys[t]) e.accepted = ownKeys[t](e) !== pass
             return
         }
         c.moved(e)
@@ -227,7 +234,8 @@ Item {
         sequences: Tokens.sequences(does)
         autoRepeat: false
         // Off where the app has nothing for it: the key is then free, and an app's own Shortcut on it isn't ambiguous
-        enabled: root.enabled && root.has(does) && (inField || !root.typing())
+        // And with the key sheet up: the key then comes to pressed(), which closes it and does nothing else
+        enabled: root.enabled && !(root.sheet && root.sheet.shown) && root.has(does) && (inField || !root.typing())
         onActivated: root.act(does, sequences[0].endsWith("+A") ? "⌘a" : "")
     }
     Cmd { does: "search" }

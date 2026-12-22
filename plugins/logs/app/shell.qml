@@ -182,12 +182,14 @@ ShellRoot {
                 onPicked: i => { store.following = false; store.pick(i) }
                 // From the sidebar's keys the entries come with one picked, as the other apps' lists (#4435)
                 enter: () => win.showPicked()
-                marking: ({ count: store.markCount, toggle: i => store.toggleMark(i), set: (i, on) => store.setMark(i, on),
+                marking: ({ count: store.markCount, rows: () => store.chosen(), toggle: i => store.toggleMark(i), set: (i, on) => store.setMark(i, on),
                             all: () => store.markAll(), clear: () => store.clearMarks() })
                 does: ({
                     move: d => win.step(d),
                     ends: last => last ? win.last() : win.first(),
                     open: () => store.index < 0 ? win.showPicked() : store.toggle(store.index),
+                    // With none picked s marks the newest, as c takes it
+                    select: t => { if (t === "s" && store.index < 0) { store.following = false; store.pick(store.shown.count - 1) } return keys.pass },
                     search: () => win.find(),
                     close: () => win.letGo(),
                     copy: () => win.copy(),
