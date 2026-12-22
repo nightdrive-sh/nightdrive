@@ -5,7 +5,7 @@
 //   returns the element, with draw() to show the value as it now is
 "use strict";
 const Control = (() => {
-  const opts = { grip: "knob", size: "m" };
+  const opts = { grip: "slider", size: "m" };
   // Each size: the knob's and the slider's px, the least a cell is wide, and the drag from end to end for a knob
   // (160 px with the mouse in Studio's Knob.qml: a finger is coarser)
   const SIZES = {

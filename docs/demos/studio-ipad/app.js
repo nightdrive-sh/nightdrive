@@ -20,7 +20,7 @@ const App = (() => {
   let kept = {};
   try { kept = JSON.parse(localStorage.getItem("studio-ipad") || "{}"); } catch { /* a page from a file may have none */ }
   const want = (k, ok) => [params.get(k), kept[k]].find(v => ok.includes(v));
-  Control.opts.grip = want("grip", ["knob", "slider"]) || "knob";
+  Control.opts.grip = want("grip", ["knob", "slider"]) || "slider";
   Control.opts.size = want("size", ["s", "m", "l"]) || "m";
   page = Object.keys(PAGES).includes(params.get("page")) ? params.get("page") : page;
   if (song.tracks.some(t => t.id === +params.get("track"))) song.picked = +params.get("track");

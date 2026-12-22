@@ -48,5 +48,5 @@ look at each one after it.
 | `bottom-bar` | What comes and goes in the bottom bar (sessions, prints, music, quick tasks), tried and not taken: the split stays (the page says why) | #5503 |
 | `photos` | Photos, a photo library to come: the timeline, zooming out, going years back, a photo open; it opens with what was picked, the bottom bar has the ways not taken | #5720 |
 | `podcasts` | Podcasts, an app to come: the same app in the window and on the phone, kept in step; the strip over the bottom bar has the choices still open | #5738 |
-| `studio-ipad` | Studio's controls on an iPad: the synth a row at a time with its curve, effects, the mixer, by several fingers; the controls' size and grip to pick | #5725 |
+| `studio-ipad` | Studio's controls on an iPad: the synth a row at a time with its curve, effects, the mixer, by several fingers; it opens with the size and grip picked, the bottom strip has the others | #5725 |
 | `template` | Where a new demo starts | #5502 |
