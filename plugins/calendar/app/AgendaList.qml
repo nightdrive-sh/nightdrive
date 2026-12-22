@@ -37,24 +37,6 @@ ListView {
         // The day's heading too when its first event is the current one, else it would sit just out of sight
         if (i >= 0) positionViewAtIndex(i > 0 && !rows[i - 1].event ? i - 1 : i, ListView.Contain)
     }
-    // The keys a list of events takes; true when it took this one
-    property bool gPending: false       // gg: the first g waits a moment for the second
-    Timer { id: gTimer; interval: 800; onTriggered: root.gPending = false }
-    function key(e) {
-        const k = e.key, cmd = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier), gg = gPending && e.text === "g"
-        gPending = false
-        // A letter with ⌘ or Ctrl held isn't the bare letter's
-        if (cmd && k >= Qt.Key_A && k <= Qt.Key_Z) return false
-        if (k === Qt.Key_Down || k === Qt.Key_J) move(1)
-        else if (k === Qt.Key_Up || k === Qt.Key_K) move(-1)
-        else if (k === Qt.Key_Home || gg) move(-eventCount)
-        else if (k === Qt.Key_End || e.text === "G") move(eventCount)
-        else if (e.text === "g") { gPending = true; gTimer.restart() }
-        else if ((k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "o") && currentEvent) app.openEvent(currentEvent)
-        else if ((k === Qt.Key_D && !(e.modifiers & Qt.ShiftModifier) || k === Qt.Key_Delete || k === Qt.Key_Backspace) && currentEvent) app.deleteEvent(currentEvent)
-        else return false
-        return true
-    }
 
     // The end time, the place and the calendar's name come as the room does (420 px: the start and the title alone)
     readonly property bool roomy: width >= 520
@@ -67,6 +49,7 @@ ListView {
     readonly property string nowText: Dates.iso(app.now) + "T" + Dates.pad(app.now.getHours()) + ":" + Dates.pad(app.now.getMinutes())
 
     clip: true
+    keyNavigationEnabled: false     // ↑ ↓ are the window's keys' (CalendarKeys), which move current
     boundsBehavior: Flickable.StopAtBounds
     model: rows
     TouchScroll { view: root }

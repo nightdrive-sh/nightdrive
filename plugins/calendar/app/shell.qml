@@ -40,7 +40,7 @@ ShellRoot {
         IpcHandler {
             target: "calendar"
             function refresh(): void { win.reload() }
-            function today(): void { win.pickDay(Dates.iso(new Date())) }
+            function today(): void { win.goToday() }
             // A day, YYYY-MM-DD (`calendar show DAY`)
             function showDay(day: string): void { if (/^\d{4}-\d{2}-\d{2}$/.test(day)) win.pickDay(day) }
             // "month", "week", "day" or "agenda" (`calendar month`, `week`, `day`, `agenda`)
@@ -150,7 +150,8 @@ ShellRoot {
         }
         Component.onCompleted: { calReader.running = true; load(true); keys.forceActiveFocus() }
 
-        function pickDay(d) { day = d; panes.pane = "view" }
+        function pickDay(d) { day = d; pane = "view" }
+        function goToday() { pickDay(Dates.iso(new Date())) }
         // A proposal's day from its card: in sight, also where the card covers the calendar
         function showProposalDay(d) { if (claudeCovers) showClaude(false); pickDay(d) }
         // The month, week, day or the agenda's days before (-1) or after (1)
@@ -161,7 +162,10 @@ ShellRoot {
         }
         function setView(v) { searching = false; view = v }
         function moveDay(n) { day = Dates.iso(Dates.addDays(Dates.parse(day), n)) }
-        Panes { id: panes; win: win }       // Tab: the view, or the sidebar's calendars
+        // Tab: the view's keys, or the sidebar's calendars' (#5667). The view keeps the focus for both, and a sidebar that
+        // hides gives them back
+        property string pane: "view"
+        readonly property bool inSidebar: pane === "sidebar" && sidebarShown && !claudeCovers && !searching
         function pickSource(i) { if (i >= 0 && i < sources.length) source = i }
         // A proposal of Claude's opens its card instead: it isn't an event yet, or what it would change
         function openEvent(e) {
@@ -247,19 +251,11 @@ ShellRoot {
         readonly property string today: Dates.iso(now)
         Timer { interval: 60000; running: true; repeat: true; onTriggered: win.now = new Date() }
 
-        Shortcut { sequence: "Ctrl+R"; onActivated: win.sync() }
-        // As n and /, from the search and the sidebar too
-        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: content.enabled && !win.claudeCovers; onActivated: win.newEvent(win.day) }
-        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: content.enabled && !win.claudeCovers; onActivated: win.openSearch("") }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: keep.quit() }
-        // The toast's Undo (a colour, Claude's changes), or Claude's last changes once it has gone
-        Shortcut { sequence: "Ctrl+Z"; onActivated: win.undo() }
-        // Only while its toast shows: a ⌘Z later, meant for something else, mustn't take Claude's changes away
+        // What the ⌘ keys do (CalendarKeys.qml). Undo is the toast's: a colour's, or Claude's changes
         function undo() { toast.act() }
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
-        Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: settingsPanel.visible ? settingsPanel.close() : settingsPanel.open() }
-        // ⌘J: Claude (CalendarClaude.qml), every app's key: shows it, goes to it, and from there hides it
-        Shortcut { sequences: ["Ctrl+J", "Meta+J"]; enabled: content.enabled; onActivated: claude.turn(win.claudeShown, on => win.showClaude(on)) }
+        function quit() { keep.quit() }
+        function turnSettings() { if (settingsPanel.visible) settingsPanel.close(); else settingsPanel.open() }
+        function turnClaude() { claude.turn(claudeShown, on => showClaude(on)) }
 
         // Claude beside the calendar, as Notes' and Mail's: the sidebar makes way for it up to claudeSidebarMin
         property bool claudeShown: false
@@ -311,7 +307,7 @@ ShellRoot {
                         glyphColor: modelData.id ? "transparent" : selected ? win.look.accent : win.look.dim
                         label: modelData.name
                         selected: index === win.source
-                        active: panes.inSidebar && keys.activeFocus
+                        active: win.inSidebar && keys.activeFocus
                         onClicked: win.pickSource(index)
                         Rectangle {
                             visible: nav.modelData.id !== ""
@@ -352,6 +348,7 @@ ShellRoot {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: 0
+                CalendarKeys { win: win; c: win.look; sheet: sheet; list: keys; agenda: agenda; searchView: searchView }
                 Header {
                     Layout.fillWidth: true
                     // As far from both edges, Today as New; over the list of days (a narrow window), with the list's edges
@@ -384,40 +381,6 @@ ShellRoot {
                     Layout.fillHeight: true
                     visible: !win.searching
                     focus: true
-                    Keys.onPressed: e => {
-                        const k = e.key
-                        win.look.moved(e)
-                        if (win.cheats && k !== Qt.Key_Question && sheet.modifierKeys.indexOf(k) < 0) win.cheats = false
-                        const ctrl = e.modifiers & Qt.ControlModifier
-                        const shift = e.modifiers & Qt.ShiftModifier
-                        // ⌘ with a letter is the window's (⌘J Claude's): never the plain letter here
-                        if (e.modifiers & Qt.MetaModifier && k !== Qt.Key_Backspace || ctrl && k >= Qt.Key_A && k <= Qt.Key_Z) return
-                        // The agenda's list takes the arrows and ⏎; PgUp PgDn [ ] page its days as the other views'
-                        if (panes.pressed(e)) { e.accepted = true; return }
-                        if (!panes.inSidebar && win.view === "agenda" && (!ctrl || k === Qt.Key_Backspace) && agenda.key(e)) { e.accepted = true; return }
-                        if (ctrl && k === Qt.Key_Down) win.pickSource(win.source + 1)
-                        else if (ctrl && k === Qt.Key_Up) win.pickSource(win.source - 1)
-                        else if (k === Qt.Key_Left || k === Qt.Key_H) win.moveDay(-1)
-                        else if (k === Qt.Key_Right || k === Qt.Key_L) win.moveDay(1)
-                        else if (k === Qt.Key_Up || k === Qt.Key_K) win.moveDay(-7)
-                        else if (k === Qt.Key_Down || k === Qt.Key_J) win.moveDay(7)
-                        else if (k === Qt.Key_PageUp || k === Qt.Key_BracketLeft) win.page(-1)
-                        else if (k === Qt.Key_PageDown || k === Qt.Key_BracketRight) win.page(1)
-                        else if (k === Qt.Key_T) win.pickDay(Dates.iso(new Date()))
-                        // The views on ⇧: d deletes and the other letters stay free, as in Nightdrive's other apps (#4097)
-                        else if (shift && k === Qt.Key_M) win.view = "month"
-                        else if (shift && k === Qt.Key_W && !ctrl) win.view = "week"
-                        else if (shift && k === Qt.Key_D && !ctrl) win.view = "day"
-                        else if (shift && k === Qt.Key_A && !ctrl) win.view = "agenda"
-                        else if (k === Qt.Key_Slash || e.text === "/") win.openSearch("")
-                        else if (k === Qt.Key_N && !ctrl) win.newEvent(win.day)
-                        else if (shift && k === Qt.Key_C && !ctrl) win.pickColor(null)
-                        else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_O) win.openFirst()
-                        else if (k === Qt.Key_Question) win.cheats = !win.cheats
-                        else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !ctrl) win.pickSource(k - Qt.Key_1)
-                        else return
-                        e.accepted = true
-                    }
                     // Narrower than this the grids' cells can't hold a word (#2025): the days as a list instead. Not the
                     // day view's: its one column has the room at any width
                     readonly property bool narrow: width < 500

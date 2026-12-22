@@ -41,6 +41,7 @@ FocusScope {
 
     property alias text: field.text
     property alias cursor: field.cursorPosition     // kept over a reload (CalendarKeep)
+    readonly property alias list: list              // the results, for the keys (CalendarKeys)
     readonly property bool inField: field.focus     // the field has the keys, not the results
     function open() { field.forceActiveFocus() }
     function focusList() { if (list.eventCount) list.forceActiveFocus(); else field.forceActiveFocus() }
@@ -112,11 +113,5 @@ FocusScope {
         groups: root.groups
         active: activeFocus
         empty: root.query && !root.busy ? "Nothing found for “" + root.query + "”." : ""
-        Keys.onPressed: e => {
-            if (list.key(e)) e.accepted = true
-            else if (e.key === Qt.Key_PageDown || e.key === Qt.Key_PageUp) { list.move(e.key === Qt.Key_PageDown ? 10 : -10); e.accepted = true }
-            else if (e.key === Qt.Key_Slash || e.text === "/") { root.open(); e.accepted = true }
-            else if (e.key === Qt.Key_Escape) { root.closed(); e.accepted = true }
-        }
     }
 }
