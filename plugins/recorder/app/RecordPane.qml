@@ -135,7 +135,7 @@ Item {
             AppIconButton {
                 visible: pane.canExpand
                 anchors.verticalCenter: parent.verticalCenter
-                implicitWidth: pane.strip ? 26 : 36; implicitHeight: implicitWidth; glyphSize: pane.strip ? 14 : 17
+                implicitWidth: pane.strip ? 26 : 36; implicitHeight: implicitWidth; glyphSize: pane.strip ? 14 : 18; radius: height / 2
                 c: pane.c
                 glyph: pane.expanded ? "chevron-up" : "chevron-down"
                 tip: pane.strip ? "" : pane.expanded ? "Back to the strip" : "The recordings"

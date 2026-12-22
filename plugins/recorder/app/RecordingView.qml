@@ -23,11 +23,11 @@ Item {
     function mb(bytes) { return bytes >= 1e6 ? (bytes / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(bytes / 1e3)) + " kB" }
     function home(path) { return path.replace(/^\/home\/[^/]+/, "~") }
 
-    AppIconButton {
+    AppHeaderButton {
         id: backButton
         visible: v.onePane
-        anchors.left: parent.left; anchors.leftMargin: 10
-        anchors.top: parent.top; anchors.topMargin: 6
+        anchors.left: parent.left; anchors.leftMargin: 5
+        anchors.top: parent.top; anchors.topMargin: 4
         c: v.c
         glyph: "arrow-left"
         tip: "The recordings"
