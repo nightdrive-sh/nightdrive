@@ -19,7 +19,9 @@ AppKeys {
     list: win.list
     marks: false
     rows: win.page.rows; index: win.list.currentIndex
-    overPanel: ["sidebar"]              // not search: its field would take the keys from the panel, and Esc with them
+    // Not search: its field would take the keys from the panel, and Esc with them. In one pane the sidebar would too, as
+    // the sections come with the focus on the view's list (#5712)
+    overPanel: nav.onePane ? [] : ["sidebar"]
 
     // The sections never take the focus: these are the keys on them
     inSidebar: nav.sectionsOpen || nav.sectionsKeyed
@@ -80,4 +82,20 @@ AppKeys {
     own: Object.assign({ "⌫": () => nav.back() }, playing, rowKeys)
     // Beside the sections the view's row is in sight and p e a f act on it; in one pane it isn't, and they do nothing
     navOwn: Object.assign({ "⌫": () => nav.leaveSections() }, playing, nav.sectionsOpen ? {} : rowKeys)
+
+    // ⌘1–7 the sections from a text field too (plain 1–7 outside one). Off with the content while a panel is open over it,
+    // as the kit's ⌘ keys: the section's view would take the keys from the panel (#5712)
+    component SectionKey: Shortcut {
+        required property int n
+        sequences: ["Ctrl+" + n, "Meta+" + n]
+        enabled: keys.enabled && n <= keys.nav.sections.length
+        onActivated: keys.nav.pickSection(keys.nav.sections[n - 1].id)
+    }
+    SectionKey { n: 1 }
+    SectionKey { n: 2 }
+    SectionKey { n: 3 }
+    SectionKey { n: 4 }
+    SectionKey { n: 5 }
+    SectionKey { n: 6 }
+    SectionKey { n: 7 }                 // Christmas, in its season
 }

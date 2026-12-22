@@ -51,7 +51,7 @@ def offered(home, env):
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
 class OwnKeys(unittest.TestCase):
     STAND_INS = {"test_claude_question": ASKS}
-    FILLS = {"test_offer_up": offered}
+    FILLS = {"test_offer_up": offered, "test_offer_keeps_the_keys": offered, "test_offer_keeps_the_keys_narrow": offered}
 
     @classmethod
     def setUpClass(cls):
@@ -170,6 +170,27 @@ class OwnKeys(unittest.TestCase):
         self.assertFalse(self.app.press("ctrl+b")["nav"])
         self.assertTrue(self.app.press("ctrl+b")["nav"])
         self.assertEqual(self.asked("p", "space", "d", "ctrl+BackSpace"), [])
+        self.assertFalse(self.app.press("Escape")["panels"])
+
+    def test_offer_keeps_the_keys(self):
+        """⌘1–7 change nothing behind a panel, whose the keys stay (#5712); once it is closed they work again."""
+        s = self.start()
+        self.assertTrue(s["panels"])
+        for n in range(1, 8):
+            for mod in ("ctrl", "meta"):
+                key = "%s+%d" % (mod, n)
+                now = self.app.press(key)
+                self.assertEqual(now["focus"], s["focus"], key)
+                self.assertEqual(self.picked(now), "Shelf", key)
+        self.assertFalse(self.app.press("Escape")["panels"])
+        self.assertEqual(self.picked(self.app.press("ctrl+2")), "Curated")
+
+    def test_offer_keeps_the_keys_narrow(self):
+        """In one pane ⌘B brings the sections, which gives the view's list the focus: not under a panel."""
+        self.start(width=560)
+        s = self.app.state()
+        self.assertTrue(s["panels"])
+        self.assertEqual(self.app.press("ctrl+b")["focus"], s["focus"])
         self.assertFalse(self.app.press("Escape")["panels"])
 
     def test_outputs(self):

@@ -70,16 +70,9 @@ ShellRoot {
             }
         }
 
-        // The keys are DeckKeys'. Here those that work from a text field too: ⌘1–6 the sections (plain 1–6 outside one)
+        // The keys are DeckKeys'. Here the one that works also with a panel open, as it moves no focus.
         // Like: ⌘L or Ctrl+L, as plain l opens a row in every app's list (#4097)
         Shortcut { sequences: ["Ctrl+L", "Meta+L"]; onActivated: win.player.toggleLike() }
-        Shortcut { sequences: ["Ctrl+1", "Meta+1"]; onActivated: win.nav.pickSection("shelf") }
-        Shortcut { sequences: ["Ctrl+2", "Meta+2"]; onActivated: win.nav.pickSection("curated") }
-        Shortcut { sequences: ["Ctrl+3", "Meta+3"]; onActivated: win.nav.pickSection("radio") }
-        Shortcut { sequences: ["Ctrl+4", "Meta+4"]; onActivated: win.nav.pickSection("search") }
-        Shortcut { sequences: ["Ctrl+5", "Meta+5"]; onActivated: win.nav.pickSection("queue") }
-        Shortcut { sequences: ["Ctrl+6", "Meta+6"]; onActivated: win.nav.pickSection("history") }
-        Shortcut { sequences: ["Ctrl+7", "Meta+7"]; enabled: win.lib.christmasSeason; onActivated: win.nav.pickSection("christmas") }
 
         // Claude beside the music, as Calendar's: the sections make way for it below claudeSidebarMin (⌘B brings them
         // back), and in one pane it takes the whole window
