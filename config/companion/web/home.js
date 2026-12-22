@@ -49,6 +49,9 @@ export function lowSpans(n) {
   return out;
 }
 
+// Only the tiles that come or go are touched: the others stay the elements they were. Writing the whole home anew emptied
+// its scroller, and Tasks' fit() measures before the rest is filled in: WebKit then put a phone's scrolled home back at
+// its top each time a card came or went, as Forge's does with a print or a printer that stops answering (#5751)
 let drawn = "";
 function draw(list) {
   const tall = list.filter(t => t.size === "tall"), low = list.filter(t => t.size === "low");
@@ -56,13 +59,26 @@ function draw(list) {
   const rest = low.filter(t => t.id !== "deck");
   box.classList.toggle("has-tall", tall.length > 0);
   const spans = lowSpans(low.length);
-  box.innerHTML = list.map(t => {
-    const cls = ["tile", t.size, t.computer && "needs-computer", t.size === "tall" && tall.length % 2 && t === tall.at(-1) && "lone",
-                 rest.length % 2 && t === rest.at(-1) && "odd", t.id === "deck" && "deck"].filter(Boolean).join(" ");
-    const tap = t.app ? ` role="button" tabindex="0" data-app="${t.app}" aria-label="${esc(t.name)}"` : "";
-    const wide = t.size === "low" ? ` style="--wide:${spans[low.indexOf(t)]}"` : "";
-    return `<div class="${cls}" data-tile="${t.id}"${tap}${wide}>${t.html()}</div>`;
-  }).join("");
+  const had = new Map([...box.children].map(el => [el.dataset.tile, el]));
+  for (const [id, el] of had) if (!list.some(t => t.id === id)) el.remove();
+  let next = box.firstElementChild;
+  for (const t of list) {
+    const el = had.get(t.id) || create(t);
+    // the order never changes (TILES), so one that was there is already in its place
+    if (el === next) next = el.nextElementSibling; else box.insertBefore(el, next);
+    // its place in the grid, which the others' coming and going changes; its other classes are its own (render)
+    el.classList.toggle("lone", tall.length % 2 === 1 && t === tall.at(-1));
+    el.classList.toggle("odd", rest.length % 2 === 1 && t === rest.at(-1));
+    if (t.size === "low") el.style.setProperty("--wide", spans[low.indexOf(t)]);
+  }
+}
+
+function create(t) {
+  const cls = ["tile", t.size, t.computer && "needs-computer", t.id === "deck" && "deck"].filter(Boolean).join(" ");
+  const tap = t.app ? ` role="button" tabindex="0" data-app="${t.app}" aria-label="${esc(t.name)}"` : "";
+  const made = document.createElement("template");
+  made.innerHTML = `<div class="${cls}" data-tile="${t.id}"${tap}>${t.html()}</div>`;
+  return made.content.firstElementChild;
 }
 
 function render() {
