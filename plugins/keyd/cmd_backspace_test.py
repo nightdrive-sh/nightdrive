@@ -13,13 +13,12 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 
 # The file of each list's key handler, and the line that spends a held ⌘⌫ there
 GUARDS = {
-    "plugins/notes/app/NoteKeys.qml": "if (ctrl && k === Qt.Key_Backspace && e.isAutoRepeat) return true",
     "plugins/tasks/app/TaskKeys.qml": "if (ctrl && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && e.isAutoRepeat) return true",
     "plugins/tasks/app/TaskWindow.qml": "if (ctrl && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && e.isAutoRepeat) return true",
     "plugins/files/app/FileKeys.qml": "if (ctrl && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && e.isAutoRepeat) return true",
 }
 # Where each app on AppKeys has them
-KIT = ("mail/app/MailKeys", "forge/app/WindowKeys", "story/app/shell", "recorder/app/shell", "garage/app/shell", "home/app/shell")
+KIT = ("notes/app/NoteKeys", "mail/app/MailKeys", "forge/app/WindowKeys", "story/app/shell", "recorder/app/shell", "garage/app/shell", "home/app/shell")
 
 
 def read(path):
