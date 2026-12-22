@@ -214,6 +214,18 @@ class ScreenRecord(unittest.TestCase):
         self.assertEqual(self.lines("pw-link")[:2], ["pw-link 21 31", "pw-link 21 32"])
         self.assertIn(" -a@DEFAULT_MONITOR@ ", self.lines("wf-recorder")[0])
 
+    def test_a_link_that_fails_leaves_the_recording_stoppable(self):
+        self.sound(DESK, microphone=True, computer_sound=True)
+        p = self.begin()
+        with open(self.state) as f:
+            pid = int(f.read().split()[0])
+        self.write("graph", json.dumps(DESK + [{"id": 60, "type": "PipeWire:Interface:Link", "info": None}]
+                                       + recording_stream(pid)))
+        time.sleep(0.5)
+        self.assertTrue(self.recording())
+        self.run_it("stop")
+        self.assertEqual(p.wait(20), 0)
+
     def test_a_sound_that_is_not_there_is_left_out_and_told(self):
         self.sound([o for o in DESK if o["id"] != 20], microphone=True)
         self.assertNotIn(" -a", self.recorded())

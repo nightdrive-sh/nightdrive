@@ -44,6 +44,9 @@ START_S = 10                # it opens the file once the first frame has come, o
 OPENED = "Output #0"        # what it says then; before that it may still end: no such codec, a region too small
 STOP_S = 10                 # the end of the file is written in a few ms
 LINK_S = 2                  # how often the microphone beside the computer's sound is checked to be the default one
+LINK_SOON_S = 0.1           # and until its stream is there, or the first words would be missing
+RELEASE_S = 1               # a recorder that hasn't ended by then may be waiting for sound (sound.release)
+SOUND_ERRORS = (OSError, LookupError, TypeError, AttributeError)   # no pw-link, a graph of another shape
 MODES = ("region", "window", "screen")
 OPEN_S = 1800               # how long the notification's buttons work
 NO_CODEC = "Failed to find the given codec"
@@ -230,9 +233,12 @@ def record(mode):
         refresh_bar()
         try:
             while link and p.poll() is None:
-                sound.link(p.pid)
                 try:
-                    p.wait(LINK_S)
+                    linked = sound.link(p.pid)
+                except SOUND_ERRORS:   # the recording goes on without it
+                    linked = True
+                try:
+                    p.wait(LINK_S if linked else LINK_SOON_S)
                 except subprocess.TimeoutExpired:
                     pass
             p.wait()
@@ -266,8 +272,17 @@ def stop():
     if not pid:
         return False
     os.kill(pid, signal.SIGINT)
-    end = time.monotonic() + STOP_S
-    while recorder() == pid and time.monotonic() < end:
+    began, released = time.monotonic(), False
+    while recorder() == pid:
+        if time.monotonic() - began > STOP_S:
+            notify("Screen recording hasn't stopped", "wf-recorder is still ending it")
+            break
+        if not released and time.monotonic() - began > RELEASE_S:
+            released = True
+            try:
+                sound.release(pid)
+            except SOUND_ERRORS:
+                pass
         time.sleep(0.05)
     return True
 

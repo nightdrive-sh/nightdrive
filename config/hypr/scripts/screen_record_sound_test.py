@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -65,13 +66,24 @@ class Sound(unittest.TestCase):
         self.assertEqual(sound.changes(graph, 7), ([(41, 31), (42, 32)], [(21, 31), (21, 32)]))
 
     def test_another_programs_recording_is_left_alone(self):
-        self.assertEqual(sound.changes(DESK + recording_stream(8), 7), ([], []))
-        self.assertEqual(sound.changes([], 7), ([], []))
+        self.assertIsNone(sound.changes(DESK + recording_stream(8), 7))
+        self.assertIsNone(sound.changes([], 7))
 
     def test_an_output_is_no_microphone(self):
         self.assertIsNone(sound.default([defaults("speakers")] + DESK[1:], "source"))
         self.assertIsNone(sound.default([defaults("gone")] + DESK[1:], "source"))
         self.assertEqual(sound.default(DESK, "source"), 20)
+
+    def test_a_recording_left_without_its_microphone_gets_a_sound_to_end_with(self):
+        made = []
+        with mock.patch.object(sound, "pw_link", lambda links, *args: made.append(links)):
+            alone = [o for o in recording_stream(7) if not o["type"].endswith(":Link")]
+            with mock.patch.object(sound, "graph", lambda: DESK + alone):
+                sound.release(7)
+            self.assertEqual(made, [[(11, 31), (12, 32)]])
+            with mock.patch.object(sound, "graph", lambda: DESK + alone + MIC_LINKS):   # ends by itself
+                sound.release(7)
+            self.assertEqual(len(made), 1)
 
     def test_the_bars_microphone_shows_when_it_is_recorded_too(self):
         with tempfile.TemporaryDirectory() as d:

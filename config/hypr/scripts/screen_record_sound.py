@@ -40,7 +40,7 @@ def default(objects, kind):
     output's monitor as the default source, so what the node is gets checked."""
     name = next((e["value"].get("name") for o in objects for e in o.get("metadata") or []
                  if e.get("key") == f"default.audio.{kind}" and isinstance(e.get("value"), dict)), None)
-    classes = ("Audio/Source", "Audio/Duplex") if kind == "source" else ("Audio/Sink", "Audio/Duplex")
+    classes = "Audio/Source" if kind == "source" else ("Audio/Sink", "Audio/Duplex")
     return next((o["id"] for o in objects if name and props(o).get("node.name") == name
                  and str(props(o).get("media.class")).startswith(classes)), None)
 
@@ -71,17 +71,27 @@ def ports(objects, node, direction):
     return [o["id"] for o in sorted(found, key=lambda o: props(o).get("port.id", 0))]
 
 
-def changes(objects, pid):
-    """(links to make, links to take away), as (output port, input port), for the default microphone to go to the
-    stream that wf-recorder with this pid records. Of a microphone with many channels the first two."""
+def recorded(objects, pid):
+    """The stream that wf-recorder with this pid records, and its ports; (None, []) before it has them."""
     stream = next((o["id"] for o in objects if props(o).get("media.class") == "Stream/Input/Audio"
                    and str(props(o).get("application.process.id")) == str(pid)), None)
-    microphone = default(objects, "source")
     into = ports(objects, stream, "input") if stream is not None else []
-    if not into:
-        return [], []
-    out = ports(objects, microphone, "output")[:2] if microphone is not None else []
-    want = {(out[min(i, len(out) - 1)], port) for i, port in enumerate(into)} if out else set()
+    return (stream, into) if into else (None, [])
+
+
+def pairs(objects, node, into):
+    """Links from a node to a stream's ports: a source of one channel to both, of one with many the first two."""
+    out = ports(objects, node, "output")[:2] if node is not None else []
+    return {(out[min(i, len(out) - 1)], port) for i, port in enumerate(into)} if out else set()
+
+
+def changes(objects, pid):
+    """(links to make, links to take away), as (output port, input port), for the default microphone to go to the
+    recording; None before the recording has its stream."""
+    stream, into = recorded(objects, pid)
+    if stream is None:
+        return None
+    want = pairs(objects, default(objects, "source"), into)
     kinds = {o["id"]: str(props(o).get("media.class")) for o in objects}
     now = {(o["info"]["output-port-id"], o["info"]["input-port-id"]) for o in objects
            if str(o.get("type")).endswith(":Link") and o["info"].get("input-node-id") == stream
@@ -89,9 +99,28 @@ def changes(objects, pid):
     return sorted(want - now), sorted(now - want)
 
 
+def pw_link(links, *args):
+    for a, b in links:
+        subprocess.run(["pw-link", *args, str(a), str(b)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def link(pid):
-    """Links the default microphone to the recording; again when another has become the default."""
-    make, take = changes(graph(), pid)
-    for args, pairs in (([], make), (["-d"], take)):
-        for a, b in pairs:
-            subprocess.run(["pw-link", *args, str(a), str(b)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    """Links the default microphone to the recording; again when another has become the default. False while the
+    recording has no stream yet: wf-recorder opens it a moment after the file."""
+    found = changes(graph(), pid)
+    if found is None:
+        return False
+    pw_link(found[0])
+    pw_link(found[1], "-d")
+    return True
+
+
+def release(pid):
+    """Lets a recorder that waits for sound end: with its only microphone gone (unplugged) its stream is linked to
+    nothing, and wf-recorder waits for a sound that never comes before it writes the file's end. Any will do, so it
+    gets the output's for that moment."""
+    objects = graph()
+    stream, into = recorded(objects, pid)
+    if stream is not None and not any(str(o.get("type")).endswith(":Link") and o["info"].get("input-node-id") == stream
+                                      for o in objects):
+        pw_link(sorted(pairs(objects, default(objects, "sink"), into)))
