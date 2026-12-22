@@ -50,9 +50,9 @@ ShellRoot {
             }
             // A key where the keys are, the sidebar or the front page ("h", "Left"), as its handler takes it: a test's
             function key(name: string): void {
-                const named = { Return: Qt.Key_Return, Escape: Qt.Key_Escape, Left: Qt.Key_Left, Right: Qt.Key_Right, Down: Qt.Key_Down, Up: Qt.Key_Up }
+                const named = { Return: Qt.Key_Return, Escape: Qt.Key_Escape, Left: Qt.Key_Left, Right: Qt.Key_Right, Down: Qt.Key_Down, Up: Qt.Key_Up, Tab: Qt.Key_Tab }
                 const e = { key: named[name] || name.toUpperCase().charCodeAt(0), text: named[name] ? "" : name, modifiers: Qt.NoModifier, accepted: false, isAutoRepeat: false }
-                if (win.sideKeyed) sidebar.key(e); else if (front.focus) frontKeys.press(e)
+                if (win.sideKeyed) sidebar.key(e); else if (front.focus) frontKeys.press(e); else win.windowKey(e)
             }
             // Where the keys are, and on what: the sidebar's row, the front page's page and story
             function place(): string {
@@ -271,7 +271,7 @@ ShellRoot {
             readNow = ({})
             filter()
             if (shelving) { library.scan(); shelfView.current = 0; shelfView.forceActiveFocus() }
-            else { front.first(); front.forceActiveFocus() }
+            else { front.first(); front.takeKeys() }       // the list, not the story beside it
         }
         readonly property string subtitle: {
             const s = sources[source] || {}
@@ -541,6 +541,8 @@ ShellRoot {
             if (ctrl && k === Qt.Key_Down) pickRow(sideOrder[at + 1])
             else if (ctrl && k === Qt.Key_Up) { if (at > 0) pickRow(sideOrder[at - 1]) }
             else if (ctrl) return
+            // As in the other apps; back from there with it too, to where the keys were (ReaderSidebar's key)
+            else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) toSide()
             else if (k === Qt.Key_N) addPanel.open(false)
             else if (k >= Qt.Key_1 && k <= Qt.Key_9) pickRow(sideOrder[k - Qt.Key_1])
             else if (k === Qt.Key_Question) sheet.shown = !sheet.shown

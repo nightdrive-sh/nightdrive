@@ -9,7 +9,8 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | Keys | |
 | --- | --- |
 | `?` | Reader's keys |
-| Arrows or `h` `j` `k` `l` | On the front page, the story that way; → from the right edge goes on to the next page, ← from the left to the one before, and on the first page (or from the list, or the shelf's first book) to the sidebar: there ↑ ↓ `j` `k` open the row above or below, and → `l` come back. In the list, ↑ ↓ pick a story, and → `l` or `Tab` go to the story beside it, where ↑ ↓ `j` `k`, `Space` ⇧`Space` and PgUp PgDn scroll it (⇧Tab, `Esc` or ← come back) |
+| Arrows or `h` `j` `k` `l` | On the front page, the story that way; → from the right edge goes on to the next page, ← from the left to the one before, and on the first page (or from the list, or the shelf's first book) to the sidebar: there ↑ ↓ `j` `k` open the row above or below, and → `l` come back. In the list, ↑ ↓ pick a story, and → `l` go to the story beside it, where ↑ ↓ `j` `k`, `Space` ⇧`Space` and PgUp PgDn scroll it (`Esc` or ← come back) |
+| `Tab` | Between the sidebar and the page, an article or a book too |
 | `PgUp` `PgDn` or `Space` ⇧Space | Turn the page: the front page's or the article's (a short two-finger swipe sideways on the touchpad or the wheel too, and a click in the article's margin) |
 | ← → ↑ ↓ | In an article, the page; ← on an article's or a book's first page goes back to the list or the shelf |
 | `Enter` | Read the story (in the whole window, from the list's pane too), open the book (`l` too on the shelf) |

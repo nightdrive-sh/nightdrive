@@ -70,20 +70,39 @@ class SideKeys(base.FeedsPage):
             self.assertEqual(p["page"], 0)
             self.assertTrue(self.press("l")["front"])
 
+    def test_tab_between_the_sidebar_and_the_page(self):
+        for as_list in (True, False):
+            self.start(as_list)
+            was = self.place()["current"]
+            p = self.press("Tab")
+            self.assertEqual((p["side"], p["current"]), (True, was), "to the sidebar, not to the next story")
+            p = self.press("Tab")
+            self.assertEqual((p["front"], p["current"]), (True, was))
+        # An article open: to the sidebar and back to it
+        self.call("openStory", 0)
+        self.assertTrue(self.press("Tab")["side"])
+        p = self.press("Tab")
+        self.assertEqual((p["side"], p["front"]), (False, False), "back in the article")
+        self.call("back")
+
     def test_through_the_sidebar(self):
+        self.make(False)            # what the other tests read is unread again
+        self.call("reload")
+        self.settle(lambda p: False, 0.5)
         self.start(True)
         self.press("h")
         p = self.press("j")
         self.assertEqual((p["source"], p["side"]), ("Read later", True))
-        p = self.press("j", "j")
-        self.assertEqual((p["source"], p["side"]), ("Feed 00", True))
+        # Past Feed 00, whose story New's list shows first and may have marked read
+        p = self.press("j", "j", "j")
+        self.assertEqual((p["source"], p["side"]), ("Feed 02", True))
         # Its story shows beside the list, unread until the keys come to it
         time.sleep(0.6)
         self.assertEqual(self.place()["unread"], 1)
         self.press("l")
         self.assertEqual(self.settle(lambda p: p["unread"] == 0)["unread"], 0)
         self.press("h")
-        p = self.press("k")
+        p = self.press("g", "g", "j", "j")
         self.assertEqual((p["source"], p["side"]), ("Saved", True))
         self.press("G")
         self.assertEqual(self.place()["source"], "Books")

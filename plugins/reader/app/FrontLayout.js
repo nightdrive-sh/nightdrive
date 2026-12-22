@@ -162,7 +162,7 @@ function pages(stories, cols, cellAspect, rows) {
     return out
 }
 
-// The stories of a page in reading order (Tab): block by block as plan() lays them out (the lead's, those beside it,
+// The stories of a page in reading order: block by block as plan() lays them out (the lead's, those beside it,
 // the bands under it), and within a block by column, then row
 function order(slots) {
     return slots.slice().sort(function (a, b) { return (a.block || 0) - (b.block || 0) || a.x - b.x || a.y - b.y })

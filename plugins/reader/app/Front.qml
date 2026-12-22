@@ -130,16 +130,9 @@ FocusScope {
         current = Layout.edge(pages[page].slots, d > 0 ? "left" : "right", from)
         return true
     }
-    // Tab ⇧Tab: the stories in their order on the page (FrontLayout.order), then on to the next page
-    function step(d) {
-        if (listMode) { current = Math.max(0, Math.min(stories.length - 1, current + d)); return }
-        const order = pageOrder(page)
-        const i = order.indexOf(current)
-        if (i < 0) { if (order.length) current = order[0]; return }
-        if (i + d >= order.length) { if (page < pages.length - 1) { turn(1); const n = pageOrder(page); current = n[0] } }
-        else if (i + d < 0) { if (page > 0) { turn(-1); const n = pageOrder(page); current = n[n.length - 1] } }
-        else current = order[i + d]
-    }
+    // The list's row before or after
+    function step(d) { current = Math.max(0, Math.min(stories.length - 1, current + d)) }
+    // A page's stories in reading order: the first is the keyboard's when the page is turned to
     function pageOrder(p) { return Layout.order((pages[p] || { slots: [] }).slots) }
     // The keys to the pane beside the list, to scroll the story there; narrower, the story opens in the window
     function enter() {
@@ -209,7 +202,7 @@ FocusScope {
         c: front.c; t: front.t; app: front.app
         preview: true
         onExpand: front.open(front.current)
-        // → or Tab from the list brings the keys here to scroll it; ←, Esc, h or ⇧Tab back to the list
+        // → from the list brings the keys here to scroll it; ←, Esc or h back to the list
         onBack: front.takeKeys()
         // Hidden (⇧F, a narrower window, a source without stories) it would keep the keys, and scroll what no one sees
         onVisibleChanged: if (!visible && focus) front.takeKeys()
