@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Story's own keys, and where the shared ones stop (#5700), beside appkeys_test.py: the tree's keys must do nothing from
 the text, from Claude's field or on a tree out of sight, where they would change files unseen. APPKEYS_ROOT: another
-checkout's app."""
+checkout's app (one from before #5700 fails where the key sheet is up: its closing key acted too)."""
 import os
 import sys
 import unittest
@@ -103,6 +103,16 @@ class OwnKeys(unittest.TestCase):
             self.assertEqual(self.app.press(key)["panels"], ["AppPrompt"], key)
             self.app.press("Escape", "Return")
 
+    def test_sheet(self):
+        for width in (0, 560):
+            if width:
+                self.app.resize(width)
+            for key in ("ctrl+\\", "ctrl+o", "F2", "Return"):
+                with self.subTest(key=key, width=width):
+                    self.assertTrue(self.app.press("?")["sheet"])
+                    s = self.app.press(key)
+                    self.assertEqual((s["sheet"], s["field"], s["panels"], self.on(s)), (False, False, [], "Before"))
+
     def test_hidden_tree(self):
         was = self.files()
         for way in ("ctrl+b", "ctrl+\\"):
@@ -112,7 +122,8 @@ class OwnKeys(unittest.TestCase):
                     s = self.app.press(key)
                     self.assertEqual((s["panels"], s["field"], s["nav"]), ([], False, []), key)
                 self.assertTrue(self.app.press("?")["sheet"])
-                self.assertFalse(self.app.press("?")["sheet"])
+                s = self.app.press("Return")        # closes it, and only that
+                self.assertEqual((s["sheet"], s["field"]), (False, False))
                 self.assertTrue(self.app.press("Return")["field"])
                 self.app.press("Escape")
                 s = self.app.state()

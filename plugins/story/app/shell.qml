@@ -263,10 +263,11 @@ ShellRoot {
 
         // A prompt or a menu has the keys: a turn of the panes would take them from it
         readonly property bool asking: namePanel.visible || menu.shown
-        // From the text and Claude's field too: what AppKeys does only where the tree has the keys, or has no word for
-        Shortcut { sequence: "F2"; enabled: !namePanel.visible; onActivated: win.rename() }
-        Shortcut { sequences: ["Ctrl+O", "Meta+O"]; enabled: !namePanel.visible; onActivated: win.storyMenu(null) }
-        Shortcut { sequences: ["Ctrl+\\", "Meta+\\"]; enabled: !win.asking; onActivated: win.turnTree() }
+        // From the text and Claude's field too: what AppKeys does only where the tree has the keys, or has no word for.
+        // Not over the key sheet: the key then closes it, as any does (⌘\ went to the text under it, and letters into the file)
+        Shortcut { sequence: "F2"; enabled: !namePanel.visible && !sheet.shown; onActivated: win.rename() }
+        Shortcut { sequences: ["Ctrl+O", "Meta+O"]; enabled: !namePanel.visible && !sheet.shown; onActivated: win.storyMenu(null) }
+        Shortcut { sequences: ["Ctrl+\\", "Meta+\\"]; enabled: !win.asking && !sheet.shown; onActivated: win.turnTree() }
 
         RowLayout {
             id: content
@@ -342,7 +343,9 @@ ShellRoot {
                 Keys.onPressed: e => {
                     if (panes.tree) return
                     win.look.moved(e)
+                    const shown = sheet.shown
                     sheet.pressed(e)
+                    if (shown) e.accepted = true        // the key that closes it does nothing else, as in AppKeys
                     if (e.accepted || e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
                     e.accepted = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape].indexOf(e.key) >= 0
                     if (e.accepted) win.write()
