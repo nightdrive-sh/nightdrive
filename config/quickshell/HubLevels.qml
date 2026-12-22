@@ -134,7 +134,7 @@ Item {
         const apps = Object.keys(lines)
         if (apps.length) {
             r.push({ kind: "header", name: "Apps" })
-            apps.forEach(a => r.push({ kind: "stat", name: a === "settings" ? "Settings sync" : a.charAt(0).toUpperCase() + a.slice(1), glyph: ({ tasks: "list-checks", notes: "notebook-pen", inbox: "inbox", recorder: "mic", deck: "disc-3", snippets: "text-cursor-input", settings: "sliders-horizontal" })[a] || "folder-sync",
+            apps.forEach(a => r.push({ kind: "stat", name: a === "settings" ? "Settings sync" : a === "mail-notes" ? "Mail's notes" : a.charAt(0).toUpperCase() + a.slice(1), glyph: ({ tasks: "list-checks", notes: "notebook-pen", inbox: "inbox", recorder: "mic", deck: "disc-3", snippets: "text-cursor-input", "mail-notes": "sticky-note", settings: "sliders-horizontal" })[a] || "folder-sync",
                                        sub: lines[a] }))
         }
         r.push.apply(r, settingsRows())

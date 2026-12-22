@@ -18,102 +18,31 @@ A note is kept by its message's Message-ID, not by a file or a folder, so it sta
 moved. Each is a file of its own, ~/.local/share/nightdrive/mail-notes/<note>.json: {id, message, text, created,
 updated}. One file a note, so the Hub can carry them as they are (#5672): notes written on two computers, on the same
 message too, are two files and never a conflict, a deletion is a file gone, and only the same note edited on both has
-to be settled (updated says which is newer). A field this version doesn't know is kept when a note is edited. They
-are private: mode 600 in a folder of mode 700.
+to be settled (config/hub/lib/mail_notes_rule.py). A field this version doesn't know is kept when a note is edited. They
+are private: mode 600 in a folder of mode 700. The files themselves are notestore.py's.
 """
 
 import argparse
-import contextlib
-import fcntl
 import json
 import os
-import re
 import secrets
 import sys
-import tempfile
 from datetime import datetime
-from pathlib import Path
 
 import browse
 import ids
+from notestore import every, locked, place, read, valid, write
 
-NOTE_ID = re.compile(r"[0-9]{8}-[0-9]{6}-[0-9a-f]{8}")     # a file's name too, so nothing else reaches the disk
 TEXT_MAX = 10_000       # characters: a note, not a document
-LOCK = ".lock"          # hidden, which the Hub's scan leaves alone
 
 
 class Changed(ValueError):
     """The note isn't as the user saw it when they began to change it"""
 
 
-def root():
-    data = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local/share")
-    return Path(data) / "nightdrive" / "mail-notes"
-
-
-@contextlib.contextmanager
-def locked():
-    """Held from a note's read to its write, so an edit and a deletion at once don't bring a note back."""
-    root().mkdir(parents=True, exist_ok=True, mode=0o700)
-    fd = os.open(root() / LOCK, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
-    finally:
-        os.close(fd)
-
-
 def now():
-    return datetime.now().astimezone().isoformat(timespec="seconds")
-
-
-def place(note):
-    if not isinstance(note, str) or not NOTE_ID.fullmatch(note):
-        raise ValueError(f"{note!r} isn't a note's id: give one as `nightmail note list` has it")
-    return root() / f"{note}.json"
-
-
-def valid(d):
-    """Whether d is a note: what it needs, as text, its times readable."""
-    if not isinstance(d, dict) or not all(isinstance(d.get(k), str) and d[k] for k in ("id", "message", "text", "created",
-                                                                                      "updated")):
-        return False
-    try:
-        return bool(NOTE_ID.fullmatch(d["id"])) and all(datetime.fromisoformat(d[k]).tzinfo for k in ("created", "updated"))
-    except ValueError:
-        return False
-
-
-def read(path):
-    """The note in a file, or None where it isn't one (cut off, edited by hand, another file's name in it)."""
-    try:
-        d = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return d if valid(d) and d["id"] == path.stem else None
-
-
-def write(note):
-    """The whole file or none of it: written beside and moved in place. mkstemp makes it mode 600."""
-    fd, tmp = tempfile.mkstemp(dir=root(), prefix=".", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(note, f, ensure_ascii=False, indent=2)
-            f.write("\n")
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, place(note["id"]))
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
-
-
-def every():
-    """All notes, oldest first. A file that can't be read is left where it is and out of the list."""
-    if not root().is_dir():
-        return []
-    found = (read(p) for p in root().glob("*.json") if NOTE_ID.fullmatch(p.stem))
-    return sorted((n for n in found if n), key=lambda n: (datetime.fromisoformat(n["created"]), n["id"]))
+    # Milliseconds: two notes written within a second stay in the order they were written (notestore.every)
+    return datetime.now().astimezone().isoformat(timespec="milliseconds")
 
 
 def by_message():
@@ -172,7 +101,7 @@ def listed(ident=None):
 def add(ident, text):
     text, message, t = clean(text), message_for(ident), datetime.now().astimezone()
     note = {"id": t.strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(4), "message": message, "text": text,
-            "created": t.isoformat(timespec="seconds"), "updated": t.isoformat(timespec="seconds")}
+            "created": t.isoformat(timespec="milliseconds"), "updated": t.isoformat(timespec="milliseconds")}
     with locked():
         write(note)
     return note

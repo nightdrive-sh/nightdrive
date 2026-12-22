@@ -1,7 +1,7 @@
 # Nightdrive Hub: the client
 
 Nightdrive's side of [Nightdrive Hub](https://github.com/nightdrive-sh/nightdrive-hub), a small server that carries
-apps' files between one person's computers (Tasks and Snippets, and Notes, Inbox, Recorder and Deck where their plugins are on). Every computer keeps a full copy and reads it; the Hub tells
+apps' files between one person's computers (Tasks and Snippets, and Notes, Inbox, Recorder, Deck and Mail's notes where their plugins are on). Every computer keeps a full copy and reads it; the Hub tells
 each what changed and keeps every version. Its rules are the Hub's `docs/protocol.md`.
 
 ```sh
@@ -80,6 +80,10 @@ and on waking) stays as the fallback. The service and the timer go on and off to
   twice) is neither sent nor taken from the Hub (`Rule.refuses`), said as skipped in the status. The Hub's Ask copy
   syncs only the apps `NIGHTDRIVE_HUB_APPS` names (`apps.rules`), not Snippets. The daemon reads it again when its time
   changes and the launcher at each opening, so a sync's change needs no restart.
+- Mail's notes (`lib/mail_notes_rule.py`): `~/.local/share/nightdrive/mail-notes`, a file per note, read and written by
+  Mail's own `plugins/mail/lib/notestore.py`, under its lock and mode 600. A note whose text only one side changed takes
+  that text; two different texts stay as two notes, this computer's under an id made from the note and its text, so a
+  sync made again adds no third. A file that isn't a note is neither sent nor taken (`Rule.refuses`).
 - Settings (`lib/settings_rule.py`): `nightdrive sync`'s git bundles, `<machine>.bundle` in
   `~/.local/state/nightdrive/sync/bundles`, once the machine joined it (#3359). Each machine writes only its own, so the
   default rule's caution is all it needs; the merge is in the settings' own repository (`config/hypr/scripts/ndsync.py`).
@@ -136,6 +140,7 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/apps.py`, `lib/tasks_rule.py`, `lib/notes_rule.py`, `lib/inbox_rule.py`, `lib/recorder_rule.py`, `lib/deck_rule.py`, `lib/settings_rule.py` | each app's folder and its answer to a conflict, a rename or a deletion |
 | `lib/chat_rule.py` | Chat's shared files (`~/.local/share/nightdrive/chat-hub`: the Hub's soju, muted channels, push keys), once Chat made the folder (`chat_sync_test.py`); Chat's own side on the Hub's machine is `plugins/chat/hub` (`hub setup … chat on`) |
 | `lib/studio_rule.py` | Studio's songs for listening, a folder per computer (`studio_sync_test.py`) |
+| `lib/mail_notes_sync_test.py` | Mail's notes between two devices: an edit, a deletion, one note edited on both (e2e_test too) |
 | `lib/settings.py` | `~/.config/nightdrive/hub.json` (the Hub joined), the state folder, the lock |
 | `lib/testhub.py`, `lib/devices.py` | for the tests: a Hub in memory, devices with homes of their own |
 | `lib/newhub_test.py` | a Hub replaced or restored, against the Hub in memory and the real one |

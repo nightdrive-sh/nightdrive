@@ -5,7 +5,7 @@ paid cloud. Every computer keeps a full copy and works on it, online or not: the
 them and keeps every version.
 
 - **What syncs:** Tasks (with their attachments) and the launcher's Snippets, and Notes (with their pictures), Inbox,
-  Recorder, Deck and Studio's songs where their plugins are on.
+  Recorder, Deck, Studio's songs and your notes in Mail where their plugins are on.
 - **Settings:** the Hub carries them too, for [`nightdrive sync`](sync.md).
 - **Companion:** with [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
   when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
@@ -203,6 +203,17 @@ arrives where auto-expand is on.
   fixed: `nightdrive hub status` says why.
 - Auto-expand (`nightdrive snippets enable`) stays each computer's own choice. The file stays readable by you alone.
   The Hub's Ask Claude doesn't get your snippets.
+
+## Mail's notes
+
+Your own notes on messages in [Mail](../plugins/mail/README.md) (`~/.local/share/nightdrive/mail-notes`) are the same on
+every computer with Mail: one written, edited or deleted on one shows so on the others. Only the notes sync, not the
+mail: a note shows where its message is.
+
+- One note edited on two computers before they synced keeps both texts: the Hub's in its place, and the other as a note
+  beside it under the same message. Delete the one you don't want.
+- A note deleted on another computer goes to `~/.local/state/nightdrive/hub/trash/mail-notes` here.
+- The files stay readable by you alone, and the Hub's Ask Claude doesn't get them.
 
 ## Task numbers
 

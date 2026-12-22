@@ -37,7 +37,7 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | ⌘⇧⌫ | Empty Trash, or in Spam empty Spam: asks first, and can't be undone (`d` in Trash deletes one for good). Mail that comes while it asks stays |
 
 - **Every move on the server too,** so your phone sees it.
-- **Notes of your own** under a message ("paid 22.12."), only on your computer; the search finds the thread by them.
+- **Notes of your own** under a message ("paid 22.12."), only on your own computers; the search finds the thread by them.
 - **A thread for Claude:** drag it out, or Copy Message ID, and Claude knows which mail you mean.
 - **Threads read in order,** earlier messages and quoted history folded out of the way.
 - **Clean text:** blank runs tidied, flowed paragraphs whole, and links showing where they really go.
@@ -127,6 +127,7 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
   - It stays with its message in whatever folder that is moved to, and never goes to the mail server or anyone else. A draft can't have one.
   - The search finds a message by its notes' words, from a word's start, also together with the mail's own (`anna paid`, `from:anna paid`).
   - What you were writing is kept if you read another thread or close Mail. The notes are files in `~/.local/share/nightdrive/mail-notes`.
+  - With a [Hub](../../docs/hub.md#mails-notes) joined, they are the same on all your computers.
 - **Links:** a right click on a link in a message: Open Link or Copy URL (on an email link, New Message or Copy Email Address). Resting the pointer on a link shows where it goes, and a link whose words are another site's address (`www.bank.fi` going elsewhere) shows its real address beside them.
 - **Remote images** stay off, and so does the sender's tracking: Mail keeps only a message's text, blocks, lists and tables, nothing that loads from the network. In the browser (⇧H), Load images brings them, still without scripts.
 - **Attachments:** a click on one (or Save all) saves it straight to your Downloads folder (`xdg-user-dir DOWNLOAD`) without asking; a double click opens it.
