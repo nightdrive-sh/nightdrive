@@ -1,8 +1,8 @@
 import QtQuick
 import "kit/SharedKeys.js" as Shared
 
-// The window's keys for its key sheet (? and Ctrl+?, kit/KeySheet.qml), in the groups it shows them in. shell.qml and
-// SnapshotList.qml do what they say: change a key there, and its line here.
+// The window's keys for its key sheet (? and Ctrl+?, kit/KeySheet.qml), in the groups it shows them in. shell.qml's
+// AppKeys does what they say: change a key there, and its line here.
 QtObject {
     readonly property var groups: [
         { title: "VMs", keys: [

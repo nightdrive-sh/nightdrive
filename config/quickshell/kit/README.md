@@ -176,7 +176,7 @@ A new app starts from `config/quickshell/kit-example` (copy the folder to `plugi
   `id`), `index`, `onPicked`, and `navCount`, `navIndex`, `onNavPicked`: it moves, marks, searches and changes panes.
 - `does`: what can be done, by the list's ids (`open`, `new`, `rename`, `delete`, `cut`, `copy`, `paste`, `undo`,
   `reload`, `settings`, `claude` …). `delete`, `cut` and `copy` get the marked rows, else the picked one. An id left out does
-  nothing. In the sidebar the keys that act on a row are off; what they do to a sidebar's row goes in `navDoes`.
+  nothing. `open` and `paste` are told the key too, where one of theirs does something else. In the sidebar the keys that act on a row are off; what they do to a sidebar's row goes in `navDoes`.
 - `own` (`navOwn` in the sidebar): the app's own keys, as the sheet writes them (`"⇧C"`, `"Ctrl D"`). A shared key there needs
   the app's exception in `SharedKeys.js`, with why; without one it keeps its shared meaning and the log says so. One that
   goes on while held is in `ownRepeats` too.
@@ -189,7 +189,7 @@ A new app starts from `config/quickshell/kit-example` (copy the folder to `plugi
 - `marking`, where the app keeps its marks itself (Logs; its `rows()` gives the marked ones); `marks: false`, where nothing is marked.
 
 The sheet's rows are still written (`KeyHelp.qml`), and the app's `appkeys_test.py` holds the two together. The example, Logs,
-Today, Inbox, Disk Usage, Recorder and Claude's access (no sidebar), Displays (nor a list: its keys are `own`), Text (no list: its `AppKeys` is in the start screen) and Viewer (nor there: it is in the pages, which scroll) are on it; the other apps have handlers of their own yet (tasks inside #4253), a sidebar's from `NavKeys`.
+Today, Inbox, Disk Usage, Garage, Recorder and Claude's access (no sidebar), Displays (nor a list: its keys are `own`), Text (no list: its `AppKeys` is in the start screen) and Viewer (nor there: it is in the pages, which scroll) are on it; the other apps have handlers of their own yet (tasks inside #4253), a sidebar's from `NavKeys`.
 
 j k (↑ ↓) pick the row the pointer last moved onto, if it moved there after the list's pick (on from it if it is the
 pick already), else go on from the picked row, else start at the top row in sight, never the list's start (#4155). A list scrolling under a still pointer isn't a

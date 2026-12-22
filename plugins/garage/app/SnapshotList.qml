@@ -21,6 +21,7 @@ ColumnLayout {
     property var saving: null
     readonly property bool savingHere: !!saving && saving.vm === vmName
     readonly property bool focused: list.activeFocus
+    readonly property Item view: list   // what has the keys (shell.qml's AppKeys)
     property bool returnHere: false     // the list had the keys when it asked: they come back here after (VmPage.refocus)
     signal askName(string title, string initial, var done)
     signal askConfirm(string question, string detail, string action, string glyph, var done)
@@ -38,9 +39,6 @@ ColumnLayout {
         if (savingHere && snaps.some(s => s.tag === saving.tag)) saving = null
     }
     function focusList() { if (snaps.length) list.forceActiveFocus() }
-    // g starts a pair, as in every Nightdrive app: gg the first snapshot (⇧G the last)
-    property bool gPending: false
-    Timer { id: gTimer; interval: 800; onTriggered: root.gPending = false }
     function ask(f) { returnHere = list.activeFocus; f() }
     // 7286358016 → "6.8 GB", 434438144 → "414 MB"
     function bytes(n) {
@@ -153,33 +151,7 @@ ColumnLayout {
         z: 2
         model: root.snaps
         currentIndex: root.current
-        keyNavigationEnabled: false     // the keys below are all of them: what they leave alone is the window's
         spacing: 2
-        Keys.onPressed: e => {
-            const k = e.key, n = root.snaps.length
-            root.c.moved(e)
-            if (root.gPending) {
-                root.gPending = false; gTimer.stop()
-                if (e.text === "g") { root.current = 0; e.accepted = true; return }
-            }
-            // With ⌘ or Ctrl held a key is the window's (Ctrl ↑ ↓: the VMs), not its letter's: ⌘R renamed (#5667)
-            if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
-            // The snapshot the pointer last moved onto, else on from the picked one (AppLook.stepFrom, #4155)
-            if (k === Qt.Key_Down || k === Qt.Key_J) root.current = Math.max(0, Math.min(n - 1, root.c.stepFrom(list, root.current, 1)))
-            else if (k === Qt.Key_Up || k === Qt.Key_K) root.current = Math.max(0, Math.min(n - 1, root.c.stepFrom(list, root.current, -1)))
-            else if (k === Qt.Key_Return || k === Qt.Key_Enter) root.restore(root.current)
-            else if (e.text === "r" || k === Qt.Key_F2) root.rename(root.current)
-            else if (e.text === "c") root.duplicate(root.current)
-            else if (e.text === "d" || k === Qt.Key_Delete) root.remove(root.current)
-            else if (k === Qt.Key_Home) root.current = 0
-            else if (k === Qt.Key_End || e.text === "G") root.current = n - 1
-            else if (e.text === "g") { root.gPending = true; gTimer.restart() }
-            // h ← back to the VMs, as every app's h goes from its list to the sidebar (#4129)
-            else if (e.text === "h") { root.c.keyboard = true; root.leave() }   // framed as ←: moved() frames only arrows, j k
-            else if (k === Qt.Key_Escape || k === Qt.Key_Tab || k === Qt.Key_Backtab || k === Qt.Key_Left) root.leave()
-            else return
-            e.accepted = true
-        }
         delegate: AppRow {
             id: row
             required property var modelData

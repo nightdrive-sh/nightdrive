@@ -2,10 +2,10 @@
 """⌥⌫ and ⌘⌫ in a field of an app whose window has a ⌘⌫ Shortcut (#5091):
 `.github/ci/check.py --test config/quickshell/kit/deleteshortcut_test.py`.
 
-⌥⌫ comes as Ctrl+Backspace (plugins/keyd) or as Alt+Backspace, ⌘⌫ as Meta+Backspace. Home's and Garage's Shortcut took
-the first for ⌘⌫, so a word's delete emptied Claude's field. Here each app's own Shortcut, read from its shell.qml, gets
-real keys (QtTest's) with a one-line field, an area and Claude's field focused, in Quickshell offscreen: a word goes, or
-the line's start, and the window's delete runs only outside them."""
+⌥⌫ comes as Ctrl+Backspace (plugins/keyd) or as Alt+Backspace, ⌘⌫ as Meta+Backspace. Home's Shortcut took
+the first for ⌘⌫, so a word's delete emptied Claude's field. Here Home's own Shortcut, read from its shell.qml, and the
+kit's (AppKeys, for the apps on it: Garage, #5698) get real keys (QtTest's) with a one-line field, an area and Claude's
+field focused, in Quickshell offscreen: a word goes, or the line's start, and the window's delete runs only outside them."""
 
 import json
 import os
@@ -26,7 +26,7 @@ PREVIEW = "import QtQuick\nItem { property var c; signal dismissed(); function o
 # What each app's Shortcut names: the item with the window's keys, and what it deletes with
 STUBS = {
     "home": "Item { id: keys; focus: true }\nQtObject { id: edits; function remove() { win.removed++ } }",
-    "garage": "Item { id: page; focus: true; function deleteKey() { win.removed++ } }",
+    "kit": "Item { id: keys; focus: true }",
 }
 
 SHELL = r'''
@@ -71,7 +71,7 @@ ShellRoot {
                         win.out[name + " " + m] = [f.activeFocus, f.text, win.removed]
                     }
                 }
-                %OUTSIDE%.forceActiveFocus()
+                keys.forceActiveFocus()
                 win.removed = 0
                 win.press(Qt.MetaModifier)
                 win.out.outside = win.removed
@@ -84,8 +84,13 @@ ShellRoot {
 '''
 
 
+KIT = 'AppKeys { app: "kit"; c: look; list: keys; does: ({ "delete": () => win.removed++ }) }'
+
+
 def shortcut(app):
-    """The app's own Shortcut on ⌘⌫, as its shell.qml has it"""
+    """The app's own Shortcut on ⌘⌫, as its shell.qml has it; the kit's AppKeys has its own"""
+    if app == "kit":
+        return KIT
     text = (PLUGINS / app / "app/shell.qml").read_text()
     found = [b for b in re.findall(r"^        Shortcut \{\n.*?^        \}\n", text, re.M | re.S) if '"Meta+Backspace"' in b]
     if len(found) != 1:
@@ -105,8 +110,7 @@ class DeleteShortcut(unittest.TestCase):
             (d / "kit" / "AppImagePreview.qml").write_text(PREVIEW)
             for name in ("Theme.qml", "Icons.qml", "TouchScroll.qml", "ClipCopy.qml"):
                 (d / name).symlink_to(QUICKSHELL / name)
-            (d / "shell.qml").write_text(SHELL.replace("%STUBS%", STUBS[app]).replace("%SHORTCUT%", shortcut(app))
-                                         .replace("%OUTSIDE%", "keys" if app == "home" else "page"))
+            (d / "shell.qml").write_text(SHELL.replace("%STUBS%", STUBS[app]).replace("%SHORTCUT%", shortcut(app)))
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
             run = subprocess.run(["qs", "-p", str(d)], env=env, capture_output=True, text=True, timeout=60)
         log = run.stdout + run.stderr

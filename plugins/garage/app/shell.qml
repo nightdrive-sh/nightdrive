@@ -7,7 +7,7 @@ import qs.kit
 
 // Garage, Nightdrive's window of virtual machines: qemu/KVM VMs in the sidebar, the picked one's page beside it;
 // bin/garage-ctl does the work. This file holds the window together: which VM shows, the narrow window's turns, the
-// panels that ask, and the keys (their sheet: KeyHelp.qml).
+// panels that ask, and what the keys do (kit/AppKeys; their sheet: KeyHelp.qml).
 ShellRoot {
     FloatingWindow {
         id: win
@@ -29,11 +29,27 @@ ShellRoot {
         readonly property var vm: ctl.vms.length ? ctl.vms[index] : null
         property bool showNew: false
         property bool showSettings: false
-        function step(d) { pickAt(index + d) }
         function pickAt(i) { if (ctl.vms.length) picked = ctl.vms[Math.max(0, Math.min(ctl.vms.length - 1, i))].name }
-        // g starts a pair on the page, as in every Nightdrive app: gg the first VM (⇧G the last)
-        property bool gPending: false
-        Timer { id: gTimer; interval: 800; onTriggered: win.gPending = false }
+        // Ctrl ↑ ↓: from the snapshots too, which keep the keys if the VM has some
+        function step(d) {
+            pickAt(index + d)
+            if (vm && !vm.snapshots.length) page.forceActiveFocus()
+        }
+        // 1–9: from the snapshots too, whose keys go to the VM
+        function pickPlace(i) {
+            if (!ctl.vms[i]) return
+            pick(ctl.vms[i].name)
+            page.forceActiveFocus()
+        }
+        // l → ⏎ in a narrow window's list show the VM's page. Else l → go to its snapshots, ⏎ o to its display, which is
+        // what opening a VM is (#4097)
+        function open(key) {
+            if (onePane && listOpen && key !== "o") listOpen = false
+            else if (key === "⏎" || key === "o") page.display()
+            else page.focusSnapshots()
+        }
+        // A narrow window's page: back to the VMs
+        function back() { if (onePane && ctl.vms.length) listOpen = true }
 
         // Narrow windows: below onePaneMax the list and the page take turns, as in Deck: Esc on the page shows the list,
         // a click or Enter on a VM its page. ⌘B shows and hides the sidebar, in a wide window too.
@@ -61,26 +77,64 @@ ShellRoot {
             function pick(name: string): void { win.picked = name }
         }
 
-        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: win.showNew = true }
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
-        Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: if (win.vm) win.showSettings = !win.showSettings }
-        // ⌘⌫ comes as Meta+Backspace (keyd or bindings.lua, #4806). In a field it is off: ⌘⌫ (to the line's start) and
-        // ⌥⌫, which comes as Ctrl+Backspace (keyd) and deletes a word, are the field's own there (the kit's TextKeys,
-        // #5091). Held, it acts once
-        Shortcut {
-            enabled: !TextKeys.typing(page.Window.activeFocusItem)
-            sequences: ["Ctrl+Backspace", "Meta+Backspace"]; autoRepeat: false
-            onActivated: page.deleteKey()
-        }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
-
         RowLayout {
             id: content          // what a panel turns off while it shows (AppPanel.behind)
             anchors.fill: parent
             spacing: 0
-            // ? and Ctrl+? show the keys, as in Mail and Deck: what the page and the snapshot list leave alone comes here
-            Keys.onPressed: e => sheet.pressed(e)
             AppPointer { c: win.look }      // the pointer hides the keys' frame
+            // The VMs' keys are the page's, which the sidebar shows as its own (inSidebar); the list is the snapshots
+            AppKeys {
+                id: keys
+                app: "garage"
+                c: win.look
+                sheet: sheet; list: page.snapshotList.view
+                inSidebar: !page.snapshotsFocused
+                marks: false
+                overPanel: ["settings", "sidebar"]      // ⌘, closes Settings too
+                count: page.snapshotList.snaps.length; index: page.snapshotList.current
+                onPicked: i => page.snapshotList.current = i
+                navCount: ctl.vms.length; navIndex: win.index
+                onNavPicked: i => win.pickAt(i)
+                // A VM's key does nothing while there is none
+                function ifVm(f) { return (...args) => win.vm ? f(...args) : keys.pass }
+                readonly property var both: ({
+                    views: i => win.pickPlace(i),
+                    stepView: d => win.step(d),
+                    sidebar: () => win.toggleSidebar()
+                })
+                readonly property var power: ({
+                    s: ifVm(() => page.startStop()), "⇧S": ifVm(() => page.forceOff()),
+                    Space: ifVm(() => page.pauseResume()),
+                    t: ifVm(() => page.takeSnapshot()),
+                    "⇧P": ifVm(() => page.typeClipboard())
+                })
+                does: Object.assign({
+                    "new": () => win.showNew = true,
+                    settings: ifVm(() => win.showSettings = !win.showSettings),
+                    open: (row, i, key) => win.open(key),
+                    back: () => page.snapshotList.leave(),
+                    panes: () => page.snapshotList.leave(),
+                    close: () => page.snapshotList.leave(),
+                    rename: (row, i) => page.snapshotList.rename(i),
+                    "delete": () => page.snapshotList.removeCurrent(),
+                    // The clipboard goes into the VM with p; v and ⌘V are left free
+                    paste: key => key === "p" ? page.sendClipboard() : keys.pass
+                }, both)
+                navDoes: Object.assign({
+                    open: (i, key) => win.open(key),
+                    back: () => win.back(),
+                    panes: ifVm(() => page.focusSnapshots()),
+                    close: () => win.back(),
+                    rename: ifVm(() => page.renameVm()),
+                    "delete": ifVm(() => page.deleteVm()),
+                    paste: ifVm((i, key) => key === "p" ? page.sendClipboard() : keys.pass)
+                }, both)
+                own: Object.assign({
+                    "⏎": () => page.snapshotList.restore(page.snapshotList.current),
+                    c: () => page.snapshotList.duplicate(page.snapshotList.current)
+                }, power)
+                navOwn: power
+            }
 
             VmSidebar {
                 id: sidebar
@@ -133,56 +187,6 @@ ShellRoot {
                     c: win.look
                     text: ctl.error
                     onDismissed: ctl.error = ""
-                }
-
-                // The page's keys (KeyHelp.qml lists them); the snapshot list takes its own first, while it has focus
-                Keys.onPressed: e => {
-                    const k = e.key, v = win.vm
-                    win.look.moved(e)              // Tab and the arrows show the keys' frame (AppPointer)
-                    if (sheet.shown) { sheet.shown = false; e.accepted = true; return }
-                    const plain = !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier))
-                    if (win.gPending) {
-                        win.gPending = false; gTimer.stop()
-                        if (e.text === "g") { win.pickAt(0); e.accepted = true; return }
-                    }
-                    // The page's keys are the sidebar's (it shows them active): j k move between the VMs; l → go to the
-                    // snapshots (Tab), whose h ← come back; in a narrow window h ← show the VMs, l → the page (#4129)
-                    // Ctrl ↑ ↓ too, from the snapshots, which keep the keys if the VM has some. No other key with ⌘ or Ctrl
-                    // held is its letter's: ⌘S started the VM or shut it down (#5667)
-                    if (!plain && k !== Qt.Key_Down && k !== Qt.Key_Up) return
-                    if (k === Qt.Key_Down || k === Qt.Key_J || k === Qt.Key_Up || k === Qt.Key_K) {
-                        win.step(k === Qt.Key_Down || k === Qt.Key_J ? 1 : -1)
-                        if (win.vm && !win.vm.snapshots.length) page.forceActiveFocus()
-                    }
-                    else if (k === Qt.Key_Home) win.pickAt(0)
-                    else if (k === Qt.Key_End || e.text === "G") win.pickAt(ctl.vms.length - 1)
-                    else if (e.text === "g") { win.gPending = true; gTimer.restart() }
-                    // 1–9: the sidebar's VMs by their place (#4130), from the snapshots too (their keys come on here)
-                    else if (e.text.length === 1 && e.text >= "1" && e.text <= "9") {
-                        const vm = ctl.vms[Number(e.text) - 1]
-                        if (vm) { win.pick(vm.name); page.forceActiveFocus() }
-                    }
-                    else if (win.onePane && !win.listOpen && (k === Qt.Key_Left || e.text === "h") && ctl.vms.length) win.listOpen = true
-                    else if (win.onePane && win.listOpen && (k === Qt.Key_Right || e.text === "l")) win.listOpen = false
-                    else if (k === Qt.Key_Right || e.text === "l") page.focusSnapshots()
-                    else if (win.onePane && win.listOpen && (k === Qt.Key_Return || k === Qt.Key_Enter)) win.listOpen = false
-                    else if (win.onePane && !win.listOpen && k === Qt.Key_Escape && ctl.vms.length) win.listOpen = true
-                    else if (e.text === "n") win.showNew = true
-                    else if (!v) return
-                    // The letters every Nightdrive app shares (#4097): r renames, d deletes, p pastes (here: the clipboard
-                    // into the VM); so power is s, the display ⏎ (opening it), pausing Space, as a player's
-                    else if (e.text === "s") page.startStop()
-                    else if (e.text === "S") page.forceOff()
-                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "o") page.display()
-                    else if (k === Qt.Key_Space) page.pauseResume()
-                    else if (e.text === "t") page.takeSnapshot()
-                    else if (e.text === "p") page.sendClipboard()
-                    else if (e.text === "P") page.typeClipboard()
-                    else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) page.focusSnapshots()
-                    else if (e.text === "r" || k === Qt.Key_F2) page.renameVm()
-                    else if (e.text === "d" || k === Qt.Key_Delete) page.deleteVm()
-                    else return
-                    e.accepted = true
                 }
             }
         }

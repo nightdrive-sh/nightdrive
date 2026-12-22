@@ -64,12 +64,11 @@ Item {
     function takeSnapshot() { snapshots.take() }
     function focusSnapshots() { snapshots.focusList() }
     readonly property bool snapshotsFocused: snapshots.focused
+    readonly property SnapshotList snapshotList: snapshots
     // After a panel: the keys go back where they were, the snapshot list or the page
     function refocus() {
         if (snapshots.returnHere) { snapshots.returnHere = false; snapshots.focusList() } else root.forceActiveFocus()
     }
-    // ⌘⌫: in the snapshot list the snapshot, as Del there; else the VM
-    function deleteKey() { if (snapshots.focused) snapshots.removeCurrent(); else deleteVm() }
     // What changes the machine itself shows while it runs too: a click then says why it can't, at the page's foot
     function whenStopped(what) {
         if (!root.stopped) root.ctl.error = "Shut " + root.vm.name + " down first to " + what
