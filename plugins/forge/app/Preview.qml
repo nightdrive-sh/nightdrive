@@ -116,10 +116,10 @@ Item {
         onActiveFocusChanged: if (!activeFocus) { preview.held = ({}); if (preview.visible) Qt.callLater(preview.lost) }
     }
 
-    AppIconButton {
+    AppHeaderButton {
         anchors.top: parent.top; anchors.right: parent.right; anchors.margins: 14
         c: preview.c
-        glyph: "minimize"; glyphSize: 18; tip: "Back to the page"; keys: "Esc"; tipAlign: "right"
+        glyph: "minimize"; tip: "Back to the page"; keys: "Esc"; tipAlign: "right"
         onClicked: preview.close(false)
     }
     Text {

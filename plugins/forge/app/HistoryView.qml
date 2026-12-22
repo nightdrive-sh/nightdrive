@@ -88,7 +88,7 @@ Item {
         c: view.c
         title: "History"
         subtitle: (view.only ? view.onlyName + "  ·  " : "") + (!view.loaded ? "" : view.rows.length === 1 ? "1 print" : view.rows.length + " prints")
-        AppIconButton { c: view.c; visible: view.only !== ""; glyph: "x"; tip: "Every print, not only " + view.onlyName; keys: "Esc"; tipAlign: "right"; onClicked: view.showAll() }
+        AppHeaderButton { c: view.c; visible: view.only !== ""; glyph: "x"; tip: "Every print, not only " + view.onlyName; keys: "Esc"; tipAlign: "right"; onClicked: view.showAll() }
     }
     ListView {
         id: list

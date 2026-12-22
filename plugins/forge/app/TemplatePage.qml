@@ -44,13 +44,13 @@ Item {
         c: page.c
         title: page.t ? page.t.name : "Your own model"
         subtitle: page.form.made ? page.form.made.size.map(n => Math.round(n)).join(" × ") + " mm" : " "
-        AppIconButton {
+        AppHeaderButton {
             c: page.c; visible: page.preview !== null && stage.shows
-            glyph: "maximize"; glyphSize: 18; tip: "Full screen: the model alone"; keys: "f"; tipAlign: "right"
+            glyph: "maximize"; tip: "Full screen: the model alone"; keys: "f"; tipAlign: "right"
             onClicked: stage.enlarge()
         }
-        // Last: the window's corner, as in every app (#5131); a glyph as its neighbours (#5433)
-        ClaudeIconButton {
+        // Last: the window's corner, as in every app (#5131); a bare glyph as its neighbours (#5433)
+        ClaudeButton {
             c: page.c; visible: page.claudeButton
             asks: page.asks
             tip: page.empty ? "Design it with Claude" : page.t && page.t.own ? "Change it with Claude" : "Change a copy with Claude"
