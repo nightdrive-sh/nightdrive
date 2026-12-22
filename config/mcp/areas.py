@@ -49,7 +49,7 @@ AREAS = {
     "mail": {"name": "Mail", "glyph": "mail", "app": True,
              "read": "searches and reads your mail: unread, whole threads, your accounts",
              "modify": "writes new drafts and archives; saves attachments, or a mail as PDF, in your folders; "
-                       "sends a draft",
+                       "sends a draft; writes, edits and deletes your notes on messages, asking each time",
              "delete": "moves mail to Trash",
              "options": [
                  SECRETS,

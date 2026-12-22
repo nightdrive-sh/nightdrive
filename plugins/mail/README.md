@@ -360,7 +360,8 @@ Claude Code uses these too, with Nightdrive's tools for Claude (Settings › Cla
 - **It reads** and searches your mail and the invitations in it (and answers one when you allow it on the card).
 - **It writes drafts**, with files attached from the folders Access › Apps and files lets it use, or /tmp. Asked again, it writes a new version of the reply's draft, keeping your changes to it, never a second draft.
 - **With Undo**, it archives, saves attachments or a message as PDF (in those folders), sets an account's signature, makes and renames your own folders and sorts senders into them, or stops sorting one.
+- **Your notes** come to it with their thread, and it searches by them. It adds, edits or deletes one ("note on this that I paid it today") when you allow it on the card, with Undo.
 - **Only after you allow it** on Nightdrive's card, which shows exactly what goes out, it sends, deletes, empties Spam or deletes one of your folders: a message Claude reads can't send or delete anything.
-- **Access › Mail › *Mail Claude never gets*** keeps senders, domains and tags from it whole (`maija@example.com`, `bank.fi`, `tag:health`): that mail, and mail you sent them, isn't in its unread, searches or threads, nor its notifications in the latest notifications. Empty at first.
+- **Access › Mail › *Mail Claude never gets*** keeps senders, domains and tags from it whole (`maija@example.com`, `bank.fi`, `tag:health`): that mail, and mail you sent them, isn't in its unread, searches or threads, nor your notes on it, nor its notifications in the latest notifications. Empty at first.
 
 Needs: notmuch, isync (mbsync), an IMAP account; Claude Code for Claude's replies

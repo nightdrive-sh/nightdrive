@@ -353,6 +353,12 @@ case ${1:-open} in
     [[ ${2:-} != list ]] && ((status == 0)) && running && ipc notes
     exit $status
     ;;
+  claude-note)
+    # Claude's mail_note (lib/claude_note.py): its card, the change and its undo; an open Mail shows them at once
+    python3 "$APP_DIR/lib/claude_note.py" "${@:2}"; status=$?
+    [[ ${2:-} != card ]] && ((status == 0)) && running && ipc notes >/dev/null
+    exit $status
+    ;;
   invitation) python3 "$APP_DIR/lib/invitation.py" "${@:2}" ;;
   unsubscribe) python3 "$APP_DIR/lib/unsubscribe.py" "${@:2}" ;;
   draft|discard|send|draft-undo)

@@ -23,6 +23,8 @@ import folders
 import hidden_html
 import ids
 import mail_chat
+import mailnotes
+import notesearch
 from mail_chat import ChatError
 
 sys.path.append(str(Path(__file__).resolve().parents[3] / "config" / "mcp"))
@@ -192,7 +194,7 @@ def find(args):
             raise ChatError(f"At most {FINDS} searches for one message of the user's: answer with what you have, and offer to go on")
         wide = ["--exclude=false"] if show["folder"] in CLOSED else []
         # "*" is all mail only as a whole query: as a part of one it finds nothing
-        words = "" if query in ("", "*") else f"(infix {ids.string(query)}) "
+        words = "" if query in ("", "*") else f"(infix {ids.string(notesearch.query(query))}) "
         asked = f"(and {words}{scope(show, args.get('account') or show['account'] or 'all')})"
         found = [t.removeprefix("thread:") for t in notmuch("search", "--output=threads", f"--limit={limit}", *wide,
                                                             "--query=sexp", asked).split()]
@@ -222,13 +224,16 @@ def unsecret(text):
 
 def whole(t, messages, room):
     """A thread with its texts, at most room characters of them, the newest kept"""
-    out = []
+    out, notes = [], mailnotes.by_message()
     for m in messages:
         h, (text, left) = m["headers"], text_of(m)
         one = {"id": m["id"], "date": browse.when(m["timestamp"]), "from": h.get("From", ""), "to": h.get("To", ""),
                "cc": h.get("Cc", ""), "mine": mine(m), "unread": "unread" in m.get("tags", []),
                "draft": "draft" in m.get("tags", []), "subject": h.get("Subject", ""), "text": text,
                "attachments": browse.files(m.get("body", []), [])}
+        if m["id"] in notes:       # the user's own (#5671); they take of the same room as the texts
+            one["notes"] = [{"text": unsecret(n["text"]), "created": n["created"]} for n in notes[m["id"]]]
+            room -= sum(len(n["text"]) for n in one["notes"])
         out.append(dict(one, hidden_text=left) if left else one)
     for one in reversed(out):
         cap = max(0, min(browse.TEXT_MAX, room))
@@ -259,7 +264,7 @@ def read(args):
                 continue
             one = whole(t, messages, min(THREAD, room))
             out.append(one)
-            seen["chars"] += sum(len(m["text"]) for m in one["messages"])
+            seen["chars"] += sum(len(m["text"]) + sum(len(n["text"]) for n in m.get("notes", [])) for m in one["messages"])
             if t not in had:
                 had.add(t)
                 seen["threads"].append({"id": t, "subject": one["subject"]})

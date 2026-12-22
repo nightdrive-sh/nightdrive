@@ -501,7 +501,7 @@ access level strict|normal|open`, `set mail read allow` (an area, `read`, `modif
 | Area | Read | Modify | Delete |
 | --- | --- | --- | --- |
 | Docs and status | the docs and keys of this version, the version, plugins, displays, the backup's state | undo Claude's own changes; back up now † | |
-| Mail | **unread, search, threads, accounts** (without the senders, domains and tags you block) | a new draft, archive, save attachments or a mail as PDF (in the folders it can use); send a draft † | **to Trash †** |
+| Mail | **unread, search, threads with your notes on them, accounts** (without the senders, domains and tags you block) | a new draft, archive, save attachments or a mail as PDF (in the folders it can use); send a draft †; write, edit or delete a note of yours on a message (on the card, with Undo) | **to Trash †** |
 | Contacts | **search, a card** (company, title, emails, numbers; addresses, birthday, web addresses, note: choices) | | |
 | Calendar | **calendars, events** | add an event (the first one to each calendar asks; to a calendar marked shared: †) | **an event †** |
 | Tasks | lists and tasks | add, done, later | **to the trash** |

@@ -19,7 +19,7 @@ var AREAS = {
 }
 
 var LABELS = {
-    mail_search: "Searching mail", mail_unread: "Reading unread mail", mail_thread: "Reading a mail", mail_draft: "Drafting a mail",
+    mail_search: "Searching mail", mail_unread: "Reading unread mail", mail_thread: "Reading a mail", mail_draft: "Drafting a mail", mail_note: "Writing a note on a mail",
     mail_send: "Sending a mail", mail_archive: "Archiving mail", mail_delete: "Deleting mail", mail_accounts: "Looking at mail accounts",
     contacts_find: "Looking up a contact", contacts_card: "Reading a contact", contacts_add: "Adding a contact", contacts_update: "Changing a contact",
     deck_search: "Searching music", deck_play_album: "Playing an album", deck_play_song: "Playing a song", deck_radio: "Starting a radio",

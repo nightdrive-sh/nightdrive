@@ -249,7 +249,7 @@ class Declared(unittest.TestCase):
     """Fields that carry text someone else wrote are in their tool's `mask`: a draft's quote of a mail (#1861), the
     subject a sent mail answers with, a shared address book's free text."""
     WANT = {"mail": {"mail_draft": {"subject", "body"}, "mail_send": {"subject"},
-                     "mail_thread": {"subject", "messages.subject", "messages.text"}},
+                     "mail_thread": {"subject", "messages.subject", "messages.text", "messages.notes.text"}},
             "contacts": {"contacts_find": {"people.org", "people.title"},
                          "contacts_card": {"note", "org", "title", "nickname"},
                          "contacts_add": {"note", "org", "title", "nickname"},

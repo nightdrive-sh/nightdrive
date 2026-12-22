@@ -60,7 +60,7 @@ Rectangle {
             }
             Words {
                 visible: !root.closed
-                text: "To answer you it searches this account's mail and reads the threads your question needs, at most 30 for one message. "
+                text: "To answer you it searches this account's mail and reads the threads your question needs, with your notes on them, at most 30 for one message. "
                       + "What it reads goes to Anthropic, under the terms of your Claude account, and the conversation stays in Claude Code's "
                       + "history on this computer."
             }

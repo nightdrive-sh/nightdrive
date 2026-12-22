@@ -116,6 +116,14 @@ def every():
     return sorted((n for n in found if n), key=lambda n: (datetime.fromisoformat(n["created"]), n["id"]))
 
 
+def by_message():
+    """{message's id: its notes, oldest first}"""
+    out = {}
+    for n in every():
+        out.setdefault(n["message"], []).append(n)
+    return out
+
+
 def existing(note):
     path = place(note)
     d = read(path)
