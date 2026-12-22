@@ -27,6 +27,8 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | `a` `d` (⌘⌫) `!` | Archive, Trash, spam (in Spam: not spam) |
 | `m` | Move to one of your own folders (or a new one), which sorts the sender there from now on (below) |
 | `x` `v` | Cut the thread (or the selected ones), then `v` (or `p`) in another folder moves them there, as `m` or a drag does; ⌘Z takes it back, `Esc` lets the cut go |
+| `i` | A note of your own under the newest message, or the one selected: Ctrl+Enter saves, `Esc` cancels (below) |
+| `w` `b` | Select the next or previous message or note in the open thread; on a note `Enter` edits, `d` deletes. `Esc` lets go |
 | ⌘Z | Undo; what can't be undone says so, and a second ⌘Z tries it once more |
 | `s` | Select the thread and go on to the next, as in Files; `j` `k` then keep what is selected. `Esc` lets go |
 | ⇧↑ ⇧↓ ⌘A | Select several threads (Ctrl-click adds one) |
@@ -35,6 +37,7 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | ⌘⇧⌫ | Empty Trash, or in Spam empty Spam: asks first, and can't be undone (`d` in Trash deletes one for good). Mail that comes while it asks stays |
 
 - **Every move on the server too,** so your phone sees it.
+- **Notes of your own** under a message ("paid 22.12."), only on your computer; the search finds the thread by them.
 - **A thread for Claude:** drag it out, or Copy Message ID, and Claude knows which mail you mean.
 - **Threads read in order,** earlier messages and quoted history folded out of the way.
 - **Clean text:** blank runs tidied, flowed paragraphs whole, and links showing where they really go.
@@ -119,6 +122,11 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
   - A forward stays whole, and nothing folds when Mail isn't sure where the quote starts.
 - **Blank lines:** the text view shows a run of blank lines as one (also lines of only invisible characters, which newsletters pad with), and so does a reply's quote. The message itself stays as it came.
 - **The text view:** a message sent as format=flowed shows its paragraphs whole, re-wrapped to the window; other messages keep their line breaks, as joining lines by guesswork would break lists, addresses and code. A link written as `[https://…]` shows without its brackets, and Outlook's `name<https://…>` (a shared file) as the name, linked, without the file icon's address before it.
+- **Your notes:** `i`, or Add Note in a message's … menu or a right click (on the message, or on the thread in the list), opens a field under the message.
+  - The note shows there on the theme's colour with its time, also under a folded message. A click edits it; a right click has Edit and Delete. Emptied, it is deleted. ⌘Z takes back a note added, edited or deleted.
+  - It stays with its message in whatever folder that is moved to, and never goes to the mail server or anyone else. A draft can't have one.
+  - The search finds a message by its notes' words, from a word's start, also together with the mail's own (`anna paid`, `from:anna paid`).
+  - What you were writing is kept if you read another thread or close Mail. The notes are files in `~/.local/share/nightdrive/mail-notes`.
 - **Links:** a right click on a link in a message: Open Link or Copy URL (on an email link, New Message or Copy Email Address). Resting the pointer on a link shows where it goes, and a link whose words are another site's address (`www.bank.fi` going elsewhere) shows its real address beside them.
 - **Remote images** stay off, and so does the sender's tracking: Mail keeps only a message's text, blocks, lists and tables, nothing that loads from the network. In the browser (⇧H), Load images brings them, still without scripts.
 - **Attachments:** a click on one (or Save all) saves it straight to your Downloads folder (`xdg-user-dir DOWNLOAD`) without asking; a double click opens it.
@@ -341,6 +349,7 @@ Mail sends with TLS from the start on port 465 and with STARTTLS on any other po
 | `nightmail folders`, `folders create ACCOUNT NAME`, `folders rename ACCOUNT NAME NEW`, `folders delete ACCOUNT NAME` | Your own folders by account, as JSON; rename renames it on the server too and its rules follow; delete puts their mail back in the inbox, ends their rules and deletes the folder on the server too |
 | `nightmail rules [--account ID]`, `rules remove ACCOUNT sender\|domain VALUE` | The sorting rules, as JSON; remove ends one |
 | `nightmail sort [--domain] ACCOUNT FOLDER ID…`, `sort --forget ACCOUNT ID…`, `sort --undo JSON` | What a drag into your folder does (each ID's sender, or their domain, sorted there, and their inbox mail moved along); `--forget` what a drag back does; `--undo` takes back either, given its output |
+| `nightmail note list [ID]`, `note add ID TEXT`, `note edit NOTE TEXT`, `note delete NOTE` | Your own notes, with `--json` as JSON: all, or a message's or thread's; `add` on a thread writes under its newest message; TEXT `-` is read from stdin |
 | `nightmail unsubscribe MSGID…` | The messages' unsubscribe links as JSON (`links`: url, kind web or mail, from header or body); only reads |
 | `nightmail save-attachments [--into FOLDER] -- ID [NAME…]`, `save-pdf [--into FOLDER] -- ID` | Copies a message's attachments (all, or those named), or the message as a PDF, into a folder (Downloads by default), never over a file that is there; the PDF loads no remote images or anything else from the network |
 | `nightmail enable`, `disable` | Mail among the apps, its notifications and the sync, on or off (your mail and settings stay). Run `enable` again after changing `isyncrc`. |

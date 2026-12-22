@@ -58,6 +58,9 @@ ShellRoot {
         readonly property ContactBook book: ContactBook {}
         // The calendar an invitation goes in (Invitation.qml): the one picked last, for the next one
         property string inviteCalendar: ""
+        // Your own notes on messages, in the thread and the search (#5670)
+        readonly property NoteBook notes: NoteBook { win: win; onChanged: if (finder.on) win.reload(true) }
+        onReloaded: notes.load()        // what `nightmail note` or another computer wrote meanwhile
         readonly property Invites invites: Invites { win: win }     // the cards' state and answers, by message
         // For components in their own files, which don't see this file's ids.
         readonly property QtObject look: c
@@ -378,6 +381,7 @@ ShellRoot {
             outbox.load()
             fetchWatch.check()
             book.load()
+            notes.load()
             list.forceActiveFocus()
         }
         // Without an account yet (no account.conf), Mail offers to set one up (setupPanel), and looks again with each
@@ -431,6 +435,12 @@ ShellRoot {
         }
         // ⌘⌥U: the open message's source, as Mac Mail's Raw Source (SourcePanel.qml, #5077)
         Shortcut { sequences: ["Ctrl+Alt+U", "Meta+Alt+U"]; enabled: !win.showSettings; onActivated: win.viewSource() }
+        // i: a note under the open thread's message. Its messages may not be on show yet, or only the list is
+        function threadShown() { return !listOnly && !reading.turning && messages.length > 0 && reading.isCurrent(reading.shown) }
+        function writeNote() {
+            if (threadShown()) reader.pick.write()
+            else if (threads[current] && !reading.turning) reading.open(current, () => reader.pick.write())
+        }
         // The thread the keys are on, as r and f take it (Writing.withThread): the messages on show may be another's
         // (a narrow window's list alone, a thread just opened whose messages haven't come)
         function viewSource() { writer.withThread(m => sourcePanel.show(m)) }
@@ -475,6 +485,8 @@ ShellRoot {
                     onAct: id => ops.act(id)
                     sortRule: win.openRule
                     onStopSorting: ops.stopSorting(win.openRule)
+                    onSource: m => sourcePanel.show([m])
+                    onNoteFinished: win.list.forceActiveFocus()
                 }
                 PickedPane { win: win; ops: ops }
                 // In the corner also over what is picked, and over an empty folder
@@ -528,6 +540,8 @@ ShellRoot {
 
         property alias cheats: sheet.shown
 
+        readonly property var noteHelp: [["i", "Write a note under the newest message, or the one w b are on"], ["w  b", "Next, previous message or note in the thread"], ["Ctrl ⏎", "Save the note"],
+                                         Shared.like("open", "⏎", "On a note: edit it"), Shared.like("delete", "d", "On a note: delete it"), Shared.line("close", "Cancel; let go of the message")]
         readonly property var keyHelp: [
             { title: "Read", keys: [Shared.line("move"), Shared.line("ends"), Shared.line("open", "Open in a window"), Shared.like(["close", "back"], "Esc  ←  h", "Back to the list (narrow window)"), ["PgUp PgDn", "In the list alone: a page in it"], Shared.like("move", "↑ ↓", "In the thread alone: scroll it"), ["Space ⇧Space  PgDn PgUp", "Page down, up"], ["t", "HTML or text"], [".", "Show or hide earlier messages quoted in a reply"], ["⇧H", "HTML in the browser"], ["⌘⌥U", "The message's source, all its headers"],
                                     Shared.line("search", "Search all folders but Spam, Trash"), ["⌥F  Tab", "Search only this folder, or all"], Shared.line("close", "Clear the search")] },
@@ -537,6 +551,7 @@ ShellRoot {
                                      Shared.like("open", "⏎", "Continue a draft (in Drafts)"), ["⌘⇧C", "Reply with Claude"], ["⌘⇧C", "…from the selected text"],
                                      ["⌘⇧A", "Attach files"], Shared.like("paste", "⌘V", "Paste: copied files are attached"),
                                      ["Ctrl ⏎", "Send"], ["⌘S", "Save in Drafts"], Shared.line("close", "Close (Esc Esc: throw away)")] },
+            { title: "Notes", keys: noteHelp },
             { title: "Claude", keys: [Shared.line("claude", "Ask about your mail; again, hide it"), ["⇧Tab", "To its newest card: ← → its button, ↑ ↓ another card, ⏎ press"]] },
             { title: "Folders", keys: [["Ctrl ↑ ↓", "Previous, next"], Shared.line("views", "Go to a folder"), Shared.like("back", "h  ←  Tab", "To the folders"), Shared.line("move", "In the folders: previous, next"), Shared.like("open", "l  →  ⏎  Tab", "Back to the list"), ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], Shared.line("newFolder", "New folder of your own"), ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], ["⌫", "In the folders: delete your own folder"], Shared.like("rename", "F2", "In the folders: rename your own folder (or double-click it)"), ["⌘B", "Hide or show"], ["⌘,", "Settings"]] }
         ]
@@ -544,12 +559,16 @@ ShellRoot {
         KeySheet { id: sheet; c: win.look; groups: win.keyHelp }
     }
 
-    // What is written to Claude and not sent, on disk until it is (#5048)
+    // What is written to Claude and not sent, on disk until it is (#5048), and a note not saved yet (#5670)
     AppDraft {
         id: claudeDraft
         name: "mail"
-        value: claude.unsent
-        put: saved => { claude.putBack(saved); return true }
+        value: claude.unsent || win.notes.unsaved ? Object.assign({}, claude.unsent, win.notes.unsaved ? { notes: win.notes.unsaved } : {}) : null
+        put: (saved, reloaded) => {
+            if (saved.drafts) claude.putBack(saved)
+            if (saved.notes) win.notes.putBack(saved.notes, reloaded)
+            return true
+        }
         leave: () => writer.quit(true)
         onFailed: why => win.say(why, { danger: true })
     }

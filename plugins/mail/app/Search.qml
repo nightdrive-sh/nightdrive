@@ -26,10 +26,11 @@ QtObject {
     readonly property var homes: ["INBOX", "Archive", "Drafts", "Sent"].map(d => win.folders.findIndex(f => f.dir === d))
         .concat(win.folders.map((f, i) => f.own ? i : -1).filter(i => i >= 0))
 
+    // A word of your own notes finds the message it is on too (NoteBook.qml, #5670)
     function scope() {
         return wide ? "(" + homes.map(i => win.folderQuery(i)).join(" or ") + ")" : win.folderQuery(win.folder)
     }
-    function query() { return on ? "(" + scope() + ") and (" + text + ")" : win.folderQuery(win.folder) }
+    function query() { return on ? "(" + scope() + ") and (" + win.notes.query(text) + ")" : win.folderQuery(win.folder) }
 
     function toggle() {
         if (!on) return

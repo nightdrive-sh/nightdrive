@@ -26,6 +26,29 @@ Flickable {
     property var sortRule: null         // in one of your own folders: the rule that brought the thread there (RuleLine)
     signal stopSorting()
     signal act(string id)
+    // Your notes (#5670): the message or note the keys are on, the field that has the keys (its NoteBook key; "": none),
+    // and the keys given back to the window once it closes
+    readonly property ThreadPick pick: ThreadPick { thread: root; app: root.app }
+    property string noteKeys: ""
+    signal noteAsked()
+    signal noteFinished()
+    signal source(var msg)              // a message's View Source
+    function askNote(key) { noteKeys = key; noteAsked() }
+    function noteDone() { noteKeys = ""; noteFinished() }
+    // The item of a message (its header or tile) or of a note, for reveal
+    function placeOf(message, note) {
+        const i = messages.findIndex(m => m.id === message), col = i < 0 ? null : msgs.itemAt(i)
+        return !col ? null : note ? col.noteItem(note) : col.face
+    }
+    // item in sight, clear of the bar; one just made has its place once the columns are laid out
+    function reveal(item) {
+        if (!item) return
+        for (let p = item.parent; p && p !== root.contentItem; p = p.parent) if (p.forceLayout) p.forceLayout()
+        const y = item.mapToItem(root.contentItem, 0, 0).y, end = y + Math.min(item.height, height - barHeight - 24)
+        cancelFlick()
+        if (y < contentY + barHeight + 12) contentY = Math.max(0, y - barHeight - 12)
+        else if (end > contentY + height - 24) contentY = end - height + 24
+    }
     // In a window too narrow for the list beside it, the thread has the window to itself: a back button first in the bar
     property bool back: false
     signal goBack()
@@ -62,8 +85,14 @@ Flickable {
     property string shownThread: ""
     onMessagesChanged: {
         const first = messages.length ? messages[0].id : ""
-        if (first !== shownThread) { unfolded = ({}); quotesShown = ({}) }
+        if (first !== shownThread) {
+            unfolded = ({}); quotesShown = ({}); pick.clear()
+            // A field with the keys went with the last thread (NoteBook keeps its text): they go back to the window, and
+            // the thread on show again doesn't take them, or j k through the list would stop there
+            if (noteKeys !== "") noteDone()
+        }
         shownThread = first
+        pick.settle()
         loadUnsubscribes()
     }
     // A newsletter's unsubscribe link, by message id (lib/unsubscribe.py, #2393): read for the whole thread in one go
@@ -123,7 +152,7 @@ Flickable {
         for (const m of cut) q[m.id] = on
         quotesShown = q
     }
-    function linkAt(view, pos) { linkMenu.at(view, pos) }
+    function linkAt(view, pos, msg) { if (!linkMenu.at(view, pos)) messageMenu.message(view, pos, msg) }
     // What the message itself says, on one line, for a folded one: its own lines up to the signature, without quotes,
     // so a greeting alone ("Moikka Jari,") doesn't stand for the whole message
     function snippet(m, i) {
@@ -143,6 +172,7 @@ Flickable {
     AttachmentMenu { id: fileMenu; c: root.c; nm: root.nm; app: root.app }
     // A right click on the sender or a recipient: copy the address, write to it (#4412)
     AddressMenu { id: addressMenu; c: root.c; app: root.app }
+    MessageMenu { id: messageMenu; c: root.c; thread: root }
     // The buttons measured with their names and short names, to see which fit left of the view button
     Row {
         id: fullBar
@@ -330,19 +360,26 @@ Flickable {
         }
         RuleLine { c: root.c; rule: root.sortRule; onStop: root.stopSorting() }
         Repeater {
+            id: msgs
             model: root.messages
             delegate: Column {
                 id: msgCol
                 required property var modelData
                 required property int index
                 readonly property bool isFolded: root.folded(modelData, index)
+                readonly property bool isPicked: root.pick.on(modelData.id, "")
+                readonly property Item face: isFolded ? tile : head
+                function noteItem(note) { return notes.itemOf(note) }
                 width: page.width
                 spacing: isFolded ? 0 : 28
                 // An open message after a folded one gets its gap above
                 Item { visible: !msgCol.isFolded && msgCol.index > 0 && root.folded(root.messages[msgCol.index - 1], msgCol.index - 1); width: 1; height: 4 }
                 // Folded: a thin tile, a click opens it
                 FoldedMessage {
+                    id: tile
                     visible: msgCol.isFolded
+                    picked: msgCol.isPicked
+                    onMenu: pos => messageMenu.message(tile, pos, msgCol.modelData)
                     width: parent.width; height: visible ? implicitHeight : 0
                     c: root.c
                     sender: app.name(msgCol.modelData.from)
@@ -365,6 +402,15 @@ Flickable {
                     readonly property bool canFold: root.foldable(msgCol.modelData, msgCol.index)
                     HoverHandler { enabled: head.canFold; cursorShape: Qt.PointingHandCursor }
                     TapHandler { enabled: head.canFold; acceptedButtons: Qt.LeftButton; onTapped: root.toggle(msgCol.modelData) }
+                    // Not over the menu of what lies under the pointer (an address, an attachment), which comes first
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: point => {
+                            const pos = Qt.point(point.position.x, point.position.y)
+                            Qt.callLater(() => { if (!addressMenu.shown && !fileMenu.shown) messageMenu.message(head, pos, msgCol.modelData) })
+                        }
+                    }
+                    Rectangle { visible: msgCol.isPicked; x: -14; width: 3; height: hdr.implicitHeight; radius: 2; color: c.primary }
                     DragHandler {
                         target: null
                         grabPermissions: PointerHandler.TakeOverForbidden
@@ -382,7 +428,7 @@ Flickable {
                                 id: sender
                                 textFormat: Text.PlainText
                                 anchors.left: parent.left
-                                anchors.right: head.wide ? sideDate.left : parent.right
+                                anchors.right: head.wide ? sideDate.left : moreButton.left
                                 anchors.rightMargin: head.wide ? 24 : 0
                                 elide: Text.ElideRight
                                 text: app.name(modelData.from); color: c.accent; font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
@@ -391,8 +437,16 @@ Flickable {
                             Text {
                                 id: sideDate
                                 visible: head.wide
-                                anchors.right: parent.right; anchors.baseline: sender.baseline
+                                anchors.right: moreButton.left; anchors.rightMargin: 8; anchors.baseline: sender.baseline
                                 text: app.fullDate(modelData.timestamp); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
+                            }
+                            AppIconButton {
+                                id: moreButton
+                                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                                implicitWidth: 24; implicitHeight: 22
+                                c: root.c; glyph: "ellipsis"; glyphSize: 14; glyphColor: c.faint
+                                tip: "Add a note, view source"; tipAlign: "right"
+                                onClicked: messageMenu.message(moreButton, Qt.point(0, moreButton.height + 4), msgCol.modelData)
                             }
                         }
                         // The address, and with Nightdrive Contacts the sender's card: opened, or made (Add to contacts)
@@ -456,6 +510,13 @@ Flickable {
                     c: root.c; app: root.app; msg: modelData; messages: root.messages
                     onResume: root.resumeDraft(modelData.id)
                     onTrash: root.trashDraft(modelData.id)
+                }
+                // Your notes on it (#5670), after its text or under its tile
+                ThreadNotes {
+                    id: notes
+                    width: parent.width
+                    bottomPadding: msgCol.isFolded ? 6 : 0
+                    c: root.c; app: root.app; thread: root; msg: msgCol.modelData; menu: messageMenu
                 }
                 Item { visible: !msgCol.isFolded; width: 1; height: 56 }
             }

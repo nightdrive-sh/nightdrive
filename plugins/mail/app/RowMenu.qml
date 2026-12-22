@@ -49,7 +49,8 @@ Item {
         const write = many ? [] : [
             { text: "Reply", glyph: "reply-all", keys: "r", run: () => win.compose("all") },
             { text: "Reply to Sender", glyph: "reply", keys: "⇧R", run: () => win.compose("reply") },
-            { text: "Forward", glyph: "forward", keys: "f", run: () => win.compose("forward") }
+            { text: "Forward", glyph: "forward", keys: "f", run: () => win.compose("forward") },
+            { text: "Add Note", glyph: "sticky-note", keys: "i", run: () => win.writeNote() }
         ]
         const here = ops.hereDir()
         // Groups of a kind with a line between them (the kit's rule, #5139): writing, then where the thread goes and how

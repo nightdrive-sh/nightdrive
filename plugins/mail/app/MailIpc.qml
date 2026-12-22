@@ -12,6 +12,8 @@ QtObject {
     readonly property IpcHandler handler: IpcHandler {
         target: "mail"
         function refresh(): void { root.win.sorter.load(); root.win.reload(true) }
+        // `nightmail note add`, `edit`, `delete`
+        function notes(): void { root.win.notes.load() }
         // `nightmail signature ACCOUNT --set`: the accounts again, with their signatures
         function reloadAccounts(): void { root.win.reloadAccounts() }
         // A search, as typed in the list's field (for tests: `qs ipc call mail search WORDS`, "" clears it)

@@ -13,7 +13,9 @@ Item {
     property string snippet: ""
     property string time: ""
     property bool unread: false
+    property bool picked: false         // the keys are on it (ThreadPick.qml)
     signal open()
+    signal menu(point pos)
     // A thin tile with a little gap under it, so tiles lie as a stack rather than as a table's rows
     readonly property int tileHeight: 40
     readonly property int gap: 6
@@ -27,6 +29,8 @@ Item {
         Rectangle { anchors.fill: parent; radius: parent.radius; color: hover.hovered ? c.hover : "transparent" }
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: root.open() }
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => root.menu(point.position) }
+        border.width: 2; border.color: root.picked ? c.primary : "transparent"
         Rectangle {
             id: dot
             visible: root.unread

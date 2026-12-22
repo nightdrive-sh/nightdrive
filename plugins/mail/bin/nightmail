@@ -266,6 +266,9 @@ Usage: nightmail [command]
   accounts       the accounts, as JSON
   signature [ACCOUNT] [--json]  an account's signature (every account's without ACCOUNT), without the "-- " line
                  Mail adds; signature ACCOUNT --set TEXT writes it into account.conf ("-": from stdin, "": none)
+  note list [ID]  your own notes on messages (on ID's alone: a message id or thread:…); note add ID TEXT writes one,
+                 note edit NOTE TEXT and note delete NOTE change one (TEXT "-": from stdin); each takes --json.
+                 They stay on your computers: never on the mail server, never sent
   draft          save a draft from JSON on stdin ({to, cc, subject, body, account} or {reply_to, reply_all, body},
                  either with attachments: [paths]); {draft: ID, body} writes a new version of a draft in its place
   draft-undo ID  throw a draft away, and bring back the version it replaced (mail_draft's undo)
@@ -342,6 +345,12 @@ case ${1:-open} in
     # An open Mail signs with a changed signature at once: it reads the accounts again
     python3 "$APP_DIR/lib/signature.py" "${@:2}"; status=$?
     [[ " ${*:2} " == *" --set "* ]] && ((status == 0)) && running && ipc reloadAccounts
+    exit $status
+    ;;
+  note)
+    # Your own notes (lib/mailnotes.py): an open Mail shows them at once
+    python3 "$APP_DIR/lib/mailnotes.py" "${@:2}"; status=$?
+    [[ ${2:-} != list ]] && ((status == 0)) && running && ipc notes
     exit $status
     ;;
   invitation) python3 "$APP_DIR/lib/invitation.py" "${@:2}" ;;

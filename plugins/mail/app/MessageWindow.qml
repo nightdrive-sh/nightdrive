@@ -65,11 +65,14 @@ FloatingWindow {
         onTrashDraft: draftId => ops.trashDraft(draftId, () => mw.msgs = mw.msgs.filter(m => m.id !== draftId))
         actions: ops.windowActions
         onAct: id => ops.act(id, mw.msgs)
+        onSource: m => source.show([m])
+        onNoteFinished: forceActiveFocus()
         focus: true
         Keys.onPressed: e => {
             const k = e.key
             keys.pressed(e)             // ? and Ctrl+? show and hide the keys
             if (k === Qt.Key_Question) {}
+            else if (thread.pick.pressed(e)) {}
             else if (thread.isCopy(e)) thread.copy()
             else if (k === Qt.Key_Escape) mw.visible = false
             else if (k === Qt.Key_Down) mw.scroll(win.arrowStep)
@@ -85,6 +88,7 @@ FloatingWindow {
         }
     }
     Shortcut { sequences: ["Meta+Shift+C", "Ctrl+Shift+C"]; onActivated: win.compose("claude", mw.msgs) }
+    Shortcut { sequence: "Ctrl+Z"; onActivated: ops.undo() }      // a note deleted here comes back
     Shortcut { sequences: ["Ctrl+Alt+U", "Meta+Alt+U"]; onActivated: source.show(mw.msgs) }     // as in Mail's window
     SourcePanel { id: source; win: mw.win; behind: thread; returnFocus: thread }
     KeySheet {
@@ -92,7 +96,8 @@ FloatingWindow {
         c: win.look
         groups: [
             { title: "Read", keys: [Shared.like("move", "↑ ↓", "Scroll"), ["Space ⇧Space", "Page down, up"], ["t", "HTML or text"], [".", "Show or hide earlier messages quoted in a reply"], ["⇧H", "HTML in the browser"], ["⌘⌥U", "The message's source, all its headers"], Shared.like("close", "Esc  ⌘W", "Close the window")] },
-            { title: "Write", keys: [["r", "Reply to all"], ["⇧R", "Reply to the sender only"], ["f", "Forward"], ["⌘⇧C", "Reply with Claude"]] }
+            { title: "Write", keys: [["r", "Reply to all"], ["⇧R", "Reply to the sender only"], ["f", "Forward"], ["⌘⇧C", "Reply with Claude"]] },
+            { title: "Notes", keys: win.noteHelp.concat([Shared.line("undo")]) }
         ]
     }
     onVisibleChanged: if (!visible) destroy()

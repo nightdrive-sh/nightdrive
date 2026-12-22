@@ -44,6 +44,14 @@ QtObject {
         if (i !== win.current) win.open(i)
     }
 
+    // The thread's own keys, while it is the one the list is on: just after j its messages are still the last one's
+    function notes(e, k, plain) {
+        if (win.picked.length) return false
+        if (win.threadShown()) return reader.pick.pressed(e)
+        if (plain && k === Qt.Key_I) { win.writeNote(); return true }
+        return false
+    }
+
     function pressed(e) {
         const k = e.key
         // ⌘J is the window's (Claude, #5133): never a plain j here
@@ -70,6 +78,8 @@ QtObject {
         const to = edge(e, k, plain)
         if (to >= 0) { goTo(to); e.accepted = true; return }
         if (gPending) { e.accepted = true; return }
+        // w b i, and ⏎ d Esc on a note picked in the open thread (ThreadPick.qml, #5670)
+        if (panes.at === "list" && notes(e, k, plain)) { e.accepted = true; return }
         if (panes.pressed(e)) { e.accepted = true; return }
         // ⇧↑ ⇧↓ (⇧K ⇧J) pick threads from the open one on; ⌘A (Ctrl+A) picks them all, Esc none
         if (shift && (k === Qt.Key_Down || k === Qt.Key_J)) win.pickRange(win.current + 1)
