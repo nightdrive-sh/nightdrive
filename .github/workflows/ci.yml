@@ -25,14 +25,16 @@ jobs:
     strategy:
       fail-fast: false # a failure in one share doesn't hide another's
       matrix:
-        # The tests take 4 shares: 677 files were 41 minutes of one worker's time, 10.5 of a machine's 4 workers, so
-        # ~3 each. When a share nears 8 minutes, add one here and to every OF (#5053).
+        # The tests take 6 shares: 677 files were 41 minutes of one worker's time, 10.5 of a machine's 4 workers, so
+        # ~3 each; two more for the apps' 24 appkeys_test.py, whose windows are busy (#5667). When a share nears 8 minutes, add one here and to every OF (#5053).
         include:
           - { part: scripts and secrets, args: --no-tests --secrets }
-          - { part: tests 1/4, args: --tests-only --shard 1/4 --limit 720 }
-          - { part: tests 2/4, args: --tests-only --shard 2/4 --limit 720 }
-          - { part: tests 3/4, args: --tests-only --shard 3/4 --limit 720 }
-          - { part: tests 4/4, args: --tests-only --shard 4/4 --limit 720 }
+          - { part: tests 1/6, args: --tests-only --shard 1/6 --limit 720 }
+          - { part: tests 2/6, args: --tests-only --shard 2/6 --limit 720 }
+          - { part: tests 3/6, args: --tests-only --shard 3/6 --limit 720 }
+          - { part: tests 4/6, args: --tests-only --shard 4/6 --limit 720 }
+          - { part: tests 5/6, args: --tests-only --shard 5/6 --limit 720 }
+          - { part: tests 6/6, args: --tests-only --shard 6/6 --limit 720 }
     permissions:
       contents: read
     # Fedora, as users run: its Python parses the scripts, and ShellCheck and gitleaks come as its signed packages,
