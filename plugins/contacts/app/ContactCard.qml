@@ -69,12 +69,12 @@ Flickable {
         e.accepted = true
     }
     // A finger's size, as the only way back for the mouse
-    AppIconButton {
+    AppHeaderButton {
         visible: app.onePane
-        x: 10; y: 10; z: 1
-        implicitWidth: 40; implicitHeight: 40; radius: 8
+        x: 12; y: 12; z: 1
+        hitSize: 44
         c: card.c
-        glyph: "arrow-left"; glyphSize: 17
+        glyph: "arrow-left"
         tip: "All of them"; keys: "Esc"
         onClicked: app.closeCard()
     }
