@@ -50,6 +50,10 @@ import layout  # noqa: E402
 
 
 def show(rooms, **more):
+    # An edit has its rooms with the keys as it wrote them, the settings file sorted. The window tells a change by the
+    # text, so the same rooms must read the same: its reread after its own edit built the page anew and let go of the
+    # block dragged meanwhile (#5686)
+    rooms = json.loads(json.dumps(rooms, sort_keys=True))
     print(json.dumps({"rooms": rooms, "suggested": False, "types": blocks.TYPES, "looks": blocks.LOOKS, "chips": chips.DOMAINS, "palette": colours.PALETTE,
                       "trusted": guard.trusted(), **more},
                      ensure_ascii=False))

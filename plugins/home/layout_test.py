@@ -206,6 +206,17 @@ class Undo(Base):
             layout.rename_room("hall", "Entry")
         self.assertEqual(self.names()[1], "Hall")
 
+    def test_an_edit_reads_as_the_rooms_do(self):
+        """The window rereads the file after its own edit, and other text would build the page anew (#5686)"""
+        def text(*args):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(cli.main(list(args)), 0)
+            return json.dumps(json.loads(out.getvalue())["rooms"])
+        text("section", "add", "hall", "More", "right", "s1")
+        for args in (["section", "share", "hall", "s1", "2"], ["block", "rename", "hall", "b1", "Front"], ["layout", "back"]):
+            self.assertEqual(text(*args), text("rooms"), args)
+
     def test_the_command(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

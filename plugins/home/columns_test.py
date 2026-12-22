@@ -29,7 +29,7 @@ ROOMS = [{"id": "r", "name": "Room", "lights": [{"id": "light.a1"}], "sections":
 HELPERS = DRIVER[:DRIVER.index("        function steps() {")]
 STEPS = r"""
         function said() { return Rows.shape(page.sections).map(r => r.map(c => c.map(i => page.sections[i].id.length > 2 ? "new" : page.sections[i].id).join("/")).join(" | ")).join(", ") }
-        function was(want) { until(() => said() === want); wait(200); return said() }
+        function was(want) { until(() => said() === want, () => want + ", but " + said()); calm(); return said() }
         function view(id) { return page.placed["s:" + id] }
         function hold(item, id, x, y) {
             let p = spot(item, 0.5, 0.5)
@@ -40,7 +40,7 @@ STEPS = r"""
         function undo(want) { edits.turn(true); return was(want) }
         function steps() {
             until(() => store.loaded && page.places.length)
-            win.inPage = true; keys.forceActiveFocus(); wait(300)
+            win.inPage = true; keys.forceActiveFocus(); calm()
             out.start = said()
             // By the heading: beside another, under one, between rows
             let t = hold(view("c").face, "a", 0.97, 0.5)
@@ -53,7 +53,7 @@ STEPS = r"""
             hold(grip, "c", 0.5, 0.2); drop(); out.over = was("a | b/c/d")
             out.aimless = hold(view("a").face, "a", 0.5, 0.5); drop()
             hold(view("c").face, "a", 0.5, 0.01); drop(); out.between = was("c, a | b/d")
-            hold(view("c").face, "b", 0.5, 0.2); keyClick(Qt.Key_Escape); drop(); wait(300); out.letGo = said()
+            hold(view("c").face, "b", 0.5, 0.2); keyClick(Qt.Key_Escape); drop(); calm(); out.letGo = said()
             out.undone = [undo("a | b/c/d"), undo("a | c/d, b"), undo("a | c, b, d"), undo("a, b, c, d")].join(" ; ")
             edits.turn(false); was("a | c, b, d"); edits.turn(false); was("a | c/d, b"); edits.turn(false); out.again = was("a | b/c/d")
 
@@ -75,26 +75,26 @@ STEPS = r"""
             alt(Qt.Key_Right); out.keyJoin = was("a | b/c | d")
             page.goTo("b1"); alt(Qt.Key_Up, Qt.ShiftModifier); out.whole = was("b, a | c | d")
             out.keyKept = page.key
-            page.goTo("a1"); alt(Qt.Key_Right); until(() => names().indexOf("a2 |") > 0); wait(200); out.block = names()
-            alt(Qt.Key_Left); until(() => names().indexOf("a1 a2") >= 0 || names().indexOf("a2 a1") >= 0); wait(200); out.blockBack = names()
-            page.goTo("a2"); alt(Qt.Key_Up); wait(400); page.goTo("b1"); alt(Qt.Key_Down); out.emptied = was("a | c | d")
+            page.goTo("a1"); alt(Qt.Key_Right); out.block = is("b1 | a2 | a1 c1 c2 | d1")
+            alt(Qt.Key_Left); out.blockBack = is("b1 | a1 a2 | c1 c2 | d1")
+            page.goTo("a2"); alt(Qt.Key_Up); is("b1 | a2 a1 | c1 c2 | d1"); page.goTo("b1"); alt(Qt.Key_Down); out.emptied = was("a | c | d")
 
             // The menu: a new column, the width, Move…
             page.goTo("s:d")
-            edits.openMenu(page.face); const has = edits.rows().filter(r => r.section === "Section D").map(r => r.text); keyClick(Qt.Key_Escape); wait(100)
+            edits.openMenu(page.face); const has = edits.rows().filter(r => r.section === "Section D").map(r => r.text); keyClick(Qt.Key_Escape); menuGone()
             out.menu = has.join(", ")
             edits.sections.add(page.sections.find(s => s.id === "d"), "below"); out.added = was("a | c | d, new")
             out.picked = page.place.kind
             edits.sections.step(page.place.section, 1, 0); out.full = was("a | c | d | new")
-            page.goTo("s:a"); keyClick(Qt.Key_W); wait(200); keyClick(Qt.Key_2); until(() => page.sections[0].share === 2); wait(200)
+            page.goTo("s:a"); keyClick(Qt.Key_W); until(() => edits.sections.asking); keyClick(Qt.Key_2); until(() => page.sections[0].share === 2); menuGone(); calm()
             out.wide = page.slots.map(s => s.width).join(" ")
             out.shared = page.sections.map(s => s.share || 1).join(" ")
-            edits.sections.move(page.sections.find(s => s.id === "c"), page); wait(100)
-            out.moves = edits.sections.asking; keyClick(Qt.Key_Escape); wait(100)
+            edits.sections.move(page.sections.find(s => s.id === "c"), page)
+            out.moves = edits.sections.asking; keyClick(Qt.Key_Escape); menuGone()
 
             // A block dragged into a column, and the free space under a short column is that column's
             const a1 = face("c1"); grab("d1"); let p = spot(a1, 0.5, 0.8); to(p.x, p.y - 3); to(p.x, p.y); drop()
-            until(() => names().indexOf("d1 c2") > 0); out.dropped = names()
+            out.dropped = is("a2 a1 | b1 c1 d1 c2 |  | ")
         }
     }
 }

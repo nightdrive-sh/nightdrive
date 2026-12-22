@@ -125,10 +125,25 @@ DRIVER = r"""
         id: tc; when: false; name: "drag"; parent: content.parent
         property var out: ({})
         property point last
-        function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
+        // Every step waits for what it needs, never for a time: on a busy machine any time is too short (#5686). What
+        // doesn't come ends the run there, named, or each step after it would wait its time out too
+        function until(f, what) {
+            for (const end = Date.now() + 30000; !f(); wait(30)) if (Date.now() > end) throw new Error("never came: " + (what ? what() : "see the line"))
+        }
+        // The edits done, the file read again after them, and the page still for a while (a block's height glides 120 ms)
+        function calm() {
+            let was = "", same = 0
+            until(() => {
+                const now = JSON.stringify([page.laidOut(), page.chipsLaidOut(), page.key, page.view.contentY])
+                same = now === was && store.loaded && !store.caller.running && !store.queue.length && !store.reread.running ? same + 1 : 0
+                was = now
+                return same >= 5
+            }, () => "a page that is still")
+        }
+        function menuGone() { until(() => !edits.asking && keys.activeFocus, () => "the menu closed") }
         function names() { return page.sections.map(s => s.blocks.map(b => (b.entity || b.type).split(".").pop()).join(" ")).join(" | ") }
         // The blocks are made anew after a change: laid out before the next drag
-        function is(want) { until(() => names() === want); wait(150); return names() }
+        function is(want) { until(() => names() === want, () => want + ", but " + names()); calm(); return names() }
         function to(x, y) { last = Qt.point(x, y); mouseMove(parent, x, y, 20, Qt.LeftButton) }
         function face(key) { return page.faceOf(page.places.find(p => p.key === key)) }
         // A point of an item, as shares of its width and height
@@ -147,7 +162,7 @@ DRIVER = r"""
             console.warn("RESULT " + JSON.stringify(out))
             Qt.quit()
         }
-        function show(id) { win.pickRoom(id); wait(300) }
+        function show(id) { win.pickRoom(id); calm() }
         function steps() {
             until(() => store.loaded && page.places.length)
             show("rows")
@@ -161,27 +176,27 @@ DRIVER = r"""
             page.goTo("light.a"); keys.forceActiveFocus(); win.inPage = true
             keyClick(Qt.Key_Down, Qt.AltModifier); out.keyDown = is("b a c")
             keyClick(Qt.Key_Up, Qt.AltModifier); out.keyUp = is("a b c")
-            keyClick(Qt.Key_Down, Qt.MetaModifier); wait(200); out.keyDesk = names()
+            keyClick(Qt.Key_Down, Qt.MetaModifier); calm(); out.keyDesk = names()
             const order = () => store.rooms.map(r => r.id).join(" "), was = order()
             win.inPage = false
             keyClick(Qt.Key_Down, Qt.AltModifier); until(() => order() !== was); out.groupDown = order()
             keyClick(Qt.Key_Up, Qt.AltModifier); until(() => order() === was); out.groupUp = order() === was
-            win.inPage = true; wait(150)
+            win.inPage = true; calm()
             // Over its own place, and let go with Esc: nothing
             grab("light.b"); out.nowhere = blockDrag.target === null && blockDrag.active; drop()
             grab("light.b"); let p = spot(face("light.c"), 0.2, 0.9); to(p.x, p.y)
             out.aimed = blockDrag.target !== null && page.mark !== null
             keyClick(Qt.Key_Escape); out.letGo = !blockDrag.active && page.mark === null; drop()
-            wait(300)
+            calm()
             out.still = names()
             // Let go from another field too, and no ⌘ key acts on the picked block meanwhile
-            claude.visible = true; claude.focusForward(); wait(50)
+            claude.visible = true; claude.focusForward(); until(() => !keys.activeFocus); calm()
             out.elsewhere = !keys.activeFocus
             grab("light.b"); p = spot(face("light.c"), 0.2, 0.9); to(p.x, p.y)
             keyClick(Qt.Key_Backspace, Qt.ControlModifier); out.held = blockDrag.active
             keyClick(Qt.Key_Escape); out.letGoThere = !blockDrag.active; drop()
             claude.visible = Qt.binding(() => win.claudeShown)
-            wait(500)
+            calm()
             out.stillThere = names()
             // Onto a room
             grab("light.a"); p = spot(roomRow("cards"), 0.5, 0.5); to(p.x, p.y)
@@ -194,13 +209,13 @@ DRIVER = r"""
 
             // A right click opens the menu at the pointer and switches nothing (#5099)
             store.lights = { "light.b": { id: "light.b", name: "B", on: false, state: "off", bright: 0, dimmable: true, members: [] } }
-            wait(200)
+            calm()
             p = spot(face("light.b"), 0.1, 0.5); mouseClick(parent, p.x, p.y, Qt.RightButton)
-            wait(200)
+            until(() => edits.asking)
             out.rightClick = [store.lights["light.b"].on, edits.asking, page.key].join(" ")
-            keyClick(Qt.Key_Escape); wait(100)
+            keyClick(Qt.Key_Escape); menuGone()
             // With the keys in the sidebar the picked block isn't lit (#5099)
-            win.inPage = false; wait(100)
+            win.inPage = false; calm()
             out.unlit = face("light.b").highlighted
             win.inPage = true
 
@@ -217,24 +232,24 @@ DRIVER = r"""
             out.framed = t && t.mark && t.mark.frame
             out.shut = is("e f | g lights | front d")
             // A row among cards has their ground (#5099)
-            store.edit(["block", "look", "cards", "e1", "row"]); until(() => page.sections[0].blocks[0].look === "row"); wait(200)
+            store.edit(["block", "look", "cards", "e1", "row"]); until(() => page.sections[0].blocks[0].look === "row"); calm()
             out.grounded = String(face("e1").color) === String(face("f1").color) && face("e1").color.a > 0
-            store.edit(["block", "look", "cards", "e1"]); until(() => !page.sections[0].blocks[0].look); wait(200)
+            store.edit(["block", "look", "cards", "e1"]); until(() => !page.sections[0].blocks[0].look); calm()
             // A long slider has it among rows too, a plain row none
             show("rows")
-            store.edit(["block", "look", "rows", "light.a", "slider"]); until(() => page.room.sections && page.sections[0].blocks[0].look === "slider"); wait(200)
+            store.edit(["block", "look", "rows", "light.a", "slider"]); until(() => page.room.sections && page.sections[0].blocks[0].look === "slider"); calm()
             const a0 = page.sections[0].blocks[0].id, b0 = page.sections[0].blocks[1].id
-            win.inPage = false; wait(100)          // nothing picked shows
+            win.inPage = false; calm()          // nothing picked shows
             out.slid = face(a0).color.a > 0 && face(b0).color.a === 0
             win.inPage = true
             show("cards")
             // A card picked with the keys is lit; a click on the page's free space leaves it unlit, as its frame
-            win.inPage = true; page.goTo("f1"); keys.forceActiveFocus(); keyClick(Qt.Key_Left); wait(100)
+            win.inPage = true; page.goTo("f1"); keys.forceActiveFocus(); keyClick(Qt.Key_Left); calm()
             const keyed = page.key, lit = face(keyed).highlighted
-            p = spot(page, 0.5, 0.97); mouseClick(parent, p.x, p.y); wait(100)
+            p = spot(page, 0.5, 0.97); mouseClick(parent, p.x, p.y); calm()
             out.freeClick = [lit, face(keyed).highlighted].join(" ")
             // A card as wide as the page has above and below, not sides
-            store.edit(["block", "width", "cards", "e1", "full"]); until(() => page.sections[0].blocks[0].width === "full"); wait(200)
+            store.edit(["block", "width", "cards", "e1", "full"]); until(() => page.sections[0].blocks[0].width === "full"); calm()
             drag("f1", face("e1"), 0.8, 0.1)
             out.above = is("f e | g lights | front d")
             drag("f1", face("e1"), 0.1, 0.9)
@@ -248,7 +263,7 @@ DRIVER = r"""
             out.click = page.key + " " + blockDrag.active
             // A slider keeps its drag
             store.lights = { "light.g": { id: "light.g", name: "G", on: true, state: "on", bright: 0.2, dimmable: true, members: [] } }
-            wait(200)
+            until(() => named(face("g1"), i => i.sendEvery !== undefined)); calm()
             const bar = named(face("g1"), i => i.sendEvery !== undefined)
             p = spot(bar, 0.2, 0.5); mousePress(parent, p.x, p.y)
             let moved = false
@@ -288,7 +303,7 @@ def run_window(driver, width=None, imports=""):
             shell = shell.replace("implicitWidth: 860", f"implicitWidth: {width}", 1)
         (home / "app/shell.qml").write_text("import QtTest\n" + imports + shell[:-1].replace("    AppReload {}\n", "") + driver)
         run = subprocess.run(["qs", "-p", str(home / "app")], env=dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1"),
-                             capture_output=True, text=True, timeout=120)
+                             capture_output=True, text=True, timeout=240)
     log = run.stdout + run.stderr
     found = re.search(r"RESULT (\{.*\})", log)
     return (json.loads(found.group(1)) if found else None), log
