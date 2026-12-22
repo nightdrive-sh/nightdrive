@@ -14,13 +14,15 @@ Your iCloud and Google calendars on your computer: the month, the week, the day 
 | PgUp PgDn or `[` `]` | Previous, next month, week, day or the agenda's 30 days |
 | `t` | Today |
 | ⇧M, ⇧W, ⇧D, ⇧A | Month, week, day, agenda |
-| `/` | Search |
-| `Enter` | Open the day's first event (a click opens any); in the agenda or a search, the one picked (↑ ↓ or `j` `k`) |
-| `n` | New event on the day picked (also New, or a double click on a day or in the week's hours) |
+| `/` or ⌘F | Search |
+| `Enter` or `o` | Open the day's first event (a click opens any); in the agenda or a search, the one picked (↑ ↓ or `j` `k`) |
+| `gg` ⇧G or Home End | The first, the last event in the agenda or a search |
+| `n` or ⌘N | New event on the day picked (also New, or a double click on a day or in the week's hours) |
 | `j` | Join the open event's meeting: Teams, Google Meet, Zoom, Webex (also Join on it) |
 | `e` | Edit the event open (also Edit on it) |
-| `d`, `Del` or `⌫` | Delete the event open, or the one picked in the agenda or a search, after you say yes (also Delete on it) |
+| `d`, `Del`, `⌫` or ⌘⌫ | Delete the event open, or the one picked in the agenda or a search, after you say yes (also Delete on it) |
 | ← → on a recurring event | Whether Edit and Delete are for this time or every time (also the switch on it) |
+| `Tab` ⇧Tab | To the sidebar and back: there ↑ ↓ `j` `k` pick a calendar |
 | `1`–`9` or Ctrl+↑ Ctrl+↓ | A calendar of the sidebar, or All calendars |
 | ⇧C | The colour of the calendar picked (also its palette in the sidebar, or a right click on it) |
 | ⌘R | Sync now |

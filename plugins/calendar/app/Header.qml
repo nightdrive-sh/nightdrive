@@ -126,14 +126,14 @@ Item {
     AppHeaderButton {
         id: searchButton
         anchors.right: newButton.left; anchors.rightMargin: root.apart; anchors.verticalCenter: parent.verticalCenter
-        c: root.c; glyph: "search"; tip: "Search events"; keys: "/"; tipAlign: "right"
+        c: root.c; glyph: "search"; tip: "Search events"; keys: "/  ⌘F"; tipAlign: "right"
         onClicked: root.app.openSearch("")
     }
     AppButton {
         id: newButton
         anchors.right: claudeButton.visible ? claudeButton.left : parent.right; anchors.rightMargin: claudeButton.visible ? root.apart : 0
         anchors.verticalCenter: parent.verticalCenter
-        c: root.c; large: true; glyph: "plus"; label: root.compact ? "" : "New"; tip: "New event"; keys: "n"
+        c: root.c; large: true; glyph: "plus"; label: root.compact ? "" : "New"; tip: "New event"; keys: "n  ⌘N"
         onClicked: root.app.newEvent(root.app.day)
     }
     // Claude (#5132), last in the window's top right corner as in every app that has it; in the pane's heading while

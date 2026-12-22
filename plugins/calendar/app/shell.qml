@@ -150,7 +150,7 @@ ShellRoot {
         }
         Component.onCompleted: { calReader.running = true; load(true); keys.forceActiveFocus() }
 
-        function pickDay(d) { day = d }
+        function pickDay(d) { day = d; panes.pane = "view" }
         // A proposal's day from its card: in sight, also where the card covers the calendar
         function showProposalDay(d) { if (claudeCovers) showClaude(false); pickDay(d) }
         // The month, week, day or the agenda's days before (-1) or after (1)
@@ -161,6 +161,7 @@ ShellRoot {
         }
         function setView(v) { searching = false; view = v }
         function moveDay(n) { day = Dates.iso(Dates.addDays(Dates.parse(day), n)) }
+        Panes { id: panes; win: win }       // Tab: the view, or the sidebar's calendars
         function pickSource(i) { if (i >= 0 && i < sources.length) source = i }
         // A proposal of Claude's opens its card instead: it isn't an event yet, or what it would change
         function openEvent(e) {
@@ -247,6 +248,9 @@ ShellRoot {
         Timer { interval: 60000; running: true; repeat: true; onTriggered: win.now = new Date() }
 
         Shortcut { sequence: "Ctrl+R"; onActivated: win.sync() }
+        // As n and /, from the search and the sidebar too
+        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: content.enabled && !win.claudeCovers; onActivated: win.newEvent(win.day) }
+        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: content.enabled && !win.claudeCovers; onActivated: win.openSearch("") }
         Shortcut { sequence: "Ctrl+Q"; onActivated: keep.quit() }
         // The toast's Undo (a colour, Claude's changes), or Claude's last changes once it has gone
         Shortcut { sequence: "Ctrl+Z"; onActivated: win.undo() }
@@ -307,6 +311,7 @@ ShellRoot {
                         glyphColor: modelData.id ? "transparent" : selected ? win.look.accent : win.look.dim
                         label: modelData.name
                         selected: index === win.source
+                        active: panes.inSidebar && keys.activeFocus
                         onClicked: win.pickSource(index)
                         Rectangle {
                             visible: nav.modelData.id !== ""
@@ -386,9 +391,10 @@ ShellRoot {
                         const ctrl = e.modifiers & Qt.ControlModifier
                         const shift = e.modifiers & Qt.ShiftModifier
                         // ⌘ with a letter is the window's (⌘J Claude's): never the plain letter here
-                        if (e.modifiers & Qt.MetaModifier || ctrl && k >= Qt.Key_A && k <= Qt.Key_Z) return
+                        if (e.modifiers & Qt.MetaModifier && k !== Qt.Key_Backspace || ctrl && k >= Qt.Key_A && k <= Qt.Key_Z) return
                         // The agenda's list takes the arrows and ⏎; PgUp PgDn [ ] page its days as the other views'
-                        if (win.view === "agenda" && !ctrl && agenda.key(e)) { e.accepted = true; return }
+                        if (panes.pressed(e)) { e.accepted = true; return }
+                        if (!panes.inSidebar && win.view === "agenda" && (!ctrl || k === Qt.Key_Backspace) && agenda.key(e)) { e.accepted = true; return }
                         if (ctrl && k === Qt.Key_Down) win.pickSource(win.source + 1)
                         else if (ctrl && k === Qt.Key_Up) win.pickSource(win.source - 1)
                         else if (k === Qt.Key_Left || k === Qt.Key_H) win.moveDay(-1)
@@ -406,7 +412,7 @@ ShellRoot {
                         else if (k === Qt.Key_Slash || e.text === "/") win.openSearch("")
                         else if (k === Qt.Key_N && !ctrl) win.newEvent(win.day)
                         else if (shift && k === Qt.Key_C && !ctrl) win.pickColor(null)
-                        else if (k === Qt.Key_Return || k === Qt.Key_Enter) win.openFirst()
+                        else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_O) win.openFirst()
                         else if (k === Qt.Key_Question) win.cheats = !win.cheats
                         else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !ctrl) win.pickSource(k - Qt.Key_1)
                         else return
@@ -561,9 +567,9 @@ ShellRoot {
             c: win.look
             groups: [
                 { title: "Calendar", keys: [["← →  h l", "Previous, next day"], Shared.like("move", "↑ ↓  k j", "A week back, on"), ["PgUp PgDn  [ ]", "Previous, next month, week, day, agenda's days"],
-                                           ["t", "Today"], ["⇧M  ⇧W  ⇧D  ⇧A", "Month, week, day, agenda"], Shared.like("open", "⏎", "Open the day's first event"), Shared.like("new", "n", "New event"), Shared.like("search", "/", "Search")] },
-                { title: "Agenda, search", keys: [Shared.line("move", "Previous, next event"), Shared.like("open", "⏎", "Open it"), Shared.like("delete", "d  Del", "Delete it (asks first; a recurring one: this time)"), Shared.like("search", "/", "To the search's words"), Shared.line("close", "Leave the search")] },
-                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next calendar"], Shared.line("views", "A calendar of the sidebar"), ["⇧C", "The calendar's colour"], ["⌘R", "Sync now"], ["⌘B", "Hide or show the sidebar"], ["⌘,", "Settings: reminders, Google accounts"]] },
+                                           ["t", "Today"], ["⇧M  ⇧W  ⇧D  ⇧A", "Month, week, day, agenda"], Shared.like("open", "o  ⏎", "Open the day's first event"), Shared.line("new", "New event"), Shared.line("search"), Shared.like("panes", "Tab  ⇧Tab", "To the sidebar, and back (j k there pick a calendar)")] },
+                { title: "Agenda, search", keys: [Shared.line("move", "Previous, next event"), Shared.line("ends"), Shared.like("open", "o  ⏎", "Open it"), Shared.like("delete", "d  Del  ⌫  ⌘⌫", "Delete it (asks first; a recurring one: this time)"), Shared.like("search", "/", "To the search's words"), Shared.line("close", "Leave the search")] },
+                { title: "Window", keys: [Shared.line("stepView", "Previous, next calendar"), Shared.line("views", "A calendar of the sidebar"), ["⇧C", "The calendar's colour"], Shared.line("reload", "Sync now"), Shared.line("sidebar", "Hide or show the sidebar"), Shared.line("settings", "Settings: reminders, Google accounts"), Shared.line("help"), Shared.line("quit")] },
                 { title: "An event", keys: [["j", "Join its meeting (Teams, Meet, Zoom…)"], ["e", "Edit it"], Shared.like("delete", "d  Del  ⌫", "Delete it (asks first)"), ["← →", "A recurring one: this time, every time"], Shared.like("close", "Esc  ⏎", "Close it")] },
                 { title: "Claude", keys: [Shared.line("claude", "Plan with Claude, or hide it"), ["⇧Tab", "To its proposals: ↑ ↓ a change, ⏎ accept, d drop"]] },
                 { title: "New or edited event", keys: [["⏎  Ctrl ⏎", "Save it"], ["Tab", "The next field"], ["← →", "Another calendar"], ["Space", "All day, on or off"], ["↓", "A day's month to pick from"], Shared.line("close", "Leave it")] }
