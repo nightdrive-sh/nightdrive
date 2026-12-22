@@ -12,7 +12,7 @@ QtObject {
             ["⌘S", "Save; changed elsewhere: keep mine"],
             ["⇧⌘W", "Close the file (asks if it isn't saved)"],
             ["Ctrl Tab  ⇧Ctrl Tab", "The next, the previous open file"],
-            ["⌘B", "Show or hide the open files"]] },
+            Shared.line("sidebar", "Show or hide the open files")] },
         { title: "Text", keys: [
             Shared.like("search", "⌘F", "Find: ⏎ next, ⇧⏎ previous, Esc back"),
             ["⌘G  ⇧⌘G", "Find the next, the previous"],
@@ -20,6 +20,7 @@ QtObject {
             Shared.like("select", "⌘A", "Select all")] },
         { title: "Window", keys: [
             ["Ctrl ?", "These keys"],
+            Shared.like("help", "?", "With no file open: these keys"),
             Shared.line("quit", "Quit (asks about what isn't saved)")] }
     ]
 }
