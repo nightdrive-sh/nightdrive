@@ -7,10 +7,11 @@ reminders go. No soju webpush: soju sends only to public addresses, and the phon
   (soju's read marker reaches past it, or one's own line came after it there), it goes nowhere.
 - Muted channels and people (hubconf's settings.json) send nothing.
 - Each line once: its msgid is kept (notified.json), so a restart doesn't send it again.
-- The keys and the phones' subscriptions are the computers' own (push/<host>.json, hubconf.share_push), read from the
-  Hub's data folder (protocol.md › On the Hub's disk: files/ is there to read). A phone subscribed through two
-  computers gets it once, through the newest subscription. An address the relay says is gone (404, 410) isn't used
-  again by this service; the computer drops its own when the phone tells it.
+- The sending is phones.py's (config/companion/lib), shared with the Hub's reminders. The keys and the phones'
+  subscriptions are the computers' own (push/<host>.json, hubconf.share_push), read from the Hub's data folder
+  (protocol.md › On the Hub's disk: files/ is there to read). A phone subscribed through two computers gets it once,
+  through the newest subscription. An address the relay says is gone (404, 410) isn't used again by this service; the
+  computer drops its own when the phone tells it.
 """
 
 import json
@@ -26,70 +27,22 @@ sys.path.insert(0, os.path.join(REPO, "config/companion/lib"))
 import hubconf  # noqa: E402
 import ircclient  # noqa: E402
 import mention  # noqa: E402
+import phones  # noqa: E402  (config/companion/lib)
 from network import plain  # noqa: E402
 
 DELAY = float(os.environ.get("CHAT_NOTIFY_DELAY") or 60)   # seconds a line may be read elsewhere before it goes
-TTL = 4 * 3600            # a phone that is off gets it within four hours, else it's old news (Companion's)
 KEEP = 2000               # msgids remembered
-TITLE = 120
 
 
-def webpush():
-    import webpush as w     # python3-cryptography: without it nothing goes to the phone (install.py says so)
-    return w
-
-
-class Pushes:
-    """The phones to notify: {device: (sub, key PEM)} from the computers' push files, the newest subscription each."""
+class Pushes(phones.Pushes):
+    """The phones to notify (phones.py), from the computers' push files in the Hub's data folder."""
 
     def __init__(self, data, send=None):
-        self.dir = os.path.join(data, "chat", "files")
-        self.send = send
-        self.gone = set()
-        self._keys = {}
-
-    def devices(self):
-        out = {}
-        try:
-            names = sorted(os.listdir(os.path.join(self.dir, "push")))
-        except OSError:
-            return out
-        for n in names:
-            got = hubconf._read(os.path.join("push", n), {}, self.dir) if n.endswith(".json") else {}
-            key, subs = got.get("key"), got.get("subs")
-            if not isinstance(key, str) or not isinstance(subs, dict):
-                continue
-            for device, s in subs.items():
-                if not isinstance(s, dict) or s.get("endpoint") in self.gone:
-                    continue
-                if device not in out or str(s.get("at", "")) > str(out[device][0].get("at", "")):
-                    out[device] = (s, key)
-        return out
-
-    def _key(self, pem):
-        if pem not in self._keys:
-            from cryptography.hazmat.primitives import serialization
-            self._keys[pem] = serialization.load_pem_private_key(pem.encode(), None)
-        return self._keys[pem]
+        super().__init__(lambda: phones.in_folder(os.path.join(data, "chat", "files")), send, who="notifier")
 
     def push(self, content):
         """content: the plaintext dict. Returns how many relays took it."""
-        send = self.send or webpush().send
-        data = json.dumps(content, ensure_ascii=False).encode()
-        took = 0
-        for device, (sub, pem) in self.devices().items():
-            try:
-                code = send(sub, data, self._key(pem), TTL)
-            except Exception as e:      # noqa: BLE001: one bad key or address mustn't stop the rest
-                print(f"notifier: {device}: {e}", flush=True)
-                continue
-            if code in (404, 410):
-                self.gone.add(sub.get("endpoint"))
-            elif 200 <= code < 300:
-                took += 1
-            else:
-                print(f"notifier: the relay answered {code}", flush=True)
-        return took
+        return len(super().push(json.dumps(content, ensure_ascii=False).encode()))
 
 
 def content(kind, net_name, target, sender, text, key):
@@ -98,7 +51,7 @@ def content(kind, net_name, target, sender, text, key):
         title, body = sender, text
     else:
         title, body = f"{target} · {net_name}", f"{sender}: {text}"
-    return {"title": title[:TITLE], "body": mention.body(body), "app": "chat", "open": "chat:" + key}
+    return {"title": title[:phones.TITLE], "body": mention.body(body), "app": "chat", "open": "chat:" + key}
 
 
 class Watch(threading.Thread):

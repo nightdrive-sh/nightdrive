@@ -1,0 +1,73 @@
+"""Reminders' rule for the Hub (apps.py, #5733): ~/.local/share/nightdrive/remind-hub, what the reminders' service on
+the Hub's machine (config/hub/rules) needs to tell them on the phone while this computer is off. The files, and who
+writes which, are config/signals/remind_hub.py's.
+
+- Always synced, as there is nothing in it until `nightdrive hub setup … rules on` puts service.json there, which is how
+  the other computers hear of it: each then writes its own waiting reminders and phones (after_pull, in the same sync).
+- Every file has one writer, so the cautious default is enough for a conflict that can't happen; a file deleted
+  elsewhere just goes: none is the only copy of anything. Reminders go in and out all day, so neither an emptied
+  folder nor many deletions are held.
+- Push keys and the reminders' text: written mode 600 (private).
+- after_sync does the phone's answers here (`remind answers`), in a process of its own, as remind's modules are the
+  desktop's, not the Hub client's.
+"""
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import apps
+import tree_watch
+
+CONFIG = Path(__file__).resolve().parents[2]
+REMIND = CONFIG / "hypr/scripts/remind"
+NAME = r"[A-Za-z0-9_-]{1,64}"           # phones.HOST, phones.REMIND_ID
+FILES = re.compile(r"service\.json|push/%s\.json|(waiting|sent|answers)/%s/%s\.json" % (NAME, NAME, NAME))
+TIMEOUT = 60
+
+
+def remind_hub():
+    """The desktop's side of the folder, imported when used: its folder's modules stay last on the path."""
+    signals = str(CONFIG / "signals")
+    if signals not in sys.path:
+        sys.path.append(signals)
+    import remind_hub as r
+    return r
+
+
+class RemindRule(apps.Rule):
+    name = "remind"
+    private = True
+    holds_emptied = False
+    guards_deletions = False
+
+    def root(self):
+        return remind_hub().folder()
+
+    def accept(self, path):
+        return bool(FILES.fullmatch(path))
+
+    def watcher(self):
+        return tree_watch.Watcher(self.root())
+
+    def put_away(self, path):
+        try:
+            os.unlink(self.full(path))
+        except FileNotFoundError:
+            pass
+        self.tidy(path)
+
+    def after_pull(self, paths):
+        if "service.json" in paths:
+            remind_hub().refresh()
+        return []
+
+    def after_sync(self):
+        r = remind_hub()
+        r.refresh()
+        if r.on() and r.ids("answers"):
+            p = subprocess.run([str(REMIND), "answers"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                               timeout=TIMEOUT)
+            if p.returncode:
+                print("remind answers: " + p.stderr.strip()[-300:], file=sys.stderr, flush=True)

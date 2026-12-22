@@ -1,0 +1,319 @@
+"""`nightdrive hub setup USER@HOST|here rules on|off|update` (#5733): the reminders' service on the Hub's machine, put
+there Ask's way (../ask/install.py) but smaller: a user service with no port, no secret and no sudo.
+
+On: it looks first (nothing changed there): the machine as `hub setup` wants it (remote.py's probe), python3-cryptography
+for its Python, which encrypts what goes to the phone, and the Hub this computer syncs with answering that machine by
+its id. It says what it will do and asks; after a yes:
+  - copies the few files the service runs (FILES) to ~/.local/share/nightdrive/hub-rules/src there;
+  - the user unit nightdrive-hub-rules, enabled and started (the Hub keeps the user's services running there);
+  - service.json in the collection `remind` here (config/signals/remind_hub.py), synced: every computer puts its
+    reminders and phones there from then on. It says how new the code is and where this ran from, for update.
+Off: the unit and its folder gone, and every file of the collection with service.json, here and on the Hub.
+
+Update brings a newer code there: `rules update` by hand, and `nightdrive update` by itself (ssh in BatchMode). The
+age of the code is its newest commit's time, so a computer on stable never takes a newer one back.
+
+    rules_setup.py pending  exit 1 when the service's code is older than this checkout's (no network: service.json), else 0
+    rules_setup.py run      update it without asking; on failure exit 1 and, as stdout's one line, the command that does
+                            it by hand (nightdrive update lists it as a missed step)
+"""
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[2]
+for d in ("config/hub/lib", "config/hub/ask", "config/signals"):
+    sys.path.insert(0, str(REPO / d))
+import remind_hub  # noqa: E402
+import install as ask  # noqa: E402  (Ask's: Local, put)
+import remote  # noqa: E402
+import settings  # noqa: E402
+import setup  # noqa: E402
+
+phones = remind_hub.phones
+NAME = "nightdrive-hub-rules"
+BASE = ".local/share/nightdrive/hub-rules"           # relative to the user's home there
+UNIT = ".config/systemd/user/%s.service" % NAME
+# All the service runs from: rules_test.py starts it with nothing else
+FILES = ["config/hub/rules/server.py", "config/hub/rules/due.py", "config/hub/lib/client.py",
+         "config/companion/lib/phones.py", "config/companion/lib/webpush.py"]
+
+# Read only: python3-cryptography for the Python that will run it, and what the Hub's address answers there
+PROBE = r"""
+echo "home=$HOME"
+"$PY" -c 'import cryptography' 2>/dev/null && echo crypto=yes || echo crypto=no
+"$PY" - "$URL" <<'END'
+import json, sys, urllib.error, urllib.request
+try:
+    with urllib.request.urlopen(sys.argv[1] + "/v1/info", timeout=15) as r:
+        print("hub=%s" % json.load(r).get("server"))
+except urllib.error.HTTPError as e:
+    print("huberror=%d" % e.code)
+except Exception as e:
+    print("huberror=%s" % type(e).__name__)
+END
+"""
+
+
+def unit(base, python, hub, hub_id):
+    return """[Unit]
+Description=Nightdrive Hub's reminders on the phone while the computer is off
+After=network-online.target
+
+[Service]
+ExecStart=%s -I %s/src/config/hub/rules/server.py --hub %s --hub-id %s
+UMask=0077
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+""" % (python, base, hub, hub_id)
+
+
+def code_time():
+    """The Unix time of the newest commit to FILES in this checkout, 0 when git can't say."""
+    r = setup.git(str(REPO), "log", "-1", "--format=%ct", "--", *FILES)
+    try:
+        return int(r.stdout.strip()) if r.returncode == 0 else 0
+    except ValueError:
+        return 0
+
+
+def look(ssh, cfg):
+    import shlex
+    facts = remote.probe(ssh)
+    fixes, me = remote.fixes_there(facts)
+    facts["me"] = me
+    if fixes:
+        return facts, fixes
+    _, out, _ = ssh.run("sh -s", input="PY=%s\nURL=%s\n%s" % (shlex.quote(facts["python"]), shlex.quote(cfg["url"]),
+                                                               PROBE))
+    facts.update((k, remote.clean(v)) for k, v in (ln.split("=", 1) for ln in out.splitlines() if "=" in ln))
+    if facts.get("crypto") != "yes":
+        fixes.append("No cryptography for its Python, which encrypts what goes to your phone: sudo dnf install "
+                     "python3-cryptography (apt install python3-cryptography)")
+    if facts.get("huberror") == "403":
+        fixes.append("The Hub at %s doesn't let that machine in%s" %
+                     (cfg["url"], ": it is tagged in Tailscale, so it is nobody's" if me and me.get("tagged") else ""))
+    elif facts.get("hub") != cfg["server"]:
+        fixes.append("The Hub this computer syncs with (%s) doesn't answer that machine (%s)" %
+                     (cfg["url"], "another Hub does" if facts.get("hub") else facts.get("huberror") or "?"))
+    return facts, fixes
+
+
+def copy_code(ssh):
+    # A folder of this run's own ($$): two computers updating at once don't remove each other's half-unpacked files
+    unpack = ('umask 077; d="$HOME/%s/src"; n="$d.new.$$"; rm -rf "$n" && mkdir -p "$n" && tar -xf - -C "$n" && '
+              'rm -rf "$d" && mv "$n" "$d"' % BASE)
+    error = remote.send(ssh, REPO, FILES, unpack)
+    if error is not None:
+        print("Couldn't copy the service's code to %s: %s" % (ssh.target, error), file=sys.stderr)
+    return error is None
+
+
+def systemctl(ssh, command, what):
+    """command there; False, said, when it failed."""
+    code, _, err = ssh.run(remote.sh(command))
+    if code:
+        print("Couldn't %s %s there: %s" % (what, NAME, remote.clean(err.strip())), file=sys.stderr)
+    return code == 0
+
+
+# Running a moment after its start: a Python that stops at an import is restarted every 10 s, so is-active alone right
+# after the start would say it runs
+RUNS = "systemctl --user restart %s && sleep %s && systemctl --user is-active --quiet %s"
+SETTLE = os.environ.get("NIGHTDRIVE_HUB_RULES_SETTLE") or "3"
+
+
+def restart(ssh):
+    if systemctl(ssh, RUNS % (NAME, SETTLE, NAME), "start"):
+        return True
+    print("Its log there: journalctl --user -u %s -n 30" % NAME, file=sys.stderr)
+    return False
+
+
+def stamp(where):
+    return {"on": True, "code": code_time(), "setup": {"where": where, "from": phones.host()}}
+
+
+def write_service(data):
+    return phones.write(os.path.join(remind_hub.folder(), "service.json"), data)
+
+
+def sync_now():
+    r = subprocess.run([sys.executable, str(REPO / "config/hub/lib/cli.py"), "sync", "--only", "remind", "--wait", "20"],
+                       capture_output=True, text=True)
+    if r.returncode:
+        print(remote.clean((r.stderr or r.stdout).strip()), file=sys.stderr)
+    return r.returncode == 0
+
+
+def on(target, ssh=None, sync=True):
+    cfg = settings.load_config()
+    st = settings.read_json(settings.status_file(), {}) or {}
+    if not cfg or not cfg.get("server") or st.get("state") == "hub_changed":
+        print("Join the Hub first (nightdrive hub setup or join): your reminders go there through it.", file=sys.stderr)
+        return 1
+    ssh = ssh or (ask.Local() if target == "here" else remote.Ssh(target))
+    try:
+        print("Looking at %s (nothing is changed there yet)…" % ssh.target)
+        try:
+            facts, fixes = look(ssh, cfg)
+        except RuntimeError as e:
+            print(e, file=sys.stderr)
+            return 1
+        if fixes:
+            print("Before your reminders can go on %s:" % ssh.target)
+            for line in fixes:
+                print("  - There: " + line)
+            return 1
+        print("\nOn %s (%s), this will:" % (ssh.target, facts["me"]["name"]))
+        print("  - copy the service's code (%d files) to ~/%s" % (len(FILES), BASE))
+        print("  - start %s (a user service, no sudo): a reminder no computer has told in a minute goes to your phone"
+              % NAME)
+        print("  - put every computer's waiting reminders on the Hub, with their phones' push keys (on its disk they "
+              "aren't encrypted)")
+        if not phones.companion_push():
+            print("  Note: no phone gets notifications from this computer yet: turn on Notifications in Companion's app.")
+        if not remote.confirm("Go ahead?"):
+            print("Nothing changed on %s." % ssh.target)
+            return 0
+        if not copy_code(ssh):
+            return 1
+        try:
+            ask.put(ssh, UNIT, unit("%s/%s" % (facts["home"], BASE), facts["python"], cfg["url"], cfg["server"]))
+        except RuntimeError as e:
+            print(e, file=sys.stderr)
+            return 1
+        if not (systemctl(ssh, "systemctl --user daemon-reload && systemctl --user enable %s" % NAME, "enable")
+                and restart(ssh)):
+            return 1
+        write_service(stamp(target))
+        remind_hub.refresh()
+        if sync and not sync_now():
+            print("The service runs, but this computer's reminders didn't go to the Hub yet: nightdrive hub sync")
+            return 1
+        print("\nYour reminders come to your phone from %s while the computer is off. nightdrive hub setup %s rules off "
+              "removes it." % (facts["me"]["name"], target))
+        return 0
+    finally:
+        ssh.close()
+
+
+def off(target, ssh=None, sync=True):
+    ssh = ssh or (ask.Local() if target == "here" else remote.Ssh(target))
+    try:
+        code, _, err = ssh.run(remote.sh(
+            'systemctl --user disable --now %s 2>/dev/null; rm -f "$HOME/%s"; systemctl --user daemon-reload; '
+            'rm -rf "$HOME/%s"' % (NAME, UNIT, BASE)))
+        if code:
+            # Still there, and still telling: what it tells from stays on the Hub too, so nothing is half done
+            print("Couldn't remove %s from %s: %s" % (NAME, ssh.target, remote.clean(err.strip())), file=sys.stderr)
+            return 1
+    finally:
+        ssh.close()
+    for name in ("service.json", "push", "waiting", "sent", "answers"):
+        path = os.path.join(remind_hub.folder(), name)
+        shutil.rmtree(path) if os.path.isdir(path) else os.path.exists(path) and os.unlink(path)
+    if sync and not sync_now():
+        print("Removed there; its files go from the Hub with the next sync.")
+        return 1
+    print("Removed. Your reminders come on your computers only.")
+    return 0
+
+
+# An update: newer code than the service's
+
+def pending():
+    """service.json when the service's code is older than this checkout's, else None."""
+    s = remind_hub.service()
+    if not s.get("on") or not remind_hub.joined():
+        return None
+    theirs = s.get("code")
+    return s if code_time() > (theirs if isinstance(theirs, int) else 0) else None
+
+
+def reach(s):
+    """(where, None) when it can be updated from here, or (None, the command that does it)."""
+    known = s.get("setup") if isinstance(s.get("setup"), dict) else {}
+    where, by = known.get("where"), known.get("from")
+    if where == "here" and by != phones.host():
+        return None, "on %s: nightdrive hub setup here rules update" % remote.clean(by or "the Hub's machine")
+    if not isinstance(where, str) or not where or (where != "here" and remote.bad_target(where)):
+        return None, "nightdrive hub setup USER@HOST rules update (the Hub's machine)"
+    return where, None
+
+
+def update(where, ssh=None, batch=False):
+    s = remind_hub.service()
+    if not s.get("on"):
+        print("The reminders' service isn't on: nightdrive hub setup %s rules on" % where, file=sys.stderr)
+        return 1
+    known, hand = reach(s)
+    if known != where:
+        print("It was set up elsewhere: " + (hand or "nightdrive hub setup %s rules update" % known), file=sys.stderr)
+        return 1
+    if not pending():
+        print("The service's code is this computer's or newer already: nothing to do.", file=sys.stderr)
+        return 0
+    if ssh is None:
+        ssh = ask.Local() if where == "here" else remote.Ssh(where)
+        if batch and where != "here":
+            # A password or host key to answer fails at once (a missed step) instead of waiting
+            ssh.opts += ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15"]
+    try:
+        code, out, err = ssh.run(remote.sh('test -f "$HOME/%s" && echo unit || echo none' % UNIT))
+        if "unit" not in out:
+            print("Couldn't reach %s: %s" % (ssh.target, remote.clean(err.strip())) if code or not out else
+                  "No %s on %s: nightdrive hub setup %s rules on" % (NAME, ssh.target, where), file=sys.stderr)
+            return 1
+        if not copy_code(ssh) or not restart(ssh):
+            return 1
+    except subprocess.TimeoutExpired:
+        print("%s didn't answer in time" % ssh.target, file=sys.stderr)
+        return 1
+    finally:
+        ssh.close()
+    write_service(dict(s, code=code_time(), updated=int(time.time())))
+    print("The reminders' service on %s has this computer's code now." % ssh.target, file=sys.stderr)
+    return 0
+
+
+def run():
+    s = pending()
+    if s is None:
+        return 0
+    where, hand = reach(s)
+    if where:
+        if update(where, batch=True) == 0:
+            return 0
+        hand = "nightdrive hub setup %s rules update" % where
+    print(hand)
+    return 1
+
+
+def main(where, state):
+    if where != "here" and not remote.is_target(where):
+        print("The reminders' service goes on the Hub's machine: nightdrive hub setup USER@HOST rules on (or here)",
+              file=sys.stderr)
+        return 2
+    if where != "here" and (why := remote.bad_target(where)):
+        print(why, file=sys.stderr)
+        return 2
+    return {"on": on, "off": off, "update": update}[state](where)
+
+
+if __name__ == "__main__":
+    what = sys.argv[1] if len(sys.argv) == 2 else ""
+    if what == "pending":
+        sys.exit(1 if pending() else 0)
+    if what == "run":
+        sys.exit(run())
+    print("rules_setup.py pending|run", file=sys.stderr)
+    sys.exit(2)

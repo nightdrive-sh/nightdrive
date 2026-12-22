@@ -268,7 +268,7 @@ def remind(a, rule, cause=None):
     remind_open.tell(rid, a["text"], a.get("note", rule.get("label", "")), again=bool(row.get("again")),
                      fallback=lambda text, note: subprocess.run(notify_argv(text, note, "lucide:alarm-clock", pinned=True,
                                                                             cause=cause), capture_output=True),
-                     signal=cause)
+                     signal=cause, row=row or None)
 
 
 def claude(a):

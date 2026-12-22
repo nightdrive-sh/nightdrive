@@ -24,7 +24,7 @@ Item {
     readonly property string bin: Quickshell.env("HOME") + "/.local/bin/nightdrive"
 
     // nightdrive hub status --json: { joined, url, state: ok|offline|error|hub_changed, error, last_ok, last_try,
-    // lines: {app: text} }. hub_changed: another Hub answers at the address, and nothing syncs until it is joined again
+    // lines: {app: text}, reminders: {on, where} }. hub_changed: another Hub answers at the address, and nothing syncs until it is joined again
     // (#4348)
     property var st: ({})
     property bool syncing: false
@@ -134,14 +134,22 @@ Item {
         const apps = Object.keys(lines)
         if (apps.length) {
             r.push({ kind: "header", name: "Apps" })
-            apps.forEach(a => r.push({ kind: "stat", name: a === "settings" ? "Settings sync" : a === "mail-notes" ? "Mail's notes" : a.charAt(0).toUpperCase() + a.slice(1), glyph: ({ tasks: "list-checks", notes: "notebook-pen", inbox: "inbox", recorder: "mic", deck: "disc-3", snippets: "text-cursor-input", "mail-notes": "sticky-note", settings: "sliders-horizontal" })[a] || "folder-sync",
-                                       sub: lines[a] }))
+            apps.forEach(a => r.push({ kind: "stat", name: a === "settings" ? "Settings sync" : a === "mail-notes" ? "Mail's notes" : a === "remind" ? "Reminders" : a.charAt(0).toUpperCase() + a.slice(1), glyph: ({ tasks: "list-checks", notes: "notebook-pen", inbox: "inbox", recorder: "mic", deck: "disc-3", snippets: "text-cursor-input", "mail-notes": "sticky-note", settings: "sliders-horizontal", remind: "alarm-clock" })[a] || "folder-sync",
+                                       sub: a === "remind" ? reminders() : lines[a] }))
         }
         r.push.apply(r, settingsRows())
         // live: nightdrive-hub-live.service, which syncs within seconds of a change here or on the Hub (#4069)
         r.push({ kind: "note", name: (st.live === false ? "Syncs every few minutes (on every change: nightdrive hub timer on)"
                                                          : "Syncs on every change, here or on the Hub") + ". Leave: nightdrive hub leave" })
         return r
+    }
+
+    // Whether the Hub's machine tells the phone a reminder while this computer is off (#5733): an app line of its own
+    // only says that a sync went, and nothing goes until the service is set up
+    function reminders() {
+        return (st.reminders || {}).on === true
+             ? "On your phone while this computer is off · " + (st.lines || {}).remind
+             : "On this computer only. On your phone while it is off: nightdrive hub setup USER@HOST rules on (docs: Hub)"
     }
 
     // Settings: the theme and the top bar through `nightdrive sync` (#3359)

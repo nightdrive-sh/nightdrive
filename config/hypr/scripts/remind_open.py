@@ -47,10 +47,12 @@ def done_rows():
                               valid=lambda r: isinstance(r.get("message"), str))
 
 
-def record(rid, message, note, now=None, again=False, signal=None):
+def record(rid, message, note, now=None, again=False, signal=None, row=None):
     """rid open from now, in place of the same id's row (a rule's earlier firing, an earlier Later). again: its comeback
     (#4270), the same row rung again with what is left of its returns → None when it no longer waits for that hour
-    (done, or the same rule's next firing in its place, whose returns start afresh): nothing to ring."""
+    (done, or the same rule's next firing in its place, whose returns start afresh): nothing to ring. row: a Remind
+    row's as it was claimed; a late one's time is kept as due, as the phone may have answered it before it came here
+    (remind_answers.py)."""
     with rows() as open_:
         old = next((x for x in open_ if x["id"] == rid), None)
         if again:
@@ -62,6 +64,8 @@ def record(rid, message, note, now=None, again=False, signal=None):
              "closed": None, "returns": list(RETURNS), "back": None}
         if rid.startswith(RULE_MADE):
             r["signal"] = signal
+        if row and row.get("late"):
+            r["due"] = row["at"]
         open_[:] = [x for x in open_ if x["id"] != rid] + [r]
     return r
 
@@ -95,22 +99,27 @@ def notify(summary, body="", r=None):
                     "-h", "string:x-dunst-stack-tag:remind", *cause, "--", summary, body], capture_output=True)
 
 
-def tell(rid, message, note, tries=1, fallback=None, again=False, signal=None):
+def tell(rid, message, note, tries=1, fallback=None, again=False, signal=None, row=None):
     """Recorded open, then rung: the one path of every reminder's banner. fallback(message, note) in place of notify
     (the rule runner's, which the tests' buses silence). again: a comeback, rung with the open row's own note. signal:
-    a rule's, what its text came from (record)."""
-    r = record(rid, message, note, again=again, signal=signal)
+    a rule's, what its text came from (record). row: a Remind row's as it was claimed: whether the phone knows (came)."""
+    r = record(rid, message, note, again=again, signal=signal, row=row)
     if r is not None:
-        came(r["id"], r["message"], r["note"])
+        came(r["id"], r["message"], r["note"], row)
         ring(r, tries, fallback)
 
 
-def came(rid, message, note=""):
+def came(rid, message, note="", row=None):
     """remind.came on the signal bus (#4361): Companion takes it to the phone while nobody is at the computer. Also
     as one starts to wait for the unlock (rules_rows.take), as nothing rings behind the lock. Through the `signals`
-    command (NIGHTDRIVE_SIGNALS: the tests' own), which never waits; with no bus, nothing."""
+    command (NIGHTDRIVE_SIGNALS: the tests' own), which never waits; with no bus, nothing. row's told_by: the phone has it
+    already, from the Hub or as it began to wait for the unlock (remind_hub.told), so Companion doesn't push it again."""
     cmd = os.environ.get("NIGHTDRIVE_SIGNALS") or os.path.join(os.path.dirname(os.path.realpath(__file__)), "signals")
-    data = json.dumps({"id": rid, "text": message[:300], "note": (note or "")[:300]}, ensure_ascii=False)
+    data = {"id": rid, "text": message[:300], "note": (note or "")[:300]}
+    if row:
+        import remind_hub       # config/signals: on the path of whatever claims rows
+        data.update(remind_hub.told(row))
+    data = json.dumps(data, ensure_ascii=False)
     try:
         subprocess.run([cmd, "emit", "remind.came", "--json", data, "--src", "remind", "-q"], stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)

@@ -233,7 +233,8 @@ def rules():
     """{collection: rule} of the apps this computer has: Tasks (#3395) and Snippets (#4575) always, Notes (#3399), Inbox
     (#3513), Recorder (#3400) with the phone's recordings (#5511) and Deck (#3412) where they are on, the settings'
     bundles once `nightdrive sync join` ran (#3359), Chat's shared files once Chat made their folder (#5164), Studio's songs
-    for listening (#5328), and Mail's notes (#5672)."""
+    for listening (#5328), and Mail's notes (#5672). The reminders for the phone always, though nothing is in them until
+    `hub setup … rules on` (#5733)."""
     import chat_rule
     import deck_rule
     import inbox_rule
@@ -241,11 +242,12 @@ def rules():
     import notes_rule
     import recorder_in_rule
     import recorder_rule
+    import remind_rule
     import settings_rule
     import snippets_rule
     import studio_rule
     import tasks_rule
-    found = [tasks_rule.TasksRule(), snippets_rule.SnippetsRule()]
+    found = [tasks_rule.TasksRule(), snippets_rule.SnippetsRule(), remind_rule.RemindRule()]
     for mod, cls in ((notes_rule, "NotesRule"), (inbox_rule, "InboxRule"), (recorder_rule, "RecorderRule"),
                      (recorder_in_rule, "RecorderInRule"), (deck_rule, "DeckRule"), (settings_rule, "SettingsRule"),
                      (chat_rule, "ChatRule"), (studio_rule, "StudioRule"), (mail_notes_rule, "MailNotesRule")):

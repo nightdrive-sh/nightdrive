@@ -15,16 +15,15 @@ import re
 import threading
 import time
 
+import phones
 import presence
-import remindapi
 import webpush
+from phones import content  # the plaintext, as the Hub's services send it too
 
 APPS = ("tasks", "claude", "remind", "forge")  # the plaintext's `app`: whose notifications may go to the phone at all
 ALWAYS = ("remind",)                           # these go also with someone at the computer: a reminder is for you, wherever
                                                # you are, and the phone may be all you have with you (#4497)
 IDLE_AFTER = 60                            # seconds without input before the computer counts as idle (Ferry's)
-TTL = 4 * 3600                             # seconds a relay keeps one for a phone that is off: later it's old news
-TITLE, BODY = 120, 300                     # characters: the relay takes ~2800 bytes encrypted (APNs' 4 KB as base64)
 DEVICE = re.compile(r"[A-Za-z0-9-]{1,64}")  # the app's install id (a UUID)
 NAME_MAX = 40
 KEY_MAX = 200                               # characters of p256dh and auth as base64url (88 and 22 when right)
@@ -69,7 +68,7 @@ class Store:
             self._write(subs)
         if self.path is None:
             chat_share()
-
+            remind_share()
 
     def subscribe(self, body):
         """POST /api/push/subscribe: a ValueError says what's wrong with it"""
@@ -129,19 +128,6 @@ def away():
     return s is not None and s >= IDLE_AFTER
 
 
-def content(p):
-    """The plaintext (protocol.md › Push): {title, body, app, task?, open?, remind?}, cut to what the relay carries"""
-    out = {"title": str(p.get("title") or "Nightdrive")[:TITLE], "body": str(p.get("body") or "")[:BODY],
-           "app": p["app"]}
-    if isinstance(p.get("task"), int) and p["task"] > 0:
-        out["task"] = p["task"]
-    if isinstance(p.get("open"), str) and p["open"]:
-        out["open"] = p["open"]
-    if p["app"] == "remind" and isinstance(p.get("remind"), str) and remindapi.ID.fullmatch(p["remind"]):
-        out["remind"] = p["remind"]     # the reminder's id, for the notification's Done and Later (#4498)
-    return json.dumps(out, ensure_ascii=False).encode()
-
-
 class Pusher:
     """Sends one notification to every subscribed device, when it may go. away and dnd are callables (the tests' own)."""
 
@@ -171,7 +157,7 @@ class Pusher:
         for device, s in subs.items():
             if device in skip:
                 continue
-            code = self.send(s, data, key, TTL)
+            code = self.send(s, data, key, phones.TTL)
             if code in (404, 410):
                 gone.append(s.get("endpoint"))
             elif 200 <= code < 300:
@@ -200,3 +186,17 @@ def chat_share():
     finally:
         if backend in sys.path:
             sys.path.remove(backend)
+
+
+def remind_share():
+    """The same to the Hub's reminders (config/signals/remind_hub.py, #5733), where they are on."""
+    import sys
+    signals = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals")
+    try:
+        sys.path.append(signals)        # last: none of its names hide ours
+        import remind_hub
+        remind_hub.share_phones()
+    except Exception as e:      # noqa: BLE001
+        print(f"companion: push: the reminders' copy: {e}", flush=True)
+    finally:
+        sys.path.remove(signals)

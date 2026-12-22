@@ -719,8 +719,9 @@ address to this computer's VAPID key, and subscribes here:
 - `DELETE /api/push/subscribe` (`X-Companion: 1`) `{device}` drops it; 200 also when there was none.
 
 A push is Web Push, aes128gcm (RFC 8291) with VAPID (RFC 8292, `sub` the project's address), TTL 4 hours, Urgency
-high. Its plaintext is JSON `{title, body, app, task?, open?, remind?}`: `app` is `tasks`, `claude`, `remind` or `forge`, `task` a
-task's number, `open` a session's id (or `ask`, `card`), `remind` a reminder's id. A relay's 404 or 410 drops the
+high. Its plaintext is JSON `{title, body, app, task?, open?, remind?, host?}`: `app` is `tasks`, `claude`, `remind` or `forge`, `task` a
+task's number, `open` a session's id (or `ask`, `card`), `remind` a reminder's id, `host` its computer's name on the Hub (Through the
+Hub, below). A relay's 404 or 410 drops the
 subscription. What goes (lib/pushwatch.py, from the
 signal bus):
 
@@ -760,6 +761,39 @@ with `X-Companion: 1`, as the app's own request (lib/remindapi.py). The reminder
 (done on the desktop, or another device's press came first: the app says nothing; a computer without the request
 answers 404 `No such request`), 400 for a bad id or choice, 500 when remind failed (a Later whose timer didn't
 start: it stays open). The app says a failure in a notification of its own. The demo answers any id.
+
+### Through the Hub
+
+Where the Hub's reminders are on (`nightdrive hub setup … rules on`, docs/hub.md, #5733), a reminder its computer hasn't
+told a minute past its time comes from the Hub's machine instead (config/hub/rules), and its Done and Later can go
+there when the computer doesn't answer. Every such push is the same one, signed with that computer's key: title, body,
+`app`, `remind`, and `host`, which a push has only where the Hub takes the answers.
+
+The Hub's collection `remind`, JSON files each written by one side only (config/signals/remind_hub.py):
+
+| File | By | What |
+| --- | --- | --- |
+| `service.json` | `rules on` | `{on, code, setup}`: the service is there |
+| `push/HOST.json` | the computer | `{key, subs}`: its push key and its phones |
+| `waiting/HOST/ID.json` | the computer | `{id, at, message}`: a reminder that waits, gone once told or cancelled |
+| `sent/HOST/ID.json` | the service | `{id, at, sent, to}`: told for the time `at`, to these devices |
+| `answers/HOST/ID.json` | a phone | the answer, below |
+
+An answer is written over the one there, if any (the Hub's `PUT` with `base`; on a `409` again with its version, unless
+the answer there has a newer `made`):
+
+```json
+{ "id": "a1b2c3d4", "action": "later", "at": 1798000200, "message": "Tea", "made": 1797999300 }
+```
+
+- `action`: `done`, or `later` with `at`, the new time in Unix seconds as the phone counts it (now + 15 or 60 min,
+  tomorrow at 9:00 by its clock; at most 8 days ahead).
+- `made`: when it was pressed, Unix seconds. It answers the reminder as it had come by then: one put off or set again on
+  the computer after that is left alone.
+- `message`: the notification's body, which the service tells at Later's time if the computer still sleeps.
+
+The computer does it at its next sync, a late reminder's before that is shown, and deletes the file
+(`remind answers`). `HOST` and `ID` are `[A-Za-z0-9_-]{1,64}`; a file that isn't an answer is deleted.
 
 ## The app's copy
 

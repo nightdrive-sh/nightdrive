@@ -1,0 +1,166 @@
+"""A computer's side of the reminders on the Hub (config/signals/remind_hub.py, config/hypr/scripts/remind_answers.py,
+config/hub/lib/remind_rule.py; #5733; rulescase.py says with what): one told here isn't told by the Hub, a cancelled one
+never comes, nothing stays there once the service is off or the Hub left; and the phone's Done and Later that came
+through the Hub are done here before a late one is shown.
+
+    .github/ci/check.py --test config/hub/rules/computer_test.py
+"""
+import subprocess
+import os
+import sys
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from rulescase import SIGNALS, Case, Computer  # noqa: E402  first: it puts phones.py on the path
+import due  # noqa: E402
+
+
+class AwakeTest(Case):
+    def test_told_here_the_hub_sends_nothing(self):
+        r = self.a.add("Tea")
+        self.a.only()
+        self.assertEqual(1, len(self.on_hub("waiting")))
+        self.a.fire(r["id"])
+        self.a.only()
+        self.now = r["at_unix"] + 61
+        self.rounds()
+        self.assertEqual([], self.relay.sent)
+        self.assertEqual(1, len(self.a.came()))
+        self.assertNotIn("told_by", self.a.came()[0], "Companion sends this one")
+
+    def test_a_cancelled_one_never_comes(self):
+        r = self.a.add("Tea")
+        self.a.only()
+        self.svc.follow()
+        self.now = r["at_unix"] + 61
+        self.a.remind("cancel", r["id"])
+        self.a.only()                   # the service's own look at the Hub is older than this
+        self.rounds()
+        self.assertEqual([], self.relay.sent)
+
+    def test_removed_as_a_rule_never_comes(self):
+        r = self.a.add("Tea")
+        self.a.only()
+        subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r); import rules_store; "
+                        "rules_store.remove(%r)" % (SIGNALS, "remind-" + r["id"])], env=self.a.env, check=True)
+        self.assertEqual({}, self.a.folder("waiting"))
+
+    def test_only_times_go_to_the_hub(self):
+        self.a.remind("add", "wake", "Stretch")
+        self.a.only()
+        self.assertEqual([], self.on_hub("waiting"))
+
+    def test_another_computer_hears_of_the_service_and_puts_its_own_there(self):
+        b = Computer("b", self.hub.url)
+        self.addCleanup(b.close)
+        self.assertTrue(b.folder("push"), "its join brought service.json, and its phones went at once")
+        r = b.add("Coffee")
+        b.only()
+        self.assertEqual(["waiting/%s/%s.json" % (self.host, r["id"])], self.on_hub("waiting"))
+
+    def test_under_the_lock_the_phone_hears_once(self):
+        """It goes as it starts to wait for the unlock; the banner after it says that the phone knows."""
+        r = self.a.add("Tea")
+        script = ("import os, sys; sys.path[:0] = [%r]; import actions, rules_rows, rules_store\n"
+                  "actions.UNLOCK_POLL = 0\n"
+                  "seen = iter([True, True, False])\n"
+                  "actions.screen_locked = lambda: next(seen, False)\n"
+                  "actions.run_job(rules_store.read()[0], {'t': 'timer.fired', 'data': {}})" % SIGNALS)
+        subprocess.run([sys.executable, "-I", "-c", script], env=self.a.env, check=True, capture_output=True)
+        self.assertEqual([None, "lock"], [c.get("told_by") for c in self.a.came()])
+        self.assertEqual({r["id"]}, set(self.a.lists()[0]))
+
+    def test_off_takes_everything_away(self):
+        self.a.add("Tea")
+        self.a.only()
+        os.unlink(self.a.path("service.json"))
+        self.a.only()
+        self.a.only()
+        self.assertEqual({}, self.hub.live("remind"))
+        self.a.add("Coffee")
+        self.a.only()
+        self.assertEqual({}, self.hub.live("remind"))
+
+    def test_leaving_the_hub_takes_its_reminders_along(self):
+        self.a.add("Tea")
+        self.a.only()
+        self.a.run("leave")
+        self.assertEqual([], self.on_hub("waiting") + self.on_hub("push"))
+        self.assertEqual({}, self.a.folder("waiting"))
+
+
+class AnswerTest(Case):
+    def test_done_on_the_phone_never_shows_here(self):
+        r = self.a.add("Tea")
+        self.a.sleep_past(r["id"])
+        self.rounds()
+        path = self.answer(r["id"], "done")
+        self.a.fire(r["id"])
+        self.assertEqual(({}, {}), self.a.lists())
+        self.assertEqual([], self.a.came())
+        self.a.only()
+        self.assertNotIn(path, self.hub.live("remind"), "done, so its answer goes")
+        self.a.remind("reopen", r["id"])
+        self.assertEqual({r["id"]}, set(self.a.lists()[0]), "undone as any Done")
+
+    def test_later_on_the_phone_comes_again_from_the_hub_and_then_waits_here(self):
+        r = self.a.add("Tea")
+        self.a.sleep_past(r["id"])
+        self.rounds()
+        at = int(time.time()) + 900
+        self.answer(r["id"], "later", at)
+        self.rounds()
+        self.assertEqual(1, len(self.relay.sent))
+        self.now = at + 61
+        self.rounds()
+        self.assertEqual(2, len(self.relay.sent), "the computer sleeps past Later's time too")
+        self.assertEqual("Tea", self.relay.sent[1][1]["body"])
+        self.a.fire(r["id"])
+        open_, waiting = self.a.lists()
+        self.assertEqual(({}, at), (open_, waiting[r["id"]]["at_unix"]))
+        self.a.only()
+        self.rounds()
+        self.assertEqual(2, len(self.relay.sent))
+
+    def test_later_here_after_the_press_wins(self):
+        at = int(self.now) - 1000
+        files = {"waiting/h/x.json": {"id": "x", "at": at + 5000, "message": "Tea"},
+                 "answers/h/x.json": {"id": "x", "action": "done", "made": at + 10}}
+        self.assertEqual((at + 5000, "Tea"), due.next_time(due.by_reminder(files)[("h", "x")]))
+
+    def test_an_open_one_is_done_from_the_phone(self):
+        r = self.a.add("Tea")
+        self.a.fire(r["id"])
+        self.answer(r["id"], "done")
+        self.a.only()
+        self.assertEqual(({}, {}), self.a.lists())
+        with open(os.path.join(self.a.home, "calls")) as f:
+            self.assertIn("qs ipc call remind dismiss " + r["id"], f.read())
+
+    def test_an_answer_that_comes_after_the_late_one_was_shown(self):
+        """Offline on waking: the late one is shown as it is, and the phone's earlier Done still counts."""
+        r = self.a.add("Tea")
+        self.a.sleep_past(r["id"])
+        made = time.time() - 60
+        self.hub.server.shutdown()
+        self.hub.server.server_close()
+        self.a.fire(r["id"])
+        self.assertEqual({r["id"]}, set(self.a.lists()[0]))
+        self.a.put("answers/%s/%s.json" % (self.host, r["id"]), {"id": r["id"], "action": "done", "made": made})
+        self.a.remind("answers")
+        self.assertEqual({}, self.a.lists()[0])
+
+    def test_an_old_or_broken_answer_changes_nothing(self):
+        r = self.a.add("Tea")
+        for a in ({"action": "done", "made": time.time() - 60}, {"action": "later", "made": time.time() + 9999},
+                  {"action": "later", "made": time.time() + 9999, "at": time.time() + 90 * 24 * 3600}, {"made": "x"}, []):
+            self.a.put("answers/%s/%s.json" % (self.host, r["id"]), a)
+            self.a.remind("answers")
+            self.assertEqual({r["id"]}, set(self.a.lists()[1]), a)
+            self.assertEqual({}, self.a.folder("answers"))
+
+
+if __name__ == "__main__":
+    unittest.main()

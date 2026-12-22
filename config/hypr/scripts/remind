@@ -36,6 +36,8 @@ launcher's Tools › Remind (quickshell/RemindLevels.qml) and Claude's tools (co
                                        time or its week of waiting has passed
   remind restore                       at login (hypr/autostart.lua): sets the timers again, tells the missed ones and
                                        login's (remind_events.py: also expire)
+  remind answers                       the phone's Done and Later that came through the Hub (remind_answers.py): the sync
+                                       of the Hub client runs it
   remind fire ID                       a timer armed before #3762's: the banner (quickshell/RemindToast.qml), with a
                                        sound, once the screen is unlocked; a notification where Quickshell can't show it
 
@@ -56,6 +58,8 @@ import remind_events as event_runs  # noqa: E402  restore, expire: what tells on
 import remind_open  # noqa: E402  the open ones, kept until done: tell, done, later, closed, open
 sys.path.insert(1, os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals")))
 import rules_rows  # noqa: E402  the reminders kept as rules (config/signals/rules_rows.py)
+import remind_hub  # noqa: E402  and on the Hub, for the phone while this computer is off (config/signals/remind_hub.py)
+import remind_answers  # noqa: E402  the phone's Done and Later from there
 
 STATE = os.path.expanduser("~/.local/state/nightdrive/reminders.json")   # before #3762: moved into the rules once
 RULES = None                        # the rules file (rules_store.path()); the tests point it elsewhere
@@ -135,10 +139,10 @@ def order(r):
     return (1, events.EVENTS.index(r["on"]), r.get("place", "").casefold()) if "on" in r else (0, r["at"], "")
 
 
-def tell(rid, message, note, tries=1, again=False, signal=None):
+def tell(rid, message, note, tries=1, again=False, signal=None, row=None):
     """Recorded open, then its banner (remind_open.tell): here by name, the tests patch remind.tell. again: a closed
-    one's comeback (#4270), its time row marked so. signal: a rule's one put off by Later, what its text came from."""
-    remind_open.tell(rid, message, note, tries, again=again, signal=signal)
+    one's comeback (#4270), its time row marked so. signal: a rule's one put off by Later, what its text came from. row: as it was claimed."""
+    remind_open.tell(rid, message, note, tries, again=again, signal=signal, row=row)
 
 
 def shown(a, pairs):
@@ -273,7 +277,8 @@ def cmd_uncancel(a):
 def cmd_fire(a):
     r = take_row(a.id)
     if r:   # one cancelled meanwhile has no row: nothing to say
-        tell(r["id"], r["message"], "", again=bool(r.get("again")), signal=r.get("signal"))   # the message alone: it's due now, its time needs no saying
+        tell(r["id"], r["message"], "", again=bool(r.get("again")), signal=r.get("signal"),
+             row=r)   # the message alone: it's due now, its time needs no saying
 
 
 class Host:
@@ -297,6 +302,9 @@ def cmd_reopen(a): remind_open.cmd_reopen(Host(), a)        # noqa: E704
 def cmd_closed(a): remind_open.cmd_closed(Host(), a)        # noqa: E704
 def cmd_later(a): remind_open.cmd_later(Host(), a)          # noqa: E704
 def cmd_open(a): remind_open.cmd_open(Host(), a)            # noqa: E704
+
+
+def cmd_answers(a): remind_answers.cmd_answers(Host(), a)  # noqa: E704
 
 
 def cmd_nothing(a):
@@ -326,7 +334,7 @@ def main():
         cancel.add_argument("--for-claude", action="store_true")
     fire = sub.add_parser("fire")
     fire.add_argument("id")
-    for name in ("restore", "woke", "unlocked"):
+    for name in ("restore", "answers", "woke", "unlocked"):
         sub.add_parser(name)
     sub.add_parser("expire").add_argument("id")
     for name in ("done", "reopen", "closed", "later"):
@@ -359,7 +367,7 @@ def main():
     if getattr(a, "for_claude", False):
         a.json = True    # Claude's tools read the JSON; the text lines aren't filtered
     {"add": cmd_add, "list": cmd_list, "show": cmd_show, "cancel": cmd_cancel, "uncancel": cmd_uncancel,
-     "fire": cmd_fire, "restore": cmd_restore, "woke": cmd_nothing, "unlocked": cmd_nothing,
+     "fire": cmd_fire, "restore": cmd_restore, "answers": cmd_answers, "woke": cmd_nothing, "unlocked": cmd_nothing,
      "expire": cmd_expire, "tell": cmd_tell, "done": cmd_done, "reopen": cmd_reopen, "closed": cmd_closed,
      "later": cmd_later, "open": cmd_open}[a.cmd](a)
 

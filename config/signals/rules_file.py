@@ -48,7 +48,7 @@ def has_id(r):
 def locked(p):
     """The rules in file p as a list to change in place, written back atomically if it changed."""
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    aside = None
+    aside = hub = None
     with open(p + ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         every, broken = parse(p)
@@ -58,10 +58,26 @@ def locked(p):
         yield rules
         if json.dumps(rules) != before:
             write(p, rules)
+            hub = hub_copy(p, rules)
         if broken and not rules.broken:
             aside = rules.aside
+    if hub:
+        hub.kick()                  # after the lock, as the notification: nothing waits for a sync
     if aside:
         tell(p, broken, aside)      # after the lock: nothing waits for a notification
+
+
+def hub_copy(p, rules):
+    """The reminders among them on the Hub too, where its service is on (remind_hub.py, #5733): under the caller's lock,
+    so that a slower writer never puts back one cancelled meanwhile → remind_hub when it has something to send."""
+    if os.path.basename(p) != "rules.json":
+        return None
+    try:
+        import remind_hub
+        return remind_hub if remind_hub.written(p, rules) else None
+    except Exception as e:      # noqa: BLE001: the rules are written, and that is what counts
+        print(f"rules: the Hub's copy: {e!r}", file=sys.stderr, flush=True)
+        return None
 
 
 def write(p, rules):

@@ -322,6 +322,35 @@ newer (EL9 is fine) and Claude Code installed for your user (`curl -fsSL https:/
   Do that if the machine may have been compromised.
 - **Its log:** `sudo journalctl -u nightdrive-hub-ask` on that machine.
 
+## Reminders on the Hub
+
+Optional: a [reminder](reminders.md#reminders) set for a time comes to your phone ([Companion](companion.md)) from the
+Hub's machine when your computer is asleep, off or out of reach.
+
+```sh
+nightdrive hub setup you@server rules on   # or here
+nightdrive hub setup you@server rules off
+```
+
+`rules on` checks the machine first and lists what it will do before anything changes. That machine needs
+python3-cryptography; nothing there needs sudo. Settings › Hub shows whether it is on.
+
+- **What runs:** `nightdrive-hub-rules`, a user service beside the Hub and a client of it like your computers. Its code
+  (a few files) is in `~/.local/share/nightdrive/hub-rules`.
+- **Once, not twice:** the Hub waits a minute past the time and sends a reminder only when its computer hasn't told it.
+  One you cancel never comes. A computer that was cut off from the Hub for that minute may tell it too.
+- **On waking:** the computer asks the Hub (20 seconds at most) before it shows a reminder that came meanwhile. It shows
+  until Done there, and the phone isn't told again. *Done* and *Later* pressed on the phone need the computer on, until
+  the iOS app sends them through the Hub.
+- **Which reminders:** those with a time. Waking, login and places happen on the computer. Do Not Disturb on a computer
+  that is off doesn't hold them.
+- **Which phone:** the ones with *Notifications* on for the computer that has the reminder.
+- **What the Hub has:** every computer's waiting reminders and the keys that notify its phones, unencrypted on its disk
+  as everything there. What goes to the phone is end-to-end encrypted.
+- **Updating:** `nightdrive update` copies newer code there over ssh, or lists the command when it can't
+  (`nightdrive hub setup you@server rules update`). After the Hub is set up again, run `rules on` again.
+- **Its log:** `journalctl --user -u nightdrive-hub-rules` on that machine.
+
 ## Chat on the Hub
 
 [Chat](../plugins/chat/README.md) (a prototype) can keep its connection on the Hub's machine, so your channels stay

@@ -7,7 +7,8 @@ Do not disturb is off: a reminder always, the rest only while nobody is at the c
   session.waiting      a Claude session in a window asks (the sessions bar)                     → claude, its session
   session.done         a Claude session finished with ✅                                         → claude, its session
   askclaude.answered   an Ask Claude turn ended with its answer                                 → claude
-  remind.came          a reminder came (remind_open.py; under the lock as it starts to wait)    → remind, its id
+  remind.came          a reminder came (remind_open.py; under the lock as it starts to wait)    → remind, its id;
+                       not again after the unlock, nor one the Hub told (told_by)
   forge.print.done     a 3D print is ready (plugins/forge/lib/watch.py)                         → forge
   forge.print.failed   a 3D print stopped or failed; not `lost`, which may still be printing     → forge
 
@@ -30,6 +31,8 @@ import time
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 sys.path.append(os.path.realpath(os.path.join(HERE, "../../signals")))   # last: none of its names hide ours
+import phones  # noqa: E402
+import remind_hub  # noqa: E402  config/signals
 import wire  # noqa: E402  the bus's socket paths: through XDG_RUNTIME_DIR only (#3816)
 
 TOPICS = ["task.asking", "task.ready", "session.waiting", "session.done", "askclaude.answered", "remind.came", "forge.print.done",
@@ -75,17 +78,25 @@ def payload(msg):
         # the body never names it: the signal carries no name, which may be the question's first words (#4735)
         return {"title": "Ask Claude", "body": "The answer is ready", "app": "claude", "open": "ask"}
     if t == "remind.came":
-        # its id: the notification's Done and Later answer it (remindapi.py, #4498)
-        return {"title": "Reminder", "body": str(d.get("text") or ""), "app": "remind", "remind": str(d.get("id") or "")}
+        # its id: the notification's Done and Later answer it (remindapi.py, #4498), on the Hub under this computer's
+        # name when it is off by then (#5733)
+        of = phones.host() if remind_hub.on() else ""
+        return others(phones.reminder(str(d.get("id") or ""), str(d.get("text") or ""), of), d)
     if t in ("forge.print.done", "forge.print.failed"):
-        p = forge(t, d)
-        if p and d.get("told_by"):      # the printer's computer pushed it already: to its other devices only (#4981)
-            told = d.get("told_to")
-            if not isinstance(told, list):
-                return None
-            p["skip"] = [x for x in told if isinstance(x, str)]
-        return p
+        return others(forge(t, d), d)
     return None
+
+
+def others(p, d):
+    """p, one that the phone may have already (told_by: a print's from the printer's computer, #4981; a reminder's from
+    the Hub, or from here as it began to wait for the unlock, #5733): to the devices not in told_to only, and to none
+    when it doesn't say which."""
+    if p and d.get("told_by"):
+        told = d.get("told_to")
+        if not isinstance(told, list):
+            return None
+        p["skip"] = [x for x in told if isinstance(x, str)]
+    return p
 
 
 def forge(t, d):

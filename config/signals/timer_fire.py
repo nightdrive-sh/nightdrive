@@ -33,9 +33,10 @@ def send(rule_id):
 
 
 def taken(app, rid, p=None):
-    """The bus's runner has it: gone from the file (claimed, or cancelled), or marked to wait for the unlock."""
+    """The bus's runner has it: gone from the file (claimed, or cancelled), or marked to wait for the unlock, or while
+    it asks the Hub (remind_hub.settle)."""
     r = rules_rows.find(app, rid, p)
-    return r is None or r["row"].get("state") == "unlock"
+    return r is None or r["row"].get("state") == "unlock" or bool(r["row"].get("late"))
 
 
 def fire(app, rid, p=None, sender=send, wait=TAKE_WAIT, run=None):

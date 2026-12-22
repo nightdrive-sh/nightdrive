@@ -8,7 +8,9 @@
       "data": {
         "id": "the reminder's id (remind done ID)",
         "text": {"desc": "its message", "area": "notifications"},
-        "note": {"desc": "its note, \"\" for none", "area": "notifications"}
+        "note": {"desc": "its note, \"\" for none", "area": "notifications"},
+        "told_by": "when the phone has it already: \"hub\" (the Hub told it while this computer slept) or \"lock\" (it went as it began to wait for the unlock)",
+        "told_to": "with \"hub\", the Companion devices it reached, which this computer's Companion doesn't push it to again"
       },
       "key": "id",
       "examples": [

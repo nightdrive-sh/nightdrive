@@ -32,6 +32,8 @@ It comes as a banner at the top of the screen with a sound, apart from the notif
   twice: Done).
 - **Make a task** (with Tasks on) turns it into a task due today.
 - **The waiting ones** are in Tools › Remind too: Enter twice cancels one.
+- **On your phone** they come with [Companion](companion.md#away-and-notifications), and with the computer asleep or off
+  too once the Hub tells them ([Reminders on the Hub](hub.md#reminders-on-the-hub)).
 
 One that came due while you were logged out shows at the next login. An arrival that hasn't come in a week comes anyway,
 saying so. Claude sees your reminders and can set one or mark one done ("the bins are out").

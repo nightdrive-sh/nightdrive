@@ -46,12 +46,15 @@ def note(r, now):
 def tell_all(s, rows, tries=1):
     now = time.time()
     for r in rows:   # after the rows are saved: a banner that hangs doesn't keep the lock
-        s.tell(r["id"], r["message"], note(r, now), tries=tries, again=bool(r.get("again")), signal=r.get("signal"))
+        s.tell(r["id"], r["message"], note(r, now), tries=tries, again=bool(r.get("again")), signal=r.get("signal"),
+               row=r)
 
 
 def restore(s):
     """At login: missed times and login's reminders told, an arrival that came under the last session's lock too; the
-    timers that went with the last session armed again. Wake's reminders wait for a wake."""
+    timers that went with the last session armed again. Wake's reminders wait for a wake. The missed times ask the Hub
+    first: the phone may have them, done or put off already (remind_hub.settle, #5733)."""
+    s.remind_hub.settle()
     now = time.time()
 
     def due(r):

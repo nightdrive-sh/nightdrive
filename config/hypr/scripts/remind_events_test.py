@@ -53,7 +53,7 @@ class Stubbed(unittest.TestCase):
                            ("armed", lambda rid: rid in self.active),
                            ("screen_locked", lambda: self.locked),
                            ("wait_for_unlock", lambda: self.wait()),
-                           ("tell", lambda rid, message, note, tries=1, again=False, signal=None: self.told.append((message, note)))]:
+                           ("tell", lambda rid, message, note, tries=1, again=False, signal=None, row=None: self.told.append((message, note)))]:
             patches.append(mock.patch.object(remind, name, stub))
         for p in patches:
             p.start()

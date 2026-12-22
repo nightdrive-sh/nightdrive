@@ -139,6 +139,7 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/sync_big.py`, `lib/transfer.py` | big files: in pieces, read as they come, going on after a break (`transfer_test.py`: a commit's refusals) |
 | `lib/apps.py`, `lib/tasks_rule.py`, `lib/notes_rule.py`, `lib/inbox_rule.py`, `lib/recorder_rule.py`, `lib/deck_rule.py`, `lib/settings_rule.py` | each app's folder and its answer to a conflict, a rename or a deletion |
 | `lib/chat_rule.py` | Chat's shared files (`~/.local/share/nightdrive/chat-hub`: the Hub's soju, muted channels, push keys), once Chat made the folder (`chat_sync_test.py`); Chat's own side on the Hub's machine is `plugins/chat/hub` (`hub setup … chat on`) |
+| `lib/remind_rule.py` | reminders for the phone while the computer is off (Reminders on the phone, below) |
 | `lib/studio_rule.py` | Studio's songs for listening, a folder per computer (`studio_sync_test.py`) |
 | `lib/mail_notes_sync_test.py` | Mail's notes between two devices: an edit, a deletion, one note edited on both (e2e_test too) |
 | `lib/settings.py` | `~/.config/nightdrive/hub.json` (the Hub joined), the state folder, the lock |
@@ -149,6 +150,16 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/inbox_sync_test.py` | Inbox between two devices: read and archived merged, an update, an undone message, the old archive (e2e_test too) |
 | `lib/deck_rule_test.py`, `lib/deck_sync_test.py` | Deck's rule with a fake `deck merge`, and between two devices: a shelf merged, also on a first sync, or kept aside without `deck merge` |
 | `lib/recorder_sync_test.py` | Recorder between two devices: a cut upload and download going on, a conflict's copy, the trash (e2e_test runs those that don't break a connection) |
+
+## Reminders on the phone
+
+`rules/` is `nightdrive-hub-rules` (docs/hub.md › Reminders on the Hub, #5733): a client of the Hub on its machine that
+tells a computer's reminder on the phone when the computer hasn't. `server.py` follows the collection `remind`, `due.py`
+says which are due, `rules_setup.py` is `hub setup … rules on|off|update` and `nightdrive update`'s step. It runs from
+five files (`FILES` there) copied to that machine. The computer's side: `config/signals/remind_hub.py` (what each file in
+the collection is), `lib/remind_rule.py`, `config/hypr/scripts/remind_answers.py`; the sending is Companion's
+(`config/companion/lib/phones.py`), shared with Chat's notifier. Tests: `rules_test.py`, `computer_test.py` (real computers
+against the Hub in memory), `rules_setup_test.py` (a fake machine).
 
 ## Ask Claude on the Hub's machine
 

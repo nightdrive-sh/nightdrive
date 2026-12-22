@@ -187,7 +187,15 @@ def take(app, rid, waits=True, p=None, locked_now=None, wait=None, disarm=None, 
     """claim, after the screen is unlocked when the row's action waits for it (remind, schedule): marked state "unlock"
     meanwhile, so the list says so and a session that ends first leaves it for the next login. → the row, or None:
     gone (cancelled, or another took it), or wait() gave up (it stays marked; the runner's never does).
+    A reminder that comes late (the computer slept past it) asks the Hub first: the phone may have it, and its answer
+    (remind_hub.settle, #5733).
     disarm(row id) stops an arrival's or a leaving's week timer once it is claimed (default: its systemd timer)."""
+    if app == "remind":
+        import remind_hub
+        if remind_hub.settle(rid, p):
+            r = find(app, rid, p)
+            if r is None or r["row"].get("at", 0) > time.time():
+                return None         # done on the phone, or put off there: its new time has a timer of its own
     if waits:
         if locked_now is None or wait is None:
             import actions
@@ -199,7 +207,8 @@ def take(app, rid, waits=True, p=None, locked_now=None, wait=None, disarm=None, 
                 r = find(app, rid, p)
                 if r is not None and not r["row"].get("again"):
                     import remind_open
-                    remind_open.came(rid, str(r["row"].get("message") or ""))
+                    row = {k: v for k, v in r["row"].items() if k != "state"}
+                    remind_open.came(rid, str(row.get("message") or ""), row=row)
             if not wait():
                 return None
     r = claim(app, rid, p)

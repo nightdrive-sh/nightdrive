@@ -155,7 +155,7 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
 
 - **Away:** when the computer is locked or has had no input for 5 minutes, the top bar's moon lights up. A tap on a tile then opens the session here instead of bringing its window up there, and questions and permission requests reach the page even from the window that has the keyboard. Tap the moon to say it yourself: that holds until the computer sees you lock it, leave it or come back.
 - **Notifications** (the iOS app, with *Notifications* on): the computer sends its own to the phone.
-  - Always: Remind's reminders, with Done and Later (15 min, 1 h, Tomorrow 9:00), on an Apple Watch too, answered on the computer without opening the app.
+  - Always: Remind's reminders, with Done and Later (15 min, 1 h, Tomorrow 9:00), on an Apple Watch too, answered on the computer without opening the app. With the computer asleep or off they come from the [Hub](hub.md#reminders-on-the-hub), once that is set up.
   - While nobody is at the computer (locked, or no input for a minute): a Tasks run's question or Allow / Deny, Claude's card (its tool's name only), a task Claude says is ready, a Claude session's question, permission request or ✅, an Ask Claude answer, and a [Forge](../plugins/forge/README.md) print that is ready, failed or was stopped.
   - A tap opens the task, session or conversation in Companion.
   - Nothing from Mail, Calendar or other apps (the phone has its own), nothing in Do not disturb, and a permission's notification never shows the command.

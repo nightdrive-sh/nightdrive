@@ -1,0 +1,141 @@
+"""`nightdrive hub setup … rules on|off|update` (rules_setup.py, #5733) against a fake machine (Ask's
+install_test.FakeMachine: a throwaway home whose systemctl and tailscale only log) and the Hub in memory: on copies the
+service's few files, which run there with nothing else of Nightdrive's, writes its unit and service.json, and needs no
+sudo; what is missing there is said and changes nothing; update brings newer code and never older; off leaves nothing.
+
+    .github/ci/check.py --test config/hub/rules/rules_setup_test.py
+"""
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(1, str(HERE.parent / "ask"))
+import rules_setup  # noqa: E402
+import testhub  # noqa: E402  (config/hub/lib, which rules_setup put on the path)
+from install_test import LOGGER, FakeMachine  # noqa: E402
+
+UNIT = ".config/systemd/user/nightdrive-hub-rules.service"
+
+
+@unittest.skipUnless(shutil.which("git") and shutil.which("tar"), "needs git and tar")
+@unittest.skipUnless(importlib.util.find_spec("cryptography"), "needs python3-cryptography")
+class RulesSetupTest(unittest.TestCase):
+    def setUp(self):
+        root = Path(tempfile.mkdtemp(prefix="rules-setup-"))
+        self.addCleanup(shutil.rmtree, root, True)
+        self.hub = testhub.TestHub()
+        self.addCleanup(self.hub.stop)
+        self.home = root / "there"
+        (self.home / "run").mkdir(parents=True, mode=0o700)
+        bin_ = root / "bin"
+        bin_.mkdir()
+        for name in ("sudo", "systemctl", "tailscale"):
+            (bin_ / name).write_text(LOGGER % (name, "true"))
+            (bin_ / name).chmod(0o755)
+        self.log = root / "log"
+        self.log.touch()
+        self.machine = FakeMachine(self.home, "%s:/usr/bin:/bin" % bin_, self.log)
+        self.folder = root / "remind-hub"
+        (root / "conf/nightdrive").mkdir(parents=True)
+        self.joined = root / "conf/nightdrive/hub.json"
+        self.joined.write_text(json.dumps({"url": self.hub.url, "server": self.hub.mem.server_id}))
+        for p in (mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(root / "conf"), "XDG_STATE_HOME": str(root / "st"),
+                                               "REMIND_HUB_DIR": str(self.folder), "NIGHTDRIVE_HUB_NO_TIMER": "1"}),
+                  mock.patch.object(rules_setup, "SETTLE", "0"),
+                  mock.patch.object(rules_setup.remote, "confirm", lambda q: True)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def on(self):
+        return rules_setup.on("jari@hub", ssh=self.machine)
+
+    def service(self):
+        return json.loads((self.folder / "service.json").read_text())
+
+    def test_on_then_off(self):
+        self.assertEqual(0, self.on())
+        unit = (self.home / UNIT).read_text()
+        self.assertIn("--hub %s --hub-id %s" % (self.hub.url, self.hub.mem.server_id), unit)
+        self.assertIn("systemctl --user enable nightdrive-hub-rules", self.log.read_text())
+        self.assertNotIn("sudo", self.log.read_text())
+        self.assertEqual((True, "jari@hub"), (self.service()["on"], self.service()["setup"]["where"]))
+        self.assertIn("service.json", self.hub.live("remind"), "every other computer hears of it")
+        src = self.home / rules_setup.BASE / "src"
+        there = sorted(str(p.relative_to(src)) for p in src.rglob("*") if p.is_file())
+        self.assertEqual(sorted(rules_setup.FILES), there)
+
+        self.assertEqual(0, rules_setup.off("jari@hub", ssh=self.machine))
+        self.assertFalse((self.home / UNIT).exists() or (self.home / rules_setup.BASE).exists())
+        self.assertEqual({}, self.hub.live("remind"))
+        self.assertFalse((self.folder / "service.json").exists())
+
+    def test_the_copied_files_run_by_themselves(self):
+        self.assertEqual(0, self.on())
+        cmd = next(ln for ln in (self.home / UNIT).read_text().splitlines() if ln.startswith("ExecStart="))[10:]
+        p = subprocess.Popen(cmd.split(), env=self.machine.env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             text=True, cwd="/")
+        self.addCleanup(p.stdout.close)
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        self.assertIn("following " + self.hub.url, p.stdout.readline())
+        # Its waiting request open at the Hub: it got through its imports and its first look
+        end = time.monotonic() + 20
+        reads = lambda: [path for path, _ in self.hub.mem.reads]      # noqa: E731
+        while "service.json" not in reads() and p.poll() is None and time.monotonic() < end:
+            time.sleep(0.05)
+        self.assertIn("service.json", reads())
+        out = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r); import webpush; "
+                              "print(webpush.available())" % str(self.home / rules_setup.BASE /
+                                                                 "src/config/companion/lib")],
+                             capture_output=True, text=True, cwd="/")
+        self.assertEqual("True\n", out.stdout, out.stderr)
+
+    def test_what_is_missing_there_is_said_and_nothing_changes(self):
+        self.joined.write_text(json.dumps({"url": self.hub.url, "server": "another"}))
+        self.assertEqual(1, self.on())
+        self.joined.unlink()
+        self.assertEqual(1, self.on())
+        self.assertFalse((self.home / UNIT).exists() or self.folder.exists())
+
+    def test_a_service_that_stops_at_once_isnt_on(self):
+        with mock.patch.object(rules_setup, "RUNS", "false %s %s %s"):
+            self.assertEqual(1, self.on())
+        self.assertFalse(self.folder.exists(), "no reminders go where nothing tells them")
+
+    def test_update_only_to_newer_code(self):
+        self.assertEqual(0, self.on())
+        with mock.patch.object(rules_setup, "code_time", lambda: 1000):
+            rules_setup.write_service(dict(self.service(), code=1000))
+            self.assertIsNone(rules_setup.pending())
+            rules_setup.write_service(dict(self.service(), code=2000))
+            self.assertIsNone(rules_setup.pending(), "a computer on dev put newer code there")
+            rules_setup.write_service(dict(self.service(), code=500))
+            self.assertIsNotNone(rules_setup.pending())
+            self.assertEqual(("jari@hub", None), rules_setup.reach(self.service()))
+            old = self.home / rules_setup.BASE / "src/config/hub/rules/server.py"
+            old.write_text("old")
+            self.assertEqual(1, rules_setup.update("jari@other", ssh=self.machine))
+            self.assertEqual("old", old.read_text())
+            self.assertEqual(0, rules_setup.update("jari@hub", ssh=self.machine))
+            self.assertNotEqual("old", old.read_text())
+            self.assertEqual((1000, "jari@hub"), (self.service()["code"], self.service()["setup"]["where"]))
+
+    def test_by_hand_where_update_cant_reach_it(self):
+        self.assertIn("on box-1: nightdrive hub setup here rules update",
+                      rules_setup.reach({"setup": {"where": "here", "from": "box-1"}})[1])
+        self.assertIn("USER@HOST", rules_setup.reach({"setup": {"where": "-oProxyCommand=x"}})[1])
+        self.assertIn("USER@HOST", rules_setup.reach({})[1])
+
+
+if __name__ == "__main__":
+    unittest.main()

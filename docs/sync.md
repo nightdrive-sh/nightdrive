@@ -160,7 +160,8 @@ themselves.
 - **Secrets**: passwords stay in each machine's keyring (`secret-tool`), Home Assistant's token in its file. After a
   sync brings a mail, contacts or calendar account, sync says which ones still need their password on this machine.
 - **History and one-time state**: Claude's undo log, usage, questions and leads; Deck's and Tasks' undo and trash;
-  reminders and scheduled runs (they fire on the machine that made them, else twice); seen places, failed units,
+  reminders and scheduled runs (they fire on the machine that made them, else twice; the
+  [Hub](hub.md#reminders-on-the-hub) can tell your phone a reminder while that machine is off); seen places, failed units,
   crash reports muted, the welcome and the apps once offered, plugins' installed markers, the launcher's history.
 - **Files written from settings**: `~/.cache`, GTK and dconf, `hypridle.conf`, `plugins.d/`.
 - **App data**: Tasks, Notes and the rest go through the Hub's own sync, by file, not by `nightdrive sync`.

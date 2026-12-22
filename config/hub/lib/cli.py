@@ -14,7 +14,11 @@
                                             URL, one of the person's own Hubs found in the tailnet (find.py). Again
                                             after the Hub's id changed (status hub_changed): asks, then syncs with it
     nightdrive hub find [--json]            the Hubs in the tailnet
-    nightdrive hub sync [--quiet] [--json] [--allow-deletes]
+    nightdrive hub setup here|USER@HOST rules on|off|update
+                                            reminders on the phone while the computer is off (../rules/install.py)
+    nightdrive hub sync [--quiet] [--json] [--allow-deletes] [--only APP [--wait S]]
+                                            --only: that collection alone; --wait: tried again for up to S seconds
+                                            while the Hub is out of reach or another sync runs (remind_hub.py's)
     nightdrive hub status [--json]
     nightdrive hub timer on|off             the sync on every change and every few minutes (systemd: the timer and
                                             nightdrive-hub-live.service)
@@ -43,6 +47,7 @@ import trouble  # noqa: E402
 TIMER = "nightdrive-hub-sync.timer"
 LIVE = "nightdrive-hub-live.service"
 UNITS = (TIMER, LIVE)
+TRY, RETRY = 10, 1.5     # seconds a request of `sync --only` may take, and between its tries
 NAMED = 5       # skipped files named in a collection's line; --json has them all
 # The units' files in this repo. link.sh links them into ~/.config/systemd/user, and `systemctl disable` removes such a
 # link along with the enablement, so "on" after "off" enables them by this path, which links them again (as
@@ -92,7 +97,7 @@ def sync_one(hub, name, rule, server, newest, allow_deletes):
     return report.as_json()
 
 
-def run_sync(allow_deletes=False, only=None):
+def run_sync(allow_deletes=False, only=None, timeout=hubclient.TIMEOUT):
     """Syncs every collection once and writes the status, whatever happened: an error that left the last "ok" in place
     would hide that nothing syncs (#4676). Returns the status.
 
@@ -105,7 +110,7 @@ def run_sync(allow_deletes=False, only=None):
     whole = settings.read_json(settings.status_file(), {}) or {}
     status = {} if only else whole
     status.update(url=cfg["url"], last_try=now(), error=None)
-    hub = hubclient.Client(cfg["url"])
+    hub = hubclient.Client(cfg["url"], timeout=timeout)
     try:
         with settings.Lock():
             info = hub.info()
@@ -242,15 +247,36 @@ def cmd_join(a):
     same = old and old["url"] == url and old.get("server") == info["server"]
     settings.save_config(url, info["server"] if same else None)
     print("Joined the Hub at %s (%s)." % (url, info["server"]))
-    code = cmd_sync(argparse.Namespace(quiet=False, json=False, allow_deletes=False))
+    code = cmd_sync(argparse.Namespace(quiet=False, json=False, allow_deletes=False, only=None, wait=0))
     if not a.no_timer:
         print("Sync on every change: " + timer(True))
     return code
 
 
+def sync_only(name, wait, allow_deletes):
+    """run_sync of one collection, tried again for up to `wait` seconds while the Hub is out of reach (a Wi-Fi that comes
+    up after waking) or another sync runs."""
+    rule = apps.rules().get(name)
+    if rule is None:
+        raise ValueError("No app %r syncs here (nightdrive hub status)" % name)
+    end = time.monotonic() + wait
+    while True:
+        busy = None
+        try:
+            # A short timeout: a request over a network just gone hangs, and the lock with it
+            st = run_sync(allow_deletes, {name: rule}, timeout=max(2, min(TRY, wait or TRY)))
+        except settings.Busy as e:
+            busy = e
+        if (busy is None and st.get("state") != "offline") or time.monotonic() + RETRY > end:
+            if busy:
+                raise busy
+            return dict(st, collections={name: st["collections"][name]} if st.get("collections") else {})
+        time.sleep(RETRY)
+
+
 def cmd_sync(a):
     try:
-        st = run_sync(a.allow_deletes)
+        st = sync_only(a.only, a.wait, a.allow_deletes) if a.only else run_sync(a.allow_deletes)
     except LookupError as e:
         if a.quiet:
             return 0        # the timer of a computer that has left: nothing to do
@@ -280,6 +306,7 @@ def cmd_status(a):
            "state": st.get("state"), "error": st.get("error"), "last_try": st.get("last_try"),
            "last_ok": st.get("last_ok"), "collections": st.get("collections", {}), "pending": pending()}
     out["live"] = live_running()
+    out["reminders"] = reminders()
     # Each collection's line as the text below has it, for Settings › Hub (HubLevels.qml) and Claude's hub_status
     out["lines"] = {name: status_line(out["collections"].get(name), p) for name, p in out["pending"].items()}
     if a.json:
@@ -295,7 +322,18 @@ def cmd_status(a):
         print("Sync on every change: %s" % ("on" if out["live"] else "off (every few minutes; nightdrive hub timer on)"))
     for name, line in out["lines"].items():
         print("%s: %s" % (name.capitalize(), line))
+    print("Reminders on your phone while this computer is off: %s" %
+          ("on" if out["reminders"]["on"] else "off (nightdrive hub setup USER@HOST rules on)"))
     return 0
+
+
+def reminders():
+    """Whether the Hub's machine tells the phone reminders while the computer is off (`hub setup … rules on`): {"on",
+    "where": where it was set up, None when that isn't known}."""
+    import remind_rule
+    s = remind_rule.remind_hub().service()
+    where = (s.get("setup") or {}).get("where") if isinstance(s.get("setup"), dict) else None
+    return {"on": bool(s.get("on")), "where": where if isinstance(where, str) else None}
 
 
 def live_running():
@@ -339,6 +377,14 @@ def cmd_setup(a):
                                         "plugins/chat/hub"))
         import hubsetup
         return hubsetup.main(a.where, a.rest[1])
+    if a.rest and a.rest[0] == "rules":
+        # `setup WHERE rules on|off`: reminders on the phone while the computer is off (config/hub/rules, #5733)
+        if len(a.rest) != 2 or a.rest[1] not in ("on", "off", "update") or not a.where:
+            print("nightdrive hub setup USER@HOST|here rules on|off|update", file=sys.stderr)
+            return 2
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "rules"))
+        import rules_setup
+        return rules_setup.main(a.where, a.rest[1])
     if a.rest:
         # `setup WHERE ask on|off`: Ask Claude on the Hub's machine (config/hub/ask/install.py, #4421)
         if len(a.rest) != 2 or a.rest[0] != "ask" or a.rest[1] not in ("on", "off") or not a.where:
@@ -351,9 +397,28 @@ def cmd_setup(a):
     return setup.main(a)
 
 
+def withdraw_reminders():
+    """This computer's reminders and phones off the Hub before it leaves, or the Hub would go on telling them, the
+    cancelled ones too (#5733)."""
+    import remind_rule
+    try:
+        if not remind_rule.remind_hub().leave():
+            return
+        st = sync_only("remind", 10, True)
+        if st["state"] != "ok":
+            print("This computer's reminders stay on the Hub until it is reached: your phone may still get them from "
+                  "there. nightdrive hub join, then leave again, takes them away.", file=sys.stderr)
+    except (OSError, settings.Busy, ValueError) as e:
+        print("This computer's reminders stay on the Hub: %s" % e, file=sys.stderr)
+
+
 def cmd_leave(a):
     print("Sync on every change: " + timer(False))
+    if settings.load_config():
+        withdraw_reminders()
     settings.forget_config()
+    import remind_rule
+    remind_rule.remind_hub().refresh()      # not joined now: the folder's own files go here too
     print("Left the Hub. Every file stays on this computer; nightdrive hub join joins again.")
     return 0
 
@@ -376,8 +441,8 @@ def main(argv=None):
     su.add_argument("where", nargs="?", help="here, USER@HOST (ssh), or a running Hub's address")
     su.add_argument("--port", type=tcp_port, help="the Hub's HTTPS port on the tailnet (default 8470)")
     su.add_argument("--owner", help="whose Hub it is, on a tagged machine")
-    su.add_argument("rest", nargs="*", metavar="ask|chat on|off|update", help="Ask Claude on the Hub's machine while your "
-                    "computer is off (docs/hub.md)")
+    su.add_argument("rest", nargs="*", metavar="ask|chat|rules on|off|update", help="Ask Claude, Chat or your "
+                    "reminders on the Hub's machine while your computer is off (docs/hub.md)")
     su.add_argument("--limit", type=int, default=30, help="ask on: requests a day (default 30)")
     su.add_argument("--new-token", action="store_true", help="ask on: a new Claude token even when one is set")
     su.set_defaults(fn=cmd_setup)
@@ -394,6 +459,8 @@ def main(argv=None):
     s.add_argument("--quiet", action="store_true", help="say nothing unless it fails (the timer's)")
     s.add_argument("--json", action="store_true")
     s.add_argument("--allow-deletes", action="store_true", help="send deletions the guard held back")
+    s.add_argument("--only", metavar="APP", help="that app alone (a name of hub status)")
+    s.add_argument("--wait", type=float, default=0, metavar="S", help="with --only: try for up to S seconds")
     s.set_defaults(fn=cmd_sync)
     st = sub.add_parser("status", help="when the last sync was, and what waits to be sent")
     st.add_argument("--json", action="store_true")
