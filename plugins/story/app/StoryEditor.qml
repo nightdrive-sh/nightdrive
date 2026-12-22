@@ -138,7 +138,7 @@ Item {
                 readonly property real pushed: Math.max(0, root.corner - Math.max(root.margin, parent.width - root.margin - ed.maxWidth))
                 spacing: 8
                 // A character without pictures: its first one added here (with pictures, ＋ ends their row)
-                AppIconButton {
+                AppHeaderButton {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: pictures.shown && !pictures.any
                     c: root.c
@@ -193,10 +193,10 @@ Item {
     }
 
     // Outside the header, which a group without a text has none of
-    AppIconButton {
+    AppHeaderButton {
         id: backButton
         visible: root.onePane
-        x: 16; y: (head.implicitHeight - height) / 2
+        x: 11; y: (head.implicitHeight - height) / 2
         c: root.c; glyph: "arrow-left"; tip: "The tree"; keys: "Esc"; tipAlign: "left"
         onClicked: root.done()
     }
