@@ -70,6 +70,24 @@ class Today(appkeys_case.Case):
         self.assertEqual(self.nav(app.state(200)), -1)
         self.assertEqual(self.nav(app.press("1")), 0)
 
+    def test_suggestions_off(self):
+        """r stays in the view it was pressed in, and says why nothing came (#5687)"""
+        app, before = self.go("list")
+        after = app.press("r", quiet=300)
+        self.assertEqual((self.nav(after), self.count(after)), (self.nav(before), self.count(before)))
+        self.assertTrue(any("suggestions are off" in t for t in after["texts"]), after["texts"])
+
+    def test_suggestions_asked_for(self):
+        """On, r goes to a view the sidebar has, on a day that isn't light and with nothing suggested too (#5687). Claude
+        isn't asked: the only open tasks here already need the user"""
+        app, before = self.go("list")
+        (app.home / ".config/nightdrive/today.json").write_text(json.dumps({"suggest": True, "few": 0}))
+        app.call("today", "reload")
+        app.state(300)
+        after = app.press("r", quiet=300)
+        self.assertGreater(self.nav(after), self.nav(before))
+        self.assertEqual(len(after["nav"]), len(before["nav"]) + 1)
+
     def test_done_from_the_sidebar(self):
         app, _ = self.go("sidebar")
         self.assertTrue(any("marks a task done" in t for t in app.press("Home", "ctrl+d")["texts"]))

@@ -56,7 +56,10 @@ ShellRoot {
                 { text: "In a week", when: "+7d", said: "in a week" },
                 { text: "No due", when: "", said: "no due", line: true }])     // Tasks' word, apart (#5139)
         }
+        // Turned off, there is no part to go to, and asking would only empty what was suggested before (#5687)
         function suggestAgain() {
+            if (!store.data) return
+            if (!store.suggestOn) return toast.show("Claude's suggestions are off: Settings turns them on")
             store.suggest(true)
             if (store.view !== "all" && store.view !== "suggest") store.view = "suggest"
         }

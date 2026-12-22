@@ -31,6 +31,9 @@ Item {
     property var data: null                      // today show --json
     property var suggestions: null               // today suggest --json, or what show kept for the day
     property bool suggesting: false
+    // Asked for with r: the part stays then, on a day that isn't light too, whatever the answer is (#5687)
+    property bool asked: false
+    readonly property bool suggestOn: !!(data && data.settings && data.settings.suggest)
     property bool loading: false
     property string error: ""
     property string view: "all"                  // "all", or a section's key
@@ -44,9 +47,9 @@ Item {
     readonly property var current: index >= 0 && index < rows.count ? rows.get(index) : null
     signal changed(string said)                  // a task done, a day set: the toast says so (said: its words)
 
-    // The sections there are: a source not installed has none; suggestions only on a light day or once made
+    // The sections there are: a source not installed has none; suggestions only on a light day, once asked for or once made
     readonly property var shown: !data ? [] : sections.filter(s => s.key === "suggest"
-        ? (data.light && data.settings && data.settings.suggest) || (suggestions && (suggestions.suggestions || []).length)
+        ? (suggestOn && (data.light || asked)) || (suggestions && (suggestions.suggestions || []).length)
         : (data.sources || []).indexOf(s.key) >= 0)
     function count(key) {
         if (!data || !data.counts) return 0
@@ -56,10 +59,12 @@ Item {
 
     function reload() { if (!showProc.running) { loading = true; showProc.running = true } }
     function suggest(force) {
+        if (force) asked = true
         if (suggestProc.running) return
         suggesting = true
         suggestProc.command = [today, "suggest", "--json"].concat(force ? ["--force"] : [])
         suggestProc.running = true
+        build()      // "Claude is looking…" at once
     }
     Process {
         id: showProc
@@ -71,7 +76,7 @@ Item {
                 root.error = ""
                 if (root.data.suggestions) root.suggestions = root.data.suggestions
                 // A light day without today's suggestions yet: ask (the invitation may have asked already: one answer)
-                else if (root.data.light && root.data.settings.suggest && !root.suggesting) root.suggest(false)
+                else if (root.data.light && root.suggestOn && !root.suggesting) root.suggest(false)
                 root.build()
             }
         }

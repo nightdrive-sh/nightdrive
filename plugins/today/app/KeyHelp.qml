@@ -13,7 +13,7 @@ QtObject {
             ["Ctrl D", "Mark the task done"],
             ["t", "Do the task today (a suggestion's, or one due later)"],
             ["w", "Move the task off today: tomorrow, next Monday, in a week, no due"],
-            ["r", "Claude suggests again"],
+            ["r", "Claude suggests again (when Settings has suggestions on)"],
             ["⇧C", "Ask Claude for a review of the day"],
             Shared.line("reload", "Read the day again")] },
         { title: "Views", keys: [
