@@ -50,8 +50,11 @@ function forget() { queue = []; mine.clear(); told = false; live.client = null; 
 
 function connect() {
   es?.close();
+  replaced();
   forget();
+  live.status = "wait";     // nothing can be pressed till it is there: a press now would go nowhere
   heardAt = Date.now();
+  changed();
   const s = es = new EventSource(PATH);
   const on = (name, fn) => s.addEventListener(name, e => {
     if (s !== es) return;
@@ -59,7 +62,11 @@ function connect() {
     fn(e.data && JSON.parse(e.data));
   });
   on("state", d => {
-    if (d.client !== live.client) { forget(); live.client = d.client; }
+    // The whole anew: a new stream, or Studio closed or opened, whose eras begin at 1 again. What waited was for the song
+    // before, and would land on another with the same era and track
+    replaced();
+    forget();
+    live.client = d.client;
     live.status = d.open ? "open" : "closed";
     live.parts = d.parts;
     era(d.era);
@@ -138,6 +145,7 @@ export const isHeld = () => held > 0;
 
 // A track's sound turned: op "synth", "fm" or "sound", changes { control: value }
 export function set(op, track, changes) {
+  if (live.status !== "open") return;
   for (const k in changes) mine.set(`${op} ${track} ${k}`, { v: changes[k], at: 0 });
   // Into the one that waits already, unless something else (a preset) came after it
   for (let i = queue.length - 1; i >= 0; i--) {
@@ -151,6 +159,7 @@ export function set(op, track, changes) {
 }
 // Anything else on a track: { op, track, … }
 export function act(op) {
+  if (live.status !== "open") return;
   // A whole sound is on its way: what was turned before it no longer shows over it
   if (op.op === "preset") mine.clear();
   queue.push({ op, era: live.era });
@@ -159,7 +168,7 @@ export function act(op) {
 }
 export function button(name) {
   // Undone in the middle of a drag, the drag would go on over it
-  if (HISTORY.includes(name) && held) return;
+  if (live.status !== "open" || HISTORY.includes(name) && held) return;
   queue.push({ op: { op: "button", name }, press: true });
   flush();
 }
@@ -222,10 +231,10 @@ async function send({ ops, held: down }) {
       told = false;
       mine.clear();
       if (got.stale) queue.unshift(...presses.filter(o => !HISTORY.includes(o.name)).map(op => ({ op, press: true })));
-      else if (got.gone) connect();
       else {
         notBefore = performance.now() + FAILED_MS;
-        if (r?.status === 400 || presses.length) toast(got.error || "No connection to the computer", true);
+        if (ops.length) toast(!got.gone && got.error || "No connection to the computer", true);
+        if (got.gone) connect();
       }
       changed();
     }

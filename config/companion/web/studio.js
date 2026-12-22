@@ -86,7 +86,7 @@ export function openStudio() {
 
 function openControl() {
   if (view.control) return;
-  history.pushState({ studio: true, control: true }, "");
+  if (!history.state?.control) history.pushState({ studio: true, control: true }, "");     // there already: Forward
   audio.pause();
   view.el.classList.add("control");
   document.body.classList.add("studio-control");
@@ -107,9 +107,10 @@ function away() {
   if (view?.control && history.state?.control) history.go(-2); else back();
 }
 addEventListener("popstate", () => {
-  if (!view) return;
+  // A step of a view that is gone (a reload, Forward) is nothing to go back to
+  if (!view) { if (history.state?.studio) history.replaceState(null, ""); return; }
   if (!history.state?.studio) return shut();
-  if (!history.state.control) closeControl();
+  if (!history.state.control) closeControl(); else if (Control) openControl();
 });
 if (history.state?.studio) history.replaceState(null, "");    // a reload opens the page, not the view
 

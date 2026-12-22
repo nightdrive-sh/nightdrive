@@ -116,6 +116,26 @@ if (WHAT === "closed") {
   await shot("closed");
   await ev(`document.querySelector('.sc-note button').click()`);
   out.opened = await until(`document.querySelectorAll('.sc-track').length === 4`);
+  // (No Play here: the demo's beats would tell the page that Studio is open)
+  // Studio closed with a value waiting behind a slow POST, then opened with another song of the same era
+  await ev(`fetch("/test/slow").then(r => r.text())`);
+  await ev(`import("/studiolive.js").then(m => { m.hold(); m.set("synth", 2, { cutRest: 0.8 }); m.set("synth", 2, { cutRest: 0.9 }); m.button("click");
+    setTimeout(() => { m.set("synth", 2, { cutRest: 0.95 }); m.button("click"); }, 50); })`);
+  await sleep(150);
+  await ev(`fetch("/test/shut").then(r => r.text())`);
+  await until(`!!document.querySelector('.sc.bare')`);
+  await sleep(600);
+  out.before = await song();
+  await ev(`fetch("/test/reopen").then(r => r.text())`);
+  await until(`document.querySelectorAll('.sc-track').length === 4`);
+  await tap(0, await name(".sc-track", "Keys"));
+  await sleep(900);
+  out.reopened = await song();
+  // Nothing comes of Open Studio: it can be pressed again, and says so
+  await ev(`fetch("/test/shut").then(r => r.text())`);
+  await until(`!!document.querySelector('.sc-note button')`);
+  await ev(`(() => { const now = Date.now; document.querySelector('.sc-note button').click(); Date.now = () => now() + 21000; })()`);
+  out.gaveUp = await until(`!document.querySelector('.sc-note button').disabled && /didn't open/.test(document.querySelector('.toast')?.textContent)`);
 } else {
   await until(`document.querySelectorAll('.sc-ctl').length === 6`);
   await sleep(400);
@@ -226,6 +246,11 @@ if (WHAT === "play") {
   await sleep(300);
   out.replaced = await song();
   await ev(`document.querySelector('.sc [data-back]').click()`);
+  await until(`!document.querySelector('.sc')`);
+  // Forward opens it again, and ← is one step back from there too
+  await ev(`history.forward()`);
+  await until(`!!document.querySelector('.sc')`);
+  await ev(`document.querySelector('.sc [data-back]').click()`);
   out.back = await until(`!document.querySelector('.sc') && document.querySelector('.studio .af-app').offsetHeight > 0`);
   await ev(`document.querySelector('.studio [data-control]').click()`);
   await until(`document.querySelectorAll('.sc-ctl').length > 0`);
@@ -249,6 +274,15 @@ class Handler(server.Handler):
                 demo.era += 1
             demo._tell()
             return self._send(200, {})
+        if self.path == "/test/slow":
+            demo.slow = 0.4
+            return self._send(200, {})
+        if self.path == "/test/shut":
+            demo.waiting.shut()
+            return self._send(200, {})
+        if self.path == "/test/reopen":
+            demo.waiting.told(demo.era, demo.parts())
+            return self._send(200, {})
         super().do_GET()
 
 
@@ -262,11 +296,12 @@ def drive(width, height, what, closed=False):
     """One page on a server and song of its own, so several go at once"""
     state = server.State(True)
     demo = state.studiolive
-    demo.heard = 0
+    demo.heard, demo.slow = 0, 0
     change = demo.change
 
     def counted(page, body):
         demo.heard += 1
+        time.sleep(demo.slow)
         return change(page, body)
     demo.change = counted
     if closed:
@@ -274,11 +309,13 @@ def drive(width, height, what, closed=False):
         def stream():
             s = studiolive.Stream()
             s.shut()
+            s.ask = lambda body: demo.change(s, body)
             demo.waiting = s
             return s
 
         def opened():
-            demo.waiting.told(demo.era, demo.parts())
+            if not demo.slow:
+                demo.waiting.told(demo.era, demo.parts())
             return 200, {"ok": True}
         demo._stream, demo.open_studio = stream, opened
     handler = type("H", (Handler,), {"state": state})
@@ -370,7 +407,11 @@ class Control(unittest.TestCase):
     def test_studio_closed(self):
         s = self.saw["closed"]
         self.assertIn("Studio isn't open", s["note"])
-        self.assertTrue(s["opened"])
+        self.assertTrue(s["opened"] and s["gaveUp"])
+        # What waited when Studio closed never reaches the song it opens next
+        cut = [s[k]["tracks"][1]["synth"]["cutRest"] for k in ("before", "reopened")]
+        self.assertEqual((cut[0], s["reopened"]["heard"] - s["before"]["heard"]), (cut[1], 1))
+        self.assertLess(cut[0], 0.95)
 
 
 if __name__ == "__main__":

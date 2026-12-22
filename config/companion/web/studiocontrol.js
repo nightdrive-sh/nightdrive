@@ -2,7 +2,7 @@
 // transport for fingers, on an iPad beside the MIDI keyboard. A page of the Studio view (studio.js) over the whole of
 // it: the transport over the tracks over the sound. The picked track is Studio's own, as the keyboard plays it; the
 // synth's row is the iPad's. The looks and the ways were agreed on in a demo (docs/demos/studio-ipad).
-import { esc, post } from "./api.js";
+import { esc, post, toast } from "./api.js";
 import { backButton } from "./appframe.js";
 import { glyph } from "./glyph.js";
 import { libs } from "./studiolibs.js";
@@ -55,20 +55,21 @@ function dirty() {
   view.asked = true;
   requestAnimationFrame(at => { if (view) { view.asked = false; draw(at); } });
 }
-// The large words over the curve fall back to the row's by themselves
-setInterval(() => { if (view?.page) dirty(); }, 500);
+// The large words over the curve fall back to the row's by themselves, and Open Studio gives up waiting
+setInterval(() => { if (view?.page || view?.opening) dirty(); }, 500);
 
 // What stands in the way of the song: { text, open: offers Open Studio, over: over the song as last told }
 function trouble() {
   if (live.status === "off") return { text: "No connection to the computer. Trying again…", over: !!live.parts.song };
-  if (live.status === "wait") return { text: "Connecting…" };
+  if (live.status === "wait") return { text: "Connecting…", over: !!live.parts.song };
   if (live.status === "closed") return { text: view.opening ? "Opening Studio…" : "Studio isn't open on the computer", open: true };
   return live.parts.song ? null : { text: "No song is open in Studio" };
 }
 
 function draw(at) {
   const { el } = view, p = live.parts, t = p.transport || {}, bad = trouble();
-  if (view.opening && (live.status === "open" || Date.now() - view.opening > OPENING_MS)) view.opening = 0;
+  if (view.opening && live.status === "open") view.opening = 0;
+  if (view.opening && Date.now() - view.opening > OPENING_MS) { view.opening = 0; toast("Studio didn't open", true); }
   el.classList.toggle("bare", !!bad && !bad.over);
   el.classList.toggle("lost", !!bad?.over);
   note(bad);
