@@ -55,11 +55,13 @@ FloatingWindow {
     Kit.AppLook { id: look }
     Item {
         anchors.fill: parent
-        // What the field leaves alone comes here: ⌃? (and F1) for the keys
-        Keys.onPressed: e => {
-            if (e.key === Qt.Key_F1 || ((e.modifiers & Qt.ControlModifier) && (e.key === Qt.Key_Question || e.key === Qt.Key_Slash))) {
-                sheet.shown = !sheet.shown; e.accepted = true
-            } else if (sheet.shown) sheet.pressed(e)
+        // What the field leaves alone comes here. Of the shared keys only the sheet's fit a chat: the rest are the field's
+        // (AskClaudeField), and Claude's card's ⏎ and Esc come through it
+        Kit.AppKeys {
+            app: "ask-claude"; c: look; sheet: sheet; list: panel.field.edit; marks: false
+            sheetKeys: ["F1", "Ctrl /", "Ctrl ⇧/"]      // ? is typed into the field; / has Shift on some layouts
+            // The window is the desktop's own shell's: the kit's ⌘Q would quit the bar and all with it
+            does: ({ quit: () => {} })
         }
         Item {
             id: head

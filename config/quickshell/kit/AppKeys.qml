@@ -24,6 +24,7 @@ Item {
     property Item sidebar: null
     property Item sheet: null                   // the KeySheet
     property bool sheetTakes: true              // the key that closes the sheet does nothing else; false: it does its own thing too
+    property var sheetKeys: []                  // more keys for the sheet beside ?, from a text field too (Ask Claude's F1)
     property Item search: null                  // an AppSearchField: / ⌘F go there, ⏎ ↓ to the list, Esc empties it too
 
     // The list's rows and the one picked. Marks are kept by the rows' `id`
@@ -191,6 +192,8 @@ Item {
     readonly property var ownKeys: allowed(own)
     readonly property var navOwnKeys: allowed(navOwn)
 
+    readonly property var sheetTokens: sheetKeys.map(Tokens.norm)
+
     // Held, only what moves or scrolls repeats: a held d would delete the next ones too
     readonly property var repeats: /^(j|k|Space|⇧Space|PgUp|PgDn|⌘?⇧?[↑↓←→])$/
     readonly property var ownRepeating: ownRepeats.map(Tokens.norm)
@@ -204,6 +207,7 @@ Item {
         if (option) option.pressed(e)
         const t = option && option.level3(e) ? "⌥" + option.places[e.nativeScanCode] : Tokens.token(e)
         if (!t) return
+        if (sheet && sheetTokens.indexOf(t) >= 0) { sheet.shown = !sheet.shown; e.accepted = true; return }
         if (typing()) {
             // What the field left alone: the sidebar's rows from anywhere, the ways out, the sheet (Ctrl+?; ? is a letter
             // here), and in a field of one line the list beside it (↑ ↓, PgUp PgDn)
