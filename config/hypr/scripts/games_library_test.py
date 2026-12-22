@@ -3,6 +3,10 @@
 shortcuts, Steam's library without its tools, a download's progress, and a Steam game running under its reaper. With
 library=True (#4452): the games owned but not installed, from librarycache and appinfo.vdf, without the hidden ones."""
 
+import contextlib
+import importlib.machinery
+import importlib.util
+import io
 import json
 import os
 import sys
@@ -13,7 +17,20 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import games_library as gl  # noqa: E402
 import steam_appinfo  # noqa: E402
-from steam_appinfo_test import build  # noqa: E402
+from steam_appinfo_test import build, write_split  # noqa: E402
+
+
+def games_command(*argv):
+    """`games` (no .py) with argv: what it prints, as JSON."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "games")
+    loader = importlib.machinery.SourceFileLoader("games_cmd", path)
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("games_cmd", loader))
+    loader.exec_module(mod)
+    out = io.StringIO()
+    with mock.patch.object(mod.games_running, "mark_running", lambda games: [dict(g, running=False) for g in games]), \
+            contextlib.redirect_stdout(out):
+        mod.main(list(argv))
+    return json.loads(out.getvalue())
 
 
 def write(path, text):
@@ -173,6 +190,30 @@ class Owned(Home):
         with open(f"{self.root}/appcache/appinfo.vdf", "wb") as f:
             f.write(b"\x27\x44\x56\x07" + b"\0" * 40)
         self.assertEqual(len(self.owned()), 3)
+
+    def test_split_appinfo(self):
+        # Steam's update of 12/2026: appinfo.vdf gone, appcache/appinfo/ in its place (#5685)
+        before = self.owned()
+        os.remove(f"{self.root}/appcache/appinfo.vdf")
+        apps = {a: {"common": {"name": n, "type": t}} for a, (n, t) in self.APPS.items()}
+        write_split(f"{self.root}/appcache/appinfo", apps)
+        self.assertEqual(self.owned(), before)
+        self.assertFalse(gl.library_unreadable())
+        with mock.patch.object(steam_appinfo, "read", side_effect=AssertionError("read again")):
+            self.owned()
+
+    def test_unreadable_library_is_said(self):
+        self.assertNotIn("library_error", games_command("list", "--all", "--json"))
+        os.remove(f"{self.root}/appcache/appinfo.vdf")
+        self.assertTrue(gl.library_unreadable())
+        out = games_command("list", "--all", "--json")
+        self.assertEqual(out["library_error"], "Couldn't read your Steam library")
+        self.assertEqual(len(out["games"]), 3)
+        self.assertNotIn("library_error", games_command("list", "--json"))
+
+    def test_nothing_unreadable_without_a_library(self):
+        with mock.patch.object(gl, "STEAM_ROOTS", (os.path.join(self.home, "nothing"),)):
+            self.assertFalse(gl.library_unreadable())
 
     def test_find_looks_in_the_library(self):
         self.assertEqual(gl.find("steam:400")["state"], "library")

@@ -1,26 +1,41 @@
-"""Steam's appinfo.vdf (appcache/appinfo.vdf), read for the name and type of every app it knows (#4452).
+"""Steam's appinfo (appcache/appinfo.vdf, or since 12/2026 the files of appcache/appinfo/), read for the name and type
+of every app it knows (#4452).
 
 Games uses it to tell the games in the library (appcache/librarycache/<appid>/) from tools, demos and soundtracks, and
 to name the ones that aren't installed, which have no appmanifest. Only what is needed is read: common.name and
-common.type. A file it can't read, or of a version it doesn't know, gives {}: Games then lists only what is installed.
+common.type. A file it can't read, or of a version it doesn't know, gives {}: Games then says it can't read the library.
 
-The format (binary, little-endian), as Steam writes it since 2023 (v29, magic 0x07564429; v28, 0x07564428, is the same
-without the string table):
+The one file's format (binary, little-endian), as Steam wrote it from 2023 (v29, magic 0x07564429; v28, 0x07564428, is
+the same without the string table):
   header   magic u32, universe u32, and in v29 the string table's offset u64
   per app  appid u32 (0 ends the list), size u32 (of the rest of the entry), info state u32, last updated u32,
            access token u64, SHA-1 20 bytes, change number u32, binary SHA-1 20 bytes, then binary KeyValues
   KeyValues  a type byte, a key (v29: u32 index into the string table; v28: a NUL-terminated string), a value:
            0 a nested block up to its end byte 8, 1 a NUL-terminated string, 2/4/6 an int32, 3 a float32, 7/10 a
            64-bit int; 8 (or 11) ends the block
-  strings  (v29, at the offset) count u32, then that many NUL-terminated strings"""
+  strings  (v29, at the offset) count u32, then that many NUL-terminated strings
 
+Steam's update of 12/2026 split it into appcache/appinfo/appinfo_00.vdf … appinfo_ff.vdf (v2a, magic 0x0756442A;
+#5685), each with its own share of the apps and a string table of its own; one without apps is only its header:
+  header   11 u32: magic, universe, this file's number, how many files, apps, the index's size, strings, their size,
+           the data's size, CRC-32 of the index and strings, CRC-32 of the header before it
+  index    per app 80 bytes: appid u32, its place in the data u32, its size u32, then what isn't needed here
+  strings  NUL-terminated, one after another
+  data     per app a SHA-1 (20 bytes) of what follows, then binary KeyValues as in v29"""
+
+import glob
+import os
 import struct
 
-V28, V29 = 0x07564428, 0x07564429
+V28, V29, V2A = 0x07564428, 0x07564429, 0x0756442A
 # appid, size, info state, last updated, access token, SHA-1, change number, binary SHA-1
 ENTRY = struct.Struct("<IIIIQ20sI20s")
 # Bytes after the size field that come before the KeyValues
 ENTRY_REST = ENTRY.size - 8
+# One of the split files: its header, an app's line in the index (appid, place, size), and the SHA-1 before its data
+PART = struct.Struct("<11I")
+PART_ENTRY = struct.Struct("<III68x")
+SHA1 = 20
 # Fixed-size values by type byte
 FIXED = {2: 4, 3: 4, 4: 4, 6: 4, 7: 8, 10: 8}
 ENDS = (8, 11)
@@ -80,6 +95,16 @@ def _kv(data, pos, end, table):
     raise _Bad("block without an end")
 
 
+def _app(out, appid, kv):
+    """Adds the app's name and type to out, when it has both."""
+    info = kv.get("appinfo")
+    common = info.get("common") if isinstance(info, dict) else None
+    if isinstance(common, dict):
+        name, kind = common.get("name"), common.get("type")
+        if isinstance(name, str) and isinstance(kind, str):
+            out[str(appid)] = {"name": name, "type": kind.lower()}
+
+
 def parse(data):
     """appinfo.vdf's bytes as {appid (str): {"name", "type"}}, type lower-cased ("game", "tool", "dlc" …); {} for a
     file that isn't v28/v29 or is cut short."""
@@ -108,21 +133,63 @@ def parse(data):
             if size < ENTRY_REST or end > offset:
                 raise _Bad("entry past the end")
             kv, _ = _kv(data, start, end, table)
-            common = kv.get("appinfo", {}).get("common", {})
-            if isinstance(common, dict):
-                name, kind = common.get("name"), common.get("type")
-                if isinstance(name, str) and isinstance(kind, str):
-                    out[str(appid)] = {"name": name, "type": kind.lower()}
+            _app(out, appid, kv)
             pos = end
         raise _Bad("no end marker")
     except (_Bad, struct.error, IndexError, RecursionError):
         return {}
 
 
-def read(path):
-    """appinfo.vdf at path, as parse() gives it; {} when it can't be read."""
+def parse_part(data):
+    """One of the split files' bytes, as parse() gives them, or None when it isn't one (an empty one gives {})."""
     try:
-        with open(path, "rb") as f:
-            return parse(f.read())
-    except OSError:
-        return {}
+        magic, _, _, _, count, index, nstrings, strings, size, _, _ = PART.unpack_from(data, 0)
+        base = PART.size + index + strings
+        if magic != V2A or index != count * PART_ENTRY.size or len(data) != base + size:
+            return None
+        table, pos = [], PART.size + index
+        for _ in range(nstrings):
+            text, pos = _cstr(data, pos)
+            table.append(text)
+        out = {}
+        for i in range(count):
+            appid, place, length = PART_ENTRY.unpack_from(data, PART.size + i * PART_ENTRY.size)
+            if place + length > size:
+                raise _Bad("app past the end")
+            kv, _ = _kv(data, base + place + SHA1, base + place + length, table)
+            _app(out, appid, kv)
+        return out
+    except (_Bad, struct.error, IndexError, RecursionError):
+        return None
+
+
+def files(cache):
+    """The files that hold the appinfo in Steam's appcache folder: the split ones, or the one of older Steam. When both
+    are there (Steam went from one to the other), the ones written last. [] for none."""
+    one = os.path.join(cache, "appinfo.vdf")
+    split = sorted(glob.glob(os.path.join(cache, "appinfo", "appinfo_*.vdf")))
+
+    def written(paths):
+        try:
+            return max(os.stat(p).st_mtime_ns for p in paths)
+        except (OSError, ValueError):
+            return -1
+    return max([split, [one]], key=written) if split or os.path.isfile(one) else []
+
+
+def read(paths):
+    """The apps of files()' paths together, as parse() gives them; {} when any of them can't be read, as a library with
+    some games missing would look whole."""
+    out = {}
+    for path in paths:
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+        except OSError:
+            return {}
+        part = data[:4] == struct.pack("<I", V2A)
+        apps = parse_part(data) if part else parse(data)
+        if apps is None or not (apps or part):   # a split file may have no apps, the one file always has some
+            return {}
+        out.update(apps)
+    return out

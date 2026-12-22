@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The games on this computer (#3530): the Launcher's Games page and Claude's games tools read them here.
   games list [--all] [--json]  every game: .desktop files with Categories=Game, and Steam's installed ones; --all adds
-                               the games you own in Steam but haven't installed (state: library)
+                               the games you own in Steam but haven't installed (state: library); when Steam's
+                               library can't be read, it says so (--json: library_error)
   games launch ID [--json]     start one (ID from list: desktop:<file id> or steam:<appid>); one already running is
                                brought forward instead (--json says running: true then); one not installed opens
                                Steam's install dialog (installing: true)
@@ -20,6 +21,8 @@ import games_running  # noqa: E402
 
 # Brings a window forward, from the background too (Settings › windows, as windows_focus does)
 WINDOWS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "windows")
+
+LIBRARY_ERROR = "Couldn't read your Steam library"
 
 
 def detach(argv):
@@ -89,13 +92,16 @@ def main(argv):
         running = {g["id"] for g in here if g["running"]}
         for g in games:
             g["running"] = g["id"] in running
+        error = LIBRARY_ERROR if show_all and games_library.library_unreadable() else ""
         if as_json:
-            print(json.dumps({"games": games}, ensure_ascii=False))
+            print(json.dumps({"games": games, **({"library_error": error} if error else {})}, ensure_ascii=False))
         else:
             for g in games:
                 state = ("  (running)" if g["running"] else "" if g["installed"] else "  (not installed)"
                          if g["state"] == "library" else f"  (downloading {g['progress']} %)")
                 print(f"{g['id']:<32} {g['name']}{state}")
+            if error:
+                print(f"{error}: only the installed games are listed", file=sys.stderr)
         return 0
     if cmd == "launch" and len(args) == 2:
         game = games_library.find(args[1])

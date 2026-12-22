@@ -12,7 +12,10 @@ Item {
     property var games: []        // [{ id, name, source, icon, installed, progress, state, running, cover, hero, path }]
     // state: installed | downloading | library (owned in Steam, not installed)
     readonly property var installed: games.filter(g => g.state !== "library")
-    readonly property var library: games
+    // Steam's library couldn't be read (its files moved or changed, #5685): Library then says so instead of showing the
+    // installed games as if they were all
+    property string libraryError: ""
+    readonly property var library: libraryError ? [] : games
     property bool loaded: false
     property string error: ""
     // running: it was open already and came forward (#3632); installing: Steam's install dialog opened for it (#4453)
@@ -35,7 +38,9 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    const next = JSON.parse(text).games || []
+                    const out = JSON.parse(text)
+                    const next = out.games || []
+                    s.libraryError = out.library_error || ""
                     // Only when something changed: a new array would rebuild the grid and lose its place
                     if (JSON.stringify(next) !== JSON.stringify(s.games)) s.games = next
                     s.error = ""

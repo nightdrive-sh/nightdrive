@@ -165,7 +165,7 @@ ShellRoot {
             k: win.k
             tv: win.tv
             current: win.view
-            options: [{ label: "Installed", count: store.installed.length }, { label: "Library", count: store.library.length }]
+            options: [{ label: "Installed", count: store.installed.length }, { label: "Library", count: store.libraryError ? "–" : store.library.length }]
             onPicked: i => win.setView(i)
         }
         GameModeSwitch {
@@ -245,7 +245,9 @@ ShellRoot {
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
             // An empty Installed with games in Steam's library points there
-            text: win.view === 0 && store.library.length
+            text: win.view === 1 && store.libraryError
+                  ? store.libraryError + ". Your installed games are in Installed."
+                  : win.view === 0 && store.library.length
                   ? "Nothing installed yet: " + (win.tv ? "RB" : "Tab") + " shows your Steam library"
                   : "No games yet. Games you install, from Steam or as apps, show here."
             color: c.dim

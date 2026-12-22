@@ -7,7 +7,8 @@ Two sources:
 - Steam's library: every library folder in libraryfolders.vdf, each game's steamapps/appmanifest_<id>.acf. Proton,
   the Steam Linux Runtime and the other tools Steam installs as apps are not games, so they are left out.
 - With library=True, also every game owned in Steam but not installed (#4452): an app with a folder in
-  appcache/librarycache whose type in appinfo.vdf (steam_appinfo.py) is game, without the ones hidden in Steam.
+  appcache/librarycache whose type in Steam's appinfo (steam_appinfo.py) is game, without the ones hidden in Steam.
+  library_unreadable() says when that can't be read, so an incomplete list isn't shown as everything (#5685).
 
 A game is a dict: id ("desktop:<file id>" or "steam:<appid>"), name, source, icon (a theme name or a path, "" for
 none), installed (false while Steam is still downloading it, or not installed at all), progress (0–100 while
@@ -206,14 +207,17 @@ def cache_path():
 
 
 def steam_apps(root):
-    """{appid: {"name", "type"}} from appinfo.vdf, kept in cache_path() for as long as the file's mtime and size stay
-    the same: the Games window asks every 5 s, and Steam rewrites the file only when it learns of a change."""
-    path = os.path.join(root, "appcache", "appinfo.vdf")
+    """{appid: {"name", "type"}} from Steam's appinfo, kept in cache_path() for as long as its files' mtimes and sizes
+    stay the same: the Games window asks every 5 s, and Steam rewrites them only when it learns of a change. {} when it
+    can't be read, which isn't kept."""
+    paths = steam_appinfo.files(os.path.join(root, "appcache"))
     try:
-        st = os.stat(path)
+        stats = [os.stat(p) for p in paths]
     except OSError:
         return {}
-    key = {"path": path, "mtime": st.st_mtime_ns, "size": st.st_size}
+    if not paths:
+        return {}
+    key = {"files": [[p, st.st_mtime_ns, st.st_size] for p, st in zip(paths, stats)]}
     cache = cache_path()
     try:
         with open(cache, encoding="utf-8") as f:
@@ -222,7 +226,9 @@ def steam_apps(root):
             return kept["apps"]
     except (OSError, ValueError):
         pass
-    apps = steam_appinfo.read(path)
+    apps = steam_appinfo.read(paths)
+    if not apps:
+        return {}
     try:
         os.makedirs(os.path.dirname(cache), exist_ok=True)
         tmp = f"{cache}.{os.getpid()}.tmp"
@@ -265,10 +271,23 @@ def steam_hidden(root):
     return hidden
 
 
+def library_folders(root):
+    """The appids with a folder in Steam's library cache: everything in the account's library, tools and DLC too."""
+    found = sorted(glob.glob(os.path.join(root, "appcache", "librarycache", "*")))
+    return [os.path.basename(p) for p in found if os.path.basename(p).isdigit() and os.path.isdir(p)]
+
+
+def library_unreadable():
+    """True when Steam has a library here but its appinfo can't be read (moved or in a new format, as Steam's update of
+    12/2026 did): the owned games are then missing from all_games(library=True)."""
+    root = steam_root()
+    return bool(root and library_folders(root) and not steam_apps(root))
+
+
 def steam_owned(have):
     """The games in the user's Steam library that aren't installed or downloading (have: the ids of those): every app
     with a folder in the library cache whose type is game, less the hidden ones and the tools. [] without Steam or a
-    readable appinfo.vdf."""
+    readable appinfo."""
     root = steam_root()
     if not root:
         return []
@@ -277,10 +296,9 @@ def steam_owned(have):
         return []
     hidden = steam_hidden(root)
     out = []
-    for p in sorted(glob.glob(os.path.join(root, "appcache", "librarycache", "*"))):
-        appid = os.path.basename(p)
+    for appid in library_folders(root):
         app = apps.get(appid)
-        if not appid.isdigit() or not os.path.isdir(p) or not app or app.get("type") != "game":
+        if not app or app.get("type") != "game":
             continue
         name = app.get("name", "")
         if not name or "steam:" + appid in have or appid in hidden or appid in TOOL_IDS or TOOL_NAME.match(name):
