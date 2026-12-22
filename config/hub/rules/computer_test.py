@@ -201,6 +201,22 @@ class AnswerTest(Case):
         open_, waiting = self.a.lists()
         self.assertEqual(({}, {r["id"]}), (open_, set(waiting)))
 
+    def test_the_phones_answer_straight_to_a_computer_that_has_just_woken(self):
+        """While it asks the Hub about a late one (remind_hub.settle), the phone has it already."""
+        script = ("import sys; sys.path[:0] = [%r]; import remind_hub, rules_rows\n"
+                  "with rules_rows.locked('remind') as rows:\n"
+                  "    for r in rows: r['late'] = True" % SIGNALS)
+        for answer in (["done"], ["later", "15"]):
+            r = self.a.add("Tea")
+            self.a.sleep_past(r["id"])
+            self.assertIn("No open reminder", self.a.remind(answer[0], r["id"], *answer[1:], ok=False).stderr)
+            subprocess.run([sys.executable, "-I", "-c", script], env=self.a.env, check=True)
+            self.a.remind(answer[0], r["id"], *answer[1:])
+            self.a.fire(r["id"])
+            open_, waiting = self.a.lists()
+            self.assertEqual(({}, {r["id"]} if answer[1:] else set()), (open_, set(waiting)))
+            self.assertEqual([], self.a.came())
+
     def test_later_while_it_waits_for_the_unlock_comes_at_its_new_time(self):
         for add in (["10"], ["wake"]):
             r = self.a.remind("add", *add, "Tea", "--json")

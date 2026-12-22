@@ -74,12 +74,13 @@ def answer_open(s, rid, a):
     return True
 
 
-def answer_waiting(s, rid, a, state=None):
-    """→ the row the answer was to, as it is now (a Later's with its new time), or None. state: only one in it (the
-    phone's Done straight to this computer while it waits for the unlock: remind_open.py)."""
+def answer_waiting(s, rid, a, told=False):
+    """→ the row the answer was to, as it is now (a Later's with its new time), or None. told: only one the
+    phone may have though it isn't open here yet (its answer straight to this computer: remind_open.not_open_yet): it
+    waits for the unlock, or it is late and the Hub is being asked (remind_hub.settle)."""
     with s.state() as rows:
         r = next((x for x in rows if x["id"] == rid and came_at(x) and came_at(x) <= a["made"] + SKEW
-                  and state in (None, x.get("state"))), None)
+                  and (not told or x.get("state") == "unlock" or x.get("late"))), None)
         if r is None:
             return None
         if a["action"] == "later":

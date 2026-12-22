@@ -215,11 +215,11 @@ def unreturn(s, rid):
             waiting.remove(x)
 
 
-def behind_lock(s, rid, action, at=None):
-    """The phone's Done or Later to one that waits for the unlock: it was told there as it came, but isn't open here yet.
-    → its row; dies when there is none."""
+def not_open_yet(s, rid, action, at=None):
+    """The phone's Done or Later to one it was told of that isn't open here yet: it waits for the unlock, or the computer
+    has just woken past its time and asks the Hub first (#5734). → its row; dies when there is none."""
     import remind_answers
-    r = remind_answers.answer_waiting(s, rid, {"action": action, "at": at, "made": time.time()}, "unlock")
+    r = remind_answers.answer_waiting(s, rid, {"action": action, "at": at, "made": time.time()}, told=True)
     if r is None:
         die(f"No open reminder {rid}: done already, or never came (remind open)")
     return r
@@ -228,7 +228,7 @@ def behind_lock(s, rid, action, at=None):
 def cmd_done(s, a):
     r = take(a.id)
     if r is None:
-        r = behind_lock(s, a.id, "done")
+        r = not_open_yet(s, a.id, "done")
         out(a, {"done": s.shown(a, [(public(r), r)])[0]}, f"Done: {r['message']}")
         return
     unreturn(s, r["id"])
@@ -315,7 +315,7 @@ def cmd_later(s, a):
     with rows() as open_:
         r = next((x for x in open_ if x["id"] == a.id), None)
     if r is None:
-        row = behind_lock(s, a.id, "later", at)
+        row = not_open_yet(s, a.id, "later", at)
         out(a, s.public(row), f"Later: at {timers.clock(at)}  {row['message']}  ({row['id']})")
         return
     # put_off: a comeback of it that waits for the unlock leaves this to its own timer (rules_rows.put_off)

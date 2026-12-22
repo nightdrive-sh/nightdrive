@@ -349,8 +349,9 @@ python3-cryptography; nothing there needs sudo. Settings › Hub shows whether i
 - **Once, not twice:** the Hub waits a minute past the time and sends a reminder only when its computer hasn't told it.
   One you cancel never comes. A computer that was cut off from the Hub for that minute may tell it too.
 - **On waking:** the computer asks the Hub (20 seconds at most) before it shows a reminder that came meanwhile. It shows
-  until Done there, and the phone isn't told again. *Done* and *Later* pressed on the phone need the computer on, until
-  the iOS app sends them through the Hub.
+  until Done there, and the phone isn't told again. *Done* and *Later* pressed on the phone go
+  through the Hub when the computer doesn't answer, and the computer does them as it wakes: one done on the phone never
+  shows there. The phone needs the Hub's address (its computers' screen › Hub).
 - **Which reminders:** those with a time. Waking, login and places happen on the computer. Do Not Disturb on a computer
   that is off doesn't hold them.
 - **Another machine:** `rules on` there moves it, even when the old one is gone; what is left on the old one sends
