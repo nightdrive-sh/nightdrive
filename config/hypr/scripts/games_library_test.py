@@ -198,14 +198,14 @@ class Owned(Home):
         apps = {a: {"common": {"name": n, "type": t}} for a, (n, t) in self.APPS.items()}
         write_split(f"{self.root}/appcache/appinfo", apps)
         self.assertEqual(self.owned(), before)
-        self.assertFalse(gl.library_unreadable())
+        self.assertTrue(gl.with_library()[1])
         with mock.patch.object(steam_appinfo, "read", side_effect=AssertionError("read again")):
             self.owned()
 
     def test_unreadable_library_is_said(self):
         self.assertNotIn("library_error", games_command("list", "--all", "--json"))
         os.remove(f"{self.root}/appcache/appinfo.vdf")
-        self.assertTrue(gl.library_unreadable())
+        self.assertFalse(gl.with_library()[1])
         out = games_command("list", "--all", "--json")
         self.assertEqual(out["library_error"], "Couldn't read your Steam library")
         self.assertEqual(len(out["games"]), 3)
@@ -213,7 +213,17 @@ class Owned(Home):
 
     def test_nothing_unreadable_without_a_library(self):
         with mock.patch.object(gl, "STEAM_ROOTS", (os.path.join(self.home, "nothing"),)):
-            self.assertFalse(gl.library_unreadable())
+            self.assertTrue(gl.with_library()[1])
+
+    def test_library_cache_moved(self):
+        cache = f"{self.root}/appcache/librarycache"
+        os.rename(cache, cache + "2")
+        self.assertIn("library_error", games_command("list", "--all", "--json"))
+
+    def test_list_and_error_from_one_read(self):
+        # Steam writing during the first read only: the list lacks the library, so the error must be there
+        with mock.patch.object(gl, "steam_apps", side_effect=[{}, {"400": {"name": "Portal", "type": "game"}}]):
+            self.assertIn("library_error", games_command("list", "--all", "--json"))
 
     def test_find_looks_in_the_library(self):
         self.assertEqual(gl.find("steam:400")["state"], "library")

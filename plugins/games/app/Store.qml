@@ -15,6 +15,8 @@ Item {
     // Steam's library couldn't be read (its files moved or changed, #5685): Library then says so instead of showing the
     // installed games as if they were all
     property string libraryError: ""
+    // One failed read after a good one is let pass, the list kept: Steam may be writing the files just then
+    property bool libraryFailed: false
     readonly property var library: libraryError ? [] : games
     property bool loaded: false
     property string error: ""
@@ -40,6 +42,10 @@ Item {
                 try {
                     const out = JSON.parse(text)
                     const next = out.games || []
+                    const failed = !!out.library_error
+                    const passing = failed && s.loaded && !s.libraryFailed && !s.libraryError
+                    s.libraryFailed = failed
+                    if (passing) return
                     s.libraryError = out.library_error || ""
                     // Only when something changed: a new array would rebuild the grid and lose its place
                     if (JSON.stringify(next) !== JSON.stringify(s.games)) s.games = next

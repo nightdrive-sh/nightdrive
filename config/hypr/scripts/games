@@ -86,13 +86,13 @@ def main(argv):
     args = [a for a in argv if a not in ("--json", "--all")]
     cmd = args[0] if args else "list"
     if cmd == "list":
-        games = games_library.all_games(library=show_all)
+        games, readable = games_library.with_library() if show_all else (games_library.all_games(), True)
         # Only what is here can run: the rest isn't looked for among the windows
         here = games_running.mark_running([g for g in games if g["state"] != "library"])
         running = {g["id"] for g in here if g["running"]}
         for g in games:
             g["running"] = g["id"] in running
-        error = LIBRARY_ERROR if show_all and games_library.library_unreadable() else ""
+        error = "" if readable else LIBRARY_ERROR
         if as_json:
             print(json.dumps({"games": games, **({"library_error": error} if error else {})}, ensure_ascii=False))
         else:

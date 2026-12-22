@@ -178,8 +178,8 @@ def files(cache):
 
 
 def read(paths):
-    """The apps of files()' paths together, as parse() gives them; {} when any of them can't be read, as a library with
-    some games missing would look whole."""
+    """The apps of files()' paths together, as parse() gives them; {} when any of them can't be read or is missing (a
+    split file's header says how many there are), as a library with some games missing would look whole."""
     out = {}
     for path in paths:
         try:
@@ -190,6 +190,8 @@ def read(paths):
         part = data[:4] == struct.pack("<I", V2A)
         apps = parse_part(data) if part else parse(data)
         if apps is None or not (apps or part):   # a split file may have no apps, the one file always has some
+            return {}
+        if part and PART.unpack_from(data, 0)[3] != len(paths):
             return {}
         out.update(apps)
     return out

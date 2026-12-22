@@ -8,7 +8,7 @@ Two sources:
   the Steam Linux Runtime and the other tools Steam installs as apps are not games, so they are left out.
 - With library=True, also every game owned in Steam but not installed (#4452): an app with a folder in
   appcache/librarycache whose type in Steam's appinfo (steam_appinfo.py) is game, without the ones hidden in Steam.
-  library_unreadable() says when that can't be read, so an incomplete list isn't shown as everything (#5685).
+  with_library() says when that can't be read, so an incomplete list isn't shown as everything (#5685).
 
 A game is a dict: id ("desktop:<file id>" or "steam:<appid>"), name, source, icon (a theme name or a path, "" for
 none), installed (false while Steam is still downloading it, or not installed at all), progress (0–100 while
@@ -277,26 +277,22 @@ def library_folders(root):
     return [os.path.basename(p) for p in found if os.path.basename(p).isdigit() and os.path.isdir(p)]
 
 
-def library_unreadable():
-    """True when Steam has a library here but its appinfo can't be read (moved or in a new format, as Steam's update of
-    12/2026 did): the owned games are then missing from all_games(library=True)."""
-    root = steam_root()
-    return bool(root and library_folders(root) and not steam_apps(root))
-
-
 def steam_owned(have):
     """The games in the user's Steam library that aren't installed or downloading (have: the ids of those): every app
     with a folder in the library cache whose type is game, less the hidden ones and the tools. [] without Steam or a
-    readable appinfo."""
+    library; None when there is one but it can't be read (Steam moved a file or changed its format, as its update of
+    12/2026 did, #5685): no readable appinfo for the cache's folders, or no cache for the games in the appinfo."""
     root = steam_root()
     if not root:
         return []
-    apps = steam_apps(root)
+    apps, folders = steam_apps(root), library_folders(root)
     if not apps:
-        return []
+        return None if folders else []
+    if not os.path.isdir(os.path.join(root, "appcache", "librarycache")):
+        return None if any(a.get("type") == "game" for a in apps.values()) else []
     hidden = steam_hidden(root)
     out = []
-    for appid in library_folders(root):
+    for appid in folders:
         app = apps.get(appid)
         if not app or app.get("type") != "game":
             continue
@@ -307,11 +303,21 @@ def steam_owned(have):
     return out
 
 
+def by_name(games):
+    return sorted(games, key=lambda g: g["name"].casefold())
+
+
+def with_library():
+    """Every game, the Steam games owned but not installed too, and whether Steam's library could be read: both from
+    one read, so a list without it never passes for the whole (#5685)."""
+    steam = steam_games()
+    owned = steam_owned({g["id"] for g in steam})
+    return by_name(desktop_games() + steam + (owned or [])), owned is not None
+
+
 def all_games(library=False):
     """Every game, by name (case-insensitive); library=True adds the Steam games owned but not installed."""
-    steam = steam_games()
-    games = desktop_games() + steam + (steam_owned({g["id"] for g in steam}) if library else [])
-    return sorted(games, key=lambda g: g["name"].casefold())
+    return with_library()[0] if library else by_name(desktop_games() + steam_games())
 
 
 def find(game_id):

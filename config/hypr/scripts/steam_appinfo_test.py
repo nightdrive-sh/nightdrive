@@ -145,6 +145,10 @@ class Split(unittest.TestCase):
                 f.write(bad)
             self.assertEqual(sa.read(sa.files(self.cache)), {}, bad[:4])
 
+    def test_a_missing_file_fails_the_whole(self):
+        os.remove(self.part(1))   # one without apps: still, what it had isn't known
+        self.assertEqual(sa.read(sa.files(self.cache)), {})
+
     def test_the_ones_written_last(self):
         one = os.path.join(self.cache, "appinfo.vdf")
         with open(one, "wb") as f:
