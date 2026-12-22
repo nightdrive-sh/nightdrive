@@ -215,10 +215,22 @@ def unreturn(s, rid):
             waiting.remove(x)
 
 
+def behind_lock(s, rid, action, at=None):
+    """The phone's Done or Later to one that waits for the unlock: it was told there as it came, but isn't open here yet.
+    → its row; dies when there is none."""
+    import remind_answers
+    r = remind_answers.answer_waiting(s, rid, {"action": action, "at": at, "made": time.time()}, "unlock")
+    if r is None:
+        die(f"No open reminder {rid}: done already, or never came (remind open)")
+    return r
+
+
 def cmd_done(s, a):
     r = take(a.id)
     if r is None:
-        die(f"No open reminder {a.id}: done already, or never came (remind open)")
+        r = behind_lock(s, a.id, "done")
+        out(a, {"done": s.shown(a, [(public(r), r)])[0]}, f"Done: {r['message']}")
+        return
     unreturn(s, r["id"])
     with done_rows() as kept:
         kept[:] = [k for k in kept if k["id"] != r["id"]] + [{**r, "done": round(time.time())}]
@@ -303,8 +315,11 @@ def cmd_later(s, a):
     with rows() as open_:
         r = next((x for x in open_ if x["id"] == a.id), None)
     if r is None:
-        die(f"No open reminder {a.id}: done already, or never came (remind open)")
-    row = {"id": r["id"], "at": at, "message": r["message"], **kept(r)}
+        row = behind_lock(s, a.id, "later", at)
+        out(a, s.public(row), f"Later: at {timers.clock(at)}  {row['message']}  ({row['id']})")
+        return
+    # put_off: a comeback of it that waits for the unlock leaves this to its own timer (rules_rows.put_off)
+    row = {"id": r["id"], "at": at, "message": r["message"], "put_off": True, **kept(r)}
     with s.state() as waiting:
         old = next((x for x in waiting if x["id"] == row["id"]), None)
         if old is not None:   # a Later already waiting for it: this one takes its place

@@ -50,6 +50,7 @@ LIVE = "nightdrive-hub-live.service"
 UNITS = (TIMER, LIVE)
 TRY, RETRY = 10, 1.5     # seconds a request of `sync --only` may take, and between its tries
 BESIDE = 5      # seconds a sync waits for the lock of a collection that has its own
+LEAVE = 30      # seconds `hub leave` does: a sync beside it is short, but doing the phone's answers may take a while
 NAMED = 5       # skipped files named in a collection's line; --json has them all
 # The units' files in this repo. link.sh links them into ~/.config/systemd/user, and `systemctl disable` removes such a
 # link along with the enablement, so "on" after "off" enables them by this path, which links them again (as
@@ -99,10 +100,17 @@ def sync_one(hub, name, rule, server, newest, allow_deletes):
     return report.as_json()
 
 
-def sync_beside(hub, name, rule, server, allow_deletes):
+def sync_beside(hub, url, name, rule, server, allow_deletes):
     """sync_one of a collection with a lock of its own (Rule.own_lock). Its newest version is asked under that lock: one
-    known from before is older than what a sync beside this one has seen since, which reads as a Hub put back."""
+    known from before is older than what a sync beside this one has seen since, which reads as a Hub put back. So is
+    whether this is still the Hub: one left or changed while this waited gets nothing (Busy: tried again, on the
+    config as it is then). The files of another Hub go before the first sync with this one (Rule.forget)."""
     with settings.Lock(name, BESIDE):
+        cfg = settings.load_config() or {}
+        if (cfg.get("url"), cfg.get("server")) != (url, server):
+            raise settings.Busy("Another Hub was joined, or this one left, meanwhile")
+        if mf.Manifest(name).server != server:
+            rule.forget()
         return sync_one(hub, name, rule, server, hub.collections().get(name, 0), allow_deletes)
 
 
@@ -120,6 +128,7 @@ def run_sync(allow_deletes=False, only=None, timeout=hubclient.TIMEOUT):
     whole = settings.read_json(settings.status_file(), {}) or {}
     status = {} if only else whole
     status.update(url=cfg["url"], last_try=now(), error=None)
+    status.pop("skipped", None)
     hub = hubclient.Client(cfg["url"], timeout=timeout)
     try:
         beside = only and cfg.get("server") and all(r.own_lock for r in only.values())
@@ -149,11 +158,13 @@ def run_sync(allow_deletes=False, only=None, timeout=hubclient.TIMEOUT):
                     reports[name] = sync_one(hub, name, rule, info["server"], newest.get(name, 0), allow_deletes)
                     continue
                 try:
-                    reports[name] = sync_beside(hub, name, rule, info["server"], allow_deletes)
+                    reports[name] = sync_beside(hub, cfg["url"], name, rule, info["server"], allow_deletes)
                 except settings.Busy:
                     if only:
                         raise
-                    # Its own sync runs: that one's report is in the status
+                    # Its own sync runs: that one's report is in the status. What came for it since is for the next
+                    # sync, which the live service starts at once (skipped)
+                    status.setdefault("skipped", []).append(name)
                     old = (settings.read_json(settings.status_file(), {}) or {}).get("collections", {}).get(name)
                     if old:
                         reports[name] = old
@@ -421,31 +432,37 @@ def cmd_setup(a):
     return setup.main(a)
 
 
-def withdraw_reminders():
-    """This computer's reminders and phones off the Hub before it leaves, or the Hub would go on telling them, the
-    cancelled ones too (#5733)."""
+def leave_reminders(cfg):
+    """The Hub forgotten, this computer's reminders and phones taken off it first, or it would go on telling them, the
+    cancelled ones too (#5733). All under the reminders' lock: a sync beside this one would put them back there, or
+    here for the next Hub joined."""
     import remind_rule
-    try:
-        if not remind_rule.remind_hub().leave():
-            return
-        st = sync_only("remind", 10, True)
-        if st["state"] != "ok":
-            print("This computer's reminders stay on the Hub until it is reached: your phone may still get them from "
-                  "there. nightdrive hub join, then leave again, takes them away.", file=sys.stderr)
-    except (OSError, settings.Busy, ValueError) as e:
-        print("This computer's reminders stay on the Hub: %s" % e, file=sys.stderr)
+    rule, why = remind_rule.RemindRule(), None
+    rule.leaving = True
+    with settings.Lock(rule.name, LEAVE):
+        if cfg and cfg.get("server") and rule.remind_hub().leave():
+            hub = hubclient.Client(cfg["url"], cfg["server"], timeout=TRY)
+            try:
+                hub.info()
+                why = sync_one(hub, rule.name, rule, cfg["server"], hub.collections().get(rule.name, 0), True)["error"]
+            except (hubclient.Offline, hubclient.ServerChanged, hubclient.HubError, OSError) as e:
+                why = str(e)
+            finally:
+                hub.close()
+        settings.forget_config()
+        rule.forget()
+    if why:
+        print("This computer's reminders stay on the Hub (%s): your phone may still get them from there. nightdrive hub "
+              "join, then leave again, takes them away." % why, file=sys.stderr)
 
 
 def cmd_leave(a):
     print("Sync on every change: " + timer(False))
-    if settings.load_config():
-        withdraw_reminders()
-    settings.forget_config()
-    import remind_rule
     try:
-        remind_rule.RemindRule().left()
+        leave_reminders(settings.load_config())
     except (OSError, settings.Busy) as e:
-        print("The Hub's reminders stay in %s: %s" % (remind_rule.remind_hub().folder(), e), file=sys.stderr)
+        settings.forget_config()        # whatever stays here is another Hub's no longer: its first sync forgets it
+        print("This computer's reminders stay on the Hub: %s" % e, file=sys.stderr)
     print("Left the Hub. Every file stays on this computer; nightdrive hub join joins again.")
     return 0
 

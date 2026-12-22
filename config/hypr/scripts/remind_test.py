@@ -254,6 +254,10 @@ class Open(unittest.TestCase):
         self.assertEqual(self.armed, [rid])
         self.assertEqual(self.cli("open", "--json"), {"reminders": []})
         self.assertEqual([(x["id"], x["message"]) for x in self.rows()], [(rid, "Receipts to Fennoa")])
+        self.run_cmd(remind.cmd_fire, id=rid)       # what fired it before (a comeback at the unlock) leaves it alone
+        self.assertEqual(self.cli("open", "--json"), {"reminders": []})
+        with remind.state() as rows:
+            rows[0]["at"] = int(time.time())
         self.run_cmd(remind.cmd_fire, id=rid)                         # its time comes: open again, the same id
         self.assertEqual([x["id"] for x in self.cli("open", "--json")["reminders"]], [rid])
         self.assertEqual(self.cli("later", rid, "soon"), ("exit", 2))   # 15, 60 or tomorrow only

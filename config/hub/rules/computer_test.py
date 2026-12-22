@@ -14,7 +14,7 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from rulescase import SIGNALS, Case, Computer, testhub  # noqa: E402  first: it puts phones.py on the path
+from rulescase import REPO, SIGNALS, Case, Computer, testhub  # noqa: E402  first: it puts phones.py on the path
 import due  # noqa: E402
 
 
@@ -109,6 +109,34 @@ class AwakeTest(Case):
         self.assertEqual(1, len(self.on_hub("waiting")))
         self.assertTrue(json.loads(self.a.run("status", "--json").stdout)["reminders"]["on"])
 
+    def test_joining_another_hub_takes_no_one_elses_reminders_there(self):
+        self.a.put("waiting/other/abcd1234.json", {"id": "abcd1234", "at": int(time.time()) + 600, "message": "Others'"})
+        self.a.put("push/other.json", {"key": "K", "subs": {}})
+        self.a.only()
+        self.assertIn("waiting/other/abcd1234.json", self.hub.live("remind"))
+        other = testhub.TestHub()
+        self.addCleanup(other.stop)
+        self.a.run("join", other.url)           # without leaving first
+        self.a.only()
+        self.assertEqual({}, other.live("remind"))
+        self.assertIn("service.json", self.hub.live("remind"))
+
+    def test_a_sync_that_waited_while_the_hub_was_left_brings_nothing_back(self):
+        """One the timer started before `hub leave`: it had read hub.json already."""
+        script = ("import sys; sys.path.insert(0, %r); import cli, settings\n"
+                  "real = settings.load_config\n"
+                  "calls = []\n"
+                  "def config():\n"
+                  "    calls.append(1)\n"
+                  "    if len(calls) == 1: return real()\n"
+                  "    if len(calls) == 2: settings.forget_config(); cli.apps.rules()['remind'].forget()\n"
+                  "    return real()\n"
+                  "settings.load_config = config\n"
+                  "print(sorted(cli.run_sync().get('skipped')))" % os.path.join(REPO, "config/hub/lib"))
+        r = subprocess.run([sys.executable, "-I", "-c", script], env=self.a.env, capture_output=True, text=True)
+        self.assertEqual("['remind']\n", r.stdout, r.stderr)
+        self.assertFalse(os.path.exists(self.a.path("")))
+
     def test_a_long_sync_of_the_others_doesnt_hold_it(self):
         r = self.a.add("Tea")
         with self.a.locked("lock"):
@@ -127,11 +155,52 @@ class AwakeTest(Case):
         before = json.loads(self.a.run("status", "--json").stdout)["collections"]["remind"]
         with self.a.locked("lock-remind"):
             self.assertEqual(0, self.a.run("sync").returncode)
+            self.assertEqual(["remind"], self.status()["skipped"], "so that the live service syncs again")
         st = json.loads(self.a.run("status", "--json").stdout)
         self.assertEqual(("ok", before), (st["state"], st["collections"]["remind"]))
+        self.a.run("sync")
+        self.assertNotIn("skipped", self.status())
+
+    def status(self):
+        with open(os.path.join(self.a.home, ".local/state/nightdrive/hub/status.json")) as f:
+            return json.load(f)
 
 
 class AnswerTest(Case):
+    def test_later_to_a_comeback_that_waits_for_the_unlock(self):
+        """Through the Hub, and straight to the computer (`remind later`)."""
+        for straight in (False, True):
+            r = self.a.add("Tea")
+            self.a.fire(r["id"])
+            self.a.remind("closed", r["id"])        # back in an hour
+            self.a.set_at(r["id"], int(time.time()) - 5)
+            at = int(time.time()) + 900
+
+            def later():
+                if straight:
+                    self.a.remind("later", r["id"], "15")
+                else:
+                    self.answer(r["id"], "later", at)
+                    self.a.only()
+            self.a.behind_the_lock(r["id"], later)
+            open_, waiting = self.a.lists()
+            self.assertNotIn(r["id"], open_)
+            self.assertAlmostEqual(at, waiting[r["id"]]["at_unix"], delta=10)
+
+    def test_the_phones_answer_straight_to_the_computer_while_it_is_locked(self):
+        r = self.a.add("Tea")
+        self.assertIn("No open reminder", self.a.remind("done", r["id"], ok=False).stderr, "it hasn't come")
+        self.a.set_at(r["id"], int(time.time()) - 5)
+        got = []
+        self.a.behind_the_lock(r["id"], lambda: got.append(self.a.remind("done", r["id"], "--json")))
+        self.assertEqual("Tea", got[0]["done"]["message"])
+        self.assertEqual(({}, {}), self.a.lists())
+        r = self.a.add("Coffee")
+        self.a.set_at(r["id"], int(time.time()) - 5)
+        self.a.behind_the_lock(r["id"], lambda: self.a.remind("later", r["id"], "15"))
+        open_, waiting = self.a.lists()
+        self.assertEqual(({}, {r["id"]}), (open_, set(waiting)))
+
     def test_later_while_it_waits_for_the_unlock_comes_at_its_new_time(self):
         for add in (["10"], ["wake"]):
             r = self.a.remind("add", *add, "Tea", "--json")

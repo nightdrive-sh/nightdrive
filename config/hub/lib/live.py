@@ -60,7 +60,10 @@ class Syncer(threading.Thread):
             self.want.clear()
             self.busy = True
             try:
-                self.run_sync()
+                st = self.run_sync()
+                if isinstance(st, dict) and st.get("skipped"):      # a collection whose own sync ran meanwhile
+                    self.stop.wait(BUSY)
+                    self.want.set()
             except LookupError:
                 log("not joined to a Hub any more: stopping")
                 self.stop.set()

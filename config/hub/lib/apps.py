@@ -119,6 +119,9 @@ class Rule:
         """bytes with both sides' changes, or None: then keep_both. The default merges nothing."""
         return None
 
+    def forget(self):
+        """Before the first sync with a Hub, under the collection's lock (own_lock only): what is here of another one goes."""
+
     def locked(self):
         return contextlib.nullcontext()
 

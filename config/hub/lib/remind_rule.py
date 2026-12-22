@@ -22,7 +22,6 @@ from pathlib import Path
 
 import apps
 import manifest as mf
-import settings
 import tree_watch
 
 CONFIG = Path(__file__).resolve().parents[2]
@@ -47,6 +46,10 @@ class RemindRule(apps.Rule):
     holds_emptied = False
     guards_deletions = False
     own_lock = True
+    leaving = False         # cli.leave_reminders: nothing is put back in the folder
+
+    def remind_hub(self):
+        return remind_hub()
 
     def root(self):
         return remind_hub().folder()
@@ -64,20 +67,23 @@ class RemindRule(apps.Rule):
             pass
         self.tidy(path)
 
-    def left(self):
-        """This computer left the Hub (cli.cmd_leave): the folder goes with what was synced of it. service.json kept
-        here would say on another Hub that the service runs there. Without the manifest too, or joining the same Hub
-        again would take what is gone here for deletions and turn the service off for every computer."""
-        with settings.Lock(self.name, 10):
-            shutil.rmtree(self.root(), ignore_errors=True)
-            mf.Manifest(self.name).path.unlink(missing_ok=True)
+    def forget(self):
+        """The Hub left, or another one joined in its place (the caller has the lock): the folder goes with what was
+        synced of it, all of it from that Hub or made anew from the rules. Kept, it would take the other computers'
+        reminders to the next Hub, whose service then tells what they told or cancelled long ago. The manifest goes
+        too, or joining the same Hub again would take what is gone here for deletions and turn the service off for
+        every computer."""
+        shutil.rmtree(self.root(), ignore_errors=True)
+        mf.Manifest(self.name).path.unlink(missing_ok=True)
 
     def after_pull(self, paths):
-        if "service.json" in paths:
+        if "service.json" in paths and not self.leaving:
             remind_hub().refresh()
         return []
 
     def after_sync(self):
+        if self.leaving:
+            return
         r = remind_hub()
         r.refresh()
         if r.on() and r.ids("answers"):

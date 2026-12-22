@@ -20,6 +20,7 @@ age of the code is its newest commit's time, so a computer on stable never takes
     rules_setup.py run      update it without asking; on failure exit 1 and, as stdout's one line, the command that does
                             it by hand (nightdrive update lists it as a missed step)
 """
+import json
 import os
 import re
 import shutil
@@ -46,9 +47,10 @@ UNIT = ".config/systemd/user/%s.service" % NAME
 FILES = ["config/hub/rules/server.py", "config/hub/rules/due.py", "config/hub/lib/client.py",
          "config/companion/lib/phones.py", "config/companion/lib/webpush.py"]
 
-# Read only: python3-cryptography for the Python that will run it, and what the Hub's address answers there
+# Read only: the service there already, python3-cryptography for the Python that will run it, and what the Hub's address answers there
 PROBE = r"""
 echo "home=$HOME"
+sed -n 's/^ExecStart=.*--service \([0-9a-f]*\).*/service=\1/p' "$HOME/.config/systemd/user/nightdrive-hub-rules.service" 2>/dev/null
 "$PY" -c 'import cryptography' 2>/dev/null && echo crypto=yes || echo crypto=no
 "$PY" - "$URL" <<'END'
 import json, sys, urllib.error, urllib.request
@@ -169,11 +171,17 @@ def write_service(data):
 
 
 def sync_now(quiet=False):
-    r = subprocess.run([sys.executable, str(REPO / "config/hub/lib/cli.py"), "sync", "--only", "remind", "--wait", "20"],
-                       capture_output=True, text=True)
-    if r.returncode and not quiet:
-        print(remote.clean((r.stderr or r.stdout).strip()), file=sys.stderr)
-    return r.returncode == 0
+    """→ whether the reminders' files here and on the Hub are the same now: the command's exit code is 0 for a Hub out of
+    reach too, as the changes wait."""
+    r = subprocess.run([sys.executable, str(REPO / "config/hub/lib/cli.py"), "sync", "--only", "remind", "--wait", "20",
+                        "--json"], capture_output=True, text=True)
+    try:
+        st = json.loads(r.stdout)
+    except ValueError:              # another sync of them ran all the while, or it failed
+        st = {"error": r.stderr.strip() or "another sync is running"}
+    if st.get("state") != "ok" and not quiet:
+        print(remote.clean(str(st.get("error") or "the sync failed")), file=sys.stderr)
+    return st.get("state") == "ok"
 
 
 def on(target, ssh=None, sync=True):
@@ -195,13 +203,17 @@ def on(target, ssh=None, sync=True):
             for line in fixes:
                 print("  - There: " + line)
             return 1
-        if sync:
-            sync_now(quiet=True)        # one set up on another computer just now is known here too
+        # First, so that one set up on another computer just now is known here too, and this one's word gets there
+        if sync and not sync_now():
+            print("This computer doesn't reach the Hub now, so nothing was changed: try again once nightdrive hub sync "
+                  "works.", file=sys.stderr)
+            return 1
         old, machine = remind_hub.service() if remind_hub.on() else {}, facts["me"]["name"]
-        moves = bool(old) and setup_of(old).get("machine") != machine
-        # The same machine's keeps its id: were its start to fail now, service.json would name none that exists
-        service = old.get("service") if old and not moves else None
-        service = service if isinstance(service, str) and re.fullmatch("[0-9a-f]{16}", service) else os.urandom(8).hex()
+        # The one told by service.json keeps its id: were its start to fail now, no service would have the named one.
+        # By the id in its unit: another user's on the same machine is another service
+        same = bool(old) and bool(facts.get("service")) and facts["service"] == old.get("service")
+        moves = bool(old) and not same and not same_place(old, target)
+        service = facts["service"] if same else os.urandom(8).hex()
         print("\nOn %s (%s), this will:" % (ssh.target, machine))
         if moves:
             print("  - take over from %s, which tells nothing after this" % place(old))

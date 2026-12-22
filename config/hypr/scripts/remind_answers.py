@@ -61,7 +61,8 @@ def answer_open(s, rid, a):
         return False
     if a["action"] == "later":
         with s.state() as rows:
-            if not set_again(s, rows, {"id": rid, "at": int(a["at"]), "message": r["message"], **remind_open.kept(r)}):
+            if not set_again(s, rows, {"id": rid, "at": int(a["at"]), "message": r["message"], "put_off": True,
+                                       **remind_open.kept(r)}):
                 return True         # no timer: it stays open, as the banner's Later leaves it
         remind_open.take(rid)
     else:
@@ -73,21 +74,24 @@ def answer_open(s, rid, a):
     return True
 
 
-def answer_waiting(s, rid, a):
+def answer_waiting(s, rid, a, state=None):
+    """→ the row the answer was to, as it is now (a Later's with its new time), or None. state: only one in it (the
+    phone's Done straight to this computer while it waits for the unlock: remind_open.py)."""
     with s.state() as rows:
-        r = next((x for x in rows if x["id"] == rid and came_at(x) and came_at(x) <= a["made"] + SKEW), None)
+        r = next((x for x in rows if x["id"] == rid and came_at(x) and came_at(x) <= a["made"] + SKEW
+                  and state in (None, x.get("state"))), None)
         if r is None:
-            return False
+            return None
         if a["action"] == "later":
-            set_again(s, rows, {"id": rid, "at": int(a["at"]), "message": r["message"], "put_off": True,
-                                **remind_open.kept(r)})
-            return True
+            row = {"id": rid, "at": int(a["at"]), "message": r["message"], "put_off": True, **remind_open.kept(r)}
+            return row if set_again(s, rows, row) else None
         s.disarm(rid)
         rows.remove(r)
     # As one that came and was done here, so that `remind reopen` undoes it
-    keep_done({"id": rid, "message": r["message"], "note": "", "came": int(came_at(r)), "closed": None, "returns": [],
-               "back": None, **remind_open.kept(r)})
-    return True
+    done = {"id": rid, "message": r["message"], "note": "", "came": int(came_at(r)), "closed": None, "returns": [],
+            "back": None, **remind_open.kept(r)}
+    keep_done(done)
+    return done
 
 
 def dismiss(rid):

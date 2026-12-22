@@ -85,10 +85,11 @@ class RulesSetupTest(unittest.TestCase):
         self.assertIn("--service " + first["service"], (self.home / UNIT).read_text())
         self.assertEqual(0, self.on())
         self.assertEqual(first["service"], self.service()["service"], "again on the same machine: the same service")
-        rules_setup.write_service(dict(first, setup=dict(first["setup"], machine="other", where="jari@other")))
+        rules_setup.write_service(dict(first, service="fedcba9876543210",
+                                       setup=dict(first["setup"], machine="other", where="jari@other")))
         self.assertEqual(0, self.on())
         now = self.service()
-        self.assertNotEqual(first["service"], now["service"])
+        self.assertNotIn(now["service"], (first["service"], "fedcba9876543210"))
         self.assertIn("--service " + now["service"], (self.home / UNIT).read_text())
 
         moved = dict(now, service="0123456789abcdef", setup=dict(now["setup"], machine="third", where="jari@third"))
@@ -98,6 +99,28 @@ class RulesSetupTest(unittest.TestCase):
         self.assertEqual(1, rules_setup.off("jari@hub", ssh=self.machine), "nothing there")
         self.assertEqual(moved, self.service())
         self.assertIn("service.json", self.hub.live("remind"))
+
+    def test_another_users_on_the_same_machine_is_another_service(self):
+        self.assertEqual(0, self.on())
+        first = self.service()["service"]
+        home = self.home.parent / "anna"
+        (home / "run").mkdir(parents=True, mode=0o700)
+        anna = FakeMachine(home, self.machine.env()["PATH"], self.log)
+        self.assertEqual(0, rules_setup.on("anna@hub", ssh=anna))
+        now = self.service()["service"]
+        self.assertNotEqual(first, now)
+        self.assertIn("--service " + now, (home / UNIT).read_text())
+        self.assertIn("--service " + first, (self.home / UNIT).read_text(), "silent from now on")
+
+    def test_a_hub_out_of_reach_from_here_isnt_a_success(self):
+        self.assertEqual(0, self.on())
+        self.assertTrue(rules_setup.sync_now())
+        with mock.patch.object(rules_setup, "sync_now", lambda quiet=False: False):
+            before = self.service()
+            self.assertEqual(1, self.on())
+            self.assertEqual(before, self.service())
+        self.hub.stop()
+        self.assertFalse(rules_setup.sync_now(quiet=True))
 
     def test_the_copied_files_run_by_themselves(self):
         self.assertEqual(0, self.on())
