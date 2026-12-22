@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A made-up home for the README's and the website's pictures of the apps (#5124): one person's week in Mail, Calendar,
-Tasks, Notes and Files (and Tasks' Project Manager and a run on another computer: demo_claude.py; Reader's feeds and Inbox's messages: demo_apps.py; Viewer's PDF: demo_viewer.py; Logs' sources: demo_logs.py), nothing of anyone's, dated from today so a picture taken any day looks current.
+Tasks, Notes and Files (and Tasks' Project Manager and a run on another computer: demo_claude.py; Reader's feeds and Inbox's messages: demo_apps.py; Viewer's PDF: demo_viewer.py; Logs' sources: demo_logs.py; Forge's prints: demo_forge.py), nothing of anyone's, dated from today so a picture taken any day looks current.
 
     demo-home.py HOME [--disk]   builds it (--disk: and ~900 MB of big files for Disk Usage); then e.g. `nightdrive testwin --fill HOME -- qs -p plugins/mail/app`
 
@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import chat_fixture as cal  # noqa: E402
 import demo_apps  # noqa: E402
 import demo_claude  # noqa: E402
+import demo_forge  # noqa: E402
 import demo_logs  # noqa: E402
 import demo_viewer  # noqa: E402
 
@@ -332,6 +333,7 @@ def build(home, today=None):
     demo_apps.inbox(home)
     demo_viewer.viewer(home)
     demo_logs.logs(home)
+    demo_forge.build(home, today)
 
 
 if __name__ == "__main__":

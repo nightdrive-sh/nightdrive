@@ -160,19 +160,20 @@ Column {
 
     Rectangle {
         // Shown at once on a kept still, before the printer has answered; the print's own picture only without a camera
-        readonly property bool camera: m.shot !== "" || (m.busy && !m.noCamera)
-        visible: m.busy ? camera || picture.source.toString() !== "" : m.st === null && m.shot !== ""
+        // (not named camera: the process' id would win over it in the bindings here, and the ground was always black)
+        readonly property bool filmed: m.shot !== "" || (m.busy && !m.noCamera)
+        visible: m.busy ? filmed || picture.source.toString() !== "" : m.st === null && m.shot !== ""
         width: parent.width
         // The camera's own shape, so no bars beside its picture, known before the picture is read: no jump when it is
-        height: camera ? Math.min(260, Math.round(width * m.ratio)) : 170
+        height: filmed ? Math.min(260, Math.round(width * m.ratio)) : 170
         radius: 8
         clip: true
-        color: camera ? "black" : Theme.hover
+        color: filmed ? "black" : Theme.hover
         Image {
             id: picture
             anchors.fill: parent
-            anchors.margins: parent.camera ? 0 : 10
-            source: m.shot !== "" ? m.shot : !parent.camera && m.st ? m.fileUrl(m.st.picture) : ""
+            anchors.margins: parent.filmed ? 0 : 10
+            source: m.shot !== "" ? m.shot : !parent.filmed && m.st ? m.fileUrl(m.st.picture) : ""
             sourceSize: Qt.size(680, 680)
             retainWhileLoading: true            // the last one stays until the next is read, without a flash between
             cache: false
@@ -183,7 +184,7 @@ Column {
             }
         }
         Text {
-            visible: parent.camera && m.shot === ""     // a kept still is read in a moment: no icon flashing before it
+            visible: parent.filmed && m.shot === ""     // a kept still is read in a moment: no icon flashing before it
             anchors.centerIn: parent
             text: Icons.g("camera"); font.family: Icons.familyLight; font.pixelSize: 32; color: Theme.dim
         }

@@ -2,7 +2,7 @@
 
 3D printing without a slicer to learn: a model in, its material, how many, Print. Your prints stay in a library, and the same one comes out again with one key. Don't know where to start or what to do? Just ask Claude. Or describe what you need, and [Claude designs it](#designing-with-claude) for you to print.
 
-![Forge's menu in the top bar while it prints](forge.jpg)
+![A print's page in Forge: the Nightdrive logo in 3D on the bed, its material, copies and Print](forge.jpg)
 
 ## Setting up the printer
 
@@ -47,6 +47,8 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 | `w` | Claude watches the print, or stops: before it prints, or while it does. See [Claude watches the print](#claude-watches-the-print) |
 | ⌘, | The printer, the library's folder, the quiet hours and what Claude's watch does |
 
+![The library, with the first of six prints on the printer](forge-library.jpg)
+
 - **Any model:** STL, 3MF, OBJ and STEP files, and the zip they came in.
 - **No slicer to learn:** Forge turns a model the right way up, makes one that doesn't fit smaller, and adds a brim or supports where it needs them.
 - **Templates** (`t`): a name tag, a box, a hook or a cable holder from a few fields; for anything else, [ask Claude](#your-own-model-with-claude).
@@ -56,6 +58,8 @@ If OctoPrint runs on a computer with Nightdrive, install Forge on that one too a
 - **[Ready at a time](#ready-at-a-time):** say when it should finish instead of starting it now.
 - **In the top bar and on your phone:** how far the print is and the time left, with the camera, Pause and Stop.
 - **History** of every print with its photo and how it came out; type a print's name in the Launcher to print it again or open it.
+
+![Forge's menu in the top bar while it prints](forge-menu.jpg)
 
 ### Materials
 
