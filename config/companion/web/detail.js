@@ -8,15 +8,16 @@
 // Its steps (tool calls) are kept quiet: a turn's work up to its newest text is one line that a tap opens (steps.js).
 // The view is a step in the browser's history, so Back (Android's, Safari's edge gesture in a tab) closes it; in the
 // app on the home screen a swipe from the left edge does (swipe.js).
-import { esc, get, since, store, subscribe } from "./api.js";
+import { esc, get, store, subscribe } from "./api.js";
 import { icon } from "./icons.js";
-import { act, ASKS, kindLine, sessionButton } from "./act.js";
+import { act, ASKS } from "./act.js";
+import { askHTML, drawAsk } from "./askcard.js";
 import { send } from "./compose.js";
 import { holdToTalk, Recognition } from "./speech.js";
 import { line } from "./threadline.js";
 import { toEnd } from "./toend.js";
 import { logHTML } from "./steps.js";
-import { keepScroll, questionClick, questionHTML } from "./question.js";
+import { questionClick } from "./question.js";
 import { edgeSwipe } from "./swipe.js";
 import { enter, leave } from "./viewslide.js";
 import { pendingHTML, pendingClick } from "./pendingview.js";
@@ -27,6 +28,7 @@ import { away } from "./presence.js";
 import { fetchTask, taskButtonHTML, taskDoneClick } from "./taskdone.js";
 import { backButton } from "./appframe.js";
 import { linkMark } from "./viewhead.js";
+import { workingLine } from "./working.js";
 
 const REFRESH_MS = 2000;
 let view = null;           // { id, el, timer, log, logSig, headSig, footSig, holding, open: runs of steps opened, bar }
@@ -47,6 +49,7 @@ export function openDetail(id) {
   // the round ↓ while you read back (#4952), and the following: at the end, the log stays there through lines,
   // pictures, folds and a keyboard, and lets go only when scrolled up (#4992)
   const te = view.te = toEnd(box);
+  view.working = workingLine(box.parentElement);
   view.bar = writeBar(el, id, { atEnd: te.following, toEnd: te.pin });
   el.addEventListener("click", e => {
     if (e.target.closest(".dhead [data-back]")) return close();
@@ -131,7 +134,7 @@ function toggle(k) {
 
 function label(s) {
   if (s.state === "permission") return ["Permission", "var(--caution)"];
-  if (s.state === "working") return [`Working · ${since(s.started)}`, "var(--dim)"];
+  if (s.state === "working") return ["", ""];       // the conversation's last line says it, as on the desktop (#5765)
   if (s.question) return ["Question", "var(--primary)"];
   if (s.wants && !s.done) return ["Your turn", "var(--primary)"];
   return s.done ? ["Done", "var(--ok)"] : ["Waiting", "var(--dim)"];
@@ -146,18 +149,8 @@ const tools = s => s.state === "working"
 
 function buttons(s, docked) {
   const CLOSE = s.run ? "" : END;     // a Tasks run has no window to close (#3919)
-  if (s.state === "permission") {
-    const p = s.permission;
-    // Review: the request whole before its Allow (permission.js); none: too long to show here
-    return `<div class="code">${esc(p.tool)}${p.what ? ": " + esc(p.what) : ""}</div>${CLOSE}
-      ${p.allow ? "" : '<span class="meta">[Too long to show here whole: answer it at the computer]</span>'}
-      ${p.allow && !p.review ? kindLine(p) : ""}<span class="spacer"></span>
-      <button class="pill" data-act="deny" data-request="${esc(p.request)}">Deny</button>
-      ${p.allow && !p.review ? sessionButton(p) : ""}
-      ${p.review ? `<button class="pill main" data-act="review">${icon("shield", 16)}Review</button>`
-        : p.allow ? `<button class="pill main" data-act="allow" data-request="${esc(p.request)}">${icon("check", 16, 2.2)}Allow</button>` : ""}`;
-  }
-  if (s.question) return `${questionHTML(s)}${CLOSE}`;    // its own answers in place of Answer: the terminal waits on it
+  // its own answers in place of Answer: the terminal waits on it
+  if (s.state === "permission" || s.question) return askHTML(s, CLOSE);
   // Away, the field is always there with its microphone (writebar.js docked, #4990), Stop inside it (tools()
   // above) and End in the head: no Write or Answer
   if (docked) return s.asks ? `<span class="meta">${ASKS}</span>` : "";
@@ -182,8 +175,9 @@ function frame(state) {
   // Ended only once the computer's state says so: a tapped notification opens the view before the first one comes (#5034)
   const name = s ? s.name || s.project : state ? "The session has ended" : "Loading…";
   const [text, colour] = s ? label(s) : [state ? "Ended" : "", "var(--dim)"];
-  // Under the name, after its project: what it is doing (Working · 5 min), where the eye already is
-  const what = `<em style="color:${colour}">${esc(text)}</em>`;
+  // Under the name, after its project: what it waits for, or that it is done
+  const what = text ? `<em style="color:${colour}">${esc(text)}</em>` : "";
+  const under = [s?.name ? esc(s.project) : "", what].filter(Boolean).join(" · ");
   // Away from the computer (presence.js) the field is always there, at the computer behind Write (#4990); the change
   // comes as the switch does, the words written kept
   const docked = away();
@@ -193,9 +187,10 @@ function frame(state) {
   // a task's page), the name over its line, a Tasks run's Done (another's End, while the field is docked) and the
   // connection's dot (a phone's) at its end
   const head = `${backButton()}<div class="af-names"><h2 class="af-name">${esc(name)}</h2>
-    <div class="af-count">${s?.name ? `${esc(s.project)} · ${what}` : what}</div></div>
+    <div class="af-count">${under}</div></div>
     ${s?.run ? taskButtonHTML(s.task, "dtask") : docked && free ? END : ""}${linkMark()}`;
   const foot = s ? buttons(s, docked) : "";
+  view.working(s?.state === "working" && !s.question);
   view.bar.shown(free);
   view.bar.dock(docked);
   view.el.classList.toggle("dock-row", docked && free);
@@ -208,11 +203,7 @@ function frame(state) {
   // the buttons stay as they are under a held Answer (not taken from under the finger), and when nothing changed
   if (view.holding || foot === view.footSig) return;
   view.footSig = foot;
-  // a question's panel stays where you scrolled it: a pick leaves footSig behind, so the next state redraws it (#3138)
-  const qs = view.el.querySelector(".dfoot .qs");
-  const was = qs && [qs.scrollTop, qs.dataset.request];
-  view.el.querySelector(".dfoot").innerHTML = foot;
-  if (was) keepScroll(...was);
+  drawAsk(view.el.querySelector(".dfoot"), foot);
   talk();
 }
 

@@ -105,13 +105,13 @@ class AnswersWhatItShowed(unittest.TestCase):
                                             ["/api/sessions/s/deny", {"request": "A"}]])
 
     def test_buttons_carry_their_request(self):
-        for name in ("sessions.js", "detail.js"):
+        for name in ("sessions.js", "askcard.js"):
             with open(os.path.join(WEB, name)) as f:
                 buttons = [x for x in f.read().split("<button")[1:] if 'data-act="allow"' in x or 'data-act="deny"' in x]
             self.assertEqual(len(buttons), 2, name)
             for b in buttons:
                 self.assertIn('data-request="${esc(p.request)}"', b.split("</button>")[0], name)
-        with open(os.path.join(WEB, "detail.js")) as f:
+        with open(os.path.join(WEB, "askcard.js")) as f:
             self.assertIn("sessionButton(p)", f.read())     # act.js's, with its request (#4980)
 
     def test_an_answer_closes_its_own_card_only(self):

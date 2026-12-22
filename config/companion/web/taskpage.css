@@ -70,7 +70,6 @@ button.tp-pick:active { background: var(--hover); }
 .tk-app .faint { color: var(--dim); opacity: .7; } .tk-app .accent { color: var(--accent); }
 .tp-status { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; font-size: var(--fs-body); }
 .tp-status .g { font-size: 17px; }
-.tp-status .turn { animation: spin 1.6s linear infinite; }
 .tp-status .pill { margin-left: 6px; height: 32px; }
 .tp-waits { display: flex; gap: 10px; font-size: var(--fs-body); }
 .tp-waits b { font-weight: 500; color: var(--primary); flex: none; }
@@ -83,6 +82,9 @@ button.tp-pick:active { background: var(--hover); }
                   font-size: var(--fs-body); }
 .tp-segs button.on { background: var(--sel); color: var(--accent); }
 .tp-segs .g { font-size: 15px; }
+/* Claude is at work, seen from the note (#5765): its Working line is on the other side */
+.tp-dot { display: none; width: 6px; height: 6px; border-radius: 3px; background: var(--primary); }
+.tk-page.working .tp-segs button:not(.on) .tp-dot { display: block; }
 
 /* The note's side (NoteView) */
 .tp-side { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
@@ -116,6 +118,11 @@ button.tp-pick:active { background: var(--hover); }
 .tt-empty { margin: auto; text-align: center; display: flex; flex-direction: column; gap: 8px; max-width: 28em; color: var(--dim);
             font-size: var(--fs-body); }
 .tt-empty b { color: var(--muted); font-weight: 500; font-size: var(--fs-text); }
+/* What it asks, over the field (askcard.js): the conversation gives it room, a long question scrolls inside */
+.tt-ask { flex: none; }
+.tt-ask[hidden] { display: none; }
+.tt-ask .qs { max-height: calc(var(--vh, 100vh) * .44); }
+.tk-page .asks .te-box, .tk-page .asks .tt-log, .tk-page.pm-kb .te-box { min-height: 0; }
 .tt-off { display: flex; align-items: center; gap: 8px; font-size: var(--fs-caption); color: var(--dim); }
 .tt-off[hidden], .tt-log ~ .wrow[hidden] { display: none; }
 

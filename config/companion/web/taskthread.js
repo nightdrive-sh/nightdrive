@@ -14,6 +14,8 @@ import { messageHTML, withPictures } from "./msgpics.js";
 import { writeRow } from "./writerow.js";
 import { line } from "./threadline.js";
 import { toEnd } from "./toend.js";
+import { workingLine } from "./working.js";
+import { askCard, asksHere } from "./askcard.js";
 
 const KEEP = "nightdrive.tasks.threads";   // localStorage: { number: { at, lines } }, the last KEPT tasks read
 const KEPT = 12;
@@ -62,6 +64,10 @@ export function threadView(el, src = TASK) {
   const log = el.querySelector(".tt-log"), off = el.querySelector(".tt-off");
   // the round ↓ while you read back (#4952), and the following: at the end, it stays there (#4992)
   const te = toEnd(log);
+  // Under it as on the desktop (#5765): Working while the turn runs, then what it asks, then the field
+  const working = workingLine(log.parentElement);
+  const ask = askCard(el.querySelector(".cworking"));
+  let asker = null;               // its session in the state (sessions.py), whose question or permission the card is
   let t = null, st = {}, lines = null, readAt = 0, from = "", sig = "", lastLook = 0, looking = false;
   // Whether the thread's own request was last answered. Not GET /api/tasks/live's, which a computer may not answer
   // (a Companion without Tasks' lib beside it) while it answers this. In the app a computer that is off gets its 503
@@ -97,6 +103,10 @@ export function threadView(el, src = TASK) {
     off.hidden = on || !lines;
     off.innerHTML = from === "kept" ? `${glyph("cloud-off")}<span>The computer is off · as read ${esc(when(readAt))}</span>` : "";
     write.hidden = !on;
+    const asks = on && asksHere(asker);
+    ask(asks ? asker : null);
+    working(on && st.kind === "working" && !asks);
+    el.classList.toggle("asks", asks);
     row.placeholder(src.placeholder(t));
     if (html === sig && !force) return;
     const first = !sig;
@@ -182,9 +192,10 @@ export function threadView(el, src = TASK) {
 
   return {
     // Another task: its own lines (none yet, or as kept); the field's words stay only for the same task
-    show(task, state) {
+    // session: its own in the sessions' state while it runs, null otherwise
+    show(task, state, session = null) {
       const other = task.uid !== t?.uid;
-      t = task; st = state || {};
+      t = task; st = state || {}; asker = session;
       if (other) {
         lines = null; sig = ""; from = ""; open.clear(); sent.length = 0; row.clear(); lastLook = 0;
         const k = kept()[src.key(t)];

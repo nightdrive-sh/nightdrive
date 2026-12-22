@@ -31,6 +31,8 @@ export const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
     "steps.js": "export const logHTML = () => '';",
     "threadline.js": "export const line = () => '';",
     "toend.js": "export const toEnd = () => ({ check() {}, follow() {}, pin() {}, moved() {}, following: () => true });",
+    "working.js": "export const workingLine = () => () => {};",
+    "askcard.js": "export const asksHere = () => false; export const askCard = () => () => {};",
     "speech.js": "export const Recognition = undefined; export const lang = () => 'en';",
     "package.json": '{"type": "module"}',
 }

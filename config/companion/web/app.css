@@ -205,7 +205,7 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .dhead .af-count em { font-style: normal; }
 /* a long name or line ends in … (the frame's name is a flex box for Tasks' tag, which takes no ellipsis) */
 .dhead .af-name { display: block; }
-.dhead .af-count { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dhead .af-count { min-height: 1lh; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dhead .pill[data-act="close"] { flex: none; padding: 0 14px; }   /* End while the field is docked (#5752) */
 .dhead .pill.dtask { flex: none; height: 44px; padding: 0 14px; }   /* a Tasks run's Done, at the head's end (#3975) */
 @media (max-width: 719px) { .dhead .af-name { font-size: 21px; } }
@@ -227,6 +227,12 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
          transform: translateY(6px); transition: opacity .18s ease-out, transform .18s ease-out, visibility 0s .18s; }
 .te-go.on { opacity: .94; visibility: visible; transform: none; transition: opacity .18s ease-out, transform .18s ease-out; }
 .te-go.on:hover, .te-go.on:active { opacity: 1; background: var(--hover); color: var(--title); }
+/* Working, a conversation's last line while Claude's turn runs (working.js, #5765; the desktop's kit/ClaudeWorking.qml) */
+.cworking { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 4px 6px; color: var(--primary);
+            font-size: var(--fs-body); font-weight: 500; }
+.cworking[hidden] { display: none; }
+.cworking .g { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; }
+.cworking .turn { animation: spin 1s linear infinite; }
 .msg { font-size: var(--fs-body); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
 .msg.you { align-self: flex-end; max-width: 80%; background: var(--sel); color: var(--accent); border-radius: 12px; padding: 10px 14px; }
 /* Your words on their way (pendingview.js): faded until the log has them; not there, in red with Send again */

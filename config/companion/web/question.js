@@ -74,10 +74,12 @@ export function questionHTML(s) {
         busy === "send" ? "Sending…" : "Send answers"}</button></div>`}</div>`;
 }
 
-// The open panel of that request drawn again (picks, pending), if one is open
+const panelOf = request => `.qs[data-request="${CSS.escape(request)}"]`;
+
+// The open panels of that request drawn again (picks, pending), if any is open
 function redrawRequest(request) {
-  const box = document.querySelector(`.qs[data-request="${CSS.escape(request)}"]`);
-  if (box) redraw(box);
+  // each one: the same question may stand in a session's view over the task's conversation that has it too (#5765)
+  for (const box of document.querySelectorAll(panelOf(request))) redraw(box);
 }
 
 // key: the button that sends them, which turns while they're on their way
@@ -106,14 +108,14 @@ async function send(id, q, key) {
 function redraw(box) {
   const s = session(box.dataset.id);
   if (s?.question?.request !== box.dataset.request) return;
-  const top = box.scrollTop;
+  const top = box.scrollTop, around = box.parentElement;
   box.outerHTML = questionHTML(s);
-  keepScroll(top, box.dataset.request);
+  keepScroll(top, box.dataset.request, around);
 }
 
 // The panel of that request, drawn again, scrolled back to top (its own scroll: in the session's view it scrolls)
-export function keepScroll(top, request) {
-  const now = document.querySelector(`.qs[data-request="${CSS.escape(request)}"]`);
+export function keepScroll(top, request, root = document) {
+  const now = root.querySelector(panelOf(request));
   if (now) now.scrollTop = top;
 }
 
@@ -141,8 +143,7 @@ export function questionClick(e, done = () => {}) {
         p[i].own = w;
         if (!x.multiSelect) p[i].labels.clear();          // one pick: your words instead of a choice
         if (atOnce(q)) return send(s.id, q, `own:${i}`).then(ok => { done(ok); return ok; });
-        const now = document.querySelector(`.qs[data-request="${CSS.escape(q.request)}"]`);
-        if (now) redraw(now);
+        redrawRequest(q.request);
         return true;
       },
     });

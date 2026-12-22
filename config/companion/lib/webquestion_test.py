@@ -28,14 +28,14 @@ export const esc = String, toast = () => {}, sheet = () => {}, subscribe = () =>
 
 PROG = r"""
 globalThis.CSS = { escape: String };
-globalThis.document = { querySelector: () => null };
+globalThis.document = { querySelector: () => null, querySelectorAll: () => [] };
 const dir = process.argv[1], out = {};
 const A = await import(dir + "/api.js"), Q = await import(dir + "/question.js");
 const opts = (...l) => l.map(label => ({ label }));
 const s = { id: "s", question: { request: "R", questions: [
   { question: "One?", options: opts("A", "B") }, { question: "Any?", multiSelect: true, options: opts("X", "Y") }] } };
 A.store.state = { sessions: [s] };
-const box = { dataset: { id: "s", request: "R" }, scrollTop: 0 };
+const box = { dataset: { id: "s", request: "R" }, scrollTop: 0, parentElement: document };
 const tap = dataset => Q.questionClick({ target: { closest: q => q === ".qs" ? box : { dataset } } });
 const off = () => / disabled>/.test(Q.questionHTML(s).split('data-send="1"')[1]);
 out.open = off();
