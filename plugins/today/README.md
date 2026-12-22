@@ -28,7 +28,8 @@ row under them, *N more in Mail* (or *Inbox*), opens the app.
 | `r` | Claude suggests again |
 | ⇧C | Ask Claude for a review of the day (in Ask Claude, with its tools) |
 | `1`–`9` | The sidebar's rows: Overview, then each part |
-| `h` ←, `Tab` | Keys to the sidebar: `j` `k` pick, `l` ⏎ → or `Esc` back to the list |
+| Ctrl ↑ ↓ | The view before, after |
+| `h` ←, `Tab` | Keys to the sidebar: `j` `k` pick, `l` `o` ⏎ → or `Esc` back to the list |
 | ⌘R | Read the day again (it does every 3 minutes, and as the window comes forward) |
 | ⌘, | Settings |
 | ⌘B | Hide or show the sidebar |

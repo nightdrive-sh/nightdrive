@@ -16,18 +16,14 @@ AppSidebar {
     readonly property var views: [{ key: "all", name: "Overview", glyph: "sunrise" }].concat(store.shown)
     readonly property int current: views.findIndex(v => v.key === store.view)
     function openAt(i) { if (i >= 0 && i < views.length) store.view = views[i].key }
-    function step(d) { openAt(Math.max(0, Math.min(views.length - 1, (current < 0 ? 0 : current) + d))) }
+    function step(d) { openAt(Math.max(0, Math.min(views.length - 1, (current < 0 ? 0 : current) + d))) }      // Ctrl ↑ ↓ from the list
+    NavKeys { id: navKeys }
 
     Keys.onPressed: e => {
-        const k = e.key
         root.c.moved(e)
-        if (k === Qt.Key_Down || k === Qt.Key_J) step(1)
-        else if (k === Qt.Key_Up || k === Qt.Key_K) step(-1)
-        else if (k === Qt.Key_Home) openAt(0)
-        else if (k === Qt.Key_End) openAt(views.length - 1)
-        else if (k >= Qt.Key_1 && k <= Qt.Key_9) openAt(k - Qt.Key_1)
-        else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Right].indexOf(k) >= 0
-                 || e.text === "l" || e.text === "h") root.done()
+        const i = navKeys.row(e, Math.max(0, current), views.length)
+        if (i >= 0) openAt(i)
+        else if (navKeys.leaves(e)) root.done()
         else return
         e.accepted = true
     }

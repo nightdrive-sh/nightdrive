@@ -15,12 +15,14 @@ QtObject {
             ["w", "Move the task off today: tomorrow, next Monday, in a week, no due"],
             ["r", "Claude suggests again"],
             ["⇧C", "Ask Claude for a review of the day"],
-            ["⌘R", "Read the day again"]] },
+            Shared.line("reload", "Read the day again")] },
         { title: "Views", keys: [
             Shared.line("views", "Overview, then each part"),
-            Shared.like("back", "h ←  Tab", "To the sidebar (j k pick; l ⏎ → back)"),
-            ["⌘B", "Show or hide the sidebar"],
-            ["⌘,", "Settings"]] },
+            Shared.line("stepView", "The view before, after"),
+            Shared.line("back", "To the sidebar (j k pick; l ⏎ → back)"),
+            Shared.line("panes", "To the sidebar, and back"),
+            Shared.line("sidebar"),
+            Shared.line("settings")] },
         { title: "Window", keys: [
             Shared.line("help"),
             Shared.line("quit")] }

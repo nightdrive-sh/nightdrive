@@ -90,6 +90,7 @@ ShellRoot {
             anchors.fill: parent
             spacing: 0
             AppPointer { c: win.look }
+            Keys.onPressed: e => sheet.pressed(e)        // what the sidebar leaves alone: ?
 
             Sidebar {
                 id: nav
@@ -127,7 +128,13 @@ ShellRoot {
             const enter = k === Qt.Key_Return || k === Qt.Key_Enter
             win.look.moved(e)
             sheet.pressed(e)
-            if (e.accepted || cmd) return
+            if (e.accepted) return
+            if (cmd) {
+                if (k !== Qt.Key_Down && k !== Qt.Key_Up) return
+                nav.step(k === Qt.Key_Down ? 1 : -1)
+                e.accepted = true
+                return
+            }
             const gg = win.gPending && e.text === "g"
             win.gPending = false
             // Overview's cards are a grid (ReviewList, #4458): hjkl and the arrows move in it, only ⏎ and o open;
