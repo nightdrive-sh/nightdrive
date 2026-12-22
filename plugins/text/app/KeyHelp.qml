@@ -11,7 +11,7 @@ QtObject {
             Shared.like("new", "n", "With no file open: a new file"),
             ["⌘S", "Save; changed elsewhere: keep mine"],
             ["⇧⌘W", "Close the file (asks if it isn't saved)"],
-            ["Ctrl Tab  ⇧Ctrl Tab", "The next, the previous open file"],
+            ["Ctrl Tab  Ctrl ⇧Tab", "The next, the previous open file"],
             Shared.line("sidebar", "Show or hide the open files")] },
         { title: "Text", keys: [
             Shared.like("search", "⌘F", "Find: ⏎ next, ⇧⏎ previous, Esc back"),
