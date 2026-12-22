@@ -174,40 +174,29 @@ FocusScope {
         story: view.story
     }
 
-    Keys.onPressed: e => {
-        const k = e.key, shift = e.modifiers & Qt.ShiftModifier
-        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { app.windowKey(e); return }
-        view.app.look.moved(e)
-        // Beside the list the column scrolls: ↓ ↑ j k a little, Space ⇧Space PgDn PgUp a screen; ← back to the list
-        if (preview && (k === Qt.Key_Down || k === Qt.Key_J)) scroller.lines(1)
-        else if (preview && (k === Qt.Key_Up || k === Qt.Key_K)) scroller.lines(-1)
-        else if (preview && (k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift))) scroller.screens(1)
-        else if (preview && (k === Qt.Key_PageUp || (k === Qt.Key_Space && shift))) scroller.screens(-1)
-        else if (preview && k === Qt.Key_Home) scroller.toTop()
-        else if (preview && k === Qt.Key_End) scroller.toEnd()
-        else if (preview && k === Qt.Key_Left) { if (!e.isAutoRepeat) back() }
-        else if (preview && k === Qt.Key_Right) {}
-        else if (k === Qt.Key_Right || k === Qt.Key_PageDown || k === Qt.Key_Down || k === Qt.Key_J || (k === Qt.Key_Space && !shift)) turn(1)
-        // ← on the first page goes back to the list, as h and Esc do; a held one stops at the first page
-        else if (k === Qt.Key_Left && text.page === 0) { if (!e.isAutoRepeat) back() }
-        else if (k === Qt.Key_Left || k === Qt.Key_PageUp || k === Qt.Key_Up || k === Qt.Key_K || (k === Qt.Key_Space && shift)) turn(-1)
-        else if (k === Qt.Key_Home) text.goTo(0)
-        else if (k === Qt.Key_End) text.goTo(pages.length - 1)
-        else if (k === Qt.Key_Escape || k === Qt.Key_Backspace || k === Qt.Key_H) back()
-        // Beside the list (preview): ⏎ the whole window, [ ] the list's story before or after
-        else if (preview && (k === Qt.Key_Return || k === Qt.Key_Enter)) expand()
-        else if (k === Qt.Key_BracketRight) { if (preview) next(1); else app.openNext(1) }
-        else if (k === Qt.Key_BracketLeft) { if (preview) next(-1); else app.openNext(-1) }
-        else if (k === Qt.Key_S) app.toggleSaved(story)
-        else if (k === Qt.Key_A) app.toggleLater(story)
-        else if (k === Qt.Key_O) app.openLink(story)
-        else {
-            app.windowKey(e)
-            // Beside the list a key of its own would go on to the list's (d would ask to remove the feed): only ⇧F ⇧L,
-            // the view's switch, do
-            if (preview && !(shift && (k === Qt.Key_F || k === Qt.Key_L))) e.accepted = true
-            return
-        }
-        e.accepted = true
-    }
+    // Its keys, for ReaderKeys.qml. ← on the first page goes back to the list, as h and Esc do; a held one stops at the
+    // first page. Beside the list (preview) the column scrolls: ↓ ↑ j k a little, Space ⇧Space PgDn PgUp a screen; ← back
+    // to the list, ⏎ the whole window, [ ] the list's story before or after
+    function forth(d) { if (preview) scroller.screens(d); else turn(d) }
+    function goLeft(e) { if (!preview && text.page > 0) turn(-1); else if (!e.isAutoRepeat) back() }
+    function other(d) { if (preview) next(d); else app.openNext(d) }
+    readonly property var does: Object.assign({
+        move: d => { if (preview) scroller.lines(d); else turn(d) },
+        ends: last => { if (!preview) text.goTo(last ? pages.length - 1 : 0); else if (last) scroller.toEnd(); else scroller.toTop() },
+        open: (row, i, t) => { if (t === "o") app.openLink(story); else if (preview && t === "⏎") expand() },
+        back: () => back(),
+        close: () => back()
+    }, !preview ? {} : {
+        // Only ⌘⌫ removes the list's feed from here, not a d meant for the story
+        "delete": (rows, t) => { if (t === "⌘⌫") app.askRemove(app.source) }
+    })
+    readonly property var own: Object.assign({
+        "→": () => { if (!preview) turn(1) }, "←": e => goLeft(e), "⌫": () => back(),
+        PgDn: () => forth(1), Space: () => forth(1), PgUp: () => forth(-1), "⇧Space": () => forth(-1),
+        "]": () => other(1), "[": () => other(-1),
+        s: () => app.toggleSaved(story), a: () => app.toggleLater(story)
+    }, !preview ? {} : {
+        "⇧F": () => app.setting("layout", "front"), "⇧L": () => app.setting("layout", "list")
+    })
+    readonly property var repeats: ["[", "]"]
 }

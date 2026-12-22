@@ -203,24 +203,20 @@ FocusScope {
         }
     }
 
-    Keys.onPressed: e => {
-        const k = e.key, shift = e.modifiers & Qt.ShiftModifier
-        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { app.windowKey(e); return }
-        view.app.look.moved(e)
-        if (k === Qt.Key_Right || k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift && !zoomed)) turn(1)
-        // ← on the first spread goes back to the shelf, as h and Esc do; a held one stops there
-        else if (k === Qt.Key_Left && list.currentIndex === 0 && !zoomed) { if (!e.isAutoRepeat) close() }
-        else if (k === Qt.Key_Left || k === Qt.Key_PageUp || (k === Qt.Key_Space && shift && !zoomed)) turn(-1)
-        else if (zoomed && (k === Qt.Key_Down || k === Qt.Key_J || k === Qt.Key_Space)) scroll(shift ? -list.height * 0.8 : k === Qt.Key_Space ? list.height * 0.8 : 80)
-        else if (zoomed && (k === Qt.Key_Up || k === Qt.Key_K)) scroll(-80)
-        else if (!zoomed && (k === Qt.Key_Down || k === Qt.Key_J)) turn(1)
-        else if (!zoomed && (k === Qt.Key_Up || k === Qt.Key_K)) turn(-1)
-        else if (k === Qt.Key_Home) list.currentIndex = 0
-        else if (k === Qt.Key_End) list.currentIndex = spreads.length - 1
-        else if (k === Qt.Key_Z) zoomed = !zoomed
-        else if (k === Qt.Key_Escape && zoomed) zoomed = false
-        else if (k === Qt.Key_Escape || k === Qt.Key_Backspace || k === Qt.Key_H) close()
-        else { app.windowKey(e); return }
-        e.accepted = true
-    }
+    // Its keys, for ReaderKeys.qml. ← on the first spread goes back to the shelf, as h and Esc do; a held one stops there.
+    // Zoomed, ↓ ↑ j k and Space scroll the spread
+    function goLeft(e) { if (list.currentIndex > 0 || zoomed) turn(-1); else if (!e.isAutoRepeat) close() }
+    function screen(d) { if (zoomed) scroll(d * list.height * 0.8); else turn(d) }
+    readonly property var does: ({
+        move: d => { if (zoomed) scroll(80 * d); else turn(d) },
+        ends: last => list.currentIndex = last ? spreads.length - 1 : 0,
+        back: () => close(),
+        close: () => { if (zoomed) zoomed = false; else close() }
+    })
+    readonly property var own: ({
+        "→": () => turn(1), "←": e => goLeft(e), "⌫": () => close(),
+        PgDn: () => turn(1), PgUp: () => turn(-1), Space: () => screen(1), "⇧Space": () => screen(-1),
+        z: () => zoomed = !zoomed
+    })
+    readonly property var repeats: []
 }

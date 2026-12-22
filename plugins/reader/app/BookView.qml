@@ -131,21 +131,19 @@ FocusScope {
         }
     }
 
-    Keys.onPressed: e => {
-        const k = e.key, shift = e.modifiers & Qt.ShiftModifier
-        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { app.windowKey(e); return }
-        view.app.look.moved(e)
-        if (k === Qt.Key_Right || k === Qt.Key_PageDown || k === Qt.Key_Down || k === Qt.Key_J || (k === Qt.Key_Space && !shift)) turn(1)
-        // ← on the book's first page goes back to the shelf, as h and Esc do; a held one stops there
-        else if (k === Qt.Key_Left && text.page === 0 && view.part.n === 0) { if (!e.isAutoRepeat) close() }
-        else if (k === Qt.Key_Left || k === Qt.Key_PageUp || k === Qt.Key_Up || k === Qt.Key_K || (k === Qt.Key_Space && shift)) turn(-1)
-        else if (k === Qt.Key_Home) text.goTo(0)
-        else if (k === Qt.Key_End) text.goTo(pages.length - 1)
-        else if (k === Qt.Key_BracketRight) chapter(1)
-        else if (k === Qt.Key_BracketLeft) chapter(-1)
-        else if (k === Qt.Key_T) app.openContents()
-        else if (k === Qt.Key_Escape || k === Qt.Key_Backspace || k === Qt.Key_H) close()
-        else { app.windowKey(e); return }
-        e.accepted = true
-    }
+    // Its keys, for ReaderKeys.qml. ← on the book's first page goes back to the shelf, as h and Esc do; a held one stops there
+    function goLeft(e) { if (text.page > 0 || view.part.n > 0) turn(-1); else if (!e.isAutoRepeat) close() }
+    readonly property var does: ({
+        move: d => turn(d),
+        ends: last => text.goTo(last ? pages.length - 1 : 0),
+        back: () => close(),
+        close: () => close()
+    })
+    readonly property var own: ({
+        "→": () => turn(1), "←": e => goLeft(e), "⌫": () => close(),
+        PgDn: () => turn(1), Space: () => turn(1), PgUp: () => turn(-1), "⇧Space": () => turn(-1),
+        "]": () => chapter(1), "[": () => chapter(-1),
+        t: () => app.openContents()
+    })
+    readonly property var repeats: ["[", "]"]
 }

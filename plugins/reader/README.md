@@ -29,7 +29,7 @@ Your RSS and Atom feeds read like a magazine, and your books and magazines besid
 | ⌘R | Fetch now, and look in the library again |
 | ⌘, | The Feeds page, with every feed (the sidebar's More too) |
 | `1`–`9` or Ctrl+↑ Ctrl+↓ | A row of the sidebar |
-| `gg` ⇧G, `Home` `End` | The first and last story |
+| `gg` ⇧G, `Home` `End` | The first and last story; in an article or a book, page |
 | `r` or `F2` | Rename the feed the sidebar is on (a right click on it: Rename, Remove) |
 | `Delete`, ⌘⌫ or `d` | Remove the feed the sidebar is on, after asking |
 | ⌘B | Hide or show the sidebar |

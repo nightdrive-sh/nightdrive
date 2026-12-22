@@ -1,8 +1,8 @@
 import QtQuick
 import "kit/SharedKeys.js" as Shared
 
-// The window's keys for its key sheet (?, kit/KeySheet.qml). shell.qml, FrontKeys.qml, ReaderSidebar.qml,
-// ArticleView.qml, BookView.qml, PdfView.qml and Library.qml do what they say: change a key there, and its line here.
+// The window's keys for its key sheet (?, kit/KeySheet.qml). ReaderKeys.qml and the pages it names
+// (FrontKeys.qml, ArticleView.qml …) do what they say: change a key there, and its line here.
 QtObject {
     readonly property var groups: [
         { title: "Front page", keys: [
@@ -38,7 +38,7 @@ QtObject {
         { title: "Article", keys: [
             ["← →  Space", "Turn the page; ← on the first, back to the list"],
             Shared.like("move", "↑ ↓  j k", "The page before, after"),
-            Shared.like("ends", "Home  End", "First, last page"),
+            Shared.line("ends", "First, last page"),
             ["[  ]", "Story before, after"],
             ["s", "Save"],
             ["a", "Read later"],
@@ -49,6 +49,7 @@ QtObject {
             ["← →  Space", "Turn the page (← on the first, back to the shelf); on the shelf, the book before, after"],
             Shared.like("back", "h  ←", "On the shelf: to the sidebar (← from the first book)"),
             Shared.like("open", "⏎  l", "Open the book or magazine where it was left"),
+            Shared.line("ends", "First, last page; on the shelf, the first, last book"),
             ["[  ]", "Chapter before, after"],
             ["t", "Contents"],
             ["z", "A magazine's page bigger, and back"],

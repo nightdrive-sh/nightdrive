@@ -19,7 +19,7 @@ FocusScope {
     property var marked: ({})               // {feed id: true}: kept by id, so a reload or a new order keeps them
     readonly property var markedIds: feeds.filter(f => marked[f.id] === true).map(f => f.id)
     readonly property int sideMargin: width >= 880 ? 40 : 24
-    property bool gPending: false
+    readonly property alias list: view
 
     // The page opened: back from the feed it opened (from), on that feed with the marks as they were; else afresh,
     // on the first with none marked, so d never takes marks made long before and out of mind
@@ -64,39 +64,24 @@ FocusScope {
         if (ids.length) app.askRemoveFeeds(ids)
     }
 
-    Keys.onPressed: e => key(e)
-    // The page's keys; the window's IPC feedsKey hands a test's here too
-    function key(e) {
-        const k = e.key
-        const ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
-        const shift = (e.modifiers & Qt.ShiftModifier) !== 0
-        const gg = gPending && e.text === "g"
-        gPending = false
-        if (ctrl && k === Qt.Key_A) { const m = {}; for (const f of feeds) m[f.id] = true; marked = m }
-        else if (ctrl && k === Qt.Key_Backspace) remove()
-        else if (ctrl) { app.windowKey(e); return }
-        else {
-            app.look.moved(e)
-            if (gg) pick(0)
-            else if (e.text === "g") gPending = true
-            else if (e.text === "G" || k === Qt.Key_End) pick(feeds.length - 1)
-            else if (k === Qt.Key_Home) pick(0)
-            else if (e.text === "s") { toggleAt(current); pick(current + 1) }
-            else if ((k === Qt.Key_Down && shift) || e.text === "J") markMove(1)
-            else if ((k === Qt.Key_Up && shift) || e.text === "K") markMove(-1)
-            else if (k === Qt.Key_Down || k === Qt.Key_J) pick(c.stepFrom(view, current, 1))
-            else if (k === Qt.Key_Up || k === Qt.Key_K) pick(c.stepFrom(view, current, -1))
-            else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_O) open(current)
-            else if (k === Qt.Key_Left || k === Qt.Key_H) app.leaveFeeds()
-            else if (k === Qt.Key_Escape && markedIds.length) clearMarks()
-            else if (k === Qt.Key_Escape) app.leaveFeeds()
-            else if (e.text === "d" || k === Qt.Key_Delete) remove()
-            else if (e.text === "r" || k === Qt.Key_F2) { if (feeds[current]) app.askRename(app.sourceOf(feeds[current].id)) }
-            else if (e.text === "+") app.addFeed()
-            else { app.windowKey(e); return }
-        }
-        e.accepted = true
-    }
+    // The page's keys, for ReaderKeys.qml: the kit moves the pick and marks, with the marks kept here (the pointer's too)
+    readonly property var marking: ({
+        count: markedIds.length,
+        rows: () => feeds.filter(f => marked[f.id] === true),
+        toggle: i => toggleAt(i),
+        set: (i, on) => { if (feeds[i]) set(feeds[i].id, on) },
+        all: () => { const m = {}; for (const f of feeds) m[f.id] = true; marked = m },
+        clear: () => clearMarks()
+    })
+    readonly property var does: ({
+        open: (feed, i) => open(i),
+        back: () => app.leaveFeeds(),
+        close: () => { if (markedIds.length) clearMarks(); else app.leaveFeeds() },
+        "delete": () => remove(),
+        rename: feed => { if (feed) app.askRename(app.sourceOf(feed.id)) }
+    })
+    readonly property var own: ({ "+": () => app.addFeed(), "⇧J": () => markMove(1), "⇧K": () => markMove(-1) })
+    readonly property var repeats: ["s", "⇧J", "⇧K"]
 
     // The kit's page header, as the shelf's: how many are marked, while some are, and Add and Fetch now at its right
     AppPageHeader {

@@ -46,13 +46,13 @@ ShellRoot {
             function feedsKey(name: string): void {
                 const named = { Return: Qt.Key_Return, Escape: Qt.Key_Escape, Delete: Qt.Key_Delete, Down: Qt.Key_Down, Up: Qt.Key_Up }
                 const k = named[name] || (name.length === 1 ? name.toUpperCase().charCodeAt(0) : 0)
-                feedsView.key({ key: k, text: name.length === 1 ? name : "", modifiers: Qt.NoModifier, accepted: false })
+                keys.pressed({ key: k, text: name.length === 1 ? name : "", modifiers: Qt.NoModifier, accepted: false })
             }
             // A key where the keys are, the sidebar or the front page ("h", "Left"), as its handler takes it: a test's
             function key(name: string): void {
                 const named = { Return: Qt.Key_Return, Escape: Qt.Key_Escape, Left: Qt.Key_Left, Right: Qt.Key_Right, Down: Qt.Key_Down, Up: Qt.Key_Up, Tab: Qt.Key_Tab }
-                const e = { key: named[name] || name.toUpperCase().charCodeAt(0), text: named[name] ? "" : name, modifiers: Qt.NoModifier, accepted: false, isAutoRepeat: false }
-                if (win.sideKeyed) sidebar.key(e); else if (front.focus) frontKeys.press(e); else win.windowKey(e)
+                const e = { key: named[name] || name.toUpperCase().charCodeAt(0), text: named[name] ? "" : name, modifiers: /^[A-Z]$/.test(name) ? Qt.ShiftModifier : Qt.NoModifier, accepted: false, isAutoRepeat: false }
+                keys.pressed(e)
             }
             // Where the keys are, and on what: the sidebar's row, the front page's page and story
             function place(): string {
@@ -198,6 +198,8 @@ ShellRoot {
                                                                 [at("books"), at("magazines")]).filter(i => i === "more" || i >= 0)
         }
         function pickRow(i) { if (i === "more") openFeeds(); else if (i !== undefined) pickSource(i) }
+        // The row at i of sideOrder from the sidebar: its page beside it at once, and the keys stay there
+        function pickBeside(i) { pickRow(sideOrder[i]); sidebar.forceActiveFocus() }
         // The Feeds page over the source, which stays picked below it: h ← go back to it
         property bool feedsPage: false
         property bool fromFeeds: false      // the feed open came from the page: Esc goes back there
@@ -387,10 +389,9 @@ ShellRoot {
         // A link in an article opens on the web: an article can come from anyone, and another scheme (file:, an app's
         // own) would open something on this computer at its word
         function openUrl(url) { if (/^https?:\/\//i.test(url)) Qt.openUrlExternally(url) }
-        function addFeed() { addPanel.open(true) }
+        function addFeed() { if (!addPanel.visible) addPanel.open(true) }       // open, it may be looking for the feed typed
+        function newFeed() { addPanel.open(false) }     // an empty field
         function openContents() { toc.open() }
-        readonly property alias sheetShown: sheet.shown
-        function toggleSheet() { sheet.shown = !sheet.shown }
         function openLink(st) {
             if (st && /^https?:\/\//.test(st.link)) Qt.openUrlExternally(st.link)
         }
@@ -429,14 +430,8 @@ ShellRoot {
         function say(t) { note = t; noteTimer.restart() }
         Timer { id: noteTimer; interval: 3500; onTriggered: win.note = "" }
 
-        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: addPanel.open(false) }  // an empty field
-        Shortcut { sequences: ["Ctrl+V", "Meta+V"]; enabled: !addPanel.visible; onActivated: addPanel.open(true) }
-        Shortcut { sequences: ["Ctrl+R", "Meta+R"]; onActivated: win.refresh() }
-        Shortcut { sequences: ["Ctrl+,", "Meta+,"]; onActivated: win.feedsPage ? win.leaveFeeds() : win.openFeeds() }
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
         Shortcut { sequences: ["Ctrl++", "Ctrl+=", "Meta++", "Meta+="]; onActivated: win.textSize(1) }
         Shortcut { sequences: ["Ctrl+-", "Meta+-"]; onActivated: win.textSize(-1) }
-        Shortcut { sequences: ["Ctrl+Q", "Meta+Q"]; onActivated: win.quit() }
         // The text selected with the mouse (TextSelect.qml); Hyprland sends ⌘C as Ctrl+Insert (AppSelection.isCopy)
         Shortcut { sequences: ["Ctrl+C", "Meta+C", "Ctrl+Insert"]; enabled: AppSelection.text !== ""; onActivated: AppSelection.copy() }
 
@@ -449,7 +444,12 @@ ShellRoot {
             anchors.fill: parent
             spacing: 0
             AppPointer { c: win.look }
-            Keys.onPressed: e => sheet.pressed(e)
+            ReaderKeys {
+                id: keys
+                win: win; c: win.look; sheet: sheet; feedsPage: feedsView
+                page: win.feedsPage ? feedsView : win.reading ? article : win.book ? (win.book.format === "pdf" ? pdfView : bookView)
+                    : win.shelving ? shelfView : front.preview.focus ? front.preview : frontKeys
+            }
 
             ReaderSidebar {
                 id: sidebar
@@ -485,7 +485,6 @@ ShellRoot {
                          : "No stories here yet."
                     onOpen: i => win.open(i)
                     onMenu: (i, item, pos) => win.storyMenu(i, item, pos)
-                    Keys.onPressed: e => frontKeys.press(e)
                 }
                 ArticleView {
                     id: article
@@ -527,24 +526,6 @@ ShellRoot {
                     c: win.look; app: win
                 }
             }
-        }
-
-        // The window's keys, after a page's own (FrontKeys.qml, the shelf's, the sidebar's)
-        function windowKey(e) {
-            const k = e.key, ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
-            if (sheet.shown && k !== Qt.Key_Question) sheet.shown = false
-            // The sidebar's rows as it shows them: More among them, the feeds behind it not
-            const at = sideOrder.indexOf(feedsPage ? "more" : source)
-            if (ctrl && k === Qt.Key_Down) pickRow(sideOrder[at + 1])
-            else if (ctrl && k === Qt.Key_Up) { if (at > 0) pickRow(sideOrder[at - 1]) }
-            else if (ctrl) return
-            // As in the other apps; back from there with it too, to where the keys were (ReaderSidebar's key)
-            else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) toSide()
-            else if (k === Qt.Key_N) addPanel.open(false)
-            else if (k >= Qt.Key_1 && k <= Qt.Key_9) pickRow(sideOrder[k - Qt.Key_1])
-            else if (k === Qt.Key_Question) sheet.shown = !sheet.shown
-            else return
-            e.accepted = true
         }
 
         // The mouse's back and forward buttons: back as Esc, forward again to where it came from (#5461)

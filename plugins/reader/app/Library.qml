@@ -115,20 +115,13 @@ FocusScope {
               + shelf.dir.replace(Quickshell.env("HOME"), "~") + "."
     }
 
-    Keys.onPressed: e => {
-        const k = e.key
-        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { shelf.app.windowKey(e); return }
-        shelf.app.look.moved(e)
-        if (k === Qt.Key_Right || k === Qt.Key_Space) step(1)
-        // ← from the first book, and h, to the sidebar; a held ← stops at the first book
-        else if (k === Qt.Key_H || (k === Qt.Key_Left && current === 0)) { if (!e.isAutoRepeat) shelf.app.toSide() }
-        else if (k === Qt.Key_Left) step(-1)
-        else if (k === Qt.Key_Down || k === Qt.Key_J) row(1)
-        else if (k === Qt.Key_Up || k === Qt.Key_K) row(-1)
-        else if (k === Qt.Key_Home) step(-books.length)
-        else if (k === Qt.Key_End) step(books.length)
-        else if ((k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_L || k === Qt.Key_O) && books[current]) open(books[current])
-        else { shelf.app.windowKey(e); return }
-        e.accepted = true
-    }
+    // Its keys, for ReaderKeys.qml. ← from the first book, and h, to the sidebar; a held ← stops at the first book
+    function goLeft(e) { if (current > 0) step(-1); else if (!e.isAutoRepeat) app.toSide() }
+    readonly property var does: ({
+        move: d => row(d),
+        ends: last => step(last ? books.length : -books.length),
+        open: () => { if (books[current]) open(books[current]) }
+    })
+    readonly property var own: ({ "→": () => step(1), "←": e => goLeft(e), Space: () => step(1), "⇧Space": () => step(1) })
+    readonly property var repeats: []
 }
