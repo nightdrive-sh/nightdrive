@@ -21,6 +21,8 @@ import qs
 // gives way to its neighbours instead of lying under them. Unset, it is as wide as its label. compact shows the glyph
 // alone, its label left to the tip; fullWidth is its width with the label all the same, so a bar can tell whether its
 // buttons' labels fit and make them compact without the measure looping back (Tasks' page bar, #4438).
+// A large one that is its glyph alone is as wide as high, its glyph 18 as AppHeaderButton's: at the 15 it has beside a
+// label it read small in its round ground (#5682).
 Rectangle {
     id: root
     required property QtObject c
@@ -34,7 +36,11 @@ Rectangle {
     property bool busy: false
     property bool busySignal: false
     property color hoverColor: c.hover      // under the pointer; a coloured card gives its own, which shows on it
-    property int glyphSize: large ? 15 : 13
+    readonly property bool pill: true      // AppPageHeader tells its pills from its bare glyphs by it
+    readonly property int wordGlyph: large ? 15 : 13        // the glyph beside a label
+    property int glyphSize: large && !labelShown ? 18 : wordGlyph
+    property color glyphColor: c.text      // at rest and under the pointer; strong and on have their own
+    property string glyphFamily: Icons.familyLight
     property real glyphRotation: 0
     property string tip: ""
     property string keys: ""
@@ -46,16 +52,17 @@ Rectangle {
     // AppPanelButton's: a panel in today's style (Files' Print, #4927) answers with these, their keys as caps
     property bool panelAnswer: false
     readonly property bool labelShown: label !== "" && !compact
-    readonly property real fullWidth: (glyph !== "" ? glyphText.implicitWidth : 0)
-        + (label !== "" ? labelText.implicitWidth + (glyph !== "" ? row.spacing : 0) + (large ? 30 : 24) : (large ? 20 : 14))
+    // From wordGlyph (Lucide's glyphs are as wide as their size), not the glyph drawn, which compact changes
+    readonly property real fullWidth: (glyph !== "" ? wordGlyph : 0)
+        + (label !== "" ? labelText.implicitWidth + (glyph !== "" ? row.spacing : 0) + (large ? 30 : 24) : (large ? 18 : 14))
         + (cap !== "" ? capKey.implicitWidth + row.spacing : 0)
     readonly property alias hovered: hover.hovered
     signal clicked()
-    readonly property real pad: labelShown ? (large ? 30 : 24) : (large ? 20 : 14)
+    readonly property real pad: labelShown ? (large ? 30 : 24) : (large ? 18 : 14)
     // From maxWidth, not width, so the label's width doesn't loop back through implicitWidth
     readonly property real labelRoom: maxWidth - pad - (glyph !== "" ? glyphText.implicitWidth + row.spacing : 0)
                                       - (cap !== "" ? capKey.implicitWidth + row.spacing : 0)
-    implicitWidth: Math.min(maxWidth, row.implicitWidth + pad)
+    implicitWidth: large && !labelShown && cap === "" ? implicitHeight : Math.min(maxWidth, row.implicitWidth + pad)
     implicitHeight: large ? 36 : 28
     radius: height / 2
     z: hovered ? 1 : 0
@@ -79,8 +86,8 @@ Rectangle {
             textFormat: Text.PlainText
             visible: root.glyph !== ""
             anchors.verticalCenter: parent.verticalCenter
-            text: Icons.g(root.glyph); font.family: Icons.familyLight; font.pixelSize: root.glyphSize
-            readonly property color tint: root.strong ? root.c.solid : root.on ? root.c.primary : root.c.text
+            text: Icons.g(root.glyph); font.family: root.glyphFamily; font.pixelSize: root.glyphSize
+            readonly property color tint: root.strong ? root.c.solid : root.on ? root.c.primary : root.glyphColor
             // Clear, not hidden, while the signal shows in its place: it keeps the pill's width, and opacity would hide
             // the signal too, its child
             color: root.busy && root.busySignal ? "transparent" : tint

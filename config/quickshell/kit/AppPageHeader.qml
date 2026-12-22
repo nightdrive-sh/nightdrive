@@ -3,7 +3,7 @@ import qs
 
 // A page's top, as Tasks has it (#3885): its name big (c.titleSize), a glyph in its own colour before it when it has one,
 // a line under it (how many, where: subtitle), and buttons at the right, level with the name (the default content: a
-// New, a ⋯). The name's capitals start where the sidebar's name (AppTitle at AppSidebar's titleY = c.top) does, so the
+// New, a ⋯: AppButton large, AppHeaderButton, ClaudeButton last), which it centres on the name's line. The name's capitals start where the sidebar's name (AppTitle at AppSidebar's titleY = c.top) does, so the
 // window's top edge reads as one line whatever the font. Put it at the page's top (x 0, the page's width); a list goes
 // under it (its height ends at the subtitle).
 Item {
@@ -86,6 +86,14 @@ Item {
         id: actionRow
         anchors.right: parent.right; anchors.rightMargin: root.indent
         anchors.verticalCenter: heading.verticalCenter
-        spacing: 6
+        spacing: bareGlyphs ? 2 : 6         // pills need the air, glyphs have it around them
+        // Bare glyphs and no pill among those shown: ClaudeButton is a bare glyph too
+        readonly property bool bareGlyphs: {
+            const shown = children.filter(k => k.visible && k.robot !== true)
+            return shown.some(k => k.headerGlyph === true) && !shown.some(k => k.pill === true)
+        }
+        // A Row lines its children up at the top, so one of another height sat off the line (Diary's Claude button,
+        // #5682): each is centred here, and no app has to remember it
+        onChildrenChanged: { for (const k of children) k.anchors.verticalCenter = verticalCenter }
     }
 }

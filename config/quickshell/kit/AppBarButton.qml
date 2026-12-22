@@ -10,7 +10,7 @@ Rectangle {
     id: root
     required property QtObject c
     property string glyph: ""
-    property int glyphSize: 14         // a bar of glyphs alone (Files' header) takes them a little bigger
+    property int glyphSize: !large ? 14 : labelShown ? 16 : 18     // large and alone: AppHeaderButton's (#5682)
     property string label: ""
     property bool compact: false
     property bool large: false         // a page's size, as AppButton's large: 36 high, 14 px words (Notes, #3977)
@@ -18,9 +18,10 @@ Rectangle {
     property string tip: ""
     property string keys: ""
     property string tipAlign: "left"
+    readonly property bool labelShown: label !== "" && !compact
     readonly property alias hovered: hover.hovered
     signal clicked()
-    implicitWidth: row.implicitWidth + (large ? 24 : 20)
+    implicitWidth: row.implicitWidth + (!large ? 20 : labelShown ? 24 : 18)
     implicitHeight: large ? 36 : 30
     radius: large ? height / 2 : 8     // large: a pill, as Tasks' buttons (#3977)
     z: hovered ? 1 : 0
@@ -34,12 +35,12 @@ Rectangle {
         Text {
             textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
-            text: Icons.g(root.glyph); font.family: Icons.family; font.pixelSize: root.large ? root.glyphSize + 2 : root.glyphSize
+            text: Icons.g(root.glyph); font.family: Icons.family; font.pixelSize: root.glyphSize
             color: root.strong ? root.c.accent : root.hovered ? root.c.title : root.c.text     // AppButton's text colour (#3977)
         }
         Text {
             textFormat: Text.PlainText
-            visible: !root.compact && root.label !== ""
+            visible: root.labelShown
             anchors.verticalCenter: parent.verticalCenter
             // Medium as AppButton's (Tasks' bar): regular read thinner beside them (#3977)
             text: root.label; font.family: root.c.font; font.pixelSize: root.large ? Theme.size.text : Theme.size.small

@@ -49,7 +49,7 @@ Rectangle {
                 required property var modelData
                 required property int index
                 readonly property bool picked: index === root.current
-                width: row.implicitWidth + (root.large ? 30 : 24); height: parts.height
+                width: row.implicitWidth + (!root.large ? 24 : root.compact ? 22 : 30); height: parts.height
                 z: hover.hovered ? 1 : 0
                 onZChanged: root.hoveredParts += hover.hovered ? 1 : -1
                 // a part taken away while hovered (the model changed) counts down too, or the row stayed raised (#4775)
@@ -71,7 +71,7 @@ Rectangle {
                         textFormat: Text.PlainText
                         visible: root.compact && (part.modelData.glyph || "") !== ""
                         anchors.verticalCenter: parent.verticalCenter
-                        text: Icons.g(part.modelData.glyph || ""); font.family: Icons.family; font.pixelSize: root.large ? 15 : 13
+                        text: Icons.g(part.modelData.glyph || ""); font.family: Icons.family; font.pixelSize: root.large ? 18 : 13      // alone in a large one, as AppHeaderButton's (#5682)
                         color: part.picked ? root.c.accent : root.c.dim
                     }
                     Text {
