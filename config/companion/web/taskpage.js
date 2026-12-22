@@ -71,7 +71,7 @@ export function taskPage(box, on) {
   }
 
   // The desktop page's bar, by what its state allows (TaskPage.qml): Stop while a turn runs; Edit (the title, due and
-  // note); Later, as the notification's; Land in the project's word while its branch waits ("Vie deviin"), strong
+  // note); Later, as the notification's; Land in the project's word while its branch waits ("Land in dev"), strong
   // once the session has ended; Accept plan in Done's place while a plan is ready; Done, strong when Claude said it
   // is done, Open again once it is. Try stays on the computer. What only the computer does (Later, Land, Accept
   // plan) is dimmed while it is off: the app's copy can't

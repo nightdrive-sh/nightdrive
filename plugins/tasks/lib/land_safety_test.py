@@ -192,7 +192,7 @@ class LandSafety(worktree_test.Worktree):
         self.assertTrue(self.tasks("unland", "--json", "1")["lands_again"])
         self.assertFalse((self.repo / "feature.txt").exists())
         # It waits to land again, its Land offered and Done keeping the worktree
-        self.assertEqual(self.waits(), (1, "Vie deviin"))
+        self.assertEqual(self.waits(), (1, "Land in dev"))
         state = self.tasks("land", "--state", "--json", "1")
         self.assertEqual(state["state"], "ready")
         self.assertIn("Reland #1", state["commits"][0])
@@ -232,7 +232,7 @@ class LandSafety(worktree_test.Worktree):
         self.tasks("land", "--json", "1")
         self.tasks("unland", "--json", "1")
         self.git(self.wt, "merge", "-q", "--ff-only", "dev")
-        self.assertEqual(self.waits(), (1, "Vie deviin"))
+        self.assertEqual(self.waits(), (1, "Land in dev"))
         self.finished()
         self.done_unlanded()
         self.assertTrue(self.wt.exists())

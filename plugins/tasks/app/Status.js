@@ -10,7 +10,7 @@
 // stopped (Stop ended it), closed (nothing runs: the conversation stays, Continue goes on with it), ready (Claude
 // said it is done, tasks_done: it waits for your Done, #4054; a session that works or asks again shows that instead),
 // land (its worktree's branch has commits waiting to land, cli.py's to_land, #4066: the run ended without asking,
-// and the row and page have Try and Land; landed, it is ready). landWord: the Land button's word, "Vie deviin"
+// and the row and page have Try and Land; landed, it is ready). landWord: the Land button's word, "Land in dev"
 // uncommitted (#4303): Claude said it is done (ready, or its ✅) in the project's own folder, no worktree, and files it
 // wrote there wait for a commit (cli.py's uncommitted, {count, folder, files}): it waits for the user, not Ready
 // plan (#4121, lib/plan.py): Claude's done on a task with open tasks inside, a plan for the user's Accept plan; effort:
@@ -138,7 +138,7 @@ const LABELS = { working: "Working", asking: "Asks you", permission: "Wants perm
                  done: "Finished", ready: "Review", land: "Land?", uncommitted: "Uncommitted", failed: "Didn't finish", stopped: "Stopped", closed: "Session closed",
                  plan: "Plan ready", effort: "", waits: "Waiting for", "": "" }
 function label(kind) { return LABELS[kind] || "" }
-// The state's word: land's is its button's, "Vie deviin?" (#4066); an effort's its progress, and Ready once its tasks
+// The state's word: land's is its button's, "Land in dev?" (#4066); an effort's its progress, and Ready once its tasks
 // inside are all done says so (#4121)
 function stateLabel(st, kind) {
     const n = st.inner

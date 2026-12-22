@@ -72,12 +72,12 @@ class TaskButtons(unittest.TestCase):
         return json.loads(p.stdout) if ok else p.stderr
 
     def post(self):
-        return self.jcli("post", "Done", "--action", "try", "", "5", "--action", "land", "Vie deviin", "#5")["id"]
+        return self.jcli("post", "Done", "--action", "try", "", "5", "--action", "land", "Land in dev", "#5")["id"]
 
     def test_show_gives_each_its_state_asked_once(self):
         mid = self.post()
         acts = self.jcli("show", mid)["actions"]
-        self.assertEqual([(a["kind"], a["label"], a["task"]) for a in acts], [("try", "Try", 5), ("land", "Vie deviin", 5)])
+        self.assertEqual([(a["kind"], a["label"], a["task"]) for a in acts], [("try", "Try", 5), ("land", "Land in dev", 5)])
         self.assertEqual([a["state"]["state"] for a in acts], ["ready", "ready"])
         self.assertEqual(len([c for c in self.calls() if c.startswith("land --state")]), 1, "one task, asked once")
 
@@ -110,7 +110,7 @@ class TaskButtons(unittest.TestCase):
     def test_a_button_of_one_repo_asks_and_lands_that_repos_branch(self):
         # #4212: a task with worktrees in two repos has a Land for each, the repo named on the button
         env = {"HOME": str(self.home), "PATH": f"{self.bin}:/usr/bin:/bin", "CLAUDE_CODE_SESSION_ID": SID}
-        data = {"title": "Done", "actions": [{"kind": "land", "label": "Vie main-haaraan · companion", "task": 5,
+        data = {"title": "Done", "actions": [{"kind": "land", "label": "Land in main · companion", "task": 5,
                                               "repo": "companion"}, {"kind": "land", "task": 5, "repo": "../x"}]}
         p = subprocess.run([sys.executable, "-I", str(CLI), "post", "--stdin-json", "--json"], input=json.dumps(data),
                            capture_output=True, text=True, env=env, cwd=self.project)

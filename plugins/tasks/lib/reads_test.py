@@ -2,7 +2,7 @@
 """No change stops the Tasks window's reads (#4642): `.github/ci/check.py --test plugins/tasks/lib/reads_test.py`.
 
 A Done that closed a task's own window destroyed its command with it: the Done was lost, and the main window, waiting for
-its return, let every later read go, so "Vie deviin" stayed on a task long landed. Here the whole window (app/shell.qml)
+its return, let every later read go, so "Land in dev" stayed on a task long landed. Here the whole window (app/shell.qml)
 runs in Quickshell offscreen on tasks of its own, with cli.py slowed down, failing or never returning, and after each
 change a task renamed behind the window's back must show in it."""
 
@@ -43,7 +43,7 @@ if args[0] == "list" and r.returncode == 0 and not os.path.exists(FLAG):
     d = json.loads(out)
     for t in d["tasks"]:
         if t["id"] == ids["LAND"]:
-            t.update(to_land=1, land_word="Vie deviin")
+            t.update(to_land=1, land_word="Land in dev")
     out = json.dumps(d)
 sys.stdout.write(out)
 sys.exit(r.returncode)

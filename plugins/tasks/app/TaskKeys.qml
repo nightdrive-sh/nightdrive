@@ -69,7 +69,7 @@ QtObject {
                 else if (a.marks.count) a.edits.toggleDoneAll(a.marks.tasks)
                 else a.edits.finish(task)
             }
-            // Ctrl+L: Land ("Vie deviin", #4146), the button of a task whose branch waits to land, on its page and its
+            // Ctrl+L: Land ("Land in dev", #4146), the button of a task whose branch waits to land, on its page and its
             // row, as Ctrl+D is Done's. A Ctrl key, not a letter, as it changes the checkout's branch: a stray l can't
             else if (k === Qt.Key_L) {
                 if (!a.openTask && a.pane === "side") return false
@@ -284,7 +284,7 @@ QtObject {
                                   ["⇧M", "Show or hide the Project Manager"],
                                   ["⌘End", "The conversation to its newest line, following it again (or its round ↓)"],
                                   ["t", "Try its change from its worktree (an app's window, a terminal)"],
-                                  ["Ctrl L", "Land its branch (Vie deviin) once it waits to land: it is in Review then"]] },
+                                  ["Ctrl L", "Land its branch once it waits to land: it is in Review then"]] },
         { title: "Changing", keys: [Shared.line("new", "New task in this project (on a page: the task's)"), ["⇧N {on a page}", "A task inside it"], ["⇧⏎ {new task}", "Add it and start Do task"],
                                     ["Ctrl D", "Done, or open again"], ["Ctrl ⇧D", "Seen: a reply out of Needs you, the task left open"],
                                     Shared.line("copy", "Copy the number (#42)"), ["⇧C", "Copy the note (Markdown)"], Shared.line("rename"),

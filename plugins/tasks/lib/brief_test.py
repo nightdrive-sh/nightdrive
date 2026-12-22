@@ -101,12 +101,12 @@ class Row(unittest.TestCase):
             "last_before": "y" * 600, "waiting": "", "ready": True, "plan_ready": False, "accepted": False,
             "uncommitted": {"count": 3, "folder": "/f", "files": ["a", "b", "c"]}, "seen": None, "waits_for": [42],
             "steps": [{"text": "Run it", "cmd": "x", "done": ""}, {"text": "Done one", "cmd": "", "done": "2026"}],
-            "to_land": 2, "land_word": "Vie deviin"}
+            "to_land": 2, "land_word": "Land in dev"}
 
     def test_row(self):
         r = brief.row(self.FULL, {}, {"s1": {"running": False, "status": "done", "at": 5}})
         self.assertEqual(r, {"number": 7, "title": "Ship it", "list": "Work", "due": "2026-12-08", "kind": "bug",
-                             "ready": True, "waits_for": [42], "steps": ["Run it"], "land": "Vie deviin",
+                             "ready": True, "waits_for": [42], "steps": ["Run it"], "land": "Land in dev",
                              "uncommitted": 3, "run": "replied", "last": "x" * brief.LAST_CHARS + "…"})
         self.assertEqual(brief.row(self.FULL, {}, {}, last_chars=0).get("last"), None)
 

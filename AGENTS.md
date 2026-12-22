@@ -76,7 +76,7 @@ command, and ends with `--name ID down`. `nightdrive sandbox list` shows them al
   users run too, and reaches `main` only in a release, once tested. Users pick their channel with `nightdrive channel`
   (stable or dev).
 - Check the branch before committing (`git branch --show-current`): it is `dev`, or `task/N` in a Tasks run's
-  worktree, which lands in `dev` when the user presses Land ("Vie deviin") on the task in Tasks' Needs you; the run
+  worktree, which lands in `dev` when the user presses Land ("Land in dev") on the task in Tasks' Needs you; the run
   asks nothing about it (#4066). No commits straight to `main` and no
   cherry-picks, so `main` is always an earlier point of `dev` and a release has nothing to conflict with.
 - A release, and pushing, are the user's decisions: don't do either unasked. How a release is made (`nightdrive

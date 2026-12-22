@@ -174,7 +174,7 @@ Item {
     // The row's buttons at its end. Done for a task Claude said is done (#4054): one press, as x and the page's Done. A
     // soft ground of the theme colour, as the row's chips and its Ready: the plain pill's grey ground and edge looked
     // foreign in the row (#4064). Try and Land for one whose branch waits to land (#4066): the run ended without asking,
-    // and these wait here for as long as it takes; Land (its word, "Vie deviin") lands it and leaves it Ready. A plan
+    // and these wait here for as long as it takes; Land (its word, "Land in dev") lands it and leaves it Ready. A plan
     // ready (#4121) has Accept plan in Done's place: the task stays open as an effort, out of Needs you. Seen (#4941) for
     // a reply or a turn that broke off in Needs you: out of it until the next turn, the task left as it is. A Flow, so
     // stacked under the meta line (line.stacked) they wrap in a narrow window; at the end it is their width, one line
@@ -198,7 +198,7 @@ Item {
         }
         // One Land per repo whose branch waits (#4212: a run with worktrees in two repos), its word naming the repo;
         // a landed one is gone from lands. Ctrl L is the first's. A lone one leaves its repo to the line under the title,
-        // which says it already ("Vie main-haaraan · nightdrive-companion?"): the whole word took the title's room and
+        // which says it already ("Land in main · nightdrive-companion?"): the whole word took the title's room and
         // the row's end (#4386); the tip still names it
         Repeater {
             id: landButtons
@@ -264,7 +264,7 @@ Item {
         anchors.top: top.bottom; anchors.topMargin: 9
         spacing: 10
         // What stays on the line whole: the due, project, inside and the chips; the state's words (what) and the note's
-        // (rest) elide in what is left, so nothing runs under the row's buttons (#4386: a long "Vie main-haaraan · repo?")
+        // (rest) elide in what is left, so nothing runs under the row's buttons (#4386: a long "Land in main · repo?")
         readonly property real fixed: (waitsFor.visible ? waitsFor.width + spacing : 0)
                                       + (innerChip.visible ? innerChip.width + spacing : 0)
                                       + (chip.visible ? chip.width + spacing : 0)

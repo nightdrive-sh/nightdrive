@@ -82,9 +82,9 @@ What shows in it:
 ### Worktrees and Land
 
 - In a project whose folder is a git repo, each task's run gets a worktree of its own, so runs don't share one tree and nothing reaches your checkout half done: `~/.local/share/nightdrive/worktrees/<repo>-N` on branch `task/N`, made from the branch your checkout has out (`dev` in Nightdrive).
-- Claude commits there without asking. Landing it is yours, and the run doesn't ask: it ends, and the task waits in Needs you (its state named for the button, *Vie deviin?*) with **Try** and **Land** on its row and page for as long as it takes.
-- Land is named for the branch ("Vie deviin" / "Vie main-haaraan"); the ⋯ menu's **Claude in this project** › **Land button's word…** gives the project one of its own (`tasks folder LIST --land-word TEXT`). It lands the branch and leaves the task in Review for your Done (`tasks land --ready ID`).
-- A run that also changed another repo has a worktree there too (`<that repo>-N`). Each repo whose branch waits gets its own Land, named with the repo ("Vie main-haaraan · nightdrive-companion"), and a landed one's goes (`tasks land --repo NAME ID`; Ctrl L lands the first).
+- Claude commits there without asking. Landing it is yours, and the run doesn't ask: it ends, and the task waits in Needs you (its state named for the button, *Land in main?*) with **Try** and **Land** on its row and page for as long as it takes.
+- Land is named for the branch ("Land in main"); the ⋯ menu's **Claude in this project** › **Land button's word…** gives the project one of its own (`tasks folder LIST --land-word TEXT`). It lands the branch and leaves the task in Review for your Done (`tasks land --ready ID`).
+- A run that also changed another repo has a worktree there too (`<that repo>-N`). Each repo whose branch waits gets its own Land, named with the repo ("Land in main · nightdrive-companion"), and a landed one's goes (`tasks land --repo NAME ID`; Ctrl L lands the first).
 - Claude lands only when you ask it to (`tasks_land`, no card for a run's own task; another task's branch asks on Nightdrive's card).
 - **Land without asking** under a project's ⋯ menu › **Claude in this project**, switched on, lets its runs land by themselves once their tests pass, saying so in the thread (`tasks folder LIST --land auto|ask`).
 - On a conflict its session is told to resolve it and land: Claude resolves it, or asks.
@@ -229,7 +229,7 @@ The sidebar has *Needs you*, what needs you now:
 How it behaves:
 
 - **Seen** on its row or page (`⌃⇧D`) takes any of them out and leaves the task as it is, open with its due, with Undo; the next turn brings it back.
-- Needs you lists its tasks in the order they came to it, the oldest first and a new question last. A row keeps its place while you stay there (after *Vie deviin*, its Done is where the button was).
+- Needs you lists its tasks in the order they came to it, the oldest first and a new question last. A row keeps its place while you stay there (after *Land in main*, its Done is where the button was).
 - A task moved later (Later, `z`, or a due ahead) stays out of it until then, unless it asks. One in Review or waiting for you too stays out: it says *Needs you at 18:00* meanwhile and comes with its due's notification (a due on today's date without a time hides nothing).
 
 ### Done and Review
@@ -401,7 +401,7 @@ In a terminal:
 | `d` | To the trash (a project, in the sidebar: with its tasks), with Undo |
 | `⇧T` | The task's session in a terminal |
 | `t` | Try the task's change from its worktree (the row's or the page's **Try**) |
-| Ctrl L | Land its branch (**Vie deviin**), once it waits to land: on its page or its row in the list |
+| Ctrl L | Land its branch (**Land in main**), once it waits to land: on its page or its row in the list |
 | `/` or ⌘F | Search every project and Done: words in a title or note, or `#42` (also `tasks search WORDS`) |
 | `⇧N` in the list, ⌘⇧N | New project (also the + by Projects) |
 | ⌥↑ ⌥↓ | Move a task in its project or in Today (or drag it): tasks with a due go by date, and among those due the same day (or at the same time) and those without a due high priority comes first, then normal, then low, each in your order; a task you move stays where you put it until its priority changes; a move never changes a due |

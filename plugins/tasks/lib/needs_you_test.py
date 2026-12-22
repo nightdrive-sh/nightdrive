@@ -74,11 +74,11 @@ class Rules(unittest.TestCase):
 
     def test_a_branch_waiting_to_land_until_it_has(self):
         # #4066: the run ended without asking; Needs you has it, read or not, by its button's word
-        t = task(to_land=2, land_word="Vie deviin", ready=True, seen={"last": "Done.", "at": 9e15}, due="2026-11-30")
+        t = task(to_land=2, land_word="Land in dev", ready=True, seen={"last": "Done.", "at": 9e15}, due="2026-11-30")
         st = status([["state", t, [], {"s1": {"running": False, "status": "done", "at": 1234}}]])[0]
-        self.assertEqual((st["kind"], st["landWord"]), ("land", "Vie deviin"))
+        self.assertEqual((st["kind"], st["landWord"]), ("land", "Land in dev"))
         self.assertTrue(self.needs(t, st))
-        self.assertEqual(status([["kindLabel", t, st], ["labelWith", st]]), ["Vie deviin?", "Vie deviin?"])
+        self.assertEqual(status([["kindLabel", t, st], ["labelWith", st]]), ["Land in dev?", "Land in dev?"])
         # A timed-out run's words in waiting stay its line; a session that works or asks again shows that
         self.assertEqual(status([["state", dict(t, waiting="Try or Land"), [], {}]])[0]["kind"], "land")
         st = status([["state", t, [], {"s1": {"running": True, "ask": {"tool": "AskUserQuestion"}}}]])[0]

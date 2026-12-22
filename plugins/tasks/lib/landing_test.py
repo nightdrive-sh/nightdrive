@@ -53,7 +53,7 @@ class Landing(worktree_test.Worktree):
     def test_the_land_option_is_the_projects_word(self):
         # Made from the checkout's branch (dev here), else the project's own word (#3991)
         _, call = self.started()
-        self.assertIn('with Try and "Vie deviin" buttons', call["argv"][-1])
+        self.assertIn('with Try and "Land in dev" buttons', call["argv"][-1])
         out = self.tasks("folder", "--json", "--land-word", "  Julkaise ", "Nightdrive")
         self.assertEqual((out["land_word"], out["base"]), ("Julkaise", "dev"))
         self.tasks("add", "--list", "Nightdrive", "--", "Another")
@@ -65,9 +65,8 @@ class Landing(worktree_test.Worktree):
 
     def test_the_default_word_follows_the_branch(self):
         import landing
-        self.assertEqual(landing.default_word("main"), "Vie main-haaraan")
-        self.assertEqual(landing.default_word("dev"), "Vie deviin")
-        self.assertEqual(landing.default_word("main", "en"), "Land in main")
+        self.assertEqual(landing.default_word("main"), "Land in main")
+        self.assertEqual(landing.default_word("dev"), "Land in dev")
 
     def test_only_its_own_run_lands_without_the_card(self):
         self.env.pop("NIGHTDRIVE_TASK", None)
@@ -147,10 +146,10 @@ class Landing(worktree_test.Worktree):
         self.write(self.wt / "b.txt", "two\n")
         self.commit(self.wt, "Third (#1)")
         row = self.waiting()
-        self.assertEqual((row["to_land"], row["land_word"]), (2, "Vie deviin"))
+        self.assertEqual((row["to_land"], row["land_word"]), (2, "Land in dev"))
         # Its last commit's time, ms: when it began to wait, for Needs you's order (#4083)
         self.assertLess(abs(row["land_at"] / 1000 - time.time()), 600)
-        self.tasks("edit", "--waiting", "Try or Vie deviin", "1")
+        self.tasks("edit", "--waiting", "Try or Land in dev", "1")
         out = self.tasks("land", "--json", "--ready", "1")
         self.assertTrue(out["landed"] and out["ready"])
         self.assertEqual((self.repo / "b.txt").read_text(), "two\n")
@@ -168,7 +167,7 @@ class Landing(worktree_test.Worktree):
             self.commit(self.wt, "Second (#1)")
         finally:
             del self.env["GIT_COMMITTER_DATE"]
-        self.tasks("edit", "--waiting", "Try or Vie deviin", "1")
+        self.tasks("edit", "--waiting", "Try or Land in dev", "1")
         self.assertEqual(self.waiting()["land_at"], 1_796_029_200_000)
         self.assertTrue(self.tasks("land", "--json", "--ready", "1")["landed"])
         row = self.waiting()
@@ -217,7 +216,7 @@ class Landing(worktree_test.Worktree):
         self.tasks("folder", "--json", "--land-word", "Julkaise", "Nightdrive")   # the project's own repo's only
         row = self.waiting()
         self.assertEqual([(x["repo"], x["land_word"], x["to_land"]) for x in row["lands"]],
-                         [("companion", "Vie main-haaraan · companion", 1), ("dotfiles", "Julkaise · dotfiles", 1)])
+                         [("companion", "Land in main · companion", 1), ("dotfiles", "Julkaise · dotfiles", 1)])
         # Done asks about both, each with its repo (#4700): the window from held, a terminal and Companion from waits
         self.assertEqual([x["held"] for x in row["lands"]], ["1 commit not in main of companion", "1 commit not in dev of dotfiles"])
         self.assertEqual(sorted(self.tasks("show", "--json", "1")["waits"]),
@@ -228,8 +227,8 @@ class Landing(worktree_test.Worktree):
         self.assertEqual((self.repo / "a.txt").read_text(), "two\n")
         # The landed repo's button is gone; the other names its repo still, as the task has a worktree in both
         row = self.waiting()
-        self.assertEqual([(x["repo"], x["land_word"]) for x in row["lands"]], [("companion", "Vie main-haaraan · companion")])
-        self.assertEqual(row["land_word"], "Vie main-haaraan · companion")
+        self.assertEqual([(x["repo"], x["land_word"]) for x in row["lands"]], [("companion", "Land in main · companion")])
+        self.assertEqual(row["land_word"], "Land in main · companion")
         st = self.tasks("land", "--state", "--json", "--repo", "dotfiles", "1")
         self.assertEqual((st["state"], st["repo"]), ("landed", "dotfiles"))
         # Land without a repo, as before (Ctrl L, an old button): the one that still waits, not the landed one
@@ -247,8 +246,8 @@ class Landing(worktree_test.Worktree):
         self.commit(self.repo, "Theirs")
         err = self.tasks("land", "--ready", "1", ok=False).stderr
         self.assertIn("Its session resolves it and lands it", err)
-        self.until(lambda: "Vie deviin button stopped" in self.tasks("thread", "1")
-                   or "Vie deviin button stopped" in log.read_text())
+        self.until(lambda: "Land in dev button stopped" in self.tasks("thread", "1")
+                   or "Land in dev button stopped" in log.read_text())
         self.assertFalse(self.waiting()["ready"])
 
 

@@ -179,8 +179,6 @@ def tasks(home, today=None):
     (home / "Projects/website").mkdir(parents=True, exist_ok=True)
     conf.mkdir(parents=True, exist_ok=True)
     (conf / "folders.json").write_text(json.dumps(folders, indent=1) + "\n")
-    # The button's word is made in Finnish unless the project has its own (landing.default_word): the pictures are English
-    (conf / "land-word.json").write_text(json.dumps({"website": "Land in main"}, indent=1) + "\n")
     (conf / "pm.json").write_text(json.dumps({"website": PM_SID}, indent=1) + "\n")
     # Claude Code keeps a session here under its folder's name; Tasks finds it by its id in any of them
     claude = home / ".claude/projects/-home-alex-Projects-website"

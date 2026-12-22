@@ -37,7 +37,7 @@ QtObject {
     }
     // As landing.default_word makes it: the Land button's when the project has no word of its own
     function defaultWord(base) {
-        return !base ? "Land" : base === "dev" ? "Vie deviin" : "Vie " + base + "-haaraan"
+        return base ? "Land in " + base : "Land"
     }
 
     // act: the row the keys are on, the one just set or come back from

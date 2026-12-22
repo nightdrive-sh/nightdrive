@@ -3,7 +3,7 @@ import Quickshell
 import qs.kit
 
 // What the window shows survives Quickshell's reload on save (#4011). A change to Tasks' QML, or a task landed in dev
-// (Vie deviin) that touches it, reloads the window, which then opened on Needs you and lost the task that was open.
+// (Land in dev) that touches it, reloads the window, which then opened on Needs you and lost the task that was open.
 // Kept here: History's places (where the window is, with its back and forward), the picked row, the narrow page's pane
 // (the note or Claude), the window, the PM column and the sidebar as shown or hidden, the type filter, and what is
 // written in the page's and the PM's fields. And which field had the keys, with its cursor and a note being written,

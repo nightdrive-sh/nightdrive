@@ -11,7 +11,7 @@ Another task's branch, or a session that isn't a task's run, still asks on the c
 
     land.json (~/.config/nightdrive/tasks): {list id: "auto"}, this computer's like the folders; ask when not there
     land-word.json (the same folder): {list id: word}, the Land button's own word (#3991); else one made from the
-    checkout's branch: "Vie main-haaraan" ("Vie deviin" for dev), "Land in main" in English
+    checkout's branch: "Land in main"
 
 Jari 30.11. (#3991): only Nightdrive lands in dev; a project on main asked "Vie deviin" all the same. So the run's first
 prompt names its branch and the button's word, and a project can have a word of its own ("Julkaise").
@@ -102,16 +102,13 @@ def set_word(lst, text):
     store.write(WORDS, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
 
 
-def default_word(base, lang="fi"):
-    """The button's word made from the branch it lands in: dev's Finnish illative reads naturally, any other branch
-    gets the -haaraan form, which fits every name"""
-    if lang != "fi":
-        return f"Land in {base}"
-    return "Vie deviin" if base == "dev" else f"Vie {base}-haaraan"
+def default_word(base):
+    """The button's word made from the branch it lands in, in English as the rest of the window (#5677)"""
+    return f"Land in {base}"
 
 
-def word(lst, base, lang="fi"):
-    return (own_word(lst) if lst else "") or default_word(base, lang)
+def word(lst, base):
+    return (own_word(lst) if lst else "") or default_word(base)
 
 
 # What waits to land (#4066)
@@ -120,7 +117,7 @@ def mark_waiting(rows, lists):
     """Each open task whose worktree's branch has commits its checkout's branch lacks gets to_land (how many),
     land_word (its Land button's word), land_at (its last commit's time, ms: when it began to wait, #4083) and to_try
     (whether its row has Try: not for a branch of documentation alone, #4187):
-    Needs you's "Vie deviin?" with Try and Land, on its row and page. lands: one {repo, to_land, land_word, land_at,
+    Needs you's "Land in dev?" with Try and Land, on its row and page. lands: one {repo, to_land, land_word, land_at,
     to_try} per repo whose branch waits (#4212: a task with worktrees in two repos has a Land button for each, the
     repo in its word, and the top-level fields are the first's). rows: cli.py's rows; lists: {list id: list}. A repo
     git can't read leaves its rows as they are."""
@@ -146,7 +143,7 @@ def repo_counts():
 
 def waiting_fields(lst, got, many):
     """A waiting task's to_land, land_word, land_at, to_try and lands, from worktree.waiting()'s entries for it.
-    many: it has worktrees in more than one repo, so each word names its repo ("Vie main-haaraan · nightdrive-companion")
+    many: it has worktrees in more than one repo, so each word names its repo ("Land in main · nightdrive-companion")
     even when only one still waits: the button says which it lands. The project's own word is its own repo's only."""
     home = folders.folder(lst) if lst else ""
     lands = []

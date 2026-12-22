@@ -217,10 +217,10 @@ class Worktree(unittest.TestCase):
             self.assertEqual(self.git(self.repo, "log", "-1", "--format=%s", "dev"), "Unreleased on dev")
             self.assertEqual(self.git(self.wt, "rev-parse", "HEAD"), tip)
             if not legacy:  # Needs you still offers it for dev, as made, and its Land says the above
-                self.assertEqual(self.waits(), (1, "Vie deviin"))
+                self.assertEqual(self.waits(), (1, "Land in dev"))
         # Switched back, it lands there
         self.git(self.repo, "switch", "-q", "dev")
-        self.assertEqual(self.waits(), (1, "Vie deviin"))
+        self.assertEqual(self.waits(), (1, "Land in dev"))
         self.assertTrue(kept.is_file())     # the reflog's answer kept
         self.assertTrue(self.tasks("land", "--json", "1")["landed"])
         self.assertEqual(self.git(self.repo, "log", "-1", "--format=%s", "dev"), "Fix (#1)")

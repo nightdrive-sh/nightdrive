@@ -46,7 +46,7 @@ class Live(unittest.TestCase):
         self.assertEqual(got["seen"], {"a": {"last": "x", "at": 1}})
         self.assertEqual(got["last"], {"a": "said s-a"})             # open tasks with a session
         self.assertEqual(got["last_before"], {"a": "before s-a"})    # #4295: the line before it, for a closing ✅
-        self.assertEqual(got["lands"], {"7": {"to_land": 2, "land_word": "Vie deviin", "land_at": 100_000, "to_try": True}})
+        self.assertEqual(got["lands"], {"7": {"to_land": 2, "land_word": "Land in dev", "land_at": 100_000, "to_try": True}})
 
     def test_quick_tasks_without_what_opens_them(self):
         rows = [{"id": "u1", "kind": "later", "title": "Anna: the offer", "body": "Can you\nlook at it",
