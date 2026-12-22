@@ -41,6 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import apps  # noqa: E402
 import client as hubclient  # noqa: E402
 import manifest as mf  # noqa: E402
+import offsite  # noqa: E402
 import settings  # noqa: E402
 import sync  # noqa: E402
 import trouble  # noqa: E402
@@ -150,6 +151,7 @@ def run_sync(allow_deletes=False, only=None, timeout=hubclient.TIMEOUT):
                 settings.save_config(cfg["url"], info["server"])
                 status.pop("new_server", None)
             hub.server = info["server"]
+            status["offsite"] = offsite.read(info)
             newest = hub.collections()
             reports = {}
             for name, rule in (only or apps.rules()).items():
@@ -339,6 +341,7 @@ def cmd_status(a):
     out = {"joined": bool(cfg), "url": cfg and cfg["url"], "server": cfg and cfg.get("server"),
            "state": st.get("state"), "error": st.get("error"), "last_try": st.get("last_try"),
            "last_ok": st.get("last_ok"), "collections": st.get("collections", {}), "pending": pending()}
+    out["offsite"] = st.get("offsite")
     out["live"] = live_running()
     out["reminders"] = reminders()
     # Each collection's line as the text below has it, for Settings › Hub (HubLevels.qml) and Claude's hub_status
@@ -352,6 +355,8 @@ def cmd_status(a):
     print("Hub: %s" % cfg["url"])
     print("Last sync: %s%s" % (out["last_ok"] or "never",
                                "" if out["state"] in (None, "ok") else " (then %s: %s)" % (out["state"], out["error"])))
+    if out["offsite"]:
+        print("The Hub's copy off its machine: %s" % offsite.line(out["offsite"]))
     if out["live"] is not None:
         print("Sync on every change: %s" % ("on" if out["live"] else "off (every few minutes; nightdrive hub timer on)"))
     for name, line in out["lines"].items():

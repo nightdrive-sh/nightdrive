@@ -186,7 +186,8 @@ when you want the old one's.
   settings). Each computer's own, and each set of paths apart, so computers sharing a repository (even of the same
   name) never prune each other's. Monthly, 5 % of the data is read back to check it.
 - **The Hub's machine** backs up `~/nightdrive-hub-backup`, the Hub's own nightly copy, rather than its live data
-  ([Hub](hub.md) › Backup and restore).
+  ([Hub](hub.md) › Backup and restore). A Hub's machine without Nightdrive has a way of its own, `install-server.sh
+  --offsite`, there too.
 - **On the signal bus**: `backup.done`, `backup.failed` and `backup.stale` ([Signals](signals.md)), so a rule can act on them ("after the
   backup, put the computer to sleep").
 

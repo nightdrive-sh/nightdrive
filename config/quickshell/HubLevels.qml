@@ -126,6 +126,13 @@ Item {
             Object.assign({ kind: "hubsync", name: "Sync now", glyph: "refresh-cw", summary: syncing ? "syncing…" : "" },
                           message !== "" ? { sub: message } : {})
         ]
+        // The Hub's nightly copy off its machine (install-server.sh --offsite), where it has one: a machine nobody looks at
+        const off = st.offsite
+        if (off)
+            r.splice(2, 0, Object.assign({ kind: "stat", name: "The Hub's backup", summary: off.last_ok ? ago(off.last_ok) : "none yet",
+                                           glyph: off.failed || off.late ? "circle-alert" : "archive" },
+                                         off.failed ? { sub: "The last try failed. On the Hub's machine: systemctl --user status nightdrive-hub-offsite" }
+                                         : off.late ? { sub: "None in 3 days: is the Hub's nightly run on? On its machine: systemctl --user list-timers" } : {}))
         // join asks in a terminal, after saying whose machine it is: the person decides there, not by one Enter here
         if (changed)
             r.splice(2, 0, { kind: "hubterm", name: "Use the new Hub…", glyph: "log-in", sub_cmd: "join " + quote(st.url || ""),

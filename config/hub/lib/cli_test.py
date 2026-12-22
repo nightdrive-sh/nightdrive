@@ -7,6 +7,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -44,6 +45,34 @@ class CliTest(unittest.TestCase):
             self.assertEqual(json.load(f), {"url": self.hub.url, "server": self.hub.mem.server_id})
         self.assertIn("Tasks: up to date", self.d.run("sync").stdout)
         self.assertIn("Last sync: 20", self.d.run("status").stdout)
+
+    def test_the_hubs_copy_off_its_machine(self):
+        def stamp(hours):
+            return time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(time.time() - hours * 3600))
+
+        def look(offsite):
+            self.hub.mem.offsite = offsite
+            self.d.run("sync")
+            bar = subprocess.run(["bash", BAR_STATUS, "hub"], env=self.d.env, capture_output=True, text=True, check=True)
+            return self.d.status()["offsite"], json.loads(bar.stdout)["icon"] != "", self.d.run("status").stdout
+        self.d.run("join", self.hub.url)
+        said, bar, text = look(None)
+        self.assertEqual((said, bar), (None, False))
+        self.assertNotIn("off its machine", text)
+        said, bar, text = look({"last_ok": stamp(5), "last_try": stamp(5), "failed": False})
+        self.assertEqual((said["failed"], said["late"], bar), (False, False, False))
+        self.assertIn("off its machine: 20", text)
+        # One failed night is said, and only the third puts the mark in the bar
+        said, bar, text = look({"last_ok": stamp(29), "last_try": stamp(5), "failed": True})
+        self.assertEqual((said["failed"], said["late"], bar), (True, False, False))
+        self.assertIn("the last try failed", text)
+        said, bar, _ = look({"last_ok": stamp(80), "last_try": stamp(80), "failed": False})
+        self.assertEqual((said["late"], bar), (True, True))
+        said, bar, _ = look({"last_ok": None, "last_try": stamp(1), "failed": True})
+        self.assertEqual((said["late"], bar), (True, True))
+        # Not what the protocol says: no trouble for the sync
+        self.assertEqual(look({"last_ok": 5, "failed": False})[0], {"last_ok": None, "failed": False, "late": False})
+        self.assertIsNone(look("x")[0])
 
     def test_join_a_hub_out_of_reach_or_not_a_hub(self):
         url = self.hub.url

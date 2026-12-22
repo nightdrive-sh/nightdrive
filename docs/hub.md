@@ -259,8 +259,16 @@ The Hub keeps every version of every file. Each night it lets go of versions rep
 data to `~/nightdrive-hub-backup` on the same machine, and checks the data. `install-server.sh` sets this up; a run
 that finds a problem shows in `systemctl --user --failed` there.
 
-That copy guards against mistakes, not against losing the machine: [`nightdrive backup`](backup.md) on the Hub's
-machine takes it elsewhere every day. The commands, on the Hub's machine:
+That copy guards against mistakes, not against losing the machine. To have it elsewhere too:
+
+- **A Hub's machine with Nightdrive**: [`nightdrive backup`](backup.md) there takes it along every day.
+- **Without** (a server): `install-server.sh --offsite REPO` there sends it with [restic](https://restic.net) after
+  each nightly run, to a server over SSH (a Hetzner Storage Box), S3 or another disk. Setting it up and getting the
+  Hub back from it: the Hub's [README](https://github.com/nightdrive-sh/nightdrive-hub#off-the-machine). **Save the
+  password it makes** in your password manager. Settings › Hub and `nightdrive hub status` say when it last went; the
+  top bar shows a red box with a cross once none has in 3 days.
+
+The commands, on the Hub's machine:
 
 ```sh
 cd ~/.local/share/nightdrive-hub

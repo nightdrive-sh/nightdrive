@@ -113,9 +113,13 @@ case $kind in
     emit menu "" "" "${n:-0}" ;;
   hub)
     # Only while Hub sync has stopped because another Hub answers at its address (#4348, config/hub/lib/cli.py): a click
-    # opens Settings › Hub, whose Use the new Hub… row joins it again after showing whose machine it is
+    # opens Settings › Hub, whose Use the new Hub… row joins it again after showing whose machine it is. And while the
+    # Hub's copy off its machine hasn't gone in 3 days (#3517, offsite.py), as the backup's mark below
     f=${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/hub/status.json
-    if [[ -f $f && $(jq -r '.state // ""' "$f" 2>/dev/null) == hub_changed ]]; then emit shield-alert "" critical
+    s=""
+    [[ -f $f ]] && s=$(jq -r 'if .state == "hub_changed" then "changed" elif .offsite.late == true then "late" else "" end' "$f" 2>/dev/null)
+    if [[ $s == changed ]]; then emit shield-alert "" critical
+    elif [[ $s == late ]]; then emit archive-x "" critical
     else emit "" ""; fi ;;
   backup)
     # Only while the last backup failed or none has gone through in 3 days (#1615): nightdrive backup status decides

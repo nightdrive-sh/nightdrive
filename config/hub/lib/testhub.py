@@ -25,6 +25,7 @@ class Memory:
         self.page = 1000    # changes per page; a test sets it small to see paging
         self.refuse = set()     # paths answered 400 bad_name, as the real Hub does for a name it won't take
         self.closed = False     # stop(): a waiting request answers now, as a stopped Hub's connections end
+        self.offsite = None     # Info's offsite: the Hub's copy off its machine (None: it has none)
         self.chunk = 8 << 20    # Info's uploads.chunk; None: a Hub from before uploads (whole writes only)
         self.uploads = {}       # id: {"coll", "path", "hash", "size", "data"}
         self.pieces = []        # (id, offset) of every piece received, for a test to see where a sync went on
@@ -85,6 +86,8 @@ class Handler(BaseHTTPRequestHandler):
             info = {"name": "Nightdrive Hub", "protocol": 1, "server": self.mem.server_id}
             if self.mem.chunk:
                 info["uploads"] = {"chunk": self.mem.chunk}
+            if self.mem.offsite:
+                info["offsite"] = self.mem.offsite
             return self.send(200, info)
         if u.path == "/v1/collections":
             with self.mem.lock:
