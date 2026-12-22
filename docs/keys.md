@@ -29,6 +29,8 @@
 | ⌘ ⌃ L | Lock |
 | ⌘ ⇧ K | All shortcuts |
 
+What you copied stays on the clipboard when the program you copied it in closes (not a password, nor files you cut).
+
 The full list is in [`config/hypr/SHORTCUTS.md`](../config/hypr/SHORTCUTS.md).
 
 ## Keys in every app

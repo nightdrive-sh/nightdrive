@@ -16,6 +16,7 @@ from urllib.parse import unquote
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import clipboard  # noqa: E402
+import wl_clipboard  # noqa: E402  (clipboard.py puts its folder on the path)
 
 PATHS = ["/home/u/a b/c d.txt", "/home/u/ä#%.pdf", "/home/u/-dash"]
 
@@ -45,9 +46,9 @@ class Offers(unittest.TestCase):
 
     def test_wire_strings(self):
         for s in ("", "a", "abc", "abcd", "text/plain;charset=utf-8", "ä"):
-            b = clipboard._string(s)
+            b = wl_clipboard.string(s)
             self.assertEqual(len(b) % 4, 0)
-            self.assertEqual(clipboard._read_string(b + b"tail", 0), (s, len(b)))
+            self.assertEqual(wl_clipboard.read_string(b + b"tail", 0), (s, len(b)))
 
     def test_paths_from_stdin(self):
         """Clip.qml writes them NUL-separated (#4722): names with a newline or a dash are names"""

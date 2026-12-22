@@ -85,6 +85,7 @@ function NightdriveLocked()
     hl.exec_cmd(HOME .. "/.config/hypr/scripts/bt-notify")   -- Connected / Disconnected with a Disconnect button, in place of Blueman's
     hl.exec_cmd("wl-paste --type text --watch cliphist store")
     hl.exec_cmd("wl-paste --type image --watch cliphist store")
+    hl.exec_cmd(HOME .. "/.config/hypr/scripts/clipboard-keep")   -- what was copied stays when the program it was copied in closes
     for _, cmd in ipairs(session.starts) do hl.exec_cmd(cmd) end
 end
 

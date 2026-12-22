@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""Keeps what was copied when the program it was copied in closes (#5680). hypr/autostart.lua starts it; one at a time.
+
+On Wayland the clipboard is the program's that set it: copied in kitty, it was gone once kitty's window closed. The
+clipboard history (cliphist) only stores copies, it doesn't offer them. This reads each copy as it is made and, when its
+program has ended and left the clipboard empty, offers the same again until something else is copied.
+
+Until then the program's own copy stays on the clipboard. Taking every copy over at once, as wl-clip-persist does, would
+take from the programs the types only they can give, and the knowledge that the copy is theirs.
+
+An empty clipboard may also be meant: a password manager clearing a password, Files after a cut was pasted, wl-copy
+--clear. Wayland doesn't say which it was, so the copy comes back only if the program whose window was active at the copy
+ended at the same moment (NEAR). Never kept: a password (its hint), cut files (pasted again, they would be moved again).
+"""
+
+import fcntl
+import json
+import os
+import select
+import selectors
+import socket
+import struct
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from wl_clipboard import Wayland, data_control, read_string, string, take  # noqa: E402
+
+NEAR = 5.0                     # seconds between the clipboard emptying and its program's end, either way round
+READ_TIME = 5.0                # seconds a program has to give one type
+MAX_BYTES = 64 * 1024 * 1024   # of one copy, all its types together: a type that would pass this is left out
+MAX_TYPES = 24
+MARK = "x-nightdrive/kept"     # among the types offered here, so that our own offer isn't read as a new copy
+SECRET = "x-kde-passwordManagerHint"
+CUT = "application/x-kde-cutselection"
+FILES = "x-special/gnome-copied-files"
+X_TEXT = ("UTF8_STRING", "STRING", "TEXT")
+
+
+def wanted(types):
+    """The types worth reading, text first; [] for a copy that isn't kept. Not every one: each is made as it is asked
+    for, and an office program offers a dozen of its own, a browser one picture in several formats."""
+    if SECRET in types or CUT in types:
+        return []
+    texts = [t for t in types if t.startswith("text/") or t in X_TEXT]
+    files = [t for t in types if t == FILES or t.startswith("x-nightdrive/") or t == "application/rtf"]
+    images = [t for t in types if t.startswith("image/")]
+    image = ["image/png"] if "image/png" in images else images[:1]
+    return list(dict.fromkeys(files + texts + image))[:MAX_TYPES]
+
+
+def active_pid():
+    """The process of the active window: the one copied in, as far as can be known. 0 when there is none."""
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""), "hypr",
+                        os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", ""), ".socket.sock")
+    try:
+        with socket.socket(socket.AF_UNIX) as s:
+            s.settimeout(1)
+            s.connect(path)
+            s.sendall(b"j/activewindow")
+            said = b""
+            while part := s.recv(65536):
+                said += part
+        return max(0, int(json.loads(said).get("pid", 0)))
+    except (OSError, ValueError, AttributeError):
+        return 0
+
+
+def give(fd, data):
+    """Writes a paste, in a thread: a slow reader holds nothing else up. The fd may be non-blocking (the reader's choice)."""
+    try:
+        view = memoryview(data)
+        while view:
+            try:
+                view = view[os.write(fd, view):]
+            except BlockingIOError:
+                select.select([], [fd], [])
+    except OSError:
+        pass                                                   # the reader went away
+    finally:
+        os.close(fd)
+
+
+class Keeper:
+    def __init__(self, wl, manager, device):
+        self.wl, self.manager, self.device = wl, manager, device
+        self.sel = selectors.DefaultSelector()
+        self.sel.register(wl.sock, selectors.EVENT_READ, "wayland")
+        self.offers = {}       # offer id -> its types, until it is destroyed
+        self.source, self.data = 0, {}   # ours, while we hold the clipboard, and what it gives
+        self.sources = set()   # every one so far
+        self.offer = self.pidfd = self.pipe = 0
+        self.forget()
+
+    # ---- The copy that is kept
+
+    def forget(self):
+        self.stop_reading()
+        if self.pidfd:
+            self.sel.unregister(self.pidfd)
+            os.close(self.pidfd)
+        if self.offer:
+            self.drop_offer(self.offer)
+        self.kept = {}         # type -> bytes
+        self.queue = []        # the types still to read
+        self.offer = self.pidfd = 0
+        self.ended = self.emptied = None    # when its program ended, and when the clipboard emptied
+
+    def drop_offer(self, offer):
+        if self.offers.pop(offer, None) is not None:
+            self.wl.send(offer, 1)                             # offer.destroy
+
+    def copied(self, offer):
+        types = self.offers.get(offer, [])
+        self.forget()
+        if MARK in types:
+            self.drop_offer(offer)
+            return
+        self.source_gone()
+        self.offer, self.queue = offer, wanted(types)
+        if not self.queue:
+            return
+        pid = active_pid()
+        if pid:
+            try:
+                self.pidfd = os.pidfd_open(pid)
+                self.sel.register(self.pidfd, selectors.EVENT_READ, "ended")
+            except OSError:
+                pass
+        self.read_next()
+
+    def emptied_now(self):
+        if self.source or not (self.kept or self.pipe):        # ours was cleared, or there is nothing to bring back
+            self.source_gone()
+            self.forget()
+            return
+        self.stop_reading()                                    # half a type is worse than none
+        self.queue = []
+        self.emptied = time.monotonic()
+        self.bring_back()
+
+    def program_ended(self):
+        self.sel.unregister(self.pidfd)
+        os.close(self.pidfd)
+        self.pidfd = 0
+        self.ended = time.monotonic()
+        self.bring_back()
+
+    def bring_back(self):
+        if self.emptied is None or self.ended is None:
+            return
+        kept, near = self.kept, abs(self.emptied - self.ended) <= NEAR
+        self.forget()
+        if near and kept:
+            self.data = kept
+            self.source = take(self.wl, self.manager, self.device, [*kept, MARK])
+            self.sources.add(self.source)
+
+    def source_gone(self):
+        if self.source:
+            self.wl.send(self.source, 1)                       # source.destroy
+        self.source, self.data = 0, {}
+
+    # ---- Reading it, one type at a time: some programs answer only one paste at once
+
+    def read_next(self):
+        if not self.queue:
+            return
+        self.reading, self.got, self.until = self.queue.pop(0), [], time.monotonic() + READ_TIME
+        self.room = MAX_BYTES - sum(map(len, self.kept.values()))
+        self.pipe, w = os.pipe()
+        os.set_blocking(self.pipe, False)
+        self.wl.send(self.offer, 0, string(self.reading), fd=w)   # offer.receive
+        os.close(w)
+        self.sel.register(self.pipe, selectors.EVENT_READ, "data")
+
+    def stop_reading(self):
+        if self.pipe:
+            self.sel.unregister(self.pipe)
+            os.close(self.pipe)
+        self.pipe = 0
+
+    def read_some(self):
+        try:
+            part = os.read(self.pipe, 1 << 20)
+        except BlockingIOError:
+            return
+        if part:
+            # Past the limit the rest is read and thrown away: closing on a program that is writing may upset it
+            self.room -= len(part)
+            self.got = self.got + [part] if self.room >= 0 else []
+            return
+        self.stop_reading()
+        data = b"".join(self.got)
+        if self.reading == FILES and data.startswith(b"cut"):
+            self.kept, self.queue = {}, []
+            return
+        if data and self.room >= 0:
+            self.kept[self.reading] = data
+        self.read_next()
+
+    # ---- The loop
+
+    def on_event(self, obj, op, body):
+        if obj == 1 and op == 0:                               # wl_display.error
+            raise RuntimeError("Wayland: " + read_string(body, 8)[0])
+        if obj == self.device:
+            (arg,) = struct.unpack_from("=I", body) if body else (0,)
+            if op == 0:                                        # data_offer: its types follow
+                self.offers[arg] = []
+            elif op == 1:                                      # selection
+                if arg:
+                    self.copied(arg)
+                else:
+                    self.emptied_now()
+            elif op == 2:                                      # finished: the seat is gone
+                raise ConnectionError("the seat is gone")
+            elif op == 3 and arg:                              # primary_selection: the middle click's isn't kept
+                self.drop_offer(arg)
+        elif obj in self.offers and op == 0:
+            self.offers[obj].append(read_string(body, 0)[0])
+        elif obj in self.sources and op == 0:                  # send: a paste; one for a source just gone gets nothing
+            fd = self.wl.fds.pop(0)
+            data = self.data.get(read_string(body, 0)[0], b"") if obj == self.source else b""
+            threading.Thread(target=give, args=(fd, data), daemon=True).start()
+        elif obj == self.source and op == 1:                   # cancelled: something else was copied
+            self.source_gone()
+
+    def step(self):
+        """Waits for something and handles it."""
+        now = time.monotonic()
+        waits = []
+        if self.pipe:
+            waits.append(self.until - now)
+        if self.emptied is not None:
+            waits.append(self.emptied + NEAR - now)
+        ready = {key.data for key, _ in self.sel.select(max(0, min(waits)) if waits else None)}
+        # One a round, the compositor's word first: it may close the others, whose numbers the next ones then get
+        if "wayland" in ready:
+            self.wl.receive()
+            for event in self.wl.buffered():
+                self.on_event(*event)
+        elif "ended" in ready:
+            self.program_ended()
+        elif "data" in ready:
+            self.read_some()
+        now = time.monotonic()
+        if self.pipe and now >= self.until:                    # no answer: the next type
+            self.stop_reading()
+            self.read_next()
+        if self.emptied is not None and now >= self.emptied + NEAR:
+            self.forget()                                      # its program lives on: it was emptied on purpose
+
+
+def main():
+    lock = open(os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid()), "clipboard-keep.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return 0
+    try:
+        wl = Wayland()
+        got = data_control(wl)
+        if not got:
+            print("clipboard-keep: the compositor has no data-control", file=sys.stderr)
+            return 1
+        keeper = Keeper(wl, *got)
+        while True:
+            keeper.step()
+    except (OSError, RuntimeError) as e:                       # the session ended
+        print("clipboard-keep:", e, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
