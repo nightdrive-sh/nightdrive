@@ -106,6 +106,8 @@ their networks, channels and reserved names the first time Chat opens, without a
 | `?` | Chat's keys |
 | ↑ ↓ or `j` `k`, `1`–`9`, `gg` ⇧G | Move in the sidebar, each conversation opening as you go |
 | `Enter`, `l` or `o` | Write in it; `Enter` sends, ⇧Enter a new line, `Esc` back to the sidebar |
+| `Tab` | From the sidebar to the field (or the search open), and back |
+| Ctrl ↑ ↓ | The conversation before or after, from the field too |
 | ⌘K | Go to a channel or person: a few letters of its name, `Enter`; the unread come first. A name you're in nowhere leads to Find a channel |
 | `/`, `n` or ⌘N | Find a channel (⌘F too with none open) |
 | ⌘F | Search the channel's or conversation's messages ([Search](#search)) |

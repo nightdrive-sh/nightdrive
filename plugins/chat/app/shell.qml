@@ -76,6 +76,13 @@ ShellRoot {
             if (conv.visible) conv.field.focusField()
             Qt.callLater(() => conv.field.focusField())
         }
+        // Tab from the sidebar: what shows beside it, the conversation's field or a search's (#5667)
+        function toMain() {
+            if (store.view !== "conv") { panes.go("main"); (store.view === "find" ? findView : messageSearch).focusField() }
+            else if (store.picked) toField()
+        }
+        // Ctrl ↑ ↓: the row before or after, the keys staying where they are, a field too
+        function stepView(d) { store.pickAt(store.index < 0 ? 0 : store.index + d) }
         // What is written and not sent stays with its conversation
         property var drafts: ({})
         property string draftOf: ""
@@ -333,13 +340,17 @@ ShellRoot {
                 sheet.pressed(e)
                 if (e.accepted) return
                 const gg = sideKeys.g; sideKeys.g = false
+                const tab = k === Qt.Key_Tab || k === Qt.Key_Backtab
+                // Any other key with ⌘ or Ctrl held isn't the letter's: ⌘J is kept for Claude, ⌘D would leave the channel
+                if (ctrl && [Qt.Key_Up, Qt.Key_Down, Qt.Key_End, Qt.Key_Backspace, Qt.Key_Z].indexOf(k) < 0) return
+                if (ctrl && (k === Qt.Key_Up || k === Qt.Key_Down)) { win.stepView(k === Qt.Key_Down ? 1 : -1); e.accepted = true; return }
                 // The sidebar out of sight (one pane on a conversation, who is here in its place): its keys would act on
                 // rows unseen, so only the way back and on
                 if (!panes.side) {
                     if (k === Qt.Key_Escape && conv.leaveHit()) {}       // a message found shown: back to the end first
-                    else if (k === Qt.Key_Escape || k === Qt.Key_Left || e.text === "h") { if (panes.people) win.people(); else win.toSide() }
+                    else if (k === Qt.Key_Escape || k === Qt.Key_Left || e.text === "h" || tab) { if (panes.people) win.people(); else win.toSide() }
                     else if (e.text === "w") win.people()
-                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "l") win.toField()
+                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "l" || e.text === "o") win.toField()
                     else if (k === Qt.Key_PageDown) conv.scroll(1)
                     else if (k === Qt.Key_PageUp) conv.scroll(-1)
                     else if (k === Qt.Key_End) conv.toLatest()
@@ -347,18 +358,16 @@ ShellRoot {
                     e.accepted = true
                     return
                 }
-                // ⌘J isn't j: it is kept for Claude (⌘K is the jump's Shortcut)
-                if (ctrl && (k === Qt.Key_J || k === Qt.Key_K)) return
                 // ⌘End: the conversation's latest line (#5228); End alone is the sidebar's last row
                 if (ctrl && k === Qt.Key_End) { conv.toLatest(); e.accepted = true; return }
                 // One pane: j k move in the list without opening, as Notes'; wide, each opens as it goes
-                const step = d => store.pickAt(store.index < 0 ? 0 : store.index + d)
-                if (k === Qt.Key_Down || k === Qt.Key_J) step(1)
-                else if (k === Qt.Key_Up || k === Qt.Key_K) step(-1)
+                if (k === Qt.Key_Down || k === Qt.Key_J) win.stepView(1)
+                else if (k === Qt.Key_Up || k === Qt.Key_K) win.stepView(-1)
+                else if (tab) win.toMain()
                 else if (e.text === "g") { if (gg) store.pickAt(0); else sideKeys.g = true }
                 else if (e.text === "G" || k === Qt.Key_End) store.pickAt(store.rows.length - 1)
                 else if (k === Qt.Key_Home) store.pickAt(0)
-                else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !ctrl) store.pickAt(k - Qt.Key_1)
+                else if (k >= Qt.Key_1 && k <= Qt.Key_9) store.pickAt(k - Qt.Key_1)
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "l" || e.text === "o" || k === Qt.Key_Right) { if (store.picked) win.toField() }
                 else if (e.text === "/" || e.text === "n") win.find()
                 else if (e.text === "d" || k === Qt.Key_Delete || (k === Qt.Key_Backspace && ctrl)) { if (!e.isAutoRepeat) win.leave() }
@@ -419,6 +428,11 @@ ShellRoot {
                     field.keyFilter: e => {
                         // A message found shown (#5534): Esc takes the conversation back to its end first
                         if (e.key === Qt.Key_Escape) { if (!conv.leaveHit()) win.toSide(); e.accepted = true }
+                        // A message has no tabs: Tab goes to the sidebar, as in every app (the names @ offers take theirs first)
+                        else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { win.toSide(); e.accepted = true }
+                        else if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier) && (e.key === Qt.Key_Up || e.key === Qt.Key_Down)) {
+                            win.stepView(e.key === Qt.Key_Down ? 1 : -1); e.accepted = true
+                        }
                         else if (e.key === Qt.Key_PageDown) { conv.scroll(1); e.accepted = true }
                         else if (e.key === Qt.Key_PageUp) { conv.scroll(-1); e.accepted = true }
                         // The latest line (#5228): End with nothing written, ⌘End always (End moves in what is written)
@@ -444,6 +458,7 @@ ShellRoot {
                         menu.open(anchor, [{ text: "Remove the server", glyph: "trash-2", detail: "d", act: "unserver", net: net }])
                     }
                     onRemoveServer: net => chat.removeServer(net)
+                    onAside: win.toSide()
                     onBack: win.fromFind()
                 }
                 MessageSearch {
@@ -455,6 +470,7 @@ ShellRoot {
                     store: store
                     onePane: panes.onePane
                     onPicked: hit => win.fromSearch(hit)
+                    onAside: win.toSide()
                     onBack: { store.view = "conv"; win.toField() }
                 }
                 AppEmpty {

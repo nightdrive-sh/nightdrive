@@ -61,6 +61,7 @@ Item {
     signal serverMenu(Item anchor, string network)
     signal removeServer(string network)
     signal back()
+    signal aside()                       // Tab: the keys to the sidebar, this staying open beside it
     function focusField() { if (page === "networks") pageKeys.forceActiveFocus(); else field.forceActiveFocus() }
     function reset() { page = "find"; onNet = ""; field.text = ""; current = 0; list.positionViewAtBeginning() }
     // A network picked, or a server of one's own just added: its channels, the field for a name to look for or start
@@ -117,7 +118,8 @@ Item {
                 onReturnPressed: root.choose(root.current)
                 onEscapePressed: root.up()
                 keyFilter: e => {
-                    if (e.key === Qt.Key_Up) { root.step(-1); e.accepted = true }
+                    if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { root.aside(); e.accepted = true }
+                    else if (e.key === Qt.Key_Up) { root.step(-1); e.accepted = true }
                     else if (e.key === Qt.Key_PageDown) { root.step(8); e.accepted = true }
                     else if (e.key === Qt.Key_PageUp) { root.step(-8); e.accepted = true }
                 }
@@ -133,6 +135,7 @@ Item {
                 else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.choose(root.current)
                 else if ((e.key === Qt.Key_D || e.key === Qt.Key_Delete) && (root.rows[root.current] || {}).own)
                     root.removeServer(root.rows[root.current].network)
+                else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) root.aside()
                 else if (e.key === Qt.Key_Escape || e.key === Qt.Key_H || e.key === Qt.Key_Left) root.up()
                 else return
                 e.accepted = true
