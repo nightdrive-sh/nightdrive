@@ -1,0 +1,112 @@
+import QtQuick
+import QtTest
+import Quickshell
+import Quickshell.Io
+import "AppTestProbe.js" as Probe
+
+// What a test sees of an app's window, and its keys (#5667): AppTestKeys loads it under testwin only, so QtTest and the
+// socket are never in the user's own window. A socket and not an IpcHandler: a test presses hundreds of keys, and each
+// `qs ipc` is a program of its own to start. An app's own IPC tells what its author thought of, each in
+// words of its own; this reads the kit's parts and what shows, the same in every app, so one test holds them all to the
+// shared keys (SharedKeys.js, kit/appkeys.py).
+Item {
+    id: probe
+    // The window's content, whose items are read; only a window that shows answers for the program
+    readonly property Item whole: Window.contentItem
+
+    TestEvent { id: events }
+
+    // "ctrl+shift+s", "meta+j", "G", "?", "Tab": as testwin keys has them, a capital being its Shift
+    readonly property var named: ({ Return: Qt.Key_Return, Escape: Qt.Key_Escape, Tab: Qt.Key_Tab, Backtab: Qt.Key_Backtab,
+        Up: Qt.Key_Up, Down: Qt.Key_Down, Left: Qt.Key_Left, Right: Qt.Key_Right, Home: Qt.Key_Home, End: Qt.Key_End,
+        Delete: Qt.Key_Delete, BackSpace: Qt.Key_Backspace, F2: Qt.Key_F2, Space: Qt.Key_Space })
+    function press(chord) {
+        const parts = chord === "+" ? ["+"] : chord.split("+"), name = parts.pop()
+        let mods = Qt.NoModifier
+        for (const m of parts) mods |= { ctrl: Qt.ControlModifier, meta: Qt.MetaModifier, shift: Qt.ShiftModifier, alt: Qt.AltModifier }[m]
+        let key = named[name]
+        // A plain character comes with its text, as typed: ⇧G is "G" (keyClick gives it as "g")
+        if (key === undefined && !(mods & ~Qt.ShiftModifier)) {
+            const c = mods & Qt.ShiftModifier ? name.toUpperCase() : name
+            events.keyClickChar(c, /^[A-Z]$/.test(c) ? Qt.ShiftModifier : mods, -1)
+            return
+        }
+        if (key === undefined) {
+            key = name.toUpperCase().charCodeAt(0)      // Qt.Key_A … Z, 0 … 9 and ASCII's signs are their characters
+        }
+        if (key === Qt.Key_Tab && (mods & Qt.ShiftModifier)) key = Qt.Key_Backtab
+        events.keyClick(key, mods, -1)
+    }
+
+    function typeOf(o) { return String(o).replace(/(_QMLTYPE_\d+|_QML_\d+)?\([^]*$/, "").replace(/^QQuick/, "") }
+    function has(o, ...names) { return names.every(n => o[n] !== undefined) }
+
+    // Every item that shows, in the tree's order: fn(item), depth first
+    function each(o, fn) {
+        if (!o.visible || o === probe) return
+        fn(o)
+        const kids = o.children
+        for (let i = 0; i < kids.length; i++) each(kids[i], fn)
+    }
+    function words(o) {
+        const out = []
+        each(o, i => { if (i !== o && i.text !== undefined && i.font !== undefined && String(i.text).trim()
+                           && !/[\ue000-\uf8ff]/.test(i.text)) out.push(String(i.text)) })
+        return out.join(" | ").slice(0, 160)
+    }
+
+    function state() {
+        const focus = [], out = { focus: focus, field: false, sheet: false, panels: [], nav: [], rows: [], lists: [], texts: [] }
+        const at = Window.activeFocusItem
+        for (let p = at; p; p = p.parent) focus.push(typeOf(p))
+        // A field that takes letters: a TextInput or TextEdit that can be written in
+        out.field = !!at && has(at, "cursorPosition", "readOnly") && !at.readOnly
+        out.typed = out.field ? String(at.text) : ""
+        each(whole, i => {
+            const type = typeOf(i)
+            if (type === "KeySheet") out.sheet = true
+            if (has(i, "behind", "outsideTapped") || has(i, "wentBack", "asidePicked") && i.items && i.items.length) out.panels.push(type)
+            if (has(i, "glyphItem", "dropTarget", "selected")) out.nav.push({ label: i.label, selected: i.selected, active: i.active })
+            else if (has(i, "cursorOnly", "checked", "marked")) out.rows.push({ text: words(i), selected: i.selected, marked: i.marked, checked: i.checked, active: i.active })
+            else if (has(i, "currentIndex", "count", "contentY")) out.lists.push({ type: type, current: i.currentIndex, count: i.count })
+            if (i.text !== undefined && i.font !== undefined && String(i.text).trim()) out.texts.push(String(i.text).slice(0, 80))
+        })
+        return out
+    }
+
+    // A request a line, {"keys": ["g", "g"], "quiet": 60, "width": 560}: the window that wide, the keys, then the window's state once it has held still for
+    // quiet ms (a program's answer may change it after the key), or as it is after 3 s
+    property var out: null
+    property string was: ""
+    property double until: 0
+    function ask(line, socket) {
+        const q = JSON.parse(line)
+        out = socket
+        if (q.width) Window.window.width = q.width
+        for (const k of q.keys) press(k)
+        was = ""
+        until = Date.now() + 3000
+        still.interval = q.quiet || 60
+        still.restart()
+    }
+    Timer {
+        id: still
+        repeat: true
+        onTriggered: {
+            const now = JSON.stringify(probe.state())
+            if (now !== probe.was && Date.now() < probe.until) { probe.was = now; return }
+            stop()
+            if (probe.out) { probe.out.write(now + "\n"); probe.out.flush() }
+        }
+    }
+    SocketServer {
+        id: server
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/nightdrive/testwin/keys.sock"
+        handler: Socket {
+            id: socket
+            parser: SplitParser { onRead: line => probe.ask(line, socket) }
+        }
+    }
+    Component.onCompleted: if (!Probe.owner) { Probe.owner = probe; server.active = true }
+    Component.onDestruction: if (Probe.owner === probe) Probe.owner = null
+}

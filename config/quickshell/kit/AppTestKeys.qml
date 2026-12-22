@@ -59,6 +59,9 @@ Item {
         marker.setText(String(Quickshell.processId) + "\n")
     }
 
+    // What a test reads of the window, and its keys pressed inside the program (kit/appkeys.py's offscreen runs, #5667)
+    Loader { active: keys.testwin !== ""; source: "AppTestProbe.qml" }
+
     // testwin removes it as it closes the window (and an older testwin never reads it: its keys take the focus as before)
     FileView {
         id: marker

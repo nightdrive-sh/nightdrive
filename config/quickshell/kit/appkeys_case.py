@@ -1,0 +1,301 @@
+"""The shared keys (SharedKeys.js) pressed in an app's window (#5667): what each does there must be what the list says.
+
+An app's test (its app/appkeys_test.py) is a Case with its folder, made-up data and places (the list, the sidebar, a page: the
+keys that lead there from a fresh window). Each shared key is pressed in each place, from the same state every time,
+and what it did is read from the window (AppTestProbe.qml):
+  right    what the list says it means (the sidebar has the keys, the pick moved on, the sheet opened, …)
+  nothing  the window is as it was
+  other    anything else: a deviation, which fails unless SharedKeys.js has an exception for the app's key
+A place named "narrow …" is in a window 560 px wide, where an app shows one pane.
+Where one of a meaning's keys works, so must the others (gg where Home does, o where ⏎ does), and ? / ⌘F ⌘B Ctrl ↑ ↓ work wherever
+the keys are. A key on the app's own sheet (Shared.line, Shared.group, Shared.like) must be right in one place at least, and one that
+works must be on the sheet. `python3 appkeys_test.py --table` prints what each key did, without judging it."""
+import os
+import re
+import sys
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import appkeys
+import sharedkeys_test as sheets
+
+KEYS = {"↑": "Up", "↓": "Down", "←": "Left", "→": "Right", "⏎": "Return", "Esc": "Escape", "Del": "Delete", "⌫": "BackSpace"}
+MODS = (("⌘", "ctrl"), ("⇧", "shift"), ("Ctrl", "ctrl"))
+PARTS = 3       # windows a place's keys are shared among: they mostly wait
+NARROW = 560
+EVERYWHERE = {"help", "search", "sidebar", "stepView"}
+# Their keys each do something of their own (s, ⇧↓, ⌘A), or nothing the window shows
+APART = {"select", "views", "cut", "copy", "paste", "undo", "reload", "close"}
+QUIET = APART - {"select", "views"}
+DATA = sheets.load()
+OWNER = {t: k["id"] for k in DATA["keys"] for t in sheets.tokens(k["keys"])}
+USED = re.compile(r'\bShared\.(line|like)\(\s*(\[[^\]]*\]|"[^"]*")(?:\s*,\s*"((?:[^"\\]|\\.)*)")?')
+GROUP = re.compile(r'\bShared\.group\(\s*"[^"]*"\s*,\s*(\[(?:[^\[\]]|\[[^\]]*\])*\])')
+
+
+def chords(token):
+    """A sheet's key as the chords to press: "⌘⇧N" → [["ctrl+shift+n"]], "gg" → [["g", "g"]]."""
+    if token == "gg":
+        return ["g", "g"]
+    mods = []
+    for sign, name in MODS:
+        if sign in token and token != sign:
+            token = token.replace(sign, "")
+            mods.append(name)
+    key = KEYS.get(token, token)
+    if mods and len(key) == 1:
+        key = key.lower()
+    return ["+".join([*mods, key])]
+
+
+def on_sheet(app):
+    """The shared keys the app's sheet has, each with the meaning it gives."""
+    text = "\n".join((sheets.ROOT / f).read_text() for f in sheets.APPS[app])
+    keys = {k["id"]: k["keys"] for k in DATA["keys"]}
+    out = {}
+    for kind, ids, given in USED.findall(text):
+        ids = re.findall(r'"([^"]+)"', ids)
+        for t in sheets.tokens(given if kind == "like" else keys[ids[0]]):
+            if t in OWNER:
+                out[t] = OWNER[t]
+    for group in GROUP.findall(text):
+        for one in re.findall(r'\[\s*"(\w+)"\s*,|(?<=[\[,])\s*"(\w+)"\s*(?=[,\]])', group):
+            i = one[0] or one[1]
+            if i in keys:
+                out.update({t: i for t in sheets.tokens(keys[i])})
+    return out
+
+
+# What the window says ------------------------------------------------------------------------------------------------
+
+def in_sidebar(s):
+    return any(n["active"] for n in s["nav"]) or any("Sidebar" in f for f in s["focus"])
+
+
+def nav_pick(s):
+    return next((i for i, n in enumerate(s["nav"]) if n["selected"]), -1)
+
+
+def row_pick(s):
+    for state in ("selected", "marked"):
+        for i, r in enumerate(s["rows"]):
+            if r[state]:
+                return i
+    return -1
+
+
+def checked(s):
+    return sum(r["checked"] for r in s["rows"])
+
+
+class Case(unittest.TestCase):
+    APP = ""                # its name in SharedKeys.js and sharedkeys_test's APPS
+    FOLDER = ""             # its Quickshell config, from the repo
+    PLACES = {"list": [], "sidebar": ["Tab"]}       # the keys that lead there from a fresh window
+    STUBS, ENV = {}, {}
+    SKIP = {}               # key: why it can't be read here (an outside program, a device)
+    STILL = {}              # (place, key): why it rightly does nothing there, where another key of its meaning works
+    ROOT = Path(os.environ.get("APPKEYS_ROOT") or appkeys.ROOT)     # another checkout's app, to see an old one fail
+
+    @classmethod
+    def fill(cls, home, env):
+        """Its made-up data."""
+
+    def ready(self, s):
+        """The fresh window has its data."""
+        return bool(s["rows"])
+
+    # An app whose list isn't the kit's rows says itself where the pick is, how many there are and how many are marked
+    def pick(self, s):
+        return row_pick(s)
+
+    def count(self, s):
+        return len(s["rows"])
+
+    def marked(self, s):
+        return checked(s)
+
+    def side(self, s):
+        return in_sidebar(s)
+
+    def nav(self, s):
+        return nav_pick(s)
+
+    def same(self, a, b):
+        return a == b
+
+    # The window ------------------------------------------------------------------------------------------------------
+    def fresh(self):
+        app = appkeys.App(self.FOLDER, self.fill, self.STUBS, self.ENV, root=self.ROOT)
+        self.addCleanup(app.close)
+        s = app.until(self.ready)
+        if not s or not self.ready(s):
+            self.fail("%s's data never showed:\n%s\n%s" % (self.APP, s, app.output()))
+        return app
+
+    def go(self, place):
+        app = self.fresh()
+        if place.startswith("narrow"):
+            app.resize(NARROW)
+        return app, app.press(*self.PLACES[place])
+
+    def back(self, app, now, base, place):
+        """The window as it was before a key, by the app's own keys, or None: then a fresh one. It is compared whole, so
+        a key that doesn't do its part costs a start and hides nothing."""
+        steps = [["Escape"], ["Escape"], ["Tab"] if self.side(now) != self.side(base) else [], ["Home"], self.PLACES[place][-1:]]
+        for keys in steps:
+            if keys:
+                now = app.press(*keys)
+            if not now or self.same(now, base):
+                break
+        return now if now and self.same(now, base) else None
+
+    def digit(self, a):
+        """A number key that picks another row of the sidebar than the one picked."""
+        return "1" if self.nav(a) == 1 else "2"
+
+    # What a key did --------------------------------------------------------------------------------------------------
+    def right(self, token, a, b):
+        """Whether the window went from a to b as token's meaning says."""
+        kind, side = OWNER[token], self.side(a)
+        opened = b["field"] and not a["field"] or len(b["panels"]) > len(a["panels"])
+        if kind in ("move", "ends", "stepView"):
+            nav = side or kind == "stepView"
+            was, now = (self.nav(a), self.nav(b)) if nav else (self.pick(a), self.pick(b))
+            last = (len(b["nav"]) if nav else self.count(b)) - 1
+            want = {"↑": max(0, was - 1), "k": max(0, was - 1), "Ctrl↑": max(0, was - 1), "gg": 0, "Home": 0,
+                    "⇧G": last, "End": last}.get(token, min(last, was + 1))
+            return now == want and self.side(b) == side
+        if kind == "panes":
+            return self.side(b) != side
+        if kind == "back":
+            return self.side(b) != side
+        if kind == "views":
+            return self.nav(b) in (int(self.digit(a)) - 1, -1)        # -1: a narrow window's list hides the sidebar
+        if kind == "open":
+            # The pick opened: the keys went on to it, or it shows; only never another row picked
+            return self.side(b) != side or self.nav(b) in (self.nav(a), -1) and self.pick(b) in (self.pick(a), -1)
+        if kind == "search":
+            return b["field"]
+        if kind == "close":
+            return not b["field"] and len(b["panels"]) <= len(a["panels"])
+        if kind == "select":
+            if side:                        # nothing is marked in a sidebar: ⇧ held changes nothing of ↑ ↓
+                return self.side(b) and self.marked(b) == 0
+            n = self.marked(b)
+            return n == self.count(b) if token == "⌘A" else n > self.marked(a)
+        if kind in ("new", "newFolder", "rename"):
+            return opened or self.count(b) == self.count(a) + 1
+        if kind == "delete":
+            return len(b["panels"]) > len(a["panels"]) or self.count(b) < self.count(a)
+        if kind == "sidebar":
+            return (len(a["nav"]), len(a["lists"])) != (len(b["nav"]), len(b["lists"]))
+        if kind == "claude":
+            return b["field"] and any("Claude" in f for f in b["focus"])
+        if kind == "settings":
+            return len(b["panels"]) > len(a["panels"]) or b["focus"] != a["focus"]
+        if kind == "help":
+            return b["sheet"]
+        if kind == "quit":
+            return not b
+        # What can't be told from the window alone (a clipboard, a reread): the pick, the panes and the panels stay
+        return (self.side(b), self.pick(b), self.nav(b), b["panels"], b["field"]) == \
+            (side, self.pick(a), self.nav(a), a["panels"], a["field"])
+
+    def did(self, token, a, b):
+        if token == "⌘Q":
+            return "nothing" if b else "right"
+        if not b:
+            return "other"                                  # the window closed, or the app died
+        if self.same(a, b):
+            return "nothing"
+        return "right" if self.right(token, a, b) else "other"
+
+    def pressed(self, place, tokens):
+        """{(place, key): (what it did, the window before, after)}, each key from the same state."""
+        out = {}
+        app, base = self.go(place)
+        now = base
+        for token in tokens:
+            if now is None:
+                app.close()
+                app, now = self.go(place)
+                base = now
+            b = app.press(*([self.digit(now)] if token == "1–9" else chords(token)))
+            if b and self.same(now, b):
+                b = app.state(quiet=200)        # what a program answers takes longer to show
+            out[place, token] = (self.did(token, now, b), now, b)
+            now = b if b and self.same(b, base) else self.back(app, b, base, place) if b else None
+        app.close()
+        return out
+
+    def results(self):
+        """Every place's, in parts side by side, each with a window and a home of its own."""
+        tokens = [t for t in OWNER if t not in self.SKIP]
+        parts = [(place, tokens[i::PARTS]) for place in self.PLACES for i in range(PARTS)]
+        with ThreadPoolExecutor(len(parts)) as pool:
+            done = {k: v for part in pool.map(lambda p: self.pressed(*p), parts) for k, v in part.items()}
+        return {(place, t): done[place, t] for place in self.PLACES for t in tokens}
+
+    def test_shared_keys(self):
+        sheet = on_sheet(self.APP)
+        allowed = {e["key"] for e in DATA["exceptions"] if e["app"] == self.APP}
+        results = self.results()
+        wrong, works, where = [], set(), {}
+        for (place, token), (did, a, b) in results.items():
+            if did == "right":
+                works.add(token)
+                where.setdefault((place, OWNER[token]), []).append(token)
+            if did == "other" and token not in allowed:
+                wrong.append("%s in the %s: not “%s” but %s" % (
+                    token, place, next(k["what"] for k in DATA["keys"] if k["id"] == OWNER[token]), change(a, b)))
+        for (place, token), (did, a, _) in results.items():
+            kind = OWNER[token]
+            if did != "nothing" or token in allowed or (place, token) in self.STILL:
+                continue
+            others = [t for t in where.get((place, kind), []) if t not in allowed]
+            # Already at that end, or that row picked: another key of the same direction says so too
+            # (or the sidebar isn't there to say)
+            at_end = kind in ("move", "ends", "stepView") and self.right(token, a, a) or kind == "stepView" and self.nav(a) < 0
+            if kind not in APART and others and not at_end:
+                wrong.append("%s does nothing in the %s, where %s works" % (token, place, " ".join(others)))
+            elif kind in EVERYWHERE and token in sheet and not others and not at_end:
+                wrong.append("%s does nothing in the %s" % (token, place))
+        quiet = {t for t in OWNER if OWNER[t] in QUIET}
+        for token in sheet.keys() - works - allowed - self.SKIP.keys() - quiet:
+            wrong.append("%s is on the sheet but does nothing in: %s" % (token, ", ".join(self.PLACES)))
+        for token in works - sheet.keys() - allowed - quiet:
+            wrong.append("%s works but isn't on the sheet" % token)
+        self.assertEqual(sorted(wrong), [], "\n" + "\n".join(sorted(wrong)))
+
+
+def change(a, b):
+    """What went from a to b, in a line."""
+    if not b:
+        return "the window closed"
+    out = []
+    for k in b:
+        if a.get(k) != b[k]:
+            was, now = a.get(k), b[k]
+            if isinstance(now, list):
+                now = [x for x in now if x not in (was or [])] or "%d → %d" % (len(was or []), len(now))
+            out.append("%s: %s" % (k, str(now)[:150]))
+    return "; ".join(out) or "nothing"
+
+
+def main(module="__main__"):
+    """The test, or with --table what each key did in each place."""
+    if "--table" not in sys.argv:
+        return unittest.main(module)
+    for case in unittest.defaultTestLoader.loadTestsFromModule(sys.modules[module]):
+        for test in case:
+            if test._testMethodName != "test_shared_keys":
+                continue
+            sheet, allowed = on_sheet(test.APP), {e["key"] for e in DATA["exceptions"] if e["app"] == test.APP}
+            try:
+                for (place, token), (did, a, b) in test.results().items():
+                    note = " ".join(w for w, on in (("sheet", token in sheet), ("exception", token in allowed)) if on)
+                    print("%-9s %-5s %-8s %-15s %s" % (place, token, did, note, change(a, b) if did == "other" else ""))
+            finally:
+                test.doCleanups()
