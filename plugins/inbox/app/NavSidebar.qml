@@ -20,20 +20,13 @@ AppSidebar {
     ]
     // Every row in order, for the keys
     readonly property int current: views.findIndex(v => v.key === store.view)
-    function step(d) { store.pickView(views[Math.max(0, Math.min(views.length - 1, current + d))].key) }
+    NavKeys { id: navKeys }
 
     Keys.onPressed: e => {
-        const k = e.key
         root.c.moved(e)                  // j k and the arrows here show the picked row's frame too (AppLook)
-        if (k === Qt.Key_Down || k === Qt.Key_J) step(1)
-        else if (k === Qt.Key_Up || k === Qt.Key_K) step(-1)
-        else if (k >= Qt.Key_1 && k < Qt.Key_1 + views.length
-                 && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)))
-            store.pickView(views[k - Qt.Key_1].key)              // 1–3 as in the messages, rather than nothing (#4435)
-        else if (k === Qt.Key_Home) step(-views.length)
-        else if (k === Qt.Key_End) step(views.length)
-        else if ([Qt.Key_Return, Qt.Key_Enter, Qt.Key_Escape, Qt.Key_Tab, Qt.Key_Backtab, Qt.Key_Right].indexOf(k) >= 0
-                 || e.text === "l" || e.text === "h") root.done()
+        const i = navKeys.row(e, current, views.length)
+        if (i >= 0) store.pickView(views[i].key)
+        else if (navKeys.leaves(e)) root.done()
         else return
         e.accepted = true
     }

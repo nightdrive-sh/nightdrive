@@ -137,6 +137,7 @@ ShellRoot {
             anchors.fill: parent
             spacing: 0
             AppPointer { c: win.look }
+            Keys.onPressed: e => win.anywhere(e)
 
             NavSidebar {
                 id: nav
@@ -201,6 +202,13 @@ ShellRoot {
             }
         }
 
+        // What the sidebar leaves alone, as the messages have it
+        function anywhere(e) {
+            sheet.pressed(e)
+            if (e.accepted || e.text !== "/") return
+            win.find()
+            e.accepted = true
+        }
         function key(e) {
             const k = e.key, shift = e.modifiers & Qt.ShiftModifier
             const enter = k === Qt.Key_Return || k === Qt.Key_Enter
@@ -222,6 +230,8 @@ ShellRoot {
             else if (cmd && k === Qt.Key_A) sel.all()
             else if (k === Qt.Key_Escape && sel.any) sel.clear()
             else if (cmd && (k === Qt.Key_Up || k === Qt.Key_Down)) win.stepView(k === Qt.Key_Down ? 1 : -1)
+            // Any other key with ⌘ or Ctrl held isn't the letter's: ⌘J (Claude in the apps that have one) went to the next message
+            else if (cmd && k !== Qt.Key_Backspace) return
             else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) win.toFolders()
             else if (alt && digit >= Qt.Key_1 && digit <= Qt.Key_8) win.ask(digit - Qt.Key_1)
             else if (!cmd && !alt && k >= Qt.Key_1 && k <= Qt.Key_3) store.pickView(win.views[k - Qt.Key_1])
