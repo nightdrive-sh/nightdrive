@@ -14,7 +14,13 @@ AppKeys {
     required property Item sections    // the song's sections (SectionStrip.qml)
     property Item songs: null          // the list of songs (SongsPanel.qml)
 
-    readonly property string place: songs && studio.showSongs ? "songs" : studio.panelOpen ? "panel" : "song"
+    // Songs' only with the keys in it: Song's settings may be open over or under it
+    readonly property bool atSongs: {
+        let i = Window.activeFocusItem
+        while (i && i !== songs) i = i.parent
+        return !!i
+    }
+    readonly property string place: atSongs && studio.showSongs ? "songs" : studio.panelOpen ? "panel" : "song"
     readonly property bool inSong: place === "song"
     readonly property bool inSongs: place === "songs"
 
@@ -30,6 +36,8 @@ AppKeys {
     // Over an open panel a letter isn't the song's behind it: h hid a track and s soloed one out of sight (#5667)
     takes: t => place !== "panel" || !!ownKeys[t]
     inFields: ["undo"]                  // the song's, though Song's settings open with the keys in the name
+    // In Songs ⌘⌫ and ⌘D come from where the focus is: a song's open menu keeps them from the song behind it
+    asKeys: inSongs ? ["delete"] : []
     ownRepeats: ["+", "=", "-", "undo", "paste"]
 
     does: Object.assign({
@@ -68,7 +76,7 @@ AppKeys {
         "Ctrl ←": e => barKey(e, -1), "Ctrl →": e => barKey(e, 1),
         "Ctrl ⇧←": e => barKey(e, -1), "Ctrl ⇧→": e => barKey(e, 1)
     })
-    own: Object.assign({}, always, inSong ? songKeys : {})
+    own: Object.assign({}, always, inSong ? songKeys : inSongs ? { "Ctrl D": () => songs.act("duplicate", songs.at()) } : {})
     readonly property var songKeys: ({
         "⏎": () => studio.restart(), "⇧⏎": () => studio.restart(), "⇧Home": () => toStart(),
         "←": () => across(-1, false), "→": () => across(1, false),
@@ -106,11 +114,10 @@ AppKeys {
     Shortcut { sequences: ["Ctrl+Shift+Z", "Meta+Shift+Z", "Ctrl+Y"]; enabled: !keys.sheetUp; onActivated: keys.song.redo() }
     Shortcut { sequences: ["Ctrl+O", "Meta+O"]; enabled: !keys.sheetUp; onActivated: keys.studio.openSongs() }
     Shortcut { sequences: ["Ctrl+E", "Meta+E"]; enabled: !keys.sheetUp; onActivated: keys.studio.exportSong() }
-    // ⌘D duplicates the picked song, the selected notes when there are some (#5278), else the track
+    // ⌘D duplicates the selected notes when there are some (#5278), else the track
     Shortcut {
-        sequences: ["Ctrl+D", "Meta+D"]; enabled: !keys.sheetUp && keys.place !== "panel"
-        onActivated: keys.inSongs ? keys.songs.act("duplicate", keys.songs.at())
-                   : keys.roll.sel.length ? keys.roll.duplicateSelected() : keys.song.duplicateTrack(keys.song.picked)
+        sequences: ["Ctrl+D", "Meta+D"]; enabled: !keys.sheetUp && keys.inSong
+        onActivated: keys.roll.sel.length ? keys.roll.duplicateSelected() : keys.song.duplicateTrack(keys.song.picked)
     }
     // ⌘C and ⌘V come as Ctrl+Insert and Shift+Insert (hypr/bindings.lua: copy and paste in every app); Ctrl+C and
     // Ctrl+V as themselves are the kit's

@@ -69,6 +69,7 @@ ShellRoot {
     property var songs: null
     property var tracks: null
     property var sheet: null
+    property var files: null
 
     readonly property var named: ({ Return: Qt.Key_Return, Escape: Qt.Key_Escape, Tab: Qt.Key_Tab, Up: Qt.Key_Up, Down: Qt.Key_Down,
         Left: Qt.Key_Left, Right: Qt.Key_Right, Home: Qt.Key_Home, End: Qt.Key_End, Delete: Qt.Key_Delete, BackSpace: Qt.Key_Backspace,
@@ -92,6 +93,8 @@ ShellRoot {
         playing: () => { eng.playing = true; eng.beat = 6 },
         count: () => { studio.counting = true },
         songs: () => { studio.showSongs = true; root.songs.cursor = 1 },
+        "song menu": () => { studio.showSongs = true; root.songs.cursor = 1; studio.songMenu(1) },
+        "settings over songs": () => { studio.showSongs = true; root.songs.cursor = 1; studio.showSettings = true },
         "song name": () => { studio.showSongs = true; root.songs.cursor = 1; root.songs.editing = 1 },
         settings: () => { studio.showSettings = true },
         scale: () => { studio.showScale = true },
@@ -113,6 +116,7 @@ ShellRoot {
         studio.songModel.saveTimer.stop()       // the key before's edit, saved a while after it
         studio.songModel.pick(1)
         studio.songList = ["One", "Three", "Two"].map(n => ({ name: n, path: folder + "/" + n + ".studio", modified: 0 }))
+        root.files.queue = []
         studio.pianoRoll.sel = []; studio.pianoRoll.clip = []
         studio.pianoRoll.fitBars()
         studio.audioLane.sel = -1
@@ -133,7 +137,7 @@ ShellRoot {
             selected: roll.sel.join(" "), copied: roll.clip.length, clip: studio.audioLane.sel, armed: studio.audioTakes.armed,
             zoom: Math.round((studio.audioTrack ? studio.audioLane : roll).zoom * 100) / 100,
             recording: studio.recording, counting: studio.counting, said: studio.message,
-            panels: [studio.showSongs && "songs", studio.showSettings && "settings", studio.showScale && "scale"].filter(x => x).join(" "),
+            jobs: root.files.queue.map(j => j.args[0] + " " + root.files.nameOf(j.args[j.args.length - 1])).join(", "), panels: [studio.showSongs && "songs", studio.showSettings && "settings", studio.showScale && "scale"].filter(x => x).join(" "),
             sheet: root.sheet.shown, song: root.songs.visible ? root.songs.cursor : -1,
             renaming: root.songs.editing >= 0 ? "song " + root.songs.editing : root.tracks.editing >= 0 ? "track " + root.tracks.editing : "",
             typed: field ? at.text : null, sent: eng.sent.join(", ")
@@ -170,6 +174,7 @@ ShellRoot {
         onTriggered: {
             root.songs = root.find(studio, o => o.editing !== undefined && o.wanted !== undefined)
             root.tracks = root.find(studio, o => o.editing !== undefined && o.midiPorts !== undefined)
+            root.files = root.find(studio, o => o.objectName === "songFiles")
             root.sheet = root.find(studio, o => o.groups !== undefined && o.shown !== undefined)
             root.reset()
             tick.start()
@@ -231,14 +236,18 @@ PLAYING = {"Space": {"sent": "stop"}, "Left": {"marker": 5.75, "sent": "locate 5
 SONGS = {
     "j": {"song": 2}, "Up": {"song": 0}, "End": {"song": 2}, "g g": {"song": 0}, "o": {"sent": "save, load"}, "Return": {"sent": "save, load"},
     "r": {"renaming": "song 1", "typed": "Three"}, "Escape": {"panels": "", "song": -1}, "Space": {"sent": "play 4"}, "ctrl+Right": {"marker": 8},
+    "ctrl+d": {"jobs": "duplicate Three"}, "meta+BackSpace": {"jobs": "trash Three"}, "d": {"jobs": "trash Three"},
     # Not the song's behind it
     **dict.fromkeys(["h", "s", "x", "m", "e", "1", "Right", "Left", "ctrl+a", "ctrl+v", "/"], {}),
 }
 SCALE = {"Space": {"sent": "play 4"}, "ctrl+Right": {"marker": 8}, "Escape": {"panels": ""}, "Return": {"panels": ""},
          **dict.fromkeys(["j", "n", "h", "s", "Up", "Delete", "ctrl+a", "ctrl+d", "meta+BackSpace"], {})}
+# A song's menu, or Song's settings with the keys in the name, over the songs: not the songs' behind them
+OVER = {"song menu": dict.fromkeys(["ctrl+d", "meta+BackSpace", "d", "j", "Down"], {}),
+        "settings over songs": {"ctrl+d": {}, "Down": {}, "j": {"typed": "Onej"}, "Escape": {"panels": "songs", "typed": None}}}
 RENAMING = {"s": {"typed": "s"}, "Escape": {"renaming": ""}, "Delete": {"typed": ""}, "meta+z": {}}
 TABLE = {"song": SONG, "notes": SELECTED, "copied": COPIED, "clip": CLIP, "playing": PLAYING, "count": {"Escape": {"counting": False, "sent": "stop"}},
-         "songs": SONGS, "scale": SCALE, "track name": RENAMING, "settings": {"Escape": {"panels": "", "typed": None}, "s": {"typed": "Ones"}, "meta+z": {}}}
+         "songs": SONGS, **OVER, "scale": SCALE, "track name": RENAMING, "settings": {"Escape": {"panels": "", "typed": None}, "s": {"typed": "Ones"}, "meta+z": {}}}
 
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
