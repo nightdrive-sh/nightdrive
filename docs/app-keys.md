@@ -30,27 +30,29 @@ Where `s` selects, what it did before is on `S`: Files sorts, Tasks starts a Pro
 session.
 
 In a field Tab is the field's: it turns the search's scope in Mail and Files, goes to the next field in a form (Calendar,
-Contacts, Forge's Settings) and nests a list item in Notes. Recorder has no sidebar: Tab goes to the recordings while it
+Contacts, Forge's Settings) and nests a list item in Notes and Story. Recorder has no sidebar: Tab goes to the recordings while it
 records.
 
 | App | What differs |
 |---|---|
-| Mail | `r` replies |
-| Files | ⌘N opens a new window; in the big preview `p` plays, and ← → go back and on in a sound |
+| Mail | `r` replies; with a message alone in a narrow window ↑ ↓ scroll it (`j` `k` go to the next) |
+| Contacts | With a card alone in a narrow window ↑ ↓ scroll it (`j` `k` go to the next) |
+| Disk Usage | `o` shows it in Files |
+| Files | ⌘N opens a new window; in the big preview `p` plays, and ← → go back and on in a sound; in the grid `h` `l` ← → go left and right |
 | Deck | `p` plays, ← → go to the track before or after, `n` goes to what plays, `r` picks an album, `o` picks where the sound plays |
-| Recorder | `p` plays, ← → go back and on in a sound; ⏎ saves while it records |
+| Recorder | `p` plays, ← → go back and on in a sound; ⏎ saves while it records; `o` shows the file in Files |
 | Inbox | `p` plays, ← → go to the sound before or after in a message with several |
 | Notes | ⏎ writes a new line while writing |
-| Tasks | ⏎ does the task on a task's page; in Quick tasks `r` runs one's command |
+| Tasks | On a task's page ⏎ does the task and ⇧Tab goes to its note or Claude; in Quick tasks `r` runs one's command |
 | Calendar | `h` `j` `k` `l` and ← → move in the grid, on an event `j` joins its meeting; ⏎ closes or saves an event |
-| Garage | `s` starts or stops a machine, ⏎ restores a snapshot |
+| Garage | `s` starts or stops a machine, ⏎ restores a snapshot, `c` duplicates it |
 | Forge | `p` prints again with the same settings; ⏎ prints on a print's page; with the model full screen (`f`), `w` `a` `s` `d` fly and the arrows turn it |
 | Home | on a light ⏎ turns it on or off, ← → dim and brighten it |
-| Story | `s` opens the story's menu, `c` goes to Claude, `Esc` goes from the tree into the text; ⏎ writes a new line while writing |
+| Story | `s` opens the story's menu, `c` goes to Claude, `Esc` goes from the tree into the text, `h` ← fold a group in it; ⏎ writes a new line while writing |
 | Today | `r` asks Claude's suggestions again, ← → `h` `l` go between Overview's cards (⏎ `o` open) |
-| Displays | ← → ↑ ↓ move a screen |
-| Claude access | ← → `h` `l` go between Read, Modify and Delete |
-| Studio | `r` records, `l` takes the loop away, `s` solos a track, as in a DAW, and `x` shows the Mixer; with notes selected, ← → ↑ ↓ (⇧↑ ⇧↓ an octave) move them |
+| Displays | ← → ↑ ↓ move a screen, Tab ⇧Tab pick another, `Esc` closes the window |
+| Claude access | ← → `h` `l` go between Read, Modify and Delete, `1`–`3` pick Allow, Ask or No, `Esc` closes the window |
+| Studio | `r` records, `l` takes the loop away, `s` solos a track, as in a DAW, and `x` shows the Mixer; `1`–`4` pick the roll's grid, and in Songs Tab goes to its Hub switch; with notes selected, ← → ↑ ↓ (⇧↑ ⇧↓ an octave) move them |
 | Reader | ← → turn the page (on the shelf, the book before or after); ← from the first goes to the sidebar, `s` saves a story |
-| Viewer | a page number, then ⏎, goes to that page; n ⇧N go to the search's next and previous match |
+| Viewer | a page number, then ⏎, goes to that page; n ⇧N go to the search's next and previous match; Tab does nothing, as its sidebar is for the mouse |
 | Ask Claude's window | ⏎ sends, and on Claude's card in it allows; `Esc` denies |
