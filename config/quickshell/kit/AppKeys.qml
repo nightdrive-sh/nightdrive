@@ -222,9 +222,9 @@ Item {
             // What the field left alone: the sidebar's rows from anywhere, the ways out, the sheet (Ctrl+?; ? is a letter
             // here), and in a field of one line the list beside it (↑ ↓, PgUp PgDn)
             const line = Window.activeFocusItem.lineCount === undefined, page = t === "PgUp" || t === "PgDn"
-            if (e.key === Qt.Key_Question && sheet) sheet.pressed(e)
-            else if (leaves(e)) return
-            else if (line && (t === "↑" || t === "↓")) e.accepted = act("move", t)
+            if (sheet && (e.key === Qt.Key_Question || sheet.shown)) sheet.pressed(e)       // another key closes it
+            if (e.accepted || leaves(e)) return
+            if (line && (t === "↑" || t === "↓")) e.accepted = act("move", t)
             else if (line && page && ownKeys[t]) e.accepted = ownKeys[t](e) !== pass
             return
         }

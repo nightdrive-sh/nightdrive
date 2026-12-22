@@ -191,13 +191,21 @@ class OwnKeys(unittest.TestCase):
 
     def test_sheet(self):
         """With the sheet up a key closes it and does its own thing; never is it over the question a delete asks."""
-        for place, keys in (({}, {"j": {"at": 4}, "Escape": {}, "?": {}, "r": {}, "ctrl+j": {}, "ctrl+BackSpace": ASKS, "d": ASKS}),
-                            ({"card": True, "line": 3}, {"j": {"line": 4}, "1": {}, "ctrl+c": {"toast": True}, "meta+BackSpace": {**ASKS, "line": -1}})):
-            w = Window(1200, {**place, "sheet": True})
-            self.addCleanup(w.app.close)
-            for key, want in keys.items():
-                with self.subTest(place=place, key=key):
-                    self.assertEqual(w.did(key), {**want, "sheet": False})
+        places = (({}, {"j": {"at": 4}, "Escape": {}, "?": {}, "r": {}, "ctrl+j": {}, "ctrl+BackSpace": ASKS, "d": ASKS}),
+                  ({"card": True, "line": 3}, {"j": {"line": 4}, "1": {}, "ctrl+c": {"toast": True}, "meta+BackSpace": {**ASKS, "line": -1}}),
+                  # Over a text, what it leaves alone
+                  ({"field": True}, {"Up": {}, "Next": {}, "ctrl+Up": {}}))
+
+        def did(case):
+            w = Window(1200, {**case[0], "sheet": True})
+            try:
+                return {key: w.did(key) for key in case[1]}
+            finally:
+                w.app.close()
+        with ThreadPoolExecutor(len(places)) as pool:
+            for (place, keys), got in zip(places, pool.map(did, places)):
+                with self.subTest(place=place):
+                    self.assertEqual(got, {key: {**want, "sheet": False} for key, want in keys.items()})
 
 
 if __name__ == "__main__":
