@@ -126,13 +126,20 @@ class App:
         return r.stdout.strip()
 
     def busy(self):
-        """The commands of the app that run now (a store's reread, a delete), but for those that stay (a watch)."""
+        """The commands of the app that run now (a store's reread, a delete), but for those that stay (a watch).
+        AppReload's stays in every app: known by its name, as finding it out cost each window press()'s 4 s (#5713)."""
         try:
             pids = set(Path("/proc/%d/task/%d/children" % (self.proc.pid, self.proc.pid)).read_text().split())
             for task in os.listdir("/proc/%d/task" % self.proc.pid):
                 pids |= set(Path("/proc/%d/task/%s/children" % (self.proc.pid, task)).read_text().split())
         except OSError:
             return set()
+        for pid in pids - self.steady:
+            try:
+                if b"reload_watch.py" in Path("/proc", pid, "cmdline").read_bytes():
+                    self.steady.add(pid)
+            except OSError:             # it ended in between
+                pass
         return pids - self.steady
 
     def press(self, *chords, quiet=60, width=0):

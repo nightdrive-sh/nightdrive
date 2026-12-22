@@ -5,7 +5,6 @@ reaches one. APPKEYS_ROOT: another checkout's app."""
 import json
 import os
 import sys
-import time
 import unittest
 from pathlib import Path
 
@@ -68,21 +67,7 @@ class OwnKeys(unittest.TestCase):
             "plugins/forge/app/ModelView.qml": BED,
             STORE: store.replace(path, 'Quickshell.env("HOME") + "/.local/bin/nightforge"')})
         self.addCleanup(self.app.close)
-        self.leave_watch()
         self.app.until(lambda s: len(s["rows"]) == 4 and any("Made up" in t for t in s["texts"]))
-
-    def leave_watch(self):
-        """The app's reload watch stays as long as the window: not waited for (4 s a window)."""
-        end = time.monotonic() + 3
-        while time.monotonic() < end:
-            for pid in self.app.busy():
-                try:
-                    if b"reload_watch.py" in Path("/proc", pid, "cmdline").read_bytes():
-                        self.app.steady.add(pid)
-                        return
-                except OSError:
-                    pass
-            time.sleep(0.02)
 
     def asked(self, *keys):
         """What the keys asked of nightforge, without its reads."""
