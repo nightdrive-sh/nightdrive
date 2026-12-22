@@ -10,7 +10,7 @@ import "wavesteps.js" as Steps
 // Brightness, Pitch, Tone and Width (SynthTile.qml), each with at most eight knobs, its own wobble among them (tremolo on
 // the loudness, a wah on the brightness, vibrato on the pitch, a drift on the width). Every knob is in sight; the picked
 // tile's turn with a MIDI keyboard's knobs 1–8 in reading order (Recorder.qml), a Launchkey's ▲ ▼ picking the tile,
-// and its curve is drawn over the sound. The presets at the left set the whole sound (the macros of presets.js, every
+// and its curve is drawn over the sound, with points on it to drag (CurveHandles.qml). The presets at the left set the whole sound (the macros of presets.js, every
 // knob back where they put it); at the right how it answers the hands (PlayingColumn.qml). Each change is heard: a short
 // note plays after it unless the song is playing. The FM synth keeps its own panel (FmPanel.qml).
 Item {
@@ -39,9 +39,11 @@ Item {
     // Its narrowest: the presets, the widest tile (four knobs) and the Playing column; under that the panel scrolls sideways
     readonly property int minWidth: 100 + 14 + 4 * 54 + 20 + 10 + 14 + 140
 
-    function change(k, v) {
+    function change(k, v) { const o = {}; o[k] = v; changeAll(o) }
+    // Several knobs at once, by key: a point on the curve may turn two (CurveHandles.qml)
+    function changeAll(knobs) {
         const o = {}
-        o[k] = synth ? Rows.keep(synth, k, v) : v
+        for (const k in knobs) o[k] = synth ? Rows.keep(synth, k, knobs[k]) : knobs[k]
         edit(o)
         if (!playing) hearSoon.restart()
     }
@@ -127,15 +129,29 @@ Item {
                 radius: 8
                 color: Qt.rgba(1, 1, 1, 0.02)
                 SoundScope {
+                    id: scope
                     anchors.fill: parent
                     c: page.c; m: page.m
                     overlay: page.rowNow.id; colour: page.rowNow.colour
                 }
+                // At the right: a loudness's points are at the left's top
                 Text {
-                    x: 8; y: 4
+                    anchors.right: parent.right; anchors.rightMargin: 8; y: 4
                     text: "The sound" + (scopeNote.length ? " · " + scopeNote : "")
                     readonly property string scopeNote: ["loud", "bright", "pitch"].indexOf(page.rowNow.id) >= 0 ? page.rowNow.name.toLowerCase() : ""
                     font.family: page.c.font; font.pixelSize: Theme.size.small; color: page.c.faint
+                }
+                // The curve's points, dragged to turn the picked tile's knobs (#5370)
+                CurveHandles {
+                    objectName: "curveHandles"
+                    anchors.fill: parent
+                    c: page.c; m: page.m
+                    curve: page.rowNow.id; colour: page.rowNow.colour
+                    presetAt: page.presetAt
+                    total: scope.total; hold: scope.hold
+                    onStarted: page.started()
+                    onFinished: page.finished()
+                    onChange: knobs => page.changeAll(knobs)
                 }
             }
             // The tiles: all on one line in a wide window, else wrapped, scrolling once past the room

@@ -110,6 +110,18 @@ ShellRoot {
                 k.turn(dy, fine)
                 return k.value
             }
+            // A point on the synth's curve (#5370: "rise", "hold", "peak" …) dragged dx, dy pixels, through its own drag;
+            // held there until done, for pictures. The track's synth after, or "" with no such point on show
+            function dragPoint(id: string, dx: real, dy: real, done: bool): string {
+                const hs = win.findNamed(studio, "curveHandles")
+                const i = hs ? hs.points.findIndex(p => p.id === id) : -1
+                if (i < 0 || !hs.spots[i]) return ""
+                const s = hs.spots[i]
+                hs.begin(i, s.x, s.y, false)
+                hs.drag(s.x + dx, s.y + dy, false)
+                if (done) hs.end()
+                return JSON.stringify(studio.track.synth)
+            }
             // For pictures of an instrument track's list (#5311): its families (true) or the family's instruments
             function showFamilies(on: bool): void { const d = win.findNamed(studio, "instrumentList"); if (d) d.families = on }
             // A MIDI keyboard's message as the engine sends it ({"type": "cc", "knob": 0, "value": 20}, {"type": "button",
