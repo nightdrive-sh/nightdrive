@@ -1,8 +1,13 @@
-"""The demo's control surface (studiolive.py): a made-up song whose knobs, picks and Undo work, with no Studio and no
-sound. It takes what the page sends as it is: Studio's own checks are in plugins/studio/app/remote.js."""
+"""The demo's control surface (studiolive.py): a made-up song whose knobs, presets, picks and Undo work, with no Studio
+and no sound. It takes what the page sends as it is: Studio's own checks are in plugins/studio/app/remote.js. The presets
+and the instruments' names are read from Studio's own files (none of them in a copy of Companion without the repo)."""
 import copy
+import json
+import os
+import re
 import threading
 
+import sharedjs
 import studiolive
 
 TRACKS = [
@@ -18,7 +23,37 @@ TRACKS = [
      "effects": [{"type": "reverb", "on": True, "params": {"size": 0.8, "decay": 0.65, "tone": 0.5, "mix": 0.3}}]},
 ]
 OWN = {"synth": ("synth",), "fm": ("fm",), "sampled": ("program", "sound"), "drums": ("kit",)}
-KITS = [{"id": "808", "name": "808"}, {"id": "909", "name": "909"}]
+KITS = [{"id": i, "name": n} for i, n in (("808", "808"), ("909", "909"), ("lofi", "Lo-fi"), ("gm:0", "Acoustic"),
+                                         ("gm:8", "Room"), ("gm:32", "Jazz"), ("gm:40", "Brushes"))]
+TEMPO = 110
+
+
+def _text(*path):
+    try:
+        with open(os.path.join(sharedjs.REPO, "plugins/studio", *path), encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def presets():
+    """{"synth": {name: setting}, "fm": …} from presets.js, whose p(…) names its first seven, and fm_presets.js"""
+    text = _text("app/presets.js")
+    keys = re.search(r"function p\(([^)]*), more\)", text)
+    synth = {}
+    for name, args, more in re.findall(r'\{ name: "([^"]+)", synth: p\(([^{)]*?)(?:, (\{[^}]*\}))?\) \}', text) if keys else ():
+        own = dict(zip(keys[1].split(", "), (float(a) for a in args.split(","))))
+        more = json.loads(re.sub(r"(\w+):", r'"\1":', more)) if more else {}
+        synth[name] = dict(own, **{"sub": 0, "resonance": 0.2, "glide": 0, "octave": 0, "mono": False, **more})
+    text = _text("app/fm_presets.js")
+    base, listed = re.search(r"var DEFAULTS = (\{.*?\})", text, re.S), re.search(r"var LIST = (\[.*?\n\])", text, re.S)
+    fm = {p["name"]: dict(json.loads(base[1]), **p["fm"]) for p in json.loads(listed[1])} if base and listed else {}
+    return {"synth": synth, "fm": fm}
+
+
+def programs():
+    names = re.search(r"GM_NAMES: \[&str; 128\] = \[(.*?)\];", _text("engine/src/sampled.rs"), re.S)
+    return re.findall(r'"([^"]+)"', names[1]) if names else ["Grand Piano", "Bright Piano", "Electric Grand"]
 
 
 class _Page(studiolive.Stream):
@@ -42,7 +77,16 @@ class Demo(studiolive.Live):
                                 for t in copy.deepcopy(TRACKS)], "master": []}
         self.undo, self.redo, self.dragged = [], [], False
         self.picked, self.era = 2, 1
-        self.transport = {"playing": False, "recording": False, "counting": False, "countLeft": 0, "metronome": False}
+        self.transport = {"playing": False, "recording": False, "counting": False, "countLeft": 0, "metronome": False,
+                          "beat": 0}
+        self.presets, self.programs = presets(), programs()
+        self.ticking = None
+
+    def installed(self):
+        return True
+
+    def open_studio(self):
+        return 200, {"ok": True}
 
     def _stream(self):
         page = _Page(self)
@@ -53,14 +97,14 @@ class Demo(studiolive.Live):
         with self.lock:
             t = next(t for t in self.song["tracks"] if t["id"] == self.picked)
             return copy.deepcopy({
-                "song": {"name": "Night drive", "tempo": 110, "bars": 32, "beatsPerBar": 4, "undo": bool(self.undo),
+                "song": {"name": "Night drive", "tempo": TEMPO, "bars": 32, "beatsPerBar": 4, "undo": bool(self.undo),
                          "redo": bool(self.redo)},
                 "tracks": [{k: t[k] for k in ("id", "name", "kind", "volume", "pan", "mute", "solo")}
                            for t in self.song["tracks"]],
                 "picked": self.picked,
                 "sound": dict({"track": t["id"], "kind": t["kind"]}, **{k: t[k] for k in OWN[t["kind"]]}),
                 "effects": t["effects"], "master": self.song["master"], "transport": self.transport,
-                "instruments": {"kits": KITS, "programs": ["Grand piano", "Bright piano", "Electric grand"]}})
+                "instruments": {"kits": KITS, "programs": self.programs}})
 
     def change(self, page, body):
         with self.lock:
@@ -81,10 +125,22 @@ class Demo(studiolive.Live):
                     self.redo = []
                 self.dragged = True
             self.dragged = self.dragged and any(getattr(p, "held", False) for p in list(self.streams.values()))
-            parts = self.parts()
+        self._tell()
+        return {}
+
+    def _tell(self):
+        parts = self.parts()
         for p in list(self.streams.values()):
             p.told(self.era, {k: v for k, v in parts.items() if p.parts.get(k) != v})
-        return {}
+
+    def _tick(self, stop):
+        """The beats while it plays, round the song"""
+        while not stop.wait(60 / TEMPO):
+            with self.lock:
+                if stop.is_set():
+                    return
+                self.transport["beat"] = (self.transport["beat"] + 1) % 128
+            self._tell()
 
     def _op(self, op):
         what = op["op"]
@@ -108,6 +164,8 @@ class Demo(studiolive.Live):
                     t[what].pop(k, None)
                 else:
                     t[what][k] = v
+        elif what == "preset":
+            t[t["kind"]] = dict(self.presets[t["kind"]][op["name"]])
         elif what in ("kit", "program"):
             t[what] = op[what]
         else:
@@ -130,5 +188,13 @@ class Demo(studiolive.Live):
         elif name in ("play", "stop", "restart"):
             tr["playing"] = name == "restart" or name == "play" and not tr["playing"]
             tr["recording"] = tr["recording"] and tr["playing"]
+            if name == "restart":
+                tr["beat"] = 0
         else:
             raise ValueError(name)
+        if tr["playing"] and not self.ticking:
+            self.ticking = threading.Event()
+            threading.Thread(target=self._tick, args=(self.ticking,), daemon=True).start()
+        elif not tr["playing"] and self.ticking:
+            self.ticking.set()
+            self.ticking = None

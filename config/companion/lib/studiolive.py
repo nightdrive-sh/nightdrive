@@ -3,6 +3,7 @@ Studio on this computer, and the song's changes back.
 
     GET  /api/studio/live    an event stream: the song's parts at once, then each change; open only while the page shows it
     POST /api/studio/live    {client, era, ops, held}: changes for the song, answered once Studio has made them
+    POST /api/studio/open    opens Studio's window on this computer (#5727)
 
 Studio's window listens on a Unix socket (plugins/studio/app/RemoteControl.qml) and checks every change itself
 (remote.js), so nothing here knows what a synth's knob is. Each stream has a connection of its own there, and a page's
@@ -12,13 +13,16 @@ Studio ends the drag it was in as one undo step.
 import json
 import os
 import secrets
+import shutil
 import socket
 import struct
+import subprocess
 import threading
 
 import access
 
 SOCKET = os.path.join(access.RUNTIME, "nightdrive", "studio-remote.sock")
+BIN = os.path.expanduser("~/.local/bin")    # where link.sh links it: a service's PATH may lack it (#3891)
 PING = 15           # seconds between pings on a quiet stream, as the state's (server.KEEPALIVE)
 RETRY = 1.0         # seconds between looks for a Studio that isn't open
 ANSWER = 3.0        # seconds Studio has to answer a change before the page is told it didn't
@@ -183,6 +187,26 @@ class Live:
 
     def _stream(self):
         return Wire(self.path)
+
+    def installed(self):
+        """Whether this computer has Studio to control (its engine: plugin.conf's own test), or one is open (a branch's)"""
+        return os.access(os.path.join(BIN, "nightstudio-engine"), os.X_OK) or os.path.exists(self.path)
+
+    def open_studio(self):
+        """POST open: its window started, or brought forward. (code, answer); the stream tells when it is there"""
+        app = os.path.join(BIN, "nightstudio")
+        if not self.installed() or not os.access(app, os.X_OK):
+            return 400, {"error": "Studio isn't installed on this computer"}
+        argv = [app, "open"]
+        # In a scope of its own: a child of this service would go with it when Companion starts again
+        if shutil.which("systemd-run"):
+            argv = ["systemd-run", "--user", "--scope", "--collect", "--quiet", "--slice=app.slice", "--"] + argv
+        try:
+            subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True)
+        except OSError as e:
+            return 500, {"error": f"Studio didn't open: {e}"}
+        return 200, {"ok": True}
 
     def stream(self, handler):
         """GET: the event stream, on this request's thread until the page goes"""

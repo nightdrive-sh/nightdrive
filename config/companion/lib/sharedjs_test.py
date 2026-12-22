@@ -30,6 +30,48 @@ class Module(unittest.TestCase):
         self.assertNotIn("\n.pragma", "\n" + got)
         self.assertTrue(got.rstrip().endswith("export { A, f, all };"))
 
+    def test_every_name_of_a_line_is_exported(self):
+        got = sharedjs.top_names('var A = 6, B = [1, C = 2], D = f("x, E = 1", 3), F=2 // G = 1, H = 2\n'
+                                 "function g(a, b = 1) {\n    var inner = 1, more = 2\n}\nconst h = (a, b = 1) => a, I = 3\n"
+                                 "var LIST = [\n    1, 2\n]\n")
+        self.assertEqual(got, ["A", "B", "D", "F", "g", "h", "I", "LIST"])
+
+    @unittest.skipUnless(NODE, "needs node to import the modules")
+    def test_studios_sounds_as_the_page_uses_them(self):
+        """The control surface (#5727): the libraries find each other, and no name is missing between them"""
+        with tempfile.TemporaryDirectory() as d:
+            for name in sharedjs.FILES:
+                if sharedjs.FILES[name].startswith(sharedjs.STUDIO_APP):
+                    with open(os.path.join(d, os.path.basename(name)), "wb") as f:
+                        f.write(sharedjs.served(name))
+            with open(os.path.join(d, "package.json"), "w") as f:
+                f.write('{"type": "module"}')
+            prog = """
+            const load = n => import(process.argv[1] + "/" + n + ".js");
+            const [Rows, Scope, Handles, Presets, Steps, Words, Fm, Sampled] = await Promise.all(["synthrows", "scope",
+              "curvehandles", "presets", "wavesteps", "knobwords", "fm_presets", "sampled"].map(load));
+            const bad = [];
+            for (const p of Presets.LIST) {
+              const m = Rows.mapped(p.synth);
+              for (const r of Rows.ROWS) {
+                for (const k of r.knobs) if (/NaN|undefined/.test(k.text(m))) bad.push(p.name + " " + k.k);
+                if (Scope.hasCurve(r.id) && Scope.curve(r.id, m, 300, 4, 2).some(v => !isFinite(v))) bad.push(p.name + " " + r.id);
+                for (const h of Handles.points(r.id)) {
+                  const at = Handles.at(r.id, h.id, m, 4, 2);
+                  const o = at ? Handles.moved(r.id, h.id, m, h.x ? 0.1 : null, h.y ? 0.1 : null, 4, 2) : {};
+                  if (at && !isFinite(at.t + at.v) || Object.values(o).some(v => !isFinite(v))) bad.push(p.name + " " + h.id);
+                }
+              }
+              if (Scope.wave(m, 300, 100, 4, 2).some(v => !isFinite(v))) bad.push(p.name + " wave");
+            }
+            console.log(JSON.stringify([bad, Presets.nearest(Presets.LIST[2].synth), Steps.step(Presets.LIST[2].synth, "wave"),
+              Words.words({ kind: "fm", k: "tone" }, {}, 0.3, 0), Fm.LIST.length, Sampled.FAMILIES.length * Sampled.EACH]));
+            """
+            p = subprocess.run([NODE, "--input-type=module", "-e", prog, d], capture_output=True, text=True, timeout=30)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual(json.loads(p.stdout), [[], {"name": "Bass", "exact": True}, 2,
+                                                    {"label": "Tone", "value": "30"}, 8, 128])
+
     def test_glyphs(self):
         got = sharedjs.glyphs('    readonly property var map: ({\n        "activity": 57400,\n        "bell-dot": 58411,\n')
         self.assertEqual(json.loads(got.split("=", 1)[1].strip().rstrip(";")), {"activity": 57400, "bell-dot": 58411})

@@ -35,7 +35,7 @@ ShellRoot {
     }
     Item {
         id: win
-        property bool recording: false; property bool counting: false; property int countLeft: 0; property bool metronome: false
+        property bool recording: false; property bool counting: false; property int countLeft: 0; property bool metronome: false; property real marker: 4
         property var track: song.track
         function hearChange(key) {}
     }
@@ -180,6 +180,14 @@ class Remote(unittest.TestCase):
         p.send(levels=True)
         p.until(lambda p: p.levels)
         self.assertEqual((p.levels["levels"], p.levels["peak"]), ({"12": 0.25}, 0.5))
+
+    def test_where_it_is(self):
+        # The marker at rest, the playhead while playing (the stub engine stands at the start)
+        p = self.page
+        self.assertEqual(p.parts["transport"]["beat"], 4)
+        p.send({"op": "button", "name": "play"})
+        p.until(lambda p: p.parts["transport"]["playing"])
+        p.until(lambda p: p.parts["transport"]["beat"] == 0)
 
     def test_refused(self):
         p = self.page

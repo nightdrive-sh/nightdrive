@@ -251,6 +251,50 @@ class DemoSong(Case):
         self.assertEqual(p.post(era=era, ops=[{"op": "pick", "track": 1}])[0], 409)
         self.assertEqual(p.post(era=era + 1, ops=[{"op": "pick", "track": 9}])[0], 400)
 
+    def test_presets_and_beats(self):
+        have = studiolive_demo.presets()
+        # Every one of Studio's own is found, with its extras over the defaults
+        self.assertEqual((len(have["synth"]), len(have["fm"]), len(studiolive_demo.programs())), (14, 8, 128))
+        self.assertEqual((have["synth"]["Bass"]["sub"], have["synth"]["Bass"]["mono"], have["synth"]["Keys"]["sub"]), (0.5, True, 0))
+        demo = studiolive_demo.Demo()
+        p = self.page(self.serve(demo, demo=True), headers={})
+        era = p.event()[1]["era"]
+        self.assertEqual(p.post(era=era, ops=[{"op": "preset", "track": 2, "name": "Acid"}])[0], 200)
+        self.assertEqual(p.event()[1]["parts"]["sound"]["synth"]["resonance"], 0.85)
+        p.post(ops=[{"op": "button", "name": "play"}])
+        while p.event()[1]["parts"].get("transport", {}).get("beat", 0) < 2:
+            pass
+        p.post(ops=[{"op": "button", "name": "stop"}])
+        self.assertIsNone(demo.ticking)
+
+
+class Open(Case):
+    def test_opens_studio_outside_the_service(self):
+        with tempfile.TemporaryDirectory() as d:
+            live = studiolive.Live(os.path.join(d, "s.sock"))
+            port = self.serve(live)
+            post = lambda: self.ask(port)  # noqa: E731
+            with mock.patch.object(studiolive, "BIN", d), mock.patch.object(studiolive.subprocess, "Popen") as run, \
+                    mock.patch.object(studiolive.shutil, "which", return_value="/usr/bin/systemd-run"):
+                self.assertEqual((post()[0], live.installed()), (400, False))
+                for n in ("nightstudio", "nightstudio-engine"):
+                    with open(os.path.join(d, n), "w") as f:
+                        os.fchmod(f.fileno(), 0o755)
+                self.assertEqual((post(), live.installed()), ((200, {"ok": True}), True))
+                argv = run.call_args[0][0]
+                self.assertEqual((argv[0], argv[-2:]), ("systemd-run", [os.path.join(d, "nightstudio"), "open"]))
+                run.side_effect = OSError("no")
+                self.assertEqual(post()[0], 500)
+
+    @staticmethod
+    def ask(port):
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        c.request("POST", "/api/studio/open", "", dict(ME, **{"X-Companion": "1"}))
+        r = c.getresponse()
+        got = json.loads(r.read())
+        c.close()
+        return r.status, got
+
 
 if __name__ == "__main__":
     unittest.main()

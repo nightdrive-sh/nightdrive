@@ -34,7 +34,9 @@ Item {
     readonly property var now: pages.length === 0 ? null
         : Remote.parts(song.project, song.picked, engine, transport, song.undoStack.length > 0, song.redoStack.length > 0)
     readonly property var transport: ({ playing: engine.playing, recording: studio.recording, counting: studio.counting,
-                                        countLeft: studio.countLeft, metronome: studio.metronome })
+                                        countLeft: studio.countLeft, metronome: studio.metronome, beat: beat })
+    // The beat the playhead is on, or the marker's: whole ones, so it is told once a beat and not with every step
+    readonly property int beat: Math.floor((engine.playing ? engine.beat : studio.marker) + 1e-6)
     readonly property var told: [now, song.era]
     onToldChanged: if (now && !pace.running) { tellAll(); pace.start() } else late = true
     property bool late: false                  // changed since the last telling

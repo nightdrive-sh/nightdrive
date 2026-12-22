@@ -209,6 +209,8 @@ def record(out_path=None):
     busy = threading.Condition()
     busy.n = 0
     server.Handler.state = server.State(True)
+    # Studio's Control is a live stream there and back, which a recording has none of (#5727)
+    server.Handler.state.studiolive.installed = lambda: False
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), _record_handler(server, book, busy))
     httpd.daemon_threads = True     # the event stream's handler never ends
     server.Handler.port = port = httpd.server_address[1]

@@ -158,7 +158,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.state.studiolive.stream(self)      # Studio's control surface (studiolive.py, #5726)
             # the Studio view's songs, every computer's from the Hub's folder, and one to play (studioview.py, #5328)
             if len(parts) == 2:
-                return self._send(200, studioview.demo(time.time()) if self.state.demo else studioview.songs())
+                songs = studioview.demo(time.time()) if self.state.demo else studioview.songs()
+                return self._send(200, dict(songs, control=self.state.studiolive.installed()))
             path = studioview.file(parts[2:])
             return media.send(self, path, "audio/mp4") if path else self._send(404, {"error": "No such song"})
         if parts[:2] == ["api", "forge"]:
@@ -333,6 +334,8 @@ class Handler(BaseHTTPRequestHandler):
         if parts == ["studio", "live"]:
             # an iPad's fingers on the song open in Studio (studiolive.py, #5726)
             return self._send(*self.state.studiolive.post(body))
+        if parts == ["studio", "open"]:
+            return self._send(*self.state.studiolive.open_studio())
         if parts[:1] == ["forge"]:
             # the Forge page's Pause, Go on, Stop and Cancel: `nightforge`'s own commands (forgeview.py, #5499)
             return self._send(*forgeview.post(self.state.forge, parts[1:], body))

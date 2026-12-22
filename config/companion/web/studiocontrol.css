@@ -1,0 +1,88 @@
+/* Studio's control surface (studiocontrol.js, #5727), as agreed on in docs/demos/studio-ipad: over the whole Studio view,
+   read and touched at arm's length beside a keyboard, so its words are a step bigger than a list's and nothing to touch
+   is under 44 px */
+.studio.control > .af-app { display: none; }
+/* The whole width: the sliders are what it is for, and no one dictates while playing. The panel is there again on the way
+   out, as it was; its button would turn it unseen meanwhile */
+body.side-beside .studio.control { right: 0; padding-right: max(16px, env(safe-area-inset-right)); }
+body.studio-control .side-btn { visibility: hidden; }
+.sc { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; gap: 10px;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.sc-head { flex: none; display: flex; align-items: center; gap: 6px; }
+/* ← to the songs is this page's own, beside the top bar's out of the view (viewbar.css hides only a head's) */
+.sc-hb { flex: none; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; font-size: 21px; touch-action: none; }
+.sc-hb:active { background: var(--hover); }
+.sc-hb:disabled { opacity: .3; }
+.sc-play { width: 72px; background: var(--primary); color: var(--bg); }
+.sc-play:active { background: var(--primary); filter: brightness(1.15); }
+.sc-where { flex: none; min-width: 76px; padding-left: 8px; font-size: 24px; font-weight: 600; color: var(--title); font-variant-numeric: tabular-nums; }
+.sc-where.count { color: var(--danger); }
+.sc-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--dim); }
+
+.sc-tracks, .sc-tabs { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.sc-tracks::-webkit-scrollbar, .sc-tabs::-webkit-scrollbar, .sc-rows::-webkit-scrollbar { display: none; }
+.sc-track { flex: 1 0 auto; height: 46px; padding: 0 14px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+            gap: 8px; font-weight: 600; color: var(--muted); background: var(--card); touch-action: pan-x; }
+.sc-track i, .sc-row i { flex: none; width: 9px; height: 9px; border-radius: 5px; }
+.sc-track.on { background: var(--sel); color: var(--title); }
+.sc-track.quiet { opacity: .45; }
+
+.sc-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden auto; overscroll-behavior: contain; }
+.sc-btn { flex: none; min-height: 46px; padding: 0 16px; border-radius: 10px; background: var(--card); color: var(--text); font-weight: 600;
+          display: flex; align-items: center; justify-content: center; gap: 6px; }
+.sc-btn:active { background: var(--hover); }
+.sc-btn.on { background: var(--sel); color: var(--title); }
+.sc-btn.near { box-shadow: inset 0 0 0 2px var(--sel); }
+
+.sc-shead { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sc-preset { min-width: 128px; }
+.sc-preset .off { color: var(--dim); }
+.sc-rows { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.sc-row { flex: 1 0 auto; padding: 0 12px; gap: 8px; color: var(--muted); background: none; touch-action: pan-x; border: 2px solid transparent; }
+.sc-row i { background: var(--c); }
+.sc-row.on { background: none; border-color: var(--c); }
+.sc-cap { flex: 1; color: var(--dim); font-weight: 600; padding: 4px 4px 0; }
+.sc-page > .sc-cap { flex: none; }
+.sc-tabs .sc-btn { touch-action: pan-x; }
+.sc-names { flex: 1 1 0; min-height: 104px; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            align-content: start; overflow-y: auto; }
+
+.sc-scope { position: relative; flex: 1 1 0; min-height: 110px; border-radius: 12px; background: var(--card); touch-action: none; overflow: hidden; }
+.sc-scope canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sc-say { position: absolute; top: 10px; right: 16px; color: var(--dim); pointer-events: none; font-variant-numeric: tabular-nums; }
+.sc-say.strong { color: var(--title); font-size: 26px; font-weight: 600; white-space: pre; text-shadow: 0 0 8px var(--card), 0 0 8px var(--card); }
+.sc-over { position: absolute; inset: 0; padding: 12px; background: var(--card); display: grid; gap: 6px;
+           grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); align-content: start; overflow-y: auto; touch-action: pan-y; }
+.sc-over .sc-btn { background: var(--hover); touch-action: pan-y; }
+.sc-over .sc-btn.on { background: var(--sel); }
+
+/* The controls: the whole cell is the grip */
+.sc-cells { flex: none; display: grid; gap: 8px; }
+.sc-ctl { min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 8px 2px 10px; border-radius: 12px;
+          background: rgb(255 255 255 / .025); touch-action: none; }
+.sc-ctl.held { background: rgb(255 255 255 / .06); }
+.sc-ctl.rest { opacity: .45; }
+.sc-ctl * { pointer-events: none; }
+.sc-cn { font-weight: 600; color: var(--muted); }
+.sc-cv { height: 22px; line-height: 22px; font-size: 17px; font-weight: 600; color: var(--title); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sc-groove { position: relative; width: 64px; max-width: 80%; height: var(--slh, 210px); border-radius: 10px; background: rgb(255 255 255 / .07); margin: 22px 0 12px; }
+.sc-fill { position: absolute; left: 0; right: 0; background: var(--c); opacity: .35; border-radius: 10px; }
+.sc-groove > i { position: absolute; left: 20%; right: 20%; height: 2px; margin-bottom: -1px; background: rgb(255 255 255 / .25); }
+.sc-grab { position: absolute; left: -5px; right: -5px; height: 24px; margin-bottom: -12px; border-radius: 8px; background: var(--c); }
+.sc-grab::after { content: ""; position: absolute; left: 22%; right: 22%; top: 11px; height: 2px; background: rgb(0 0 0 / .5); }
+.held .sc-grab { filter: brightness(1.25); }
+
+/* Nothing to turn: why, in the page's place; the connection gone for a moment, over the song as it was, which waits */
+.sc-none { margin: auto; padding: 24px; text-align: center; color: var(--dim); }
+.sc-note { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; color: var(--dim); }
+.sc-note .pill { flex: none; }
+.sc.bare .sc-note { display: flex; flex: 1; }
+.sc.bare :is(.sc-hb, .sc-where, .sc-name, .sc-tracks, .sc-page) { display: none; }
+.sc.lost .sc-note { display: flex; position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: 14px 22px; border-radius: 12px;
+                    background: var(--sel); color: var(--title); }
+.sc.lost :is(.sc-hb, .sc-where, .sc-tracks, .sc-page) { opacity: .35; pointer-events: none; }
+
+@media (max-width: 600px) {
+  .sc-where { min-width: 56px; font-size: 20px; }
+  .sc-names { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+}

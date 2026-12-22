@@ -3,6 +3,8 @@
 // bar to drag and its time. Over the whole screen, as Notes, in the apps' frame (appframe.js); its sidebar has All
 // songs and, once the Hub brought songs from more than one computer, each computer's. The home's Studio card
 // (tilecards.js) opens it and says how many there are.
+// Control, first in the sidebar where the computer has Studio, is the song open there under one's fingers (#5727,
+// studiocontrol.js), a page over this one with a step of its own in the history.
 // The songs are on the computer (its Hub folder, studioview.py), so the view needs it on; one plays through the
 // page's own <audio>, which asks for it in byte ranges (media.py), so it plays on the device, not on the computer.
 import { esc, get } from "./api.js";
@@ -14,10 +16,11 @@ import { edgeSwipe } from "./swipe.js";
 import { enter, leave } from "./viewslide.js";
 
 const LOOK_MS = 30000;          // how often the open view asks again: a song exported meanwhile shows within this
-export const data = { loaded: false, songs: [], hosts: 0, error: "" };
+export const data = { loaded: false, songs: [], hosts: 0, control: false, error: "" };
 const listeners = [];
 export function onStudio(fn) { listeners.push(fn); }
-let view = null;                // { el, host: "" (all) or a computer's, drawer }
+let view = null;                // { el, host: "" (all) or a computer's, drawer, control: closes the open Control page }
+let Control = null;             // studiocontrol.js, fetched with the first open view: with Studio's own code it is a dozen files
 let lastLook = 0;
 const audio = new Audio();
 audio.preload = "metadata";
@@ -29,6 +32,7 @@ export async function load() {
     const got = await get("/api/studio");
     data.songs = got.songs || [];
     data.hosts = got.hosts || 0;
+    data.control = !!got.control;
     data.error = "";
   } catch {
     data.error = data.loaded ? "" : "The computer didn't answer";
@@ -71,21 +75,47 @@ export function openStudio() {
   el.addEventListener("click", click);
   el.addEventListener("input", seek);
   el.addEventListener("change", () => { dragging = false; });
-  edgeSwipe(el, back);
-  el.addEventListener("leave", back);     // the top bar's ← (viewbar.js)
+  // Not from Control: a finger on the slider by the edge would leave it in the middle of playing
+  edgeSwipe(el, back, { when: () => !view?.control });
+  el.addEventListener("leave", away);     // the top bar's ← (viewbar.js)
   shown = { side: "", rows: "" };
   render();
   load();
+  Control || import("./studiocontrol.js").then(m => { Control = m; render(); }).catch(() => {});
+}
+
+function openControl() {
+  if (view.control) return;
+  history.pushState({ studio: true, control: true }, "");
+  audio.pause();
+  view.el.classList.add("control");
+  document.body.classList.add("studio-control");
+  view.control = Control.open(view.el, back);
+}
+function closeControl() {
+  view.control?.();
+  view.control = null;
+  view.el.classList.remove("control");
+  document.body.classList.remove("studio-control");
 }
 
 function back() {
   if (history.state?.studio) history.back(); else shut();
 }
-addEventListener("popstate", () => { if (view && !history.state?.studio) shut(); });
+// The top bar's ← leaves the view from Control too, over the songs under it
+function away() {
+  if (view?.control && history.state?.control) history.go(-2); else back();
+}
+addEventListener("popstate", () => {
+  if (!view) return;
+  if (!history.state?.studio) return shut();
+  if (!history.state.control) closeControl();
+});
 if (history.state?.studio) history.replaceState(null, "");    // a reload opens the page, not the view
 
 function shut() {
   if (!view) return;
+  closeControl();
   leave(view.el);
   view = null;
   audio.pause();      // leaving the view stops it: nothing else on the page shows it playing
@@ -97,7 +127,8 @@ function sideHtml() {
   const row = (host, label, count) => `<button class="af-row${view.host === host ? " on" : ""}" data-host="${esc(host)}">
     ${glyph(host ? "monitor" : "keyboard-music")}<span>${esc(label)}</span><b>${count || ""}</b></button>`;
   const hosts = [...new Set(data.songs.map(s => s.host))].sort();
-  return row("", "All songs", data.songs.length) + (hosts.length > 1 ? `<div class="af-sec">Computers</div>` +
+  const control = Control?.available && data.control ? `<button class="af-row" data-control>${glyph("sliders-vertical")}<span>Control</span><b></b></button>` : "";
+  return control + row("", "All songs", data.songs.length) + (hosts.length > 1 ? `<div class="af-sec">Computers</div>` +
     hosts.map(h => row(h, h, data.songs.filter(s => s.host === h).length)).join("") : "");
 }
 
@@ -168,8 +199,9 @@ function seek(e) {
 }
 
 function click(e) {
-  if (!view) return;
+  if (!view || view.control) return;                       // Control's taps are its own
   if (e.target.closest(".af-head [data-back]")) return back();
+  if (e.target.closest("[data-control]")) { view.drawer(false); return openControl(); }
   if (e.target.closest(".af-menu, .af-scrim")) return;     // the drawer's (appframe.js)
   const nav = e.target.closest(".af-row[data-host]");
   if (nav) { view.host = nav.dataset.host; view.drawer(false); return render(); }

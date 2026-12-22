@@ -417,7 +417,7 @@ The home's Studio card is there with the Studio plugin on (the state's `plugins`
 
 | Request | Answer |
 | --- | --- |
-| `GET /api/studio` | `{ songs: [{ id, name, host, seconds, changed, url }], hosts }`, newest first: `id` is `HOST/NAME`, `changed` when the song last changed (epoch s), `url` its file |
+| `GET /api/studio` | `{ songs: [{ id, name, host, seconds, changed, url }], hosts, control }`, newest first: `id` is `HOST/NAME`, `changed` when the song last changed (epoch s), `url` its file, `control` whether this computer has Studio to control (below) |
 | `GET /api/studio/HOST/NAME.m4a` | the song's AAC, in byte ranges as media.py serves (`206`); `404` for anything but one file in one computer's folder |
 
 - A song is listed by its `NAME.json` and only with its `.m4a` beside it; names are checked (no dots first, no `/`,
@@ -425,8 +425,10 @@ The home's Studio card is there with the Studio plugin on (the state's `plugins`
 
 ### Studio's control surface
 
-The song open in Studio on this computer, turned from an iPad while its keyboard is played (#5292; the page's view comes
-after this). `lib/studiolive.py` passes between the page and Studio's window, which listens on
+The song open in Studio on this computer, turned from an iPad while its keyboard is played (#5292). The Studio view's
+Control (`web/studiocontrol.js`, #5727) shows it: `studiolive.js` keeps the stream and sends, `studiosound.js` has the
+sounds, `studioscope.js` the curve, `studioknob.js` a slider, all in Studio's own words, ranges and presets
+(`studiolibs.js`, shared by `lib/sharedjs.py`). `lib/studiolive.py` passes between the page and Studio's window, which listens on
 `$XDG_RUNTIME_DIR/nightdrive/studio-remote.sock` (`plugins/studio/app/RemoteControl.qml`) and checks every change
 (`remote.js`). With two Studios open the first has it.
 
@@ -434,6 +436,7 @@ after this). `lib/studiolive.py` passes between the page and Studio's window, wh
 | --- | --- |
 | `GET /api/studio/live` | an event stream, open only while the view shows |
 | `POST /api/studio/live` `{ client, era, ops, held, levels }` | `200 { ok }` once Studio has made the changes. `409 { gone }`: no such stream, open it again. `409 { stale }`: the song was replaced meanwhile. `400`: a change it doesn't take. `503`: Studio isn't open, or didn't answer in 3 s |
+| `POST /api/studio/open` | opens Studio's window on the computer, or brings it forward: `200 { ok }` once started (the stream says when it is there), `400` where Studio isn't installed |
 
 The stream's events:
 
@@ -446,7 +449,7 @@ The stream's events:
 The parts: `song` `{ name, tempo, bars, beatsPerBar, undo, redo }` (null with none open), `tracks`
 `[{ id, name, kind, volume, pan, mute, solo }]`, `picked` (a track's id), `sound` of the picked track
 (`{ track, kind }` and its `synth`, `fm`, `kit`, or `program` and `sound`), its `effects` and the `master`'s
-(`[{ type, on, params }]`), `transport` `{ playing, recording, counting, countLeft, metronome }` and `instruments`
+(`[{ type, on, params }]`), `transport` `{ playing, recording, counting, countLeft, metronome, beat }` (`beat`: whole beats from the song's start, the playhead's or the marker's, so once a beat while playing) and `instruments`
 `{ kits, programs }`. Never the notes.
 
 `ops` is a list of changes, made all or none. Values are the song's own (`synthrows.js`, `fm_presets.js`, `effects.js`,

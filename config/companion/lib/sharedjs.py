@@ -1,6 +1,7 @@
 """The desktop's own code and icons, shared with the page as they are (#4198): Tasks' logic (plugins/tasks/app's
 Status.js, Kinds.js, NewTask.js), Reader's feeds' order and read marks (FeedOrder.js, ReadMarks.js), Ask Claude's reading of a conversation (config/quickshell's AskClaudeEvents.js,
-AskClaudeTools.js, AskClaudeUnsure.js, AskClaudeCards.js: the page's Ask Claude view, #4397) and the icon font's code points
+AskClaudeTools.js, AskClaudeUnsure.js, AskClaudeCards.js: the page's Ask Claude view, #4397), Studio's sounds (its
+synthrows.js, scope.js, presets.js …, #5727) and the icon font's code points
 (config/quickshell/Icons.qml), so the page orders, names and reads things as the window does without a copy to keep
 in step.
 
@@ -22,6 +23,7 @@ REPO = os.environ.get("COMPANION_SHARED_FROM") or \
 TASKS_APP = os.path.join(REPO, "plugins/tasks/app")
 QUICKSHELL = os.path.join(REPO, "config/quickshell")
 READER_APP = os.path.join(REPO, "plugins/reader/app")
+STUDIO_APP = os.path.join(REPO, "plugins/studio/app")
 # name in the URL → the desktop's file; the modules' names are the files' own, so an import reads as the QML's does
 FILES = {
     "shared/Status.js": os.path.join(TASKS_APP, "Status.js"),
@@ -35,12 +37,18 @@ FILES = {
     # Reader's feeds' order and its read marks (the Reader view, #5420)
     "shared/FeedOrder.js": os.path.join(READER_APP, "FeedOrder.js"),
     "shared/ReadMarks.js": os.path.join(READER_APP, "ReadMarks.js"),
+    # Studio's sounds in its own words, curves and presets (the Studio view's Control, #5727)
+    **{f"shared/{n}.js": os.path.join(STUDIO_APP, n + ".js")
+       for n in ("synthrows", "wavesteps", "scope", "curvehandles", "presets", "fm_presets", "sampled",
+                 "knobwords", "effects", "mix", "pieces")},
 }
 PRAGMA = re.compile(r"^\.pragma library\s*$", re.M)
 # QML's import of another library beside it; only a plain file name, which is one of FILES (served beside it)
 IMPORT = re.compile(r'^\.import\s+"([A-Za-z0-9_]+\.js)"\s+as\s+([A-Za-z_$][\w$]*)\s*$', re.M)
 # A top-level declaration: at the start of a line, unindented (a function's own are indented)
-TOP = re.compile(r"^(?:function|const|var|let)\s+([A-Za-z_$][\w$]*)", re.M)
+TOP = re.compile(r"^(?:function|(const|var|let))\s+([A-Za-z_$][\w$]*)(.*)$", re.M)
+# What may stand in a declaration's line before the next name of the same one: a text, a bracket, a comma and a name
+STEP = re.compile(r""""(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|//.*|[(\[{]|[)\]}]|,\s*([A-Za-z_$][\w$]*)\s*(?==[^=>])""")
 GLYPH = re.compile(r'^\s*"([a-z0-9-]+)":\s*(\d+),?\s*$', re.M)
 
 
@@ -49,9 +57,28 @@ def available():
     return {n: p for n, p in FILES.items() if os.path.isfile(p)}
 
 
+def top_names(source):
+    """The names a library declares at its top level, each once: `var A = 6, B = 3` is two. A name left out would be
+    undefined in the page where the window has a value, and its sums NaN without a word"""
+    names = []
+    for kind, name, rest in TOP.findall(source):
+        names.append(name)
+        depth = 0
+        for m in STEP.finditer(rest) if kind else ():
+            if m[0].startswith("//"):
+                break
+            if m[0] in "([{":
+                depth += 1
+            elif m[0] in ")]}":
+                depth -= 1
+            elif m[1] and depth == 0:
+                names.append(m[1])
+    return list(dict.fromkeys(names))
+
+
 def module(source):
     """A QML JavaScript library's text as an ES module"""
-    names = list(dict.fromkeys(TOP.findall(source)))
+    names = top_names(source)
     source = IMPORT.sub(lambda m: f'import * as {m[2]} from "./{m[1]}";', source)
     return PRAGMA.sub("// .pragma library: an ES module here (Companion's lib/sharedjs.py)", source, count=1) \
         + "\nexport { " + ", ".join(names) + " };\n"
