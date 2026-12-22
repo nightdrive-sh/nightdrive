@@ -254,14 +254,14 @@ Flickable {
         }
     }
     // A finger's size, as the only way back to the list for the mouse
-    AppIconButton {
+    AppHeaderButton {
         id: backButton
         visible: root.back
         z: 2
-        x: 9; y: root.contentY + app.barTop - 2
-        implicitWidth: 40; implicitHeight: 40; radius: 8
+        x: 11; y: root.contentY + app.barTop
+        hitSize: 44
         c: root.c
-        glyph: "arrow-left"; glyphSize: 17
+        glyph: "arrow-left"
         tip: "Back to the list"; keys: "Esc"
         onClicked: root.goBack()
     }
@@ -297,15 +297,14 @@ Flickable {
     }
     // The HTML as sent, in the browser: tables and pictures sent with it as the sender laid them out, still with
     // nothing loaded from the network
-    AppIconButton {
+    AppHeaderButton {
         id: browserButton
         visible: viewButton.visible
         z: 2
         x: viewButton.x - width - 2
         y: root.contentY + app.barTop
-        implicitWidth: 36; implicitHeight: 36; radius: 18
         c: root.c
-        glyph: "external-link"; glyphSize: 16
+        glyph: "external-link"
         tip: "Open in the browser"; keys: "⇧H"
         onClicked: root.openBrowser()
     }
