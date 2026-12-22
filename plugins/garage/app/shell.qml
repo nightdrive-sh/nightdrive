@@ -123,7 +123,7 @@ ShellRoot {
                 navDoes: Object.assign({
                     open: (i, key) => win.open(key),
                     back: () => win.back(),
-                    panes: ifVm(() => page.focusSnapshots()),
+                    panes: () => page.focusSnapshots(),     // never the kit's: it would go to an empty list
                     close: () => win.back(),
                     rename: ifVm(() => page.renameVm()),
                     "delete": ifVm(() => page.deleteVm()),

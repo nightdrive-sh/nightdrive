@@ -138,6 +138,8 @@ class OwnKeys(unittest.TestCase):
         self.assertEqual(self.asked("s", "shift+s", "t", "p", "shift+p", "Space", "Return", "r", "d", "Tab", "l", "j", "h", "1", "ctrl+,"), [])
         self.assertEqual(self.app.state()["panels"], [])
         self.assertNotIn("Error", self.app.output())
+        self.app.press("Tab")
+        self.assertFalse(self.in_list())        # a machine that comes gets its keys
         self.assertEqual(self.app.press("n")["panels"], ["NewVmPanel"])
 
 
