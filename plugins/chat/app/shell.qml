@@ -368,7 +368,8 @@ ShellRoot {
                     panes: () => form() ? keys.pass : back(),
                     stepView: d => form() ? keys.pass : win.stepView(d),
                     close: () => { if (findView.keysHere) findView.up(); else if (!conv.leaveHit()) back() },   // a message found shown: back to the end first
-                    "delete": () => { if (findView.keysHere) findView.removeOwn() },
+                    // d and Del, not ⌘⌫ (no key then): the server goes without a question
+                    "delete": (rows, key) => { if (key && findView.keysHere) findView.removeOwn() },
                     search: lookFor,
                     "new": () => win.find(),
                     quit: () => win.quit()

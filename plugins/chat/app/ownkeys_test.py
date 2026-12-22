@@ -12,6 +12,15 @@ import appkeys  # noqa: E402
 
 WAITS = {"plugins/chat/backend/chatd.py": "import sys\nsys.stdin.read()\n"}
 
+# Not the demo: a server of one's own among the networks, and what Chat asks is written down
+OWN = """import json, os, sys
+net = {"name": "Mine", "address": "shown", "about": "", "own": True}
+print(json.dumps({"event": "hello", "networks": {"mine": net}, "suggested": [], "nick": "aurora"}), flush=True)
+for line in sys.stdin:
+    with open(os.path.expanduser("~/asked"), "a") as f:
+        f.write(line)
+"""
+
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
 class OwnKeys(unittest.TestCase):
@@ -24,10 +33,11 @@ class OwnKeys(unittest.TestCase):
 
     @classmethod
     def window(cls, name):
-        app = appkeys.App("plugins/chat/app", stand_ins=WAITS)
+        own = name == "test_own_server"
+        app = appkeys.App("plugins/chat/app", stand_ins={"plugins/chat/backend/chatd.py": OWN} if own else WAITS)
         cls.addClassCleanup(app.close)
         app.until(lambda s: s["focus"])
-        if name != "test_first_start":
+        if not own and name != "test_first_start":
             app.call("chat", "demo", "aurora")
             app.until(lambda s: s["nav"])
         return app
@@ -125,6 +135,16 @@ class OwnKeys(unittest.TestCase):
         self.assertFalse(self.press("Escape")["field"])
         self.assertTrue(self.press("h")["field"])
         self.assertNotIn("Other networks", self.press("Escape")["texts"])
+
+    def test_own_server(self):
+        """d removes the picked server of one's own, without a question: so ⌘⌫ doesn't."""
+        self.app.call("chat", "networks", "")
+        self.app.until(lambda s: "Mine" in str(s["rows"]))
+        asked = self.app.home / "asked"
+        self.press("ctrl+BackSpace", "meta+BackSpace", quiet=300)
+        self.assertNotIn("mine", asked.read_text())
+        self.press("d", quiet=300)
+        self.assertIn("mine", asked.read_text())
 
     def test_one_pane(self):
         """The conversation alone, and who is here: the rows out of sight stay as they are."""
