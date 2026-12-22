@@ -48,6 +48,7 @@ Item {
     // The app's own keys, as the sheet writes them ("⇧C", "Ctrl D", "Space"), given the event; navOwn in the sidebar
     property var own: ({})
     property var navOwn: ({})
+    property bool escCloses: false              // Esc in a text field is does.close, not only the way to the list (Chat's panes)
     property var ownRepeats: []                 // those of own (or s, where it marks on down the list) that go on while held, beside `repeats` below
     readonly property string pass: "pass"
     // Whether a key, as the sheet writes it (and its event), is taken now: false leaves it be, where what it acts on is out of sight (Home's
@@ -203,6 +204,15 @@ Item {
     // In a text to read, clicked to select from it (Recorder's transcript): ⌘A is then all of the text, not the rows
     function reading() { const i = Window.activeFocusItem; return !!i && typeof i.cursorPosition === "number" && i.readOnly === true }
 
+    // The shared keys that lead out of a text field, done. A text of many lines takes them itself (Tab is written, Ctrl ↑
+    // moves in it), so an app that wants them from one hands it its keys here first (Chat's message field); any other key is left be
+    function leaves(e) {
+        const t = Tokens.token(e), id = Tokens.owner(t)
+        const did = id === "stepView" || id === "panes" ? act(id, t) : t === "Esc" && (escCloses ? act("close", t) : toList())
+        if (did) e.accepted = true
+        return did
+    }
+
     function pressed(e) {
         if (option) option.pressed(e)
         const t = option && option.level3(e) ? "⌥" + option.places[e.nativeScanCode] : Tokens.token(e)
@@ -213,9 +223,7 @@ Item {
             // here), and in a field of one line the list beside it (↑ ↓, PgUp PgDn)
             const line = Window.activeFocusItem.lineCount === undefined, page = t === "PgUp" || t === "PgDn"
             if (e.key === Qt.Key_Question && sheet) sheet.pressed(e)
-            else if (Tokens.owner(t) === "stepView") e.accepted = act("stepView", t)
-            else if (Tokens.owner(t) === "panes") e.accepted = act("panes", t)
-            else if (t === "Esc") e.accepted = toList()
+            else if (leaves(e)) return
             else if (line && (t === "↑" || t === "↓")) e.accepted = act("move", t)
             else if (line && page && ownKeys[t]) e.accepted = ownKeys[t](e) !== pass
             return

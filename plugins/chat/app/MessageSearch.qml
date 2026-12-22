@@ -26,7 +26,6 @@ Item {
     readonly property var hits: found ? found.lines : []
     signal picked(var hit)
     signal back()
-    signal aside()                       // Tab: the keys to the sidebar, this staying open beside it
     function focusField() { field.forceActiveFocus() }
     function reset() { field.text = ""; current = 0; list.positionViewAtBeginning() }
     function choose(i) { if (hits[i]) picked(hits[i]) }
@@ -70,12 +69,6 @@ Item {
                 onDownPressed: root.step(1)
                 onReturnPressed: { if (soon.running) { soon.stop(); root.chat.searchMessages(root.store.picked, field.text) } else root.choose(root.current) }
                 onEscapePressed: root.back()
-                keyFilter: e => {
-                    if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { root.aside(); e.accepted = true }
-                    else if (e.key === Qt.Key_Up) { root.step(-1); e.accepted = true }
-                    else if (e.key === Qt.Key_PageDown) { root.step(8); e.accepted = true }
-                    else if (e.key === Qt.Key_PageUp) { root.step(-8); e.accepted = true }
-                }
             }
         }
         ListView {

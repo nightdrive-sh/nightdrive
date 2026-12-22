@@ -83,9 +83,11 @@ ShellRoot {
         }
         // Ctrl ↑ ↓: the row before or after, the keys staying where they are, a field too
         function stepView(d) {
+            const searching = store.view !== "conv" && !sideKeys.activeFocus
             store.pickAt(store.index < 0 ? 0 : store.index + d)
+            if (searching) toField()            // the search's field went out of sight with the keys in it
             // Someone not here has no field: it would take the keys with it
-            if (store.view === "conv" && !conv.field.enabled) sideKeys.forceActiveFocus()
+            else if (store.view === "conv" && !conv.field.enabled) sideKeys.forceActiveFocus()
         }
         // What is written and not sent stays with its conversation
         property var drafts: ({})
@@ -327,63 +329,8 @@ ShellRoot {
             }
         }
 
-        Shortcut { sequence: "Ctrl+Q"; onActivated: win.quit() }
-        // In a channel or a conversation its messages (#5534); / and ⌘N stay Find a channel
-        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: chat.started; onActivated: { if (store.picked && store.view !== "find") win.searchMessages(); else win.find() } }
-        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: chat.started; onActivated: win.find() }
         // A switch to another channel or person by a few letters of its name, from anywhere (#5208)
         Shortcut { sequences: ["Ctrl+K", "Meta+K"]; enabled: chat.started && !jumpMenu.shown; onActivated: jumpMenu.jump() }
-
-        // The keys of the sidebar's rows (and of the window while nothing else has them)
-        Item {
-            id: sideKeys
-            property bool g: false        // gg: the first row
-            Keys.onPressed: e => {
-                const k = e.key, ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
-                c.moved(e)
-                sheet.pressed(e)
-                if (e.accepted) return
-                const gg = sideKeys.g; sideKeys.g = false
-                const tab = k === Qt.Key_Tab || k === Qt.Key_Backtab
-                // Any other key with ⌘ or Ctrl held isn't the letter's: ⌘J is kept for Claude, ⌘D would leave the channel
-                if (ctrl && [Qt.Key_Up, Qt.Key_Down, Qt.Key_End, Qt.Key_Backspace, Qt.Key_Z].indexOf(k) < 0) return
-                if (ctrl && (k === Qt.Key_Up || k === Qt.Key_Down)) { win.stepView(k === Qt.Key_Down ? 1 : -1); e.accepted = true; return }
-                // The sidebar out of sight (one pane on a conversation, who is here in its place): its keys would act on
-                // rows unseen, so only the way back and on
-                if (!panes.side) {
-                    if (k === Qt.Key_Escape && conv.leaveHit()) {}       // a message found shown: back to the end first
-                    else if (k === Qt.Key_Escape || k === Qt.Key_Left || e.text === "h" || tab) { if (panes.people) win.people(); else win.toSide() }
-                    else if (e.text === "w") win.people()
-                    else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "l" || e.text === "o") win.toField()
-                    else if (k === Qt.Key_PageDown) conv.scroll(1)
-                    else if (k === Qt.Key_PageUp) conv.scroll(-1)
-                    else if (k === Qt.Key_End) conv.toLatest()
-                    else return
-                    e.accepted = true
-                    return
-                }
-                // ⌘End: the conversation's latest line (#5228); End alone is the sidebar's last row
-                if (ctrl && k === Qt.Key_End) { conv.toLatest(); e.accepted = true; return }
-                // One pane: j k move in the list without opening, as Notes'; wide, each opens as it goes
-                if (k === Qt.Key_Down || k === Qt.Key_J) win.stepView(1)
-                else if (k === Qt.Key_Up || k === Qt.Key_K) win.stepView(-1)
-                else if (tab) win.toMain()
-                else if (e.text === "g") { if (gg) store.pickAt(0); else sideKeys.g = true }
-                else if (e.text === "G" || k === Qt.Key_End) store.pickAt(store.rows.length - 1)
-                else if (k === Qt.Key_Home) store.pickAt(0)
-                else if (k >= Qt.Key_1 && k <= Qt.Key_9) store.pickAt(k - Qt.Key_1)
-                else if (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "l" || e.text === "o" || k === Qt.Key_Right) { if (store.picked) win.toField() }
-                else if (e.text === "/" || e.text === "n") win.find()
-                else if (e.text === "d" || k === Qt.Key_Delete || (k === Qt.Key_Backspace && ctrl)) { if (!e.isAutoRepeat) win.leave() }
-                else if (k === Qt.Key_Z && ctrl) { if (win.undo) win.undo() }
-                else if (k === Qt.Key_Escape && conv.leaveHit()) {}
-                else if (e.text === "w") win.people()
-                else if (k === Qt.Key_PageDown) conv.scroll(1)
-                else if (k === Qt.Key_PageUp) conv.scroll(-1)
-                else return
-                e.accepted = true
-            }
-        }
 
         RowLayout {
             id: content
@@ -391,6 +338,63 @@ ShellRoot {
             spacing: 0
             visible: chat.started
             AppPointer { c: win.look }
+            // Has the keys on the sidebar's rows, and while nothing else in the window has them
+            Item { id: sideKeys }
+            // The panes are Chat's own (Panes: who is here takes the sidebar's place), so the kit gets no sidebar to turn. does
+            // is for the fields, Find a channel's Other networks, and sideKeys with the sidebar out of sight (one pane on a
+            // conversation, or who is here): only the way back and on there, as the rows' keys would act on rows unseen
+            AppKeys {
+                id: keys
+                enabled: chat.started
+                app: "chat"
+                c: win.look
+                sheet: sheet; list: sideKeys
+                marks: false
+                escCloses: true
+                inSidebar: sideKeys.activeFocus && panes.side
+                readonly property Item page: store.view === "find" ? findView : store.view === "search" ? messageSearch : null
+                // In a form over the conversation (one's name, the topic) or its text to select: the keys are its own
+                function form() { return !sideKeys.activeFocus && !page && !conv.field.typing }
+                takes: () => !form()
+                // ⌘F in a channel or a conversation: its messages (#5534); / and n are Find a channel
+                function lookFor(key) { if (key !== "/" && store.picked && store.view !== "find") win.searchMessages(); else win.find() }
+                function back() { if (panes.people && sideKeys.activeFocus) win.people(); else win.toSide() }
+                does: ({
+                    move: d => { if (page && !sideKeys.activeFocus) page.step(d) },
+                    ends: last => { if (last && !page) conv.toLatest() },
+                    open: () => findView.keysHere ? findView.choose(findView.current) : win.toField(),
+                    back: () => findView.keysHere ? findView.up() : back(),
+                    panes: () => form() ? keys.pass : back(),
+                    stepView: d => form() ? keys.pass : win.stepView(d),
+                    close: () => { if (findView.keysHere) findView.up(); else if (!conv.leaveHit()) back() },   // a message found shown: back to the end first
+                    "delete": () => { if (findView.keysHere) findView.removeOwn() },
+                    search: lookFor,
+                    "new": () => win.find(),
+                    quit: () => win.quit()
+                })
+                // One pane: j k move in the list without opening, as Notes'; wide, each opens as it goes. The row picked already
+                // is picked anew: it comes back from a search
+                navDoes: ({
+                    move: d => win.stepView(d),
+                    ends: last => store.pickAt(last ? store.rows.length - 1 : 0),
+                    views: i => store.pickAt(i),
+                    open: () => { if (store.picked) win.toField() },
+                    panes: () => win.toMain(),
+                    stepView: d => win.stepView(d),
+                    close: () => conv.leaveHit(),
+                    "delete": () => win.leave(),
+                    search: (i, t) => lookFor(t),
+                    undo: () => { if (win.undo) win.undo() },
+                    quit: () => win.quit()
+                })
+                own: ({
+                    w: () => { if (!page) win.people() },
+                    PgDn: () => page ? page.step(8) : conv.scroll(1), PgUp: () => page ? page.step(-8) : conv.scroll(-1),
+                    "⌘End": () => conv.toLatest()
+                })
+                // ⌘End: the conversation's latest line (#5228); End alone is the sidebar's last row
+                navOwn: ({ w: () => win.people(), PgDn: () => conv.scroll(1), PgUp: () => conv.scroll(-1), "⌘End": () => conv.toLatest() })
+            }
 
             ChatSidebar {
                 id: sidebar
@@ -430,14 +434,9 @@ ShellRoot {
                     onHelp: { sheet.shown = true; sideKeys.forceActiveFocus() }
                     onInvite: win.invite()
                     field.keyFilter: e => {
-                        // A message found shown (#5534): Esc takes the conversation back to its end first
-                        if (e.key === Qt.Key_Escape) { if (!conv.leaveHit()) win.toSide(); e.accepted = true }
-                        // A message has no tabs: Tab goes to the sidebar, as in every app (the names @ offers take theirs first)
-                        else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { win.toSide(); e.accepted = true }
-                        else if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier) && (e.key === Qt.Key_Up || e.key === Qt.Key_Down)) {
-                            win.stepView(e.key === Qt.Key_Down ? 1 : -1); e.accepted = true
-                        }
-                        else if (e.key === Qt.Key_PageDown) { conv.scroll(1); e.accepted = true }
+                        // Tab, Esc and Ctrl ↑ ↓ leave it, as in every app (the names @ offers take theirs first)
+                        if (keys.leaves(e)) return
+                        if (e.key === Qt.Key_PageDown) { conv.scroll(1); e.accepted = true }
                         else if (e.key === Qt.Key_PageUp) { conv.scroll(-1); e.accepted = true }
                         // The latest line (#5228): End with nothing written, ⌘End always (End moves in what is written)
                         else if (e.key === Qt.Key_End && (conv.field.text === "" || e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) {
@@ -462,7 +461,6 @@ ShellRoot {
                         menu.open(anchor, [{ text: "Remove the server", glyph: "trash-2", detail: "d", act: "unserver", net: net }])
                     }
                     onRemoveServer: net => chat.removeServer(net)
-                    onAside: win.toSide()
                     onBack: win.fromFind()
                 }
                 MessageSearch {
@@ -474,7 +472,6 @@ ShellRoot {
                     store: store
                     onePane: panes.onePane
                     onPicked: hit => win.fromSearch(hit)
-                    onAside: win.toSide()
                     onBack: { store.view = "conv"; win.toField() }
                 }
                 AppEmpty {

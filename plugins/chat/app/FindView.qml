@@ -61,7 +61,8 @@ Item {
     signal serverMenu(Item anchor, string network)
     signal removeServer(string network)
     signal back()
-    signal aside()                       // Tab: the keys to the sidebar, this staying open beside it
+    readonly property bool keysHere: pageKeys.activeFocus      // on Other networks
+    function removeOwn() { const r = rows[current]; if (r && r.own) removeServer(r.network) }
     function focusField() { if (page === "networks") pageKeys.forceActiveFocus(); else field.forceActiveFocus() }
     function reset() { page = "find"; onNet = ""; field.text = ""; current = 0; list.positionViewAtBeginning() }
     // A network picked, or a server of one's own just added: its channels, the field for a name to look for or start
@@ -117,30 +118,10 @@ Item {
                 onDownPressed: root.step(1)
                 onReturnPressed: root.choose(root.current)
                 onEscapePressed: root.up()
-                keyFilter: e => {
-                    if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) { root.aside(); e.accepted = true }
-                    else if (e.key === Qt.Key_Up) { root.step(-1); e.accepted = true }
-                    else if (e.key === Qt.Key_PageDown) { root.step(8); e.accepted = true }
-                    else if (e.key === Qt.Key_PageUp) { root.step(-8); e.accepted = true }
-                }
             }
         }
-        // Other networks has no field: its keys here (the field, hidden, has none)
-        Item {
-            id: pageKeys
-            Keys.onPressed: e => {
-                if (root.page !== "networks") return
-                if (e.key === Qt.Key_Down || e.key === Qt.Key_J) root.step(1)
-                else if (e.key === Qt.Key_Up || e.key === Qt.Key_K) root.step(-1)
-                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) root.choose(root.current)
-                else if ((e.key === Qt.Key_D || e.key === Qt.Key_Delete) && (root.rows[root.current] || {}).own)
-                    root.removeServer(root.rows[root.current].network)
-                else if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) root.aside()
-                else if (e.key === Qt.Key_Escape || e.key === Qt.Key_H || e.key === Qt.Key_Left) root.up()
-                else return
-                e.accepted = true
-            }
-        }
+        // Other networks has no field: it has the keys here (what they do: shell.qml's AppKeys)
+        Item { id: pageKeys }
         ListView {
             id: list
             TouchScroll { view: list }

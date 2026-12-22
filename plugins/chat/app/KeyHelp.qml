@@ -1,8 +1,8 @@
 import QtQuick
 import "kit/SharedKeys.js" as Shared
 
-// The window's keys for its key sheet (? and Ctrl+?, kit/KeySheet.qml). shell.qml does what they say: change a key
-// there, and its line here. ⌘J stays free for Chat's Claude, to come.
+// The window's keys for its key sheet (? and Ctrl+?, kit/KeySheet.qml). shell.qml's AppKeys does what they say: change a
+// key there, and its line here. ⌘J stays free for Chat's Claude, to come.
 QtObject {
     readonly property var groups: [
         { title: "Channels and people", keys: [
