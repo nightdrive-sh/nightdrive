@@ -6,7 +6,7 @@ import qs.kit
 // of their own, whatever their dues (lib/inside.py, #4095): a row dragged up or down goes there, as a project's rows
 // do (Reorder.qml). The rows change at once, and `cli.py move --before/--after` writes the moved task's place behind
 // them (TaskEdits.moveInside, a step for ⌘Z); the next read puts the files' own order back. The done ones stay after
-// the open, where they are. ↓ ↑ j k pick a row on the page (key, #4165), as the list's rows: ⏎ → l o open it, ↑ from
+// the open, where they are. ↓ ↑ j k pick a row on the page (pickBy, #4165), as the list's rows: ⏎ → l o open it, ↑ from
 // the first or Esc lets go, so the page's own keys (⏎ Do task, → the field) are back.
 Column {
     id: box
@@ -32,25 +32,18 @@ Column {
         picks = p
         if (i >= 0) Qt.callLater(reveal)
     }
-    // The page's keys that move among the rows (TaskKeys, TaskWindow ask first); false when e isn't one of them
-    function key(e) {
-        // ⇧⏎ on a picked row: its Do task, as ⇧⏎ in the list (#4461)
-        if (picked >= 0 && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && e.modifiers === Qt.ShiftModifier) {
-            if (canStart(rows[picked])) doTask(rows[picked])
-            return true
-        }
-        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier | Qt.ShiftModifier)) return false
-        const k = e.key, t = e.text
-        if (k === Qt.Key_Down || t === "j") {
-            if (!rows.length) return false
-            pickAt(Math.min(rows.length - 1, picked + 1))
-            return true
-        }
+    // What the page's keys do among the rows (TaskPage's step and amongInner, #4165); each false when it did nothing
+    function pickBy(d) {
+        if (d > 0 ? !rows.length : picked < 0) return false
+        pickAt(Math.min(rows.length - 1, picked + d))
+        return true
+    }
+    function openPicked() { if (picked < 0) return false; openTask(rows[picked]); return true }
+    function letGo() { if (picked < 0) return false; pickAt(-1); return true }
+    // Its Do task (#4461)
+    function startPicked() {
         if (picked < 0) return false
-        if (k === Qt.Key_Up || t === "k") pickAt(picked - 1)
-        else if (k === Qt.Key_Escape) pickAt(-1)
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || t === "l" || t === "o") openTask(rows[picked])
-        else return false
+        if (canStart(rows[picked])) doTask(rows[picked])
         return true
     }
     // Whether a row's Do task may show: open, nothing at work or starting, no session window, no run waiting for the user

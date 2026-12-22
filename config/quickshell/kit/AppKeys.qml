@@ -200,6 +200,7 @@ Item {
     readonly property var repeats: /^(j|k|Space|⇧Space|PgUp|PgDn|⌘?⇧?[↑↓←→])$/
     readonly property var ownRepeating: ownRepeats.map(Tokens.norm)
     property bool pending: false                // a g, waiting for its second
+    property bool held: false                   // the key now being done is a held one's repeat (Tasks: j stops at the last row)
     Timer { id: wait; interval: 800; onTriggered: root.pending = false }
     function typing() { return TextKeys.typing(Window.activeFocusItem) }
     // In a text to read, clicked to select from it (Recorder's transcript): ⌘A is then all of the text, not the rows
@@ -219,6 +220,7 @@ Item {
         const t = option && option.level3(e) ? "⌥" + option.places[e.nativeScanCode] : Tokens.token(e)
         // Insert is a key only where the app has it (Files' ⌘C and ⌘V come as it): elsewhere it doesn't even close the sheet
         if (!t || t.endsWith("Ins") && !ownKeys[t]) return
+        held = e.isAutoRepeat
         if (sheet && sheetTokens.indexOf(t) >= 0) { sheet.shown = !sheet.shown; e.accepted = true; return }
         if (typing() && inFieldKeys.indexOf(t) < 0) {
             // What the field left alone: the sidebar's rows from anywhere, the ways out, the sheet (Ctrl+?; ? is a letter

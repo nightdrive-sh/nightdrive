@@ -1,0 +1,58 @@
+import QtQuick
+import "kit/SharedKeys.js" as Shared
+import "NoteKeys.js" as NoteKeys
+
+// The main window's key sheet (?), the keys TaskKeys.qml and PageKeys.qml do; a task's own window has its own (TaskWindow)
+QtObject {
+    readonly property var groups: [
+        { title: "Moving", keys: [Shared.line("move", "Previous, next task"), Shared.line("ends", "First, last (in the sidebar too)"),
+                                  Shared.like("open", "→ ⏎  l  o", "Open the task's page"), Shared.like("move", "↓ ↑  j k {on a page}", "The tasks inside it: ⏎ → l o open one, Esc lets go (Claude's question first, while it asks)"), ["⇧O  double click", "The task in a window of its own"], Shared.like(["back", "close"], "← ⌫  h  Esc", "Back to the list"),
+                                  Shared.line("back", "To the sidebar (j k pick a view there)"), Shared.line("panes", "To the sidebar, and back (⇧Tab on a page: note or Claude)"), Shared.line("views", "Needs you, Quick tasks, Running, Today, Upcoming, the projects, Done (on a page too)"),
+                                  Shared.line("stepView", "The sidebar's view before, after (on a page too)"),
+                                  ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it), or a task by its number"], Shared.line("sidebar"), Shared.line("reload", "Read the tasks again"), Shared.line("settings"), Shared.line("help")] },
+        { title: "Several at once", keys: [Shared.like("select", "s", "Mark the task, or let it go (then the next)"), Shared.like("select", "⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"),
+                                           ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], Shared.like("select", "⌘A", "Mark every task shown"),
+                                           Shared.like("delete", "a  Ctrl D  d  b  w", "Ask about, done, trash, type, due the marked ones"), ["⇧⏎", "Do task for each marked one"], Shared.line("close", "Let them go")] },
+        { title: "Cut, paste", keys: [Shared.line("cut", "Cut the marked tasks, the picked one, or the page's task"),
+                                      Shared.like("paste", "v  p  ⌘V {in a project}", "Move the cut tasks into it, with the tasks inside them"),
+                                      Shared.like("paste", "v  p {on a page}", "Move the cut tasks inside this task"), Shared.like("close", "Esc {in the list}", "Let go of the cut"),
+                                      Shared.like("paste", "⌘V {on a page, its note too}", "Attach the clipboard's picture, or the pictures and files copied in Files")] },
+        { title: "Search, order", keys: [Shared.line("search", "Search every project (#42 finds a number)"), Shared.like(["open", "move"], "⏎  ↓", "To the tasks found"),
+                                         Shared.line("close", "End the search"), ["f", "Only bugs, features or ideas, or every type"],
+                                         ["⌥↑  ⌥↓", "Move a task without a due (or drag it)"]] },
+        { title: "Projects", keys: [Shared.like("newFolder", "⇧N {in the list}  ⌘⇧N", "New project"), Shared.like("rename", "r  F2 {sidebar}", "Rename the project"),
+                                    Shared.like("delete", "d  Del {sidebar}", "Delete it, with its tasks (Undo)"), ["⋯  right click", "Pin, rename, Claude's folder and settings, delete"],
+                                    ["⇧A {in a project}", "Its actions: a build, a deploy, a script"], ["→ {on an action}", "What its last run printed (⏎ runs it)"],
+                                    Shared.like("copy", "c {an action's output}", "Copy it"), ["r {an action's output}", "Run the action again"],
+                                    ["⌥↑  ⌥↓ {sidebar}", "Move a project (or drag it)"],
+                                    ["Space {sidebar}", "Open or close More: the projects not pinned"]] },
+        { title: "Claude", keys: [["⏎ {on a page}", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧⏎", "Do task (or Continue) from the list, which stays, or of a task inside picked on a page"],
+                                  ["⇧P", "Create plan: Claude asks first"],
+                                  ["a", "Ask: Create plan, or a question (Still relevant?, Next step? …); Edit… at its foot"],
+                                  ["m  i", "Write to the session (Esc, or ← in an empty field: back to the keys)"],
+                                  ["⇧Tab {on a page}", "Note or Claude, the keys into it: from the page, the note or the field"],
+                                  Shared.like("claude", "⌘J {on a narrow page}", "Claude, the keys in its field; again, the note"),
+                                  Shared.like("open", "→  l {on a page}", "To Claude's question, else the field"),
+                                  Shared.like("move", "↓ ↑  j k {while Claude asks}", "Its options and buttons, one by one; ↓ past the last: the field, to answer in your own words (Other)"),
+                                  ["Space {on Claude's card}", "Pick the option (several in a multiple choice); Allow, Deny"],
+                                  ["⏎ {on Claude's card}", "Answer with what is picked; Esc back"], ["⇧T", "The session in a terminal of its own"],
+                                  ["m  i {in a project}", "Write to its Project Manager (its question first, when it asks), from the sidebar too"],
+                                  Shared.like("move", "↓  j {on the last task}", "On to the Project Manager beside it; ↑ in its empty field comes back"), ["⇧S {in a project}", "Start its Project Manager: it reviews where the project stands"],
+                                  Shared.line("claude", "The Project Manager beside its project, the keys in its field; again, hide it"),
+                                  ["⇧M", "Show or hide the Project Manager"],
+                                  ["⌘End", "The conversation to its newest line, following it again (or its round ↓)"],
+                                  ["t", "Try its change from its worktree (an app's window, a terminal)"],
+                                  ["Ctrl L", "Land its branch once it waits to land: it is in Review then"]] },
+        { title: "Changing", keys: [Shared.line("new", "New task in this project (on a page: the task's)"), ["⇧N {on a page}", "A task inside it"], ["⇧⏎ {new task}", "Add it and start Do task"],
+                                    ["Ctrl D", "Done, or open again"], ["Ctrl ⇧D", "Seen: a reply out of Needs you, the task left open"],
+                                    Shared.line("copy", "Copy the number (#42)"), ["⇧C", "Copy the note (Markdown)"], Shared.line("rename"),
+                                    Shared.like("delete", "d  Del  ⌘⌫", "To the trash (Undo in the message)"), Shared.line("undo", "Undo the last change, and the one before")] },
+        { title: "Note, due", keys: [["e", "Into the note, to write: it saves by itself (Esc  ⌘S: back to these keys)"], ["Space {on a page}", "A long note whole, or its first lines again"],
+                                     ["w", "Due: Tomorrow, Next week… or Pick a day (← → ↑ ↓, Tab: time)"], ["⇧W", "Due and priority in one panel (fri, +3d)"],
+                                     ["!", "High priority, or back to normal"], ["b", "Type: bug, feature or idea"],
+                                     ["z", "Later: an hour on, or tomorrow"]] },
+        NoteKeys.group,
+        { title: "Quick tasks", keys: [Shared.like("open", "⏎  l  o", "Open the thing it came from (it stays)"), ["r", "Run its command: success clears it"],
+                                       ["Ctrl D", "Clear it: dealt with"]] }
+    ]
+}

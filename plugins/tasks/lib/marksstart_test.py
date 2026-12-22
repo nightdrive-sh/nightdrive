@@ -41,7 +41,7 @@ DRIVER = r"""
         id: tc; when: false; name: "marksstart"; parent: keyRoot
         property var out: ({})
         function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
-        function press(key, text, mods) { return taskKeys.press({ key: key, text: text, modifiers: mods || 0, isAutoRepeat: false }) }
+        function press(key, text, mods) { return taskKeys.pressed({ key: key, text: text, modifiers: mods || 0, isAutoRepeat: false }) }
         function marks() { return markSet.tasks.map(t => t.title).join(" ") }
         function go() {
             try { steps() } catch (e) { out.error = String(e) + e.stack }

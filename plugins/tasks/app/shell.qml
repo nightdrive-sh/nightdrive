@@ -69,12 +69,14 @@ ShellRoot {
         readonly property bool overlaid: ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown
             || dueMenu.shown || priorityMenu.shown || kindMenu.shown || jumpMenu.shown || projectMenu.shown || projectLook.visible
             || actionsMenu.shown
-        // What opens by itself (an action's result, #5050) waits while one of those or another panel is open, something
-        // is being written (words in the field with the keys) or dragged
-        function covered() {
-            return overlaid || settingsPanel.visible || askMenu.shown || askEdit.visible || askRowEdit.visible || sheet.shown
-                || listEdits.busy
-        }
+        // One of those or another panel
+        readonly property bool panelled: overlaid || settingsPanel.visible || askMenu.shown || askEdit.visible || askRowEdit.visible
+            || listEdits.busy
+        // Whether the window's keys wait: a panel, the note and the search's field have their own (TaskKeys)
+        readonly property bool keysAway: panelled || taskPage.writing || taskList.searchBar.typing
+        // What opens by itself (an action's result, #5050) waits while a panel or the key sheet is open, something is
+        // being written (words in the field with the keys) or dragged
+        function covered() { return panelled || sheet.shown }
         function occupied() {
             const f = keyRoot.Window.activeFocusItem
             return covered() || dragging || taskPage.writing
@@ -217,7 +219,6 @@ ShellRoot {
             if (view.kind !== "list" || covered()) return
             if (pmShown) { pmChoice = false; keysBack() } else focusPm()
         }
-        Shortcut { sequences: ["Ctrl+J", "Meta+J"]; onActivated: win.turnPm() }
         function startPm() { if (view.kind !== "list") return; pmChoice = true; pmPane.startKey() }
 
         property string openId: ""
@@ -321,13 +322,11 @@ ShellRoot {
         function picked() { return listKeys.picked() }
         function move(n) { listKeys.move(n) }
         function moveTo(i) { listKeys.moveTo(i) }
-        function page() { return 6 }
         function switchPane() { listKeys.switchPane() }
         function toList() { listKeys.toList() }
         function sideMove(n) { listKeys.sideMove(n) }
         function focusMessage() { pane = "list"; taskPage.focusMessage() }
         function editQueued() { return openTask ? taskPage.editQueued() : "" }
-        function focusForward() { taskPage.focusForward() }
         // ⌘End (#4948): the open page's conversation, else the project manager's beside the list, to its newest line
         function threadToEnd() {
             if (openTask) taskPage.threadToEnd()
@@ -335,11 +334,6 @@ ShellRoot {
             else return false
             return true
         }
-        function innerKey(e) { return taskPage.innerKey(e) }
-        function toggleNote() { taskPage.toggleNote() }
-        // ⇧Tab on the page (#5159): false for any other key
-        function swapKey(e) { if (!taskPage.isSwapKey(e)) return false; taskPage.swapPane(); return true }
-        function pasteKey(e) { if (!openTask || !taskPage.isPaste(e)) return false; taskPage.pasteFiles(); return true }
         function dropOnPage(paths) { return openTask ? taskPage.dropFiles(paths) : false }
         function editNote(t) { listKeys.editNote(t) }
         function editDue(t) { listKeys.editDue(t) }
@@ -356,8 +350,6 @@ ShellRoot {
         function pollRuns() { reads.pollRuns() }
         function takeUnsaved(w) { viewKeep.take(w) }      // a task's own window closed with a message not sent (#5048)
         function keysBack() { listKeys.keysBack() }
-        function fieldKey(e) { return listKeys.fieldKey(e) }
-        TaskKeys { id: taskKeys; app: win; toast: toast }
         // What is written on the open task's page and the question card's answers, shown in its thread at once (#3926)
         TaskTalk {
             id: talk
@@ -372,16 +364,7 @@ ShellRoot {
             id: keyRoot
             anchors.fill: parent
             focus: true
-            Keys.onPressed: e => {
-                if (win.overlaid || taskPage.writing || listEdits.busy || taskList.searchBar.typing) return
-                // ⇧Tab in the page's message field: over to the note (#5159), before the field keeps the keys it left unused
-                if (win.openTask && taskPage.messaging && taskPage.isSwapKey(e)) { taskPage.swapPane(); e.accepted = true; return }
-                if (win.fieldKey(e)) return
-                c.moved(e)                     // Tab and the arrows show the keys' frame (AppPointer)
-                sheet.pressed(e)
-                if (e.accepted) return
-                if (taskKeys.press(e)) e.accepted = true
-            }
+            TaskKeys { id: taskKeys; win: win; c: win.look; list: keyRoot; sheet: sheet; taskPage: taskPage; toast: toast }
 
             AppPointer { c: win.look }          // the pointer hides the keys' frame
             // A press outside a message field (a row, the sidebar, the page, the thread, an empty place) takes the keys
@@ -625,7 +608,7 @@ ShellRoot {
                 }
             }
             ActionsMenu { id: actionsMenu; c: win.look; app: win; cli: actionCli; toast: toast; actions: actions; onClosed: win.keysBack() }
-            KeySheet { id: sheet; c: win.look; groups: taskKeys.groups }
+            KeySheet { id: sheet; c: win.look; groups: keyHelp.groups; KeyHelp { id: keyHelp } }
             // The keys come back to the window once a question closes
             // A title or a folder asked for: the kit's question, whose look came from here (#3885). open() as the old Ask's:
             // its hint second, and an empty answer is no answer. Its answer is a button too (#3946): okLabel, Add unless

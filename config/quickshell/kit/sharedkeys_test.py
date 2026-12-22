@@ -28,7 +28,7 @@ APPS = {
     "files": ["plugins/files/app/FilesWindow.qml"],
     "notes": ["plugins/notes/app/KeyHelp.qml", "plugins/notes/app/shell.qml"],
     "mail": ["plugins/mail/app/shell.qml", "plugins/mail/app/MessageWindow.qml"],
-    "tasks": ["plugins/tasks/app/TaskKeys.qml", "plugins/tasks/app/TaskWindow.qml", "plugins/tasks/app/shell.qml"],
+    "tasks": ["plugins/tasks/app/KeyHelp.qml", "plugins/tasks/app/shell.qml", "plugins/tasks/app/TaskWindow.qml"],
     "inbox": ["plugins/inbox/app/KeyHelp.qml", "plugins/inbox/app/shell.qml"],
     "recorder": ["plugins/recorder/app/KeyHelp.qml", "plugins/recorder/app/shell.qml"],
     "deck": ["plugins/deck/app/shell.qml"],

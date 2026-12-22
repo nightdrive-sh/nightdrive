@@ -72,7 +72,7 @@ DRIVER = r'''
             { name: "read", act: () => {}, ok: () => win.opened && landWaits() },
             // Ctrl+D in the task's own window closes it at once
             { name: "opens", act: () => open("OWN"), ok: () => Date.now() - began > 500 && own.backingWindowVisible },
-            { name: "doneInOwnWindow", act: () => { own.press({ key: Qt.Key_D, text: "", modifiers: Qt.ControlModifier }) },
+            { name: "doneInOwnWindow", act: () => { own.pressing.pressed({ key: Qt.Key_D, text: "", modifiers: Qt.ControlModifier, isAutoRepeat: false }) },
               ok: () => task("OWN").done && taskWindows.count === 0 },
             { name: "readAfterOwnWindow", act: rename, ok: renamed },
             { name: "ownWindowGone", act: () => {}, ok: () => { try { return !own || own.openId === undefined } catch (e) { return true } } },

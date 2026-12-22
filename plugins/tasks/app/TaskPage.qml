@@ -90,10 +90,6 @@ Item {
     // it (the note's text or the message field), so ⇧Tab ⇧Tab is back where it was. On a wide page, where both show,
     // the keys move between them all the same
     readonly property bool messaging: thread.typing
-    function isSwapKey(e) {
-        return (e.key === Qt.Key_Backtab || (e.key === Qt.Key_Tab && (e.modifiers & Qt.ShiftModifier)))
-            && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier))
-    }
     function swapPane() {
         if (!task.id) return
         if (!thread.typing && (writing || pane === 0)) focusMessage()
@@ -117,17 +113,21 @@ Item {
     // ⌘End: the conversation to its newest line (ClaudeThread.toEnd, #4948), on its side of a narrow page
     function threadToEnd() { pane = 1; thread.toEnd() }
     function letGo(scenePoint) { thread.letGo(scenePoint); noteWrite.letGo(scenePoint) }
-    // ↓ ↑ j k among the tasks inside, ⏎ → l o open the picked one (InnerList.key, #4165); on a narrow page the note
-    // comes forward for them. False when e isn't one of those keys, for the page's own
-    // While Claude asks, ↓ ↑ j k go to its card's buttons first (#5392): the question is what the task waits for. Not
+    // The keys among the tasks inside (PageKeys, #4165): did is InnerList's openPicked, letGo or startPicked. On a narrow
+    // page the note comes forward for them. False when it did nothing: the key is then the page's own
+    function amongInner(did) {
+        if (!note.innerList[did]()) return false
+        pane = 0
+        return true
+    }
+    // ↓ ↑ j k. While Claude asks they go to its card's buttons first (#5392): the question is what the task waits for. Not
     // Allow and Deny's card, which only → reaches: a stray j and then Space (the note's key) would allow the tool call
-    function innerKey(e) {
-        if (!writing && thread.ask && thread.ask.tool === "AskUserQuestion" && !(e.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
-                && (e.key === Qt.Key_Down || e.key === Qt.Key_Up || e.text === "j" || e.text === "k")) {
+    function step(d) {
+        if (thread.ask && thread.ask.tool === "AskUserQuestion") {
             pane = 1
             if (thread.focusCard()) return true
         }
-        if (writing || !note.innerList.key(e)) return false
+        if (!note.innerList.pickBy(d)) return false
         pane = 0
         return true
     }
@@ -497,7 +497,6 @@ Item {
         page.pane = 0
         note.attachments.paste(null)
     }
-    function isPaste(e) { return note.attachments.isPaste(e) }
     function dropFiles(paths) {
         if (!paths.length) return false
         if (page.dropToClaude && thread.takeFiles(paths)) return true

@@ -176,84 +176,53 @@ FloatingWindow {
         onAnswered: tw.pollRuns()
     }
 
-    // The page's keys (TaskKeys' on a page), less those that move the main window. Answers whether e was one
-    function press(e) {
-        const k = e.key, t = e.text, task = openTask
-        const ctrl = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
-        const shift = (e.modifiers & Qt.ShiftModifier) !== 0
-        // A held ⌘⌫ trashes once: its repeats (keyd's real key, or send_shortcut's lost release) would go on down the list (#4806)
-        if (ctrl && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && e.isAutoRepeat) return true
-        if ((k === Qt.Key_Return || k === Qt.Key_Enter) && e.isAutoRepeat) return true     // a held ⏎ does one thing (TaskKeys, #4599)
-        if (task && taskPage.isPaste(e)) { taskPage.pasteFiles(); return true }     // ⌘V: attached (#5570)
-        if (ctrl || (k === Qt.Key_Insert && !shift)) {
-            if (k === Qt.Key_C || k === Qt.Key_Insert) { if (!AppSelection.copy()) taskEdits.copyNumber(task) }
-            else if (k === Qt.Key_Z) undoSteps.undo()
-            else if (k === Qt.Key_R) load()
-            else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) taskEdits.trash(task)
-            // Ctrl+D: as the Done button, which closes the window (#4097: ⌘D is the Drawer, x is to cut)
-            else if (k === Qt.Key_D && shift && task) taskEdits.acknowledge(task)     // Seen (#4941), as the page's button
-            else if (k === Qt.Key_D && task) taskEdits.finish(task, () => { if (!task.done) tw.visible = false })
-            else return false
-            return true
-        }
-        // Esc closes the window once no task before is left to go back to; ← ⌫ h only go back, never close it
-        if (task && taskPage.innerKey(e)) {}               // ↓ ↑ j k among the tasks inside, ⏎ → l o open one (#4165)
-        else if (k === Qt.Key_Escape || ((k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") && trail.length)) back()
-        else if (!task) return false
-        else if (taskPage.isSwapKey(e)) taskPage.swapPane()     // ⇧Tab: the note or Claude, the keys into it (#5159)
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter) taskRuns.enterKey()     // none while Claude asks (#4056)
-        else if (t === "P") taskRuns.start("plan")         // ⇧P (#4097)
-        else if (t === "x") cutTasks.cut(task)
-        else if (t === "v" || t === "p") cutTasks.paste()  // the cut tasks inside this one (#4125); v as ⌘V (#4244)
-        else if (t === "m" || t === "i") taskPage.focusMessage()
-        else if (k === Qt.Key_Right || t === "l") taskPage.focusForward()
-        else if (t === "t") taskRuns.tryIt()
-        else if (t === "a") askMenu.open(taskPage.askItem, [task])
-        else if (t === "N") taskEdits.add(task.id, "", "")
-        else if (t === "c") taskEdits.copyNumber(task)
-        else if (t === "C") taskEdits.copyNote(task)       // ⇧C (#4097)
-        else if (t === "r" || k === Qt.Key_F2) taskEdits.rename(task)
-        else if (t === "d" || k === Qt.Key_Delete) taskEdits.trash(task)
-        else if (t === "T") taskRuns.terminal(task)
-        else if (t === "e") taskPage.editNote()
-        else if (k === Qt.Key_Space) taskPage.toggleNote()      // a long note whole, or folded again (#4086)
-        else if (t === "w") dueMenu.open(taskPage.dueItem, task)
-        else if (t === "W") duePanel.open(task)
-        else if (t === "!") taskEdits.togglePriority(task)
-        else if (t === "b") kindMenu.pick(taskPage.kindItem, [task])
-        else if (t === "z") taskEdits.later(task)
-        else return false
-        return true
-    }
+    // What a page's keys open (PageKeys), as the main window's functions of the same names
+    function editNote() { taskPage.editNote() }
+    function editDue(t) { dueMenu.open(taskPage.dueItem, t) }
+    function editDueAll(t) { duePanel.open(t) }
+    function pickKind(t) { kindMenu.pick(taskPage.kindItem, [t]) }
+    function askAbout(t) { askMenu.open(taskPage.askItem, [t]) }
+    readonly property alias pressing: keys          // its AppKeys, for a test's keys
+    // A panel over the page: its keys are its own
+    readonly property bool panelled: ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown
+        || priorityMenu.shown || kindMenu.shown || askMenu.shown
 
     Item {
         id: keyRoot
         anchors.fill: parent
         focus: true
-        Keys.onPressed: e => {
-            if (ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown || dueMenu.shown || priorityMenu.shown
-                || kindMenu.shown || taskPage.writing) return
-            // A key a message field left unused stays there; Esc takes the keys back (ListKeys' fieldKey, #4045)
-            // ⇧Tab in the message field: over to the note (#5159), before the field keeps the keys it left unused
-            if (taskPage.messaging && taskPage.isSwapKey(e)) { taskPage.swapPane(); e.accepted = true; return }
-            const f = keyRoot.Window.activeFocusItem
-            if (f && f !== keyRoot && f.readOnly === false && typeof f.cursorPosition === "number") {
-                if (e.key === Qt.Key_Escape) tw.keysBack()
-                if (!(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) || e.key === Qt.Key_Escape) { e.accepted = true; return }
-            }
-            c.moved(e)
-            sheet.pressed(e)
-            if (e.accepted) return
-            if (tw.press(e)) e.accepted = true
+        // The page's keys, less those that move the main window. Esc closes the window once no task before is left to
+        // go back to; ← ⌫ h only go back, never close it
+        PageKeys {
+            id: pageKeys
+            app: tw; page: taskPage; edits: taskEdits; runs: taskRuns; clip: cutTasks
+            leave: esc => { if (esc || tw.trail.length) tw.back() }
+            finished: () => { tw.visible = false }
+        }
+        AppKeys {
+            id: keys
+            app: "tasks"; c: tw.look; list: keyRoot; sheet: sheet
+            marks: false
+            sheetTakes: false
+            enabled: !tw.panelled && !taskPage.writing && pageKeys.within(keyRoot)
+            Keys.enabled: enabled
+            overPanel: ["claude"]                       // from the note too
+            inFields: ["Ctrl D", "Ctrl ⇧D"]
+            ownRepeats: ["undo"]
+            does: pageKeys.guarded(Object.assign({
+                undo: () => undoSteps.undo(),
+                reload: () => tw.load(),
+                // ⌘J: Note or Claude where they take turns, as the main window's page (TaskPage.turnClaude, #5591)
+                claude: () => { if (!tw.panelled && pageKeys.within(keyRoot) && taskPage.turnClaude()) tw.keysBack() },
+                quit: () => {}                          // Tasks itself goes on; ⌘W and Esc close this window
+            }, tw.openTask ? pageKeys.does : { close: () => tw.back(), panes: () => pass }), sheet)
+            own: tw.openTask ? pageKeys.own : ({})
+            // ⌘C and ⌘V as Hyprland sends them (TaskKeys)
+            Shortcut { sequences: ["Ctrl+Ins"]; enabled: keys.enabled && !keys.typing(); onActivated: keys.act("copy", "") }
+            Shortcut { sequences: ["Shift+Ins"]; enabled: keys.enabled && !keys.typing(); onActivated: keys.act("paste", "") }
         }
 
         AppPointer { c: tw.look }
-        // ⌘J: Note or Claude where they take turns, as the main window's page (TaskPage.turnClaude, #5591)
-        Shortcut {
-            sequences: ["Ctrl+J", "Meta+J"]
-            enabled: !(ask.visible || doneAsk.visible || askNew.shown || duePanel.visible || duePopup.shown || sheet.shown)
-            onActivated: if (taskPage.turnClaude()) tw.keysBack()
-        }
         // A press outside the message field takes the keys from it (shell.qml's, #3947): passive, it only watches
         Item {
             anchors.fill: parent

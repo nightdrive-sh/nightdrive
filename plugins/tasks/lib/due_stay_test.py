@@ -77,7 +77,7 @@ DRIVER = r"""
                 taskWindows.open(t)
                 const w = taskWindows.windows[taskWindows.windows.length - 1]
                 until(() => w.openTask)
-                w.press({ key: Qt.Key_Z, text: "z", modifiers: 0, isAutoRepeat: false })
+                w.pressing.pressed({ key: Qt.Key_Z, text: "z", modifiers: 0, isAutoRepeat: false })
             })
             if (taskWindows.count) taskWindows.windows[0].visible = false
             // The last row: the one before it takes the pick

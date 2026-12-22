@@ -1,7 +1,7 @@
 .pragma library
 
 // The keys in a task's note while it is written in (NoteWrite, the kit's MarkdownEditor and MarkdownHelp, #5003), for
-// both key sheets: the main window's (TaskKeys) and a task's own window's (TaskWindow)
+// both key sheets: the main window's (KeyHelp) and a task's own window's (TaskWindow)
 var group = { title: "Writing the note", keys: [["⌘B  ⌘I", "Bold, italic (again: no longer)"],
                     ["⌘K", "Link to a copied address; on a link, its address changed, or the link gone"],
                     ["Ctrl+1 … 6  Ctrl+0", "Heading of that level; plain text"],

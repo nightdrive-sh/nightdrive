@@ -20,6 +20,9 @@ FocusScope {
     signal returnPressed()
     signal downPressed()
     signal escapePressed()
+    // An app that took the keys from the field itself (Tasks' keysBack) left the scope with nothing to give them to: a
+    // second search had no cursor, and its Esc did nothing (#5691)
+    onActiveFocusChanged: if (activeFocus) input.focus = true
     implicitHeight: collapsed ? 0 : 30
     opacity: collapsed ? 0 : 1
     // A click beside the text (the glyph, the empty end, the space around) puts the cursor at the end of what's there;

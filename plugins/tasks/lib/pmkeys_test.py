@@ -79,7 +79,7 @@ DRIVER = r"""
             out.second = [win.current, pmPane.typing]
             keyClick(Qt.Key_J)
             // QtTest has no held key: its repeat straight to the window's keys
-            taskKeys.press({ key: Qt.Key_Down, text: "", modifiers: 0, isAutoRepeat: true })
+            taskKeys.pressed({ key: Qt.Key_Down, text: "", modifiers: 0, isAutoRepeat: true })
             out.held = [win.current, pmPane.typing]
             keyClick(Qt.Key_Down)
             out.pastLast = [win.current, pmPane.typing]
