@@ -184,7 +184,8 @@ ShellRoot {
                 inSidebar: !win.inPage
                 marks: false
                 inFields: win.writing ? [] : ["undo"]
-                takes: t => !win.covered || t === "Esc" || t === "⏎"
+                // ⌘ + an arrow is the desktop's (#5136): only Ctrl ↑ ↓ step the groups
+                takes: (t, e) => (!win.covered || t === "Esc" || t === "⏎") && !(e.modifiers & Qt.MetaModifier && /[↑↓←→]$/.test(t))
                 navCount: store.rooms.length; navIndex: win.roomIndex
                 onNavPicked: i => win.roomAt(i)
                 readonly property var both: ({

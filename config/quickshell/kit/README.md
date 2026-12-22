@@ -184,7 +184,7 @@ A new app starts from `config/quickshell/kit-example` (copy the folder to `plugi
   the sidebar.
 - `option`, the window's `AppOption`, where `own` has ⌥ + a character (Inbox's `"⌥1"`).
 - `sheetTakes: false`, where the keys go on working with the key sheet up (Text, Viewer).
-- `takes`, a function of the key: false where it does nothing now, as what it acts on is out of sight (Home's page under Claude).
+- `takes`, a function of the key (and its event): false where it does nothing now, as what it acts on is out of sight (Home's page under Claude).
 - `inSidebar`, where the sidebar never takes the focus (Disk Usage's `pane`; no `sidebar` then), and `overPanel`: the ids
   whose ⌘ keys work while a panel is open too; `inFields`: those that work in a text field though it has its own (Home's ⌘Z
   in Claude's empty one).

@@ -20,7 +20,7 @@ CALLS = (r"\b(page\.(?:move|ends|unfold|activate|step)|edits\.(?:add|remove|rena
 KEYS = ["j", "k", "h", "l", "o", "g", "G", "a", "m", "n", "r", "d", "s", "x", "c", "v", "p", "t", "w", "-", "+", "=", "1", "2", "9", "/",
         "Up", "Down", "Left", "Right", "Return", "Enter", "Escape", "Tab", "Home", "End", "Delete", "Space", "F2", "Backspace",
         "shift+Left", "shift+Right", "shift+Up", "shift+Down", "shift+Backtab", "alt+Up", "alt+Down",
-        "ctrl+Up", "ctrl+Down", "ctrl+Backspace", "meta+Backspace", "ctrl+Z", "meta+Z", "ctrl+shift+Z", "ctrl+N", "ctrl+shift+N", "ctrl+B",
+        "ctrl+Up", "ctrl+Down", "meta+Up", "meta+Down", "meta+Left", "meta+Right", "ctrl+Backspace", "meta+Backspace", "ctrl+Z", "meta+Z", "ctrl+shift+Z", "ctrl+N", "ctrl+shift+N", "ctrl+B",
         "ctrl+J", "ctrl+Q", "ctrl+A", "ctrl+F", "ctrl+R", "ctrl+C"]
 
 DRIVER = r"""

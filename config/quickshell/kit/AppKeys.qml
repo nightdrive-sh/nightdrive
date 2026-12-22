@@ -49,9 +49,9 @@ Item {
     property var navOwn: ({})
     property var ownRepeats: []                 // those of own (or s, where it marks on down the list) that go on while held, beside `repeats` below
     readonly property string pass: "pass"
-    // Whether a key, as the sheet writes it, is taken now: false leaves it be, where what it acts on is out of sight (Home's
+    // Whether a key, as the sheet writes it (and its event), is taken now: false leaves it be, where what it acts on is out of sight (Home's
     // page under Claude). The sheet's ? and the ⌘ keys that work from anywhere go on
-    property var takes: t => true
+    property var takes: (t, e) => true
     // The window's AppOption, where own has ⌥ + a character ("⌥1"): a Mac layout's ⌥ comes as another character, with no Alt
     property var option: null
     // Marks an app keeps itself: { count, rows(), toggle(i), set(i, on), all(), clear() }, rows() the marked ones; marks: false has none
@@ -223,7 +223,7 @@ Item {
             if (shown && sheetTakes) e.accepted = true      // the key that closes it does nothing else
             if (e.accepted) return
         }
-        if (!takes(t)) { pending = false; return }
+        if (!takes(t, e)) { pending = false; return }
         const gg = pending && t === "g"
         pending = false
         if (e.isAutoRepeat && !repeats.test(t) && ownRepeating.indexOf(t) < 0) { e.accepted = true; return }
