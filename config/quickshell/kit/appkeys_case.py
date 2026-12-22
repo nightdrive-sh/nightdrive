@@ -166,6 +166,8 @@ class Case(unittest.TestCase):
         """Whether the window went from a to b as token's meaning says."""
         kind, side = OWNER[token], self.side(a)
         opened = b["field"] and not a["field"] or len(b["panels"]) > len(a["panels"])
+        if kind == "stepView" and self.nav(a) < 0:      # the sidebar isn't there to say: another view shows
+            return self.nav(b) < 0 and (a["texts"], a["rows"]) != (b["texts"], b["rows"])
         if kind in ("move", "ends", "stepView"):
             nav = side or kind == "stepView"
             was, now = (self.nav(a), self.nav(b)) if nav else (self.pick(a), self.pick(b))

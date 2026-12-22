@@ -5,6 +5,7 @@ too, and no window or key comes near the user's."""
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -184,9 +185,21 @@ class App:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait()
+        self.end_children()
         if self.log:
             self.log.close()
         testwin_home.remove(self.root)
+
+    def end_children(self):
+        """What the app started and left (Logs' tail -F outlived it, hundreds of them after a few runs): every process
+        whose home is this one's, which nothing outside the test has."""
+        mine = ("HOME=%s" % self.home).encode()
+        for pid in filter(str.isdigit, os.listdir("/proc")):
+            try:
+                if mine in Path("/proc", pid, "environ").read_bytes().split(b"\0"):
+                    os.kill(int(pid), signal.SIGKILL)
+            except OSError:
+                pass
 
 
 def available():
