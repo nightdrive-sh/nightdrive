@@ -24,6 +24,7 @@ STEPS = r'''
             property var out: ({})
             property var steps: []
             readonly property var ed: view.noteEditor.markdown
+            TestEvent { id: events }
             function then(cond, act) { steps.push([cond, act]) }
             function sh(...args) { Quickshell.execDetached(args) }
             function notes(...args) { sh(store.command, ...args) }
@@ -70,7 +71,7 @@ class Window(unittest.TestCase):
                 (app.parent / d).symlink_to(HERE.parent / d)
             shell = (HERE / "shell.qml").read_text()
             head, rest = shell.split(END)
-            (app / "shell.qml").write_text(head.rstrip().removesuffix("}") + STEPS % steps + END + rest)
+            (app / "shell.qml").write_text("import QtTest\n" + head.rstrip().removesuffix("}") + STEPS % steps + END + rest)
             for i, (name, text) in enumerate((files or self.FILES).items()):
                 p = notes / name
                 p.parent.mkdir(parents=True, exist_ok=True)
@@ -130,6 +131,23 @@ class Window(unittest.TestCase):
             then(() => true, () => { win.refile("Other.md", "Other"); win.makeFolder("New"); win.removeFolder("New"); win.makeFolder("Newer") })
             then(() => still && store.folders.some(f => f.path === "Newer"), () => { out.folders = store.folders.map(f => f.path) })''')
         self.assertEqual(out["folders"], ["Newer", "Work"])
+
+    # A new note left empty goes as it is left, and the rows with it: the keys go on from the note open before it (#5689)
+    def test_keys_from_a_new_note_left_empty(self):
+        files = {"N%d.md" % i: "# N%d\n\nText %d.\n" % (i, i) for i in range(5)}
+        for key, want in (("Down", ["N3.md", 0]), ("Up", ["N1.md", 0]), ("Down, Qt.ShiftModifier", ["N3.md", 1]),
+                          ("S", ["N3.md", 0]), ("End", ["N4.md", 0])):
+            with self.subTest(key=key):
+                out, after = self.play('''
+                    then(() => true, () => win.pick("N2.md"))
+                    then(() => ed.fileId === "N2.md" && still, () => win.newNote(""))
+                    then(() => view.noteEditor.blankNew && view.editing, () => {
+                        view.release()
+                        events.keyClick(Qt.Key_%s%s, -1) })
+                    then(() => still && ed.open && ed.fileId === store.picked && store.shown.length === 5, () => {
+                        out.at = [store.picked, marks.count] })''' % (key, "" if "," in key else ", Qt.NoModifier"), files)
+                self.assertEqual(out, {"at": want})
+                self.assertEqual(after, files)
 
 
 if __name__ == "__main__":

@@ -26,7 +26,12 @@ AppKeys {
 
     // Another note shown: the one in the editor is left first, saved (not with a conflict to settle). In one pane the
     // list stays (win.pick shows the note in its place)
-    function to(i) { if (store.shown[i] && note.leave()) { store.picked = store.shown[i].id; note.home() } }
+    function to(i) {
+        if (!store.shown[i] || !note.leave()) return
+        const n = store.shown[Math.min(i, store.shown.length - 1)]      // a new one left empty is out of the list now
+        if (n) store.picked = n.id
+        note.home()
+    }
     function page(d) { note.scroll(d * (note.height - 120)) }
     // Esc: Claude over the note, the marks, a cut, the note (one pane) and the search, the first of them there is
     function letGo() {
@@ -72,6 +77,8 @@ AppKeys {
         quit: () => win.quit()
     })
     readonly property var listDoes: ({
+        // Left before the step is counted: a new note left empty goes then, and the rows with it
+        move: () => note.leave() ? pass : undefined,
         // One pane: → too shows the note, from the list; with Claude over them ⏎ goes to its field
         open: (row, i, t) => {
             if (win.covered) claude.focusForward()
@@ -80,7 +87,13 @@ AppKeys {
         },
         back: () => win.toFolders(true), panes: () => win.toFolders(true),
         // One pane with the note alone: marked there out of sight, ⌘A and d trashed every note. The list shows first
-        select: () => { if (win.onePane && store.notes.length) win.listOpen = true; return pass },
+        select: t => {
+            if (win.onePane && store.notes.length) win.listOpen = true
+            if (t === "⌘a" || !note.noteEditor.blankNew) return pass
+            // A new note left empty goes as it is left: nothing to mark, only the one come to
+            act("move", t === "⇧↑" ? "↑" : "↓")
+            if (t !== "s" && index >= 0) marking.set(index, true)
+        },
         "delete": () => batch.trash(batch.targets()),
         cut: () => batch.cutNotes(),
         paste: () => batch.paste(),
