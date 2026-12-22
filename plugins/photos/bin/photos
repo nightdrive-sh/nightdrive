@@ -1,0 +1,45 @@
+#!/bin/bash
+# photos: Nightdrive Photos (plugins/photos, README.md), the photo library in ~/Pictures: its timeline, folders and
+# thumbnails for the window and a terminal (lib/photos.py).
+set -uo pipefail
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app                                     # Photos' own Quickshell config, apart from the desktop's shell
+
+# The window: started, brought forward, waited for and stopped by the apps' kit
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Photos
+# shellcheck disable=SC2034  # the same
+APP_IPC=photos
+. "$(dirname "$(dirname "$APP_DIR")")/config/quickshell/kit/app.sh"
+
+usage() {
+  cat <<USAGE
+Usage: photos COMMAND
+
+  timeline           every photo by month, newest first, but for Screenshots, Wallpapers and the hidden folders
+  folder NAME        a folder's photos the same way, those in the folders in it too (Norway, Norway/Lofoten)
+                     both: --month YYYY-MM one month; --counts only how many each month has
+  folders            the folders in ~/Pictures and how many photos each has
+  info FILE          one photo: when it was taken, its dimensions, size, camera and thumbnails
+  sync               read what is new and make every missing thumbnail now, rather than in the background
+  thumbs FILE...     these photos' thumbnails first, a JSON line as each is ready
+  watch              stay and print a JSON line at each change in the library (the window's)
+  help               this text
+
+  --json             the answer as JSON (timeline, folder, folders, info, sync)
+  --cached           from the index as it is, without looking for new photos first
+USAGE
+}
+
+case ${1:-open} in
+  timeline|folder|folders|info|sync|thumbs|watch) exec "$APP_DIR/lib/photos.py" "$@" ;;
+  help|-h|--help) usage ;;
+  *)
+    # The window comes with #5745; until then there is only the library
+    [[ -f $QS_DIR/shell.qml ]] || { usage >&2; exit 2; }
+    app_command "$@"; status=$?
+    ((status == 2)) && { usage >&2; exit 2; }
+    exit $status
+    ;;
+esac
