@@ -120,7 +120,7 @@ ShellRoot {
                 () => { root.playAt(20); studio.record(); o.record = { sent: root.sent(), state: root.state() }
                         studio.record(); root.sent() },
                 () => { root.playAt(22)
-                        findNamed(studio, "studioKeys").pressed({ key: Qt.Key_R, text: "r", modifiers: 0, accepted: false })
+                        findNamed(studio, "studioKeys").pressed({ key: Qt.Key_R, text: "r", modifiers: 0, isAutoRepeat: false, accepted: false })
                         o.rKey = { sent: root.sent(), state: root.state() }; studio.stop() },
             ]
             tick.start()

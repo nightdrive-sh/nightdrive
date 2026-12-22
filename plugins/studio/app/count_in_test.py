@@ -74,7 +74,7 @@ ShellRoot {
     function lastPlay() { const p = eng.plays[eng.plays.length - 1]; eng.plays = []; return p }
     function state() { return { counting: studio.counting, recording: studio.recording, left: studio.countLeft } }
     function esc() {
-        const e = { key: Qt.Key_Escape, text: "", modifiers: 0, accepted: false }
+        const e = { key: Qt.Key_Escape, text: "", modifiers: 0, isAutoRepeat: false, accepted: false }
         findNamed(studio, "studioKeys").pressed(e)
         return e.accepted
     }
