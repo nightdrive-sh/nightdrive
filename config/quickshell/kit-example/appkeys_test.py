@@ -100,13 +100,14 @@ ShellRoot {
             anchors.fill: parent
             AppKeys {
                 app: "mail"; c: win.contentLook; list: list; view: null; count: 5; index: win.at
-                marking: ({ count: 2, rows: () => ["a", "b"], toggle: () => {}, set: () => {}, all: () => {}, clear: () => {} })
+                marking: ({ count: 2, rows: () => ["a", "b"], toggle: () => {}, set: () => {}, all: () => win.did += " all", clear: () => {} })
                 onPicked: i => win.at = i
                 does: ({ rename: () => win.did += " rename", nonsense: () => {}, "delete": rows => win.did += " " + rows.join("+") })
                 own: ({ r: () => win.did += " reply", n: () => win.did += " stolen", "\\u21e7C": () => win.did += " own", "Ctrl D": () => win.did += " done",
-                        f: () => "pass" })
+                        f: () => "pass", w: () => words.forceActiveFocus() })
             }
             Item { id: list; focus: true }
+            TextEdit { id: words; y: 40; readOnly: true; selectByMouse: true; text: "to read"; onSelectedTextChanged: win.did += " " + selectedText }
             Text { text: "did:" + win.did + " at " + win.at }
         }
         readonly property QtObject contentLook: c
@@ -122,10 +123,13 @@ class Own(unittest.TestCase):
     def test_exceptions(self):
         with appkeys.App(FOLDER, stand_ins={FOLDER + "/shell.qml": OWN}) as app:
             app.state(200)
+            said = lambda s: [t for t in s["texts"] if t.startswith("did:")]
             s = app.press("r", "F2", "n", "shift+c", "ctrl+d", "f", "j")
-            self.assertEqual(s["texts"], ["did: reply rename own done at 2"])
-            self.assertEqual(app.press("End", "g", "g")["texts"], ["did: reply rename own done at 0"])
-            self.assertEqual(app.press("d")["texts"], ["did: reply rename own done a+b at 0"])     # the app's own marks
+            self.assertEqual(said(s), ["did: reply rename own done at 2"])
+            self.assertEqual(said(app.press("End", "g", "g")), ["did: reply rename own done at 0"])
+            self.assertEqual(said(app.press("d")), ["did: reply rename own done a+b at 0"])     # the app's own marks
+            s = app.press("ctrl+a", "w", "ctrl+a")       # every row; in a text to read, all of the text
+            self.assertEqual(said(s), ["did: reply rename own done a+b all to read at 0"])
             self.assertIn("mail takes n, the shared key of new", app.output())
             self.assertIn("no shared key nonsense", app.output())
             self.assertNotIn("mail takes r", app.output())

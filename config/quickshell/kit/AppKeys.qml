@@ -45,6 +45,7 @@ Item {
     // The app's own keys, as the sheet writes them ("⇧C", "Ctrl D", "Space"), given the event; navOwn in the sidebar
     property var own: ({})
     property var navOwn: ({})
+    property var ownRepeats: []                 // those of own that go on while held, beside `repeats` below
     readonly property string pass: "pass"
     // Marks an app keeps itself: { count, rows(), toggle(i), set(i, on), all(), clear() }, rows() the marked ones; marks: false has none
     property var marking: null
@@ -182,9 +183,12 @@ Item {
 
     // Held, only what moves or scrolls repeats: a held d would delete the next ones too
     readonly property var repeats: /^(j|k|Space|⇧Space|PgUp|PgDn|⌘?⇧?[↑↓←→])$/
+    readonly property var ownRepeating: ownRepeats.map(Tokens.norm)
     property bool pending: false                // a g, waiting for its second
     Timer { id: wait; interval: 800; onTriggered: root.pending = false }
     function typing() { return TextKeys.typing(Window.activeFocusItem) }
+    // In a text to read, clicked to select from it (Recorder's transcript): ⌘A is then all of the text, not the rows
+    function reading() { const i = Window.activeFocusItem; return !!i && typeof i.cursorPosition === "number" && i.readOnly === true }
 
     function pressed(e) {
         const t = Tokens.token(e)
@@ -210,7 +214,7 @@ Item {
         }
         const gg = pending && t === "g"
         pending = false
-        if (e.isAutoRepeat && !repeats.test(t)) { e.accepted = true; return }
+        if (e.isAutoRepeat && !repeats.test(t) && ownRepeating.indexOf(t) < 0) { e.accepted = true; return }
         const mine = (inSidebar ? navOwnKeys : ownKeys)[t]
         if (mine && mine(e) !== pass) { e.accepted = true; return }
         if (t === "g" && !gg) { pending = true; wait.restart(); e.accepted = true; return }
@@ -236,6 +240,7 @@ Item {
         // Off where the app has nothing for it: the key is then free, and an app's own Shortcut on it isn't ambiguous
         // And with the key sheet up: the key then comes to pressed(), which closes it and does nothing else
         enabled: root.enabled && !(root.sheet && root.sheet.shown) && root.has(does) && (inField || !root.typing())
+                 && !(does === "select" && root.reading())
         onActivated: root.act(does, sequences[0].endsWith("+A") ? "⌘a" : "")
     }
     Cmd { does: "search" }
