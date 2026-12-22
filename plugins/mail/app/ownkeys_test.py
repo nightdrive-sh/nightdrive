@@ -286,9 +286,12 @@ def table(name):
         app.state(200)
         # Esc closes a message's window: last
         keys = MENU_KEYS if "menu" in place else [k for k in KEYS if k != "Escape"] + ["gg", "Escape"]
-        got = app.call(target, "did", json.dumps(place), " ".join(keys))
-        assert got.startswith("{"), got + app.output()
-        return json.loads(got), app.output()
+        got = {}
+        for i in range(0, len(keys), 12):           # a busy machine is slow: a call has 20 s
+            out = app.call(target, "did", json.dumps(place), " ".join(keys[i:i + 12]))
+            assert out.startswith("{"), out + app.output()
+            got.update(json.loads(out))
+        return got, app.output()
 
 
 @unittest.skipUnless(appkeys.available() and shutil.which("notmuch"), "needs Quickshell (qs) and notmuch")
