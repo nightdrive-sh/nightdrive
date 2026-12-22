@@ -82,7 +82,8 @@ AppPanel {
     }
 
     Keys.onPressed: e => {
-        if (e.key === Qt.Key_Escape || e.key === Qt.Key_Left || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return      // ⌘J isn't j (#5667)
+        if (e.key === Qt.Key_Escape || e.key === Qt.Key_Left || e.text === "h" || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
             area = null
         } else if (e.key === Qt.Key_Down || e.key === Qt.Key_J) {
             step(1)

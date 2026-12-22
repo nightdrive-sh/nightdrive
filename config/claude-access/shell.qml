@@ -33,6 +33,10 @@ ShellRoot {
         property string askLevel: ""                // a level waiting for its yes (it would undo the user's own choices)
         readonly property var areas: store.areas
 
+        // g starts a pair, as in every Nightdrive app: gg the first area (⇧G the last)
+        property bool gPending: false
+        Timer { id: gTimer; interval: 800; onTriggered: win.gPending = false }
+
         function rights(i) { return areas[i] ? areas[i].rights : {} }
         // The column on a right the row has, nearest to where it was: a row without Delete doesn't hold the keys on a dash
         function fitCol() {
@@ -164,6 +168,7 @@ ShellRoot {
                     boundsBehavior: Flickable.StopAtBounds
                     model: win.areas
                     currentIndex: win.cur
+                    keyNavigationEnabled: false     // Ctrl ↑ ↓, which the keys below leave alone, moved it apart from cur (#5667)
                     delegate: AreaRow {
                         required property var modelData
                         area: modelData
@@ -181,13 +186,16 @@ ShellRoot {
                         win.look.moved(e)
                         sheet.pressed(e)
                         if (e.accepted || e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
+                        const gg = win.gPending && e.text === "g"
+                        win.gPending = false; gTimer.stop()
                         if (k === Qt.Key_Down || k === Qt.Key_J) win.pickRow(win.cur + 1)
                         else if (k === Qt.Key_Up || k === Qt.Key_K) win.pickRow(win.cur - 1)
-                        else if (k === Qt.Key_Home) win.pickRow(0)
-                        else if (k === Qt.Key_End) win.pickRow(win.areas.length - 1)
+                        else if (k === Qt.Key_Home || gg) win.pickRow(0)
+                        else if (e.text === "g") { win.gPending = true; gTimer.restart() }
+                        else if (k === Qt.Key_End || e.text === "G") win.pickRow(win.areas.length - 1)
                         else if (k === Qt.Key_Right || k === Qt.Key_L) win.moveCol(1)
                         else if (k === Qt.Key_Left || k === Qt.Key_H) win.moveCol(-1)
-                        else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) win.open(win.cur, win.col)
+                        else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space || e.text === "o") win.open(win.cur, win.col)
                         else if (e.text === "i") win.open(win.cur, 3)
                         else if (k >= Qt.Key_1 && k <= Qt.Key_3 && win.col < 3) win.choose(["allow", "ask", "no"][k - Qt.Key_1])
                         else if (k === Qt.Key_Escape) Qt.quit()
