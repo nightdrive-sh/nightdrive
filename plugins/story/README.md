@@ -11,12 +11,12 @@ A writing app for stories, with Claude as your helper on the right. Each story i
 | `?` | Story's keys |
 | ↑ ↓ or `j` `k` | Move in the tree, each file opening as you go (`gg` ⇧G, `Home` `End`: the first, the last; `1` … `9`: a row by its place) |
 | ← → or `h` `l` | Fold a group, unfold it (← on what is in one: to its group); a click on a group's icon does the same |
-| `Enter`, `o`, `e` or `Esc` | Write in it; a group gets a text of its own (`Esc` in the text: back to the tree) |
+| `Tab`, `Enter`, `o`, `e` or `Esc` | Write in it; a group gets a text of its own (`Esc` in the text: back to the tree) |
 | `n` or ⌘N | New file after the one picked, beside it: a new day after a day, a new file after a day's file |
 | ⇧N, `a` or ⇧⌘N | New file in the one picked: a file in a day (a file picked becomes a group) |
 | F2 or `r` | Rename: the file, and its heading if it was the old name |
 | ⌥↑ ⌥↓ | Move up, down |
-| ⌥→ or `Tab`, ⌥← or ⇧Tab | Move into the one above, and out of its group again |
+| ⌥→ ⌥← | Move into the one above, and out of its group again |
 | `d`, `Delete` or ⌘⌫ | Move to the trash; Undo (⌘Z) in the notice puts it back in its place |
 | `s` or ⌘O | Another story, or a new one |
 | ⌘B or ⌘\ | Hide or show the tree (while writing ⌘B is bold) |

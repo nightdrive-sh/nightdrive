@@ -323,8 +323,10 @@ ShellRoot {
                     if (ctrl && k >= Qt.Key_A && k <= Qt.Key_Z && k !== Qt.Key_Z) return
                     if (alt && k === Qt.Key_Up) win.move("up")
                     else if (alt && k === Qt.Key_Down) win.move("down")
-                    else if ((alt && k === Qt.Key_Right) || k === Qt.Key_Tab) win.move("in")
-                    else if ((alt && k === Qt.Key_Left) || k === Qt.Key_Backtab) win.move("out")
+                    else if (alt && k === Qt.Key_Right) win.move("in")
+                    else if (alt && k === Qt.Key_Left) win.move("out")
+                    // To the text, as between the sidebar and the page in every app; there Tab nests a list item, and Esc comes back
+                    else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) win.write()
                     // The row the pointer last moved onto, else on from the picked one (AppLook.stepFrom, #4155)
                     else if (k === Qt.Key_Down || k === Qt.Key_J) store.pickAt(c.stepFrom(tree.view, store.index, 1))
                     else if (k === Qt.Key_Up || k === Qt.Key_K) store.pickAt(c.stepFrom(tree.view, store.index, -1))
