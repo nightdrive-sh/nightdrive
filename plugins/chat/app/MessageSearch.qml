@@ -47,11 +47,10 @@ Item {
             c: root.c
             title: "Search " + root.where
             subtitle: "Every message kept here, the earlier ones too, newest first"
-            AppIconButton {
+            AppHeaderButton {
                 c: root.c; glyph: "arrow-left"; tip: "Back to " + root.where; keys: "Esc"
                 onClicked: root.back()
             }
-            Item { width: 44; height: 1 }
         }
         Rectangle {
             Layout.fillWidth: true

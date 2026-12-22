@@ -277,7 +277,7 @@ Item {
             clickableTitle: root.ch !== null
             onTitleClicked: info.open = !info.open
             // No robot's corner kept: Chat has no Claude (#5146), so the buttons sit at the right edge (Jari, #5182)
-            AppIconButton {
+            AppHeaderButton {
                 visible: root.onePane
                 c: root.c; glyph: "arrow-left"; tip: "Channels"; keys: "Esc"
                 onClicked: root.back()
@@ -285,16 +285,14 @@ Item {
             // Pills of a page's size, as Tasks' and Home's (Jari, #5178: the bare glyphs were small targets)
             AppButton {
                 id: moreButton
-                c: root.c; large: true; width: 44
-                anchors.verticalCenter: parent.verticalCenter
-                glyph: "ellipsis"; glyphSize: 16
+                c: root.c; large: true
+                glyph: "ellipsis"
                 onClicked: root.more(moreButton)
             }
             AppButton {
                 visible: root.ch !== null
-                c: root.c; large: true; width: 44
-                anchors.verticalCenter: parent.verticalCenter
-                glyph: "users"; glyphSize: 16; on: root.peopleShown
+                c: root.c; large: true
+                glyph: "users"; on: root.peopleShown
                 tip: root.peopleShown ? "Hide users" : "Users"; keys: "w"
                 onClicked: root.peopleToggled()
             }
