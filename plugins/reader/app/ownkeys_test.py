@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import sys
+import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -233,8 +234,9 @@ class Window:
         """The window in the place, and what it says there."""
         self.app.call("probe", "put", json.dumps({**self.place, **more}))
         self.app.state(400)
+        end = time.monotonic() + appkeys.DATA
         while (s := self.state())["putting"]:
-            pass
+            assert time.monotonic() < end, "%s never came: %s\n%s" % ({**self.place, **more}, s, self.app.output())
         self.app.state(60)
         return s
 

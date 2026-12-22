@@ -192,8 +192,9 @@ class App:
         when the program ended. A machine busy with other tests is slow to show what a key did: time alone can't tell."""
         s = self.ask({"keys": chords, "quiet": quiet, "width": width})
         began = rested = time.monotonic()
-        before = None
+        before, worked = None, False
         while s and (left := self.busy()):
+            worked = True
             now, used = working(left)
             if now or used != before:
                 rested, before = time.monotonic(), used
@@ -202,9 +203,10 @@ class App:
                 self.tell(left, time.monotonic() - began)
                 break
             time.sleep(0.02)
-            if not self.busy():
-                s = self.ask({"keys": [], "quiet": quiet})
-        return s
+            if not self.busy():             # what it answered may start another
+                s, worked = self.ask({"keys": [], "quiet": quiet}), False
+        # It ended between two looks: s is from before
+        return self.ask({"keys": [], "quiet": quiet}) if s and worked and not self.busy() else s
 
     def tell(self, pids, seconds):
         """What a key was waited for in vain, on stderr: a command that stays and isn't in stays, or one that hangs."""

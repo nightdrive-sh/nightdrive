@@ -34,8 +34,10 @@ SKIP = {}
 TIMEOUT = 300    # seconds per file; the slowest (config/backup/lib/versions_test.py) takes 112 alone on a fast machine
 NEWS = 60        # seconds between the lines that name the files running now
 # An app's window with its keys pressed waits for what each does, however long that takes on a busy machine: the ceiling is
-# for a hang. Reader's takes a minute and a half alone, and several beside five other verifies (#5750)
-WINDOWS = ("keys_test.py", 900)
+# for a hang, under CI's --limit. Reader's takes a minute and a half alone, and several beside five other verifies; a page's
+# slides are watched in six browsers one after another (#5750)
+WINDOWS = ("appkeys_test.py", "ownkeys_test.py", "webviewslide_test.py")
+WINDOWS_TIMEOUT = 600
 # Its shared keys pressed in five places are a few windows at once: on a machine's 4 cores, after the rest (#5667)
 HEAVY = "appkeys_test.py"
 SLOWEST = 15     # files in the list of the slowest at the end
@@ -154,7 +156,7 @@ def run_one(root, f, running=None):
     running = running or Running()
     start = time.monotonic()
     ok, out = False, ""
-    limit = WINDOWS[1] if f.endswith(WINDOWS[0]) else TIMEOUT
+    limit = WINDOWS_TIMEOUT if f.endswith(WINDOWS) else TIMEOUT
     # The output goes to a file, not a pipe: a process the test left behind would hold a pipe open, and reading it to
     # its end after the timeout waited for that process with no limit at all (#5053)
     with (tempfile.TemporaryDirectory(prefix="ci-test-", ignore_cleanup_errors=True) as home,
