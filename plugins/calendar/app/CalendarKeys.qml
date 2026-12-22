@@ -30,7 +30,8 @@ AppKeys {
     onNavPicked: i => win.pickSource(i)
 
     function toView() { win.pane = "view" }
-    function remove() { if (events && events.currentEvent) win.deleteEvent(events.currentEvent) }
+    // ⌘⌫ is a Shortcut, which leaves the key sheet up: it would cover the question, whose ⏎ deletes
+    function remove() { win.cheats = false; if (events && events.currentEvent) win.deleteEvent(events.currentEvent) }
     function page(n) { if (win.searching) { if (events) events.move(10 * n) } else win.page(n) }
 
     readonly property var both: ({

@@ -179,6 +179,10 @@ class OwnKeys(unittest.TestCase):
         # The sheet closes with a key that does its own thing too
         self.assertEqual(w.did("l", sheet=True), {"sheet": False, **on(1)})
         self.assertEqual(w.did("Escape", sheet=True), {"sheet": False})
+        # Never over the question a delete asks
+        for keys in ("d", "ctrl+BackSpace", "meta+BackSpace"):
+            with self.subTest(sheet=keys):
+                self.assertEqual(w.did(keys, sheet=True, view="agenda"), {"sheet": False, "asks": True})
         # The toast's Undo, from the search's field too
         for more in ({}, {"search": "list"}):
             w.put(**more)
