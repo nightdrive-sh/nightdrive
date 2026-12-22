@@ -16,6 +16,8 @@ to review*: **Try** opens the change beside your own, on your real data, and **L
 only a branch. What Claude would ask about waits on the page with Allow and Deny, and **Create plan** has it look and
 ask first, then write the plan into the task's note for you to accept.
 
+![A task's page with Claude's conversation beside its note: Claude asked one question, did the work and says it is ready to review, with Try and Land above](tasks-page.jpg)
+
 ### Do task and Ask
 
 - **Do task** starts the work, one run per task: a second start while it runs (Do task, a notification's, `tasks start`, Claude's `tasks_run`) shows that run instead of starting another.
@@ -209,8 +211,9 @@ card that says which computer asks:
 ## Your tasks
 
 Under it all, Tasks is a task list of its own: projects, dues, a number on every task (`#42`) that you and Claude use,
-tasks inside tasks, a notification when one is due, and a new task from any window with ⌘⌥Space. The Hub keeps it the
-same on all your computers.
+a notification when one is due, and a new task from any window with ⌘⌥Space. A big task holds smaller ones and is ready
+when they are done, and *Quick tasks* keeps the small things to come back to. The Hub keeps it the same on all your
+computers, and [Companion](../../docs/companion.md) has it on your phone, where you can answer Claude too.
 
 ### Needs you
 
