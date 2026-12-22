@@ -30,19 +30,24 @@ PROBE = r"""
             function scroller() { return find(front.preview, "ArticleScroll") }
         }
         // The three steps of a place, each once the one before has been laid out: before the last its pages are there and as
-        // they were a step ago (on a busy machine a page was turned before there was a second one)
+        // they were a step ago (on a busy machine a page was turned before there was a second one, and the story beside the list scrolled
+        // before it was read, which took it back to its top)
         Timer {
             id: steps
             property var place: ({})
             property int at: 0
             property string laid: ""
             readonly property var pages: place.story !== undefined ? article.pages : place.book ? (pdfView.book.id ? pdfView.shown : bookView.pages) : [0]
+            function read(p) {
+                const l = beside.scroller()
+                return !p.loading && p.story.id === front.stories[front.current].id && l.contentHeight > l.height + 300
+            }
             interval: 100; repeat: true
             onTriggered: {
                 if (at > 0 && (bookView.loading || article.loading)) { at = 1; return }
                 const was = laid
-                laid = pages.length + " " + front.pages.length
-                if (at === 3 && (laid !== was || !pages.length || place.turned && !pdfView.book.id && pages.length < 2)) return
+                laid = [pages.length, front.pages.length, place.scrolled ? beside.scroller().contentHeight : 0].join()
+                if (at === 3 && (laid !== was || !pages.length || place.scrolled && !read(front.preview) || place.turned && !pdfView.book.id && pages.length < 2)) return
                 at++
                 if (at === 1) probe.on(place)
                 else if (at === 4) { probe.then(place); stop() }
