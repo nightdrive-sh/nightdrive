@@ -107,6 +107,8 @@ Item {
             parser: SplitParser { onRead: line => probe.ask(line, socket) }
         }
     }
-    Component.onCompleted: if (!Probe.owner) { Probe.owner = probe; server.active = true }
+    // The first window that shows: another may wait hidden (Mail's writing window), with nothing to read
+    readonly property bool shows: Window.window !== null && Window.window.visible
+    onShowsChanged: if (shows && !Probe.owner) { Probe.owner = probe; server.active = true }
     Component.onDestruction: if (Probe.owner === probe) Probe.owner = null
 }

@@ -262,7 +262,7 @@ class Helpers(unittest.TestCase):
         self.assertEqual(out["worded"], [new["keys"], "New note"])
         self.assertEqual(out["unknown"], ["?", "nope"])
         self.assertEqual(out["group"], {"title": "Window", "keys": [["?", "These keys"], ["⌘Q", "Close it"]]})
-        self.assertEqual(out["mail"], 1)
+        self.assertEqual(out["mail"], sum(e["app"] == "mail" for e in load()["exceptions"]))
         self.assertEqual(out["like"], ["h  Esc", "Up"])
 
 

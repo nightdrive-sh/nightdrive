@@ -29,6 +29,10 @@ learnt in one works in the next. `?` shows an app's own.
 Where `s` selects, what it did before is on `S`: Files sorts, Tasks starts a Project Manager, Inbox goes to a message's
 session.
 
+In a field Tab is the field's: it turns the search's scope in Mail and Files, goes to the next field in a form (Calendar,
+Contacts, Forge's Settings) and nests a list item in Notes. Recorder has no sidebar: Tab goes to the recordings while it
+records.
+
 | App | What differs |
 |---|---|
 | Mail | `r` replies |
