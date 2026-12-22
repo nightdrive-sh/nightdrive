@@ -105,7 +105,11 @@ ShellRoot {
             scanner.load(p.path)
         }
         function pickPlace(i) { if (i >= 0 && i < scanner.places.length) openPlace(scanner.places[i]) }
-        function stepPlace(d) { pickPlace(scanner.places.findIndex(p => p.path === placePath) + d) }
+        // Ctrl ↑ ↓: from the place on show, or with the keys in the sidebar from the row picked there, which goes along
+        function stepPlace(d) {
+            const i = (pane === "side" ? sideIndex : scanner.places.findIndex(p => p.path === placePath)) + d
+            if (i >= 0 && i < scanner.places.length) { pickPlace(i); sideIndex = i }
+        }
         // A path from outside (`disk-usage PATH`, Choose a folder): its place if it is one, else a folder of your own
         function openPath(path) {
             const p = scanner.places.find(x => x.path === path)
@@ -270,9 +274,9 @@ ShellRoot {
         Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
         Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
 
-        // The sidebar's keys (#4129): h ← at the top of a scan go there, j k walk its rows (the places, then Choose a
-        // folder and Clean up) without opening them, as a place may not be scanned yet; l ⏎ → open the one picked,
-        // h ← Esc come back as it was
+        // The sidebar's keys (#4129): Tab, and h ← at the top of a scan, go there, j k walk its rows (the places, then Choose a
+        // folder and Clean up) without opening them, as a place may not be scanned yet; l o ⏎ → open the one picked,
+        // h ← Esc Tab come back as it was
         property string pane: "list"
         property int sideIndex: 0
         onSidebarShownChanged: if (!sidebarShown) pane = "list"
@@ -308,13 +312,14 @@ ShellRoot {
             else if (ctrl && k === Qt.Key_Backspace && !(e.modifiers & Qt.ShiftModifier) && !side) trashItem(current)
             else if (ctrl) return
             else if (t === "g") { gPending = true; gTimer.restart() }
+            else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) { if (side) pane = "list"; else toSide() }
             else if (k >= Qt.Key_1 && k <= Qt.Key_9) { pane = "list"; pickPlace(k - Qt.Key_1) }
             else if (side) {
                 if (k === Qt.Key_Down || k === Qt.Key_J) sideMove(1)
                 else if (k === Qt.Key_Up || k === Qt.Key_K) sideMove(-1)
                 else if (k === Qt.Key_Home) sideMove(-99)
                 else if (k === Qt.Key_End || t === "G") sideMove(99)
-                else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || k === Qt.Key_L) sideOpen()
+                else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_O) sideOpen()
                 else if (k === Qt.Key_Left || k === Qt.Key_H || k === Qt.Key_Escape) pane = "list"
                 else { sheet.pressed(e); return }
             }
@@ -330,7 +335,7 @@ ShellRoot {
             else if (k === Qt.Key_Escape) { if (scanning) stopScan(); else up() }
             else if (k === Qt.Key_O) showInFiles(current)
             else if (k === Qt.Key_C) copyPath(current)
-            else if (k === Qt.Key_Delete) trashItem(current)
+            else if (k === Qt.Key_Delete || t === "d") trashItem(current)       // asks first
             else { sheet.pressed(e); return }
             e.accepted = true
         }
@@ -420,9 +425,9 @@ ShellRoot {
             c: win.look
             groups: [
                 { title: "Folders", keys: [Shared.line("move"), Shared.like("open", "⏎  →  l", "Open the folder (a file: show it in Files)"), Shared.like(["back", "close"], "←  h  ⌫  Esc", "Up a folder (h ← at the top: the sidebar)"),
-                                          Shared.line("ends"), ["PgUp PgDn", "Ten up, down"], Shared.like("open", "o", "Show in Files"), Shared.line("copy", "Copy the path"), Shared.like("delete", "Del  ⌘⌫", "Move to the Trash (asks first)")] },
-                { title: "Window", keys: [Shared.line("views", "A place in the sidebar"), Shared.like(["move", "open", "back", "close"], "j k  l ⏎  h Esc {sidebar}", "Move, open it, back to the list"), ["Ctrl ↑ ↓", "Previous, next place"], ["⌘O", "Choose a folder"], ["⌘R", "Scan again"],
-                                         Shared.line("close", "Stop a scan"), ["⌘⇧⌫", "Clean up"], ["⌘B", "Hide or show the sidebar"]] }
+                                          Shared.line("ends"), ["PgUp PgDn", "Ten up, down"], Shared.like("open", "o", "Show in Files"), Shared.line("copy", "Copy the path"), Shared.line("delete", "Move to the Trash (asks first)")] },
+                { title: "Window", keys: [Shared.line("views", "A place in the sidebar"), Shared.like(["move", "open", "back", "close"], "j k  l o ⏎  h Esc {sidebar}", "Move, open it, back to the list"), Shared.line("panes", "Sidebar, list"), Shared.line("stepView", "Previous, next place"), ["⌘O", "Choose a folder"], Shared.line("reload", "Scan again"),
+                                         Shared.line("close", "Stop a scan"), ["⌘⇧⌫", "Clean up"], Shared.line("sidebar", "Hide or show the sidebar"), Shared.line("help"), Shared.line("quit")] }
             ]
         }
     }
