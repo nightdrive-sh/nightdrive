@@ -94,6 +94,7 @@ Item {
         c: win.look
         search: false
         menuWidth: 260
+        maxRows: 12          // all of them in sight: Move to Trash is the last
         onPicked: item => { if (root.ids(win.targets()) === root.about) item.run(); else win.say("The list changed: nothing was done") }
     }
 }
