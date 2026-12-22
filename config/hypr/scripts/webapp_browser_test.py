@@ -5,6 +5,7 @@ browsers, gio, curl and notify-send: no browser is started and no real web app t
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -98,6 +99,13 @@ class Add(Home):
         self.add()
         host = self.home / ".config/BraveSoftware/Brave-Origin/NativeMessagingHosts/sh.nightdrive.webapp_links.json"
         self.assertEqual(json.loads(host.read_text())["name"], "sh.nightdrive.webapp_links")
+
+
+    def test_the_profile_is_the_written_browsers_when_the_default_changes_meanwhile(self):
+        self.stub("gio", 'n=$(cat "$HOME/n" 2>/dev/null); echo 1 > "$HOME/n"; [[ -n $n ]] || '
+                         'echo "Default application for “$2”: brave-origin.desktop"')
+        self.add()
+        self.assertOpensIn(f"{self.bin}/brave-origin-stable", "brave", "brave-origin")
 
 
 class Move(Home):
@@ -213,6 +221,38 @@ class Classes(unittest.TestCase):
                 self.assertTrue(re.search(wide, brand + "-app.slack.com__client-Default"), wide)
             self.assertEqual(bg.any_browser(wide), wide)
         self.assertEqual(bg.any_browser(r"^google-chrome-beta$"), r"^google-chrome-beta$")
+
+
+    def test_plain_class_in_quickshell(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("needs node")
+        js = (HERE / "../../quickshell/WebappClass.js").read_text().replace(".pragma library", "")
+        out = subprocess.run([node, "-e", js + ";console.log(JSON.stringify(['brave-a.b__-Default','chrome-a.b__-Default',"
+                              "'brave-origin','Slack',undefined].map(plain)))"], capture_output=True, text=True, check=True)
+        self.assertEqual(json.loads(out.stdout), ["chrome-a.b__-default"] * 2 + ["brave-origin", "slack", ""])
+
+
+class OldWindow(Home):
+    """A web app moved to Brave whose window still is Chromium's: brought up, not started a second time."""
+
+    def test_focused(self):
+        self.stub("hyprctl", """[[ $* == *clients* ]] && echo '[{"address":"0xabc","class":"chrome-ha.local__-Default",'\
+'"initialClass":"chrome-ha.local__-Default","focusHistoryID":0,"workspace":{"name":"1"}}]' || echo "$*" >> "$HOME/hypr"
+""")
+        link = self.home / ".config/hypr"
+        link.parent.mkdir(exist_ok=True)
+        link.symlink_to(HERE.parent)
+        self.stub("started", 'touch "$HOME/started"')
+        self.stub("gtk-launch", 'touch "$HOME/started"')
+        cls = "brave-ha.local__-Default"
+        for args in (("launch-or-focus", f"^{cls}$", "started"), ("launch-or-focus", f"(?i)^({re.escape(cls)}|x)$", "started"),
+                     ("focus-app", "Home Assistant", "webapp-home-assistant", cls)):
+            with self.subTest(args):
+                (self.home / "hypr").unlink(missing_ok=True)
+                self.run_script(*args)
+                self.assertIn("0xabc", (self.home / "hypr").read_text())
+                self.assertFalse((self.home / "started").exists())
 
 
 if __name__ == "__main__":

@@ -7,6 +7,7 @@ import Quickshell.Wayland
 import qs.kit
 import "NotifGroups.js" as Groups
 import "NotifSame.js" as Same
+import "WebappClass.js" as WebappClass
 
 // Notification server (org.freedesktop.Notifications; replaced mako on 14.10.2026). NotificationPopups.qml draws the popups,
 // NotificationsMenu.qml the history. The app's icon comes from its .desktop file, so every notification shows one.
@@ -286,7 +287,7 @@ Singleton {
         if (cls === "") return false
         const id = (row.entry || "").replace(/\.desktop$/, "").toLowerCase()
         return cls === (row.app || "").toLowerCase() || (id !== "" && (cls === id || cls === id.split(".").pop()))
-            || cls === (row.wmclass || "").toLowerCase()
+            || WebappClass.plain(cls) === WebappClass.plain(row.wmclass)
     }
     function appFocused(row) {
         const t = ToplevelManager.activeToplevel

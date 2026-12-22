@@ -9,6 +9,9 @@
 # background, all of the app's hidden windows come along, so none is left stranded in special:bg.
 # LAUNCH_HIDDEN=1 (autostart's background apps): only launch, leave the new window where it opens (special:bg).
 pattern=$1; shift
+# A web app's class starts with its browser's name: any of them, as one moved to another browser (webapp-browser) keeps
+# its old window until that is closed. default-apps escapes the - too
+pattern=$(sed -E 's/(^|[\^(|])(chrome|brave|msedge|vivaldi)\\?-/\1(chrome|brave|msedge|vivaldi)-/g' <<<"$pattern")
 hidden=$LAUNCH_HIDDEN; unset LAUNCH_HIDDEN   # not passed on to the app
 REDRAW_WAIT=0.15   # seconds for an app to redraw at the new screen's scale (show)
 find_win() { hyprctl -j clients | jq -r --arg re "$pattern" '[.[] | select(.class | test($re))] | sort_by(.focusHistoryID) | first | "\(.address // "") \(.workspace.name // "")"'; }

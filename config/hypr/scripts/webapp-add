@@ -97,7 +97,7 @@ else
   fi
 fi
 
-browser=$("$(dirname "$0")/webapp-browser"); profile=$("$(dirname "$0")/webapp-browser" profile "$slug")
+browser=$("$(dirname "$0")/webapp-browser"); profile=$("$(dirname "$0")/webapp-browser" profile "$slug" "$browser")
 # --no-first-run: each web app has a browser profile of its own, so each start would be a first run, and Fedora's
 # /etc/chromium/master_preferences opens its first_run_tabs page in a window of its own then. --load-extension: links to
 # other sites go to the default browser (webapp-links, which also puts the extension's native host in the profile)

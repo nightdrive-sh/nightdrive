@@ -2,7 +2,7 @@
 """The browser web apps open in (#1916): the default browser when it is Chromium-based, else Chromium.
 
   webapp-browser                    its program, for webapp-add
-  webapp-browser profile SLUG       the folder of the web app's profile in it, for webapp-add
+  webapp-browser profile SLUG PROGRAM   the folder of the web app's profile in that browser, for webapp-add
   webapp-browser config-dir PROGRAM the browser's own folder in ~/.config, for webapp-links
   webapp-browser prepare            each web app's profile made ready for the browser its .desktop file starts:
                                     see seed_origin() (webapp-add)
@@ -137,7 +137,7 @@ def move(notify=False):
     if not moved:
         return
     title = f"Web apps open in {name}"
-    body = "From their next start. Each needs its login once there."
+    body = "From their next start. Log in again where one asks."
     print(f"{title}: {body[0].lower()}{body[1:]}")
     if notify:
         subprocess.run(["notify-send", "-a", "Default apps", "-i", "lucide:globe", title, body])
@@ -146,8 +146,8 @@ def move(notify=False):
 def main(args):
     if not args:
         print(browser()[0])
-    elif len(args) == 2 and args[0] == "profile":
-        print(profile(args[1], browser()[0]))
+    elif len(args) == 3 and args[0] == "profile":
+        print(profile(args[1], args[2]))
     elif len(args) == 2 and args[0] == "config-dir":
         print(config_dir(args[1]))
     elif args == ["prepare"]:

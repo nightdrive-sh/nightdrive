@@ -13,7 +13,8 @@ app=${1:-}; entry=${2:-}; class=${3:-}
 esc() { printf '%s' "$1" | sed -e 's/[][\.^$*+?(){}|]/\\&/g'; }
 pat="(?i)(^|[._-])($(esc "$app")"
 [[ -n $entry ]] && pat+="|$(esc "$entry")"
-[[ -n $class ]] && pat+="|$(esc "$class")"
+# A web app's in any browser: one moved to another (webapp-browser) keeps its old window until that is closed
+[[ -n $class ]] && pat+="|$(esc "$class" | sed -E 's/^(chrome|brave|msedge|vivaldi)-/(chrome|brave|msedge|vivaldi)-/')"
 pat+=")([._-]|\$)"
 addr=$(hyprctl -j clients | jq -r --arg re "$pat" '[.[] | select((.class | test($re)) or (.initialClass | test($re)))] | first | .address // empty')
 if [[ -n $background ]]; then
