@@ -63,7 +63,7 @@ def fill(home, env):
 
 KEYS = ("j k h l o g G t n r d s x c v p e w a 1 2 3 9 / ? Up Down Left Right Return Escape Tab Home End Delete BackSpace F2 Space shift+Space "
         "Prior Next shift+Up shift+Down shift+Tab ctrl+Up ctrl+Down meta+Up meta+Down ctrl+BackSpace meta+BackSpace ctrl+n ctrl+e ctrl+f "
-        "ctrl+b ctrl+j ctrl+z ctrl+a ctrl+c ctrl+,").split()
+        "ctrl+b ctrl+j ctrl+z ctrl+a ctrl+c ctrl+Insert ctrl+,").split()
 
 
 def each(keys, does):
@@ -97,7 +97,7 @@ def card(back, tab, narrow=False):
     off = {**leave, **each("k", {"at": 2, "scroll": 0}), **each("j", {"at": 4, "scroll": 0}), **each("Up shift+Up Prior shift+Space", {"scroll": 0}),
            **each("Down shift+Down", {"scroll": 120}), **each("Next Space", {"scroll": 780})}
     line = {**{k: {**v, "line": -1} if "on" in v else v for k, v in leave.items()}, **each("k Up shift+Up", {"line": 2}),
-            **each("j Down shift+Down", {"line": 4}), **each("Next Space", {"scroll": 740}), **each("l o Return c ctrl+c", {"toast": True})}
+            **each("j Down shift+Down", {"line": 4}), **each("Next Space", {"scroll": 740}), **each("l o Return c ctrl+c ctrl+Insert", {"toast": True})}
     return off, line
 
 
@@ -192,7 +192,7 @@ class OwnKeys(unittest.TestCase):
     def test_sheet(self):
         """With the sheet up a key closes it and does its own thing; never is it over the question a delete asks."""
         places = (({}, {"j": {"at": 4}, "Escape": {}, "?": {}, "r": {}, "ctrl+j": {}, "ctrl+BackSpace": ASKS, "d": ASKS}),
-                  ({"card": True, "line": 3}, {"j": {"line": 4}, "1": {}, "ctrl+c": {"toast": True}, "meta+BackSpace": {**ASKS, "line": -1}}),
+                  ({"card": True, "line": 3}, {"j": {"line": 4}, "1": {}, **each("ctrl+c ctrl+Insert", {"toast": True}), "meta+BackSpace": {**ASKS, "line": -1}}),
                   # Over a text, what it leaves alone
                   ({"field": True}, {"Up": {}, "Next": {}, "ctrl+Up": {}}))
 

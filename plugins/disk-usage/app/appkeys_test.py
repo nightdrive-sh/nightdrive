@@ -48,6 +48,12 @@ class DiskUsage(appkeys_case.Case):
             return names[1][self.pick(b)].startswith("Made up")
         return super().right(token, a, b)
 
+    def test_copy(self):
+        # ⌘C as Hyprland sends it, and as itself, from the sidebar too (#5718)
+        for keys in (["j", "ctrl+Insert"], ["j", "ctrl+c"], ["j", "Tab", "ctrl+Insert"]):
+            app = self.fresh()
+            self.assertTrue(any(t.startswith("Copied: ") for t in app.press(*keys)["texts"]), keys)
+
 
 if __name__ == "__main__":
     appkeys_case.main()

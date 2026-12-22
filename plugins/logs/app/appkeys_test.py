@@ -75,6 +75,14 @@ class Logs(appkeys_case.Case):
         s = app.press("End", "f", "s")
         self.assertEqual([r["checked"] for r in s["rows"]].index(True), self.count(s) - 1, "s marks the newest")
 
+    def test_copy(self):
+        # ⌘C as Hyprland sends it, and as itself (#5718)
+        for key in ("ctrl+Insert", "ctrl+c"):
+            app = self.fresh()
+            app.press("Home", key)
+            app.until(lambda s: any("Copied the entry" in t for t in s["texts"]))
+            self.assertTrue(any("Copied the entry" in t for t in app.state()["texts"]), key)
+
 
 if __name__ == "__main__":
     appkeys_case.main()

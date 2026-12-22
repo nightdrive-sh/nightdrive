@@ -119,10 +119,6 @@ AppKeys {
         sequences: ["Ctrl+D", "Meta+D"]; enabled: !keys.sheetUp && keys.inSong
         onActivated: keys.roll.sel.length ? keys.roll.duplicateSelected() : keys.song.duplicateTrack(keys.song.picked)
     }
-    // ⌘C and ⌘V come as Ctrl+Insert and Shift+Insert (hypr/bindings.lua: copy and paste in every app); Ctrl+C and
-    // Ctrl+V as themselves are the kit's
-    Shortcut { sequences: ["Ctrl+Ins"]; enabled: keys.inSong && !keys.sheetUp && keys.roll.sel.length > 0; onActivated: keys.roll.copySelected() }
-    Shortcut { sequences: ["Shift+Ins"]; enabled: keys.inSong && !keys.sheetUp && keys.roll.clip.length > 0; onActivated: keys.roll.paste() }
     // A copy of their own (#5323; ⌘⇧V is the desktop's clipboard history)
     Shortcut { sequences: ["Ctrl+Alt+V", "Meta+Alt+V"]; enabled: keys.inSong && !keys.sheetUp && keys.roll.clip.length > 0; onActivated: keys.roll.pastePlain() }
 

@@ -44,6 +44,21 @@ class Example(appkeys_case.Case):
         self.assertEqual(names(s), [])
         self.assertEqual(len(names(app.press("ctrl+z"))), 5)
 
+    def test_copy_paste_as_hyprland_sends_them(self):
+        # ⌘C and ⌘V reach a window as Ctrl+Insert and Shift+Insert (hypr/bindings.lua, #5718)
+        for copy, paste in (("ctrl+Insert", "shift+Insert"), ("ctrl+c", "ctrl+v")):
+            app = self.fresh()
+            self.assertEqual(names(app.press("Home", copy, "2", paste))[-1], "Thing 1", copy)
+            count = len(names(app.state()))
+            for key in (copy, paste):           # closes the sheet and does nothing under it
+                self.assertTrue(app.press("?")["sheet"], key)
+                s = app.press(key)
+                self.assertEqual((s["sheet"], len(names(s))), (False, count), key)
+            app.press("/")
+            self.assertEqual(len(names(app.press(paste))), count, "the field's own")
+        s = app.press("Escape", "?", "Insert", "ctrl+shift+Insert", "alt+Insert")      # no keys of an app's
+        self.assertTrue(s["sheet"])
+
     def test_sidebar_leaves_the_list_alone(self):
         app = self.fresh()
         app.press("Tab")

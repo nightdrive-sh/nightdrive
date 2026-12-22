@@ -101,6 +101,16 @@ class OwnKeys(unittest.TestCase):
         self.assertEqual((s["selected"], s["searching"]), ("", True))
         self.assertFalse(self.after(app, "Escape")["searching"])
 
+    def test_copy(self):
+        # ⌘C as Hyprland sends it, and as itself (#5718); with nothing selected it says nothing
+        app = self.app()
+        self.assertNotIn("Copied", app.press("ctrl+Insert")["texts"])
+        app.press("ctrl+a")
+        for key in ("ctrl+Insert", "ctrl+c"):
+            self.assertIn("Copied", app.press(key)["texts"], key)
+            app.until(lambda s: "Copied" not in s["texts"], 15)
+            self.assertNotIn("Copied", app.state()["texts"])
+
     def test_zoom_and_sidebar(self):
         app = self.app()
         fit, side = (self.viewer(app)[k] for k in ("fit", "sidebar"))

@@ -87,7 +87,7 @@ ASKED = {
 }
 KEYS = ("j k h l o g G t n r d s x c v p e w a f m J K 1 3 5 9 / ? Up Down Left Right Return shift+Return Escape Tab Home End Delete BackSpace F2 "
         "Space shift+Space Prior Next shift+Up shift+Down shift+Tab ctrl+Up ctrl+Down meta+Up meta+Down ctrl+BackSpace meta+BackSpace ctrl+n "
-        "ctrl+shift+n ctrl+f ctrl+b ctrl+j ctrl+z ctrl+shift+z ctrl+a ctrl+x ctrl+c ctrl+v meta+a meta+v ctrl+r ctrl+, ctrl+? ctrl+q").split()
+        "ctrl+shift+n ctrl+f ctrl+b ctrl+j ctrl+z ctrl+shift+z ctrl+a ctrl+x ctrl+c ctrl+v shift+Insert meta+a meta+v ctrl+r ctrl+, ctrl+? ctrl+q").split()
 PART = 24        # keys a window takes: a place with more gets several, side by side
 # Where little differs from the list's or the sidebar's: the keys that may, and one or two that mustn't
 FEW = "j s d v J Return Escape 3 ctrl+Up ctrl+z ctrl+shift+z ctrl+a ctrl+b meta+BackSpace F2 Tab Space ctrl+n ctrl+j ctrl+q ctrl+? ?".split()
@@ -130,7 +130,7 @@ PLACES = {
 LIST = {
     "j Down": {"at": 5}, "h Tab shift+Tab f Left": {"on": "nav"}, "o e l Return": {"on": "text"}, "G End": {"at": 8},
     "n ctrl+n": {"asked": "create"}, "d meta+BackSpace Delete ctrl+BackSpace": {"asked": "trash Work/W04.md"},
-    "x ctrl+x": {"cut": 1, "toast": True}, "v p ctrl+v meta+v": {"toast": True}, "m": {"on": "move", "panel": "move"},
+    "x ctrl+x": {"cut": 1, "toast": True}, "v p ctrl+v meta+v shift+Insert": {"toast": True}, "m": {"on": "move", "panel": "move"},
     "K shift+Up": {"at": 3, "marks": 2}, "3 ctrl+Up meta+Up": {"nav": 2, "at": 0}, "? ctrl+?": {"sheet": True},
     "shift+Return": {"asked": "apostrophe"}, "Space Next": {"scroll": 500}, "ctrl+Down meta+Down 5": {"nav": 4, "at": 0},
     "ctrl+shift+n": {"on": "name", "panel": "name"}, "ctrl+b": {"lists": "v"}, "ctrl+z": {"asked": "undo"},

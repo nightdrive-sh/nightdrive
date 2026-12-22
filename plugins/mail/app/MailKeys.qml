@@ -150,12 +150,8 @@ AppKeys {
     }
     own: onList ? Object.assign({}, bothOwn, digits, listOwn, shifted) : ({})
 
-    // ⌘C and ⌘V come as Ctrl+Insert and Shift+Insert (hypr/bindings.lua: copy and paste in every app); Ctrl+C and Ctrl+V
-    // as themselves are the kit's
-    Shortcut { sequences: ["Ctrl+Ins"]; enabled: root.enabled && root.onList; onActivated: root.act("copy", "") }
     // The search from Claude's cards too, which take every key of theirs, and from under Claude
     Shortcut { sequences: ["/"]; enabled: root.enabled && !root.onList; onActivated: root.act("search", "/") }
-    Shortcut { sequences: ["Shift+Ins"]; enabled: root.enabled && root.onList; onActivated: root.act("paste", "") }
 
     function ownFolder() { return !!win.folders[win.folder].own }
     // The messages on show are the thread's the list is on, and it alone is picked

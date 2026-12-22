@@ -166,11 +166,6 @@ AppKeys {
     does: pageKeys.guarded(Object.assign({}, anyplace, here === "page" ? pageDoes : here === "quick" ? quickDoes : listDoes), sheet)
     own: Object.assign({}, anyOwn, here === "page" ? pageOwn : here === "quick" ? quickOwn : listOwn)
 
-    // ⌘C and ⌘V come as Ctrl+Insert and Shift+Insert (hypr/bindings.lua: copy and paste in every app); Ctrl+C and Ctrl+V
-    // as themselves are the kit's. Not from a field, whose own they are; from Claude's card too
-    Shortcut { sequences: ["Ctrl+Ins"]; enabled: root.enabled && !root.typing(); onActivated: root.act("copy", "") }
-    Shortcut { sequences: ["Shift+Ins"]; enabled: root.enabled && !root.typing(); onActivated: root.act("paste", "") }
-
     // Land as its button does (TaskRuns.land), which shows only while the branch waits and no turn runs; else says why
     function landTask(task) {
         if (!task) return

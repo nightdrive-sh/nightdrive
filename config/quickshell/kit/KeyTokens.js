@@ -7,10 +7,13 @@
 const NAMED = {
     [Qt.Key_Up]: "↑", [Qt.Key_Down]: "↓", [Qt.Key_Left]: "←", [Qt.Key_Right]: "→", [Qt.Key_Return]: "⏎", [Qt.Key_Enter]: "⏎",
     [Qt.Key_Escape]: "Esc", [Qt.Key_Tab]: "Tab", [Qt.Key_Backtab]: "Tab", [Qt.Key_Delete]: "Del", [Qt.Key_Backspace]: "⌫",
-    [Qt.Key_Home]: "Home", [Qt.Key_End]: "End", [Qt.Key_Space]: "Space", [Qt.Key_Insert]: "Ins", [Qt.Key_PageUp]: "PgUp", [Qt.Key_PageDown]: "PgDn",
+    [Qt.Key_Home]: "Home", [Qt.Key_End]: "End", [Qt.Key_Space]: "Space", [Qt.Key_PageUp]: "PgUp", [Qt.Key_PageDown]: "PgDn",
     [Qt.Key_F1]: "F1", [Qt.Key_F2]: "F2", [Qt.Key_F5]: "F5", [Qt.Key_F10]: "F10", [Qt.Key_Menu]: "Menu"
 }
 const QT = { "↑": "Up", "↓": "Down", "←": "Left", "→": "Right", "⏎": "Return", "⌫": "Backspace" }
+// Hyprland sends ⌘C and ⌘V as these (hypr/bindings.lua: copy and paste in every app, terminals too), so here they are
+// ⌘C and ⌘V. Insert has no other meaning in an app: alone it is dictation's
+const SENT = { copy: "Ctrl+Ins", paste: "Shift+Ins" }
 const SIGNS = /^(Ctrl|[⌘⇧⌥])\s*/
 
 // One key as a sheet writes it, in the form token() gives: "Ctrl D" → "⌘d", "⇧G" → "⇧g"
@@ -27,6 +30,10 @@ function token(e) {
     const m = e.modifiers, cmd = !!(m & (Qt.ControlModifier | Qt.MetaModifier)), alt = !!(m & Qt.AltModifier)
     let shift = !!(m & Qt.ShiftModifier), k = NAMED[e.key]
     if (e.key === Qt.Key_Backtab) shift = true
+    if (e.key === Qt.Key_Insert) {
+        const held = m & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier | Qt.ShiftModifier)
+        return held === Qt.ControlModifier ? "⌘c" : held === Qt.ShiftModifier ? "⌘v" : ""
+    }
     if (!k) {
         // As typed, so "/" and "?" are themselves on any layout; with ⌘ the text is a control character
         const typed = !cmd && e.text.length === 1 && e.text > " "
@@ -61,13 +68,14 @@ function excepted(app, t) {
     return Shared.exceptionsOf(app).some(x => x.key === "1–9" ? /^[1-9]$/.test(t) : norm(x.key) === t)
 }
 
-// The entry's ⌘ keys as a Shortcut's sequences, both as Ctrl and as Meta
+// The entry's ⌘ keys as a Shortcut's sequences, both as Ctrl and as Meta, and as Hyprland sends them
 function sequences(id) {
     const out = []
     for (const t of keysOf(id)) {
         const m = /^⌘(⇧?)(.+)$/.exec(t)
         if (m) for (const cmd of ["Ctrl+", "Meta+"]) out.push(cmd + (m[1] ? "Shift+" : "") + (QT[m[2]] || m[2].toUpperCase()))
     }
+    if (SENT[id]) out.push(SENT[id])
     return out
 }
 

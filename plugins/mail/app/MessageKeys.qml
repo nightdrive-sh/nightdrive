@@ -40,8 +40,6 @@ AppKeys {
         r: () => win.compose("all", mw.msgs), "⇧R": () => win.compose("reply", mw.msgs),
         f: () => win.compose("forward", mw.msgs), "⇧F": () => win.compose("forward", mw.msgs)
     })
-    // ⌘C comes as Ctrl+Insert (hypr/bindings.lua: copy in every app); Ctrl+C itself is the kit's
-    Shortcut { sequences: ["Ctrl+Ins"]; enabled: root.enabled && !root.inText; onActivated: root.act("copy", "") }
 
     // ⌘ + a key is a Shortcut, which leaves the key sheet up
     function quiet() { if (sheet.shown) sheet.shown = false }

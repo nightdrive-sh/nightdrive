@@ -146,11 +146,11 @@ def each(keys, does):
 
 
 KEYS = ("j k h l o d r s a t z x v 1 ? [ ] Up Down Left Right Return Escape Tab Home End BackSpace Prior Next Space shift+Space "
-        "shift+Down shift+f shift+l ctrl+Up ctrl+Down ctrl+BackSpace ctrl+n ctrl+v ctrl+b ctrl+,").split()
+        "shift+Down shift+f shift+l ctrl+Up ctrl+Down ctrl+BackSpace ctrl+n ctrl+v shift+Insert ctrl+b ctrl+,").split()
 ASKS, ADDS = {"asks": "Remove Feed 1?"}, {"adding": True}
 MARKS = {"s": {"saved": 1, "note": "Saved"}, "a": {"later": 1, "note": "In Read later"}}
 # The window's keys, the same from every page
-BOTH = {"1": {"source": "new"}, "?": {"sheet": True}, "Tab": {"side": True}, **each("ctrl+n ctrl+v", ADDS), "ctrl+b": {"sidebar": False},
+BOTH = {"1": {"source": "new"}, "?": {"sheet": True}, "Tab": {"side": True}, **each("ctrl+n ctrl+v shift+Insert", ADDS), "ctrl+b": {"sidebar": False},
         "ctrl+,": {"feeds": True}}
 FEED = {**BOTH, **MARKS, "ctrl+Up": {"source": "f0"}, "ctrl+Down": {"source": "f2"}, "o": {"browser": 1}}
 BOOKS = {**BOTH, "ctrl+Up": {"feeds": True}, "ctrl+Down": {"source": "magazines"}}
@@ -287,7 +287,7 @@ class OwnKeys(unittest.TestCase):
             *(({"side": True}, k, {}) for k in ("h", "Left", "s", "Space")),
             *((more, k, {}) for k in ("d", "r", "ctrl+BackSpace")),
             # Over a question: the window's ⌘ keys, not a row's
-            *(({}, "d " + k, {**ASKS, **ADDS}) for k in ("ctrl+n", "ctrl+v")), ({}, "d ctrl+b", {"sidebar": False}), ({}, "d ctrl+,", {"feeds": True}),
+            *(({}, "d " + k, {**ASKS, **ADDS}) for k in ("ctrl+n", "ctrl+v", "shift+Insert")), ({}, "d ctrl+b", {"sidebar": False}), ({}, "d ctrl+,", {"feeds": True}),
             *(({}, "d " + k, ASKS) for k in ("j", "ctrl+BackSpace", "ctrl+Down")),
             # While the feed is looked for its field is read only, and ⌘V would open the panel anew, the address gone
             ({}, "ctrl+n x Return ctrl+v", {**ADDS, "address": "x"}),

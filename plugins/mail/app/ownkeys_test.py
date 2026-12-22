@@ -267,7 +267,7 @@ APARTS = {"window": ({}, APART), "window's message": ({"note": ""}, {**APART, "E
           "window's note": ({"note": "n1"}, {**APART, **{k: NOTE[k] for k in "d Delete BackSpace ctrl+BackSpace meta+BackSpace Return Escape".split()}}),
           # Another note's menu over it: ⌘⌫ doesn't delete the note picked under it
           "window's menu": ({"note": "n1", "menu": True}, {"ctrl+z": asks("undo"), "Return": asks("write made-up-2@example.com n2")}),
-          "window's sheet": ({"sheet": True}, under_sheet(APART, "ctrl+z ctrl+shift+c ctrl+alt+u ctrl+q shift+Insert Escape"))}
+          "window's sheet": ({"sheet": True}, under_sheet(APART, "ctrl+z ctrl+shift+c ctrl+alt+u ctrl+q Escape"))}
 
 
 def table(name):

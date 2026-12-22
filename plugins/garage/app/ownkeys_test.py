@@ -73,7 +73,7 @@ class OwnKeys(unittest.TestCase):
         # Keys of the shared meanings that Garage leaves alone, and letters with ⌘
         self.open(vm("runs", "running", 2))
         for way in ([], ["Tab"]):
-            self.assertEqual(self.asked(*way, "v", "ctrl+v", "ctrl+c", "ctrl+s", "ctrl+p", "x", "/"), [])
+            self.assertEqual(self.asked(*way, "v", "ctrl+v", "shift+Insert", "ctrl+c", "ctrl+Insert", "ctrl+s", "ctrl+p", "x", "/"), [])
             self.assertEqual(self.app.state()["panels"], [])
 
     def test_start(self):

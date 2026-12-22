@@ -217,9 +217,6 @@ FloatingWindow {
                 quit: () => {}                          // Tasks itself goes on; ⌘W and Esc close this window
             }, tw.openTask ? pageKeys.does : { close: () => tw.back(), panes: () => pass }), sheet)
             own: tw.openTask ? pageKeys.own : ({})
-            // ⌘C and ⌘V as Hyprland sends them (TaskKeys)
-            Shortcut { sequences: ["Ctrl+Ins"]; enabled: keys.enabled && !keys.typing(); onActivated: keys.act("copy", "") }
-            Shortcut { sequences: ["Shift+Ins"]; enabled: keys.enabled && !keys.typing(); onActivated: keys.act("paste", "") }
         }
 
         AppPointer { c: tw.look }

@@ -352,15 +352,14 @@ class InTheSong(unittest.TestCase):
 
 class Keys(unittest.TestCase):
     def test_copy_and_paste_take_the_desktops_keys(self):
-        # Hyprland sends ⌘C and ⌘V as Ctrl+Insert and Shift+Insert (config/hypr/bindings.lua), and ⌘⇧V opens the
-        # desktop's clipboard history: Studio's copy and paste took neither, and ⌘V did nothing (#5323)
+        # ⌘C and ⌘V come as Ctrl+Insert and Shift+Insert, the kit's for both (#5718; ownkeys_test.py presses them): one
+        # of Studio's own beside it would be ambiguous, and neither fires. ⌘⇧V is the desktop's clipboard history (#5323)
         src = (HERE / "StudioKeys.qml").read_text(encoding="utf-8")
 
         def seqs(call):
             line = next(x for x in src.splitlines() if "Shortcut {" in x and call in x)
             return re.search(r"sequences: \[([^\]]*)\]", line).group(1)
-        self.assertIn('"Ctrl+Ins"', seqs("roll.copySelected()"))
-        self.assertIn('"Shift+Ins"', seqs("roll.paste()"))
+        self.assertNotRegex(src, r'"(Ctrl|Shift)\+Ins')
         self.assertNotIn("Shift+V", seqs("roll.pastePlain()"))
         self.assertIn("Alt+V", seqs("roll.pastePlain()"))
 

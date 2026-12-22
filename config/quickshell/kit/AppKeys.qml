@@ -218,8 +218,7 @@ Item {
     function pressed(e) {
         if (option) option.pressed(e)
         const t = option && option.level3(e) ? "⌥" + option.places[e.nativeScanCode] : Tokens.token(e)
-        // Insert is a key only where the app has it (Files' ⌘C and ⌘V come as it): elsewhere it doesn't even close the sheet
-        if (!t || t.endsWith("Ins") && !ownKeys[t]) return
+        if (!t) return
         held = e.isAutoRepeat
         if (sheet && sheetTokens.indexOf(t) >= 0) { sheet.shown = !sheet.shown; e.accepted = true; return }
         if (typing() && inFieldKeys.indexOf(t) < 0) {

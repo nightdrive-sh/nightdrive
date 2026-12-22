@@ -110,8 +110,6 @@ AppKeys {
         ".": () => hidden(), "⌘.": () => hidden(), "⌘⇧.": () => hidden(), "⌘⇧>": () => hidden(),
         "⌘Del": () => win.acts.trashPicked(true),
         "⌘⇧⌫": () => win.trashShown ? win.acts.askEmpty() : win.acts.trashPicked(true),
-        // ⌘C and ⌘V come as Ctrl+Insert and Shift+Insert (bindings.lua: copy and paste in every app, terminals too)
-        "⌘Ins": () => win.acts.copy(false), "⇧Ins": () => win.acts.paste(),
         "⌘⇧C": () => win.acts.copy(false), "⌘⇧V": () => win.acts.paste(),       // a terminal's habit
         // The right click's menu: the picked or marked files', else the folder's (FileMenu)
         Menu: () => win.fileMenu.atCurrent(), "⇧F10": () => win.fileMenu.atCurrent()

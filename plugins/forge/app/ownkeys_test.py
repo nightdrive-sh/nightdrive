@@ -122,6 +122,10 @@ class OwnKeys(unittest.TestCase):
         self.assertEqual(self.app.press("/", "ctrl+g")["panels"], ["AppPrompt"])    # from the search too
         self.app.press("Escape")
         self.assertEqual(self.asked("g", "g", "x", "j", "j", "l", "v"), ["group --id -- Case print-4"])
+        self.open()             # ⌘V as Hyprland sends it
+        self.assertEqual(self.asked("ctrl+x", "j", "j", "l", "shift+Insert"), ["group --id -- Case print-4"])
+        self.app.press("ctrl+Insert")
+        self.assertTrue(self.says("A print isn't copied"))
 
     def test_from_a_field(self):
         # Tab from the search closes the key sheet over it, and the sidebar has the keys
