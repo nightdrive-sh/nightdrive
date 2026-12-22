@@ -16,7 +16,7 @@ RowLayout {
     required property var app
     readonly property alias field: search
     readonly property bool compact: width < 560
-    spacing: 4
+    spacing: 2
 
     // The path's parts from the left: [{ name, path }], home's own as "~"
     readonly property var crumbs: {
@@ -30,26 +30,18 @@ RowLayout {
         return out
     }
 
-    // Back and forward for the mouse, as in Nautilus and at its size (34 px to click, past the header's 30): dimmed,
-    // and deaf, with nowhere to go. The keys have ⌥← ⌥→
+    // Back and forward for the mouse, as in Nautilus: dimmed, and deaf, with nowhere to go. The keys have ⌥← ⌥→
     Repeater {
         model: [{ glyph: "arrow-left", tip: "Back", keys: "⌥←", can: root.app.history.length > 0, go: () => root.app.back() },
                 { glyph: "arrow-right", tip: "Forward", keys: "⌥→", can: root.app.future.length > 0, go: () => root.app.forward() }]
-        // An item of the header's height holds each, so the bigger button doesn't make the row taller
-        delegate: Item {
-            id: slot
+        delegate: AppHeaderButton {
             required property var modelData
             required property int index
-            implicitWidth: 34; implicitHeight: 30
             Layout.rightMargin: index === 1 ? 15 : 0
-            AppIconButton {
-                anchors.centerIn: parent
-                implicitWidth: 34; implicitHeight: 34; radius: 8
-                c: root.c; glyph: slot.modelData.glyph; glyphSize: 20; tip: slot.modelData.tip; keys: slot.modelData.keys
-                enabled: slot.modelData.can
-                opacity: enabled ? 1 : 0.35
-                onClicked: slot.modelData.go()
-            }
+            c: root.c; glyph: modelData.glyph; tip: modelData.tip; keys: modelData.keys
+            enabled: modelData.can
+            opacity: enabled ? 1 : 0.35
+            onClicked: modelData.go()
         }
     }
     Item {
@@ -206,9 +198,9 @@ RowLayout {
         c: root.c; glyph: "trash"; label: root.compact ? "" : "Empty"; compact: root.compact; tip: "Empty the trash"; keys: "⌘⇧⌫"; tipAlign: "right"
         onClicked: root.app.acts.askEmpty()
     }
-    AppBarButton {
+    AppHeaderButton {
         visible: !root.app.trashShown
-        c: root.c; glyph: "search"; glyphSize: 17; compact: true; tip: "Filter by name"; keys: "/"
+        c: root.c; glyph: "search"; tip: "Filter by name"; keys: "/"
         onClicked: root.app.startFilter()
     }
     // Inside an archive: nothing in it changes (Archive)
@@ -218,33 +210,31 @@ RowLayout {
         color: root.c.faint; font.family: root.c.font; font.pixelSize: Theme.size.caption
         Layout.rightMargin: 8
     }
-    AppBarButton {
+    AppHeaderButton {
         visible: !root.app.trashShown && !root.app.inArchive
-        c: root.c; glyph: "folder-plus"; glyphSize: 17; compact: true; tip: "New folder"; keys: "⌘⇧N"
+        c: root.c; glyph: "folder-plus"; tip: "New folder"; keys: "⌘⇧N"
         onClicked: root.app.acts.askNew(true)
     }
     // The list, the grid or the columns (t): it shows the one it turns to
-    AppBarButton {
+    AppHeaderButton {
         visible: !root.app.trashShown
         readonly property bool toColumns: root.app.gridShown || root.app.inArchive     // an archive has no grid
-        c: root.c; glyph: root.app.columnsShown ? "list" : toColumns ? "columns" : "layout-grid"; glyphSize: 17; compact: true
+        c: root.c; glyph: root.app.columnsShown ? "list" : toColumns ? "columns" : "layout-grid"
         tip: root.app.columnsShown ? "As a list" : toColumns ? "In columns" : "As a grid, with thumbnails"; keys: "t"
         onClicked: root.app.toggleView()
     }
-    AppBarButton {
-        c: root.c; glyph: root.app.previewShown ? "panel-right-close" : "panel-right-open"; glyphSize: 17; compact: true
+    AppHeaderButton {
+        c: root.c; glyph: root.app.previewShown ? "panel-right-close" : "panel-right-open"
         tip: root.app.previewShown ? "Hide the preview" : "Show the preview"; keys: "i"; tipAlign: "right"
         onClicked: root.app.previewChoice = !root.app.previewShown
     }
-    // Claude (#5154), last at the top right as in every app that has it; in its pane's heading while that shows. A bar
-    // button as its neighbours, not the kit's ClaudeButton: that one is a 36 px pill, which made this 30 px row taller
-    // and took it off the sidebar title's line, and its ring and small robot stood out among bare glyphs (#5168).
-    // While Claude asks it says so in words and lit, as ClaudeButton's asks does
-    AppBarButton {
+    // Claude (#5154), last at the top right as in every app that has it; in its pane's heading while that shows. A bare
+    // glyph as its neighbours: the pill's ground stood out among them (#5168)
+    ClaudeButton {
         visible: root.app.claudeHere
-        c: root.c; glyph: "bot"; glyphSize: 19      // 2 px over its neighbours: the robot is drawn smaller in its box (Jari)
-        label: "Claude asks"; compact: !root.app.claudeAsks || root.compact; strong: root.app.claudeAsks
-        tip: "Ask Claude about these files"; keys: "⌘J"; tipAlign: "right"
+        c: root.c; bare: true; compact: root.compact
+        asks: root.app.claudeAsks
+        tip: "Ask Claude about these files"
         onClicked: root.app.showClaude(true)
     }
 }

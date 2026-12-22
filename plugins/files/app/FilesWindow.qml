@@ -103,11 +103,11 @@ FloatingWindow {
 
     readonly property string helper: Quickshell.shellDir + "/../lib/cli.py"
     readonly property string home: Quickshell.env("HOME")
-    readonly property int headerHeight: 30
+    readonly property int headerHeight: 36        // the kit's header buttons
     // The header's line stays where the sidebar's logo puts it (#4137), and the row is centred between the window's top
     // edge and that line, not level with the logo: Files' header has a line under it, where the other apps' have none,
     // so its row read low (Jari, #5168). room is the space above and below the row together
-    readonly property int headerRoom: look.top - (look.compact ? 0 : 2) - 4 + 11
+    readonly property int headerRoom: look.top - (look.compact ? 0 : 2) - 4 + 5
     readonly property int headerTop: Math.floor(headerRoom / 2)
     readonly property int headerPad: headerRoom - headerTop + 1     // below the row, the line's pixel counted
 
