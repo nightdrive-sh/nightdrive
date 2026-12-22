@@ -363,6 +363,8 @@ In a terminal:
 | ⌘⌥Space | New task, from any window; again brings it forward, or closes it |
 | `?` | Tasks' keys (they are Files') |
 | `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar. A view opens with no task picked: the first key picks the one under the pointer, else the top one in sight |
+| `gg` `⇧G` or Home End | The first, the last task; in the sidebar, view |
+| `Tab` `⇧Tab` in the list | To the sidebar and back (the first one shows the picked task when none does) |
 | `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
 | ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session); `⇧⏎` leaves the list on show, starts every marked task (`s`), each in a session of its own, and on a task inside picked on a page (`j` `k`) starts that one without opening it, as its row's own Do task (under the pointer) |
 | `⇧P` | Create plan |
@@ -412,7 +414,7 @@ In a terminal:
 | ⌘Z | Undo the last changes, one by one |
 | ⌘K | Go to a project: type a few letters of its name, ⏎. Or a task: type its number (4143 or #4143), ⏎. Works from the message fields too (a task's, the PM's): Esc goes back to the field, its text kept |
 | ⌥← ⌥→, the mouse's back and forward buttons | Back and forward through the views and tasks you opened, as in a browser (not while the keys are in a field with words in it, or in the note). A message written and not sent, or a note left with Keep mine or Keep theirs unanswered, stays with its task or project, and is there again when you come back to it |
-| `1`–`9`, ⌃↑ ⌃↓ | A row of the sidebar; ⌘B hides or shows it. Under 640 px it hides: ⌘B, `h` or the list's sidebar button opens it in the list's place, and a view picked (or Esc) brings the list back |
+| `1`–`9`, ⌃↑ ⌃↓ | A row of the sidebar, from a task's page too; ⌘B hides or shows it. Under 640 px it hides: ⌘B, `h` or the list's sidebar button opens it in the list's place, and a view picked (or Esc) brings the list back |
 
 ## In a terminal
 

@@ -346,7 +346,7 @@ FloatingWindow {
             id: sheet
             c: tw.look
             groups: [
-                { title: "This window", keys: [Shared.line("close", "Close it (or back to the task before)"), ["⌘W", "Close it"], ["⌘R", "Read the tasks again"]] },
+                { title: "This window", keys: [Shared.line("close", "Close it (or back to the task before)"), ["⌘W", "Close it"], Shared.line("reload", "Read the tasks again")] },
                 { title: "Claude", keys: [["⏎", "Do task, Continue, or Stop while it works (not while Claude asks)"], ["⇧⏎", "Do task of the task inside picked (j k)"], ["⇧P", "Create plan"], ["a", "Ask"],
                                           ["m  i", "Write to the session (Esc: back to the keys)"],
                                           ["⇧Tab", "Note or Claude, the keys into it: from the page, the note or the field"], Shared.like("claude", "⌘J", "Claude in a narrow window, the keys in its field; again, the note"), Shared.like("open", "→  l", "To Claude's question, else the field"),

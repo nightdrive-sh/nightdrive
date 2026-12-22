@@ -37,16 +37,23 @@ QtObject {
         // ⌘V on a task's page: the clipboard's files or picture as its attachments (#5570)
         if (a.pasteKey(e)) return true
 
+        const inList = !a.openTask && a.pane === "list" && a.view.kind !== "quick"
+        if (k === Qt.Key_Insert && shift && !ctrl && inList) { a.clip.paste(); return true }      // ⌘V, as bindings.lua sends it
         // ⌘C comes as Ctrl+Insert (bindings.lua: copy in every app, terminals too)
         if (ctrl || (k === Qt.Key_Insert && !shift)) {
             // Text selected in the thread or the note is copied; with none, the task's number (#3936)
             if (k === Qt.Key_C || k === Qt.Key_Insert) { if (!AppSelection.copy()) a.edits.copyNumber(task) }
+            // ⌘X and ⌘V as x and v (#5667): on a page ⌘V attaches the clipboard's pictures and files (pasteKey above)
+            else if (k === Qt.Key_X && (a.openTask || inList)) a.clip.cut(task)
+            else if (k === Qt.Key_V && inList) a.clip.paste()
             else if (k === Qt.Key_Z) a.undos.undo()
             else if (k === Qt.Key_F) a.openSearch("")
             else if (k === Qt.Key_R) a.load()
             else if (k === Qt.Key_B) a.toggleSidebar()
             else if (k === Qt.Key_K) a.jumper.jump()
             else if (k === Qt.Key_End && !shift) return a.threadToEnd()     // the conversation to its newest line (#4948)
+            // Ctrl ↑ ↓: the sidebar's view before, after, from the list, the sidebar and a page, as 1–9 (#5667)
+            else if ((k === Qt.Key_Up || k === Qt.Key_Down) && !shift && !alt) a.sideMove(k === Qt.Key_Up ? -1 : 1)
             else if (k === Qt.Key_Comma) a.openSettings()       // Settings (#3930; Ask's rows moved to its Edit…, #3980)
             // ⌘⇧N: a new project, as a new folder is in Files, Notes and Mail: the projects are the sidebar's folders (#4248)
             else if (k === Qt.Key_N && shift) a.listOps.create()
@@ -105,13 +112,14 @@ QtObject {
             // 1–9 as in the list (#3902): the page closes and that view opens (pickSource). Typed in the message or the
             // note, a digit stays text: those fields have the keys then, and this isn't asked
             else if (pick(k)) {}
+            else if (t === "/") a.openSearch("")             // as ⌘F, which works here too
             else return common(e, task)
             return true
         }
 
         if (gPending) {
             gPending = false; gTimer.stop()
-            if (t === "g") { if (a.view.kind === "quick") a.quick.current = 0; else a.moveTo(0); return true }
+            if (t === "g") { if (a.pane === "side") a.pickSource(0); else if (a.view.kind === "quick") a.quick.current = 0; else a.moveTo(0); return true }
         }
         if (k === Qt.Key_Tab || k === Qt.Key_Backtab) { a.switchPane(); return true }
         if (t === "/") { a.openSearch(""); return true }
@@ -122,7 +130,10 @@ QtObject {
             if (alt && (k === Qt.Key_Up || k === Qt.Key_Down)) a.pinner.step(k === Qt.Key_Up ? -1 : 1)     // a project (#3908, #4817)
             else if (k === Qt.Key_Down || t === "j") a.sideMove(1)
             else if (k === Qt.Key_Up || t === "k") a.sideMove(-1)
-            else if (enter || k === Qt.Key_Right || k === Qt.Key_Escape || t === "l" || t === "h") a.toList()
+            else if (k === Qt.Key_Home) a.pickSource(0)
+            else if (k === Qt.Key_End || t === "G") a.pickSource(a.sources.length - 1)
+            else if (t === "g") { gPending = true; gTimer.restart() }
+            else if (enter || k === Qt.Key_Right || k === Qt.Key_Left || k === Qt.Key_Escape || t === "l" || t === "o" || t === "h") a.toList()
             else if (t === "r" || k === Qt.Key_F2) a.listOps.rename(a.view)
             else if (t === "d" || k === Qt.Key_Delete) a.listOps.remove(a.view)
             // n is a new task here too, in the project picked, as the key sheet says: h ← Tab land here so often that
@@ -248,15 +259,16 @@ QtObject {
 
     // For the key sheet (KeySheet in shell.qml)
     readonly property var groups: [
-        { title: "Moving", keys: [Shared.line("move", "Previous, next task"), Shared.line("ends"),
+        { title: "Moving", keys: [Shared.line("move", "Previous, next task"), Shared.line("ends", "First, last (in the sidebar too)"),
                                   Shared.like("open", "→ ⏎  l  o", "Open the task's page"), Shared.like("move", "↓ ↑  j k {on a page}", "The tasks inside it: ⏎ → l o open one, Esc lets go (Claude's question first, while it asks)"), ["⇧O  double click", "The task in a window of its own"], Shared.like(["back", "close"], "← ⌫  h  Esc", "Back to the list"),
-                                  Shared.like("back", "Tab  ←  h", "Sidebar, tasks (j k pick a view there)"), Shared.line("views", "Needs you, Quick tasks, Running, Today, Upcoming, the projects, Done (on a page too)"),
-                                  ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it), or a task by its number"], ["⌘B", "The sidebar"], ["⌘R", "Read the tasks again"], ["⌘,", "Settings"]] },
+                                  Shared.line("back", "To the sidebar (j k pick a view there)"), Shared.like("panes", "Tab  ⇧Tab {in the list}", "To the sidebar, and back"), Shared.line("views", "Needs you, Quick tasks, Running, Today, Upcoming, the projects, Done (on a page too)"),
+                                  Shared.line("stepView", "The sidebar's view before, after (on a page too)"),
+                                  ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it), or a task by its number"], Shared.line("sidebar"), Shared.line("reload", "Read the tasks again"), Shared.line("settings"), Shared.line("help")] },
         { title: "Several at once", keys: [Shared.like("select", "s", "Mark the task, or let it go (then the next)"), Shared.like("select", "⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"),
                                            ["Ctrl-click", "Mark one"], ["⇧-click", "Mark from the picked row to it"], Shared.like("select", "⌘A", "Mark every task shown"),
                                            Shared.like("delete", "a  Ctrl D  d  b  w", "Ask about, done, trash, type, due the marked ones"), ["⇧⏎", "Do task for each marked one"], Shared.line("close", "Let them go")] },
-        { title: "Cut, paste", keys: [Shared.like("cut", "x", "Cut the marked tasks, the picked one, or the page's task"),
-                                      Shared.like("paste", "v  p {in a project}", "Move the cut tasks into it, with the tasks inside them"),
+        { title: "Cut, paste", keys: [Shared.line("cut", "Cut the marked tasks, the picked one, or the page's task"),
+                                      Shared.like("paste", "v  p  ⌘V {in a project}", "Move the cut tasks into it, with the tasks inside them"),
                                       Shared.like("paste", "v  p {on a page}", "Move the cut tasks inside this task"), Shared.like("close", "Esc {in the list}", "Let go of the cut"),
                                       Shared.like("paste", "⌘V {on a page, its note too}", "Attach the clipboard's picture, or the pictures and files copied in Files")] },
         { title: "Search, order", keys: [Shared.line("search", "Search every project (#42 finds a number)"), Shared.like(["open", "move"], "⏎  ↓", "To the tasks found"),
@@ -288,7 +300,7 @@ QtObject {
         { title: "Changing", keys: [Shared.line("new", "New task in this project (on a page: the task's)"), ["⇧N {on a page}", "A task inside it"], ["⇧⏎ {new task}", "Add it and start Do task"],
                                     ["Ctrl D", "Done, or open again"], ["Ctrl ⇧D", "Seen: a reply out of Needs you, the task left open"],
                                     Shared.line("copy", "Copy the number (#42)"), ["⇧C", "Copy the note (Markdown)"], Shared.line("rename"),
-                                    Shared.like("delete", "d  ⌘⌫", "To the trash (Undo in the message)"), Shared.line("undo", "Undo the last change, and the one before")] },
+                                    Shared.like("delete", "d  Del  ⌘⌫", "To the trash (Undo in the message)"), Shared.line("undo", "Undo the last change, and the one before")] },
         { title: "Note, due", keys: [["e", "Into the note, to write: it saves by itself (Esc  ⌘S: back to these keys)"], ["Space {on a page}", "A long note whole, or its first lines again"],
                                      ["w", "Due: Tomorrow, Next week… or Pick a day (← → ↑ ↓, Tab: time)"], ["⇧W", "Due and priority in one panel (fri, +3d)"],
                                      ["!", "High priority, or back to normal"], ["b", "Type: bug, feature or idea"],
