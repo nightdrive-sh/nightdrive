@@ -249,7 +249,7 @@ Variants {
         // A narrow screen: modules that would reach over the workspaces are tucked into a "…" left of the rest
         // (BarOverflow, OverflowMenu), the leftmost first: your order puts the ones you look at most near the clock.
         // The clock and ≡ always stay. With room for all, there's no "…" and the layout is the same as without it.
-        readonly property var pinned: ["calendar", "notifications"]
+        readonly property var pinned: ["calendar", "notifications", "screenrecord"]   // screenrecord: its dot is also how a recording is stopped
         property var xs: []
         property var tucked: []         // the modules' defs in the "…", in the bar's order
         property real moreX: -1         // the "…"'s left edge; -1 = none

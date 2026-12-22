@@ -150,11 +150,34 @@ def said(log):
     return os.pread(log.fileno(), 1 << 20, 0).decode(errors="replace")
 
 
+def whole(path):
+    """The file has its index (moov), which is written last: without it (a full disk, a crash) no player opens it."""
+    try:
+        with open(path, "rb") as f:
+            while len(head := f.read(8)) == 8:
+                size, kind = int.from_bytes(head[:4]), head[4:]
+                if kind == b"moov":
+                    return True
+                past = 8
+                if size == 1:   # over 4 GiB: the size is the 8 bytes after
+                    size, past = int.from_bytes(f.read(8)), 16
+                if size < past:
+                    return False
+                f.seek(size - past, os.SEEK_CUR)
+    except OSError:
+        pass
+    return False
+
+
 def fail(log, path):
     lines = [line for line in said(log).splitlines() if line.strip()]
-    notify("Screen recording failed", lines[-1] if lines else "wf-recorder ended without a file")
-    if os.path.exists(path) and not os.path.getsize(path):
-        os.remove(path)
+    why = lines[-1] if lines else "wf-recorder ended without a file"
+    if os.path.exists(path):
+        if os.path.getsize(path):
+            why += f"\nThe unfinished file is {path}"
+        else:
+            os.remove(path)
+    notify("Screen recording failed", why)
     return 1
 
 
@@ -188,8 +211,8 @@ def record():
         finally:
             os.remove(STATE)
             refresh_bar()
-        # It ends by itself when its display goes: what it had until then is a whole file too
-        if not os.path.exists(path) or not os.path.getsize(path) or p.returncode < 0:
+        # By the file, not the exit code: it ends by itself when its display goes, with a whole file until then
+        if not whole(path):
             return fail(log, path)
         notify("Screen recording saved", f"{length(time.time() - began)}, in {os.path.basename(os.path.dirname(path))}", path)
     return 0
@@ -235,7 +258,11 @@ def toggle():
 def main(argv):
     os.makedirs(RUNTIME, mode=0o700, exist_ok=True)
     if argv == ["toggle"]:
-        return toggle()
+        try:
+            return toggle()
+        except OSError as e:   # no Videos folder to write in (an unmounted drive), a full /tmp: no one sees a traceback
+            notify("Screen recording failed", str(e))
+            return 1
     if argv == ["stop"]:
         stop()
         return 0

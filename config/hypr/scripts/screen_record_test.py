@@ -17,11 +17,12 @@ SCRIPT = os.path.join(HERE, "screen-record")
 STATUS = os.path.join(HERE, "../../topbar/scripts")
 
 # The recorder is a copy of bash named wf-recorder, as its name in /proc is how a stale state is told from a running one
-RECORDER = '''echo "wf-recorder $*" >> "$STUB_LOG"
+RECORDER = r'''echo "wf-recorder $*" >> "$STUB_LOG"
 for path; do :; done
 if [[ $* == *libx264* && -n $STUB_NO_X264 ]]; then sleep 0.6; echo "Failed to find the given codec: libx264" >&2; exit 255; fi
 if [[ -n $STUB_BROKEN ]]; then : > "$path"; echo "no such output" >&2; exit 1; fi
-trap 'printf MP4 > "$path"; exit 0' INT
+trap 'printf "\0\0\0\14ftypisom\0\0\0\10moov" > "$path"; exit 0' INT
+[[ -n $STUB_FULL ]] && trap 'printf "\0\0\0\14ftypisom" > "$path"; echo "No space left on device" >&2; exit 0' INT
 echo "Output #0, mp4, to '$path':" >&2
 while :; do sleep 0.02; done'''
 STUBS = {
@@ -158,6 +159,20 @@ class ScreenRecord(unittest.TestCase):
         self.assertIn("[Screen recording failed] [no such output]", self.lines("notify")[0])
         self.assertEqual(os.listdir(self.videos), [])
         self.assertFalse(os.path.exists(self.state))
+
+    def test_a_file_without_its_end_is_not_called_saved(self):
+        p = self.begin(STUB_FULL="1")
+        self.run_it("stop")
+        self.assertEqual(p.wait(20), 1)
+        self.until(lambda: self.lines("notify"), "no notification")
+        self.assertIn("[Screen recording failed] [No space left on device", self.lines("notify")[0])
+
+    def test_no_videos_folder_says_so(self):
+        os.symlink(os.path.join(self.tmp, "unmounted"), self.videos)
+        self.assertEqual(self.run_it("toggle").returncode, 1)
+        self.until(lambda: self.lines("notify"), "no notification")
+        self.assertIn("[Screen recording failed]", self.lines("notify")[0])
+        self.assertFalse(self.lines("wf-recorder"))
 
     def test_nothing_picked_records_nothing(self):
         self.assertEqual(self.run_it("toggle", STUB_SLURP="exit 1").returncode, 0)
