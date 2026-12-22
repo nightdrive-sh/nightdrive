@@ -97,11 +97,12 @@ export function tap(el, f) {
 }
 
 // The controls of `box` in as few lines as they fit, as even as they go: eight are 8 or 4 + 4. A page then higher than
-// its room gets shorter grooves rather than a scroll, down to where a finger still turns them
-export function lay(box, page) {
+// its room gets shorter grooves rather than a scroll, down to where a finger still turns them. narrow: the least a cell
+// is wide on a phone, for words longer than most
+export function lay(box, page, narrow = NARROW) {
   const n = box.children.length;
   if (!n || !box.clientWidth) return;
-  const least = innerWidth <= PHONE ? NARROW : WIDE;
+  const least = innerWidth <= PHONE ? narrow : WIDE;
   const lines = Math.ceil(n / Math.max(1, Math.floor(box.clientWidth / least)));
   box.style.gridTemplateColumns = `repeat(${Math.ceil(n / lines)}, minmax(0, 1fr))`;
   page.style.setProperty("--slh", HIGH + "px");

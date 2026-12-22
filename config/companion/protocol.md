@@ -427,7 +427,7 @@ The home's Studio card is there with the Studio plugin on (the state's `plugins`
 
 The song open in Studio on this computer, turned from an iPad while its keyboard is played (#5292). The Studio view's
 Control (`web/studiocontrol.js`, #5727) shows it: `studiolive.js` keeps the stream and sends, `studiosound.js` has the
-sounds, `studioscope.js` the curve, `studioknob.js` a slider, all in Studio's own words, ranges and presets
+sounds, `studiofx.js` the effects (#5729), `studioscope.js` the curve, `studioknob.js` a slider, all in Studio's own words, ranges and presets
 (`studiolibs.js`, shared by `lib/sharedjs.py`). `lib/studiolive.py` passes between the page and Studio's window, which listens on
 `$XDG_RUNTIME_DIR/nightdrive/studio-remote.sock` (`plugins/studio/app/RemoteControl.qml`) and checks every change
 (`remote.js`). With two Studios open the first has it.

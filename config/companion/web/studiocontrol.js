@@ -1,18 +1,21 @@
-// Studio's control surface (#5292, #5727): the song open in Studio on the computer, its picked track's sound and the
-// transport for fingers, on an iPad beside the MIDI keyboard. A page of the Studio view (studio.js) over the whole of
-// it: the transport over the tracks over the sound. The picked track is Studio's own, as the keyboard plays it; the
-// synth's row is the iPad's. The looks and the ways were agreed on in a demo (docs/demos/studio-ipad).
+// Studio's control surface (#5292, #5727): the song open in Studio on the computer, its picked track's sound or effects
+// and the transport for fingers, on an iPad beside the MIDI keyboard. A page of the Studio view (studio.js) over the
+// whole of it: the transport over the tracks over the sound or the effects. The picked track is Studio's own, as the
+// keyboard plays it; the page, the synth's row and the picked effect are the iPad's. The looks and the ways were agreed on in a demo (docs/demos/studio-ipad).
 import { esc, post, toast } from "./api.js";
 import { backButton } from "./appframe.js";
 import { glyph } from "./glyph.js";
 import { libs } from "./studiolibs.js";
 import { act, button, live, start, stop } from "./studiolive.js";
 import { releaseAll, tap } from "./studioknob.js";
+import * as Fx from "./studiofx.js";
 import * as Sound from "./studiosound.js";
 
 export const available = libs !== null;
 const OPENING_MS = 20000;       // how long Open Studio says it opens before it can be pressed again
 const FLASH_MS = 120;           // the metronome's light on a beat
+const PAGES = { sound: Sound, effects: Fx };
+let tab = "sound";              // the page shown, kept while the app is open
 let view = null;                // { el, page, shown, tracks, note, asked, opening, sizes, beat }
 
 const PRESS = {
@@ -39,6 +42,8 @@ export function open(el, back) {
       <button class="sc-hb sc-rec" data-b="punch" aria-label="Record" aria-pressed="false"><i></i></button>
       <button class="sc-hb sc-click" data-b="click" aria-label="Metronome" aria-pressed="false">${glyph("metronome")}</button>
       <div class="sc-where" aria-label="Position"></div><div class="sc-name"></div>
+      <div class="sc-pages" role="group" aria-label="Page">${Object.keys(PAGES).map(p =>
+        `<button data-page="${p}">${p[0].toUpperCase() + p.slice(1)}</button>`).join("")}</div>
       <button class="sc-hb" data-b="undo" aria-label="Undo">${glyph("undo-2")}</button></div>
     <div class="sc-tracks"></div><div class="sc-page"></div><div class="sc-note"></div>`;
   el.append(root);
@@ -51,6 +56,7 @@ export function open(el, back) {
     b.addEventListener("click", e => { if (e.detail === 0) press(); });
   }
   tap(root.querySelector('[data-b="undo"]'), () => button("undo"));
+  for (const b of root.querySelectorAll("[data-page]")) tap(b, () => { tab = b.dataset.page; dirty(); });
   // Two fingers are what this page is for: Safari would zoom with them, and offer its menu for one held still
   for (const n of ["gesturestart", "gesturechange", "contextmenu"]) root.addEventListener(n, e => e.preventDefault(), { passive: false });
   view.sizes = new ResizeObserver(() => { view?.page?.lay(); dirty(); });
@@ -108,7 +114,11 @@ function draw(at) {
   el.querySelector('[data-b="undo"]').disabled = !p.song.undo;
 
   tracks(p);
-  const now = Sound.signature();
+  for (const b of el.querySelectorAll("[data-page]")) {
+    b.classList.toggle("on", b.dataset.page === tab);
+    b.setAttribute("aria-pressed", String(b.dataset.page === tab));
+  }
+  const now = tab + PAGES[tab].signature();
   if (now !== view.shown) page(now);
   view.page.draw(at);
 }
@@ -177,7 +187,7 @@ function page(now) {
   box.innerHTML = "";
   box.scrollTop = 0;
   view.shown = now;
-  view.page = Sound.open(box, colour(live.parts.picked), dirty);
+  view.page = PAGES[tab].open(box, colour(live.parts.picked), dirty);
   view.page.lay();
 }
 

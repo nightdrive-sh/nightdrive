@@ -15,7 +15,8 @@ TRACKS = [
     {"id": 2, "name": "Bass", "kind": "synth",
      "synth": {"wave": 0.67, "bright": 0.3, "shape": 0.35, "length": 0.35, "width": 0.1, "motion": 0, "bite": 0.55,
                "sub": 0.5, "resonance": 0.2, "glide": 0.2, "octave": -1, "mono": True},
-     "effects": [{"type": "drive", "on": True, "params": {"drive": 0.25, "tone": 0.65, "character": 0, "mix": 1}}]},
+     "effects": [{"type": "drive", "on": True, "params": {"drive": 0.25, "tone": 0.65, "character": 0, "mix": 1}},
+                 {"type": "delay", "on": False, "params": {"time": 0.3, "feedback": 0.35, "tone": 0.6, "spread": 0, "mix": 0.3}}]},
     {"id": 3, "name": "Keys", "kind": "sampled", "program": 0, "sound": {}},
     {"id": 4, "name": "Bells", "kind": "fm",
      "fm": {"tone": 0.45, "shape": 0.04, "bell": 0.9, "length": 0.8, "bite": 0.3, "width": 0.35, "motion": 0,
@@ -37,7 +38,8 @@ def _text(*path):
 
 
 def presets():
-    """{"synth": {name: setting}, "fm": …} from presets.js, whose p(…) names its first seven, and fm_presets.js"""
+    """{"synth": {name: setting}, "fm": …, "effects": {type: {name: params}}} from presets.js, whose p(…) names its first
+    seven, fm_presets.js and effects.js (whose LIST is plain JSON)"""
     text = _text("app/presets.js")
     keys = re.search(r"function p\(([^)]*), more\)", text)
     synth = {}
@@ -48,7 +50,9 @@ def presets():
     text = _text("app/fm_presets.js")
     base, listed = re.search(r"var DEFAULTS = (\{.*?\})", text, re.S), re.search(r"var LIST = (\[.*?\n\])", text, re.S)
     fm = {p["name"]: dict(json.loads(base[1]), **p["fm"]) for p in json.loads(listed[1])} if base and listed else {}
-    return {"synth": synth, "fm": fm}
+    listed = re.search(r"var LIST = (\[.*?\n\])", _text("app/effects.js"), re.S)
+    effects = {d["type"]: {p["name"]: p["params"] for p in d["presets"]} for d in json.loads(listed[1])} if listed else {}
+    return {"synth": synth, "fm": fm, "effects": effects}
 
 
 def programs():
@@ -157,6 +161,10 @@ class Demo(studiolive.Live):
             chain = t["effects"]
         if what == "effect":
             fx = chain[op["index"]]
+            if fx["type"] != op["type"]:
+                raise ValueError("That effect is gone")
+            if "preset" in op:
+                fx["params"] = dict(self.presets["effects"][fx["type"]][op["preset"]])
             fx["params"].update(op.get("values") or {})
             fx["on"] = op.get("on", fx["on"])
         elif what == "pick":

@@ -24,6 +24,7 @@ QS = shutil.which("qs")
 SHELL = r'''
 import QtQuick
 import Quickshell
+import "effects.js" as Effects
 ShellRoot {
     QtObject {
         id: eng
@@ -53,7 +54,8 @@ ShellRoot {
         { id: 12, name: "Bass", kind: "synth", synth: { wave: 0.67, bright: 0.3 }, volume: 0.8, pan: 0, notes: [{ t: 0, len: 1, key: 60, vel: 100 }],
           effects: [{ type: "delay", on: true, params: { time: 0.3, mix: 0.3 } }] },
         { id: 13, name: "Drums", kind: "drums", kit: "808", volume: 0.8, pan: 0, notes: [] },
-        { id: 14, name: "Bell", kind: "fm", fm: {}, volume: 0.8, pan: 0, notes: [] }] }, "/nonexistent/x.studio")
+        { id: 14, name: "Bell", kind: "fm", fm: {}, volume: 0.8, pan: 0, notes: [],
+          effects: Effects.LIST.map(d => Effects.make(d.type)) }] }, "/nonexistent/x.studio")
 }
 '''
 
@@ -268,6 +270,19 @@ class Remote(unittest.TestCase):
         self.assertEqual(p.parts["effects"][0]["params"]["mix"], 0.3)
         self.assertEqual((p.parts["sound"]["synth"]["bright"], p.parts["sound"]["synth"]["wave"]), (0.3, 0.67))
         self.assertEqual(p.parts["sound"]["synth"]["shape"], 0.05)
+
+    def test_every_knob_of_every_effect(self):
+        # What an iPad's Effects page turns (#5729): each knob and preset there is, told back as the song has it
+        p = self.page
+        p.send({"op": "pick", "track": 14})
+        p.until(lambda p: len(p.parts["effects"]) > 1)
+        for i, fx in enumerate(p.parts["effects"]):
+            at = {"op": "effect", "track": 14, "index": i, "type": fx["type"]}
+            for n, k in enumerate(fx["params"]):
+                self.assertNotIn("error", p.send(dict(at, values={k: 0.91 - n / 100})))
+            want = {k: 0.91 - n / 100 for n, k in enumerate(fx["params"])}
+            p.until(lambda p: p.parts["effects"][i]["params"] == want)
+        self.assertEqual(len(p.parts["effects"]), 10)
 
     def test_the_connection_drops(self):
         self.drag()

@@ -5,7 +5,8 @@ import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { libs } from "./studiolibs.js";
 import { act, live, set, values } from "./studiolive.js";
-import { lay, slider, tap, touching } from "./studioknob.js";
+import { lay, slider, touching } from "./studioknob.js";
+import { btn, div, names } from "./studioparts.js";
 import { scope } from "./studioscope.js";
 
 const { Rows, Steps, Presets, Fm, Sampled, Words } = libs || {};
@@ -15,26 +16,6 @@ const FM_KEYS = ["tone", "shape", "bell", "length", "bite", "width", "motion", "
 
 // What the iPad has picked for itself, kept while the page is open; Studio's own panel doesn't follow it
 const own = { row: "loud", presets: false, family: null };
-
-const div = (cls, html = "") => { const e = document.createElement("div"); e.className = cls; e.innerHTML = html; return e; };
-function btn(words, f, cls = "") {
-  const b = document.createElement("button");
-  b.className = "sc-btn" + (cls ? " " + cls : "");
-  b.textContent = words;
-  tap(b, f);
-  return b;
-}
-// A list of names to pick from, the one in use lit (near: the closest to a sound turned since)
-function names(cls, list, pick) {
-  const box = div(cls);
-  list.forEach((n, i) => box.append(btn(n, () => pick(i))));
-  box.mark = (on, near = -1) => [...box.children].forEach((b, i) => {
-    b.classList.toggle("on", i === on);
-    b.classList.toggle("near", i === near);
-    b.setAttribute("aria-pressed", String(i === on));
-  });
-  return box;
-}
 
 // What a page is drawn for: another of these and it is drawn anew, anything else only moves its controls
 export function signature() {

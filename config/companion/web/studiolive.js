@@ -17,7 +17,6 @@ const ERA_MS = 400;         // an undo's new era comes in the stream, a moment b
 const FAILED_MS = 500;      // after a POST that failed, before the next
 const POST_MS = 5000;
 const STALE_MS = 40000;     // the server pings every 15 s
-const VALUES = ["synth", "fm", "sound"];
 const HISTORY = ["undo", "redo"];
 
 // status: "wait" before the first word, "open", "closed" (Studio isn't open) or "off" (no connection)
@@ -28,7 +27,8 @@ let queue = [];             // { op, era } (era: the song it was made for, none 
 let held = 0;               // fingers down
 let told = false;           // the last POST said held
 let saidAt = 0, busy = false, timer = 0, notBefore = 0;
-const mine = new Map();     // "synth 3 cutRest" → { v, at: when its POST was answered, 0 before }
+const mine = new Map();     // "synth 3 cutRest", "effect 3 0 delay mix" → { v, at: when its POST was answered, 0 before }
+const ON = "@on";           // an effect's switch among its knobs there
 
 // ---- The stream
 
@@ -114,9 +114,19 @@ document.addEventListener("visibilitychange", () => {
 const none = v => v ?? null;
 const same = (a, b) => none(a) === none(b) || typeof a === "number" && typeof b === "number" && Math.abs(a - b) < 1e-9;
 
+// Where a change's values go: a track's sound, or one effect of its chain (by its place and type, as Studio checks it)
+const place = o => o.op === "effect" ? `effect ${o.track} ${o.index} ${o.type}` : `${o.op} ${o.track}`;
+
 // The song's own values of a track's sound, with those set here over them. A null isn't kept: back at the preset's place
-export function values(op, track, own) {
-  const out = { ...own }, head = `${op} ${track} `;
+export const values = (op, track, own) => over(place({ op, track }), own);
+// The picked track's effect at `index` the same way: { type, on, params }
+export function effect(index) {
+  const f = live.parts.effects[index], at = place({ op: "effect", track: live.parts.picked, index, type: f.type });
+  const { [ON]: on, ...params } = over(at, { ...f.params, [ON]: f.on !== false });
+  return { type: f.type, on, params };
+}
+function over(at, own) {
+  const out = { ...own }, head = at + " ";
   for (const [key, m] of mine) {
     if (!key.startsWith(head)) continue;
     const k = key.slice(head.length);
@@ -124,12 +134,20 @@ export function values(op, track, own) {
   }
   return out;
 }
+// What the song says of one set here; undefined when it doesn't tell of it (another track is picked)
+function says(key) {
+  const p = live.parts, [op, track, ...rest] = key.split(" ");
+  if (String(p.picked) !== track) return undefined;
+  if (op !== "effect") return p.sound?.[op] ? none(p.sound[op][rest[0]]) : undefined;
+  const [index, type, k] = rest, f = p.effects?.[index];
+  return f?.type !== type ? undefined : k === ON ? f.on !== false : none(f.params?.[k]);
+}
 function settle() {
-  const s = live.parts.sound, now = performance.now();
+  const now = performance.now();
   for (const [key, m] of mine) {
-    const [op, track, k] = key.split(" ");
-    const late = m.at && now - m.at > TRUST_MS;
-    if (late || m.at && s && String(s.track) === track && s[op] && same(s[op][k], m.v)) mine.delete(key);
+    if (!m.at) continue;
+    const said = says(key);
+    if (now - m.at > TRUST_MS || said !== undefined && same(said, m.v)) mine.delete(key);
   }
 }
 
@@ -144,16 +162,29 @@ export function release() {
 export const isHeld = () => held > 0;
 
 // A track's sound turned: op "synth", "fm" or "sound", changes { control: value }
-export function set(op, track, changes) {
+export const set = (op, track, changes) => turn({ op, track }, changes);
+// The picked track's effect at `index`: its knobs, or on and off
+export const setEffect = (index, changes) => turn(aimed(index), changes);
+export function switchEffect(index, on) {
   if (live.status !== "open") return;
-  for (const k in changes) mine.set(`${op} ${track} ${k}`, { v: changes[k], at: 0 });
+  const op = { ...aimed(index), on };
+  mine.set(`${place(op)} ${ON}`, { v: on, at: 0 });
+  act(op);
+}
+export const effectPreset = (index, preset) => act({ ...aimed(index), preset });
+const aimed = index => ({ op: "effect", track: live.parts.picked, index, type: live.parts.effects[index].type });
+
+function turn(what, changes) {
+  if (live.status !== "open") return;
+  const at = place(what);
+  for (const k in changes) mine.set(`${at} ${k}`, { v: changes[k], at: 0 });
   // Into the one that waits already, unless something else (a preset) came after it
   for (let i = queue.length - 1; i >= 0; i--) {
     const q = queue[i];
-    if (q.end || !VALUES.includes(q.op.op) || q.era !== live.era) break;
-    if (q.op.op === op && q.op.track === track) { Object.assign(q.op.values, changes); return flush(); }
+    if (q.end || !q.op.values || q.era !== live.era) break;
+    if (place(q.op) === at) { Object.assign(q.op.values, changes); return flush(); }
   }
-  queue.push({ op: { op, track, values: { ...changes } }, era: live.era });
+  queue.push({ op: { ...what, values: { ...changes } }, era: live.era });
   if (!held) queue.push({ end: true });
   flush();
 }
@@ -162,6 +193,10 @@ export function act(op) {
   if (live.status !== "open") return;
   // A whole sound is on its way: what was turned before it no longer shows over it
   if (op.op === "preset") mine.clear();
+  // An effect's own knobs only: its switch and the other effects stay as they were set
+  if (op.op === "effect" && op.preset !== undefined) {
+    for (const key of [...mine.keys()]) if (key.startsWith(place(op) + " ") && !key.endsWith(ON)) mine.delete(key);
+  }
   queue.push({ op, era: live.era });
   if (!held) queue.push({ end: true });
   flush();
@@ -201,7 +236,7 @@ function flush() {
   clearTimeout(timer);
   const now = performance.now();
   // A drag's steps are paced; a press, a pick and the end of a drag go at once
-  const quick = queue.some(q => q.end || !VALUES.includes(q.op.op));
+  const quick = queue.some(q => q.end || !q.op.values);
   const wait = Math.max(notBefore - now, quick ? 0 : saidAt + PACE_MS - now);
   if (wait > 0) { timer = setTimeout(flush, wait); return; }
   const body = next();
@@ -245,10 +280,11 @@ async function send({ ops, held: down }) {
 function answered(ops) {
   const now = performance.now();
   for (const o of ops) {
-    if (!VALUES.includes(o.op)) continue;
-    for (const k in o.values) {
-      const m = mine.get(`${o.op} ${o.track} ${k}`);
-      if (m && same(m.v, o.values[k])) m.at = now;
+    if (o.op === "button") continue;
+    const sent = o.on === undefined ? o.values : { ...o.values, [ON]: o.on };
+    for (const k in sent) {
+      const m = mine.get(`${place(o)} ${k}`);
+      if (m && same(m.v, sent[k])) m.at = now;
     }
   }
   settle();

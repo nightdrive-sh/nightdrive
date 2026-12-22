@@ -29,6 +29,9 @@ body.studio-control .side-btn { visibility: hidden; }
 .sc-where { flex: none; min-width: 76px; padding-left: 8px; font-size: 24px; font-weight: 600; color: var(--title); font-variant-numeric: tabular-nums; }
 .sc-where.count { color: var(--danger); }
 .sc-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--dim); }
+.sc-pages { flex: none; display: flex; gap: 2px; padding: 2px; border-radius: 12px; background: var(--card); }
+.sc-pages button { height: 44px; padding: 0 16px; border-radius: 10px; font-weight: 600; color: var(--muted); }
+.sc-pages .on { background: var(--sel); color: var(--title); }
 
 .sc-tracks, .sc-tabs { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .sc-tracks::-webkit-scrollbar, .sc-tabs::-webkit-scrollbar, .sc-rows::-webkit-scrollbar { display: none; }
@@ -67,12 +70,28 @@ body.studio-control .side-btn { visibility: hidden; }
 .sc-over .sc-btn { background: var(--hover); touch-action: pan-y; }
 .sc-over .sc-btn.on { background: var(--sel); }
 
+/* The effects: the chain in its order, each with its switch; then the picked one's presets */
+.sc-chain, .sc-presets { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sc-fx { flex: 0 1 230px; min-width: 170px; height: 68px; border-radius: 12px; background: var(--card); display: flex; border: 2px solid transparent; }
+.sc-fx.on { border-color: var(--primary); }
+.sc-fn { flex: 1; min-width: 0; padding-left: 14px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+.sc-fn > * { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sc-fn b { font-weight: 600; color: var(--title); }
+.sc-fn span { color: var(--dim); }
+.sc-fx.quiet .sc-fn { opacity: .5; }
+.sc-then { color: var(--dim); }
+.sc-switch { flex: none; width: 66px; display: grid; place-items: center; }
+.sc-switch::before { content: ""; grid-area: 1 / 1; width: 46px; height: 28px; border-radius: 14px; background: var(--primary); }
+.sc-switch i { grid-area: 1 / 1; width: 22px; height: 22px; border-radius: 11px; background: #fff; transform: translateX(9px); transition: transform .12s; }
+.quiet .sc-switch::before { background: var(--border); }
+.quiet .sc-switch i { transform: translateX(-9px); }
+
 /* The controls: the whole cell is the grip */
 .sc-cells { flex: none; display: grid; gap: 8px; }
 .sc-ctl { min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 8px 2px 10px; border-radius: 12px;
           background: rgb(255 255 255 / .025); touch-action: none; }
 .sc-ctl.held { background: rgb(255 255 255 / .06); }
-.sc-ctl.rest { opacity: .45; }
+.sc-ctl.rest, .sc-cells.rest { opacity: .45; }
 .sc-ctl * { pointer-events: none; }
 .sc-cn { font-weight: 600; color: var(--muted); }
 .sc-cv { height: 22px; line-height: 22px; font-size: 17px; font-weight: 600; color: var(--title); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -88,14 +107,20 @@ body.studio-control .side-btn { visibility: hidden; }
 .sc-note { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; color: var(--dim); }
 .sc-note .pill { flex: none; }
 .sc.bare .sc-note { display: flex; flex: 1; }
-.sc.bare :is(.sc-hb, .sc-where, .sc-name, .sc-tracks, .sc-page) { display: none; }
+.sc.bare :is(.sc-hb, .sc-where, .sc-name, .sc-pages, .sc-tracks, .sc-page) { display: none; }
 .sc.lost .sc-note { display: flex; position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: 14px 22px; border-radius: 12px;
                     background: var(--sel); color: var(--title); }
-.sc.lost :is(.sc-hb, .sc-where, .sc-tracks, .sc-page) { opacity: .35; pointer-events: none; }
+.sc.lost :is(.sc-hb, .sc-where, .sc-pages, .sc-tracks, .sc-page) { opacity: .35; pointer-events: none; }
 
 @media (max-width: 600px) {
   /* The transport takes a phone's whole width: the song's name is left out */
-  .sc-head { gap: 2px; }
+  .sc-head { gap: 2px; flex-wrap: wrap; }
+  .sc-pages { order: 1; flex: 1 0 100%; margin-top: 6px; }
+  .sc-pages button { flex: 1; }
+  /* A chain is a line to scroll: under one another its effects would push the sliders out of sight */
+  .sc-chain, .sc-presets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sc-chain::-webkit-scrollbar, .sc-presets::-webkit-scrollbar { display: none; }
+  .sc-fx { flex-shrink: 0; flex-basis: 178px; }
   .sc-hb { width: 44px; }
   .sc-play { width: 52px; }
   .sc-name { visibility: hidden; }
