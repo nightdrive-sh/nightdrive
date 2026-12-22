@@ -2,10 +2,9 @@
 """⌘⌫ in Nightdrive's apps (#4806) comes as Meta+Backspace, a real key from keyd (app.conf's [org-quickshell]) or
 Hyprland's send_shortcut (bindings.lua), so a held one repeats: in the app's own key repeat, or for good when
 send_shortcut loses the release. Each list that trashes the picked row with it spends the repeats, so a held ⌘⌫
-trashes one row (or the marked ones) and not the rows after it; Recorder spends every repeat but the arrows'. Garage
-and Home read ⌘⌫ with a Shortcut, which fires before a field's keys: it acts once, and is off while a field has the keys,
-whose own ⌘⌫ and ⌥⌫ go there (#5091; kit/deleteshortcut_test.py presses them). Read from the source: the handlers run
-only in a Quickshell window."""
+trashes one row (or the marked ones) and not the rows after it. The apps on the kit's AppKeys have it from there: its
+⌘⌫ is a Shortcut that acts once, and off while a field has the keys, whose own ⌘⌫ and ⌥⌫ go there (#5091;
+kit/deleteshortcut_test.py presses them). Read from the source: the handlers run only in a Quickshell window."""
 import os
 import re
 import unittest
@@ -18,10 +17,9 @@ GUARDS = {
     "plugins/tasks/app/TaskKeys.qml": "if (ctrl && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && e.isAutoRepeat) return true",
     "plugins/tasks/app/TaskWindow.qml": "if (ctrl && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && e.isAutoRepeat) return true",
     "plugins/files/app/FileKeys.qml": "if (ctrl && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && e.isAutoRepeat) return true",
-    "plugins/mail/app/ListKeys.qml": "if ((ctrl || e.modifiers & Qt.MetaModifier) && k === Qt.Key_Backspace && e.isAutoRepeat) { e.accepted = true; return }",
-    "plugins/forge/app/WindowKeys.qml": "if (ctrl && k === Qt.Key_Backspace && e.isAutoRepeat) { e.accepted = true; return }",
-    "plugins/story/app/shell.qml": "if (ctrl && k === Qt.Key_Backspace && e.isAutoRepeat) { e.accepted = true; return }",
 }
+# Where each app on AppKeys has them
+KIT = ("mail/app/MailKeys", "forge/app/WindowKeys", "story/app/shell", "recorder/app/shell", "garage/app/shell", "home/app/shell")
 
 
 def read(path):
@@ -39,26 +37,18 @@ class CmdBackspaceTest(unittest.TestCase):
             self.assertIsNotNone(branch, path)
             self.assertLess(src.index(guard), branch.start(), path)
 
-    def test_recorder_spends_repeats(self):
-        self.assertIn("if (e.isAutoRepeat && [Qt.Key_Down, Qt.Key_Up, Qt.Key_J, Qt.Key_K, Qt.Key_Left, Qt.Key_Right].indexOf(k) < 0)",
-                      read("plugins/recorder/app/shell.qml"))
+    def test_kit(self):
+        kit = read("config/quickshell/kit/AppKeys.qml")
+        self.assertIn('autoRepeat: root.ownRepeats.indexOf(does) >= 0', kit)
+        self.assertIn('Cmd { does: "delete"; inField: false }', kit)
+        for name in KIT:
+            with self.subTest(app=name):
+                src = read(f"plugins/{name}.qml")
+                self.assertRegex(src, r"(?m)^\s*AppKeys \{")
+                self.assertNotRegex(src, r"Key_Backspace|Meta\+Backspace")        # no handler or Shortcut of its own beside it
+                for held in re.findall(r"ownRepeats: \[(.*?)\]", src):
+                    self.assertNotRegex(held, r'"(delete|d|Del|⌘⌫|⌫)"')
 
-    def test_window_shortcut(self):
-        # The app, the item with its window's keys, and what its ⌘⌫ deletes
-        apps = {
-            "garage": ("page", "page.deleteKey()"),
-            "home": ("keys", "edits.remove()"),
-        }
-        for app, (keys, action) in apps.items():
-            with self.subTest(app=app):
-                src = read(f"plugins/{app}/app/shell.qml")
-                found = [b for b in re.findall(r"^        Shortcut \{\n.*?^        \}\n", src, re.M | re.S)
-                         if '"Meta+Backspace"' in b]
-                self.assertEqual(len(found), 1, "one Shortcut on ⌘⌫ (Meta+Backspace)")
-                block = found[0]
-                self.assertIn("autoRepeat: false", block)     # held, it acts once
-                self.assertIn(f"enabled: !TextKeys.typing({keys}.Window.activeFocusItem)", block)
-                self.assertIn(action, block)
 
 if __name__ == "__main__":
     unittest.main()

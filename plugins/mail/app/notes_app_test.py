@@ -13,9 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from writing_app import Mail  # noqa: E402
 
-# A key as the list's handler gets it (ListKeys.pressed), and the field on show
+# A key as the list's handler gets it (MailKeys.pressed), and the field on show
 KEY = """(() => { const e = { key: %s, modifiers: %s, text: %s, isAutoRepeat: %s, accepted: false, matches: () => false }
-    threadList.keyActs.pressed(e); return e.accepted })()"""
+    keys.pressed(e); return e.accepted })()"""
 FIELD = """(() => { let f = null
     const walk = it => { for (const ch of it.children) { if (ch.visible && ch.book && ch.takeKeys) f = ch; else walk(ch) } }
     walk(reader); return f })()"""
@@ -112,7 +112,7 @@ class Notes(Base):
         self.m.js("win.openWindow(0); 0")
         self.m.until("Object.keys(win.notes.list).length === 1")
         self.m.js("win.say('to both windows'); 0")
-        self.key("I")
+        self.m.js("win.writeNote(); 0")         # not the key: the message's window has the focus
         self.type("again")
         self.m.js(f"{FIELD}.save(); 0")
         self.still()

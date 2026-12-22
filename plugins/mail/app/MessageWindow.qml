@@ -53,47 +53,33 @@ FloatingWindow {
 
     function scroll(dy) { thread.cancelFlick(); thread.contentY = Math.max(0, Math.min(thread.contentHeight - thread.height, thread.contentY + dy)) }
 
-    Thread {
-        id: thread
+    Item {
+        id: content
         anchors.fill: parent
-        app: win; c: app.look; nm: app.mailer
-        messages: mw.msgs
-        htmlMode: mw.htmlMode
-        onCycleHtml: mw.htmlMode = (mw.htmlMode + 1) % 3
-        onOpenBrowser: win.openBrowser(mw.msgs)
-        onResumeDraft: draftId => win.compose("resume", mw.msgs, { id: draftId })
-        onTrashDraft: draftId => ops.trashDraft(draftId, () => mw.msgs = mw.msgs.filter(m => m.id !== draftId))
-        actions: ops.windowActions
-        onAct: id => ops.act(id, mw.msgs)
-        onSource: m => source.show([m])
-        onNoteFinished: forceActiveFocus()
-        focus: true
-        Keys.onPressed: e => {
-            const k = e.key
-            keys.pressed(e)             // ? and Ctrl+? show and hide the keys
-            if (k === Qt.Key_Question) {}
-            else if (thread.pick.pressed(e)) {}
-            else if (thread.isCopy(e)) thread.copy()
-            else if (k === Qt.Key_Escape) mw.visible = false
-            else if (k === Qt.Key_Down) mw.scroll(win.arrowStep)
-            else if (k === Qt.Key_Up) mw.scroll(-win.arrowStep)
-            else if (k === Qt.Key_Space) mw.scroll((e.modifiers & Qt.ShiftModifier ? -1 : 1) * (thread.height - 80))
-            else if (k === Qt.Key_H && e.modifiers & Qt.ShiftModifier) win.openBrowser(mw.msgs)
-            else if (k === Qt.Key_T) mw.htmlMode = (mw.htmlMode + 1) % 3
-            else if (k === Qt.Key_Period && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) thread.toggleQuotes()
-            else if (k === Qt.Key_R) win.compose(e.modifiers & Qt.ShiftModifier ? "reply" : "all", mw.msgs)
-            else if (k === Qt.Key_F) win.compose("forward", mw.msgs)
-            else return
-            e.accepted = true
+        MessageKeys { mw: mw; thread: thread; ops: mw.ops; c: win.look; list: thread; sheet: keys }
+        Thread {
+            id: thread
+            anchors.fill: parent
+            app: win; c: app.look; nm: app.mailer
+            messages: mw.msgs
+            htmlMode: mw.htmlMode
+            onCycleHtml: mw.htmlMode = (mw.htmlMode + 1) % 3
+            onOpenBrowser: win.openBrowser(mw.msgs)
+            onResumeDraft: draftId => win.compose("resume", mw.msgs, { id: draftId })
+            onTrashDraft: draftId => ops.trashDraft(draftId, () => mw.msgs = mw.msgs.filter(m => m.id !== draftId))
+            actions: ops.windowActions
+            onAct: id => ops.act(id, mw.msgs)
+            onSource: m => source.show([m])
+            onNoteFinished: forceActiveFocus()
+            focus: true
         }
     }
     Shortcut { sequences: ["Meta+Shift+C", "Ctrl+Shift+C"]; onActivated: win.compose("claude", mw.msgs) }
-    Shortcut { sequence: "Ctrl+Z"; onActivated: ops.undo() }      // a note deleted here comes back
     Shortcut { sequences: ["Ctrl+Alt+U", "Meta+Alt+U"]; onActivated: source.show(mw.msgs) }     // as in Mail's window
     // What is said of what was done here (a note not saved) shows here, not only in the main window behind
     AppToast { id: toast; c: win.look }
     Connections { target: mw.win; function onSaid(text, opts) { if (thread.Window.active) toast.show(text, opts) } }
-    SourcePanel { id: source; win: mw.win; behind: thread; returnFocus: thread }
+    SourcePanel { id: source; win: mw.win; behind: content; returnFocus: thread }
     KeySheet {
         id: keys
         c: win.look

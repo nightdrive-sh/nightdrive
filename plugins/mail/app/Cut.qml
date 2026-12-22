@@ -3,7 +3,7 @@ import QtQuick
 // x and p (#4126), as Files' cut and paste: x cuts the open thread (or the picked ones), p in another folder moves them
 // there. The move is m's and a drag's (Actions.moveInto): into your own folder it sorts the sender there too, back to
 // the inbox from one it ends that, and ⌘Z takes it back. Nothing moves at x, so a cut costs nothing; Esc lets it go.
-// Apart from Actions.qml, which does the moving, and ListKeys.qml, whose keys call in here.
+// Apart from Actions.qml, which does the moving, and MailKeys.qml, whose keys call in here.
 QtObject {
     id: cut
     required property var win

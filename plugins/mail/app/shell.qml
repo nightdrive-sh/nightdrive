@@ -11,7 +11,7 @@ import "kit/SharedKeys.js" as Shared
 
 // Nightdrive Mail: folders, thread list and the open thread, over notmuch.
 // This file holds the window's state (account, folder, threads, the open and picked ones); Reading.qml reads them,
-// and this lays the parts out. The parts are files of their own: FolderSidebar, ThreadList (ThreadRow, ListKeys),
+// and this lays the parts out. The parts are files of their own: FolderSidebar, ThreadList (ThreadRow), MailKeys,
 // PickedPane, the panels (SettingsPanel, ConfirmPanel, SetupPanel), ComposeWindow and MessageWindow; acting on threads
 // is Actions.qml, writing Writing.qml, IPC MailIpc.qml.
 ShellRoot {
@@ -307,7 +307,7 @@ ShellRoot {
             current = i; marking = false
         }
         // s marks the thread the keyboard is on (or unmarks it) and goes on to the next, as in Files. While marking,
-        // j k move the keyboard and keep the marks (ListKeys.qml); any other way of opening a thread drops them. With
+        // j k move the keyboard and keep the marks (MailKeys.qml); any other way of opening a thread drops them. With
         // the last mark gone the next thread opens, so the keys never act on one that isn't shown.
         property bool marking: false
         function markNext() {
@@ -356,9 +356,8 @@ ShellRoot {
         signal said(string text, var opts)      // for a message window in front (MessageWindow.qml)
         function say(t, opts) { toast.show(t, opts); said(t, opts) }
 
-        // stay: picked from the keyboard in the folders (Panes.qml), which keep it; a click goes back to the list
-        function pickFolder(i, stay) { folder = i; search.text = ""; reload(false); if (!stay) panes.pane = "list"; list.forceActiveFocus() }
-        Panes { id: panes; win: win }
+        // stay: picked from the keyboard in the folders (MailKeys.qml), which keep it; a click goes back to the list
+        function pickFolder(i, stay) { folder = i; search.text = ""; reload(false); if (!stay) keys.pane = "list"; list.forceActiveFocus() }
 
         // The region's way (Settings › Region): 9:30 today, Yesterday, Tue, 28.10.; in full in the read view
         function when(ts) { return Regional.relative(new Date(ts * 1000)) }
@@ -413,27 +412,11 @@ ShellRoot {
         // Picks up what the mail sync brought in.
         Timer { interval: 30000; running: true; repeat: true; onTriggered: win.needsAccount ? win.loadAccounts() : win.reload(true) }
 
-        // Mac Mail's keys, with ⌘⇧C (Ctrl+Shift+C) for Claude's reply. Nightdrive sends ⌘Z ⌘R ⌘F to apps as Ctrl+…, which are also the PC mail apps' keys;
-        // ⌘N, ⌘B and ⌘⇧C arrive as Super (Meta) + the key. ⌘⏎ opens a terminal, so sending stays Ctrl+⏎.
-        Shortcut { sequences: ["/", "Ctrl+F"]; enabled: !sourcePanel.shown; onActivated: { win.roomForLists(); win.search.forceActiveFocus() } }   // the source finds in itself
+        // The keys are MailKeys.qml's (Mac Mail's); here those that work from a field too, with ⌘⇧C (Ctrl+Shift+C) for Claude's
+        // reply. ⌘⏎ opens a terminal, so sending stays Ctrl+⏎.
         // ⌥F: the search in all folders, or only the one picked (Search.qml)
         Shortcut { sequence: "Alt+F"; enabled: finder.on; onActivated: finder.toggle() }
         Shortcut { sequences: ["Meta+Shift+C", "Ctrl+Shift+C"]; onActivated: win.compose("claude") }
-        // ⌘R fetches new mail now (`nightmail sync`, which shows it once indexed), as Mac Mail's Get New Mail
-        Shortcut { sequence: "Ctrl+R"; onActivated: { win.reload(true); nm.nightmail(["sync"]) } }
-        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; onActivated: win.compose("new") }
-        // ⌘⇧N: a new folder of your own, as in Files and every app whose sidebar has folders (#4248)
-        Shortcut { sequences: ["Ctrl+Shift+N", "Meta+Shift+N"]; enabled: !win.needsAccount; onActivated: win.menus.newFolder() }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: writer.quit(false) }
-        Shortcut { sequences: ["Meta+,", "Ctrl+,"]; onActivated: win.showSettings = !win.showSettings }
-        Shortcut { sequence: "Ctrl+Z"; onActivated: ops.undo() }
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: { const on = !win.showFolders; win.roomForLists(); win.foldersChoice = on } }
-        // ⌘J: Claude (MailClaude.qml), every app's key: shows it, goes to it, and from there hides it
-        Shortcut {
-            sequences: ["Ctrl+J", "Meta+J"]
-            enabled: content.enabled && !win.needsAccount
-            onActivated: claude.turn(win.claudeShown, on => win.showClaude(on))
-        }
         // ⌘⌥U: the open message's source, as Mac Mail's Raw Source (SourcePanel.qml, #5077)
         Shortcut { sequences: ["Ctrl+Alt+U", "Meta+Alt+U"]; enabled: !win.showSettings; onActivated: win.viewSource() }
         // i: a note under the open thread's message. Its messages may not be on show yet, or only the list is
@@ -452,19 +435,18 @@ ShellRoot {
         RowLayout {
             id: content          // what a panel turns off while it shows (AppPanel.behind)
             anchors.fill: parent
-            // ? and Ctrl+? show the keys (KeySheet.qml)
-            Keys.onPressed: e => sheet.pressed(e)
+            MailKeys { id: keys; win: win; ops: ops; writer: writer; reader: reader; claude: claude; c: win.look; list: win.list; sheet: sheet }
             AppPointer { c: win.look }      // the pointer hides the keys' frame
             spacing: 0
 
             FolderSidebar {
                 id: sidebar
-                win: win; ops: ops; panes: panes; outbox: outbox
+                win: win; ops: ops; panes: keys; outbox: outbox
                 fetching: fetchWatch.fetching
                 onSettings: win.showSettings = true
             }
 
-            ThreadList { id: threadList; win: win; ops: ops; writer: writer; panes: panes; sheet: sheet; reader: reader }
+            ThreadList { id: threadList; win: win; ops: ops; writer: writer; panes: keys }
 
             // The open thread, or how many are picked and what can be done to them
             Item {
@@ -541,8 +523,6 @@ ShellRoot {
         RowMenu { id: rowMenu; win: win; ops: ops }   // a right click on a thread (#4296)
         AppMenu { id: sortMenu; c: win.look; placeholder: "Folder"; menuWidth: 380; onPicked: item => item.run() }
         AppPrompt { id: folderPrompt; behind: content; c: win.look; onClosed: win.list.forceActiveFocus() }
-
-        property alias cheats: sheet.shown
 
         readonly property var noteHelp: [["i", "Write a note under the newest message, or the one w b are on"], ["w  b", "Next, previous message or note in the thread"], ["Ctrl ⏎", "Save the note"],
                                          Shared.like("open", "⏎", "On a note: edit it"), Shared.like("delete", "d", "On a note: delete it"), Shared.line("close", "Cancel; let go of the message")]

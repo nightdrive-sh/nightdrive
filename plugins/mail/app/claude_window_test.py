@@ -267,7 +267,7 @@ class ClaudeBeside(unittest.TestCase):
         shell.write_text(shell.read_text().replace("implicitWidth: 1440", "implicitWidth: 600"))
         self.start()
         self.m.until("win.covered")
-        key = "threadList.keyActs.pressed({ key: Qt.Key_D, modifiers: 0, text: 'd', matches: () => false, isAutoRepeat: false })"
+        key = "keys.pressed({ key: Qt.Key_D, modifiers: 0, text: 'd', matches: () => false, isAutoRepeat: false })"
         self.m.js(key)
         self.assertFalse(self.m.js("ops.steps.working"))
         self.assertEqual(self.files("INBOX"), ["boat", "lamps", "sale"])

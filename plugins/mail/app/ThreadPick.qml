@@ -5,7 +5,7 @@ import "order.js" as Order
 // The message or note the keys are on in the open thread, and what they do to it (#5670): w and b go through them, i
 // writes a note under the message (without one selected, under the newest, which r answers too), ⏎ edits a note and d
 // deletes it. Nothing is selected until w, b or a menu does, and Esc lets go, so the keys of the list and of the message
-// window do what they did. Apart from ListKeys.qml, as both windows ask it first.
+// window do what they did. Which key is which is in MailKeys.qml and MessageKeys.qml, for the two windows.
 QtObject {
     id: pick
     required property var thread        // Thread.qml
@@ -42,24 +42,4 @@ QtObject {
         thread.askNote(book.key(id, n || ""))
     }
     function remove(n) { note = ""; book.remove(n) }
-
-    // True when the key was one of these. A d held down after the note has gone would go on to trash the thread: its
-    // repeats are taken until it is let go
-    property bool held: false
-    function pressed(e) {
-        const k = e.key, ctrl = !!(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))
-        const plain = !ctrl && !(e.modifiers & (Qt.ShiftModifier | Qt.AltModifier))
-        const del = plain && (k === Qt.Key_D || k === Qt.Key_Delete) || k === Qt.Key_Backspace && (plain || ctrl && !(e.modifiers & Qt.ShiftModifier))
-        if (held && e.isAutoRepeat) return true
-        held = false
-        if (plain && k === Qt.Key_W) step(1)
-        else if (plain && k === Qt.Key_B) step(-1)
-        else if (plain && k === Qt.Key_I) write()
-        else if (k === Qt.Key_Escape && message !== "") clear()
-        else if (note === "") return false
-        else if (plain && (k === Qt.Key_Return || k === Qt.Key_Enter)) write(message, note)
-        else if (del) { held = true; if (!e.isAutoRepeat) remove(note) }
-        else return false
-        return true
-    }
 }

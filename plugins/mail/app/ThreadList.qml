@@ -3,13 +3,13 @@ import qs
 import QtQuick.Layouts
 import qs.kit
 
-// The thread list's column: the search, the list (ThreadRow.qml, its keys in ListKeys.qml) and Empty Trash (or Spam);
+// The thread list's column: the search, the list (ThreadRow.qml; the keys are MailKeys.qml's) and Empty Trash (or Spam);
 // what just happened shows in the window's toast (shell.qml say). Apart from shell.qml, which places it between the
 // folders and the open thread.
 //
 // In one pane it fills the window, and while the thread shows it is there at no width: it keeps the keyboard, so j k
 // and the rest go on working from the thread. So it does where it gives way to Claude beside the thread (win.crowded);
-// with Claude alone on show (win.covered) its keys do nothing (ListKeys.qml).
+// with Claude alone on show (win.covered) its keys do nothing (MailKeys.qml).
 //
 // While the folders hide, its head is Mail's logo, as Inbox's list has its own, with a search button and one for the
 // folders: the field takes the logo's line only while it is used (/, ⌘F, the button), and says which folder (#4404).
@@ -19,15 +19,11 @@ Rectangle {
     required property var ops           // Actions.qml
     required property var writer        // Writing.qml
     required property var panes
-    required property var sheet
-    required property var reader
     readonly property QtObject c: win.look
     readonly property alias list: list
     readonly property alias search: search
-    readonly property alias keyActs: keys       // ListKeys (tests)
     readonly property bool head: !win.showFolders
     readonly property bool searchShown: !head || search.activeFocus || search.text !== ""
-    ListKeys { id: keys; win: root.win; ops: root.ops; writer: root.writer; panes: root.panes; sheet: root.sheet; reader: root.reader; cut: root.win.cuts }
     // A third of a wide window, up to 460: at 370 the names and subjects were cut short even in a big one (#4237)
     // Beside Claude it gives its share too, so the open message keeps a width to read in (#5133)
     Layout.preferredWidth: win.onePane ? (win.readerOpen || win.covered ? 0 : -1) : win.crowded ? 0 : win.claudeShown ? Math.max(260, Math.min(400, win.width * 0.23)) : Math.max(280, Math.min(460, win.width * 0.32 - 20))
@@ -92,7 +88,6 @@ Rectangle {
             Keys.onPressed: e => { if ((e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) && win.searcher.on) { win.searcher.toggle(); e.accepted = true } }
             // ⌥F with a Mac layout's ⌥ (AppOption): it would type its character, and the window's Alt+F never sees it
             keyFilter: e => { win.option.pressed(e); win.searcher.optionKey(e) }
-            Keys.onReleased: e => win.option.released(e)
             Timer { id: searchDelay; interval: 150; onTriggered: win.reload(false) }
         }
         // No line under the search (#3977, as the other apps')
@@ -126,8 +121,6 @@ Rectangle {
             topMargin: win.searcher.on ? 12 : search.collapsed ? 8 : Math.max(8, win.rowsTop - win.barTop - 36)
             bottomMargin: 12
             focus: true
-            Keys.onPressed: e => keys.pressed(e)
-            Keys.onReleased: e => win.option.released(e)
             delegate: ThreadRow { win: root.win; ops: root.ops; writer: root.writer; panes: root.panes }
             Text {
                 visible: win.threads.length === 0

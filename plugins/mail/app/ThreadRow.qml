@@ -17,7 +17,7 @@ AppRow {
     readonly property bool picked: win.picked.indexOf(modelData.thread) >= 0
     implicitHeight: col.implicitHeight + 32     // #4404: a little more air than 28
     c: win.look
-    // With Tab in the folders (Panes.qml), the open one is only marked
+    // With Tab in the folders (MailKeys.qml), the open one is only marked
     selected: picked || index === win.current && !win.picked.length && panes.at === "list"
     marked: index === win.current
     // Cut with x, until p moves it (Cut.qml): faint, as a cut file in Files

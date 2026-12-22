@@ -5,7 +5,7 @@ import "refs.js" as Refs
 
 // A right click on a thread in the list (#4296): the list's own actions with their keys, View Source and Copy Message ID last
 // (Reply, Forward, Archive, Trash, Spam, read, Move to Folder). ⌘C in the list with no text selected copies as its last
-// row does (ListKeys.qml).
+// row does (MailKeys.qml).
 // Copy Message ID copies the same line a drag out of the window gives (refs.js, OutDrag.qml, #3611): subject, sender,
 // date and thread id, which Claude reads the mail by with mail_thread, so pasted into Ask Claude or a task it can be
 // asked about ("remind me of this on Friday"). The rows act on what the keys would: the selected threads when the

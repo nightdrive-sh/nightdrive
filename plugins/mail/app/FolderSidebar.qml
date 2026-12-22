@@ -48,7 +48,7 @@ AppSidebar {
             readonly property int shown: modelData.all ? win.allCounts[index] || 0 : win.unreadCounts[index] || 0
             count: !readButton.visible && shown > 0 ? shown : ""
             countColor: c.dim
-            active: panes.at === "folders"     // Tab's (Panes.qml)
+            active: panes.at === "folders"     // Tab's (MailKeys.qml)
             onClicked: win.pickFolder(index)
             onDoubleClicked: if (modelData.own) win.menus.askRename(index)
             // Under the pointer, the unread count gives way to ✓: mark all read. In Spam and Trash the bin beside it
