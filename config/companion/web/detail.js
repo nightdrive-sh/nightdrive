@@ -55,6 +55,8 @@ export function openDetail(id) {
     if (pendingClick(e, view.id, send)) return;
     const run = e.target.closest("button[data-steps]");
     if (run) return toggle(run.dataset.steps);
+    // An added task's card has buttons of its own (Open, Do task, Undo), which addedcard.js answers: not the session's (#5759)
+    if (e.target.closest(".msg.added")) return;
     const b = e.target.closest("button[data-act]");
     if (b?.dataset.act === "write") return view.bar.open();
     if (b?.dataset.act === "answer") return Recognition || view.bar.open();    // held or tapped: talk() has it; no speech: write
