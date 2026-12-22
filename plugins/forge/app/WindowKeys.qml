@@ -44,6 +44,7 @@ QtObject {
             else if (k === Qt.Key_Backspace && marked) actions.trashAll(marks.prints)
             else if (k === Qt.Key_Backspace && p && p.kind !== "group" && !app.inSidebar) actions.trash(p)
             else if (k === Qt.Key_A && inList) marks.all()
+            else if (d) stepView(d)                 // Ctrl ↑ ↓, the sidebar's row before or after, as in every app (#5667)
             // ⌘G groups, ⌘⇧G ungroups, as in Figma and Keynote (#5462); G alone and ⇧G are the shared keys' (gg, last)
             else if (k === Qt.Key_G && inList) { if (!e.isAutoRepeat) groupKey(p, marked, shift) }
             // ⌘X ⌘V as x v (#5531); ⌘C as c
@@ -54,11 +55,12 @@ QtObject {
             return
         }
         if (t.length === 1 && t >= "1" && t <= "9") { const v = app.views[Number(t) - 1]; if (v) app.show(v.id) }
+        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) { if (app.inSidebar) app.toList(); else app.toSidebar() }
         else if (t === "n") app.makeNew()
         else if (t === "/") app.toSearch()
         else if (t === "t") app.show("templates")
         else if (t === "S" && store.waiting && !store.printing) { if (!e.isAutoRepeat) actions.cancelWaiting() }
-        else if (app.inSidebar) sidebar(d, on, back)
+        else if (app.inSidebar) sidebar(e, d, gg, on, back)
         else if (app.view === "printing") onPrinting(e, back)
         else if (app.view === "templates") onTemplates(e, d, gg, enter, on, back)
         else if (app.view === "history") onHistory(e, d, gg, on, back)
@@ -112,10 +114,21 @@ QtObject {
         const row = store.index >= 0 ? library.list.itemAtIndex(store.index) : null
         if (row) library.menu.at(row, store.current, Qt.point(40, row.height))
     }
-    function sidebar(d, on, back) {
-        const i = app.views.findIndex(v => v.id === app.view)
-        if (d) app.view = app.views[Math.max(0, Math.min(app.views.length - 1, i + d))].id
+    function viewBy(d) { return app.views[Math.max(0, Math.min(app.views.length - 1, app.views.findIndex(v => v.id === app.view) + d))].id }
+    function sidebar(e, d, gg, on, back) {
+        if (d) app.view = viewBy(d)
+        else if (gg || e.key === Qt.Key_Home) app.view = app.views[0].id
+        else if (e.text === "g") { gPending = true; gTimer.restart() }
+        else if (e.text === "G" || e.key === Qt.Key_End) app.view = app.views[app.views.length - 1].id
         else if (on || back) app.toList()
+        else e.accepted = false
+    }
+    // The keys stay where they were, in the sidebar or the list. At its end nothing changes: show() would close the page
+    function stepView(d) {
+        const id = viewBy(d), side = app.inSidebar
+        if (id === app.view) return
+        app.show(id)
+        if (side) app.toSidebar()
     }
     function onPrinting(e, back) {
         if (back) app.toSidebar()

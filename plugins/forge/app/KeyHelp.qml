@@ -86,9 +86,11 @@ QtObject {
             Shared.like("back", "h  ←", "Out of a group's list; else to the sidebar"),
             Shared.line("close", "Out of a group's list, or the search")] },
         { title: "Window", keys: [
-            Shared.line("views", "Library, Templates, Printing"),
-            ["⌘B", "Show or hide the sidebar"],
-            ["⌘,", "Settings: the printer, the library's folder and the quiet hours"],
+            Shared.line("views", "Library, Templates, History, Printing"),
+            Shared.line("stepView", "The one before, after, from anywhere"),
+            Shared.line("panes", "Between the sidebar and the page"),
+            Shared.line("sidebar", "Show or hide the sidebar"),
+            Shared.line("settings", "Settings: the printer, the library's folder and the quiet hours"),
             Shared.line("help"),
             Shared.line("quit", "Quit (a print goes on)")] }
     ]
