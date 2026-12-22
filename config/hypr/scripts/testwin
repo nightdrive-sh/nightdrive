@@ -7,9 +7,11 @@ any screen: the user sees nothing and keeps the keyboard. The output (the test s
 window gets a slot of its own on it, floating at its size, so sessions' windows are there side by side and its
 picture is its slot. Hyprland's outputs don't change as windows come and go: each change made every input capture
 client (Lan Mouse) open a portal session, which xdg-desktop-portal-hyprland never freed (#4213). How the desk stays as
-it was is in hypr/test-display.lua; the window goes there by NIGHTDRIVE_TESTWIN in its environment
-(hypr/agent-windows.lua), so only a program this starts goes there: not a new window of a program that already runs
-(a browser, Ghostty), which would open its window from the running one.
+it was is in hypr/test-display.lua; the window goes there by NIGHTDRIVE_TESTWIN in its program's environment or its
+parents' (hypr/agent-windows.lua, testwin_proc.py), so whatever a program this starts leaves running goes there too, a
+browser with its profile in the throwaway home as well (#5747). A window with no place there is killed, never shown on
+the desk. The program gets Wayland and no X server. Only a program that hands over to one the user already runs (a
+browser given a profile that is open, with --real-home a Ghostty) opens its window from that one, on the desk.
 
     nightdrive testwin [--size WxH] [--scale S] [--shot FILE] [--wait SEC] [--keep] [--json]
                        [--copy PATH]… [--fill DIR] [--real-home] -- CMD [ARG…]
@@ -64,7 +66,9 @@ from testwin_slots import (DIR, PREFIX, WINDOW, Lock, free_spot, read_slot, scre
 from testwin_shot import LOCKED, blank, covering, locked  # noqa: E402
 from testwin_keys import KeyRefused, lua, quiet_keys, refused  # noqa: E402
 from testwin_keys import chord as key_chord  # noqa: E402
+from testwin_proc import descendants, send, test_name  # noqa: E402
 import testwin_home  # noqa: E402
+import testwin_proc  # noqa: E402
 
 KIT = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "quickshell", "kit")   # the apps' kit
 DEFAULT_WIDTH, DEFAULT_HEIGHT = 1400, 900
@@ -137,7 +141,7 @@ def make_home(name, args):
     if args.real_home:
         print("testwin: --real-home: the program runs on your real files and session: opening it, keys sent to it and "
               "closing it may change or lose your data", file=sys.stderr)
-        return {**os.environ, "NIGHTDRIVE_TESTWIN": name}
+        return {**{k: v for k, v in os.environ.items() if k not in testwin_home.X11}, "NIGHTDRIVE_TESTWIN": name}
     def note(root):     # first of all, so close() removes one left half made
         with open(state_path(name) + ".home", "w") as f:
             f.write(root + "\n")
@@ -151,19 +155,9 @@ def outputs():
     return {m["name"]: m for m in hypr_json("monitors") if m.get("name", "").startswith(PREFIX)}
 
 
-def environ(pid):
-    try:
-        with open(f"/proc/{pid}/environ", "rb") as f:
-            return f.read()
-    except OSError:
-        return b""
-
-
 def clients_on(name):
-    """A test window's windows: their program has NIGHTDRIVE_TESTWIN=name, as agent-windows.lua reads it."""
-    mark = f"\0NIGHTDRIVE_TESTWIN={name}\0".encode()
-    return [c for c in hypr_json("clients")
-            if c.get("pid", 0) > 0 and mark in b"\0" + environ(c["pid"]) + b"\0"]
+    """A test window's windows, by their program (testwin_proc.py), as agent-windows.lua knows them."""
+    return [c for c in hypr_json("clients") if test_name(c.get("pid", 0)) == name]
 
 
 def alive(pid):
@@ -378,7 +372,7 @@ def shoot(name, path):
     colour = blank(region)
     if colour:
         over = covering(hypr_json("layers"), (read_slot(name) or {}).get("output", ""), g,
-                        lambda pid: b"\0NIGHTDRIVE_TESTWIN=" in b"\0" + environ(pid))
+                        test_name)
         if over:
             print(f"testwin: the picture is all one colour ({colour}): a layer of another program is over the test "
                   f"screen ({', '.join(over)}), and grim gets it instead of the window", file=sys.stderr)
@@ -474,16 +468,16 @@ def ipc(name, args):
 def start(name, cmd, env, w, h, timeout):
     """cmd in env (make_home's) as test window name, its slot taken already: its process once its window is there. Its
     output goes to NAME.log."""
+    if not shutil.which(cmd[0], path=env.get("PATH")):
+        die(f"{cmd[0]}: no such command")
     log = open(os.path.join(DIR, f"{name}.log"), "w")
-    try:
-        # A process group of its own, so close() ends all it started
-        proc = subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                                start_new_session=True)
-    except OSError as e:
-        die(f"{cmd[0]}: {e.strerror}")
+    # Under testwin_proc.py, which keeps what it starts together, in a process group of its own, so close() ends it all
+    proc = subprocess.Popen([sys.executable, "-I", testwin_proc.__file__, *cmd], env=env, stdin=subprocess.DEVNULL,
+                            stdout=log, stderr=log, start_new_session=True)
     write_slot(name, {**read_slot(name), "pid": proc.pid})
     end = time.monotonic() + timeout
-    while not clients_on(name):
+    screen = read_slot(name)["output"]
+    while not (wins := clients_on(name)):
         if proc.poll() is not None or time.monotonic() > end:
             why = f"it ended ({proc.returncode})" if proc.returncode is not None else f"none in {timeout:g} s"
             log.flush()
@@ -492,6 +486,11 @@ def start(name, cmd, env, w, h, timeout):
             die(f"no window came to the test screen: {why}. A program that already runs (a browser, Ghostty) "
                 f"opens its window from there, not on the test screen." + (f" Its output:\n{tail}" if tail else ""))
         time.sleep(0.1)
+    # agent-windows.lua moves it as it maps, so one seen elsewhere wasn't known to a Hyprland with an older config
+    if any(c.get("workspace", {}).get("name") != screen for c in wins):
+        send(signal.SIGKILL, descendants(proc.pid))
+        die("the window opened on your desk, not on the test screen, and was closed at once: Hyprland's config doesn't "
+            "know this testwin's windows (hypr/test-process.lua): reload it, or update Nightdrive")
     # Into its slot at its size (test-display.lua), before the wait for it to draw there
     st = read_slot(name)
     m = outputs().get(st["output"]) or {}

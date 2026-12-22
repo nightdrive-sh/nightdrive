@@ -98,10 +98,11 @@ class ThrowawayHome(unittest.TestCase):
             HYPRLAND_INSTANCE_SIGNATURE="h", NOTES_DIR=f"{self.home}/Notes", SSH_AUTH_SOCK=f"{self.run}/ssh",
             PULSE_SERVER=f"unix:{self.run}/pulse", GH_TOKEN="t",
             XDG_STATE_HOME=f"{self.home}/state", DBUS_SESSION_BUS_ADDRESS=f"unix:path={self.run}/bus",
+            DISPLAY=":0", XAUTHORITY="/run/xauth",
             CLAUDECODE="1", NIGHTDRIVE_LOCK_PREVIEW="1", DECK_BIN="/opt/deck")
         for name in ("CLAUDE_CODE_MESSAGING_TOKEN", "ANTHROPIC_API_KEY", "NIGHTDRIVE_TASK", "NIGHTDRIVE_RUNS",
                      "HYPRLAND_INSTANCE_SIGNATURE", "NOTES_DIR", "SSH_AUTH_SOCK",
-                     "PULSE_SERVER", "GH_TOKEN"):
+                     "PULSE_SERVER", "GH_TOKEN", "DISPLAY", "XAUTHORITY"):
             self.assertNotIn(name, env)
         for name in ("HOME", "XDG_RUNTIME_DIR", *th.XDG):
             self.assertTrue(env[name].startswith(root + "/"), name)

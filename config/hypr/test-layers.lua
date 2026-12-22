@@ -16,25 +16,16 @@
 --   stays open (Hyprland then gives it the keyboard, with no event), so a short timer looks for those too.
 -- Nightdrive's own apps ask for no keyboard on a test screen (Files' QuickLook.qml, kit/AppImagePreview.qml), so this
 -- only catches what didn't.
--- A test program is known by NIGHTDRIVE_TESTWIN in its environment, as agent-windows.lua knows its windows.
+-- A test program is known by NIGHTDRIVE_TESTWIN in its environment or an ancestor's (test-process.lua), as
+-- agent-windows.lua knows its windows.
 
 local DIR = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/nightdrive/testwin"
 local POLL_MS = 250       -- how soon a layer that turned exclusive is closed; a loop over a handful of layers
 local KILL_AFTER_MS = 1000  -- after SIGTERM, before SIGKILL
 local NONE, EXCLUSIVE = 0, 1  -- keyboard_interactivity: 0 none, 1 exclusive, 2 on demand
 
+local TestProcess = require("test-process")
 local quiet_focus = require("quiet-focus")   -- gives the keyboard back without moving the pointer
-
--- The test window's name (NIGHTDRIVE_TESTWIN) of the layer's program, or nil
-local function test_name(l)
-    local pid = tonumber(l.pid)
-    if not pid or pid <= 0 then return nil end
-    local f = io.open("/proc/" .. pid .. "/environ", "rb")
-    if not f then return nil end
-    local env = "\0" .. (f:read("a") or "")
-    f:close()
-    return env:match("\0NIGHTDRIVE_TESTWIN=([^\0]+)")
-end
 
 -- Layers looked at, "<address> <keyboard_interactivity>": each is closed or given back once, and another program's
 -- exclusive layer (a dialog) isn't read again on each poll. Cleared of closed ones as a layer closes, as an address
@@ -82,7 +73,7 @@ local function look(l, opened)
     local key = l.address .. " " .. kind
     if seen[key] then return end
     seen[key] = true
-    local name = test_name(l)
+    local name = TestProcess.name(l.pid)
     if not name then return end
     if kind == EXCLUSIVE then shut(l, name) else give_back() end
 end

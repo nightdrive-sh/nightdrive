@@ -45,7 +45,7 @@ with `nightdrive testwin [--size W[xH]] [--shot FILE] -- CMD` (`--keep`, then `t
 which puts it on a headless screen out of sight and takes its picture there (widths 1400, 720, 560, 420), or in the
 sandbox. It runs in a throwaway home with the desk's look and none of the user's data, bus, keyring, Hub, Claude, MIDI devices or sound
 (#5044, #5294): give it data with `--fill DIR` (made up, laid out as a home) or `--copy PATH` (the user's own, copied), and
-call its IPC with `testwin ipc NAME call …`. Never `--real-home` on your own: opening an app there changes the user's data. Its timers and animations run there as on the desk (`testwin check`): a save or step that doesn't come is the
+call its IPC with `testwin ipc NAME call …`. A browser goes there too with a throwaway profile (`--user-data-dir=/tmp/…`, never one the user has open: that window opens on the desk, #5747). Never `--real-home` on your own: opening an app there changes the user's data. Its timers and animations run there as on the desk (`testwin check`): a save or step that doesn't come is the
 app's. Keys go to it with `testwin keys NAME KEY…` (`j`, `Return`, `ctrl+s`), not Hyprland's `send_shortcut`, which a
 Qt window out of focus ignores (#4160): our apps' windows (each has an `AppTestKeys {}`) get them with no focus moved
 (#4266), any other program's takes the keyboard for the moment; exit 3 means a key of the user's came meanwhile. The exceptions are a window the user is meant to see (Try, a demo they asked for): started from your shell, not

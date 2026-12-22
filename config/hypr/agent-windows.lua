@@ -17,24 +17,17 @@
 -- While a layer has the keyboard (the launcher, a menu: keyboard-layer.lua, #3206), Hyprland gave the window none, and
 -- any focus dispatch here would take the keyboard from the layer: then nothing is focused.
 --
--- One started by `nightdrive testwin` (NIGHTDRIVE_TESTWIN=<its name> in its environment, set whether or not a session
--- started it) goes to its slot on the test screen instead, out of sight (test-display.lua, #3933).
+-- One started by `nightdrive testwin` (NIGHTDRIVE_TESTWIN=<its name> in its environment or an ancestor's:
+-- test-process.lua; set whether or not a session started it) goes to its slot on the test screen instead, out of sight
+-- (test-display.lua, #3933). One with no place there (its slot or the test screen has gone) is killed: a test window
+-- never shows on the desk (#5747).
 
 local MARK = "\0CLAUDECODE=1\0"   -- in /proc/PID/environ, NUL-separated (a NUL is put before the first variable)
 
 local held = require("keyboard-layer").held
 local TestDisplay = require("test-display")
+local TestProcess = require("test-process")
 local quiet_focus = require("quiet-focus")   -- gives the keyboard back without moving the pointer
-
--- The window's process environment, a NUL before each variable, or nil
-local function environ(w)
-    if not (w and w.pid and w.pid > 0) then return nil end
-    local f = io.open("/proc/" .. w.pid .. "/environ", "rb")
-    if not f then return nil end
-    local env = f:read("a") or ""
-    f:close()
-    return "\0" .. env
-end
 
 -- The window that had the keyboard before w: the lowest focus history id but w's own
 local function before(w)
@@ -46,13 +39,10 @@ local function before(w)
     return prev
 end
 
--- What an agent's window is: its test screen's name (from testwin) or true, else nil
+-- What an agent's window is: its test window's name (from testwin) or true, else nil
 local function agent(w)
-    local env = environ(w)
-    if not env then return nil end
-    local test = env:match("\0NIGHTDRIVE_TESTWIN=([^\0]+)")
-    if test then return test end
-    return env:find(MARK, 1, true) and true or nil
+    if not (w and w.pid and w.pid > 0) then return nil end
+    return TestProcess.name(w.pid) or TestProcess.environ(w.pid):find(MARK, 1, true) and true or nil
 end
 
 -- Windows in their map: address -> { kind = agent(w), regroup = auto_group to turn back on }
@@ -93,6 +83,7 @@ hl.on("window.open", function (w)
     local prev = before(w)
     if w.group then w.group:remove(w) end
     local away = test and TestDisplay.take(w, test)
+    if test and not away then TestDisplay.refuse(w) end
     local now = hl.get_active_window()
     if now and now.address == w.address and not held() then
         if prev then
