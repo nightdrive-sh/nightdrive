@@ -76,7 +76,7 @@ QtObject {
         if ((ctrl || e.modifiers & Qt.MetaModifier) && k === Qt.Key_Backspace && e.isAutoRepeat) { e.accepted = true; return }
         // ⌘X ⌘V as x v (#5667); ⌘V comes as Shift+Insert (hypr/bindings.lua)
         const cmd = (ctrl || e.modifiers & Qt.MetaModifier) && !alt && !shift
-        if (cmd && k === Qt.Key_X) { cut.take(); e.accepted = true; return }
+        if (cmd && k === Qt.Key_X) { if (panes.at === "list") cut.take(); e.accepted = true; return }
         if (cmd && k === Qt.Key_V || shift && !ctrl && k === Qt.Key_Insert) { cut.paste(); e.accepted = true; return }
         // A letter with ⌘ or Ctrl held isn't the bare letter's: ⌘E archived, ⌘U marked unread. ⌘A and ⌘C are taken below
         if ((ctrl || e.modifiers & Qt.MetaModifier) && k >= Qt.Key_A && k <= Qt.Key_Z && k !== Qt.Key_A && !reader.isCopy(e)) return

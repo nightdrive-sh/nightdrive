@@ -5,7 +5,8 @@ import QtQuick
 // The list keeps the keys in both: focus in the thread's text stopped the window's keys (Thread.qml), so `pane` only
 // says which part they act on. h and ← go there from the list too, as in Tasks and the other apps (#4129). In the
 // folders ↑ ↓ (j k) pick a folder, l, o, →, h, ←, Enter or Esc go back to the list, and every other key works as it does there,
-// but for s and ⌘A: nothing is marked in the folders.
+// but for s and ⌘A, as nothing is marked in the folders, and
+// for what acts on a message (actsOnMessage): d there trashed the message open beside the folders (#5667).
 QtObject {
     id: root
     required property var win
@@ -33,7 +34,13 @@ QtObject {
         // One of your own folders: ⌫ or d deletes it, after asking (SortMenus.qml), as its menu does
         else if ((k === Qt.Key_Backspace || k === Qt.Key_Delete || plain && k === Qt.Key_D) && win.folders[win.folder].own) win.menus.askDelete(win.folder)
         else if (k === Qt.Key_F2 && win.folders[win.folder].own) win.menus.askRename(win.folder)
-        else return false
+        else if (!actsOnMessage(e)) return false
         return true
+    }
+    // Archive, reply, forward, read, trash, spam, move, cut, a note. ⇧U and ⌘⇧⌫ are the folder's own: all read, empty it
+    function actsOnMessage(e) {
+        const cmd = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier), shift = e.modifiers & Qt.ShiftModifier
+        if (e.key === Qt.Key_Backspace || e.key === Qt.Key_Delete) return !(cmd && shift)
+        return !cmd && e.text !== "" && "aAeErRfFuidDmMx!#".includes(e.text) || e.key === Qt.Key_Menu || shift && e.key === Qt.Key_F10
     }
 }

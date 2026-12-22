@@ -80,6 +80,13 @@ class Mail(appkeys_case.Case):
             "[search]\nexclude_tags=deleted;spam;\n" % root)
         subprocess.run(["notmuch", "new", "--quiet"], env=env, check=True, capture_output=True)
 
+    def test_message_from_the_folders(self):
+        """In the folders no key acts on the message open beside them (#5667): d trashed it."""
+        app, was = self.go("sidebar")
+        for key in ("d", "Delete", "a", "u", "r"):
+            now = app.press(key, quiet=300)
+            self.assertEqual((now["rows"], now["texts"], self.side(now)), (was["rows"], was["texts"], True), key)
+
 
 if __name__ == "__main__":
     appkeys_case.main()
