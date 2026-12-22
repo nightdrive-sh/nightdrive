@@ -37,17 +37,17 @@ Item {
             c: root.c
             title: root.title()
             subtitle: root.subtitle()
-            AppIconButton {
+            AppHeaderButton {
                 visible: !root.navShown
                 c: root.c; glyph: "panel-left"; tip: "Views"; keys: "Tab"; tipAlign: "right"
                 onClicked: root.showNav()
             }
             AppButton {
-                c: root.c; glyph: "sparkles"; label: root.narrow ? "" : "Ask Claude"
+                c: root.c; large: true; glyph: "sparkles"; label: root.narrow ? "" : "Ask Claude"
                 tip: "A review of the day from Claude, in Ask Claude"; keys: "⇧C"
                 onClicked: root.askClaude()
             }
-            AppIconButton {
+            AppHeaderButton {
                 c: root.c; glyph: "settings"; tip: "Settings"; keys: "⌘,"; tipAlign: "right"
                 onClicked: root.settings()
             }
