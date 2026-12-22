@@ -1,0 +1,83 @@
+import QtQuick
+import qs
+
+// Keeps a conversation's list at its last line until the user scrolls away from it (#5674), as the kit's ClaudeFollow
+// does for the Claude threads. The view can't be asked where it is right after it was moved: rows get their full height
+// (wrapped lines, a burst's) while and after the view is put at its end, which leaves it short of the end. "Is it at
+// the end" then said no, so nothing brought it there, and the short spot was kept as the place one was reading. So
+// whether to follow is kept here (on), and only the user's own scrolling lets go of it: the touchpad
+// (TouchScroll.scrolled), the wheel or a finger (the view's moving), and the keys (scrolled(), ConversationView.scroll).
+QtObject {
+    id: follow
+    required property ListView view
+    required property TouchScroll touch
+    property bool ready: true           // the lines are placed: before that, the one placing them moves the view
+    property bool on: true
+    signal moved()                      // the view was put at its end, or the user scrolled
+
+    readonly property real endY: view.originY + view.contentHeight + view.bottomMargin - view.height
+    // Now, for the ↓ ball
+    readonly property bool there: (view.contentY, view.contentHeight, view.height, atEnd())
+    // A pixel's slack: a fractional scale leaves contentY a hair above the bottom
+    function atEnd() { return view.atYEnd || view.contentHeight <= view.height || view.contentY >= endY - 1 }
+
+    // One call may stop short, as the rows it makes grow: again until it is there, a few times at most
+    function toEnd() {
+        glide.stop()
+        on = true
+        view.positionViewAtEnd()
+        for (let i = 0; i < 4 && !atEnd(); i++) { view.forceLayout(); view.positionViewAtEnd() }
+        moved()
+    }
+    // Row i in the middle of the view, or the end where the lines under it don't fill the rest
+    function centre(i) {
+        glide.stop()
+        view.positionViewAtIndex(i, ListView.Center)
+        const row = view.itemAtIndex(i)
+        settleAt(row ? row.y + (row.height - view.height) / 2 : view.contentY)
+    }
+    // The view at y, or at the end where y is past it
+    function settleAt(y) {
+        if (y >= endY - 1) { toEnd(); return }
+        view.contentY = y
+        on = atEnd()
+        moved()
+    }
+    // The ball and End (⌘End): to the latest line, gliding the last two screens of the way as the Claude threads do
+    function glideToEnd() {
+        const from = view.contentY
+        toEnd()
+        const to = view.contentY
+        if (Math.abs(to - from) < 2) return
+        view.contentY = Math.max(from, to - view.height * 2)
+        glide.to = to
+        glide.start()
+    }
+    property NumberAnimation glide: NumberAnimation {
+        target: follow.view; property: "contentY"; duration: 260; easing.type: Easing.OutCubic
+        onFinished: follow.toEnd()
+    }
+    function scrolled() {
+        glide.stop()                    // the user's own scroll wins over the glide
+        on = atEnd()
+        moved()
+    }
+
+    // Once what changes now has changed, and before it is drawn; still following then (a scroll meanwhile let go of it)
+    function hold() { if (on && ready) Qt.callLater(stick) }
+    function stick() { if (on && ready && !glide.running && !atEnd()) toEnd() }
+
+    property Connections ofTouch: Connections {
+        target: follow.touch
+        function onScrolled() { follow.scrolled() }
+    }
+    property Connections ofView: Connections {
+        target: follow.view
+        function onContentYChanged() { if (follow.view.moving) follow.scrolled() }
+        function onMovementEnded() { follow.scrolled() }
+        function onContentHeightChanged() { follow.hold() }
+        // A card over the field (NameCard, the person away) shortens the view: one at the end stays there. A window
+        // made higher may bring the end into view with no scroll: followed from then on
+        function onHeightChanged() { if (follow.ready && !follow.on && follow.atEnd()) follow.on = true; follow.hold() }
+    }
+}

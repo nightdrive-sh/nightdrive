@@ -57,7 +57,7 @@ Item {
         const first = same && shownCount === 0 && msgs.length > 0
         // At the end, or the user's own line just sent, or what is wrong with it (#5202): the end, to see it
         const last = msgs.length ? msgs[msgs.length - 1] : null
-        const end = pinned || atEnd() || !!last && (last.from === chat.me || !!last.answer)
+        const end = follow.on || follow.atEnd() || !!last && (last.from === chat.me || !!last.answer)
         // An older page put before the lines (scrolled to the top): the place where the user left off moves down by
         // as many, and the view stays on the line it showed
         const grown = same && shownFirst && msgs.length && msgs[0] !== shownFirst ? msgs.indexOf(shownFirst) : -1
@@ -80,9 +80,9 @@ Item {
         for (const r of rows) r.key = id + "|" + r.key
         lines = rows
         if (!same || first || seeking) Qt.callLater(arrive)
-        else if (anchor) Qt.callLater(() => keep(anchor))
+        else if (anchor && !follow.on) Qt.callLater(() => keep(anchor))
         // Scrolled back, nothing to do: the rows shown keep their places as rows come under them
-        else Qt.callLater(() => { if (end) { list.positionViewAtEnd(); pinned = true } placing = false; nearTop() })
+        else Qt.callLater(() => { if (end) follow.toEnd(); placing = false; nearTop() })
         Qt.callLater(countBelow)
     }
     // Where the user left off, as it was on opening: seen at once, the New line stays until another is opened
@@ -90,7 +90,6 @@ Item {
     property string leftAt: ""          // the read marker's time then
     // A line naming the user (MessageLine's tint; Lines.js says which)
     function namedAt(i) { return i >= 0 && i < lines.length && !!lines[i].named }
-    readonly property bool atEndNow: (list.contentY, list.contentHeight, list.height, atEnd())
     function markerOf(id) { return chat.marker ? chat.marker(id) : "" }
     // The place of the one left is kept; not where none follows (the window going: its list may be emptied already)
     onIdChanged: { if (id) { keepPlace(shownId); places.flush() } hitKey = ""; seeking = null; seekPages = 0; readAt = chat.read(id); leftAt = markerOf(id); settled = false; rebuild(); info.open = false }
@@ -101,10 +100,9 @@ Item {
         // Read up to a line older than all of these: every one is new, so from the first, and the pages before come
         // on scrolling up (the New line among them)
         const further = i < 0 && leftAt !== "" && msgs.length > 0 && msgs[0].time > leftAt
-        if (i > 0) list.positionViewAtIndex(i, ListView.Center)
-        else if (further) list.positionViewAtBeginning()
-        else list.positionViewAtEnd()
-        pinned = atEnd()                // the one left may have been, and a view placed where it was emits nothing
+        if (i > 0) follow.centre(i)
+        else if (further) { list.positionViewAtBeginning(); follow.on = follow.atEnd() }
+        else follow.toEnd()
         if (visible) chat.seen(id)
         settled = msgs.length > 0
         placing = false
@@ -134,8 +132,7 @@ Item {
         seeking = null
         list.positionViewAtIndex(n, ListView.Beginning)
         const item = list.itemAtIndex(n)
-        if (item) list.contentY = Math.min(item.y + p.off, list.originY + list.contentHeight - list.height)
-        pinned = atEnd()
+        follow.settleAt(item ? item.y + p.off : list.contentY)
         if (visible) chat.seen(id)
         settled = true
         placing = false
@@ -146,8 +143,8 @@ Item {
     // This conversation's place now: its top message and how far past the top, or null at the end
     function keepPlace(cid) {
         if (chat.demo || !cid || cid !== shownId || !settled || placing || seeking || !lines.length || list.count !== lines.length) return
-        // Following the end (pinned) is the end, though a row laid out late left the view short of it (#5240)
-        if (pinned || atEnd()) { places.put(cid, null); return }
+        // Following the end is the end, though a row laid out late left the view short of it (#5240)
+        if (follow.on || follow.atEnd()) { places.put(cid, null); return }
         let i = Math.max(0, list.indexAt(list.width / 2, list.contentY + 1))
         while (i < lines.length && lines[i].type !== "msg") i++
         const item = i < lines.length ? list.itemAtIndex(i) : null
@@ -159,19 +156,18 @@ Item {
     function keepNow() { keepPlace(id); places.write() }
     ReadingPlace { id: places }
     Timer { id: placeSoon; interval: 400; onTriggered: root.keepPlace(root.id) }
-    property bool pinned: true          // at the end when last scrolled: kept there as the view's height changes
-    // Still following once the call comes (a scroll meanwhile let go of it)
-    function followEnd() { if (pinned && !atEnd()) { list.positionViewAtEnd(); countBelow() } }
-    // A pixel's slack: a fractional scale leaves contentY a hair above the bottom
-    function atEnd() {
-        return list.atYEnd || list.contentHeight <= list.height
-            || list.contentY >= list.originY + list.contentHeight + list.bottomMargin - list.height - 1
+    // At the end until the user scrolls away from it: rows laid out late don't leave the view short of it (#5674)
+    FollowEnd {
+        id: follow
+        view: list; touch: touch
+        ready: root.settled && !root.placing
+        onMoved: root.countBelow()
     }
 
     // The messages under the view's foot, on the ↓ ball (#5228)
     property int below: 0
     function countBelow() {
-        if (atEnd()) { below = 0; return }
+        if (follow.atEnd()) { below = 0; return }
         const i = list.indexAt(list.width / 2, list.contentY + list.height - 2)
         if (i < 0) { below = 0; return }
         let n = 0
@@ -179,22 +175,8 @@ Item {
         for (let j = i + 1; j < lines.length; j++) if (lines[j].type === "msg") n += lines[j].text.split("\n").filter(t => t.trim()).length || 1
         below = n
     }
-    // The ball and End (⌘End): to the latest line, gliding the last two screens of the way as the Claude threads do
-    function toLatest() {
-        glide.stop()
-        const from = list.contentY
-        list.positionViewAtEnd()
-        const to = list.contentY
-        if (Math.abs(to - from) < 2) return
-        list.contentY = Math.max(from, to - list.height * 2)
-        glide.to = to
-        glide.start()
-    }
-    NumberAnimation {
-        id: glide
-        target: list; property: "contentY"; duration: 260; easing.type: Easing.OutCubic
-        onFinished: { list.positionViewAtEnd(); root.pinned = true; root.countBelow() }
-    }
+    // The ball and End (⌘End)
+    function toLatest() { follow.glideToEnd() }
 
     // A message found (#5534): its row in the middle of the view, highlighted until Esc takes the view back to the end
     // (leaveHit) or another conversation opens. Called once its lines are here (IrcChat.reached)
@@ -203,10 +185,8 @@ Item {
     function placeHit(hit) {
         const n = Found.rowOf(lines, hit)
         if (n < 0) return
-        glide.stop()
         seeking = null; settled = true; placing = false
-        list.positionViewAtIndex(n, ListView.Center)
-        pinned = atEnd()
+        follow.centre(n)
         hitKey = lines[n].key
         countBelow()
     }
@@ -271,7 +251,10 @@ Item {
     // Up to the header too (an older page loading, #5234): it sits above the first line, before y 0
     function scroll(pages) {
         const top = list.originY - list.topMargin, bottom = list.originY + list.contentHeight - list.height
-        list.contentY = Math.max(top, Math.min(bottom, list.contentY + pages * list.height * 0.85))
+        const y = list.contentY + pages * list.height * 0.85
+        if (y >= bottom) { follow.toEnd(); return }
+        list.contentY = Math.max(top, y)
+        follow.scrolled()
     }
 
     ColumnLayout {
@@ -324,16 +307,12 @@ Item {
             Layout.fillHeight: true
             ListView {
                 id: list
-                TouchScroll { view: list }
+                TouchScroll { id: touch; view: list }
                 anchors.fill: parent
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
-                onContentYChanged: { root.nearTop(); root.countBelow(); placeSoon.restart(); if (!glide.running) root.pinned = root.atEnd() }
-                // A card over the field (NameCard, the person away) shortens the view: one at the end stays there
-                onHeightChanged: { if (root.pinned && root.settled) Qt.callLater(list.positionViewAtEnd); root.countBelow() }
-                // A row whose height comes only after it is placed (a burst's wrapped lines, #5240) grows the content
-                // under a view put at its end: it follows, else the last line is left under the field with the ↓
-                onContentHeightChanged: if (root.pinned && root.settled && !root.placing && !glide.running) Qt.callLater(root.followEnd)
+                onContentYChanged: { root.nearTop(); root.countBelow(); placeSoon.restart() }
+                onHeightChanged: root.countBelow()
                 // A short conversation sits at the foot, by the field, as in every messages app
                 topMargin: Math.max(0, height - contentHeight)
                 model: ScriptModel { values: root.lines; objectProp: "key" }
@@ -417,7 +396,7 @@ Item {
             ClaudeToEnd {
                 c: root.c
                 follow: QtObject {
-                    readonly property bool on: root.atEndNow
+                    readonly property bool on: follow.there
                     readonly property var view: list
                 }
                 count: root.below
