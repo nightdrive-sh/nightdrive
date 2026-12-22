@@ -4,7 +4,7 @@
 const $ = (s, r = document) => r.querySelector(s), app = $("#window"), params = new URLSearchParams(location.search);
 const S = { dev: LAUNCHKEY, picked: { launchkey: "knob6", xbox: "guide" }, open: false, undo: [], still: params.has("still") };
 const SWITCHES = [
-  { id: "view", name: "Device view", options: [["side", "1 Side"], ["card", "2 Card"], ["list", "3 List"]] },
+  { id: "view", name: "Device view", options: [["side", "Side"], ["card", "Card"], ["list", "List"]] },
   { id: "labels", name: "Actions on the device", options: [["names", "Names"], ["icons", "Icons"]] },
   { id: "studio", name: "Studio", options: [["closed", "Closed"], ["open", "Open"]], set: v => { LAUNCHKEY.held = v === "open"; } },
   { id: "game", name: "Game", options: [["off", "None"], ["on", "Running"]], set: v => { XBOX.held = v === "on"; } },
