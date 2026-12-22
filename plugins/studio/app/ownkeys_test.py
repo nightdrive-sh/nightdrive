@@ -137,7 +137,7 @@ ShellRoot {
             selected: roll.sel.join(" "), copied: roll.clip.length, clip: studio.audioLane.sel, armed: studio.audioTakes.armed,
             zoom: Math.round((studio.audioTrack ? studio.audioLane : roll).zoom * 100) / 100,
             recording: studio.recording, counting: studio.counting, said: studio.message,
-            jobs: root.files.queue.map(j => j.args[0] + " " + root.files.nameOf(j.args[j.args.length - 1])).join(", "), panels: [studio.showSongs && "songs", studio.showSettings && "settings", studio.showScale && "scale"].filter(x => x).join(" "),
+            jobs: root.files.queue.map(j => j.args[0] + " " + root.files.nameOf(j.args.find(a => a.endsWith(".studio")))).join(", "), panels: [studio.showSongs && "songs", studio.showSettings && "settings", studio.showScale && "scale"].filter(x => x).join(" "),
             sheet: root.sheet.shown, song: root.songs.visible ? root.songs.cursor : -1,
             renaming: root.songs.editing >= 0 ? "song " + root.songs.editing : root.tracks.editing >= 0 ? "track " + root.tracks.editing : "",
             typed: field ? at.text : null, sent: eng.sent.join(", ")
