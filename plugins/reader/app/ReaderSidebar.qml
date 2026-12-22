@@ -30,7 +30,8 @@ AppSidebar {
         gPending = false
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { app.windowKey(e); return }
         app.look.moved(e)
-        if (k === Qt.Key_Down || k === Qt.Key_J) pickAt(at + 1)
+        if (k === Qt.Key_Escape && app.sheetShown) app.toggleSheet()    // the key sheet over the window first
+        else if (k === Qt.Key_Down || k === Qt.Key_J) pickAt(at + 1)
         else if (k === Qt.Key_Up || k === Qt.Key_K) pickAt(at - 1)
         else if (k === Qt.Key_Home || gg) pickAt(0)
         else if (e.text === "g") gPending = true

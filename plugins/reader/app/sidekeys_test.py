@@ -107,6 +107,22 @@ class SideKeys(base.FeedsPage):
         p = self.settle(lambda p: p["side"])
         self.assertTrue(p["side"], p)
 
+    def test_a_panel_opened_at_once_marks_nothing_read(self):
+        self.start(True, 2)
+        self.press("h", "j", "d")       # the preview's timer still runs as the question takes the keys
+        time.sleep(0.8)
+        self.assertEqual(self.place()["unread"], 1)
+        self.call("answer", "false")
+        self.assertTrue(self.settle(lambda p: p["side"])["side"])
+
+    def test_esc_closes_the_key_sheet_first(self):
+        self.start(True)
+        self.press("h")
+        self.assertTrue(self.press("?")["sheet"])
+        p = self.press("Escape")
+        self.assertEqual((p["sheet"], p["side"]), (False, True))
+        self.assertTrue(self.press("Escape")["front"])
+
 
 if __name__ == "__main__":
     unittest.main()

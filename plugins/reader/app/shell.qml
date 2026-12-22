@@ -56,7 +56,7 @@ ShellRoot {
             }
             // Where the keys are, and on what: the sidebar's row, the front page's page and story
             function place(): string {
-                return JSON.stringify({ side: win.sideKeyed, front: front.focus, source: win.sourceName, page: front.page, pages: front.pages.length,
+                return JSON.stringify({ side: win.sideKeyed, front: front.focus, sheet: sheet.shown, source: win.sourceName, page: front.page, pages: front.pages.length,
                                         current: front.current, list: front.listMode, unread: win.stories.filter(s => !s.read).length })
             }
             function layout(list: bool): void { win.setting("layout", list ? "list" : "front") }
@@ -392,6 +392,7 @@ ShellRoot {
         function openUrl(url) { if (/^https?:\/\//i.test(url)) Qt.openUrlExternally(url) }
         function addFeed() { addPanel.open(true) }
         function openContents() { toc.open() }
+        readonly property alias sheetShown: sheet.shown
         function toggleSheet() { sheet.shown = !sheet.shown }
         function openLink(st) {
             if (st && /^https?:\/\//.test(st.link)) Qt.openUrlExternally(st.link)

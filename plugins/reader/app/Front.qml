@@ -102,8 +102,8 @@ FocusScope {
             if (previewView.story.id !== st.id) previewView.show(st)
             else if (previewView.loading) front.app.store.article(st.id)
             // Going through the sidebar's feeds with the keys shows each one's first story; it is read only once the
-            // keys come to the list (#5664)
-            if (!front.app.sideKeyed) front.app.markRead(st, false)
+            // keys come to the list (#5664), and not under a panel opened meanwhile (which turns the page off)
+            if (!front.app.sideKeyed && front.enabled) front.app.markRead(st, false)
         }
     }
 
