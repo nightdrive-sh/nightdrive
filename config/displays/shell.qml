@@ -47,6 +47,11 @@ ShellRoot {
             const i = Math.max(0, l.findIndex(s => s.id === (current ? current.id : "")))
             picked = l[(i + d + l.length) % l.length].id
         }
+        // A screen put away comes back by any arrow. ⇧ with an arrow is the arrow; with ⌘ or Ctrl it is the desktop's (#5667)
+        function step(side) {
+            if (!current) return keys.pass
+            if (current.away) toggleAway(current); else screens.step(current.id, side)
+        }
         function toggleAway(s) {
             if (!s || s.kind !== "virtual") return
             if (s.away) screens.bringBack(s.id); else screens.putAway(s.id)
@@ -59,8 +64,6 @@ ShellRoot {
             function refresh(): void { screens.refresh() }
         }
 
-        Shortcut { sequences: ["Ctrl+Q", "Meta+Q"]; onActivated: Qt.quit() }
-
         // Wide: the title and the picture on the left, a line, the picked screen's panel on the right from the top down.
         // Narrow: the three one under another, without the line.
         GridLayout {
@@ -70,26 +73,6 @@ ShellRoot {
             columnSpacing: 0; rowSpacing: 0
             focus: true
             AppPointer { c: win.look }
-
-            Keys.onPressed: e => {
-                const k = e.key, s = win.current
-                win.look.moved(e)
-                if (sheet.shown) { sheet.shown = false; e.accepted = true; return }
-                if (k === Qt.Key_Question) sheet.shown = true
-                else if (k === Qt.Key_Tab) win.cycle(1)
-                else if (k === Qt.Key_Backtab) win.cycle(-1)
-                else if (k === Qt.Key_Escape) Qt.quit()
-                // The arrows move a screen by themselves only: with ⌘ or Ctrl held they are the desktop's (#5667)
-                else if (!s || e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
-                else if (k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Up || k === Qt.Key_Down) {
-                    if (s.away) win.toggleAway(s)
-                    else screens.step(s.id, { [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "above", [Qt.Key_Down]: "below" }[k])
-                }
-                else if (e.text === "m" && s.kind !== "virtual") screens.makeMain(s.id)
-                else if (e.text === "a") win.toggleAway(s)
-                else return
-                e.accepted = true
-            }
 
             ColumnLayout {
                 Layout.fillWidth: true
@@ -126,6 +109,25 @@ ShellRoot {
                 screen: win.current
                 onMakeMain: screens.makeMain(win.current.id)
                 onToggleAway: win.toggleAway(win.current)
+            }
+
+            // Last, as it takes a cell of the grid: here an empty row under the others. No sidebar and no rows: the screens
+            // are the picture's, so all but ?, Esc and ⌘Q is Displays's own
+            AppKeys {
+                id: keys
+                app: "displays"
+                c: win.look
+                sheet: sheet; list: content; marks: false
+                does: ({ close: () => Qt.quit() })
+                own: ({
+                    Tab: () => win.cycle(1), "⇧Tab": () => win.cycle(-1),
+                    "Ctrl Tab": () => win.cycle(1), "Ctrl ⇧Tab": () => win.cycle(-1),
+                    "←": () => win.step("left"), "→": () => win.step("right"), "↑": () => win.step("above"), "↓": () => win.step("below"),
+                    "⇧←": () => win.step("left"), "⇧→": () => win.step("right"), "⇧↑": () => win.step("above"), "⇧↓": () => win.step("below"),
+                    m: () => { if (!win.current || win.current.kind === "virtual") return keys.pass; screens.makeMain(win.current.id) },
+                    a: () => win.toggleAway(win.current)
+                })
+                ownRepeats: ["Tab", "⇧Tab", "Ctrl Tab", "Ctrl ⇧Tab"]
             }
         }
 
