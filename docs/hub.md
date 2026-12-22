@@ -344,6 +344,8 @@ python3-cryptography; nothing there needs sudo. Settings › Hub shows whether i
   the iOS app sends them through the Hub.
 - **Which reminders:** those with a time. Waking, login and places happen on the computer. Do Not Disturb on a computer
   that is off doesn't hold them.
+- **Another machine:** `rules on` there moves it, even when the old one is gone; what is left on the old one sends
+  nothing. A computer that leaves the Hub takes its reminders along.
 - **Which phone:** the ones with *Notifications* on for the computer that has the reminder.
 - **What the Hub has:** every computer's waiting reminders and the keys that notify its phones, unencrypted on its disk
   as everything there. What goes to the phone is end-to-end encrypted.

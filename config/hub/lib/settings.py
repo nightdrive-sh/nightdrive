@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import threading
+import time
 from pathlib import Path
 
 
@@ -109,17 +110,26 @@ class Busy(Exception):
 
 class Lock:
     """One sync at a time on this computer: the timer's and a `nightdrive hub sync` typed meanwhile would otherwise
-    both read the same manifest and both send the same change. flock is let go by the kernel if a sync dies."""
+    both read the same manifest and both send the same change. flock is let go by the kernel if a sync dies.
+
+    collection: the lock of one that syncs beside the others (apps.Rule.own_lock). wait: seconds before Busy."""
+
+    def __init__(self, collection=None, wait=0):
+        self.name, self.wait = "lock-" + collection if collection else "lock", wait
 
     def __enter__(self):
         state_dir().mkdir(parents=True, exist_ok=True)
-        self.f = open(state_dir() / "lock", "w")
-        try:
-            fcntl.flock(self.f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            self.f.close()
-            raise Busy("A sync is running already")
-        return self
+        self.f = open(state_dir() / self.name, "w")
+        end = time.monotonic() + self.wait
+        while True:
+            try:
+                fcntl.flock(self.f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self
+            except BlockingIOError:
+                if time.monotonic() >= end:
+                    self.f.close()
+                    raise Busy("A sync is running already")
+                time.sleep(0.1)
 
     def __exit__(self, *exc):
         fcntl.flock(self.f, fcntl.LOCK_UN)

@@ -8,16 +8,21 @@ writes which, are config/signals/remind_hub.py's.
   elsewhere just goes: none is the only copy of anything. Reminders go in and out all day, so neither an emptied
   folder nor many deletions are held.
 - Push keys and the reminders' text: written mode 600 (private).
+- A lock of its own (own_lock): a recording's upload holds the others' for minutes, and by then the Hub has told what
+  this computer told already.
 - after_sync does the phone's answers here (`remind answers`), in a process of its own, as remind's modules are the
   desktop's, not the Hub client's.
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import apps
+import manifest as mf
+import settings
 import tree_watch
 
 CONFIG = Path(__file__).resolve().parents[2]
@@ -41,6 +46,7 @@ class RemindRule(apps.Rule):
     private = True
     holds_emptied = False
     guards_deletions = False
+    own_lock = True
 
     def root(self):
         return remind_hub().folder()
@@ -57,6 +63,14 @@ class RemindRule(apps.Rule):
         except FileNotFoundError:
             pass
         self.tidy(path)
+
+    def left(self):
+        """This computer left the Hub (cli.cmd_leave): the folder goes with what was synced of it. service.json kept
+        here would say on another Hub that the service runs there. Without the manifest too, or joining the same Hub
+        again would take what is gone here for deletions and turn the service off for every computer."""
+        with settings.Lock(self.name, 10):
+            shutil.rmtree(self.root(), ignore_errors=True)
+            mf.Manifest(self.name).path.unlink(missing_ok=True)
 
     def after_pull(self, paths):
         if "service.json" in paths:

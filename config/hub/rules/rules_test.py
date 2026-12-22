@@ -132,6 +132,23 @@ class ServiceTest(Case):
         self.rounds()
         self.assertEqual([], self.relay.sent + self.on_hub("sent"))
 
+    def test_only_the_service_named_tells(self):
+        """One left on a machine the service has moved from, at the same minute."""
+        self.due()
+        old = self.service("0ld")
+        self.svc.follow()
+        old.follow()
+        old.round()
+        self.assertEqual([], self.relay.sent)
+        self.svc.round()
+        old.round()
+        self.assertEqual(1, len(self.relay.sent))
+        self.a.put("service.json", dict(self.svc.files["service.json"], service="0ld"))
+        self.a.only()
+        self.rounds()
+        self.assertFalse(self.svc.was)
+        self.assertEqual(1, len(self.relay.sent))
+
     def test_too_old_isnt_told(self):
         r = self.due()
         self.now = r["at_unix"] + due.OLD + 1

@@ -165,19 +165,30 @@ def find(app, rid, p=None):
     return None
 
 
+EARLY = 5                 # s a clock may be set back between a timer's firing and its row's claim
+
+
+def put_off(row):
+    """Whether the phone's Later moved this row to a time still to come (remind_answers.py, #5733): it has a timer for
+    that, so whatever started it before leaves it alone. Only such a row is judged by the clock: another whose timer
+    fired would be lost if the clock said "not yet"."""
+    return bool(row.get("put_off")) and row.get("at", 0) > time.time() + EARLY
+
+
 def mark(app, rid, p=None, **fields):
-    """Sets fields on a waiting row (state="unlock"). False when it is gone: claimed, or cancelled."""
+    """Sets fields on a waiting row (state="unlock"). False when it is gone (claimed, or cancelled) or put off."""
     with locked(app, p) as rows:
-        r = next((r for r in rows if r["id"] == rid), None)
+        r = next((r for r in rows if r["id"] == rid and not put_off(r)), None)
         if r is not None:
             r.update(fields)
     return r is not None
 
 
 def claim(app, rid, p=None):
-    """The row out of the file, for the caller alone to act on → the row, or None when another took it first."""
+    """The row out of the file, for the caller alone to act on → the row, or None when another took it first or it was
+    put off meanwhile (while the caller waited for the unlock, or for the Hub)."""
     with locked(app, p) as rows:
-        r = next((r for r in rows if r["id"] == rid), None)
+        r = next((r for r in rows if r["id"] == rid and not put_off(r)), None)
         if r is not None:
             rows.remove(r)
     return r
@@ -192,10 +203,12 @@ def take(app, rid, waits=True, p=None, locked_now=None, wait=None, disarm=None, 
     disarm(row id) stops an arrival's or a leaving's week timer once it is claimed (default: its systemd timer)."""
     if app == "remind":
         import remind_hub
-        if remind_hub.settle(rid, p):
-            r = find(app, rid, p)
-            if r is None or r["row"].get("at", 0) > time.time():
-                return None         # done on the phone, or put off there: its new time has a timer of its own
+        remind_hub.settle(rid, p)
+        r = find(app, rid, p)
+        if r is None:
+            return None             # done on the phone
+        # Since when it waits for the unlock: the phone hears of it then, and may answer that (remind_answers.py)
+        mark_fields["waited"] = r["row"].get("waited") or round(time.time())
     if waits:
         if locked_now is None or wait is None:
             import actions

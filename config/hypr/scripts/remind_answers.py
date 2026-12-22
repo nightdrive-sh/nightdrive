@@ -5,8 +5,9 @@ files, config/companion/protocol.md what a phone writes in one.
 
 An answer is to the reminder as it had come by the time of the press (made):
 - open here since: done, or waiting again, as the banner's own Done and Later;
-- waiting here, its time passed (the computer slept past it, or it waits for the unlock): done without ever showing,
-  or waiting for the new time;
+- waiting here, its time passed (the computer slept past it) or its event come (it waits for the unlock): done without
+  ever showing, or waiting for the new time, marked put_off so that who waits for the unlock leaves it to its timer
+  (rules_rows.put_off);
 - anything else (done or put off here since, cancelled, the same rule's next one): answered already, nothing to do.
 A Later whose time has passed too comes at once, as any late one. Each answer's file goes once it is done: taken away
 last, so a crash does it again, which then finds nothing.
@@ -23,8 +24,14 @@ SOON = 2                  # s: the timer of a Later that has passed already (one
 
 
 def came(r):
-    """When an open one came: for one told late, the time it was for, as the phone had it then."""
+    """When an open one came: for one told late or after the unlock, when the phone had it."""
     return r.get("due") or r["came"]
+
+
+def came_at(row):
+    """When a waiting one came as the phone sees it: its time, or for an event (wake, login, a place) when it began to
+    wait for the unlock (rules_rows.take); None before that."""
+    return row["at"] if remind_hub.is_time(row) else row.get("waited") if row.get("state") == "unlock" else None
 
 
 def set_again(s, rows, row):
@@ -68,16 +75,17 @@ def answer_open(s, rid, a):
 
 def answer_waiting(s, rid, a):
     with s.state() as rows:
-        r = next((x for x in rows if x["id"] == rid and remind_hub.is_time(x) and x["at"] <= a["made"] + SKEW), None)
+        r = next((x for x in rows if x["id"] == rid and came_at(x) and came_at(x) <= a["made"] + SKEW), None)
         if r is None:
             return False
         if a["action"] == "later":
-            set_again(s, rows, {"id": rid, "at": int(a["at"]), "message": r["message"], **remind_open.kept(r)})
+            set_again(s, rows, {"id": rid, "at": int(a["at"]), "message": r["message"], "put_off": True,
+                                **remind_open.kept(r)})
             return True
         s.disarm(rid)
         rows.remove(r)
     # As one that came and was done here, so that `remind reopen` undoes it
-    keep_done({"id": rid, "message": r["message"], "note": "", "came": int(r["at"]), "closed": None, "returns": [],
+    keep_done({"id": rid, "message": r["message"], "note": "", "came": int(came_at(r)), "closed": None, "returns": [],
                "back": None, **remind_open.kept(r)})
     return True
 

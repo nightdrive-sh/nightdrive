@@ -3,7 +3,9 @@
 
 The Hub's collection `remind`, here ~/.local/share/nightdrive/remind-hub (config/hub/lib/remind_rule.py syncs it), each
 file written by one side only, so nothing is ever merged. HOST is phones.host(), ID the reminder's:
-  service.json           by `nightdrive hub setup … rules on`: without it nothing here writes anything
+  service.json           by `nightdrive hub setup … rules on`: without it nothing here writes anything. It names the Hub
+                         it is on (hub), as another one joined later has no service, and the one service that tells
+                         (service: rules_setup.py)
   push/HOST.json         this computer's phones (phones.share)
   waiting/HOST/ID.json   {id, at, message}: a time reminder that waits, by this computer; gone once told or cancelled,
                          which is how the Hub knows not to tell it
@@ -45,13 +47,15 @@ def service():
     return phones.read(os.path.join(folder(), "service.json"), {})
 
 
-def joined():
+def hub_id():
+    """The id of the Hub this computer syncs with, None before its first sync or without one."""
     conf = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return bool(phones.read(os.path.join(conf, "nightdrive/hub.json"), {}).get("url"))
+    return phones.read(os.path.join(conf, "nightdrive/hub.json"), {}).get("server")
 
 
 def on():
-    return bool(service().get("on")) and joined()
+    s, hub = service(), hub_id()
+    return bool(s.get("on")) and bool(hub) and s.get("hub") == hub
 
 
 def file(kind, rid):

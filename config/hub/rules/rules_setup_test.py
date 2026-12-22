@@ -79,6 +79,26 @@ class RulesSetupTest(unittest.TestCase):
         self.assertEqual({}, self.hub.live("remind"))
         self.assertFalse((self.folder / "service.json").exists())
 
+    def test_another_machine_takes_over_and_off_at_the_wrong_one_leaves_it_on(self):
+        self.assertEqual(0, self.on())
+        first = self.service()
+        self.assertIn("--service " + first["service"], (self.home / UNIT).read_text())
+        self.assertEqual(0, self.on())
+        self.assertEqual(first["service"], self.service()["service"], "again on the same machine: the same service")
+        rules_setup.write_service(dict(first, setup=dict(first["setup"], machine="other", where="jari@other")))
+        self.assertEqual(0, self.on())
+        now = self.service()
+        self.assertNotEqual(first["service"], now["service"])
+        self.assertIn("--service " + now["service"], (self.home / UNIT).read_text())
+
+        moved = dict(now, service="0123456789abcdef", setup=dict(now["setup"], machine="third", where="jari@third"))
+        rules_setup.write_service(moved)
+        self.assertEqual(0, rules_setup.off("jari@hub", ssh=self.machine), "what was left there goes")
+        self.assertFalse((self.home / UNIT).exists())
+        self.assertEqual(1, rules_setup.off("jari@hub", ssh=self.machine), "nothing there")
+        self.assertEqual(moved, self.service())
+        self.assertIn("service.json", self.hub.live("remind"))
+
     def test_the_copied_files_run_by_themselves(self):
         self.assertEqual(0, self.on())
         cmd = next(ln for ln in (self.home / UNIT).read_text().splitlines() if ln.startswith("ExecStart="))[10:]

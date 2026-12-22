@@ -142,7 +142,7 @@ and on waking) stays as the fallback. The service and the timer go on and off to
 | `lib/remind_rule.py` | reminders for the phone while the computer is off (Reminders on the phone, below) |
 | `lib/studio_rule.py` | Studio's songs for listening, a folder per computer (`studio_sync_test.py`) |
 | `lib/mail_notes_sync_test.py` | Mail's notes between two devices: an edit, a deletion, one note edited on both (e2e_test too) |
-| `lib/settings.py` | `~/.config/nightdrive/hub.json` (the Hub joined), the state folder, the lock |
+| `lib/settings.py` | `~/.config/nightdrive/hub.json` (the Hub joined), the state folder, the lock, and a collection's own (`Rule.own_lock`) |
 | `lib/testhub.py`, `lib/devices.py` | for the tests: a Hub in memory, devices with homes of their own |
 | `lib/newhub_test.py` | a Hub replaced or restored, against the Hub in memory and the real one |
 | `lib/tree_watch.py` | `hub live`'s inotify watch on folders at any depth (Notes, Inbox, Recorder, Deck) |

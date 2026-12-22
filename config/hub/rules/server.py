@@ -11,9 +11,12 @@ written with no phone in it, the push goes, and the file gets the phones it reac
 sends nothing: with the Hub's disk full, each round would otherwise send the same one again. A stop between the two
 leaves it with no phone, and it goes again: twice at worst, never not at all.
 
+Only the service that service.json names tells anything (--service, its id): one left on a machine the service has moved
+from, or while `rules off` is on its way, would tell each reminder a second time.
+
 It runs nothing and holds no secret of its own; the push keys are in the collection. python3-cryptography encrypts.
 
-Usage: server.py --hub URL --hub-id ID
+Usage: server.py --hub URL --hub-id ID --service ID
 """
 import argparse
 import hashlib
@@ -43,7 +46,8 @@ def log(text):
 
 
 class Service:
-    def __init__(self, url, server=None, send=None, clock=time.time, wait=WAIT):
+    def __init__(self, url, server=None, me=None, send=None, clock=time.time, wait=WAIT):
+        self.me, self.was = me, None    # its id; whether it was the one that tells, for the log
         self.hub = hubclient.Client(url, server, timeout=wait + SLACK)
         self.clock, self.wait = clock, wait
         self.cursor = 0
@@ -126,6 +130,17 @@ class Service:
 
     # The reminders
 
+    def mine(self):
+        """The files, while service.json names this service; else none, so nothing is due and nothing stale."""
+        s = self.files.get("service.json")
+        yes = isinstance(s, dict) and bool(s.get("on")) and bool(self.me) and s.get("service") == self.me
+        if yes != self.was:
+            log("telling the reminders" if yes else "the reminders are another service's, or off: telling nothing")
+            self.was = yes
+        if not yes:
+            self.unsaved.clear()
+        return self.files if yes else {}
+
     def tell(self, host, rid, at, message):
         """One reminder to its computer's phones."""
         path = "sent/%s/%s.json" % (host, rid)
@@ -155,15 +170,15 @@ class Service:
         if self.fresh:
             self.look()
             self.follow()
+        now = self.clock()
+        ready, left = due.plan(self.mine(), now, self.not_before)
         self.save()
-        now = self.clock()
-        ready, left = due.plan(self.files, now, self.not_before)
         self.follow(0 if ready else self.wait if left is None else max(0, min(self.wait, int(left) + 1)))
-        now = self.clock()
-        ready, _ = due.plan(self.files, now, self.not_before)
+        now, files = self.clock(), self.mine()
+        ready, _ = due.plan(files, now, self.not_before)
         if ready:
             self.tell(*ready[0])
-        for path in due.stale(self.files, now):
+        for path in due.stale(files, now):
             self.remove(path)
         gone = [k for k, t in self.not_before.items() if t < now - due.OLD]
         for k in gone:
@@ -195,9 +210,10 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--hub", required=True)
     ap.add_argument("--hub-id", required=True)
+    ap.add_argument("--service", required=True)
     a = ap.parse_args(argv)
     log("following %s" % a.hub)
-    Service(a.hub, a.hub_id).run()
+    Service(a.hub, a.hub_id, a.service).run()
 
 
 if __name__ == "__main__":

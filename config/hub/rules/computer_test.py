@@ -5,15 +5,16 @@ through the Hub are done here before a late one is shown.
 
     .github/ci/check.py --test config/hub/rules/computer_test.py
 """
-import subprocess
+import json
 import os
+import subprocess
 import sys
 import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from rulescase import SIGNALS, Case, Computer  # noqa: E402  first: it puts phones.py on the path
+from rulescase import SIGNALS, Case, Computer, testhub  # noqa: E402  first: it puts phones.py on the path
 import due  # noqa: E402
 
 
@@ -91,7 +92,83 @@ class AwakeTest(Case):
         self.assertEqual({}, self.a.folder("waiting"))
 
 
+    def test_another_hub_has_no_service_and_the_same_one_still_has(self):
+        self.a.add("Tea")
+        self.a.only()
+        self.a.run("leave")
+        other = testhub.TestHub()
+        self.addCleanup(other.stop)
+        self.a.run("join", other.url)
+        self.a.only()
+        self.assertEqual({}, other.live("remind"))
+        self.assertFalse(json.loads(self.a.run("status", "--json").stdout)["reminders"]["on"])
+        self.a.run("leave")
+        self.a.run("join", self.hub.url)
+        self.a.only()
+        self.assertIn("service.json", self.hub.live("remind"), "leaving isn't `rules off` for the others")
+        self.assertEqual(1, len(self.on_hub("waiting")))
+        self.assertTrue(json.loads(self.a.run("status", "--json").stdout)["reminders"]["on"])
+
+    def test_a_long_sync_of_the_others_doesnt_hold_it(self):
+        r = self.a.add("Tea")
+        with self.a.locked("lock"):
+            self.a.only()
+            self.assertEqual(1, len(self.on_hub("waiting")))
+            self.a.sleep_past(r["id"])
+            self.rounds()
+            self.answer(r["id"], "done")
+            self.a.fire(r["id"])
+        self.assertEqual(({}, {}), self.a.lists())
+        self.assertEqual([], self.a.came())
+
+    def test_a_whole_sync_goes_on_beside_its_own(self):
+        self.a.add("Tea")
+        self.a.only()
+        before = json.loads(self.a.run("status", "--json").stdout)["collections"]["remind"]
+        with self.a.locked("lock-remind"):
+            self.assertEqual(0, self.a.run("sync").returncode)
+        st = json.loads(self.a.run("status", "--json").stdout)
+        self.assertEqual(("ok", before), (st["state"], st["collections"]["remind"]))
+
+
 class AnswerTest(Case):
+    def test_later_while_it_waits_for_the_unlock_comes_at_its_new_time(self):
+        for add in (["10"], ["wake"]):
+            r = self.a.remind("add", *add, "Tea", "--json")
+            at = int(time.time()) + 900
+
+            def later():
+                self.answer(r["id"], "later", at)
+                self.a.only()
+            self.a.set_at(r["id"], int(time.time()) - 5)
+            self.a.behind_the_lock(r["id"], later)
+            open_, waiting = self.a.lists()
+            self.assertEqual(({}, at), (open_, waiting[r["id"]]["at_unix"]), add)
+            self.a.only()
+            self.assertIn("waiting/%s/%s.json" % (self.host, r["id"]), self.on_hub("waiting"), "from the Hub too")
+
+    def test_done_while_an_event_waits_for_the_unlock(self):
+        r = self.a.remind("add", "wake", "Stretch", "--json")
+
+        def done():
+            self.answer(r["id"], "done")
+            self.a.only()
+        self.a.behind_the_lock(r["id"], done)
+        self.assertEqual(({}, {}), self.a.lists())
+
+    def test_done_before_the_unlock_that_comes_after_it(self):
+        """The phone heard as it began to wait, long before it opened here."""
+        r = self.a.add("Tea")
+        made = int(time.time()) - 600
+        self.a.set_at(r["id"], made - 30)
+        self.hub.server.shutdown()
+        self.hub.server.server_close()
+        self.a.behind_the_lock(r["id"], lambda: None)
+        self.assertEqual({r["id"]}, set(self.a.lists()[0]))
+        self.a.put("answers/%s/%s.json" % (self.host, r["id"]), {"id": r["id"], "action": "done", "made": made})
+        self.a.remind("answers")
+        self.assertEqual({}, self.a.lists()[0])
+
     def test_done_on_the_phone_never_shows_here(self):
         r = self.a.add("Tea")
         self.a.sleep_past(r["id"])

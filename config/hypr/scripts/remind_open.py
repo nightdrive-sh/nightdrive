@@ -51,8 +51,8 @@ def record(rid, message, note, now=None, again=False, signal=None, row=None):
     """rid open from now, in place of the same id's row (a rule's earlier firing, an earlier Later). again: its comeback
     (#4270), the same row rung again with what is left of its returns → None when it no longer waits for that hour
     (done, or the same rule's next firing in its place, whose returns start afresh): nothing to ring. row: a Remind
-    row's as it was claimed; a late one's time is kept as due, as the phone may have answered it before it came here
-    (remind_answers.py)."""
+    row's as it was claimed; the time the phone had it, before it came here, is kept as due, as it may have been
+    answered there since (remind_answers.py)."""
     with rows() as open_:
         old = next((x for x in open_ if x["id"] == rid), None)
         if again:
@@ -64,8 +64,9 @@ def record(rid, message, note, now=None, again=False, signal=None, row=None):
              "closed": None, "returns": list(RETURNS), "back": None}
         if rid.startswith(RULE_MADE):
             r["signal"] = signal
-        if row and row.get("late"):
-            r["due"] = row["at"]
+        if row and (row.get("late") or row.get("state") == "unlock"):
+            import remind_answers
+            r["due"] = remind_answers.came_at(row) or r["came"]
         open_[:] = [x for x in open_ if x["id"] != rid] + [r]
     return r
 

@@ -1,6 +1,8 @@
 """What the reminders' service's tests share (rules_test.py, computer_test.py; #5733): the service against the Hub in memory
 (testhub.py), with computers (devices.py) whose remind and Hub client are the real ones, each in a home of its own, and
 a relay that only notes what it is sent. Nobody waits: the service's clock is the test's."""
+import contextlib
+import fcntl
 import json
 import os
 import subprocess
@@ -18,6 +20,7 @@ import testhub  # noqa: E402
 
 REMIND = os.path.join(REPO, "config/hypr/scripts/remind")
 SIGNALS = os.path.join(REPO, "config/signals")
+SERVICE = "5e41ce"         # the id of the service that tells
 FOLDER = ".local/share/nightdrive/remind-hub"
 # The desktop's commands a remind runs, none of which may reach the real desktop: systemd's timers (each start and stop
 # noted), the lock, the banner and the notification; `signals` notes what it is told to send
@@ -49,7 +52,9 @@ class Computer(devices.Device):
         self.run("join", url)
 
     def turn_on(self):
-        self.put("service.json", {"on": True, "code": 1, "setup": {"where": "jari@hub"}})
+        with open(os.path.join(self.home, ".config/nightdrive/hub.json")) as f:
+            hub = json.load(f)["server"]
+        self.put("service.json", {"on": True, "hub": hub, "service": SERVICE, "code": 1, "setup": {"where": "jari@hub"}})
         self.only()     # its phones are put there after this sync (rules_setup does that itself)
         self.only()
 
@@ -86,21 +91,56 @@ class Computer(devices.Device):
     def sleep_past(self, rid, ago=300):
         """The computer slept past the reminder's time: its rule and its file on the Hub say `ago` seconds ago. The rule
         is changed as the clock would have, without a look at the folder."""
-        p = os.path.join(self.home, ".local/state/nightdrive/rules.json")
-        with open(p) as f:
-            rules = json.load(f)
         at = int(time.time()) - ago
-        for r in rules["rules"]:
-            if r["row"]["id"] == rid:
-                r["row"]["at"] = at
-        with open(p, "w") as f:
-            json.dump(rules, f)
+        self.set_at(rid, at)
         self.only()     # mended after this sync, sent with the next
         self.only()
         return at
 
+    def set_at(self, rid, at):
+        """A time's row made to be for `at`; an event's is left."""
+        p = os.path.join(self.home, ".local/state/nightdrive/rules.json")
+        with open(p) as f:
+            rules = json.load(f)
+        for r in rules["rules"]:
+            if r["row"]["id"] == rid and "on" not in r["row"]:
+                r["row"]["at"] = at
+        with open(p, "w") as f:
+            json.dump(rules, f)
+
+    @contextlib.contextmanager
+    def locked(self, name):
+        """A lock of the Hub client's held, as by a sync that runs long."""
+        with open(os.path.join(self.home, ".local/state/nightdrive/hub", name), "w") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            yield
+
     def fire(self, rid):
         self.remind("fire", rid)
+
+    def behind_the_lock(self, rid, meanwhile):
+        """The reminder comes with the screen locked, meanwhile() happens, and then the screen is unlocked."""
+        script = ("import sys; sys.path[:0] = [%r]; import actions, rules_store\n"
+                  "locked = [True]\n"
+                  "actions.UNLOCK_POLL = 0\n"
+                  "actions.screen_locked = lambda: locked[0]\n"
+                  "def wait():\n"
+                  "    print('waits', flush=True); sys.stdin.readline(); locked[0] = False; return True\n"
+                  "actions.wait_for_unlock = wait\n"
+                  "rule = next(r for r in rules_store.read() if r['row']['id'] == %r)\n"
+                  "actions.run_job(rule, {'t': rule['on'], 'data': {}})" % (SIGNALS, rid))
+        with subprocess.Popen([sys.executable, "-I", "-c", script], env=self.env, stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, text=True) as p:
+            try:
+                if "waits" not in p.stdout.readline():
+                    raise AssertionError("it didn't wait for the unlock")
+                meanwhile()
+                p.stdin.write("\n")
+                p.stdin.flush()
+                if p.wait(60):
+                    raise AssertionError("the runner failed")
+            finally:
+                p.kill()
 
     def came(self):
         try:
@@ -135,8 +175,8 @@ class Case(unittest.TestCase):
         self.host = self.on_hub("push")[0].split("/")[1][:-5]
         self.svc = self.service()
 
-    def service(self):
-        s = server.Service(self.hub.url, self.hub.mem.server_id, self.relay, clock=lambda: self.now, wait=0)
+    def service(self, me=SERVICE):
+        s = server.Service(self.hub.url, self.hub.mem.server_id, me, self.relay, clock=lambda: self.now, wait=0)
         s.pushes.key = lambda pem: pem
         self.addCleanup(s.hub.close)
         return s

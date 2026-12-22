@@ -8,7 +8,10 @@ its id. It says what it will do and asks; after a yes:
   - the user unit nightdrive-hub-rules, enabled and started (the Hub keeps the user's services running there);
   - service.json in the collection `remind` here (config/signals/remind_hub.py), synced: every computer puts its
     reminders and phones there from then on. It says how new the code is and where this ran from, for update.
-Off: the unit and its folder gone, and every file of the collection with service.json, here and on the Hub.
+Each service has an id of its own, in its unit and in service.json: the one named there tells, any other is silent. So
+`on` for another machine moves it, even when the old one can't be reached.
+Off: the unit and its folder gone, and every file of the collection with service.json, here and on the Hub; those stay
+when it is another machine's service that they name.
 
 Update brings a newer code there: `rules update` by hand, and `nightdrive update` by itself (ssh in BatchMode). The
 age of the code is its newest commit's time, so a computer on stable never takes a newer one back.
@@ -18,6 +21,7 @@ age of the code is its newest commit's time, so a computer on stable never takes
                             it by hand (nightdrive update lists it as a missed step)
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -59,13 +63,13 @@ END
 """
 
 
-def unit(base, python, hub, hub_id):
+def unit(base, python, hub, hub_id, service):
     return """[Unit]
 Description=Nightdrive Hub's reminders on the phone while the computer is off
 After=network-online.target
 
 [Service]
-ExecStart=%s -I %s/src/config/hub/rules/server.py --hub %s --hub-id %s
+ExecStart=%s -I %s/src/config/hub/rules/server.py --hub %s --hub-id %s --service %s
 UMask=0077
 NoNewPrivileges=yes
 Restart=on-failure
@@ -73,7 +77,7 @@ RestartSec=10
 
 [Install]
 WantedBy=default.target
-""" % (python, base, hub, hub_id)
+""" % (python, base, hub, hub_id, service)
 
 
 def code_time():
@@ -138,18 +142,36 @@ def restart(ssh):
     return False
 
 
-def stamp(where):
-    return {"on": True, "code": code_time(), "setup": {"where": where, "from": phones.host()}}
+def stamp(where, machine, hub, service):
+    return {"on": True, "hub": hub, "service": service, "code": code_time(),
+            "setup": {"where": where, "from": phones.host(), "machine": machine}}
+
+
+def setup_of(s):
+    return s.get("setup") if isinstance(s.get("setup"), dict) else {}
+
+
+def place(s):
+    """The service's machine for a person: the address it was set up at, or its name when that was "here" elsewhere."""
+    known = setup_of(s)
+    if known.get("where") == "here" and known.get("from") != phones.host():
+        return remote.clean(str(known.get("machine") or known.get("from") or "another machine"))
+    return remote.clean(str(known.get("where") or "another machine"))
+
+
+def same_place(s, target):
+    known = setup_of(s)
+    return known.get("where") == target and (target != "here" or known.get("from") == phones.host())
 
 
 def write_service(data):
     return phones.write(os.path.join(remind_hub.folder(), "service.json"), data)
 
 
-def sync_now():
+def sync_now(quiet=False):
     r = subprocess.run([sys.executable, str(REPO / "config/hub/lib/cli.py"), "sync", "--only", "remind", "--wait", "20"],
                        capture_output=True, text=True)
-    if r.returncode:
+    if r.returncode and not quiet:
         print(remote.clean((r.stderr or r.stdout).strip()), file=sys.stderr)
     return r.returncode == 0
 
@@ -173,7 +195,16 @@ def on(target, ssh=None, sync=True):
             for line in fixes:
                 print("  - There: " + line)
             return 1
-        print("\nOn %s (%s), this will:" % (ssh.target, facts["me"]["name"]))
+        if sync:
+            sync_now(quiet=True)        # one set up on another computer just now is known here too
+        old, machine = remind_hub.service() if remind_hub.on() else {}, facts["me"]["name"]
+        moves = bool(old) and setup_of(old).get("machine") != machine
+        # The same machine's keeps its id: were its start to fail now, service.json would name none that exists
+        service = old.get("service") if old and not moves else None
+        service = service if isinstance(service, str) and re.fullmatch("[0-9a-f]{16}", service) else os.urandom(8).hex()
+        print("\nOn %s (%s), this will:" % (ssh.target, machine))
+        if moves:
+            print("  - take over from %s, which tells nothing after this" % place(old))
         print("  - copy the service's code (%d files) to ~/%s" % (len(FILES), BASE))
         print("  - start %s (a user service, no sudo): a reminder no computer has told in a minute goes to your phone"
               % NAME)
@@ -187,20 +218,24 @@ def on(target, ssh=None, sync=True):
         if not copy_code(ssh):
             return 1
         try:
-            ask.put(ssh, UNIT, unit("%s/%s" % (facts["home"], BASE), facts["python"], cfg["url"], cfg["server"]))
+            ask.put(ssh, UNIT, unit("%s/%s" % (facts["home"], BASE), facts["python"], cfg["url"], cfg["server"],
+                                     service))
         except RuntimeError as e:
             print(e, file=sys.stderr)
             return 1
         if not (systemctl(ssh, "systemctl --user daemon-reload && systemctl --user enable %s" % NAME, "enable")
                 and restart(ssh)):
             return 1
-        write_service(stamp(target))
+        write_service(stamp(target, machine, cfg["server"], service))
         remind_hub.refresh()
         if sync and not sync_now():
             print("The service runs, but this computer's reminders didn't go to the Hub yet: nightdrive hub sync")
             return 1
         print("\nYour reminders come to your phone from %s while the computer is off. nightdrive hub setup %s rules off "
-              "removes it." % (facts["me"]["name"], target))
+              "removes it." % (machine, target))
+        if moves:
+            print("What is left on %s does nothing: nightdrive hub setup USER@HOST rules off there removes it." %
+                  place(old))
         return 0
     finally:
         ssh.close()
@@ -208,16 +243,23 @@ def on(target, ssh=None, sync=True):
 
 def off(target, ssh=None, sync=True):
     ssh = ssh or (ask.Local() if target == "here" else remote.Ssh(target))
+    if sync:
+        sync_now(quiet=True)            # whose service it is may have changed on another computer
     try:
-        code, _, err = ssh.run(remote.sh(
-            'systemctl --user disable --now %s 2>/dev/null; rm -f "$HOME/%s"; systemctl --user daemon-reload; '
-            'rm -rf "$HOME/%s"' % (NAME, UNIT, BASE)))
+        code, out, err = ssh.run(remote.sh(
+            'cat "$HOME/%s" 2>/dev/null; systemctl --user disable --now %s 2>/dev/null; rm -f "$HOME/%s"; '
+            'systemctl --user daemon-reload; rm -rf "$HOME/%s"' % (UNIT, NAME, UNIT, BASE)))
         if code:
             # Still there, and still telling: what it tells from stays on the Hub too, so nothing is half done
             print("Couldn't remove %s from %s: %s" % (NAME, ssh.target, remote.clean(err.strip())), file=sys.stderr)
             return 1
     finally:
         ssh.close()
+    s, had = remind_hub.service(), re.search(r"--service ([0-9a-f]+)", out)
+    if remind_hub.on() and not same_place(s, target) and not (had and had.group(1) == s.get("service")):
+        print("%s %s. The reminders' service is on %s and stays on: nightdrive hub setup USER@HOST rules off there." %
+              ("Removed what was left on" if had else "There was no service on", ssh.target, place(s)))
+        return 0 if had else 1
     for name in ("service.json", "push", "waiting", "sent", "answers"):
         path = os.path.join(remind_hub.folder(), name)
         shutil.rmtree(path) if os.path.isdir(path) else os.path.exists(path) and os.unlink(path)
@@ -233,7 +275,7 @@ def off(target, ssh=None, sync=True):
 def pending():
     """service.json when the service's code is older than this checkout's, else None."""
     s = remind_hub.service()
-    if not s.get("on") or not remind_hub.joined():
+    if not remind_hub.on():
         return None
     theirs = s.get("code")
     return s if code_time() > (theirs if isinstance(theirs, int) else 0) else None
@@ -241,7 +283,7 @@ def pending():
 
 def reach(s):
     """(where, None) when it can be updated from here, or (None, the command that does it)."""
-    known = s.get("setup") if isinstance(s.get("setup"), dict) else {}
+    known = setup_of(s)
     where, by = known.get("where"), known.get("from")
     if where == "here" and by != phones.host():
         return None, "on %s: nightdrive hub setup here rules update" % remote.clean(by or "the Hub's machine")
@@ -252,7 +294,7 @@ def reach(s):
 
 def update(where, ssh=None, batch=False):
     s = remind_hub.service()
-    if not s.get("on"):
+    if not remind_hub.on():
         print("The reminders' service isn't on: nightdrive hub setup %s rules on" % where, file=sys.stderr)
         return 1
     known, hand = reach(s)

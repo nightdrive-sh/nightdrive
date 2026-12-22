@@ -773,7 +773,7 @@ The Hub's collection `remind`, JSON files each written by one side only (config/
 
 | File | By | What |
 | --- | --- | --- |
-| `service.json` | `rules on` | `{on, code, setup}`: the service is there |
+| `service.json` | `rules on` | `{on, hub, service, code, setup}`: the service is there: on which Hub (its id), and which one tells |
 | `push/HOST.json` | the computer | `{key, subs}`: its push key and its phones |
 | `waiting/HOST/ID.json` | the computer | `{id, at, message}`: a reminder that waits, gone once told or cancelled |
 | `sent/HOST/ID.json` | the service | `{id, at, sent, to}`: told for the time `at`, to these devices |
@@ -788,8 +788,8 @@ the answer there has a newer `made`):
 
 - `action`: `done`, or `later` with `at`, the new time in Unix seconds as the phone counts it (now + 15 or 60 min,
   tomorrow at 9:00 by its clock; at most 8 days ahead).
-- `made`: when it was pressed, Unix seconds. It answers the reminder as it had come by then: one put off or set again on
-  the computer after that is left alone.
+- `made`: when it was pressed, Unix seconds. It answers the reminder as it had come to the phone by then, also one that
+  still waits on the computer for the unlock: one put off or set again on the computer after that is left alone.
 - `message`: the notification's body, which the service tells at Later's time if the computer still sleeps.
 
 The computer does it at its next sync, a late reminder's before that is shown, and deletes the file

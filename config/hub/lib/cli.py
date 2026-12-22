@@ -29,6 +29,7 @@ The timer runs `sync --quiet`, as a fallback to the live service. A Hub out of r
 manifest, the status says so, and the next sync sends them.
 """
 import argparse
+import contextlib
 import json
 import os
 import subprocess
@@ -48,6 +49,7 @@ TIMER = "nightdrive-hub-sync.timer"
 LIVE = "nightdrive-hub-live.service"
 UNITS = (TIMER, LIVE)
 TRY, RETRY = 10, 1.5     # seconds a request of `sync --only` may take, and between its tries
+BESIDE = 5      # seconds a sync waits for the lock of a collection that has its own
 NAMED = 5       # skipped files named in a collection's line; --json has them all
 # The units' files in this repo. link.sh links them into ~/.config/systemd/user, and `systemctl disable` removes such a
 # link along with the enablement, so "on" after "off" enables them by this path, which links them again (as
@@ -97,13 +99,21 @@ def sync_one(hub, name, rule, server, newest, allow_deletes):
     return report.as_json()
 
 
+def sync_beside(hub, name, rule, server, allow_deletes):
+    """sync_one of a collection with a lock of its own (Rule.own_lock). Its newest version is asked under that lock: one
+    known from before is older than what a sync beside this one has seen since, which reads as a Hub put back."""
+    with settings.Lock(name, BESIDE):
+        return sync_one(hub, name, rule, server, hub.collections().get(name, 0), allow_deletes)
+
+
 def run_sync(allow_deletes=False, only=None, timeout=hubclient.TIMEOUT):
     """Syncs every collection once and writes the status, whatever happened: an error that left the last "ok" in place
     would hide that nothing syncs (#4676). Returns the status.
 
     only: {collection: rule}, those alone (`nightdrive sync`'s bundles, settings_rule.py). Their reports go into the
     status beside the others', but the Hub's own state and last sync stay as the last whole sync left them: one
-    collection synced isn't every app synced. Returns that sync's own status then."""
+    collection synced isn't every app synced. Returns that sync's own status then. One with a lock of its own
+    (Rule.own_lock) doesn't wait for a whole sync then, once this computer's Hub is known."""
     cfg = settings.load_config()
     if not cfg:
         raise LookupError("Not joined to a Hub: nightdrive hub join URL")
@@ -112,7 +122,8 @@ def run_sync(allow_deletes=False, only=None, timeout=hubclient.TIMEOUT):
     status.update(url=cfg["url"], last_try=now(), error=None)
     hub = hubclient.Client(cfg["url"], timeout=timeout)
     try:
-        with settings.Lock():
+        beside = only and cfg.get("server") and all(r.own_lock for r in only.values())
+        with contextlib.nullcontext() if beside else settings.Lock():
             info = hub.info()
             if cfg.get("server") and info["server"] != cfg["server"]:
                 # Another Hub at this address: the old one lost or set up again, or another machine under a reused
@@ -134,7 +145,18 @@ def run_sync(allow_deletes=False, only=None, timeout=hubclient.TIMEOUT):
             reports = {}
             for name, rule in (only or apps.rules()).items():
                 # A collection the Hub hasn't got is at version 0: a cursor past that is a Hub restored from a backup
-                reports[name] = sync_one(hub, name, rule, info["server"], newest.get(name, 0), allow_deletes)
+                if not rule.own_lock:
+                    reports[name] = sync_one(hub, name, rule, info["server"], newest.get(name, 0), allow_deletes)
+                    continue
+                try:
+                    reports[name] = sync_beside(hub, name, rule, info["server"], allow_deletes)
+                except settings.Busy:
+                    if only:
+                        raise
+                    # Its own sync runs: that one's report is in the status
+                    old = (settings.read_json(settings.status_file(), {}) or {}).get("collections", {}).get(name)
+                    if old:
+                        reports[name] = old
             status.update(server=info["server"], collections=reports)
             failed = ["%s: %s" % (n.capitalize(), r["error"]) for n, r in reports.items() if r["error"]]
             if failed:
@@ -151,6 +173,7 @@ def run_sync(allow_deletes=False, only=None, timeout=hubclient.TIMEOUT):
     finally:
         hub.close()
     if only:
+        whole = settings.read_json(settings.status_file(), {}) or {}     # as another sync may have left it meanwhile
         whole.setdefault("collections", {}).update(status.get("collections") or {})
         settings.write_json(settings.status_file(), whole)
     else:
@@ -331,9 +354,10 @@ def reminders():
     """Whether the Hub's machine tells the phone reminders while the computer is off (`hub setup … rules on`): {"on",
     "where": where it was set up, None when that isn't known}."""
     import remind_rule
-    s = remind_rule.remind_hub().service()
+    r = remind_rule.remind_hub()
+    s = r.service()
     where = (s.get("setup") or {}).get("where") if isinstance(s.get("setup"), dict) else None
-    return {"on": bool(s.get("on")), "where": where if isinstance(where, str) else None}
+    return {"on": r.on(), "where": where if isinstance(where, str) else None}
 
 
 def live_running():
@@ -418,7 +442,10 @@ def cmd_leave(a):
         withdraw_reminders()
     settings.forget_config()
     import remind_rule
-    remind_rule.remind_hub().refresh()      # not joined now: the folder's own files go here too
+    try:
+        remind_rule.RemindRule().left()
+    except (OSError, settings.Busy) as e:
+        print("The Hub's reminders stay in %s: %s" % (remind_rule.remind_hub().folder(), e), file=sys.stderr)
     print("Left the Hub. Every file stays on this computer; nightdrive hub join joins again.")
     return 0
 

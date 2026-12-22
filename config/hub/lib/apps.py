@@ -29,6 +29,8 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
   for a folder the person chooses (a disk not mounted leaves an empty mount point), False for an app's own folder that
   the app itself empties (Tasks' last list deleted); item(path): what the person sees as one, for that count (the
   last one deleted is never held): a file by default, a recording with its transcript in Recorder;
+- own_lock: True for a small folder that can't wait for the others' big uploads: `sync --only` of it runs beside a whole
+  sync (cli.sync_beside);
 - guards_deletions: whether many deletions at once (more than sync.DELETE_GUARD and half the files) wait for
   `--allow-deletes`: True for the person's files, False for a queue the app empties itself (the phone's recordings,
   taken in by Recorder, #5511);
@@ -96,6 +98,7 @@ class Rule:
     guards_deletions = True
     flat = False
     private = False
+    own_lock = False
 
     def root(self):
         raise NotImplementedError
