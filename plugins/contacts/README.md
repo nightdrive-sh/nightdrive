@@ -16,8 +16,9 @@ Your contacts from iCloud, Google or another CardDAV server, kept in sync both w
 | `/` or ⌘F | Search names, companies, addresses and numbers (040 123 finds +358 40 123 too); `Esc` clears it |
 | `1`–`9` or Ctrl+↑ Ctrl+↓ | A row of the sidebar |
 | ⌘B | Hide or show the sidebar |
-| `Tab` ⇧Tab | Keys round the sidebar, the list and the card |
-| `Enter` | On the card: write to an address, open a link, copy the rest |
+| `Tab` ⇧Tab | Between the sidebar and the list or card |
+| `Enter`, `l` `o` or → | To the card, where ↑ ↓ `j` `k` move by a line; ← `h` or `Esc` back to the list |
+| `Enter`, `l` or `o` on the card | Write to an address, open a link, copy the rest |
 | `c` | Copy the line |
 | `w` | New email to them |
 | `n` or ⌘N | New contact |

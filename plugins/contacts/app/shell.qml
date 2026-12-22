@@ -142,6 +142,7 @@ ShellRoot {
         function pickSource(i, stay) {
             if (i < 0 || i >= sources.length) return
             source = i; searchField.text = ""; filter("")
+            cardOpen = false        // in one pane its list shows, not the card of the one before with the keys behind it
             if (!stay) panes.pane = "list"
             list.forceActiveFocus()
         }
@@ -367,23 +368,25 @@ ShellRoot {
                             win.look.moved(e)              // Tab and the arrows show the keys' frame (AppPointer)
                             if (win.cheats && k !== Qt.Key_Question && sheet.modifierKeys.indexOf(k) < 0) win.cheats = false
                             if (win.panes.pressed(e)) { e.accepted = true; return }
-                            const ctrl = e.modifiers & Qt.ControlModifier
+                            const ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
                             if (ctrl && k === Qt.Key_Down) win.pickSource(win.source + 1)
                             else if (ctrl && k === Qt.Key_Up) win.pickSource(win.source - 1)
+                            // A letter with ⌘ or Ctrl held isn't the bare letter's: ⌘J went to the next contact
+                            else if (ctrl && k >= Qt.Key_A && k <= Qt.Key_Z) return
                             else if (k === Qt.Key_Down || k === Qt.Key_J) win.move(1)
                             else if (k === Qt.Key_Up || k === Qt.Key_K) win.move(-1)
                             else if (k === Qt.Key_PageDown) win.move(10)
                             else if (k === Qt.Key_PageUp) win.move(-10)
                             else if (k === Qt.Key_Home) win.move(-win.shown.length)
                             else if (k === Qt.Key_End) win.move(win.shown.length)
-                            else if ((k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || (k === Qt.Key_L && !ctrl)) && win.onePane) win.openCard()
+                            else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_O) { if (win.onePane) win.openCard(); else win.panes.toCard() }
                             else if (k === Qt.Key_Space) win.scrollCard((e.modifiers & Qt.ShiftModifier ? -1 : 1) * (card.height - 80))
                             else if (k === Qt.Key_Escape && searchField.text !== "") { searchField.text = ""; win.filter(win.contact ? win.contact.id : "") }
                             else if (k === Qt.Key_Question) win.cheats = !win.cheats
-                            else if (k === Qt.Key_E && !ctrl) win.edit()
-                            else if (k === Qt.Key_W && !ctrl) win.write()
-                            else if (k === Qt.Key_Delete || k === Qt.Key_Backspace || (k === Qt.Key_D && !ctrl)) win.askDelete()
-                            else if (k === Qt.Key_N && !ctrl) win.newContact()
+                            else if (k === Qt.Key_E) win.edit()
+                            else if (k === Qt.Key_W) win.write()
+                            else if (k === Qt.Key_Delete || k === Qt.Key_Backspace || k === Qt.Key_D) win.askDelete()
+                            else if (k === Qt.Key_N) win.newContact()
                             else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !ctrl) win.pickSource(k - Qt.Key_1)
                             else return
                             e.accepted = true
@@ -526,12 +529,12 @@ ShellRoot {
             id: sheet
             c: win.look
             groups: [
-                { title: "Contacts", keys: [Shared.line("move"), Shared.line("ends"), Shared.like("open", "⏎  →  l", "Open the card (a narrow window)"), Shared.line("back", "To the sidebar (j k there, l back)"), Shared.like(["close", "back"], "Esc  ←", "Back to the list (on the card: ↑ ↓ scroll, j k next)"), ["PgUp PgDn", "Ten up, down"], ["Space ⇧Space", "Scroll the card"], ["Tab ⇧Tab", "Sidebar, list, card"], Shared.like("move", "↑ ↓", "On the card after Tab: a line"), Shared.like("open", "⏎", "…write, open or copy"), Shared.line("copy", "…copy it"),
+                { title: "Contacts", keys: [Shared.line("move"), Shared.line("ends"), Shared.like("open", "l  o  ⏎  →", "To the card"), Shared.line("back", "To the sidebar (j k there, l back)"), Shared.like(["close", "back"], "Esc  h  ←", "On the card: back to the list"), ["PgUp PgDn", "Ten up, down"], ["Space ⇧Space", "Scroll the card"], Shared.line("panes"), Shared.line("move", "On the card: a line of it"), Shared.like("move", "↑ ↓", "On a narrow window's card: scroll (j k the next contact, Tab its lines)"), Shared.line("open", "…write, open or copy"), Shared.line("copy", "…copy it"),
                                            Shared.line("search"), Shared.line("close", "Clear the search")] },
                 { title: "Editing", keys: [Shared.line("new", "New contact"), ["⌘E  e", "Edit the contact"], ["w", "Send email (a menu if they have more addresses)"], ["⌘S  ⌘⏎", "Save"], Shared.line("close", "Leave the editor"),
-                                          ["Tab", "Next field"], Shared.like("delete", "d  Del", "Delete the contact (asks first)")] },
-                { title: "Window", keys: [["Ctrl ↑ ↓", "Previous, next in the sidebar"], Shared.line("views", "Go to a row of the sidebar"), ["⌘R", "Read the contacts again"], ["⌘,", "Settings: accounts, sync"], ["⌘B", "Hide or show the sidebar"],
-                                         ["Click", "Copy a number, write to an address"]] }
+                                          ["Tab", "Next field"], Shared.like("delete", "d  Del  ⌫  ⌘⌫", "Delete the contact (asks first)")] },
+                { title: "Window", keys: [Shared.line("stepView", "Previous, next in the sidebar"), Shared.line("views", "Go to a row of the sidebar"), Shared.line("reload", "Read the contacts again"), Shared.line("settings", "Settings: accounts, sync"), Shared.line("sidebar", "Hide or show the sidebar"),
+                                         ["Click", "Copy a number, write to an address"], Shared.line("help"), Shared.line("quit")] }
             ]
         }
         AppToast { id: toast; c: win.look }

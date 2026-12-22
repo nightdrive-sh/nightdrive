@@ -45,20 +45,25 @@ Flickable {
         const l = card.lines[card.line]
         card.c.moved(e)
         app.sheetKey(e)
+        const cmd = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier), back = k === Qt.Key_Left || e.text === "h"
         if (k === Qt.Key_Question) {}
+        // The sidebar's row before, after, as from the list
+        else if (cmd && (k === Qt.Key_Down || k === Qt.Key_Up)) app.pickSource(app.source + (k === Qt.Key_Down ? 1 : -1))
+        // A letter with ⌘ or Ctrl held isn't the bare letter's: ⌘J went to the next line. ⌘C copies the line
+        else if (cmd && k >= Qt.Key_A && k <= Qt.Key_Z && !(l && k === Qt.Key_C)) return
         else if (k === Qt.Key_Tab && card.line < 0 && app.onePane && card.lines.length) card.line = 0
-        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) app.panes.fromCard(k === Qt.Key_Backtab)
+        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) app.panes.fromCard()
         else if (l && (k === Qt.Key_Down || k === Qt.Key_J)) card.line = Math.min(card.line + 1, card.lines.length - 1)
         else if (l && (k === Qt.Key_Up || k === Qt.Key_K)) card.line = Math.max(card.line - 1, 0)
-        else if (l && (k === Qt.Key_Return || k === Qt.Key_Enter)) { const a = app.lineActions(l.kind); card.act(card.line, a.length ? a[0].id : "copy") }
+        else if (l && (k === Qt.Key_Return || k === Qt.Key_Enter || e.text === "o" || e.text === "l")) { const a = app.lineActions(l.kind); card.act(card.line, a.length ? a[0].id : "copy") }
         else if (l && k === Qt.Key_C) card.act(card.line, "copy")
-        else if (l && (k === Qt.Key_Escape || k === Qt.Key_Left) && !app.onePane) app.panes.toList()
+        else if (l && (k === Qt.Key_Escape || back) && !app.onePane) app.panes.toList()
         else if (l && k === Qt.Key_Escape) card.line = -1
-        else if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace) app.closeCard()
-        else if (k === Qt.Key_E && !(e.modifiers & Qt.ControlModifier)) card.edit()
-        else if (k === Qt.Key_W && !(e.modifiers & Qt.ControlModifier)) app.write()
-        else if (k === Qt.Key_Delete || (k === Qt.Key_D && !(e.modifiers & Qt.ControlModifier))) app.askDelete()
-        else if (k === Qt.Key_N && !(e.modifiers & Qt.ControlModifier)) app.newContact()
+        else if (k === Qt.Key_Escape || back || k === Qt.Key_Backspace && !cmd) app.closeCard()
+        else if (k === Qt.Key_E) card.edit()
+        else if (k === Qt.Key_W) app.write()
+        else if (k === Qt.Key_Delete || k === Qt.Key_Backspace || k === Qt.Key_D) app.askDelete()
+        else if (k === Qt.Key_N) app.newContact()
         else if (k === Qt.Key_J) { app.move(1); card.contentY = 0 }
         else if (k === Qt.Key_K) { app.move(-1); card.contentY = 0 }
         else if (k === Qt.Key_PageDown || k === Qt.Key_PageUp) app.scrollCard((k === Qt.Key_PageUp ? -1 : 1) * (card.height - 80))

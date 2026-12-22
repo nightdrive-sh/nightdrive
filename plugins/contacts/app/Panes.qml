@@ -1,9 +1,10 @@
 import QtQuick
+import qs.kit
 
-// Tab and ⇧Tab move the keys round the sidebar, the list and the card, as in Mail and Garage. The list keeps the keys
-// for the sidebar too (`pane` says which they act on: there ↑ ↓ pick a row); the card takes them itself, a line of it
-// at a time (ContactCard's line), so a number or an address can be copied without the mouse. h ← step out of the list
-// to the sidebar and l → back, and gg ⇧G go to the first and last contact, as the apps share them (#4097, Tasks' keys).
+// Tab and ⇧Tab move the keys between the sidebar and the list or the open card, as in every app (#5667); ⏎ l o → take
+// them on from the list to the card, and Esc h ← back. The list keeps the keys for the sidebar too (`pane` says which they
+// act on: there ↑ ↓ pick a row); the card takes them itself, a line of it at a time (ContactCard's line), so a number or
+// an address can be copied without the mouse. gg ⇧G go to the first and last contact, as the apps share them (#4097).
 QtObject {
     id: root
     required property var win
@@ -13,6 +14,7 @@ QtObject {
     // g starts a pair (gg: the first contact); a lone g is forgotten after a moment
     property bool gPending: false
     readonly property Timer gTimer: Timer { interval: 800; onTriggered: root.gPending = false }
+    readonly property NavKeys navKeys: NavKeys {}
     // The sidebar hides in a narrow window, and the keys go back to the list with it
     readonly property string at: pane === "sources" && win.sidebarShown ? "sources" : "list"
 
@@ -31,12 +33,14 @@ QtObject {
         const plain = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) === 0
         const g = gPending
         gPending = false; gTimer.stop()
-        if (k === Qt.Key_Tab) { if (at === "sources") toList(); else if (!toCard()) toSources() }
-        else if (k === Qt.Key_Backtab) { if (at === "list") toSources(); else if (!toCard()) toList() }
-        else if (at !== "sources") return plain && listKey(k, t, g)
-        else if (k === Qt.Key_Down || k === Qt.Key_J) win.pickSource(win.source + 1, true)
-        else if (k === Qt.Key_Up || k === Qt.Key_K) win.pickSource(win.source - 1, true)
-        else if (k === Qt.Key_Escape || k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Right || t === "l") pane = "list"
+        if (at !== "sources") {
+            if (k === Qt.Key_Tab || k === Qt.Key_Backtab) { toSources(); return true }
+            return plain && listKey(k, t, g)
+        }
+        const i = navKeys.row(e, win.source, win.sources.length)
+        // The first g of gg stays on the row: picked again, its list would start from the top
+        if (i >= 0) { if (i !== win.source) win.pickSource(i, true) }
+        else if (navKeys.leaves(e)) pane = "list"
         else return false
         return true
     }
@@ -52,10 +56,9 @@ QtObject {
         return true
     }
 
-    // The card's Tab: on to the sidebar (⇧Tab back to the list); in one pane, where the card is alone, out of its lines
-    function fromCard(back) {
+    // The card's Tab: to the sidebar (the list, when it hides); in one pane, where the card is alone, out of its lines
+    function fromCard() {
         if (win.onePane) card.line = -1
-        else if (back) toList()
         else toSources()
     }
 }
