@@ -19,6 +19,7 @@ new window on the workspace you are on.
 | `O` | Open with: the apps for the file's type, its default first, in a menu at the file; type to find any other app. ⏎ opens the file (or the marked ones) in it, ⌘⏎ also makes it the default for every file of the type. An app that opens a window for each file takes at most 20 |
 | ← ⌫ or `h` | Up a folder. At the top of a place, the folder a sidebar row is for (and /, the trash), `h` and ← go to the sidebar instead; ⌫ and ⌥↑ always go up |
 | `gg` `G`, Home End | First, last |
+| ⌥ + a letter | The first name starting with it, and again the next one; letters typed quickly one after another are a longer start (⌥`r` `e` `p`: Report). In the filter's field ⌥ types its characters |
 | ⌥← ⌥→ (⌃⌘← ⌃⌘→) | Back, forward |
 | Mouse back, forward | Back, forward, as ⌥← ⌥→ |
 | `~` `gh` `gd` | Home, home, Downloads |

@@ -117,12 +117,12 @@ STUBS = {**appkeys_test.Files.STUBS, "python3": appkeys_test.PYTHON.replace("ech
 PAIRS = ("gg", "gh", "gd", "gj")
 KEYS = [*"abcdefghijklmnopqrstuvwxyz", *"ABCDEFGHIJKLMNOPQRSTUVWXYZ", *"129/?.,~+=-", *PAIRS,
         *"Up Down Left Right Return Escape Tab Home End Delete BackSpace F2 Space Prior Next Menu".split(),
-        *("shift+" + k for k in "Up Down Left Right Tab F10 Insert".split()), *("alt+" + k for k in "Up Down Left Right j 1".split()),
+        *("shift+" + k for k in "Up Down Left Right Tab F10 Insert".split()), *("alt+" + k for k in "Up Down Left Right j 1 g b f".split()), "alt+f alt+f", "alt+z alt+i",
         *("ctrl+" + k for k in "Up Down Insert Delete BackSpace a b c f i j l n o p q r v x z , .".split()),
         *("meta+" + k for k in "Up Down BackSpace n l o p r j b , .".split()), *("ctrl+shift+" + k for k in "n . c v BackSpace".split())]
 # Where the rest are as in the list
-MOVES = [*"hjklostG/?", *PAIRS, *"Up Down Left Right Return Escape Tab Home End BackSpace Space Prior Next shift+Up shift+Down shift+Left shift+Right".split()]
-CHORDS = [k for k in KEYS if "+" in k[1:] or k in ("Up", "Right", "Escape", "Return", "Tab", "Prior", "Next", "F2", "Menu", "Down")]
+MOVES = [*"hjklostG/?", *PAIRS, *"Up Down Left Right Return Escape Tab Home End BackSpace Space Prior Next shift+Up shift+Down shift+Left shift+Right alt+g".split()]
+CHORDS = [k for k in KEYS if "+" in k[1:] and " " not in k or k in ("Up", "Right", "Escape", "Return", "Tab", "Prior", "Next", "F2", "Menu", "Down")]
 LOOK = [*"hjkloprsdpgG12/?", *"Up Down Left Right Return Escape Tab Home End Space Prior Next shift+Down ctrl+Down ctrl+BackSpace".split()]
 
 
@@ -166,7 +166,9 @@ STEPS = {**each("j gj Down", at(2)), **each("k Up gg Home Prior", at(0)), **each
          "shift+Down": {**at(2), "marks": ["Beta", "Delta"]}, "shift+Up": {**at(0), "marks": ["Alpha", "Beta"]}}
 OPENS = each("l o Right Return alt+Down ctrl+o meta+o", go("~/Work/Beta"))
 SIDE = each("h Left Tab shift+Tab", {"side": 0})
-LIST = {**WHOLE, **FILES, **PLACED, **STEPS, **OPENS, **SIDE}
+# ⌥ + a letter: the first name with it, again the next; Beta is the only b, and picked already
+JUMPS = {"alt+g": at(3), "alt+f": at(4), "alt+f alt+f": at(5), "alt+z alt+i": at(24)}
+LIST = {**WHOLE, **FILES, **PLACED, **STEPS, **OPENS, **SIDE, **JUMPS}
 # A line of the grid has three tiles, and h ← go up or to the sidebar only at its start
 GRID = {**LIST, "t": {"view": "columns"}, **each("j gj Down", at(4)), **each("k Up", {}), **each("h Left", at(0)), **each("l Right", at(2)), "Next": at(7),
         "shift+Down": {**at(4), "marks": ["Beta", "f00.txt"]}, "shift+Up": {}, "shift+Left": {**at(0), "marks": ["Alpha", "Beta"]},
@@ -186,14 +188,14 @@ def but(does, **more):
 TRASH = but({**WHOLE, **PLACED, **STEPS}, steps=("k Up gg Home Prior", at(0)), last=("j gj Down G End Next", at(2)),
             side=("h Left Tab shift+Tab", {"side": 3}), field=("/ ctrl+f", {}), other=("gd ctrl+Up", go("~/Rest")), space=("Space", {"look": True}),
             mark=("s", {**at(2), "marks": ["three"]}), up=("shift+Up", {**at(0), "marks": ["one", "three"]}),
-            down=("shift+Down", {**at(2), "marks": ["three", "two"]}), gone=("d Delete", asks("FileActions.askDelete")),
+            down=("shift+Down", {**at(2), "marks": ["three", "two"]}), gone=("d Delete", asks("FileActions.askDelete")), jump=("alt+t", at(2)),
             back=("u", asks("FileActions.restorePicked")), empty=("ctrl+shift+BackSpace", asks("FileActions.askEmpty")),
             **{k: (k, FILES[k]) for k in ("c", "x", "v", "r", "n", "ctrl+BackSpace")})
 EDGE = but({**LIST, "t": {"view": "columns"}}, down=("j gj Down", at(3)), up=("k Up gg Home Prior shift+Up shift+Left", {}), right=("l Right", at(1)),
            into=("o Return", go("~/Work/Alpha")), mark=("s", {**at(1), "marks": ["Alpha"]}), page=("Next", at(6)),
            marks=("shift+Down", {**at(3), "marks": ["Alpha", "Gamma"]}), marked=("shift+Right", {**at(1), "marks": ["Alpha", "Beta"]}))
 NOTE_TXT = asks('Launch.open "~/Work/Alpha/note.txt"')
-INNER = but(LIST, out=("h Left BackSpace", go("~/Work")), opens=("l o Right Return", NOTE_TXT), last=("j gj Down G End Next", {}),
+INNER = but(LIST, out=("h Left BackSpace", go("~/Work")), opens=("l o Right Return", NOTE_TXT), last=("j gj Down G End Next alt+g", {}),
             mark=("s shift+Down", {"marks": ["note.txt"]}), up=("shift+Up", {**at(0), "marks": ["Inner", "note.txt"]}))
 NONE = but(LIST, first=("j k s gg gj Up Down Home Prior Next", at(0)), mark=("shift+Up shift+Down", {**at(0), "marks": ["Alpha"]}),
            nothing=("l o Right Return Space", {}))
@@ -212,7 +214,7 @@ PLACES = {
     "list": ({"rows": 25}, KEYS, LIST),
     "grid": ({"rows": 25, "view": "grid"}, KEYS, GRID),
     "sidebar": ({"rows": 25, "side": True}, KEYS, SIDEBAR),
-    "trash": ({"rows": 3, "trash": True}, [*MOVES, *"ducxvrn", *"Delete ctrl+BackSpace ctrl+shift+BackSpace ctrl+f ctrl+Up".split()], TRASH),
+    "trash": ({"rows": 3, "trash": True}, [*MOVES, "alt+t", *"ducxvrn", *"Delete ctrl+BackSpace ctrl+shift+BackSpace ctrl+f ctrl+Up".split()], TRASH),
     "grid's edge": ({"rows": 25, "view": "grid", "at": 0}, MOVES, EDGE),
     "columns": ({"rows": 25, "view": "columns"}, MOVES, {**LIST, "t": {"view": "list"}}),
     "inner": ({"rows": 2, "path": "Work/Alpha"}, MOVES, INNER),
@@ -260,6 +262,8 @@ class Window:
         self.was = self.was or self.state()
         self.app.press(*(key if key in PAIRS else key.split()))
         now = self.state()
+        if re.fullmatch(r"alt\+[a-z].*", key):
+            time.sleep(0.8)         # the next letter is a start of its own, not one with this (kit/NameJump.qml)
         out = {k: v for k, v in now.items() if v != self.was[k]}
         # Another folder: which row it starts on and how it shows are not the key's
         # Another scope's rows come when the search has them

@@ -67,6 +67,9 @@ class Files(appkeys_case.Case):
         g = self.grid(s)
         return g["count"] if g else len(self.own(s)["rows"])
 
+    def letter(self, a):
+        return "b" if self.pick(a) == 0 else "a"        # Alpha and Beta, in the grid's tiles and the columns too
+
     def marked(self, s):
         return next((int(t.split()[0]) for t in s["texts"] if t.endswith(" marked")), 0)
 

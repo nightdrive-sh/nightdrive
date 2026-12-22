@@ -60,6 +60,7 @@
   ⌃ ⌘ ← / →         Back / forward (browsers, web apps, Nautilus)
   ⌥ ← / →           Move by word (⇧ selects); ⌥⌫ deletes the word before the cursor (in Nightdrive's apps ⌥⌦ the one after)
   ⌥ ↓ / ⌥ ↑          Files: open the selected folder / go to the parent folder
+  ⌥ + a letter       Files: the first name starting with it, again the next (more letters quickly: a longer start)
 
 ## Workspaces (like macOS Spaces)
   ⌘ 1 … ⌘ 0          Go to workspace (⌘ 0: the laptop's own screen beside an external display; lid closed, workspace 10)

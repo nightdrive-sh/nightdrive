@@ -16,6 +16,7 @@ AppKeys {
     count: win.rows.length
     index: win.current
     onPicked: i => win.moveTo(i)
+    nameAt: i => win.rows[i].name          // ⌥ + a letter
     inSidebar: win.pane === "side"
     navCount: win.places.entries.length
     navIndex: win.sideIndex

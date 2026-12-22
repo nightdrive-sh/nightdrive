@@ -55,8 +55,12 @@ Item {
     // Whether a key, as the sheet writes it (and its event), is taken now: false leaves it be, where what it acts on is out of sight (Home's
     // page under Claude). The sheet's ? and the ⌘ keys that work from anywhere go on
     property var takes: (t, e) => true
+    // The rows' names, i => name, where they are in an order one looks a name up in: ⌥ + a letter then goes to the next that
+    // starts with it (the plain letters are the keys above). None: ⌥ + a letter does nothing
+    property var nameAt: null
     // The window's AppOption, where own has ⌥ + a character ("⌥1"): a Mac layout's ⌥ comes as another character, with no Alt
-    property var option: null
+    property var option: nameAt ? level3 : null
+    AppOption { id: level3 }
     // Marks an app keeps itself: { count, rows(), toggle(i), set(i, on), all(), clear() }, rows() the marked ones; marks: false has none
     property var marking: null
     property bool marks: true
@@ -114,6 +118,9 @@ Item {
         return m.length ? m : rows[index] ? [rows[index]] : []
     }
 
+    // ⌥ + a letter ---------------------------------------------------------------------------------------------------
+    NameJump { id: jumper; nameAt: root.nameAt; count: root.count; index: root.index; onFound: i => root.picked(i) }
+
     // What a key does ------------------------------------------------------------------------------------------------
     readonly property var anywhere: ["new", "newFolder", "undo", "claude", "reload", "settings", "search"]
     function clamp(i, n) { return Math.max(0, Math.min(n - 1, i)) }
@@ -123,7 +130,7 @@ Item {
     function goNav(i) { if (i !== navIndex) navPicked(i) }
 
     function has(id) {
-        return !!(does[id] || navDoes[id]) || (id === "search" ? !!search : id === "sidebar" ? !!sidebar : id === "select" && !!marker)
+        return !!(does[id] || navDoes[id]) || (id === "search" ? !!search : id === "sidebar" ? !!sidebar : id === "jump" ? !!nameAt : id === "select" && !!marker)
     }
     function args(id, t, side) {
         if (id === "move" || id === "stepView") return [/[k↑]$/.test(t) ? -1 : 1]
@@ -148,6 +155,7 @@ Item {
             if (side) { if (navCount) goNav(last ? navCount - 1 : 0) }
             else if (count) picked(last ? count - 1 : 0)
             return true
+        case "jump": if (side || !nameAt) return false; jumper.letter(t.slice(1)); return true
         case "open": return side && toList(true)
         case "back": case "panes": return side ? toList(true) : toSidebar()
         case "views": if (Number(t) > navCount) return false; goNav(Number(t) - 1); return true

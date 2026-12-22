@@ -22,7 +22,7 @@ import appkeys
 import sharedkeys_test as sheets
 
 KEYS = {"↑": "Up", "↓": "Down", "←": "Left", "→": "Right", "⏎": "Return", "Esc": "Escape", "Del": "Delete", "⌫": "BackSpace"}
-MODS = (("⌘", "ctrl"), ("⇧", "shift"), ("Ctrl", "ctrl"))
+MODS = (("⌘", "ctrl"), ("⇧", "shift"), ("Ctrl", "ctrl"), ("⌥", "alt"))
 PARTS = 3       # windows a place's keys are shared among: they mostly wait
 NARROW = 560
 EVERYWHERE = {"help", "search", "sidebar", "stepView"}
@@ -182,6 +182,16 @@ class Case(unittest.TestCase):
         """A number key that picks another row of the sidebar than the one picked."""
         return "1" if self.nav(a) == 1 else "2"
 
+    def letter(self, a):
+        """What ⌥ + a letter is pressed with: the first letter of the row after the picked one."""
+        rows = [r["text"] for r in a["rows"]]
+        name = rows[(self.pick(a) + 1) % len(rows)] if rows else ""
+        return name[:1].lower() if name[:1].isascii() and name[:1].isalpha() else "a"
+
+    def chords(self, token, a):
+        """The keys to press for token: a range (1–9, ⌥A–Z) by the one of it that has somewhere to go."""
+        return {"1–9": [self.digit(a)], "⌥A–Z": ["alt+" + self.letter(a)]}.get(token) or chords(token)
+
     # What a key did --------------------------------------------------------------------------------------------------
     def right(self, token, a, b):
         """Whether the window went from a to b as token's meaning says."""
@@ -196,6 +206,8 @@ class Case(unittest.TestCase):
             want = {"↑": max(0, was - 1), "k": max(0, was - 1), "Ctrl↑": max(0, was - 1), "gg": 0, "Home": 0,
                     "⇧G": last, "End": last}.get(token, min(last, was + 1))
             return now == want and self.side(b) == side
+        if kind == "jump":
+            return self.side(b) == side and self.pick(b) not in (-1, self.pick(a))
         if kind == "panes":
             return self.side(b) != side
         if kind == "back":
@@ -253,7 +265,7 @@ class Case(unittest.TestCase):
                 app.close()
                 app, now = self.go(place)
                 base = now = app.state(200)
-            b = app.press(*([self.digit(now)] if token == "1–9" else chords(token)), quiet=quiet)
+            b = app.press(*self.chords(token, now), quiet=quiet)
             if b and self.same(now, b):
                 # A program's answer takes longer to show, on a busy machine a second
                 slow = OWNER[token] in BY_PROGRAM and token in sheet

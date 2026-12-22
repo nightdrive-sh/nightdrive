@@ -23,6 +23,7 @@ const DATA = (
   "keys": [
     { "id": "move",      "keys": "↑ ↓  j k",          "what": "Previous, next",                "group": "Moving" },
     { "id": "ends",      "keys": "gg  ⇧G  Home  End", "what": "First, last",                   "group": "Moving" },
+    { "id": "jump",      "keys": "⌥ A–Z",             "what": "The next name starting with the letter (more letters at once: a longer start)", "group": "Moving" },
     { "id": "open",      "keys": "l  o  ⏎",           "what": "Open",                          "group": "Moving" },
     { "id": "back",      "keys": "h  ←",              "what": "Back: from the list to the sidebar", "group": "Moving" },
     { "id": "panes",     "keys": "Tab  ⇧Tab",         "what": "Between the sidebar and the list or page", "group": "Moving" },
@@ -91,6 +92,7 @@ const DATA = (
     { "app": "viewer", "key": "Tab", "what": "Nothing", "why": "its sidebar is for the mouse: the page keeps the keys" },
     { "app": "viewer", "key": "⇧Tab", "what": "Nothing", "why": "its sidebar is for the mouse: the page keeps the keys" },
     { "app": "mail",     "key": "r",  "what": "Reply to all",            "why": "as in every mail app; rename is F2 there" },
+    { "app": "mail",     "key": "⌥A–Z", "what": "⌥F in a search: only this folder, or all", "why": "a list of messages has no names in order to jump among" },
     { "app": "files",    "key": "⌘N", "what": "A new window",            "why": "as in every file manager; n and a make a file" },
     { "app": "files",    "key": "p",  "what": "In the big preview: play", "why": "nothing is pasted into a preview" },
     { "app": "files",    "key": "←",  "places": ["preview", "grid"], "what": "In the big preview: a sound 5 s back (→ on); in the grid, the one at the left", "why": "a player's keys there, where nothing goes back; the grid moves in two directions" },

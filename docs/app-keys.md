@@ -9,6 +9,7 @@ learnt in one works in the next. `?` shows an app's own.
 | `l` `o` ⏎ / `h` ← | Open / back (from the list to the sidebar) |
 | Tab ⇧Tab | Between the sidebar and the list or page |
 | `gg` `G`, Home End | First, last |
+| ⌥ A–Z | The next name starting with the letter (Files) |
 | `1`–`9` | The sidebar's rows |
 | Ctrl ↑ ↓ | The sidebar's row before, after |
 | `/` ⌘F | Search |
@@ -35,7 +36,7 @@ records.
 
 | App | What differs |
 |---|---|
-| Mail | `r` replies; with a message alone in a narrow window ↑ ↓ scroll it (`j` `k` go to the next) |
+| Mail | `r` replies; ⌥F in a search turns its scope; with a message alone in a narrow window ↑ ↓ scroll it (`j` `k` go to the next) |
 | Contacts | With a card alone in a narrow window ↑ ↓ scroll it (`j` `k` go to the next) |
 | Disk Usage | `o` shows it in Files |
 | Files | ⌘N opens a new window; in the big preview `p` plays, and ← → go back and on in a sound; in the grid `h` `l` ← → go left and right |

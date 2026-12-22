@@ -138,11 +138,11 @@ The apps share their keys, as vim and ranger have them (#4097), so a key learnt 
 `SharedKeys.js` (#4245): each key's meaning, and the exceptions, each with why. In brief: j k (↑ ↓) move in a list, l ⏎ o
 open, h ← back (from a list to the sidebar, where j k move and l returns), Tab ⇧Tab between the sidebar and the list or
 page, both ways, 1–9 the sidebar's rows, Ctrl ↑ ↓ its row before and after from anywhere, gg ⇧G and Home End
-the first and last, / ⌘F search, Esc closes or goes back, n ⌘N new, ⌘⇧N a new folder where the sidebar has them (Files,
+the first and last, ⌥ A–Z the next name starting with the letter (Files; #5748), / ⌘F search, Esc closes or goes back, n ⌘N new, ⌘⇧N a new folder where the sidebar has them (Files,
 Notes, Mail; Tasks' projects; #4248), r (F2) rename, d (Del ⌘⌫) delete, s selects (marks) and goes on (⇧↑ ⇧↓, ⌘A, Esc
 lets go), ⌘J the app's Claude (#5131), x cuts, c copies, v pastes or moves there, as ⌘X ⌘C ⌘V (p too, as in ranger; #4244), ⌘Z undoes, ⌘B shows or
 hides the sidebar, ⌘R reads it all again, ⌘, opens the settings, ? shows the keys, ⌘Q quits. A new app takes these, and gives a key of its own only to what none of them means there. The exceptions
-today: Mail's r replies; Files' ⌘N opens a window; p plays where nothing can be pasted (Deck, Recorder, Inbox, Files'
+today: Mail's r replies and its ⌥F turns a search's scope; Files' ⌘N opens a window; p plays where nothing can be pasted (Deck, Recorder, Inbox, Files'
 preview; in the last three ← → seek, in Inbox step through the sounds, in Deck through the tracks), and Deck's n, r and o
 are its own; Calendar's hjkl and ← → move in its grid (j joins an event's meeting, ↓ opens a date's month); ← → ↑ ↓ move
 a screen in Displays, ← → h l a column in Claude access and the cards of Today's Overview; ⏎ is the text's in Notes and Story while writing, does the
@@ -183,7 +183,9 @@ A new app starts from `config/quickshell/kit-example` (copy the folder to `plugi
   done is a held one's repeat (Tasks: a held j stops at the last task, a fresh one goes on to the manager).
 - A function that returns `keys.pass` leaves the key to the kit: Today's h goes a card left, and from the left one to
   the sidebar.
-- `option`, the window's `AppOption`, where `own` has ⌥ + a character (Inbox's `"⌥1"`).
+- `nameAt`, a function of a row's index giving its name, where the rows are looked up by name (Files): ⌥ + a letter then
+  goes to the next one starting with it (`NameJump`), its line in the sheet `Shared.line("jump")`.
+- `option`, the window's `AppOption`, where `own` has ⌥ + a character (Inbox's `"⌥1"`). With `nameAt` there is one already.
 - `sheetTakes: false`, where the keys go on working with the key sheet up (Text, Viewer, Forge).
 - `sheetKeys`: more keys that show the key sheet, in a text field too (Ask Claude's F1).
 - `escCloses`: Esc in a text field is `does.close` too, not only the way to the list. A field of many lines hands its keys to `leaves(e)` first, for Tab, Ctrl ↑ ↓ and Esc to work from it (Chat's message).
