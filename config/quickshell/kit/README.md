@@ -191,7 +191,7 @@ A new app starts from `config/quickshell/kit-example` (copy the folder to `plugi
 - `marking`, where the app keeps its marks itself (Logs; its `rows()` gives the marked ones); `marks: false`, where nothing is marked.
 
 The sheet's rows are still written (`KeyHelp.qml`), and the app's `appkeys_test.py` holds the two together. The example, Logs,
-Today, Inbox, Disk Usage, Garage, Home, Recorder and Claude's access (no sidebar), Displays (nor a list: its keys are `own`), Text (no list: its `AppKeys` is in the start screen), Viewer (nor there: it is in the pages, which scroll) and Deck (its keys: `DeckKeys.qml`) are on it; the other apps have handlers of their own yet (tasks inside #4253), a sidebar's from `NavKeys`.
+Today, Inbox, Disk Usage, Garage, Home, Recorder and Claude's access (no sidebar), Story (its tree is both: `AppKeys` is in it, as the list), Displays (nor a list: its keys are `own`), Text (no list: its `AppKeys` is in the start screen), Viewer (nor there: it is in the pages, which scroll) and Deck (its keys: `DeckKeys.qml`) are on it; the other apps have handlers of their own yet (tasks inside #4253), a sidebar's from `NavKeys`.
 
 j k (↑ ↓) pick the row the pointer last moved onto, if it moved there after the list's pick (on from it if it is the
 pick already), else go on from the picked row, else start at the top row in sight, never the list's start (#4155). A list scrolling under a still pointer isn't a
