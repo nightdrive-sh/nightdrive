@@ -31,24 +31,12 @@ ShellRoot {
         KeyHelp { id: keyHelp }
         readonly property QtObject look: c
 
-        // Below onePaneMax the sidebar and the list take turns (Tab, h or the header's button show the views, a pick
-        // the list again); wider, ⌘B hides the sidebar
-        readonly property int onePaneMax: 720
-        readonly property bool onePane: width < onePaneMax
-        property bool navOpen: false
-        property bool sidebarChoice: true
-        readonly property bool navShown: onePane ? navOpen : sidebarChoice
-        onOnePaneChanged: navOpen = false
-        property bool gPending: false
-        Timer { id: gTimer; interval: 800; onTriggered: win.gPending = false }
         // Opened again (a click on the invitation, the launcher): the day may have moved on
         onVisibleChanged: if (visible) store.reload()
 
-        function toViews() {
-            if (onePane) navOpen = true; else sidebarChoice = true
-            nav.forceActiveFocus()
-        }
-        function fromViews() { navOpen = false; list.forceActiveFocus() }
+        // In the grid of cards; from the left ones, and in a list, h l ← → are the shared keys
+        function cardLeft() { if (!list.gridShown || !list.sideways(-1)) return keys.pass }
+        function cardRight() { if (!list.gridShown) return keys.pass; list.sideways(1) }
         function showSettings() { settings.visible = true }
         // ⇧C: Claude's own review in Ask Claude, which reads the day with its tools (as Access lets it) and can act on it
         function askClaude() {
@@ -77,91 +65,70 @@ ShellRoot {
             function openSettings(): void { win.showSettings() }
             function reload(): void { store.reload() }
             // `today` with a part: that view (all, events, tasks, needs, suggest, mail, inbox, sessions)
-            function openView(key: string): void { store.view = key || "all"; win.fromViews() }
+            function openView(key: string): void { store.view = key || "all"; keys.toList() }
         }
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.onePane ? (win.navOpen ? win.fromViews() : win.toViews()) : win.sidebarChoice = !win.sidebarChoice }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
-        Shortcut { sequences: ["Ctrl+R", "Meta+R", "F5"]; onActivated: store.reload() }
-        Shortcut { sequences: ["Ctrl+,", "Meta+,"]; enabled: !settings.visible; onActivated: win.showSettings() }
-        Shortcut { sequences: ["Ctrl+D"]; enabled: !settings.visible; onActivated: store.done(store.index) || toast.show("Ctrl D marks a task done") }
+        Shortcut { sequence: "F5"; onActivated: store.reload() }
 
         RowLayout {
             id: content
             anchors.fill: parent
             spacing: 0
             AppPointer { c: win.look }
-            Keys.onPressed: e => sheet.pressed(e)        // what the sidebar leaves alone: ?
+            // Overview's cards are a grid (ReviewList, #4458): hjkl and the arrows move in it, only ⏎ and o open; one part's
+            // view is a list, where they are the shared keys
+            AppKeys {
+                id: keys
+                app: "today"
+                c: win.look
+                sheet: sheet; sidebar: nav; list: list; view: null
+                navCount: nav.views.length; navIndex: Math.max(0, nav.current)
+                onNavPicked: i => nav.openAt(i)
+                index: store.index
+                enter: () => {}
+                does: ({
+                    move: d => list.gridShown ? list.vertical(d) : store.step(d),
+                    ends: last => store.ends(last),
+                    open: () => store.open(store.index),
+                    close: () => { if (store.view === "all") return keys.pass; store.view = "all" },
+                    reload: () => store.reload(),
+                    settings: () => win.showSettings()
+                })
+                own: ({
+                    h: () => win.cardLeft(), "←": () => win.cardLeft(), l: () => win.cardRight(), "→": () => win.cardRight(),
+                    "Ctrl D": () => store.done(store.index) || toast.show("Ctrl D marks a task done"),
+                    t: () => { if (!store.forToday(store.index)) toast.show("t puts a task on today") },
+                    w: () => win.moveOff(),
+                    r: () => win.suggestAgain(),
+                    "⇧C": () => win.askClaude()
+                })
+            }
 
             Sidebar {
                 id: nav
-                visible: win.navShown
-                Layout.preferredWidth: win.onePane ? -1 : win.width < 900 ? 200 : 236
-                Layout.fillWidth: win.onePane
+                visible: keys.navShown
+                Layout.preferredWidth: keys.onePane ? -1 : win.width < 900 ? 200 : 236
+                Layout.fillWidth: keys.onePane
                 Layout.fillHeight: true
                 z: 1
                 c: win.look
                 store: store
                 active: activeFocus
-                onDone: win.fromViews()
-                onChosen: if (win.onePane) win.fromViews()
+                onChosen: if (keys.onePane) keys.toList()
             }
             ReviewList {
                 id: list
-                visible: !(win.onePane && win.navOpen)
+                visible: keys.listShown
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 c: win.look
                 store: store
-                navShown: win.navShown
+                navShown: keys.navShown
                 active: activeFocus
                 focus: true
-                onShowNav: win.toViews()
+                onShowNav: keys.toSidebar()
                 onAskClaude: win.askClaude()
                 onSettings: win.showSettings()
-                Keys.onPressed: e => win.key(e)
             }
-        }
-
-        function key(e) {
-            const k = e.key
-            const cmd = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
-            const enter = k === Qt.Key_Return || k === Qt.Key_Enter
-            win.look.moved(e)
-            sheet.pressed(e)
-            if (e.accepted) return
-            if (cmd) {
-                if (k !== Qt.Key_Down && k !== Qt.Key_Up) return
-                nav.step(k === Qt.Key_Down ? 1 : -1)
-                e.accepted = true
-                return
-            }
-            const gg = win.gPending && e.text === "g"
-            win.gPending = false
-            // Overview's cards are a grid (ReviewList, #4458): hjkl and the arrows move in it, only ⏎ and o open;
-            // one part's view is a list as before, where l and → open too
-            const grid = list.gridShown
-            const right = e.text === "l" || k === Qt.Key_Right
-            const left = e.text === "h" || k === Qt.Key_Left
-            if (k === Qt.Key_Down || k === Qt.Key_J) grid ? list.vertical(1) : store.step(1)
-            else if (k === Qt.Key_Up || k === Qt.Key_K) grid ? list.vertical(-1) : store.step(-1)
-            else if (k === Qt.Key_Home || gg) store.ends(false)
-            else if (e.text === "g") { win.gPending = true; gTimer.restart() }
-            else if (k === Qt.Key_End || e.text === "G") store.ends(true)
-            else if (enter || e.text === "o" || (right && !grid)) store.open(store.index)
-            else if (right) list.sideways(1)
-            else if (left && grid && list.sideways(-1)) {}
-            else if (left || k === Qt.Key_Tab || k === Qt.Key_Backtab) { win.look.keyboard = true; win.toViews() }
-            else if (k >= Qt.Key_1 && k <= Qt.Key_9) nav.openAt(k - Qt.Key_1)
-            else if (e.text === "t") { if (!store.forToday(store.index)) toast.show("t puts a task on today") }
-            else if (e.text === "w") win.moveOff()
-            else if (e.text === "r") win.suggestAgain()
-            else if (e.text === "C") win.askClaude()
-            else if (k === Qt.Key_Escape) {
-                if (store.view !== "all") store.view = "all"
-                else return
-            }
-            else return
-            e.accepted = true
         }
 
         SettingsPanel {

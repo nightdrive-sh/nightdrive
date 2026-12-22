@@ -6,7 +6,7 @@ import qs.kit
 // The sources, as `logs sources` lists them, in the order one looks for them: all of your units, the system journal and
 // the signals first (1–3), then the log files (+ adds one, or another computer's log), the web servers' (Apache, nginx,
 // PHP-FPM: their services and logs; a lock on one only root may read), the containers (docker's and podman's, running
-// ones first), the other computers' logs, Nightdrive's own units and the rest of your units, the last five folding. From the keyboard (Tab, h or ←: shell.qml): j k and 1–9 pick and open, l o ⏎ → Esc or
+// ones first), the other computers' logs, Nightdrive's own units and the rest of your units, the last five folding. From the keyboard (Tab, h or ←; AppKeys in shell.qml): j k and 1–9 pick and open, l o ⏎ → Esc or
 // Tab back to the entries (the newest picked), n adds a file or a remote log, d takes out one you added, a turns its log.error on or off.
 AppSidebar {
     id: root
@@ -17,7 +17,6 @@ AppSidebar {
     property bool containersOpen: true
     property bool remoteOpen: true
     property bool webOpen: true
-    signal done()
     signal chosen()                             // a click opened a source: a narrow window shows the entries again
     signal addFile()
     signal removeFile(var source)
@@ -49,26 +48,7 @@ AppSidebar {
             : s.kind === "docker" || s.kind === "podman" ? "box" : s.kind === "ssh" ? "globe"
             : s.title.endsWith(".timer") ? "clock" : "cog"
     }
-    // By the keys: the open one again (at an end, a first g) would only read it anew
-    function go(i) { if (i !== current) openAt(i) }
-    function stepView(d) { if (rows.length) go(Math.max(0, Math.min(rows.length - 1, current + d))) }      // Ctrl ↑ ↓ from the entries
     function openAt(i) { if (i >= 0 && i < rows.length) store.open(rows[i].id) }
-
-    NavKeys { id: navKeys }
-
-    Keys.onPressed: e => {
-        root.c.moved(e)
-        const i = navKeys.row(e, current, rows.length)
-        const del = navKeys.plain(e) ? e.text === "d" || e.key === Qt.Key_Delete
-            : e.key === Qt.Key_Backspace && !(e.modifiers & Qt.AltModifier)        // ⌘⌫
-        if (i >= 0) go(i)
-        else if (navKeys.leaves(e)) root.done()
-        else if (navKeys.plain(e) && e.text === "n") root.addFile()
-        else if (navKeys.plain(e) && e.text === "a") root.alertToggled()
-        else if (del) { if (store.current && !e.isAutoRepeat) root.removeFile(store.current) }
-        else return
-        e.accepted = true
-    }
 
     component SourceRow: AppNavRow {
         required property var modelData

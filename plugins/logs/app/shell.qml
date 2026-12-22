@@ -7,8 +7,8 @@ import qs.kit
 
 // Logs (#4425, #3286's plan): the journal, log files and the signal bus in one window. The sources in the sidebar
 // (SourceSidebar), the open one's entries followed live (EntryList, EntryRow), filtered by level and words (FilterBar),
-// all kept by Store, which reads them from bin/logs (lib/cli.py). This file holds the window together: the narrow
-// window's turns, the IPC (`logs open SOURCE --at TIME`), the keys (their sheet: KeyHelp.qml), copy and Claude: the marked
+// all kept by Store, which reads them from bin/logs (lib/cli.py). This file holds the window together: the IPC
+// (`logs open SOURCE --at TIME`), what the keys do (kit/AppKeys; their sheet: KeyHelp.qml), copy and Claude: the marked
 // rows (s, ⇧↑ ⇧↓, ⇧-click) or else the picked one go to Ask Claude or a session (bin/logs ask, masked there), and a
 // right click offers it all (EntryMenu).
 ShellRoot {
@@ -42,23 +42,6 @@ ShellRoot {
         KeyHelp { id: keyHelp }
         readonly property QtObject look: c
 
-        // Below onePaneMax the sidebar and the entries take turns (Tab, h or the header's button show the sources, a
-        // pick the entries again); wider, ⌘B hides the sidebar
-        readonly property int onePaneMax: 720
-        readonly property bool onePane: width < onePaneMax
-        property bool navOpen: false
-        property bool sidebarChoice: true
-        readonly property bool navShown: onePane ? navOpen : sidebarChoice
-        onOnePaneChanged: navOpen = false
-        property bool gPending: false
-        Timer { id: gTimer; interval: 800; onTriggered: win.gPending = false }
-
-        function toSources() {
-            if (onePane) navOpen = true; else sidebarChoice = true
-            nav.forceActiveFocus()
-        }
-        // From the sidebar's keys (l ⏎ → Esc Tab) the entries come with one picked, as the other apps' lists (#4435)
-        function fromSources(keys) { navOpen = false; list.forceActiveFocus(); if (keys) showPicked() }
         // → l o ⏎ with no entry picked step into the list: while following, the newest (where the eye is), else the top one
         // in sight; it stops following, as j k do, so the entry stays put while more come (#4435)
         function showPicked() {
@@ -68,7 +51,7 @@ ShellRoot {
             else store.pick(win.look.topRow(list.view))
         }
         function find() {
-            if (onePane) navOpen = false
+            keys.navOpen = false
             list.filter.field.forceActiveFocus()
         }
         function searchDone(clear) {
@@ -121,19 +104,6 @@ ShellRoot {
                            : "Asked Claude about " + (n > 1 ? n + " entries" : "the entry"))
             }, req)
         }
-        // s marks or unmarks the row and goes on to the next; ⇧↓ ⇧↑ mark on the way, both ends (the kit's select)
-        function mark() {
-            if (store.index < 0) { store.following = false; store.pick(store.shown.count - 1) }
-            if (store.index < 0) return
-            store.toggleMark(store.index)
-            step(1)
-        }
-        function markMove(d) {
-            if (store.index < 0) return step(d)
-            store.setMark(store.index, true)
-            step(d)
-            store.setMark(store.index, true)
-        }
         function step(d) {
             store.following = false
             const from = store.index >= 0 ? store.index : d > 0 ? -1 : store.shown.count
@@ -184,7 +154,7 @@ ShellRoot {
             function openSource(source: string, at: string): void {
                 store.open(source)
                 if (at) atWait.time = at
-                win.fromSources()
+                keys.toList()
             }
             function reload(): void { store.reload() }
         }
@@ -194,110 +164,90 @@ ShellRoot {
             interval: 300; repeat: true; running: time !== ""
             onTriggered: if (!store.loading) { store.at(time); time = "" }
         }
-        Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.onePane ? (win.navOpen ? win.fromSources() : win.toSources()) : win.sidebarChoice = !win.sidebarChoice }
-        Shortcut { sequence: "Ctrl+Q"; onActivated: Qt.quit() }
-        Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: !prompt.visible; onActivated: win.find() }
-        Shortcut { sequences: ["Ctrl+R", "Meta+R", "F5"]; onActivated: store.reload() }
-        Shortcut { sequences: ["Ctrl+Z", "Meta+Z"]; enabled: !list.filter.field.activeFocus; onActivated: toast.act() }
-        Shortcut { sequences: ["Ctrl+C", "Meta+C"]; enabled: list.activeFocus; onActivated: win.copy() }
-        Shortcut { sequences: ["Ctrl+N", "Meta+N"]; enabled: !prompt.visible; onActivated: win.addFile() }
-        Shortcut { sequences: ["Ctrl+A", "Meta+A"]; enabled: list.activeFocus; onActivated: store.markAll() }
-        Shortcut { sequences: ["Menu", "Shift+F10"]; enabled: list.activeFocus; onActivated: menu.atCurrent(list.view) }
+        Shortcut { sequence: "F5"; onActivated: store.reload() }
 
         RowLayout {
             id: content
             anchors.fill: parent
             spacing: 0
             AppPointer { c: win.look }
-            Keys.onPressed: e => win.anywhere(e)
+            AppKeys {
+                id: keys
+                app: "logs"
+                c: win.look
+                sheet: sheet; sidebar: nav; list: list; view: list.view
+                navCount: nav.rows.length; navIndex: nav.current
+                onNavPicked: i => nav.openAt(i)
+                count: store.shown.count; index: store.index
+                onPicked: i => { store.following = false; store.pick(i) }
+                // From the sidebar's keys the entries come with one picked, as the other apps' lists (#4435)
+                enter: () => win.showPicked()
+                marking: ({ count: store.markCount, toggle: i => store.toggleMark(i), set: (i, on) => store.setMark(i, on),
+                            all: () => store.markAll(), clear: () => store.clearMarks() })
+                does: ({
+                    move: d => win.step(d),
+                    ends: last => last ? win.last() : win.first(),
+                    open: () => store.index < 0 ? win.showPicked() : store.toggle(store.index),
+                    search: () => win.find(),
+                    close: () => win.letGo(),
+                    copy: () => win.copy(),
+                    "new": () => win.addFile(),
+                    "delete": () => win.removeFile(store.current),      // the open log out of the sidebar, never an entry
+                    undo: () => toast.act(),
+                    reload: () => store.reload()
+                })
+                navDoes: ({ "delete": () => win.removeFile(store.current) })
+                own: ({
+                    e: () => list.filter.next(),
+                    f: () => store.following = !store.following,
+                    "⇧C": () => win.inspect(),
+                    a: () => win.toggleAlert(),
+                    Menu: () => menu.atCurrent(list.view), "⇧F10": () => menu.atCurrent(list.view),
+                    Space: () => win.scroll(list.view.height - 80), "⇧Space": () => win.scroll(80 - list.view.height),
+                    PgDn: () => win.scroll(list.view.height - 80), PgUp: () => win.scroll(80 - list.view.height)
+                })
+                navOwn: ({ a: () => win.toggleAlert() })
+            }
 
             SourceSidebar {
                 id: nav
-                visible: win.navShown
-                Layout.preferredWidth: win.onePane ? -1 : win.width < 900 ? 200 : 240
-                Layout.fillWidth: win.onePane
+                visible: keys.navShown
+                Layout.preferredWidth: keys.onePane ? -1 : win.width < 900 ? 200 : 240
+                Layout.fillWidth: keys.onePane
                 Layout.fillHeight: true
                 z: 1
                 c: win.look
                 store: store
                 active: activeFocus
-                onDone: win.fromSources(true)
-                onChosen: if (win.onePane) win.fromSources()
+                onChosen: if (keys.onePane) keys.toList()
                 onAddFile: win.addFile()
                 onRemoveFile: s => win.removeFile(s)
                 onAlertToggled: win.toggleAlert()
             }
             EntryList {
                 id: list
-                visible: !(win.onePane && win.navOpen)
+                visible: keys.listShown
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 c: win.look
                 store: store
-                navShown: win.navShown
+                navShown: keys.navShown
                 active: activeFocus
                 focus: true
-                onShowNav: win.toSources()
+                onShowNav: keys.toSidebar()
                 onSearchDone: clear => win.searchDone(clear)
                 onRowMenu: (row, i, pos) => menu.at(row, i, pos)
                 onAlertToggled: win.toggleAlert()
-                Keys.onPressed: e => win.key(e)
             }
         }
 
-        // What the sidebar leaves alone, as the entries have it
-        function anywhere(e) {
-            sheet.pressed(e)
-            if (e.accepted || e.text !== "/") return
-            win.find()
-            e.accepted = true
-        }
-        function key(e) {
-            const k = e.key, shift = e.modifiers & Qt.ShiftModifier
-            const cmd = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
-            const enter = k === Qt.Key_Return || k === Qt.Key_Enter
-            win.look.moved(e)
-            sheet.pressed(e)
-            if (e.accepted) return
-            if (cmd) {
-                if (k === Qt.Key_Down || k === Qt.Key_Up) nav.stepView(k === Qt.Key_Down ? 1 : -1)
-                else if (k === Qt.Key_Backspace) { if (!e.isAutoRepeat) win.removeFile(store.current) }
-                else return
-                e.accepted = true
-                return
-            }
-            const gg = win.gPending && e.text === "g"
-            win.gPending = false
-            if (shift && (k === Qt.Key_Down || k === Qt.Key_Up)) win.markMove(k === Qt.Key_Down ? 1 : -1)
-            else if (k === Qt.Key_Down || k === Qt.Key_J) win.step(1)
-            else if (k === Qt.Key_Up || k === Qt.Key_K) win.step(-1)
-            else if (k === Qt.Key_Home || gg) win.first()
-            else if (e.text === "g") { win.gPending = true; gTimer.restart() }
-            else if (k === Qt.Key_End || e.text === "G") win.last()
-            else if (enter || e.text === "o" || e.text === "l" || k === Qt.Key_Right) store.index < 0 ? win.showPicked() : store.toggle(store.index)
-            else if (e.text === "h" || k === Qt.Key_Left || k === Qt.Key_Tab || k === Qt.Key_Backtab) { win.look.keyboard = true; win.toSources() }
-            else if (k >= Qt.Key_1 && k <= Qt.Key_9) nav.openAt(k - Qt.Key_1)
-            else if (e.text === "/") win.find()
-            else if (e.text === "e") list.filter.next()
-            else if (e.text === "f") store.following = !store.following
-            else if (e.text === "c") win.copy()
-            else if (e.text === "C") win.inspect()
-            else if (e.text === "s") win.mark()
-            else if (e.text === "n") win.addFile()
-            else if (e.text === "a") win.toggleAlert()
-            else if (e.text === "d" || k === Qt.Key_Delete) win.removeFile(store.current)
-            else if (k === Qt.Key_Space) win.scroll((shift ? -1 : 1) * (list.view.height - 80))
-            else if (k === Qt.Key_PageDown) win.scroll(list.view.height - 80)
-            else if (k === Qt.Key_PageUp) win.scroll(-(list.view.height - 80))
-            else if (k === Qt.Key_Escape) {
-                if (store.markCount) store.clearMarks()
-                else if (store.index >= 0 && store.shown.get(store.index).open) store.toggle(store.index)
-                else if (store.words) win.searchDone(true)
-                else if (store.index >= 0) store.pick(-1)
-                else return
-            }
-            else return
-            e.accepted = true
+        // Esc, a step at a time: the marks (the kit's), the open trace, the words, the picked entry
+        function letGo() {
+            if (store.markCount) return keys.pass
+            if (store.index >= 0 && store.shown.get(store.index).open) store.toggle(store.index)
+            else if (store.words) searchDone(true)
+            else if (store.index >= 0) store.pick(-1)
+            else return keys.pass
         }
 
         EntryMenu { id: menu; app: win }

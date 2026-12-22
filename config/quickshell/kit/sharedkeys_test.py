@@ -49,6 +49,7 @@ APPS = {
     "studio": ["plugins/studio/app/KeyHelp.qml", "plugins/studio/app/Studio.qml"],
     "reader": ["plugins/reader/app/KeyHelp.qml", "plugins/reader/app/shell.qml"],
     "viewer": ["plugins/viewer/app/KeyHelp.qml", "plugins/viewer/app/ViewerWindow.qml"],
+    "example": ["config/quickshell/kit-example/KeyHelp.qml", "config/quickshell/kit-example/shell.qml"],    # the kit's, on AppKeys (#5668)
 }
 # Apps whose sheets don't take the shared rows yet, with the task that converts them (#4245's plan)
 PENDING = {}

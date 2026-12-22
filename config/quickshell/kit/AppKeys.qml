@@ -1,0 +1,255 @@
+import QtQuick
+import "KeyTokens.js" as Tokens
+
+// The shared keys (SharedKeys.js) of a window with a sidebar and a list, done (#5668): an app says what its rows are and what
+// can be done to them, by the list's ids, and writes no key code. One in the window's content (its RowLayout, beside
+// AppPointer), whose keys come here by themselves; config/quickshell/kit-example is a whole app on it.
+//
+//   AppKeys {
+//       id: keys
+//       app: "notes"; c: win.look; sheet: sheet; sidebar: nav; list: view; search: field
+//       navCount: folders.length; navIndex: folder; onNavPicked: i => folder = i
+//       rows: notes; index: at; onPicked: i => at = i
+//       does: ({ open: row => …, "new": () => …, rename: row => …, "delete": rows => … })
+//   }
+//
+// It moves, marks, changes pane and folds the narrow window itself; an id not in `does` does nothing. A function in `does`
+// (or `own`) that returns keys.pass leaves the key to what the kit does with it. A key for something else is in `own`, and
+// a shared key there only when SharedKeys.js has the app's exception, with why: without one it keeps its shared meaning.
+Item {
+    id: root
+    required property string app                // its name in SharedKeys.js
+    required property QtObject c
+    required property Item list                 // what has the keys beside the sidebar
+    property Item sidebar: null
+    property Item sheet: null                   // the KeySheet
+    property Item search: null                  // an AppSearchField: / ⌘F go there, ⏎ ↓ to the list, Esc empties it too
+
+    // The list's rows and the one picked. Marks are kept by the rows' `id`
+    property var rows: []
+    property int count: rows.length
+    property int index: -1
+    property var view: list                     // the ListView of the rows, to go on from the one pointed at
+    signal picked(int index)
+    // The sidebar's
+    property int navCount: 0
+    property int navIndex: -1
+    signal navPicked(int index)
+
+    // By SharedKeys' ids. open and rename get the picked row and its index; delete, cut and copy the marked rows, else the
+    // picked one, in an array; move ±1, ends whether the last. In the sidebar only new, newFolder, undo, claude, reload,
+    // settings and search of these work, so d there never deletes the row beside it: navDoes is the sidebar's own, given the
+    // index picked there
+    property var does: ({})
+    property var navDoes: ({})
+    // The app's own keys, as the sheet writes them ("⇧C", "Ctrl D", "Space"), given the event; navOwn in the sidebar
+    property var own: ({})
+    property var navOwn: ({})
+    readonly property string pass: "pass"
+    // Marks an app keeps itself: { count, toggle(i), set(i, on), all(), clear() }; marks: false has none
+    property var marking: null
+    property bool marks: true
+    // Come to the list by the keys with no row picked: the first in sight is, unless the app picks its own way
+    property var enter: () => { if (count) picked(clamp(c.stepFrom(view, -1, 1), count)) }
+
+    // A narrow window shows the sidebar and the list by turns: visible: keys.navShown, visible: keys.listShown
+    property int onePaneMax: 720
+    readonly property bool onePane: !!sidebar && Window.width < onePaneMax
+    property bool navOpen: false
+    property bool sidebarChoice: true
+    readonly property bool navShown: onePane ? navOpen : sidebarChoice
+    readonly property bool listShown: !(onePane && navOpen)
+    readonly property bool inSidebar: !!sidebar && sidebar.activeFocus
+    onOnePaneChanged: { const was = inSidebar; navOpen = false; if (was && !navShown) list.forceActiveFocus() }
+
+    function toSidebar() {
+        if (!sidebar) return false
+        if (onePane) navOpen = true; else sidebarChoice = true
+        c.keyboard = true                       // the picked row's frame shows where the keys went
+        sidebar.forceActiveFocus()
+        return true
+    }
+    function toList(byKeys) {
+        navOpen = false
+        list.forceActiveFocus()
+        if (byKeys && index < 0) enter()
+        return true
+    }
+    function toggleSidebar() {
+        if (!sidebar) return false
+        if (onePane) return navOpen ? toList(true) : toSidebar()
+        if (inSidebar) list.forceActiveFocus()
+        sidebarChoice = !sidebarChoice
+        return true
+    }
+
+    // The marks ------------------------------------------------------------------------------------------------------
+    property var marked: ({})                   // id → true
+    function isMarked(row) { return !!row && marked[row.id] === true }
+    readonly property var kept: ({
+        toggle: i => kept.set(i, !isMarked(rows[i])),
+        set: (i, on) => { const m = Object.assign({}, marked); if (on) m[rows[i].id] = true; else delete m[rows[i].id]; marked = m },
+        all: () => { const m = {}; for (const r of rows) m[r.id] = true; marked = m },
+        clear: () => marked = ({})
+    })
+    readonly property var marker: !marks ? null : marking || (rows.length ? kept : null)
+    readonly property int markedCount: marking ? marking.count : rows.filter(isMarked).length
+    function clearMarks() { if (marker) marker.clear() }
+    // What the keys act on: the marked rows, else the picked one
+    function targets() {
+        const m = rows.filter(isMarked)
+        return m.length ? m : rows[index] ? [rows[index]] : []
+    }
+
+    // What a key does ------------------------------------------------------------------------------------------------
+    readonly property var anywhere: ["new", "newFolder", "undo", "claude", "reload", "settings", "search"]
+    function clamp(i, n) { return Math.max(0, Math.min(n - 1, i)) }
+    function step(d) { if (count) picked(clamp(c.stepFrom(view, index, d), count)) }
+    function stepNav(d) { if (navCount) goNav(clamp(navIndex + d, navCount)) }
+    // By the keys: the one picked already would only be opened anew
+    function goNav(i) { if (i !== navIndex) navPicked(i) }
+
+    function has(id) {
+        return !!(does[id] || navDoes[id]) || (id === "search" ? !!search : id === "sidebar" ? !!sidebar : id === "select" && !!marker)
+    }
+    function args(id, t, side) {
+        if (id === "move") return [/[k↑]$/.test(t) ? -1 : 1]
+        if (id === "ends") return [t === "⇧g" || t === "End"]
+        if (side) return [navIndex]
+        if (id === "open" || id === "rename") return [rows[index], index]
+        if (id === "select") return [t]
+        return id === "delete" || id === "cut" || id === "copy" ? [targets()] : []
+    }
+    // Whether the meaning id did something: the app's function, else the kit's part
+    function act(id, t) {
+        const side = inSidebar, f = side ? navDoes[id] || (anywhere.indexOf(id) >= 0 ? does[id] : null) : does[id]
+        if (f && f(...args(id, t, side)) !== pass) return true
+        return base(id, t, side)
+    }
+    function base(id, t, side) {
+        const d = /[k↑]$/.test(t) ? -1 : 1, last = t === "⇧g" || t === "End"
+        switch (id) {
+        case "move": side ? stepNav(d) : step(d); return true
+        case "ends":
+            if (side) { if (navCount) goNav(last ? navCount - 1 : 0) }
+            else if (count) picked(last ? count - 1 : 0)
+            return true
+        case "open": return side && toList(true)
+        case "back": case "panes": return side ? toList(true) : toSidebar()
+        case "views": if (Number(t) > navCount) return false; goNav(Number(t) - 1); return true
+        case "stepView": if (!navCount) return false; stepNav(d); return true
+        case "search": if (!search) return false; navOpen = false; search.forceActiveFocus(); return true
+        case "select": return select(t, side)
+        case "sidebar": return toggleSidebar()
+        case "quit": Qt.quit(); return true
+        case "close":
+            if (side) return toList(true)
+            if (marker && markedCount) { clearMarks(); return true }
+            if (search && search.text) { search.text = ""; return true }
+        }
+        return false
+    }
+    // s marks or lets go and goes on; ⇧↓ ⇧↑ mark on the way, both ends. Where nothing is marked ⇧ changes nothing of ↑ ↓
+    function select(t, side) {
+        const arrow = t.startsWith("⇧"), d = t === "⇧↑" ? -1 : 1
+        if (side || !marker) return arrow && act("move", t)
+        if (t === "⌘a") marker.all()
+        else {
+            if (index < 0) enter()
+            if (index < 0) return true
+            if (arrow) marker.set(index, true); else marker.toggle(index)
+            step(d)
+            if (arrow) marker.set(index, true)
+        }
+        return true
+    }
+
+    // The keys -------------------------------------------------------------------------------------------------------
+    // own without the shared keys it has no exception for
+    function allowed(keys) {
+        const out = {}
+        for (const k in keys) {
+            const t = Tokens.norm(k), id = Tokens.owner(t)
+            if (id && !Tokens.excepted(app, t))
+                console.error("AppKeys: " + app + " takes " + k + ", the shared key of " + id + ": add an exception with why to SharedKeys.js")
+            else out[t] = keys[k]
+        }
+        return out
+    }
+    readonly property var ownKeys: allowed(own)
+    readonly property var navOwnKeys: allowed(navOwn)
+
+    // Held, only what moves or scrolls repeats: a held d would delete the next ones too
+    readonly property var repeats: /^(j|k|Space|⇧Space|PgUp|PgDn|⌘?⇧?[↑↓←→])$/
+    property bool pending: false                // a g, waiting for its second
+    Timer { id: wait; interval: 800; onTriggered: root.pending = false }
+    function typing() { return TextKeys.typing(Window.activeFocusItem) }
+
+    function pressed(e) {
+        const t = Tokens.token(e)
+        if (!t) return
+        if (typing()) {
+            // The field's own keys, but for the sidebar's rows from anywhere and the way out
+            if (Tokens.owner(t) === "stepView") e.accepted = act("stepView", t)
+            else if (t === "Esc") e.accepted = toList()
+            return
+        }
+        c.moved(e)
+        if (sheet) {
+            const shown = sheet.shown
+            sheet.pressed(e)
+            if (shown) e.accepted = true        // the key that closes it does nothing else
+            if (e.accepted) return
+        }
+        const gg = pending && t === "g"
+        pending = false
+        if (e.isAutoRepeat && !repeats.test(t)) { e.accepted = true; return }
+        const mine = (inSidebar ? navOwnKeys : ownKeys)[t]
+        if (mine && mine(e) !== pass) { e.accepted = true; return }
+        if (t === "g" && !gg) { pending = true; wait.restart(); e.accepted = true; return }
+        // → opens as l does; it is no key of the list, as a player or a grid has it for its own
+        const id = gg ? "ends" : t === "→" ? "open" : Tokens.owner(t)
+        if (id) e.accepted = act(id, gg ? "gg" : t)
+    }
+    Keys.onPressed: e => pressed(e)
+    Component.onCompleted: {
+        for (const id in Object.assign({}, does, navDoes)) if (!Tokens.known(id)) console.error("AppKeys: no shared key " + id)
+        parent.Keys.forwardTo = [root]
+        // A ListView takes ↑ ↓ itself before they come here, past the marks and the app's index
+        if (view && view.keyNavigationEnabled !== undefined) view.keyNavigationEnabled = false
+    }
+
+    // The ⌘ keys as Shortcuts: a field would take Meta + a letter as text. The content is off while a panel is open over it
+    // (AppPanel.behind), and they with it
+    component Cmd: Shortcut {
+        required property string does
+        property bool inField: true             // in a text field too, whose own ⌘C ⌘Z these aren't
+        sequences: Tokens.sequences(does)
+        autoRepeat: false
+        // Off where the app has nothing for it: the key is then free, and an app's own Shortcut on it isn't ambiguous
+        enabled: root.enabled && root.has(does) && (inField || !root.typing())
+        onActivated: root.act(does, sequences[0].endsWith("+A") ? "⌘a" : "")
+    }
+    Cmd { does: "search" }
+    Cmd { does: "new" }
+    Cmd { does: "newFolder" }
+    Cmd { does: "claude" }
+    Cmd { does: "sidebar" }
+    Cmd { does: "reload" }
+    Cmd { does: "settings" }
+    Cmd { does: "select"; inField: false }
+    Cmd { does: "delete"; inField: false }
+    Cmd { does: "cut"; inField: false }
+    Cmd { does: "copy"; inField: false }
+    Cmd { does: "paste"; inField: false }
+    Cmd { does: "undo"; inField: false }
+    Shortcut { sequences: Tokens.sequences("quit"); onActivated: root.act("quit", "") }
+
+    Connections {
+        target: root.search
+        ignoreUnknownSignals: true
+        function onReturnPressed() { root.toList(true) }
+        function onDownPressed() { root.toList(true) }
+        function onEscapePressed() { root.search.text = ""; root.toList() }
+    }
+}

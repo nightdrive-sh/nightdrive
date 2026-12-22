@@ -135,7 +135,7 @@ there and opened with `nightdrive demo NAME` (`docs/demos/README.md`); the PM as
 
 **Recipes**
 - *App* (one of Nightdrive's own, a window: Mail, Deck): a plugin folder whose `app/shell.qml` is a Quickshell config of
-  its own, built from the apps' kit (`config/quickshell/kit/README.md`: sidebar, page header with its `AppHeaderButton`s, rows, buttons, panels, key sheet), with the keys every app shares (`kit/SharedKeys.js`: j k, h l, s x c v, d, r, n …; its key sheet takes them with
+  its own, built from the apps' kit (`config/quickshell/kit/README.md`: sidebar, page header with its `AppHeaderButton`s, rows, buttons, panels, key sheet), started from `config/quickshell/kit-example`, with the keys every app shares from `kit/AppKeys.qml` (`kit/SharedKeys.js`: j k, h l, s x c v, d, r, n …; a key of its own over one of them only by an exception there; its key sheet takes them with
   `Shared.line`, and `kit/sharedkeys_test.py` lists it in `APPS`). A
   change to a kit part reaches every app: compare each app's screenshots before and after. Its command in `bin/` (one,
   named for the app) is built on `kit/app.sh`.

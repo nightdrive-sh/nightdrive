@@ -55,6 +55,7 @@ font chosen in Settings › Theme › Font gets a scale and a weight shift with 
 | `AppTextArea` | A labelled text of a few lines in a frame (a task's note): ⏎ a new line, Ctrl+⏎ `save`, Tab the next field |
 | `TextKeys` | ⌥ word keys in a text field, as on macOS: ⌥← ⌥→ by word, ⇧ selects, ⌥⌫ ⌥⌦ delete a word (Qt moves by word only with Ctrl). Every `TextInput` and `TextEdit` the user types in hands it its presses first: `if (TextKeys.key(e, field)) return`. The words are `Words.js`'s, the launcher's too |
 | `AppText` | A read-only text that can be selected with the mouse, in place of a `Text` (a conversation, a note): `content`, `rich` (HTML from `Markdown.js`, else plain), `lineHeight`, `links` (plain text: its web addresses become links), `linkColor` (those in this colour and underlined, on a ground the theme's colour doesn't read on), `refs` (an app's own names as `ref:` links, `ClaudeReply`'s); a click on a link always reaches `onLinkActivated` (TextEdit alone misses one that moves a pixel), a drag selects instead of scrolling. It never takes the keyboard, so the window copies: `if (AppSelection.isCopy(e) && AppSelection.copy())`. One selection shows at a time (`AppSelection`, `.text`). No elide or `maximumLineCount`: cap its height and clip. `linkMenu`: a right click on a link opens that `AppLinkMenu`; `linkTip` (link => words, "" for none): a `Tip` under a link the pointer rests on |
+| `AppKeys` | The shared keys (`SharedKeys.js`) of a window with a sidebar and a list, so an app writes no key code (#5668; [How an app takes them](#the-shared-keys-in-an-app)). One in the window's RowLayout beside `AppPointer`; it also marks rows and turns a narrow window's panes (`navShown`, `listShown`) |
 | `AppLinkMenu` | A right click on a link (Mail's message, Tasks' conversation): an `AppMenu` at the pointer with Open Link and Copy URL, and Copy Link Text where the link's words aren't its address (a `mailto:`: New Message, Copy Email Address; another kind: Copy URL alone), the address under the rows; a `ref:` link has no menu, its id is copied at once. One per view, given to its `AppText`s as `linkMenu` (another `TextEdit`: `at(text, pos)` from a right-button `TapHandler`); `openLink` the app's own way to open (default `Qt.openUrlExternally`), `copied(what)` for its toast (`what`: a ref's id, else empty). Copies through `ClipCopy`, so the app links `ClipCopy.qml` too |
 | `AppSelect` | One of several as a field showing the pick, opening an `AppMenu` of the options under it (Files' printer): `options` `[{ id, name, glyph?, color?, detail? }]` (`color` a dot before the name: Calendar's calendars), `picked`; a click, Space or ↓ opens it, ← → change the pick in place, ⏎ `accepted`, Esc `escaped`; a search line past `searchFrom` (8) |
 | `AppStepper` | A whole number from `from` to `to` as an `AppField` with − and + in its frame: typed, ↑ ↓ or clicked; `value`, `ok`, `set(n)` |
@@ -163,8 +164,27 @@ data and places (the list, the sidebar, a narrow window's panes: the keys that l
 in testwin's throwaway home, presses every shared key in every place, and reads from the window what it did
 (`AppTestProbe.qml`: the focus, the picked rows, panels, fields). A key that does something else than the list says fails
 it, unless it is an exception; so does one that works but isn't on the sheet, or the other way round, or works in the
-list and not in the sidebar. `python3 appkeys_test.py --table` prints what each key did. A sidebar takes its keys from
-`NavKeys` (`row`, `leaves`) and leaves the rest to the item around it (`?`, `/`: Inbox's `anywhere`).
+list and not in the sidebar. `python3 appkeys_test.py --table` prints what each key did.
+
+### The shared keys in an app
+
+A new app starts from `config/quickshell/kit-example` (copy the folder to `plugins/<app>/app`, make its links lead to
+`../../../config/quickshell/…`, and give it its own name in `app`): a sidebar, a list and `AppKeys`, with no key code
+(`nightdrive testwin -- qs -p "$PWD/config/quickshell/kit-example"`). The app gives `AppKeys`:
+
+- `list` and `sidebar` (the items that take the keys), `sheet`, `search` (an `AppSearchField`), with `rows` (each with an
+  `id`), `index`, `onPicked`, and `navCount`, `navIndex`, `onNavPicked`: it moves, marks, searches and changes panes.
+- `does`: what can be done, by the list's ids (`open`, `new`, `rename`, `delete`, `cut`, `copy`, `paste`, `undo`,
+  `reload`, `settings`, `claude` …). `delete`, `cut` and `copy` get the marked rows, else the picked one. An id left out does
+  nothing. In the sidebar the keys that act on a row are off; what they do to a sidebar's row goes in `navDoes`.
+- `own` (`navOwn` in the sidebar): the app's own keys, as the sheet writes them (`"⇧C"`, `"Ctrl D"`). A shared key there needs
+  the app's exception in `SharedKeys.js`, with why; without one it keeps its shared meaning and the log says so.
+- A function that returns `keys.pass` leaves the key to the kit: Today's h goes a card left, and from the left one to
+  the sidebar.
+- `marking`, where the app keeps its marks itself (Logs); `marks: false`, where nothing is marked.
+
+The sheet's rows are still written (`KeyHelp.qml`), and the app's `appkeys_test.py` holds the two together. The example, Logs and
+Today are on it; the other apps have handlers of their own yet (tasks inside #4253), a sidebar's from `NavKeys`.
 
 j k (↑ ↓) pick the row the pointer last moved onto, if it moved there after the list's pick (on from it if it is the
 pick already), else go on from the picked row, else start at the top row in sight, never the list's start (#4155). A list scrolling under a still pointer isn't a
