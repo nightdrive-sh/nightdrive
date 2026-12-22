@@ -30,6 +30,7 @@ ShellRoot {
         AppLook { id: c }
         Type { id: type; scale: win.settings.scale || 1.0 }
         KeyHelp { id: keyHelp }
+        FrontKeys { id: frontKeys; app: win; front: front }
         readonly property QtObject look: c
         readonly property alias store: store
 
@@ -47,6 +48,19 @@ ShellRoot {
                 const k = named[name] || (name.length === 1 ? name.toUpperCase().charCodeAt(0) : 0)
                 feedsView.key({ key: k, text: name.length === 1 ? name : "", modifiers: Qt.NoModifier, accepted: false })
             }
+            // A key where the keys are, the sidebar or the front page ("h", "Left"), as its handler takes it: a test's
+            function key(name: string): void {
+                const named = { Return: Qt.Key_Return, Escape: Qt.Key_Escape, Left: Qt.Key_Left, Right: Qt.Key_Right, Down: Qt.Key_Down, Up: Qt.Key_Up }
+                const e = { key: named[name] || name.toUpperCase().charCodeAt(0), text: named[name] ? "" : name, modifiers: Qt.NoModifier, accepted: false, isAutoRepeat: false }
+                if (win.sideKeyed) sidebar.key(e); else if (front.focus) frontKeys.press(e)
+            }
+            // Where the keys are, and on what: the sidebar's row, the front page's page and story
+            function place(): string {
+                return JSON.stringify({ side: win.sideKeyed, front: front.focus, source: win.sourceName, page: front.page, pages: front.pages.length,
+                                        current: front.current, list: front.listMode, unread: win.stories.filter(s => !s.read).length })
+            }
+            function layout(list: bool): void { win.setting("layout", list ? "list" : "front") }
+            function sidebar(on: bool): void { win.sidebarChoice = on }
             // The open question's answer (ConfirmPanel), as Return or Esc gives it
             function answer(ok: bool): void { if (confirm.visible) confirm.answered(ok) }
             // The sidebar's feeds and how many are behind More, and the Feeds page's: a test's look at them (#5457)
@@ -196,8 +210,16 @@ ShellRoot {
         }
         function leaveFeeds() { feedsPage = false; fromFeeds = false; refocus() }
         function openFeed(id) { pickSource(sourceOf(id)); fromFeeds = true }
+        // The sidebar's keys (ReaderSidebar.qml, #5664): ← h come here from the page's left edge, unless it is hidden
+        readonly property bool sideKeyed: sidebar.focus
+        property bool backToSide: false     // a panel opened from the sidebar gives the keys back to it
+        function toSide() { if (sidebarShown) sidebar.forceActiveFocus() }
+        onSidebarShownChanged: if (!sidebarShown && sideKeyed) refocus()
         function refocus() {
-            if (feedsPage) feedsView.forceActiveFocus()
+            const side = backToSide && sidebarShown
+            backToSide = false
+            if (side) sidebar.forceActiveFocus()
+            else if (feedsPage) feedsView.forceActiveFocus()
             else if (reading) article.forceActiveFocus()
             else if (book) (book.format === "pdf" ? pdfView : bookView).forceActiveFocus()
             else if (shelving) shelfView.forceActiveFocus()
@@ -432,6 +454,9 @@ ShellRoot {
             Keys.onPressed: e => sheet.pressed(e)
 
             ReaderSidebar {
+                id: sidebar
+                // Lost to a panel (its behind turns content off), not to the page
+                onFocusChanged: if (!focus) Qt.callLater(() => { if (!content.enabled) win.backToSide = true })
                 Layout.preferredWidth: 212
                 visible: win.sidebarShown
                 c: win.look
@@ -462,7 +487,7 @@ ShellRoot {
                          : "No stories here yet."
                     onOpen: i => win.open(i)
                     onMenu: (i, item, pos) => win.storyMenu(i, item, pos)
-                    Keys.onPressed: e => win.frontKey(e)
+                    Keys.onPressed: e => frontKeys.press(e)
                 }
                 ArticleView {
                     id: article
@@ -506,41 +531,7 @@ ShellRoot {
             }
         }
 
-        // The keys of the front page, then the window's (windowKey: the shelf's too)
-        function frontKey(e) {
-            const k = e.key, shift = e.modifiers & Qt.ShiftModifier
-            if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { windowKey(e); return }
-            c.moved(e)
-            const cur = stories[front.current]
-            // ⇧Tab may come as Tab with Shift held
-            const tab = k === Qt.Key_Tab && !shift, backtab = k === Qt.Key_Backtab || (k === Qt.Key_Tab && shift)
-            // ⇧F ⇧L: the front page or the list (as Calendar's ⇧D ⇧W pick its view)
-            if (shift && k === Qt.Key_F) setting("layout", "front")
-            else if (shift && k === Qt.Key_L) setting("layout", "list")
-            // PgUp PgDn and Space turn the page (in the list, a screenful); the arrows and h j k l move the keyboard's
-            // story by where it is on the page, on to the next page at its edge (#5400). In the list → l or Tab bring
-            // the keys to the story beside it (narrower, open it)
-            else if (k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift)) front.turn(1)
-            else if (k === Qt.Key_PageUp || (k === Qt.Key_Space && shift)) front.turn(-1)
-            else if (front.listMode && (k === Qt.Key_Right || k === Qt.Key_L || tab)) front.enter()
-            else if (front.listMode && (k === Qt.Key_Left || k === Qt.Key_H)) { windowKey(e); return }
-            else if (k === Qt.Key_Right || k === Qt.Key_L) front.move("right")
-            else if (k === Qt.Key_Left || k === Qt.Key_H) front.move("left")
-            else if (k === Qt.Key_Down || k === Qt.Key_J) front.move("down")
-            else if (k === Qt.Key_Up || k === Qt.Key_K) front.move("up")
-            else if (tab) front.step(1)
-            else if (backtab) front.step(-1)
-            else if (k === Qt.Key_Home) front.first()
-            else if (k === Qt.Key_Return || k === Qt.Key_Enter) open(front.current)
-            else if (k === Qt.Key_S) toggleSaved(cur)
-            else if (k === Qt.Key_A) toggleLater(cur)
-            else if (k === Qt.Key_O) openLink(cur)
-            else if (k === Qt.Key_D || k === Qt.Key_Delete) askRemove(source)
-            else if (k === Qt.Key_R || k === Qt.Key_F2) askRename(source)
-            else if (k === Qt.Key_Escape && fromFeeds) openFeeds()
-            else { windowKey(e); return }
-            e.accepted = true
-        }
+        // The window's keys, after a page's own (FrontKeys.qml, the shelf's, the sidebar's)
         function windowKey(e) {
             const k = e.key, ctrl = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
             if (sheet.shown && k !== Qt.Key_Question) sheet.shown = false

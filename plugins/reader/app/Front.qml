@@ -90,6 +90,7 @@ FocusScope {
     }
     onSplitChanged: if (split) previewTimer.restart()
     onVisibleChanged: if (split && visible) previewTimer.restart()
+    onActiveFocusChanged: if (split && activeFocus) previewTimer.restart()
     Timer {
         id: previewTimer
         interval: 180
@@ -98,9 +99,11 @@ FocusScope {
             if (!st || !front.split || !front.visible) return
             // The same story still loading: the full view may have asked for another meanwhile, and the store keeps
             // only the last request (Store.article), so it is asked again
-            if (previewView.story.id === st.id) { if (previewView.loading) front.app.store.article(st.id); return }
-            previewView.show(st)
-            front.app.markRead(st, false)
+            if (previewView.story.id !== st.id) previewView.show(st)
+            else if (previewView.loading) front.app.store.article(st.id)
+            // Going through the sidebar's feeds with the keys shows each one's first story; it is read only once the
+            // keys come to the list (#5664)
+            if (!front.app.sideKeyed) front.app.markRead(st, false)
         }
     }
 
@@ -112,18 +115,20 @@ FocusScope {
     }
     // The arrows and h j k l: the story that is that way on the page (FrontLayout.neighbour); from the page's right edge
     // → goes on to the next page, coming in at its left edge in the same rows (← the other way). ↑ ↓ stop at the top and
-    // bottom. In the list, ↑ ↓ the row before or after
+    // bottom. In the list, ↑ ↓ the row before or after. False when there is nothing that way: ← on the first page's left
+    // edge, or anywhere in the list, goes to the sidebar (#5664, FrontKeys.qml)
     function move(dir) {
-        if (listMode) { if (dir === "up" || dir === "down") step(dir === "down" ? 1 : -1); return }
+        if (listMode) { if (dir === "up" || dir === "down") { step(dir === "down" ? 1 : -1); return true } return false }
         const slots = (pages[page] || { slots: [] }).slots
-        if (!Layout.slotOf(slots, current)) { if (slots.length) current = pageOrder(page)[0]; return }
+        if (!Layout.slotOf(slots, current)) { if (slots.length) current = pageOrder(page)[0]; return slots.length > 0 }
         const n = Layout.neighbour(slots, current, dir)
-        if (n >= 0) { current = n; return }
+        if (n >= 0) { current = n; return true }
         const d = dir === "right" ? 1 : dir === "left" ? -1 : 0
-        if (!d || !pages[page + d]) return
+        if (!d || !pages[page + d]) return false
         const from = Layout.slotOf(slots, current)
         pager.currentIndex = page + d
         current = Layout.edge(pages[page].slots, d > 0 ? "left" : "right", from)
+        return true
     }
     // Tab ⇧Tab: the stories in their order on the page (FrontLayout.order), then on to the next page
     function step(d) {

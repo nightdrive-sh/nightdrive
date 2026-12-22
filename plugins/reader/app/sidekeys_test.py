@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""The keys between the page and the sidebar (#5664), the window itself (feedspage_test.py's harness): ← and h from the
+list, or from the left edge of the front page's first page, go to the sidebar, where j k open the row below or above
+and keep the keys, and → l come back; on a later page ← still turns back. A hidden sidebar takes no keys, a panel
+opened from the sidebar gives them back to it, and going through the feeds there marks no story read."""
+
+import json
+import sys
+import time
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import feedspage_test as base  # noqa: E402
+
+
+class SideKeys(base.FeedsPage):
+    # The harness only: its own tests run in their file
+    test_1_sidebar_and_page = test_2_open_and_back = test_3_pick_follows_reorder = test_4_marks_and_remove = None
+
+    def place(self):
+        return json.loads(self.call("place"))
+
+    def press(self, *names):
+        for n in names:
+            self.call("key", n)
+        return self.place()
+
+    def settle(self, test, seconds=5):
+        end = time.time() + seconds
+        while True:
+            p = self.place()
+            if test(p) or time.time() > end:
+                return p
+            time.sleep(0.05)
+
+    def start(self, as_list, source=0):
+        self.call("sidebar", "true")
+        self.call("layout", "true" if as_list else "false")
+        self.call("source", source)
+        p = self.settle(lambda p: p["front"] and p["list"] == as_list and p["pages"] > 0)
+        self.assertTrue(p["front"] and not p["side"], p)
+
+    def test_list_to_the_sidebar_and_back(self):
+        for left, right in (("Left", "Right"), ("h", "l")):
+            self.start(True)
+            self.press("j")
+            p = self.press(left)
+            self.assertTrue(p["side"], "%s: %s" % (left, p))
+            p = self.press(right)
+            self.assertTrue(p["front"] and not p["side"], "%s: %s" % (right, p))
+            self.assertEqual(p["current"], 1, "the list is where it was")
+
+    def test_front_page(self):
+        for left in ("Left", "h"):
+            self.start(False)
+            p = self.settle(lambda p: p["pages"] > 1)
+            self.assertGreater(p["pages"], 1, "a second page to come back from")
+            for _ in range(8):
+                if self.press("l")["page"] == 1:
+                    break
+            self.assertEqual(self.place()["page"], 1)
+            p = self.press(left)
+            self.assertEqual((p["page"], p["side"]), (0, False), "a later page: the page before")
+            for _ in range(8):
+                p = self.press(left)
+                if p["side"]:
+                    break
+            self.assertTrue(p["side"], p)
+            self.assertEqual(p["page"], 0)
+            self.assertTrue(self.press("l")["front"])
+
+    def test_through_the_sidebar(self):
+        self.start(True)
+        self.press("h")
+        p = self.press("j")
+        self.assertEqual((p["source"], p["side"]), ("Read later", True))
+        p = self.press("j", "j")
+        self.assertEqual((p["source"], p["side"]), ("Feed 00", True))
+        # Its story shows beside the list, unread until the keys come to it
+        time.sleep(0.6)
+        self.assertEqual(self.place()["unread"], 1)
+        self.press("l")
+        self.assertEqual(self.settle(lambda p: p["unread"] == 0)["unread"], 0)
+        self.press("h")
+        p = self.press("k")
+        self.assertEqual((p["source"], p["side"]), ("Saved", True))
+        self.press("G")
+        self.assertEqual(self.place()["source"], "Books")
+        p = self.press("g", "g")
+        self.assertEqual((p["source"], p["side"]), ("New", True))
+
+    def test_hidden_sidebar(self):
+        self.start(True)
+        self.press("h")
+        self.call("sidebar", "false")
+        p = self.settle(lambda p: p["front"])
+        self.assertTrue(p["front"] and not p["side"], "hidden, it gives the keys back")
+        self.assertTrue(self.press("h")["front"])
+
+    def test_a_panel_gives_the_keys_back(self):
+        self.start(True, 4)
+        self.press("h", "d")
+        self.assertNotEqual(self.until(lambda s: s["asking"] != "")["asking"], "")
+        time.sleep(0.2)
+        self.call("answer", "false")
+        p = self.settle(lambda p: p["side"])
+        self.assertTrue(p["side"], p)
+
+
+if __name__ == "__main__":
+    unittest.main()

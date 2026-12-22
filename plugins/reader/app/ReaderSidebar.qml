@@ -8,9 +8,42 @@ import qs.kit
 // pointer is on its line (as the other apps' Settings gear) and, turning, while it fetches (#5563). Of the feeds it shows eight at most,
 // those with new stories first (FeedOrder.js, #5457), and More opens the Feeds page with them all: tens of feed rows
 // pushed the library out of sight. The picked feed stays in sight even when it isn't among the eight.
+// The keys come here with ← h from the page's left edge (#5664): j k open the row above or below at once, → l go back
+// to the page, as in Tasks.
 AppSidebar {
     id: root
     required property var app               // the window: sources, source, pickSource(), feedMenu(), store
+    property bool gPending: false
+
+    // The row at i of those shown (the nearest, past either end), its page beside the sidebar at once; the keys stay here
+    function pickAt(i) {
+        const row = app.sideOrder[Math.max(0, Math.min(app.sideOrder.length - 1, i))]
+        if (row !== (app.feedsPage ? "more" : app.source)) app.pickRow(row)
+        forceActiveFocus()
+    }
+    Keys.onPressed: e => key(e)
+    // The window's IPC key hands a test's here too
+    function key(e) {
+        const k = e.key
+        const at = app.sideOrder.indexOf(app.feedsPage ? "more" : app.source)
+        const gg = gPending && e.text === "g"
+        gPending = false
+        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) { app.windowKey(e); return }
+        app.look.moved(e)
+        if (k === Qt.Key_Down || k === Qt.Key_J) pickAt(at + 1)
+        else if (k === Qt.Key_Up || k === Qt.Key_K) pickAt(at - 1)
+        else if (k === Qt.Key_Home || gg) pickAt(0)
+        else if (e.text === "g") gPending = true
+        else if (k === Qt.Key_End || e.text === "G") pickAt(app.sideOrder.length - 1)
+        else if (k >= Qt.Key_1 && k <= Qt.Key_9) { if (k - Qt.Key_1 < app.sideOrder.length) pickAt(k - Qt.Key_1) }
+        else if (k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_O || k === Qt.Key_Return || k === Qt.Key_Enter
+                 || k === Qt.Key_Escape || k === Qt.Key_Tab || k === Qt.Key_Backtab) app.refocus()
+        // The feed picked; on More the source below it isn't what shows
+        else if ((k === Qt.Key_R || k === Qt.Key_F2) && !app.feedsPage) app.askRename(app.source)
+        else if ((k === Qt.Key_D || k === Qt.Key_Delete) && !app.feedsPage) app.askRemove(app.source)
+        else { app.windowKey(e); return }
+        e.accepted = true
+    }
     title: "Reader"
     // The name and the rows where Tasks has them (#5443), as Notes, Files and Deck: the name 19 px, the rows as at 17
     titleSize: 19
@@ -39,6 +72,7 @@ AppSidebar {
         id: navRow
         required property var modelData
         c: root.c
+        active: root.activeFocus
         glyph: modelData.glyph
         label: modelData.name
         count: String(modelData.count || "")
@@ -70,6 +104,7 @@ AppSidebar {
     AppNavRow {
         visible: root.app.store.feeds.length > 0
         c: root.c
+        active: root.activeFocus
         glyph: "ellipsis"
         label: "More"
         count: root.app.sideFeeds.left ? String(root.app.sideFeeds.left) : ""

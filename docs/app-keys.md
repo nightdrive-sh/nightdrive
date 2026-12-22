@@ -42,6 +42,6 @@ session.
 | Displays | ← → ↑ ↓ move a screen |
 | Claude access | ← → `h` `l` go between Read, Modify and Delete |
 | Studio | `r` records, `l` takes the loop away, `s` solos a track, as in a DAW, and `x` shows the Mixer; with notes selected, ← → ↑ ↓ (⇧↑ ⇧↓ an octave) move them |
-| Reader | ← → turn the page (on the shelf, the book before or after), `s` saves a story |
+| Reader | ← → turn the page (on the shelf, the book before or after); ← from the first goes to the sidebar, `s` saves a story |
 | Viewer | a page number, then ⏎, goes to that page; n ⇧N go to the search's next and previous match |
 | Ask Claude's window | ⏎ sends, and on Claude's card in it allows; `Esc` denies |

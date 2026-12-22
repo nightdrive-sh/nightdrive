@@ -121,6 +121,8 @@ FocusScope {
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return
         shelf.app.look.moved(e)
         if (k === Qt.Key_Right || k === Qt.Key_Space) step(1)
+        // ← from the first book, and h, to the sidebar; a held ← stops at the first book
+        else if (k === Qt.Key_H || (k === Qt.Key_Left && current === 0)) { if (!e.isAutoRepeat) shelf.app.toSide() }
         else if (k === Qt.Key_Left) step(-1)
         else if (k === Qt.Key_Down || k === Qt.Key_J) row(1)
         else if (k === Qt.Key_Up || k === Qt.Key_K) row(-1)

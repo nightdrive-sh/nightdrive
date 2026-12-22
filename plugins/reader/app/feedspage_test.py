@@ -145,7 +145,7 @@ class FeedsPage(unittest.TestCase):
         self.assertEqual(s["source"], "Feed 04")
         self.assertTrue(s["fromFeeds"])
         self.call("back")
-        # ⌘, from the feed the page opened (Esc there does the same: frontKey)
+        # ⌘, from the feed the page opened (Esc there does the same: FrontKeys.qml)
         self.call("openSettings")
         s = self.until(lambda s: s["page"])
         self.assertEqual(s["picked"], "Feed 04", "back from the feed it opened, the page is on it")

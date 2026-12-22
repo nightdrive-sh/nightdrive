@@ -1,13 +1,14 @@
 import QtQuick
 import "kit/SharedKeys.js" as Shared
 
-// The window's keys for its key sheet (?, kit/KeySheet.qml). shell.qml, ArticleView.qml, BookView.qml, PdfView.qml and
+// The window's keys for its key sheet (?, kit/KeySheet.qml). shell.qml, FrontKeys.qml, ReaderSidebar.qml, ArticleView.qml, BookView.qml, PdfView.qml and
 // Library.qml do what they say: change a key there, and its line here.
 QtObject {
     readonly property var groups: [
         { title: "Front page", keys: [
-            ["← →  h l", "The story at the left, right; at the edge, the page before, after"],
+            ["← →  h l", "The story at the left, right; at the edge, the page before, after; ← on the first page, the sidebar"],
             Shared.like("move", "↑ ↓  j k", "The story above, below; in the list, before, after"),
+            Shared.like("back", "h  ←", "In the list: to the sidebar"),
             ["PgUp  PgDn  Space", "Turn the page"],
             ["Tab  ⇧Tab", "The stories in order, page after page"],
             Shared.like("ends", "Home", "The first page"),
@@ -20,6 +21,12 @@ QtObject {
             Shared.like("rename", "r  F2", "Rename the feed (a right click on it: both)"),
             Shared.like("delete", "d  Del", "Remove the feed, after asking"),
             Shared.like("close", "Esc", "Back to the Feeds page, when the feed was opened there")] },
+        { title: "Sidebar", keys: [
+            Shared.like("move", "↑ ↓  j k", "The row above, below, its page beside it at once"),
+            Shared.line("ends", "First, last row"),
+            Shared.like("open", "→  l  ⏎", "Back to the page (Esc and Tab too)"),
+            Shared.like("rename", "r  F2", "Rename the feed"),
+            Shared.like("delete", "d  Del", "Remove the feed, after asking")] },
         { title: "Feeds page", keys: [
             Shared.like("move", "↑ ↓  j k", "The feed above, below"),
             Shared.line("ends", "First, last feed"),
@@ -41,6 +48,7 @@ QtObject {
             Shared.like(["close", "back"], "Esc  h", "Back to the front page")] },
         { title: "Books and magazines", keys: [
             ["← →  Space", "Turn the page (← on the first, back to the shelf); on the shelf, the book before, after"],
+            Shared.like("back", "h  ←", "On the shelf: to the sidebar (← from the first book)"),
             Shared.like("open", "⏎  l", "Open the book or magazine where it was left"),
             ["[  ]", "Chapter before, after"],
             ["t", "Contents"],
