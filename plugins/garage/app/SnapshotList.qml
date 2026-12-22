@@ -153,6 +153,7 @@ ColumnLayout {
         z: 2
         model: root.snaps
         currentIndex: root.current
+        keyNavigationEnabled: false     // the keys below are all of them: what they leave alone is the window's
         spacing: 2
         Keys.onPressed: e => {
             const k = e.key, n = root.snaps.length
@@ -161,6 +162,8 @@ ColumnLayout {
                 root.gPending = false; gTimer.stop()
                 if (e.text === "g") { root.current = 0; e.accepted = true; return }
             }
+            // With ⌘ or Ctrl held a key is the window's (Ctrl ↑ ↓: the VMs), not its letter's: ⌘R renamed (#5667)
+            if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return
             // The snapshot the pointer last moved onto, else on from the picked one (AppLook.stepFrom, #4155)
             if (k === Qt.Key_Down || k === Qt.Key_J) root.current = Math.max(0, Math.min(n - 1, root.c.stepFrom(list, root.current, 1)))
             else if (k === Qt.Key_Up || k === Qt.Key_K) root.current = Math.max(0, Math.min(n - 1, root.c.stepFrom(list, root.current, -1)))

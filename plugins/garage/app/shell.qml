@@ -29,7 +29,7 @@ ShellRoot {
         readonly property var vm: ctl.vms.length ? ctl.vms[index] : null
         property bool showNew: false
         property bool showSettings: false
-        function step(d) { const n = ctl.vms.length; if (n) picked = ctl.vms[(index + d + n) % n].name }
+        function step(d) { pickAt(index + d) }
         function pickAt(i) { if (ctl.vms.length) picked = ctl.vms[Math.max(0, Math.min(ctl.vms.length - 1, i))].name }
         // g starts a pair on the page, as in every Nightdrive app: gg the first VM (⇧G the last)
         property bool gPending: false
@@ -147,13 +147,18 @@ ShellRoot {
                     }
                     // The page's keys are the sidebar's (it shows them active): j k move between the VMs; l → go to the
                     // snapshots (Tab), whose h ← come back; in a narrow window h ← show the VMs, l → the page (#4129)
-                    if (k === Qt.Key_Down || k === Qt.Key_J) win.step(1)
-                    else if (k === Qt.Key_Up || k === Qt.Key_K) win.step(-1)
+                    // Ctrl ↑ ↓ too, from the snapshots, which keep the keys if the VM has some. No other key with ⌘ or Ctrl
+                    // held is its letter's: ⌘S started the VM or shut it down (#5667)
+                    if (!plain && k !== Qt.Key_Down && k !== Qt.Key_Up) return
+                    if (k === Qt.Key_Down || k === Qt.Key_J || k === Qt.Key_Up || k === Qt.Key_K) {
+                        win.step(k === Qt.Key_Down || k === Qt.Key_J ? 1 : -1)
+                        if (win.vm && !win.vm.snapshots.length) page.forceActiveFocus()
+                    }
                     else if (k === Qt.Key_Home) win.pickAt(0)
                     else if (k === Qt.Key_End || e.text === "G") win.pickAt(ctl.vms.length - 1)
                     else if (e.text === "g") { win.gPending = true; gTimer.restart() }
                     // 1–9: the sidebar's VMs by their place (#4130), from the snapshots too (their keys come on here)
-                    else if (plain && e.text.length === 1 && e.text >= "1" && e.text <= "9") {
+                    else if (e.text.length === 1 && e.text >= "1" && e.text <= "9") {
                         const vm = ctl.vms[Number(e.text) - 1]
                         if (vm) { win.pick(vm.name); page.forceActiveFocus() }
                     }
@@ -173,7 +178,7 @@ ShellRoot {
                     else if (e.text === "t") page.takeSnapshot()
                     else if (e.text === "p") page.sendClipboard()
                     else if (e.text === "P") page.typeClipboard()
-                    else if (k === Qt.Key_Tab) page.focusSnapshots()
+                    else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) page.focusSnapshots()
                     else if (e.text === "r" || k === Qt.Key_F2) page.renameVm()
                     else if (e.text === "d" || k === Qt.Key_Delete) page.deleteVm()
                     else return

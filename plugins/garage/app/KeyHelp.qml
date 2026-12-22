@@ -10,11 +10,12 @@ QtObject {
             Shared.line("ends"),
             Shared.line("views", "The VM by its place in the sidebar"),
             Shared.like("open", "→  l", "To its snapshots (narrow window: its page)"),
+            Shared.line("stepView", "The VM before, after, from its snapshots too"),
             Shared.line("new", "New machine"),
-            ["⌘,", "Settings: memory, CPUs, disk, ISO, ssh user"],
+            Shared.line("settings", "Settings: memory, CPUs, disk, ISO, ssh user"),
             Shared.line("rename", "Rename the VM, while it is stopped"),
             Shared.like("delete", "d  ⌘⌫", "Delete the VM, while it is stopped (in the snapshots: the snapshot)"),
-            ["⌘B", "Show or hide the VMs"],
+            Shared.line("sidebar", "Show or hide the VMs"),
             Shared.like(["close", "back"], "Esc  ←  h", "Narrow window: the VMs")] },
         { title: "Power", keys: [
             ["s", "Start, or shut down"],
@@ -25,7 +26,7 @@ QtObject {
             ["⇧P", "Type the clipboard into it as keys, by its keyboard layout (again: stop)"]] },
         { title: "Snapshots", keys: [
             ["t", "Take one, while it is stopped"],
-            ["Tab", "To the list, and back"],
+            Shared.line("panes", "To the list, and back"),
             Shared.like(["move", "ends"], "j k  gg ⇧G  Home End", "Move, first, last"),
             Shared.like(["back", "close"], "h  ←  Esc", "Back to the VMs"),
             ["⏎", "Restore, while it is stopped"],
