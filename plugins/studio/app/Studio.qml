@@ -69,6 +69,9 @@ Item {
     // A keyboard's Rec and ⇧ Rec (#5428): punch in and out as the song plays on, and a take again after the count-in
     KeyboardRec { id: keyboardRec; studio: studio; engine: studio.engine; recorder: recorder; takes: takes }
 
+    // The control surface on an iPad, through Companion (#5726)
+    RemoteControl { studio: studio; song: song; engine: studio.engine; recorder: recorder }
+
     // Audio tracks' recording (#5318): the armed track, its takes, the clips' waveforms
     AudioTakes {
         id: takes

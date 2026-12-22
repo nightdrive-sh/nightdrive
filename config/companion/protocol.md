@@ -423,6 +423,50 @@ The home's Studio card is there with the Studio plugin on (the state's `plugins`
 - A song is listed by its `NAME.json` and only with its `.m4a` beside it; names are checked (no dots first, no `/`,
   no link out of the folder), as any device of the person's may write there.
 
+### Studio's control surface
+
+The song open in Studio on this computer, turned from an iPad while its keyboard is played (#5292; the page's view comes
+after this). `lib/studiolive.py` passes between the page and Studio's window, which listens on
+`$XDG_RUNTIME_DIR/nightdrive/studio-remote.sock` (`plugins/studio/app/RemoteControl.qml`) and checks every change
+(`remote.js`). With two Studios open the first has it.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/studio/live` | an event stream, open only while the view shows |
+| `POST /api/studio/live` `{ client, era, ops, held, levels }` | `200 { ok }` once Studio has made the changes. `409 { gone }`: no such stream, open it again. `409 { stale }`: the song was replaced meanwhile. `400`: a change it doesn't take. `503`: Studio isn't open, or didn't answer in 3 s |
+
+The stream's events:
+
+- `state` `{ client, open, era, parts }`: the whole, at the start and when Studio opens or closes (`open` false, `parts`
+  empty). `client` names this stream in the page's POSTs.
+- `change` `{ era, parts }`: the parts that changed, each whole. At most one in 30 ms; only the newest waits for a slow page.
+- `levels` `{ levels: { track id: peak }, peak }`, ten a second, once a POST has said `levels: true` (until `false`).
+- `ping` every 15 s without another.
+
+The parts: `song` `{ name, tempo, bars, beatsPerBar, undo, redo }` (null with none open), `tracks`
+`[{ id, name, kind, volume, pan, mute, solo }]`, `picked` (a track's id), `sound` of the picked track
+(`{ track, kind }` and its `synth`, `fm`, `kit`, or `program` and `sound`), its `effects` and the `master`'s
+(`[{ type, on, params }]`), `transport` `{ playing, recording, counting, countLeft, metronome }` and `instruments`
+`{ kits, programs }`. Never the notes.
+
+`ops` is a list of changes, made all or none. Values are the song's own (`synthrows.js`, `fm_presets.js`, `effects.js`,
+`mix.js` name and range them); a number past its ends stops there:
+
+| `op` | Its fields |
+| --- | --- |
+| `synth`, `fm`, `sound` | `track`, `values` `{ control: value }`; a synth row's `null` puts it back at its preset's place |
+| `mix` | `track`, `values`: `volume`, `pan`, `mute`, `solo` |
+| `effect` | `track` (or `"master"`), `index`, `type`, and any of `values`, `preset`, `on` |
+| `preset`, `kit`, `program`, `pick` | `track`, and `name`, `kit` or `program` |
+| `button` | `name`: `play`, `stop`, `restart`, `record`, `punch`, `click`; `undo` and `redo`, each alone |
+
+- `era` is the one last told in the stream: a change made for a song since replaced (another opened, an undo) is refused.
+  Only the transport's buttons need none. Take it from the stream alone, never guess the next.
+- `held: true` says fingers are still down after this. All until a POST without it is one undo step. While they rest,
+  say it again every second (`ops: []`): the step ends after 3 s of silence, or when the stream closes.
+- Send one POST at a time, with only the newest value of each control.
+- `/studiolag.html`, opened by its address, measures the way to Studio and back from the device it is open on.
+
 ## Recorder
 
 The Recorder view (`web/recorder.js`, #5511) records an idea on the phone or iPad and shows what it said once a computer

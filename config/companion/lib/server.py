@@ -75,6 +75,12 @@ class Handler(BaseHTTPRequestHandler):
     owner: access.Owner = None
     port = 0                # the demo's, for its Host check
 
+    def setup(self):
+        # Each small write at once: Studio's control surface sends several a second, and Nagle's algorithm holds one back
+        # until the last one's acknowledgement, up to 40 ms (#5726). Not on the old Unix socket, which knows no such option
+        self.disable_nagle_algorithm = self.request.family == socket.AF_INET
+        super().setup()
+
     def log_message(self, fmt, *args):
         pass
 
@@ -145,6 +151,8 @@ class Handler(BaseHTTPRequestHandler):
             code, body, ctype = self.state.deck.get(parts[2:], parse_qs(self.path.partition("?")[2]))
             return self._cover(body, ctype) if ctype else self._send(code, body)
         if parts[:2] == ["api", "studio"]:
+            if parts[2:] == ["live"]:
+                return self.state.studiolive.stream(self)      # Studio's control surface (studiolive.py, #5726)
             # the Studio view's songs, every computer's from the Hub's folder, and one to play (studioview.py, #5328)
             if len(parts) == 2:
                 return self._send(200, studioview.demo(time.time()) if self.state.demo else studioview.songs())
@@ -319,6 +327,9 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._send(400, {"error": "The body isn't JSON"})
         parts = self.path.split("?")[0].strip("/").split("/")[1:]   # after "api"
+        if parts == ["studio", "live"]:
+            # an iPad's fingers on the song open in Studio (studiolive.py, #5726)
+            return self._send(*self.state.studiolive.post(body))
         if parts[:1] == ["forge"]:
             # the Forge page's Pause, Go on, Stop and Cancel: `nightforge`'s own commands (forgeview.py, #5499)
             return self._send(*forgeview.post(self.state.forge, parts[1:], body))

@@ -32,6 +32,8 @@ import regional
 import remindapi
 import sessions
 import snapshot
+import studiolive
+import studiolive_demo
 import studioview
 import taskruns
 import vncshare
@@ -81,6 +83,8 @@ class State:
         # Forge's print for the home's card and its status page (#5499), through `nightforge` in a thread of its own
         self.forge = forgeview.Demo() if demo else forgeview.Computer()
         self.forge.changed = self.wake.set
+        # Studio's control surface on an iPad (#5726): its window's socket, or the demo's made-up song
+        self.studiolive = studiolive_demo.Demo() if demo else studiolive.Live()
         self.cond = threading.Condition()
         self.mic = mic.Mic(self.cond)     # the app as the computer's microphone (mic.py)
         self.devices = None if demo else devices.Devices()  # which devices have it open, on the signal bus (devices.py)
