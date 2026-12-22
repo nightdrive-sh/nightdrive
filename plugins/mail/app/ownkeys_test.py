@@ -108,8 +108,11 @@ APART_PROBE = r"""
         function put(text: string): void {
             const s = JSON.parse(text)
             probe.Window.window.requestActivate()
-            if (source.shown) source.close(); mw.htmlMode = 0; keys.shown = !!s.sheet; thread.contentY = 1000; thread.forceActiveFocus()
+            if (source.shown) source.close(); mw.htmlMode = 0; keys.shown = !!s.sheet; thread.contentY = 1000; if (!s.menu) thread.forceActiveFocus()
             thread.pick.message = s.note === undefined ? "" : "made-up-2@example.com"; thread.pick.note = s.note || ""
+            const m = [...thread.contentItem.children, ...thread.children].find(x => x.message && x.note), menu = [...m.children].find(x => x.shown !== undefined)
+            // It stays open from key to key: closing gives the focus back a moment later
+            if (s.menu && !menu.shown) m.note(thread, Qt.point(200, 200), { message: "made-up-2@example.com", id: "n2" })
             win.asked = []
         }
         function did(place: string, keys: string): string { return win.each(this, place, keys, probe) }
@@ -223,6 +226,7 @@ def under_sheet(does, leave):
 
 
 ALL = [*KEYS, "gg"]
+MENU_KEYS = "d r shift+Up ctrl+Up ctrl+BackSpace meta+BackSpace ctrl+c meta+c ctrl+Insert ctrl+z Return".split()       # ⏎ closes it: last
 NOTE = {**each(DELETES, asks("remove n1")), **each("Return shift+Return", asks("write made-up-2@example.com n1")), "Escape": {"note": "false "}}
 TYPED = [k for k in ALL if len(k) == 1 or k in ("gg", "Space", "shift+Space", "BackSpace", "shift+BackSpace", "ctrl+BackSpace", "meta+BackSpace",
                                                  "ctrl+shift+BackSpace", "meta+shift+BackSpace", "meta+a", "meta+c", "meta+x")]
@@ -261,6 +265,8 @@ PLACES = {
 }
 APARTS = {"window": ({}, APART), "window's message": ({"note": ""}, {**APART, "Escape": NOTE["Escape"]}),
           "window's note": ({"note": "n1"}, {**APART, **{k: NOTE[k] for k in "d Delete BackSpace ctrl+BackSpace meta+BackSpace Return Escape".split()}}),
+          # Another note's menu over it: ⌘⌫ doesn't delete the note picked under it
+          "window's menu": ({"note": "n1", "menu": True}, {"ctrl+z": asks("undo"), "Return": asks("write made-up-2@example.com n2")}),
           "window's sheet": ({"sheet": True}, under_sheet(APART, "ctrl+z ctrl+shift+c ctrl+alt+u ctrl+q shift+Insert Escape"))}
 
 
@@ -279,7 +285,8 @@ def table(name):
         app.call(target, "put", json.dumps(place))
         app.state(200)
         # Esc closes a message's window: last
-        got = app.call(target, "did", json.dumps(place), " ".join([k for k in KEYS if k != "Escape"] + ["gg", "Escape"]))
+        keys = MENU_KEYS if "menu" in place else [k for k in KEYS if k != "Escape"] + ["gg", "Escape"]
+        got = app.call(target, "did", json.dumps(place), " ".join(keys))
         assert got.startswith("{"), got + app.output()
         return json.loads(got), app.output()
 

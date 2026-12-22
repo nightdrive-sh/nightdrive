@@ -15,16 +15,19 @@ AppKeys {
     marks: false
     sheetTakes: false                       // with the sheet up a key does its own thing too
     ownRepeats: ["w", "b", "⌥↑", "⌥↓"]
-    does: ({
+    // An open menu has the keys in a text of its own. ⌘⌫ and ⌘C are Shortcuts, which it doesn't keep from the note under it
+    readonly property bool inText: { const i = thread.Window.activeFocusItem; return !!i && i.cursorPosition !== undefined }
+    does: Object.assign({
         open: (row, i, t) => { if (t !== "⏎" || pick.note === "") return pass; pick.write(pick.message, pick.note) },
-        "delete": () => { quiet(); if (pick.note !== "") pick.remove(pick.note) },
         close: () => { if (pick.message !== "") pick.clear(); else mw.visible = false },
-        copy: (rows, t) => { if (t === "c") return pass; quiet(); thread.copy() },       // ⌘C alone, the text selected
-        undo: () => ops.undo(),                                                 // a note deleted here comes back
+        undo: () => ops.undo(),             // a note deleted here comes back
         // Nothing is marked here: ⇧ held changes nothing of ↑ ↓, nor does Ctrl
         select: t => t.startsWith("⇧") ? scroll(t === "⇧↑" ? -1 : 1) : quiet(),
         stepView: d => scroll(d),
         quit: () => {}                      // Mail's own window has it: the kit's would leave a message unsent
+    }, inText ? {} : {
+        "delete": () => { quiet(); if (pick.note !== "") pick.remove(pick.note) },
+        copy: (rows, t) => { if (t === "c") return pass; quiet(); thread.copy() }       // ⌘C alone, the text selected
     })
     own: ({
         "↑": () => scroll(-1), "↓": () => scroll(1), "⌥↑": () => scroll(-1), "⌥↓": () => scroll(1),
@@ -38,7 +41,7 @@ AppKeys {
         f: () => win.compose("forward", mw.msgs), "⇧F": () => win.compose("forward", mw.msgs)
     })
     // ⌘C comes as Ctrl+Insert (hypr/bindings.lua: copy in every app); Ctrl+C itself is the kit's
-    Shortcut { sequences: ["Ctrl+Ins"]; enabled: root.enabled && !root.typing(); onActivated: root.act("copy", "") }
+    Shortcut { sequences: ["Ctrl+Ins"]; enabled: root.enabled && !root.inText; onActivated: root.act("copy", "") }
 
     // ⌘ + a key is a Shortcut, which leaves the key sheet up
     function quiet() { if (sheet.shown) sheet.shown = false }
