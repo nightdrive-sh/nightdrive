@@ -7,7 +7,7 @@
 const NAMED = {
     [Qt.Key_Up]: "↑", [Qt.Key_Down]: "↓", [Qt.Key_Left]: "←", [Qt.Key_Right]: "→", [Qt.Key_Return]: "⏎", [Qt.Key_Enter]: "⏎",
     [Qt.Key_Escape]: "Esc", [Qt.Key_Tab]: "Tab", [Qt.Key_Backtab]: "Tab", [Qt.Key_Delete]: "Del", [Qt.Key_Backspace]: "⌫",
-    [Qt.Key_Home]: "Home", [Qt.Key_End]: "End", [Qt.Key_Space]: "Space", [Qt.Key_PageUp]: "PgUp", [Qt.Key_PageDown]: "PgDn",
+    [Qt.Key_Home]: "Home", [Qt.Key_End]: "End", [Qt.Key_Space]: "Space", [Qt.Key_Insert]: "Ins", [Qt.Key_PageUp]: "PgUp", [Qt.Key_PageDown]: "PgDn",
     [Qt.Key_F1]: "F1", [Qt.Key_F2]: "F2", [Qt.Key_F5]: "F5", [Qt.Key_F10]: "F10", [Qt.Key_Menu]: "Menu"
 }
 const QT = { "↑": "Up", "↓": "Down", "←": "Left", "→": "Right", "⏎": "Return", "⌫": "Backspace" }

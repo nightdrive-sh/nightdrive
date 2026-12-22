@@ -73,22 +73,28 @@ PanelWindow {
         anchors.fill: parent
         color: root.c.scrim
         focus: true
-        Keys.onPressed: e => {
-            const k = e.key, t = e.text
-            if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) return      // Ctrl ↓ is the sidebar's, not the next file
-            if (k === Qt.Key_Space || k === Qt.Key_Escape) root.close()
-            else if (k === Qt.Key_Down || t === "j") root.app.move(1)
-            else if (k === Qt.Key_Up || t === "k") root.app.move(-1)
-            else if (k === Qt.Key_PageDown) body.page(1)
-            else if (k === Qt.Key_PageUp) body.page(-1)
-            else if ((t === "p" || k === Qt.Key_P) && body.plays) body.toggle()
-            else if (k === Qt.Key_Left && body.plays) body.skip(-5)
-            else if (k === Qt.Key_Right && body.plays) body.skip(5)
-            else if (k === Qt.Key_Left && body.turns) body.turn(-1)       // a PDF's pages (#5358)
-            else if (k === Qt.Key_Right && body.turns) body.turn(1)
-            else if ((k === Qt.Key_Return || k === Qt.Key_Enter || t === "l" || t === "o") && !(root.file && root.file.member !== undefined && !root.file.dir)) { root.close(); root.app.openPicked() }
-            else return
-            e.accepted = true
+        // The shared keys that mean something over the window: no search, sidebar or key sheet here
+        AppKeys {
+            app: "files"
+            c: root.c
+            list: keys
+            marks: false
+            does: ({
+                move: d => root.app.move(d),
+                // A file in an archive isn't on disk to open
+                open: () => { if (root.file && root.file.member !== undefined && !root.file.dir) return; root.close(); root.app.openPicked() },
+                close: () => root.close(),
+                quit: () => {}
+            })
+            asKeys: ["quit"]                // ⌘Q quits from the window, not from over it
+            // A player's keys, or a PDF's pages (#5358)
+            own: ({
+                Space: () => root.close(),
+                PgDn: () => body.page(1), PgUp: () => body.page(-1),
+                p: () => body.plays ? body.toggle() : pass,
+                "←": () => sideways(-1), "→": () => sideways(1)
+            })
+            function sideways(d) { if (body.plays) body.skip(5 * d); else if (body.turns) body.turn(d) }
         }
         // A click beside the card closes it; the card's own MouseArea keeps clicks on it from coming here
         MouseArea { anchors.fill: parent; onClicked: root.close() }

@@ -3,7 +3,7 @@ import qs.kit
 
 // The grid (t): the same rows as the list (FileList), as tiles with thumbnails (FileTile, Thumbs), as many to a line
 // as the width takes, the spare room shared out between them. Its keys move in two directions: h l ← → along a line,
-// j k ↓ ↑ a line down or up, and ⇧ with an arrow marks on the way; the rest are the list's (FileKeys), so ⏎ opens and
+// j k ↓ ↑ a line down or up, and ⇧ with an arrow marks on the way (FileKeys); the rest are the list's, so ⏎ opens and
 // ⌫ goes up. Dropped on its free space, files land in the folder on show, as in the list.
 Item {
     id: root
@@ -11,6 +11,8 @@ Item {
     required property var app
     readonly property alias view: grid
     readonly property int columns: Math.max(1, Math.floor(grid.width / (app.tile + 28)))
+    // Where h and ← go up a folder, or to the sidebar at a place's top, as in the list (#4129)
+    readonly property bool atLineStart: app.current <= 0 || app.current % columns === 0
     // How many tiles a page holds, for PageUp and PageDown
     readonly property int perPage: columns * Math.max(1, Math.floor(grid.height / grid.cellHeight) - 1)
 
@@ -68,23 +70,5 @@ Item {
         if (mark) a.setMark(a.rows[from].path, true)
         a.moveTo(to)
         if (mark) a.setMark(a.rows[to].path, true)
-    }
-
-    // The grid's own keys, before the list's (FileKeys): whether e was one
-    function press(e) {
-        const k = e.key, t = e.text
-        if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)) return false
-        const shift = (e.modifiers & Qt.ShiftModifier) !== 0
-        // h ← at a line's first tile are the list's (FileKeys): up a folder, or the sidebar at a place's top (#4129)
-        const first = app.current <= 0 || app.current % columns === 0
-        if ((k === Qt.Key_Left || t === "h") && first && !(shift && k === Qt.Key_Left)) return false
-        if (k === Qt.Key_Left || t === "h") step(-1, shift && k === Qt.Key_Left)
-        else if (k === Qt.Key_Right || t === "l") step(1, shift && k === Qt.Key_Right)
-        else if (k === Qt.Key_Down || t === "j") step(columns, shift && k === Qt.Key_Down, true)
-        else if (k === Qt.Key_Up || t === "k") step(-columns, shift && k === Qt.Key_Up, true)
-        else if (t === "+" || t === "=" || k === Qt.Key_Plus) app.tileStep(1)       // = is + without ⇧ on a US keyboard
-        else if (t === "-" || k === Qt.Key_Minus) app.tileStep(-1)
-        else return false
-        return true
     }
 }

@@ -19,7 +19,7 @@ Item {
     // "ctrl+shift+s", "meta+j", "G", "?", "Tab": as testwin keys has them, a capital being its Shift
     readonly property var named: ({ Return: Qt.Key_Return, Escape: Qt.Key_Escape, Tab: Qt.Key_Tab, Backtab: Qt.Key_Backtab,
         Up: Qt.Key_Up, Down: Qt.Key_Down, Left: Qt.Key_Left, Right: Qt.Key_Right, Home: Qt.Key_Home, End: Qt.Key_End,
-        Delete: Qt.Key_Delete, BackSpace: Qt.Key_Backspace, F1: Qt.Key_F1, F2: Qt.Key_F2, Space: Qt.Key_Space,
+        Delete: Qt.Key_Delete, BackSpace: Qt.Key_Backspace, F1: Qt.Key_F1, F2: Qt.Key_F2, F10: Qt.Key_F10, Menu: Qt.Key_Menu, Space: Qt.Key_Space,
         Next: Qt.Key_PageDown, Prior: Qt.Key_PageUp, Insert: Qt.Key_Insert })
     function press(chord) {
         const parts = chord === "+" ? ["+"] : chord.split("+"), name = parts.pop()

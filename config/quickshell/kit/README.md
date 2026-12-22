@@ -178,7 +178,7 @@ A new app starts from `config/quickshell/kit-example` (copy the folder to `plugi
   `reload`, `settings`, `claude` …). `delete`, `cut` and `copy` get the marked rows, else the picked one. An id left out does
   nothing. `open`, `panes`, `paste`, `delete`, `cut` and `copy` are told the key too, where one of theirs does something else. In the sidebar the keys that act on a row are off; what they do to a sidebar's row goes in `navDoes`.
 - `own` (`navOwn` in the sidebar): the app's own keys, as the sheet writes them (`"⇧C"`, `"Ctrl D"`). A shared key there needs
-  the app's exception in `SharedKeys.js`, with why; without one it keeps its shared meaning and the log says so. One that
+  the app's exception in `SharedKeys.js`, with why; without one it keeps its shared meaning and the log says so. `"gh"` is h after a g (Files' home). One that
   goes on while held is in `ownRepeats` too, as is an id whose ⌘ key does (Studio's `"undo"`).
 - A function that returns `keys.pass` leaves the key to the kit: Today's h goes a card left, and from the left one to
   the sidebar.
@@ -191,11 +191,11 @@ A new app starts from `config/quickshell/kit-example` (copy the folder to `plugi
   whose ⌘ keys work while a panel is open too; `inFields`: those that work in a text field though it has its own (Home's ⌘Z
   in Claude's empty one), or keys the field leaves alone (Forge's `"⌘G"`).
 - `asKeys`: the ids whose ⌘ keys are no Shortcuts but come from where the focus is (Forge's ⌘⌫: not with the model full
-  screen over the list).
+  screen over the list). `"quit"` there leaves ⌘Q to the window (Files' big preview).
 - `marking`, where the app keeps its marks itself (Logs; its `rows()` gives the marked ones); `marks: false`, where nothing is marked.
 
 The sheet's rows are still written (`KeyHelp.qml`), and the app's `appkeys_test.py` holds the two together. The example, Logs,
-Today, Inbox, Disk Usage, Forge, Garage, Home, Recorder and Claude's access (no sidebar), Story (its tree is both: `AppKeys` is in it, as the list), Displays (nor a list: its keys are `own`), Text (no list: its `AppKeys` is in the start screen), Viewer (nor there: it is in the pages, which scroll), Deck (its keys: `DeckKeys.qml`), Calendar (`CalendarKeys.qml`: days in two directions, or a list), Contacts (`ContactsKeys.qml`: a card beside the list), Chat (its panes are its own), Studio (`StudioKeys.qml`: a DAW's letters are its own, the list is Songs'), Mail (`MailKeys.qml`, and `MessageKeys.qml` in a message's own window), Reader (`ReaderKeys.qml`: each page beside the sidebar has its `does` and `own`), Notes (`NoteKeys.qml`: the note's view holds the list's keys) and Ask Claude's window (a chat: only the sheet's keys) are on it; the other apps have handlers of their own yet (tasks inside #4253), a sidebar's from `NavKeys`.
+Today, Inbox, Disk Usage, Forge, Garage, Home, Recorder and Claude's access (no sidebar), Story (its tree is both: `AppKeys` is in it, as the list), Displays (nor a list: its keys are `own`), Text (no list: its `AppKeys` is in the start screen), Viewer (nor there: it is in the pages, which scroll), Deck (its keys: `DeckKeys.qml`), Calendar (`CalendarKeys.qml`: days in two directions, or a list), Contacts (`ContactsKeys.qml`: a card beside the list), Chat (its panes are its own), Studio (`StudioKeys.qml`: a DAW's letters are its own, the list is Songs'), Mail (`MailKeys.qml`, and `MessageKeys.qml` in a message's own window), Reader (`ReaderKeys.qml`: each page beside the sidebar has its `does` and `own`), Notes (`NoteKeys.qml`: the note's view holds the list's keys), Files (`FileKeys.qml`: the sidebar's keys come with the list's focus; the big preview, `QuickLook.qml`, has an `AppKeys` too) and Ask Claude's window (a chat: only the sheet's keys) are on it; the other apps have handlers of their own yet (tasks inside #4253), a sidebar's from `NavKeys`.
 
 j k (↑ ↓) pick the row the pointer last moved onto, if it moved there after the list's pick (on from it if it is the
 pick already), else go on from the picked row, else start at the top row in sight, never the list's start (#4155). A list scrolling under a still pointer isn't a

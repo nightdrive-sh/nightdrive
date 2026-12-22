@@ -45,7 +45,7 @@ Item {
     // index picked there and the key ("" for a ⌘ key). stepView gets ±1 in either
     property var does: ({})
     property var navDoes: ({})
-    // The app's own keys, as the sheet writes them ("⇧C", "Ctrl D", "Space"), given the event; navOwn in the sidebar
+    // The app's own keys, as the sheet writes them ("⇧C", "Ctrl D", "Space"; "gh" is h after a g), given the event; navOwn in the sidebar
     property var own: ({})
     property var navOwn: ({})
     property bool escCloses: false              // Esc in a text field is does.close, not only the way to the list (Chat's panes)
@@ -217,7 +217,8 @@ Item {
     function pressed(e) {
         if (option) option.pressed(e)
         const t = option && option.level3(e) ? "⌥" + option.places[e.nativeScanCode] : Tokens.token(e)
-        if (!t) return
+        // Insert is a key only where the app has it (Files' ⌘C and ⌘V come as it): elsewhere it doesn't even close the sheet
+        if (!t || t.endsWith("Ins") && !ownKeys[t]) return
         if (sheet && sheetTokens.indexOf(t) >= 0) { sheet.shown = !sheet.shown; e.accepted = true; return }
         if (typing() && inFieldKeys.indexOf(t) < 0) {
             // What the field left alone: the sidebar's rows from anywhere, the ways out, the sheet (Ctrl+?; ? is a letter
@@ -237,10 +238,10 @@ Item {
             if (e.accepted) return
         }
         if (!takes(t, e)) { pending = false; return }
-        const gg = pending && t === "g"
+        const second = pending, gg = second && t === "g"
         pending = false
         if (e.isAutoRepeat && !repeats.test(t) && ownRepeating.indexOf(t) < 0) { e.accepted = true; return }
-        const mine = (inSidebar ? navOwnKeys : ownKeys)[t]
+        const keys = inSidebar ? navOwnKeys : ownKeys, mine = second && keys["g" + t] || keys[t]
         if (mine && mine(e) !== pass) { e.accepted = true; return }
         if (t === "g" && !gg) { pending = true; wait.restart(); e.accepted = true; return }
         // → opens as l does; it is no key of the list, as a player or a grid has it for its own
@@ -292,6 +293,7 @@ Item {
     readonly property var inFieldKeys: inFields.map(Tokens.norm)
     // Ids whose ⌘ keys come as the plain ones do, from where the focus is, and not as Shortcuts, which work from anywhere
     // in the window: Forge's ⌘⌫ with the model full screen over the list
+    // "quit" among them is then does.quit's alone (Files' big preview, a layer over its window)
     property var asKeys: []
     component Cmd: Shortcut {
         required property string does
@@ -320,7 +322,7 @@ Item {
     Cmd { does: "copy"; inField: false }
     Cmd { does: "paste"; inField: false }
     Cmd { does: "undo"; inField: false }
-    Shortcut { sequences: Tokens.sequences("quit"); onActivated: root.act("quit", "") }
+    Shortcut { sequences: Tokens.sequences("quit"); enabled: root.asKeys.indexOf("quit") < 0; onActivated: root.act("quit", "") }
 
     Connections {
         target: root.search

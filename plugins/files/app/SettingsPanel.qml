@@ -22,8 +22,7 @@ AppPanel {
     Keys.onPressed: e => {
         const r = settingRows[row]
         const i = r.choices.findIndex(ch => ch[0] === win.settings[r.key])
-        const cmd = (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
-        if (e.key === Qt.Key_Escape || (e.key === Qt.Key_Comma && cmd)) win.showSettings = false
+        if (e.key === Qt.Key_Escape) win.showSettings = false
         else if (e.key === Qt.Key_Down) row = Math.min(row + 1, settingRows.length - 1)
         else if (e.key === Qt.Key_Up) row = Math.max(row - 1, 0)
         else if (e.key === Qt.Key_Left && i > 0) win.setting(r.key, r.choices[i - 1][0])

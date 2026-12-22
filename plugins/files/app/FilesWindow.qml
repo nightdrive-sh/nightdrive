@@ -369,7 +369,6 @@ FloatingWindow {
     Clip { id: clip; app: win; shared: win.manager }
     Places { id: places; app: win }
     FileActions { id: acts; app: win; prompt: prompt; confirm: confirm }
-    FileKeys { id: keys; app: win }
     FileDrag { id: dragger; c: win.look }
     FileMenu { id: fileMenu; app: win }      // a right click (#4324)
     readonly property alias ops: ops
@@ -408,7 +407,6 @@ FloatingWindow {
         sideIndex = Math.max(0, i); header.field.focus = false; listScope.forceActiveFocus(); pane = "side"
         look.keyboard = true                 // the picked row's frame, as Tab's: the kit's moved() frames only arrows, j k
     }
-    function sideMove(d) { sideIndex = Math.max(0, Math.min(places.entries.length - 1, sideIndex + d)) }
     // Back to the list, in the place picked if it is another one (the trash shown isn't read again)
     function sideOpen() {
         const e = places.entries[sideIndex]
@@ -429,13 +427,9 @@ FloatingWindow {
 
     // ⌘Z runs the toast's Undo, never its other action: a copy's progress toast has Stop, which ⌘Z ran, and an app
     // not found has Install (#4723)
-    Shortcut { sequence: "Ctrl+Z"; enabled: !prompt.visible && !confirm.visible && !launch.visible; onActivated: if (!(toast.action === "Undo" && toast.act())) ops.undo() }
-    Shortcut { sequence: "Ctrl+Q"; onActivated: win.manager.quit(true) }
-    // A new window in the same folder, as Nautilus does: ⌘N is FileKeys'. Not a Shortcut: Qt matches "Ctrl+N" on
-    // Ctrl+Shift+N too, which took ⌘⇧N (a new folder) from the keys
+    function undo() { if (!prompt.visible && !confirm.visible && !launch.visible && !(toast.action === "Undo" && toast.act())) ops.undo() }
+    // A new window in the same folder (⌘N), as Nautilus does
     function newWindow() { if (inArchive) manager.open(Format.parent(archive.file), archive.file); else manager.open(trashShown ? "" : path, "") }
-    Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.sidebarChoice = !win.sidebarShown }
-    Shortcut { sequences: ["Ctrl+,", "Meta+,"]; enabled: !win.showSettings; onActivated: win.showSettings = true }
 
     // Claude beside the files (FilesClaude.qml, #5154), as in Notes, Mail and Calendar: ⌘J shows it, goes to it, and
     // from there hides it. The sidebar and the preview make way for it; a narrow window it covers
@@ -444,7 +438,7 @@ FloatingWindow {
     readonly property bool claudeCovers: claudeShown && width < 720
     readonly property bool claudeAsks: claude.ask !== null
     function showClaude(on) { claudeShown = on; if (on) Qt.callLater(claude.takeKeys); else toList() }
-    Shortcut { sequences: ["Ctrl+J", "Meta+J"]; enabled: content.enabled; onActivated: claude.turn(win.claudeShown, on => win.showClaude(on)) }
+    function turnClaude() { claude.turn(claudeShown, on => showClaude(on)) }
 
     property var sidebarChoice: null
     readonly property bool sidebarShown: sidebarChoice !== null ? sidebarChoice : width >= (claudeShown ? 1000 : 640)
@@ -481,12 +475,7 @@ FloatingWindow {
             // to the window's bottom (#5560)
             Layout.bottomMargin: pickBar.implicitHeight
             focus: true
-            Keys.onPressed: e => {
-                win.look.moved(e)
-                sheet.pressed(e)
-                if (e.accepted) return
-                if (keys.press(e)) e.accepted = true
-            }
+            FileKeys { win: win; c: win.look; list: listScope; sheet: sheet }
             ColumnLayout {
                 anchors.fill: parent
                 spacing: 0
