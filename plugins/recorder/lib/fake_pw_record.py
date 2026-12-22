@@ -36,7 +36,8 @@ with open(path, "wb") as f:
     f.write(wav.header(rate, channels, 16, 0))
     f.flush()
     written, began = 0, time.time()
-    while not stopped:
+    # Its folder gone (a test's throwaway home, removed): no one is left to stop it
+    while not stopped and os.path.exists(path):
         due = int((time.time() - began) * rate) * channels * 2
         f.write(b"\0" * (due - written))
         f.flush()

@@ -102,11 +102,14 @@ ShellRoot {
                 const shift = (e.modifiers & Qt.ShiftModifier) !== 0
                 const gg = win.gPending && e.text === "g"
                 win.gPending = false
+                const tab = k === Qt.Key_Tab || k === Qt.Key_Backtab
+                // Any other key with ⌘ or Ctrl held isn't the letter's, nor the arrow's: ⌘J went to the next recording
+                if (ctrl && k !== Qt.Key_A && k !== Qt.Key_Backspace && (k !== Qt.Key_N || shift)) return
                 if (k === Qt.Key_Space) store.toggle()
                 else if (enter && !store.idle) store.save()
-                else if (e.text === "n") store.newOne()
+                else if (e.text === "n" || ctrl && k === Qt.Key_N) store.newOne()
                 else if (e.text === "m") win.pickMic()
-                else if (k === Qt.Key_Tab && !store.idle) win.expanded = !win.expanded
+                else if (tab && !store.idle) win.expanded = !win.expanded
                 else if (win.strip) return         // the rest are the recordings', which the strip doesn't show
                 else if (gg) store.pickAt(0)
                 else if (e.text === "g") { win.gPending = true; gTimer.restart() }
@@ -130,8 +133,8 @@ ShellRoot {
                     { if (marks.count) actions.trashAll(marks.recs); else actions.trash() }
                 else if (k === Qt.Key_Home) store.pickAt(0)
                 else if (k === Qt.Key_End) store.pickAt(store.recordings.length - 1)
-                else if (enter) win.open()
-                else if (k === Qt.Key_Escape && win.viewOpen) win.viewOpen = false
+                else if (enter || e.text === "l") win.open()
+                else if ((k === Qt.Key_Escape || e.text === "h") && win.viewOpen) win.viewOpen = false
                 else if (k === Qt.Key_Escape && marks.count) marks.clear()
                 else return
                 e.accepted = true

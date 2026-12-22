@@ -6,17 +6,17 @@ You talk, Recorder records. Pause and go on whenever you like, and it is still o
 
 ## The window
 
-Its launcher row opens it, and Launcher › Settings › Apps › App shortcuts gives it a Hyper key of your own ([App shortcuts](../../docs/desktop.md#app-shortcuts)); Hyper R is Reader's. It shows the recordings, newest first, under the microphone's level and Record. While it records, the window is a low strip (the time, the level, the microphone, Pause, Save, New) and grows back once saved; `Tab` shows the recordings meanwhile. When it isn't recording, the level listens to the microphone only while the window has the keyboard.
+Its launcher row opens it, and Launcher › Settings › Apps › App shortcuts gives it a Hyper key of your own ([App shortcuts](../../docs/desktop.md#app-shortcuts)); Hyper R is Reader's. It shows the recordings, newest first, under the microphone's level and Record. While it records, the window is a low strip (the time, the level, the microphone, Pause, Save, New) and grows back once saved; `Tab` shows the recordings meanwhile, and again the strip. When it isn't recording, the level listens to the microphone only while the window has the keyboard.
 
 Recordings are saved in `~/Recordings` (Settings › the folder), each as one WAV (48 kHz mono), however often it was paused.
 
 | Key | What it does |
 | --- | --- |
 | Space | Record, pause, go on |
-| ⏎ | Save; not recording, open the picked recording |
+| ⏎ | Save; not recording, open the picked recording (`l` too; `h` or `Esc` back, in a narrow window) |
 | ↑ ↓ or `j` `k` | Move in the recordings; `gg` ⇧G (Home End) the newest, the oldest |
 | `s`, ⇧↑ ⇧↓ (⇧K ⇧J), ⌘A | Mark the recording and go on; mark on the way; mark every one. Ctrl-click marks one, ⇧-click up to it, `Esc` or a click on the list's free space lets go. `d` and `e` then take all the marked ones |
-| `n` | New: save, and start the next one at once |
+| `n` or ⌘N | New: save, and start the next one at once |
 | `m` | The microphone to record from (remembered; not in the middle of a piece: pause first) |
 | `p`, ← → | Play or pause the picked recording; back or on five seconds |
 | `r` or F2 | Rename it, with its transcript and exports |
@@ -24,7 +24,7 @@ Recordings are saved in `~/Recordings` (Settings › the folder), each as one WA
 | `o` | Show it in Files |
 | `t` | Transcribe it, or stop transcribing (the transcript before it stays) |
 | ⌘, | Settings (also the model's name over the transcript): the folder, the transcription model and Whisper's language, transcribing when saved |
-| `d` or ⌘⌫ | To the trash; ⌘Z puts it back (and undoes a rename) |
+| `d`, `Delete` or ⌘⌫ | To the trash; ⌘Z puts it back (and undoes a rename) |
 | `?` | Every key |
 
 A Bluetooth headset (AirPods and the like) is in the microphone list even while it only plays: recording from it switches it to its headset mode, where music sounds poorer, until the recording is saved.

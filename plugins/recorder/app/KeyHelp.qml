@@ -8,14 +8,14 @@ QtObject {
         { title: "Recording", keys: [
             ["Space", "Record, pause, go on"],
             ["⏎", "Save into ~/Recordings"],
-            Shared.like("new", "n", "New: save, and start the next one"),
+            Shared.line("new", "New: save, and start the next one"),
             ["m", "Microphone (not in the middle of a piece: pause first)"],
-            ["Tab", "While recording: the recordings, or back to the strip"]] },
+            ["Tab  ⇧Tab", "While recording: the recordings, or back to the strip"]] },
         { title: "Recordings", keys: [
             Shared.line("move", "Move"),
             Shared.line("ends", "The newest, the oldest"),
-            Shared.like("open", "⏎", "Not recording: open it (narrow window: its own page)"),
-            Shared.line("close", "Narrow window: back to the list")] },
+            Shared.like("open", "⏎  l", "Not recording: open it (narrow window: its own page)"),
+            Shared.like(["close", "back"], "Esc  h", "Narrow window: back to the list")] },
         { title: "Marking", keys: [
             Shared.like("select", "s", "Mark the recording and go on (Ctrl-click)"),
             Shared.like("select", "⇧↑ ⇧↓  ⇧K ⇧J", "Mark on the way (⇧-click: up to it)"),
@@ -32,7 +32,7 @@ QtObject {
             Shared.line("delete", "To the trash (marked: all of them)"),
             Shared.line("undo", "Undo a rename or the trash")] },
         { title: "Window", keys: [
-            ["⌘,", "Settings: folder, transcription model and language"],
+            Shared.line("settings", "Settings: folder, transcription model and language"),
             Shared.line("help"),
             Shared.line("quit", "Quit (a recording goes on: the top bar's icon)")] }
     ]
