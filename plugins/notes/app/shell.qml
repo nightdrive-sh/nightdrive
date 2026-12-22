@@ -278,6 +278,7 @@ ShellRoot {
                 onNewFolder: win.newFolder()
                 onRemoveFolder: path => win.removeFolder(path)
                 onDone: win.fromFolders()
+                onOtherKey: e => { sheet.pressed(e); if (!e.accepted) keys.fromFolders(e) }
                 onChosen: if (win.onePane) win.navOpen = false
             }
             NoteList {

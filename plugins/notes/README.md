@@ -10,7 +10,8 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 | --- | --- |
 | `?` | Notes' keys |
 | ↑ ↓ or `j` `k` | Move in the list (`gg` ⇧G, `Home` `End`: the newest, the oldest) |
-| `h` or ← | To the folders and tags (as `f`): `j` `k` pick one, `l` → or `Enter` back to the notes |
+| `Tab`, `h` or ← | To the folders and tags (as `f`): `j` `k` pick one, `Tab`, `l` → or `Enter` back to the notes |
+| Ctrl ↑ ↓ | From the list, the folder or tag before, after |
 | `1` … `9` | All notes, a folder or a tag, by its place in the sidebar |
 | `s` | Mark the note, or let it go; ⇧↑ ⇧↓ (⇧K ⇧J) mark on the way, ⌘A all, Ctrl-click one, ⇧-click up to it, `Esc` or a click on the list's free space lets go. `d`, `m`, `x` and a drag onto a folder act on the marked ones |
 | `x`, then `v` | Cut the note (or the marked ones), then `v` (or `p`) in another folder moves them there; `Esc` lets a cut go |
@@ -21,7 +22,7 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 | `m` | Move the note to a folder: type to find one, or a new name to make it (or drag the note onto a folder) |
 | `f` | The folders and tags: ↑ ↓ pick one, `Enter` back to the notes, `d` or `Delete` removes an empty folder |
 | `d`, `Delete` or ⌘⌫ | Move the note to the trash; Undo (⌘Z) in the notice puts it back |
-| `Enter` or `e` | Write in the note: the keyboard goes into it, at its end (a click in the text puts it there too). `Esc` gives the keys above back, the note still open |
+| `Enter`, `l`, `o` or `e` | Write in the note: the keyboard goes into it, at its end (a click in the text puts it there too). `Esc` gives the keys above back, the note still open |
 | ⇧Enter | Open the note in Apostrophe |
 | ⌘S | Save now: it saves by itself a moment after you stop typing, and when you leave the note |
 | `Space` ⇧Space | Scroll the note |
