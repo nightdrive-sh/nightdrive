@@ -42,11 +42,10 @@ Item {
         spacing: 2
         Repeater { model: root.actions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.glyph; label: modelData.label } }
     }
-    AppIconButton {
+    AppHeaderButton {
         id: backButton
         visible: root.onePane
         anchors.left: parent.left; anchors.leftMargin: 16; y: root.buttonsTop
-        implicitWidth: 36; implicitHeight: 36; glyphSize: 17
         c: root.c; glyph: "arrow-left"; tip: "The messages"; keys: "Esc"; tipAlign: "left"
         onClicked: root.back()
     }
