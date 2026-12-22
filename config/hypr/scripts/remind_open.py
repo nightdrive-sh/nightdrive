@@ -216,10 +216,13 @@ def unreturn(s, rid):
 
 
 def not_open_yet(s, rid, action, at=None):
-    """The phone's Done or Later to one it was told of that isn't open here yet: it waits for the unlock, or the computer
-    has just woken past its time and asks the Hub first (#5734). → its row; dies when there is none."""
+    """The phone's Done or Later to one it was told of that isn't open here yet: it waits for the unlock, or its
+    time passed while the computer slept or was off: just woken it asks the Hub first, and started again it is told only
+    at the first unlock (#5734). → its row; dies when there is none."""
     import remind_answers
-    r = remind_answers.answer_waiting(s, rid, {"action": action, "at": at, "made": time.time()}, told=True)
+    r = remind_answers.answer_waiting(s, rid, {"action": action, "at": at, "made": time.time()}, skew=0)
+    if r is False:
+        die("The timer didn't start")
     if r is None:
         die(f"No open reminder {rid}: done already, or never came (remind open)")
     return r

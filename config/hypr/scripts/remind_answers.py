@@ -74,18 +74,16 @@ def answer_open(s, rid, a):
     return True
 
 
-def answer_waiting(s, rid, a, told=False):
-    """→ the row the answer was to, as it is now (a Later's with its new time), or None. told: only one the
-    phone may have though it isn't open here yet (its answer straight to this computer: remind_open.not_open_yet): it
-    waits for the unlock, or it is late and the Hub is being asked (remind_hub.settle)."""
+def answer_waiting(s, rid, a, skew=SKEW):
+    """→ the row the answer was to, as it is now (a Later's with its new time), None when there is none, or False when
+    Later's timer didn't start. skew: 0 for one pressed straight to this computer, whose own clock says when."""
     with s.state() as rows:
-        r = next((x for x in rows if x["id"] == rid and came_at(x) and came_at(x) <= a["made"] + SKEW
-                  and (not told or x.get("state") == "unlock" or x.get("late"))), None)
+        r = next((x for x in rows if x["id"] == rid and came_at(x) and came_at(x) <= a["made"] + skew), None)
         if r is None:
             return None
         if a["action"] == "later":
             row = {"id": rid, "at": int(a["at"]), "message": r["message"], "put_off": True, **remind_open.kept(r)}
-            return row if set_again(s, rows, row) else None
+            return row if set_again(s, rows, row) else False
         s.disarm(rid)
         rows.remove(r)
     # As one that came and was done here, so that `remind reopen` undoes it

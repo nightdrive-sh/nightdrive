@@ -790,6 +790,7 @@ The Hub's collection `remind`, JSON files each written by one side only (config/
 | `sent/HOST/ID.json` | the service | `{id, at, sent, to}`: told for the time `at`, to these devices |
 | `answers/HOST/ID.json` | a phone | the answer, below |
 
+The phone reads `service.json` first: `on`, and its `hub` the Hub that answers, or nobody would read the answer.
 An answer is written over the one there, if any (the Hub's `PUT` with `base`; on a `409` again with its version, unless
 the answer there has a newer `made`):
 

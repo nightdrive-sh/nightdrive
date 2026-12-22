@@ -201,21 +201,25 @@ class AnswerTest(Case):
         open_, waiting = self.a.lists()
         self.assertEqual(({}, {r["id"]}), (open_, set(waiting)))
 
-    def test_the_phones_answer_straight_to_a_computer_that_has_just_woken(self):
-        """While it asks the Hub about a late one (remind_hub.settle), the phone has it already."""
-        script = ("import sys; sys.path[:0] = [%r]; import remind_hub, rules_rows\n"
-                  "with rules_rows.locked('remind') as rows:\n"
-                  "    for r in rows: r['late'] = True" % SIGNALS)
+    def test_the_phones_answer_straight_to_a_computer_that_slept_past_it(self):
+        """The phone has it from the Hub; here it is told only after the Hub is asked, or after a start at the unlock."""
         for answer in (["done"], ["later", "15"]):
             r = self.a.add("Tea")
-            self.a.sleep_past(r["id"])
             self.assertIn("No open reminder", self.a.remind(answer[0], r["id"], *answer[1:], ok=False).stderr)
-            subprocess.run([sys.executable, "-I", "-c", script], env=self.a.env, check=True)
+            self.a.sleep_past(r["id"])
             self.a.remind(answer[0], r["id"], *answer[1:])
             self.a.fire(r["id"])
             open_, waiting = self.a.lists()
             self.assertEqual(({}, {r["id"]} if answer[1:] else set()), (open_, set(waiting)))
             self.assertEqual([], self.a.came())
+
+    def test_a_later_whose_timer_doesnt_start_says_so(self):
+        r = self.a.add("Tea")
+        self.a.sleep_past(r["id"])
+        with open(os.path.join(self.a.home, "bin/systemd-run"), "w") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        self.assertIn("The timer didn't start", self.a.remind("later", r["id"], "15", ok=False).stderr)
+        self.assertEqual({r["id"]}, set(self.a.lists()[1]), "it still waits")
 
     def test_later_while_it_waits_for_the_unlock_comes_at_its_new_time(self):
         for add in (["10"], ["wake"]):
