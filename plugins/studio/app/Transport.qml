@@ -186,12 +186,10 @@ Item {
         tipAlign: "left"
         onClicked: bar.playing ? bar.stop() : bar.play()
     }
-    // The kit's icon buttons at the large buttons' height, their glyph as AppBarButton large's (16)
-    AppIconButton {
+    AppHeaderButton {
         id: restartButton
         objectName: "restart"
         anchors.right: playButton.left; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter
-        implicitWidth: 36; implicitHeight: 36; radius: 18; glyphSize: 16
         c: bar.c
         glyph: "skip-back"
         tip: "Play from the start (or the loop's start)"
@@ -202,11 +200,10 @@ Item {
         id: right
         anchors.left: playButton.right; anchors.leftMargin: 6; anchors.verticalCenter: parent.verticalCenter
         spacing: 2
-        AppIconButton {
+        AppHeaderButton {
             id: recordButton
             objectName: "record"
             visible: bar.canRecord || bar.previewCount > 0
-            implicitWidth: 36; implicitHeight: 36; radius: 18; glyphSize: 16
             c: bar.c
             glyph: "circle"
             glyphColor: bar.recording || bar.shownCounting ? bar.c.danger : bar.c.dim
@@ -225,10 +222,9 @@ Item {
             }
         }
         // The metronome (#5300): its glyph lit while on; the wheel over it sets its volume, which its tip tells
-        AppIconButton {
+        AppHeaderButton {
             id: metronomeButton
             objectName: "metronome"
-            implicitWidth: 36; implicitHeight: 36; radius: 18; glyphSize: 16
             c: bar.c
             glyph: "metronome"
             glyphColor: bar.metronome ? bar.c.accent : bar.c.dim
@@ -263,18 +259,18 @@ Item {
     readonly property bool positionFits: playButton.x + playButton.width + 6 + rightIcons + 2 + 8
                                          + posMeasure.advanceWidth + 12 <= songButtons.x
 
-    // The song's buttons, quiet icons as Notes' and Mail's bars (AppBarButton large), close together as theirs. A
+    // The song's buttons, quiet icons as Notes' and Mail's bars, close together as theirs. A
     // narrow bar drops undo and redo, which have their keys
     Row {
         id: songButtons
         objectName: "songButtons"
         anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
         spacing: 2
-        AppBarButton { visible: !bar.narrow; large: true; c: bar.c; glyph: "undo-2"; tip: "Undo"; keys: "⌘Z"; tipAlign: "right"; onClicked: bar.undo() }
-        AppBarButton { visible: !bar.narrow; large: true; c: bar.c; glyph: "redo-2"; tip: "Redo"; keys: "⌘⇧Z"; tipAlign: "right"; onClicked: bar.redo() }
-        AppBarButton { large: true; c: bar.c; glyph: "sliders-horizontal"; tip: "Song: name, tempo, length"; keys: "⌘,"; tipAlign: "right"; onClicked: bar.openSettings() }
-        AppBarButton { large: true; c: bar.c; glyph: "folder-open"; tip: "Songs"; keys: "⌘O"; tipAlign: "right"; onClicked: bar.openSongs() }
-        AppBarButton { large: true; c: bar.c; glyph: "download"; tip: "Export: save the song as a WAV file"; keys: "⌘E"; tipAlign: "right"; onClicked: bar.exportSong() }
+        AppHeaderButton { visible: !bar.narrow; c: bar.c; glyph: "undo-2"; tip: "Undo"; keys: "⌘Z"; tipAlign: "right"; onClicked: bar.undo() }
+        AppHeaderButton { visible: !bar.narrow; c: bar.c; glyph: "redo-2"; tip: "Redo"; keys: "⌘⇧Z"; tipAlign: "right"; onClicked: bar.redo() }
+        AppHeaderButton { c: bar.c; glyph: "sliders-horizontal"; tip: "Song: name, tempo, length"; keys: "⌘,"; tipAlign: "right"; onClicked: bar.openSettings() }
+        AppHeaderButton { c: bar.c; glyph: "folder-open"; tip: "Songs"; keys: "⌘O"; tipAlign: "right"; onClicked: bar.openSongs() }
+        AppHeaderButton { c: bar.c; glyph: "download"; tip: "Export: save the song as a WAV file"; keys: "⌘E"; tipAlign: "right"; onClicked: bar.exportSong() }
     }
     Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: bar.c.divider }
 }
