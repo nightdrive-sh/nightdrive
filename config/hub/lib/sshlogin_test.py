@@ -12,6 +12,7 @@ import signal
 import sys
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import devices  # noqa: E402
@@ -106,6 +107,25 @@ class LoginTest(RemoteCase):
     def test_a_refused_login_ends_in_a_line(self):
         self.login(DENIED)
         self.ends_in_a_line("Couldn't log in to me@server over ssh")
+
+    def test_a_connection_that_ended_is_opened_again(self):
+        up, log = os.path.join(self.d.home, "up"), os.path.join(self.d.home, "logins")
+        self.write(os.path.join(self.bin, "ssh"), """#!/bin/sh
+case "$*" in
+    *"-O exit"*) exit 0 ;;
+    *"-O check"*) [ -e "%s" ]; exit ;;
+    *" true") : > "%s"; echo login >> "%s" ;;
+esac
+""" % (up, up, log))
+        with mock.patch.dict(os.environ, PATH=self.bin):
+            ssh = remote.Ssh("me@server")
+            self.addCleanup(ssh.close)
+            ssh.run("one")
+            ssh.run("two")
+            self.assertEqual(self.lines("logins"), ["login"])
+            os.unlink(up)
+            ssh.run("three")
+            self.assertEqual(self.lines("logins"), ["login"] * 2)
 
     def test_a_command_without_an_answer_ends_in_a_line(self):
         wait, remote.RUN_WAIT = remote.RUN_WAIT, 0.2

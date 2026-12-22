@@ -116,10 +116,11 @@ class Ssh:
         self.connected = False
 
     def connect(self):
-        """Opens the shared connection, once. A command's own input and captured output would hide what ssh says while
+        """Opens the shared connection, again if it has ended (a question left for over ControlPersist's time). A command's own input and captured output would hide what ssh says while
         it asks for a password, and a time limit there would run out in the middle of it (#5760)."""
-        if self.connected:
+        if self.connected and self.control("check"):
             return
+        self.connected = False
         sys.stdout.flush()
         # On stderr: `nightdrive update` reads the stdout of rules_setup.py's and hubupdate.py's run
         print("Connecting to %s… (approve the key in 1Password if it asks)" % self.target, file=sys.stderr, flush=True)
@@ -158,13 +159,17 @@ class Ssh:
         return captured(self.cmd(command), input, self.target)
 
     def close(self):
+        if self.connected:
+            self.control("exit")            # or ControlPersist ends it
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def control(self, what):
+        """Asks the shared connection to `check` (is it there) or `exit`: whether it did."""
         try:
-            if self.connected:
-                subprocess.run(["ssh"] + self.opts + ["-O", "exit", "--", self.target], capture_output=True, timeout=15)
+            return subprocess.run(["ssh"] + self.opts + ["-O", what, "--", self.target], capture_output=True,
+                                  timeout=15).returncode == 0
         except subprocess.TimeoutExpired:
-            pass                            # ControlPersist ends it
-        finally:
-            shutil.rmtree(self.dir, ignore_errors=True)
+            return False
 
 
 def stop(p):
