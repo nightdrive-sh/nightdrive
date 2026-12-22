@@ -85,17 +85,18 @@ QtObject {
         app.current = Math.max(0, Math.min(shown.length - 1, look.stepFrom(list.listView, app.current, n)))
     }
     function moveTo(i) { app.keys = true; app.current = Math.max(0, Math.min(app.shown.length - 1, i)) }
-    // Tab as the arrows: the first one shows the list's picked row (with none, the top one in sight: #3881, #4156),
-    // the next one goes to the sidebar; back in the list its row shows again
+    // Tab: to the sidebar at once, as in every app (#5667), and back to the list, its picked row on show, or to the
+    // page open beside it
     function switchPane() {
-        if (app.pane === "list" && !app.keys && app.shown.length) { showPicked(); return }
-        if (app.pane === "side" || !app.sidebarShown) toList(); else app.pane = "side"
+        if (app.pane === "side") toList()
+        else if (app.sidebarShown) app.pane = "side"
+        else if (app.narrow) app.sideOpen = true       // in the list's or the page's place, as h
     }
     // From the sidebar to the list (Tab, → l ⏎ Esc), its picked row on show: the sidebar's j k open a view with none
     // picked (#4156), and → there left the keys in the list with no row to show them (#4265)
     function toList() {
         app.pane = "list"
-        if (app.shown.length) showPicked()
+        if (app.shown.length && !app.openTask) showPicked()
     }
     function showPicked() {
         if (app.current < 0) app.current = Math.min(look.topRow(list.listView), app.shown.length - 1)

@@ -49,6 +49,16 @@ class Tasks(appkeys_case.Case):
         for i, title in enumerate(TITLES):
             (folder.with_name("plain") / ("made-up-%d.ics" % i)).write_text(TASK % (i, i, i, title, i + 1, today), newline="")
 
+    def test_page_and_back(self):
+        """Tab on a page goes to the sidebar beside it and back to the same page; ⌘⌫ in the sidebar isn't the page's."""
+        app, page = self.go("page")
+        side = app.press("Tab")
+        self.assertTrue(self.side(side))
+        self.assertFalse(side["rows"], "the page closed")
+        back = app.press("Tab")
+        self.assertFalse(self.side(back))
+        self.assertEqual(back["texts"], page["texts"])
+
     def ready(self, s):
         return any(n["label"] == "Plain" for n in s["nav"])
 

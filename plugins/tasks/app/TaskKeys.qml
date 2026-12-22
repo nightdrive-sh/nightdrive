@@ -24,6 +24,7 @@ QtObject {
         const alt = (e.modifiers & Qt.AltModifier) !== 0
         const enter = k === Qt.Key_Return || k === Qt.Key_Enter
         const task = a.openTask || a.picked()
+        const onPage = !!a.openTask && a.pane !== "side"      // Tab on a page puts the keys in the sidebar beside it (#5667)
 
         // A held ⏎ does one thing: its repeats after a field, a menu or the list's row closed under it would go on to
         // the page's strong button and start the session (#4599)
@@ -35,16 +36,16 @@ QtObject {
         if (alt && !ctrl && (k === Qt.Key_Left || k === Qt.Key_Right)) { a.stepHistory(k === Qt.Key_Left ? -1 : 1); return true }
 
         // ⌘V on a task's page: the clipboard's files or picture as its attachments (#5570)
-        if (a.pasteKey(e)) return true
+        if (a.pane !== "side" && a.pasteKey(e)) return true
 
-        const inList = !a.openTask && a.pane === "list" && a.view.kind !== "quick"
+        const inList = !onPage && a.pane === "list" && a.view.kind !== "quick"
         if (k === Qt.Key_Insert && shift && !ctrl && inList) { a.clip.paste(); return true }      // ⌘V, as bindings.lua sends it
         // ⌘C comes as Ctrl+Insert (bindings.lua: copy in every app, terminals too)
         if (ctrl || (k === Qt.Key_Insert && !shift)) {
             // Text selected in the thread or the note is copied; with none, the task's number (#3936)
             if (k === Qt.Key_C || k === Qt.Key_Insert) { if (!AppSelection.copy()) a.edits.copyNumber(task) }
             // ⌘X and ⌘V as x and v (#5667): on a page ⌘V attaches the clipboard's pictures and files (pasteKey above)
-            else if (k === Qt.Key_X && (a.openTask || inList)) a.clip.cut(task)
+            else if (k === Qt.Key_X && (onPage || inList)) a.clip.cut(task)
             else if (k === Qt.Key_V && inList) a.clip.paste()
             else if (k === Qt.Key_Z) a.undos.undo()
             else if (k === Qt.Key_F) a.openSearch("")
@@ -58,19 +59,19 @@ QtObject {
             // ⌘⇧N: a new project, as a new folder is in Files, Notes and Mail: the projects are the sidebar's folders (#4248)
             else if (k === Qt.Key_N && shift) a.listOps.create()
             else if (k === Qt.Key_N) a.jumper.newTask("")     // as n, the desktop's ⌘N (#3897)
-            else if (k === Qt.Key_A) { if (!a.openTask && a.pane === "list") a.marks.all() }      // every row marked (#3928)
+            else if (k === Qt.Key_A) { if (!onPage && a.pane === "list") a.marks.all() }      // every row marked (#3928)
             // Ctrl+D: done, or open again (#4097: x is to cut, as in Files; ⌘D is the desktop's Drawer, so the key is Ctrl).
             // On a page as the Done button, which closes it; in the list the marked ones, else the picked one. A plan
             // ready is accepted instead, as its button (#4121)
             // Ctrl+⇧D: Seen (#4941), a reply or a broken turn out of Needs you with the task left open, as Done's next
             // to it; the marked ones that can be, else the picked one or the page's
             else if (k === Qt.Key_D && shift) {
-                if (!a.openTask && a.pane === "side") return false
-                if (!a.openTask && a.marks.count) a.edits.acknowledge(a.marks.tasks)
+                if (!onPage && a.pane === "side") return false
+                if (!onPage && a.marks.count) a.edits.acknowledge(a.marks.tasks)
                 else a.edits.acknowledge(task)
             }
             else if (k === Qt.Key_D) {
-                if (a.openTask) a.edits.finish(task, () => { if (!task.done) a.openId = "" })
+                if (onPage) a.edits.finish(task, () => { if (!task.done) a.openId = "" })
                 else if (a.pane === "side") return false
                 else if (a.view.kind === "quick") { const q = a.quick.picked(); if (q) a.quick.clear(q) }    // cleared (#4489)
                 else if (a.marks.count) a.edits.toggleDoneAll(a.marks.tasks)
@@ -79,12 +80,12 @@ QtObject {
             // Ctrl+L: Land ("Land in dev", #4146), the button of a task whose branch waits to land, on its page and its
             // row, as Ctrl+D is Done's. A Ctrl key, not a letter, as it changes the checkout's branch: a stray l can't
             else if (k === Qt.Key_L) {
-                if (!a.openTask && a.pane === "side") return false
+                if (!onPage && a.pane === "side") return false
                 land(task)
             }
             else if (k === Qt.Key_Backspace || k === Qt.Key_Delete) {
-                if (a.pane === "side" && !a.openTask) a.listOps.remove(a.view)
-                else if (!a.openTask && a.marks.count) a.edits.trashAll(a.marks.tasks)
+                if (a.pane === "side" && !onPage) a.listOps.remove(a.view)
+                else if (!onPage && a.marks.count) a.edits.trashAll(a.marks.tasks)
                 else a.edits.trash(task)
             }
             else return false
@@ -92,10 +93,11 @@ QtObject {
         }
 
         // A task's page: its buttons' keys, and back to the list
-        if (a.openTask) {
+        if (onPage) {
             if (a.innerKey(e)) {}                          // ↓ ↑ j k among the tasks inside, ⏎ → l o open one (#4165)
-            // ⇧Tab: the note or Claude, the keys into it (#5159); Tab is left as it was
+            // ⇧Tab: the note or Claude, the keys into it (#5159); Tab to the sidebar (a task's own window has none)
             else if (a.swapKey(e)) {}
+            else if (k === Qt.Key_Tab) { if (a.switchPane) a.switchPane() }
             else if (k === Qt.Key_Escape || k === Qt.Key_Left || k === Qt.Key_Backspace || t === "h") a.openId = ""
             else if (enter) a.work.enterKey()              // the strong button: Do task, Continue, Go to session or Stop (none while Claude asks, #4056)
             else if (t === "P") a.work.start("plan")       // ⇧P: p is to paste, as in Files (#4097)
@@ -261,7 +263,7 @@ QtObject {
     readonly property var groups: [
         { title: "Moving", keys: [Shared.line("move", "Previous, next task"), Shared.line("ends", "First, last (in the sidebar too)"),
                                   Shared.like("open", "→ ⏎  l  o", "Open the task's page"), Shared.like("move", "↓ ↑  j k {on a page}", "The tasks inside it: ⏎ → l o open one, Esc lets go (Claude's question first, while it asks)"), ["⇧O  double click", "The task in a window of its own"], Shared.like(["back", "close"], "← ⌫  h  Esc", "Back to the list"),
-                                  Shared.line("back", "To the sidebar (j k pick a view there)"), Shared.like("panes", "Tab  ⇧Tab {in the list}", "To the sidebar, and back"), Shared.line("views", "Needs you, Quick tasks, Running, Today, Upcoming, the projects, Done (on a page too)"),
+                                  Shared.line("back", "To the sidebar (j k pick a view there)"), Shared.line("panes", "To the sidebar, and back (⇧Tab on a page: note or Claude)"), Shared.line("views", "Needs you, Quick tasks, Running, Today, Upcoming, the projects, Done (on a page too)"),
                                   Shared.line("stepView", "The sidebar's view before, after (on a page too)"),
                                   ["⌥←  ⌥→", "Back, forward to where you were (the mouse's buttons too)"], ["⌘K", "Go to a project (type to find it), or a task by its number"], Shared.line("sidebar"), Shared.line("reload", "Read the tasks again"), Shared.line("settings"), Shared.line("help")] },
         { title: "Several at once", keys: [Shared.like("select", "s", "Mark the task, or let it go (then the next)"), Shared.like("select", "⇧↓  ⇧↑  ⇧J  ⇧K", "Mark on the way"),

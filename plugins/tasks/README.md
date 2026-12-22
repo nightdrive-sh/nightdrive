@@ -364,7 +364,7 @@ In a terminal:
 | `?` | Tasks' keys (they are Files') |
 | `j` `k` or ↑ ↓ | Move in the list; ⏎ opens a task, Esc goes back; ← or `h` in the list goes to the sidebar. A view opens with no task picked: the first key picks the one under the pointer, else the top one in sight |
 | `gg` `⇧G` or Home End | The first, the last task; in the sidebar, view |
-| `Tab` `⇧Tab` in the list | To the sidebar and back (the first one shows the picked task when none does) |
+| `Tab` `⇧Tab` | To the sidebar and back, from the list or a task's page (there `⇧Tab` is the note or Claude) |
 | `1` … `9` | A view of the sidebar by its place (Needs you, Running, Today …), from a task's page too |
 | ⏎ on a task's page, `⇧⏎` in the list | Do task (Continue once it has a session); `⇧⏎` leaves the list on show, starts every marked task (`s`), each in a session of its own, and on a task inside picked on a page (`j` `k`) starts that one without opening it, as its row's own Do task (under the pointer) |
 | `⇧P` | Create plan |

@@ -191,7 +191,7 @@ ShellRoot {
         // Open, the keys go to it (j k pick a view at once); back in the list, it gives way again
         onSideOpenChanged: pane = sideOpen ? "side" : "list"
         onPaneChanged: if (pane === "list" && sideOnly) sideOpen = false
-        function toggleSidebar() { if (narrow) sideOpen = !sideOpen; else sidebarChoice = !sidebarShown }
+        function toggleSidebar() { if (narrow) sideOpen = !sideOpen; else { sidebarChoice = !sidebarShown; if (!sidebarShown && pane === "side") toList() } }
         function showSidebar() { if (narrow) sideOpen = true; else sidebarChoice = true }
 
         // A project's manager beside its tasks (PmPane, #3886): wide, a column at the right; narrow, in the list's place
@@ -233,7 +233,7 @@ ShellRoot {
         // A page whose thread isn't in the cache shows a turning mark until its first read comes (#4911), not "The
         // session has said nothing yet." over a thread not read yet. Reads.readThread clears it
         property string readingId: ""
-        onOpenIdChanged: { Qt.callLater(history.note); lines = threads.get(openId) || []; readingId = threads.get(openId) ? "" : openId; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
+        onOpenIdChanged: { if (openId) pane = "list"; Qt.callLater(history.note); lines = threads.get(openId) || []; readingId = threads.get(openId) ? "" : openId; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
 
         // A reply read (#3920): its page open, with the window in front, marks it (cli.py seen, seen.py), so it leaves
         // Needs you until the next turn. A reply that comes while the page is open and in front is read too
