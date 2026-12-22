@@ -103,11 +103,11 @@ Item {
             Layout.leftMargin: root.indent
             Layout.rightMargin: root.indent
             spacing: 10
-            AppIconButton {
+            AppHeaderButton {
                 visible: root.onePane
-                Layout.leftMargin: -16
-                implicitWidth: 40; implicitHeight: 40; radius: 8
-                c: root.c; glyph: "arrow-left"; glyphSize: 17; tip: "VMs"; keys: "Esc"
+                Layout.leftMargin: -14
+                hitSize: 44
+                c: root.c; glyph: "arrow-left"; tip: "VMs"; keys: "Esc"
                 onClicked: root.back()
             }
             Text {
@@ -120,10 +120,9 @@ Item {
                 color: root.c.title; font.family: root.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold
             }
             // Renaming, beside the name it changes
-            AppIconButton {
+            AppHeaderButton {
                 visible: !!root.vm
-                implicitWidth: 36; implicitHeight: 36; radius: 18
-                c: root.c; glyph: "pencil"; glyphSize: 15; tip: "Rename"; keys: "r"
+                c: root.c; glyph: "pencil"; tip: "Rename"; keys: "r"
                 onClicked: root.renameVm()
             }
             Item { Layout.fillWidth: true }
