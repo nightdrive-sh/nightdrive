@@ -38,7 +38,8 @@ Item {
     signal navPicked(int index)
 
     // By SharedKeys' ids. open and rename get the picked row and its index; delete, cut and copy the marked rows, else the
-    // picked one, in an array; move ±1, ends whether the last, views the row's index (the one picked too, to open it anew). In the sidebar only new, newFolder, undo, claude, reload,
+    // picked one, in an array; move ±1, ends whether the last, views the row's index (the one picked too, to open it anew),
+    // search the key ("/", "" for ⌘F). In the sidebar only new, newFolder, undo, claude, reload,
     // settings and search of these work, so d there never deletes the row beside it: navDoes is the sidebar's own, given the
     // index picked there and the key ("" for a ⌘ key). stepView gets ±1 in either
     property var does: ({})
@@ -124,7 +125,7 @@ Item {
         if (id === "ends") return [t === "⇧g" || t === "End"]
         if (side) return [navIndex, t]
         if (id === "open" || id === "rename") return [rows[index], index]
-        if (id === "select") return [t]
+        if (id === "select" || id === "search") return [t]
         return id === "delete" || id === "cut" || id === "copy" ? [targets()] : []
     }
     // Whether the meaning id did something: the app's function, else the kit's part

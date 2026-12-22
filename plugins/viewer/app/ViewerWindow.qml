@@ -253,18 +253,13 @@ FloatingWindow {
         }
     }
 
+    // The app's own; the shared ones are in AppKeys below
     Shortcut { sequences: ["Ctrl+=", "Ctrl++", "Ctrl+Shift+=", "Meta+=", "Meta++"]; enabled: !prompt.done; onActivated: pages.zoomIn() }
     Shortcut { sequences: ["Ctrl+-", "Meta+-"]; enabled: !prompt.done; onActivated: pages.zoomOut() }
     Shortcut { sequences: ["Ctrl+0", "Meta+0"]; enabled: !prompt.done; onActivated: pages.fitTo(pages.fit) }
     Shortcut { sequences: ["Ctrl+L", "Meta+L"]; enabled: !prompt.done && pages.count > 0; onActivated: bar.startTyping() }
-    Shortcut { sequences: ["Ctrl+F", "Meta+F"]; enabled: !prompt.done && pages.count > 0; onActivated: win.openSearch() }
-    Shortcut { sequences: ["Ctrl+B", "Meta+B"]; onActivated: win.toggleSidebar() }
-    // A text field with the keys copies and selects its own text (it takes ⌘C ⌘A before a Shortcut)
-    Shortcut { sequences: ["Ctrl+C", "Meta+C"]; enabled: !prompt.done; onActivated: win.copySelection() }
-    Shortcut { sequences: ["Ctrl+A", "Meta+A"]; enabled: !prompt.done && pages.count > 0; onActivated: pages.selectPage(pages.page) }
     Shortcut { sequences: ["Ctrl+P", "Meta+P"]; enabled: !prompt.done; onActivated: win.printDoc() }
     Shortcut { sequences: ["Ctrl+S", "Meta+S", "Ctrl+Shift+S", "Meta+Shift+S"]; enabled: !prompt.done; onActivated: win.saveCopy() }
-    Shortcut { sequences: ["Ctrl+Q", "Meta+Q"]; onActivated: win.quit() }
     Shortcut { sequences: ["Ctrl+?", "Ctrl+Shift+/"]; onActivated: sheet.shown = !sheet.shown }
 
     RowLayout {
@@ -325,36 +320,51 @@ FloatingWindow {
                 Item {
                     id: pageKeys
                     focus: true
-                    property double gAt: 0              // the first g of gg
                     readonly property real line: 60     // j k's step
-                    Keys.onPressed: e => {
-                        sheet.pressed(e)
-                        if (e.accepted || prompt.done) return
-                        const mods = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier)
-                        if (mods) return
-                        const shift = (e.modifiers & Qt.ShiftModifier) !== 0
-                        const k = e.key
-                        let done = true
-                        if (k === Qt.Key_J || k === Qt.Key_Down) pages.scrollBy(line)
-                        else if (k === Qt.Key_K || k === Qt.Key_Up) pages.scrollBy(-line)
-                        else if (k === Qt.Key_PageDown || (k === Qt.Key_Space && !shift)) pages.stepPage(1)
-                        else if (k === Qt.Key_PageUp || (k === Qt.Key_Space && shift)) pages.stepPage(-1)
-                        else if (k === Qt.Key_Home) pages.goTo(0)
-                        else if (k === Qt.Key_End || (k === Qt.Key_G && shift)) pages.goTo(pages.count - 1)
-                        else if (k === Qt.Key_G) {
-                            if (Date.now() - gAt < 600) { pages.goTo(0); gAt = 0 } else gAt = Date.now()
-                        }
-                        else if (k === Qt.Key_Z) win.zoomBy("toggle")
-                        else if (k === Qt.Key_Slash) win.openSearch()
-                        else if (k === Qt.Key_N && finder.query) finder.step(shift ? -1 : 1)
-                        else if (k === Qt.Key_F && shift) win.toggleSidebar()
-                        else if (k === Qt.Key_C && !shift) win.copySelection()
-                        else if (k === Qt.Key_Escape && pages.selPage >= 0) pages.clearSelection()
-                        else if (k === Qt.Key_Escape && win.searching) win.closeSearch()
-                        else if (k >= Qt.Key_0 && k <= Qt.Key_9 && pages.count > 0) bar.startTyping(e.text)
-                        else done = false
-                        if (done) { c.moved(e); e.accepted = true }
+                    // In here, not beside the bar: its fields keep their own keys. No sidebar given, as it is for the
+                    // mouse, and no rows: a page scrolls
+                    AppKeys {
+                        id: keys
+                        app: "viewer"
+                        c: win.look
+                        sheet: sheet; list: pageKeys
+                        sheetTakes: false       // a page is read on with the sheet up: a key closes it and does its thing
+                        marks: false
+                        // Print's panel leaves the page's ⌘ keys on, a password asked only the sidebar's
+                        overPanel: prompt.done ? ["sidebar"] : ["sidebar", "search", "select", "copy"]
+                        does: ({
+                            move: d => pages.scrollBy(d * pageKeys.line),
+                            ends: last => pages.goTo(last ? pages.count - 1 : 0),
+                            views: i => pageKeys.type(String(i + 1)),
+                            search: t => { if (t || pages.count > 0) win.openSearch() },     // ⌘F needs a document
+                            select: t => { if (t !== "⌘a" || pages.count < 1) return keys.pass; pages.selectPage(pages.page) },
+                            copy: () => win.copySelection(),
+                            close: () => {
+                                if (pages.selPage >= 0) pages.clearSelection()
+                                else if (win.searching) win.closeSearch()
+                                else return keys.pass
+                            },
+                            sidebar: () => win.toggleSidebar(),
+                            quit: () => win.quit()
+                        })
+                        own: ({
+                            Space: () => pages.stepPage(1), "⇧Space": () => pages.stepPage(-1),
+                            PgDn: () => pages.stepPage(1), PgUp: () => pages.stepPage(-1),
+                            z: () => win.zoomBy("toggle"),
+                            n: () => pageKeys.match(1), "⇧N": () => pageKeys.match(-1),
+                            "⇧F": () => win.toggleSidebar(),
+                            "0": () => pageKeys.type("0"),
+                            // ⇧ held changes nothing of these
+                            "⇧J": () => pages.scrollBy(pageKeys.line), "⇧K": () => pages.scrollBy(-pageKeys.line),
+                            "⇧PgDn": () => pages.stepPage(1), "⇧PgUp": () => pages.stepPage(-1),
+                            "⇧Home": () => pages.goTo(0), "⇧End": () => pages.goTo(pages.count - 1),
+                            "⇧Z": () => win.zoomBy("toggle")
+                        })
+                        ownRepeats: ["n", "⇧N", "⇧J", "⇧K", "⇧PgDn", "⇧PgUp"]
                     }
+                    // A digit starts a page number in the bar, whose field takes the rest and ⏎
+                    function type(digit) { if (pages.count < 1) return keys.pass; bar.startTyping(digit) }
+                    function match(d) { if (!finder.query) return keys.pass; finder.step(d) }
                     Component.onCompleted: forceActiveFocus()
                 }
 
