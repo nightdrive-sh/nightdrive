@@ -40,7 +40,14 @@ ShellRoot {
         function hearChange(key) {}
     }
     Song { id: song; engine: eng }
-    Recorder { id: rec; song: song; engine: eng; onTransport: b => { if (b === "play") eng.playing = !eng.playing; else if (b === "undo") song.undo() } }
+    Recorder { id: rec; song: song; engine: eng; onTransport: b => {
+        // The desk's own drag, for the test: click takes hold, restart moves it a step, punch lets go
+        if (b === "click") song.beginGesture()
+        else if (b === "restart") song.setTrack(2, { pan: song.project.tracks[2].pan + 0.1 })
+        else if (b === "punch") song.endGesture()
+        else if (b === "play") eng.playing = !eng.playing
+        else if (b === "undo") song.undo()
+    } }
     RemoteControl { studio: win; song: song; engine: eng; recorder: rec }
     Component.onCompleted: song.open({ name: "Test", tempo: 110, bars: 4, beatsPerBar: 4, loopStart: 0, loopEnd: 0, tracks: [
         { id: 12, name: "Bass", kind: "synth", synth: { wave: 0.67, bright: 0.3 }, volume: 0.8, pan: 0, notes: [{ t: 0, len: 1, key: 60, vel: 100 }],
@@ -219,6 +226,40 @@ class Remote(unittest.TestCase):
         self.page.send({"op": "button", "name": "undo"})
         self.page.until(lambda p: p.parts["sound"]["synth"].get("cutRest") == 0.7)
         self.undone(self.page)
+
+    def press(self, *names):
+        for n in names:
+            self.assertNotIn("error", self.page.send({"op": "button", "name": n}))
+
+    def test_beside_a_drag_on_the_desk(self):
+        # The iPad lets go in the middle of the mouse's drag, which stays one step, the iPad's one with it
+        self.drag()
+        self.press("click", "restart")
+        self.page.send(held=False)
+        self.press("restart", "restart", "punch")
+        self.undone(self.page)
+        self.assertEqual(self.page.parts["tracks"][2]["pan"], 0)
+
+    def test_undo_under_a_drag_on_the_desk(self):
+        p = self.page
+        p.send(synth(12, cutRest=0.2))
+        self.press("click", "restart", "undo")
+        p.send(synth(12, cutRest=0.9))
+        self.press("punch")
+        p.until(lambda p: p.parts["sound"]["synth"].get("cutRest") == 0.9)
+        self.assertFalse(p.parts["song"]["redo"])
+        self.press("undo")
+        p.until(lambda p: p.parts["sound"]["synth"].get("cutRest") == 0.2)
+        self.undone(p)
+
+    def test_a_preset_and_a_value_of_old(self):
+        p = self.page
+        p.send({"op": "effect", "track": 12, "index": 0, "type": "delay", "preset": "Dub", "values": {"mix": 0.3}},
+               {"op": "preset", "track": 12, "name": "Pluck"}, synth(12, bright=0.3))
+        p.until(lambda p: p.parts["effects"][0]["params"]["time"] == 0.6)
+        self.assertEqual(p.parts["effects"][0]["params"]["mix"], 0.3)
+        self.assertEqual((p.parts["sound"]["synth"]["bright"], p.parts["sound"]["synth"]["wave"]), (0.3, 0.67))
+        self.assertEqual(p.parts["sound"]["synth"]["shape"], 0.05)
 
     def test_the_connection_drops(self):
         self.drag()

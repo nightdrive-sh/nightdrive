@@ -174,7 +174,8 @@ function effect(op, index, chain) {
         params = Object.assign({}, p.params)
     }
     if (op.values !== undefined) {
-        const got = checked(op.values, d.knobs.map(k => k.k), (k, v) => number(v, 0, 1), fx.params || {})
+        const got = checked(op.values, d.knobs.map(k => k.k), (k, v) => number(v, 0, 1),
+                            Object.assign({}, fx.params, params))
         if (got.error) return got
         Object.assign(params, got.values)
     }
@@ -194,6 +195,24 @@ function acts(c, picked) {
 // Whether it is the song's (an undo step): a pick and the transport aren't
 function edits(c) { return c.do !== "pick" && c.do !== "button" }
 
+// The song as change c leaves it, for the next one's check alone (Song.qml makes the real change)
+function after(p, c) {
+    if (!edits(c)) return p
+    const out = Object.assign({}, p, { tracks: p.tracks.slice() })
+    const owner = c.index < 0 ? out : out.tracks[c.index] = Object.assign({}, p.tracks[c.index])
+    if (c.do === "track") Object.assign(owner, c.values)
+    else if (c.do === "effect") {
+        owner.effects = owner.effects.slice()
+        const fx = owner.effects[c.effect] = Object.assign({}, owner.effects[c.effect])
+        fx.params = Object.assign({}, fx.params, c.values)
+        if (c.on !== undefined) fx.on = c.on
+    } else {
+        const s = owner[c.do] = Object.assign({}, owner[c.do])
+        for (const k in c.values) { if (c.values[k] === null) delete s[k]; else s[k] = c.values[k] }
+    }
+    return out
+}
+
 // A message's changes, all of them or none ({ error }, stale when they were made for a song since replaced): a message
 // half done would leave the page and the song telling different things
 function read(msg, ctx) {
@@ -205,10 +224,14 @@ function read(msg, ctx) {
     if (!bare && msg.era !== ctx.era) return { error: "The song changed meanwhile", stale: true }
     if (ops.length > 1 && ops.some(o => o && o.op === "button" && HISTORY.indexOf(o.name) >= 0)) return fail("Undo goes alone")
     const changes = []
+    // Each is checked against the song as those before it leave it: a knob set back after a preset is a change
+    let at = ctx
     for (const op of ops) {
-        const c = change(op, ctx)
+        const c = change(op, at)
         if (c.error) return c
-        if (acts(c, ctx.picked)) changes.push(c)
+        if (!acts(c, at.picked)) continue
+        changes.push(c)
+        at = Object.assign({}, at, c.do === "pick" ? { picked: c.index } : { project: after(at.project, c) })
     }
     return { changes: changes }
 }

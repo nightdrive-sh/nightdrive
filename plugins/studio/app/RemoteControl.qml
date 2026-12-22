@@ -50,23 +50,9 @@ Item {
         }
     }
 
-    // ---- The drag's undo step. `own`: Song's gesture is ours to end, not a mouse's or a recording pass's we joined
-    property bool own: false
+    // ---- The drag's undo step, held under a name of its own beside the window's drags (Song.holding)
     readonly property bool held: pages.some(p => p.held)
-    function begin() {
-        // A keyboard's knob that came to rest meanwhile ended the gesture for both: a new one for what comes next
-        if (!song.gesture) { song.beginGesture(); own = true }
-    }
-    function settle() {
-        if (!own || pages.some(p => p.held)) return
-        own = false
-        song.endGesture()
-    }
-    // The song replaced under the drag (undo, another opened): what follows is a step of its own
-    Connections {
-        target: remote.song
-        function onEraChanged() { if (remote.own) { remote.own = false; remote.song.endGesture() } }
-    }
+    function settle() { if (!pages.some(p => p.held)) song.endGesture("remote") }
     Timer {
         interval: 500; repeat: true; running: remote.held
         onTriggered: {
@@ -89,7 +75,7 @@ Item {
         page.held = msg.held === true
         if (!got.error) {
             // A drag's changes, or one message's, are one step
-            if (got.changes.some(Remote.edits)) begin()
+            if (got.changes.some(Remote.edits)) song.beginGesture("remote")
             for (const c of got.changes) apply(c)
         }
         settle()

@@ -167,6 +167,9 @@ class Live(Case):
         self.assertEqual(p.post(era=1, ops=[]), (409, {"error": "The song changed meanwhile", "stale": True}))
         studio.answer = lambda m: {"error": "No such kit"}
         self.assertEqual(p.post(era=3, ops=[]), (400, {"error": "No such kit"}))
+        came = len(studio.got)
+        self.assertEqual(p.post(era=3, ops=[{"op": "synth", "track": 1, "values": {"wave": float("nan")}}])[0], 400)
+        self.assertEqual(len(studio.got), came)
         studio.answer = lambda m: None
         self.assertEqual(p.post(era=3, ops=[])[0], 503)
         p.client = "made-up"

@@ -142,7 +142,7 @@ class Wire(Stream):
             n = self.n
             self.asked[n] = True
         try:
-            line = json.dumps(dict({k: body[k] for k in PASSED if k in body}, id=n)) + "\n"
+            line = json.dumps(dict({k: body[k] for k in PASSED if k in body}, id=n), allow_nan=False) + "\n"
             with self.sending:
                 conn.sendall(line.encode())
             with self.cond:
@@ -215,6 +215,8 @@ class Live:
             got = s.ask(body)
         except Closed as e:
             return 503, {"error": str(e)}
+        except ValueError:      # NaN or Infinity, which Python's JSON takes and Studio's doesn't
+            return 400, {"error": "Not a number"}
         if got.get("error"):
             return (409, {"error": got["error"], "stale": True}) if got.get("stale") else (400, {"error": got["error"]})
         return 200, {"ok": True}

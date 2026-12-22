@@ -41,6 +41,11 @@ QtObject {
     property var undoStack: []
     property var redoStack: []
     property bool gesture: false              // a drag is under way: its changes make one undo step
+    // Whose drags are open: the window's own ("desk") and the iPad's ("remote", #5726), each ended by its own, so a finger
+    // lifted there doesn't end a drag of the mouse here
+    property var holding: ({})
+    // The song was replaced under an open drag (undo): the drag's own step went with it, so what follows makes another
+    property bool reopen: false
 
     function clone(o) { return JSON.parse(JSON.stringify(o)) }
 
@@ -95,13 +100,20 @@ QtObject {
     }
 
     function apply(p, onlyTrack) {
-        if (!gesture) pushUndo()
+        if (!gesture || reopen) pushUndo()
+        reopen = false
         project = p
         changed(onlyTrack)
     }
 
-    function beginGesture() { if (!gesture) { pushUndo(); gesture = true } }
-    function endGesture() { gesture = false }
+    function beginGesture(who) {
+        holding[who || "desk"] = true
+        if (!gesture) { pushUndo(); gesture = true; reopen = false }
+    }
+    function endGesture(who) {
+        delete holding[who || "desk"]
+        gesture = Object.keys(holding).length > 0
+    }
 
     function undo() {
         if (!undoStack.length) return
@@ -518,6 +530,6 @@ QtObject {
     onPickedChanged: { piece = -1; sendMidiTarget() }
     // A song replaced whole (open, undo, redo, revert) keeps no piece picked: the index may be the same, but not the
     // piece the user picked (review)
-    onEraChanged: piece = -1
+    onEraChanged: { piece = -1; reopen = gesture }
     onProjectChanged: sendMidiTarget()
 }
