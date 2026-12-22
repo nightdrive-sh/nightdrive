@@ -80,7 +80,7 @@ ShellRoot {
         }
         Item { id: sheet; property bool shown: false; function pressed(e) {} }
         StudioKeys { id: keys; studio: studio; song: song; roll: roll; lane: sheet; sheet: sheet; sections: sheet }
-        function press(text) { keys.pressed({ key: 0, text: text, modifiers: Qt.NoModifier, accepted: false }) }
+        function press(text) { keys.pressed({ key: 0, text: text, modifiers: Qt.NoModifier, isAutoRepeat: false, accepted: false }) }
         function named(item, name) {
             if (item.objectName === name) return item
             for (let i = 0; i < item.children.length; i++) { const f = named(item.children[i], name); if (f) return f }

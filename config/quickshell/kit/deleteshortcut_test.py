@@ -3,8 +3,7 @@
 `.github/ci/check.py --test config/quickshell/kit/deleteshortcut_test.py`.
 
 ⌥⌫ comes as Ctrl+Backspace (plugins/keyd) or as Alt+Backspace, ⌘⌫ as Meta+Backspace. Home's Shortcut took
-the first for ⌘⌫, so a word's delete emptied Claude's field. Here Home's own Shortcut, read from its shell.qml, and the
-kit's (AppKeys, for the apps on it: Garage, #5698) get real keys (QtTest's) with a one-line field, an area and Claude's
+the first for ⌘⌫, so a word's delete emptied Claude's field. Here the kit's (AppKeys, which every app is on, Home too) gets real keys (QtTest's) with a one-line field, an area and Claude's
 field focused, in Quickshell offscreen: a word goes, or the line's start, and the window's delete runs only outside them."""
 
 import json
@@ -18,14 +17,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 QUICKSHELL = HERE.parent
-PLUGINS = HERE.parents[2] / "plugins"
 
 # The full-screen preview needs a layer surface, which offscreen has none of
 PREVIEW = "import QtQuick\nItem { property var c; signal dismissed(); function open(list, i) {} }\n"
 
-# What each app's Shortcut names: the item with the window's keys, and what it deletes with
+# What the Shortcut names: the item with the window's keys
 STUBS = {
-    "home": "Item { id: keys; focus: true }\nQtObject { id: edits; function remove() { win.removed++ } }",
     "kit": "Item { id: keys; focus: true }",
 }
 
@@ -87,17 +84,6 @@ ShellRoot {
 KIT = 'AppKeys { app: "kit"; c: look; list: keys; does: ({ "delete": () => win.removed++ }) }'
 
 
-def shortcut(app):
-    """The app's own Shortcut on ⌘⌫, as its shell.qml has it; the kit's AppKeys has its own"""
-    if app == "kit":
-        return KIT
-    text = (PLUGINS / app / "app/shell.qml").read_text()
-    found = [b for b in re.findall(r"^        Shortcut \{\n.*?^        \}\n", text, re.M | re.S) if '"Meta+Backspace"' in b]
-    if len(found) != 1:
-        raise AssertionError(f"{app}: one Shortcut on Meta+Backspace expected, {len(found)} found")
-    return found[0]
-
-
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
 class DeleteShortcut(unittest.TestCase):
     def run_app(self, app):
@@ -110,7 +96,7 @@ class DeleteShortcut(unittest.TestCase):
             (d / "kit" / "AppImagePreview.qml").write_text(PREVIEW)
             for name in ("Theme.qml", "Icons.qml", "TouchScroll.qml", "ClipCopy.qml"):
                 (d / name).symlink_to(QUICKSHELL / name)
-            (d / "shell.qml").write_text(SHELL.replace("%STUBS%", STUBS[app]).replace("%SHORTCUT%", shortcut(app)))
+            (d / "shell.qml").write_text(SHELL.replace("%STUBS%", STUBS[app]).replace("%SHORTCUT%", KIT))
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
             run = subprocess.run(["qs", "-p", str(d)], env=env, capture_output=True, text=True, timeout=60)
         log = run.stdout + run.stderr
