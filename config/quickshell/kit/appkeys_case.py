@@ -27,6 +27,7 @@ NARROW = 560
 EVERYWHERE = {"help", "search", "sidebar", "stepView"}
 # Their keys each do something of their own (s, ⇧↓, ⌘A), or nothing the window shows
 APART = {"select", "views", "cut", "copy", "paste", "undo", "reload", "close"}
+BY_PROGRAM = {"new", "newFolder", "rename", "delete", "claude"}     # done by the app's command, mostly
 QUIET = APART - {"select", "views"}
 DATA = sheets.load()
 OWNER = {t: k["id"] for k in DATA["keys"] for t in sheets.tokens(k["keys"])}
@@ -214,7 +215,7 @@ class Case(unittest.TestCase):
 
     def pressed(self, place, tokens):
         """{(place, key): (what it did, the window before, after)}, each key from the same state."""
-        out = {}
+        out, sheet = {}, on_sheet(self.APP)
         app, base = self.go(place)
         now = base
         for token in tokens:
@@ -224,7 +225,9 @@ class Case(unittest.TestCase):
                 base = now
             b = app.press(*([self.digit(now)] if token == "1–9" else chords(token)))
             if b and self.same(now, b):
-                b = app.state(quiet=200)        # what a program answers takes longer to show
+                # What a program answers takes longer to show, on a busy machine a second
+                slow = OWNER[token] in BY_PROGRAM and token in sheet
+                b = app.until(lambda s: not self.same(now, s), 2) if slow else app.state(quiet=200)
             out[place, token] = (self.did(token, now, b), now, b)
             now = b if b and self.same(b, base) else self.back(app, b, base, place) if b else None
         app.close()
