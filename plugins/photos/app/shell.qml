@@ -54,12 +54,15 @@ ShellRoot {
             } else grid.photos = store.photos
             if (!keep.live) keep.done()
         }
+        function leave() { if (view && view !== store.trash && store.folders.length && !folder) show("") }
         // A panel closed: the keys where they were before it
         function keysBack(panel) { (panel.focusBefore || grid).forceActiveFocus() }
         // The folder shown went, on the disk or from an unfolded one's reach: the timeline
         Connections {
             target: store
-            function onFoldersChanged() { if (win.view && win.view !== store.trash && !win.folder) win.show("") }
+            function onFoldersChanged() { win.leave() }
+            // One that wasn't there to begin with (the view kept over a reload): the folders needn't change for it
+            function onWrongChanged() { if (store.wrong) Qt.callLater(win.leave) }
         }
 
         // The photo's place over a reload of the app's files

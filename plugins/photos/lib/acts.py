@@ -248,6 +248,6 @@ def hide(db, folder, on):
 
 
 def given(stream):
-    """The window's paths: NUL between them, a "%" as "%25" and a byte that isn't UTF-8 as "%XX" (FileUrl.js's wire), as
+    """The window's paths: NUL between them, a "%" as "%25" and a byte that isn't UTF-8 as "%XX" (kit/FilePath.js's wire), as
     Qt drops such a byte from a command's arguments, and thousands of paths don't fit in them"""
     return [os.fsdecode(unquote_to_bytes(p)) for p in stream.read().split(b"\0") if p]

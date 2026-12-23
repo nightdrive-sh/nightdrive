@@ -33,10 +33,12 @@ MOUSE = '''
         }
 '''
 PLACE = "        IpcHandler {\n            target: \"photos\""
-# The window's `photos`: a command named in ~/slow takes a second longer, to act while it is on its way
+# The window's `photos`: each command is written in ~/asked, and one named in ~/slow takes a second longer, to act while
+# it is on its way
 STORE = "plugins/photos/app/Store.qml"
 COMMAND = 'Quickshell.shellDir + "/../bin/photos"'
 SLOW = """#!/bin/sh
+echo "$1" >> "$HOME/asked"
 grep -qx -- "$1" "$HOME/slow" 2>/dev/null && sleep 1
 exec "%s" "$@"
 """ % (ROOT / "plugins/photos/bin/photos")
@@ -98,6 +100,16 @@ class Window(unittest.TestCase):
 
     def slow(self, *commands):
         (self.app.home / "slow").write_text("\n".join(commands))
+
+    def reads(self):
+        """How many times the window has read the timeline and the folders, once it has read all it is going to"""
+        was, still = None, time.monotonic()
+        while time.monotonic() - still < 1.5:       # the watch tells of a change 0.4 s after it
+            now = (self.app.home / "asked").read_text().split()
+            if now != was:
+                was, still = now, time.monotonic()
+            time.sleep(0.1)
+        return was.count("timeline"), was.count("folders")
 
     def add(self, file, day):
         p = self.top / file

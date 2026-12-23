@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "FileUrl.js" as FileUrl
+import "kit/FilePath.js" as FilePath
 
 // The library as the window has it, all of it `photos`' answers (bin/photos, lib/): a view's photos and the folders,
 // read again as `photos watch` says something changed, and where a photo's thumbnail and its picture are.
@@ -57,6 +57,17 @@ Item {
     property bool late: false
     onHeldChanged: if (!held && late) { late = false; again() }
     function again() { read(); readFolders() }
+    // The watch's word that the index has another stamp: only what was answered before that is read again, as a change made
+    // here is read as it ends, before the watch has seen it. A read under way is looked at as it ends (behind)
+    property string stamp
+    function follow() {
+        if (held && ready) { late = true; return }
+        if (list.running) list.behind = true; else if (list.stamp !== stamp) read()
+        if (tree.running) tree.behind = true; else if (tree.stamp !== stamp) readFolders()
+    }
+    // An answer without its stamp, which comes first in it: the rest may be what is shown already
+    function rest(text) { return text.slice(text.indexOf(",")) }
+    function stampOf(text) { return text.slice(0, text.indexOf(",")).replace(/\D/g, "") }
     // Photos that leave the view, at once: the next key is then on the next photo, not on one already on its way
     function drop(files) {
         const gone = new Set(files), left = photos.filter(p => !gone.has(p.file))
@@ -73,16 +84,21 @@ Item {
         id: list
         property string of
         property bool again: false
+        property bool behind: false
+        property string stamp
         stdout: StdioCollector { id: said }
         stderr: StdioCollector { id: complaint }
         onExited: code => {
-            const was = root.kept[of]
+            const was = root.kept[of], text = root.rest(said.text)
+            if (code === 0) stamp = root.stampOf(said.text)
+            const more = again || of !== root.view || behind && stamp !== root.stamp
+            again = behind = false
             if (root.held && of === root.shown) root.late = true
-            else if (code === 0 && !(was && was.text === said.text)) root.answered(of, said.text)
+            else if (code === 0 && !(was && was.text === text)) root.answered(of, said.text, text)
             else if (code === 0) root.wrong = ""
             else if (of === root.view) root.refused(complaint.text.trim().replace(/^photos: /, "") || "The library can't be read.")
-            if (code === 0 && of === root.view && !again && !root.late) root.upToDate(of)
-            if (again || of !== root.view) { again = false; root.read() }
+            if (code === 0 && !more && !root.late) root.upToDate(of)
+            if (more) root.read()
         }
     }
     // Photos shown already stay; a view with none yet says why. A folder that went is left when the folders come
@@ -94,12 +110,12 @@ Item {
         retry.start()
     }
     Timer { id: retry; interval: 5000; onTriggered: root.read() }
-    function answered(name, text) {
+    function answered(name, whole, text) {
         let got
-        try { got = JSON.parse(text) } catch (e) { if (name === view) refused("The library's answer can't be read."); return }
+        try { got = JSON.parse(whole) } catch (e) { if (name === view) refused("The library's answer can't be read."); return }
         wrong = ""
         library = got.root
-        thumbs = { small: FileUrl.of(got.thumbs.small), large: FileUrl.of(got.thumbs.large) }
+        thumbs = { small: FilePath.url(got.thumbs.small), large: FilePath.url(got.thumbs.large) }
         const all = got.photos || []                // the Trash's come in one list, by when each goes
         for (const m of got.months || []) for (const p of m.photos) all.push(p)
         take(name, text, all)
@@ -110,16 +126,22 @@ Item {
     Process {
         id: tree
         property bool again: false
+        property bool behind: false
+        property string stamp
+        property string rows                // the folders as text: the sidebar is made anew only for others
         command: [root.command, "folders", "--json", "--cached"]
         stdout: StdioCollector { id: names }
         onExited: code => {
             if (code === 0) try {
-                const got = JSON.parse(names.text)
+                const got = JSON.parse(names.text), now = JSON.stringify(got.folders)
+                stamp = got.stamp
                 root.timelineCount = got.timeline           // here too, as the timeline isn't read while a folder shows
                 root.trashCount = got.trash
-                root.folders = got.folders
+                if (now !== rows) { rows = now; root.folders = got.folders }
             } catch (e) {}
-            if (again) { again = false; running = true }
+            const more = again || behind && stamp !== root.stamp
+            again = behind = false
+            if (more) running = true
         }
     }
 
@@ -137,6 +159,7 @@ Item {
                 if (!d.changed) return
                 root.looked = true
                 root.pending = d.changed.pending
+                root.stamp = d.changed.stamp
                 changes.start()
             }
         }
@@ -145,7 +168,7 @@ Item {
     }
     Timer { id: revive; interval: 5000; onTriggered: watch.running = true }
     // Together, while many come one after another (a camera's card being copied)
-    Timer { id: changes; interval: 60; onTriggered: root.again() }
+    Timer { id: changes; interval: 60; onTriggered: root.follow() }
     Component.onCompleted: again()
 
     // The thumbnails --------------------------------------------------------------------------------------------------
@@ -189,7 +212,7 @@ Item {
     function whole(photo, seen) {
         const got = pictures[idOf(photo)]
         if (got) return got.url
-        const url = photo.here && own.test(photo.file) ? FileUrl.of(library + "/" + photo.file) : ""
+        const url = photo.here && own.test(photo.file) && !FilePath.raw(photo.file) ? FilePath.url(library + "/" + photo.file) : ""
         return url && url + "#" + photo.key
     }
     function unreadable(photo, seen) { const got = pictures[idOf(photo)]; return got ? got.url === "" : !photo.here }
@@ -223,7 +246,7 @@ Item {
         stderr: SplitParser { onRead: line => console.warn(line) }
         onExited: code => {
             let url = ""
-            if (code === 0) try { url = FileUrl.of(JSON.parse(where.text).path) } catch (e) {}
+            if (code === 0) try { url = FilePath.url(JSON.parse(where.text).path) } catch (e) {}
             root.keepPicture(of.photo, url, of.copy)
             root.copyNext()
         }

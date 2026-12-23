@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "FileUrl.js" as FileUrl
+import "kit/FilePath.js" as FilePath
 import "Words.js" as Words
 
 // What can be done to photos and folders, for the keys, the header, the menus and a drag alike (Changes runs it), each
@@ -203,7 +203,7 @@ Item {
         const t = targets().filter(p => p.here)
         if (!t.length || copier.running) return
         copier.count = t.length
-        copier.text = t.map(p => FileUrl.wire(store.library + "/" + p.file)).join("\0")
+        copier.text = t.map(p => FilePath.wire(store.library + "/" + p.file)).join("\0")
         copier.stdinEnabled = true
         copier.running = true
     }

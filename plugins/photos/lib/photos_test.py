@@ -106,6 +106,22 @@ class Command(Case):
         self.assertEqual([json.loads(line)["file"] for line in r.stdout.splitlines()], ["b.jpg"])
         self.assertEqual([p["thumb"] for p in self.photos("timeline")["months"][0]["photos"]], [True, False])
 
+    def test_one_drawn_meanwhile_is_told_of(self):
+        self.add("a.jpg")
+        self.photos("sync")         # by another process, since the window read that it had none
+        r = self.run_photos("thumbs", "a.jpg")
+        self.assertEqual([json.loads(line)["file"] for line in r.stdout.splitlines()], ["a.jpg"])
+
+    def test_an_answers_stamp(self):
+        self.add("N/a.jpg")
+        said = [self.run_photos(*a, "--json").stdout for a in (["timeline"], ["folder", "N"], ["folders"], ["trash"])]
+        self.assertEqual(len({json.loads(s)["stamp"] for s in said}), 1)
+        for s in said:
+            self.assertTrue(s.startswith('{"stamp":"'), s[:40])     # Store.qml cuts it off the text
+        self.assertEqual(self.run_photos("folders", "--json", "--cached").stdout, said[2])
+        self.add("N/b.jpg", data=b"2")
+        self.assertNotEqual(self.photos("folders")["stamp"], json.loads(said[2])["stamp"])
+
     def test_thousands_answer_fast(self):
         sample.library(self.top, 3000, size=(80, 60))
         self.photos("timeline")
@@ -143,7 +159,8 @@ class Watch(Case):
         self.add("New/c.jpg", data=b"3")            # in a folder made while it watched
         self.assertEqual(self.line("changed")["added"], 1)
         (self.top / "a.jpg").unlink()
-        self.assertEqual(self.line("changed")["removed"], 1)
+        got = self.line("changed")
+        self.assertEqual((got["removed"], got["stamp"]), (1, self.photos("timeline", "--cached")["stamp"]))
 
         self.add("d.jpg", data=b"4")                # read in and drawn by a command first: told of all the same
         self.photos("sync")

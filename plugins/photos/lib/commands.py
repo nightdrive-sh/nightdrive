@@ -38,12 +38,12 @@ def cmd_trash(db, source, args):
     if args.stdin or args.files:
         got = acts.put(db, source, _files(source, args))
         return got, _told(lambda g: f"{_many(len(g['done']))} moved to the Trash")
-    pending = fresh(db, source, args)
+    start = fresh(db, source, args)
 
     def show(got):
         for p in got["photos"]:
             print(f"{p['left']:>3} days  {os.path.basename(p['file'])}  ({p['from'] or 'no folder known'})")
-    return {**query.trashed(db, source), "pending": pending or 0}, show
+    return {**start, **query.trashed(db, source)}, show
 
 
 def cmd_restore(db, source, args):

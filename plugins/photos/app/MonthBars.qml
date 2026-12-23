@@ -38,13 +38,13 @@ Item {
     }
 
     Repeater {
-        model: root.months
+        model: root.months.length           // not the months: each step of a resize lays them out anew, and the bars stay
         Rectangle {
-            required property var modelData
             required property int index
+            readonly property int count: root.months[index]?.count ?? 0
             readonly property real middle: root.above + (index + 0.5) * root.slot
             readonly property real near: root.swell > 0 ? Math.exp(-Math.pow((middle - root.at) / 26, 2)) * root.swell : 0
-            width: 3 + Math.sqrt(modelData.count / root.greatest) * (root.full - 3) + near * 22
+            width: 3 + Math.sqrt(count / Math.max(1, root.greatest)) * (root.full - 3) + near * 22
             height: Math.max(1.5, Math.min(root.slot - 1.2, 4 + near * 3))
             x: root.width - 8 - width
             y: middle - height / 2

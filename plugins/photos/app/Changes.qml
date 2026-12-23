@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell.Io
-import "FileUrl.js" as FileUrl
+import "kit/FilePath.js" as FilePath
 
 // The commands that change the library (`photos trash`, `move` …), one after another in the order they were asked for.
 // The paths go on their stdin: thousands don't fit in a command's arguments. Each is told of when it has ended:
@@ -37,7 +37,7 @@ Item {
             stdinEnabled: true
             stdout: StdioCollector { id: said }
             stderr: StdioCollector { id: complaint }
-            onStarted: { began = true; if (job.files) write(job.files.map(FileUrl.wire).join("\0")); stdinEnabled = false }
+            onStarted: { began = true; if (job.files) write(job.files.map(FilePath.wire).join("\0")); stdinEnabled = false }
             onExited: code => {
                 let got = null
                 if (code === 0) try { got = JSON.parse(said.text) } catch (e) {}

@@ -18,9 +18,8 @@ AppSidebar {
     title: "Photos"
     titleSize: 19
     // The logo as in Files and Notes: its capitals level with the page's name
-    titleY: c.top - (c.compact ? 0 : 2) - 2
-    FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
-    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
+    titleY: c.logoTop
+    contentTop: c.rowsTop
 
     // The library's folder as one would write it
     readonly property string where: { const h = Quickshell.env("HOME"), t = store.library; return t.startsWith(h + "/") ? "~" + t.slice(h.length) : t || "~/Pictures" }

@@ -120,9 +120,10 @@ class DiskSource:
         p = os.path.join(self.root, file)
         return p if os.path.isfile(p) else None
 
-    def walk(self):
+    def walk(self, photos=True):
+        """photos=False: the folders alone, without a stat for each photo"""
         out, links = Walk(), []
-        self._dir("", out, links)
+        self._dir("", out, links, photos)
         # A folder linked in from another disk is part of the library; one that leads back into it would show its
         # photos twice, or go round without end, and so would one into another linked folder: the widest goes first
         seen = [self.root]
@@ -133,14 +134,14 @@ class DiskSource:
                 continue
             seen.append(real)
             out.dirs.append(rel)
-            self._dir(rel, out, links)
+            self._dir(rel, out, links, photos)
         with contextlib.suppress(OSError):          # a Trash that leads elsewhere has nothing of ours to show
             trash_ok(self.root)
-            if os.path.isdir(os.path.join(self.root, TRASH)):
-                self._dir(TRASH, out, [])
+            if photos and os.path.isdir(os.path.join(self.root, TRASH)):
+                self._dir(TRASH, out, [], photos)
         return out
 
-    def _dir(self, rel, out, links):
+    def _dir(self, rel, out, links, photos):
         todo, links_in = [rel], {rel}
         while todo:
             rel = todo.pop()
@@ -163,8 +164,7 @@ class DiskSource:
                         out.dirs.append(file)
                         todo.append(file)
                     elif os.path.splitext(e.name)[1].lower() in PHOTOS:
-                        st = e.stat()
-                        if stat.S_ISREG(st.st_mode):
+                        if photos and stat.S_ISREG((st := e.stat()).st_mode):
                             out.files[file] = (st.st_size, mtime(st))
                     elif e.is_symlink():
                         if e.is_dir():

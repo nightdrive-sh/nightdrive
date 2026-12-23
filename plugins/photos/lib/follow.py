@@ -1,8 +1,9 @@
 """`photos watch`: keeps the index and the thumbnails up to date while a window is open, and prints a JSON line for
 each change:
 
-  {"changed": {"added": 1, "changed": 0, "removed": 0, "folders": 0, "pending": 0}}    read the library again
-  {"thumbs": ["KEY", …]}                                                               these can be shown now
+  {"changed": {"stamp": "17…", "added": 1, "changed": 0, "removed": 0, "folders": 0, "pending": 0}}
+      read again what has another stamp (common.fresh)
+  {"thumbs": ["KEY", …]}    these can be shown now
 
 The folders are watched with inotify (Tasks' watcher); a rescan every RESCAN seconds sees what it can't tell of, such
 as a network disk's changes made on another machine. It ends with the window that started it."""
@@ -56,7 +57,7 @@ class Watcher(watch.Watcher):
     def setup(self):
         if not os.path.isdir(self.root):
             return super().setup()
-        want = {self.root, *(os.path.join(self.root, d) for d in self.source.walk().dirs)}
+        want = {self.root, *(os.path.join(self.root, d) for d in self.source.walk(photos=False).dirs)}
         if os.path.isdir(self.trash):       # the clean-up empties it with the window open
             want.add(self.trash)
         for wd, path in list(self.dirs.items()):
@@ -91,7 +92,7 @@ class Teller:
             now = index.stamp(db)
             if now != self.last:
                 self.last = now
-                say({"changed": got or {"added": 0, "changed": 0, "removed": 0, "folders": 0, "pending": 0}})
+                say({"changed": {"stamp": str(now), **(got or {"added": 0, "changed": 0, "removed": 0, "folders": 0, "pending": 0})}})
 
 
 class Drawer(threading.Thread):

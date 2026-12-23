@@ -14,29 +14,18 @@ APP_IPC=photos
 . "$QS_DIR/kit/app.sh"
 TRASH_TIMER=nightdrive-photos-trash.timer               # systemd/: what is deleted goes for good after 30 days
 
-# Puts Photos among the desktop's apps (share/photos.desktop), with Exec's full path filled in: the compositor's PATH may
-# not have ~/.local/bin
+# Photos among the desktop's apps, and its Trash's clean-up
 install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/photos.svg" "$icons/nightdrive-photos.svg"
-  sed "s|^Exec=photos|Exec=$HOME/.local/bin/photos|" "$APP_DIR/share/photos.desktop" > "$apps/nightdrive-photos.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_add nightdrive-photos
   # By its path in the folder: a unit disabled before has lost its link
-  systemctl --user enable --now "$APP_DIR/systemd/$TRASH_TIMER" || return 1
-  echo "Installed: $apps/nightdrive-photos.desktop"
+  systemctl --user enable --now "$APP_DIR/systemd/$TRASH_TIMER"
 }
 
 # Takes Photos out of the desktop's apps; the photos stay, and so does the cache, which it would only make again
 uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
   systemctl --user disable --now "$TRASH_TIMER" 2>/dev/null || true
-  rm -f "$data/applications/nightdrive-photos.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-photos.svg"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_remove nightdrive-photos
   echo "Photos is out of your apps; your photos stay where they are, and so does its Trash (.photos-trash beside them)."
 }
 

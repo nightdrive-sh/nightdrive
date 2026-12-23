@@ -45,6 +45,20 @@ class Actions(windowcase.Window):
         self.assertEqual(len(self.disk()), len(self.PHOTOS) - 2)
         self.assertEqual(list((self.top / ".photos-trash/info").iterdir()), [])
 
+    def test_a_change_is_read_once(self):
+        timeline, folders = self.reads()
+        self.app.press("d")                         # its own: as it ends, not again as the watch tells of it
+        self.until(lambda s: s["count"] == 5 and s["trash"] == 1)
+        self.assertEqual(self.reads(), (timeline + 1, folders + 1))
+        self.add("new.jpg", 20)                     # another program's
+        self.until(lambda s: s["count"] == 6)
+        self.assertGreater(self.reads()[0], timeline + 1)
+
+    def test_a_folder_that_isnt_there(self):
+        self.reads()
+        self.app.call("photos", "view", "Gone")     # as one kept over a reload: no change in the folders comes to tell
+        self.until(lambda s: s["view"] == "" and s["count"] == 6 and not s["wrong"])
+
     def test_screenshots_empty(self):
         self.app.press("ctrl+shift+BackSpace")          # nothing on the timeline
         self.app.call("photos", "view", "Screenshots")

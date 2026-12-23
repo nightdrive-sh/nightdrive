@@ -17,7 +17,7 @@ Item {
         if (!t.length) return
         const open = viewer.open ? [] : [{ id: "open", text: "Open", glyph: "maximize-2", keys: "⏎" }]
         const files = { id: "files", text: "Open in Files", glyph: "external-link" }
-        show(item, at, open.concat(acts.inTrash
+        menu.openAt(item, at, open.concat(acts.inTrash
             ? [{ id: "restore", text: "Restore", glyph: "undo-2", keys: "U" }, { id: "remove", text: "Delete for Good…", glyph: "trash-2", keys: "D", line: true }]
             : [{ id: "move", text: "Move to…", glyph: "folder-input", keys: "M" }, { id: "copy", text: "Copy", glyph: "copy", keys: "⌘C" }]
                 .concat(t.some(p => !p.file.startsWith("Wallpapers/")) ? [{ id: "wallpaper", text: "Copy to Wallpapers", glyph: "wallpaper" }] : [],
@@ -33,7 +33,7 @@ Item {
         if (kind !== "trash") items.push(files)
         if ((kind === "trash" ? store.trashCount : kind === "screenshots" ? f.count : 0) > 0)
             items.push({ id: "empty", text: kind === "trash" ? "Empty Trash…" : "Move All to Trash", glyph: "trash-2", line: items.length > 0 })
-        if (items.length) show(item, at, items)
+        if (items.length) menu.openAt(item, at, items)
     }
     // For the Menu key: at the picked photo
     function atPicked() {
@@ -41,13 +41,6 @@ Item {
         photos(grid, r ? Qt.point(r.x + 12, r.y + Math.min(r.height, 60)) : Qt.point(grid.width / 2 - 130, 80))
     }
 
-    function show(item, at, items) {
-        spot.parent = item
-        spot.x = at.x - 24                  // AppMenu shows 24 px right of its anchor: the corner at the pointer
-        spot.y = at.y
-        menu.open(spot, items)
-    }
-    Item { id: spot; width: 1; height: 0 }
     AppMenu {
         id: menu
         c: root.c

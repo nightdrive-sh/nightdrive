@@ -25,7 +25,7 @@ def show_months(got):
 
 
 def cmd_timeline(db, source, args):
-    pending, folder = fresh(db, source, args), None
+    start, folder = fresh(db, source, args), None
     if args.cmd == "folder":
         folder = in_library(source, args.folder)
         if not folder or not query.is_folder(db, folder):
@@ -33,17 +33,17 @@ def cmd_timeline(db, source, args):
     got = query.months(db, source, folder, args.month, args.counts)
     if folder is not None:
         got = {"folder": folder, **got}
-    return {**got, "pending": pending or 0}, show_months
+    return {**start, **got}, show_months
 
 
 def cmd_folders(db, source, args):
-    pending = fresh(db, source, args)
+    start = fresh(db, source, args)
 
     def show(got):
         for f in got["folders"]:
             print(f"{f['count']:>6}  {f['folder']}{'  (hidden)' if f['hidden'] else ''}")
-    return {"root": source.root, "timeline": query.months(db, source, counts=True)["count"],
-            "trash": query.in_trash(db), "folders": query.folders(db), "pending": pending or 0}, show
+    return {**start, "root": source.root, "timeline": query.months(db, source, counts=True)["count"],
+            "trash": query.in_trash(db), "folders": query.folders(db)}, show
 
 
 def cmd_info(db, source, args):
@@ -86,6 +86,11 @@ def cmd_thumbs(db, source, args):
     """The thumbnails of the photos a window shows now, ahead of the rest: a JSON line as each is ready"""
     files = [in_library(source, f) for f in args.files]
     line = lambda file, key: print(json.dumps({"file": file, "key": key}), flush=True)     # noqa: E731
+    have = thumbs.made(source)      # drawn by another process since the window read its photos
+    for file in files:
+        for (key,) in db.execute("SELECT key FROM photos WHERE file = ?", (os.fsencode(file),)):
+            if key in have:
+                line(file, key)
     thumbs.make(db, source, thumbs.missing(db, source, files), line)
     return None, None
 

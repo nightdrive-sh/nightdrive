@@ -14,9 +14,11 @@ WAIT = 2            # s it waits for another scan to end
 
 def fresh(db, source, args):
     """The index brought up to date before it answers: a stat a file, and what is new read. What there wasn't time for
-    (the first run on a big library) and the missing thumbnails are made in the background. Returns pending"""
+    (the first run on a big library) and the missing thumbnails are made in the background. Returns what an answer starts
+    with: the index's stamp, by which the window knows that it has this already, and pending. The stamp is read before the
+    photos are, so it is never newer than they are; as text, as it is over what a JavaScript number holds"""
     if args.cached:
-        return None
+        return {"stamp": str(index.stamp(db)), "pending": 0}
     with index.lock("scan", WAIT) as mine:
         pending = index.scan(db, source, BUDGET)["pending"] if mine else index.unread(db, source)
     if (pending or thumbs.missing(db, source)) and os.environ.get("PHOTOS_BACKGROUND") != "0":
@@ -26,7 +28,7 @@ def fresh(db, source, args):
             subprocess.Popen([sys.executable, "-I", PHOTOS, "sync", "--background"],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              start_new_session=True)
-    return pending
+    return {"stamp": str(index.stamp(db)), "pending": pending}
 
 
 def in_library(source, name):
