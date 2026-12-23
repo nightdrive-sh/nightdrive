@@ -4,7 +4,8 @@ import Quickshell
 import Quickshell.Io
 
 // Tells when something is mounted or unmounted (a stick, a network drive), so the sidebar's places are read again
-// (Places): one findmnt for all of Files' windows, which sleeps until the kernel says so.
+// (Places): one findmnt for all of Files' windows, which sleeps until the kernel says so, and ends with
+// Files however that ends (setpriv).
 Singleton {
     id: root
     signal changed()
@@ -12,7 +13,7 @@ Singleton {
     Process {
         id: poll
         running: true
-        command: ["findmnt", "--poll", "--noheadings", "--output", "ACTION"]
+        command: ["setpriv", "--pdeathsig", "TERM", "findmnt", "--poll", "--noheadings", "--output", "ACTION"]
         stdout: SplitParser { onRead: settle.start() }
         onExited: again.start()           // it never ends by itself
     }

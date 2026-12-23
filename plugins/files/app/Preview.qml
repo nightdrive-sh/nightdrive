@@ -31,7 +31,7 @@ Rectangle {
     function read() {
         const p = file ? file.path : ""
         if (!p) { info = null; asked = askedAs = ""; return }
-        // The rows come anew at each change in the folder: read again only when this one's own size or time changed
+        // The rows come anew in a search too, and in the trash: read again only when this one's size or time changed
         const as = file.size + " " + (file.modified ? file.modified.valueOf() : "")
         if (p === asked && as === askedAs && info) return
         asked = p
@@ -41,7 +41,7 @@ Rectangle {
         peeker.command = file.member !== undefined ? app.archive.peek(file, false) : ["python3", app.helper, "--wire", "peek", Format.wire(p)]
         peeker.running = true
     }
-    // ⌘R: read again whatever its size and time say
+    // Read again whatever its size and time say (the window's previewAgain)
     function again() { asked = ""; if (visible) settle.restart() }
     Process {
         id: peeker

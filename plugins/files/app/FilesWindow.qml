@@ -119,9 +119,9 @@ FloatingWindow {
     property var trashRows: []
     property var history: []             // folders before this one, for ⌥← (⌃⌘←)
     property var future: []              // and after it, for ⌥→
-    Folder { id: folder; path: win.inArchive ? "" : win.path; onChanging: win.hold(); onRebuilt: win.settle() }
+    Folder { id: folder; path: win.inArchive ? "" : win.path; onChanging: win.hold(); onRebuilt: win.settle(); onRead: win.previewAgain() }
     // Inside an archive (→ on one): its folders, read-only, the path going on below the archive's (Archive)
-    Archive { id: archive; app: win; onChanging: win.hold(); onRebuilt: win.settle() }
+    Archive { id: archive; app: win; onChanging: win.hold(); onRebuilt: win.settle(); onFileChanged: win.previewAgain() }
     readonly property alias archive: archive
     readonly property bool inArchive: archive.file !== ""
     property alias showHidden: folder.showHidden
@@ -207,7 +207,10 @@ FloatingWindow {
             }
         }
     }
-    function reload() { if (trashShown) loadTrash(); else if (inArchive) archive.read(); else folder.reread(); places.refresh(); preview.again(); columns.again() }
+    function reload() { if (trashShown) loadTrash(); else if (inArchive) archive.read(); else folder.reread(); places.refresh(); previewAgain() }
+    // The picked file's preview read again whatever its size and time say: its folder changed, maybe in what they don't
+    // tell (whether it runs as a program), or an archive was left, and with it the copies taken out for the preview
+    function previewAgain() { preview.again(); columns.again() }
 
     // The rows came (again): the one asked for (keep), else the same file stays picked, else the next row still there
     // in the place of those gone (Settle.place), and the view stays where it was (#3415). shown is the rows' paths as

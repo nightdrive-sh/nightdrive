@@ -24,6 +24,7 @@ Item {
     readonly property bool loading: (raw ? !ready : model.status === FolderListModel.Loading) || later.running
     signal changing()                       // rows are about to be set again (the window holds its view's place)
     signal rebuilt()
+    signal read()                           // built from the folder read again, not only narrowed or put in order
 
     FolderListModel {
         id: model
@@ -136,7 +137,7 @@ Item {
         all = Format.order(out, sortBy, reversed)
         total = all.length
         narrow()
-        if (ready) matchWritten()
+        if (ready) { matchWritten(); read() }
     }
     // Another order or filter of the rows already read: the model isn't read again for them, nor for a letter in the
     // filter the rows sorted

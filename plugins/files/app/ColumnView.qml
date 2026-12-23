@@ -75,7 +75,7 @@ Item {
     // the folder last peeked at may be another one than what is picked now
     onVisibleChanged: if (visible) follow(); else { wait.stop(); file = null; showFolder = false; peek = want = "" }
 
-    // ⌘R reads the file in the preview again
+    // The file in the preview read again (the window's previewAgain)
     function again() { preview.again() }
 
     Row {
