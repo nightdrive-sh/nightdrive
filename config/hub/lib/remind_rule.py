@@ -10,8 +10,8 @@ writes which, are config/signals/remind_hub.py's.
 - Push keys and the reminders' text: written mode 600 (private).
 - A lock of its own (own_lock): a recording's upload holds the others' for minutes, and by then the Hub has told what
   this computer told already.
-- after_sync does the phone's answers here (`remind answers`), in a process of its own, as remind's modules are the
-  desktop's, not the Hub client's.
+- after_sync does the phone's answers here (`remind answers`), and its arrivals and leavings (`places phone hub`,
+  #5790), each in a process of its own, as their modules are the desktop's, not the Hub client's.
 """
 import os
 import re
@@ -26,8 +26,9 @@ import tree_watch
 
 CONFIG = Path(__file__).resolve().parents[2]
 REMIND = CONFIG / "hypr/scripts/remind"
+PLACES = CONFIG / "hypr/scripts/places"
 NAME = r"[A-Za-z0-9_-]{1,64}"           # phones.HOST, phones.REMIND_ID
-FILES = re.compile(r"service\.json|push/%s\.json|(waiting|sent|answers)/%s/%s\.json" % (NAME, NAME, NAME))
+FILES = re.compile(r"service\.json|push/%s\.json|(waiting|sent|answers|places)/%s/%s\.json" % (NAME, NAME, NAME))
 TIMEOUT = 60
 
 
@@ -87,7 +88,13 @@ class RemindRule(apps.Rule):
         r = remind_hub()
         r.refresh()
         if r.on() and r.ids("answers"):
-            p = subprocess.run([str(REMIND), "answers"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                               timeout=TIMEOUT)
-            if p.returncode:
-                print("remind answers: " + p.stderr.strip()[-300:], file=sys.stderr, flush=True)
+            self.hand_on(REMIND, "answers")
+        if r.ids("places"):         # after the answers: an arrival may bring a reminder one of them put off
+            self.hand_on(PLACES, "phone", "hub")
+
+    @staticmethod
+    def hand_on(script, *args):
+        p = subprocess.run([str(script), *args], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                           timeout=TIMEOUT)
+        if p.returncode:
+            print("%s %s: %s" % (script.name, args[0], p.stderr.strip()[-300:]), file=sys.stderr, flush=True)

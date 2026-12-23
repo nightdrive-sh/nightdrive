@@ -12,6 +12,9 @@ file written by one side only, so nothing is ever merged. HOST is phones.host(),
   sent/HOST/ID.json      {id, at, sent, to: [device]}: the Hub's, what it told and to which phones
   answers/HOST/ID.json   {id, action: done | later, at, message, made}: a phone's Done or Later that couldn't reach this
                          computer (config/companion/protocol.md); this computer does it and takes the file away
+  places/HOST/DEVICE.json  {device, places}: a phone's arrivals and leavings that couldn't reach this computer (#5790,
+                         config/hypr/scripts/place_report.py), done and taken away here. Needs no service: the phone
+                         writes it on the Hub this computer names, and only this computer reads it
 
 - Only a time's reminders go there: an event (wake, login, a place) happens on this computer, and a comeback of one
   closed here (again) was seen here. One that waits for the unlock (state) is told already: the phone heard as it came.
@@ -147,7 +150,7 @@ def share_phones():
 def leave():
     """This computer leaves the Hub: nothing of its own stays there, or the Hub would go on telling its reminders →
     whether there was something."""
-    mine = [drop("waiting", rid) for rid in ids("waiting")] + [drop("answers", rid) for rid in ids("answers")]
+    mine = [drop("waiting", rid) for rid in ids("waiting")] + [drop(kind, x) for kind in ("answers", "places") for x in ids(kind)]
     try:
         os.unlink(os.path.join(folder(), "push", phones.host() + ".json"))
         return True

@@ -148,41 +148,59 @@
       "name": "place.arrive",
       "kind": "event",
       "area": "signals",
-      "summary": "Arrived at a named place: one of its Wi-Fi networks (nightdrive places) joined.",
+      "summary": "Arrived at a named place (nightdrive places): the computer joined one of its Wi-Fi networks, or the user's phone came there, the computer at home all along. Told once when both do.",
       "data": {
-        "place": "the place's name"
+        "place": "the place's name",
+        "by": "wifi (the computer's) or phone"
       },
       "examples": [
         "when I get to work",
-        "when I get home"
+        "when I get home",
+        "when I come home, though the computer stays there"
       ],
-      "source": "places check (config/hypr/scripts/place_check.py, #3758)"
+      "source": "places check (config/hypr/scripts/place_check.py, #3758; by phone place_report.py, #5790)"
     },
     {
       "name": "place.leave",
       "kind": "event",
       "area": "signals",
-      "summary": "Left a named place: its networks have been gone a while (not at sleep).",
+      "summary": "Left a named place: the computer's network there has been gone a while (not at sleep), or the user's phone went. Told once when both do.",
       "data": {
-        "place": "the place's name"
+        "place": "the place's name",
+        "by": "wifi (the computer's) or phone"
       },
       "examples": [
         "when I leave the office"
       ],
-      "source": "places check (config/hypr/scripts/place_check.py, #3758)"
+      "source": "places check (config/hypr/scripts/place_check.py, #3758; by phone place_report.py, #5790)"
     },
     {
       "name": "place.current",
       "kind": "state",
       "area": "signals",
-      "summary": "The named place the computer is at, or none.",
+      "summary": "The named place the computer is at, or none, by its Wi-Fi. The phone's is place.phone.",
       "data": {
-        "place": "the place's name, empty when none"
+        "place": "the place's name, empty when none",
+        "was": "the one before it, the same when only told again: was eq work and place ne work is the computer's own leaving"
       },
       "examples": [
         "only when I'm at home"
       ],
       "source": "places check (config/hypr/scripts/place_check.py, #3758)"
+    },
+    {
+      "name": "place.phone",
+      "kind": "state",
+      "area": "signals",
+      "summary": "The named place the user's phone is at, or none. Known once Companion on the phone watches the places.",
+      "data": {
+        "place": "the place's name, empty when none",
+        "was": "the one before it, the same when only told again"
+      },
+      "examples": [
+        "only when I'm at home myself"
+      ],
+      "source": "places phone (config/hypr/scripts/place_report.py, #5790)"
     }
   ]
 }

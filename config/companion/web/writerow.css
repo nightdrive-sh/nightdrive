@@ -1,26 +1,32 @@
 /* The row for writing to Claude (writerow.js, #4990), under every thread: a task's and a project manager's, a
-   session's and Ask Claude's. One box, as Tasks' PM field (#4982) looked, with every button inside it (Jari 10.12.:
-   beside it they took a phone's row from the words), all at its right so the words start at its left edge: the
-   view's own, Picture, and the microphone while it is empty or Send once it has words. The buttons stay on the words' last line. */
+   session's and Ask Claude's. One box: the words over its whole width, two lines tall from the start, and the buttons in
+   a row of their own under them, a finger's size (#5792; beside the words they took a phone's row from them): Picture at
+   the left, at the right the view's own and the round place, the microphone's while it is empty, Send's once it has words. */
 .wrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; flex: none; }
 .wrow[hidden] { display: none; }
-.wr-field { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; gap: 2px; padding: 4px;
-            background: var(--card); border: 1px solid var(--border); border-radius: 23px; cursor: text; }
+.wr-field { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px;
+            padding: 6px; background: var(--card); border: 1px solid var(--border); border-radius: 26px; cursor: text; }
 .wr-field:focus-within { border-color: var(--primary); }
-.wr-field textarea { flex: 1; min-width: 0; box-sizing: border-box; min-height: 36px; resize: none; background: none; border: none;
-                     padding: 7px 8px 7px 12px; font-size: 16px; line-height: 1.4; color: var(--text); outline: none; overflow-y: auto; }
+/* min-height: two lines (of 1.4) and the padding, which fit() (writerow.js) grows from */
+.wr-field textarea { flex: 1 0 100%; min-width: 0; box-sizing: border-box; min-height: calc(2.8em + 10px); resize: none; background: none;
+                     border: none; padding: 8px 10px 2px; font-size: 16px; line-height: 1.4; color: var(--text); outline: none; overflow-y: auto; }
 .wr-tools { display: contents; }
-.wr-field button { width: 36px; height: 36px; border-radius: 18px; flex: none; padding: 0; border: none;
+.wr-field button { width: 44px; height: 44px; border-radius: 22px; flex: none; padding: 0; border: none;
                    display: inline-flex; align-items: center; justify-content: center; background: none; color: var(--muted); }
 .wr-field button[hidden] { display: none; }
-.wr-field button:active { background: var(--hover); }
+.wr-field .wr-pic { margin-right: auto; }
+.wr-field .wr-tools button { background: var(--hover); color: var(--accent); }
+.wr-field .wr-mic { background: var(--sel); color: var(--accent); }
+.wr-field button:active { filter: brightness(1.25); }
+/* With the keyboard up six lines at most, not eight: the buttons' row is the conversation's room there */
+html.kb .wr-field textarea { max-height: calc(8.4em + 10px); }
 .wr-tools .danger { color: var(--danger); }
 /* listening: lit, a tap stops it (fieldmic.js) */
-.wr-mic.on { background: var(--primary); color: var(--bg); animation: wr-listen 1.4s ease-in-out infinite; }
+.wr-field .wr-mic.on { background: var(--primary); color: var(--bg); animation: wr-listen 1.4s ease-in-out infinite; }
 @keyframes wr-listen { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--primary) 25%, transparent); } }
-/* Send as the kit's AppSendButton: the arrow in the primary colour once there is something to send, faint before; no
-   fill until pressed, or under an iPad's pointer. 36 px for a finger (the kit's 28). */
-.wr-field .wr-go { border-radius: 10px; color: color-mix(in srgb, var(--dim) 71%, black); }   /* Theme.faint */
-.has-words .wr-field .wr-go { color: var(--primary); }
-@media (hover: hover) { .has-words .wr-field .wr-go:hover { background: var(--hover); } }
-.has-words .wr-field .wr-go:active { background: var(--sel); }
+/* Send lit once there is something to send, faint before (seen only where nothing can dictate). Filled, unlike the
+   desktop's AppSendButton: it is the thumb's one target here */
+.wr-field .wr-go { background: var(--hover); color: color-mix(in srgb, var(--dim) 71%, black); }   /* Theme.faint */
+.has-words .wr-field .wr-go { background: var(--primary); color: var(--bg); }
+@media (hover: hover) { .has-words .wr-field .wr-go:hover { filter: brightness(1.1); } }
+.has-words .wr-field .wr-go:active { filter: brightness(.85); }

@@ -75,7 +75,8 @@ class Tools(unittest.TestCase):
 
     def test_list(self):
         out = self.places(run.expand(tools()["places_list"].spec["command"], {}))
-        self.assertEqual(out, {"places": [{"name": "work", "wifi": ["OfficeWiFi"], "here": False}], "wifi": ["Guest"]})
+        self.assertEqual(out, {"places": [{"name": "work", "wifi": ["OfficeWiFi"], "here": False, "phone": False}],
+                               "wifi": ["Guest"]})
 
     def test_add_new_place_with_the_wifi_now_and_undo(self):
         out, notice = self.change("places_add", {"name": "Cafe"})

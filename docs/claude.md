@@ -71,7 +71,7 @@ The card lists no keys but ⌃C while Claude works: the rest are these.
   tool asks first until you change the mode (⇧Tab).
 - **The history** (⌘H) is the same list, opened at eight rows with the newest selected, over a conversation too; Esc or
   ⌘H goes back to it. **Ask Claude History** in the Launcher lists them too, where typing searches the requests.
-- **On a phone or an iPad**, [Companion](companion.md)'s Ask Claude card shows the same conversation and goes on with it.
+- **On a phone or an iPad**, [Companion](companion.md)'s round Ask Claude button shows the same conversation in any view, and goes on with it.
 - Each turn's end sends `askclaude.answered` on the [signal bus](signals.md): how it ended, never the words.
 
 **When something is missing**, Ask Claude says what in its field's place, and nothing is turned on before you press Enter:

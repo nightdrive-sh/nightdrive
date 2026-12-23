@@ -29,17 +29,19 @@ def kind_of(conn_type, iface):
     return TUNNELS.get(conn_type)
 
 
-def send(topic, data, kind="event", src="net-watch"):
-    """One datagram to the bus (wire.py's format); with no bus it is lost, nothing else."""
+def send(topic, data, kind="event", src="net-watch", ts=None):
+    """One datagram to the bus (wire.py's format); with no bus it is lost, nothing else. ts: when it happened, if not
+    now. → whether the bus had it."""
     base = os.environ.get("XDG_RUNTIME_DIR")
     if not base:   # a test's bare environment: never the user's bus through /run/user/UID (#3816)
-        return
-    msg = {"t": topic, "kind": kind, "src": src, "ts": round(time.time(), 3), "data": data}
+        return False
+    msg = {"t": topic, "kind": kind, "src": src, "ts": round(time.time() if ts is None else ts, 3), "data": data}
     s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
     try:
         s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), os.path.join(base, "nightdrive", "emit.sock"))
+        return True
     except OSError:
-        pass
+        return False
     finally:
         s.close()
 

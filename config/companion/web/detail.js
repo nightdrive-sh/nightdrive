@@ -142,10 +142,10 @@ function label(s) {
 
 // End first, apart from the rest: it ends the session (its request is close, protocol.md)
 const END = `<button class="pill quiet danger" data-act="close">${icon("x", 16)}End</button>`;
-// Stop inside the docked field's box, at its right before Picture (writerow.js tools). End is in the head then: a bare ×
+// Stop inside the docked field's box, before its microphone or Send (writerow.js tools). End is in the head then: a bare ×
 // in the field took the words' room and read as one that clears it (#5752)
 const tools = s => s.state === "working"
-  ? `<button data-act="stop" aria-label="Stop">${icon("square", 14, 2.2)}</button>` : "";
+  ? `<button data-act="stop" aria-label="Stop">${icon("square", 17, 2.2)}</button>` : "";
 
 function buttons(s, docked) {
   const CLOSE = s.run ? "" : END;     // a Tasks run has no window to close (#3919)

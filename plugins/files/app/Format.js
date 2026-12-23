@@ -34,6 +34,9 @@ function suffix(name) {
     return i > 0 ? name.slice(i + 1).toLowerCase() : ""
 }
 function isImage(name) { return IMAGE.indexOf(suffix(name)) >= 0 }
+// What lib/thumbs.py draws a thumbnail of (its kind(); thumbs_asked_test.py holds the two together)
+const DRAWN = IMAGE.concat(["pdf", "mp4", "mkv", "webm", "mov", "avi", "mpeg", "ogv", "m4v", "3mf", "stl", "gcode", "gco"])
+function isDrawn(name) { return DRAWN.indexOf(suffix(name)) >= 0 }
 // The URL the previews draw a picture file's peek (lib/peek.py) from: the file itself, or for a kind Qt can't read
 // (HEIC, AVIF) the picture peek drew of it, "" when it couldn't (#5153). file: an archive member's or a version's copy
 function imageUrl(info) {

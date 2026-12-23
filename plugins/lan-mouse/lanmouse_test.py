@@ -89,13 +89,37 @@ class StartAt(unittest.TestCase):
 
     def test_place_makes_two_rules(self):
         choice = start_at.apply(self.home, "work", "/home/u/.local/bin/lanmouse", self.rules)
-        self.assertEqual(choice, {"mode": "place", "place": "work", "rules": ["r1", "r2"]})
+        self.assertEqual(choice, {"mode": "place", "place": "work", "rules": ["r1", "r2"], "made": 2})
         on, off = self.calls
         self.assertEqual(on[:6], ["add", "place.current", "--if", "place eq work", "--login", "--run"])
         self.assertEqual(on[6], "/home/u/.local/bin/lanmouse start")
-        self.assertEqual(off[:4], ["add", "place.leave", "--if", "place eq work"])
+        self.assertEqual(off[:6], ["add", "place.current", "--if", "was eq work", "--if", "place ne work"])
         self.assertIn("/home/u/.local/bin/lanmouse stop", off)
         self.assertEqual(start_at.load(self.home)["place"], "work")
+
+    def test_an_older_leave_rule_is_made_again_at_login(self):
+        """Made before the phone's leavings (#5790): only that rule is made again, and once."""
+        start_at.save(self.home, {"mode": "place", "place": "work", "rules": ["ra", "rb"]})
+        start_at.refresh(self.home, "lanmouse", self.rules)
+        self.assertEqual([c[:2] for c in self.calls], [["add", "place.current"], ["remove", "rb"]])
+        self.assertIn("was eq work", self.calls[0])
+        self.assertEqual(start_at.load(self.home), {"mode": "place", "place": "work", "rules": ["ra", "r1"], "made": 2})
+        start_at.refresh(self.home, "lanmouse", self.rules)
+        self.assertEqual(len(self.calls), 2)
+
+    def test_an_older_rule_that_couldnt_go_goes_at_the_next_login(self):
+        start_at.save(self.home, {"mode": "place", "place": "work", "rules": ["ra", "rb"]})
+
+        def busy(args):
+            if args[0] == "remove":
+                raise RuntimeError("busy")
+            return self.rules(args)
+        with self.assertRaises(RuntimeError):
+            start_at.refresh(self.home, "lanmouse", busy)
+        self.assertEqual(start_at.load(self.home)["rules"], ["ra", "r1", "rb"])
+        self.calls.clear()
+        start_at.refresh(self.home, "lanmouse", self.rules)
+        self.assertEqual((self.calls, start_at.load(self.home)["rules"]), ([["remove", "rb"]], ["ra", "r1"]))
 
     def test_another_choice_removes_only_its_own(self):
         start_at.apply(self.home, "work", "lanmouse", self.rules)
@@ -103,20 +127,20 @@ class StartAt(unittest.TestCase):
         self.calls.clear()
         choice = start_at.apply(self.home, "login", "lanmouse", self.rules)
         self.assertEqual(self.calls, [["remove", "r1"], ["remove", "r2"]])
-        self.assertEqual(choice, {"mode": "login", "place": "", "rules": []})
+        self.assertEqual(choice, {"mode": "login", "place": "", "rules": [], "made": 2})
 
     def test_a_failed_add_leaves_nothing_untracked(self):
         start_at.apply(self.home, "work", "lanmouse", self.rules)
         real = self.rules
 
         def second_add_fails(args):
-            if args[0] == "add" and args[1] == "place.leave":
+            if args[0] == "add" and "was eq home" in args:
                 raise RuntimeError("rules: can't write rules.json")
             return real(args)
         with self.assertRaises(RuntimeError):
             start_at.apply(self.home, "home", "lanmouse", second_add_fails)
         # The old rules are gone, the new "on at home" rule is kept to be removed later, and the menu says by hand
-        self.assertEqual(start_at.load(self.home), {"mode": "manual", "place": "", "rules": ["r3"]})
+        self.assertEqual(start_at.load(self.home), {"mode": "manual", "place": "", "rules": ["r3"], "made": 2})
         self.calls.clear()
         start_at.apply(self.home, "manual", "lanmouse", self.rules)
         self.assertEqual(self.calls, [["remove", "r3"]])
@@ -125,7 +149,7 @@ class StartAt(unittest.TestCase):
         os.makedirs(os.path.dirname(start_at.path(self.home)))
         with open(start_at.path(self.home), "w") as f:
             f.write("{nope")
-        self.assertEqual(start_at.load(self.home), {"mode": "manual", "place": "", "rules": []})
+        self.assertEqual(start_at.load(self.home), {"mode": "manual", "place": "", "rules": [], "made": 1})
 
 
 def journal(*lines, t=1796000000.0):

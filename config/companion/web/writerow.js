@@ -1,9 +1,9 @@
 // Web kit: ClaudeThread, AppSendButton (config/companion/kit/README.md)
 // The row for writing to Claude under a conversation (#4990), one for every thread: a task's and a project manager's
-// (taskthread.js) and a session's or Ask Claude's (writebar.js). The Picture button (msgpics.js, #4793), the words
-// growing with them up to MAX_LINES, and at the field's right edge inside it the microphone while it is empty
-// (fieldmic.js: dictation into it) or Send once it has words or a picture: the kit's arrow (AppSendButton.qml), as the
-// desktop's fields have it (#5752).
+// (taskthread.js) and a session's or Ask Claude's (writebar.js). The words, two lines tall from the start and growing
+// with them up to MAX_LINES, and under them a row of buttons (#5792): Picture (msgpics.js, #4793) at the left, at the
+// right the microphone while it is empty (fieldmic.js: dictation into it) or Send once it has words or a picture: the
+// kit's arrow (AppSendButton.qml), as the desktop's fields have it (#5752).
 // Send sends the pictures first (the message names them by the paths the computer kept them at), then the words through
 // send(words, files, ctx); its false brings the words back into the field (unless something new was written
 // meanwhile), and the pictures stay for Send again, sent already. ⌘ or Ctrl + Enter sends (an iPad's keyboard); Enter
@@ -22,14 +22,13 @@ const MAX_LINES = 8;       // then it scrolls inside: the conversation keeps mos
 export function writeRow({ send, pictures, begin = () => null, changed = () => {}, label = "Message Claude", escape = null }) {
   const el = document.createElement("div");
   el.className = "wrow";
-  // Every button inside the field's box (Jari 10.12.: beside it they took a phone's row from the words), all at its
-  // right so the words always start at its left edge: the view's own (tools(), a session's Stop), Picture,
-  // then the microphone or Send
+  // Every button inside the field's box, under the words so they have its whole width (#5792): Picture, then at the
+  // right the view's own (tools(), a session's Stop) and the microphone or Send
   el.innerHTML = `<div class="wr-field"><textarea rows="1" enterkeyhint="enter" aria-label="${label}"></textarea>
+      <button class="wr-pic" aria-label="Picture">${icon("plus", 22)}</button>
       <span class="wr-tools"></span>
-      <button class="wr-pic" aria-label="Picture">${icon("image-plus", 19)}</button>
-      <button class="wr-mic" aria-label="Dictate">${icon("mic", 19)}</button>
-      <button class="wr-go" aria-label="Send">${icon("arrow-up", 20, 1.75)}</button></div>`;
+      <button class="wr-mic" aria-label="Dictate">${icon("mic", 21)}</button>
+      <button class="wr-go" aria-label="Send">${icon("arrow-up", 23, 2)}</button></div>`;
   const area = el.querySelector("textarea"), picBtn = el.querySelector(".wr-pic");
   const micBtn = el.querySelector(".wr-mic"), goBtn = el.querySelector(".wr-go");
   let uploading = false, sending = false, pics = null, mic = null;
@@ -104,8 +103,10 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
     }
   });
   goBtn.addEventListener("click", go);
-  // A tap on the box beside the words is a tap on them
-  el.querySelector(".wr-field").addEventListener("click", e => { if (e.target === e.currentTarget) area.focus(); });
+  // A tap on the box itself, between the buttons too, is a tap on the words; pressed it keeps the keyboard up
+  const box = el.querySelector(".wr-field");
+  box.addEventListener("click", e => { if (e.target === e.currentTarget) area.focus(); });
+  box.addEventListener("pointerdown", e => { if (e.target === e.currentTarget) e.preventDefault(); });
   // Pressed, Send would take the focus and the keyboard would drop between words: the field keeps it
   goBtn.addEventListener("pointerdown", e => e.preventDefault());
   swap();
@@ -119,7 +120,7 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
     typing: () => document.activeElement === area,
     placeholder(text) { area.placeholder = text; },
     refresh: swap,          // pictures() may say otherwise now (the computer came or went)
-    // the view's buttons in the box, before Picture (a session's Stop away, detail.js); "" for none
+    // the view's buttons in the box, before the microphone or Send (a session's Stop away, detail.js); "" for none
     tools(html) {
       const t = el.querySelector(".wr-tools");
       if (t.innerHTML !== html) t.innerHTML = html;

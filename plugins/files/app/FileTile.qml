@@ -84,9 +84,7 @@ Rectangle {
             visible: status === Image.Ready
             fillMode: Image.PreserveAspectFit
             asynchronous: true
-            // The file's time in the URL: a thumbnail drawn again for a changed file keeps its name, and Qt's cache
-            // would show the old one
-            source: tile.thumb ? Format.url(tile.thumb) + "?" + (tile.file.modified ? tile.file.modified.valueOf() : "") : ""
+            source: tile.thumb
             sourceSize.width: tile.pic * 2; sourceSize.height: tile.pic * 2
         }
         // A thin line round the picture itself (not the square), so a white page or a photo of the sky has an edge

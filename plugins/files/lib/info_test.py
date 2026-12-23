@@ -38,6 +38,7 @@ class InfoTest(unittest.TestCase):
         self.assertFalse(d["executable"])
         self.assertFalse(d["dir"])
         self.assertEqual(d["size"], len("#!/bin/sh\necho hi\n"))
+        self.assertEqual(d["modified_ms"], int(self.file.stat().st_mtime * 1000))
 
     def test_folder_counts_and_has_no_switch(self):
         (self.dir / "sub").mkdir()

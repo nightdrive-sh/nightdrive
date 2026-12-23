@@ -329,6 +329,10 @@ Devices pass as they change, never by polling:
   background) was never away, and one never seen before (`new`) shows a notification.
 - Places (`nightdrive places`): `place.arrive`, `place.leave` and the state `place.current` (`place`, empty at none).
   "When the computer is unlocked at home" is `unlock` with `--while 'place.current place eq home'`.
+- Your phone arrives and leaves too, once it watches the places ([Reminders](reminders.md#places)): `by` in
+  `place.arrive` and `place.leave` is `wifi` (the computer) or `phone`. `place.current` is the computer's place only, the
+  phone's is the state `place.phone`. The one that tells first is the only one told, so a rule about the computer's own
+  leaving goes on its state, `was` being the place before: `place.current --if 'was eq work' --if 'place ne work'`.
 
 `nightdrive signals list` has each one's data.
 

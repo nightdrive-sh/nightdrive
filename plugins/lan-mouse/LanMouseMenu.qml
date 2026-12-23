@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs
+import qs.kit
 
 // Lan Mouse: sharing on or off (the header's switch), the computers it shares with and where the pointer is (a click
 // turns one on or off until Lan Mouse restarts), trouble with its capture, when it starts (LanMouseStart.qml), and its

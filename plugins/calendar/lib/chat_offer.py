@@ -210,7 +210,8 @@ def put(offer, replaces=""):
             o["state"] = "replaced"
     offer.update(id=secrets.token_hex(4), state="open", made=int(time.time()))
     offers.append(offer)
-    waiting = [o for o in offers if o["state"] == "open"]
+    # The oldest that wait go, but not one being accepted now: its results come back to it (settle)
+    waiting = [o for o in offers if o["state"] == "open" and not any(i["state"] == "accepting" for i in o["items"])]
     for o in waiting[:-OPEN]:
         o["state"] = "dropped"
     cal_chat.store("offers", {"offers": [o if o["state"] == "open" else brief(o) for o in offers[-50:]]})

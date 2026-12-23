@@ -2,7 +2,7 @@
 """A search hit's name that isn't UTF-8 opens, peeks and shows its info (#4895): `.github/ci/check.py --test
 plugins/files/app/argv_wire_test.py`. The window has such a name as lone surrogates (\\udcXX, #4721), and Qt drops
 them when it puts a string in a process's argv, so the helpers that take a path there (Launch, InfoPanel, Preview,
-QuickLook, OpenWith's list, Archive, Thumbs, Print) got the name without its byte and answered not-found. They now
+QuickLook, OpenWith's list, Archive, Print) got the name without its byte and answered not-found. They now
 get `--wire` and each argument as Format.wire writes it ("%XX" the byte), which the helper reads back.
 
 Each command runs from Quickshell (offscreen), so the argv goes through Qt as in the window; the names are real files
@@ -11,12 +11,10 @@ in a throwaway folder."""
 import json
 import os
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
 import unittest
-import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -48,14 +46,6 @@ ShellRoot {
 """
 
 
-def png():
-    """A 1×1 PNG, for thumbs.py to draw"""
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(b"\x00\xff\x00\x00")) + chunk(b"IEND", b""))
-
-
 def paths(text):
     """Each JSON line's "path" (or a program's), as bytes"""
     found = []
@@ -73,19 +63,15 @@ class ArgvWire(unittest.TestCase):
         cls.tmp = tempfile.mkdtemp()
         base = os.fsencode(cls.tmp)
         cls.script = base + b"/100% k\xe4yr\xe4.sh"        # a "%" too: wire's "%25" must come back as it
-        cls.picture = base + b"/k\xe4yr\xe4.png"
         with open(cls.script, "wb") as f:
             f.write(b"#!/bin/sh\n")
         os.chmod(cls.script, 0o755)
-        with open(cls.picture, "wb") as f:
-            f.write(png())
         py = ["python3", "-I"]
-        cli, launch, thumbs = str(LIB / "cli.py"), str(LIB / "launch.py"), str(LIB / "thumbs.py")
+        cli, launch = str(LIB / "cli.py"), str(LIB / "launch.py")
         cls.out = {}
         for path, jobs in ((cls.script, {"info": py + [cli, "--wire", "info", "@"],
                                          "peek": py + [cli, "--wire", "peek", "@", "--long"],
-                                         "open": py + [launch, "--wire", "open", "@"]}),
-                           (cls.picture, {"thumbs": ["python3", thumbs, "--wire", "large", "@"]})):
+                                         "open": py + [launch, "--wire", "open", "@"]}),):
             shell = Path(cls.tmp, "shell.qml")
             shell.write_text(RUNNER % (HERE / "Format.js", json.dumps(list(jobs.values())),
                                        json.dumps(os.fsdecode(path))))
@@ -114,12 +100,6 @@ class ArgvWire(unittest.TestCase):
     def test_open_finds_it(self):
         """launch.py open: the program question, not "No such file" (a script: nothing opens)"""
         self.check("open", self.script)
-
-    @unittest.skipUnless(shutil.which("python3") and subprocess.run(
-        ["python3", "-c", "import gi; gi.require_version('GdkPixbuf', '2.0')"], capture_output=True).returncode == 0,
-        "needs GdkPixbuf")
-    def test_thumbnail(self):
-        self.check("thumbs", self.picture)
 
 
 if __name__ == "__main__":

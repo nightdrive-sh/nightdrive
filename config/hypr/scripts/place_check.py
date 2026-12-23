@@ -11,13 +11,16 @@ login (--wake: the computer may have been shut down elsewhere) and at each unloc
   start a unit of a name that is running. The one armed before is stopped, so only one waits.
 - Remind and Schedule hear it from the bus (#3762): their rows are rules on place.arrive and place.leave
   (config/signals/rules_rows.py). Each event is said in the journal too (tag nightdrive-places).
-- The signal bus (#3758): place.arrive and place.leave {place} for each event, and the state
-  place.current {place} ("" at no known place) when it changes, or when the bus started after it was last told (its
-  socket is newer), so a restarted bus knows it again at the next check.
+- The signal bus (#3758): place.arrive and place.leave {place, by: wifi | phone} for each event, and the state
+  place.current {place, was} ("" at no known place) when it changes, or when the bus started after it was last told (its
+  socket is newer), so a restarted bus knows it again at the next check. place.current is the computer's place only: a
+  rule that starts something on it at work (Lan Mouse) mustn't when only the phone is there. The phone's is
+  place.phone, told once some phone watches a place (place_report.py takes what the phones say).
 """
 import contextlib, fcntl, json, os, syslog, time
 
 import net_signals
+import place_phone
 import place_rules
 import places
 import timers
@@ -36,6 +39,16 @@ def log(text):
     syslog.syslog(syslog.LOG_INFO, text)
 
 
+def read_state():
+    """The state to look at only; {} when missing or broken."""
+    try:
+        with open(state_path()) as f:
+            state = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    return state if isinstance(state, dict) else {}
+
+
 @contextlib.contextmanager
 def locked_state():
     """The state as a dict to change in place, under a lock; written back atomically. A missing or broken file is {}."""
@@ -43,13 +56,7 @@ def locked_state():
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p + ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            with open(p) as f:
-                state = json.load(f)
-        except (OSError, ValueError):
-            state = {}
-        if not isinstance(state, dict):
-            state = {}
+        state = read_state()
         yield state
         tmp = p + ".tmp"
         with open(tmp, "w") as f:
@@ -79,16 +86,33 @@ def bus_started():
         return 0
 
 
+def to_bus(topic, data, kind="event", ts=None):
+    return net_signals.send(topic, data, kind, src="places", ts=ts)
+
+
+def tell_state(state, topic, place, key, now, send, started):
+    """A state topic when it changed, or when the bus started after it was last told; kept as key, key_at. was: the
+    place before the change, the same place when it is only told again: a rule on leaving asks for it."""
+    if place != state.get(key) or started > state.get(key + "_at", 0):
+        send(topic, {"place": place, "was": state.get(key) or ""}, "state")
+        state[key], state[key + "_at"] = place, now
+
+
 def tell_bus(state, events, here, now, send=None, started=None):
-    """The events and place.current to the bus; what it was told is kept in the state (told, told_at)."""
-    send = send or (lambda t, d, k="event": net_signals.send(t, d, k, src="places"))
+    """The Wi-Fi's events, place.current and place.phone to the bus; what it was told is kept in the state."""
+    send = send or to_bus
     for kind, name in events:
-        send("place." + kind, {"place": name})
-    current = here[0] if here else ""
+        send("place." + kind, {"place": name, "by": "wifi"})
     started = bus_started() if started is None else started
-    if current != state.get("told") or started > state.get("told_at", 0):
-        send("place.current", {"place": current}, "state")
-        state["told"], state["told_at"] = current, now
+    tell_state(state, "place.current", here[0] if here else "", "told", now, send, started)
+    tell_phone(state, now, send, started)
+
+
+def tell_phone(state, now, send, started):
+    """place.phone, once a phone watches something: the first place it is at, in places.json's order."""
+    at = place_phone.here(state, [r["name"] for r in places.load()])
+    if place_phone.phones(state) or state.get("told_phone"):
+        tell_state(state, "place.phone", at[0] if at else "", "told_phone", now, send, started)
 
 
 def check(event=None, now=None, wifi=None, arm=arm, disarm=timers.disarm, bus=tell_bus):
@@ -99,6 +123,7 @@ def check(event=None, now=None, wifi=None, arm=arm, disarm=timers.disarm, bus=te
     rows = places.load()
     with locked_state() as state:
         events, due = place_rules.step(state, rows, wifi, now, event)
+        place_phone.tidy(state, {r["name"] for r in rows}, now)
         before = state.get("timer")
         unit = before
         if due is None or before != f"{UNIT}-{int(due)}":

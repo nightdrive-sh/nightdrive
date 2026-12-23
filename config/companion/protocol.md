@@ -789,6 +789,7 @@ The Hub's collection `remind`, JSON files each written by one side only (config/
 | `waiting/HOST/ID.json` | the computer | `{id, at, message}`: a reminder that waits, gone once told or cancelled |
 | `sent/HOST/ID.json` | the service | `{id, at, sent, to}`: told for the time `at`, to these devices |
 | `answers/HOST/ID.json` | a phone | the answer, below |
+| `places/HOST/DEVICE.json` | a phone | its arrivals and leavings: Places, below |
 
 The phone reads `service.json` first: `on`, and its `hub` the Hub that answers, or nobody would read the answer.
 An answer is written over the one there, if any (the Hub's `PUT` with `base`; on a `409` again with its version, unless
@@ -806,6 +807,59 @@ the answer there has a newer `made`):
 
 The computer does it at its next sync, a late reminder's before that is shown, and deletes the file
 (`remind answers`). `HOST` and `ID` are `[A-Za-z0-9_-]{1,64}`; a file that isn't an answer is deleted.
+
+## Places
+
+The app tells when the phone comes to one of the user's places or leaves it (docs/reminders.md › Places, #5790), so "when
+I come home" comes with the computer at home all along. It watches a circle around each place itself (iOS's region
+monitoring), off until the user turns it on. Only the crossing leaves the phone, never its position; the one position
+it sends is a place's centre, when the user presses *Set to where I am now*. `lib/placesapi.py`, over `places`.
+
+`GET /api/places` →
+
+```json
+{ "host": "laptop-2343653c", "hub": "<the Hub's id, or null>",
+  "places": [ { "place": "home", "centre": { "lat": 60.1699, "lon": 24.9384, "radius": 150 } },
+              { "place": "work", "centre": null } ] }
+```
+
+`radius` is in metres. A place without a centre isn't watched. 404 on a computer before this. The app asks when it comes
+to the front, and keeps the last answer for the background.
+
+| Request (`X-Companion: 1`) | Body | |
+| --- | --- | --- |
+| `POST /api/places/centre` | `{place, lat, lon, radius?}`, or `{place, centre: null}` | sets a place's circle (radius 50–5000 m, else the one it has or 150), or takes it off. A new name makes a place. → `{ok, place, centre, created}` |
+| `POST /api/places/watch` | `{device, name, places: [{place, here}]}` | everything the phone watches now, in place of its last list, and whether it is inside each circle. Tells nothing. `[]` when the user turns it off. → `{ok, watching: [names]}` |
+| `POST /api/places/event` | `{device, place, event, made, left?}` | one crossing. → `{ok, place, event, told}` |
+
+- `device`: the install's id, as in Push; `name` "iPhone".
+- Send `watch` after turning it on, after each change of the list or of a circle (a changed one is forgotten here until
+  then), and when the app comes to the front (a phone not heard of in 14 days is forgotten here). It puts right what the
+  computer has wrong, untold; a crossing still on its way counts when it comes.
+- `event`: `arrive` or `leave`. `made`: when it happened, Unix seconds. Sending one again is harmless: one no newer than
+  the last known does nothing.
+- `left`, on an arrival: when the phone last went out of this circle, if it knows. The computer may have been off then,
+  and else takes the phone for one that never went.
+- `told: false` is no error: known already, told by the computer's Wi-Fi within 15 minutes, or back in under 10 minutes.
+- 400 with why for a bad body, 404 for a place that is gone or has no circle (drop the event, ask for the list again),
+  500 when it failed here, as before the desktop's session is up (send it again, or by the Hub).
+
+A told crossing is the signal `place.arrive` or `place.leave` with `by` `phone`, and where the phone is, the state
+`place.phone`.
+
+**With the computer off** (no answer, or 5xx), the event goes to the Hub, if `hub` is the id of the one the app has: the
+file `places/HOST/DEVICE.json` of its collection `remind`, `HOST` being `host` above and `DEVICE` the device. It needs
+no `service.json`: only this computer reads it.
+
+```json
+{ "device": "<the install's id>",
+  "places": { "home": { "event": "arrive", "made": 1798000200, "left": 1797996600 } } }
+```
+
+It has each place's latest crossing that the computer hasn't answered, and is written over whole (`PUT` with `base`; on a
+`409` again with the version there). The computer does what is in it at its next sync and deletes it. A crossing over a
+day old changes only where the phone is. With neither in reach the app keeps the latest crossing of each place and
+tries again when it next can (the next crossing, the app opened).
 
 ## The app's copy
 

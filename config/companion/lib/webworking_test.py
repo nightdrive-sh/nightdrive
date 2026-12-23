@@ -32,7 +32,8 @@ gi.require_version("WebKit", "6.0")
 from gi.repository import GLib, Gtk, WebKit
 port, script = sys.argv[1:]
 loop, code = GLib.MainLoop(), [1]
-Gtk.Settings.get_default().props.gtk_enable_animations = False     # views open in place, without their slide
+if hasattr(Gtk, "ReducedMotion"):       # GTK 4.20: views open in place, without their slide (gtk-enable-animations isn't it)
+    Gtk.Settings.get_default().props.gtk_interface_reduced_motion = Gtk.ReducedMotion.REDUCE
 view = WebKit.WebView()
 win = Gtk.Window(default_width=390, default_height=844, decorated=False, child=view)
 win.present()
@@ -56,14 +57,28 @@ SCRIPT = r"""
   const until = async (what, f) => { for (let i = 0; i < 100; i++) { if (f()) return; await sleep(100); } throw new Error("never came: " + what); };
   const $ = q => document.querySelector(q);
   const now = kind => fetch("/test/" + kind);       // what the sessions do from here on
+  // The next frame drawn. With nobody watching Broadway draws one a second, and until it does no ResizeObserver has run:
+  // the page isn't narrow yet (appframe.js) and the log not at its end (toend.js), as nobody ever sees them (#5793)
+  const drawn = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
   const seen = e => !!e && !!e.getClientRects().length;
+  // The write row under it (writerow.css, #5792): the words' lines of room while empty, its lowest button's height, and
+  // whether the buttons are all in one row under the words, inside the box
+  const writing = root => {
+    const el = [...document.querySelectorAll(`${root} .wrow`)].find(seen);
+    if (!el) return null;
+    const area = el.querySelector("textarea"), a = area.getBoundingClientRect(), box = el.querySelector(".wr-field").getBoundingClientRect();
+    const buttons = [...el.querySelectorAll("button")].filter(seen).map(b => b.getBoundingClientRect());
+    return { lines: a.height / parseFloat(getComputedStyle(area).lineHeight), button: Math.min(...buttons.map(b => b.height)),
+             under: buttons.length > 1 && buttons.every(b => b.top >= a.bottom && b.top === buttons[0].top && b.bottom <= box.bottom) };
+  };
   // root's Working line or card (what), between its log and its field, all on the screen
-  const look = (root, what, below) => {
+  const look = async (root, what, below) => {
+    await drawn();
     const r = q => $(`${root} ${q}`).getBoundingClientRect(), log = r(".te-box"), it = r(what), under = r(below);
     const last = [...$(root).querySelectorAll(".te-box .msg, .te-box .steps")].pop()?.getBoundingClientRect();
     return { order: log.bottom <= it.top + 1 && it.bottom <= under.top + 1, gap: Math.round(under.top - it.bottom),
              last: !!last && last.bottom <= it.top + 1 && last.bottom > log.top, log: Math.round(log.height),
-             fits: under.bottom <= innerHeight + 1, words: $(`${root} ${what}`).textContent.trim() };
+             row: writing(root), fits: under.bottom <= innerHeight + 1, words: $(`${root} ${what}`).textContent.trim() };
   };
   const out = {};
   await until("the home", () => $('[data-app="tasks"]') && $('[data-act="open"][data-id]'));
@@ -77,21 +92,20 @@ SCRIPT = r"""
   $(".tk-pmbtn").click();
   const pm = ".tk-pm", line = `${pm} .cworking`, card = `${pm} .tt-ask`;
   await until("its thread", () => $(`${pm} .tt-log .msg`));
-  await sleep(600);
   await until("Working", () => seen($(line)));
-  out.pm = { ...look(pm, ".cworking", ".wrow"), head: $(`${pm} .pm-head`).textContent, stop: seen($(`${pm} .tp-stop`)) };
+  out.pm = { ...await look(pm, ".cworking", ".wrow"), head: $(`${pm} .pm-head`).textContent, stop: seen($(`${pm} .tp-stop`)) };
   await now("ended");
   await until("the turn's end", () => !seen($(line)));
   out.pmEnded = { stop: seen($(`${pm} .tp-stop`)), card: seen($(card)) };
   await now("question");
   await until("the question", () => seen($(`${card} .qs`)));
-  out.pmQuestion = { ...look(pm, ".tt-ask", ".wrow"), working: seen($(line)), head: $(`${pm} .pm-head`).textContent };
+  out.pmQuestion = { ...await look(pm, ".tt-ask", ".wrow"), working: seen($(line)), head: $(`${pm} .pm-head`).textContent };
   $(`${card} .opt`).click();
   $(`${card} .opt.on`) ? $(`${card} [data-send]`).click() : null;      // drawn again with the pick, its Send lit
   await until("the answer", () => !seen($(card)));
   await now("permission");
   await until("the permission", () => seen($(`${card} [data-act="allow"]`)));
-  out.pmPermission = { ...look(pm, ".tt-ask", ".wrow"), working: seen($(line)), head: $(`${pm} .pm-head`).textContent };
+  out.pmPermission = { ...await look(pm, ".tt-ask", ".wrow"), working: seen($(line)), head: $(`${pm} .pm-head`).textContent };
   // gone with the sessions' state, whenever the view's own look comes: five in a row, each soon
   out.gone = [];
   for (let i = 0; i < 5; i++) {
@@ -110,15 +124,13 @@ SCRIPT = r"""
   $(".tk-page .tp-segs [data-pane='1']").click();
   await until("the task's Working", () => seen($(".tk-page .cworking")));
   await until("its thread", () => $(".tk-page .tt-log .msg"));
-  await sleep(300);
-  out.task = { ...look(".tk-page", ".cworking", ".wrow"), head: $(".tk-page .tp-head .tp-meta").textContent };
+  out.task = { ...await look(".tk-page", ".cworking", ".wrow"), head: $(".tk-page .tp-head .tp-meta").textContent };
 
   // A session's own view
   dispatchEvent(new CustomEvent("nightdrive:open-session", { detail: { id: "demo-deck" }, cancelable: true }));
   await until("the session", () => $("body > .detail .log .msg"));
   await until("the session's Working", () => seen($("body > .detail .cworking")));
-  await sleep(600);
-  out.session = { ...look("body > .detail", ".cworking", ".dbottom"), head: $("body > .detail .dhead").textContent };
+  out.session = { ...await look("body > .detail", ".cworking", ".dbottom"), head: $("body > .detail .dhead").textContent };
   await now("ended");
   await until("the session's end", () => !seen($("body > .detail .cworking")));
   return JSON.stringify(out);
@@ -218,6 +230,14 @@ class WorkingLineTest(unittest.TestCase):
                 self.under_the_log(self.seen[where])
                 self.assertTrue(self.seen[where]["words"].endswith("Working"))     # after its glyph
         self.assertTrue(self.seen["pm"]["stop"])
+
+    def test_the_buttons_are_under_the_words(self):
+        for where in ("pm", "task"):         # a session's field is behind Write at the computer
+            with self.subTest(where):
+                row = self.seen[where]["row"]
+                self.assertGreaterEqual(row["lines"], 2, row)
+                self.assertGreaterEqual(row["button"], 44, row)
+                self.assertTrue(row["under"], row)
 
     def test_it_goes_with_the_turn(self):
         self.assertEqual(self.seen["pmEnded"], {"stop": False, "card": False})

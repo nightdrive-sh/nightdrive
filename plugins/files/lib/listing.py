@@ -12,7 +12,12 @@ One JSON line now and another each time the list changes (inotify: a file made, 
 
   {"folder": FOLDER, "rows": [{"name", "path", "dir", "size", "modified"}, …]}
 
-as Folder.qml's rows have them ("modified" in ms). The JSON is ASCII, a name's bytes as its lone surrogates (cli.py
+and without --all, for the other files (whose rows are the model's, which watches the folder's entries, not what is
+written in them: a picture saved in place kept its old time and thumbnail, #5785), those written and closed since:
+
+  {"folder": FOLDER, "written": [row, …]}
+
+Rows as Folder.qml's have them ("modified" in ms). The JSON is ASCII, a name's bytes as its lone surrogates (cli.py
 says why). Hidden names are listed too: the window leaves them out as its . says. It ends when the folder goes, on
 SIGTERM, and with the window (PR_SET_PDEATHSIG, and a closed stdout on the next print).
 """
@@ -32,6 +37,7 @@ QUIET = 0.15        # seconds without an event before the folder is read again: 
 BURST = 1.0         # but no longer than this after its first: a file written on and on still shows as it grows
 # IN_ATTRIB, IN_CLOSE_WRITE, IN_MOVED_FROM, IN_MOVED_TO, IN_CREATE, IN_DELETE, IN_DELETE_SELF, IN_MOVE_SELF
 MASK = 0x4 | 0x8 | 0x40 | 0x80 | 0x100 | 0x200 | 0x400 | 0x800
+WRITTEN = 0x8                      # IN_CLOSE_WRITE
 GONE = 0x400 | 0x800 | 0x8000      # the folder itself deleted or moved, or the watch dropped (IN_IGNORED)
 EVENT = struct.Struct("iIII")      # wd, mask, cookie, len; then the name, len bytes
 PR_SET_PDEATHSIG = 1
@@ -71,9 +77,9 @@ def rows(folder, everything):
     return [r for r in out if r]
 
 
-def emit(folder, found):
+def emit(folder, found, key="rows"):
     """The folder too, so the window knows a line of the folder it left (a stopped helper's last) from its own"""
-    print(json.dumps({"folder": os.fsdecode(folder), "rows": found}), flush=True)     # ASCII: a byte as \udcXX (#4721)
+    print(json.dumps({"folder": os.fsdecode(folder), key: found}), flush=True)     # ASCII: a byte as \udcXX (#4721)
 
 
 def watch(folder):
@@ -89,8 +95,8 @@ def watch(folder):
     return fd
 
 
-def events(fd, timeout):
-    """(any event, the folder gone) within timeout seconds (None: wait for one)"""
+def events(fd, timeout, written):
+    """(any event, the folder gone) within timeout seconds (None: wait for one); the names written go in written"""
     r, _, _ = select.select([fd], [], [], timeout)
     if not r:
         return False, False
@@ -98,6 +104,8 @@ def events(fd, timeout):
     gone, i = False, 0
     while i < len(data):
         _, mask, _, n = EVENT.unpack_from(data, i)
+        if mask & WRITTEN and n:
+            written.add(data[i + EVENT.size:i + EVENT.size + n].rstrip(b"\0"))
         gone = gone or bool(mask & GONE)
         i += EVENT.size + n
     return True, gone
@@ -115,11 +123,12 @@ def main(argv):
     if fd is None:
         return 0
     while True:
-        hit, gone = events(fd, None)
+        written = set()
+        hit, gone = events(fd, None, written)
         # A burst (a copy, an unzip): read once it is quiet
         end = time.monotonic() + BURST
         while hit and not gone and time.monotonic() < end:
-            hit, gone = events(fd, QUIET)
+            hit, gone = events(fd, QUIET, written)
         if gone:
             if last:
                 emit(folder, [])
@@ -128,6 +137,10 @@ def main(argv):
         if now != last:
             emit(folder, now)
             last = now
+        if not everything:
+            found = [r for r in (row(folder, n) for n in sorted(written) if not odd(n)) if r]
+            if found:
+                emit(folder, found, "written")
 
 
 if __name__ == "__main__":
