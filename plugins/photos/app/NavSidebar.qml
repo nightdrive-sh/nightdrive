@@ -68,7 +68,7 @@ AppSidebar {
         selected: root.view === modelData.view
         active: root.activeFocus
         dropTarget: root.dropView === modelData.view
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: p => root.menuAsked(row.modelData.view, row, p.position) }
+        AppRightTap { onTapped: p => root.menuAsked(row.modelData.view, row, p.position) }
         opacity: modelData.hidden ? 0.65 : 1
         Layout.leftMargin: inset + (modelData.depth || 0) * 14
         onClicked: root.picked(modelData.view)
