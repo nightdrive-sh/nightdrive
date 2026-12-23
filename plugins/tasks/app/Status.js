@@ -442,6 +442,22 @@ function current(tasks, lists) {
     return tasks.filter(t => !t.done && !gone[t.list_id])
 }
 
+// A project's own rows, for its page and its count alike: the open tasks not inside another open one. Only an open parent
+// takes a task into its page: one inside a done task is a row of the project's own (#4767)
+function ownTasks(tasks) {
+    const open = tasks.filter(t => !t.done), ids = {}
+    for (const t of open) ids[t.id] = true
+    return open.filter(t => !(t.parent && ids[t.parent]))
+}
+
+// The projects with the count their page's heading has (#5850), in the place of list --json's open, which has the tasks
+// inside others too: the sidebar said 76 beside a page of 60
+function counted(lists, tasks) {
+    const n = {}
+    for (const t of ownTasks(tasks)) n[t.list_id] = (n[t.list_id] || 0) + 1
+    return lists.map(l => Object.assign({}, l, { open: n[l.id] || 0 }))
+}
+
 function sources(tasks, lists, states, today, now, fold, quickCount) {
     const open = current(tasks, lists)
     // Needs you and Running count done tasks too: their sessions may still work or ask (#3904)
@@ -454,7 +470,7 @@ function sources(tasks, lists, states, today, now, fold, quickCount) {
     // Quick tasks (#4489) under Needs you: a notification's Later and the steps of the user's own, from QuickData. Only
     // where the window gives their count: Companion's view has none yet (#4493)
     if (quickCount !== undefined) rows.splice(1, 0, { kind: "quick", name: "Quick tasks", glyph: "zap", count: quickCount })
-    for (const r of projectRows(lists, fold)) rows.push(r)
+    for (const r of projectRows(counted(lists, tasks), fold)) rows.push(r)
     rows.push({ kind: "done", name: "Done", glyph: "circle-check", count: "" })
     return rows
 }
@@ -472,7 +488,6 @@ function shown(view, tasks, states, today, now, lists) {
     if (!view || view.kind === "quick") return []        // QuickList's rows, not tasks
     if (view.kind === "done")
         return tasks.filter(t => t.done).sort((a, b) => (b.completed || "").localeCompare(a.completed || "")).slice(0, 100)
-    const open = tasks.filter(t => !t.done)
     if (view.kind === "needs") return byArrival(tasks.filter(t => needsYou(t, states[t.id] || {}, now)), states, now)
     // Every project's, the longest at work first (its start; an unknown one last), so the rows keep their places
     if (view.kind === "running") return tasks.filter(t => running(t, states[t.id] || {}))
@@ -480,11 +495,8 @@ function shown(view, tasks, states, today, now, lists) {
     if (view.kind === "today") return current(tasks, lists).filter(t => t.due && t.due.slice(0, 10) <= today).sort(byDue)
     if (view.kind === "upcoming") return byDay(current(tasks, lists).filter(t => t.due), today)
     if (view.kind === "search") return found(tasks, view.query)
-    // Only an open parent takes a task into its page: one inside a done task is a row of the project's own (#4767)
-    const ids = {}
-    for (const t of open) ids[t.id] = true
     // A project under the same headings as Upcoming (Jari, #3881), and those without a due last, in the user's order
-    const mine = open.filter(t => t.list_id === view.id && !(t.parent && ids[t.parent]))
+    const mine = ownTasks(tasks).filter(t => t.list_id === view.id)
     return byDay(mine.filter(t => t.due), today)
         .concat(mine.filter(t => !t.due).sort(byDue).map(t => Object.assign({}, t, { section: "No due" })))
 }
