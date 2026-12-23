@@ -3,7 +3,7 @@
     {
       "name": "controllers_list",
       "title": "Controllers and what their controls do",
-      "description": "The user's controllers in Controllers (a Novation Launchkey MK3 and an Xbox controller) as JSON: service_running, devices [{id, name, state (connected, in use here, or who has it), controls [{id, name, for (turn: a knob or a wheel; press: a pad or a button; move: a stick), light (a pad with a light), signal_only (can't have an action), action (its id, none for none), signal}]}] and actions, the ones there are [{id, for (the controls it fits), does, target (the Home Assistant domains it takes after a colon: ha.dim:light.study), needs_light}]. Knobs and pads are numbered from the left, the first is knob1 (what the user calls the first knob); pads 1 to 8 are the upper row, 9 to 16 the lower. Use it before controllers_set. device gives one controller only.",
+      "description": "The user's controllers in Controllers (a Novation Launchkey MK3 and an Xbox controller) as JSON: service_running, devices [{id, name, state (connected, in use here, or who has it), controls [{id, name, for (turn: a knob or a wheel; press: a pad or a button; move: a stick), light (a pad with a light), signal_only (can't have an action), action (its id, none for none; a Home Assistant one without its target while the user keeps Home Assistant from you), signal}]}] and actions, the ones there are [{id, for (the controls it fits), does, target (the Home Assistant domains it takes after a colon: ha.dim:light.study), needs_light}]. Knobs and pads are numbered from the left, the first is knob1 (what the user calls the first knob); pads 1 to 8 are the upper row, 9 to 16 the lower. Use it before controllers_set. device gives one controller only.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -18,7 +18,7 @@
     {
       "name": "controllers_set",
       "title": "Give a control an action",
-      "description": "Gives a knob, a pad, a button or a stick of a controller an action, in place of the one it has: \"the first knob dims the study's light\" is device launchkey-mk3, control knob1, action ha.dim:light.study. controllers_list has the ids and which action fits which control. A Home Assistant action takes the entity's id after a colon: find it with the Home Assistant tools by the room or the name the user said, never guess it, and ask when several fit. One that isn't there, a light that can't be dimmed, or something that would open a door or a lock is refused with the reason. action none leaves the control without one, default gives back the one it came with. The control does it at once, on every computer of the user's that syncs settings; the user can undo it. Several controls: one call each. For anything that isn't among the actions, the control's signal can start a rule in Nightdrive's rules (give the control none first if it shouldn't do its action too). Returns control, action, does (in words), state (whether the controller is connected) and signal.",
+      "description": "Gives a knob, a pad, a button or a stick of a controller an action, in place of the one it has: \"the first knob dims the study's light\" is device launchkey-mk3, control knob1, action ha.dim:light.study. controllers_list has the ids and which action fits which control. A Home Assistant action takes the entity's id after a colon: find it with the Home Assistant tools by the room or the name the user said, never guess it, and ask when several fit. One that isn't there, a light that can't be dimmed, something that would open a door or a lock, or Enter is refused with the reason. A Home Assistant action asks the user on screen first, every time. action none leaves the control without one, default gives back the one it came with. The control does it at once, on every computer of the user's that syncs settings; the user can undo it. Several controls: one call each. For anything that isn't among the actions, the control's signal can start a rule in Nightdrive's rules (give the control none first if it shouldn't do its action too). Returns control, action, does (in words), state (whether the controller is connected) and signal.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -30,6 +30,8 @@
         "additionalProperties": false
       },
       "command": ["python3", "lib/claude.py", "set", "{device}", "{control}", "{action}"],
+      "asks_if": ["python3", "lib/claude.py", "asks", "{action}"],
+      "card": ["python3", "lib/claude.py", "card", "{device}", "{control}", "{action}"],
       "undo": ["python3", "lib/claude.py", "restore", "{device_id}", "{control_id}", "{was}"],
       "notice": "{device}, {control}: {does}",
       "notice_many": "Gave {count} controls an action",

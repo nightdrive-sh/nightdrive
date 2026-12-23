@@ -7,6 +7,7 @@ import select
 import sys
 import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import fakeseq  # noqa: E402
@@ -116,6 +117,17 @@ class ServiceTest(unittest.TestCase):
         self.go()
         self.assertEqual(self.state(), "held")
         self.assertEqual(self.seq.took()[:2], [ON, SESSION], "the Session layout too: Studio leaves Drum when it crashes")
+
+    def test_a_runs_pad_over_a_locked_screen(self):
+        """It moves the windows under it, as the desktop's actions, which wait for the unlock"""
+        self.one.set_actions({"pad1": "claude.run"})
+        with mock.patch.object(self.one, "runs", mock.Mock(opens=lambda cid: ["tasks", "task", "7"])), \
+                mock.patch.object(self.one, "desk", mock.Mock(open=lambda: True, locked=True)) as desk:
+            self.one.press("pad1")
+            self.assertEqual(self.started, [])
+            desk.locked = False
+            self.one.press("pad1")
+        self.assertEqual(self.started, [["tasks", "task", "7"]])
 
     def test_nothing_is_asked_by_the_clock(self):
         self.held()

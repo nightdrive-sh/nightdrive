@@ -4,9 +4,14 @@ action in the user's own words ("the first knob dims the study"). Undo puts back
   claude.py list [DEVICE]                  the devices, their controls and the actions there are
   claude.py set DEVICE CONTROL ACTION      an action's id, "none" or "default" (the one it came with)
   claude.py restore DEVICE CONTROL WAS     set's undo: its answer's "was"
+  claude.py asks ACTION                    "yes" when set asks the user on the card first (mcp.json's asks_if)
+  claude.py card DEVICE CONTROL ACTION     the card's rows, or why it can't be
+
+What is Home Assistant's asks on the card every time, as Claude's own Home Assistant tools do (home-assistant asks): a control
+with a script would otherwise be the way around the question.
 
 Home Assistant's row in Access holds here too: No there, and Claude gives no control anything of it. A scene or a script that
-would open a lock (home-assistant set … --check tells), or a switch that looks like a door's, is refused even with its choice
+would open a lock (home-assistant set … --check tells), or anything named as a door's, is refused even with its choice
 Unlock and open on: that one lets Claude open a door on the card, once, and a pad would do it whenever it is bumped.
 """
 import json
@@ -20,6 +25,7 @@ import levels
 import mapping
 import window
 
+HOME_LIB = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../home-assistant/lib"))
 ACCESS = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/mcp/access.py"))
 THEIRS = "That is the user's to pick, in Controllers' window; don't try it another way."
 
@@ -42,14 +48,24 @@ def does(action, name=""):
     return f"{said} ({name or target})" if target else said
 
 
+def access(right):
+    """Home Assistant's right in Access: allow, ask or no ("" when it can't be read)"""
+    r = subprocess.run([sys.executable, "-I", ACCESS, "value", "home-assistant", right], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    return r.stdout.strip()
+
+
 def listing(wanted=""):
     devices = [d for d in layouts.load() if wanted in ("", d.id)]
     if not devices:
         raise cli.Wrong(f"no controller {wanted}: {', '.join(d.id for d in layouts.load())}")
     state, running = states()
-    out = []
+    out, private = [], None
     for d in devices:
         now = mapping.actions(d)
+        for cid, action in now.items():
+            kind, target = mapping.split(action)
+            if target and (private := access("read") not in ("allow", "ask") if private is None else private):
+                now[cid] = kind         # which of their things it is, is what the No keeps from Claude
         out.append({"id": d.id, "name": d.name, "state": state.get(d.id, "") or "not known", "controls": [
             {"id": c["id"], "name": c["name"], "for": c["for"], **({"light": True} if c.get("light") else {}),
              **({"signal_only": True} if c.get("springs") else {}), "action": now.get(c["id"], "none"),
@@ -76,8 +92,7 @@ def as_claude():
     """Home Assistant as Access has it for Claude: refused where it is No, and home-assistant asked with the area's choices (none
     that can't be read is on), Unlock and open never"""
     for right in ("read", "modify"):
-        r = subprocess.run([sys.executable, "-I", ACCESS, "value", "home-assistant", right], stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        if r.stdout.strip() not in ("allow", "ask"):
+        if access(right) not in ("allow", "ask"):
             raise cli.Wrong("The user's Access (Settings › Claude › Access) says No to Home Assistant, so Claude gives no control anything of it. " + THEIRS)
     try:
         options = json.loads(os.environ.get("NIGHTDRIVE_MCP_OPTIONS_FROM") or "{}").get("home-assistant")
@@ -85,6 +100,15 @@ def as_claude():
         options = None
     options = {**options, "unlock": False} if isinstance(options, dict) else {}
     os.environ.update(NIGHTDRIVE_MCP="1", NIGHTDRIVE_MCP_OPTIONS=json.dumps(options))
+
+
+def named_as_a_door(entity, name):
+    """By Home Assistant's own words for it. Its --check notes a switch and a script only, as a scene there tells what it sets;
+    one that turns on a door's relay sets a switch, though, and only its name says what that is"""
+    if HOME_LIB not in sys.path:
+        sys.path.append(HOME_LIB)       # last, so that this folder's own modules stay the ones found
+    import opens
+    return opens.opening(entity, {"friendly_name": name})
 
 
 def thing(action):
@@ -102,18 +126,35 @@ def thing(action):
         raise cli.Wrong(f"Home Assistant has no {entity} that a control can have")
     if kind == "ha.dim" and not found["dim"]:
         raise cli.Wrong(f"{entity} can't be dimmed, only turned on and off (ha.toggle, on a pad or a button)")
-    if kind != "ha.dim" and checked(entity).get("Note"):
+    if kind != "ha.dim" and (checked(entity).get("Note") or named_as_a_door(entity, found["name"])):
         raise cli.Wrong(f"{entity} looks like a door's, a gate's or a lock's by its name, and a bumped control shouldn't open one. {THEIRS}")
     return found["name"]
 
 
-def put(device, cid, action):
+def wanted_of(device, cid, action):
+    """What set would do, checked: (the device, the control, the value for the settings, the thing's name)"""
     device = cli.device_of([device, cid], 1)[0]
     control = cli.control_of(device, cid)
     value = {"none": "", "default": None}.get(action, action)
     if value and (why := mapping.problem(control, value)):
         raise cli.Wrong(why)
-    name = thing(value) if value else ""
+    if value == "key.enter":    # Claude's card takes Enter as its Allow: no control becomes one unknown to whoever presses it
+        raise cli.Wrong(f"Claude makes no control an Enter, as Enter also answers its own questions. {THEIRS}")
+    return device, control, value, thing(value) if value else ""
+
+
+def asks(action):
+    return "yes" if mapping.split(action)[0].startswith("ha.") else "no"
+
+
+def card(device, cid, action):
+    device, control, value, name = wanted_of(device, cid, action)
+    now = value if value is not None else device.start.get(cid, "")
+    return {"Control": f"{device.name}, {control['name']}", "Does": does(now, name)}
+
+
+def put(device, cid, action):
+    device, control, value, name = wanted_of(device, cid, action)
     key = f"{device.id}.{cid}"
     was = None
 
@@ -139,12 +180,14 @@ def restore(device, cid, was):
 
 def main(argv):
     cmd, *args = argv or [""]
-    todo = {"list": (listing, (0, 1)), "set": (put, (3, 3)), "restore": (restore, (3, 3))}.get(cmd)
+    todo = {"list": (listing, (0, 1)), "set": (put, (3, 3)), "restore": (restore, (3, 3)),
+            "asks": (asks, (1, 1)), "card": (card, (3, 3))}.get(cmd)
     if not todo or not todo[1][0] <= len(args) <= todo[1][1]:
         print(__doc__.strip(), file=sys.stderr)
         return 2
     try:
-        print(json.dumps(todo[0](*args), ensure_ascii=False))
+        got = todo[0](*args)
+        print(got if isinstance(got, str) else json.dumps(got, ensure_ascii=False))
         return 0
     except cli.Wrong as e:
         print(e, file=sys.stderr)

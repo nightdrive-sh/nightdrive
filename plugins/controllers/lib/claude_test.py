@@ -23,7 +23,8 @@ import window  # noqa: E402
 TOOLS = {t["name"]: t for t in json.loads((HERE.parent / "mcp.json").read_text())["tools"]}
 STATES = [{"id": "light.study", "domain": "light", "name": "Study light", "dimmable": True, "area": "Study"},
           {"id": "light.old", "domain": "light", "name": "Old lamp"}, {"id": "switch.gate", "domain": "switch", "name": "Gate"},
-          {"id": "script.leave", "domain": "script", "name": "Leave"}, {"id": "scene.evening", "domain": "scene", "name": "Evening"}]
+          {"id": "script.leave", "domain": "script", "name": "Leave"}, {"id": "scene.evening", "domain": "scene", "name": "Evening"},
+          {"id": "scene.arrive", "domain": "scene", "name": "Avaa autotalli"}]
 # A Home Assistant that tells its states, and answers set's --check as bin/home-assistant does
 HOME = """#!/bin/sh
 echo "$NIGHTDRIVE_MCP $NIGHTDRIVE_MCP_OPTIONS $*" >> "$0.log"
@@ -111,6 +112,7 @@ class SetTest(Case):
         """Not even with Unlock and open on: that is for the card, once, and a pad is bumped"""
         self.refused("opens lock.front", "launchkey-mk3", "pad9", "ha.run:script.leave")
         self.refused("looks like a door's", "launchkey-mk3", "pad9", "ha.toggle:switch.gate")
+        self.refused("looks like a door's", "launchkey-mk3", "pad9", "ha.run:scene.arrive")     # its members don't tell
         os.environ["NIGHTDRIVE_MCP_OPTIONS_FROM"] = "oops"
         self.refused("opens lock.front", "launchkey-mk3", "pad9", "ha.run:script.leave")
         self.assertIn('1 {} states', Path(str(self.home) + ".log").read_text(), "asked as Claude, with no choice on")
@@ -118,6 +120,27 @@ class SetTest(Case):
         self.refused("opens lock.front", "launchkey-mk3", "pad9", "ha.run:script.leave")
         self.refused("looks like a door's", "launchkey-mk3", "pad9", "ha.toggle:switch.gate")
         self.assertIn('1 {"unlock": false, "presence": true} set', Path(str(self.home) + ".log").read_text())
+
+    def test_no_control_becomes_an_enter(self):
+        """Enter is Allow on Claude's own card; the one the Xbox controller came with is still given back"""
+        self.refused("no control an Enter", "launchkey-mk3", "pad9", "key.enter")
+        self.assertEqual(claude.put("xbox", "a", "default")["action"], "key.enter")
+
+    def test_home_assistants_ask_every_time(self):
+        """As Claude's Home Assistant tools do: a pad isn't the way around the card"""
+        self.assertEqual(TOOLS["controllers_set"]["asks_if"], ["python3", "lib/claude.py", "asks", "{action}"])
+        for action, said in (("ha.run:script.leave", "yes"), ("ha.toggle:switch.a", "yes"), ("ha.dim:light.study", "yes"),
+                             ("volume.system", "no"), ("none", "no"), ("default", "no")):
+            r = subprocess.run(["python3", "lib/claude.py", "asks", action], cwd=HERE.parent, capture_output=True, text=True)
+            self.assertEqual((r.stdout, r.returncode), (said + "\n", 0), action)
+
+    def test_the_card_names_the_thing(self):
+        self.assertEqual(claude.card("launchkey-mk3", "pad9", "ha.run:scene.evening"),
+                         {"Control": "Launchkey MK3, Pad 9", "Does": "Home Assistant: Run a scene or a script (Evening)"})
+        self.assertEqual(claude.card("xbox", "a", "default")["Does"], "Desktop: Open what is picked")
+        with self.assertRaisesRegex(cli.Wrong, "looks like a door's"):
+            claude.card("launchkey-mk3", "pad9", "ha.toggle:switch.gate")
+        self.assertEqual(self.own(), {}, "a card changes nothing")
 
     def test_home_assistant_is_no_in_access(self):
         for right in ("read", "modify"):
@@ -141,6 +164,14 @@ class ListTest(Case):
         self.assertEqual([d["id"] for d in claude.listing("xbox")["devices"]], ["xbox"])
         with self.assertRaises(cli.Wrong):
             claude.listing("piano")
+
+    def test_what_access_keeps_isnt_listed(self):
+        mapping.ndsettings.update(mapping.AREA, {"launchkey-mk3.knob1": "ha.dim:light.study"})
+        self.assertEqual(claude.listing()["devices"][0]["controls"][0]["action"], "ha.dim:light.study")
+        access = Path(self.dir.name) / "access.py"
+        access.write_text("print('no')\n")
+        with mock.patch.object(claude, "ACCESS", str(access)):
+            self.assertEqual(claude.listing()["devices"][0]["controls"][0]["action"], "ha.dim")
 
 
 class ToolsTest(unittest.TestCase):

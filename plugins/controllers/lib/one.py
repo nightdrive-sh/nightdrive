@@ -106,6 +106,8 @@ class One:
     def press(self, cid):
         action = self.actions.get(cid, "")
         if action == "claude.run":
+            if self.desk.open() and self.desk.locked:       # a window's focus is the desktop's, as presses.DESKTOP
+                return
             argv = self.runs.opens(cid)
             if argv:
                 self.start(argv)
