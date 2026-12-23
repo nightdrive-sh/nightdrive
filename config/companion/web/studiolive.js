@@ -21,18 +21,23 @@ const HISTORY = ["undo", "redo"];
 
 // status: "wait" before the first word, "open", "closed" (Studio isn't open) or "off" (no connection)
 export const live = { status: "wait", era: null, parts: {}, client: null };
+// The meters' peaks as last told: { levels: { track id: peak }, peak }
+export const heard = { levels: {}, peak: 0 };
 let changed = () => {}, replaced = () => {};
 let es = null, wanted = false, heardAt = 0;
 let queue = [];             // { op, era } (era: the song it was made for, none for the transport's) or { end: true }
 let held = 0;               // fingers down
 let told = false;           // the last POST said held
 let saidAt = 0, busy = false, timer = 0, notBefore = 0;
-const mine = new Map();     // "synth 3 cutRest", "effect 3 0 delay mix" → { v, at: when its POST was answered, 0 before }
+let meters = false;         // the page shows meters, so the levels are to come
+let metersTold = false;     // what Studio last heard of that, on this connection to it
+const mine = new Map();     // "synth 3 cutRest", "mix 3 volume", "effect 3 0 delay mix" → { v, at: when its POST was answered, 0 before }
 const ON = "@on";           // an effect's switch among its knobs there
 
 // ---- The stream
 
-// onChange: something to draw; onReplaced: another song (or this one after an undo), so no finger may go on turning it
+// onChange: something to draw; onReplaced: another song (or this one after an undo), so no finger may go on turning it;
+// with "chain" only another track is picked or its effects changed, which the mixer's fingers needn't mind
 export function start(onChange, onReplaced) {
   changed = onChange;
   replaced = onReplaced;
@@ -41,12 +46,13 @@ export function start(onChange, onReplaced) {
   connect();
 }
 export function stop() {
-  wanted = false;
+  wanted = meters = false;
   es?.close();
   es = null;
   forget();
 }
-function forget() { queue = []; mine.clear(); told = false; live.client = null; }
+function forget() { queue = []; mine.clear(); told = metersTold = false; live.client = null; silent(); }
+function silent() { heard.levels = {}; heard.peak = 0; }
 
 function connect() {
   es?.close();
@@ -72,16 +78,18 @@ function connect() {
     era(d.era);
     settle();
     changed();
+    flush();        // the meters, if they show, are asked for anew
   });
   on("change", d => {
     const was = chain();
     Object.assign(live.parts, d.parts);
     // Before the next drawing: of two effects alike, only this tells that the one under a finger moved
-    if (chain() !== was) replaced();
+    if (chain() !== was) replaced("chain");
     era(d.era);
     settle();
     changed();
   });
+  on("levels", d => { Object.assign(heard, d); if (meters) changed(); });
   on("ping", () => {});
   s.onerror = () => {
     if (s !== es) return;
@@ -141,9 +149,15 @@ function over(at, own) {
   }
   return out;
 }
+// A track's mix the same way: { volume, pan, mute, solo, … }; undefined once it is gone
+export function mix(track) {
+  const t = live.parts.tracks?.find(t => t.id === track);
+  return t && over(place({ op: "mix", track }), t);
+}
 // What the song says of one set here; undefined when it doesn't tell of it (another track is picked)
 function says(key) {
   const p = live.parts, [op, track, ...rest] = key.split(" ");
+  if (op === "mix") return p.tracks?.find(t => String(t.id) === track)?.[rest[0]];      // any track's, picked or not
   if (String(p.picked) !== track) return undefined;
   if (op !== "effect") return p.sound?.[op] ? none(p.sound[op][rest[0]]) : undefined;
   const [index, type, k] = rest, f = p.effects?.[index];
@@ -170,6 +184,8 @@ export const isHeld = () => held > 0;
 
 // A track's sound turned: op "synth", "fm" or "sound", changes { control: value }
 export const set = (op, track, changes) => turn({ op, track }, changes);
+// A track's volume, pan, mute or solo; nothing on one just removed in Studio
+export const setMix = (track, changes) => { if (mix(track)) turn({ op: "mix", track }, changes); };
 // An effect's knobs (fx: aim's), or on and off
 export const setEffect = (fx, changes) => { if (there(fx)) turn(fx, changes); };
 export function switchEffect(fx, on) {
@@ -207,6 +223,13 @@ export function act(op) {
   if (!held) queue.push({ end: true });
   flush();
 }
+// Whether the levels are to come: told to Studio with the next POST, and again on a new connection
+export function showMeters(on) {
+  if (meters === on) return;
+  meters = on;
+  if (!on) silent();
+  flush();
+}
 export function button(name) {
   // Undone in the middle of a drag, the drag would go on over it
   if (live.status !== "open" || HISTORY.includes(name) && held) return;
@@ -233,7 +256,7 @@ function next() {
     ops.push(q.op);
     if (history) break;
   }
-  if (!ops.length && !end && !(told && held && performance.now() - saidAt >= AGAIN_MS)) return null;
+  if (!ops.length && !end && meters === metersTold && !(told && held && performance.now() - saidAt >= AGAIN_MS)) return null;
   return { ops, held: !end && held > 0 };
 }
 
@@ -252,19 +275,20 @@ function flush() {
 async function send({ ops, held: down }) {
   busy = true;
   saidAt = performance.now();
-  const { client, era: made } = live;
+  const { client, era: made } = live, levels = meters;
   const presses = ops.filter(o => o.op === "button");
   let r = null, got = {};
   try {
     r = await fetch(PATH, {
       method: "POST", headers: { "Content-Type": "application/json", "X-Companion": "1" },
-      body: JSON.stringify({ client, era: made, ops, held: down }), signal: AbortSignal.timeout?.(POST_MS),
+      body: JSON.stringify({ client, era: made, ops, held: down, ...(levels !== metersTold && { levels }) }), signal: AbortSignal.timeout?.(POST_MS),
     });
     got = await r.json().catch(() => ({}));
   } catch { /* no answer: r stays null */ }
   if (client === live.client) {
     if (r?.ok) {
       told = down;
+      metersTold = levels;
       answered(ops);
       if (presses.some(o => HISTORY.includes(o.name)) && live.era === made) await nextEra(made);
     } else {

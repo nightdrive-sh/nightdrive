@@ -3,9 +3,11 @@ and no sound. It takes what the page sends as it is: Studio's own checks are in 
 and the instruments' names are read from Studio's own files (none of them in a copy of Companion without the repo)."""
 import copy
 import json
+import math
 import os
 import re
 import threading
+import time
 
 import sharedjs
 import studiolive
@@ -23,6 +25,7 @@ TRACKS = [
             "glide": 0, "octave": 0, "mono": False},
      "effects": [{"type": "reverb", "on": True, "params": {"size": 0.8, "decay": 0.65, "tone": 0.5, "mix": 0.3}}]},
 ]
+MASTER = [{"type": "compressor", "on": True, "params": {}}, {"type": "eq", "on": False, "params": {}}]
 OWN = {"synth": ("synth",), "fm": ("fm",), "sampled": ("program", "sound"), "drums": ("kit",)}
 KITS = [{"id": i, "name": n} for i, n in (("808", "808"), ("909", "909"), ("lofi", "Lo-fi"), ("gm:0", "Acoustic"),
                                          ("gm:8", "Room"), ("gm:32", "Jazz"), ("gm:40", "Brushes"))]
@@ -63,7 +66,7 @@ def programs():
 class _Page(studiolive.Stream):
     def __init__(self, demo):
         super().__init__()
-        self.demo, self.held = demo, False
+        self.demo, self.held, self.metered = demo, False, False
 
     def ask(self, body):
         return self.demo.change(self, body)
@@ -78,7 +81,7 @@ class Demo(studiolive.Live):
         super().__init__("")
         self.lock = threading.RLock()
         self.song = {"tracks": [dict({"volume": 0.8, "pan": 0, "mute": False, "solo": False, "effects": []}, **t)
-                                for t in copy.deepcopy(TRACKS)], "master": []}
+                                for t in copy.deepcopy(TRACKS)], "master": copy.deepcopy(MASTER)}
         self.undo, self.redo, self.dragged = [], [], False
         self.picked, self.era = 2, 1
         self.transport = {"playing": False, "recording": False, "counting": False, "countLeft": 0, "canRecord": True,
@@ -114,6 +117,8 @@ class Demo(studiolive.Live):
         with self.lock:
             ops = body.get("ops") or []
             page.held = body.get("held") is True
+            if isinstance(body.get("levels"), bool):
+                page.metered = body["levels"]
             if body.get("era") != self.era and any(o.get("op") != "button" or o.get("name") in ("undo", "redo") for o in ops):
                 return {"error": "The song changed meanwhile", "stale": True}
             before = copy.deepcopy(self.song)
@@ -150,6 +155,25 @@ class Demo(studiolive.Live):
                     tr["counting"] = tr["countLeft"] > 0
                     tr["recording"] = not tr["counting"]
             self._tell()
+
+    def _meter(self, stop):
+        """Made-up peaks ten times a second while it plays, each track with a rhythm of its own; silence at the end"""
+        start = time.monotonic()
+        while not stop.wait(0.1):
+            beat = (time.monotonic() - start) * TEMPO / 60
+            with self.lock:
+                tracks = self.song["tracks"]
+                solo = any(t["solo"] for t in tracks)
+                levels = {str(t["id"]): 0 if t["mute"] or solo and not t["solo"] else
+                          round(0.7 * t["volume"] * math.exp(-3 * (beat * (1, 2, 0.5, 1)[i % 4] % 1)), 4)
+                          for i, t in enumerate(tracks)}
+            self._loud(levels, min(1, 1.3 * max(levels.values())))
+        self._loud({}, 0)
+
+    def _loud(self, levels, peak):
+        for p in list(self.streams.values()):
+            if getattr(p, "metered", False):
+                p.loud({"levels": levels, "peak": peak})
 
     def _op(self, op):
         what = op["op"]
@@ -213,7 +237,8 @@ class Demo(studiolive.Live):
             raise ValueError(name)
         if tr["playing"] and not self.ticking:
             self.ticking = threading.Event()
-            threading.Thread(target=self._tick, args=(self.ticking,), daemon=True).start()
+            for run in (self._tick, self._meter):
+                threading.Thread(target=run, args=(self.ticking,), daemon=True).start()
         elif not tr["playing"] and self.ticking:
             self.ticking.set()
             self.ticking = None

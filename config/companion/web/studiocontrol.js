@@ -1,20 +1,21 @@
-// Studio's control surface (#5292, #5727): the song open in Studio on the computer, its picked track's sound or effects
-// and the transport for fingers, on an iPad beside the MIDI keyboard. A page of the Studio view (studio.js) over the
-// whole of it: the transport over the tracks over the sound or the effects. The picked track is Studio's own, as the
+// Studio's control surface (#5292, #5727): the song open in Studio on the computer, its picked track's sound or effects,
+// the mixer and the transport for fingers, on an iPad beside the MIDI keyboard. A page of the Studio view (studio.js) over the
+// whole of it: the transport over the tracks over the page. The picked track is Studio's own, as the
 // keyboard plays it; the page, the synth's row and the picked effect are the iPad's. The looks and the ways were agreed on in a demo (docs/demos/studio-ipad).
 import { esc, post, toast } from "./api.js";
 import { backButton } from "./appframe.js";
 import { glyph } from "./glyph.js";
 import { libs } from "./studiolibs.js";
-import { act, button, live, start, stop } from "./studiolive.js";
+import { act, button, live, showMeters, start, stop } from "./studiolive.js";
 import { releaseAll, tap } from "./studioknob.js";
 import * as Fx from "./studiofx.js";
+import * as Mixer from "./studiomixer.js";
 import * as Sound from "./studiosound.js";
 
 export const available = libs !== null;
 const OPENING_MS = 20000;       // how long Open Studio says it opens before it can be pressed again
 const FLASH_MS = 120;           // the metronome's light on a beat
-const PAGES = { sound: Sound, effects: Fx };
+const PAGES = { sound: Sound, effects: Fx, mixer: Mixer };
 let tab = "sound";              // the page shown, kept while the app is open
 let view = null;                // { el, page, shown, tracks, note, asked, opening, sizes, beat }
 
@@ -61,7 +62,8 @@ export function open(el, back) {
   for (const n of ["gesturestart", "gesturechange", "contextmenu"]) root.addEventListener(n, e => e.preventDefault(), { passive: false });
   view.sizes = new ResizeObserver(() => { view?.page?.lay(); dirty(); });
   view.sizes.observe(root);
-  start(dirty, releaseAll);
+  // Another track picked under the mixer's fingers changes nothing there: each slider is its own track's
+  start(dirty, why => { if (why !== "chain" || tab !== "mixer") releaseAll(); });
   dirty();
   return () => {
     releaseAll();
@@ -111,6 +113,8 @@ function draw(at) {
   text(".sc-where", t.counting ? String(t.countLeft) : `${Math.floor(beat / bpb) + 1}.${beat % bpb + 1}`);
   el.querySelector(".sc-where").classList.toggle("count", !!t.counting);
   text(".sc-name", p.song.name);
+  el.classList.toggle("mixing", tab === "mixer");
+  showMeters(tab === "mixer");
   el.querySelector('[data-b="undo"]').disabled = !p.song.undo;
 
   tracks(p);
@@ -187,7 +191,7 @@ function page(now) {
   box.innerHTML = "";
   box.scrollTop = 0;
   view.shown = now;
-  view.page = PAGES[tab].open(box, colour(live.parts.picked), dirty);
+  view.page = PAGES[tab].open(box, colour(live.parts.picked), dirty, colour);
   view.page.lay();
 }
 

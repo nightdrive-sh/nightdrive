@@ -29,6 +29,36 @@ export function grip(onEnd) {
 }
 
 export function slider(o) {
+  const stops = Array.from({ length: o.stops || 0 }, (_, i) => `<i style="bottom:${i / (o.stops - 1) * 100}%"></i>`).join("");
+  const el = control(o, `<div class="sc-groove"><div class="sc-fill"></div>${stops}<div class="sc-grab"></div></div>`, v => {
+    grab.style.bottom = v * 100 + "%";
+    fill.style.bottom = (o.centred ? Math.min(v, 0.5) : 0) * 100 + "%";
+    fill.style.height = (o.centred ? Math.abs(v - 0.5) : v) * 100 + "%";
+  }, () => groove.clientHeight);
+  const [groove, fill, grab] = [".sc-groove", ".sc-fill", ".sc-grab"].map(c => el.querySelector(c));
+  return el;
+}
+
+// The same as a round knob, dragged up and down: the mixer's Pan, where a column has no room for a second slider
+export function knob(o) {
+  const el = control(o, `<svg class="sc-dial" viewBox="0 0 100 100"><path class="tr" d="${arc(0, 1)}"/><path class="va"/><line x1="50" y1="14" x2="50" y2="31"/></svg>`, v => {
+    turned.setAttribute("d", arc(o.centred ? 0.5 : 0, v));
+    mark.setAttribute("transform", `rotate(${SWEEP * (v - 0.5)} 50 50)`);
+  }, () => TRAVEL);
+  const turned = el.querySelector(".va"), mark = el.querySelector("line");
+  return el;
+}
+const TRAVEL = 220;             // px of drag from a knob's end to end
+const SWEEP = 270, RADIUS = 45; // its arc: degrees, and in the drawing's 100
+function arc(a, b) {
+  const [from, to] = a < b ? [a, b] : [b, a];
+  if (to - from < 0.002) return "";
+  const at = v => { const r = (SWEEP * (v - 0.5) - 90) * Math.PI / 180; return `${(50 + RADIUS * Math.cos(r)).toFixed(2)} ${(50 + RADIUS * Math.sin(r)).toFixed(2)}`; };
+  return `M${at(from)}A${RADIUS} ${RADIUS} 0 ${(to - from) * SWEEP > 180 ? 1 : 0} 1 ${at(to)}`;
+}
+
+// What both are: inside its picture, show(v) draws it at v, span() the px of drag from end to end
+function control(o, inside, show, span) {
   const el = document.createElement("div");
   el.className = "sc-ctl";
   el.dataset.name = o.label;
@@ -37,19 +67,15 @@ export function slider(o) {
   el.setAttribute("aria-label", o.label);
   el.setAttribute("aria-valuemin", "0");
   el.setAttribute("aria-valuemax", "100");
-  const stops = Array.from({ length: o.stops || 0 }, (_, i) => `<i style="bottom:${i / (o.stops - 1) * 100}%"></i>`).join("");
-  el.innerHTML = `<div class="sc-cn">${esc(o.label)}</div><div class="sc-cv"></div>
-    <div class="sc-groove"><div class="sc-fill"></div>${stops}<div class="sc-grab"></div></div>`;
-  const [value, groove, fill, grab] = [".sc-cv", ".sc-groove", ".sc-fill", ".sc-grab"].map(c => el.querySelector(c));
+  el.innerHTML = `<div class="sc-cn">${esc(o.label)}</div><div class="sc-cv"></div>${inside}`;
+  const value = el.querySelector(".sc-cv");
   let shown = null;
   el.draw = () => {
     const v = clamp(o.get()), words = o.text();
     if (shown === v + words) return;
     shown = v + words;
     value.textContent = words;
-    grab.style.bottom = v * 100 + "%";
-    fill.style.bottom = (o.centred ? Math.min(v, 0.5) : 0) * 100 + "%";
-    fill.style.height = (o.centred ? Math.abs(v - 0.5) : v) * 100 + "%";
+    show(v);
     el.setAttribute("aria-valuenow", Math.round(v * 100));
     el.setAttribute("aria-valuetext", words);
   };
@@ -74,7 +100,7 @@ export function slider(o) {
       moving = true; y0 = e.clientY; lastTap = -1e4;
       return;
     }
-    o.set(clamp(v0 + (y0 - e.clientY) / Math.max(1, groove.clientHeight)));
+    o.set(clamp(v0 + (y0 - e.clientY) / Math.max(1, span())));
     say();
   });
   for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(n, e => { if (e.pointerId === id) letGo(); });

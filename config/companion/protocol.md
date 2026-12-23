@@ -427,7 +427,7 @@ The home's Studio card is there with the Studio plugin on (the state's `plugins`
 
 The song open in Studio on this computer, turned from an iPad while its keyboard is played (#5292). The Studio view's
 Control (`web/studiocontrol.js`, #5727) shows it: `studiolive.js` keeps the stream and sends, `studiosound.js` has the
-sounds, `studiofx.js` the effects (#5729), `studioscope.js` the curve, `studioknob.js` a slider, all in Studio's own words, ranges and presets
+sounds, `studiofx.js` the effects (#5729), `studiomixer.js` the mixer (#5730), `studioscope.js` the curve, `studioknob.js` a slider, all in Studio's own words, ranges and presets
 (`studiolibs.js`, shared by `lib/sharedjs.py`). `lib/studiolive.py` passes between the page and Studio's window, which listens on
 `$XDG_RUNTIME_DIR/nightdrive/studio-remote.sock` (`plugins/studio/app/RemoteControl.qml`) and checks every change
 (`remote.js`). With two Studios open the first has it.
@@ -443,7 +443,8 @@ The stream's events:
 - `state` `{ client, open, era, parts }`: the whole, at the start and when Studio opens or closes (`open` false, `parts`
   empty). `client` names this stream in the page's POSTs.
 - `change` `{ era, parts }`: the parts that changed, each whole. At most one in 30 ms; only the newest waits for a slow page.
-- `levels` `{ levels: { track id: peak }, peak }`, ten a second, once a POST has said `levels: true` (until `false`).
+- `levels` `{ levels: { track id: peak }, peak }`, each the loudest since the last, at most ten a second and only when they
+  change, once a POST has said `levels: true` (until `false`; a new stream, or Studio opened again, needs it said again).
 - `ping` every 15 s without another.
 
 The parts: `song` `{ name, tempo, bars, beatsPerBar, undo, redo }` (null with none open), `tracks`

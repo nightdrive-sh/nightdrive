@@ -48,6 +48,8 @@ ShellRoot {
         else if (b === "punch") song.endGesture()
         else if (b === "play") eng.playing = !eng.playing
         else if (b === "undo") song.undo()
+        // A drum's hit between two tellings of the levels, and its end
+        else if (b === "stop") { eng.peak = 0.9; eng.levels = { "12": 0.8 }; eng.peak = 0; eng.levels = {} }
     } }
     RemoteControl { studio: win; song: song; engine: eng; recorder: rec }
     Component.onCompleted: song.open({ name: "Test", tempo: 110, bars: 4, beatsPerBar: 4, loopStart: 0, loopEnd: 0, tracks: [
@@ -182,6 +184,17 @@ class Remote(unittest.TestCase):
         p.send(levels=True)
         p.until(lambda p: p.levels)
         self.assertEqual((p.levels["levels"], p.levels["peak"]), ({"12": 0.25}, 0.5))
+        # The loudest since the last telling, however short; then silence, told once
+        p.levels = None
+        p.send({"op": "button", "name": "stop"})
+        p.until(lambda p: p.levels and p.levels["peak"])
+        self.assertEqual((p.levels["levels"], p.levels["peak"]), ({"12": 0.8}, 0.9))
+        p.until(lambda p: not p.levels["peak"])
+        self.assertEqual(p.levels["levels"], {})
+        p.levels = None
+        p.s.settimeout(0.5)
+        with self.assertRaises(TimeoutError):
+            p.read()
 
     def test_where_it_is(self):
         # The marker at rest, the playhead while playing (the stub engine stands at the start)

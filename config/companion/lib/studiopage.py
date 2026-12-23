@@ -1,4 +1,4 @@
-"""Studio's control surface in a headless Chromium for its tests (webstudiocontrol_test.py, webstudiofx_test.py): the
+"""Studio's control surface in a headless Chromium for its tests (webstudio*_test.py): the
 demo's made-up song (studiolive_demo.py) on a server of its own, driven through DevTools with real touches.
 STUDIO_SHOTS=DIR keeps the pictures."""
 import concurrent.futures
@@ -143,11 +143,19 @@ class Handler(server.Handler):
                 demo.picked = 4
             demo._tell()
             return self._send(200, {})
+        if self.path == "/test/metered":
+            return self._send(200, [getattr(p, "metered", False) for p in demo.streams.values()])
+        if self.path == "/test/removed":
+            with demo.lock:
+                demo.song["tracks"].pop()
+            demo._tell()
+            return self._send(200, {})
         if self.path == "/test/slow":
             demo.slow = 0.4
             return self._send(200, {})
         if self.path == "/test/shut":
             demo.waiting.shut()
+            demo.waiting.metered = False
             return self._send(200, {})
         if self.path == "/test/reopen":
             demo.waiting.told(demo.era, demo.parts())
@@ -177,6 +185,7 @@ def drive(script, width, height, what, closed=False):
         # Studio isn't open until Open Studio is pressed
         def stream():
             s = studiolive.Stream()
+            s.metered = False
             s.shut()
             s.ask = lambda body: demo.change(s, body)
             demo.waiting = s

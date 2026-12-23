@@ -44,12 +44,32 @@ Item {
     function tellAll() { late = false; for (const p of pages) p.tell(now) }
     Timer { id: pace; interval: remote.stateEvery; onTriggered: if (remote.late && remote.now) { remote.tellAll(); restart() } }
 
+    // The meters, told ten times a second: each track's loudest since the last telling, as the engine's are of ~30 ms
+    // each, and a drum hit between two tellings would never show. Told only when they change, so silence says nothing
+    readonly property bool metering: pages.some(p => p.levels)
+    property var loudest: ({})
+    property real loudestPeak: 0
+    function hear() {
+        const now = engine.levels
+        for (const id in now) loudest[id] = Math.max(loudest[id] || 0, now[id])
+        loudestPeak = Math.max(loudestPeak, engine.peak)
+    }
+    onMeteringChanged: { loudest = {}; loudestPeak = 0 }
+    Connections {
+        target: remote.engine
+        enabled: remote.metering
+        function onLevelsChanged() { remote.hear() }
+    }
     Timer {
         interval: remote.levelsEvery
         repeat: true
-        running: remote.pages.some(p => p.levels)
+        running: remote.metering
         onTriggered: {
-            for (const p of remote.pages) if (p.levels) p.say({ ev: "levels", levels: remote.engine.levels, peak: remote.engine.peak })
+            remote.hear()                      // one that stands still too
+            const out = { ev: "levels", levels: remote.loudest, peak: remote.loudestPeak }, line = JSON.stringify(out)
+            remote.loudest = {}
+            remote.loudestPeak = 0
+            for (const p of remote.pages) if (p.levels && p.metered !== line) { p.metered = line; p.say(out) }
         }
     }
 
@@ -73,7 +93,10 @@ Item {
         page.heardAt = Date.now()
         const was = song.era
         const got = Remote.read(msg, { era: song.era, project: song.project, picked: song.picked, kits: engine.kits, programs: engine.programs })
-        if (typeof msg.levels === "boolean") page.levels = msg.levels
+        if (typeof msg.levels === "boolean") {
+            if (msg.levels && !page.levels) page.metered = ""      // told at once, though nothing changes
+            page.levels = msg.levels
+        }
         // Fingers are down or up whatever became of the changes
         page.held = msg.held === true
         if (!got.error) {
@@ -130,6 +153,7 @@ Item {
             property var sent: ({})            // each part as last told, so only what changed goes
             property bool held: false
             property bool levels: false
+            property string metered: ""        // the levels as last told
             property double heardAt: 0
             function say(obj) { if (connected) { write(JSON.stringify(obj) + "\n"); flush() } }
             function tell(parts) {
