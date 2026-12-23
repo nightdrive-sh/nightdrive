@@ -213,7 +213,8 @@ class Service:
             with selectors.DefaultSelector() as sel:
                 sel.register(self.seq.fileno(), selectors.EVENT_READ, "midi")
                 sel.register(stop, selectors.EVENT_READ, "stop")
-                sel.register(self.settings, selectors.EVENT_READ, "settings")
+                if self.settings.fd >= 0:
+                    sel.register(self.settings, selectors.EVENT_READ, "settings")
                 if self.resume.fd is not None:
                     sel.register(self.resume.fd, selectors.EVENT_READ, "resume")
                 if self.sessions.sock:
