@@ -8,14 +8,15 @@ anything new (nor mark a file as failed because its drawing was killed) between 
 import contextlib, os, shutil, signal, subprocess, tempfile, threading
 
 _gate = threading.RLock()    # R: a second signal may come while stop() runs, in the same thread
-_children, _paths = set(), set()
+_children, _folders = set(), set()
 
 
 def run(cmd, timeout, check=False, capture_output=True):
-    """subprocess.run, for a child that stop() ends. In a process group of its own, so that what it started goes too"""
+    """subprocess.run, for a child that stop() ends. In a process group of its own, so that what it started goes too;
+    without stdin, as a terminal's would stop a group in the background (ffmpeg reads its keys)"""
     pipe = subprocess.PIPE if capture_output else None
     with _gate:
-        p = subprocess.Popen(cmd, stdout=pipe, stderr=pipe, process_group=0)
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=pipe, stderr=pipe, process_group=0)
         _children.add(p)
     try:
         out, err = p.communicate(timeout=timeout)
@@ -32,38 +33,55 @@ def run(cmd, timeout, check=False, capture_output=True):
 
 
 @contextlib.contextmanager
+def tmpdir():
+    """A folder() where all of this process's temporary files go, the libraries' too: gdk-pixbuf copies each picture it
+    reads into TMPDIR, which GLib looks up once, so this comes before gi is used"""
+    before = os.environ.get("TMPDIR"), tempfile.tempdir
+    with folder() as path:
+        os.environ["TMPDIR"] = tempfile.tempdir = path
+        try:
+            yield path
+        finally:
+            tempfile.tempdir = before[1]
+            if before[0] is None:
+                del os.environ["TMPDIR"]
+            else:
+                os.environ["TMPDIR"] = before[0]
+
+
+@contextlib.contextmanager
 def folder():
     """A temporary folder, removed at the end or by stop()"""
     with _gate:
         path = tempfile.mkdtemp()
-        _paths.add(path)
+        _folders.add(path)
     try:
         yield path
     finally:
         _remove(path)
 
 
-@contextlib.contextmanager
-def part(folder):
-    """An empty file in folder to write and move into its place; removed if it is still there at the end"""
+def write(path, data):
+    """data as path, whole: written beside its place and moved in, all under the lock, so stop() comes before or after"""
     with _gate:
-        fd, path = tempfile.mkstemp(dir=folder, suffix=".part")
-        _paths.add(path)
-    os.close(fd)
-    try:
-        yield path
-    finally:
-        _remove(path)
+        fd, part = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".part")      # mode 0600
+        try:
+            with open(fd, "wb") as f:
+                f.write(data)
+            os.replace(part, path)
+        except BaseException:
+            os.unlink(part)
+            raise
 
 
 def _remove(path):
-    if os.path.isdir(path):
+    # Again if need be: a thread still at work may add a file while it is being emptied. Once it is gone, none can
+    for _ in range(50):
         shutil.rmtree(path, ignore_errors=True)
-    else:
-        with contextlib.suppress(OSError):
-            os.unlink(path)
+        if not os.path.exists(path):
+            break
     with _gate:
-        _paths.discard(path)
+        _folders.discard(path)
 
 
 def _kill(p):
@@ -81,7 +99,7 @@ def stop(code):
     for p in children:           # gone before their folders are, or one could still write there
         with contextlib.suppress(subprocess.TimeoutExpired):
             p.wait(timeout=2)
-    for path in list(_paths):
+    for path in list(_folders):
         _remove(path)
     os._exit(code)
 

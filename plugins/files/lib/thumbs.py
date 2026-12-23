@@ -88,11 +88,9 @@ def _scaled(src, px):
 def _save(pb, out, u, st):
     """Written beside its place first and moved in, so another app never reads half a file"""
     out.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with leftovers.part(out.parent) as tmp:
-        pb.savev(tmp, "png", ["tEXt::Thumb::URI", "tEXt::Thumb::MTime", "tEXt::Thumb::Size", "tEXt::Software"],
-                 [u, str(int(st.st_mtime)), str(st.st_size), "Nightdrive Files"])
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, out)
+    _, png = pb.save_to_bufferv("png", ["tEXt::Thumb::URI", "tEXt::Thumb::MTime", "tEXt::Thumb::Size", "tEXt::Software"],
+                                [u, str(int(st.st_mtime)), str(st.st_size), "Nightdrive Files"])
+    leftovers.write(out, png)
 
 
 def _render(path, k, px, tmpdir):
@@ -199,6 +197,8 @@ def main(argv):
 if __name__ == "__main__":
     leftovers.stop_on_signals()      # the grid moved on to another folder
     try:
-        sys.exit(main(sys.argv))
+        with leftovers.tmpdir():
+            code = main(sys.argv)
+        sys.exit(code)
     except BrokenPipeError:
         sys.exit(0)

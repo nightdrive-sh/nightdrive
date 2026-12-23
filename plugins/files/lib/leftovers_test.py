@@ -62,7 +62,7 @@ class Stopped(unittest.TestCase):
         self.addCleanup(run.wait)
         self.addCleanup(run.kill)
         self.assertTrue(until(lambda: len(self.pids()) == 2 * thumbs.WORKERS), "the drawing never started")
-        self.assertEqual(len(list((self.dir / "tmp").iterdir())), thumbs.WORKERS)
+        self.assertEqual(len(list((self.dir / "tmp").glob("*/*"))), thumbs.WORKERS)      # a drawing's each, in the run's
         run.send_signal(signal.SIGTERM)
         # Long before a drawing's own time limit; not 0, which Thumbs.qml takes as a run that went through
         self.assertEqual(run.wait(timeout=thumbs.TIMEOUT / 2), 128 + signal.SIGTERM)
@@ -84,17 +84,28 @@ class Run(unittest.TestCase):
             leftovers.run(["sleep", "30"], timeout=0.05)
         self.assertEqual(leftovers._children, set())
 
-    def test_folder_and_part_removed(self):
+    def test_no_stdin(self):
+        """A terminal's would stop it: it is in a group in the background"""
+        self.assertEqual(leftovers.run(["readlink", "/proc/self/fd/0"], timeout=10).stdout, b"/dev/null\n")
+
+    def test_folder_removed(self):
         with leftovers.folder() as d:
-            Path(d, "x").write_text("x")
-            with leftovers.part(d) as moved:
-                os.replace(moved, Path(d, "y"))
-            with leftovers.part(d) as left:
-                pass
-            self.assertFalse(os.path.exists(left))
-            self.assertTrue(Path(d, "y").exists())
+            leftovers.write(Path(d, "y"), b"y")
+            self.assertEqual([p.name for p in Path(d).iterdir()], ["y"])
+            Path(d, "in-the-way").mkdir()
+            with self.assertRaises(OSError):
+                leftovers.write(Path(d, "in-the-way"), b"x")
+            self.assertEqual(len(list(Path(d).iterdir())), 2, "a part was left")
         self.assertFalse(os.path.exists(d))
-        self.assertEqual(leftovers._paths, set())
+        self.assertEqual(leftovers._folders, set())
+
+    def test_tmpdir_for_the_libraries_too(self):
+        before = tempfile.gettempdir(), os.environ.get("TMPDIR")
+        with leftovers.tmpdir() as d:
+            out = leftovers.run(["sh", "-c", "echo $TMPDIR"], timeout=10).stdout
+            self.assertEqual((out.decode().strip(), tempfile.gettempdir()), (d, d))
+        self.assertEqual((tempfile.gettempdir(), os.environ.get("TMPDIR")), before)
+        self.assertFalse(os.path.exists(d))
 
 
 if __name__ == "__main__":
