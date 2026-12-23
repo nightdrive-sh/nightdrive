@@ -138,6 +138,7 @@ computer's screen is looked at, its top bar has the orange screen icon: its menu
 | `nightdrive windows` | The open windows; `focus WINDOW` brings one forward (an address or an app), `shot WINDOW` takes its picture, `open firefox` opens an app or brings it forward, `open https://…` an address |
 | `nightdrive screenshot region` | `region` (drag it, or click a window, or right-click for the display), `window` or `full` (every display): saved and copied; `clip`, `winclip` or `fullclip`: only copied; `text`: a region's text to the clipboard (OCR) |
 | `nightdrive screenshot save AREA` | Claude's screenshot into Screenshots: `screen`, a display's name or `pick` (`--json`); none with a window Claude never sees in it. `unsave PATH --sha SHA` is its Undo |
+| `nightdrive screen-record toggle` | Records `region`, `window` or `screen` as an MP4 in Videos; again, or `stop`, ends it. `start AREA`, `stop` and `last` with `--json` are Claude's: `screen`, a display's name or `pick`, for at most `--limit` seconds (600) |
 | `nightdrive clipboard copy` | Claude's copy: stdin's text to the clipboard, what was there kept for `restore KEY --if SHA`, its Undo (never a password manager's copy) |
 | `nightdrive files recent` | The newest files in Downloads, Pictures and Documents (`--in downloads`, `--name TEXT`) |
 | `nightdrive files open PATH` | Opens one in its default app; `trash PATH…` and `restore NAME…`, `mkdir PATH`, `move --into FOLDER PATH…`, `rename PATH NAME` and `move-back`, which undoes a move or a rename |

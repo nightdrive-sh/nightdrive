@@ -55,6 +55,7 @@ usage() {
   row "sound [COMMAND]"          "Volume and output as JSON: volume [PCT] [--mute on|off], output [NAME]"
   row "brightness [PCT]"         "Screen brightness in percent (JSON), set when given"
   row "screenshot [MODE]"        "region, window, full: saved and copied; clip, winclip, fullclip: copied; text: a region's text (OCR); save AREA: Claude's, into a file"
+  row "screen-record toggle [MODE]" "Record a region, window or screen as an MP4 in Videos; again: stop. start AREA, stop, last --json: Claude's"
   row "clipboard COMMAND"        "copy (stdin's text, --json), restore KEY --if SHA: Claude's clipboard_copy and its undo"
   row "network [COMMAND]"        "Wi-Fi and network state as JSON; wifi|all on|off [--keep]; connect SSID [--password] [--keep]; wifi reset (a chip that stopped answering)"
   row "connect [NAME]"           "Another computer's own screen in a window here, over ssh (--output SCREEN, --wake); without a name, your computers (--json)"
@@ -131,7 +132,7 @@ usage() {
   row "unit-failed list|log UNIT" "Nightdrive's services failing now, or one's log (in Logs when installed)"
   row "verify [--shot NAME[=IPC]]" "For coding agents: check a change in one go (size guard, syntax, its tests, sandbox, shots, whether it needs a review), only the findings"
   row "sandbox COMMAND"          "Nightdrive in a headless container: up, check, shot, ipc, vnc, down, list"
-  row "testwin [--shot FILE] -- CMD" "For coding agents: a test window on a screen out of sight, and its picture (shot, keys, close, list, check)"
+  row "testwin [--shot FILE] -- CMD" "For coding agents: a test window on a screen out of sight, and its picture (shot, record, keys, close, list, check)"
   row "demo [NAME]"              "A web demo of a look or motion, from docs/demos, in the browser (--print: its address); without a name, the list"
   row "software-catalog"         "Rebuild Install › Software's lists from Flathub"
   row "agent-warn [\"WHAT\"]"    "For coding agents: warn before the Launcher or a menu opens"
@@ -196,6 +197,7 @@ case ${1:-} in
   windows|files) exec "$scripts/$1" "${@:2}" ;;                       # also Claude's apps and files tools
   nightlight|appearance) exec "$scripts/$1" "${@:2}" ;;                # Claude's appearance tools use them too
   screenshot) exec "$scripts/screenshot" "${@:2}" ;;                  # launcher › Tools › Screenshot, ⌘⇧S…
+  screen-record) exec "$scripts/screen-record" "${@:2}" ;;            # launcher › Tools › Screen Recording, ⌘⌥R, Claude's tools
   sound|network) exec "$scripts/$1" "${@:2}" ;;                      # also Claude's sound and display tools
   printers) exec python3 "$repo/config/printers/cli.py" "${@:2}" ;;  # docs/printing.md
   wake) exec python3 "$repo/config/wake/cli.py" "${@:2}" ;;          # docs/commands.md › Network (#4826)

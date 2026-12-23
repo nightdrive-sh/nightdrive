@@ -124,3 +124,11 @@ def release(pid):
     if stream is not None and not any(str(o.get("type")).endswith(":Link") and o["info"].get("input-node-id") == stream
                                       for o in objects):
         pw_link(sorted(pairs(objects, default(objects, "sink"), into)))
+
+
+def words(audio, link):
+    """What a plan() records, in words; "" for a silent recording."""
+    if not audio:
+        return ""
+    computer = audio[0] == "-a" + COMPUTER
+    return " and ".join(["the computer's sound"] * computer + ["the microphone"] * (link or not computer))

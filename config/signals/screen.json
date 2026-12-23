@@ -50,6 +50,40 @@
         "when a screenshot is saved, open it in the image editor"
       ],
       "source": "config/hypr/scripts/screenshot (#3760)"
+    },
+    {
+      "name": "screen-recording.started",
+      "kind": "event",
+      "area": "screen",
+      "summary": "A recording of the screen began (⌘⌥R, the launcher's Tools › Screen Recording, Claude).",
+      "data": {
+        "path": "the video it writes (MP4), whole only once it has stopped",
+        "kind": "region, window or screen: what is recorded",
+        "by": "what started it: key, launcher, command, claude",
+        "sound": "what it records of sound, in words: the microphone, the computer's sound, both, or empty for none"
+      },
+      "examples": [
+        "when I start recording the screen, turn Do Not Disturb on"
+      ],
+      "source": "config/hypr/scripts/screen-record (#5763)"
+    },
+    {
+      "name": "screen-recording.stopped",
+      "kind": "event",
+      "area": "screen",
+      "summary": "A recording of the screen ended, its video saved in Videos or not.",
+      "data": {
+        "path": "the video (MP4), empty when none was saved",
+        "kind": "region, window or screen: what was recorded",
+        "by": "what started it: key, launcher, command, claude",
+        "saved": "true when there is a video",
+        "seconds": "how long it recorded"
+      },
+      "examples": [
+        "when a screen recording is saved, send it to my phone with Ferry",
+        "when a screen recording stops, turn Do Not Disturb off"
+      ],
+      "source": "config/hypr/scripts/screen-record (#5763)"
     }
   ]
 }

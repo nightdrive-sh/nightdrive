@@ -24,7 +24,7 @@ Item {
                                       summary: recording ? "recording" : undefined })
 
     // The pause: the launcher is gone from the screen before the pick, or the recording, begins
-    function record(mode) { return ["bash", "-c", "sleep 0.4; exec \"$0\" toggle \"$1\"", script, mode] }
+    function record(mode) { return ["bash", "-c", "sleep 0.4; exec \"$0\" toggle \"$1\" --by launcher", script, mode] }
     readonly property var actions: recording
         ? [{ kind: "action", name: "Stop recording", glyph: "circle-stop", cmd: [script, "stop"], extra: "end" }]
         : [{ kind: "action", name: "Region", glyph: "crop", cmd: record("region"), extra: "area" },

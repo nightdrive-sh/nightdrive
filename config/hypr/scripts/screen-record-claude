@@ -1,0 +1,308 @@
+#!/usr/bin/python3 -I
+"""Claude's screen recordings (#5763): the tools in config/mcp/tools/screen-recording.json, run by screen-record
+(`nightdrive screen-record …`). The user's own recorder makes them, so they look the same: the top bar's red dot and
+time, its click, ⌘⌥R and the notification stop them and show them as any other.
+
+  screen-record-claude start AREA [--limit S] --json   AREA: screen (the pointer's display), a display's name (eDP-1),
+                                   or pick: the user drags a region, clicks a window or right-clicks a display. Gives
+                                   {recording, path, what, sound, limit} once it records. It ends by itself after LIMIT s,
+                                   so one forgotten doesn't fill the disk. Never with a window Claude never sees
+                                   (claude-write blocked) in the area: then none begins, and one that comes on screen
+                                   meanwhile ends the recording and throws it away, as screenshot-save does
+  screen-record-claude start AREA [--limit S] --check  the card's rows; fails as start would before it
+  screen-record-claude stop --json     stops the recording Claude started: {path, name, seconds, what, sound, id}. One that
+                                   had ended already (the red dot, the limit) is given the same way. Never the user's own
+  screen-record-claude last --json     the newest recording in Videos, whoever made it, and whether one is on now
+  screen-record-claude trash PATH --id ID   stop's undo: the video to the trash, if it is still that one
+  screen-record-claude keep …          the recording itself, in a process of its own that start leaves behind
+"""
+import argparse
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPTS))
+sys.dont_write_bytecode = True   # it would be written beside the scripts, in the repo
+import screen_record_file as video  # noqa: E402
+import screen_record_sound as sound  # noqa: E402
+
+LIMIT_S = 600               # a recording's longest, when Claude names none
+LIMITS_S = (1, 3600)
+CARD_GONE_S = 0.5           # the confirmation card has left the screen by then
+BEGIN_S = 2 * video.START_S + 5     # keep() has tried both codecs
+END_S = 15                  # keep() has checked the file and written how it went
+MISSES = 4                  # looks in a row that Hyprland doesn't answer, before the recording is thrown away
+NAME = "screen-recording_*.mp4"     # screen-record's new_file()
+
+
+def load(name, file):
+    loader = importlib.machinery.SourceFileLoader(name, str(SCRIPTS / file))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+    loader.exec_module(module)
+    return module
+
+
+rec = load("screen_record", "screen-record")
+shot = load("screenshot_save", "screenshot-save")   # its rules of what Claude never sees, its areas' names
+geo = shot.pick
+die = shot.die
+
+
+def place(where, monitors):
+    """The rectangle wf-recorder's arguments take, in Hyprland's coordinates."""
+    if where[0] == "-o":
+        return geo.display_rect(next(m for m in monitors if m["name"] == where[1]))
+    x, y, w, h = map(int, re.fullmatch(r"(-?\d+),(-?\d+) (\d+)x(\d+)", where[1]).groups())
+    return x, y, x + w, y + h
+
+
+def display(area, monitors):
+    """The display an AREA that isn't pick names; dies on an unknown one."""
+    mine = shot.user_displays(monitors)
+    name = area
+    if area == "screen":
+        name = geo.pointer_display(mine) or next((m["name"] for m in mine if m.get("focused")), None)
+        if not name:
+            die("Hyprland tells no display: nothing is recorded.")
+    shot.target(name, monitors)   # its message for a name that isn't there
+    return next(m["name"] for m in mine if m["name"].lower() == name.lower())
+
+
+def refuse_hidden(rect):
+    app = shot.hidden_by(rect)
+    if app:
+        die(f"A window Claude never sees ({app}: a password manager, a private window, or one of the user's list) is on "
+            "screen there. Nothing is recorded; that is the user's rule, so don't try another way.")
+
+
+def refuse_second():
+    if rec.recorder():
+        die("The screen is being recorded already" + (": stop that one first." if rec.job().get("by") == "claude" else
+            " by the user: that one is theirs to stop."))
+
+
+def sounds():
+    audio, link, _ = sound.plan()
+    return sound.words(audio, link)
+
+
+def minutes(limit):
+    return f"{limit // 60} min" if limit % 60 == 0 else f"{limit} s"
+
+
+def rows(area, limit):
+    """What the card says; the recording that follows must still be of this."""
+    if area == "pick":
+        what = "What you pick next (drag a region, click a window, right-click for the display)"
+    else:
+        monitors = shot.hypr("monitors")
+        name = display(area, monitors)
+        refuse_hidden(place(["-o", name], monitors))
+        what = f"The display {name}"
+    said = sounds()
+    return {"Records": what, "Sound": said[:1].upper() + said[1:] if said else "None",
+            "Ends": f"When Claude or you stop it, at the latest after {minutes(limit)}",
+            "Saved in": rec.videos().replace(os.path.expanduser("~"), "~", 1)}
+
+
+def cmd_start(a):
+    if not LIMITS_S[0] <= a.limit <= LIMITS_S[1]:
+        die(f"--limit is {LIMITS_S[0]} to {LIMITS_S[1]} seconds.")
+    refuse_second()
+    now = rows(a.area, a.limit)
+    if a.check:
+        print(json.dumps(now, ensure_ascii=False))
+        return
+    card = json.loads(os.environ.get("NIGHTDRIVE_MCP_CARD") or "{}")
+    if any(card[k] != now[k] for k in ("Records", "Sound") if k in card):
+        die("The display under the pointer or the recording's sound changed after the user allowed it: nothing is "
+            "recorded. Ask again.")
+    if a.area == "pick":
+        got = rec.pick("region", geo, [])
+        if not got:
+            die("The user picked nothing (Esc): nothing is recorded.")
+        kind, flag, value = got
+    else:
+        kind, flag, value = "screen", "-o", display(a.area, shot.hypr("monitors"))
+        time.sleep(CARD_GONE_S)
+    monitors = shot.hypr("monitors")
+    try:
+        where, pixels = rec.area(flag, value, monitors, geo)
+    except (ValueError, StopIteration) as e:
+        die(str(e) or f"No display {value}")
+    refuse_hidden(place(where, monitors))
+    job = begin(where, pixels, kind, a.limit)
+    what = f"the display {value}" if flag == "-o" else f"a {kind}"
+    print(json.dumps({"recording": True, "path": job["path"], "what": what, "sound": job["sound"] or "none",
+                      "limit": a.limit}, ensure_ascii=False))
+
+
+def begin(where, pixels, kind, limit):
+    """Starts keep and waits until it records: its job. A cancelled call (SIGTERM) stops what it started."""
+    cancelled = []
+    signal.signal(signal.SIGTERM, lambda *_: cancelled.append(True))
+    ident = uuid.uuid4().hex
+    cmd = [str(SCRIPTS / "screen-record-claude"), "keep", ident, kind, json.dumps(where), str(pixels), str(limit)]
+    # A scope of its own: Ask Claude's process has a unit whose end would take the recording with it. Without a user
+    # manager to ask, a session of its own does
+    ways = [["systemd-run", "--user", "--scope", "--collect", "--quiet", "--", *cmd], cmd]
+    keeper, until = None, time.monotonic() + BEGIN_S
+    while time.monotonic() < until:
+        gone = keeper is None or keeper.poll() is not None      # before its job is read: one that ended has written it
+        job = rec.job()
+        if job.get("id") == ident:
+            if "error" in job:
+                die(f"The recording didn't start: {job['error']}")
+            if cancelled:
+                rec.stop()
+                die("The call was cancelled: the recording was stopped.")
+            return job
+        if gone:
+            if not ways or cancelled:
+                break
+            try:
+                keeper = subprocess.Popen(ways.pop(0), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                          stderr=subprocess.DEVNULL, start_new_session=True)
+            except FileNotFoundError:
+                continue
+        time.sleep(0.03)
+    if keeper and keeper.poll() is None:
+        keeper.terminate()
+    die("The recording didn't start: another one is just starting or ending. Try again in a moment.")
+
+
+def watcher(rect):
+    """keep()'s watch: why the recording must end, or None. A look is one hyprctl call; claude-write, a process per
+    window, is asked once for each window's class and title. A window that comes and goes between two looks isn't seen."""
+    asked, missed = {}, 0
+
+    def look():
+        nonlocal missed
+        try:
+            monitors, clients = shot.hypr("monitors"), shot.hypr("clients")
+            missed = 0
+        except SystemExit:
+            missed += 1
+            return "Hyprland stopped answering, so what is on screen can't be checked" if missed >= MISSES else None
+        for c in clients:
+            if not c.get("mapped", True) or c.get("hidden"):
+                continue
+            if any(geo.overlap(r, rect) for r in geo.windows([c], monitors)):
+                key = c.get("class", ""), c.get("title", "")
+                if key not in asked:
+                    asked[key] = shot.blocked(c)
+                if asked[key]:
+                    return (f"A window Claude never sees ({key[0] or 'unnamed'}) came on screen: the recording was "
+                            "ended and thrown away")
+        return None
+    return look
+
+
+def cmd_keep(a):
+    where = json.loads(a.where)
+    try:
+        with rec.lock():
+            rec.keep(where, a.pixels, a.kind, "claude", a.ident, a.limit, watcher(place(where, shot.hypr("monitors"))))
+    except rec.Busy:
+        sys.exit(1)
+
+
+def ident(path):
+    """Tells this video from one written over it since: hashing gigabytes would take seconds."""
+    st = os.stat(path)
+    return f"{st.st_size}-{st.st_mtime_ns}"
+
+
+def about(path):
+    return {"path": str(path), "name": os.path.basename(path), "seconds": round(video.seconds(path) or 0, 1),
+            "bytes": os.path.getsize(path)}
+
+
+def cmd_stop(_):
+    job = rec.job()
+    running = rec.recorder()
+    if job.get("by") != "claude":
+        die("The user is recording the screen themselves: that one is theirs to stop." if running else
+            "Nothing is being recorded, and you have started no recording since the login.")
+    if running:
+        rec.stop()
+    until = time.monotonic() + END_S
+    while "ended" not in job:
+        job = rec.job()
+        if time.monotonic() > until:
+            die("The recording hasn't ended yet: its file isn't whole.")
+        time.sleep(0.03)
+    if "error" in job:
+        die(f"There is no recording: {job['error']}.")
+    if not os.path.isfile(job["path"]):
+        die(f"The recording ended, but {job['path']} isn't there any more (moved, renamed or trashed).")
+    print(json.dumps({**about(job["path"]), "what": job["kind"], "sound": job["sound"] or "none",
+                      "ended": "now" if running else "already, before this call", "id": ident(job["path"])},
+                     ensure_ascii=False))
+
+
+def cmd_last(_):
+    job, out = rec.job(), {"recording": False}
+    on = job.get("path") if rec.recorder() else None
+    if on:
+        out = {"recording": True, "by": "claude" if job.get("by") == "claude" else "user",
+               "seconds_so_far": round(time.time() - job["began"])}
+    found = sorted(Path(rec.videos()).glob(NAME), key=lambda p: p.stat().st_mtime, reverse=True)
+    newest = next((p for p in found if str(p) != on and video.seconds(p) is not None), None)
+    if newest:
+        ended = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(newest.stat().st_mtime))
+        out["last"] = {**about(newest), "ended": ended}
+    else:
+        out["last"] = None
+    print(json.dumps(out, ensure_ascii=False))
+
+
+def cmd_trash(a):
+    path = Path(a.path)
+    if not path.is_file():
+        print("The recording is gone already.")
+        return
+    if not path.match(NAME) or ident(path) != a.id:
+        die("That file isn't the recording Claude made any more: it was left as it is.")
+    p = subprocess.run(["gio", "trash", "--", str(path)], capture_output=True, text=True)
+    if p.returncode != 0:
+        die("It couldn't be moved to the trash: " + (p.stderr.strip() or "no message"))
+    print(f"Moved {path.name} to the trash.")
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="nightdrive screen-record", description="Claude's recordings of the screen.")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def command(name, fn, *args):
+        p = sub.add_parser(name)
+        for arg, kw in args:
+            p.add_argument(arg, **kw)
+        p.add_argument("--json", action="store_true")
+        p.set_defaults(fn=fn)
+    command("start", cmd_start, ("area", {}), ("--limit", {"type": int, "default": LIMIT_S}),
+            ("--check", {"action": "store_true"}))
+    command("stop", cmd_stop)
+    command("last", cmd_last)
+    command("trash", cmd_trash, ("path", {}), ("--id", {"required": True}))
+    command("keep", cmd_keep, ("ident", {}), ("kind", {}), ("where", {}), ("pixels", {"type": int}),
+            ("limit", {"type": int}))
+    a = ap.parse_args()
+    os.makedirs(rec.RUNTIME, mode=0o700, exist_ok=True)
+    try:
+        a.fn(a)
+    except OSError as e:
+        die(str(e))
+
+
+if __name__ == "__main__":
+    main()

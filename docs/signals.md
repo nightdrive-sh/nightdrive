@@ -38,6 +38,7 @@ rules use most.
 - Another of your computers looking at this one's screen through `nightdrive connect` sends `screen.viewed` (who, and
   when it stops).
 - A screenshot asks first (`screenshot.request`: a rule may stop it) and sends `screenshot.taken` with its picture.
+- A screen recording sends `screen-recording.started`, and `screen-recording.stopped` with its video.
 
 **Apps**
 

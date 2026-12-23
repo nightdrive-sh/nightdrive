@@ -195,7 +195,7 @@ hl.bind(mod .. " + SHIFT + S",   hl.dsp.exec_cmd(scripts .. "/screenshot clip --
 hl.bind(mod .. " + ALT + S",     hl.dsp.exec_cmd(scripts .. "/screenshot winclip --by key"))   -- window screenshot to clipboard
 hl.bind(mod .. " + ALT + SHIFT + S", hl.dsp.exec_cmd(scripts .. "/screenshot fullclip --by key"))   -- whole screen to clipboard
 hl.bind(mod .. " + CTRL + S",    hl.dsp.exec_cmd(scripts .. "/screenshot text --by key"))   -- a region's text to clipboard (OCR)
-hl.bind(mod .. " + ALT + R",     hl.dsp.exec_cmd(scripts .. "/screen-record toggle"))   -- record a region, window or display; again: stop
+hl.bind(mod .. " + ALT + R",     hl.dsp.exec_cmd(scripts .. "/screen-record toggle --by key"))   -- record a region, window or display; again: stop
 hl.bind(mod .. " + SHIFT + SPACE", hl.dsp.exec_cmd("qs ipc call menu nav"))   -- top bar via keyboard: ←/→ menu, ↑/↓ row, Enter, Esc
 hl.bind(mod .. " + SHIFT + K",     hl.dsp.exec_cmd(scripts .. "/terminal --class floating-help -- sh -c '" .. scripts .. "/shortcuts | less'"))   -- SHORTCUTS.md for the installed parts
 
