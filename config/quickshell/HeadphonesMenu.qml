@@ -55,9 +55,7 @@ Column {
         id: infoProc
         command: [m.eq, "info"]
         onResult: text => {
-            let v = null
-            try { v = JSON.parse(text) } catch (e) {}
-            if (v && JSON.stringify(v) !== JSON.stringify(m.info)) m.info = v   // every 2 s: the same rows stay
+            try { m.info = JSON.parse(text) } catch (e) {}
             if (m.info.anc === m.ancPending) m.ancPending = ""
         }
     }
@@ -76,9 +74,7 @@ Column {
         id: btStateProc
         command: [m.btMic, "state"]
         onResult: text => {
-            let v = null
-            try { v = JSON.parse(text) } catch (e) {}
-            if (v && JSON.stringify(v) !== JSON.stringify(m.btStates)) m.btStates = v
+            try { m.btStates = JSON.parse(text) } catch (e) {}
         }
     }
     Sh {

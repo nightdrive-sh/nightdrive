@@ -42,10 +42,7 @@ Column {
         id: list
         command: [m.cmdPath, "list", "--json"]
         onResult: text => {
-            let v
-            try { v = JSON.parse(text).drives } catch (e) { m.error = text.trim() || "netdrive list failed"; return }
-            if (JSON.stringify(v) !== JSON.stringify(m.drives)) m.drives = v   // every 3 s: the same rows stay
-            m.error = ""
+            try { m.drives = JSON.parse(text).drives; m.error = "" } catch (e) { m.error = text.trim() || "netdrive list failed" }
         }
     }
     // One at a time, in order: a click while one runs would be lost otherwise

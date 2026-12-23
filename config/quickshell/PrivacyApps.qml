@@ -18,11 +18,7 @@ Column {
     Sh {
         id: proc
         command: ["bash", "-c", "~/.config/topbar/scripts/privacy"]
-        onResult: text => {
-            let v
-            try { v = JSON.parse(text)[m.key] || [] } catch (e) { return }
-            if (JSON.stringify(v) !== JSON.stringify(m.apps)) m.apps = v   // every 2 s: the same rows stay
-        }
+        onResult: text => { try { m.apps = JSON.parse(text)[m.key] || [] } catch (e) {} }
     }
 
     MenuHeader { width: parent.width; title: m.title }

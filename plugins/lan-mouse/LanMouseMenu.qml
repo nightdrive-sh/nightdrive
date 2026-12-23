@@ -34,10 +34,7 @@ Column {
         id: status
         command: [m.cmdPath, "status", "--json"]
         onResult: text => {
-            let v
-            try { v = JSON.parse(text) } catch (e) { m.error = text.trim() || "lanmouse status failed"; return }
-            if (JSON.stringify(v) !== JSON.stringify(m.st)) m.st = v   // every 2 s: the same rows stay
-            m.error = v.error || ""
+            try { m.st = JSON.parse(text); m.error = m.st.error || "" } catch (e) { m.error = text.trim() || "lanmouse status failed" }
         }
     }
     // One at a time, in order: a click while one runs would be lost otherwise

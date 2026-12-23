@@ -46,7 +46,7 @@ Column {
                 if (f.length >= 4 && f[2] === "802-3-ethernet") arr.push({ name: f[0], uuid: f[1], active: f[3] === "yes" })
             }
             arr.sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name))
-            if (JSON.stringify(arr) !== JSON.stringify(w.profiles)) w.profiles = arr   // every 3 s: the same rows stay
+            w.profiles = arr
             w.ready = true
         }
     }

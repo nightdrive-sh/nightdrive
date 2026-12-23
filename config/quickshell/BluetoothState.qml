@@ -5,8 +5,8 @@ import "BluetoothDevices.js" as Bt
 // Bluetooth as the top bar's BluetoothMenu and the launcher's Settings › Bluetooth (BluetoothLevels) both read it: the
 // radio, the devices and the scan. Read only while `active`. Uses bluetoothctl. What a click on a device does is each
 // one's own: the menu shows a pairing's passkey, the launcher only how it ended.
-// A value is set only when it changed: a new list makes its rows anew, and the keys' selection goes with them. changing()
-// comes first, for the launcher to keep its selection.
+// A value is set only when it changed, and changing() comes first: the launcher builds its rows anew from it and keeps its
+// selection over that. (A Repeater needs neither: the same plain data leaves its rows as they are.)
 Scope {
     id: s
     property bool active: true

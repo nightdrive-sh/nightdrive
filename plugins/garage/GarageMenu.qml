@@ -91,11 +91,7 @@ Column {
         id: lister
         command: [m.ctl, "list"]
         onResult: text => {
-            let v
-            try { v = JSON.parse(text) } catch (e) { m.error = "garage-ctl list: " + text; return }
-            if (JSON.stringify(v) !== JSON.stringify(m.vms)) m.vms = v   // every 3 s: the same rows stay
-            m.loaded = true
-            m.settle()
+            try { m.vms = JSON.parse(text); m.loaded = true; m.settle() } catch (e) { m.error = "garage-ctl list: " + text }
         }
     }
     Component { id: runner; Process { stdout: StdioCollector {} stderr: StdioCollector {} } }

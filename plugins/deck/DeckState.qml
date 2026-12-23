@@ -48,8 +48,7 @@ Item {
     property var last: null
     property int alivePid: 0
     function take(j) {
-        // The same info stays the same object: the file is read again every 3 s, and a list made of it (the queue) stays
-        if (JSON.stringify(j.info) !== JSON.stringify(info)) info = j.info
+        info = j.info
         updatedMs = j.updated_ms
         nowMs = Date.now()
     }

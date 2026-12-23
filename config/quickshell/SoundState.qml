@@ -5,8 +5,8 @@ import Quickshell
 // OutputList of its own) and the launcher's Settings › Sound (SoundLevels): the outputs and microphones, and with
 // `levels` the volumes. Read every second while `active`. pw-dump is ~600 kB of JSON to parse on the UI thread, so
 // nothing else reads it (Quickshell's Pipewire module doesn't work with Pipewire 1.6).
-// A value is set only when it changed: a new list makes its rows anew, and the keys' selection goes with them. changing()
-// comes first, for the launcher to keep its selection.
+// A value is set only when it changed, and changing() comes first: the launcher builds its rows anew from it and keeps its
+// selection over that. (A Repeater needs neither: the same plain data leaves its rows as they are.)
 Scope {
     id: s
     property bool active: true

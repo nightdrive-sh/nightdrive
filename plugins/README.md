@@ -172,6 +172,10 @@ calendar's grid, Ferry's drop zone and QR code are all fine).
   false` dims it, `busy` adds animated dots, `danger` makes it red and `gap` gives it more room above (10 where no
   `Divider` sets it apart), and `trailIcon` a small second button at its right end (`onTrailClicked`; Tailscale's
   *Screen ✕*). Keyboard navigation comes with it too, the trail a stop of its own.
+- **Small parts more than one menu has**: `MenuPill` (a small round-ended button in a row of them: `icon`, `label`, `on`,
+  `usable`), `MenuSwitchRow` (a row with a switch at its end), `MenuSliderRow` (an icon, a slider and its value) and
+  `MenuMeter` (a share in use: `label`, `value`, `frac`, `note`). A QR code to scan with a phone is a `QrCard`, a card of
+  its own on the screen (`title`, `steps`, `qr`; Ferry's Add device).
 - **Section titles are `MenuSection`**: `title`, and an optional `subtitle` on the right (what the numbers below mean).
 - **Hint, error and empty-state lines are `MenuNote`**: `variant` `"dim"` (default), `"warning"` or `"danger"`; it
   wraps, and an empty one takes no room. Not a `Text` of your own.
@@ -185,6 +189,10 @@ calendar's grid, Ferry's drop zone and QR code are all fine).
 - **A row of your own** that lights under the mouse does so only while `!MenuPointer.pointerAway`
   (`area.containsMouse && !MenuPointer.pointerAway`): a key puts the mouse's colour away till the mouse moves, so a
   pointer resting over the menu doesn't light a second row beside the keys' one. `MenuRow` and the rest do it already.
+- **Commands that must not be lost** (clicks one after another) go in a `ShQueue`: they run in order, where an `Sh` that is
+  still running drops the next.
+- **A menu and a launcher page of the same thing** read it from one file, a `<Name>State.qml` with an `active` (Keep
+  Awake's `KeepAwakeState`; the core's `SoundState`, `WifiState`, `BluetoothState`), not each with commands of its own.
 - `Divider` is the separator line; `Slider`, `BusyDots` and `Plugins.has("tailscale")` (is another plugin on?) are there
   too.
 - **A text field** gets the keys once it has the focus (`forceActiveFocus()` as it shows, as Ferry's Aa): an open menu

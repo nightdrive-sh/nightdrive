@@ -26,16 +26,12 @@ Column {
     Sh {
         id: battProc
         script: Info.SCRIPT
-        onResult: text => { const v = Info.parse(text); if (JSON.stringify(v) !== JSON.stringify(m.now)) m.now = v }
+        onResult: text => m.now = Info.parse(text)
     }
     Sh {
         id: detailProc
         command: ["bash", "-c", "~/.config/topbar/scripts/sysinfo battery"]
-        onResult: text => {
-            let v = null
-            try { v = JSON.parse(text) } catch (e) {}
-            if (JSON.stringify(v) !== JSON.stringify(m.bat)) m.bat = v
-        }
+        onResult: text => { try { m.bat = JSON.parse(text) } catch (e) { m.bat = null } }
     }
 
     Sh {

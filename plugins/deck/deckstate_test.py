@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """DeckState.qml (#5780), what Deck says it plays for the bar's menu, the launcher's player row and Deck's window: read
-from the state file as it changes; a file a killed Deck left behind shows nothing, not even for a moment; the file read
-again with nothing new keeps the same info, so lists made of it stay; a pressed button looks pressed till Deck answers.
-In Quickshell, offscreen, with a stand-in for `deck`. Run: .github/ci/check.py --test plugins/deck/deckstate_test.py"""
+from the state file as it changes; a file a killed Deck left behind shows nothing, not even for a moment; a pressed
+button looks pressed till Deck answers. In Quickshell, offscreen, with a stand-in for `deck`. Run: .github/ci/check.py --test plugins/deck/deckstate_test.py"""
 import json
 import os
 import re
@@ -18,7 +17,6 @@ import Quickshell
 FloatingWindow {
     id: w
     property var out: ({ titles: [] })
-    property var kept: null
     DeckState {
         id: deck
         settleTime: 600
@@ -31,8 +29,8 @@ FloatingWindow {
     readonly property int me: parseInt(Quickshell.env("LIVE_PID"))
     property var steps: [
         () => { out.dead = [deck.alive, out.titles.slice()]; say(me, "One", true) },
-        () => { out.one = [deck.alive, deck.info && deck.info.title, deck.playing, deck.position >= 100]; kept = deck.info; say(me, "One", true) },
-        () => { out.same = deck.info === kept; say(me, "Two", true) },
+        () => { out.one = [deck.alive, deck.info && deck.info.title, deck.playing, deck.position >= 100]; say(me, "One", true) },
+        () => say(me, "Two", true),
         () => { out.two = deck.info.title; deck.togglePlay(); deck.toggleLike(); out.pressed = [deck.playing, deck.liked] },
         () => { out.settled = [deck.playing, deck.liked]; say(1999999999, "Three", true) },
         () => { out.killed = [deck.alive, deck.info] },
@@ -88,9 +86,6 @@ class DeckState(unittest.TestCase):
     def test_it_follows_the_file(self):
         self.assertEqual(self.r["one"], [True, "One", True, True])
         self.assertEqual(self.r["two"], "Two")
-
-    def test_the_same_again_keeps_the_info(self):
-        self.assertTrue(self.r["same"])
 
     def test_a_press_shows_at_once_till_deck_answers(self):
         self.assertEqual(self.r["pressed"], [False, True])

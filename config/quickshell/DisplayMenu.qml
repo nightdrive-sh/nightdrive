@@ -62,8 +62,7 @@ Column {
             m.mirrorAvail = Plugins.has("mirroring") && st !== null && st.ok === true   // off: hidden, though doubletake runs
             m.mirrorState = st && st.state ? st.state : "idle"
             m.mirrorIp = st && st.device_ip ? st.device_ip : ""
-            const devices = dev && dev.devices ? dev.devices.map(d => ({ name: d.name, model: d.model || "", ip: d.ip })) : []
-            if (JSON.stringify(devices) !== JSON.stringify(m.mirrorDevices)) m.mirrorDevices = devices   // every 3 s: the same rows stay
+            m.mirrorDevices = dev && dev.devices ? dev.devices.map(d => ({ name: d.name, model: d.model || "", ip: d.ip })) : []
         }
     }
     Sh {

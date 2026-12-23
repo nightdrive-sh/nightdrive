@@ -5,8 +5,8 @@ import "Nmcli.js" as Nmcli
 // Wi-Fi as the top bar's WifiMenu and the launcher's Settings › Wi-Fi (WifiLevels) both have it: the radio, the
 // networks, connecting and forgetting, the link, the public address and the rate. Read only while `active`. Uses nmcli
 // (Quickshell's Networking module returns no data on this machine) and hypr/scripts/wifi-saved, wifi-info.
-// A value is set only when it changed: a new list makes its rows anew, and the keys' selection goes with them. changing()
-// comes first, for the launcher to keep its selection.
+// A value is set only when it changed, and changing() comes first: the launcher builds its rows anew from it and keeps its
+// selection over that. (A Repeater needs neither: the same plain data leaves its rows as they are.)
 Scope {
     id: s
     property bool active: true
