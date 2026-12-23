@@ -64,6 +64,10 @@ Launcher › Settings › Mouse sets the wheel's scroll speed, from 0.5× to 3×
 The keyboard goes to the window the mouse moves into. A drag let go over another window (text selected past a window's
 edge) leaves the keyboard where it was, until the mouse moves on into a window or you click.
 
+## Touch screen
+
+In Nightdrive's apps a finger held still for half a second opens the menu a right click does. A tap picks, a drag scrolls.
+
 ## Text in a picture
 
 ⌘⌃S copies the text in a region of the screen (OCR). It reads English, and the languages of your locale and region:

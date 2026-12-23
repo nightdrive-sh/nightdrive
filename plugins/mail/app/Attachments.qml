@@ -46,6 +46,7 @@ Flow {
                 onTriggered: app.savePart(root.msg, file.modelData)
             }
             AppRightTap {
+                id: menuTap
                 onTapped: (point) => { if (root.menu) root.menu.show(file, point.position, root.msg, file.modelData) }
             }
             // Not over the right click's menu, which opens under the pointer
@@ -58,7 +59,7 @@ Flow {
             PointHandler { onActiveChanged: if (active && root.drag) root.drag.prepare(root.msg, file.modelData) }
             DragHandler {
                 target: null
-                enabled: root.drag !== null
+                enabled: root.drag !== null && !menuTap.held
                 grabPermissions: PointerHandler.TakeOverForbidden
                 cursorShape: Qt.ClosedHandCursor
                 onActiveChanged: active ? root.drag.start(file) : root.drag.stop(file)

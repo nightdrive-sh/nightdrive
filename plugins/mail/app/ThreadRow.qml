@@ -29,6 +29,7 @@ AppRow {
     // window, it goes as a line of text, for Claude in a terminal (Actions.dragOver, OutDrag.qml).
     DragHandler {
         target: null
+        enabled: !menuTap.held
         grabPermissions: PointerHandler.TakeOverForbidden
         cursorShape: Qt.ClosedHandCursor
         onActiveChanged: if (active) ops.startDrag(row.modelData, row); else ops.drop()
@@ -40,7 +41,7 @@ AppRow {
         onDoubleTapped: writer.enter(() => win.openWindow(win.current))
     }
     // A right click: Copy Message ID and the list's actions (RowMenu.qml, #4296)
-    AppRightTap { onTapped: point => win.threadMenu.at(row, row.index, point.position) }
+    AppRightTap { id: menuTap; onTapped: point => win.threadMenu.at(row, row.index, point.position) }
     // ⇧-click picks the threads from the open one to this; Ctrl-click picks this one or leaves it
     // out (⌘-click is the desktop's: it moves the window)
     TapHandler { acceptedModifiers: Qt.ShiftModifier; onTapped: { win.pickRange(row.index); win.list.forceActiveFocus() } }

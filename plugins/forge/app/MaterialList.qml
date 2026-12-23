@@ -42,7 +42,7 @@ Column {
             selected: modelData.id === root.current
             active: true
             readonly property var changed: modelData.changed || []
-            TapHandler { onTapped: root.picked(row.modelData.id); onLongPressed: root.menu(row.modelData.id, row, point.position) }
+            TapHandler { onTapped: root.picked(row.modelData.id) }
             AppRightTap { onTapped: (p, b) => root.menu(row.modelData.id, row, p.position) }
             Text {
                 id: name

@@ -399,6 +399,7 @@ Flickable {
                     TapHandler { enabled: head.canFold; acceptedButtons: Qt.LeftButton; onTapped: root.toggle(msgCol.modelData) }
                     // Not over the menu of what lies under the pointer (an address, an attachment), which comes first
                     AppRightTap {
+                        id: menuTap
                         onTapped: point => {
                             const pos = Qt.point(point.position.x, point.position.y)
                             Qt.callLater(() => { if (!addressMenu.shown && !fileMenu.shown) messageMenu.message(head, pos, msgCol.modelData) })
@@ -407,6 +408,7 @@ Flickable {
                     Rectangle { visible: msgCol.isPicked; x: -14; width: 3; height: hdr.implicitHeight; radius: 2; color: c.primary }
                     DragHandler {
                         target: null
+                        enabled: !menuTap.held
                         grabPermissions: PointerHandler.TakeOverForbidden
                         cursorShape: Qt.ClosedHandCursor
                         onActiveChanged: active ? outDrag.message(head, msgCol.modelData, app.name(msgCol.modelData.from))

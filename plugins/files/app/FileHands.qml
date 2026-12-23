@@ -43,14 +43,15 @@ Item {
             root.app.toList()
         }
     }
-    // A right click: the menu of what the keys do to it, or to the marked ones when it is one of them (FileMenu, #4324)
+    // A right click, or a finger held on it: the menu of what the keys do to it, or to the marked ones when it is one of them (FileMenu, #4324)
     AppRightTap {
+        id: menuTap
         enabled: root.own
         onTapped: (pt) => root.app.fileMenu.at(root.parent, root.index, pt.position)
     }
     DragHandler {
         target: null
-        enabled: root.onDisk
+        enabled: root.onDisk && !menuTap.held
         onActiveChanged: active ? root.app.drag.start(root, root.dragPaths()) : root.app.drag.release(root)
     }
     FileDrop {
