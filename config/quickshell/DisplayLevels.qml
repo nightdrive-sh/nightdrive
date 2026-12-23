@@ -104,9 +104,11 @@ Item {
         if (level === "battery") {
             // The same as the top bar's battery menu: charge and state, then the details
             if (batt === null) return l.hint(p.hasBattery ? "Loading…" : "No battery in this computer")
-            const rows = [{ kind: "stat", name: batt.percent + "%  " + Batt.stateText(batt.state),
-                            glyph: batt.state === "charging" ? "battery-charging" : batt.percent < 40 ? "battery-low" : batt.percent < 60 ? "battery-medium" : "battery-full",
-                            summary: Batt.timeLeft(batt) || undefined }]
+            const now = Batt.shownState(batt, battDetail), weak = Batt.weakCharger(battDetail)
+            const rows = [{ kind: "stat", name: now.percent + "%  " + Batt.stateText(now.state),
+                            glyph: weak ? "battery-warning" : now.state === "charging" ? "battery-charging" : batt.percent < 40 ? "battery-low" : batt.percent < 60 ? "battery-medium" : "battery-full",
+                            summary: Batt.timeLeft(now) || undefined }]
+            if (weak) rows.push({ kind: "note", name: weak })
             // Low Power Mode, and whether the 10 % warning offers it (without power-profiles-daemon: neither)
             if (low && low.available)
                 rows.push({ kind: "lowpower", name: "Low Power Mode", glyph: "leaf", switchOn: low.state === "on",
@@ -257,7 +259,7 @@ Item {
     // Once at start: a desktop has none, and its Battery page would only say so
     Sh {
         running: true
-        script: 'for d in /sys/class/power_supply/*; do [ "$(cat "$d/type")" = Battery ] && [ "$(cat "$d/scope" 2>/dev/null)" != Device ] && { echo yes; break; }; done'
+        script: 'for d in "${NIGHTDRIVE_SYS_CLASS:-/sys/class}"/power_supply/*; do [ "$(cat "$d/type")" = Battery ] && [ "$(cat "$d/scope" 2>/dev/null)" != Device ] && { echo yes; break; }; done'
         onResult: text => { p.hasBattery = text.trim() === "yes" }
     }
     Sh {

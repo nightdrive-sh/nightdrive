@@ -10,7 +10,7 @@ kind=${1:?usage: status <name>}
 # folder; UPower's path is made from its name.
 battery() {
   local d
-  for d in /sys/class/power_supply/*; do
+  for d in "${NIGHTDRIVE_SYS_CLASS:-/sys/class}"/power_supply/*; do   # the variable: the tests' and the sandbox's made-up ones
     [[ $(cat "$d/type" 2>/dev/null) == Battery && $(cat "$d/scope" 2>/dev/null) != Device ]] || continue
     echo "$d"; return
   done
@@ -80,6 +80,11 @@ case $kind in
     fi
     # Low Power Mode (hypr/scripts/low-power) shows yellow, as on an iPhone; only the critical red wins over it
     [[ -z $cls && $(~/.config/hypr/scripts/low-power status) == on ]] && cls=warning
+    # Plugged in, but the charger gives less than is used and the battery drains (charger.py): a battery with a "!", as
+    # Low Power Mode's yellow is on the usual ones. Asked only with something plugged in
+    if grep -qsx "[1-9]" "${NIGHTDRIVE_SYS_CLASS:-/sys/class}"/power_supply/*/online && "$(dirname "$0")/charger.py" --weak; then
+      icon=battery-warning; [[ -z $cls ]] && cls=warning
+    fi
     emit "$icon" "$pct%" "$cls" ;;
   claude)
     exec ~/.config/topbar/scripts/claude-bar status ;;   # its right click cycles what it shows

@@ -313,6 +313,8 @@ Devices pass as they change, never by polling:
 - `bluetooth.connected` and `.disconnected`, `usb.added` and `.removed`.
 - `storage.mounted` and `.unmounted` (a disk or card, not the computer's own).
 - `battery.low` (`level` low at 10 %, critical at 5 %) and `battery.full` (or at the charge limit).
+- `battery.charger_weak`: plugged in, but the battery drains (`percent`, `text`; `offered_w` and `drain_w`, null when not
+  known), once per plugging in. No notification of its own.
 - `device.battery_low`: a mouse's, keyboard's or headphones' (`name`, `kind`, `level` low at 20 %, critical at 10 %,
   `percent` null when the device tells only steps).
 - The states `power.ac` (`on`), `audio.output` (`device`, `kind` speakers, headphones, bluetooth or airplay) and

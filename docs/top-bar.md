@@ -69,6 +69,11 @@ own: the whole screen or one window.
 **Low Power Mode** is tuned's power-saver profile, and turns the icon yellow. The low battery warning at 10 % offers to
 turn it on, and plugging in the charger turns it off. Launcher › Settings › Battery has both switches.
 
+**A charger too weak** for what the computer uses: when the battery has drained for half a minute with the charger in,
+the icon is a yellow battery with a "!", and the menu says why ("Charger too weak: 30 W in, 45 W used", the watts where the
+computer tells them). A battery resting at its charge limit doesn't count. For a notification, make a rule on
+`battery.charger_weak` ([Signals](signals.md)).
+
 When the battery is low (under 20 % as the laptop goes to sleep, and each minute from 5 %), the open windows are kept. If
 it runs out, the next login asks whether to open them again, each on its workspace.
 

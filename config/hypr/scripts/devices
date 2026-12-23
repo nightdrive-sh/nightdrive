@@ -8,14 +8,15 @@
 #                       bonded false: paired without its key kept, so it can't connect again (pair it anew, #3629)
 #   devices battery     {present, percent, state, time_left, power_w, health}: state charging, discharging,
 #                       fully-charged or pending-charge; time_left as UPower says it ("2.9 hours"), to empty or to full;
-#                       health the capacity left of the design's, in percent; low_power: Low Power Mode on (low-power).
+#                       health the capacity left of the design's, in percent; low_power: Low Power Mode on (low-power);
+#                       weak_charger: plugged in, but it drains all the same: why, in words, else null (charger.py).
 #                       {present: false} on a desktop
 set -euo pipefail
 
 # The same battery the top bar shows: the machine's own, not a Bluetooth mouse's (scope Device)
 battery_path() {
   local d
-  for d in /sys/class/power_supply/*; do
+  for d in "${NIGHTDRIVE_SYS_CLASS:-/sys/class}"/power_supply/*; do
     [[ $(cat "$d/type" 2>/dev/null) == Battery && $(cat "$d/scope" 2>/dev/null) != Device ]] || continue
     local n=${d##*/}; echo "/org/freedesktop/UPower/devices/battery_${n//-/_}"; return
   done
@@ -52,7 +53,8 @@ case ${1:-} in
     info=$(upower -i "$dev" 2>/dev/null) || true
     grep -q 'percentage:' <<<"$info" || { echo "UPower isn't running, so the battery can't be read." >&2; exit 1; }
     low=$([[ $("${0%/*}/low-power" status) == on ]] && echo true || echo false)
-    awk -F': *' -v low="$low" '
+    weak=$("$(dirname "$(realpath "$0")")/../../topbar/scripts/charger.py" 2>/dev/null | jq -c 'if .weak then .text else null end') || true
+    awk -F': *' -v low="$low" -v weak="${weak:-null}" '
       { gsub(/^ +/, "", $1) }
       $1 == "percentage"     { pct = $2 + 0 }
       $1 == "state"          { st = $2 }
@@ -60,8 +62,8 @@ case ${1:-} in
       $1 == "energy-rate"    { rate = $2 + 0 }
       $1 == "capacity"       { cap = $2 + 0 }
       END {
-        printf "{\"present\": true, \"percent\": %d, \"state\": \"%s\", \"time_left\": %s, \"power_w\": %.1f, \"health\": %d, \"low_power\": %s}\n",
-          pct, st, left == "" ? "null" : "\"" left "\"", rate, cap + 0.5, low
+        printf "{\"present\": true, \"percent\": %d, \"state\": \"%s\", \"time_left\": %s, \"power_w\": %.1f, \"health\": %d, \"low_power\": %s, \"weak_charger\": %s}\n",
+          pct, st, left == "" ? "null" : "\"" left "\"", rate, cap + 0.5, low, weak
       }' <<<"$info" ;;
-  *) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
