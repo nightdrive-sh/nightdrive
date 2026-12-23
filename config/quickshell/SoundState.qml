@@ -45,10 +45,13 @@ Scope {
     property int tick: 0
     property string lastDump: ""
 
-    function put(key, v) {
-        if (JSON.stringify(v) === JSON.stringify(s[key])) return
+    // What one read found, together: a changing() for each value would have the launcher keep the selection the first one's
+    // new rows had already lost
+    function put(found) {
+        const keys = Object.keys(found).filter(k => JSON.stringify(found[k]) !== JSON.stringify(s[k]))
+        if (keys.length === 0) return
         s.changing()
-        s[key] = v
+        for (const k of keys) s[k] = found[k]
     }
     function refresh() {
         if (s.levels) { volProc.running = true; micProc.running = true }
@@ -86,7 +89,7 @@ Scope {
         command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
         onResult: text => {
             const v = s.level(text)
-            if (v && !s.held && s.pending < 0) { s.put("volume", v.volume); s.put("muted", v.muted) }
+            if (v && !s.held && s.pending < 0) { s.put({ volume: v.volume, muted: v.muted }) }
         }
     }
     Sh {
@@ -94,7 +97,7 @@ Scope {
         command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"]
         onResult: text => {
             const v = s.level(text)
-            if (v && !s.micHeld && s.micPending < 0) { s.put("micVolume", v.volume); s.put("micMuted", v.muted) }
+            if (v && !s.micHeld && s.micPending < 0) { s.put({ micVolume: v.volume, micMuted: v.muted }) }
         }
     }
 
@@ -143,8 +146,7 @@ Scope {
                         mac: (p["api.bluez5.address"] || "").toUpperCase() })
         }
         for (const k in out) out[k].sort((a, b) => s.rank(a) - s.rank(b) || a.name.localeCompare(b.name))
-        s.put("sinks", out["Audio/Sink"])
-        s.put("sources", out["Audio/Source"])
+        s.put({ sinks: out["Audio/Sink"], sources: out["Audio/Source"] })
         s.makeDefault()
         return true
     }
@@ -155,7 +157,7 @@ Scope {
         probe.command = [s.airplayCheck, "refused"].concat(air)
         probe.running = true
     }
-    Sh { id: probe; onResult: text => s.put("refused", text.split("\n").filter(l => l !== "")) }
+    Sh { id: probe; onResult: text => s.put({ refused: text.split("\n").filter(l => l !== "") }) }
 
     // ---- Bluetooth headphones ----
     function btConnect(d) {
@@ -179,9 +181,9 @@ Scope {
                 '  info=$(bluetoothctl info "$mac")\n' +
                 '  grep -Eq "^\\s*Connected: no" <<<"$info" && grep -q "UUID: Audio Sink" <<<"$info" && echo "$mac|$name"\n' +
                 'done'
-        onResult: text => s.put("btList", text.split("\n").filter(l => l.indexOf("|") > 0)
-                                              .map(l => ({ mac: l.slice(0, 17), name: l.slice(18) }))
-                                              .sort((a, b) => a.name.localeCompare(b.name)))
+        onResult: text => s.put({ btList: text.split("\n").filter(l => l.indexOf("|") > 0)
+                                               .map(l => ({ mac: l.slice(0, 17), name: l.slice(18) }))
+                                               .sort((a, b) => a.name.localeCompare(b.name)) })
     }
     Sh {
         id: btConnectProc
@@ -203,7 +205,7 @@ Scope {
     Sh {
         id: btMicProc
         command: [s.btMic, "list"]
-        onResult: text => { let v = []; try { v = JSON.parse(text) } catch (e) {} s.put("btMics", v) }
+        onResult: text => { let v = []; try { v = JSON.parse(text) } catch (e) {} s.put({ btMics: v }) }
     }
     Sh {
         id: btMicUse

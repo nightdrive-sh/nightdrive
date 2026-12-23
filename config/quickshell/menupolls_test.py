@@ -20,8 +20,9 @@ def node(i, name, desc, cls):
     return {"id": i, "type": "PipeWire:Interface:Node", "info": {"props": {"node.name": name, "node.description": desc, "media.class": cls}}}
 
 
-def dump(default):
-    return json.dumps([{"id": 1, "type": "PipeWire:Interface:Metadata", "metadata": [{"key": "default.audio.sink", "value": {"name": default}},
+def dump(default, headset=False):
+    more = [node(60, "hs-out", "Headset", "Audio/Sink"), node(61, "hs-in", "Headset", "Audio/Source")] if headset else []
+    return json.dumps(more + [{"id": 1, "type": "PipeWire:Interface:Metadata", "metadata": [{"key": "default.audio.sink", "value": {"name": default}},
                                                                                      {"key": "default.audio.source", "value": {"name": "mic"}}]},
                        node(40, "speakers", "MacBook Pro Speakers", "Audio/Sink"), node(41, "usb", "Scarlett", "Audio/Sink"),
                        node(50, "mic", "MacBook Pro Microphone", "Audio/Source")])
@@ -92,6 +93,32 @@ FloatingWindow {
 }
 '''
 
+# What the launcher's pages listen to: each changing() and each value set after it, in order
+STATES = '''import QtQuick
+import Quickshell
+FloatingWindow {
+    id: w
+    property var said: []
+    function note(what) { w.said.push(what) }
+    SoundState {
+        id: snd
+        levels: true
+        onChanging: w.note("changing")
+        onVolumeChanged: w.note("volume"); onMutedChanged: w.note("muted")
+        onSinksChanged: w.note("sinks"); onSourcesChanged: w.note("sources")
+    }
+    function write(file, text) { Quickshell.execDetached(["sh", "-c", 'printf %s "$2" > "$HOME/$1.new"; mv "$HOME/$1.new" "$HOME/$1"', "_", file, text]) }
+    property var out: ({})
+    property int at: 0
+    property var steps: [
+        () => { said = []; write("volume", "Volume: 0.60 [MUTED]") },
+        () => {}, () => { out.level = said; said = []; write("dump", Quickshell.env("DUMP3")) },
+        () => {}, () => { out.headset = said; out.sinks = snd.sinks.length; console.warn("RESULT " + JSON.stringify(out)); Qt.quit() },
+    ]
+    Timer { running: true; repeat: true; interval: 1500; onTriggered: if (w.at < w.steps.length) w.steps[w.at++]() }
+}
+'''
+
 
 def start(tmp, menu):
     home, run = Path(tmp) / menu, Path(tmp) / (menu + "-run")
@@ -104,9 +131,9 @@ def start(tmp, menu):
         (home / name).write_text(text)
     run.mkdir(mode=0o700)
     env = dict(os.environ, HOME=str(home), PATH=f"{home}/bin:{os.environ['PATH']}", XDG_RUNTIME_DIR=str(run), MENU=menu,
-               DUMP2=dump("usb"), QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
+               DUMP2=dump("usb"), DUMP3=dump("speakers", headset=True), QT_QPA_PLATFORM="offscreen", NO_COLOR="1")
     env.pop("WAYLAND_DISPLAY", None)
-    return subprocess.Popen(["qs", "-p", str(Path(tmp) / "app")], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return subprocess.Popen(["qs", "-p", str(Path(tmp) / "app" / ("states.qml" if menu == "states" else "shell.qml"))], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
@@ -123,7 +150,8 @@ class MenuPolls(unittest.TestCase):
                         (app / f.relative_to(HERE)).symlink_to(f)
             (app / "kit/AppImagePreview.qml").write_text(PREVIEW)
             (app / "shell.qml").write_text(SHELL)
-            runs = {menu: start(tmp, menu) for menu in ("VolumeMenu", "BluetoothMenu", "WifiMenu")}   # side by side: each waits for its polls
+            (app / "states.qml").write_text(STATES)
+            runs = {menu: start(tmp, menu) for menu in ("VolumeMenu", "BluetoothMenu", "WifiMenu", "states")}   # side by side: each waits for its polls
             for menu, p in runs.items():
                 try:
                     said = p.communicate(timeout=60)[0]
@@ -138,8 +166,17 @@ class MenuPolls(unittest.TestCase):
                 cls.calls[menu] = calls.read_text().splitlines() if calls.exists() else []
 
     def test_rows_and_the_keys_selection_stay_when_nothing_changed(self):
-        for menu, r in self.r.items():
-            self.assertTrue(r["kept"], menu)
+        for menu in ("VolumeMenu", "BluetoothMenu", "WifiMenu"):
+            self.assertTrue(self.r[menu]["kept"], menu)
+
+    def test_one_read_says_once_that_it_changes(self):
+        """The launcher keeps its selection at changing(): a second one, after the first value's new rows, kept the top row"""
+        r = self.r["states"]
+        self.assertEqual(r["sinks"], 3)
+        self.assertEqual([w for w in r["headset"] if w in ("changing", "sinks", "sources")], ["changing", "sinks", "sources"])
+        # The microphone's level is the same stand-in's, a read of its own: its changing() comes before or after these
+        level = " ".join(r["level"])
+        self.assertIn("changing volume muted", level)
 
     def test_a_change_shows(self):
         on = lambda menu, key: [name for name, checked, _ in self.r[menu][key] if checked]

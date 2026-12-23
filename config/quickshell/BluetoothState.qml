@@ -27,10 +27,13 @@ Scope {
     property bool scanning: false
     readonly property string pairScript: Quickshell.env("HOME") + "/.config/hypr/scripts/bt-pair"
 
-    function put(key, v) {
-        if (JSON.stringify(v) === JSON.stringify(s[key])) return
+    // What one read found, together: a changing() for each value would have the launcher keep the selection the first one's
+    // new rows had already lost
+    function put(found) {
+        const keys = Object.keys(found).filter(k => JSON.stringify(found[k]) !== JSON.stringify(s[k]))
+        if (keys.length === 0) return
         s.changing()
-        s[key] = v
+        for (const k of keys) s[k] = found[k]
     }
     function refresh() { powerProc.running = true; listProc.running = true }
     function toggle() {
@@ -47,12 +50,12 @@ Scope {
         id: powerProc
         // Without bluetoothd (the sandbox, a VM) bluetoothctl aborts or hangs
         script: 'systemctl is-active -q bluetooth 2>/dev/null && bluetoothctl show'
-        onResult: text => s.put("powered", /Powered:\s*yes/.test(text))
+        onResult: text => s.put({ powered: /Powered:\s*yes/.test(text) })
     }
     Sh {
         id: listProc
         script: Bt.LIST_SCRIPT
-        onResult: text => { s.put("devices", Bt.parse(text, s.order)); s.listed() }
+        onResult: text => { s.put({ devices: Bt.parse(text, s.order) }); s.listed() }
     }
     Sh {
         id: scanProc

@@ -31,10 +31,13 @@ Scope {
     readonly property bool onCable: primary.type === "ethernet"
     readonly property string route: onCable ? primary.dev : activeSsid   // what the public address and the rate depend on
 
-    function put(key, v) {
-        if (JSON.stringify(v) === JSON.stringify(s[key])) return
+    // What one read found, together: a changing() for each value would have the launcher keep the selection the first one's
+    // new rows had already lost
+    function put(found) {
+        const keys = Object.keys(found).filter(k => JSON.stringify(found[k]) !== JSON.stringify(s[k]))
+        if (keys.length === 0) return
         s.changing()
-        s[key] = v
+        for (const k of keys) s[k] = found[k]
     }
     function sigIcon(v) { return v >= 75 ? "wifi" : v >= 50 ? "wifi-high" : v >= 25 ? "wifi-low" : "wifi-zero" }
     function refresh() { radioProc.running = true; knownProc.running = true; if (s.wired) primaryProc.running = true }
@@ -76,12 +79,12 @@ Scope {
     Sh {
         id: primaryProc
         command: [Quickshell.env("HOME") + "/.config/hypr/scripts/net-primary"]
-        onResult: text => { try { s.put("primary", JSON.parse(text)) } catch (e) {} }
+        onResult: text => { try { s.put({ primary: JSON.parse(text) }) } catch (e) {} }
     }
     Sh {
         id: radioProc
         command: ["nmcli", "radio", "wifi"]
-        onResult: text => s.put("on", text.trim() === "enabled")
+        onResult: text => s.put({ on: text.trim() === "enabled" })
     }
     Sh {
         id: knownProc
@@ -99,7 +102,7 @@ Scope {
     Sh {
         id: listProc
         command: ["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "no"]
-        onResult: text => s.put("nets", Nmcli.networks(text, s.known))
+        onResult: text => s.put({ nets: Nmcli.networks(text, s.known) })
     }
     Sh {
         id: connectProc
@@ -131,8 +134,8 @@ Scope {
         script: 'curl -s --max-time 5 https://api.ipify.org'
         onResult: text => {
             const ip = text.replace(/\s+/g, "")
-            if (ipProc.exitCode === 0 && /^[0-9a-fA-F:.]{3,45}$/.test(ip)) { s.put("publicIp", ip); s.put("ipFailed", false) }
-            else if (s.publicIp === "") s.put("ipFailed", true)
+            if (ipProc.exitCode === 0 && /^[0-9a-fA-F:.]{3,45}$/.test(ip)) { s.put({ publicIp: ip, ipFailed: false }) }
+            else if (s.publicIp === "") s.put({ ipFailed: true })
         }
     }
 
@@ -151,7 +154,7 @@ Scope {
             try { v = JSON.parse(text) } catch (e) { return }
             s.ping = v.ping === null || v.ping === undefined ? -1 : v.ping
             delete v.ping
-            s.put("link", v)
+            s.put({ link: v })
         }
     }
 
