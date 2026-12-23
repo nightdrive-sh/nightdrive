@@ -27,7 +27,6 @@ undoes them before its own commits, so the work taken back lands again with them
 import json
 import os
 from datetime import datetime, timezone
-from pathlib import Path
 
 import folders
 import hypr_reload
@@ -52,41 +51,22 @@ def stamp():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def modes():
-    try:
-        return json.loads(MODES.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
 def mode(lst):
-    return AUTO if modes().get(lst["id"]) == AUTO else ASK
+    return AUTO if store.kept(MODES).get(lst["id"]) == AUTO else ASK
 
 
 @store.locked()
 def set_mode(lst, value):
     if value not in (ASK, AUTO):
         raise ValueError(f"Land is {ASK} or {AUTO}, not {value!r}.")
-    every = modes()
-    if value == AUTO:
-        every[lst["id"]] = AUTO
-    else:
-        every.pop(lst["id"], None)
-    store.write(MODES, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+    store.keep(MODES, lst["id"], AUTO if value == AUTO else None)
 
 
 # The Land button's word (#3991)
 
-def words():
-    try:
-        return json.loads(WORDS.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
 def own_word(lst):
     """The project's own word for the Land button, "" when it has none"""
-    return str(words().get(lst["id"], "")).strip()
+    return str(store.kept(WORDS).get(lst["id"], "")).strip()
 
 
 @store.locked()
@@ -95,12 +75,7 @@ def set_word(lst, text):
     text = " ".join(text.split())
     if len(text) > 40:
         raise ValueError("The Land button's word is a few words at most (40 characters).")
-    every = words()
-    if text:
-        every[lst["id"]] = text
-    else:
-        every.pop(lst["id"], None)
-    store.write(WORDS, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+    store.keep(WORDS, lst["id"], text or None)
 
 
 def default_word(base):

@@ -15,7 +15,7 @@ KEPT = store.STATE / "run-ends.json"    # {sid: [ino, mtime_ns, size, status, me
 
 
 def read():
-    return file_cache.read(KEPT)
+    return store.kept(KEPT)
 
 
 def stamp(entry):

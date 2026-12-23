@@ -38,10 +38,7 @@ CARRY = ("NIGHTDRIVE_TASKS_DIR", "NIGHTDRIVE_TASKS_CONFIG", "XDG_DATA_HOME", "XD
 
 
 def read_seen():
-    try:
-        return json.loads(SEEN.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return store.kept(SEEN)
 
 
 def check():

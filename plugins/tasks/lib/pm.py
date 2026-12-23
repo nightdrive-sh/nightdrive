@@ -39,12 +39,12 @@ shown beside the project's tasks in the window, which steers the work and starts
 
 import json
 import os
-import sys
 import uuid
 from datetime import datetime
 
 import account
 import connectors
+import deliver
 import handoff
 import mcp_servers
 import one_run
@@ -113,10 +113,7 @@ the commits, what is left)."""
 # Its session, this computer's
 
 def every():
-    try:
-        return json.loads(PMS.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return store.kept(PMS)
 
 
 def session(lst):
@@ -131,33 +128,17 @@ def starting(lst):
 
 def set_session(lst, sid):
     with one_run.locked(PMS.name):      # every project's are in the one file
-        kept = every()
-        if sid:
-            kept[lst["id"]] = sid
-        else:
-            kept.pop(lst["id"], None)
-        store.write(PMS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+        store.keep(PMS, lst["id"], sid or None)
     pm_news.drop(lst)       # kept for the session it had: another's brief tells where the project stands (#4370)
 
 
 def earlier_of(lst):
-    try:
-        return json.loads(EARLIER.read_text(encoding="utf-8")).get(lst["id"], [])
-    except (OSError, ValueError, AttributeError):
-        return []
+    return store.kept(EARLIER).get(lst["id"], [])
 
 
 def set_earlier(lst, rows):
     with one_run.locked(EARLIER.name):
-        try:
-            kept = json.loads(EARLIER.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            kept = {}
-        if rows:
-            kept[lst["id"]] = rows[:EARLIER_MAX]
-        else:
-            kept.pop(lst["id"], None)
-        store.write(EARLIER, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+        store.keep(EARLIER, lst["id"], rows[:EARLIER_MAX] or None)
 
 
 def name(lst):
@@ -295,21 +276,10 @@ def say(ref, text, address="", acct="", replace=""):
     user_given.note(user_given.of_pm(lst), text)
     sid = session(lst)
     out = {"list": lst["name"], "name": name(lst), "replaced": False}
-    if replace and sid and runs.replace_queued(sid, replace, text):
+    if deliver.changed(sid, replace, text, "The Project Manager"):
         return dict(out, session=sid, typed=False, queued=True, replaced=True)
-    if not text.strip():
-        raise ValueError("The Project Manager has taken it already: it can't be taken back.")
-    if sid and runs.running(sid):
-        queued = runs.say(sid, pm_news.before(lst, text)) == "queued"
-        return dict(out, session=sid, typed=False, queued=queued, sent=not queued)
-    if sid and address:
-        if str(work.COMPANION) not in sys.path:
-            sys.path.insert(0, str(work.COMPANION))
-        import control
-        control.type_text(address, text, True)
-        return dict(out, session=sid, typed=True, queued=False)
-    out = start(ref, text, acct=acct)
-    return dict(out, typed=False, replaced=False, **runs.went(out))
+    return {**out, "session": sid, **deliver.give(sid, text, sid and address, lambda: start(ref, text, acct=acct),
+                                                  before=lambda said: pm_news.before(lst, said))}
 
 
 def own(lst):

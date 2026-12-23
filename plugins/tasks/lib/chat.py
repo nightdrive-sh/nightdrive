@@ -43,7 +43,6 @@ of its own ("story:<the story's id>") and says where it works and what it is tol
                                              adds (its tool, the window's accept), never Claude's words
 """
 
-import json
 import os
 import time
 import uuid
@@ -53,6 +52,7 @@ from pathlib import Path
 import account
 import added
 import chat_files
+import deliver
 import one_run
 import only_tools
 import pending
@@ -80,11 +80,7 @@ def ruled(system, only=()):
 
 
 def every():
-    try:
-        kept = json.loads(CHATS.read_text(encoding="utf-8"))
-        return kept if isinstance(kept, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return store.kept(CHATS)
 
 
 def entry(key):
@@ -102,16 +98,11 @@ def put(key, row, ended=False):
     """The row as it is now, its files sent meanwhile (note_files) kept with it; ended: without them, as they are
     returned to be deleted"""
     with one_run.locked(CHATS.name):        # every conversation is in the one file
-        kept = every()
-        files = chat_files.of(kept.get(key))
+        files = chat_files.of(entry(key))
         row = {k: v for k, v in row.items() if k != "pasted"}
         if files and not ended:
             row["pasted"] = files
-        if row.get("session") or row.get("earlier"):
-            kept[key] = row
-        else:
-            kept.pop(key, None)
-        store.write(CHATS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+        store.keep(CHATS, key, row if row.get("session") or row.get("earlier") else None)
     return files
 
 
@@ -121,10 +112,8 @@ def note_files(key, new):
     if not new:
         return
     with one_run.locked(CHATS.name):
-        kept = every()
-        row = kept.get(key) or {}
-        kept[key] = dict(row, pasted=list(dict.fromkeys(chat_files.of(row) + new)))
-        store.write(CHATS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+        row = entry(key)
+        store.keep(CHATS, key, dict(row, pasted=list(dict.fromkeys(chat_files.of(row) + new))))
 
 
 def session(key):
@@ -210,25 +199,15 @@ def _say(key, text, folder="", name="", system="", address="", replace="", deny=
     replace: your queued message this one takes the place of (#4052)"""
     sid = session(key)
     out = {"key": key, "replaced": False}
-    if replace and sid and runs.replace_queued(sid, replace, text):
+    if deliver.changed(sid, replace, text, "Claude"):
         return dict(out, session=sid, typed=False, queued=True, replaced=True)
-    if not text.strip():
-        raise ValueError("Claude has taken it already: it can't be taken back.")
-    if sid and runs.running(sid):
-        queued = runs.say(sid, text) == "queued"
-        return dict(out, session=sid, typed=False, queued=queued, sent=not queued)
-    if sid and address:
-        import sys
-        if str(work.COMPANION) not in sys.path:
-            sys.path.insert(0, str(work.COMPANION))
-        import control
-        control.type_text(address, text, True)
-        return dict(out, session=sid, typed=True, queued=False)
-    if allow and not sandbox:
-        # Unasked outside a sandbox, a rule's command could write anywhere
-        raise ValueError("--allow goes with --sandbox.")
-    out = start(key, text, folder, name, system, deny, sandbox, only, allow)
-    return dict(out, typed=False, replaced=False, **runs.went(out))
+
+    def begin():
+        if allow and not sandbox:
+            # Unasked outside a sandbox, a rule's command could write anywhere
+            raise ValueError("--allow goes with --sandbox.")
+        return start(key, text, folder, name, system, deny, sandbox, only, allow)
+    return {**out, "session": sid, **deliver.give(sid, text, sid and address, begin)}
 
 
 def under(prefix):

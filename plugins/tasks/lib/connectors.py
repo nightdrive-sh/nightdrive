@@ -6,9 +6,6 @@ nearly every turn. So Tasks starts its sessions without them (ENABLE_CLAUDEAI_MC
 turns them on (`cli.py folder --connectors on`). Nightdrive's own MCP and a project's .mcp.json stay either way.
 """
 
-import json
-import os
-from pathlib import Path
 
 import store
 
@@ -17,25 +14,13 @@ SETTINGS = CONFIG / "connectors.json"    # {list id: true}: the projects whose s
 VAR = "ENABLE_CLAUDEAI_MCP_SERVERS"
 
 
-def settings():
-    try:
-        return json.loads(SETTINGS.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
 def on(lst):
-    return bool(lst) and settings().get(lst["id"]) is True
+    return bool(lst) and store.kept(SETTINGS).get(lst["id"]) is True
 
 
 @store.locked()
 def set_on(lst, value):
-    every = settings()
-    if value:
-        every[lst["id"]] = True
-    else:
-        every.pop(lst["id"], None)
-    store.write(SETTINGS, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+    store.keep(SETTINGS, lst["id"], True if value else None)
 
 
 def env(lst):

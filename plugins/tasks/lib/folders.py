@@ -7,7 +7,6 @@ A path is this computer's (another has its checkout elsewhere), so it isn't in t
 works, by its own CLAUDE.md).
 """
 
-import json
 import os
 
 import remote
@@ -19,10 +18,7 @@ WORKTREES = store.CONFIG / "worktrees.json"   # {list id: false}: the projects t
 
 
 def folders():
-    try:
-        return json.loads(FOLDERS.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    return store.kept(FOLDERS)
 
 
 def folder(lst):
@@ -45,12 +41,7 @@ def set_folder(lst, path):
         if not os.path.isdir(full):
             raise ValueError(f"No such folder: {path}")
     with store.locked():
-        every = folders()
-        if full:
-            every[lst["id"]] = full
-        else:
-            every.pop(lst["id"], None)
-        store.write(FOLDERS, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+        store.keep(FOLDERS, lst["id"], full or None)
     return found
 
 
@@ -59,7 +50,7 @@ def worktree_on(lst, where=""):
     last commit has the folder. A repo with no commit yet has nothing to branch from, and a folder the repo doesn't
     track (ignored, or nothing in it committed) wouldn't be in the worktree: Do failed in both (#4709), so such a run
     works in the folder itself"""
-    if worktree_settings().get(lst["id"]) is False:
+    if store.kept(WORKTREES).get(lst["id"]) is False:
         return False
     where = where or folder(lst)
     if not where or remote.parse(where) or not worktree.toplevel(where):
@@ -67,18 +58,6 @@ def worktree_on(lst, where=""):
     return worktree.git(where, "rev-parse", "--verify", "-q", "HEAD:./", check=False).returncode == 0
 
 
-def worktree_settings():
-    try:
-        return json.loads(WORKTREES.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-
 @store.locked()
 def set_worktree(lst, on):
-    every = worktree_settings()
-    if on:
-        every.pop(lst["id"], None)
-    else:
-        every[lst["id"]] = False
-    store.write(WORKTREES, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+    store.keep(WORKTREES, lst["id"], None if on else False)

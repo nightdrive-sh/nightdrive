@@ -12,14 +12,6 @@ import os
 import store
 
 
-def read(path):
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
-
-
 def stamp(st):
     """What tells a file is still the same, from its stat: a file replaced (store.write) has a new inode"""
     return [st.st_ino, st.st_mtime_ns, st.st_size]
@@ -41,7 +33,7 @@ class Kept:
         except OSError:
             return None
         if self.entries is None:
-            self.entries = read(self.path)
+            self.entries = store.kept(self.path)
         now, hit = [st.st_mtime_ns, st.st_size], self.entries.get(file)
         if isinstance(hit, list) and len(hit) == 2 + self.width and hit[:2] == now:
             return hit[2:]

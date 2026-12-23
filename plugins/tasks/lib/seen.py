@@ -18,11 +18,7 @@ KEEP = 2000   # the newest marks kept: an old task's mark only matters while it 
 
 
 def every():
-    try:
-        data = json.loads(FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return store.kept(FILE)
 
 
 @store.locked()

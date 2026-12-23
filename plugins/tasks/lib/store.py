@@ -105,6 +105,26 @@ def read_json(path):
     return got
 
 
+def kept(path):
+    """A JSON file's object to go by: {} when there is none or it can't be read"""
+    try:
+        got = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return got if isinstance(got, dict) else {}
+
+
+def keep(path, key, value):
+    """One key of kept(path) set, or with None taken away: a project's (list's) setting on this computer, by the list's
+    id. Under the caller's lock"""
+    every = kept(path)
+    if value is None:
+        every.pop(key, None)
+    else:
+        every[key] = value
+    write(path, json.dumps(every, ensure_ascii=False, indent=1) + "\n")
+
+
 def temporary(folder):
     """A hidden name of this write's own: one for the file was shared by two writes at once, and the second failed"""
     return folder / f".{secrets.token_hex(8)}.tmp"

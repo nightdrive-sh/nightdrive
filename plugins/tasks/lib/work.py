@@ -31,6 +31,7 @@ from pathlib import Path
 import account
 import build
 import connectors
+import deliver
 import file_cache
 import lander
 import landing
@@ -47,7 +48,7 @@ import store
 import track
 import user_given
 import worktree
-from folders import FOLDERS, WORKTREES, folder, folders, set_folder, set_worktree, worktree_on, worktree_settings  # noqa: F401
+from folders import FOLDERS, WORKTREES, folder, folders, set_folder, set_worktree, worktree_on  # noqa: F401
 from ics import Line
 from prompts import (ASKED_NOTE, DO, GO_ON, HEAD, LAND, PLAN, WAITS, WAITS_WORKTREE, WORKTREE,  # noqa: F401
                      brief, prompt)
@@ -106,9 +107,14 @@ def transcript(sid):
     return session_index.find(sid, config_dirs())     # one scandir per process, not a glob per task (#4381)
 
 
-def reader():
+def companion():
+    """Companion's library on the path, for its transcript and control modules"""
     if str(COMPANION) not in sys.path:
         sys.path.insert(0, str(COMPANION))
+
+
+def reader():
+    companion()
     import transcript as t
     return t
 
@@ -388,10 +394,8 @@ def say(ref, text, address="", replace=""):
         track.unready(ref)      # your message is its next turn, typed or queued too (#4054)
         _, _, task = store.find(ref)
     sid = task.get(SESSION)
-    if replace and sid and runs.replace_queued(sid, replace, text):
+    if deliver.changed(sid, replace, text, "The session"):
         return {"number": numbering.number(task), "typed": False, "queued": True, "replaced": True, "reopened": False}
-    if not text.strip():
-        raise ValueError("The session has taken it already: it can't be taken back.")
     with store.locked():
         _, path, task = store.find(ref)
         reopened = store.is_done(task)
@@ -399,17 +403,8 @@ def say(ref, text, address="", replace=""):
             store.reopen(task)
             store.save(path, task)
     sid = task.get(SESSION)
-    if sid and runs.running(sid):
-        q = runs.say(sid, text) == "queued"
-        return {"number": numbering.number(task), "typed": False, "queued": q, "sent": not q, "replaced": False, "reopened": reopened}
-    if address:
-        if str(COMPANION) not in sys.path:
-            sys.path.insert(0, str(COMPANION))
-        import control
-        control.type_text(address, text, True)
-        return {"number": numbering.number(task), "typed": True, "replaced": False, "reopened": reopened}
-    out = start(ref, last_mode(sid), text)     # typed into a terminal that shows it (in_its_terminal, #4708)
-    return dict(out, typed=out.get("typed", False), replaced=False, reopened=reopened, **runs.went(out))
+    return {"number": numbering.number(task), "replaced": False, "reopened": reopened,
+            **deliver.give(sid, text, address, lambda: start(ref, last_mode(sid), text))}
 
 
 def last_mode(sid):

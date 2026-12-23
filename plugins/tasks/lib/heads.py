@@ -36,7 +36,7 @@ def head(t):
 def every():
     """(list, path, session, number, due day or None) of every task, in store.load()'s order; a file that isn't a VTODO
     is skipped"""
-    old, new, changed, out = file_cache.read(CACHE), {}, False, []
+    old, new, changed, out = store.kept(CACHE), {}, False, []
     for lst in store.lists():
         for f in sorted(lst["path"].glob("*.ics"), key=lambda f: f.name):
             try:
