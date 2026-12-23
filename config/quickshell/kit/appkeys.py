@@ -43,6 +43,15 @@ DATA = 60           # until()'s
 COMMAND = 60        # the commands a key started
 RESTS = 4           # one that neither ran nor waited for a core this long stays (a watch), rather than being slow
 
+# A quit key (⌘Q) ends the program in an abort: QtTest's keyClick runs the program's events before it returns, so the
+# quit takes the window and its engine down under the probe's own JS, and Qt aborts with QUIT's words. Any call from QML
+# ends so (put off with Qt.callLater, in a SIGSEGV instead). Each left a core of up to 22 MB, over a thousand a day
+# (#5845). A limit of 1 has the kernel skip systemd-coredump; 0 would still give the journal an entry each. A crash that
+# isn't a quit's then leaves no core either: close() fails the test for it.
+NO_CORE = ("prlimit", "--core=1:1")
+QUIT = "destroyed while one of its QML signal handlers is in progress"
+CRASHES = (signal.SIGABRT, signal.SIGSEGV, signal.SIGBUS, signal.SIGFPE, signal.SIGILL, signal.SIGTRAP)
+
 
 def children(pid):
     """The processes pid started, by any of its threads."""
@@ -143,7 +152,7 @@ class App:
     def start(self, seconds=START):
         self.log = open(os.path.join(self.root, "log"), "a")
         # Its windows take what other tests leave: beside them one that times its steps failed (Home's columns_test)
-        self.proc = subprocess.Popen(["nice", "-n", "10", "qs", "-p", str(self.folder)], env=self.env, cwd=self.home, stdout=self.log,
+        self.proc = subprocess.Popen([*NO_CORE, "nice", "-n", "10", "qs", "-p", str(self.folder)], env=self.env, cwd=self.home, stdout=self.log,
                                      stderr=subprocess.STDOUT)
         end = time.monotonic() + seconds
         # The path from its folder: a socket's whole path may be 107 characters at most
@@ -256,9 +265,23 @@ class App:
                 self.proc.kill()
                 self.proc.wait()
         self.end_children()
+        crash = self.log and self.crashed()     # a test may close it twice: told once, and the log is gone by then
         if self.log:
             self.log.close()
+            self.log = None
         testwin_home.remove(self.root)
+        if crash:
+            raise AssertionError(crash)
+
+    def crashed(self):
+        """What to say of a program that crashed other than by a quit key; "" for one that didn't."""
+        ended = self.proc.poll() if self.proc else None
+        if ended is None or -ended not in CRASHES:
+            return ""
+        said = self.output()
+        if -ended == signal.SIGABRT and QUIT in said and "AppTestProbe.qml" in said.split(QUIT)[-1]:
+            return ""
+        return "%s crashed (%s):\n%s" % (self.folder, signal.Signals(-ended).name, said)
 
     def end_children(self):
         """What the app started and left (Logs' tail -F outlived it, hundreds of them after a few runs): every process
