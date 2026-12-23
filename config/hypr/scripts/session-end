@@ -3,6 +3,9 @@
 # rows). It plays system/logout.wav or system/shutdown.wav (restart too: the machine goes down and Horizon greets it
 # again) and waits for it, as PipeWire goes with the session; then logs out, restarts or shuts down. With the desktop's
 # sounds off (Settings › Notifications › System sounds) it doesn't wait.
+# A restart or shutdown that a program's lock refuses says why instead, before the sound, and so does one that systemctl
+# refuses (shutdown-held, #5822). session-end reboot|poweroff --anyway (that notification's button) goes past the locks:
+# polkit asks for the password.
 case ${1:-} in
   logout)   sound=logout;   cmd=(hyprctl dispatch 'hl.dsp.exit()') ;;
   reboot)   sound=shutdown; cmd=(systemctl reboot) ;;
@@ -15,6 +18,17 @@ if [[ $1 != logout && -z ${SESSION_END_INHIBITED:-} ]] && command -v systemd-inh
   SESSION_END_INHIBITED=1 exec systemd-inhibit --what=handle-lid-switch:sleep --mode=block \
     --who=Nightdrive --why="Shutting down" "$0" "$@"
 fi
+held=${0%/*}/shutdown-held
+if [[ $1 != logout ]]; then
+  if [[ ${2:-} == --anyway ]]; then
+    # No sound: the password may still be cancelled, and the machine stay on. With the lock gone meanwhile, as any other
+    if "$held" "$1" --check; then sound='' cmd+=(--check-inhibitors=no); fi
+  elif "$held" "$1"; then exit 1
+  fi
+fi
 # At most a few seconds: a stuck audio server never keeps the machine from going down
-timeout 4 "$HOME/.config/hypr/scripts/sounds" event "$sound" >/dev/null 2>&1
-exec "${cmd[@]}"
+[[ -n $sound ]] && timeout 4 "$HOME/.config/hypr/scripts/sounds" event "$sound" >/dev/null 2>&1
+[[ $1 == logout ]] && exec "${cmd[@]}"
+error=$("${cmd[@]}" 2>&1) && exit
+"$held" "$1" --refused "$error"
+exit 1

@@ -52,7 +52,7 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 | `nightdrive battery`, `nightdrive bluetooth` | The battery's charge, time left and health; the Bluetooth devices, with their battery in percent or, for one that knows only steps, `battery_step` (JSON); `bluetooth power on`/`off`, `bluetooth connect`/`disconnect DEVICE` (a paired one, by name or MAC) |
 | `nightdrive low-power on` | Low Power Mode: `on`, `off`, `toggle` or `status`; `suggest off` stops the 10 % warning offering it |
 | `nightdrive game-mode playing` | [Game Mode](desktop.md#games): `playing` (while a game runs), `on` (always), `off`, `toggle` or `status` |
-| `nightdrive power sleep` | `sleep`, `lock`, `logout`, `restart` or `shutdown`, asking your rules first ([Signals](signals.md)) |
+| `nightdrive power sleep` | `sleep`, `lock`, `logout`, `restart` or `shutdown`, asking your rules first ([Signals](signals.md)). While a program holds the computer on (after a kernel update, an NVIDIA driver being built), `restart` and `shutdown` say so instead; `--anyway` goes past it with your password |
 | `nightdrive clean` | Locks the keyboard and touchpad for 15 seconds, to clean them |
 
 - **`--keep`** at the end of a `display` or `network` change shows a card that asks whether to keep it. Without an answer

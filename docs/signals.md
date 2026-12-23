@@ -242,8 +242,9 @@ yours, as `default:TOPIC`. `rules mute default:mail.inbox` turns one off (`unmut
 
 The desktop's are among them: Bluetooth (`bluetooth.connected`, `.disconnected`), the internet (`network.down`,
 `network.portal`), the battery (`battery.low`), a wireless device's battery (`device.battery_low`), a service that keeps
-failing (`unit.failed`), a sleep that failed (`sleep.failed`) or that a program holds off (`sleep.held`), a Nightdrive
-update (`update.available`) and, with crash reports on, a crash (`app.crashed`).
+failing (`unit.failed`), a sleep that failed (`sleep.failed`) or that a program holds off (`sleep.held`), a restart or
+shutdown that was refused (`restart.held`, `shutdown.held`), a Nightdrive update (`update.available`) and, with crash
+reports on, a crash (`app.crashed`).
 
 What only answers something you just did (Copied, a setting that couldn't change) and a question waiting for your
 answer (Claude's permission requests, Bluetooth pairing) stay plain notifications.
