@@ -111,7 +111,7 @@ class SayReplace(unittest.TestCase):
     def test_the_next_turn_gets_the_new_words(self):
         self.project()
         log = self.fake_claude()
-        self.env["FAKE_SLEEP"] = "2"
+        work_test.turns_end(self.home, 0)
         self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"   # the queue itself (#4308: what a running turn can't take)
         self.tasks("start", "--json", "1")
         self.calls(log, 1)
@@ -122,6 +122,7 @@ class SayReplace(unittest.TestCase):
         self.assertEqual(self.queued(), ["Make it green", "And bigger"])
         self.assertTrue(self.tasks("say", "--json", "--replace", "And bigger", "1", "")["replaced"])
         self.assertEqual(self.queued(), ["Make it green"])
+        work_test.turns_end(self.home, 1)
         a = self.calls(log, 2)[1]["argv"]
         self.assertEqual(a[-1], "Make it green")
         # Taken by that turn: a change is a message of its own, and an emptied one has nothing to take back

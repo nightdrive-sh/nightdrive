@@ -44,7 +44,7 @@ DRIVER = r"""
         id: tc; when: false; name: "drag"; parent: keyRoot
         property var ids: JSON.parse(Quickshell.env("IDS"))
         property var out: ({})
-        function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
+        function until(f) { const end = Date.now() + 60000; while (!f() && Date.now() < end) wait(30); return !!f() }
         function said() { calls.reload(); return calls.text().split("\n").filter(x => x) }
         function real(args) { Quickshell.execDetached(["python3", Quickshell.env("REAL_CLI")].concat(args)) }
         function titles(rows) { return rows.map(t => t.title).join(" ") }

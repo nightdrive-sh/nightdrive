@@ -27,7 +27,7 @@ DRIVER = r"""
         id: tc; when: false; name: "pagesteps"; parent: keyRoot
         property var out: ({})
         readonly property string shots: Quickshell.env("PAGE_STEPS_SHOTS") || ""
-        function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
+        function until(f) { const end = Date.now() + 60000; while (!f() && Date.now() < end) wait(30); return !!f() }
         // The page's parts by what they have, as TaskPage keeps its ids to itself
         function find(item, test) {
             if (test(item)) return item

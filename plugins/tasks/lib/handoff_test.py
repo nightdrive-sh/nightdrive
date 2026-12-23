@@ -97,7 +97,7 @@ class Handoff(unittest.TestCase):
     def test_while_a_turn_runs(self):
         self.project()
         log = self.fakes()
-        self.env["FAKE_SLEEP"] = "1.5"
+        work_test.turns_end(self.home, 0)
         sid = self.tasks("run", "--json", "1")["session"]
         self.calls(log, 1)
         self.assertIn("tasks_message", self.tasks("run", "1", ok=False).stderr)
@@ -112,6 +112,7 @@ class Handoff(unittest.TestCase):
         self.until(absorbed.exists)
         self.assertEqual(json.loads(absorbed.read_text()),
                          '[From the Claude session "Test PM": answer it with SendMessage to "Test PM".]\n\nAlso this')
+        work_test.turns_end(self.home, 1)
         self.ended(sid, 1)
         self.assertEqual(len(self.calls(log, 1)), 1)
 
@@ -138,7 +139,7 @@ class Handoff(unittest.TestCase):
         # AskUserQuestion comes to permit.py as Allow or Deny would; its answers go back in its input
         self.project()
         log = self.fakes()
-        self.env["FAKE_SLEEP"] = "30"                      # a question only lives while its turn runs (stopped at the end)
+        work_test.turns_end(self.home, 0)                  # a question only lives while its turn runs (stopped at the end)
         # The queue itself (#4508): a running turn would take what is written within its POLL (#4308) and race
         # permit.py for it, so "written before the question" below got one message or both, about 1 run in 3
         self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"

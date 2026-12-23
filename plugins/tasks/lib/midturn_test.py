@@ -25,9 +25,12 @@ class MidTurn(unittest.TestCase):
     ended, events = (getattr(handoff_test.Handoff, n) for n in ("ended", "events"))
 
     def start(self, sleep, step):
+        """A turn that has begun, and how long it lasts; sleep None: until turns_end lets it end"""
         self.project()
         log = self.fake_claude()
-        self.env["FAKE_SLEEP"], self.env["FAKE_STEP"] = str(sleep), str(step)
+        if sleep is None:
+            work_test.turns_end(self.home, 0)
+        self.env["FAKE_SLEEP"], self.env["FAKE_STEP"] = str(sleep or 0), str(step)
         sid = self.tasks("start", "--json", "1")["session"]
         self.calls(log, 1)
         live = Path(self.env["XDG_STATE_HOME"]) / f"nightdrive/tasks/runs/{sid}.live"
@@ -72,8 +75,9 @@ class MidTurn(unittest.TestCase):
         # Given as Claude writes its last answer: Claude Code takes it right after the result, in the same process.
         # That turn is the message's (its prompt in the thread), not one of Claude's own about a background command
         self.env["FAKE_NO_ABSORB"] = "1"
-        sid, log = self.start(1.5, 0)
+        sid, log = self.start(None, 0)
         self.assertTrue(self.tasks("say", "--json", "1", "One more")["sent"])
+        work_test.turns_end(self.home, 9)
         self.ended(sid, 2)
         turns = [(e["prompt"][:8], e.get("by", "")) for e in self.events(sid) if e["type"] == "nightdrive_turn"]
         self.assertEqual(turns, [("Do task ", ""), ("One more", "")])
@@ -82,7 +86,7 @@ class MidTurn(unittest.TestCase):
     def test_a_running_turn_that_cant_take_it_queues(self):
         self.project()
         self.fake_claude()
-        self.env["FAKE_SLEEP"] = "3"
+        work_test.turns_end(self.home, 0)
         self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"
         sid = self.tasks("start", "--json", "1")["session"]
         self.until(lambda: self.tasks("runs", "--json")[sid]["running"])

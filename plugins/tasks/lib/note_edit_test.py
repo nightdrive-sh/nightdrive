@@ -88,7 +88,7 @@ DRIVER = r"""
         id: tc; when: false; name: "note"; parent: keyRoot
         property var ids: JSON.parse(Quickshell.env("IDS"))
         property var out: ({})
-        function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
+        function until(f) { const end = Date.now() + 60000; while (!f() && Date.now() < end) wait(30); return !!f() }
         function real(args) { let r; other.run(args, (d, err) => r = d || { err: err }); until(() => r); return r }
         function kept(id) { return real(["show", "--json", id]) }
         function open(id) { win.open(win.tasks.find(t => t.id === id)); wait(200) }

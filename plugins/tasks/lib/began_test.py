@@ -32,13 +32,14 @@ class Began(unittest.TestCase):
         """A turn runs, a message waits for it, the task is done meanwhile; returns the second turn's state"""
         self.project()
         log = self.fake_claude()
-        self.env["FAKE_SLEEP"] = "1.5"
+        work_test.turns_end(self.home, 0)
         self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"   # the queue itself (#4308: what a running turn can't take)
         sid = self.tasks("start", "--json", "1")["session"]
         self.calls(log, 1)
         self.assertTrue(self.tasks("say", "--json", "1", "One more thing")["queued"])
         r = self.done(by_claude)
         self.assertEqual((r["done"], r["ready"]), (not by_claude, by_claude), "done while the first turn runs")
+        work_test.turns_end(self.home, 9)
         self.assertEqual(self.calls(log, 2)[1]["argv"][-1], "One more thing")
         self.until(lambda: not self.tasks("runs", "--json")[sid]["running"])
         return self.tasks("show", "--json", "1")

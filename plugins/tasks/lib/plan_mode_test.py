@@ -116,7 +116,7 @@ class Approved(unittest.TestCase):
     def test_plan_then_do_task(self):
         self.project()
         log = self.fakes()
-        self.env["FAKE_SLEEP"] = "3"                     # a turn running, as a question only lives in one
+        work_test.turns_end(self.home, 0)               # a turn running, as a question only lives in one
         self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"   # the queue itself (#4308: what a running turn can't take)
         sid = self.tasks("start", "--json", "--plan", "1")["session"]
         self.assertEqual(mode(self.calls(log, 1)[0]["argv"]), "plan")
@@ -156,6 +156,7 @@ class Approved(unittest.TestCase):
         mcp.wait(timeout=10)
         # A message in the plan's talk stays in plan mode; Do task runs in the do mode, and later turns with it
         self.assertTrue(self.tasks("say", "--json", "1", "Go on")["queued"])
+        work_test.turns_end(self.home, 3)
         self.assertEqual(mode(self.calls(log, 2)[1]["argv"]), "plan")
         self.ended(sid, 2)
         self.tasks("start", "--json", "1")

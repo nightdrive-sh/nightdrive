@@ -15,6 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))   # python3 -I leaves the script's folder out
 
 import worktree_test  # noqa: E402
+import work_test  # noqa: E402
 
 
 def flag(argv, name):
@@ -171,7 +172,7 @@ class Ask(unittest.TestCase):
         self.tasks("add", "--list", "Nightdrive", "--", "Third")
         self.tasks("done", "3")
         log = self.fake_claude()
-        self.env["FAKE_SLEEP"] = "3"
+        work_test.turns_end(self.home, 0)
         self.tasks("start", "1")
         self.calls(log, 1)
         out = self.tasks("ask", "--json", "--question", "split", "1", "2", "3")

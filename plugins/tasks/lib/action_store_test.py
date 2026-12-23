@@ -18,6 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import handoff_test  # noqa: E402
+import work_test  # noqa: E402
 
 
 class Cli(unittest.TestCase):
@@ -461,7 +462,7 @@ class Claude(unittest.TestCase):
     def test_one_run_though_its_task_is_done(self):
         self.project()
         log = self.fakes()
-        self.env["FAKE_SLEEP"] = "3"
+        work_test.turns_end(self.home, 0)
         self.tasks("action", "Nightdrive", "--add", "X", "--ask", "Do it")
         r = self.tasks("action", "--json", "Nightdrive", "--run", "X")
         self.calls(log, 1)

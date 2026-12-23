@@ -37,7 +37,9 @@ DRIVER = r"""
         id: tc; when: false; name: "pagedrop"; parent: keyRoot
         property var out: ({})
         readonly property string shots: Quickshell.env("PAGE_DROP_SHOTS") || ""
-        function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
+        // 60 s is for a hang: it ends as soon as f holds, and a command and the read after it take seconds on a busy
+        // machine (#5839)
+        function until(f) { const end = Date.now() + 60000; while (!f() && Date.now() < end) wait(30); return !!f() }
         function find(item, test) {
             if (test(item)) return item
             for (const ch of item.children) { const f = find(ch, test); if (f) return f }
@@ -83,8 +85,10 @@ DRIVER = r"""
             const thread = find(taskPage, i => i.pasteWhere !== undefined && typeof i.takeFiles === "function")
             const note = find(taskPage, i => i.innerList !== undefined && i.contentY !== undefined)
             const lit = dropOn(onThread ? thread : note, tag)
-            const went = onThread ? until(() => pastes() && pastes().files.length > pasted)
-                                  : until(() => attachments() && attachments().files.length > attached)
+            // A file in the message is kept as the task's attachment too (paste.py), read a moment after: waited for, or
+            // on a busy machine it came during the next drop and was counted there (#5839)
+            const went = (!onThread || until(() => pastes() && pastes().files.length > pasted))
+                         && until(() => attachments() && attachments().files.length > attached && !attachments().busy)
             out[tag] = { lit: lit, went: went,
                          pasted: pastes() ? pastes().files.length - pasted : -1,
                          attached: attachments() ? attachments().files.length - attached : -1 }
@@ -94,7 +98,7 @@ DRIVER = r"""
             until(() => win.opened && win.tasks.length > 0)
             size(1400)
             win.openNumber(1)
-            until(() => taskPage.task.number === 1)
+            until(() => taskPage.task.number === 1 && attachments() && !attachments().busy)
             wait(500)
             dropSide("wideThread", true)
             dropSide("wideNote", false)
@@ -135,7 +139,7 @@ class PageDrop(unittest.TestCase):
         got = self.r.get(tag) or {}
         self.assertEqual(got.get("lit"), {"thread": True, "page": False}, (tag, self.r))
         self.assertTrue(got.get("went"), (tag, got))
-        self.assertEqual((got["pasted"], got["attached"]), (1, 0), (tag, got))
+        self.assertEqual((got["pasted"], got["attached"]), (1, 1), (tag, got))     # one attachment: the message's
 
     def attached(self, tag):
         got = self.r.get(tag) or {}

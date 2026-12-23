@@ -66,7 +66,7 @@ class CardGoes(unittest.TestCase):
     def start(self, wait=None):
         self.project()
         self.fake_claude()
-        self.env["FAKE_SLEEP"] = "8"                    # a turn running, as a question only lives in one
+        work_test.turns_end(self.home, 0)              # a turn running, as a question only lives in one
         self.sid = self.tasks("start", "--json", "1")["session"]
         self.runs = Path(self.env["XDG_STATE_HOME"]) / "nightdrive/tasks/runs"
         env = {**self.env, "NIGHTDRIVE_RUNS": str(self.runs), **({"NIGHTDRIVE_PERMIT_WAIT": wait} if wait else {})}

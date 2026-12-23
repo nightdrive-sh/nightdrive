@@ -9,10 +9,31 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# s: how long a condition or a command is waited for. Only a hang meets it: a wait ends as soon as its condition comes,
+# and on a busy machine one `tasks` command has taken seconds (#5839)
+HANG = 90
+
+
+def turns_end(home, n):
+    """How many of the fake Claude's turns may end: the next one works until this is raised (or a Stop). A test that
+    does things while a turn runs says so itself, where a turn of FAKE_SLEEP seconds ended before them on a busy
+    machine (#5839). Whole at once: the fake reads it all the while"""
+    tmp = home / "turns_end.new"
+    tmp.write_text(str(n))
+    tmp.replace(home / "turns_end")
+
+
+def linger(home, on):
+    """While on, a fake Claude whose stdin has closed doesn't end yet"""
+    if on:
+        (home / "linger").touch()
+    else:
+        (home / "linger").unlink(missing_ok=True)
 
 
 def settle(home, wait=15):
@@ -41,7 +62,7 @@ def settle(home, wait=15):
         for _ in range(int(seconds * 20)):
             if not pids:
                 return
-            __import__("time").sleep(0.05)
+            time.sleep(0.05)
             pids = left()
 
 
@@ -54,12 +75,14 @@ class Work(unittest.TestCase):
                         XDG_STATE_HOME=str(self.home / "state"), XDG_CONFIG_HOME=str(self.home / "config"))
 
     def tearDown(self):
+        for f in ("turns_end", "linger"):       # a turn still held ends by itself
+            (self.home / f).unlink(missing_ok=True)
         settle(self.home)
         self.tmp.cleanup()
 
     def tasks(self, *argv, ok=True, stdin=None):
         p = subprocess.run([sys.executable, str(HERE / "cli.py"), *argv], capture_output=True, text=True,
-                           env=self.env, timeout=30, input=stdin)
+                           env=self.env, timeout=HANG, input=stdin)
         if ok:
             self.assertEqual(p.returncode, 0, p.stderr)
             return json.loads(p.stdout) if "--json" in argv else p.stdout
@@ -89,7 +112,8 @@ class Work(unittest.TestCase):
 
     # Claude Code replaced by one that writes down how it was called, a row for each message it is given on stdin
     # (stream-json, as turn.py gives them: its prompt appended to argv, where a command line's would be), starts the
-    # conversation's transcript (so the next turn resumes it), takes FAKE_SLEEP seconds before its result, and with
+    # conversation's transcript (so the next turn resumes it), takes FAKE_SLEEP seconds before its result (or until
+    # turns_end lets it end), and with
     # FAKE_BACKGROUND leaves a command running that many seconds after its first turn, as a run_in_background Bash
     # does (#4009): it takes messages meanwhile, and when the command ends starts a turn of its own to say so
     def fake_claude(self):
@@ -113,6 +137,12 @@ lines = queue.Queue()
 threading.Thread(target=lambda: [lines.put(l) for l in sys.stdin] + [lines.put(None)], daemon=True).start()
 def say(o):
     print(json.dumps(o), flush=True)
+def held():         # turns_end: this turn, the log's last, may not end yet
+    try:
+        may = int(open({str(self.home / "turns_end")!r}).read())
+    except FileNotFoundError:
+        return False
+    return len(open({str(log)!r}).readlines()) > may
 later = []          # what came on stdin during a turn and isn't a message for it: the main loop's, in order
 def turn(prompt):
     if prompt is not None:
@@ -125,8 +155,8 @@ def turn(prompt):
     end = time.monotonic() + float(os.environ.get("FAKE_SLEEP", "0"))
     step = float(os.environ.get("FAKE_STEP", "0")) or None
     got = []
-    while time.monotonic() < end:
-        nxt = min(end, time.monotonic() + step) if step else end
+    while (hold := held()) or time.monotonic() < end:
+        nxt = time.monotonic() + (step or 0.1) if hold else min(end, time.monotonic() + step) if step else end
         while time.monotonic() < nxt:
             try:
                 l = lines.get(timeout=max(0.01, nxt - time.monotonic()))
@@ -167,26 +197,33 @@ while not eof or ends:
         say({{"type": "system", "subtype": "background_tasks_changed", "tasks": []}})
         say({{"type": "system", "subtype": "init"}})
         turn(None)
-time.sleep(float(os.environ.get("FAKE_LINGER", "0")))   # as Claude Code, a moment to end once its stdin closes
+while os.path.exists({str(self.home / "linger")!r}):   # as Claude Code, a moment to end once its stdin closes
+    time.sleep(0.05)
 """)
         fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
         self.env["NIGHTDRIVE_CLAUDE"] = str(fake)
         return log
 
     def calls(self, log, n):
-        for _ in range(100):
+        end = time.monotonic() + HANG
+        while True:
             rows = [json.loads(l) for l in log.read_text().splitlines()] if log.exists() else []
             if len(rows) >= n:
                 return rows
-            __import__("time").sleep(0.1)
+            if time.monotonic() > end:
+                break
+            time.sleep(0.1)
         self.fail(f"Claude was called {len(rows)} times, not {n}")
 
-    def until(self, test, wait=10):
-        for _ in range(wait * 10):
+    def until(self, test, wait=HANG):
+        end = time.monotonic() + wait
+        while True:
             out = test()
             if out:
                 return out
-            __import__("time").sleep(0.1)
+            if time.monotonic() > end:
+                break
+            time.sleep(0.1)
         self.fail("Never happened")
 
     def project(self):
@@ -250,7 +287,7 @@ time.sleep(float(os.environ.get("FAKE_LINGER", "0")))   # as Claude Code, a mome
     def test_written_while_running_waits_and_stop_ends_it(self):
         self.project()
         log = self.fake_claude()
-        self.env["FAKE_SLEEP"] = "1.5"
+        turns_end(self.home, 0)
         self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"   # the queue itself (#4308: what a running turn can't take)
         sid = self.tasks("start", "--json", "1")["session"]
         self.calls(log, 1)
@@ -261,12 +298,13 @@ time.sleep(float(os.environ.get("FAKE_LINGER", "0")))   # as Claude Code, a mome
         self.assertEqual(said, [("sent", "Do task #1: Re"), ("queued", "One more thing")])
         self.assertIn("> [queued] One more thing", self.tasks("thread", "1"))
         self.assertIn("turn running", self.tasks("terminal", "1", ok=False).stderr)
+        turns_end(self.home, 1)
         a = self.calls(log, 2)[1]["argv"]
         self.assertEqual((a[a.index("--resume") + 1], a[-1]), (sid, "One more thing"))
         self.assertEqual(a[a.index("--permission-mode") + 1], "auto")
         r = self.until(lambda: (r := self.tasks("runs", "--json")[sid]) and r["running"] and r)
         # A running turn's start, for Running's duration (#3899): now, in ms
-        self.assertLess(abs(r["started"] / 1000 - __import__("time").time()), 60)
+        self.assertLess(abs(r["started"] / 1000 - time.time()), 60)
         self.tasks("stop", "1")
         r = self.until(lambda: (r := self.tasks("runs", "--json")[sid]) and not r["running"] and r)
         self.assertEqual((r["status"], r["started"]), ("cancelled", 0))
@@ -277,24 +315,31 @@ time.sleep(float(os.environ.get("FAKE_LINGER", "0")))   # as Claude Code, a mome
         # all along the thread shows it, Queued, then sent (#4132: it was taken at the result, gone until then)
         self.project()
         log = self.fake_claude()
-        self.env["FAKE_SLEEP"], self.env["FAKE_LINGER"] = "1", "1.5"
+        turns_end(self.home, 0)
+        linger(self.home, True)
         self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"   # the queue itself (#4308: what a running turn can't take)
         sid = self.tasks("start", "--json", "1")["session"]
         self.calls(log, 1)
         self.assertTrue(self.tasks("say", "--json", "1", "One more thing")["queued"])
         events = Path(self.env["XDG_STATE_HOME"]) / f"nightdrive/tasks/runs/{sid}.jsonl"
-        shown = set()
-        for _ in range(100):
-            ended = events.read_text().count('"nightdrive_end"')
-            turns = events.read_text().count('"nightdrive_turn"')
-            if turns == 2:
-                break
-            said = [(l.get("pending"), l["text"]) for l in self.tasks("thread", "--json", "1")["thread"]
+
+        def ended():
+            return events.read_text().count('"nightdrive_end"')
+
+        def shown():
+            return [(l.get("pending"), l["text"]) for l in self.tasks("thread", "--json", "1")["thread"]
                     if l["text"] == "One more thing"]
-            self.assertEqual(len(said), 1, f"after {ended} ended turns of {turns}")
-            shown.add((ended, turns, said[0][0]))
-            __import__("time").sleep(0.1)
-        self.assertIn((1, 1, "queued"), shown)       # between the turns, while the first Claude ended
+        self.assertEqual(shown(), [("queued", "One more thing")])
+        turns_end(self.home, 1)
+        self.until(lambda: ended() == 1)
+        # Between the turns, while the first Claude ends
+        self.assertEqual(shown(), [("queued", "One more thing")])
+        self.assertEqual(events.read_text().count('"nightdrive_turn"'), 1)
+        linger(self.home, False)
+        for _ in range(100):        # as the next one starts with it: always there, once
+            self.assertEqual(len(shown()), 1, f"after {ended()} ended turns")
+            if events.read_text().count('"nightdrive_turn"') == 2:
+                break
         self.assertEqual(self.calls(log, 2)[1]["argv"][-1], "One more thing")
 
     def test_runs_in_the_sessions_bar(self):
@@ -335,7 +380,7 @@ time.sleep(float(os.environ.get("FAKE_LINGER", "0")))   # as Claude Code, a mome
         # permit.py as Claude Code runs it for a turn: it asks, the window answers with `permit`, Claude hears it
         self.project()
         log = self.fake_claude()
-        self.env["FAKE_SLEEP"] = "8"                       # a turn running, as a question only lives in one
+        turns_end(self.home, 0)                            # a turn running, as a question only lives in one
         sid = self.tasks("start", "--json", "1")["session"]
         self.calls(log, 1)
         runs = Path(self.env["XDG_STATE_HOME"]) / "nightdrive/tasks/runs"

@@ -26,7 +26,7 @@ DRIVER = r"""
     TestCase {
         id: tc; when: false; name: "pageclaudekey"; parent: keyRoot
         property var out: ({})
-        function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
+        function until(f) { const end = Date.now() + 60000; while (!f() && Date.now() < end) wait(30); return !!f() }
         function state() {
             return { pane: taskPage.pane, wide: taskPage.wide, typing: taskPage.messaging,
                      keysOnPage: keyRoot.activeFocus }

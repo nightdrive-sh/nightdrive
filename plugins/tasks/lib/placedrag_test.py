@@ -27,10 +27,18 @@ DRIVER = r"""
     TestCase {
         id: tc; when: false; name: "place"; parent: keyRoot
         property var out: ({})
-        function until(f) { for (let i = 0; i < 150 && !f(); i++) wait(30); return !!f() }
+        // 60 s is for a hang: it ends as soon as f holds, and a command and the read after it take seconds on a busy
+        // machine (#5839)
+        function until(f) { const end = Date.now() + 60000; while (!f() && Date.now() < end) wait(30); return !!f() }
         function names() { return win.sources.filter(s => s.kind === "list" || s.kind === "more").map(s => s.name).join(" ") }
-        // The rows once they are these, else as they are
-        function comes(want) { until(() => names() === want); wait(200); return names() }
+        // The rows once they are these, laid out and no longer sliding (a drag takes its places from them); without
+        // them the steps after would only fail on other rows
+        function comes(want) {
+            if (!until(() => names() === want)) throw new Error("not " + want + " but " + names() + "\n")
+            wait(200)
+            until(() => !side.slide.sliding)
+            return names()
+        }
         function box(name) {
             const find = item => {
                 if (item.modelData && item.modelData.name === name && item.box !== undefined) return item.box
@@ -84,6 +92,8 @@ DRIVER = r"""
 
 @unittest.skipUnless(shutil.which("qs"), "needs Quickshell (qs)")
 class PlaceDrag(unittest.TestCase):
+    maxDiff = None
+
     def run_window(self, app, env):
         run = subprocess.run(["qs", "-p", str(app)], env=env, capture_output=True, text=True, timeout=150)
         found = re.search(r"RESULT (\{.*\})", run.stdout + run.stderr)

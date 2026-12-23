@@ -41,7 +41,7 @@ DRIVER = r"""
         id: tc; when: false; name: "pagepaste"; parent: keyRoot
         property var out: ({})
         readonly property string shots: Quickshell.env("PAGE_PASTE_SHOTS") || ""
-        function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
+        function until(f) { const end = Date.now() + 60000; while (!f() && Date.now() < end) wait(30); return !!f() }
         function find(item, test) {
             if (test(item)) return item
             for (const ch of item.children) { const f = find(ch, test); if (f) return f }
@@ -63,7 +63,13 @@ DRIVER = r"""
             const a = attachments(), before = a.files.length, text = note().text
             if (ctrl) keyClick(Qt.Key_V, Qt.ControlModifier)
             else keyClick(Qt.Key_Insert, Qt.ShiftModifier)
-            until(() => attachments().files.length > before || note().text !== text)
+            // Text on the page brings nothing: its command's end is what there is to wait for
+            let ran = false
+            until(() => {
+                const busy = attachments().busy
+                ran = ran || busy
+                return attachments().files.length > before || note().text !== text || tag === "pageText" && ran && !busy
+            })
             wait(400)                   // nothing more comes: no text after a picture, no attachment after text
             out[tag] = { attached: attachments().files.length - before,
                          names: attachments().files.map(f => f.name).sort(),

@@ -207,7 +207,7 @@ class Chat(unittest.TestCase):
         the conversation may write finds every one of the folder's (#4901)"""
         folder = self.story()
         self.fakes()
-        self.env["FAKE_SLEEP"] = "3"
+        work_test.turns_end(self.home, 0)
         self.tasks("chat", "--json", "--dir", str(folder), "say", "forge:/t/clip#a", "Hi")
         self.tasks("chat", "--json", "--dir", str(folder), "say", "forge:/t/box", "Hi")
         self.until(lambda: self.tasks("chat", "--json", "show", "forge:/t/clip#a")["running"])
@@ -219,7 +219,7 @@ class Chat(unittest.TestCase):
     def test_queued_while_it_runs_and_stop(self):
         folder = self.story()
         self.fakes()
-        self.env["FAKE_SLEEP"] = "3"
+        work_test.turns_end(self.home, 0)
         self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"   # the queue itself (#4308: what a running turn can't take)
         sid = self.say("Draft the first talk", folder=folder)["session"]
         self.until(lambda: self.tasks("chat", "--json", "show", KEY)["running"])

@@ -17,6 +17,7 @@ sys.path.insert(0, str(HERE))   # python3 -I leaves the script's folder out
 
 import handoff_test  # noqa: E402
 import worktree_test  # noqa: E402
+import work_test  # noqa: E402
 
 NEWS_DIR = "nightdrive/tasks/pm-news"
 
@@ -116,7 +117,7 @@ class PmNews(worktree_test.Worktree):
         log = self.fake_claude()
         self.env["NIGHTDRIVE_TASKS_QUEUE_ONLY"] = "1"       # the queue waits for the turn's end
         self.tasks("add", "--list", "Nightdrive", "--", "Docs")
-        self.env["FAKE_SLEEP"] = "3"
+        work_test.turns_end(self.home, 0)
         sid = self.tasks("pm", "--json", "start", "Nightdrive", "Plan")["session"]
         self.calls(log, 1)
         self.tasks("done", "2")
@@ -134,6 +135,7 @@ class PmNews(worktree_test.Worktree):
         # Taken back: the line waits for the next turn, which no lone line of it starts
         self.assertTrue(self.tasks("pm", "--json", "say", "--replace", "Most", "Nightdrive")["replaced"])
         self.assertEqual(self.kept(), ["#2 done"])
+        work_test.turns_end(self.home, 9)
         self.ended(sid, 1)
         time.sleep(1)
         self.assertEqual(len(self.calls(log, 1)), 1)

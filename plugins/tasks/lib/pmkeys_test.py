@@ -50,7 +50,7 @@ DRIVER = r"""
     TestCase {
         id: tc; when: false; name: "pmkeys"; parent: keyRoot
         property var out: ({})
-        function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
+        function until(f) { const end = Date.now() + 60000; while (!f() && Date.now() < end) wait(30); return !!f() }
         function find(item, test) {
             if (test(item)) return item
             for (const ch of item.children) { const f = find(ch, test); if (f) return f }

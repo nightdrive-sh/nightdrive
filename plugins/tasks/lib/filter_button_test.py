@@ -26,7 +26,7 @@ DRIVER = r"""
     TestCase {
         id: tc; when: false; name: "filter"; parent: keyRoot
         property var out: ({})
-        function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
+        function until(f) { const end = Date.now() + 60000; while (!f() && Date.now() < end) wait(30); return !!f() }
         // Every button of the filter's in sight: by its glyph or its label
         function buttons(item, found) {
             for (const x of item.children) {

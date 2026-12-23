@@ -50,7 +50,7 @@ DRIVER = r"""
         id: tc; when: false; name: "marksdrag"; parent: keyRoot
         property var ids: JSON.parse(Quickshell.env("IDS"))
         property var out: ({})
-        function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
+        function until(f) { const end = Date.now() + 60000; while (!f() && Date.now() < end) wait(30); return !!f() }
         function names() { return win.shown.filter(t => !t.depth).map(t => t.title).join(" ") }
         function at(id) { return win.shown.findIndex(t => t.id === id) }
         function row(id) { return taskList.listView.itemAtIndex(at(id)) }

@@ -28,7 +28,7 @@ DRIVER = r"""
     TestCase {
         id: tc; when: false; name: "duestay"; parent: keyRoot
         property var out: ({})
-        function until(f) { for (let i = 0; i < 200 && !f(); i++) wait(30); return !!f() }
+        function until(f) { const end = Date.now() + 60000; while (!f() && Date.now() < end) wait(30); return !!f() }
         function lv() { return taskList.listView }
         function view(kind) { win.source = win.sources.findIndex(s => s.kind === kind); until(() => win.view.kind === kind); wait(300) }
         function tomorrow() {

@@ -112,11 +112,11 @@ class Pm(unittest.TestCase):
         log = self.fakes()
         old = self.tasks("pm", "--json", "start", "Nightdrive", "Plan it")["session"]
         self.ended(old, 1)
-        self.env["FAKE_SLEEP"] = "3"
+        work_test.turns_end(self.home, 1)
         self.tasks("pm", "say", "Nightdrive", "More")
         self.assertIn("Stop it first", self.tasks("pm", "new", "Nightdrive", ok=False).stderr)
+        work_test.turns_end(self.home, 9)
         self.ended(old, 2)
-        self.env["FAKE_SLEEP"] = "0"
         self.assertEqual(self.tasks("pm", "--json", "new", "Nightdrive")["session"], old)
         shown = self.tasks("pm", "--json", "show", "Nightdrive")
         self.assertEqual((shown["session"], shown["earlier"]), ("", 1))
