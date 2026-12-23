@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 # What the menu is made of, linked beside it: loaded from its own folder, it would bring the whole shell's types along
-PARTS = ["ScreenshareMenu", "Icons", "Theme", "Sh", "MenuPointer", "MenuHeader", "MenuRow", "MenuSection", "MenuNote", "MenuButton",
+PARTS = ["ScreenshareMenu", "Icons", "Theme", "Sh", "MenuPointer", "MenuPill", "MenuHeader", "MenuRow", "MenuSection", "MenuNote", "MenuButton",
          "BusyDots", "LevelRing", "Toggle"]
 PREVIEW = "import QtQuick\nItem { property var c; signal dismissed() }\n"
 

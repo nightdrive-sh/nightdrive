@@ -23,19 +23,12 @@ Item {
     function navActivate() { r.menu.act(r.modelData) }
     height: menu.rowHeight
 
-    // The divider starts at the text, as in the phone's app
-    Rectangle {
-        visible: r.index > 0
-        anchors { left: parent.left; leftMargin: 62; right: parent.right; rightMargin: 12 }
-        height: 1
-        color: Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, 0.6)
-    }
-    Rectangle {
-        id: rowBg
-        anchors { fill: parent; leftMargin: 4; rightMargin: 4 }
-        radius: 10
-        color: r.lit ? Theme.hover : "transparent"
-        border { width: r.navSelected ? 1 : 0; color: Theme.primary }
+    FerryRowFrame {
+        anchors.fill: parent
+        first: r.index === 0
+        lit: r.lit
+        navSelected: r.navSelected
+        icon: thumb.visible ? "" : !r.isFile ? "text" : r.isImage ? "image" : "file"
     }
     // While it's dragged out, the row stays and its picture follows the cursor: a file's row as it is, a text's start in
     // a small box (FerryTextDragImage.qml). A text goes as plain text; both types, as some apps ask only for the one
@@ -60,45 +53,32 @@ Item {
         sourceComponent: FerryTextDragImage { text: r.modelData.text || ""; secret: !!r.modelData.secret }
     }
 
-    Rectangle {
-        id: tile
+    // An image's own picture, over the tile
+    ClippingRectangle {
+        id: thumb
+        visible: r.hasThumb && thumbImg.status === Image.Ready
         anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
         width: 40; height: 40; radius: 10
-        color: Theme.sel
-        Text {
-            visible: !thumb.visible
-            anchors.centerIn: parent
-            text: Icons.g(!r.isFile ? "text" : r.isImage ? "image" : "file")
-            color: Theme.accent
-            font { family: Icons.family; pixelSize: 19 }
-        }
-        // An image's own picture
-        ClippingRectangle {
-            id: thumb
-            visible: r.hasThumb && thumbImg.status === Image.Ready
+        color: "transparent"
+        Image {
+            id: thumbImg
+            // A phone's photo is stored sideways, its turn in EXIF: Qt applies it only when asked
+            autoTransform: true
             anchors.fill: parent
-            radius: 10
-            color: "transparent"
-            Image {
-                id: thumbImg
-                // A phone's photo is stored sideways, its turn in EXIF: Qt applies it only when asked
-                autoTransform: true
-                anchors.fill: parent
-                source: !r.hasThumb || !r.modelData.path ? ""
-                    : r.fileUrl(r.fromCopy ? r.thumbFile : r.modelData.path)
-                sourceSize: Qt.size(80, 80)
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                onStatusChanged: {
-                    if (status === Image.Error && r.fromCopy) r.fromCopy = false
-                    else if (status === Image.Ready && !r.fromCopy)
-                        grabToImage(g => g.saveToFile(r.thumbFile), Qt.size(80, 80))
-                }
+            source: !r.hasThumb || !r.modelData.path ? ""
+                : r.fileUrl(r.fromCopy ? r.thumbFile : r.modelData.path)
+            sourceSize: Qt.size(80, 80)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            onStatusChanged: {
+                if (status === Image.Error && r.fromCopy) r.fromCopy = false
+                else if (status === Image.Ready && !r.fromCopy)
+                    grabToImage(g => g.saveToFile(r.thumbFile), Qt.size(80, 80))
             }
         }
     }
     Column {
-        anchors { left: tile.right; leftMargin: 12; right: mark.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+        anchors { left: parent.left; leftMargin: 64; right: mark.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
         spacing: 4
         Text {
             width: parent.width

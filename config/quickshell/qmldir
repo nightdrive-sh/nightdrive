@@ -4,6 +4,7 @@ Sh 1.0 Sh.qml
 ShQueue 1.0 ShQueue.qml
 NdSettings 1.0 NdSettings.qml
 ClipCopy 1.0 ClipCopy.qml
+QrCard 1.0 QrCard.qml
 MenuRow 1.0 MenuRow.qml
 PrivacyApps 1.0 PrivacyApps.qml
 MicLevel 1.0 MicLevel.qml
@@ -95,7 +96,9 @@ singleton IconFiles 1.0 IconFiles.qml
 RowCopy 1.0 RowCopy.qml
 WifiLevels 1.0 WifiLevels.qml
 WifiStuck 1.0 WifiStuck.qml
+WifiState 1.0 WifiState.qml
 BluetoothLevels 1.0 BluetoothLevels.qml
+BluetoothState 1.0 BluetoothState.qml
 PrintersLevels 1.0 PrintersLevels.qml
 SoundLevels 1.0 SoundLevels.qml
 DictationLevels 1.0 DictationLevels.qml

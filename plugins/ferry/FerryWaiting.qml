@@ -54,33 +54,9 @@ Rectangle {
                 height: w.menu.rowHeight
                 opacity: gone ? 0.45 : 1
 
-                // The divider starts at the text, as in the received list
-                Rectangle {
-                    visible: r.index > 0
-                    anchors { left: parent.left; leftMargin: 62; right: parent.right; rightMargin: 12 }
-                    height: 1
-                    color: Qt.rgba(Theme.border.r, Theme.border.g, Theme.border.b, 0.6)
-                }
-                Rectangle {
-                    anchors { fill: parent; leftMargin: 4; rightMargin: 4 }
-                    radius: 10
-                    color: r.lit ? Theme.hover : "transparent"
-                    border { width: r.navSelected ? 1 : 0; color: Theme.primary }
-                }
-                Rectangle {
-                    id: tile
-                    anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                    width: 40; height: 40; radius: 10
-                    color: Theme.sel
-                    Text {
-                        anchors.centerIn: parent
-                        text: Icons.g("clock")
-                        color: Theme.accent
-                        font { family: Icons.family; pixelSize: 19 }
-                    }
-                }
+                FerryRowFrame { anchors.fill: parent; first: r.index === 0; lit: r.lit; navSelected: r.navSelected; icon: "clock" }
                 Column {
-                    anchors { left: tile.right; leftMargin: 12; right: mark.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                    anchors { left: parent.left; leftMargin: 64; right: mark.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
                     spacing: 4
                     Text {
                         width: parent.width

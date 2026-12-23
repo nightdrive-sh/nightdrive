@@ -253,7 +253,7 @@ class Window(unittest.TestCase):
         bar = self.tmp / "bar"
         bar.mkdir()
         # Only the menus' parts: the bar's whole folder needs a layer-shell, which offscreen has none of
-        for name in ("Theme", "Icons", "Sh", "BusyDots", "LevelRing", "MenuPointer", "MenuRow", "MenuHeader",
+        for name in ("Theme", "Icons", "Sh", "BusyDots", "LevelRing", "MenuPointer", "MenuRow", "MenuPill", "MenuHeader",
                      "MenuNote", "MenuButton", "Toggle"):
             (bar / f"{name}.qml").symlink_to(REPO / f"config/quickshell/{name}.qml")
         (bar / "kit").symlink_to(REPO / "config/quickshell/kit")

@@ -25,7 +25,7 @@ Item {
 
     function footer(level, query) { return level === "shelf" || level === "curated" ? "Enter: play in Deck" : "" }
     // Shelf, Curated and the player's state are read on every open; a Spotify search is only kept while the launcher is open
-    function opened() { spotify = null; musicProc.running = true; deckProc.running = true }
+    function opened() { spotify = null; musicProc.running = true; deck.read() }
     function entered(level) {}
     function shiftActivate(it) {}
 
@@ -175,12 +175,8 @@ jq -cn --argjson s "$s" --argjson c "$c" \'[($s | sort_by((.artist | ascii_downc
     }
 
     // --- The player row ---
-    property var info: null                   // Deck's playback state (state.json): null = not playing / not running
-    property bool alive: false                // Deck's helper process is running
-    property var override: ({})               // pending local changes (playing, liked)
-    readonly property bool playing: override.playing !== undefined ? override.playing : (info !== null && info.playing)
-    readonly property var liked: override.liked !== undefined ? override.liked : (info ? info.liked : null)
-    readonly property string deckBin: bin + "/deck"
+    DeckState { id: deck; active: m.launcher !== null && m.launcher.open; settleTime: 1000 }
+    readonly property alias info: deck.info   // null = not playing / not running
 
     // Keys while the player row is selected. Returns true if the key was handled.
     function topKey(event) {
@@ -189,34 +185,18 @@ jq -cn --argjson s "$s" --argjson c "$c" \'[($s | sort_by((.artist | ascii_downc
         if (k === Qt.Key_Down || (ctrl && (k === Qt.Key_N || k === Qt.Key_J))) { launcher.topFocused = false; return true }
         if (k === Qt.Key_Up) return true
         if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) { topPress(); return true }
-        if (k === Qt.Key_Right) { if (info !== null) ctl("next"); return true }
-        if (k === Qt.Key_Left) { if (info !== null) ctl("previous"); return true }
-        if (ctrl && k === Qt.Key_L) { if (info !== null) ctl("like"); return true }
+        if (k === Qt.Key_Right) { if (info !== null) deck.ctl(["next"]); return true }
+        if (k === Qt.Key_Left) { if (info !== null) deck.ctl(["previous"]); return true }
+        if (ctrl && k === Qt.Key_L) { deck.toggleLike(); return true }
         if (k === Qt.Key_Escape || k === Qt.Key_Backspace) return false
         if (event.text !== "" && !ctrl) launcher.topFocused = false      // typing returns to the search
         return false
     }
     // Play (Ctrl+Space anywhere): something playing → play/pause; nothing playing → start / bring up Deck
-    function topPress() { if (info === null) launchDeck(); else ctl("toggle") }
+    function topPress() { if (info === null) launchDeck(); else deck.togglePlay() }
     function launchDeck() {
         launcher.open = false
         Quickshell.execDetached([bin + "/deck-window"])
-    }
-    function ctl(cmd) {
-        if (cmd === "toggle") override = Object.assign({}, override, { playing: !playing })
-        if (cmd === "like" && liked !== null && liked !== undefined) override = Object.assign({}, override, { liked: !liked })
-        Quickshell.execDetached([deckBin, "ctl", cmd])
-        settle.restart()
-    }
-    Timer { id: settle; interval: 1000; onTriggered: { m.override = ({}); deckProc.running = true } }
-    Timer { interval: 1500; repeat: true; running: m.launcher !== null && m.launcher.open; onTriggered: deckProc.running = true }
-    Sh {
-        id: deckProc
-        script: 'f="$XDG_RUNTIME_DIR/deck/state.json"; [ -s "$f" ] || exit 3; pid=$(jq -r .pid "$f"); [ -d "/proc/$pid" ] || exit 4; cat "$f"'
-        onResult: text => {
-            if (deckProc.exitCode !== 0) { m.alive = false; m.info = null; return }
-            try { m.info = JSON.parse(text).info; m.alive = true } catch (e) { m.alive = false; m.info = null }
-        }
     }
 
     // Play/pause, track, next, like. Not playing → play starts Deck
@@ -228,7 +208,7 @@ jq -cn --argjson s "$s" --argjson c "$c" \'[($s | sort_by((.artist | ascii_downc
         Text {
             id: playBtn
             anchors { left: parent.left; leftMargin: 14; verticalCenter: parent.verticalCenter }
-            text: Icons.g(m.playing ? "pause" : "play")
+            text: Icons.g(deck.playing ? "pause" : "play")
             color: (playArea.containsMouse || m.launcher.topFocused) ? Theme.accent : (m.info === null ? Theme.dim : Theme.text)
             font { family: Icons.familyMedium; pixelSize: 19 }
             MouseArea { cursorShape: Qt.PointingHandCursor; id: playArea; anchors { fill: parent; margins: -8 } hoverEnabled: true; onClicked: m.topPress() }
@@ -238,8 +218,8 @@ jq -cn --argjson s "$s" --argjson c "$c" \'[($s | sort_by((.artist | ascii_downc
             elide: Text.ElideRight
             textFormat: Text.PlainText
             text: m.info ? (m.info.title + "  —  " + m.info.artist)
-                         : (m.alive ? "Deck — nothing playing" : "Deck — not running (press play to start)")
-            color: m.info === null ? Theme.dim : (m.playing ? Theme.accent : Theme.text)
+                         : (deck.alive ? "Deck — nothing playing" : "Deck — not running (press play to start)")
+            color: m.info === null ? Theme.dim : (deck.playing ? Theme.accent : Theme.text)
             font { family: Theme.font; pixelSize: m.launcher.fontSize - 3; weight: m.launcher.fontWeight }
         }
         Text {
@@ -249,16 +229,16 @@ jq -cn --argjson s "$s" --argjson c "$c" \'[($s | sort_by((.artist | ascii_downc
             text: Icons.g("skip-forward")
             color: nextArea.containsMouse ? Theme.accent : Theme.text
             font { family: Icons.familyMedium; pixelSize: 17 }
-            MouseArea { cursorShape: Qt.PointingHandCursor; id: nextArea; anchors { fill: parent; margins: -8 } hoverEnabled: true; onClicked: m.ctl("next") }
+            MouseArea { cursorShape: Qt.PointingHandCursor; id: nextArea; anchors { fill: parent; margins: -8 } hoverEnabled: true; onClicked: deck.ctl(["next"]) }
         }
         Text {
             id: heartBtn
-            visible: m.liked !== null && m.liked !== undefined
+            visible: deck.liked !== null && deck.liked !== undefined
             anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
             text: Icons.g("heart")
-            color: m.liked ? Theme.primary : (heartArea.containsMouse ? Theme.accent : Theme.dim)
+            color: deck.liked ? Theme.primary : (heartArea.containsMouse ? Theme.accent : Theme.dim)
             font { family: Icons.familyMedium; pixelSize: 17 }
-            MouseArea { cursorShape: Qt.PointingHandCursor; id: heartArea; anchors { fill: parent; margins: -8 } hoverEnabled: true; onClicked: m.ctl("like") }
+            MouseArea { cursorShape: Qt.PointingHandCursor; id: heartArea; anchors { fill: parent; margins: -8 } hoverEnabled: true; onClicked: deck.toggleLike() }
         }
     }
 }

@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 QS = HERE.parents[1] / "config/quickshell"
 
 # What the menu is made of: not the whole shell, whose singletons need a screen to draw on
-PARTS = ["Icons", "Theme", "LastState", "Sh", "WakeMachines", "ConnectScreens", "MenuPointer", "MenuHeader", "MenuRow", "MenuSection",
+PARTS = ["Icons", "Theme", "LastState", "Sh", "WakeMachines", "ConnectScreens", "MenuPointer", "MenuPill", "MenuHeader", "MenuRow", "MenuSection",
          "MenuNote", "MenuButton", "BusyDots", "LevelRing", "Toggle"]
 # The big preview is a layer over the screen, which offscreen has none of
 PREVIEW = "import QtQuick\nItem { property var c; signal dismissed() }\n"

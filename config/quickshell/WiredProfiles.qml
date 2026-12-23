@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "Nmcli.js" as Nmcli
 
 // The network menu's wired profiles (WifiMenu.qml): NetworkManager's Ethernet connections as rows to pick, the active one
 // marked, when there are two or more. Also tells the menu whether the machine has a Wi-Fi device at all: without one (a
@@ -18,19 +19,6 @@ Column {
     // Only when there is a choice: the menu's Ethernet row already shows the one cable in use
     readonly property bool shown: ready && profiles.length > 1
     visible: shown
-
-    // nmcli -t separates fields with ':' and escapes a ':' inside a field as \:
-    function splitTerse(line) {
-        const out = []; let cur = ""
-        for (let i = 0; i < line.length; i++) {
-            const c = line[i]
-            if (c === "\\" && i + 1 < line.length) cur += line[++i]
-            else if (c === ":") { out.push(cur); cur = "" }
-            else cur += c
-        }
-        out.push(cur)
-        return out
-    }
 
     function refresh() { listProc.running = true }
     Component.onCompleted: refresh()
@@ -54,11 +42,11 @@ Column {
             w.hasWifi = parts[0].split("\n").some(t => t.trim() === "wifi")
             const arr = []
             for (const line of parts[1].split("\n")) {
-                const f = w.splitTerse(line)
+                const f = Nmcli.split(line)
                 if (f.length >= 4 && f[2] === "802-3-ethernet") arr.push({ name: f[0], uuid: f[1], active: f[3] === "yes" })
             }
             arr.sort((a, b) => (b.active - a.active) || a.name.localeCompare(b.name))
-            w.profiles = arr
+            if (JSON.stringify(arr) !== JSON.stringify(w.profiles)) w.profiles = arr   // every 3 s: the same rows stay
             w.ready = true
         }
     }
@@ -67,10 +55,7 @@ Column {
         script: 'nmcli --wait 20 connection up uuid "$UUID"'
         onResult: text => {
             w.switching = ""
-            if (upProc.exitCode !== 0) {
-                const lines = text.trim().split("\n")
-                w.message = lines[lines.length - 1].replace(/^Error:\s*/, "")
-            }
+            if (upProc.exitCode !== 0) w.message = Nmcli.error(text)
             w.refresh()
             TopBar.refresh("wifi")
         }
