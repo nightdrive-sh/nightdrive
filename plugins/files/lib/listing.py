@@ -28,27 +28,22 @@ Rows as Folder.qml's have them ("modified" in ms). The JSON is ASCII, a name's b
 says why). Hidden names are listed too: the window leaves them out as its . says. It ends when the folder goes (a
 last line says so), on SIGTERM, and with the window (PR_SET_PDEATHSIG, and a closed stdout on the next print).
 """
-import ctypes
-import ctypes.util
 import json
 import os
-import select
 import signal
 import stat
-import struct
 import sys
 import time
 from urllib.parse import unquote_to_bytes
 
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/quickshell/kit"))
+import folderwatch  # noqa: E402
+
 QUIET = 0.15        # seconds without an event before the folder is read again: one read for a burst (a copy)
 BURST = 1.0         # but no longer than this after its first: a file written on and on still shows as it grows
-# IN_ATTRIB, IN_CLOSE_WRITE, IN_MOVED_FROM, IN_MOVED_TO, IN_CREATE, IN_DELETE, IN_DELETE_SELF, IN_MOVE_SELF
-MASK = 0x4 | 0x8 | 0x40 | 0x80 | 0x100 | 0x200 | 0x400 | 0x800
-ATTRIB = 0x4                       # IN_ATTRIB
-WRITTEN = 0x8                      # IN_CLOSE_WRITE
-GONE = 0x400 | 0x800 | 0x8000      # the folder itself deleted or moved, or the watch dropped (IN_IGNORED)
-EVENT = struct.Struct("iIII")      # wd, mask, cookie, len; then the name, len bytes
-PR_SET_PDEATHSIG = 1
+MASK = folderwatch.Tree.MASK
+# The folder itself deleted or moved, or the watch dropped
+GONE = folderwatch.DELETE_SELF | folderwatch.MOVE_SELF | folderwatch.IGNORED
 POLL = 2.0          # seconds between two looks at a folder that can't be watched
 POLL_SHARE = 20     # and at least this many times what a look took: a big or slow folder isn't read all the time
 
@@ -94,12 +89,13 @@ def emit(folder, found, key="rows"):
 
 def watch(folder):
     """An inotify fd on folder, or None where it can't be watched (then main() polls)"""
-    libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
-    libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM)
-    fd = libc.inotify_init1(os.O_CLOEXEC)
-    if fd < 0:
+    try:
+        fd = folderwatch.instance()
+    except OSError:
         return None
-    if libc.inotify_add_watch(fd, folder, MASK) < 0:
+    try:
+        folderwatch.add(fd, folder, MASK)
+    except OSError:
         os.close(fd)
         return None
     return fd
@@ -108,19 +104,12 @@ def watch(folder):
 def events(fd, timeout, written, touched):
     """(any event, the folder gone) within timeout seconds (None: wait for one); the names written go in written, those
     whose mode or time was set in touched"""
-    r, _, _ = select.select([fd], [], [], timeout)
-    if not r:
-        return False, False
-    data = os.read(fd, 64 * 1024)
-    gone, i = False, 0
-    while i < len(data):
-        _, mask, _, n = EVENT.unpack_from(data, i)
-        for bit, names in ((WRITTEN, written), (ATTRIB, touched)):
-            if mask & bit and n:
-                names.add(data[i + EVENT.size:i + EVENT.size + n].rstrip(b"\0"))
-        gone = gone or bool(mask & GONE)
-        i += EVENT.size + n
-    return True, gone
+    got = folderwatch.read(fd, timeout)
+    for _, name, mask, _ in got:
+        for bit, names in ((folderwatch.CLOSE_WRITE, written), (folderwatch.ATTRIB, touched)):
+            if mask & bit and name:
+                names.add(name)
+    return bool(got), any(mask & GONE for _, _, mask, _ in got)
 
 
 def look(folder):
@@ -178,6 +167,7 @@ def main(argv):
         return 2
     folder = unquote_to_bytes(argv[1])
     everything = "--all" in argv[2:]
+    folderwatch.end_with_parent()
     fd = watch(folder)
     seen = look(folder) if fd is None else None
     last = rows(folder, everything)
