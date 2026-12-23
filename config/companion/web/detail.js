@@ -1,6 +1,7 @@
 // A session's own view, over the whole screen: what it said and did lately (GET /api/sessions/ID/log: your prompts,
 // Claude's texts, its tool calls), read again every REFRESH_MS while it is open, and the session's buttons below it.
-// A tap on a tile opens it; ← in its head or Esc goes back. It stays at the end as new lines come, unless you scrolled up to read.
+// A tap on a tile opens it; ← in its head or Esc goes back. It stays at the end as new lines come, unless you scrolled up to read;
+// a long answer is read from its start (toend.js, #5889).
 // A question with choices shows whole above the buttons, to answer there (question.js). At the computer Answer is held
 // to talk, as on a tile (let go and it is sent), and Write beside it, or a tap on Answer, opens a field under the
 // conversation to type in, which scrolls while you write (writebar.js; keyboard.js keeps it above an on-screen

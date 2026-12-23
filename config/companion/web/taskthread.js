@@ -69,6 +69,7 @@ export function threadView(el, src = TASK) {
   const ask = askCard(el.querySelector(".cworking"));
   let asker = null;               // its session in the state (sessions.py), whose question or permission the card is
   let t = null, st = {}, lines = null, readAt = 0, from = "", sig = "", lastLook = 0, looking = false;
+  let opening = true;             // until the computer's own lines are drawn: the page opens at their end
   // Whether the thread's own request was last answered. Not GET /api/tasks/live's, which a computer may not answer
   // (a Companion without Tasks' lib beside it) while it answers this. In the app a computer that is off gets its 503
   // at once (AppScheme); in a browser the page came from the computer, so it is on until a request fails
@@ -109,7 +110,7 @@ export function threadView(el, src = TASK) {
     el.classList.toggle("asks", asks);
     row.placeholder(src.placeholder(t));
     if (html === sig && !force) return;
-    const first = !sig;
+    const first = !sig || (opening && te.following());
     sig = html;
     log.innerHTML = html;
     if (first) te.follow(); else te.pin();
@@ -142,6 +143,7 @@ export function threadView(el, src = TASK) {
       looking = false;
     }
     draw();
+    if (from === "computer") opening = false;
   }
 
   // ctx: the thread the words were written for (begin() above). Another one opened while its pictures went has a
@@ -197,7 +199,7 @@ export function threadView(el, src = TASK) {
       const other = task.uid !== t?.uid;
       t = task; st = state || {}; asker = session;
       if (other) {
-        lines = null; sig = ""; from = ""; open.clear(); sent.length = 0; row.clear(); lastLook = 0;
+        lines = null; sig = ""; opening = true; from = ""; open.clear(); sent.length = 0; row.clear(); lastLook = 0;
         const k = kept()[src.key(t)];
         if (k) { lines = k.lines; readAt = k.at; from = "kept"; }
       }

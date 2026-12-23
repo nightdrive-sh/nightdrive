@@ -21,6 +21,7 @@ import { pullDown, rise, sink } from "./sheetdrag.js";
 import { uaSlid } from "./viewslide.js";
 import { writeBar } from "./writebar.js";
 import { filesHTML } from "./msgpics.js";
+import { toEnd } from "./toend.js";
 import { onViewport } from "./keyboard.js";
 import { linkMark } from "./viewhead.js";
 import { askClaude, conv, elsewhere, fileUrl, fresh, latestAt, onAsk, onHub, stop } from "./askdata.js";
@@ -28,8 +29,7 @@ import { players } from "./media.js";
 import { when } from "./off.js";
 
 const Cards = await import("./shared/AskClaudeCards.js").catch(() => null);
-const AT_END_PX = 40;      // this close to the bottom still counts as following along
-let view = null;           // the drawer while it is open: { host, el, shade, bar, holding, logSig, headSig, footSig, following, top }
+let view = null;           // the drawer while it is open: { host, el, shade, bar, holding, logSig, headSig, footSig, te, top, drawn, asked: a request going, or its conversation }
 let made = null;           // the same, kept while it is closed
 let next = null;           // a notification's view to open once it has closed (its event's detail)
 
@@ -40,10 +40,11 @@ function make() {
     <button class="ask-grab" data-ask="close" aria-label="Close"></button>
     <header class="dhead af-head"></header><div class="log"></div><footer class="dfoot"></footer></div>`;
   const el = host.querySelector(".askview"), shade = host.querySelector(".ask-shade"), box = el.querySelector(".log");
-  const v = { host, el, shade, holding: false, logSig: "", headSig: "", footSig: "", following: true, top: 0, conv: "" };
-  box.addEventListener("scroll", () => { if (view) v.following = atEnd(box); }, { passive: true });
-  v.bar = writeBar(el, "", { atEnd: () => atEnd(box), toEnd: () => { box.scrollTop = box.scrollHeight; },
-                             to: (words, files) => askClaude(words, false, files.map(f => f.path)),
+  const v = { host, el, shade, holding: false, logSig: "", headSig: "", footSig: "", top: 0, conv: "", drawn: "", asked: false };
+  // the round ↓ while you read back, and the following, as every thread's; a long answer from its start (#5889)
+  const te = v.te = toEnd(box);
+  v.bar = writeBar(el, "", { atEnd: te.following, toEnd: te.pin,
+                             to: (words, files) => request(v, words, false, files.map(f => f.path)),
                              // pictures go with a request on the computer, not to the Hub's (#4793)
                              pictures: () => onHub() ? null : "ask", label: "Write to Claude" });
   el.addEventListener("click", e => {
@@ -66,10 +67,11 @@ export function openAsk() {
   view = made ??= make();
   document.body.append(view.host);
   const box = view.el.querySelector(".log");
-  if (view.conv !== conv.id) view.following = true;      // another conversation since: from its end
-  const { following, top } = view;
-  draw(following);
-  box.scrollTop = following ? box.scrollHeight : top;
+  if (view.conv !== conv.id) view.te.follow();      // another conversation since: from its end
+  const following = view.te.following(), top = view.top;
+  draw();
+  if (following) view.te.pin();
+  else { box.scrollTop = top; view.te.moved(); }
   rise(view.el, view.shade);
 }
 
@@ -78,7 +80,17 @@ export function say(words) {
   openAsk();
   // Claude still on the last request: the words wait in the field, as on the desktop; those that didn't get there too
   if (conv.busy) { view.bar.put(words); return toast("Claude is still on the last request"); }
-  askClaude(words, true).then(ok => { if (!ok) made.bar.put(words); });
+  request(view, words, true).then(ok => { if (!ok) made.bar.put(words); });
+}
+
+// A request of yours goes: to the conversation's end, wherever it was read from. One that starts a new conversation is
+// followed from its beginning (draw), so an answer that comes with its first lines is new and not one found there
+async function request(v, words, dictated, files = []) {
+  v.asked = true;
+  v.te.follow();
+  const ok = await askClaude(words, dictated, files);
+  v.asked = ok && conv.id;
+  return ok;
 }
 
 function close() {
@@ -117,8 +129,6 @@ document.addEventListener("keydown", e => {
   if (view && e.key === "Escape" && !document.querySelector(".scrim:not(.askscrim)")) close();
 });
 
-const atEnd = box => box.scrollHeight - box.scrollTop - box.clientHeight < AT_END_PX;
-
 // One entry of the conversation (askdata.js) as HTML
 function entry(e, i, list) {
   if (e.kind === "you") {
@@ -150,10 +160,9 @@ function cardsHtml(list) {
   }).join("")}</div>`;
 }
 
-function draw(first = false) {
+function draw() {
   if (!view) return;
   const box = view.el.querySelector(".log");
-  const end = first || atEnd(box);
   const look = conv.look();
   const parts = conv.entries.map(entry);
   // the answer that asks, or the error, outlined: the last of the latest turn's
@@ -177,8 +186,12 @@ function draw(first = false) {
   if (sig !== view.logSig) {
     view.logSig = sig;
     box.innerHTML = html;
-    if (end) box.scrollTop = box.scrollHeight;
+    view.te.pin();
   }
+  // a conversation read for the first time opens at its end; one your request started goes on being followed
+  const key = `${conv.id}|${conv.loaded}`;
+  if (key !== view.drawn && view.asked !== true && view.asked !== conv.id) view.te.follow();
+  view.drawn = key;
   if (look && look !== view.looked) { view.looked = look; view.bar.open(); }
   if (!look) view.looked = "";
   frame();
@@ -247,7 +260,4 @@ addEventListener("nightdrive:open-session", e => {
 
 onAsk(() => draw());
 subscribe(() => frame());
-onViewport(() => {
-  const box = view?.el.querySelector(".log");
-  if (box && view.following) box.scrollTop = box.scrollHeight;
-});
+onViewport(() => view?.te.pin());
