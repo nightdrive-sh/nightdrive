@@ -72,7 +72,7 @@ The view is [Tasks](../plugins/tasks/README.md) as the desktop's window shows it
 - **Project Manager:** the robot in a project's head opens its manager in the list's place, with its conversation and a field (the first line starts it); *Stop* while it works. What it asks, a question or a permission, is over the field to answer there, as in a task's conversation.
 - **Quick tasks**, under *Needs you* while the computer answers: notifications put off with *Later* and your steps on tasks. ✓ clears one, a step opens its task.
 - **Computer off:** *Needs you* has what the tasks' files say; a task's conversation is the last one read on this device, read only.
-- **With a [Hub](hub.md)** (the iOS app), Tasks is the app's own copy: it works with the computer off and no network. The line under the view's name says how the sync stands (on a phone, a mark after the name only when it needs a look) (*Synced 14:05*, *Offline · 2 waiting*, *Syncing…*). A task changed on two devices merges as [the Hub](hub.md) says.
+- **With a [Hub](hub.md)** (the iOS app), Tasks is the app's own copy: it works with the computer off and no network. The line under the view's name says how the sync stands (*Synced 14:05*, *Offline · 2 waiting*, *Syncing…*); a phone has only a mark after the name, when it needs a look. A task changed on two devices merges as [the Hub](hub.md) says.
 
 ## Notes
 
