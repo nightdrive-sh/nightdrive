@@ -1,0 +1,147 @@
+"""What is to be done for the cloud to have the library as it is here, worked out from the record and the library's files,
+without doing any of it. Photos are known by their bytes: one that is at another place now is a move, one whose bytes are new at
+the old place is a changed photo, whose old version goes to the cloud's trash first."""
+import dataclasses
+import unicodedata
+
+import library
+
+from . import local as here
+from .state import same
+
+# So many gone at once, outside Photos' Trash, look like a disk or a folder that isn't there rather than photos deleted
+MANY, SHARE = 50, 0.1
+
+
+@dataclasses.dataclass
+class Plan:
+    touch: dict = dataclasses.field(default_factory=dict)       # {path: its stat now}: the bytes are the record's
+    trash: list = dataclasses.field(default_factory=list)       # paths in the cloud to its trash
+    gone: set = dataclasses.field(default_factory=set)          # those of them that aren't here any more
+    held: list = dataclasses.field(default_factory=list)        # gone too, but so many that the user is asked
+    rounds: list = dataclasses.field(default_factory=list)      # [[(from, to)]] in the cloud, one round after the other
+    send: list = dataclasses.field(default_factory=list)
+    problems: dict = dataclasses.field(default_factory=dict)    # {path: why nothing is done about it}
+    digests: dict = dataclasses.field(default_factory=dict)     # counted on the way: {path: Digest}
+
+    def work(self):
+        return bool(self.trash or self.rounds or self.send)
+
+
+def fold(path, case):
+    """What a path is to a remote: two ways to write an ä are one file on some, and with case, IMG.jpg and img.jpg"""
+    path = unicodedata.normalize("NFC", path)
+    return path.casefold() if case else path
+
+
+def rounds(moves, case=False):
+    """[(from, to)] in an order where each goes to a place that is free by then: (rounds, those that can't, as two that
+    change places)"""
+    left, out, stuck = dict(moves), [], []
+    for a, b in moves:          # a name's case alone: the photo itself is in the way
+        if fold(a, case) == fold(b, case):
+            stuck.append((a, left.pop(a)))
+    while left:
+        taken = {fold(a, case) for a in left}
+        now = [(a, b) for a, b in left.items() if fold(b, case) not in taken]
+        if not now:
+            stuck.append(left.popitem())
+            continue
+        out.append(now)
+        for a, _ in now:
+            del left[a]
+    return out, stuck
+
+
+def make(rows, local, case=False, deleted=False):
+    """rows: the record's; case: the remote takes IMG.jpg and img.jpg for one; deleted: the user says that the many that have
+    gone are deleted"""
+    plan = Plan()
+    want, loose = [], {}        # paths the cloud is to get; {path: Row} of its photos that aren't at their place here
+
+    def digest(path):
+        if path not in plan.digests:
+            plan.digests[path] = here.digest(local.root, path)
+        return plan.digests[path]
+
+    for path, now in local.files.items():
+        row = rows.get(path)
+        try:
+            if why := here.unfit(path):
+                plan.problems[path] = why
+            elif not row:
+                want.append(path)
+            elif row.state == "sending":
+                plan.problems[path] = "its copy in the cloud can't be read back yet"
+            elif row.state == "wrong":
+                plan.trash.append(path)
+                want.append(path)
+            elif row.here and now == (row.size, row.mtime, row.ctime):
+                pass
+            elif same(row, digest(path).sums):
+                plan.touch[path] = digest(path).stat
+            elif row.here:
+                loose[path] = row
+                want.append(path)
+            else:
+                plan.problems[path] = "the cloud has another photo of this name, which isn't on this computer: rename this one"
+        except OSError as e:
+            plan.problems[path] = e.strerror or str(e)
+    gone = [p for p, r in rows.items() if p not in local.files and r.here and r.state != "sending" and not local.kept(p)]
+    loose.update((p, rows[p]) for p in gone if rows[p].state == "verified")
+
+    want = _apart(want, rows, {*loose, *plan.trash, *gone}, case, plan)
+    moves = _moves(want, local.files, loose, digest, plan)
+    plan.rounds, stuck = rounds(moves, case)
+    moved = {a for a, _ in moves} - {a for a, _ in stuck}
+    to = {b for a, b in moves if a in moved}
+    plan.send = sorted((p for p in want if p not in to and p not in plan.problems), key=lambda p: -local.files[p][1])
+
+    plan.trash += [p for p in loose if p not in moved and p in local.files]
+    # Where the new version can't go, the one before it stays
+    plan.trash = [p for p in plan.trash if p not in plan.problems]
+    left = [p for p in gone if p not in moved]
+    # A photo that made place for another in a circle of moves has gone nowhere
+    turned = {a for a, _ in stuck}
+    lost = [p for p in left if p not in turned and not library.in_trash(p)]
+    many = len(lost) >= MANY and len(lost) > SHARE * sum(r.here for r in rows.values())
+    if not deleted and (many or not local.files):
+        plan.held = lost if local.files else left       # with nothing here at all, Photos' Trash isn't emptied either
+    held = set(plan.held)
+    plan.gone = {p for p in left if p not in held}
+    plan.trash += sorted(plan.gone)
+    return plan
+
+
+def _apart(want, rows, leaving, case, plan):
+    """want without those that would be one file in the cloud with another that is or comes there"""
+    taken = {fold(p, case): p for p in rows if p not in leaving}
+    out = []
+    for path in sorted(want, key=lambda p: (p not in rows, p)):     # one that the cloud has already keeps its name
+        other = taken.setdefault(fold(path, case), path)
+        if other == path:
+            out.append(path)
+        else:
+            plan.problems[path] = f"its name is the same as {other} in the cloud: rename one of them"
+    return out
+
+
+def _moves(want, files, loose, digest, plan):
+    """[(from, to)]: the photos wanted that the cloud has at a place they have left"""
+    sizes, by = {r.size for r in loose.values()}, {}
+    for r in loose.values():
+        by.setdefault((r.size, r.sha256), []).append(r)
+    out = []
+    for path in want:
+        try:
+            # Only the ones whose size one of those has are read for this
+            if (size := files[path][0]) not in sizes:
+                continue
+            for r in by.get((size, digest(path).sums["sha256"]), []):
+                if r.path != path and same(r, digest(path).sums):
+                    by[size, r.sha256].remove(r)
+                    out.append((r.path, path))
+                    break
+        except OSError as e:
+            plan.problems[path] = e.strerror or str(e)
+    return out

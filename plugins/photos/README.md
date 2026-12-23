@@ -50,6 +50,27 @@ The rest are [every app's](../../docs/app-keys.md). Install it from Launcher ›
 - Folders whose name starts with a dot are left out. A folder linked in from another disk is part of the library.
 - The index and the thumbnails are in `~/.cache/nightdrive/photos`, and are made again if you delete them. Photos moves files but never changes what is in them.
 
+## Photos Cloud
+
+The library's full copy in a place you choose: a Storage Box, S3, Google Drive or any other [rclone](https://rclone.org) remote, in the same folders as in `~/Pictures`. In a terminal only for now, and nothing is removed from this computer.
+
+```
+rclone config                       # make the remote, if you have none yet
+photos cloud setup box:Photos
+photos cloud upload
+```
+
+- **Everything goes**, videos and raw files too, though the timeline doesn't show them. Hidden folders don't.
+- **Each file is checked** by its checksum, read back from the remote, before it counts as sent. A server that counts checksums itself (SFTP, Google Drive) answers with it; from others (S3) the file is downloaded again for the check.
+- **A move or a rename** here is done in the cloud too, without sending the photo again.
+- **What you delete or change** isn't lost at once: the cloud's old copy goes to `.nightdrive-cloud/trash/DAY/` there, for 30 days. In Photos' Trash a photo is in the cloud as before.
+- **Many gone at once** (50 or more, and over a tenth of the library) look like a disk that is away, so nothing is done about them until you say `photos cloud upload --deleted`.
+- **What Photos didn't put there** is never touched. A photo whose name is taken by such a file isn't sent, and `photos cloud` names it.
+- **One computer writes**, and one library: `setup` to a place that has another's is refused. On a new computer, once the old one is out of use: `photos cloud setup REMOTE --take-over`, then `photos cloud rebuild`. When you moved the library on this computer: `--moved`.
+- **After a cut**, run `upload` again; it goes on where it was. When the record of what the cloud has (`~/.local/state/nightdrive/photos`) is lost, `photos cloud rebuild` makes it again from the cloud.
+
+The cloud follows the library, so it isn't a backup of it: keep another copy somewhere else.
+
 ## In a terminal
 
 | Command | What it does |
@@ -66,6 +87,11 @@ The rest are [every app's](../../docs/app-keys.md). Install it from Launcher ›
 | `photos move --to FOLDER FILE…` | Into a folder (`.` for none; `--new` makes it) |
 | `photos mkdir FOLDER`, `photos hide FOLDER`, `photos unhide FOLDER` | Make a folder; keep one off the timeline, and back |
 | `photos wallpaper FILE…` | A copy to Wallpapers |
+| `photos cloud` | How the copy in the cloud stands: what is there, what is still to be sent, and what is wrong |
+| `photos cloud setup REMOTE` | Where it is, an rclone remote and a folder in it (`box:Photos`); `--moved`, `--take-over` |
+| `photos cloud upload` | Sends what is new, moves what has moved, and checks each by reading it back (`--deleted` when many have gone) |
+| `photos cloud verify` | Reads every photo in the cloud back and compares it (`--download` the bytes too, not the server's checksum) |
+| `photos cloud rebuild` | Makes the lost record of what the cloud has again; changes nothing there |
 | `photos open` | The window (`photos quit` closes it, `photos log` shows what it says) |
 | `photos watch` | Stays, and prints a line at each change in the library |
 
@@ -73,4 +99,4 @@ The rest are [every app's](../../docs/app-keys.md). Install it from Launcher ›
 
 Folders you hide are a list in `~/.config/nightdrive/settings/photos.json`, by their path in the library: `{"hidden": ["Shots", "Norway/Old"]}`.
 
-Needs: python3-gobject, gdk-pixbuf2, glycin-loaders, libgexiv2
+Needs: python3-gobject, gdk-pixbuf2, glycin-loaders, libgexiv2; rclone for Photos Cloud

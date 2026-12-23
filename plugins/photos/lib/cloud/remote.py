@@ -1,0 +1,296 @@
+"""The cloud through rclone: what it has, copies to it, moves in it, and its photos' checksums read back. Every copy and move
+has --ignore-existing, with which rclone leaves alone what is there already, the source of a move too.
+
+Photos Cloud's own things are in one hidden folder in the remote, which no library's folder is named like:
+
+  .nightdrive-cloud/library.json              which library this is, where it was and which machine writes it
+                   /writer-1.json             another machine that writes it since (setup --take-over); the last one does
+                   /run-12.json               the last run's number: a record that hasn't come as far is an old one
+                   /trash/2026-12-23/12/PATH  what went on that day, in run 12, under its path in the library"""
+import json
+import os
+import posixpath
+import re
+import shutil
+import subprocess
+import time
+
+import library
+
+from . import Stop
+
+CONTROL = ".nightdrive-cloud"
+LIBRARY = f"{CONTROL}/library.json"
+TRASH = f"{CONTROL}/trash"
+RUN = re.compile(r"run-(\d+)\.json")
+WRITER = re.compile(r"writer-(\d+)\.json")
+DAY = re.compile(r"\d{4}-\d\d-\d\d")
+
+# Whose server counts a file's checksum from the bytes it has. Others (S3, B2 with big files) may answer with the one the
+# upload gave them, or have none that Python counts too: those photos are downloaded to be checked
+COUNTS = ("local", "sftp", "drive", "box", "pcloud")
+KINDS = {"sha256": 64, "sha1": 40, "md5": 32}       # the best first; how long each is in hex
+PART = ".ndpart"        # the end of a file on its way, by which one cut short is known as ours
+MISSING, UNREAD = None, ""      # look()'s answers for a photo that isn't there, and one that couldn't be read
+ODD = -1                # sizes()' answer for a path that the remote can't be asked of: a folder is there, its name is too long
+
+FLAGS = ["--ask-password=false", "--contimeout=10s", "--timeout=60s", "--low-level-retries=3", "--retries=1",
+         "--checkers=4", "--transfers=4", "--copy-links", "--no-unicode-normalization", f"--partial-suffix={PART}"]
+LIST = ["--files-only", "--no-modtime", "--no-mimetype"]
+SHORT = 180             # s a question may take in all
+SLOWEST = 50_000        # B/s: a copy slower than this has hung
+COUNTING = 10_000_000   # B/s: a server counting a checksum slower than this has hung
+ERRORS = 4              # so many files failed: is the remote there at all? rclone would try each of the rest for minutes
+FULL = re.compile(r"no space left|disk full|disk quota|quota.{0,20}exceed|exceed.{0,20}quota|insufficient.{0,9}storage|"
+                  r"storage.{0,20}(full|exceeded)|out of space|not enough space", re.I)
+
+
+def _env():
+    """rclone's own settings from the environment (RCLONE_DRY_RUN, RCLONE_INPLACE, a filter) would change what a command
+    here does; where its remotes are, and what opens them, stay"""
+    return {k: v for k, v in os.environ.items()
+            if not k.startswith("RCLONE_") or k.startswith("RCLONE_CONFIG") or k == "RCLONE_PASSWORD_COMMAND"}
+
+
+def _said(err):
+    """rclone's own reason, from the last line that has one"""
+    lines = [re.sub(r"^\S+ \S+ [A-Z]+ *: *", "", x).strip() for x in err.splitlines()
+             if re.search(r" (ERROR|CRITICAL|NOTICE: Failed)", x)]
+    return (lines or [err.strip().splitlines()[-1] if err.strip() else "rclone failed"])[-1][:300]
+
+
+class Remote:
+    def __init__(self, spec):
+        if not spec or spec.startswith("-") or "\n" in spec or not (":" in spec or os.path.isabs(spec)):
+            raise Stop("setup", f"{spec or 'nothing'} isn't an rclone remote (box:Photos; rclone listremotes has yours).")
+        self.spec = spec if spec.endswith(":") else spec.rstrip("/") or "/"
+        if not shutil.which("rclone"):
+            raise Stop("setup", "Photos Cloud needs rclone: sudo dnf install rclone")
+        self.odd = {}           # {path: why} of sizes()' ODD ones
+        self.fault = ""         # what rclone said when the last copy or move failed
+        self._type = self._kinds = None
+
+    def at(self, path=""):
+        return self.spec + ("" if not path or self.spec.endswith((":", "/")) else "/") + path
+
+    def _rclone(self, *args, paths=None, given=None, limit=SHORT):
+        """(exit code, stdout, stderr). paths: the only files it is about, on stdin. It ends with this process, or a copy
+        from a run that was killed would go on under the next one"""
+        if paths is not None:
+            args += ("--files-from-raw=-", "--no-traverse")
+            given = "".join(f"{p}\n" for p in paths)
+        with subprocess.Popen(["setpriv", "--pdeathsig=KILL", "rclone", args[0], *FLAGS, *args[1:]], env=_env(),
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
+            try:
+                out, err = self._heard(p, (given or "").encode(), limit, paths is not None)
+            except BaseException:       # Stop: the remote has gone
+                p.kill()
+                raise
+            if out is None:
+                return 1, "", "x x ERROR : it didn't answer in time"
+        return p.returncode, out.decode(errors="surrogateescape"), err.decode(errors="replace")
+
+    def _heard(self, p, given, limit, many):
+        """What it answers; (None, None) when that took too long. many: about many files, of which some may fail"""
+        end, asked = time.monotonic() + limit, ERRORS
+        while True:
+            try:
+                return p.communicate(given, timeout=1)
+            except subprocess.TimeoutExpired as e:
+                given = None
+                if time.monotonic() > end:
+                    p.kill()
+                    p.communicate()
+                    return None, None
+                if many and (e.stderr or b"").count(b" ERROR ") >= asked:
+                    asked *= 4
+                    self.names(CONTROL)
+
+    def _ask(self, *args, **more):
+        """stdout of what only reads; without an answer nothing can be told of what the cloud has"""
+        code, out, err = self._rclone(*args, **more)
+        if code:
+            raise Stop("unreachable", f"{self.spec} can't be read: {_said(err)}")
+        return out
+
+    def _listed(self, out):
+        try:
+            return json.loads(out)
+        except ValueError:
+            raise Stop("unreachable", f"{self.spec} gave an answer that can't be read.") from None
+
+    # ── What it has ──
+
+    def names(self, folder, dirs=False):
+        """The names in a folder, files' or folders'; None when there is no such folder"""
+        code, out, err = self._rclone("lsjson", "--dirs-only" if dirs else "--files-only", "--no-modtime", "--no-mimetype",
+                                      self.at(folder))
+        if code == 3:       # rclone's "directory not found", which an unreachable remote doesn't answer
+            return None
+        if code:
+            raise Stop("unreachable", f"{self.spec} can't be read: {_said(err)}")
+        return [e["Name"] for e in self._listed(out)]
+
+    def sizes(self, paths):
+        """{path: bytes} of those of paths that are there, ODD for one that can't be told of"""
+        paths = list(paths)
+        if not paths:
+            return {}
+        code, out, err = self._rclone("lsjson", "-R", *LIST, self.at(), paths=paths)
+        if not code:
+            return {e["Path"]: e["Size"] for e in self._listed(out)}
+        # One path that it can't look at fails them all. Is it that, or the remote? This stops when it is the remote
+        self.names(CONTROL)
+        if len(paths) == 1:
+            self.odd[paths[0]] = _said(err)
+            return {paths[0]: ODD}
+        half = len(paths) // 2
+        return {**self.sizes(paths[:half]), **self.sizes(paths[half:])}
+
+    def everything(self):
+        """{path: bytes} of the library in the cloud; hidden folders are something else's (a server's snapshots)"""
+        got = self._listed(self._ask("lsjson", "-R", *LIST, "--exclude", f"/{CONTROL}/**", self.at(), limit=3600))
+        ours = lambda p: not p.endswith(PART) and not any(      # noqa: E731
+            x.startswith(".") for x in p.removeprefix(".photos-trash/files/").split("/"))
+        return {e["Path"]: e["Size"] for e in got if ours(e["Path"])}
+
+    # ── Checksums ──
+
+    def type(self):
+        if self._type is None:
+            name = self.spec.partition(":")[0].partition(",")[0]
+            if self.spec.startswith("/"):
+                self._type = "local"
+            elif self.spec.startswith(":"):
+                self._type = re.match(r":([\w-]*)", self.spec)[1]
+            else:
+                known = self._listed(self._ask("listremotes", "--json"))
+                self._type = next((r.get("type", "") for r in known if r.get("name", "").rstrip(":") == name), "")
+        return self._type
+
+    def features(self):
+        return self._listed(self._ask("backend", "features", self.at()))
+
+    def kinds(self):
+        """The checksums the server itself counts, the best first; none: the photos are downloaded"""
+        if self._kinds is None:
+            has = (self.features().get("Hashes") or []) if self.type() in COUNTS else []
+            self._kinds = [k for k in KINDS if k in has]
+        return self._kinds
+
+    def look(self, wanted, download=False):
+        """The photos' checksums read back: {path: (kind, hex)}, or MISSING, or UNREAD. wanted: {path: (the kinds that
+        there is something to compare with, bytes)}"""
+        out, groups = {}, {}
+        for path, (has, size) in wanted.items():
+            kind = None if download else next((k for k in self.kinds() if k in has), None)
+            groups.setdefault((kind or next(k for k in KINDS if k in has), not kind), {})[path] = size
+        for (kind, fetch), sizes in groups.items():
+            # A server is silent while it counts a big file, which rclone would take for a dead line
+            silent = 60 + max(sizes.values()) // COUNTING
+            _, text, _ = self._rclone("hashsum", kind, *(["--download"] if fetch else [f"--timeout={silent}s"]), self.at(),
+                                      paths=sizes, limit=SHORT + sum(sizes.values()) / SLOWEST)
+            for line in text.splitlines():
+                got, _, path = line.partition("  ")
+                if path in sizes and re.fullmatch(f"[0-9a-f]{{{KINDS[kind]}}}", got):
+                    # Two files of one name (Drive can have them) with different bytes: which is the photo isn't known
+                    out[path] = (kind, got) if out.get(path, (kind, got)) == (kind, got) else UNREAD
+        rest = [p for p in wanted if p not in out]
+        there = self.sizes(rest)        # an error here stops it all: not there and not readable aren't the same
+        out.update((p, UNREAD if p in there else MISSING) for p in rest)
+        # Where the server couldn't count, the bytes themselves can
+        again = {p: wanted[p] for (_, fetch), sizes in groups.items() if not fetch for p in sizes
+                 if out[p] == UNREAD and there.get(p) != ODD}
+        return {**out, **(self.look(again, True) if again else {})}
+
+    # ── What changes it ──
+
+    def _did(self, code, err):
+        if code:
+            self.fault = _said(err)
+            if FULL.search(err):
+                self.fault = f"it is full: {self.fault}"
+
+    @property
+    def full(self):
+        return self.fault.startswith("it is full")
+
+    def copy(self, root, sizes):
+        """The library's files to their places. Whether they came is for look() to tell"""
+        self.fault = ""
+        code, _, err = self._rclone("copy", "--ignore-existing", root, self.at(), paths=sizes,
+                                    limit=SHORT + sum(sizes.values()) / SLOWEST)
+        self._did(code, err)
+
+    def move(self, pairs):
+        """[(from, to)] in the cloud, a folder's at a time where the names stay. Whether they went is for sizes() to tell"""
+        self.fault = ""
+        groups = {}
+        for src, dst in pairs:
+            a, b, tail = src.split("/"), dst.split("/"), []
+            while a and b and a[-1] == b[-1]:
+                tail.insert(0, a.pop())
+                b.pop()
+            a, b, tail = "/".join(a), "/".join(b), "/".join(tail)
+            # A folder moved into itself, or out: rclone refuses when the files' folders lead from one end to the other
+            # ("overlapping remotes"), so then it is told of the files alone
+            deep, top = (b, a) if library.under(b, a) or not a else (a, b)
+            if tail and (library.under(deep, top) or not top) and library.under(tail, deep[len(top):].strip("/")):
+                (a, tail), b = posixpath.split(src), posixpath.dirname(dst)
+            groups.setdefault((a, b, not tail), []).append(tail)
+        for (a, b, renamed), tails in groups.items():
+            if renamed:
+                code, _, err = self._rclone("moveto", "--ignore-existing", self.at(a), self.at(b), limit=3600)
+            else:
+                code, _, err = self._rclone("move", "--ignore-existing", self.at(a), self.at(b), paths=tails,
+                                            limit=3600 + 10 * len(tails))
+            self._did(code, err)
+
+    # ── Its own folder ──
+
+    def library(self):
+        """{id, machine, host, root, writers}: library.json, with the machine that writes it now; None when this isn't a
+        Photos Cloud"""
+        names = self.names(CONTROL) or []
+        if posixpath.basename(LIBRARY) not in names:
+            return None
+        last = max((int(m[1]) for n in names if (m := WRITER.fullmatch(n))), default=0)
+        try:
+            got = json.loads(self._ask("cat", self.at(LIBRARY)))
+            if last:
+                got.update(json.loads(self._ask("cat", self.at(f"{CONTROL}/writer-{last}.json"))))
+            return {**{k: str(got[k]) for k in ("id", "machine", "host", "root")}, "writers": last}
+        except (ValueError, KeyError, TypeError):
+            raise Stop("elsewhere", f"{self.at(CONTROL)} can't be read, and it tells whose the folder is.") from None
+
+    def last_run(self):
+        return max((int(m[1]) for n in self.names(CONTROL) or [] if (m := RUN.fullmatch(n))), default=0)
+
+    def write(self, path, data):
+        code, _, err = self._rclone("rcat", self.at(path), given=json.dumps(data) + "\n")
+        if code:
+            self._did(code, err)
+            raise Stop("full" if self.full else "unreachable", f"{self.spec} can't be written to: {_said(err)}")
+
+    def mark(self, n, cloud):
+        """This run's number, and then the ones before it away"""
+        self.write(f"{CONTROL}/run-{n}.json", {"id": cloud, "run": n})
+        for name in self.names(CONTROL) or []:
+            if (m := RUN.fullmatch(name)) and int(m[1]) < n:
+                self._rclone("deletefile", self.at(f"{CONTROL}/{name}"))
+
+    def folds(self):
+        """Whether IMG.jpg and img.jpg are one file there, asked of the remote: a server's own disk decides"""
+        name = posixpath.basename(LIBRARY).upper()
+        return bool(self.sizes([f"{CONTROL}/{name}"]))
+
+    def trash_days(self):
+        return [d for d in self.names(TRASH, dirs=True) or [] if DAY.fullmatch(d)]
+
+    def drop_day(self, day):
+        """A day of the trash for good: the only thing here that deletes photos"""
+        if not DAY.fullmatch(day):
+            raise ValueError(day)
+        code, _, err = self._rclone("purge", self.at(f"{TRASH}/{day}"), limit=3600)
+        self._did(code, err)
+        return not code

@@ -50,6 +50,13 @@ Usage: photos [command]
   mkdir FOLDER       a new folder in the library
   hide FOLDER, unhide FOLDER   a folder off the timeline, and back on it
   wallpaper FILE...  a copy of each in Wallpapers, among the desktop's backgrounds
+  cloud              Photos Cloud: how the library's copy in an rclone remote stands; and its
+    cloud setup REMOTE   where it is (box:Photos; the remote is made with rclone config); --moved when the library has moved on
+                         this computer, --take-over when another computer wrote it and no longer does
+    cloud upload         send what is new, move what has moved, and check each by reading it back; --deleted when many have
+                         gone from here and you did delete them
+    cloud verify         read every photo in the cloud back; --download the bytes too, where the server counts checksums
+    cloud rebuild        make the lost record of what the cloud has again
   watch              stay and print a JSON line at each change in the library (the window's)
   install            Photos among the desktop's apps (the installer)
   uninstall          take it out again (your photos stay)
@@ -64,7 +71,7 @@ USAGE
 }
 
 case ${1:-open} in
-  timeline|folder|folders|info|sync|thumbs|view|watch|trash|restore|delete|purge|move|mkdir|hide|unhide|wallpaper) exec "$APP_DIR/lib/photos.py" "$@" ;;
+  timeline|folder|folders|info|sync|thumbs|view|watch|trash|restore|delete|purge|move|mkdir|hide|unhide|wallpaper|cloud) exec "$APP_DIR/lib/photos.py" "$@" ;;
   help|-h|--help) usage ;;
   install)   install_app ;;
   uninstall) uninstall_app ;;

@@ -112,8 +112,9 @@ class Walk:
 class DiskSource:
     name = "disk"
 
-    def __init__(self, top=None):
-        self.root = str(top or root())
+    def __init__(self, top=None, every=False):
+        """every: walk() gives the videos and all other files too (Photos Cloud)"""
+        self.root, self.every = str(top or root()), every
 
     def local(self, file):
         """The original as a file to read here; a source elsewhere answers None for one it would have to fetch"""
@@ -163,7 +164,7 @@ class DiskSource:
                     if e.is_dir(follow_symlinks=False):
                         out.dirs.append(file)
                         todo.append(file)
-                    elif os.path.splitext(e.name)[1].lower() in PHOTOS:
+                    elif os.path.splitext(e.name)[1].lower() in PHOTOS or self.every and not e.is_symlink():
                         if photos and stat.S_ISREG((st := e.stat()).st_mode):
                             out.files[file] = (st.st_size, mtime(st))
                     elif e.is_symlink():

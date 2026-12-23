@@ -8,6 +8,7 @@ import sqlite3
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))     # -I leaves the script's folder out
+import cloud.cmds  # noqa: E402
 import commands  # noqa: E402
 import index  # noqa: E402
 import library  # noqa: E402
@@ -137,6 +138,7 @@ def parser():
         if name == "sync":
             s.add_argument("--background", action="store_true")
     commands.add(sub)
+    cloud.cmds.add(sub)
     return p
 
 
@@ -163,7 +165,9 @@ def main(argv):
             print()
         else:
             show(got)
-            return 1 if got.get("failed") else 0
+            if got.get("failed"):
+                return 1
+        return 1 if got.get("error") else 0
     return 0
 
 
