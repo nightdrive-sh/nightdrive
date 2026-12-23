@@ -165,7 +165,7 @@ class Moves(unittest.TestCase):
         mids = [f"{'m' * 175}{i}@b.c" for i in range(3000)]
         with mock.patch.object(inbox, "move_files", return_value=(len(mids), mids, "")), \
                 mock.patch.object(inbox, "subject", return_value="Many"), mock.patch.object(inbox, "notmuch") as run:
-            inbox.move("Archive", "(tag inbox)", "INBOX", "-inbox")
+            inbox.move("Archive", "(tag inbox)")
         given = [c.args[-1] for c in run.call_args_list]
         self.assertLess(max(map(len, given)), 128 * 1024)
         self.assertEqual([m for q in given for m in re.findall(r'\(id "([^"]*)"\)', q)], mids)
@@ -174,16 +174,18 @@ class Moves(unittest.TestCase):
         # Archive's undo gives back every id it printed (each looked up first, so not 3000 for real here either)
         import inbox
         mids = [f"{'m' * 175}{i}@b.c" for i in range(3000)]
-        with mock.patch.object(inbox, "move_files", return_value=(len(mids), mids, "")) as moved, \
+        with mock.patch.object(inbox.sorting, "to_inbox", return_value=(mids, "")) as moved, \
                 mock.patch.object(inbox.ids, "exact", side_effect=inbox.ids.message), \
                 mock.patch.object(inbox.blocked, "entries", return_value=[]), \
-                mock.patch.object(inbox, "subject", return_value="Many"), mock.patch.object(inbox, "notmuch"), \
+                mock.patch.object(inbox, "subject", return_value="Many"), \
+                mock.patch.object(inbox, "notmuch", side_effect=lambda *a: "".join(
+                    f"id:{m}\n" for m in re.findall(r'\(id "([^"]*)"\)', a[-1]))) as run, \
                 mock.patch.object(sys, "argv", ["inbox.py", "unarchive", *mids]), mock.patch("builtins.print"):
             inbox.main()
-        given = moved.call_args.args[1]
+        given = [c.args[-1] for c in run.call_args_list]
         self.assertLess(max(map(len, given)), 128 * 1024)
-        self.assertTrue(all(q.endswith(f"(not {inbox.INBOX}) {inbox.ARCHIVED})") for q in given))
-        self.assertEqual([m for q in given for m in re.findall(r'\(id "([^"]*)"\)', q)], mids)
+        self.assertTrue(all(q.endswith(f"{inbox.ARCHIVED} (not {inbox.SHOWN}))") for q in given))
+        self.assertEqual(moved.call_args.args[0], mids)
 
     def test_delete_of_a_renamed_file(self):
         self.renamed_behind("a1@b.c")

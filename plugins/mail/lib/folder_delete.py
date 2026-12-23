@@ -147,7 +147,7 @@ def move_back(m, name):
     didn't ("")."""
     query = f'(path "{m}/{name}/**")'
     found = ids.printed(folders.notmuch("search", "--output=messages", "--exclude=false", "--query=sexp", query))
-    return sorting.to_inbox(found, m, name) if found else ([], "")
+    return sorting.to_inbox(found, f"{m}/{name}") if found else ([], "")
 
 
 def refuse_inner(name, here, there):

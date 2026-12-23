@@ -108,7 +108,7 @@ def move(ids_, m, to, back=False):
     if not ids_:
         return [], ""
     if back:
-        return to_inbox(ids_, m, to)
+        return to_inbox(ids_, f"{m}/{to}")
     try:
         _, done, why = move_files(to, ids.batches(ids_), [f"{m}/INBOX"], unread=True)
     except RuntimeError as e:
@@ -118,13 +118,14 @@ def move(ids_, m, to, back=False):
     return done, why
 
 
-def to_inbox(ids_, m, folder):
-    """Messages of the account's folder back to its INBOX, announced as old: as move(). Tagged before they move: a run
-    ended in between (a timeout, a kill) left them in INBOX without the tag, so not shown there (#5843). In a folder of
-    yours the tag shows nothing. `notified` goes on first, or a sync meanwhile would announce them, or sort them again."""
+def to_inbox(ids_, source, unread=True):
+    """Messages of source ("account/folder", or a folder's name for any account's) back to INBOX, announced as old: as
+    move(). unread: move.py's --unread. Tagged before they move: a run ended in between (a timeout, a kill) left them in
+    INBOX without the tag, so not shown there (#5843). In Archive or a folder of yours the tag shows nothing. `notified`
+    goes on first, or a sync meanwhile would announce them, or sort them again."""
     tag(["+notified", "+inbox"], ids_)
     try:
-        _, done, why = move_files("INBOX", ids.batches(ids_), [f"{m}/{folder}"], unread=True)
+        _, done, why = move_files("INBOX", ids.batches(ids_), [source], unread=unread)
     except RuntimeError as e:
         done, why = [], str(e)
     moved = set(done)

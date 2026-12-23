@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A sort, its undo or a folder's delete killed midway (#5843): `.github/ci/check.py --test
+"""A sort, its undo, an unarchive or a folder's delete killed midway (#5843, #5847): `.github/ci/check.py --test
 plugins/mail/lib/sort_killed_test.py`. A timeout on a notmuch lock ended it between moving the files and tagging them:
 mail back in INBOX without the inbox tag isn't shown there, and the second try found nothing left to move. Here the
 process is killed at a chosen point, on the throwaway notmuch database of sorting_test.py. Reaches no server."""
@@ -40,8 +40,8 @@ class Killed(unittest.TestCase):
             yield point
 
     def killed(self, point, call):
-        """call (Python, with sorting and folder_delete imported) in a process that kills itself at the point."""
-        code = (f"import os, signal, sys\nsys.path.insert(0, {str(HERE)!r})\nimport folder_delete, move, sorting\n"
+        """call (Python, with sorting, inbox and folder_delete imported) in a process that kills itself at the point."""
+        code = (f"import os, signal, sys\nsys.path.insert(0, {str(HERE)!r})\nimport folder_delete, inbox, move, sorting\n"
                 f"def die(*a):\n    os.kill(os.getpid(), signal.SIGKILL)\n{POINTS[point]}\n{call}\n")
         p = subprocess.run([sys.executable, "-c", code], env=self.env, capture_output=True, text=True)
         self.assertEqual(p.returncode, -9, p.stderr)
@@ -211,6 +211,38 @@ class Killed(unittest.TestCase):
         box.chmod(0o500)
         self.addCleanup(box.chmod, 0o700)
         self.assertIn("Not all came back", self.run_lib("sorting.py", "undo", json.dumps(step), ok=False)["error"])
+        self.assertEqual(self.count("tag:inbox and from:news@shop.fi"), 0)
+
+    def test_unarchive(self):
+        for synced in (False, True):
+            for point in self.each_point():
+                self.run_lib("inbox.py", "archive", *SHOP)
+                self.killed(point, f"sys.argv = ['x', 'unarchive', *{SHOP}]\ninbox.main()")
+                if synced:
+                    # Before any second try: what is in INBOX is shown there
+                    self.assertEqual(self.shown(), 1 if point == "one" else 2, point)
+                out = self.run_lib("inbox.py", "unarchive", *SHOP)
+                self.assertEqual(out["moved"], 1 if point == "one" else 0, point)
+                self.assertEqual(self.shown(), 2, point)
+                self.assertEqual([self.folder_of(i) for i in SHOP], [["INBOX"]] * 2)
+
+    def test_unarchive_tagged_and_not_moved(self):
+        self.run_lib("inbox.py", "archive", *SHOP)
+        self.killed("one", f"move.moved_files = die\nsys.argv = ['x', 'unarchive', *{SHOP}]\ninbox.main()")
+        self.assertEqual((self.shown(), self.folder_of(SHOP[0])), (0, ["Archive"]))
+        self.assertEqual(sorted(self.run_lib("inbox.py", "unarchive", *SHOP)["ids"]), list(SHOP))
+        self.assertEqual(self.shown(), 2)
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes in a read-only folder too")
+    def test_unarchive_that_moves_nothing(self):
+        self.run_lib("inbox.py", "archive", *SHOP)
+        box = self.root / "acc/INBOX/cur"
+        box.chmod(0o500)
+        self.addCleanup(box.chmod, 0o700)
+        p = subprocess.run([sys.executable, str(HERE / "inbox.py"), "unarchive", *SHOP], env=self.env,
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("Permission denied", p.stderr)
         self.assertEqual(self.count("tag:inbox and from:news@shop.fi"), 0)
 
     def test_folder_delete(self):
