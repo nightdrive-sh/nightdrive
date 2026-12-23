@@ -1,4 +1,50 @@
 #!/bin/bash
-# controllers [status | list | actions | set | reset | enable | disable | serve]: what a controller's knobs, pads and
-# buttons do on the desktop, and the service that holds it (../lib/cli.py has the usage)
-exec python3 -I "$(dirname "$(dirname "$(readlink -f "$0")")")/lib/main.py" "$@"
+# controllers [open [CONTROL] | status | list | actions | set | reset | enable | disable | install | uninstall | …]: the window
+# where a controller's knobs, pads and buttons get their actions (../app, a Quickshell config of its own), the same from a
+# terminal, and the service that holds the controller (../lib/cli.py has them and the usage).
+set -uo pipefail
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app
+LIB=$APP_DIR/lib
+
+# The window: started, brought forward, waited for and stopped by the apps' kit (app/kit/app.sh)
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Controllers
+# shellcheck disable=SC2034  # the same
+APP_IPC=controllers
+. "$QS_DIR/kit/app.sh"
+
+# The service, and Controllers among the desktop's apps (share/controllers.desktop) with Exec's full path filled in: the
+# compositor's PATH may not have ~/.local/bin.
+install_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
+  python3 -I "$LIB/main.py" enable || return
+  mkdir -p "$apps" "$icons"
+  cp "$APP_DIR/share/controllers.svg" "$icons/nightdrive-controllers.svg"
+  sed "s|^Exec=controllers|Exec=$HOME/.local/bin/controllers|" "$APP_DIR/share/controllers.desktop" > "$apps/nightdrive-controllers.desktop"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Installed: $apps/nightdrive-controllers.desktop"
+}
+
+# Out of the desktop's apps, and its service off; the actions stay in the shared settings
+uninstall_app() {
+  local data=${XDG_DATA_HOME:-$HOME/.local/share}
+  app_command quit >/dev/null 2>&1 || true
+  python3 -I "$LIB/main.py" disable
+  rm -f "$data/applications/nightdrive-controllers.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-controllers.svg"
+  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  echo "Controllers is out of your apps; your actions stay in the settings."
+}
+
+case ${1:-open} in
+  open)
+    if (($# > 1)); then open_ipc pick "${3:+$2}" "${3:-$2}"; else app_command open; fi ;;
+  restart|quit|log) app_command "$1" ;;
+  install)   install_app ;;
+  uninstall) uninstall_app ;;
+  *)         exec python3 -I "$LIB/main.py" "$@" ;;
+esac

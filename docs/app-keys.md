@@ -49,6 +49,7 @@ records.
 | Garage | `s` starts or stops a machine, ⏎ restores a snapshot, `c` duplicates it |
 | Forge | `p` prints again with the same settings; ⏎ prints on a print's page; with the model full screen (`f`), `w` `a` `s` `d` fly and the arrows turn it |
 | Home | on a light ⏎ turns it on or off, ← → dim and brighten it |
+| Controllers | ← → ↑ ↓ and `h` `j` `k` `l` go over the drawing, from control to control; ← from the left edge goes to the sidebar |
 | Story | `s` opens the story's menu, `c` goes to Claude, `Esc` goes from the tree into the text, `h` ← fold a group in it; ⏎ writes a new line while writing |
 | Today | `r` asks Claude's suggestions again, ← → `h` `l` go between Overview's cards (⏎ `o` open) |
 | Displays | ← → ↑ ↓ move a screen, Tab ⇧Tab pick another, `Esc` closes the window |

@@ -150,6 +150,14 @@ def level(kind, target, known):
             "ha.dim": lambda: Light(target, known)}[kind]()
 
 
+OWN = ("volume.system", "volume.deck", "volume.call", "brightness.builtin")      # this computer's: read without a target
+
+
+def now():
+    """{action: percent} of this computer's own levels, without what has none (nothing plays, no built-in display)"""
+    return {k: round(v) for k in OWN for v in [level(k, "", None).read()] if v is not None}
+
+
 class Turner:
     """A knob's place turned into its level; the thread's work without the thread"""
 
@@ -181,6 +189,12 @@ class Knob(threading.Thread):
         super().__init__(daemon=True)
         self.turner, self.cond, self.pos, self.over = Turner(level), threading.Condition(), None, False
         self.start()
+
+    @property
+    def value(self):
+        """The level as this knob last set it, 0-100; None before the first turn"""
+        v = self.turner.value
+        return None if v is None else round(v)
 
     def turn(self, pos):
         with self.cond:

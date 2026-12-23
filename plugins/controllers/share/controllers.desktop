@@ -1,0 +1,13 @@
+[Desktop Entry]
+# `controllers install` copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH
+# may not have ~/.local/bin), and the icon to ~/.local/share/icons/hicolor/scalable/apps.
+Type=Application
+Name=Controllers
+GenericName=MIDI controllers
+Comment=What your Launchkey's knobs, pads and buttons do on the desktop
+Keywords=controller;controllers;midi;launchkey;novation;knob;knobs;pads;buttons;
+Icon=nightdrive-controllers
+Exec=controllers
+Terminal=false
+Categories=Utility;Settings;
+StartupNotify=false

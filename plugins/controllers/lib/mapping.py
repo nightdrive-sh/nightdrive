@@ -13,23 +13,24 @@ import ndsettings  # noqa: E402
 
 AREA = "controllers"
 # What an action needs: a turn (a knob, a wheel) or a press (a pad, a button); target: the Home Assistant domains it takes.
-# Locks and covers aren't among them on purpose: a pad bumped mustn't open a door.
+# Locks and covers aren't among them on purpose: a pad bumped mustn't open a door. icon and short (its name where there is
+# little room): for the window; lit: it shows as a pad's light, so the window offers it on pads only.
 ACTIONS = {
-    "volume.system": {"for": "turn", "group": "Volume", "name": "System volume"},
-    "volume.deck": {"for": "turn", "group": "Volume", "name": "Deck's volume"},
-    "volume.call": {"for": "turn", "group": "Volume", "name": "A call's volume"},
-    "volume.up": {"for": "press", "group": "Volume", "name": "Volume up"},
-    "volume.down": {"for": "press", "group": "Volume", "name": "Volume down"},
-    "brightness.builtin": {"for": "turn", "group": "Brightness", "name": "Built-in display"},
-    "ha.dim": {"for": "turn", "group": "Home Assistant", "name": "Dim a light", "target": ("light",)},
-    "ha.toggle": {"for": "press", "group": "Home Assistant", "name": "On and off",
+    "volume.system": {"for": "turn", "group": "Volume", "name": "System volume", "icon": "volume-2", "short": "System"},
+    "volume.deck": {"for": "turn", "group": "Volume", "name": "Deck's volume", "icon": "music", "short": "Deck"},
+    "volume.call": {"for": "turn", "group": "Volume", "name": "A call's volume", "icon": "phone", "short": "Call"},
+    "volume.up": {"for": "press", "group": "Volume", "name": "Volume up", "icon": "volume-2"},
+    "volume.down": {"for": "press", "group": "Volume", "name": "Volume down", "icon": "volume-1"},
+    "brightness.builtin": {"for": "turn", "group": "Brightness", "name": "Built-in display", "icon": "sun", "short": "Built-in"},
+    "ha.dim": {"for": "turn", "group": "Home Assistant", "name": "Dim a light", "icon": "lightbulb", "target": ("light",)},
+    "ha.toggle": {"for": "press", "group": "Home Assistant", "name": "On and off", "icon": "lightbulb",
                   "target": ("light", "switch", "fan", "input_boolean")},
-    "ha.run": {"for": "press", "group": "Home Assistant", "name": "Run a scene or a script", "target": ("scene", "script")},
-    "claude.run": {"for": "press", "group": "Claude", "name": "Claude run"},
-    "deck.play": {"for": "press", "group": "Deck", "name": "Play, pause"},
-    "deck.next": {"for": "press", "group": "Deck", "name": "Next song"},
-    "deck.previous": {"for": "press", "group": "Deck", "name": "Previous song"},
-    "deck.like": {"for": "press", "group": "Deck", "name": "Like the song"},
+    "ha.run": {"for": "press", "group": "Home Assistant", "name": "Run a scene or a script", "icon": "clapperboard", "target": ("scene", "script")},
+    "claude.run": {"for": "press", "group": "Claude", "name": "Claude run", "icon": "bot", "lit": True},
+    "deck.play": {"for": "press", "group": "Deck", "name": "Play, pause", "icon": "play", "short": "Play"},
+    "deck.next": {"for": "press", "group": "Deck", "name": "Next song", "icon": "skip-forward", "short": "Next"},
+    "deck.previous": {"for": "press", "group": "Deck", "name": "Previous song", "icon": "skip-back", "short": "Previous"},
+    "deck.like": {"for": "press", "group": "Deck", "name": "Like the song", "icon": "heart", "short": "Like"},
 }
 ENTITY = re.compile(r"[a-z_]+\.[a-z0-9_]+")
 

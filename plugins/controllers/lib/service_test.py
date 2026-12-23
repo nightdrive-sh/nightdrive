@@ -258,6 +258,42 @@ class ServiceTest(unittest.TestCase):
         self.go(0.2)
         self.assertEqual(self.seq.took(), [], "a layout of the device's own is left to it")
 
+    def told(self):
+        with open(service.state_path()) as f:
+            return json.load(f)["devices"][0]
+
+    def test_the_window_is_told_what_the_device_shows(self):
+        mapping.put(self.one.device, "pad9", "ha.toggle:light.study")
+        self.lights.on = {"light.study": (255, 200, 90)}
+        self.held()
+        self.s.runs.update([{"t": "session.status", "ts": 1.0, "data": {"id": "a", "status": "asking", "task": 101, "name": "#101 Mail"}}])
+        self.seq.play((0xBF, KNOB1, 64))
+        self.go()
+        got = self.told()
+        self.assertEqual(got["pads"], {"pad1": {"rgb": [255, 140, 30], "pulse": True, "name": "#101 Mail", "state": "asking"},
+                                       "pad9": {"rgb": [255, 200, 90]}})
+        self.assertEqual((got["places"], got["touched"]), ({"knob1": 50}, [1, "knob1"]))
+        self.seq.studio(True)
+        self.go()
+        self.assertNotIn("pads", self.told(), "Studio's now")
+
+    def test_a_turning_knob_is_told_ten_times_a_second_and_its_last_place(self):
+        self.held()
+        FakeKnob.value = property(lambda k: round(k.places[-1] / 1.27))
+        self.addCleanup(lambda: delattr(FakeKnob, "value"))
+        writes, was = 0, self.s.told
+        for v in range(1, 101):
+            self.seq.play((0xBF, KNOB1, v))
+            self.s.events(self.now)
+            self.s.settle(self.now)
+            self.now += 0.01
+            if self.s.told != was:
+                writes, was = writes + 1, self.s.told
+        self.assertLess(writes, 13)
+        self.assertLessEqual(self.s.wait(self.now), service.TELL, "the last one doesn't wait for the next turn")
+        self.go(0.2)
+        self.assertEqual(self.told()["levels"], {"knob1": 79})
+
     def test_a_picked_action_counts_at_once(self):
         self.held()
         self.seq.play((0xBF, KNOB1, 10))

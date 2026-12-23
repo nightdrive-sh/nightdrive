@@ -5,7 +5,8 @@ import glob
 import json
 import os
 
-DEVICES = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "devices")
+# NIGHTDRIVE_CONTROLLERS_DEVICES: another folder of them, for the tests
+DEVICES = os.environ.get("NIGHTDRIVE_CONTROLLERS_DEVICES") or os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "devices")
 
 
 def topic(device, control):

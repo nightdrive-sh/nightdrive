@@ -33,6 +33,7 @@ APPS = {
     "recorder": ["plugins/recorder/app/KeyHelp.qml", "plugins/recorder/app/shell.qml"],
     "deck": ["plugins/deck/app/shell.qml"],
     "contacts": ["plugins/contacts/app/shell.qml"],
+    "controllers": ["plugins/controllers/app/KeyHelp.qml", "plugins/controllers/app/shell.qml"],
     "calendar": ["plugins/calendar/app/shell.qml"],
     "disk-usage": ["plugins/disk-usage/app/shell.qml"],
     "garage": ["plugins/garage/app/KeyHelp.qml", "plugins/garage/app/shell.qml"],

@@ -27,6 +27,7 @@ import watches
 
 NAME = "nightdrive-controllers"     # our MIDI client's
 RECHECK = (0.05, 0.3)           # s after something came: a new client gets its name a moment after it is announced
+TELL = 0.1                      # s between two writes of the state while a knob turns
 SCENE = (91, 108, 255)          # a scene's or a script's pad, which has no state to show
 
 
@@ -44,6 +45,7 @@ class One:
         self.holder = holder.Holder(seq, device)
         self.turns = bus.Turns(send)
         self.actions, self.knobs, self.shown = {}, {}, {}
+        self.places, self.touched = {}, [0, ""]     # where each knob and wheel stands, and what was used last (counted)
 
     @property
     def held(self):
@@ -59,7 +61,7 @@ class One:
         """No longer ours: the knobs may be anywhere when it comes back"""
         for k in self.knobs.values():
             k.stop()
-        self.knobs, self.shown = {}, {}
+        self.knobs, self.shown, self.places, self.touched = {}, {}, {}, [self.touched[0], ""]
 
     def on_midi(self, addr, message, now):
         port = self.holder.which(addr)
@@ -71,9 +73,11 @@ class One:
                 self.holder.layout, self.shown = got[1], {}
             return
         what, control, value = got
+        self.touched = [self.touched[0] + 1, control["id"]]
         topic = layouts.topic(self.device, control["id"])
         data = {"device": self.device.id, "control": control["id"], "name": control["name"], "value": round(value * 100)}
         if what == "turn":
+            self.places[control["id"]] = data["value"]
             self.turns.turned(topic, data, now)
             self.turn(control["id"], value)
         else:
@@ -107,6 +111,20 @@ class One:
             return palette.index(SCENE, dim=True), False
         return (palette.GREY if kind else palette.OFF), False
 
+    def drawn(self):
+        """What the window draws of the device as it is now: each knob's level, where the ones without an action stand, and
+        the pads' lights in their own colours (the device has only its palette's)"""
+        pads = {}
+        for c in self.device.lit():
+            kind, target = mapping.split(self.actions.get(c["id"], ""))
+            look = self.runs.look(c["id"]) if kind == "claude.run" else None
+            if look:
+                pads[c["id"]] = {"rgb": look[0], "pulse": look[1], "name": self.runs.name(c["id"]), "state": self.runs.state(c["id"])}
+            elif kind == "ha.toggle" and (rgb := self.lights.colour(target)):
+                pads[c["id"]] = {"rgb": rgb}
+        levels = {c: v for c, k in self.knobs.items() if (v := getattr(k, "value", None)) is not None}
+        return {"levels": levels, "places": dict(self.places), "touched": list(self.touched), "pads": pads}
+
     def paint(self):
         """The pads as they should be, sending only what changed"""
         if not self.held:
@@ -127,7 +145,8 @@ class Service:
         self.lights = watched or lights.Lights()
         self.ones = [One(seq, d, self.runs, self.lights, **one) for d in devices]
         self.settings, self.resume = settings or watches.Settings(), watches.Resume()
-        self.looks, self.dirty, self.told = [0.0], True, None      # dirty: the settings are to be read
+        self.looks, self.dirty = [0.0], True      # dirty: the settings are to be read
+        self.told, self.told_at, self.untold = None, 0.0, False      # untold: something new waits for TELL to pass
 
     def look(self, now):
         """Who has what, after something came or went"""
@@ -179,24 +198,31 @@ class Service:
         for o in self.ones:
             o.turns.flush(now)
             o.paint()
-        self.tell()
+        self.tell(now)
 
     def wait(self, now):
         """Seconds the loop may sleep, None for until something comes"""
         pads = any(o.held and "claude.run" in o.actions.values() for o in self.ones)
         others = [self.lights.wait(now), self.sessions.wait(now) if pads else None]
         due = [w for w in others if w is not None]
+        due += [max(0.0, self.told_at + TELL - now)] if self.untold else []
         due += [at - now for at in self.looks] + [w for o in self.ones for w in (o.holder.wait(now), o.turns.wait(now)) if w is not None]
         return max(0.0, min(due)) if due else None
 
-    def tell(self):
-        """state: absent, waiting (about to be taken), held (ours) or owner (its owner's)"""
+    def tell(self, now):
+        """state: absent, waiting (about to be taken), held (ours) or owner (its owner's); held, what the window draws
+        too (One.drawn). A turning knob is told at most every TELL, its last place always"""
         state = {"devices": [{"id": o.device.id, "name": o.device.name, "state": o.holder.state, "owner": o.device.owner["name"],
-                              "runs": {c: s for c, s in self.runs.pads.items()} if o.held else {}} for o in self.ones]}
+                              "runs": {c: s for c, s in self.runs.pads.items()} if o.held else {},
+                              **(o.drawn() if o.held else {})} for o in self.ones]}
         p = state_path()
+        self.untold = False
         if state == self.told or not p:
             return
-        self.told = state
+        if self.told and now - self.told_at < TELL and self.states(state) == self.states(self.told):
+            self.untold = True
+            return
+        self.told, self.told_at = state, now
         try:
             os.makedirs(os.path.dirname(p), mode=0o700, exist_ok=True)
             with open(p + ".new", "w", encoding="utf-8") as f:
@@ -204,6 +230,10 @@ class Service:
             os.replace(p + ".new", p)
         except OSError as e:
             print(f"controllers: {p}: {e}", file=sys.stderr, flush=True)
+
+    @staticmethod
+    def states(told):
+        return [d["state"] for d in told["devices"]]
 
     def run(self, stop):
         """Until stop (a socket) has something to read"""

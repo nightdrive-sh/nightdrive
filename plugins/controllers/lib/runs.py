@@ -45,6 +45,13 @@ class Runs:
         run = self.runs.get(self.pads.get(control))
         return LOOKS[run["status"]] if run else None
 
+    def name(self, control):
+        """The run's own name, "" with no run"""
+        return str((self.runs.get(self.pads.get(control)) or {}).get("name") or "")
+
+    def state(self, control):
+        return (self.runs.get(self.pads.get(control)) or {}).get("status", "")
+
     def opens(self, control):
         """The command that opens the pad's run: its terminal's window, or its task in Tasks. The window first: only a
         run inside Tasks has none, and a terminal's #42 may be some other tracker's number"""

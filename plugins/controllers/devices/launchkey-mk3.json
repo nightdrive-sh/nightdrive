@@ -1,11 +1,19 @@
 {
-  "about": "Novation Launchkey MK3 (25, 37, 49, 61, 88). Numbers from Novation's programmer's reference and read from a 25 (plugins/studio/engine/src/launchkey.rs says how). Channels are 1-16. on: DAW mode, then the pads' Session layout, as Studio leaves them in Drum when it crashes. x y w h: the control's place on a drawing w wide and h high.",
+  "about": "Novation Launchkey MK3 (25, 37, 49, 61, 88). Numbers from Novation's programmer's reference and read from a 25 (plugins/studio/engine/src/launchkey.rs says how). Channels are 1-16. on: DAW mode, then the pads' Session layout, as Studio leaves them in Drum when it crashes. x y w h: the control's place on a drawing w wide and h high. drawn: what is on the drawing and does nothing here.",
   "id": "launchkey-mk3",
   "name": "Launchkey MK3",
   "icon": "keyboard-music",
   "signal": "launchkey",
   "w": 1000,
   "h": 540,
+  "drawn": [
+    {"type": "display", "x": 28, "y": 34, "w": 134, "h": 46},
+    {"type": "print", "text": "Shift", "x": 28, "y": 92, "w": 64, "h": 22},
+    {"type": "print", "text": "Settings", "x": 98, "y": 92, "w": 64, "h": 22},
+    {"type": "print", "text": "Octave −", "x": 28, "y": 134, "w": 78, "h": 26},
+    {"type": "print", "text": "Octave +", "x": 28, "y": 168, "w": 78, "h": 26},
+    {"type": "keys", "whites": 15, "blacks": [0, 1, 3, 4, 5, 7, 8, 10, 11, 12], "x": 172, "y": 292, "w": 800, "h": 226}
+  ],
   "midi": {
     "ports": {
       "daw": {
