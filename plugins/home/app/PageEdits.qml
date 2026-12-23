@@ -63,8 +63,7 @@ Item {
         if (p.kind === "chip") return chips.nameOf(p.chip)
         if (p.kind === "section") return p.section.title || "The section"
         if (p.kind === "member") return store.nameOf(room, room.lights.find(l => l.id === p.id) || { id: p.id })
-        if (p.block.type === "lights") return p.block.name || (p.block.entities ? "Lights" : "All lights")
-        return Page.known(store.types, p.block) ? store.nameOf(room, { id: p.block.entity, name: p.block.name }) : p.block.name || p.block.type
+        return store.blockName(room, p.block)
     }
     function isLight(p) { return p.kind === "member" || (p.kind === "block" && p.block.type === "light") }
     function lightOf(p) { return p.kind === "member" ? p.id : p.block.entity }

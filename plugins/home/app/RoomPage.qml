@@ -66,6 +66,12 @@ Item {
         go(Math.max(0, i >= 0 ? i : places.findIndex(p => p.kind !== "chip")), true)
     }
     function goTo(k) { const i = places.findIndex(p => p.key === k); if (i >= 0) go(i) }
+    // The same for a block of section s, which is opened for it if it is closed (⌘K)
+    function show(k, s) {
+        const sk = Page.sectionKey(s)
+        if (!Page.isOpen(open, sk, s)) toggleOpen(sk)
+        goTo(k)
+    }
     function ends(last) { go(last ? places.length - 1 : 0) }
 
     property var placed: ({})             // key → its Block or SectionView, each putting itself here

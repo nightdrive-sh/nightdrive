@@ -34,6 +34,14 @@ ShellRoot {
 
         function pickRoom(id) { roomId = id }
         function roomAt(i) { if (store.rooms.length) pickRoom(store.rooms[Math.max(0, Math.min(store.rooms.length - 1, i))].id) }
+        // ⌘K's pick (RoomJump): the page's keys, as one goes there to do something; Claude over the page makes way
+        function goPlace(p) {
+            if (covered) claudeShown = false
+            pickRoom(p.room)
+            if (p.key) page.show(p.key, p.inside)
+            inPage = onePane || page.places.length > 0
+            keys.forceActiveFocus()
+        }
         function toPage() { if (page.places.length) inPage = true }
 
         // Narrow windows: below onePaneMax the rooms and a page take turns, as in Garage: the sidebar shows while the
@@ -71,7 +79,7 @@ ShellRoot {
 
         // The window's keys are off while a panel or a menu asks: a Shortcut fires before the focused field's keys, so
         // ⌘⌫ clearing a name would take the light out of its room
-        readonly property bool busy: namePanel.visible || confirmPanel.visible || iconPanel.visible || roomLook.visible || colourPanel.visible || edits.asking
+        readonly property bool busy: namePanel.visible || confirmPanel.visible || iconPanel.visible || roomLook.visible || colourPanel.visible || edits.asking || jump.shown
         // So they are while a block is dragged: ⌘⌫ would take another one off the page meanwhile
         readonly property bool asking: busy || askPanel.visible || blockDrag.active
         // While something is written to Claude ⌘Z is the field's own; from the empty one, where the keys are after asking for
@@ -96,6 +104,7 @@ ShellRoot {
             target: "nighthome"
             function room(id: string): void { win.pickRoom(id) }
             function add(): void { edits.add() }
+            function jump(): void { jump.show() }      // ⌘K's menu, for pictures
             function page(key: string): void { win.inPage = true; page.goTo(key) }
             // Claude shown or hidden, and a line to it as its field sends it (tests)
             function claude(shown: bool): void { win.showClaude(shown) }
@@ -180,7 +189,7 @@ ShellRoot {
                 enabled: !win.asking
                 app: "home"
                 c: win.look
-                sheet: sheet; list: keys
+                sheet: sheet; list: keys; goTo: jump
                 inSidebar: !win.inPage
                 marks: false
                 inFields: win.writing ? [] : ["undo"]
@@ -318,6 +327,7 @@ ShellRoot {
         AskPanel { id: askPanel; held: win.busy || sheet.shown; behind: content; c: win.look; things: store.things; onDone: keys.forceActiveFocus() }
         Connections { target: store.things; function onAsked(ask, job) { askPanel.add(ask, job) } }
 
+        RoomJump { id: jump; c: win.look; store: store; onPicked: place => win.goPlace(place) }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }
 

@@ -7,7 +7,7 @@ and what it did is read from the window (AppTestProbe.qml):
   nothing  the window is as it was
   other    anything else: a deviation, which fails unless SharedKeys.js has an exception for the app's key
 A place named "narrow …" is in a window 560 px wide, where an app shows one pane.
-Where one of a meaning's keys works, so must the others (gg where Home does, o where ⏎ does), and ? / ⌘F ⌘B Ctrl ↑ ↓ work wherever
+Where one of a meaning's keys works, so must the others (gg where Home does, o where ⏎ does), and ? / ⌘F ⌘K ⌘B Ctrl ↑ ↓ work wherever
 the keys are. A key on the app's own sheet (Shared.line, Shared.group, Shared.like) must be right in one place at least, and one that
 works must be on the sheet. `python3 appkeys_test.py --table` prints what each key did, without judging it."""
 import os
@@ -25,7 +25,7 @@ KEYS = {"↑": "Up", "↓": "Down", "←": "Left", "→": "Right", "⏎": "Retur
 MODS = (("⌘", "ctrl"), ("⇧", "shift"), ("Ctrl", "ctrl"), ("⌥", "alt"))
 PARTS = 3       # windows a place's keys are shared among: they mostly wait
 NARROW = 560
-EVERYWHERE = {"help", "search", "sidebar", "stepView"}
+EVERYWHERE = {"help", "search", "goto", "sidebar", "stepView"}
 # Their keys each do something of their own (s, ⇧↓, ⌘A), or nothing the window shows
 APART = {"select", "views", "cut", "copy", "paste", "undo", "reload", "close"}
 BY_PROGRAM = {"new", "newFolder", "rename", "delete", "claude"}     # done by the app's command, mostly
@@ -221,6 +221,8 @@ class Case(unittest.TestCase):
             return self.side(b) != side or self.nav(b) in (self.nav(a), -1) and self.pick(b) in (self.pick(a), -1)
         if kind == "search":
             return b["field"]
+        if kind == "goto":
+            return opened and b["field"]
         if kind == "close":
             return not b["field"] and len(b["panels"]) <= len(a["panels"])
         if kind == "select":

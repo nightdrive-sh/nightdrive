@@ -26,6 +26,7 @@ import qs
 // behind this one: the title gets a ‹ and is a button, and it, ←, ⌫ and Esc give wentBack(), the app's to turn back. A
 // click outside closes the whole menu from any level. stay: true keeps the menu open on a pick without leading
 // anywhere, for switches set in a row: the app gives the same rows as they now stand with refresh(rows).
+// whenTyped: true keeps a row out of the list until something is typed (AppGoTo).
 Item {
     id: root
     required property QtObject c
@@ -65,7 +66,7 @@ Item {
     readonly property var shownItems: {
         const q = root.search ? field.text.trim() : ""
         const w = q.toLowerCase()
-        const found = w ? items.filter(i => (i.text || "").toLowerCase().includes(w)) : items
+        const found = items.filter(i => w ? (i.text || "").toLowerCase().includes(w) : !i.whenTyped)
         return q && root.typed ? (root.typed(q) || []).concat(found) : found
     }
     property int current: 0

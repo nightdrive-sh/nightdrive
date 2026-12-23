@@ -11,7 +11,7 @@ QtObject {
             Shared.line("views", "A row by its place"),
             Shared.line("stepView", "The one before, after, from the field too"),
             Shared.line("panes", "To the field, or the search open, and back"),
-            ["⌘K", "Go to a channel or person: type a few letters, ⏎"],
+            Shared.line("goto", "Go to a channel or person: type a few letters, ⏎"),
             Shared.like("open", "l  o  ⏎", "Write in it"),
             Shared.like("search", "/", "Find a channel"),
             Shared.like("search", "⌘F", "Search the messages of the channel or person open, all of them"),
