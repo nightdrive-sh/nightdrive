@@ -8,6 +8,7 @@ folders inside it, isn't deleted; a name with ä and ö reaches the server as mo
 import os
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -134,6 +135,37 @@ done
                               b"1 (FLAGS (\\Seen))"]
         self.assertEqual(folder_delete.server_look(Imap(), "Offers"), ([], [(), (), b"a@b"]))
         self.assertEqual(folder_delete.strangers([(), (), b"a@b"], [(), b"a@b"]), 1)
+        # Fewer answers than messages: not an empty folder
+        Imap.fetch = lambda *_: ("OK", [None])
+        with self.assertRaisesRegex(RuntimeError, "only 0 of Offers's 3"):
+            folder_delete.server_look(Imap(), "Offers")
+
+    def test_the_same_id_twice(self):
+        # Another message with a fetched one's Message-ID, not fetched itself, isn't taken for it
+        self.offers()
+        self.server.boxes["Offers"].append("n1@shop.fi")
+        failed = self.run_lib("folders.py", "delete", "acc", "Offers", ok=False)
+        self.assertIn("1 message Mail hasn't fetched", failed["error"])
+        self.assertEqual(self.commands("DELETE"), [])
+
+    def test_a_file_renamed_while_read(self):
+        # Read in the window meanwhile: from new/ to cur/, after the names were listed
+        self.offers()
+        self.pending("Offers", "p@shop.fi", "New")
+        box = self.root / "acc" / "Offers"
+        (self.dir / "pending" / "Offers" / "p@shop.fi.phone").rename(box / "new" / "p")
+        real, calls = folder_delete.files, []
+
+        def files(path):
+            names = real(path)
+            if not calls:
+                (box / "new" / "p").rename(box / "cur" / "p:2,S")
+            calls.append(path)
+            return names
+        with unittest.mock.patch.object(folder_delete, "files", files):
+            keys = folder_delete.file_keys(str(box))
+        self.assertEqual(sorted(keys), [b"n1@shop.fi", b"n2@shop.fi", b"p@shop.fi"])
+        self.assertGreater(len(calls), 2)
 
     def test_the_server_holds_more(self):
         # Came to the server after the sync: the folder stays there and here, its rule too

@@ -41,17 +41,6 @@ def inner(path):
         return []
 
 
-def left(path):
-    """The messages still in a maildir's cur and new."""
-    n = 0
-    for sub in ("cur", "new"):
-        try:
-            n += sum(1 for f in os.listdir(os.path.join(path, sub)) if not f.startswith("."))
-        except FileNotFoundError:
-            pass
-    return n
-
-
 def message_key(header):
     """What tells a message apart, here and on the server alike: its Message-ID, or for one without, its date, sender
     and subject lines (a tuple). Not notmuch's id, which is a notmuch-sha1-… of its own for a missing or a long
@@ -66,29 +55,37 @@ def message_key(header):
     return tuple(sorted(f for f in fields if f[0] != b"message-id"))
 
 
-def file_keys(path):
-    """The message_key of every message in a maildir's cur and new."""
-    keys = []
-    for sub in ("cur", "new"):
+def files(path):
+    """The files of a maildir's messages, in cur and new."""
+    found = []
+    for sub in ("new", "cur"):
         try:
-            names = os.listdir(os.path.join(path, sub))
+            found += [os.path.join(path, sub, n) for n in os.listdir(os.path.join(path, sub)) if not n.startswith(".")]
+        except FileNotFoundError:
+            pass
+    return sorted(found)
+
+
+def file_keys(path):
+    """The message_key of every message in a maildir. The lock keeps mbsync out, but not a message read in the window
+    meanwhile, whose file gets another name: then all are read again."""
+    for _ in range(10):
+        names, keys = files(path), []
+        try:
+            for name in names:
+                with open(name, "rb") as f:
+                    keys.append(message_key(b"".join(iter(lambda: f.readline().rstrip(b"\r\n") + b"\n", b"\n"))))
         except FileNotFoundError:
             continue
-        for name in names:
-            if name.startswith("."):
-                continue
-            with open(os.path.join(path, sub, name), "rb") as f:
-                keys.append(message_key(b"".join(iter(lambda: f.readline().rstrip(b"\r\n") + b"\n", b"\n"))))
-    return keys
+        if files(path) == names:
+            return keys
+    raise RuntimeError(f"{os.path.basename(path)}'s mail kept changing. Nothing was deleted; try again.")
 
 
 def strangers(there, here):
-    """How many of the server's messages (their keys) aren't among the files' ones. Two without a Message-ID may look
-    the same, so those are counted: one more there than here is a stranger."""
-    ids = {k for k in here if isinstance(k, bytes)}
-    alike = collections.Counter(k for k in there if isinstance(k, tuple))
-    alike.subtract(k for k in here if isinstance(k, tuple))
-    return sum(k not in ids for k in there if isinstance(k, bytes)) + sum(n for n in alike.values() if n > 0)
+    """How many of the server's messages (their keys) aren't among the files' ones. Counted, as two messages may have
+    the same key (a sender's broken Message-ID, or none): one more there than here is a stranger."""
+    return sum((collections.Counter(there) - collections.Counter(here)).values())
 
 
 def server_look(imap, box):
@@ -109,16 +106,20 @@ def server_look(imap, box):
     typ, said = imap.select(folders.quoted(box), readonly=True)
     if typ != "OK":
         raise RuntimeError(f"The server didn't open {box}: {said[0].decode(errors='replace') if said else typ}")
-    keys = []
-    if int(said[0] or 0):
+    keys, count, answers = [], int(said[0] or 0), 0
+    if count:
         typ, data = imap.fetch("1:*", "(FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID DATE FROM SUBJECT)])")
         if typ != "OK":
             raise RuntimeError(f"The server didn't list {box}'s messages")
         for item in data:
             # One with none of the fields may come as "" or NIL, no literal: still a message, never passed by
             info, header = item if isinstance(item, tuple) else (item or b"", b"")
-            if b"BODY[" in info.upper() and b"\\deleted" not in info.lower():
-                keys.append(message_key(header))
+            if b"BODY[" in info.upper():
+                answers += 1
+                if b"\\deleted" not in info.lower():
+                    keys.append(message_key(header))
+    if answers < count:
+        raise RuntimeError(f"The server listed only {answers} of {box}'s {count} messages")
     return children, keys
 
 
@@ -183,7 +184,7 @@ def delete(account, name, root):
         here = file_keys(path)
         moved = move_back(m, name)
         # 4. Nothing left here, nothing on the server but what moved
-        n = left(path)
+        n = len(files(path))
         if n:
             raise RuntimeError(f"{n} message{'s' if n != 1 else ''} in {name} couldn't be moved to the inbox."
                                " Nothing was deleted; what moved is in the inbox.")
