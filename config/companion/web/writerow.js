@@ -48,12 +48,17 @@ export function writeRow({ send, pictures, begin = () => null, changed = () => {
 
   // As tall as its words, up to MAX_LINES
   function fit() {
+    // The row keeps its height while the words are measured: smaller for that moment, it made the conversation over it
+    // taller, whose scroll at its end then went up by as much and stayed there once the row was back: with three
+    // lines or more the thread jumped up at each key, and back with the next line that came (#5887)
+    el.style.height = `${el.offsetHeight}px`;
     area.style.height = "0px";      // then scrollHeight is the words' own, not the box's
     // border-box: its height is the words, their padding and the border (scrollHeight has the first two)
     const st = getComputedStyle(area);
     const edge = area.offsetHeight - area.clientHeight;
     const most = (parseFloat(st.lineHeight) || 22) * MAX_LINES + parseFloat(st.paddingTop) + parseFloat(st.paddingBottom) + edge;
     area.style.height = `${Math.min(area.scrollHeight + edge, most)}px`;
+    el.style.height = "";
     swap();
     changed();
   }

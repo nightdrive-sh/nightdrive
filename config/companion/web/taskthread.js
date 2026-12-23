@@ -208,6 +208,7 @@ export function threadView(el, src = TASK) {
     focus: row.focus,
     on: () => computerOn(),       // the page's buttons that are the computer's dim while it is off
     typing: row.typing,
+    pin: te.pin,                  // to its end, when it was there: the page changed its size (keyboardpage.js)
   };
 }
 

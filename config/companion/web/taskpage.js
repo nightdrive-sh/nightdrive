@@ -17,6 +17,7 @@ import { threadView } from "./taskthread.js";
 import { openDetail } from "./detail.js";
 import { asksHere } from "./askcard.js";
 import { linkMark } from "./viewhead.js";
+import { keyboardPage } from "./keyboardpage.js";
 import { dropPages, popPage, pushPage } from "./pageslide.js";
 
 const WIDE_PX = 860;     // from this the note and the conversation are columns (the desktop's 980, less its margins)
@@ -43,6 +44,8 @@ export function taskPage(box, on) {
   const backLabel = box.querySelector(".tp-back span");
   const thread = threadView(box.querySelector(".tp-right"));
   let uid = "", stack = [], backTo = "", pane = 0, row = null, shown = { head: "", side: "", btns: "" };
+
+  const fit = keyboardPage(box, { open: () => !!uid, pin: thread.pin });
 
   new ResizeObserver(() => box.classList.toggle("wide", box.clientWidth >= WIDE_PX)).observe(box);
   const setPane = p => {
@@ -161,6 +164,7 @@ export function taskPage(box, on) {
   function close() {
     if (uid) dropPages(main());     // not the PM page's, when it closes a page that wasn't open
     uid = ""; stack = []; row = null;
+    fit();
     box.closest(".tk-app").classList.remove("paged");
     document.body.classList.remove("tk-paged");
   }
