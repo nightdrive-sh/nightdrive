@@ -15,17 +15,23 @@ import contextlib
 import fcntl
 import json
 import os
-import socket
 import subprocess
 import sys
 import time
-import uuid
 from pathlib import Path
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/signals"))
+import signal_send  # noqa: E402
 
 SRC = "notes"
 QUIET = 30            # s without a save before note.saved (#3770)
 FIELD_MAX = 300       # characters of a title in a signal
 UNTITLED = "Untitled"  # notes.py's new note's file name until refile names it
+
+
+def send(topic, data, key=None):
+    """One event to the bus; False when it isn't running"""
+    return signal_send.send(SRC, topic, data, key)
 
 
 def runtime_dir():
@@ -42,23 +48,6 @@ def pending_path():
 def by():
     """Who made the change: Claude's tools run the command with NIGHTDRIVE_MCP set (config/mcp), else the user"""
     return "claude" if os.environ.get("NIGHTDRIVE_MCP") else "user"
-
-
-def send(topic, data, key=None):
-    """One event to the bus; False when it isn't running"""
-    msg = {"v": 1, "t": topic, "kind": "event", "id": uuid.uuid4().hex[:8], "ts": time.time(), "src": SRC,
-           "data": data, **({"key": key} if key else {})}
-    if runtime_dir() is None:
-        return False
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    s.setblocking(False)
-    try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), str(runtime_dir() / "emit.sock"))
-        return True
-    except OSError:
-        return False
-    finally:
-        s.close()
 
 
 def data_of(note, who, **extra):

@@ -28,7 +28,7 @@ import testbus  # noqa: E402
 
 CLI = os.path.join(ROOT, "config/hypr/scripts/signals")
 
-# Senders with a send(topic, data) of their own, tried here without XDG_RUNTIME_DIR.
+# Senders with a send(topic, data) of their own over signal_send.py, tried here without XDG_RUNTIME_DIR.
 SENDERS = [
     "config/inbox/signal_emit.py",
     "plugins/calendar/lib/signal_emit.py",
@@ -47,6 +47,7 @@ SENDERS = [
 # Files that name the sockets but reach them otherwise, with how this file holds them.
 OTHERS = {
     "config/signals/wire.py": "the paths every `signals` client uses: test_wire_without_runtime_dir",
+    "config/signals/signal_send.py": "through wire.emit_path(), by every sender above",
     "config/signals/request.py": "through wire.stream_path()",
     "config/signals/broker.py": "the bus itself, in the dir it is given (wire.runtime_dir() or --dir)",
     "config/signals/testbus.py": "the tests' own bus",
@@ -170,7 +171,7 @@ class BareEnvironment(unittest.TestCase):
 class NotUtf8(unittest.TestCase):
     def test_senders(self):
         """A name that isn't UTF-8 (read with surrogateescape) goes out as ?, never as an exception in the source
-        (#4684): the senders have their own copies of send(), so each is tried."""
+        (#4684)."""
         with tempfile.TemporaryDirectory(dir="/tmp") as d, mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": d}):
             os.mkdir(os.path.join(d, "nightdrive"))
             with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as bus:

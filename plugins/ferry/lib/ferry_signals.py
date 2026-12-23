@@ -15,11 +15,12 @@ text's first words). The first run after login has no memory yet: it takes only 
 import fcntl
 import json
 import os
-import socket
 import subprocess
 import sys
 import time
-import uuid
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/signals"))
+import signal_send  # noqa: E402
 
 SRC = "ferry"
 FERRY = os.environ.get("FERRY") or os.path.expanduser("~/.local/bin/ferry")
@@ -36,20 +37,7 @@ def runtime():
 
 def send(topic, data):
     """One event to the bus; False when it isn't running. Never waits."""
-    msg = {"v": 1, "t": topic, "kind": "event", "id": uuid.uuid4().hex[:8], "ts": time.time(), "src": SRC,
-           "data": data}
-    base = runtime()
-    if base is None:
-        return False
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    s.setblocking(False)
-    try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), os.path.join(base, "emit.sock"))
-        return True
-    except OSError:
-        return False
-    finally:
-        s.close()
+    return signal_send.send(SRC, topic, data)
 
 
 def received(item):

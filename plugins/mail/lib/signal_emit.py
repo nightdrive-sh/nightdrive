@@ -27,11 +27,9 @@ import fcntl
 import json
 import os
 import re
-import socket
 import subprocess
 import sys
 import time
-import uuid
 
 STATE = os.path.expanduser("~/.local/state/nightdrive/mail-signals.json")
 SLACK = 86400          # seconds a new message may be dated before now (clocks, slow servers): watch.py's
@@ -41,38 +39,22 @@ EACH_MAX = 20          # signals one run sends, the newest: the bus passes 20 a 
                        # inbox synced anew, not news (the rest count as seen)
 NOT_NEWS = {"Spam", "Trash"}   # Mail's folders (empty.py) whose arrivals aren't news: a server's spam filter
 FIELD_MAX = 300        # characters of a header in a signal
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/signals"))
+import signal_send  # noqa: E402
+
 SRC = "mail"
 CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 QUERY_ID = re.compile(r'id:("(?:[^"]|"")*"|\S+)')
 
 
+def send(topic, data, key=None):
+    """One event to the bus; False when it isn't running"""
+    return signal_send.send(SRC, topic, data, key)
+
+
 def notmuch(*args):
     return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
-
-
-def socket_path():
-    """The bus's emit socket, or None without XDG_RUNTIME_DIR: the session and its units always have it, a test's bare
-    environment doesn't, and must not reach the user's bus through /run/user/UID (#3816)"""
-    base = os.environ.get("XDG_RUNTIME_DIR")
-    return os.path.join(base, "nightdrive", "emit.sock") if base else None
-
-
-def send(topic, data, key=None):
-    """One signal to the bus; False when it isn't running. The broker fills in what is missing (v, ts)."""
-    msg = {"v": 1, "t": topic, "kind": "event", "id": uuid.uuid4().hex[:8], "ts": time.time(), "src": SRC,
-           "data": data, **({"key": key} if key else {})}
-    path = socket_path()
-    if path is None:
-        return False
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    s.setblocking(False)
-    try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), path)
-        return True
-    except OSError:
-        return False
-    finally:
-        s.close()
 
 
 def muted(topic):

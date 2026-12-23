@@ -5,39 +5,19 @@ The data is the message's id, title, sender and task, never its body or files: a
 Sending never waits: one datagram to the bus's emit socket, and with no bus nothing is sent and nothing fails.
 """
 
-import json
 import os
-import socket
-import time
-import uuid
+import sys
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../signals"))
+import signal_send  # noqa: E402
 
 SRC = "inbox"
 TITLE_MAX = 200   # cli.TITLE_MAX: a title is never longer, kept here so a signal can't grow past it either
 
 
-def socket_path():
-    """The bus's emit socket, or None without XDG_RUNTIME_DIR: a test's bare environment must not reach the user's
-    bus through /run/user/UID"""
-    base = os.environ.get("XDG_RUNTIME_DIR")
-    return os.path.join(base, "nightdrive", "emit.sock") if base else None
-
-
 def send(topic, data, key=None):
     """One event to the bus; False when it isn't running"""
-    path = socket_path()
-    if path is None:
-        return False
-    msg = {"v": 1, "t": topic, "kind": "event", "id": uuid.uuid4().hex[:8], "ts": time.time(), "src": SRC,
-           "data": data, **({"key": key} if key else {})}
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    s.setblocking(False)
-    try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), path)
-        return True
-    except OSError:
-        return False
-    finally:
-        s.close()
+    return signal_send.send(SRC, topic, data, key)
 
 
 def data_of(msg, label):

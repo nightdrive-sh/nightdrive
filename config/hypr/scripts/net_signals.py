@@ -13,7 +13,10 @@ waking: the network goes down at every sleep and comes up a while after, which i
 the sleep and is there again after sends nothing. Something coming up is said at once. At the start nothing but the
 state is said.
 """
-import json, os, socket, time
+import os, sys
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
+import signal_send  # noqa: E402
 
 HOLD = 10       # s a drop must hold (net_watch_rules.DEBOUNCE)
 GRACE = 30      # s after waking before a drop counts (net_watch_rules.GRACE)
@@ -30,20 +33,9 @@ def kind_of(conn_type, iface):
 
 
 def send(topic, data, kind="event", src="net-watch", ts=None):
-    """One datagram to the bus (wire.py's format); with no bus it is lost, nothing else. ts: when it happened, if not
-    now. → whether the bus had it."""
-    base = os.environ.get("XDG_RUNTIME_DIR")
-    if not base:   # a test's bare environment: never the user's bus through /run/user/UID (#3816)
-        return False
-    msg = {"t": topic, "kind": kind, "src": src, "ts": round(time.time() if ts is None else ts, 3), "data": data}
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), os.path.join(base, "nightdrive", "emit.sock"))
-        return True
-    except OSError:
-        return False
-    finally:
-        s.close()
+    """One signal to the bus; with no bus it is lost, nothing else. ts: when it happened, if not now. → whether the bus
+    had it."""
+    return signal_send.send(src, topic, data, kind=kind, ts=ts)
 
 
 class NetSignals:

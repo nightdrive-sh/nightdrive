@@ -148,16 +148,8 @@ def fallback(topic, data, src="unknown", key=None):
 
 def emit_or_notify(topic, data, src="unknown", key=None):
     """For a Python source: the signal to the bus, or, with no bus, its notification here. True when it was sent."""
-    import socket, time
-    import wire
-    line = wire.encode(topic, "event", json.dumps(data, ensure_ascii=False), src, time.time(), wire.new_id(), key)
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    s.setblocking(False)
-    try:
-        s.sendto(line.encode(errors="replace"), wire.emit_path())
+    import signal_send
+    if signal_send.send(src, topic, data, key):
         return True
-    except OSError:
-        fallback(topic, data, src, key)
-        return False
-    finally:
-        s.close()
+    fallback(topic, data, src, key)
+    return False

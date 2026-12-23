@@ -23,39 +23,26 @@ recorded without new, so turning it on doesn't warn about the iPad that turned i
 """
 import json
 import os
-import socket
 import subprocess
+import sys
 import threading
 import time
-import uuid
 
 from access import RUNTIME
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
+import signal_send  # noqa: E402
 
 GRACE = 120             # seconds a device may be without a stream before it counts as gone
 WHOIS_KEEP = 600        # seconds a tailnet address's node is kept before asking tailscale again
 SRC = "companion"
 ACTIVE_FILE = os.path.join(RUNTIME, "nightdrive", "companion-devices.json")
 KNOWN_FILE = os.path.expanduser("~/.local/state/nightdrive/companion-known.json")
-# Only with XDG_RUNTIME_DIR, not access.RUNTIME's /run/user/UID: a test's bare environment must not reach the user's
-# bus (#3816); the server's unit always has it.
-EMIT = (os.path.join(os.environ["XDG_RUNTIME_DIR"], "nightdrive", "emit.sock")
-        if os.environ.get("XDG_RUNTIME_DIR") else None)
 
 
 def send(topic, kind, data, key):
-    """One signal to the bus as a datagram; never waits, and with no bus nothing is sent and nothing fails."""
-    msg = {"v": 1, "t": topic, "kind": kind, "id": uuid.uuid4().hex[:8], "ts": time.time(), "src": SRC,
-           "data": data, "key": key}
-    if EMIT is None:
-        return
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    s.setblocking(False)
-    try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), EMIT)
-    except OSError:
-        pass
-    finally:
-        s.close()
+    """One signal to the bus; never waits, and with no bus nothing is sent and nothing fails."""
+    signal_send.send(SRC, topic, data, key, kind)
 
 
 def kind_of(device, os_name):

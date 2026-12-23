@@ -7,37 +7,18 @@ Sending never waits and never fails the save: one datagram to the bus's emit soc
 kind is "audio": the topic is the desktop's, and a screen recorder would send it too, with kind "screen".
 """
 
-import json
 import os
-import socket
-import time
-import uuid
+import sys
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/signals"))
+import signal_send  # noqa: E402
 
 SRC = "recorder"
 
 
-def socket_path():
-    """The bus's emit socket, or None without XDG_RUNTIME_DIR: the session and its units always have it, a test's bare
-    environment doesn't, and must not reach the user's bus through /run/user/UID (#3816)"""
-    base = os.environ.get("XDG_RUNTIME_DIR")
-    return os.path.join(base, "nightdrive", "emit.sock") if base else None
-
-
-def send(topic, data):
-    """One event to the bus; False when it isn't running. The broker fills in what is missing (v, ts)."""
-    msg = {"v": 1, "t": topic, "kind": "event", "id": uuid.uuid4().hex[:8], "ts": time.time(), "src": SRC, "data": data}
-    path = socket_path()
-    if path is None:
-        return False
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    s.setblocking(False)
-    try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), path)
-        return True
-    except OSError:
-        return False
-    finally:
-        s.close()
+def send(topic, data, key=None):
+    """One event to the bus; False when it isn't running"""
+    return signal_send.send(SRC, topic, data, key)
 
 
 def done(rec, recovered=False, transcribing=False, source="computer"):
