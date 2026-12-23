@@ -502,6 +502,29 @@ screen locked); the page lists and reads. The home's Recorder card is there with
   `/api/recorder/NAME` for its transcript. Names are `YYYY-MM-DD HH.MM <device> <id>` (*2026-12-20 09.14 iPhone 3f2a*: the device's kind and its id's first
   letters), which no computer's recording and no other device's has.
 
+## Podcasts
+
+The Podcasts view (`web/podcasts.js`, #5741): New episodes by day, Up Next, the podcasts, a podcast's and an episode's
+page, a search. The iOS app plays the episodes itself (bridge 8's `podcasts`, The app below), with the screen locked and
+the computer off, so it answers all of these itself (its PodcastsAPI) from its copy of the Hub's `podcasts` collection,
+or with no Hub from its own; a browser gets the computer's, through the plugin's command (`lib/podcastsview.py`), and
+plays nothing. The home's card is there with the Podcasts plugin on, dimmed with the computer off only in a browser.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/podcasts[?page=ID]` | `{ host, podcasts, new, queue, now, fetching, page }`, as `podcasts view` (plugins/podcasts/lib/window.py): `new` the newest first, `now` what plays or played last, `page` the podcast ID with its episodes (`items`). The app adds `downloads` (`{ episode: bytes }` on the device), `coming` (`{ episode: 0–1 }`, below 0 while the size isn't known), `settings`, `offline` and `sync` |
+| `GET /api/podcasts/search?q=WORDS` | `{ found: [{ id, title, author, feed, image, genre, subscribed }] }` from Apple's directory |
+| `GET /api/podcasts/look?of=REF` | `{ id }`: a podcast by its feed's address, its Apple address or its id, read so that `?page=` has it, subscribed to or not |
+| `GET /api/podcasts/cover?of=URL` | a feed's picture, fetched by the computer or the app (the page's CSP allows only its own) |
+| `POST /api/podcasts/act` | `{ do, … }`: `subscribe`, `unsubscribe` (`podcast`: an address, an id); `queue` (`episode`, `at` 1 the first), `unqueue`, `move` (`at`), `played`, `unplayed`, `place` (`to` s); `fetch`. The app's too: `download`, `undownload`, `settings` (`back`, `on`, `downloads`). `feed` beside an episode is its podcast's address when that isn't subscribed to |
+
+- An episode: `{ id: "PODCAST/EPISODE", podcast, title, url, type, secs, published, image, about, link, place, played,
+  queued, at, by, feed? }`; `at` (ms) and `by` when and on which device its place was last changed.
+- An error is `4xx`/`502` with `{ error }` in words. Addresses are held to the public web on both sides, but for a
+  podcast the user added from their own network.
+- The rules (one place, Up Next, what a start does) are the plugin's `changes.py` and the app's `PodcastsCopy+Changes`:
+  change both together. How two devices' changes merge is the Hub's docs/podcasts.md.
+
 ## Forge
 
 The home's Forge card and the print's page (`web/forge.js`, #5499), the phone's version of Forge's PrintingView, come
@@ -670,17 +693,23 @@ The app's Desktop view shows the computer's own screen over VNC (`lib/vncshare.p
 
 Nightdrive's iOS app (iPhone and iPad; its own repo,
 [nightdrive-companion](https://github.com/nightdrive-sh/nightdrive-companion)) shows this page in a web view and adds,
-before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 7, device: "iPad", SpeechRecognition,
-microphone, settings, desktop, awake, recorder }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
+before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 8, device: "iPad", SpeechRecognition,
+microphone, settings, desktop, awake, recorder, podcasts }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
 app's first, version 2 has no `settings`, version 3 (build 112) doesn't bring new files on a reload, version 4 has no
 `desktop`, version 5 no `recorder`, version 6 no
-`awake`.
+`awake`, version 7 no `podcasts`.
 
 `recorder` (bridge 6, #5511) is the app's own recorder: `start()`, `pause()`, `resume()`, `save()` and `look()` post
 `{ op }` to `webkit.messageHandlers.nightdriveRecorder`, and the app answers each, and four times a second while it
 records, by firing `nightdrive-recorder` on `window` with `{ state: "idle" | "recording" | "paused", seconds, level
 (0–1), name, error }`. Save keeps the recording in the app and sends it on (Recorder, above); a call iOS interrupts
 (a phone call) pauses it.
+
+`podcasts` (bridge 8, #5741) is the app's own podcast player: `play(id)`, `resume()`, `pause()`, `toggle()`, `seek(s)`,
+`skip(s)` (below 0 back) and `look()` post `{ op, … }` to `webkit.messageHandlers.nightdrivePodcasts`, and the app fires
+`nightdrive-podcasts` on `window` with `{ id, playing, loading, at, length }` (s) at each change and twice a second while
+it plays, `changed: true` when the lists did (a sync, a download: ask `/api/podcasts` again), `error` once, in words. It
+goes on with the screen locked, with iOS's controls there. Started on another device, it stops (*It plays on laptop*).
 
 `settings()` posts `{ id: 0, op: "settings" }`: the app opens its own screen of computers and the Hub over the page.
 The page calls it when the computer's name in its top bar is tapped.

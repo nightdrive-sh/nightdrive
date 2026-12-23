@@ -64,12 +64,15 @@ const head = async (sel, name) => {
              shapes: [...new Set(buttons.map(x => x.r.width + "x" + x.r.height + " " + x.s.borderRadius))] };
   })())`));
 };
-const tap = a => ev(`document.querySelector(".tile[data-app=${a}]").click()`);
+const tap = async a => {
+  await until(`!!document.querySelector(".tile[data-app=${a}]")`);     // a card of its own data may come after the rest
+  await ev(`document.querySelector(".tile[data-app=${a}]").click()`);
+};
 const out = {};
 await load();
 await ev(`import("/ask.js").then(m => m.openAsk())`);
 out.ask = await head(".askview .dhead", ".af-name");
-for (const a of ["deck", "notes", "inbox", "reader", "recorder", "studio"]) {
+for (const a of ["deck", "notes", "inbox", "reader", "recorder", "podcasts", "studio"]) {
   await load(); await tap(a);
   out[a] = await head(".detail .af-head", ".af-name");
 }

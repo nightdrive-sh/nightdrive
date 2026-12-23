@@ -35,7 +35,8 @@ KEPT_HEADERS = ("Content-Type", "Content-Disposition", "Content-Security-Policy"
 # The page's own GETs that the lists don't name
 SEEDS = ["/", "/api/state", "/api/presets", "/api/push", "/api/tasks", "/api/tasks/live", "/api/inbox",
          "/api/inbox?archived=1", "/api/notes", "/api/calendar/today", "/api/deck/playing", "/api/deck/library",
-         "/api/deck/speakers", "/api/deck", "/api/ask/state", "/api/studio", "/api/reader", "/api/recorder"]
+         "/api/deck/speakers", "/api/deck", "/api/ask/state", "/api/studio", "/api/reader", "/api/recorder",
+         "/api/podcasts", "/api/podcasts/search?q=moss"]
 LIMIT = 2000        # answers at most: a loop in the crawl stops here
 DATE = re.compile(r'(?<=")(20[2-5]\d)-(\d\d)-(\d\d)(?=[T"])')       # a whole text, or its date
 # Epoch seconds (10 digits, a fraction allowed) or ms (13) from 2020 to 2059, as a JSON number (after : [ or ,)
@@ -189,6 +190,12 @@ def _names(path, data):
     elif path == "/api/reader":
         for x in data.get("items") or []:
             out.append("/api/reader/article/" + x["id"])
+    elif path == "/api/podcasts":       # each podcast's page, and their covers
+        for p in data.get("podcasts") or []:
+            out += ["/api/podcasts?page=" + p["id"], "/api/podcasts/cover?of=" + p["image"]]
+    elif path == "/api/podcasts/search":
+        for p in data.get("found") or []:
+            out += ["/api/podcasts?page=" + p["id"], "/api/podcasts/look?of=" + p["feed"], "/api/podcasts/cover?of=" + p["image"]]
     elif path == "/api/notes":
         for n in data.get("notes") or []:
             out.append("/api/notes/note?id=" + n["id"])

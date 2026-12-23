@@ -25,6 +25,7 @@ import inbox
 import mic
 import noteview
 import noteview_demo
+import podcastsview_demo
 import pictures
 import placesapi
 import presence
@@ -53,7 +54,7 @@ USAGE = os.path.expanduser("~/.config/topbar/scripts/claude-usage")
 # The installed plugins that are on, a line each (`nightdrive plugins installed` writes it): the home draws a tile only
 # for an app the computer has (web/home.js, #4282). Only these are told, not the whole list.
 PLUGINS = os.path.expanduser("~/.cache/nightdrive/plugins")
-TILE_PLUGINS = ("calendar", "deck", "studio", "reader", "forge", "recorder")
+TILE_PLUGINS = ("calendar", "deck", "studio", "reader", "forge", "recorder", "podcasts")
 DEMO_USAGE = [{"account": "default", "windows": [{"key": "session", "percent": 62}, {"key": "weekly", "percent": 31}]},
               {"account": "work", "windows": [{"key": "session", "percent": 8}, {"key": "weekly", "percent": 74}]}]
 
@@ -71,6 +72,8 @@ class State:
         self.tasks = taskruns.Demo(self.taskview) if demo else taskruns
         # and what only this computer knows of them: sessions, runs, branches to land (tasklive.py, #4198)
         self.tasklive = None if taskview is None else (tasklive.Demo if demo else tasklive.Live)(self.taskview)
+        # The Podcasts view's made-up ones; None: the computer's own, asked for each time (podcastsview.py, #5741)
+        self.podcasts = podcastsview_demo.Demo() if demo else None
         # The Notes view's (web/notes.js, #4074), from ~/Notes or the demo's own, through the `notes` command
         self.noteview = noteview_demo.Demo() if demo else noteview.Computer()
         # Today's events for the home's Today tile (#4284), through the `calendar` command or the demo's own
@@ -153,7 +156,7 @@ class State:
                 "presence": self.presence.look(),
                 # Nightdrive Inbox's unread count, and a stamp: the page reads the list again when it changes (inbox.py)
                 "inbox": self.inbox.state(),
-                # which of the home's tiles' apps the computer has (calendar, deck, studio, reader, forge, recorder)
+                # which of the home's tiles' apps the computer has (calendar, deck, studio, reader, forge, recorder, podcasts)
                 "plugins": self._plugins(),
                 # Settings › Region: {name, time}, the clock's pattern the page writes times with (web/region.js)
                 "region": self.region.state(),

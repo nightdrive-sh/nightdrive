@@ -1,0 +1,132 @@
+/* Podcasts (podcasts.js, #5741) in the apps' frame (appframe.css): episodes' rows with a cover, their place as a line,
+   their download and a play button; a podcast's and an episode's page; the player's bar at the foot and Now playing */
+.podcasts { --row: 54px; }
+.pd-cover { position: relative; flex: none; width: var(--row); height: var(--row); border-radius: 8px; overflow: hidden; background: var(--hover);
+            display: grid; place-items: center; color: var(--dim); font-size: 22px; }
+.pd-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.af-row .pd-cover.tiny { flex: none; width: 26px; height: 26px; border-radius: 5px; font-size: 13px; }
+.pd-cover.tiny .g { font-size: 13px; width: auto; }
+.pd-cover.big { width: 168px; height: 168px; border-radius: 12px; font-size: 56px; }
+.podcasts .bad { color: var(--danger); font-style: normal; }
+.pd-fetch.busy .g, .podcasts .wait .g { animation: pd-turn 1.2s linear infinite; }
+@keyframes pd-turn { to { transform: rotate(360deg); } }
+
+.pd-row .af-t > span { display: flex; align-items: center; gap: 6px; white-space: pre; }
+.pd-row .af-t > span:not(.pd-bar) { gap: 0; display: block; }
+.pd-row.playing .af-t > b, .pd-row .pd-play.on { color: var(--accent); }
+.pd-row.heard .af-t > b, .pd-row.heard .pd-cover { opacity: .55; }
+.pd-row.away > :is(.pd-cover, .af-t, .pd-play) { opacity: .4; }
+.pd-bar { display: block; height: 3px; max-width: 260px; border-radius: 2px; background: var(--border); overflow: hidden; margin-top: 3px; }
+.pd-bar i { display: block; height: 100%; background: var(--primary); }
+.pd-file { font-style: normal; margin-right: 6px; }
+.pd-file.here { color: var(--ok); font-size: 13px; }
+/* What of a download has come, as a ring; turning while its size isn't known */
+.pd-file.ring { display: inline-block; vertical-align: -2px; width: 13px; height: 13px; border-radius: 50%;
+                background: conic-gradient(var(--primary) var(--part, 0%), var(--border) 0);
+                mask: radial-gradient(circle, transparent 4px, #000 4.5px); -webkit-mask: radial-gradient(circle, transparent 4px, #000 4.5px); }
+.pd-file.ring.turns { background: conic-gradient(var(--primary) 30%, var(--border) 0); animation: pd-turn 1.2s linear infinite; }
+.pd-more, .pd-play { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; color: var(--dim); font-size: 18px; }
+.pd-more { margin-right: -8px; }
+.pd-play { background: var(--sel); color: var(--accent); }
+.pd-play.on { background: var(--primary); color: var(--bg) !important; }
+:is(.pd-more, .pd-play, .pd-skip, .pd-big, .pd-huge):active { filter: brightness(1.4); }
+.pd-grip { flex: none; width: 36px; height: 44px; margin-right: -8px; display: grid; place-items: center; color: var(--dim); font-size: 18px; touch-action: none; cursor: grab; }
+.pd-list.moving .pd-row { transition: transform .15s; }
+.pd-list.moving .pd-row.held { transition: none; position: relative; z-index: 2; background: var(--sel); box-shadow: 0 8px 24px rgb(0 0 0 / .5); }
+
+.pd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px 16px; padding: 6px; }
+.pd-card { display: flex; flex-direction: column; gap: 4px; text-align: left; min-width: 0; }
+.pd-card .pd-cover { width: 100%; height: auto; aspect-ratio: 1; border-radius: 12px; font-size: 48px; margin-bottom: 4px; }
+.pd-card :is(b, span:not(.pd-cover)) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd-card b { font-size: var(--fs-text); font-weight: 500; color: var(--title); }
+.pd-card span { font-size: var(--fs-small); color: var(--dim); }
+.pd-sub { color: var(--ok); font-size: 18px; padding: 0 10px; }
+
+/* The pages */
+.pd-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px 24px; padding: 6px 22px 10px; }
+.pd-who { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px; min-width: 0; }
+.pd-who h3 { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600; color: var(--title); overflow-wrap: anywhere; }
+.pd-by { color: var(--dim); font-size: var(--fs-body); }
+.pd-from { padding: 0; color: var(--accent); font-size: var(--fs-body); text-align: left; }
+.pd-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.pd-btns .pill { gap: 8px; flex: none; }
+.pd-head > .pd-about { grid-column: 1 / -1; }
+.pd-about { max-width: 640px; color: var(--text); font-size: var(--fs-text); line-height: 1.5; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
+.pd-about p { margin: 0 0 12px; }
+.pd-about a { color: var(--accent); }
+.pd-ep > :is(.pd-btns, .pd-about) { margin: 6px 22px 18px; }
+.pd-all { margin: 14px 22px; }
+.podcasts.deep .pd-fetch { display: none; }
+
+.pd-find { padding: 0 6px 10px; }
+.pd-field { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); color: var(--dim); }
+.pd-field input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: none; color: var(--title); font: inherit; font-size: 16px; }
+.pd-field:focus-within { border-color: var(--primary); }
+
+.pd-set { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 22px; border-bottom: 1px solid var(--line); font-size: var(--fs-text); color: var(--title); flex-wrap: wrap; }
+.pd-set > span { flex: 1 1 180px; }
+.pd-set small { display: block; margin-top: 4px; font-size: var(--fs-small); color: var(--dim); }
+.pd-picks { display: flex; gap: 6px; }
+.pd-pick { min-width: 48px; height: 44px; padding: 0 8px; border-radius: 10px; background: var(--card); color: var(--text); font-size: var(--fs-body); }
+.pd-pick.on { background: var(--sel); color: var(--accent); font-weight: 600; }
+.pd-switch { flex: none; width: 52px; height: 32px; border-radius: 16px; background: var(--border); padding: 3px; }
+.pd-switch i { display: block; width: 26px; height: 26px; border-radius: 13px; background: var(--title); transition: transform .16s; }
+.pd-switch.on { background: var(--primary); }
+.pd-switch.on i { transform: translateX(20px); }
+.pd-menu { display: flex; flex-direction: column; margin: 0 -8px; }
+.pd-menu .af-row { height: 48px; }
+
+/* The player's bar, at the view's foot under the frame */
+.pd-foot:empty { display: none; }
+.pd-foot { flex: none; position: relative; z-index: 5; padding-top: 10px; }
+.pd-mini { position: relative; display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 14px; background: var(--sel); overflow: hidden; }
+.pd-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; text-align: left; }
+.pd-mini .pd-cover { width: 44px; height: 44px; }
+.pd-mini .af-t { gap: 2px; }
+.pd-mini .af-t > b { color: var(--accent); font-size: var(--fs-text); }
+.pd-else { color: var(--ok) !important; }
+.pd-else .g { margin-right: 6px; font-size: 13px; }
+.pd-big, .pd-skip { position: relative; flex: none; width: 48px; height: 48px; display: grid; place-items: center; color: var(--title); font-size: 24px; border-radius: 24px; }
+.pd-skip .g { font-size: 28px; }
+.pd-skip b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 9px; font-weight: 700; padding-top: 1px; }
+.pd-line { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--border); }
+.pd-line i { display: block; height: 100%; background: var(--primary); }
+@media (max-width: 600px) { .pd-mini .pd-wide { display: none; } }
+
+/* Now playing, up over the whole view */
+.pd-now { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: var(--bg); transform: translateY(100%); transition: transform .26s cubic-bezier(.2, .7, .3, 1);
+          padding: max(14px, env(safe-area-inset-top)) 20px var(--foot); overflow-y: auto; }
+.pd-now[hidden] { display: none; }
+.pd-now.up { transform: none; }
+.pd-now-head { display: flex; align-items: center; justify-content: space-between; }
+.pd-now-in { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; width: min(440px, 100%); margin: 0 auto; }
+.pd-now .pd-cover.big { width: min(320px, 78vw, 42vh); height: auto; aspect-ratio: 1; border-radius: 16px; margin-bottom: 10px; }
+.pd-now-title { text-align: center; }
+.pd-now-title b { font-size: 21px; line-height: 1.25; font-weight: 600; color: var(--title); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pd-now-sub { display: flex; gap: 10px; color: var(--dim); font-size: var(--fs-body); }
+.pd-now-sub button { color: var(--accent); }
+.pd-seek { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; margin: 6px 0 -8px; background: none; }
+.pd-seek::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(to right, var(--primary) var(--at, 0%), var(--border) 0); }
+.pd-seek::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: -6.5px; border-radius: 9px; background: var(--accent); }
+.pd-times { width: 100%; display: flex; justify-content: space-between; font-size: var(--fs-small); color: var(--dim); font-variant-numeric: tabular-nums; }
+.pd-buttons { display: flex; align-items: center; gap: 28px; margin-top: 4px; }
+.pd-now .pd-skip { width: 60px; height: 60px; }
+.pd-now .pd-skip .g { font-size: 38px; }
+.pd-now .pd-skip b { font-size: 11px; }
+.pd-huge { width: 76px; height: 76px; border-radius: 38px; display: grid; place-items: center; font-size: 32px; background: var(--primary); color: var(--bg); }
+
+/* The podcasts by name in the sidebar; the grid's row only where the sidebar is a menu or a drawer */
+.af-app:not(.narrow) .pd-grid-row { display: none; }
+@media (max-width: 600px) {
+  .pd-names { display: none; }
+  .podcasts.deep .af-chev { display: none !important; }
+  .podcasts.deep .af-names { pointer-events: none; }
+  .pd-cover.big { width: 116px; height: 116px; font-size: 40px; }
+  .pd-now-in { padding-bottom: 72px; }      /* its buttons over Ask Claude's, not beside it */
+  .pd-head { padding-inline: 8px; gap: 14px 16px; }
+  .pd-who h3 { font-size: 20px; }
+  .pd-ep > :is(.pd-btns, .pd-about), .pd-all { margin-inline: 8px; }
+  .pd-set { padding-inline: 8px; }
+}
+/* A toast (its Undo) stands over the player's bar, not on its buttons */
+body:has(.podcasts .pd-mini) .toast { bottom: calc(max(24px, env(safe-area-inset-bottom)) + 76px); }

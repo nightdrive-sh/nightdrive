@@ -1,4 +1,4 @@
-// The home's low cards for Sessions, Inbox, Notes, Recorder, Studio, Reader and Forge (home.js, #4282; cards of their own since #4189): the app's name
+// The home's low cards for Sessions, Inbox, Notes, Recorder, Podcasts, Studio, Reader and Forge (home.js, #4282; cards of their own since #4189): the app's name
 // and one short state, a tap opens it. Sessions dims with the computer off (off.js, #4071); Inbox (#4075) and Notes
 // work from the app's own copy then, so theirs don't. Inbox and Notes open over the whole screen (inbox.js, notes.js),
 // Desktop the app's own view over the page.
@@ -14,6 +14,8 @@ import { openReader } from "./reader.js";
 import { cardLine as forgeLine, openForge } from "./forge.js";
 import { openRecorder } from "./recorder.js";
 import { bridge as recorderBridge, data as recorder, live as recording, length as recLength, onRecorder, load as loadRecorder } from "./recorderdata.js";
+import { openPodcasts } from "./podcasts.js";
+import { bridge as podcastsBridge, data as podcasts, live as podcast, onPodcasts, load as loadPodcasts } from "./podcastsdata.js";
 import { data as reader, FeedOrder, lead, newCount, onReader } from "./readerdata.js";
 import { onAsk, onHub, shared as askShared, tileState as askState } from "./askdata.js";
 
@@ -65,6 +67,14 @@ function recorderState() {
   return `<span>${n ? `${n} recording${n === 1 ? "" : "s"}` : "Record an idea"}</span>`;
 }
 
+// Podcasts (#5741): what plays here, else how many new episodes there are
+function podcastsState() {
+  if (!podcasts.loaded || podcasts.error && !podcasts.podcasts.length) return "";
+  if (podcast.playing && podcasts.now?.id === podcast.id) return `<span class="due"><b>Playing</b></span><span class="sep">·</span><span class="rd-lead">${esc(podcasts.now.title)}</span>`;
+  const n = podcasts.new.length;
+  return `<span${n ? ' class="due"' : ""}>${n ? `<b>${n}</b> new` : podcasts.podcasts.length ? "Nothing new" : "Find a podcast"}</span>`;
+}
+
 // Reader (#5420): New's unread count and its most important story's headline, as the window's front page leads with it
 function readerState() {
   if (!reader.loaded || reader.error) return "";
@@ -92,6 +102,12 @@ export const recorderCard = card("recorder", "mic", "Recorder", recorderState, {
   computer: !recorderBridge, plugin: "recorder", open: openRecorder, on: [onRecorder],
 });
 if (store.state?.plugins?.includes("recorder") || !store.state) loadRecorder();
+// Podcasts (#5741): only with the plugin on the computer. The iOS app has its own copy and plays the episodes itself, so
+// it dims only in a browser
+export const podcastsCard = card("podcasts", "podcast", "Podcasts", podcastsState, {
+  computer: !podcastsBridge, plugin: "podcasts", open: openPodcasts, on: [onPodcasts],
+});
+if (store.state?.plugins?.includes("podcasts") || !store.state) loadPodcasts();
 // Reader's stories (#5420): on the computer, so dimmed with it off; only with the plugin, and the desktop's files
 // shared (readerdata.js FeedOrder: not in a copy of Companion without them). reader.js looks for the card's numbers
 export const readerCard = card("reader", "bookmark", "Reader", readerState, {

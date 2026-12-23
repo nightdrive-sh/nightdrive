@@ -20,7 +20,7 @@ const GAP_PX = 10;         // over what it clears
 const LOOK_MS = 120;       // the page changed: looked at this soon, however often it changes
 const SETTLE_MS = 600;     // and once more when a view's slide has ended (viewslide.js MS)
 // What stands at a view's bottom edge and is pressed
-const BARS = ".dfoot, .wrow, .af-find, .dv-player, .ifoot, .tt-ask";
+const BARS = ".dfoot, .wrow, .af-find, .dv-player, .ifoot, .tt-ask, .pd-mini, .pd-buttons";
 
 const button = document.createElement("button");
 button.className = "askfab";

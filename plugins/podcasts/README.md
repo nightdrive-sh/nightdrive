@@ -4,7 +4,7 @@ Your podcasts, in step on every device: subscriptions, new episodes, Up Next, an
 
 ![Podcasts: New episodes by day with their covers, the podcasts at the left, the player along the foot](podcasts.jpg)
 
-Install it from Launcher › System › Install or with `nightdrive apps install podcasts`; it opens from the launcher or with `podcasts`. The phone's side in Companion and Claude's tools come next.
+Install it from Launcher › System › Install or with `nightdrive apps install podcasts`; it opens from the launcher or with `podcasts`. On the phone it is in [Companion](../../docs/companion.md#more-views)'s app, which plays the episodes itself. Claude's tools come next.
 
 ## The window
 
@@ -12,7 +12,7 @@ Install it from Launcher › System › Install or with `nightdrive apps install
 - **Up Next** plays by itself after the one that plays, from the top. Drag a row by its grip to move it.
 - **Search** finds a podcast by its name, maker or topic, or takes a feed's address. Its page shows the episodes before you subscribe.
 - **The player** is at the window's foot; its cover opens Now playing. Closing the window stops it, and how far you are is kept.
-- **On another device:** what plays there shows here too (*On phone*), and Space goes on from there. Started there while it plays here, it stops here.
+- **On another device:** what plays there shows here too (*On iPhone*), and Space goes on from there. Started there while it plays here, it stops here.
 
 | Keys | |
 | --- | --- |
