@@ -19,7 +19,7 @@ const OWN_TAP = "a, button, img, input, label, summary, audio, video, [role=butt
 // The bar inside the view's element el, for session id. atEnd() and toEnd() keep the conversation's end in sight
 // as the field opens, grows and shrinks; to(words, pictures): where the words go instead of the session (Ask Claude's
 // view, ask.js), true once they got there; pictures(): where a picture goes (msgpics.js's to), null while none can.
-// Returns { open, put(words), shown(visible), dock(on), tools(html) }.
+// Returns { open, rest, put(words), shown(visible), dock(on), tools(html) }.
 export function writeBar(el, id, { atEnd, toEnd, to = (words, files) => send(id, withPictures(words, files)),
                                    pictures = () => `session:${id}`, label = "Write to the session" }) {
   const bar = document.createElement("div");
@@ -66,6 +66,8 @@ export function writeBar(el, id, { atEnd, toEnd, to = (words, files) => send(id,
 
   return {
     open,
+    // the view goes out of sight (Ask Claude's drawer): the field stays only while it holds words
+    rest() { if (row.area.value.trim()) row.area.blur(); else close(); },
     // words to check before they go (Ask Claude's, dictated while Claude is still on the last request)
     put(words) { row.put(words); open(); },
     // Hidden while a question or a permission is what the session waits on (its answers are the footer's); the

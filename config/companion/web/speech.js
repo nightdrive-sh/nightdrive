@@ -17,8 +17,10 @@ export function lang() {
 
 // heard(words) as they come, started() when it listens, done(words) once when it stops ("" when nothing was heard);
 // tapped(), when given, for a short press with no words instead of done("") (the tile's Answer: a tap opens its box)
-export function holdToTalk(button, { heard = () => {}, started = () => {}, done, tapped = null }) {
-  let rec = null, words = "", downAt = 0, upAt = 0, stopping = null;
+// after: it listens only once held this many ms, for a button that is mostly tapped (askfab.js): no microphone, nor its
+// permission's question, for a tap; when(): whether it listens at all now
+export function holdToTalk(button, { heard = () => {}, started = () => {}, done, tapped = null, after = 0, when = () => true }) {
+  let soon = null, rec = null, words = "", downAt = 0, upAt = 0, stopping = null;
   const finish = () => {
     const r = rec;
     if (!r) return;
@@ -60,12 +62,19 @@ export function holdToTalk(button, { heard = () => {}, started = () => {}, done,
     button.classList.add("on");
     started();
   };
-  button.addEventListener("pointerdown", e => { e.preventDefault(); downAt = Date.now(); upAt = 0; if (!rec) listen(); });
+  button.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    downAt = Date.now(); upAt = 0;
+    if (rec || !when()) return;
+    clearTimeout(soon);
+    if (after) soon = setTimeout(listen, after); else listen();
+  });
   button.addEventListener("pointerup", () => {
+    clearTimeout(soon);
     upAt = Date.now();
     if (rec) release();
     else if (tapped && upAt - downAt < TAP_MS) tapped();     // it couldn't listen (no microphone): a tap still taps
   });
-  button.addEventListener("pointercancel", release);
+  button.addEventListener("pointercancel", () => { clearTimeout(soon); release(); });
   button.addEventListener("contextmenu", e => e.preventDefault());
 }

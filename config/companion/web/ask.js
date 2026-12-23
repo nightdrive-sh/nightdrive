@@ -1,12 +1,13 @@
-// Ask Claude's view (#3184, #4397): the desktop's Ask Claude conversation over the whole screen, as its toast shows it
+// Ask Claude's view (#3184, #4397): the desktop's Ask Claude conversation in a drawer, as its toast shows it
 // (docs/claude.md): your requests, each step Claude takes, its answer as it is written, and the cards of what it found.
 // The same conversation as the desktop's, so one started here goes on there and the other way round (askdata.js).
 // Hold Ask (Answer once there is a conversation) to talk, let go and it is sent as a dictated request; a tap, or
 // Write, opens the field. Stop ends a turn at work; New empties the view, and the next request starts a conversation.
 // A dictated request's answer that Claude marked unsure (its question back), or an error, is shown large with the
 // field open (#3122): you didn't see what was heard before it went.
-// It opens over the page as a session's view does (detail.js, whose looks it shares: app.css .detail), a step in the
-// browser's history, closed by ←, Esc, Back or the swipe from the left edge.
+// It is a drawer (#5789): it slides up from the bottom over whatever view is open, which stays as it was under it, from
+// the floating button (askfab.js) or the home's card. A pull down (sheetdrag.js), its handle, the shade over it, Esc or
+// Back close it (a step in the browser's history), and it opens again where the conversation was, words being written too.
 // With the computer off, in the app, the conversation is the Hub's (#4422, askdata.js): a line at its top says Claude
 // reaches only Tasks, Notes and Inbox there. The view shows the newer of the computer's and the Hub's conversations
 // (#5105): when it is the other machine's, a line says a request starts a new one where it goes.
@@ -15,12 +16,11 @@ import { icon } from "./icons.js";
 import { glyph } from "./glyph.js";
 import { markdown } from "./markdown.js";
 import { holdToTalk, Recognition } from "./speech.js";
-import { edgeSwipe } from "./swipe.js";
-import { enter, leave } from "./viewslide.js";
+import { pullDown, rise, sink } from "./sheetdrag.js";
+import { uaSlid } from "./viewslide.js";
 import { writeBar } from "./writebar.js";
 import { filesHTML } from "./msgpics.js";
 import { onViewport } from "./keyboard.js";
-import { backButton } from "./appframe.js";
 import { linkMark } from "./viewhead.js";
 import { askClaude, conv, elsewhere, fileUrl, fresh, latestAt, onAsk, onHub, stop } from "./askdata.js";
 import { players } from "./media.js";
@@ -28,51 +28,90 @@ import { when } from "./off.js";
 
 const Cards = await import("./shared/AskClaudeCards.js").catch(() => null);
 const AT_END_PX = 40;      // this close to the bottom still counts as following along
-let view = null;           // { el, bar, holding, logSig, headSig, footSig, following }
+let view = null;           // the drawer while it is open: { host, el, shade, bar, holding, logSig, headSig, footSig, following, top }
+let made = null;           // the same, kept while it is closed
+let under = "";            // the history's state it opened over (JSON)
+let next = null;           // a notification's view to open once it has closed (its event's detail)
 
-export function openAsk() {
-  if (!history.state?.ask) history.pushState({ ask: true }, "");
-  if (view) return;
-  const el = document.createElement("div");
-  el.className = "detail askview";
-  el.setAttribute("role", "dialog");
-  el.setAttribute("aria-label", "Ask Claude");
-  el.innerHTML = '<header class="dhead af-head"></header><div class="log"></div><footer class="dfoot"></footer>';
-  document.body.append(el);
-  enter(el);       // slides in from the right, as an iPhone app's page (viewslide.js, #5480)
-  view = { el, holding: false, logSig: "", headSig: "", footSig: "", following: true };
-  const box = el.querySelector(".log");
-  box.addEventListener("scroll", () => { if (view) view.following = atEnd(box); }, { passive: true });
-  view.bar = writeBar(el, "", { atEnd: () => atEnd(box), toEnd: () => { box.scrollTop = box.scrollHeight; },
-                                to: (words, files) => askClaude(words, false, files.map(f => f.path)),
-                                // pictures go with a request on the computer, not to the Hub's (#4793)
-                                pictures: () => onHub() ? null : "ask", label: "Write to Claude" });
+function make() {
+  const host = document.createElement("div");
+  host.className = "scrim askscrim";      // a sheet: the views under it leave Esc and their swipes to it
+  host.innerHTML = `<div class="ask-shade"></div><div class="askview" role="dialog" aria-modal="true" aria-label="Ask Claude">
+    <button class="ask-grab" data-ask="close" aria-label="Close"></button>
+    <header class="dhead af-head"></header><div class="log"></div><footer class="dfoot"></footer></div>`;
+  const el = host.querySelector(".askview"), shade = host.querySelector(".ask-shade"), box = el.querySelector(".log");
+  const v = { host, el, shade, holding: false, logSig: "", headSig: "", footSig: "", following: true, top: 0, conv: "" };
+  box.addEventListener("scroll", () => { if (view) v.following = atEnd(box); }, { passive: true });
+  v.bar = writeBar(el, "", { atEnd: () => atEnd(box), toEnd: () => { box.scrollTop = box.scrollHeight; },
+                             to: (words, files) => askClaude(words, false, files.map(f => f.path)),
+                             // pictures go with a request on the computer, not to the Hub's (#4793)
+                             pictures: () => onHub() ? null : "ask", label: "Write to Claude" });
   el.addEventListener("click", e => {
-    if (e.target.closest(".dhead [data-back]")) return close();
     const b = e.target.closest("button[data-ask]");
     if (!b) return;
+    if (b.dataset.ask === "close") return close();
     if (b.dataset.ask === "new") return fresh();
     if (b.dataset.ask === "stop") return stop();
-    if (b.dataset.ask === "write") return view.bar.open();
-    if (b.dataset.ask === "talk" && !Recognition) return view.bar.open();
+    if (b.dataset.ask === "write") return v.bar.open();
+    if (b.dataset.ask === "talk" && !Recognition) return v.bar.open();
   });
-  edgeSwipe(el, close);
-  el.addEventListener("leave", close);     // the top bar's ← (viewbar.js, #4984)
-  draw(true);
+  shade.addEventListener("click", close);
+  pullDown(el, shade, { heads: [el.querySelector(".ask-grab"), el.querySelector(".dhead")], log: box, close });
+  return v;
+}
+
+export function openAsk() {
+  if (view) return;
+  // The step keeps the state of the view under it, which stays open (lightbox.js does the same)
+  if (!history.state?.ask) {
+    under = JSON.stringify(history.state);
+    history.pushState({ ...history.state, ask: true }, "");
+  }
+  view = made ??= make();
+  document.body.append(view.host);
+  const box = view.el.querySelector(".log");
+  if (view.conv !== conv.id) view.following = true;      // another conversation since: from its end
+  const { following, top } = view;
+  draw(following);
+  box.scrollTop = following ? box.scrollHeight : top;
+  rise(view.el, view.shade);
+}
+
+// A dictated request, from the drawer's button or the floating one (askfab.js): it goes, the drawer showing it
+export function say(words) {
+  openAsk();
+  // Claude still on the last request: the words wait in the field, as on the desktop
+  if (conv.busy) { view.bar.put(words); return toast("Claude is still on the last request"); }
+  askClaude(words, true);
 }
 
 function close() {
   if (history.state?.ask) history.back(); else shut();
 }
-addEventListener("popstate", () => { if (!history.state?.ask) shut(); });
+// The drawer's step left: the views under it didn't change, so they don't hear of it (capture: before their listeners)
+addEventListener("popstate", e => {
+  if (!view || history.state?.ask) return;
+  shut({ now: !!next || uaSlid() });
+  if (JSON.stringify(history.state) === under) e.stopImmediatePropagation();
+  if (!next) return;
+  const detail = next;
+  next = null;
+  setTimeout(() => dispatchEvent(new CustomEvent("nightdrive:open-session", { detail, cancelable: true })), 0);
+}, true);
 if (history.state?.ask) history.replaceState(null, "");
 
-function shut() {
-  leave(view?.el);
+function shut({ now = false } = {}) {
+  if (!view) return;
+  const v = view;
+  v.top = v.el.querySelector(".log").scrollTop;
+  v.conv = conv.id;
+  v.bar.rest();
+  Object.assign(v, { holding: false, footSig: "" });
   view = null;
+  sink(v.el, v.shade, () => { if (view !== v) v.host.remove(); }, { now });
 }
 document.addEventListener("keydown", e => {
-  if (view && e.key === "Escape" && !document.querySelector(".scrim")) close();
+  if (view && e.key === "Escape" && !document.querySelector(".scrim:not(.askscrim)")) close();
 });
 
 const atEnd = box => box.scrollHeight - box.scrollTop - box.clientHeight < AT_END_PX;
@@ -146,9 +185,10 @@ function frame() {
   if (!view) return;
   const at = latestAt();
   const state = conv.busy ? "Working…" : conv.entries.length && at ? `Answered ${when(at)}` : "";
-  const head = `${backButton()}<div class="af-names"><h2 class="af-name">Ask Claude</h2>
+  const head = `<div class="af-names"><h2 class="af-name">Ask Claude</h2>
     <div class="af-count">${esc(state)}</div></div>
-    <button class="pill quiet" data-ask="new" aria-label="New chat">${icon("plus", 16)}<span>New</span></button>${linkMark()}`;
+    <button class="pill quiet" data-ask="new" aria-label="New chat">${icon("plus", 16)}<span>New</span></button>${linkMark()}
+    <button class="af-back" data-ask="close" aria-label="Close">${glyph("chevron-down")}</button>`;
   if (head !== view.headSig) { view.headSig = head; view.el.querySelector(".dhead").innerHTML = head; }
   const word = conv.entries.length ? "Answer" : "Ask";
   const foot = conv.busy
@@ -183,20 +223,24 @@ function talk() {
     tapped: () => { end(); view?.bar.open(); },
     done: w => {
       end();
-      if (!w) return;
-      // Claude still on the last request: the words wait in the field, as on the desktop
-      if (conv.busy) { view?.bar.put(w); return toast("Claude is still on the last request"); }
-      askClaude(w, true);
+      if (w) say(w);
     },
   });
 }
 
 // The app's tapped notification of an Ask Claude answer (protocol.md › Push: its open is "ask")
 addEventListener("nightdrive:open-session", e => {
-  if (e.detail?.id !== "ask") return;
+  if (e.detail?.id === "ask") {
+    e.preventDefault();
+    return openAsk();
+  }
+  // Another notification's view opens in the drawer's place, once its step is taken back; a card comes over it (card.js)
+  if (!view || e.detail?.id === "card") return;
   e.preventDefault();
-  openAsk();
-});
+  e.stopImmediatePropagation();
+  next = e.detail;
+  close();
+}, true);
 
 onAsk(() => draw());
 subscribe(() => frame());
