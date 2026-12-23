@@ -36,7 +36,8 @@ body.side-beside :is(.askfab, .askheard) { right: calc(380px + max(16px, env(saf
 .has-askfab .te-box :is(.log, .tt-log) { padding-bottom: 58px; }
 html.kb .te-box :is(.log, .tt-log) { padding-bottom: 12px; }     /* no button while you write */
 @media (max-width: 600px) {
-  .has-askfab :is(section.home, section.sessions, .snap) { padding-bottom: 72px; }
+  .has-askfab :is(section.sessions, .snap) { padding-bottom: 72px; }
+  .has-askfab .left > section.home.home { padding-bottom: calc(72px + var(--foot)); }     /* over home.css's own foot */
   .has-askfab .af-float:has(.af-find) .af-list { padding-bottom: 158px; }
 }
 /* Wide, the home fills the screen: the card in the corner keeps its words beside the button */

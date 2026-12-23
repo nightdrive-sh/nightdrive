@@ -19,13 +19,14 @@
   .board { position: relative; overflow-x: clip;
            margin: 0 calc(-1 * max(16px, env(safe-area-inset-right))) 0 calc(-1 * max(16px, env(safe-area-inset-left)));
            padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
-  .side { position: absolute; z-index: 8; top: 0; bottom: 0; right: 0;
-          width: min(340px, calc(100vw - 48px)); padding: 0 max(16px, env(safe-area-inset-right)) 0 14px;
+  /* (down to the screen's edge, as the home's tiles under them are: home.css) */
+  .side { position: absolute; z-index: 8; top: 0; bottom: calc(-1 * var(--foot)); right: 0;
+          width: min(340px, calc(100vw - 48px)); padding: 0 max(16px, env(safe-area-inset-right)) var(--foot) 14px;
           background: var(--bg); box-shadow: -12px 0 32px rgba(0, 0, 0, .5); overflow-y: auto;
           transform: translateX(calc(100% + 32px)); visibility: hidden;
           transition: transform .25s ease, visibility 0s .25s; }
   body.side-over .side { transform: none; visibility: visible; transition: transform .25s ease; }
-  .side-scrim { display: block; position: absolute; z-index: 7; inset: 0; background: rgb(0 0 0 / .5);
+  .side-scrim { display: block; position: absolute; z-index: 7; inset: 0 0 calc(-1 * var(--foot)); background: rgb(0 0 0 / .5);
                 opacity: 0; pointer-events: none; transition: opacity .25s; }
   body.side-over .side-scrim { opacity: 1; pointer-events: auto; }
   /* the drawer is narrower than the panel beside a column: a smaller microphone */

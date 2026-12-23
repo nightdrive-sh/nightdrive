@@ -31,9 +31,10 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: var(--fs-text)/1.45 var(--font); }
-/* At the bottom only what the home indicator needs beyond the sides' 16 px: it takes a swipe, not a tap */
-body { padding: calc(max(16px, env(safe-area-inset-top)) + var(--stale, 0px)) max(16px, env(safe-area-inset-right))
-       max(16px, calc(env(safe-area-inset-bottom) - 8px)) max(16px, env(safe-area-inset-left));
+/* At the bottom (--foot) only what the home indicator needs beyond the sides' 16 px: it takes a swipe, not a tap */
+body { --foot: max(16px, calc(env(safe-area-inset-bottom) - 8px));
+       padding: calc(max(16px, env(safe-area-inset-top)) + var(--stale, 0px)) max(16px, env(safe-area-inset-right))
+       var(--foot) max(16px, env(safe-area-inset-left));
        -webkit-user-select: none; user-select: none; overscroll-behavior: none; }
 button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; touch-action: manipulation; }
 textarea, input, select { font: inherit; color: var(--text); -webkit-user-select: text; user-select: text; }

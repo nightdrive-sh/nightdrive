@@ -9,6 +9,9 @@ section.home { display: none; }
 body.at-home section.home, .left:has(> .swiping) > section.home {
   flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: 88px;
   gap: 16px; overflow-y: auto; align-content: stretch; container-type: inline-size;
+  /* Out over the page's foot, which is the scroller's own instead: the tiles scroll on to the screen's bottom edge, where
+     they were cut off at an empty strip over the home indicator (#5838) */
+  margin-bottom: calc(-1 * var(--foot)); padding-bottom: var(--foot);
 }
 section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
 /* Opened, closed or swiped back (viewslide.js, swipe.js; #5480): the view slides in or off its column over the tiles,
@@ -16,7 +19,9 @@ section.home.has-tall { grid-template-rows: minmax(280px, 1fr); }
    phone the home's top bar shows with them (viewhead.css), and the view covers it as it does where it is open */
 .left:has(> .swiping) { overflow-x: clip; }
 .left:has(> .swiping) > section.home { position: absolute; inset: 0; overflow: hidden; }
-.left > .swiping { position: relative; z-index: 1; background: var(--bg); box-shadow: -12px 0 32px rgba(0, 0, 0, .5); }
+/* (its ground goes on over the page's foot, a shadow with no blur, as the tiles under it reach the screen's bottom) */
+.left > .swiping { position: relative; z-index: 1; background: var(--bg);
+                   box-shadow: 0 var(--foot) 0 var(--bg), -12px 0 32px rgba(0, 0, 0, .5); }
 @media (max-width: 600px) {
   .left > .swiping:not(.swiping ~ .swiping) { margin-top: calc(-13px - var(--barh, 44px)); }
 }
