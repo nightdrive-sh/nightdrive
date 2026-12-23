@@ -32,9 +32,9 @@ class Listing(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp)
         self.dir = os.fsencode(self.tmp)
 
-    def start(self, folder, *extra):
-        p = subprocess.Popen([sys.executable, "-I", os.path.join(HERE, "listing.py"), "--wire", wire(folder), *extra],
-                             stdout=subprocess.PIPE, text=True)
+    def start(self, folder, *extra, script=(os.path.join(HERE, "listing.py"),)):
+        p = subprocess.Popen([sys.executable, "-I", *script, "--wire", wire(folder), *extra],
+                             stdout=subprocess.PIPE, bufsize=0)     # line()'s select sees a second line only unbuffered
         self.addCleanup(lambda: (p.kill(), p.wait(), p.stdout.close()))
         return p
 
@@ -70,6 +70,55 @@ class Listing(unittest.TestCase):
         d = self.start(odd, "--all")
         rows = self.line(d)["rows"]
         self.assertEqual([r["path"] for r in rows], [self.tmp + "/dir\udce9/.hidden", self.tmp + "/dir\udce9/b.txt"])
+
+    def unwatched(self, folder, *extra, tries=99):
+        """listing.py with no inotify to be had for its first tries (the user's all taken, #5848)"""
+        code = ("import sys; sys.path.insert(0, %r); import listing; real, left = listing.watch, [None] * %d\n"
+                "listing.POLL = 0.2; listing.watch = lambda f: left.pop() if left else real(f)\n"
+                "sys.exit(listing.main(sys.argv[1:]))" % (HERE, tries))
+        return self.start(folder, *extra, script=("-c", code))
+
+    def test_a_folder_that_cant_be_watched(self):
+        """A chmod and a file made are told all the same, and the folder's end"""
+        folder = self.dir + b"/d"
+        os.mkdir(folder)
+        touch(folder + b"/run.sh")
+        some, every = self.unwatched(folder), self.unwatched(folder, "--all")
+        self.assertEqual(self.line(some)["rows"], [])
+        self.assertEqual(len(self.line(every)["rows"]), 1)
+        os.chmod(folder + b"/run.sh", 0o755)
+        self.assertIs(self.line(some)["changed"], True)
+        self.assertEqual([r["name"] for r in self.line(every)["rows"]], ["run.sh"])
+        touch(folder + b"/caf\xe9")
+        self.assertEqual([r["name"] for r in self.line(some)["rows"]], ["caf\udce9"])
+        self.assertIs(self.line(some)["changed"], True)
+        self.assertEqual(len(self.line(every)["rows"]), 2)
+        shutil.rmtree(folder)
+        for p in (some, every):
+            d = self.line(p)
+            while d.get("there"):       # a look midway through the delete
+                d = self.line(p)
+            self.assertEqual((d["there"], d["rows"]), (False, []))
+            self.assertEqual(p.wait(5), 0)
+
+    def test_watched_once_it_can_be(self):
+        p = self.unwatched(self.dir, tries=2)
+        self.assertEqual(self.line(p)["rows"], [])
+        fds, end = "/proc/%d/fd/" % p.pid, time.monotonic() + 5
+        while not any(os.path.realpath(fds + f).endswith("inotify") for f in os.listdir(fds)):
+            self.assertLess(time.monotonic(), end, "still not watched")
+            time.sleep(0.05)
+        time.sleep(0.3)                 # the look after it done
+        touch(self.dir + b"/b.txt", b"1234")
+        self.assertEqual([r["name"] for r in self.line(p)["written"]], ["b.txt"])    # only the watch says written
+
+    def test_a_chmod_is_told_while_watched(self):
+        """The model may be blind though this isn't: it had no instance as its window opened (#5848)"""
+        touch(self.dir + b"/run.sh")
+        p = self.start(self.dir)
+        self.line(p)
+        os.chmod(self.dir + b"/run.sh", 0o755)
+        self.assertIs(self.line(p)["changed"], True)
 
     def test_ends_when_the_folder_goes(self):
         odd = self.dir + b"/gone"

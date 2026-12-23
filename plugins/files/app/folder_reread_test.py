@@ -16,6 +16,15 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# A user namespace of its own with no inotify instance to give, as when the user's are all taken
+NO_INOTIFY = ["unshare", "-Ur", "sh", "-c", 'echo 0 > /proc/sys/user/max_inotify_instances && exec "$@"', "sh"]
+
+
+def no_inotify():
+    try:
+        return subprocess.run([*NO_INOTIFY, "true"], capture_output=True).returncode == 0
+    except OSError:
+        return False
 
 RUNNER = """
 import QtQuick
@@ -40,7 +49,7 @@ ShellRoot {
         onExited: { f.step = 2; %(then)s }
     }
     // The old size still after a while: the test says so, not a hang
-    Timer { running: true; interval: 4000; onTriggered: { console.warn("RESULT " + (f.rows[0] ? f.rows[0].size : -1)); Qt.quit() } }
+    Timer { running: true; interval: 15000; onTriggered: { console.warn("RESULT " + (f.rows[0] ? f.rows[0].size : -1)); Qt.quit() } }
 }
 """
 
@@ -58,7 +67,12 @@ class Reread(unittest.TestCase):
         """listing.py quicker than the model (a slow drive): the write waits for the rows (#5785, in review)"""
         self.grown("f.unmatched = { 'f.bin': { size: 12000, modified: 0 } }; f.rebuild()", ["truncate", "-s", "12000"])
 
-    def grown(self, then, grow):
+    @unittest.skipUnless(no_inotify(), "needs user namespaces (unshare -Ur)")
+    def test_a_file_written_where_nothing_can_be_watched(self):
+        """The user's inotify instances all taken (#5848)"""
+        self.grown("", ["sh", "-c", 'sleep 1; head -c 12000 /dev/zero > "$0"'], NO_INOTIFY)
+
+    def grown(self, then, grow, within=()):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "d"
             folder.mkdir()
@@ -68,7 +82,7 @@ class Reread(unittest.TestCase):
             (shell / "shell.qml").write_text(RUNNER % {
                 "app": HERE, "dir": folder, "then": then, "grow": json.dumps([*grow, f"{folder}/f.bin"])})
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", XDG_CACHE_HOME=tmp + "/cache")
-            run = subprocess.run(["qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=60)
+            run = subprocess.run([*within, "qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=60)
             sizes = [line.split("RESULT ", 1)[1].strip() for line in (run.stdout + run.stderr).splitlines()
                      if "RESULT " in line]
             if not sizes:

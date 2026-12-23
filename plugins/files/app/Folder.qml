@@ -82,6 +82,8 @@ Item {
                 try { d = JSON.parse(line) } catch (e) { return }
                 if (d.folder !== root.path) return       // a line of the folder left
                 if (d.written) { root.written(d.written); return }
+                // A chmod, or any change with no inotify left: the model may not see it, so it reads again (#5848)
+                if (d.changed) { model.sortReversed = !model.sortReversed; return }
                 if (!d.rows) return
                 if (d.there && root.missing()) { root.whole = d.folder; root.list(); return }
                 // Nothing to add to the rows already built, as in nearly every folder. Not built yet: the model may say
