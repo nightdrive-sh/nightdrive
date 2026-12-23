@@ -13,6 +13,8 @@ AppSidebar {
     required property var place             // Place.qml: what is unfolded
     property string view: ""                // the one shown
     signal picked(string view)
+    signal menuAsked(string view, Item item, point at)
+    signal newFolderAsked()
     title: "Photos"
     titleSize: 19
     // The logo as in Files and Notes: its capitals level with the page's name
@@ -40,11 +42,22 @@ AppSidebar {
         return { view: name, label: name, glyph: glyph, count: f ? f.count : 0 }
     }
     readonly property var last: [special("Screenshots", "scan"), special("Wallpapers", "wallpaper"),
-                                 { view: store.trash, label: "Trash", glyph: "trash-2", count: 0 }]
+                                 { view: store.trash, label: "Trash", glyph: "trash-2", count: store.trashCount }]
     readonly property var rows: [{ view: "" }].concat(shown, place.hidden ? hidden : [], last)
     readonly property int index: rows.findIndex(r => r.view === view)
     // The unfolded state of the row the keys are on
     function fold(i) { const r = rows[i]; if (r && r.folds) { place.fold(r.view); return true } return false }
+
+    // A drag's: the row under a point of the window, null between them, and the view that would take the photos
+    property string dropView: "\u0000"
+    function dropAt(pos) {
+        if (!overRows(pos)) return null
+        for (const list of [folders, others, places]) for (let i = 0; i < list.count; i++) {
+            const r = list.itemAt(i)
+            if (r && r.contains(r.mapFromItem(null, pos.x, pos.y))) return r.modelData
+        }
+        return top.contains(top.mapFromItem(null, pos.x, pos.y)) ? top.modelData : null
+    }
 
     component Row: AppNavRow {
         id: row
@@ -55,6 +68,8 @@ AppSidebar {
         count: modelData.count ? Words.number(modelData.count) : ""
         selected: root.view === modelData.view
         active: root.activeFocus
+        dropTarget: root.dropView === modelData.view
+        TapHandler { acceptedButtons: Qt.RightButton; onTapped: p => root.menuAsked(row.modelData.view, row, p.position) }
         opacity: modelData.hidden ? 0.65 : 1
         Layout.leftMargin: inset + (modelData.depth || 0) * 14
         onClicked: root.picked(modelData.view)
@@ -73,16 +88,16 @@ AppSidebar {
             TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.place.fold(row.modelData.view) }
         }
     }
-    Row { modelData: ({ view: "", label: "Timeline", glyph: "images", count: root.store.timelineCount }) }
-    AppNavSection { visible: root.shown.length > 0; c: root.c; text: "Folders" }
-    Repeater { model: root.shown; delegate: Row {} }
+    Row { id: top; modelData: ({ view: "", label: "Timeline", glyph: "images", count: root.store.timelineCount }) }
+    AppNavSection { c: root.c; text: "Folders"; glyph: "plus"; tip: "New folder"; keys: "⌘⇧N"; onClicked: root.newFolderAsked() }
+    Repeater { id: folders; model: root.shown; delegate: Row {} }
     AppNavSection {
         visible: root.hidden.length > 0
         c: root.c; text: "Hidden"; folds: true; open: root.place.hidden
         onToggled: root.place.hidden = !root.place.hidden
     }
-    Repeater { model: root.place.hidden ? root.hidden : []; delegate: Row {} }
+    Repeater { id: others; model: root.place.hidden ? root.hidden : []; delegate: Row {} }
     Item { Layout.preferredHeight: 18 }
-    Repeater { model: root.last; delegate: Row {} }
+    Repeater { id: places; model: root.last; delegate: Row {} }
     Item { Layout.fillHeight: true }
 }

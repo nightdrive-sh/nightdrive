@@ -16,6 +16,10 @@ Item {
     property real edge: c.pad + 16          // the photos' distance from the sides, as the page's name
     readonly property real dpr: Screen.devicePixelRatio
     signal opened(int index)
+    signal menuAsked(bool photo, Item item, point at)
+    readonly property PhotoMarks marks: PhotoMarks { grid: root }
+    property var ghost: null                // PhotoDrag
+    property bool trash: false              // what is shown is in the Trash: its days left are the headings
 
     readonly property int count: photos.length
     readonly property int index: { const i = lay.at.get(file); return i === undefined ? -1 : i }
@@ -48,9 +52,13 @@ Item {
         scrollTo(now === undefined ? y : lay.tiles[now].y + y - was.y)
         look()
     }
+    // Photos that were just moved: where each is now, so the picked one, the marked and the open one stay what they are
+    property var became: ({})
+    function nowOf(f) { return !list.at.has(f) && became[f] ? became[f] : f }
     onPhotosChanged: {
         const was = list.photos, i = list.at.get(file), n = photos.length      // count may still be the old list's here
         list = Rows.prepare(photos)
+        file = nowOf(file)
         // The picked one gone: the next of those that were after it, before the layout tells the viewer
         if (!list.at.has(file)) {
             let j = i === undefined ? was.length : i + 1
@@ -58,6 +66,7 @@ Item {
             file = j < was.length ? was[j].file : n ? photos[i === undefined ? 0 : Math.min(n - 1, i)].file : ""
         }
         again()
+        marks.keep()
     }
     // Once for a change of several of these, and a window's edge being dragged
     onWidthChanged: Qt.callLater(again)
@@ -67,6 +76,7 @@ Item {
     // Another view, from its top (or where it was left: y)
     function show(list, y, picked) {
         file = ""
+        marks.clear()
         view.contentY = 0
         photos = list
         file = picked && lay.at.has(picked) ? picked : count ? photos[0].file : ""
@@ -155,15 +165,13 @@ Item {
         TouchScroll { view: view }
         transform: zoomer.moves
 
-        MouseArea {
+        GridMouse {
             id: mouse
+            grid: root
+            ghost: root.ghost
             width: view.width
             height: view.contentHeight
-            hoverEnabled: true
-            readonly property int over: containsMouse && !root.c.pointerAway ? Rows.hit(root.lay, mouseX - root.edge, mouseY) : -1
-            cursorShape: over >= 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
-            onPressed: { root.forceActiveFocus(); if (over >= 0) root.file = root.photos[over].file }
-            onDoubleClicked: if (over >= 0) root.opened(over)
+            onMenuAsked: (photo, at) => root.menuAsked(photo, mouse, at)
         }
         Item {
             x: root.edge

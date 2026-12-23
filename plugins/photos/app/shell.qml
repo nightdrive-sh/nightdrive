@@ -4,13 +4,12 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
-import "Rows.js" as Rows
 import "Words.js" as Words
 
 // Photos, Nightdrive's photo library in ~/Pictures: the timeline and the folders in the sidebar (NavSidebar), the photos
 // by day beside it (PhotoGrid, with the months' bars at its edge) and one open over the whole window (Viewer). What there
-// is comes from the `photos` command (Store). This file holds them together: which view shows, its header, and the
-// place kept over a reload. The keys are PhotoKeys.qml's.
+// is comes from the `photos` command (Store), and what is done to them is PhotoActions.qml's. This file holds them
+// together: which view shows, the panels over it, and the place kept over a reload. The keys are PhotoKeys.qml's.
 ShellRoot {
     FloatingWindow {
         id: win
@@ -30,7 +29,7 @@ ShellRoot {
         // The views ------------------------------------------------------------------------------------------------------
         property string view: ""                // as Store has it
         readonly property var folder: store.folders.find(f => f.folder === view) || null
-        readonly property string name: view === "" ? "Timeline" : view === store.trash ? "Trash" : view.slice(view.lastIndexOf("/") + 1)
+        readonly property string name: view === "" ? "Timeline" : view === store.trash ? "Trash" : Words.name(view)
         property var left: ({})                 // view → where it was left: { y, file }
         property var going: null                // the photo to pick in the view that comes
         function show(name, file) {
@@ -55,6 +54,8 @@ ShellRoot {
             } else grid.photos = store.photos
             if (!keep.live) keep.done()
         }
+        // A panel closed: the keys where they were before it
+        function keysBack(panel) { (panel.focusBefore || grid).forceActiveFocus() }
         // The folder shown went, on the disk or from an unfolded one's reach: the timeline
         Connections {
             target: store
@@ -84,7 +85,8 @@ ShellRoot {
                 return JSON.stringify({ view: win.view, count: grid.count, index: grid.index, file: grid.file, step: grid.step, y: Math.round(grid.contentY),
                                         height: Math.round(grid.view.contentHeight), open: viewer.open ? viewer.photo.file : "", zoom: Math.round(viewer.stage.zoom * 100) / 100,
                                         whole: viewer.stage.front.whole, read: [viewer.stage.front.read.width, viewer.stage.front.read.height], failed: viewer.stage.front.failed,
-                                        timeline: store.timelineCount, info: place.info, reading: store.reading, strip: grid.strip, wrong: store.wrong })
+                                        timeline: store.timelineCount, trash: store.trashCount, marks: grid.marks.count, busy: acts.busy, toast: toast.text, dragged: drag.photos.length,
+                                        folders: store.folders.map(f => f.folder + (f.hidden ? " (hidden)" : "")), info: place.info, reading: store.reading, strip: grid.strip, wrong: store.wrong })
             }
         }
 
@@ -100,6 +102,8 @@ ShellRoot {
                 grid: grid
                 viewer: viewer
                 side: nav
+                acts: acts
+                menu: menu
                 onViewPicked: v => win.show(v)
             }
             NavSidebar {
@@ -114,28 +118,27 @@ ShellRoot {
                 place: place
                 view: win.view
                 onPicked: v => { win.show(v); keys.toList() }
+                onMenuAsked: (v, item, at) => menu.row(v, item, at)
+                onNewFolderAsked: acts.askNewFolder("")
             }
             ColumnLayout {
                 visible: keys.listShown
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: win.look.compact ? 12 : 16
-                AppPageHeader {
+                PhotoHeader {
                     id: header
                     Layout.fillWidth: true
                     z: 1                        // its tips lie over the photos
                     c: win.look
+                    grid: grid
+                    acts: acts
+                    view: win.view
+                    room: win.width
                     indent: win.width < 520 ? 16 : win.look.pad + 16
                     title: win.name
-                    subtitle: {
-                        if (!grid.count) return ""
-                        const m = grid.lay.months[Rows.monthAt(grid.lay, grid.contentY + 60)]
-                        return (m ? Regional.format(m.key + "-01", "month") + "  ·  " : "") + Words.photos(grid.count)
-                    }
-                    AppHeaderButton { c: win.look; visible: !keys.navShown; glyph: "panel-left"; tip: "Sidebar"; keys: "Tab"; tipAlign: "right"; onClicked: keys.toSidebar() }
-                    AppHeaderButton { c: win.look; visible: grid.count > 0; glyph: "minus"; tip: "Smaller"; keys: "⌘−"; tipAlign: "right"; onClicked: grid.zoom(-1) }
-                    SizeSlider { c: win.look; visible: grid.count > 0 && win.width >= 520; steps: grid.steps; step: grid.step; onPicked: n => grid.zoomTo(n) }
-                    AppHeaderButton { c: win.look; visible: grid.count > 0; glyph: "plus"; tip: "Larger"; keys: "⌘+"; tipAlign: "right"; onClicked: grid.zoom(1) }
+                    sidebarShown: keys.navShown
+                    onSidebarAsked: keys.toSidebar()
                 }
                 PhotoGrid {
                     id: grid
@@ -145,6 +148,9 @@ ShellRoot {
                     c: win.look
                     store: store
                     edge: header.indent
+                    trash: acts.inTrash
+                    ghost: drag
+                    onMenuAsked: (photo, item, at) => { if (photo) menu.photos(item, at) }
                     onStepChanged: place.step = step
                     onOpened: i => viewer.show(i)
                     MonthBars { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } c: win.look; grid: grid }
@@ -156,10 +162,10 @@ ShellRoot {
                         title: store.wrong ? "Photos can’t be shown" : win.view === store.trash ? "Trash is empty"
                              : store.reading ? "Reading your photos…" : win.view === "Screenshots" ? "No screenshots"
                              : win.view === "" ? "No photos yet" : "Nothing here yet"
-                        text: store.wrong ? store.wrong : store.reading && win.view !== store.trash ? "" : win.view === store.trash ? ""
+                        text: store.wrong ? store.wrong : store.reading && win.view !== store.trash ? "" : win.view === store.trash ? "What you delete waits here for 30 days"
                             : win.view === "Screenshots" ? "They come here as you take them"
                             : win.view === "" ? "What you put in " + nav.where + " shows here, by the day it was taken"
-                            : "Photos you put in this folder show here"
+                            : win.view === "Wallpapers" ? "Drop a photo on Wallpapers in the sidebar, and it is among the desktop’s backgrounds" : "Drag photos onto the folder in the sidebar"
                     }
                 }
             }
@@ -171,10 +177,62 @@ ShellRoot {
             c: win.look
             store: store
             grid: grid
+            acts: acts
+            ghost: drag
+            onMenuAsked: (item, at) => menu.photos(item, at)
             info: place.info
             onInfoToggled: place.info = !place.info
             onFolderAsked: (folder, file) => win.show(folder, file)
         }
+        // The sidebar for a drag where it isn't in sight: in a narrow window, or under an open photo
+        Item {
+            id: drawer
+            // In the Loader's own component `store: store` would be the sidebar's own property
+            readonly property var parts: ({ store: store, place: place })
+            readonly property bool wanted: drag.active && (viewer.open || !keys.navShown)
+            property real shown: wanted ? 1 : 0
+            Behavior on shown { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+            width: win.look.compact ? 204 : 236
+            height: parent.height
+            x: (shown - 1) * width
+            z: 5
+            // The sidebar's own ground lets the window's through: here the photos would show behind its rows
+            Rectangle { anchors.fill: parent; visible: drawer.shown > 0; color: win.look.solid }
+            Loader {
+                id: slid
+                anchors.fill: parent
+                active: drawer.shown > 0
+                sourceComponent: NavSidebar { c: win.look; store: drawer.parts.store; place: drawer.parts.place; view: win.view }
+            }
+        }
+        PhotoDrag { id: drag; c: win.look; store: store; acts: acts; bar: drawer.wanted ? slid.item : nav }
+        PhotoActions {
+            id: acts
+            store: store
+            grid: grid
+            viewer: viewer
+            toast: toast
+            confirm: confirm
+            prompt: prompt
+            movePanel: movePanel
+            onViewAsked: v => win.show(v)
+            // A folder made in one that is folded shows
+            onFolderMade: f => { const over = Words.folder(f); if (over && !place.unfolded.includes(over)) place.fold(over) }
+        }
+        PhotoMenu { id: menu; c: win.look; acts: acts; store: store; viewer: viewer; grid: grid }
+        MovePanel { id: movePanel; anchors.fill: parent; c: win.look; behind: content; store: store; onClosed: win.keysBack(movePanel) }
+        AppPrompt { id: prompt; anchors.fill: parent; c: win.look; behind: content; okLabel: "Make"; onClosed: win.keysBack(prompt) }
+        AppConfirm {
+            id: confirm
+            property var then: null
+            function ask(q, more, word, f) { question = q; detail = more; action = word; then = f }
+            anchors.fill: parent
+            c: win.look
+            behind: content
+            visible: then !== null
+            onAnswered: ok => { const f = then; then = null; win.keysBack(confirm); if (ok && f) f() }
+        }
+        AppToast { id: toast; c: win.look }
         AppMouseNav { enabled: viewer.open; onBack: viewer.close() }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
     }

@@ -182,6 +182,14 @@ def make(db, source, todo, done=None):
     return n
 
 
+def remove(source, keys):
+    """Every picture of them in the cache: the photos were deleted for good"""
+    for key in keys:
+        for d in (*(folder(source, s) for s in SIZES), library.place(source.root) / "view"):
+            with contextlib.suppress(OSError):
+                os.unlink(d / key)
+
+
 def _sweep():
     """The half-made ones of a run that was killed; an hour old, as `photos thumbs` may be at its own now"""
     for p in library.cache().glob(".thumb-*"):
@@ -203,8 +211,5 @@ def fill(db, source, done=None, wait=None, retry=False):
             part = todo[:200]           # in parts: a photo taken during the first long run comes next, not last
             tried.update(r[1] for r in part)
             n += make(db, source, part, done)
-        for key in index.orphans(db, made(source)):
-            for size in SIZES:
-                with contextlib.suppress(OSError):
-                    os.unlink(folder(source, size) / key)
+        remove(source, index.orphans(db, made(source)))
     return n

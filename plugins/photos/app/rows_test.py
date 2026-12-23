@@ -109,6 +109,15 @@ class Rows(unittest.TestCase):
             say(monthAt(lay, -1) === 0 && lay.months[monthAt(lay, 1e9)].y === lay.months[lay.months.length - 1].y, at, "the ends")
         })"""), [])
 
+    def test_trash_goes_by_the_days_left(self):
+        self.assertEqual(self.run_js("""
+        const gone = prepare(photos.slice(0, 90).map((p, i) => Object.assign({ left: 30 - Math.floor(i / 10) }, p)))
+        for (let s = 0; s < STEPS.length; s++) {
+            const lay = flow(gone, 900, s, false)
+            say(lay.heads.length === 9 && lay.heads.every((h, i) => h.key === "left:" + (30 - i) && h.count === 10), "step", s, JSON.stringify(lay.heads.slice(0, 2)))
+            say(lay.months.length === 0 && lay.tiles.length === 90, "step", s, "has months")
+        }"""), [])
+
     def test_empty(self):
         self.assertEqual(self.run_js("""
         const none = flow(prepare([]), 800, 4, false)

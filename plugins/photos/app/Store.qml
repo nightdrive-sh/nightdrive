@@ -6,6 +6,7 @@ import "FileUrl.js" as FileUrl
 // The library as the window has it, all of it `photos`' answers (bin/photos, lib/): a view's photos and the folders,
 // read again as `photos watch` says something changed, and where a photo's thumbnail and its picture are.
 //   view ("" the timeline, "/trash", else a folder's path), photos (newest first), folders, ready, reading, wrong
+// What changes the library is Changes.qml's; while it does, the photos shown stay as they are (held).
 Item {
     id: root
     // The plugin's own command, by its path: the compositor's PATH may not have ~/.local/bin
@@ -18,8 +19,10 @@ Item {
     property string library                          // the library's folder
     property var folders: []
     property int timelineCount: 0
+    property int trashCount: 0
     property string wrong                           // why there is nothing to show
     signal arrived(string view)
+    signal upToDate(string view)                    // photos are what the library has now, changed or not
 
     readonly property bool ready: shown === view
     // The library is still being gone through: nothing yet, or more to come
@@ -33,7 +36,6 @@ Item {
         if (name === view && ready) return
         view = name
         wrong = ""
-        if (name === trash) { take(name, "[]", []); return }
         const k = kept[name]
         if (k) take(name, k.text, k.photos)
         read()
@@ -41,6 +43,7 @@ Item {
     function take(name, text, list) {
         kept[name] = { text: text, photos: list }
         if (name === "") timelineCount = list.length
+        if (name === trash) trashCount = list.length
         if (name !== view) return
         photos = list
         shown = name
@@ -48,11 +51,22 @@ Item {
     }
 
     // A view's photos -------------------------------------------------------------------------------------------------
+    // A change is being made: an answer from the middle of it would have a photo gone from here and not yet there. A view
+    // with nothing to show yet is read all the same
+    property bool held: false
+    property bool late: false
+    onHeldChanged: if (!held && late) { late = false; again() }
+    function again() { read(); readFolders() }
+    // Photos that leave the view, at once: the next key is then on the next photo, not on one already on its way
+    function drop(files) {
+        const gone = new Set(files), left = photos.filter(p => !gone.has(p.file))
+        if (left.length < photos.length) take(view, "", left)
+    }
     function read() {
-        if (view === trash) return
+        if (held && ready) { late = true; return }
         if (list.running) { list.again = true; return }
         list.of = view
-        list.command = [command].concat(view ? ["folder", "./" + view] : ["timeline"], ["--json", "--cached"])
+        list.command = [command].concat(view === trash ? ["trash"] : view ? ["folder", "./" + view] : ["timeline"], ["--json", "--cached"])
         list.running = true
     }
     Process {
@@ -63,9 +77,11 @@ Item {
         stderr: StdioCollector { id: complaint }
         onExited: code => {
             const was = root.kept[of]
-            if (code === 0 && !(was && was.text === said.text)) root.answered(of, said.text)
+            if (root.held && of === root.shown) root.late = true
+            else if (code === 0 && !(was && was.text === said.text)) root.answered(of, said.text)
             else if (code === 0) root.wrong = ""
             else if (of === root.view) root.refused(complaint.text.trim().replace(/^photos: /, "") || "The library can't be read.")
+            if (code === 0 && of === root.view && !again && !root.late) root.upToDate(of)
             if (again || of !== root.view) { again = false; root.read() }
         }
     }
@@ -84,8 +100,8 @@ Item {
         wrong = ""
         library = got.root
         thumbs = { small: FileUrl.of(got.thumbs.small), large: FileUrl.of(got.thumbs.large) }
-        const all = []
-        for (const m of got.months) for (const p of m.photos) all.push(p)
+        const all = got.photos || []                // the Trash's come in one list, by when each goes
+        for (const m of got.months || []) for (const p of m.photos) all.push(p)
         take(name, text, all)
     }
 
@@ -100,6 +116,7 @@ Item {
             if (code === 0) try {
                 const got = JSON.parse(names.text)
                 root.timelineCount = got.timeline           // here too, as the timeline isn't read while a folder shows
+                root.trashCount = got.trash
                 root.folders = got.folders
             } catch (e) {}
             if (again) { again = false; running = true }
@@ -128,8 +145,8 @@ Item {
     }
     Timer { id: revive; interval: 5000; onTriggered: watch.running = true }
     // Together, while many come one after another (a camera's card being copied)
-    Timer { id: changes; interval: 60; onTriggered: { root.read(); root.readFolders() } }
-    Component.onCompleted: { read(); readFolders() }
+    Timer { id: changes; interval: 60; onTriggered: root.again() }
+    Component.onCompleted: again()
 
     // The thumbnails --------------------------------------------------------------------------------------------------
     property var thumbs: ({ small: "", large: "" })

@@ -118,7 +118,8 @@ class Window(unittest.TestCase):
             p.write_text("in the way")
         self.start(fill)
         self.until(lambda s: s["wrong"])
-        self.assertIn("Photos can’t be shown", self.app.state()["texts"])
+        said = "Photos can’t be shown"          # the window's own question may still be under way: the watch said it first
+        self.assertIn(said, self.app.until(lambda s: said in s["texts"])["texts"])
         next(self.app.home.rglob("nightdrive/photos")).unlink()
         self.until(lambda s: s["count"] == 1 and not s["wrong"])        # tried again by itself
 

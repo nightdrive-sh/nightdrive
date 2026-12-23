@@ -5,49 +5,16 @@ import json
 import os
 import re
 import sqlite3
-import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))     # -I leaves the script's folder out
+import commands  # noqa: E402
 import index  # noqa: E402
 import library  # noqa: E402
 import query  # noqa: E402
 import thumbs  # noqa: E402
 import view  # noqa: E402
-
-BUDGET = 1.5        # s an answer waits for new photos to be read; the rest go on in the background
-WAIT = 2            # s it waits for another scan to end
-
-
-def fresh(db, source, args):
-    """The index brought up to date before it answers: a stat a file, and what is new read. What there wasn't time for
-    (the first run on a big library) and the missing thumbnails are made in the background. Returns pending"""
-    if args.cached:
-        return None
-    with index.lock("scan", WAIT) as mine:
-        pending = index.scan(db, source, BUDGET)["pending"] if mine else index.unread(db, source)
-    if (pending or thumbs.missing(db, source)) and os.environ.get("PHOTOS_BACKGROUND") != "0":
-        with index.lock("sync", 0) as free:     # one is at it already, and finds these too
-            pass
-        if free:
-            subprocess.Popen([sys.executable, "-I", os.path.realpath(__file__), "sync", "--background"],
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             start_new_session=True)
-    return pending
-
-
-def in_library(source, name):
-    """A photo or a folder as its path in the library, given so, or as a path from anywhere"""
-    name = name.rstrip("/") if name != "/" else name
-    if os.path.isabs(name) or not os.path.lexists(os.path.join(source.root, name)) and os.path.lexists(name):
-        # The folder's links are resolved, not the photo's own: a linked photo is known by its place here
-        real = os.path.join(os.path.realpath(os.path.dirname(os.path.abspath(name))), os.path.basename(name))
-        for p in (os.path.abspath(name), real):
-            if library.under(p, source.root):
-                return os.path.relpath(p, source.root) if p != source.root else ""
-        raise library.LibraryError(f"{name} isn't in {source.root}.")
-    name = os.path.normpath(name)
-    return "" if name == "." else name
+from common import fresh, in_library  # noqa: E402
 
 
 def show_months(got):
@@ -76,7 +43,7 @@ def cmd_folders(db, source, args):
         for f in got["folders"]:
             print(f"{f['count']:>6}  {f['folder']}{'  (hidden)' if f['hidden'] else ''}")
     return {"root": source.root, "timeline": query.months(db, source, counts=True)["count"],
-            "folders": query.folders(db), "pending": pending or 0}, show
+            "trash": query.in_trash(db), "folders": query.folders(db), "pending": pending or 0}, show
 
 
 def cmd_info(db, source, args):
@@ -164,6 +131,7 @@ def parser():
             s.add_argument("files", nargs="+")
         if name == "sync":
             s.add_argument("--background", action="store_true")
+    commands.add(sub)
     return p
 
 
@@ -190,6 +158,7 @@ def main(argv):
             print()
         else:
             show(got)
+            return 1 if got.get("failed") else 0
     return 0
 
 

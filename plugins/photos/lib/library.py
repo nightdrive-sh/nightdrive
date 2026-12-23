@@ -17,6 +17,9 @@ SCRIPTS = Path(__file__).resolve().parents[3] / "config/hypr/scripts"      # nds
 PHOTOS = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".webp", ".avif", ".gif", ".tif", ".tiff", ".bmp"}
 # Folders at the library's top with a place of their own in the sidebar, kept off the timeline
 OWN = ("Screenshots", "Wallpapers")
+# Photos' own Trash (trash.py): in no folder's photos, yet in the index, so its pictures show as any others
+HIDDEN = ".photos-trash"
+TRASH, TRASH_INFO = f"{HIDDEN}/files", f"{HIDDEN}/info"
 
 
 class LibraryError(Exception):
@@ -56,13 +59,22 @@ def index_file(top):
     return place(top) / "index.db"
 
 
-def hidden():
-    """The folders left out of the timeline (photos.json's hidden), as paths in the library"""
+def settings():
+    """The shared settings (docs/sync.md)"""
     if str(SCRIPTS) not in sys.path:
         sys.path.append(str(SCRIPTS))
     import ndsettings
-    got = ndsettings.get("photos", "hidden", [])
+    return ndsettings
+
+
+def hidden():
+    """The folders left out of the timeline (photos.json's hidden), as paths in the library"""
+    got = settings().get("photos", "hidden", [])
     return [f.strip("/") for f in got if isinstance(f, str) and f.strip("/")] if isinstance(got, list) else []
+
+
+def in_trash(file):
+    return under(file, HIDDEN)
 
 
 def under(folder, parent):
@@ -108,6 +120,8 @@ class DiskSource:
             seen.append(real)
             out.dirs.append(rel)
             self._dir(rel, out, links)
+        if os.path.isdir(os.path.join(self.root, TRASH)):
+            self._dir(TRASH, out, [])
         return out
 
     def _dir(self, rel, out, links):

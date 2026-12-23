@@ -13,6 +13,15 @@ QtObject {
             ["Space", "Open, and close"],
             ["⌘+ ⌘−  + −", "Larger, smaller"],
             ["i", "Open with its info"]] },
+        { title: "Marked photos, or the one picked or open", keys: [
+            Shared.line("select"),
+            Shared.line("delete", "To Trash; in Trash, delete for good (asks first)"),
+            ["m", "Move to a folder, a new one too"],
+            Shared.line("copy", "Copy, to paste as files"),
+            ["u", "In Trash: put back where it was"],
+            ["⌘⇧⌫", "Empty Screenshots (to Trash) or Trash (asks first)"],
+            ["⇧F10", "The menu, as a right click"],
+            Shared.line("undo")] },
         { title: "A photo open", keys: [
             ["← →  h l", "The photo before, after"],
             ["z", "Pixel for pixel, or whole"],
@@ -25,6 +34,8 @@ QtObject {
             Shared.line("stepView"),
             Shared.line("panes"),
             ["Space", "In the sidebar: unfold a folder with folders in it"],
+            Shared.line("new", "New folder"),
+            Shared.line("newFolder", "New folder"),
             Shared.line("sidebar")] },
         { title: "Window", keys: [
             Shared.line("help"),

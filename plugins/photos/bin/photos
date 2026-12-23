@@ -12,6 +12,7 @@ APP_TITLE=Photos
 # shellcheck disable=SC2034  # the same
 APP_IPC=photos
 . "$QS_DIR/kit/app.sh"
+TRASH_TIMER=nightdrive-photos-trash.timer               # systemd/: what is deleted goes for good after 30 days
 
 # Puts Photos among the desktop's apps (share/photos.desktop), with Exec's full path filled in: the compositor's PATH may
 # not have ~/.local/bin
@@ -23,6 +24,8 @@ install_app() {
   sed "s|^Exec=photos|Exec=$HOME/.local/bin/photos|" "$APP_DIR/share/photos.desktop" > "$apps/nightdrive-photos.desktop"
   command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
   "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  # By its path in the folder: a unit disabled before has lost its link
+  systemctl --user enable --now "$APP_DIR/systemd/$TRASH_TIMER" || return 1
   echo "Installed: $apps/nightdrive-photos.desktop"
 }
 
@@ -30,10 +33,11 @@ install_app() {
 uninstall_app() {
   local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
+  systemctl --user disable --now "$TRASH_TIMER" 2>/dev/null || true
   rm -f "$data/applications/nightdrive-photos.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-photos.svg"
   command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
   "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
-  echo "Photos is out of your apps; your photos stay where they are."
+  echo "Photos is out of your apps; your photos stay where they are, and so does its Trash (.photos-trash beside them)."
 }
 
 usage() {
@@ -49,6 +53,14 @@ Usage: photos [command]
   sync               read what is new and make every missing thumbnail now, rather than in the background
   thumbs FILE...     these photos' thumbnails first, a JSON line as each is ready
   view FILE          the photo as a file Qt can show: itself, or a copy of a HEIC, WebP, AVIF or TIFF in the cache
+  trash [FILE...]    photos to Photos' Trash; without any, what is there and the days each has left
+  restore NAME...    back from the Trash to where they were
+  delete NAME...     out of the Trash for good
+  purge              delete for good what has been in the Trash for 30 days (the timer runs it daily)
+  move --to FOLDER FILE...   photos into a folder (. for none); --new makes it if it isn't there
+  mkdir FOLDER       a new folder in the library
+  hide FOLDER, unhide FOLDER   a folder off the timeline, and back on it
+  wallpaper FILE...  a copy of each in Wallpapers, among the desktop's backgrounds
   watch              stay and print a JSON line at each change in the library (the window's)
   install            Photos among the desktop's apps (the installer)
   uninstall          take it out again (your photos stay)
@@ -57,13 +69,13 @@ Usage: photos [command]
   log                follow the app's log (QML errors show up here)
   help               this text
 
-  --json             the answer as JSON (timeline, folder, folders, info, view, sync)
+  --json             the answer as JSON (all but thumbs and watch)
   --cached           from the index as it is, without looking for new photos first
 USAGE
 }
 
 case ${1:-open} in
-  timeline|folder|folders|info|sync|thumbs|view|watch) exec "$APP_DIR/lib/photos.py" "$@" ;;
+  timeline|folder|folders|info|sync|thumbs|view|watch|trash|restore|delete|purge|move|mkdir|hide|unhide|wallpaper) exec "$APP_DIR/lib/photos.py" "$@" ;;
   help|-h|--help) usage ;;
   install)   install_app ;;
   uninstall) uninstall_app ;;

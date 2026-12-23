@@ -45,7 +45,7 @@ class Photos(appkeys_case.Case):
                     said = json.loads(app.call("photos", "state") or "{}")
                 except ValueError:
                     return {}               # it quit after answering
-                s["photos"] = {k: said.get(k) for k in ("view", "count", "index", "open", "zoom", "info", "step")}
+                s["photos"] = {k: said.get(k) for k in ("view", "count", "index", "open", "zoom", "info", "step", "marks", "trash")}
             return s
         app.press = and_photos
         app.until(lambda s: s["photos"]["count"] == COUNT)
@@ -56,6 +56,9 @@ class Photos(appkeys_case.Case):
 
     def count(self, s):
         return s["photos"]["count"]
+
+    def marked(self, s):
+        return s["photos"]["marks"]
 
     def right(self, token, a, b):
         kind, side = appkeys_case.OWNER[token], self.side(a)

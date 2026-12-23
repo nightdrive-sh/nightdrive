@@ -13,11 +13,21 @@ Item {
     y: spot ? spot.y : 0
     width: spot ? spot.w : 0
     height: spot ? spot.h : 0
+    // Marked, the photo draws in a little on a ground of the theme's colour
+    readonly property bool marked: photo !== null && grid.marks.set[photo.file] === true
+    readonly property real inset: marked ? Math.min(12, height * 0.07) : 0
     visible: spot !== null && !(grid.away !== "" && photo.file === grid.away)
 
+    Rectangle {
+        anchors.fill: parent
+        visible: tile.marked
+        radius: tile.big ? 5 : 0
+        color: Qt.rgba(tile.grid.c.primary.r, tile.grid.c.primary.g, tile.grid.c.primary.b, 0.32)
+    }
     // The place while the picture loads
     Rectangle {
         anchors.fill: parent
+        anchors.margins: tile.inset
         visible: !image.ready || image.opacity < 1
         radius: tile.big ? 5 : 0
         color: tile.grid.c.raised
@@ -28,6 +38,7 @@ Item {
         readonly property real pixels: tile.height * tile.grid.dpr
         visible: !tile.big
         anchors.fill: parent
+        anchors.margins: tile.inset
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         source: tile.photo ? tile.grid.store.thumb(tile.photo, pixels > 200 ? "large" : "small", tile.grid.store.drawnCount) : ""
@@ -36,6 +47,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
+        anchors.margins: tile.inset
         active: tile.big
         sourceComponent: RoundPicture {
             picture: image
@@ -49,6 +61,22 @@ Item {
                 textFormat: Text.PlainText
                 text: Icons.g("image"); font.family: Icons.familyLight; font.pixelSize: 22
                 color: tile.grid.c.faint
+            }
+        }
+    }
+    // In the Trash a photo is dimmer
+    Rectangle { anchors.fill: parent; visible: tile.grid.trash && !tile.marked; radius: tile.big ? 5 : 0; color: tile.grid.c.bg; opacity: 0.28 }
+    Loader {
+        x: tile.inset + 5; y: tile.inset + 5
+        active: tile.marked
+        sourceComponent: Rectangle {
+            width: tile.big ? 20 : 12; height: width; radius: width / 2
+            color: tile.grid.c.primary
+            Text {
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: Icons.g("check"); font.family: Icons.family; font.pixelSize: tile.big ? 13 : 8
+                color: tile.grid.c.solid
             }
         }
     }

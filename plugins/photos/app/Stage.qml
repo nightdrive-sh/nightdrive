@@ -10,6 +10,11 @@ Item {
     property var after: null
     signal turn(int d)                      // a swipe sideways asks for the next photo or the one before
     signal closed()                         // back in its tile
+    property bool canDrag: false
+    signal dragged(point at)                // a whole photo pressed and moved: where the pointer is in the window
+    signal dropped()
+    signal dragLost()                       // the pointer was taken away in the middle of it: dropped nowhere
+    signal menuAsked(point at)
 
     readonly property real dpr: Screen.devicePixelRatio
     property Item front: a
@@ -179,15 +184,29 @@ Item {
         z: 2
         enabled: root.photo !== null
         cursorShape: root.quiet ? Qt.BlankCursor : !root.zoomed ? Qt.ArrowCursor : pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         property real lastX: 0
         property real lastY: 0
-        onPressed: e => { lastX = e.x; lastY = e.y }
+        property bool held: false           // by the left button, no menu asked meanwhile
+        property bool dragging: false
+        onPressed: e => {
+            if (dragging) return            // the other button in the middle of a drag
+            lastX = e.x; lastY = e.y
+            held = e.button === Qt.LeftButton
+            if (!held) root.menuAsked(Qt.point(e.x, e.y))
+        }
+        onReleased: e => { if (e.button !== Qt.LeftButton) return; if (dragging) root.dropped(); dragging = false; held = false }
+        onCanceled: { if (dragging) root.dragLost(); dragging = false; held = false }
         onPositionChanged: e => {
-            if (!pressed || !root.zoomed) return
+            if (!held || !(e.buttons & Qt.LeftButton)) return
+            if (!root.zoomed || dragging) {
+                if (dragging || root.canDrag && Math.hypot(e.x - lastX, e.y - lastY) > 8) { dragging = true; root.dragged(mapToItem(null, e.x, e.y)) }
+                return
+            }
             root.pan(e.x - lastX, e.y - lastY)
             lastX = e.x; lastY = e.y
         }
-        onDoubleClicked: e => root.toggle(e.x, e.y)
+        onDoubleClicked: e => { if (e.button === Qt.LeftButton) root.toggle(e.x, e.y) }
     }
     property bool quiet: false              // the pointer rests: hidden with the buttons
     WheelHandler {

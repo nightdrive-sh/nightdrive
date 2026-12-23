@@ -10,6 +10,7 @@ Rectangle {
     id: root
     required property QtObject c
     required property var store
+    required property var acts
     property var photo: null
     property bool low: false                // along the bottom
     readonly property real needs: content.height + 44       // high, along the bottom
@@ -22,7 +23,8 @@ Rectangle {
 
     // `photos info` of this photo; until it comes, what the timeline knew
     readonly property var facts: photo && store.info && store.info.file === photo.file ? store.info : null
-    readonly property string folder: photo && photo.file.includes("/") ? photo.file.slice(0, photo.file.lastIndexOf("/")) : ""
+    readonly property bool trashed: !!photo && photo.left !== undefined
+    readonly property string folder: photo ? Words.folder(trashed ? photo.from : photo.file) : ""
     function tilde(path) { const home = Quickshell.env("HOME"); return home && path.startsWith(home + "/") ? "~" + path.slice(home.length) : path }
 
     readonly property var rows: !photo ? [] : [
@@ -31,7 +33,8 @@ Rectangle {
         { name: "Camera", text: facts && facts.camera || "" },
         { name: "Size", text: photo.width ? Words.number(photo.width) + " × " + Words.number(photo.height) : "",
           more: (photo.width ? (photo.width * photo.height / 1e6).toFixed(1) + " MP" : "") + (facts ? (photo.width ? "  ·  " : "") + Words.size(facts.size) : "") },
-        { name: "Folder", text: folder || "Pictures", more: tilde(store.library + "/" + photo.file), goes: true }
+        trashed ? { name: "In Trash", text: Words.left(photo.left), more: photo.from ? "From " + (folder || "Pictures") : "" }
+                : { name: "Folder", text: folder || "Pictures", more: tilde(store.library + "/" + photo.file), goes: true }
     ].filter(r => r.text || r.more)
 
     Rectangle { width: root.low ? parent.width : 1; height: root.low ? 1 : parent.height; color: root.c.divider; visible: !root.low }
@@ -47,12 +50,18 @@ Rectangle {
             Text {
                 width: parent.width
                 textFormat: Text.PlainText
-                text: root.photo ? root.photo.file.slice(root.photo.file.lastIndexOf("/") + 1) : ""
+                text: root.photo ? Words.name(root.photo.file) : ""
                 wrapMode: Text.WrapAnywhere
                 maximumLineCount: 3
                 elide: Text.ElideRight
                 font.family: root.c.font; font.pixelSize: Theme.size.lead; font.weight: Theme.weight.demibold
                 color: root.c.title
+            }
+            Row {
+                spacing: 6
+                visible: !root.trashed
+                AppButton { c: root.c; glyph: "external-link"; label: "Open in Files"; onClicked: root.acts.openInFiles(root.photo.file) }
+                AppButton { c: root.c; glyph: "copy"; label: "Copy"; tip: "Copy"; keys: "⌘C"; onClicked: root.acts.copy() }
             }
             Grid {
                 width: parent.width

@@ -10,6 +10,9 @@ Item {
     required property QtObject c
     required property var store
     required property var grid
+    required property var acts              // PhotoActions
+    required property var ghost             // PhotoDrag
+    signal menuAsked(Item item, point at)
     required property bool info             // the info panel shows (Place.qml keeps it)
     signal infoToggled()
     signal folderAsked(string folder, string file)
@@ -58,8 +61,9 @@ Item {
             if (!root.open) return
             const p = root.grid.photos[root.grid.index]
             if (!p) { root.open = false; stage.close(null); return }
-            if (p.file === root.photo.file) { if (p !== root.photo) stage.refresh(p); return }
+            const same = p.file === root.photo.file || root.grid.became[root.photo.file] === p.file     // moved, perhaps
             root.grid.away = p.file
+            if (same) { if (p !== root.photo) stage.refresh(p); return }
             stage.show(p, 0)
         }
     }
@@ -86,6 +90,11 @@ Item {
         after: root.open && root.index >= 0 ? root.grid.photos[root.index + 1] || null : null
         before: root.open && root.index > 0 ? root.grid.photos[root.index - 1] : null
         onTurn: d => root.go(d)
+        canDrag: !root.acts.inTrash
+        onDragged: at => { if (root.ghost.active || root.ghost.start([root.photo], root.photo)) root.ghost.over(at) }
+        onDropped: root.ghost.end()
+        onDragLost: root.ghost.cancel()
+        onMenuAsked: at => root.menuAsked(stage, at)
         onClosed: root.grid.away = ""
     }
 
@@ -133,6 +142,7 @@ Item {
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     text: Words.number(root.grid.index + 1) + " of " + Words.photos(root.grid.count)
+                          + (root.photo && root.photo.left !== undefined ? "  ·  " + Words.left(root.photo.left) : "")
                     font.family: root.c.font; font.pixelSize: Theme.size.small
                     color: root.c.text; opacity: 0.8            // over any photo: dim is for the window's ground
                 }
@@ -154,6 +164,16 @@ Item {
                     c: root.c; glyph: "info"; glyphColor: root.c.text; picked: root.info
                     tip: root.info ? "Hide the info" : "Info"; keys: "i"; tipAlign: "right"
                     onClicked: root.infoToggled()
+                }
+                AppHeaderButton {
+                    c: root.c; glyph: root.acts.inTrash ? "undo-2" : "folder-input"; glyphColor: root.c.text
+                    tip: root.acts.inTrash ? "Restore" : "Move to a folder"; keys: root.acts.inTrash ? "u" : "m"; tipAlign: "right"
+                    onClicked: if (root.acts.inTrash) root.acts.restore([root.photo]); else root.acts.askMove()
+                }
+                AppHeaderButton {
+                    c: root.c; glyph: "trash-2"; glyphColor: root.c.text
+                    tip: root.acts.inTrash ? "Delete for good" : "Move to Trash"; keys: "d"; tipAlign: "right"
+                    onClicked: root.acts.remove()
                 }
             }
         }
@@ -194,6 +214,7 @@ Item {
         c: root.c
         store: root.store
         low: root.low
+        acts: root.acts
         photo: root.photo
         width: root.low ? root.width : 290
         height: root.low ? Math.min(needs, root.height / 2) : root.height

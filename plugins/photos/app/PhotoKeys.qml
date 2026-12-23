@@ -9,13 +9,15 @@ AppKeys {
     required property var grid
     required property var viewer
     required property var side              // NavSidebar
+    required property var acts              // PhotoActions
+    required property var menu              // PhotoMenu
     signal viewPicked(string view)
 
     app: "photos"
     list: grid
     sidebar: side
-    marks: false                            // nothing to do with more than one photo yet (#5746)
-    count: grid.count
+    marking: grid.marks.keys
+    rows: grid.photos
     index: grid.index
     onPicked: i => viewer.open ? viewer.to(i) : grid.pick(i)
     navCount: side.rows.length
@@ -26,21 +28,30 @@ AppKeys {
     readonly property bool viewing: viewer.open
     takes: (t, e) => { if (viewing) viewer.wake(); return true }
     readonly property var covered: () => {}
-    does: viewing ? ({
+    // What is done to photos is the same on the timeline and with one open (acts.targets())
+    readonly property var changing: ({
+        "delete": () => acts.remove(), copy: () => acts.copy(), undo: () => acts.undo(),
+        "new": () => acts.askNewFolder(""), newFolder: () => acts.askNewFolder("")
+    })
+    does: Object.assign({}, changing, viewing ? ({
         move: d => viewer.go(d),
         open: (row, i, t) => { if (t === "⏎") viewer.close() },
         close: () => viewer.close(),
-        back: covered, panes: covered, views: covered, stepView: covered, sidebar: covered
+        back: covered, panes: covered, views: covered, stepView: covered, sidebar: covered, select: covered
     }) : ({
         move: d => grid.moveRow(d),
         open: () => { if (grid.index >= 0) viewer.show(grid.index) }
-    })
+    }))
     navDoes: ({})
 
     own: viewing ? viewOwn : gridOwn
-    navOwn: ({ Space: () => side.fold(side.index) ? undefined : pass })
+    navOwn: ({ Space: () => side.fold(side.index) ? undefined : pass, "⌘⇧⌫": () => acts.empty() })
+    readonly property var ownBoth: ({
+        m: () => acts.askMove(), u: () => acts.inTrash ? acts.restore(acts.targets()) : pass, "⌘⇧⌫": () => acts.empty(),
+        Menu: () => menu.atPicked(), "⇧F10": () => menu.atPicked()
+    })
     ownRepeats: ["h", "l", "+", "=", "-", "⌘+", "⌘=", "⌘-", "⌘⇧+"]
-    readonly property var gridOwn: Object.assign({
+    readonly property var gridOwn: Object.assign({}, ownBoth, {
         // From the first photo on to the sidebar, as h does in a list
         h: () => grid.index > 0 ? grid.move(-1) : pass, "←": () => grid.index > 0 ? grid.move(-1) : pass,
         l: () => grid.move(1), "→": () => grid.move(1),
@@ -48,7 +59,7 @@ AppKeys {
         i: () => { if (grid.index >= 0) { viewer.show(grid.index); if (!viewer.info) viewer.infoToggled() } },
         PgDn: () => grid.page(1), PgUp: () => grid.page(-1)
     }, sizes(d => grid.zoom(d)))
-    readonly property var viewOwn: Object.assign({
+    readonly property var viewOwn: Object.assign({}, ownBoth, {
         h: () => viewer.go(-1), "←": () => viewer.go(-1), PgUp: () => viewer.go(-1),
         l: () => viewer.go(1), "→": () => viewer.go(1), PgDn: () => viewer.go(1),
         Space: () => viewer.close(),

@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 
 import index
+import library
 import thumbs
 
 TASKS_WATCH = Path(__file__).resolve().parents[2] / "tasks/lib/watch.py"
@@ -47,11 +48,17 @@ class Watcher(watch.Watcher):
     def __init__(self, source):
         super().__init__(source.root)
         self.source = source
+        self.trash = os.path.join(self.root, library.TRASH)
+
+    def trash_new(self):
+        return self.trash not in self.dirs.values() and os.path.isdir(self.trash)
 
     def setup(self):
         if not os.path.isdir(self.root):
             return super().setup()
         want = {self.root, *(os.path.join(self.root, d) for d in self.source.walk().dirs)}
+        if os.path.isdir(self.trash):       # the clean-up empties it with the window open
+            want.add(self.trash)
         for wd, path in list(self.dirs.items()):
             if path not in want:
                 watch.libc.inotify_rm_watch(self.fd, wd)
@@ -165,6 +172,9 @@ def run(source):
             was, whole = whole, w.setup()
             if whole and not was:
                 pending = pending or time.monotonic()
+        # The Trash's folder comes with the first photo put there, under a dot name nothing is told of
+        if pending and w.trash_new():
+            w.setup()
         now = time.monotonic()
         if pending and (not evs or now - pending > LATEST) or now - last >= RESCAN:
             if not pending:

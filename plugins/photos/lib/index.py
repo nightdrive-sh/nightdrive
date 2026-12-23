@@ -15,7 +15,7 @@ import meta
 VERSION = 1             # raised with the tables or with what meta reads: the index is made again
 BATCH = 200             # photos written at a time, so a window open meanwhile fills as they come
 STEP = 1.5              # s of reading in one scan of whole()
-KEEP_GONE = 45 * 86400  # s a thumbnail outlives its photo: the Trash (30 days) shows it and Restore needs it
+KEEP_GONE = 45 * 86400  # s a thumbnail outlives its photo, which may come back (moved out and in again)
 
 TABLES = """
 CREATE TABLE photos (file BLOB PRIMARY KEY, folder BLOB, store TEXT, size INTEGER, mtime INTEGER, key TEXT,
@@ -116,6 +116,40 @@ def _drop(db, files):
     for f in files:
         db.execute("INSERT OR REPLACE INTO gone SELECT key, ? FROM photos WHERE file = ?", (now, f))
         db.execute("DELETE FROM photos WHERE file = ?", (f,))
+
+
+def renamed(db, pairs):
+    """Photos moved by Photos itself, [(from, to)]: their rows go with them, and nothing is read again"""
+    db.execute("BEGIN IMMEDIATE")
+    for old, new in pairs:
+        old, new = os.fsencode(old), os.fsencode(new)
+        if db.execute("SELECT 1 FROM photos WHERE file = ?", (old,)).fetchone():     # else a scan has seen it already
+            db.execute("DELETE FROM photos WHERE file = ?", (new,))
+            db.execute("UPDATE photos SET file = ?, folder = ? WHERE file = ?", (new, os.path.dirname(new), old))
+    bump(db)
+    db.execute("COMMIT")
+
+
+def forget(db, files):
+    """Photos deleted for good, out of the index. Returns the keys no other photo has, whose pictures are to go too"""
+    raw = [os.fsencode(f) for f in files]
+    db.execute("BEGIN IMMEDIATE")
+    keys = {k for f in raw for (k,) in db.execute("SELECT key FROM photos WHERE file = ?", (f,))}
+    db.executemany("DELETE FROM photos WHERE file = ?", [(f,) for f in raw])
+    keys = {k for k in keys if not db.execute("SELECT 1 FROM photos WHERE key = ?", (k,)).fetchone()}
+    db.executemany("DELETE FROM gone WHERE key = ?", [(k,) for k in keys])
+    bump(db)
+    db.execute("COMMIT")
+    return keys
+
+
+def folder_made(db, folder):
+    """A folder Photos made itself, and those over it that came with it"""
+    with contextlib.suppress(sqlite3.Error):        # the next scan finds it
+        while folder:
+            db.execute("INSERT OR IGNORE INTO dirs VALUES (?)", (os.fsencode(folder),))
+            folder = os.path.dirname(folder)
+        bump(db)
 
 
 def _write(db, rows):

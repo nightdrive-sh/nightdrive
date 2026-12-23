@@ -23,11 +23,11 @@ function shape(p) { return p.width && p.height ? Math.max(0.4, Math.min(4, p.wid
 
 function gapOf(size) { return size < 60 ? 2 : size < 100 ? 3 : 6 }
 
-function groups(photos, letters) {
+function groups(photos, keyOf) {
     const out = []
     let key = null
     for (let i = 0; i < photos.length; i++) {
-        const k = photos[i].taken.slice(0, letters)
+        const k = keyOf(photos[i])
         if (k !== key) { key = k; out.push({ key: k, first: i, count: 0 }) }
         out[out.length - 1].count++
     }
@@ -39,14 +39,17 @@ function groups(photos, letters) {
 function prepare(photos) {
     const at = new Map(), shapes = new Array(photos.length), by = {}
     for (let i = 0; i < photos.length; i++) { at.set(photos[i].file, i); shapes[i] = shape(photos[i]) }
-    for (const letters of [4, MONTH, DAY]) by[letters] = groups(photos, letters)
-    return { photos: photos, at: at, shapes: shapes, by: by }
+    // The Trash's photos (`left`: the days until each goes) are under those at every size, and in no months
+    const trash = photos.length > 0 && photos[0].left !== undefined
+    for (const letters of [4, MONTH, DAY]) by[letters] = groups(photos, trash ? p => "left:" + p.left : p => p.taken.slice(0, letters))
+    if (trash) by[MONTH] = []
+    return { photos: photos, at: at, shapes: shapes, by: by, trash: trash }
 }
 
 function flow(list, width, step, compact) {
     const photos = list.photos, shapes = list.shapes
     if (!photos.length || width < 1) return NONE
-    const H = STEPS[step].size, letters = STEPS[step].head, days = letters === DAY, gap = gapOf(H)
+    const H = STEPS[step].size, letters = list.trash ? DAY : STEPS[step].head, days = letters === DAY, gap = gapOf(H)
     const tiles = [], heads = [], bands = [], months = list.by[MONTH]
     const top = compact ? 40 : 46               // a month's or a year's heading, with the room under it
     let x = 0, band = null, month = "", m = -1
@@ -66,7 +69,7 @@ function flow(list, width, step, compact) {
     }
 
     for (const g of list.by[letters]) {
-        const isNew = days && g.key.slice(0, MONTH) !== month, end = g.first + g.count
+        const isNew = days && !list.trash && g.key.slice(0, MONTH) !== month, end = g.first + g.count
         month = g.key.slice(0, MONTH)
         let natural = -gap
         for (let i = g.first; i < end; i++) natural += shapes[i] * H + gap

@@ -4,6 +4,7 @@ import os
 
 import library
 import thumbs
+import trash
 
 
 def _in(folder):
@@ -19,35 +20,64 @@ def _where(folder):
     if folder is not None:
         return _in(folder)
     parts, args = ["1"], []
-    for f in (*library.OWN, *library.hidden()):
+    for f in (library.HIDDEN, *library.OWN, *library.hidden()):
         sql, more = _in(f)
         parts.append(f"NOT {sql}")
         args += more
     return " AND ".join(parts), args
 
 
+def _about(source):
+    """What an answer says once, not in each photo: its original is root/file (when here), its thumbnails
+    thumbs.large/key and thumbs.small/key"""
+    return {"root": source.root, "thumbs": {s: str(thumbs.folder(source, s)) for s in thumbs.SIZES}}
+
+
+def _photos(db, source, where, args):
+    have = thumbs.made(source)
+    for file, taken, w, h, key, store in db.execute(
+            f"SELECT file, taken, width, height, key, store FROM photos WHERE {where} "
+            "ORDER BY taken DESC, file DESC", args):
+        yield {"file": os.fsdecode(file), "taken": taken, "width": w, "height": h, "key": key, "thumb": key in have,
+               "here": store == source.name}
+
+
 def months(db, source, folder=None, month=None, counts=False):
-    """{root, thumbs, count, months: [{month, count, photos}]}, newest first. root and thumbs are said once and not in
-    each photo: its original is root/file (when here), its thumbnails thumbs.large/key and thumbs.small/key"""
+    """{root, thumbs, count, months: [{month, count, photos}]}, newest first"""
     where, args = _where(folder)
     if month:
         where, args = f"{where} AND substr(taken, 1, 7) = ?", [*args, month]
-    out, have = [], set() if counts else thumbs.made(source)
+    out = []
     if counts:
         for m, n in db.execute(f"SELECT substr(taken, 1, 7) m, count(*) FROM photos WHERE {where} "
                                "GROUP BY m ORDER BY m DESC", args):
             out.append({"month": m, "count": n})
     else:
-        for file, taken, w, h, key, store in db.execute(
-                f"SELECT file, taken, width, height, key, store FROM photos WHERE {where} "
-                "ORDER BY taken DESC, file DESC", args):
-            if not out or out[-1]["month"] != taken[:7]:
-                out.append({"month": taken[:7], "count": 0, "photos": []})
+        for p in _photos(db, source, where, args):
+            if not out or out[-1]["month"] != p["taken"][:7]:
+                out.append({"month": p["taken"][:7], "count": 0, "photos": []})
             out[-1]["count"] += 1
-            out[-1]["photos"].append({"file": os.fsdecode(file), "taken": taken, "width": w, "height": h, "key": key,
-                                      "thumb": key in have, "here": store == source.name})
-    return {"root": source.root, "thumbs": {s: str(thumbs.folder(source, s)) for s in thumbs.SIZES},
-            "count": sum(m["count"] for m in out), "months": out}
+            out[-1]["photos"].append(p)
+    return {**_about(source), "count": sum(m["count"] for m in out), "months": out}
+
+
+def _deleted(source, file):
+    """What the Trash knows of a photo in it: {from, deleted, left}, the days until it goes for good. One that nothing
+    tells of starts its days at the next clean-up"""
+    origin, at = trash.read(source.root, os.path.basename(file)) or ("", trash.now())
+    return {"from": origin, "deleted": trash.said(at), "left": trash.left(at)}
+
+
+def trashed(db, source):
+    """{root, thumbs, count, photos}: what is in the Trash, the latest deleted first"""
+    out = [{**p, **_deleted(source, p["file"])} for p in _photos(db, source, *_in(library.TRASH))]
+    out.sort(key=lambda p: p["deleted"], reverse=True)
+    return {**_about(source), "count": len(out), "photos": out}
+
+
+def in_trash(db):
+    where, args = _in(library.TRASH)
+    return db.execute(f"SELECT count(*) FROM photos WHERE {where}", args).fetchone()[0]
 
 
 def _names(db):
@@ -56,7 +86,7 @@ def _names(db):
     for f in list(out):
         while f := os.path.dirname(f):
             out.add(f)
-    return out - {""} | set(library.OWN)
+    return {f for f in out if f and not library.in_trash(f)} | set(library.OWN)
 
 
 def is_folder(db, folder):
@@ -74,9 +104,11 @@ def folders(db):
             total[f] = total.get(f, 0) + n      # get: a scan may drop one between the reads
             f = os.path.dirname(f)
     hide = library.hidden()
+    # The folder hidden: this one, or the one it is in, which is then what is shown again
+    by = lambda f: min((h for h in hide if library.under(f, h)), key=len, default="")     # noqa: E731
     kind = lambda f: next((o.lower() for o in library.OWN if library.under(f, o)), "folder")     # noqa: E731
     row = lambda f: {"folder": f, "name": os.path.basename(f), "count": total[f], "kind": kind(f),     # noqa: E731
-                     "hidden": any(library.under(f, h) for h in hide)}
+                     "hidden": bool(by(f)), "hiddenBy": by(f)}
     place = lambda f: (kind(f) != "folder", f.casefold().split("/"))     # noqa: E731
     return [row(f) for f in sorted(names, key=place)]
 
@@ -90,7 +122,8 @@ def info(db, source, file):
     folder, store, size, key, taken, dated, w, h, cam, broken = r
     here = store == source.name
     made = key in thumbs.made(source)
-    return {"file": file, "name": os.path.basename(file), "folder": os.fsdecode(folder), "here": here,
+    return {**(_deleted(source, file) if library.in_trash(file) else {}),
+            "file": file, "name": os.path.basename(file), "folder": os.fsdecode(folder), "here": here,
             "path": os.path.join(source.root, file) if here else None, "taken": taken, "dated": dated, "size": size,
             "width": w, "height": h, "camera": cam, "key": key, "broken": bool(broken),
             "thumbs": {s: str(thumbs.folder(source, s) / key) if made else None for s in thumbs.SIZES}}

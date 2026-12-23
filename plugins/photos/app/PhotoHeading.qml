@@ -3,7 +3,7 @@ import qs
 import qs.kit
 import "Words.js" as Words
 
-// A heading of the timeline: a year's or a month's (big) or a day's, and how many photos it has. The months' and days'
+// A heading of the timeline: a year's or a month's (big), a day's or in the Trash its days left, and how many photos it has. The months' and days'
 // names by the region, as everywhere
 Item {
     id: root
@@ -16,6 +16,7 @@ Item {
     width: spot ? spot.w : 0
     height: big ? 34 : 24
     function words(key) {
+        if (key.startsWith("left:")) return Words.left(Number(key.slice(5)))
         if (key.length === 4) return key
         if (key.length === 7) return Regional.format(key + "-01", "month")
         return Regional.format(key, Regional.region.order === "mdy" ? "ddd, MMMM d" : "ddd d MMMM")
