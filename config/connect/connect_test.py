@@ -52,7 +52,11 @@ elif fwd:
 p = subprocess.Popen(["sh", "-c", cmd])
 die = os.environ.get("SSH_DIES")
 if die:
+    # Counted from the viewer's start, not ssh's own: on a busy machine the share takes longer than that to begin
+    began, up = time.time(), os.environ["T"] + "/viewer.up"
     def cut():
+        while not (os.path.exists(up) and os.path.getmtime(up) >= began - 0.1):
+            time.sleep(0.1)
         time.sleep(float(die)); p.send_signal(signal.SIGHUP); os._exit(255)
     threading.Thread(target=cut, daemon=True).start()
 sys.exit(p.wait())
