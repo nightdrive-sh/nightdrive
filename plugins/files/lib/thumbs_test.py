@@ -1,6 +1,6 @@
 """thumbs.py: the freedesktop cache's names, a picture drawn once and used again, a changed file drawn again, a file
 that can't be drawn marked as failed, and the other kinds left out. Runs in a throwaway XDG_CACHE_HOME."""
-import hashlib, io, json, os, shutil, sys, tempfile, unittest
+import hashlib, io, json, os, shutil, subprocess, sys, tempfile, unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -97,6 +97,26 @@ class Draw(unittest.TestCase):
         self.assertTrue(Path(rows[0]["thumb"]).exists())
         # A second run finds it in the cache
         self.assertEqual(self.run_main(self.src), rows)
+
+    def test_paths_on_stdin(self):
+        """As Format.wire writes them: a "%" and a byte that isn't UTF-8 come back (#4895)"""
+        odd = os.fsencode(self.dir) + b"/100% k\xe4yr\xe4.png"
+        shutil.copy(self.src, odd)
+        wired = b"\0".join(p.replace(b"%", b"%25").replace(b"\xe4", b"%E4") for p in (os.fsencode(self.src), odd))
+        run = subprocess.run([sys.executable, thumbs.__file__, "large", "--paths-from", "-"], input=wired,
+                             capture_output=True, timeout=30, check=True)
+        self.assertEqual([os.fsencode(json.loads(x)["path"]) for x in run.stdout.splitlines()],
+                         [os.fsencode(self.src), odd])
+
+    def test_drawn_again_when_changed_within_the_same_second(self):
+        """The cache's time is in whole seconds: the size tells a file read half written from the whole one"""
+        whole = self.src.read_bytes()
+        self.src.write_bytes(whole[:60])
+        os.utime(self.src, (1_000_000_000, 1_000_000_000))
+        self.assertIsNone(thumbs.draw(self.src, "large"))
+        self.src.write_bytes(whole)
+        os.utime(self.src, (1_000_000_000, 1_000_000_000))
+        self.assertIsNotNone(thumbs.draw(self.src, "large"))
 
 
 @unittest.skipUnless(GdkPixbuf and shutil.which("pdftoppm"), "needs pdftoppm (poppler-utils)")

@@ -4,8 +4,10 @@ FolderListModel watches a folder's entries, not its files, so a file grown in pl
 which only rebuilt the rows from the model's old data. Folder.reread() makes the model list the folder anew.
 
 Folder.qml runs in Quickshell (offscreen) on a throwaway folder: a file of 5000 bytes is grown to 12000, then
-reread() is called, and the rows must say 12000."""
+reread() is called, and the rows must say 12000. A file written in place and closed is read again by itself, once
+listing.py says so (#5785)."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -34,8 +36,8 @@ ShellRoot {
     }
     Process {
         id: grow
-        command: ["truncate", "-s", "12000", "%(dir)s/f.bin"]
-        onExited: { f.step = 2; f.reread() }
+        command: %(grow)s
+        onExited: { f.step = 2; %(then)s }
     }
     // The old size still after a while: the test says so, not a hang
     Timer { running: true; interval: 4000; onTriggered: { console.warn("RESULT " + (f.rows[0] ? f.rows[0].size : -1)); Qt.quit() } }
@@ -46,13 +48,21 @@ ShellRoot {
 @unittest.skipUnless(shutil.which("qs") and shutil.which("truncate"), "needs Quickshell (qs) and truncate")
 class Reread(unittest.TestCase):
     def test_a_file_grown_in_place_shows_its_new_size(self):
+        self.grown("f.reread()", ["truncate", "-s", "12000"])
+
+    def test_a_file_written_in_place_is_read_again_by_itself(self):
+        # The wait lets listing.py's watch be there first, as a person's save comes long after the folder is opened
+        self.grown("", ["sh", "-c", 'sleep 1; head -c 12000 /dev/zero > "$0"'])
+
+    def grown(self, then, grow):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "d"
             folder.mkdir()
             (folder / "f.bin").write_bytes(b"\0" * 5000)
             shell = Path(tmp) / "shell"
             shell.mkdir()
-            (shell / "shell.qml").write_text(RUNNER % {"app": HERE, "dir": folder})
+            (shell / "shell.qml").write_text(RUNNER % {
+                "app": HERE, "dir": folder, "then": then, "grow": json.dumps([*grow, f"{folder}/f.bin"])})
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", XDG_CACHE_HOME=tmp + "/cache")
             run = subprocess.run(["qs", "-p", str(shell)], env=env, capture_output=True, text=True, timeout=60)
             sizes = [line.split("RESULT ", 1)[1].strip() for line in (run.stdout + run.stderr).splitlines()

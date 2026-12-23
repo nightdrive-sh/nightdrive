@@ -52,8 +52,10 @@ class Listing(unittest.TestCase):
         self.assertEqual([r["name"] for r in d["rows"]], ["caf\udce9.txt"])
         r = d["rows"][0]
         self.assertEqual((r["path"], r["dir"], r["size"]), (self.tmp + "/caf\udce9.txt", False, 3))
-        # A UTF-8 name made: the model shows it, no new line; a Latin-1 one: a line with it
-        touch(self.dir + b"/b.txt")
+        # A UTF-8 name written: the model has its row, and is told of the write (#5785); a Latin-1 one: a line with it
+        touch(self.dir + b"/b.txt", b"1234")
+        d = self.line(p)
+        self.assertEqual([(r["name"], r["size"]) for r in d["written"]], [("b.txt", 4)])
         os.mkdir(self.dir + b"/na\xefve")
         d = self.line(p)
         self.assertEqual([(r["name"], r["dir"]) for r in d["rows"]], [("caf\udce9.txt", False), ("na\udcefve", True)])

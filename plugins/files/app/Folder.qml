@@ -61,12 +61,24 @@ Item {
             onRead: line => {
                 let d
                 try { d = JSON.parse(line) } catch (e) { return }
-                if (!d.rows || d.folder !== root.path) return       // a line of the folder left
+                if (d.folder !== root.path) return       // a line of the folder left
+                if (d.written) { root.written(d.written); return }
+                if (!d.rows) return
                 root.extra = d.rows.map(r => Object.assign(r, { modified: new Date(r.modified) }))
                 root.extraPath = d.folder
                 if (root.raw) root.rebuild(); else later.restart()
             }
         }
+    }
+    // Files written in place, which the model isn't told of: read again when a row's size or time is no longer the file's
+    // (a new file's is mostly right already), so the grid draws a changed picture's thumbnail anew (#5785). Only the
+    // model: list() would start the helper that says so again
+    function written(files) {
+        const now = {}
+        for (const f of files) now[f.name] = f
+        // 1 ms: Python's and Qt's rounding of the file's time
+        if (all.some(r => { const f = now[r.name]; return f && (f.size !== r.size || Math.abs(f.modified - r.modified) > 1) }))
+            model.sortReversed = !model.sortReversed
     }
     // Rows come and go one by one as a folder is read: one rebuild for the lot
     Timer { id: later; interval: 40; onTriggered: root.rebuild() }

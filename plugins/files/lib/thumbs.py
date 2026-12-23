@@ -6,7 +6,8 @@ as it is. A file that can't be drawn gets an empty mark under fail/nightdrive-fi
 changes.
 
     thumbs.py SIZE PATH...      # SIZE: large (256 px) or x-large (512 px)
-    thumbs.py --wire SIZE PATH...   # the paths as Format.wire writes them: a byte that isn't UTF-8 as "%XX" (#4895)
+    thumbs.py SIZE --paths-from -   # the paths on stdin, NUL between them, as Format.wire writes them: a byte that
+                                    # isn't UTF-8 as "%XX" (#4895). A large folder's would pass argv's limit (#5785)
 
 prints one JSON line per file it has a thumbnail for, {"path", "thumb"}, as each is ready: those in the cache first,
 then the ones drawn, a few at a time. Files of other kinds print nothing. Pictures are drawn with GdkPixbuf, a PDF's
@@ -62,12 +63,14 @@ def _pixbuf():
     return GdkPixbuf
 
 
-def valid(png, mtime):
-    """A thumbnail in the cache is good while its Thumb::MTime is the file's"""
+def valid(png, st):
+    """A thumbnail in the cache is good while its Thumb::MTime is the file's, and its Thumb::Size where it has one: the
+    time is in whole seconds, and a picture drawn half written is often done within the same one (#5785)"""
     try:
         GdkPixbuf = _pixbuf()
         pb = GdkPixbuf.Pixbuf.new_from_file(str(png))
-        return pb.get_option("tEXt::Thumb::MTime") == str(mtime)
+        return (pb.get_option("tEXt::Thumb::MTime") == str(int(st.st_mtime))
+                and pb.get_option("tEXt::Thumb::Size") in (None, str(st.st_size)))
     except Exception:
         return False
 
@@ -134,10 +137,9 @@ def draw(path, size):
     if not stat.S_ISREG(st.st_mode):
         return None
     u, out, fail = names(path, size)
-    mtime = int(st.st_mtime)
-    if out.exists() and valid(out, mtime):
+    if out.exists() and valid(out, st):
         return out
-    if fail.exists() and valid(fail, mtime):
+    if fail.exists() and valid(fail, st):
         return None
     px = SIZES[size]
     try:
@@ -174,21 +176,21 @@ def emit(path, thumb):
 
 
 def main(argv):
-    if argv[1:2] == ["--wire"]:
-        argv = argv[:1] + [os.fsdecode(unquote_to_bytes(a)) for a in argv[2:]]
+    if argv[2:] == ["--paths-from", "-"]:
+        argv = argv[:2] + [os.fsdecode(unquote_to_bytes(p)) for p in sys.stdin.buffer.read().split(b"\0") if p]
     if len(argv) < 2 or argv[1] not in SIZES:
-        print("usage: thumbs.py large|x-large PATH...", file=sys.stderr)
+        print("usage: thumbs.py large|x-large PATH...|--paths-from -", file=sys.stderr)
         return 2
     size, paths = argv[1], [p for p in argv[2:] if kind(p)]
     # Those already in the cache at once, in the order given (the grid's, so the top ones come first)
     todo = []
     for p in paths:
         try:
-            mtime = int(os.stat(p).st_mtime)
+            st = os.stat(p)
         except OSError:
             continue
         _, out, _ = names(p, size)
-        if out.exists() and valid(out, mtime):
+        if out.exists() and valid(out, st):
             emit(p, out)
         else:
             todo.append(p)
