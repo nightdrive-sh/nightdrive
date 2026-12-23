@@ -10,6 +10,8 @@ Sh {
     property bool dropping: false
     property bool missed: false             // an answer was dropped, or a read is wanted
     function read() { if (dropping) missed = true; else reread() }
+    // Again and again while it shows: one that takes longer than the time between isn't started over
+    function poll() { if (!running) read() }
     function changed() {
         if (running) missed = true
         dropping = true

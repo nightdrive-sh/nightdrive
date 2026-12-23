@@ -37,10 +37,11 @@ ask() {
   exit 1
 }
 
+# (POWER_SUPPLY_SYSFS: the tests point it at a made-up one)
 # The machine's own battery, as topbar/scripts/status finds it (not a Bluetooth mouse's: scope Device)
 has_battery() {
   local d
-  for d in /sys/class/power_supply/*; do
+  for d in "${POWER_SUPPLY_SYSFS:-/sys/class/power_supply}"/*; do
     [[ $(cat "$d/type" 2>/dev/null) == Battery && $(cat "$d/scope" 2>/dev/null) != Device ]] && return 0
   done
   return 1

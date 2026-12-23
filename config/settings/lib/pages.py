@@ -19,7 +19,7 @@ from pathlib import Path
 HOME = Path(os.path.expanduser("~"))
 PAGES = Path(__file__).resolve().parent.parent / "pages"
 CONFIG = PAGES.parent.parent            # the checkout's config/
-POWER = Path("/sys/class/power_supply")
+POWER = Path(os.environ.get("POWER_SUPPLY_SYSFS", "/sys/class/power_supply"))
 # The sidebar's order: the look and the hardware first, what is set once last
 ORDER = ("appearance", "displays", "sound", "network", "bluetooth", "behaviour", "apps", "claude", "backup", "region", "system")
 
@@ -49,6 +49,14 @@ def battery(_):
         return any(read(d / "type") == "Battery" and read(d / "scope") != "Device" for d in POWER.iterdir())
     except OSError:
         return False
+
+
+def backlight(name):       # screen, kbd: the script fails without one
+    return answer([CONFIG / "hypr/scripts/brightness", name]) is not None
+
+
+def low_power(_):
+    return (answer([CONFIG / "hypr/scripts/low-power", "status", "--json"]) or {}).get("available") is True
 
 
 def game_mode(_):
@@ -88,7 +96,7 @@ def claude_accounts(_):
 
 
 NEEDS = {"plugin": plugin, "trial": trial, "battery": battery, "firefox": firefox, "fumon": fumon, "ssh-server": ssh_server,
-         "game-mode": game_mode, "claude-accounts": claude_accounts}
+         "game-mode": game_mode, "low-power": low_power, "backlight": backlight, "claude-accounts": claude_accounts}
 
 
 def met(needs):

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.prefs
 
 // The launcher's Settings › Claude › Access: what Claude Code may use of this desktop through Nightdrive's MCP server
 // (config/mcp, plan: Dashboard #1761). At the top the server itself, on or off (`nightdrive mcp install|remove`); then
@@ -25,11 +26,11 @@ Item {
 
     // access.py's summary: { chosen, level, own, areas: [...], problem? }
     property var now: null
-    // `nightdrive mcp status --json --quick`: { claude, server, allowed, … }; null until read
-    property var server: null
-    property bool serverBusy: false          // install or remove still running
-    property string serverError: ""          // what it said when it didn't do it
-    property var serverAsked: null           // after install (true) or remove (false): its last line, kept if nothing changed
+    // The server on or off: prefs/, which Settings' Claude page uses too
+    ClaudeTools {
+        id: tools
+        onChanging: if (w.launcher && w.levels.indexOf(w.launcher.level) >= 0) w.launcher.keepSelection()
+    }
     // The level's name on Settings' own row, read from the file itself: no command on every open of Settings
     property string fileLevel: ""
     FileView {
@@ -63,31 +64,6 @@ Item {
         onRunningChanged: if (!running && again) { again = false; running = true }
     }
     function reread() { if (accessProc.running) accessProc.again = true; else accessProc.running = true }
-    // Reads in order; the one after install or remove carries what was asked (its job), so a read started before that
-    // ended (re-entering the level) doesn't end the switch's busy: Enter then would queue the opposite command (#4755)
-    function readStatus(asked) { statusProc.run([nd, "mcp", "status", "--json", "--quick"], asked || null) }
-    ShQueue {
-        id: statusProc
-        mergeStderr: false   // its answer is JSON
-        onDone: (asked, text) => {
-            if (w.launcher && w.levels.indexOf(w.launcher.level) >= 0) w.launcher.keepSelection()
-            try { w.server = JSON.parse(text) } catch (e) { w.server = {} }   // shown as without Claude Code
-            if (!asked && (serverProc.running || w.serverAsked)) return   // still busy: its own read comes after
-            // e.g. remove when the server was added by hand: it says so, and the switch stays as it was
-            if (asked) w.serverError = w.serverOn === asked.on ? "" : asked.said
-            w.serverAsked = null
-            w.serverBusy = false
-        }
-    }
-    Sh {
-        id: serverProc
-        property bool on: false
-        script: '"$HOME/.local/bin/nightdrive" mcp ' + (on ? "install" : "remove") + " --yes"
-        onResult: text => {
-            w.serverAsked = { on: serverProc.on, said: text.trim().split("\n").pop() || "It didn't change" }
-            w.readStatus(w.serverAsked)
-        }
-    }
     // A change shows at once, and what applies is read back after it (a row set to the level's value follows it again)
     // One write at a time, in order: a second press while the first runs isn't lost
     property var queue: []
@@ -103,7 +79,6 @@ Item {
     }
 
     function presetName(id) { const p = presets.find(p => p[0] === id); return p ? p[1] : id }
-    readonly property bool serverOn: !!(server && server.server)
 
     function footer(level, query) {
         const cur = launcher.results[launcher.selIndex] || {}
@@ -114,22 +89,22 @@ Item {
     }
     function opened() {}
     function entered(level) {
-        if (level === "claudeaccess") { reread(); readStatus() }
+        if (level === "claudeaccess") { reread(); tools.read() }
     }
 
     function items(level, q) {
         const l = launcher
         if (level === "claudeaccess") {
             if (failed) return l.hint("Access can't be read: see `nightdrive mcp access` in a terminal")
-            if (!now || !server) return l.hint("Loading…")
-            const top = !server.claude
+            if (!now || !tools.server) return l.hint("Loading…")
+            const top = !tools.claude
                 ? [{ kind: "note", name: "Claude Code isn't installed. These apply once it is, and Nightdrive's tools are on" }]
-                : [{ kind: "caserver", name: "Nightdrive's tools in Claude Code", glyph: "sparkles", switchOn: serverOn, switchBusy: serverBusy,
-                     sub: serverBusy ? (serverOn ? "Turning off…" : "Turning on…")
-                        : serverOn ? "Claude Code can use your desktop as allowed below" : "Off: Claude Code doesn't see your desktop" }]
-                  .concat(serverError ? [{ kind: "note", name: serverError }] : [])
+                : [{ kind: "caserver", name: "Nightdrive's tools in Claude Code", glyph: "sparkles", switchOn: tools.on, switchBusy: tools.busy,
+                     sub: tools.busy ? tools.says
+                        : tools.on ? "Claude Code can use your desktop as allowed below" : "Off: Claude Code doesn't see your desktop" }]
+                  .concat(tools.error ? [{ kind: "note", name: tools.error }] : [])
                   // Claude Code's own permissions that let it past these limits (#1837)
-                  .concat((server.warnings || []).map(t => ({ kind: "note", name: t })))
+                  .concat((tools.server.warnings || []).map(t => ({ kind: "note", name: t })))
             // What leaves the computer, first and short (Dashboard #1834); docs/claude.md › What reaches Anthropic
             // (a quote's lines don't wrap: each is kept short enough for the launcher's width)
             const about = { kind: "quote", name: "Experimental: use it at your own risk. When Claude reads\n"
@@ -157,12 +132,7 @@ Item {
     function activate(it) {
         const l = launcher
         if (it.kind === "caserver") {
-            if (serverBusy) { l.shakeNow(); return true }
-            l.keepSelection()
-            serverBusy = true; serverError = ""
-            // The switch is the user's yes: install shows its change and asks only in a terminal
-            serverProc.on = !serverOn
-            serverProc.running = true
+            if (tools.busy) l.shakeNow(); else tools.set(!tools.on)
             return true
         }
         if (it.kind === "capreset") {

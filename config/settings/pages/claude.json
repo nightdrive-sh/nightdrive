@@ -5,10 +5,13 @@
   "sections": [
     { "name": "", "rows": [
       {"id": "claude-access", "name": "Access", "title": "Claude’s access", "note": "What it may read, change and delete", "glyph": "shield-half", "words": "mcp tools privacy permissions allow ask"},
-      {"id": "claude-tools", "name": "Nightdrive’s tools", "note": "On or off in Claude Code", "glyph": "sparkles", "words": "mcp server on off install", "level": "claudeaccess"},
-      {"id": "claude-accounts", "name": "Accounts", "glyph": "users", "words": "sign in login", "level": "claudeaccounts", "needs": ["claude-accounts"]},
-      {"id": "ask-claude", "name": "Ask Claude", "glyph": "message-circle", "words": "suggestions try recent questions card", "level": "askclaudeprefs"},
-      {"id": "crash-reports", "name": "Crash reports", "glyph": "bug", "words": "crash bug report quit coredump", "level": "crashreports"}
+      {"id": "claude-tools", "name": "Nightdrive’s tools", "note": "On or off in Claude Code", "glyph": "sparkles", "words": "mcp server on off install"},
+      {"id": "claude-accounts", "name": "Accounts", "glyph": "users", "words": "sign in login", "needs": ["claude-accounts"]},
+      {"id": "crash-reports", "name": "Crash reports", "glyph": "bug", "note": "Ask Claude finds out why an app crashed", "words": "crash bug report quit coredump"}
+    ] },
+    { "name": "Ask Claude", "rows": [
+      {"id": "ask-claude-recent", "name": "Recent requests", "glyph": "history", "note": "With ↑ in the empty field", "words": "history questions suggestions card"},
+      {"id": "ask-claude-name", "name": "Name in the bottom bar", "glyph": "text-cursor", "note": "Off, the icon alone", "words": "label text icon only button"}
     ] },
     { "name": "Claude writes", "rows": [
       {"id": "claude-writes-model", "name": "Model", "glyph": "cpu", "words": "write rewrite text", "level": "claudewritemodel"},

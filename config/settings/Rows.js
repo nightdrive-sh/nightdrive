@@ -16,7 +16,7 @@ function expand(rows, controls) {
     }
     return out
 }
-// The rows of a row that is a page of its own
+// The rows of a row that is a page of its own: switches, but for one that names its kind
 function inside(row, controls) {
     const c = controls[row.id]
     return c && c.kind === "page" ? c.rows.map(r => Object.assign(part(row, r), { section: "" })) : []

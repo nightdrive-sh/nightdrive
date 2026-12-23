@@ -38,12 +38,15 @@ class Settings(appkeys_case.Case):
         app.until(lambda s: len(s["rows"]) == 4)
         return app, app.press(*self.PLACES[place][-2:])
 
-    # More areas than show at once, so the list says itself where the pick is
+    # More areas or settings than show at once, so the list says itself where the pick is
+    def listed(self, s):
+        return s["lists"][0] if s["lists"] and ("AccessView" in s["focus"] or s["lists"][0]["type"] == "ListView") else None
+
     def pick(self, s):
-        return s["lists"][0]["current"] if "AccessView" in s["focus"] else super().pick(s)
+        return self.listed(s)["current"] if self.listed(s) else super().pick(s)
 
     def count(self, s):
-        return s["lists"][0]["count"] if "AccessView" in s["focus"] else super().count(s)
+        return self.listed(s)["count"] if self.listed(s) else super().count(s)
 
     def ready(self, s):
         return len(s["rows"]) > 3 and len(s["nav"]) > 3

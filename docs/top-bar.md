@@ -67,7 +67,7 @@ own: the whole screen or one window.
 ## Battery
 
 **Low Power Mode** is tuned's power-saver profile, and turns the icon yellow. The low battery warning at 10 % offers to
-turn it on, and plugging in the charger turns it off. Launcher › Settings › Battery has both switches.
+turn it on, and plugging in the charger turns it off. Settings › System › Power has both switches.
 
 When the battery is low (under 20 % as the laptop goes to sleep, and each minute from 5 %), the open windows are kept. If
 it runs out, the next login asks whether to open them again, each on its workspace.

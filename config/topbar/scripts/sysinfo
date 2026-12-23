@@ -22,7 +22,7 @@ def rd(p, default=""):
     except OSError: return default
 
 # The machine's own battery (MacBook: macsmc-battery), not a Bluetooth mouse's (scope Device); "" on a desktop
-BATTERY = next((d for d in sorted(glob.glob("/sys/class/power_supply/*"))
+BATTERY = next((d for d in sorted(glob.glob(os.environ.get("POWER_SUPPLY_SYSFS", "/sys/class/power_supply") + "/*"))
                 if rd(d + "/type") == "Battery" and rd(d + "/scope") != "Device"), "")
 
 def cpu_times():

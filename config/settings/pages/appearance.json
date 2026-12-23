@@ -20,8 +20,11 @@
       {"id": "top-bar-logo", "name": "Logo", "glyph": "square", "words": "panel launcher icon", "note": "Opens the launcher"}
     ] },
     { "name": "Bottom bar", "rows": [
-      {"id": "bottom-bar", "name": "Show bottom bar", "glyph": "panel-bottom", "words": "sessions claude quick tasks dock taskbar panel hide", "level": "bottombar"},
-      {"id": "bottom-bar-sound", "name": "Bottom bar sound", "glyph": "volume-2", "words": "sessions claude chime", "level": "bottombar"}
+      {"id": "bottom-bar", "name": "Show bottom bar", "glyph": "panel-bottom", "words": "sessions claude quick tasks dock taskbar panel hide"},
+      {"id": "bottom-bar-sessions", "name": "Claude sessions", "glyph": "bot", "words": "claude code chips new session", "note": "Each session, and + for a new one"},
+      {"id": "bottom-bar-tasks", "name": "Quick tasks", "glyph": "list-checks", "words": "tasks later", "note": "An icon for each, while there are any"},
+      {"id": "bottom-bar-ask", "name": "Ask Claude", "glyph": "message-circle", "words": "claude robot button", "note": "Off, its icon is in the top bar"},
+      {"id": "bottom-bar-sound", "name": "Bottom bar sound", "glyph": "volume-2", "words": "sessions claude chime"}
     ] },
     { "name": "Screensaver", "rows": [
       {"id": "screensaver-style", "name": "Style", "glyph": "sparkles", "words": "saver idle lock"},

@@ -19,7 +19,8 @@ RAW = {f.stem: json.loads(f.read_text()) for f in pages.PAGES.glob("*.json")}
 ROWS = [(page, row) for page, p in RAW.items() for s in p["sections"] for row in s["rows"]]
 
 # The launcher's pages whose settings are the window's own now (../moved_test.py)
-MOVED = ("theme", "topbar", "screensaver", "sounds", "launcherprefs", "mousescroll", "region")
+MOVED = ("theme", "topbar", "screensaver", "sounds", "launcherprefs", "mousescroll", "region",
+         "display", "bottombar", "battery", "gamemode", "channel", "claudeaccess", "claudeaccounts", "askclaudeprefs", "crashreports")
 
 
 def launcher():
@@ -73,7 +74,7 @@ class Pages(unittest.TestCase):
                 mock.patch.object(pages, "POWER", Path(home) / "power"), mock.patch.object(pages, "answer", lambda _: None), \
                 mock.patch.object(pages, "says", lambda *_: "none"):
             ids = {r["id"] for p in pages.load() for r in p["rows"]}
-            self.assertFalse(ids & {"battery", "mail", "tailscale", "game-mode", "claude-accounts", "other-displays", "font", "firefox", "remote-login"})
+            self.assertFalse(ids & {"battery", "mail", "tailscale", "game-mode", "claude-accounts", "brightness", "low-power-mode", "other-displays", "font", "firefox", "remote-login"})
             self.assertIn("wifi", ids)
             (Path(home) / ".cache/nightdrive").mkdir(parents=True)
             (Path(home) / ".cache/nightdrive/plugins").write_text("mail\nmirroring\n")

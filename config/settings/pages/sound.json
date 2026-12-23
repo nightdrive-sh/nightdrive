@@ -11,9 +11,12 @@
       {"id": "microphone", "name": "Volume", "glyph": "mic", "words": "microphone input level mute"},
       {"id": "sound-input", "name": "Microphone", "glyph": "mic", "words": "input mic headset"}
     ] },
+    { "name": "Dictation", "rows": [
+      {"id": "dictation-media", "name": "While you dictate", "glyph": "mic-vocal", "words": "speech voice music media pause lower mute keep playing"},
+      {"id": "dictation-mics", "name": "Microphones with the lid closed", "glyph": "laptop", "words": "speech voice lid order companion headphones usb webcam", "note": "The first of these that is there listens"}
+    ] },
     { "name": "More", "rows": [
       {"id": "headphones", "name": "Headphones", "glyph": "headphones", "words": "bluetooth airpods noise cancelling transparency equalizer battery", "level": "headphones"},
-      {"id": "dictation", "name": "Dictation", "glyph": "mic-vocal", "words": "speech voice lid media pause", "level": "dictation"},
       {"id": "app-volumes", "name": "App volumes", "glyph": "sliders-horizontal", "words": "mixer pavucontrol per app devices ports", "run": ["pavucontrol"]}
     ] }
   ]

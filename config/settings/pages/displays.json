@@ -4,9 +4,9 @@
   "words": "screen monitor",
   "sections": [
     { "name": "Brightness", "rows": [
-      {"id": "brightness", "name": "Screen brightness", "glyph": "sun", "words": "dim dimmer brighter backlight", "level": "display"},
-      {"id": "keyboard-backlight", "name": "Keyboard backlight", "glyph": "keyboard", "words": "light lit illumination dim", "level": "display"},
-      {"id": "night-light", "name": "Night light", "glyph": "moon", "words": "night shift warm yellow blue evening", "level": "display"}
+      {"id": "brightness", "name": "Screen brightness", "glyph": "sun", "words": "dim dimmer brighter backlight", "needs": ["backlight:screen"]},
+      {"id": "keyboard-backlight", "name": "Keyboard backlight", "glyph": "keyboard", "words": "light lit illumination dim", "needs": ["backlight:kbd"]},
+      {"id": "night-light", "name": "Night light", "glyph": "moon", "words": "night shift warm yellow blue evening"}
     ] },
     { "name": "Screens", "rows": [
       {"id": "arrange-displays", "name": "Arrange displays", "glyph": "move", "words": "arrangement position place main primary order side"},

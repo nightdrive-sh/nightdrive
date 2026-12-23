@@ -2,7 +2,7 @@
 // The machine's own battery, for the top bar's BatteryMenu and the launcher's DisplayLevels (Settings › Battery).
 
 // upower's words for it; found as in topbar/scripts/status (MacBook: macsmc-battery; Bluetooth devices skipped)
-var SCRIPT = 'for d in /sys/class/power_supply/*; do [ "$(cat "$d/type")" = Battery ] && [ "$(cat "$d/scope" 2>/dev/null)" != Device ] &&\n' +
+var SCRIPT = 'for d in "${POWER_SUPPLY_SYSFS:-/sys/class/power_supply}"/*; do [ "$(cat "$d/type")" = Battery ] && [ "$(cat "$d/scope" 2>/dev/null)" != Device ] &&\n' +
              ' { upower -i "/org/freedesktop/UPower/devices/battery_$(basename "$d" | tr - _)"; break; }; done'
 
 // SCRIPT's output → { percent, state, timeText }; state is "" without a battery

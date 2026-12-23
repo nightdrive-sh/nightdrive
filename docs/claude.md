@@ -61,7 +61,7 @@ The card lists no keys but ⌃C while Claude works: the rest are these.
   ↑ on the top one or the wheel shows eight, and the list scrolls back as far as the history goes (7 days).
 - **A row** says "in window", "working…", or how it ended when not well. A click or Enter brings its conversation back,
   or its window forward.
-- **Settings › Ask Claude** (⌘,) turns ↑ off (⌘H still opens the list), and the button's name in the bottom bar (the
+- **Settings › Claude › Ask Claude** (⌘, opens the Launcher's page) turns ↑ off (⌘H still opens the list), and the button's name in the bottom bar (the
   robot alone then).
 - **With Ask Claude closed**, the bottom bar's robot looks about while Claude is working, and turns red once it has
   answered. A click on it opens Ask Claude again. A notification says so too, and its Open brings the conversation back. Without the bottom bar
@@ -286,7 +286,8 @@ Undo is on the notification for an hour; then Redo undoes the undo.
 
 Launcher › Settings › Claude › *Access*, much like the privacy settings of a phone:
 
-- **On or off** at the top: whether Claude Code has Nightdrive's tools at all.
+- **On or off** at the top: whether Claude Code has Nightdrive's tools at all (also [Settings](settings.md) › Claude ›
+  Nightdrive's tools).
 - **The level** sets every area at once:
   - *Strict*: only Nightdrive's docs and status, so Claude can explain how things work.
   - *Normal*, the default: reading your mail, contacts, calendar, notes, recordings, notifications or a window on screen

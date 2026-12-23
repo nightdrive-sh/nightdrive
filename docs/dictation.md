@@ -41,7 +41,7 @@ own on a Mac, and the default one elsewhere; with the lid closed, the next one t
 ## While you dictate
 
 While the key is held, what plays pauses (Deck, a video in the browser, any player the media keys reach), and after you
-let go, what was playing goes on. **Settings › Sound › Dictation** picks instead **Lower the volume** (this computer's
+let go, what was playing goes on. **Settings › Sound › While you dictate** picks instead **Lower the volume** (this computer's
 sound drops to a tenth), **Mute**, or **Keep playing**; `nightdrive dictation media` shows the choice, and
 `nightdrive dictation media pause|lower|mute|keep` changes it. Lowering and muting reach only this computer's sound:
 Deck playing on a speaker keeps playing then, while a pause stops it there too.
@@ -58,8 +58,8 @@ With the lid closed a laptop's own microphone hears nothing, so dictation takes 
 4. A USB microphone.
 
 The card names the microphone beside the level. When none is there, it says "No microphone hears you: lid closed" as
-soon as you press the key, and nothing is recorded. **Settings › Sound › Dictation** turns each off or on (Enter) and
-changes the order (Ctrl+↑/↓); `nightdrive dictation` shows the same (`--json`), and `nightdrive dictation order
+soon as you press the key, and nothing is recorded. **Settings › Sound › Microphones with the lid closed** turns each off or on
+(Enter) and changes the order (⌥↑ ⌥↓; in the Launcher's Sound › Dictation Ctrl+↑/↓); `nightdrive dictation` shows the same (`--json`), and `nightdrive dictation order
 bluetooth usb`, `on`/`off KIND` change it (kinds: `companion`, `bluetooth`, `display`, `usb`).
 
 ## Accurate dictation

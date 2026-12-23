@@ -100,7 +100,7 @@ The controller's Xbox button opens [Games](../plugins/games/README.md) (without 
 d-pad, A and B work there. While a Steam game runs, the button is Steam's. Launcher › Games lists the same games.
 
 **Game Mode** disables CPU power saving, so games stutter less: otherwise the CPU slows down between frames. It takes
-more power and battery. Launcher › Settings › Game Mode, or `nightdrive game-mode`:
+more power and battery. Settings › System › Game Mode, or `nightdrive game-mode`:
 
 - **While playing** (`playing`, the switch in Games): on when a game starts, off when it ends, back to the power profile
   from before. Pick another profile during a game, and yours stays. It knows the games Games lists, Steam's and your apps', and needs Games on.

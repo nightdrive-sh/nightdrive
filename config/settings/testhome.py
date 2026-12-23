@@ -72,7 +72,51 @@ else:
         f.write(" ".join(sys.argv[1:]) + "\\n")
 """
 
+# The backlights, each kept in a file: brightnessctl -m prints NAME,CLASS,CURRENT,PCT,MAX
+BRIGHTNESSCTL = """#!/bin/bash
+[[ $1 == -d ]] && f=$HOME/light-kbd || f=$HOME/light-screen
+[[ $3 == set ]] && { echo "$4" > "$f"; exit; }
+echo "made-up,backlight,$(cat "$f" 2>/dev/null || echo 40),40%,100"
+"""
+# power-profiles-daemon, its profile in a file
+BUSCTL = """#!/bin/bash
+f=$HOME/profile
+case "$*" in
+  *set-property*) echo "${!#}" > "$f" ;;
+  *ActiveProfile*) echo "s \\"$(cat "$f" 2>/dev/null || echo balanced)\\"" ;;
+  *Profiles*) echo 'aa{sv} 3 "power-saver" "balanced" "performance"' ;;
+  *) exit 1 ;;
+esac
+"""
+UPOWER = """#!/bin/sh
+printf '    state:               discharging\n    time to empty:       4.5 hours\n    percentage:          71%%\n'
+"""
+# The units turned on, a file each
+SYSTEMCTL = """#!/bin/bash
+[[ $1 == --user ]] && shift
+u=$HOME/unit-$(basename "${!#}")
+case $1 in list-unit-files) echo made-up ;; enable) : > "$u" ;; disable) rm -f "$u" ;; is-enabled) [[ -e $u ]] && echo enabled || { echo disabled; exit 1; } ;; esac
+"""
+# ~/.local/bin/nightdrive: the channel, Claude Code's tools (a file that says no: it won't) and its accounts
+NIGHTDRIVE = """#!/bin/bash
+echo "$*" >> "$HOME/nightdrive.asked"
+[[ -e $HOME/slow && $3 != --json ]] && { echo "Working"; sleep 4; echo "Still"; }
+case "$1 $2" in
+  "channel ") cat "$HOME/channel" 2>/dev/null || echo stable ;;
+  "mcp status") printf '{"claude": true, "server": %s}\n' "$([[ -e $HOME/tools ]] && echo true || echo false)" ;;
+  "mcp install") if [[ -e $HOME/refuse ]]; then echo "It was added by hand"; else : > "$HOME/tools"; fi ;;
+  "mcp remove") if [[ -e $HOME/refuse ]]; then echo "It was added by hand"; else rm -f "$HOME/tools"; fi ;;
+  "claude accounts") exec "$HOME/.config/topbar/scripts/claude-accounts" "${@:3}" ;;
+esac
+"""
+BATTERY = {"type": "Battery", "capacity": 71, "status": "Discharging", "power_now": 8500000, "temp": 471, "energy_full": 57900000,
+           "energy_full_design": 69300000, "cycle_count": 329}
+
+# What would open in a terminal, written down
+TERMINAL = '#!/bin/sh\necho "$@" >> "$0.asked"\n'
+
 STUBS = {"qs": QS, "wpctl": WPCTL, "pw-dump": '#!/bin/sh\ncat "$HOME/dump.json"\n',
+         "brightnessctl": BRIGHTNESSCTL, "busctl": BUSCTL, "upower": UPOWER, "systemctl": SYSTEMCTL,
          # the file picker: a picture picked in it
          "zenity": '#!/bin/sh\necho "$HOME/new.jpg"\n',
          # previews: the picture itself
@@ -88,10 +132,10 @@ def screens(home, there=SCREENS):
         scripts.unlink()
         scripts.mkdir()
         for f in (ROOT / "config/hypr/scripts").iterdir():
-            if f.name not in ("arrange", "display"):
+            if f.name not in ("arrange", "display", "terminal"):
                 (scripts / f.name).symlink_to(f)
     (scripts / "arrange.json").write_text(json.dumps(there))
-    for name, text in (("arrange", ARRANGE), ("display", DISPLAY)):
+    for name, text in (("arrange", ARRANGE), ("display", DISPLAY), ("terminal", TERMINAL)):
         (scripts / name).write_text(text)
         (scripts / name).chmod(0o755)
 
@@ -104,12 +148,31 @@ def asked(home, script):
     return lines
 
 
+def machine(home, env):
+    """A laptop's battery, and Claude Code with two accounts."""
+    env["POWER_SUPPLY_SYSFS"] = str(home / "power")
+    battery = home / "power/BAT0"
+    battery.mkdir(parents=True)
+    for name, value in BATTERY.items():
+        (battery / name).write_text("%s\n" % value)
+    for account in (".claude", ".claude-work"):
+        (home / account).mkdir(exist_ok=True)
+        (home / account / ".credentials.json").write_text("{}\n")
+    local = home / ".local/bin"
+    local.mkdir(parents=True, exist_ok=True)
+    for name, text in (("nightdrive", NIGHTDRIVE), ("claude", QUIET)):
+        (local / name).unlink(missing_ok=True)      # may be a link to the checkout's own
+        (local / name).write_text(text)
+        (local / name).chmod(0o755)
+
+
 def fill(home, env):
     screens(home)
+    machine(home, env)
     (home / "dump.json").write_text(json.dumps(DUMP))
     cache = home / ".cache/nightdrive"
     cache.mkdir(parents=True, exist_ok=True)
-    (cache / "plugins").write_text("deck\nnotes\ncontacts\n")
+    (cache / "plugins").write_text("deck\nnotes\ncontacts\ntasks\n")
     # Not the user's own choices, which testwin's home has for the look: every setting at its default
     settings = home / ".config/nightdrive/settings"
     shutil.rmtree(settings, ignore_errors=True)

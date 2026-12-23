@@ -124,13 +124,20 @@ ShellRoot {
         function step(dir) {
             const row = shown[index], control = row && !searching && !grid ? Rows.control(row, moved.controls) : null
             if (!control || control.kind !== "slider") return false
-            if (!control.off) control.set(Steps.next(control.value, dir))
+            if (control.off) return true
+            if (control.step) control.step(dir); else control.set(Steps.next(control.value, dir))
             return true
         }
-        // ⌥↑ ⌥↓ in Top bar's Items: the item one place on, the pick with it
+        // ⌥↑ ⌥↓ in Top bar's Items and Dictation's microphones: the row one place on, the pick with it
         function move(dir) {
             const row = shown[index], control = row && !searching && !grid ? Rows.control(row, moved.controls) : null
             if (control && control.move) control.move(dir)
+        }
+
+        // A question before act(): { question, detail, action, glyph }
+        function sure(question, act) { ask.asks = question; ask.act = act; Qt.callLater(() => ask.visible = true) }
+        function trash(wall) {
+            sure({ question: "Move " + wall.name + " to the trash?", action: "Move to trash" }, () => moved.appearance.walls.remove(wall.id))
         }
 
         IpcHandler {
@@ -179,7 +186,7 @@ ShellRoot {
                     move: d => win.grid ? upDown(d) : pass,
                     back: () => win.innerRow ? win.leave() : pass,
                     close: () => win.innerRow && !win.searching ? win.leave() : pass,
-                    "delete": () => win.grid && win.shown[win.index]?.own ? ask.visible = true : undefined
+                    "delete": () => win.grid && win.shown[win.index]?.own ? win.trash(win.shown[win.index]) : undefined
                 })
                 own: Object.assign({
                     "←": () => win.grid ? sideways(-1) : win.step(-1) ? undefined : pass,
@@ -293,17 +300,20 @@ ShellRoot {
             }
         }
 
-        ChoiceMenu { id: menu; c: win.look; control: row && win.current ? moved.controls[row] || null : null }
+        ChoiceMenu { id: menu; c: win.look; control: row && win.current ? moved.controls[row] || null : null; onAsked: (question, act) => win.sure(question, act) }
         AppConfirm {
             id: ask
             c: win.look
             visible: false
-            readonly property var wall: win.shown[win.index]
-            question: "Move " + (wall ? wall.name : "") + " to the trash?"
-            action: "Move to trash"
+            property var asks: ({})
+            property var act: null
+            question: asks.question || ""
+            detail: asks.detail || ""
+            action: asks.action || ""
+            glyph: asks.glyph || "trash-2"
             onAnswered: ok => {
                 visible = false
-                if (ok && wall && wall.own) moved.appearance.walls.remove(wall.id)
+                if (ok) act()
                 keys.toList()
             }
         }

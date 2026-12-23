@@ -13,7 +13,11 @@ AppMenu {
     menuWidth: 280
     offsetX: anchorItem ? anchorItem.width - menuWidth : 0      // under the value, at the row's right end
     onOptionsChanged: if (shown) refresh(options)
-    onPicked: item => control.pick(item.id)
+    signal asked(var question, var act)
+    onPicked: item => {
+        const c = control, question = c.ask ? c.ask(item.id) : null
+        if (question) asked(question, () => c.pick(item.id)); else c.pick(item.id)
+    }
     function show(anchor, id) {
         row = id
         open(anchor, options, options.findIndex(o => o.id === control.value))

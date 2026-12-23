@@ -57,7 +57,7 @@ Item {
             textFormat: Text.PlainText
             elide: Text.ElideRight
             text: root.text
-            color: root.kind === "hit" ? root.c.faint : root.c.dim
+            color: root.kind === "hit" ? root.c.faint : root.control && root.control.danger ? root.c.danger : root.c.dim
             font.family: root.c.font; font.pixelSize: root.kind === "hit" ? Theme.size.small : Theme.size.body
         }
         Text {

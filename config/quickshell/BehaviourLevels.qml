@@ -73,20 +73,12 @@ Item {
         remoteLoginSetProc.running = true
     }
     // Settings › Update channel: stable | dev | custom (nightdrive channel; the channel is the checkout's branch)
-    property string channel: ""
-    property string channelBranch: ""
-    readonly property var channels: [["stable", "Stable", "shield-check"], ["dev", "Development", "flask-conical"]]
-    Sh {
-        id: channelProc
-        script: '"$HOME/.local/bin/nightdrive" channel'
-        onResult: text => {
-            const m = text.trim().match(/^(\S+)(?: \(branch (.+)\))?/)
-            b.channel = m ? m[1] : ""
-            b.channelBranch = m && m[2] ? m[2] : ""
-            const l = b.launcher
-            if (l.level === "channel" && l.query === "") l.selectWhere(r => r.value === b.channel)
-        }
+    ChannelPrefs {
+        id: channels
+        onDone: b.selectCurrent({ channel: channel })
     }
+    readonly property string channel: channels.channel          // Settings' own row
+    readonly property string channelBranch: channels.branch
     // Settings › Apps › Firefox (hypr/scripts/firefox-prefs): "" until read, "none" without a Firefox profile, else
     // { links: window|tab, tabbar: auto|always, startup: empty|restore }. Its row in Settings shows only with a profile.
     property var firefox: ""
@@ -147,14 +139,9 @@ Item {
         alerts.listen(it.which, it.value)
     }
     // Settings › Crash reports (hypr/scripts/crash-report): on | off, "" = not read yet (its row shows once read)
-    property string crashReports: ""
-    readonly property var crashReportItems: crashReports !== ""
-        ? [{ kind: "nav", name: "Crash reports", glyph: "bug", target: "crashreports", summary: crashReports }] : []
-    Sh {
-        id: crashReportsProc
-        command: [b.scripts + "/crash-report", "status"]
-        onResult: text => { b.crashReports = text.trim() }
-    }
+    CrashPrefs { id: crash }
+    readonly property var crashReportItems: crash.reports !== ""
+        ? [{ kind: "nav", name: "Crash reports", glyph: "bug", target: "crashreports", summary: crash.reports }] : []
 
     function footer(level, query) {
         const cur = launcher.results[launcher.selIndex] || {}
@@ -168,16 +155,16 @@ Item {
     }
     // The rows that show only once read (Firefox, Remote login, Crash reports) are in the root search too, so read
     // them on every open, not only on entering Settings: after a reload they were missing until Settings was opened
-    function opened() { firefoxProc.running = true; remoteLoginProc.running = true; crashReportsProc.running = true; launcher.readPrefs() }
+    function opened() { firefoxProc.running = true; remoteLoginProc.running = true; crash.read(); launcher.readPrefs() }
     function entered(level) {
         if (level === "settings" || level === "compname") compNameProc.running = true
-        if (level === "settings" || level === "channel") channelProc.running = true
+        if (level === "settings" || level === "channel") channels.read()
         if (level === "settings" || level === "remotelogin") remoteLoginProc.running = true
         if (level === "settings" || level === "browser") firefoxProc.running = true
         if (level === "settings" || level === "mousescroll") mouse.read()
         if (level === "sounds" || level === "soundlevel" || level === "soundregular" || level === "soundurgent") alerts.readSounds()
         if (level === "sounds") alerts.readAlerts()
-        if (level === "settings" || level === "crashreports") crashReportsProc.running = true
+        if (level === "settings" || level === "crashreports") crash.read()
         if (level === "notiftime") Qt.callLater(() => launcher.selectWhere(r => r.summary === "current"))   // the cursor on the current time
     }
     function shiftActivate(it) {
@@ -237,7 +224,7 @@ Item {
                 .concat(remoteOpen ? [{ kind: "note", name: "No firewalld here: SSH is let in on every network, unless a firewall of your own stops it" }] : [])
         }
         if (level === "crashreports") {
-            return [{ kind: "crashreports", name: "Crash reports to Claude", glyph: "bug", switchOn: crashReports === "on",
+            return [{ kind: "crashreports", name: "Crash reports to Claude", glyph: "bug", switchOn: crash.reports === "on",
                       sub: "When an app crashes: a notification, and Ask Claude finds out why" }]
         }
         if (level === "sounds") return { all: soundsItems().map(t => ({ item: t, text: t.name })) }
@@ -259,7 +246,7 @@ Item {
         }
         if (level === "channel") {
             // Choosing the other one switches the branch and updates in a terminal (it says why if it can't, e.g. own changes)
-            return channels.map(t => ({ kind: "channel", value: t[0], name: t[1], glyph: t[0] === channel ? "check" : t[2], armKey: "channel:" + t[0],
+            return channels.channels.map(t => ({ kind: "channel", value: t[0], name: t[1], glyph: t[0] === channel ? "check" : t[2], armKey: "channel:" + t[0],
                                         summary: t[0] === channel ? "current" : (t[0] === "stable" ? "default" : undefined) }))
                 .concat([{ kind: "note", name: channel === "custom" ? "On a branch of its own (" + (channelBranch || "none") + "): choosing one switches to it"
                                                                    : "Development gets the bigger changes before Stable" }])
@@ -279,8 +266,7 @@ Item {
         }
         if (it.kind === "crashreports") {
             l.keepSelection()
-            crashReports = crashReports === "on" ? "off" : "on"
-            Quickshell.execDetached([scripts + "/crash-report", crashReports])
+            crash.set(!it.switchOn)
             return true
         }
         if (it.kind === "remotelogin") { l.keepSelection(); setRemoteLogin(!it.switchOn); return true }
@@ -315,7 +301,7 @@ Item {
             if (it.value === channel) { l.shakeNow(); return true }
             if (!arm(it.armKey)) return true
             l.open = false
-            Quickshell.execDetached(l.term('"$HOME/.local/bin/nightdrive" channel "$1" --update', it.value))
+            channels.use(it.value)
             return true
         }
         if (it.kind === "compset") {

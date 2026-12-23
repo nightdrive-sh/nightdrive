@@ -2,7 +2,7 @@
 """The pages that have moved to Settings (#5722) change the same settings as the launcher's levels, both ways: a key in
 the window changes what the desktop's scripts then say, and what a script sets shows on the page. The levels and the
 pages read and write through the same parts (config/quickshell/prefs), which this runs too."""
-# verify-scans: config/settings/*.qml config/settings/*.js config/settings/pages/*.json config/quickshell/prefs/* config/quickshell/SoundState.qml config/hypr/scripts/wallpaper
+# verify-scans: config/settings/*.qml config/settings/*.js config/settings/pages/*.json config/quickshell/prefs/* config/quickshell/SoundState.qml config/hypr/scripts/wallpaper config/hypr/scripts/brightness config/hypr/scripts/low-power config/hypr/scripts/game-mode config/quickshell/BatteryInfo.js config/quickshell/AskClaudePrefs.qml
 import json
 import re
 import subprocess
@@ -40,12 +40,29 @@ CHOICES = [
     ("behaviour", "urgent-sound", ["Down", "Return", "Escape"], SCRIPTS + "sounds urgent", "plip-fall", SCRIPTS + "sounds urgent pulse", "Pulse"),
     ("behaviour", "scroll-speed", ["Down", "Return", "Escape"], "cat ~/.local/state/nightdrive/mouse-scroll", "1.5",
      "echo 3 > ~/.local/state/nightdrive/mouse-scroll", "3×"),
+    ("displays", "brightness", ["Left"], "cat ~/light-screen", "35", "echo 80 > ~/light-screen", "80%"),
+    ("displays", "keyboard-backlight", ["Right"], "cat ~/light-kbd", "50", "echo 20 > ~/light-kbd", "20%"),
+    ("sound", "dictation-media", ["Down", "Return"], SCRIPTS + "dictate-media --json | jq -r .mode", "lower", SCRIPTS + "dictate-media set keep", "Keep playing"),
+    ("system", "game-mode", ["Down", "Down", "Return"], "cat ~/profile", "performance", SCRIPTS + "game-mode off", "Off"),
     ("sound", "volume", ["Right"], "wpctl get-volume @DEFAULT_AUDIO_SINK@", "Volume: 0.45", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.80", "80%"),
     ("sound", "microphone", ["Left"], "wpctl get-volume @DEFAULT_AUDIO_SOURCE@", "Volume: 0.35", "wpctl set-volume @DEFAULT_AUDIO_SOURCE@ 0.60", "60%"),
 ]
 # page, row, what says so, on's and off's answers, what turns it off
 LAUNCHER = "python3 -c 'import json, os; print(json.load(open(os.path.expanduser(\"~/.local/state/nightdrive/launcher.json\")))[\"%s\"])'"
+STATE = "~/.local/state/nightdrive/"
 SWITCHES = [
+    ("appearance", "bottom-bar-sound", SCRIPTS + "sounds sessions", "on", "off", True),
+    ("appearance", "bottom-bar-sessions", "grep -c sessions " + STATE + "bottom-bar.json", "0", "1", True),
+    ("appearance", "bottom-bar-tasks", "grep -c quick " + STATE + "bottom-bar.json", "0", "1", True),
+    ("appearance", "bottom-bar-ask", "grep -c ask " + STATE + "bottom-bar.json", "0", "1", True),
+    ("appearance", "bottom-bar", "cat " + STATE + "claude-sessions-bar", "on", "off", True),
+    ("displays", "night-light", SCRIPTS + "nightlight status", "on", "off", False),
+    ("system", "low-power-mode", SCRIPTS + "low-power status", "on", "off", False),
+    ("system", "low-power-suggest", SCRIPTS + "low-power suggest", "on", "off", True),
+    ("claude", "claude-tools", "ls ~/tools 2>/dev/null | wc -l", "1", "0", False),
+    ("claude", "crash-reports", SCRIPTS + "crash-report status", "on", "off", False),
+    ("claude", "ask-claude-recent", "grep -c recent " + STATE + "ask-claude.json", "0", "1", True),
+    ("claude", "ask-claude-name", "grep -c label " + STATE + "ask-claude.json", "0", "1", True),
     ("behaviour", "internet-alerts", SCRIPTS + "net-watch status", "on", "off", True),
     ("behaviour", "system-sounds", SCRIPTS + "sounds system", "on", "off", True),
     ("behaviour", "volume-key-sound", SCRIPTS + "sounds volume", "on", "off", True),
@@ -85,7 +102,7 @@ class Window:
         self.case.assertIn(text, self.picked(s or self.app.state()))
 
 
-PARTS = 3       # windows side by side: a change and its reading mostly wait
+PARTS = 5       # windows side by side: a change and its reading mostly wait
 
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
@@ -237,7 +254,7 @@ class After(unittest.TestCase):
 class Data(unittest.TestCase):
     def test_every_row_is_someones(self):
         """A row opens elsewhere (level, run) or its page's file says what it does: one or the other, not neither."""
-        for page in ("appearance", "behaviour", "sound", "region", "displays", "claude"):
+        for page in ("appearance", "behaviour", "sound", "region", "displays", "claude", "system"):
             qml = (ROOT / "config/settings" / (page.capitalize() + "Page.qml")).read_text()
             mine = set(re.findall(r'^\s+"([a-z-]+)": ', qml, re.M))
             raw = json.loads((pages.PAGES / (page + ".json")).read_text())
