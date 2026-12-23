@@ -17,7 +17,8 @@ a stranger's Message-ID may hold a quote.
 import re
 import subprocess
 
-BATCH = 200      # messages named in one s-expression: an argument has a limit (128 KiB on x86, 512 on 16k pages)
+BATCH = 200              # messages named in one s-expression, and its bytes: an argument has a limit (128 KiB on x86,
+BATCH_BYTES = 64 * 1024  # 512 on 16k pages)
 
 THREAD = re.compile(r"thread:([0-9a-f]{16})")
 _ATOM = r'[^\s"()\\*<>@\x00-\x1f\x7f]'
@@ -48,9 +49,22 @@ def messages(mids):
 
 
 def batches(mids):
-    """messages() for any number of ids: an s-expression for every BATCH of them, each short enough for one argument.
+    """messages() for any number of ids: s-expressions of at most BATCH of them, each short enough for one argument.
     All of them in one stopped a folder's delete between moving and tagging some 1500 messages (#5829)."""
-    return [messages(mids[i:i + BATCH]) for i in range(0, len(mids), BATCH)]
+    return any_of([message(m) for m in mids])
+
+
+def any_of(terms):
+    """What any of the s-expressions finds, as few "(or …)"s as fit one argument each."""
+    groups, size = [], 0
+    for t in terms:
+        n = len(t.encode("utf-8", "surrogateescape")) + 1
+        if not groups or len(groups[-1]) == BATCH or size + n > BATCH_BYTES:
+            groups.append([])
+            size = 0
+        groups[-1].append(t)
+        size += n
+    return [f"(or {' '.join(g)})" for g in groups]
 
 
 def term(ident, threads=True):

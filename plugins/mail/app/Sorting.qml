@@ -15,7 +15,7 @@ QtObject {
     required property var mailer        // Notmuch.qml: runs the scripts (python)
 
     // Every script here answers with one JSON object, { error } when it fails
-    function call(script, args, done) { mailer.python(lib + script, args, done) }
+    function call(script, args, done, input) { mailer.python(lib + script, args, done, input) }
 
     function load(done) {
         call("folders.py", ["list"], r => { if (r.folders) byAccount = r.folders; if (done) done() })
@@ -52,7 +52,8 @@ QtObject {
         call("sorting.py", ["learn"].concat(domain ? ["--domain"] : []).concat([account, folder]).concat(ids), r => { rulesFile.reload(); done(r) })
     }
     function forget(account, ids, done) { call("sorting.py", ["forget", account].concat(ids), r => { rulesFile.reload(); done(r) }) }
-    function undo(step, done) { call("sorting.py", ["undo", JSON.stringify(step)], r => { rulesFile.reload(); if (done) done(r) }) }
+    // The step goes on stdin: it names every message moved, which can be more than one argument holds (#5829)
+    function undo(step, done) { call("sorting.py", ["undo"], r => { rulesFile.reload(); if (done) done(r) }, JSON.stringify(step)) }
     function removeRule(rule, done) {
         const kind = rule.sender ? "sender" : "domain"
         call("rules.py", ["remove", rule.account, kind, rule[kind]], r => { rulesFile.reload(); if (done) done(r) })

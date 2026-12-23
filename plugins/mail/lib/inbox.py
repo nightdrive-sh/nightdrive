@@ -69,7 +69,8 @@ def check(idents, terms, shown):
 
 
 def move(to, query, source, tag):
-    """The s-expression query's messages to the folder `to` from `source`; the ids and subjects of those that moved."""
+    """The messages of query (an s-expression, or a list of them) to the folder `to` from `source`; the ids and
+    subjects of those that moved."""
     # Only what did move loses (or gets) its inbox tag: one whose file couldn't be moved stays where Mail shows it
     _, done = move_files(to, query, [source])
     for batch in ids.batches(done):
@@ -98,11 +99,12 @@ def main():
     terms = [blocked.visible(i, t, BLOCK) for i, t in zip(idents, terms)]
     if "--check" in args:
         check(idents, terms, json.loads(sys.stdin.read() or "{}").get("subjects") or [])
-    asked = f"(or {' '.join(terms)})"
+    asked = ids.any_of(terms)      # archive's undo gives every id it printed: more than one argument holds (#5829)
     if cmd == "unarchive":
-        moved = move("INBOX", f"(and {asked} (not {INBOX}) {ARCHIVED})", "Archive", "+inbox")
+        moved = move("INBOX", [f"(and {q} (not {INBOX}) {ARCHIVED})" for q in asked], "Archive", "+inbox")
     else:
-        moved = move("Archive" if cmd == "archive" else "Trash", f"(and {asked} {INBOX})", "INBOX", "-inbox")
+        moved = move("Archive" if cmd == "archive" else "Trash", [f"(and {q} {INBOX})" for q in asked],
+                     "INBOX", "-inbox")
     done, subjects = moved
     if not done:
         where = "in Archive" if cmd == "unarchive" else "in the inbox"

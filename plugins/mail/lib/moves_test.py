@@ -158,6 +158,21 @@ class Moves(unittest.TestCase):
         self.assertLess(max(map(len, given)), 128 * 1024)
         self.assertEqual([m for q in given for m in re.findall(r'\(id "([^"]*)"\)', q)], mids)
 
+    def test_unarchive_asks_in_batches(self):
+        # Archive's undo gives back every id it printed (each looked up first, so not 3000 for real here either)
+        import inbox
+        mids = [f"{'m' * 175}{i}@b.c" for i in range(3000)]
+        with mock.patch.object(inbox, "move_files", return_value=(len(mids), mids)) as moved, \
+                mock.patch.object(inbox.ids, "exact", side_effect=inbox.ids.message), \
+                mock.patch.object(inbox.blocked, "entries", return_value=[]), \
+                mock.patch.object(inbox, "subject", return_value="Many"), mock.patch.object(inbox, "notmuch"), \
+                mock.patch.object(sys, "argv", ["inbox.py", "unarchive", *mids]), mock.patch("builtins.print"):
+            inbox.main()
+        given = moved.call_args.args[1]
+        self.assertLess(max(map(len, given)), 128 * 1024)
+        self.assertTrue(all(q.endswith(f"(not {inbox.INBOX}) {inbox.ARCHIVED})") for q in given))
+        self.assertEqual([m for q in given for m in re.findall(r'\(id "([^"]*)"\)', q)], mids)
+
     def test_delete_of_a_renamed_file(self):
         self.renamed_behind("a1@b.c")
         self.inbox("delete", "a1@b.c")
