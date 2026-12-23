@@ -13,16 +13,19 @@ POLL_S = 10
 
 
 class Charger:
-    """send(topic, data) sends; later(seconds, fn) calls fn once after them; read() is charger.py's reading."""
+    """send(topic, data) sends; later(seconds, fn) calls fn once after them; read() is charger.py's reading;
+    turned() is called when `weak` has changed, but not at the start (dev_power.py's battery.low goes by it)."""
 
-    def __init__(self, send, later, read=charger.read):
-        self.send, self.later, self.read = send, later, read
+    def __init__(self, send, later, read=charger.read, turned=lambda: None):
+        self.send, self.later, self.read, self.turned = send, later, read, turned
+        self.weak = False
         self.told = False       # sent for this charger: again only after it has been unplugged
         self.waiting = False    # a reading is on its way
 
     def changed(self, first=False):
         """Something moved. At the start a warning already on (the sensor restarted) is only noted."""
         r = self.read()
+        was, self.weak = self.weak, r["weak"]
         if not r["online"]:
             self.told = False
         elif r["weak"] and not self.told:
@@ -33,6 +36,8 @@ class Charger:
         if (r["draining"] or r["weak"]) and not self.waiting:
             self.waiting = True
             self.later(POLL_S, self.again)
+        if self.weak != was and not first:
+            self.turned()
 
     def again(self):
         self.waiting = False

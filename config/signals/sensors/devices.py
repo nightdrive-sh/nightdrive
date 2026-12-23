@@ -110,9 +110,9 @@ def run(directory):
         p = get_all(UPOWER, battery, UPOWER + ".Device")
         if p:
             power.battery(p.get("Percentage", 0), p.get("State", 0),
-                          p.get("ChargeEndThreshold", 0) if p.get("ChargeThresholdEnabled", True) else 0, first)
+                          p.get("ChargeEndThreshold", 0) if p.get("ChargeThresholdEnabled", True) else 0, first, weak.weak)
 
-    weak = dev_charger.Charger(send, lambda s, again: GLib.timeout_add_seconds(s, again))
+    weak = dev_charger.Charger(send, lambda s, again: GLib.timeout_add_seconds(s, again), turned=battery_props)
 
     def on_upower(path, args):
         if battery and path in (UPOWER_PATH, battery):
@@ -125,8 +125,8 @@ def run(directory):
 
     subscribe(UPOWER, PROPS, "PropertiesChanged", None, on_upower)
     if battery:
+        weak.changed(first=True)      # first: battery_props goes by it
         battery_props(first=True)
-        weak.changed(first=True)
     dev_battery_watch.Watch(send, call, get_all, subscribe)
 
     # --- BlueZ and UDisks2: dev_bus.py, apart so the tests drive it with a fake bus ---

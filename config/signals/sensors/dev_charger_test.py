@@ -33,8 +33,16 @@ class ChargerTest(unittest.TestCase):
 
     def test_already_on_at_the_start(self):
         self.now = WEAK
+        self.c.turned = self.fail
         self.c.changed(first=True)
+        self.assertTrue(self.c.weak)
         self.assertEqual(self.see(WEAK), 0)
+
+    def test_tells_when_it_turns(self):
+        seen = []
+        self.c.turned = lambda: seen.append(self.c.weak)
+        self.see(FINE, DRAINS, WEAK, WEAK, FINE, WEAK, OFF)
+        self.assertEqual(seen, [True, False, True, False])
 
     def test_read_again_only_while_in_doubt(self):
         self.see(FINE, OFF)

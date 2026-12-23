@@ -44,6 +44,10 @@ class PowerTest(unittest.TestCase):
         self.assertEqual([d for _, d, _ in self.sent], [{"percent": 10, "level": "low"},
                                                          {"percent": 5, "level": "critical"}])
         self.p.battery(6, p.CHARGING)
+        self.p.battery(6, p.DISCHARGING)            # the plug going in flaps
+        self.assertEqual(len(self.sent), 2)
+        self.p.battery(6, p.CHARGING)
+        self.t += p.REARM_S
         self.p.battery(9, p.DISCHARGING)
         self.assertEqual(self.sent[-1][1], {"percent": 9, "level": "low"})
 
@@ -53,6 +57,35 @@ class PowerTest(unittest.TestCase):
         self.assertEqual(self.sent, [])
         self.p.battery(5, p.DISCHARGING)
         self.assertEqual(self.sent[-1][1]["level"], "critical")
+
+    def test_weak_charger_drains_whatever_the_state(self):
+        self.p.battery(12, p.CHARGING, first=True)
+        self.p.battery(10, p.CHARGING)
+        self.assertEqual(self.sent, [])
+        self.p.battery(10, p.CHARGING, weak=True)
+        self.p.battery(9, p.CHARGING, weak=True)
+        self.p.battery(5, p.PENDING_CHARGE, weak=True)
+        self.assertEqual([d for _, d, _ in self.sent], [{"percent": 10, "level": "low"},
+                                                         {"percent": 5, "level": "critical"}])
+
+    def test_weak_charger_put_in_after_the_warning(self):
+        self.p.battery(11, p.DISCHARGING, first=True)
+        self.p.battery(10, p.DISCHARGING)
+        self.p.battery(9, p.CHARGING)
+        self.t += 30
+        self.p.battery(9, p.CHARGING, weak=True)
+        self.assertEqual(len(self.sent), 1)
+
+    def test_start_low_with_a_weak_charger_is_not_news(self):
+        self.p.battery(8, p.CHARGING, first=True)
+        self.t += 30
+        self.p.battery(8, p.CHARGING, weak=True)
+        self.assertEqual(self.sent, [])
+
+    def test_draining_is_not_full(self):
+        self.p.battery(99, p.CHARGING, first=True)
+        self.p.battery(100, p.FULL, weak=True)
+        self.assertEqual(self.sent, [])
 
     def test_full_and_charge_limit(self):
         self.p.battery(70, p.CHARGING, 80, first=True)

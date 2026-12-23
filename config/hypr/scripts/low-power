@@ -104,10 +104,12 @@ case ${1:-} in
            -h boolean:suppress-sound:true)
     if [[ $(status) == on || $(suggesting) == off ]] || ! available; then notify-send "${hints[@]}" "$2" "$3"; exit 0; fi
     answer=$(notify-send "${hints[@]}" -w -A on="Turn On Low Power Mode" "$2" "$3")
-    # Still on battery when the answer comes: a click after the charger went in would turn it on for nothing
+    # Still on battery when the answer comes: a click after the charger went in would turn it on for nothing, unless
+    # that charger is too weak and the battery drains all the same (#5864)
     by=notification
-    if [[ $answer == on ]] && [[ $(busctl --system get-property org.freedesktop.UPower /org/freedesktop/UPower \
-         org.freedesktop.UPower OnBattery 2>/dev/null) == "b true" ]]; then
+    if [[ $answer == on ]] && { [[ $(busctl --system get-property org.freedesktop.UPower /org/freedesktop/UPower \
+         org.freedesktop.UPower OnBattery 2>/dev/null) == "b true" ]] \
+         || "$(dirname "$(realpath "$0")")/../../topbar/scripts/charger.py" --weak; }; then
       available && turn_on
     fi
     exit 0 ;;
