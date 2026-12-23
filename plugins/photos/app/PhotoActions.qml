@@ -200,7 +200,8 @@ Item {
     }
     // As Files copies: the files for an app that takes them, their paths for one that takes text
     function copy() {
-        const t = targets().filter(p => p.here)
+        const all = targets(), t = all.filter(p => p.here)
+        if (all.length && !t.length) toast.show("Only in the cloud: open it first, which gets it", { danger: true })
         if (!t.length || copier.running) return
         copier.count = t.length
         copier.text = t.map(p => FilePath.wire(store.library + "/" + p.file)).join("\0")

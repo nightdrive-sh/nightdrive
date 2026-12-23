@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Photos' window with originals that are only in the cloud (a folder, by rclone): opening one fetches it, and one that can't
-come is said (#5860)"""
+"""Photos' window with Photos Cloud (a folder, by rclone): opening an original that is only there fetches it, one that can't come
+is said (#5860), and its settings, details and set-up (#5861)"""
 import contextlib
 import json
 import shutil
 import sqlite3
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -16,21 +17,44 @@ import window_test  # noqa: E402
 PHOTOS = str(Path(__file__).resolve().parents[1] / "bin/photos")
 
 
+class Base(window_test.Window):
+    def cloud(self, *args, env=None):
+        r = subprocess.run([PHOTOS, "cloud", *args, "--json"], env=env or self.app.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def says(self, *words, seconds=25):
+        """The window's words, once all of these are among them"""
+        s = self.app.until(lambda s: all(any(w in t for t in s["texts"]) for w in words), seconds)
+        for w in words:
+            self.assertTrue(any(w in t for t in s["texts"]), f"{w!r} isn't in {s['texts']}")
+        return s["texts"]
+
+    def stands(self, title):
+        return self.until(lambda s: (s.get("cloud") or {}).get("title") == title and not s["cloudBusy"])
+
+    def becomes(self, test):
+        """`photos cloud status`, once test holds: a change of the window's goes there by a command of its own"""
+        end = time.monotonic() + 20
+        while not test(s := self.cloud("status")):
+            self.assertLess(time.monotonic(), end, s)
+            time.sleep(0.2)
+        return s
+
+
 @unittest.skipUnless(shutil.which("rclone"), "needs rclone")
-class Cloud(window_test.Window):
+class Cloud(Base):
     def setUp(self):
         def fill(home, env):
             for y in (2020, 2021, 2022):
                 self.add(home, f"{y}.jpg", taken=f"{y}:01:01 12:00:00")
-            def cloud(*args):
-                return json.loads(subprocess.run([PHOTOS, "cloud", *args, "--json"], env=env, capture_output=True, check=True).stdout)
-            cloud("setup", str(home / "box"))
-            cloud("upload")
-            cloud("verify")
-            cloud("free", "on", "--limit", "0.0001mb")
+            self.cloud("setup", str(home / "box"), env=env)
+            self.cloud("upload", env=env)
+            self.cloud("verify", env=env)
+            self.cloud("free", "on", "--limit", "0.001mb", env=env)
             with contextlib.closing(sqlite3.connect(next((home / ".local/state/nightdrive/photos").glob("cloud-*.db")))) as db, db:
                 db.execute("UPDATE photos SET sent = 1")        # what was sent today stays
-            self.assertEqual(cloud("free")["removed"], 3)
+            self.assertEqual(self.cloud("free", env=env)["removed"], 3)
         self.app = window_test.appkeys.App("plugins/photos/app", fill)
         self.addCleanup(self.app.close)
         self.top = self.app.home / "Pictures"
@@ -50,10 +74,85 @@ class Cloud(window_test.Window):
         self.app.call("photos", "open", "2020.jpg")         # asked again
         self.until(lambda s: s["open"] == "2020.jpg" and s["whole"])
 
+    def test_how_it_stands_and_its_settings(self):
+        self.stands("Up to date")
+        self.app.call("photos", "openCloud")
+        self.says("Only in the cloud", "Last read back whole", "Towards the limit")
+        self.app.press("ctrl+,")
+        self.assertNotIn("Last read back whole", self.says("Make room on this computer"))
+        self.app.press("s")
+        self.becomes(lambda s: not s["auto"])
+        self.app.press("r")
+        self.becomes(lambda s: not s["free"])
+        # On again asks first, and the limit is the one there was: the field's whole gigabytes aren't it
+        self.app.press("r")
+        self.says("Keep only the newest")
+        self.assertFalse(self.cloud("status")["free"])
+        self.app.press("Return")
+        self.assertEqual(self.becomes(lambda s: s["free"])["limit"], 1000)
+        self.app.press("Escape")
+        self.assertEqual(self.cloud("status")["limit"], 1000)
 
-# Its own tests alone, not those of the class it is built on
-for name in [n for n in dir(window_test.Window) if n.startswith("test_") and n not in vars(Cloud)]:
-    setattr(Cloud, name, None)
+    def test_the_limit_as_typed(self):
+        self.stands("Up to date")
+        self.app.call("photos", "openSettings")
+        self.says("Make room on this computer")
+        self.app.press("l", "2", "5", "Return")
+        self.becomes(lambda s: s["limit"] == 25 * 10**9)
+
+    def test_kept_on_this_computer(self):
+        self.stands("Up to date")
+        self.app.press("Home")
+        first = self.state()["file"]
+        self.app.press("shift+F10")
+        self.says("Keep on This Computer")
+        self.app.press("Down", "Down", "Down", "Down", "Down", "Return")
+        self.becomes(lambda s: s["kept"] == 1)
+        self.assertEqual([p.name for p in self.top.glob("*.jpg")], [first])
+
+
+@unittest.skipUnless(shutil.which("rclone"), "needs rclone")
+class SetUp(Base):
+    def setUp(self):
+        def fill(home, env):
+            self.add(home, "a.jpg")
+            conf = home / ".config/rclone/rclone.conf"
+            conf.parent.mkdir(parents=True)
+            conf.write_text(f"[here]\ntype = alias\nremote = {home / 'box'}\n")
+        # No Storage Box is asked for real: the first thing sent to one is a question of its key
+        self.app = window_test.appkeys.App("plugins/photos/app", fill, stubs={"ssh-keyscan": "#!/bin/sh\nexit 1\n"})
+        self.addCleanup(self.app.close)
+        self.until(lambda s: s["count"] == 1)
+
+    def test_a_place_rclone_has(self):
+        self.assertIsNone(self.state()["cloud"])
+        self.app.press("ctrl+,")
+        self.says("Or a place rclone has", "Use here:Photos")
+        self.app.press("Tab", "Tab", "Tab", "Return")       # the box's button, the place, the folder
+        self.stands("Up to date")
+        self.assertTrue((self.app.home / "box/Photos/a.jpg").exists())
+        self.assertFalse(self.cloud("status")["free"])
+        self.says("Before it can be on, the whole cloud has to be read back once.")
+        self.app.press("r")                                 # not before that
+        self.assertFalse(self.cloud("status")["free"])
+
+    def test_a_box_that_does_not_answer(self):
+        self.app.press("ctrl+,")
+        self.says("Set Up a Storage Box…")
+        self.app.press("b", "Return")
+        self.says("Sign in to it")
+        self.app.press("u", "1", "Return", "p", "w", "Return")
+        self.says("u1.your-storagebox.de")
+        self.assertNotIn("storagebox", (self.app.home / ".config/rclone/rclone.conf").read_text())
+        self.app.press("Escape", "Escape")
+        self.assertIn("Or a place rclone has", self.app.state()["texts"])
+
+
+# Their own tests alone, not those of the class they are built on
+for name in [n for n in dir(window_test.Window) if n.startswith("test_")]:
+    for one in (Base, Cloud, SetUp):
+        if name not in vars(one):
+            setattr(one, name, None)
 
 
 if __name__ == "__main__":

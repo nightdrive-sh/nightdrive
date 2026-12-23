@@ -7,6 +7,7 @@ Item {
     id: root
     required property QtObject c
     required property var acts
+    required property var cloud             // Cloud.qml
     required property var store
     required property var viewer
     required property var grid
@@ -21,7 +22,8 @@ Item {
             ? [{ id: "restore", text: "Restore", glyph: "undo-2", keys: "U" }, { id: "remove", text: "Delete for Good…", glyph: "trash-2", keys: "D", line: true }]
             : [{ id: "move", text: "Move to…", glyph: "folder-input", keys: "M" }, { id: "copy", text: "Copy", glyph: "copy", keys: "⌘C" }]
                 .concat(t.some(p => !p.file.startsWith("Wallpapers/")) ? [{ id: "wallpaper", text: "Copy to Wallpapers", glyph: "wallpaper" }] : [],
-                        t.length === 1 ? [files] : [], [{ id: "remove", text: "Move to Trash", glyph: "trash-2", keys: "D", line: true }])))
+                        t.length === 1 ? [files] : [],
+                        cloud.on ? [{ id: "keep", text: "Keep on This Computer", glyph: "pin", checked: t.every(p => p.kept) }] : [], [{ id: "remove", text: "Move to Trash", glyph: "trash-2", keys: "D", line: true }])))
     }
     function row(name, item, at) {
         view = name
@@ -54,6 +56,7 @@ Item {
             case "copy": a.copy(); break
             case "wallpaper": a.put(a.targets(), "Wallpapers"); break
             case "files": a.openInFiles(a.targets()[0].file); break
+            case "keep": root.cloud.keep(a.targets(), !item.checked); break
             case "restore": a.restore(a.targets()); break
             case "remove": a.remove(); break
             case "newFolder": a.askNewFolder(root.view); break

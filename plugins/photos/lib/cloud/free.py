@@ -26,7 +26,7 @@ import index
 import library
 import thumbs
 
-from . import Stop, aside, check, conf, keep, local, remote, state
+from . import Stop, aside, check, conf, keep, local, progress, remote, state
 from .run import enter
 
 BATCH, BATCH_BYTES = 100, 2 << 30       # originals between two looks at the cloud: each is deleted soon after its own
@@ -38,10 +38,6 @@ def now():
     return time.time()
 
 
-def is_photo(path):
-    return os.path.splitext(path)[1].lower() in library.PHOTOS
-
-
 @contextlib.contextmanager
 def changing():
     """As acts.changing: no change of Photos' own meanwhile, and no scan, which would find the photo nowhere"""
@@ -50,11 +46,11 @@ def changing():
 
 
 class Free:
-    def __init__(self, source, db, there, st, cloud, told=None):
+    def __init__(self, source, db, there, st, cloud, told):
         self.source, self.db, self.there, self.st, self.cloud = source, db, there, st, cloud
-        self.told = told or (lambda text: None)
+        self.told = told
         self.total = 0
-        self.got = {"removed": 0, "bytes": 0, "over": 0, "failed": []}
+        self.got = {"removed": 0, "bytes": 0, "over": 0, "mismatched": 0, "lost": 0, "failed": []}
 
     def over(self):
         """Bytes to go still, by the limit as it is now; 0 when removing has been turned off meanwhile"""
@@ -85,7 +81,7 @@ class Free:
             if not some:
                 continue
             misses = 0 if self.step(some) else misses + 1
-            self.told(f"{self.got['removed']} removed from this computer")
+            self.told(f"{self.got['removed']} removed from this computer", done=self.got["removed"])
         aside.tidy(self.source.root)
         self.got["over"] = self.over()
         return self.got
@@ -104,7 +100,7 @@ class Free:
                 return 0, r.fetched, "", r.path
             return 1, 0, seen[r.path][0] or "", r.path
         # One that couldn't be drawn has no thumbnail (pictured), and isn't tried again here each time
-        return sorted((r for p, r in rows.items() if p in sizes and is_photo(p) and r.here and r.state == "verified"
+        return sorted((r for p, r in rows.items() if p in sizes and library.is_photo(p) and r.here and r.state == "verified"
                        and r.sent and r.sent <= now() - STAY and p in seen and not seen[p][1]
                        and files[p] == (r.size, r.mtime, r.ctime) and not kept.has(p, r.sha256)), key=key)
 
@@ -112,8 +108,11 @@ class Free:
 
     def step(self, some):
         """Bytes that went"""
-        looked = {"checked": 0, "bytes": 0, "failed": self.got["failed"]}
-        out, sure = self.aside(check.look_back(self.cloud, self.there, self.st, some, looked)), None
+        looked = {"checked": 0, "bytes": 0, "mismatched": 0, "lost": 0, "failed": self.got["failed"]}
+        good = check.look_back(self.cloud, self.there, self.st, some, looked)
+        for k in ("mismatched", "lost"):
+            self.got[k] += looked[k]
+        out, sure = self.aside(good), None
         try:
             # The run's number went up with the record. A record from before, brought back from a backup, would take these photos
             # for deleted: by this it is seen to be old, however far into the run it was copied
@@ -224,8 +223,8 @@ def free(source, db, told=None):
         # What the system sends when a program opens a file whose lease is held (aside.busy); by itself it ends the process
         signal.signal(signal.SIGIO, signal.SIG_IGN)
     there = remote.Remote(set_up["remote"])
-    with state.using(set_up["id"]) as st:
-        run = Free(source, db, there, st, set_up["id"], told)
+    with state.using(set_up["id"]) as st, progress.Now(set_up["id"], "free", told) as now_:
+        run = Free(source, db, there, st, set_up["id"], now_)
         try:
             return run.go(), None
         except Stop as e:

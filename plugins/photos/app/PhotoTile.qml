@@ -64,6 +64,21 @@ Item {
             }
         }
     }
+    // Its original is only in the cloud: a click on it fetches it
+    Loader {
+        anchors { right: parent.right; bottom: parent.bottom; margins: tile.inset + 5 }
+        active: tile.big && !!tile.photo && !tile.photo.here
+        sourceComponent: Rectangle {
+            width: 20; height: 16; radius: 8
+            color: Qt.rgba(0.04, 0.04, 0.06, 0.55)      // over any photo
+            Text {
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: Icons.g("cloud"); font.family: Icons.family; font.pixelSize: 11
+                color: "white"
+            }
+        }
+    }
     // In the Trash a photo is dimmer
     Rectangle { anchors.fill: parent; visible: tile.grid.trash && !tile.marked; radius: tile.big ? 5 : 0; color: tile.grid.c.bg; opacity: 0.28 }
     Loader {

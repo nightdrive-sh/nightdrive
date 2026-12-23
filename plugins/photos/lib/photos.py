@@ -98,7 +98,8 @@ def cmd_thumbs(db, source, args):
 
 def cmd_view(db, source, args):
     file = in_library(source, args.file)
-    path = view.picture(db, source, file, args.copy)
+    told = lambda _, n, of: print(json.dumps({"got": n, "of": of}), flush=True)        # noqa: E731
+    path = view.picture(db, source, file, args.copy, told if args.told else None)
     if not path:
         raise library.LibraryError(f"{args.file} isn't a photo in {source.root}.")
     return {"file": file, "path": path}, lambda got: print(got["path"])
@@ -133,6 +134,7 @@ def parser():
             s.add_argument("file")
         if name == "view":
             s.add_argument("--copy", action="store_true")
+            s.add_argument("--told", action="store_true")
         if name == "thumbs":
             s.add_argument("files", nargs="+")
         if name == "sync":

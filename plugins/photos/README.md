@@ -14,7 +14,7 @@ Your photos in `~/Pictures`, by the day each was taken. The folders are the real
 
 | Keys | |
 | --- | --- |
-| `?` | Photos' keys |
+| `?`, `⌘,` | Photos' keys, and its settings |
 | Arrows or `h` `j` `k` `l` | The photo that way; ← from the first one goes to the sidebar. With a photo open, the one before or after |
 | `Enter`, `Space` or `o` | Open the photo; `Enter`, `Space` or `Esc` goes back |
 | `+` `−` (⌘ too) | Larger or smaller photos; with one open, zoom |
@@ -52,14 +52,18 @@ The rest are [every app's](../../docs/app-keys.md). Install it from Launcher ›
 
 ## Photos Cloud
 
-The library's full copy in a place you choose: a Storage Box, S3, Google Drive or any other [rclone](https://rclone.org) remote, in the same folders as in `~/Pictures`. Set up in a terminal for now. Nothing is removed from this computer unless you turn that on.
+The library's full copy in a place you choose: a Storage Box, S3, Google Drive or any other [rclone](https://rclone.org) remote, in the same folders as in `~/Pictures`. Nothing is removed from this computer unless you turn that on. It needs rclone: `sudo dnf install rclone`.
 
-```
-rclone config                       # make the remote, if you have none yet
-photos cloud setup box:Photos
-photos cloud upload
-```
+Set it up in Photos' settings (`⌘,` or the gear by the sidebar's title):
 
+- **A Hetzner Storage Box** step by step: what to turn on in Hetzner Console, then its user name and password. Best is a sub-account for the photos alone. The password is kept in rclone's own settings (`~/.config/rclone/rclone.conf`).
+- **Any other place** is made with `rclone config` in a terminal, and is then listed there.
+
+From then on:
+
+- **New photos go by themselves**, looked for every 15 minutes, whether Photos is open or not (`nightdrive-photos-cloud.timer`). They wait while this computer is offline or the network is metered.
+- **The sidebar's last row** says how it stands. Click it for the details: how much is where, what couldn't go and why, *Upload Now* and *Check the Cloud*, which reads every file there back.
+- **A notification** comes only when the cloud is full, when photos haven't gone for a day, or when a file there isn't as it was sent. [Rules](../../docs/signals.md) can use the same (`photos.cloud.full`, `.error`, `.mismatch`).
 - **Everything goes**, videos and raw files too, though the timeline doesn't show them. Hidden folders don't.
 - **Each file is checked** by its checksum, read back from the remote, before it counts as sent. A server that counts checksums itself (SFTP, Google Drive) answers with it; from others (S3) the file is downloaded again for the check.
 - **A move or a rename** here is done in the cloud too, without sending the photo again.
@@ -68,18 +72,15 @@ photos cloud upload
 - **A disk mounted in the library** may be away: what was on it stays in the cloud. When it is out of use for good: `photos cloud upload --forget-disk FOLDER`.
 - **What Photos didn't put there** is never touched. A photo whose name is taken by such a file isn't sent, and `photos cloud` names it.
 - **One computer writes**, and one library: `setup` to a place that has another's is refused. On a new computer, once the old one is out of use: `photos cloud setup REMOTE --take-over`, then `photos cloud rebuild`. When you moved the library on this computer: `--moved`.
-- **After a cut**, run `upload` again; it goes on where it was. When the record of what the cloud has (`~/.local/state/nightdrive/photos`) is lost, `photos cloud rebuild` makes it again from the cloud. Photos that are only there show in the timeline only as far as this computer's index still knows them (on a new computer, not before they are fetched).
+- **After a cut**, the next upload goes on where it was. When the record of what the cloud has (`~/.local/state/nightdrive/photos`) is lost, `photos cloud rebuild` makes it again from the cloud. Photos that are only there show in the timeline only as far as this computer's index still knows them (on a new computer, not before they are fetched).
 
 ### Making room on this computer
 
-```
-photos cloud verify                     # once, first
-photos cloud free on --limit 200GB      # 100 GB, unless you say
-```
+*Make room on this computer* in the settings, with a limit for the originals here (100 GB, unless you say). It can be on once everything is in the cloud and has been read back once.
 
-- **At the end of each upload** the oldest originals leave this computer until the rest fit in the limit. The timeline has them as before, by their thumbnails. Files and other programs don't see them.
+- **At the end of each upload** the oldest originals leave this computer until the rest fit in the limit. The timeline has them as before, by their thumbnails, with a cloud on them. Files and other programs don't see them.
 - **Opening one** fetches it, and so does `photos cloud fetch`. It stays at least a day, and is among the first to go when room is needed.
-- **Keep on this computer:** `photos cloud keep FILE…`. A kept photo stays also when you move or edit it, and counts towards the limit.
+- **Keep on This Computer** is in a photo's right click. A kept photo stays also when you move or edit it, and counts towards the limit.
 - **An original goes** only after its copy has been read back from the cloud, right before. One that was sent less than a day ago, that has changed or that a program is writing to stays.
 - **Videos and raw files** stay, as the timeline doesn't show them yet, but count towards the limit.
 - **Not counted, and never removed:** Wallpapers, Photos' Trash, and folders linked in from another disk.
@@ -106,8 +107,13 @@ The cloud follows the library, so it isn't a backup of it, and once originals ar
 | `photos mkdir FOLDER`, `photos hide FOLDER`, `photos unhide FOLDER` | Make a folder; keep one off the timeline, and back |
 | `photos wallpaper FILE…` | A copy to Wallpapers |
 | `photos cloud` | How the copy in the cloud stands: what is there, what is still to be sent, and what is wrong |
+| `photos cloud storage-box USER` | A Storage Box as an rclone remote, tried first; asks for the password (`--host HOST:PORT` for another server by SFTP) |
+| `photos cloud remotes` | The remotes rclone has |
 | `photos cloud setup REMOTE` | Where it is, an rclone remote and a folder in it (`box:Photos`); `--moved`, `--take-over` |
 | `photos cloud upload` | Sends what is new, moves what has moved, and checks each by reading it back (`--deleted` when many have gone) |
+| `photos cloud auto on\|off` | Whether new photos go by themselves |
+| `photos cloud start upload` | The same as `upload`, `verify` or `rebuild`, in the background |
+| `photos cloud show`, `photos settings` | The details, and the settings, in the window |
 | `photos cloud verify` | Reads every photo in the cloud back and compares it (`--download` the bytes too, not the server's checksum) |
 | `photos cloud free on\|off` | Whether the oldest originals over the limit are only in the cloud (`--limit 200GB`); alone, makes room now |
 | `photos cloud fetch FILE…` | Originals from the cloud, here again (`--all` of them) |

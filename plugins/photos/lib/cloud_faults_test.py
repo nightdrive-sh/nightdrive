@@ -102,7 +102,7 @@ class Broken(Case):
         for n in range(4):
             os.utime(self.add(f"bad{n}.jpg"), (4e9, 4e9))
 
-        def copy(there, root, sizes):
+        def copy(there, root, sizes, told=None):
             if any("bad" in p for p in sizes):
                 there.fault = "it is refused"
             else:
@@ -168,7 +168,7 @@ class Broken(Case):
         self.begin(1)
         real = run.remote.Remote.copy
 
-        def copy(there, root, sizes):
+        def copy(there, root, sizes, told=None):
             (self.top / "A/0.jpg").write_bytes(b"written over meanwhile")
             real(there, root, sizes)
         with mock.patch.object(run.remote.Remote, "copy", copy):

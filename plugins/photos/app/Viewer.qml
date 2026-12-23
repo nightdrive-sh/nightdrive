@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "CloudWords.js" as CloudWords
 import "Words.js" as Words
 
 // A photo open over the whole window: the stage it is on (Stage), the bar over it, whose buttons fade while the pointer
@@ -197,14 +198,41 @@ Item {
         Arrow { d: 1; glyph: "chevron-right"; anchors.right: parent.right; anchors.rightMargin: 14 }
     }
     // Apart from the bar, as it stays when that fades
-    Text {
+    // On a ground of its own: a photo under it may be of any colour
+    Rectangle {
+        id: said
         readonly property bool coming: !!root.photo && stage.front.sharp && store.coming(root.photo, store.pictureCount)
+        // Its first second has no number yet, nor has one that waits for another's fetch
+        readonly property var far: coming && store.fetching && store.fetching.file === root.photo.file && store.fetching.got ? store.fetching : null
         visible: root.open && (stage.front.failed || coming)
         anchors.horizontalCenter: stage.horizontalCenter
-        anchors.bottom: stage.bottom; anchors.bottomMargin: 24
-        textFormat: Text.PlainText
-        text: coming ? "Getting it from the cloud…" : root.photo && !root.photo.here ? "This photo can’t be fetched from the cloud now" : "This photo can’t be read" + (root.photo && store.has(root.photo) ? ": only its thumbnail shows" : "")
-        font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
+        anchors.bottom: stage.bottom; anchors.bottomMargin: 20
+        width: Math.min(stage.width - 24, Math.max(words.implicitWidth, coming ? 240 : 0) + 32)
+        height: lines.height + 22
+        radius: 12
+        color: Qt.rgba(0, 0, 0, 0.62)
+        Column {
+            id: lines
+            anchors.centerIn: parent
+            width: parent.width - 32
+            spacing: 9
+            Text {
+                id: words
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                text: said.coming ? "Getting it from the cloud…" + (said.far ? "  " + CloudWords.size(said.far.got) + " of " + CloudWords.size(said.far.of) : "") : root.photo && !root.photo.here ? "This photo can’t be fetched from the cloud now" : "This photo can’t be read" + (root.photo && store.has(root.photo) ? ": only its thumbnail shows" : "")
+                font.family: root.c.font; font.pixelSize: Theme.size.body; color: Qt.rgba(1, 1, 1, 0.86)
+            }
+            AppProgress {
+                visible: said.coming
+                width: parent.width
+                c: root.c
+                ground: Qt.rgba(1, 1, 1, 0.18)
+                busy: said.far === null
+                value: said.far ? said.far.got / said.far.of : 0
+            }
+        }
     }
 
     InfoPanel {

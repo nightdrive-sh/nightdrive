@@ -86,6 +86,11 @@ def trash_ok(top):
             raise OSError(errno.ENOTDIR, f"{d} is a link or a file, not Photos' own folder: remove it", d)
 
 
+def is_photo(file):
+    """Whether the timeline shows files of its kind"""
+    return os.path.splitext(file)[1].lower() in PHOTOS
+
+
 def in_trash(file):
     return under(file, HIDDEN)
 

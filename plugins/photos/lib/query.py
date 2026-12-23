@@ -35,12 +35,12 @@ def _about(source):
 
 
 def _photos(db, source, where, args):
-    have = thumbs.made(source)
+    have, kept = thumbs.made(source), keep.paths(source.root)
     for file, taken, w, h, key, store in db.execute(
             f"SELECT file, taken, width, height, key, store FROM photos WHERE {where} "
             "ORDER BY taken DESC, file DESC", args):
         yield {"file": os.fsdecode(file), "taken": taken, "width": w, "height": h, "key": key, "thumb": key in have,
-               "here": store == source.name}
+               "here": store == source.name, **({"kept": True} if kept and os.fsdecode(file) in kept else {})}
 
 
 def months(db, source, folder=None, month=None, counts=False):
@@ -126,5 +126,5 @@ def info(db, source, file):
     return {**(_deleted(source, file) if library.in_trash(file) else {}),
             "file": file, "name": os.path.basename(file), "folder": os.fsdecode(folder), "here": here,
             "path": os.path.join(source.root, file) if here else None, "taken": taken, "dated": dated, "size": size,
-            "kept": keep.has(source.root, file), "width": w, "height": h, "camera": cam, "key": key, "broken": bool(broken),
+            "kept": file in keep.paths(source.root), "width": w, "height": h, "camera": cam, "key": key, "broken": bool(broken),
             "thumbs": {s: str(thumbs.folder(source, s) / key) if made else None for s in thumbs.SIZES}}

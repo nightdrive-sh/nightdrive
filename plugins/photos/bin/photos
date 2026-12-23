@@ -13,18 +13,20 @@ APP_TITLE=Photos
 APP_IPC=photos
 . "$QS_DIR/kit/app.sh"
 TRASH_TIMER=nightdrive-photos-trash.timer               # systemd/: what is deleted goes for good after 30 days
+CLOUD_TIMER=nightdrive-photos-cloud.timer               # new photos to the cloud; lib/cloud/units.py turns it on
 
 # Photos among the desktop's apps, and its Trash's clean-up
 install_app() {
   entry_add nightdrive-photos
   # By its path in the folder: a unit disabled before has lost its link
   systemctl --user enable --now "$APP_DIR/systemd/$TRASH_TIMER"
+  "$APP_DIR/lib/photos.py" cloud auto >/dev/null || true       # its uploads again, when Photos Cloud is set up
 }
 
 # Takes Photos out of the desktop's apps; the photos stay, and so does the cache, which it would only make again
 uninstall_app() {
   app_command quit >/dev/null 2>&1 || true
-  systemctl --user disable --now "$TRASH_TIMER" 2>/dev/null || true
+  systemctl --user disable --now "$TRASH_TIMER" "$CLOUD_TIMER" 2>/dev/null || true
   entry_remove nightdrive-photos
   echo "Photos is out of your apps; your photos stay where they are, and so does its Trash (.photos-trash beside them)."
 }
@@ -51,19 +53,25 @@ Usage: photos [command]
   hide FOLDER, unhide FOLDER   a folder off the timeline, and back on it
   wallpaper FILE...  a copy of each in Wallpapers, among the desktop's backgrounds
   cloud              Photos Cloud: how the library's copy in an rclone remote stands; and its
+    cloud remotes        the rclone remotes there are; cloud storage-box USER makes one of a Hetzner Storage Box (its password is
+                         asked, or read from stdin)
     cloud setup REMOTE   where it is (box:Photos; the remote is made with rclone config); --moved when the library has moved on
                          this computer, --take-over when another computer wrote it and no longer does
     cloud upload         send what is new, move what has moved, and check each by reading it back; --deleted when many have
                          gone from here and you did delete them, --forget-disk FOLDER when a disk that was there is out of use
+    cloud auto on|off    whether new photos are sent by themselves, looked for every 15 minutes (on once it is set up)
     cloud verify         read every photo in the cloud back; --download the bytes too, where the server counts checksums
     cloud free on|off    whether the oldest originals leave this computer when they are over the limit (off at first): they are
                          only in the cloud then, and come back when opened; --limit 200GB; alone: make room now
     cloud fetch FILE...  originals from the cloud, here again; --all of them
     cloud keep FILE...   photos whose originals always stay on this computer; cloud unkeep takes it back
     cloud rebuild        make the lost record of what the cloud has again
+    cloud show           its details in the window
+    cloud start RUN      upload, verify or rebuild on its own, which goes on when the terminal is closed
   watch              stay and print a JSON line at each change in the library (the window's)
   install            Photos among the desktop's apps (the installer)
   uninstall          take it out again (your photos stay)
+  settings           open Photos' settings, with Photos Cloud's
   restart            close and open again (after a change to the app)
   quit               close Photos
   log                follow the app's log (QML errors show up here)
@@ -74,11 +82,12 @@ Usage: photos [command]
 USAGE
 }
 
+[[ "$*" == "cloud show" ]] && { open_ready; ipc openCloud; exit; }      # its details in the window (a notification's Open)
 case ${1:-open} in
   timeline|folder|folders|info|sync|thumbs|view|watch|trash|restore|delete|purge|move|mkdir|hide|unhide|wallpaper|cloud) exec "$APP_DIR/lib/photos.py" "$@" ;;
   help|-h|--help) usage ;;
   install)   install_app ;;
   uninstall) uninstall_app ;;
-  open|restart|quit|log) app_command "$@" ;;
+  open|settings|restart|quit|log) app_command "$@" ;;
   *) usage >&2; exit 2 ;;
 esac

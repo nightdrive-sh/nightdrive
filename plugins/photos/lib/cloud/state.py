@@ -38,6 +38,7 @@ CREATE TABLE mounts (folder BLOB PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE trash (day TEXT PRIMARY KEY, age INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 """
+GLANCE = 0.3            # s a run waits for its lock, which running() holds for a moment
 REBUILD = "photos cloud rebuild makes it again from the cloud, and changes nothing there"
 
 
@@ -50,18 +51,27 @@ def locked(cloud):
     """One run at a time, in the record's own folder: a cache emptied meanwhile would take the lock with it"""
     conf.states().mkdir(parents=True, exist_ok=True, mode=0o700)
     with open(conf.states() / f"cloud-{cloud}.lock", "a") as f:
-        try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise Stop("busy", "Photos Cloud is at work already.") from None
+        end = time.monotonic() + GLANCE
+        while True:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() > end:
+                    raise Stop("busy", "Photos Cloud is at work already.") from None
+                time.sleep(0.02)
         yield
 
 
 def running(cloud):
+    """Asked by the window every now and then: a shared lock, so two that ask don't take each other for a run"""
     try:
-        with locked(cloud):
+        with open(conf.states() / f"cloud-{cloud}.lock") as f:
+            fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)
             return False
-    except Stop:
+    except FileNotFoundError:
+        return False
+    except BlockingIOError:
         return True
 
 
@@ -132,7 +142,7 @@ class State:
             raise
         self.db.execute("COMMIT")
 
-    # ── Single values: id, root, run, uploaded, verified, purged, aged, day, error, away ──
+    # ── Single values: id, root, run, uploaded, verified, purged, aged, day, error, held, away ──
 
     def __getitem__(self, key):
         got = self.db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()

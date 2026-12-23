@@ -24,9 +24,9 @@ def _tidy(d):
             p.unlink(missing_ok=True)
 
 
-def picture(db, source, file, copy=False):
+def picture(db, source, file, copy=False, told=None):
     """The path of what to show for the photo file, None when the library has no such photo. copy: Qt failed at the
-    original (damaged, or over its limit), so a copy whatever its kind"""
+    original (damaged, or over its limit), so a copy whatever its kind. told: how far its fetch from the cloud is (fetch.fetch)"""
     ask = lambda: db.execute("SELECT key, size, mtime, width, height, turn FROM photos WHERE file = ?",      # noqa: E731
                              (os.fsencode(file),)).fetchone()
     if not (r := ask()):
@@ -34,7 +34,7 @@ def picture(db, source, file, copy=False):
     path = source.local(file)
     if not path and index.elsewhere(db, file):
         from cloud import fetch
-        if failed := fetch.fetch(source, db, [file])["failed"]:
+        if failed := fetch.fetch(source, db, [file], told)["failed"]:
             raise library.LibraryError(f"{file} can't be fetched from the cloud: {failed[0]['why']}")
         path, r = source.local(file), ask()
     key, size, mtime, width, height, turn = r

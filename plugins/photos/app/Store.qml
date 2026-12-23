@@ -219,6 +219,7 @@ Item {
     }
     function unreadable(photo, seen) { const got = pictures[idOf(photo)]; return !!got && got.url === "" }
     // Its original is only in the cloud, and `photos view` hasn't brought it yet
+    property var fetching: null                     // { file, got, of }: how far the one on its way is
     function coming(photo, seen) { return !photo.here && !pictures[idOf(photo)] }
     function showed(photo) { const got = pictures[idOf(photo)]; if (got) got.ok = true }
 
@@ -240,18 +241,26 @@ Item {
         if (!wanted) return
         copy.of = wanted
         wanted = null
-        copy.command = [command, "view", "./" + copy.of.photo.file, "--json", "--cached"].concat(copy.of.copy ? ["--copy"] : [])
+        copy.path = ""
+        copy.command = [command, "view", "./" + copy.of.photo.file, "--json", "--cached", "--told"].concat(copy.of.copy ? ["--copy"] : [])
         copy.running = true
     }
     Process {
         id: copy
         property var of
-        stdout: StdioCollector { id: where }
+        property string path
+        // A line for each second of a fetch from the cloud, { got, of } in bytes, and the answer last
+        stdout: SplitParser {
+            onRead: line => {
+                let d
+                try { d = JSON.parse(line) } catch (e) { return }
+                if (d.path) copy.path = d.path; else root.fetching = { file: copy.of.photo.file, got: d.got, of: d.of }
+            }
+        }
         stderr: SplitParser { onRead: line => console.warn(line) }
         onExited: code => {
-            let url = ""
-            if (code === 0) try { url = FilePath.url(JSON.parse(where.text).path) } catch (e) {}
-            root.keepPicture(of.photo, url, of.copy)
+            root.fetching = null
+            root.keepPicture(of.photo, code === 0 && path ? FilePath.url(path) : "", of.copy)
             root.copyNext()
         }
     }

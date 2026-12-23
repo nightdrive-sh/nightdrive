@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""CloudWords.js: how Photos Cloud stands, in words. What is wrong comes before what is well, and what is under way before
+both. Run in node, as the QML engine would run it (#5861)"""
+import json
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+WELL = {"remote": "box:Photos", "auto": True, "hold": "", "held": 0, "last_error": None, "problems": [], "wrong": [],
+        "waiting": {"count": 0, "bytes": 0}, "cloud": {"count": 1234, "bytes": 5e9}, "not_photos": {"count": 0, "bytes": 0},
+        "free": False, "limit": 100e9, "uploaded": 1, "verified": 1}
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class CloudWords(unittest.TestCase):
+    def js(self, expression, *args):
+        words = (HERE / "Words.js").read_text().replace(".pragma library", "")
+        code = (HERE / "CloudWords.js").read_text().replace(".pragma library", "").replace('.import "Words.js" as Words', "")
+        # Each file's own functions, as the QML engine keeps them apart
+        run = (f"const Words = (() => {{ {words}\nreturn {{ size, number }} }})()\n"
+               f"const W = (() => {{ {code}\nreturn {{ size, files, state, stays, notYet }} }})()\n"
+               f"const [a, b] = {json.dumps([*args, None, None][:2])}\nconsole.log(JSON.stringify({expression}))")
+        r = subprocess.run(["node", "-"], input=run, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def state(self, now=None, **other):
+        return self.js("W.state(a, b)", {**WELL, **other}, now)
+
+    def test_not_set_up_is_nothing(self):
+        self.assertIsNone(self.js("W.state(a, b)", {"remote": None}))
+        self.assertIsNone(self.js("W.state(a, b)"))
+
+    def test_the_worst_comes_first(self):
+        # Each is added to those before it, and is what is said
+        ladder = [({}, "Up to date"), ({"waiting": {"count": 7, "bytes": 1}}, "7 to go"), ({"wrong": ["a.jpg"]}, "Damaged in the cloud"),
+                  ({"problems": [{"file": "a.jpg", "why": "no"}]}, "1 can’t go"),
+                  ({"last_error": {"kind": "full", "text": "Full."}}, "The cloud is full"), ({"held": 300}, "300 gone from here"),
+                  ({"error": {"kind": "state", "text": "Lost."}}, "The cloud’s record is lost")]
+        s = {}
+        for more, title in ladder:
+            s.update(more)
+            self.assertEqual(self.state(**s)["title"].replace("\xa0", " "), title)
+        now = {"what": "upload", "done": 1, "of": 4, "bytes": 25, "all": 100}
+        got = self.state(now, **s)
+        self.assertEqual((got["title"], got["part"], got["tone"]), ("Uploading 3", 0.25, ""))
+
+    def test_an_error_before_the_record_could_be_read(self):
+        # Such a status has no counts at all
+        got = self.js("W.state(a, b)", {"remote": "?", "error": {"kind": "setup", "text": "The settings can't be read."}})
+        self.assertEqual((got["tone"], got["more"]), ("bad", "The settings can't be read."))
+
+    def test_what_waits_says_why(self):
+        left = {"waiting": {"count": 2, "bytes": 1}}
+        self.assertEqual([self.state(**left, **s)["note"] for s in ({}, {"hold": "offline"}, {"hold": "metered"}, {"auto": False, "hold": "metered"})],
+                         ["Goes in a moment", "Waits to be online", "Waits for Wi-Fi", "Sending is off"])
+
+    def test_far(self):
+        far = lambda **n: self.state({"what": "verify", "done": 0, "of": 0, "bytes": 0, "all": 0, **n})["part"]     # noqa: E731
+        self.assertEqual((far(), far(of=4, done=1)), (-1, 0.25))
+
+    def test_the_removal(self):
+        self.assertEqual(self.js("W.notYet(a)", WELL), "")
+        self.assertIn("read back", self.js("W.notYet(a)", {**WELL, "verified": None}))
+        self.assertIn("everything", self.js("W.notYet(a)", {**WELL, "uploaded": None, "verified": None}))
+        self.assertEqual(self.js("W.notYet(a)", {**WELL, "free": True, "verified": None}), "")      # it can be turned off
+        self.assertEqual(self.js("W.stays(a)", WELL), "")
+        self.assertIn("count towards", self.js("W.stays(a)", {**WELL, "not_photos": {"count": 1, "bytes": 5e9}}))
+        self.assertIn("more than the limit", self.js("W.stays(a)", {**WELL, "not_photos": {"count": 9, "bytes": 200e9}}))
+
+    def test_sizes(self):
+        self.assertEqual([self.js("W.size(a)", n) for n in (100e9, 1.5e12, 2e12, 4.2e9, 52e6)], ["100 GB", "1.5 TB", "2 TB", "4.2 GB", "52 MB"])
+
+
+if __name__ == "__main__":
+    unittest.main()

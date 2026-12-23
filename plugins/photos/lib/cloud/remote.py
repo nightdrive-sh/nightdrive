@@ -37,6 +37,7 @@ ODD = -1                # sizes()' answer for a path that the remote can't be as
 
 FLAGS = ["--ask-password=false", "--contimeout=10s", "--timeout=60s", "--low-level-retries=3", "--retries=1",
          "--checkers=4", "--transfers=4", "--copy-links", "--no-unicode-normalization", f"--partial-suffix={PART}"]
+STATS = ["--stats=1s", "--stats-one-line", "--stats-log-level=NOTICE"]
 LIST = ["--files-only", "--no-modtime", "--no-mimetype"]
 SHORT = 180             # s a question may take in all
 SLOWEST = 50_000        # B/s: a copy slower than this has hung
@@ -46,15 +47,22 @@ FULL = re.compile(r"no space left|disk (is )?full|quota exceeded(?! for quota me
                   r"insufficient.?storage|out of space|not enough space", re.I)
 
 
-def _env():
+def env():
     """rclone's own settings from the environment (RCLONE_DRY_RUN, RCLONE_INPLACE, a filter) would change what a command
     here does; where its remotes are, and what opens them, stay"""
     return {k: v for k, v in os.environ.items()
             if not k.startswith("RCLONE_") or k.startswith("RCLONE_CONFIG") or k == "RCLONE_PASSWORD_COMMAND"}
 
 
-def _said(err):
+def _sent(err):
+    """The bytes that a copy has sent, by the last of its STATS lines"""
+    got = re.findall(rb" NOTICE: +([\d.]+) ([KMGT]i)?B / ", err[-2000:])
+    return int(float(got[-1][0]) * 1024 ** (b"KMGT".index(got[-1][1][:1]) + 1 if got[-1][1] else 0)) if got else 0
+
+
+def said(err):
     """rclone's own reason, from the last line that has one"""
+    err = "\n".join(x for x in err.splitlines() if not re.search(r" NOTICE: .* ETA ", x))
     lines = [re.sub(r"^\S+ \S+ [A-Z]+ *: *", "", x).strip() for x in err.splitlines()
              if re.search(r" (ERROR|CRITICAL|NOTICE: Failed)", x)]
     return (lines or [err.strip().splitlines()[-1] if err.strip() else "rclone failed"])[-1][:300]
@@ -76,12 +84,12 @@ class Remote:
 
     def _rclone(self, *args, paths=None, given=None, limit=SHORT, into=None, told=None):
         """(exit code, stdout, stderr). paths: the only files it is about, on stdin; into: a file that takes its stdout;
-        told: called each second it takes. It ends with this process, or a copy from a run that was killed would go on under
+        told: called each second it takes, with stderr so far. It ends with this process, or a copy from a run that was killed would go on under
         the next one"""
         if paths is not None:
             args += ("--files-from-raw=-", "--no-traverse")
             given = "".join(f"{p}\n" for p in paths)
-        with subprocess.Popen(["setpriv", "--pdeathsig=KILL", "rclone", args[0], *FLAGS, *args[1:]], env=_env(),
+        with subprocess.Popen(["setpriv", "--pdeathsig=KILL", "rclone", args[0], *FLAGS, *args[1:]], env=env(),
                               stdin=subprocess.PIPE, stdout=into or subprocess.PIPE, stderr=subprocess.PIPE) as p:
             try:
                 out, err = self._heard(p, (given or "").encode(), limit, paths is not None, told)
@@ -101,7 +109,7 @@ class Remote:
             except subprocess.TimeoutExpired as e:
                 given = None
                 if told:
-                    told()
+                    told(e.stderr or b"")
                 if time.monotonic() > end:
                     p.kill()
                     p.communicate()
@@ -114,7 +122,7 @@ class Remote:
         """stdout of what only reads; without an answer nothing can be told of what the cloud has"""
         code, out, err = self._rclone(*args, **more)
         if code:
-            raise Stop("unreachable", f"{self.spec} can't be read: {_said(err)}")
+            raise Stop("unreachable", f"{self.spec} can't be read: {said(err)}")
         return out
 
     def _listed(self, out):
@@ -132,7 +140,7 @@ class Remote:
         if code == 3:       # rclone's "directory not found", which an unreachable remote doesn't answer
             return None
         if code:
-            raise Stop("unreachable", f"{self.spec} can't be read: {_said(err)}")
+            raise Stop("unreachable", f"{self.spec} can't be read: {said(err)}")
         return [e["Name"] for e in self._listed(out)]
 
     def sizes(self, paths):
@@ -146,7 +154,7 @@ class Remote:
         # One path that it can't look at fails them all. Is it that, or the remote? This stops when it is the remote
         self.names(CONTROL)
         if len(paths) == 1:
-            self.odd[paths[0]] = _said(err)
+            self.odd[paths[0]] = said(err)
             return {paths[0]: ODD}
         half = len(paths) // 2
         return {**self.sizes(paths[:half]), **self.sizes(paths[half:])}
@@ -213,7 +221,7 @@ class Remote:
         """A photo into the open file into; told(bytes so far). Whether they are its bytes is for its checksum to tell"""
         self.fault = ""
         code, _, err = self._rclone("cat", self.at(path), into=into, limit=SHORT + size / SLOWEST,
-                                    told=told and (lambda: told(os.fstat(into.fileno()).st_size)))
+                                    told=told and (lambda _: told(os.fstat(into.fileno()).st_size)))
         self._did(code, err, [path])
 
     def dated(self, path):
@@ -229,7 +237,7 @@ class Remote:
     def _did(self, code, err, paths=()):
         """paths: those it was about, whose names (Storage/full size) say nothing of the remote"""
         if code:
-            self.fault = _said(err)
+            self.fault = said(err)
             for p in sorted({x for p in paths for x in (p, posixpath.dirname(p)) if x}, key=len, reverse=True):
                 err = err.replace(p, "")
             if FULL.search(err):
@@ -239,11 +247,12 @@ class Remote:
     def full(self):
         return self.fault.startswith("it is full")
 
-    def copy(self, root, sizes):
-        """The library's files to their places. Whether they came is for look() to tell"""
+    def copy(self, root, sizes, told=None):
+        """The library's files to their places; told(bytes so far). Whether they came is for look() to tell"""
         self.fault = ""
-        code, _, err = self._rclone("copy", "--ignore-existing", root, self.at(), paths=sizes,
-                                    limit=SHORT + sum(sizes.values()) / SLOWEST)
+        code, _, err = self._rclone("copy", "--ignore-existing", *STATS, root, self.at(), paths=sizes,
+                                    limit=SHORT + sum(sizes.values()) / SLOWEST,
+                                    told=told and (lambda err: told(min(_sent(err), sum(sizes.values())))))
         self._did(code, err, sizes)
 
     def move(self, pairs):
@@ -300,13 +309,13 @@ class Remote:
             raise Stop("unreachable", f"{self.spec} doesn't keep what is written to it.")
         code, _, err = self._rclone("moveto", "--ignore-existing", self.at(part), self.at(path))
         if code:
-            raise Stop("unreachable", f"{self.spec} can't be written to: {_said(err)}")
+            raise Stop("unreachable", f"{self.spec} can't be written to: {said(err)}")
 
     def write(self, path, data):
         code, _, err = self._rclone("rcat", self.at(path), given=json.dumps(data) + "\n")
         if code:
             self._did(code, err)
-            raise Stop("full" if self.full else "unreachable", f"{self.spec} can't be written to: {_said(err)}")
+            raise Stop("full" if self.full else "unreachable", f"{self.spec} can't be written to: {said(err)}")
 
     def mark(self, n, cloud):
         """This run's number, and then the ones before it away"""

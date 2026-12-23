@@ -15,6 +15,19 @@ AppSidebar {
     signal picked(string view)
     signal menuAsked(string view, Item item, point at)
     signal newFolderAsked()
+    property var cloud: null                // CloudWords.state; null without Photos Cloud
+    signal cloudAsked()
+    signal settingsAsked()
+    titleItems: AppIconButton {
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.titleHovered
+        implicitWidth: 22
+        c: root.c
+        glyph: "settings"; glyphColor: root.c.faint
+        tip: "Settings"; keys: "⌘,"; tipAlign: "right"
+        onClicked: root.settingsAsked()
+    }
+    foot: CloudRow { Layout.fillWidth: true; c: root.c; state: root.cloud; onClicked: root.cloudAsked() }
     title: "Photos"
     titleSize: 19
     // The logo as in Files and Notes: its capitals level with the page's name

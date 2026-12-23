@@ -9,7 +9,7 @@ import os
 
 import index
 
-from . import Stop, conf, local
+from . import Stop, conf, local, state
 
 
 def file(cloud):
@@ -92,10 +92,19 @@ def change(cloud, st, root, paths, on):
         kept.save(now)
 
 
-def has(root, path):
-    """Whether a photo is kept, for what only shows it"""
+def away(cloud):
+    """Those kept that aren't here all the same"""
+    kept = load(cloud)
+    if not kept:
+        return []
+    with state.beside(cloud) as st:
+        return [p for p, r in st.rows().items() if p in kept and not r.here]
+
+
+def paths(root):
+    """The kept photos' places, for what only shows them"""
     try:
         got = conf.get(root)
-        return bool(got) and path in load(got["id"])
+        return load(got["id"]) if got else {}
     except Stop:
-        return False
+        return {}

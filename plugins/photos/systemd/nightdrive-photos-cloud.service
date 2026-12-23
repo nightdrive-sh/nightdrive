@@ -1,0 +1,13 @@
+# Photos Cloud's uploads by themselves (plugins/photos, lib/cloud/auto.py): what is new in ~/Pictures to the cloud, and then the
+# oldest originals off this computer when that is on. It ends at once when there is nothing to do, or no network for it, and may
+# take days the first time. What goes wrong there Photos tells of itself; a failure here is a fault in the program.
+[Unit]
+Description=Nightdrive Photos: send new photos to the cloud
+OnFailure=nightdrive-unit-failed@%n.service
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/photos cloud upload --auto
+Nice=10
+IOSchedulingClass=idle

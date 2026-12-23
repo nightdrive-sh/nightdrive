@@ -76,7 +76,9 @@ class Case(unittest.TestCase):
         bin_.mkdir()
         (bin_ / "rclone").write_text(FAKE)
         (bin_ / "rclone").chmod(0o755)
-        clean = {k: v for k, v in os.environ.items() if not k.startswith(("RCLONE_", "PHOTOS_", "XDG_"))}
+        # No display either: by it D-Bus is found, and a run that tells of a failure would tell the user
+        clean = {k: v for k, v in os.environ.items() if not k.startswith(("RCLONE_", "PHOTOS_", "XDG_", "DBUS_"))
+                 and k not in ("DISPLAY", "WAYLAND_DISPLAY")}
         clean.update(HOME=str(self.home), PHOTOS_BACKGROUND="0", RC_REAL=REAL, RC_FAULT=str(self.fault),
                      RC_BOX=str(self.box), RC_TOP=str(self.top), PATH=f"{bin_}:{os.environ['PATH']}")
         patch = mock.patch.dict(os.environ, clean, clear=True)

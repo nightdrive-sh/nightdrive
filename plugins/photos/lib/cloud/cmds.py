@@ -1,14 +1,16 @@
 """`photos cloud …` in a terminal, and with --json for programs"""
 import argparse
+import json
 import re
 import shlex
 import sys
 import time
 
+import acts
 import index
 from common import in_library
 
-from . import Stop, check, conf, fetch, free, keep, run, state
+from . import Stop, auto, check, conf, fetch, free, keep, place_cmds, run, state, tell, units
 
 UNITS = {"KB": 10**3, "MB": 10**6, "GB": 10**9, "TB": 10**12}
 
@@ -65,18 +67,23 @@ def cmd_status(source, _db, _args):
         if s.get("error"):
             print(f"photos: {s['error']['text']}", file=sys.stderr)
             return
-        rows = [("In the cloud", s["cloud"]), ("To be sent", s["waiting"]), ("Here", s["here"])]
+        rows = [("In the cloud", s["cloud"]), ("To be sent", s["waiting"]), ("Here", s["local"])]
         for name, n in rows:
             print(f"{name:<14}{n['count']:>8}  {_size(n['bytes'])}")
         for name, n in (("Gone from here", s["gone"]), ("Only in cloud", s["only_cloud"]), ("Kept here", s["kept"]), ("Not as sent", len(s["wrong"]))):
             if n:
                 print(f"{name:<14}{n:>8}")
-        print(f"Originals over {_size(s['limit'])} leave this computer, the oldest first" if s["free"] else
+        print(f"Originals over {_size(s['limit'])} leave this computer, the oldest first ({_size(s['here']['bytes'])} now)" if s["free"] else
               "All originals stay on this computer")
+        print("New photos are sent by themselves" + (f", but not now: {auto.WHY[s['hold']]}" if s["hold"] else "") if s["auto"] else
+              "Photos are sent only with photos cloud upload")
         print(f"Uploaded {_when(s['uploaded'])}, verified {_when(s['verified'])}")
         _unmounted(s)
         for f in s["problems"]:
             print(f"photos: {f['file']}: {f['why']}", file=sys.stderr)
+        if s["held"]:
+            print(f"photos: {s['held']} photos went from this computer at once, so they are left as they are in the cloud. "
+                  "If you deleted them: photos cloud upload --deleted", file=sys.stderr)
         if s["last_error"]:
             print(f"photos: the last run stopped: {s['last_error']['text']}", file=sys.stderr)
     return check.status(source), show
@@ -102,11 +109,29 @@ def cmd_upload(source, db, args):
             _freed(g["freed"])
         _unmounted(g)
         _failed(g)
-    got, stop = run.upload(source, args.deleted, _told(args), disk)
+    if args.auto and (auto.waits(source.root) or not auto.due(conf.need(source.root)["id"])):
+        return None, None
+    set_up = conf.need(source.root)
+    try:
+        got, stop = run.upload(source, args.deleted, _told(args), disk,
+                               (lambda: auto.WHY.get(auto.waits(source.root), "")) if args.auto else None)
+    except Stop as e:       # before it began
+        if e.kind != "busy":
+            auto.after(set_up, {"failed": []}, e)
+        if args.auto:
+            print(f"photos: {e}", file=sys.stderr)
+            return None, None
+        raise
+    auto.after(set_up, got, stop)
     got["freed"] = None
     if not stop and conf.room(source.root)[0]:
         got["freed"], stop = free.free(source, db, _told(args))
         got["failed"] = got["failed"] + got["freed"]["failed"]
+        tell.mismatch(set_up["remote"], got["freed"])
+    if args.auto:       # what is wrong has been told (tell.py): the unit itself hasn't failed
+        auto.brought(source, db)
+        _failed(_answer(got, stop))
+        return None, None
     return _answer(got, stop), show
 
 
@@ -115,7 +140,9 @@ def cmd_free(source, db, args):
         def show(g):
             _freed(g)
             _failed(g)
-        return _answer(*free.free(source, db, _told(args))), show
+        got, stop = free.free(source, db, _told(args))
+        tell.mismatch(conf.need(source.root)["remote"], got)
+        return _answer(got, stop), show
     if args.on == "on":
         with state.beside(conf.need(source.root)["id"]) as st:
             if not (st["uploaded"] and st["verified"]):
@@ -130,24 +157,35 @@ def cmd_free(source, db, args):
 
 
 def _brought(source, db, args, files):
-    """How a fetch in a terminal is told of"""
+    """How a fetch is told of: in a terminal, or to the window (--told) as a JSON line each second"""
+    if args.told:
+        return fetch.fetch(source, db, files, lambda f, n, of: print(json.dumps({"file": f, "got": n, "of": of}), flush=True))
     told = _told(args)
     return fetch.fetch(source, db, files, told and (lambda f, n, of: told(f"{f}: {_size(n)} of {_size(of)}")))
+
+
+def _files(source, args):
+    """The paths given, from anywhere, or the window's own on stdin"""
+    if args.stdin:
+        return acts.given(sys.stdin.buffer)
+    if not args.files:
+        raise Stop("setup", f"Which photos? photos cloud {args.what} FILE…")
+    return [in_library(source, f) for f in args.files]
 
 
 def cmd_fetch(source, db, args):
     def show(g):
         print("\n".join(g["done"]) or "Nothing fetched")
         _failed(g)
-    if bool(args.files) == args.all:
+    if bool(args.files or args.stdin) == args.all:
         raise Stop("setup", "Which photos? photos cloud fetch FILE…, or --all")
-    files = fetch.only_there(source) if args.all else [in_library(source, f) for f in args.files]
+    files = fetch.only_there(source) if args.all else _files(source, args)
     return _brought(source, db, args, files), show
 
 
 def cmd_keep(source, db, args):
     """Those that are only in the cloud come here at once, as they are to be here"""
-    files, on, cloud = [in_library(source, f) for f in args.files], args.what == "keep", conf.need(source.root)["id"]
+    files, on, cloud = _files(source, args), args.what == "keep", conf.need(source.root)["id"]
     with state.beside(cloud) as st:
         rows = {f: st.row(f) for f in files}
         wrong = [f for f in files if not source.local(f) and not (rows[f] or f in keep.load(cloud))]
@@ -165,7 +203,9 @@ def cmd_verify(source, _db, args):
     def show(g):
         print(f"{g['checked']} read back, {g['checked'] - len(g['failed'])} as they were sent ({_size(g['bytes'])})")
         _failed(g)
-    return _answer(*check.verify(source, args.download, _told(args))), show
+    got, stop = check.verify(source, args.download, _told(args))
+    tell.mismatch(conf.need(source.root)["remote"], got)
+    return _answer(got, stop), show
 
 
 def cmd_setup(source, _db, args):
@@ -173,7 +213,9 @@ def cmd_setup(source, _db, args):
         print(f"Photos Cloud is at {g['remote']}. " + (
             "photos cloud upload sends the library there." if g["record"] else
             "It has this library from before: photos cloud rebuild reads what is there first."))
-    return check.set_up(source, args.remote, args.moved, args.take_over), show
+    got = check.set_up(source, args.remote, args.moved, args.take_over)
+    units.follow()
+    return got, show
 
 
 def cmd_rebuild(source, db, args):
@@ -212,6 +254,7 @@ def add(sub):
         if name == "upload":
             s.add_argument("--deleted", action="store_true")
             s.add_argument("--forget-disk", metavar="FOLDER")
+            s.add_argument("--auto", action="store_true")       # the timer's: only when it is time, and quiet about it
         if name == "verify":
             s.add_argument("--download", action="store_true")
         if name == "setup":
@@ -219,11 +262,14 @@ def add(sub):
             s.add_argument("--moved", action="store_true")
             s.add_argument("--take-over", action="store_true")
         if name in ("fetch", "keep", "unkeep"):
-            s.add_argument("files", nargs="*" if name == "fetch" else "+")
+            s.add_argument("files", nargs="*")
+            s.add_argument("--stdin", action="store_true")
+            s.add_argument("--told", action="store_true")
         if name == "fetch":
             s.add_argument("--all", action="store_true")
         if name == "free":
             s.add_argument("on", nargs="?", choices=("on", "off"))
             s.add_argument("--limit", type=size)
+    place_cmds.add(which)
 
 

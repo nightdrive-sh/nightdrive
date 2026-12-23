@@ -1,0 +1,59 @@
+{
+  "signals": [
+    {
+      "name": "photos.cloud.error",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "Photos haven't gone to Photos Cloud for a day, though they were tried: the cloud doesn't answer, its record is lost, or some photo can't go. Once, until an upload goes well.",
+      "data": {
+        "text": "why, in words; may name a photo",
+        "remote": "where the cloud is, as rclone has it",
+        "since": "since when no upload has gone well (ISO time)",
+        "count": "how many photos can't go; 0 when the whole upload stops"
+      },
+      "examples": ["tell me on my phone if my photos stop going to the cloud"],
+      "source": "photos cloud upload (plugins/photos/lib/cloud/tell.py, #5861)",
+      "notify": {
+        "title": "Photos aren't going to the cloud", "body": "{text}", "app": "Photos", "icon": "nightdrive-photos", "glyph": "cloud-alert",
+        "tag": "photos-cloud", "actions": [{"label": "Open", "run": ["photos", "cloud", "show"], "click": true}]
+      }
+    },
+    {
+      "name": "photos.cloud.full",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "Photos Cloud is full: no more photos go there until there is room. Once, until an upload goes well.",
+      "data": {
+        "text": "what the cloud said",
+        "remote": "where the cloud is, as rclone has it",
+        "since": "since when no upload has gone well (ISO time)",
+        "count": "how many photos didn't go this time"
+      },
+      "examples": ["if the photo cloud gets full, make a task to buy more room"],
+      "source": "photos cloud upload (plugins/photos/lib/cloud/tell.py, #5861)",
+      "notify": {
+        "title": "The photo cloud is full", "body": "New photos don't go there until there is room. They stay on this computer.", "app": "Photos",
+        "icon": "nightdrive-photos", "glyph": "cloud-alert",
+        "tag": "photos-cloud", "actions": [{"label": "Open", "run": ["photos", "cloud", "show"], "click": true}]
+      }
+    },
+    {
+      "name": "photos.cloud.mismatch",
+      "kind": "event",
+      "area": "apps-files",
+      "summary": "Photos read back from Photos Cloud weren't as they were sent, or were missing: found by photos cloud verify, or right before an original was to leave this computer (it then stays).",
+      "data": {
+        "text": "what was found, in words",
+        "remote": "where the cloud is, as rclone has it",
+        "count": "how many files",
+        "lost": "how many of those have no original on this computer"
+      },
+      "examples": ["raise an alarm if a photo in the cloud is damaged"],
+      "source": "photos cloud verify and free (plugins/photos/lib/cloud/tell.py, #5861)",
+      "notify": {
+        "title": "Damaged photos in the cloud", "body": "{text}", "app": "Photos", "icon": "nightdrive-photos", "glyph": "cloud-alert",
+        "urgency": "critical", "actions": [{"label": "Open", "run": ["photos", "cloud", "show"], "click": true}]
+      }
+    }
+  ]
+}

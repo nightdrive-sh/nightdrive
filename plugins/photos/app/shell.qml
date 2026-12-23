@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
+import "CloudWords.js" as CloudWords
 import "Words.js" as Words
 
 // Photos, Nightdrive's photo library in ~/Pictures: the timeline and the folders in the sidebar (NavSidebar), the photos
@@ -25,6 +26,7 @@ ShellRoot {
         Place { id: place; onReadChanged: if (step >= 0) grid.step = Math.min(step, grid.steps - 1) }
         KeyHelp { id: keyHelp }
         Store { id: store; onArrived: name => win.arrived(name) }
+        Cloud { id: cloud; store: store; toast: toast }
 
         // The views ------------------------------------------------------------------------------------------------------
         property string view: ""                // as Store has it
@@ -54,6 +56,9 @@ ShellRoot {
             } else grid.photos = store.photos
             if (!keep.live) keep.done()
         }
+        // One in the other's place: a notification's Open may come while either is there
+        function showSettings() { cloudPanel.visible = false; settings.open() }
+        function showCloud() { if (!cloud.on) { showSettings(); return } for (const p of [boxPanel, settings]) if (p.visible) p.close(); cloudPanel.open() }
         function leave() { if (view && view !== store.trash && store.folders.length && !folder) show("") }
         // A panel closed: the keys where they were before it
         function keysBack(panel) { (panel.focusBefore || grid).forceActiveFocus() }
@@ -84,12 +89,16 @@ ShellRoot {
             function view(name: string): void { win.show(name) }
             function open(file: string): void { const i = grid.lay.at.get(file); if (i !== undefined) viewer.show(i) }
             function size(step: int): void { grid.zoomTo(step) }
+            function openSettings(): void { win.showSettings() }        // the kit's `photos settings`
+            function openCloud(): void { win.showCloud() }
+            function openStorageBox(): void { boxPanel.open() }
             function state(): string {
                 return JSON.stringify({ view: win.view, count: grid.count, index: grid.index, file: grid.file, step: grid.step, y: Math.round(grid.contentY),
                                         height: Math.round(grid.view.contentHeight), open: viewer.open ? viewer.photo.file : "", zoom: Math.round(viewer.stage.zoom * 100) / 100,
                                         whole: viewer.stage.front.whole, read: [viewer.stage.front.read.width, viewer.stage.front.read.height], failed: viewer.stage.front.failed,
                                         timeline: store.timelineCount, trash: store.trashCount, marks: grid.marks.count, busy: acts.busy, toast: toast.text, dragged: drag.photos.length,
-                                        folders: store.folders.map(f => f.folder + (f.hidden ? " (hidden)" : "")), info: place.info, reading: store.reading, strip: grid.strip, wrong: store.wrong })
+                                        folders: store.folders.map(f => f.folder + (f.hidden ? " (hidden)" : "")), info: place.info, reading: store.reading, strip: grid.strip, wrong: store.wrong,
+                                        cloud: cloud.state, cloudBusy: cloud.busy })
             }
         }
 
@@ -108,6 +117,7 @@ ShellRoot {
                 acts: acts
                 menu: menu
                 onViewPicked: v => win.show(v)
+                onSettingsAsked: win.showSettings()
             }
             NavSidebar {
                 id: nav
@@ -123,6 +133,9 @@ ShellRoot {
                 onPicked: v => { win.show(v); keys.toList() }
                 onMenuAsked: (v, item, at) => menu.row(v, item, at)
                 onNewFolderAsked: acts.askNewFolder("")
+                cloud: cloud.state
+                onCloudAsked: win.showCloud()
+                onSettingsAsked: win.showSettings()
             }
             ColumnLayout {
                 visible: keys.listShown
@@ -222,13 +235,33 @@ ShellRoot {
             // A folder made in one that is folded shows
             onFolderMade: f => { const over = Words.folder(f); if (over && !place.unfolded.includes(over)) place.fold(over) }
         }
-        PhotoMenu { id: menu; c: win.look; acts: acts; store: store; viewer: viewer; grid: grid }
+        PhotoMenu { id: menu; c: win.look; acts: acts; cloud: cloud; store: store; viewer: viewer; grid: grid }
         MovePanel { id: movePanel; anchors.fill: parent; c: win.look; behind: content; store: store; onClosed: win.keysBack(movePanel) }
         AppPrompt { id: prompt; anchors.fill: parent; c: win.look; behind: content; okLabel: "Make"; onClosed: win.keysBack(prompt) }
+        CloudPanel {
+            id: cloudPanel
+            c: win.look; behind: content; cloud: cloud
+            onClosed: win.keysBack(cloudPanel)
+            onSettingsAsked: win.showSettings()
+            onDeletedAsked: n => confirm.ask("Were these " + Words.photos(n) + " deleted?",
+                "The cloud’s copies then go to its trash, where they stay for 30 days. If they are on a disk that is away, cancel and connect it.",
+                "They Were Deleted", () => cloud.start("upload", ["--deleted"]))
+        }
+        SettingsPanel {
+            id: settings
+            c: win.look; behind: content; cloud: cloud
+            onClosed: win.keysBack(settings)
+            onBoxAsked: boxPanel.open()
+            onDetailsAsked: win.showCloud()
+            onRemovalAsked: limit => confirm.ask("Keep only the newest " + CloudWords.size(limit) + " of originals here?",
+                "The oldest over that leave this computer at the end of each upload, each after its copy has been read back. The cloud then has their only copy, so keep another one somewhere else too.",
+                "Make Room", () => { cloud.set(["free", "on", "--limit", Math.max(1, Math.round(limit / 1e3)) + "KB"]); cloud.start("upload") }, "cloud")
+        }
+        StorageBoxPanel { id: boxPanel; c: win.look; behind: content; cloud: cloud; onClosed: win.keysBack(boxPanel); onSettled: win.keysBack(boxPanel) }
         AppConfirm {
             id: confirm
             property var then: null
-            function ask(q, more, word, f) { question = q; detail = more; action = word; then = f }
+            function ask(q, more, word, f, sign) { question = q; detail = more; action = word; glyph = sign || "trash-2"; then = f }
             anchors.fill: parent
             c: win.look
             behind: content

@@ -19,7 +19,7 @@ def now():
 
 
 def fetch(source, db, files, told=None):
-    """{done: [file], failed: [{file, why}]}. One that is here already is done. told(file, bytes so far, all of them)"""
+    """{done: [file], failed: [{file, why}]}. One that is here already is done. told(file, bytes so far, all of them), each at its start too"""
     set_up = conf.need(source.root)
     there, got = remote.Remote(set_up["remote"]), {"done": [], "failed": []}
     with state.beside(set_up["id"]) as st:
@@ -73,6 +73,8 @@ def _one(source, db, there, st, path, told):
     _on_disk(source, st, path)
     if aside.room(source.root) < row.size + SPARE:
         raise library.LibraryError("there is no room for it on this computer's disk")
+    if told:
+        told(path, 0, row.size)
     fd, part = aside.part(source.root)
     whole = os.path.join(source.root, part)
     try:

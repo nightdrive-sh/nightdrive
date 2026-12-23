@@ -11,7 +11,9 @@ folders as on this machine. Losing a photo is the one thing it may never do, so:
   (remote.CONTROL).
 
 conf.py which remote; remote.py rclone; state.py the record; local.py the library's files; plan.py what is to be done, without
-doing it; run.py doing it; check.py verify, status and rebuild; cmds.py `photos cloud`."""
+doing it; run.py doing it; check.py verify, status and rebuild; free.py, aside.py, fetch.py, keep.py and away.py originals that
+are only in the cloud; auto.py uploads by themselves, tell.py their signals, units.py their timer, progress.py how far one is;
+places.py the remotes to choose from; cmds.py and place_cmds.py `photos cloud`."""
 import library
 
 

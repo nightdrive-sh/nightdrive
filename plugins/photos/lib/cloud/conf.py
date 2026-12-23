@@ -3,7 +3,7 @@ as one machine writes a library's cloud (docs/sync.md).
 
   {"/home/me/Pictures": {"remote": "box:Photos", "id": "4f0c…", "free": true, "limit": 200000000000}}
 
-free: originals over limit bytes, the oldest first, are only in the cloud (free.py); not unless the user has turned it on. id is the cloud's own (remote.CONTROL's library.json): the record (state.py) is named by it, so another remote never
+auto: false when nothing is sent but by hand (auto.py). free: originals over limit bytes, the oldest first, are only in the cloud (free.py); not unless the user has turned it on. id is the cloud's own (remote.CONTROL's library.json): the record (state.py) is named by it, so another remote never
 meets this one's record."""
 import hashlib
 import json
@@ -59,7 +59,7 @@ def put(root, remote, cloud):
     had, chosen = _load(), {}
     for c in had.values():
         if isinstance(c, dict) and c.get("id") == cloud:
-            chosen = {k: c[k] for k in ("free", "limit") if k in c}
+            chosen = {k: c[k] for k in ("free", "limit", "auto") if k in c}
     rest = {r: c for r, c in had.items() if not isinstance(c, dict) or c.get("id") != cloud}
     write(file(), {**rest, root: {**chosen, "remote": remote, "id": cloud}})
 
@@ -74,7 +74,7 @@ def room(root):
 
 
 def choose(root, **what):
-    """free, limit"""
+    """free, limit, auto"""
     write(file(), {**_load(), root: {**need(root), **what}})
 
 

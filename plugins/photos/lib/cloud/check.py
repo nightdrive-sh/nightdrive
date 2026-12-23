@@ -5,7 +5,7 @@ import time
 
 import library
 
-from . import Stop, aside, conf, keep, local, remote, state
+from . import Stop, aside, auto, conf, keep, local, progress, remote, state
 from .run import enter
 
 BATCH, BATCH_BYTES = 500, 4 << 30       # what is read back between two notes of how far it is
@@ -28,15 +28,15 @@ def verify(source, download=False, told=None):
     in the cloud: what isn't as it was sent is on record as such, and the next upload sends it again from here"""
     set_up = conf.need(source.root)
     cloud, there = set_up["id"], remote.Remote(set_up["remote"])
-    got = {"checked": 0, "bytes": 0, "failed": []}
-    with state.using(cloud) as st:
+    got = {"checked": 0, "bytes": 0, "mismatched": 0, "lost": 0, "failed": []}
+    with state.using(cloud) as st, progress.Now(cloud, "verify", told) as now:
         try:
             enter(cloud, there, st)
             rows = sorted((r for r in st.rows().values() if r.state != "sending"), key=lambda r: (r.checked or 0, r.path))
+            now(done=0, of=len(rows))
             for some in batches(rows):
                 look_back(cloud, there, st, some, got, download)
-                if told:
-                    told(f"{got['checked']} of {len(rows)} checked")
+                now(f"{got['checked']} of {len(rows)} checked", done=got["checked"])
             st["verified"] = int(time.time())
             return got, Stop("mismatch", f"{len(got['failed'])} in the cloud aren't as they were sent") if got["failed"] else None
         except Stop as e:
@@ -79,6 +79,9 @@ def _note(st, some, looks, got):
                 why = f"the cloud's copy isn't what was sent: {again}"
                 st.put([r._replace(state="wrong", checked=now)])
             got["failed"].append({"file": r.path, "why": why})
+            if look != remote.UNREAD:
+                got["mismatched"] += 1
+                got["lost"] += not r.here
     return good
 
 
@@ -87,7 +90,9 @@ def status(source):
     set_up = conf.get(source.root)
     if not set_up:
         return {"remote": None}
-    out = {"remote": set_up["remote"], "running": state.running(set_up["id"])}
+    cloud = set_up["id"]
+    out = {"remote": set_up["remote"], "running": state.running(cloud), "now": progress.read(cloud), "now_file": str(progress.file(cloud)),
+           "auto": set_up.get("auto") is not False, "hold": auto.hold(set_up), "failing": auto.failing(cloud)}
     try:
         st = state.State.open(set_up["id"])
     except Stop as e:
@@ -100,12 +105,16 @@ def status(source):
         there = [r for r in rows.values() if r.state == "verified"]
         done = {r.path for r in there if r.here and here.files.get(r.path) == (r.size, r.mtime, r.ctime)}
         count = lambda sizes: {"count": len(sizes), "bytes": sum(sizes)}        # noqa: E731
+        fixed = [n for p, n in sizes.items() if not library.is_photo(p)]
         return {**out,
                 "cloud": count([r.size for r in there]),
                 "waiting": count([s[0] for p, s in here.files.items() if p not in done]),
                 "gone": sum(r.here and p not in here.files and not here.kept(p) for p, r in rows.items()),
                 "only_cloud": sum(not r.here for r in there),
-                "here": count(sizes.values()), "free": on, "limit": limit,
+                "local": count([s[0] for s in here.files.values()]),
+                "here": count(sizes.values()), "free": on, "limit": limit,          # here: what counts towards the limit
+                "not_photos": count(fixed),         # videos and raw files, which free.py leaves here
+                "held": st["held"] or 0,            # gone from here at once, and left alone until the user says
                 "kept": sum(kept.has(p, rows[p].sha256 if p in rows else "") for p in here.files),
                 "unmounted": here.unmounted,
                 "wrong": [p for p, r in rows.items() if r.state == "wrong"],
@@ -180,7 +189,7 @@ def rebuild(source, told=None, about=lambda path: None):
     here, when the old record can't tell which of them are other disks. about: what the index knows of a photo that isn't here"""
     set_up_ = conf.need(source.root)
     cloud, there, p = set_up_["id"], remote.Remote(set_up_["remote"]), state.path(set_up_["id"])
-    with state.locked(cloud):
+    with state.locked(cloud), progress.Now(cloud, "rebuild", told) as now:
         enter(cloud, there)
         aside.recover(source.root)
         fresh = p.with_name(f"{p.name}.new")
@@ -197,8 +206,8 @@ def rebuild(source, told=None, about=lambda path: None):
             for some in batches(files):
                 looks = there.look({r.path: (state.SUMS, r.size) for r in some})
                 _found(st, source.root, here, some, looks, got)
-                if told:
-                    told(f"{got['both'] + got['only_cloud'] + len(got['failed'])} of {len(files)} read")
+                n = got["both"] + got["only_cloud"] + len(got["failed"])
+                now(f"{n} of {len(files)} read", done=n, of=len(files))
             enter(cloud, there)
             away = {f: a for f, r in st.rows().items() if not r.here and (a := about(f)) and a["size"] == r.size}
             with st.at_once():

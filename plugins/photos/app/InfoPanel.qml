@@ -34,7 +34,8 @@ Rectangle {
         { name: "Size", text: photo.width ? Words.number(photo.width) + " × " + Words.number(photo.height) : "",
           more: (photo.width ? (photo.width * photo.height / 1e6).toFixed(1) + " MP" : "") + (facts ? (photo.width ? "  ·  " : "") + Words.size(facts.size) : "") },
         trashed ? { name: "In Trash", text: Words.left(photo.left), more: photo.from ? "From " + (folder || "Pictures") : "" }
-                : { name: "Folder", text: folder || "Pictures", more: tilde(store.library + "/" + photo.file), goes: true }
+                : { name: "Folder", text: folder || "Pictures", more: tilde(store.library + "/" + photo.file), goes: true },
+        { name: "Cloud", text: photo.kept ? "Always kept on this computer" : photo.here ? "" : "Only in the cloud" }
     ].filter(r => r.text || r.more)
 
     Rectangle { width: root.low ? parent.width : 1; height: root.low ? 1 : parent.height; color: root.c.divider; visible: !root.low }

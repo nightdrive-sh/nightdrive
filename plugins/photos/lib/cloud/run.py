@@ -10,7 +10,7 @@ import time
 
 import library
 
-from . import Stop, aside, conf, keep, local, plan, remote, state
+from . import Stop, aside, conf, keep, local, plan, progress, remote, state
 
 BATCH, BATCH_BYTES = 200, 2 << 30   # how much is copied between two checks, and so sent again at most after a cut
 MOVES = 500                         # moves between two looks at how they went
@@ -43,9 +43,9 @@ def enter(cloud, there, st=None):
 
 
 class Run:
-    def __init__(self, source, there, st, cloud, told=None):
+    def __init__(self, source, there, st, cloud, told, hold=None):
         self.source, self.there, self.st, self.cloud = source, there, st, cloud
-        self.told = told or (lambda text: None)
+        self.told, self.hold = told, hold or (lambda: "")
         self.problems, self.lost, self.failing = {}, {}, 0
         self.got = {"uploaded": 0, "bytes": 0, "moved": 0, "trashed": 0, "held": 0, "purged": 0, "unmounted": []}
         self.before = st.problems()
@@ -197,8 +197,12 @@ class Run:
     # ── Copies ──
 
     def send(self, paths, digests):
-        total, sent = len(paths), 0
+        size = lambda some: sum(self.local.files[p][0] for p in some)       # noqa: E731
+        total, sent, whole, gone = len(paths), 0, size(paths), 0
+        self.told(done=0, of=total, bytes=0, all=whole)
         for some in self.batches(paths):
+            if why := self.hold():          # days may have gone by since the run began
+                raise Stop("held", why)
             found = {}
             for p in some:
                 try:
@@ -209,9 +213,9 @@ class Run:
                 except OSError as e:
                     if not isinstance(e, FileNotFoundError):        # gone meanwhile: the next run sees where to
                         self.problems[p] = e.strerror or str(e)
-            self.batch(found)
-            sent += len(some)
-            self.told(f"{sent} of {total} sent")
+            self.batch(found, lambda n, before=gone: self.told(bytes=before + n))
+            sent, gone = sent + len(some), gone + size(some)
+            self.told(f"{sent} of {total} sent", done=sent, bytes=gone)
 
     def batches(self, paths):
         some, size = [], 0
@@ -224,7 +228,7 @@ class Run:
         if some:
             yield some
 
-    def batch(self, found):
+    def batch(self, found, told=None):
         if not found:
             return
         there = self.there.sizes(found)
@@ -233,7 +237,7 @@ class Run:
         with self.st.at_once():
             self.st.put(free.values())
         if free:
-            self.there.copy(self.source.root, {p: r.size for p, r in free.items()})
+            self.there.copy(self.source.root, {p: r.size for p, r in free.items()}, told)
         fault, full = self.there.fault, self.there.full
         bad = self.checked(free)
         good = len(free) - len(bad)
@@ -329,18 +333,20 @@ def _parts(items, n):
     return (items[i:i + n] for i in range(0, len(items), n))
 
 
-def upload(source, deleted=False, told=None, disk=None):
-    """disk: a folder whose disk is no longer in use, "" the library's own. (what was done, the Stop that ended it or None)"""
+def upload(source, deleted=False, told=None, disk=None, hold=None):
+    """disk: a folder whose disk is no longer in use, "" the library's own. hold: why nothing more is to be sent now, "" when
+    there is nothing against it (auto.hold). (what was done, the Stop that ended it or None)"""
     set_up = conf.need(source.root)
     there = remote.Remote(set_up["remote"])
-    with state.using(set_up["id"]) as st:
-        run = Run(source, there, st, set_up["id"], told)
+    with state.using(set_up["id"]) as st, progress.Now(set_up["id"], "upload", told) as now_:
+        run = Run(source, there, st, set_up["id"], now_, hold)
         try:
             got = run.go(deleted, disk)
-            st["uploaded"], st["error"] = int(now()), None
+            st["uploaded"], st["error"], st["held"] = int(now()), None, got["held"]
             return got, None
         except Stop as e:
-            st.failed(e)
+            if e.kind != "held":
+                st.failed(e)
             return run.done(True), e
         except (OSError, library.LibraryError) as e:
             stop = Stop("failed", str(e))

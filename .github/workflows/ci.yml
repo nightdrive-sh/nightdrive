@@ -44,7 +44,7 @@ jobs:
     steps:
       # The tests' own needs besides: the Python libraries the plugins import, and the commands the scripts under
       # test run (node for the apps' JavaScript, jq, lua for Hyprland's config, gio with the MIME database, xdg-mime
-      # with mimetype, xdg-user-dir, notmuch, khal, fd, restic, rclone, dbus-run-session, pgrep and ps, qemu-img, and qs for
+      # with mimetype, xdg-user-dir, notmuch, khal, fd, restic, rclone, ssh-keyscan, dbus-run-session, pgrep and ps, qemu-img, and qs for
       # the QML, which runs offscreen and is measured with the UI's own fonts; Viewer's with Qt's PDFium, on PDFs pycairo
       # makes), as a Nightdrive desktop has them.
       # Chromium is too big and the Hub's checkout is another repo: the tests that need them skip themselves, and the
@@ -56,7 +56,7 @@ jobs:
           python3-icalendar python3-dateutil python3-vobject python3-cryptography python3-numpy
           python3-gobject gdk-pixbuf2 glycin-loaders exiv2 libgexiv2 turbojpeg libxkbcommon poppler-utils xdg-utils perl-File-MimeInfo dbus-daemon desktop-file-utils
           procps-ng qemu-img openssl quickshell rsms-inter-vf-fonts jetbrains-mono-fonts openscad bubblewrap alsa-lib
-          qt6-qtpdf python3-cairo rclone
+          qt6-qtpdf python3-cairo rclone openssh-clients
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0 # gitleaks reads every commit
