@@ -31,7 +31,7 @@ REPO = "https://github.com/nightdrive-sh/nightdrive-hub"
 # The Hub's code a new Hub runs: this commit, never whatever the repo's default branch has now, as install-server.sh
 # runs right before the sudo steps (#4349). Moved by hand with Nightdrive's releases (release-pins warns when HUB_TAG
 # isn't the Hub's newest tag); HUB_TAG is its release tag, empty while the Hub has none.
-HUB_REF = "d25625bd5657682d13d9ec1aff20f01b219f4886"
+HUB_REF = "00c1e2239b3f393230b748e67e9f60226af0059a"
 HUB_TAG = ""
 PORT = 8470                 # install-server.sh's own default: 443 is often a web server's already
 ADMIN_DNS = "https://login.tailscale.com/admin/dns"
