@@ -302,9 +302,11 @@ QtObject {
         })
     }
     // The reading pane's buttons, for the mouse: what the keys do (a archive, d delete, ! spam, r reply …)
+    // They follow the open thread's folder (a search of all folders finds it in any), and only that: a property of its
+    // own, so the buttons aren't made anew each time the list or the thread changes.
+    readonly property string readerDir: win.current >= 0 && win.threads[win.current] ? dirOf(win.threads[win.current]) : folders[win.folder].dir
     readonly property var readerActions: {
-        // (win.current and win.threads read here, so the buttons follow the thread opened in a search of all folders)
-        const dir = win.current >= 0 && win.threads[win.current] ? dirOf(win.threads[win.current]) : folders[win.folder].dir
+        const dir = readerDir
         return [{ id: "reply", icon: "reply", text: "Reply", tip: "Reply to all", keys: "r" },
                 { id: "claude", icon: "sparkles", text: "Reply with Claude", short: "Claude", tip: "Reply with Claude", keys: "⌘⇧C" },
                 { id: "forward", icon: "forward", text: "Forward", tip: "Forward with the attachments", keys: "f" }]

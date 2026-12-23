@@ -2,7 +2,9 @@
 """A newsletter's unsubscribe link (#2393): Mail's Unsubscribe button in a message's header, and mail_thread's
 "unsubscribe".
 
-    unsubscribe.py MSGID…     {"links": {MSGID: {"url", "kind": "web"|"mail", "from": "header"|"body"}}}, only the
+    unsubscribe.py MSGID…
+    unsubscribe.py --files MSGID FILE [MSGID FILE …]     (Mail's window, which has the messages' files from notmuch)
+                              {"links": {MSGID: {"url", "kind": "web"|"mail", "from": "header"|"body"}}}, only the
                               messages that have one
 
 Where it comes from, the first that has one:
@@ -163,15 +165,25 @@ def find(msg):
     return from_header(header) or from_html(body(msg, "html")) or from_text(body(msg, "plain"))
 
 
-def raw(msgid):
+def raw(msgid, path=""):
+    """The message as it came: from path, the file notmuch had for it, or by its id when that has moved since (or is
+    gzipped, which notmuch reads)."""
+    if path:
+        try:
+            with open(path, "rb") as f:
+                data = f.read()
+            if not data.startswith(b"\x1f\x8b"):
+                return data
+        except OSError:
+            pass
     return subprocess.run(["notmuch", "show", "--format=raw", "--query=sexp", ids.message(msgid)],
                           capture_output=True, check=True).stdout
 
 
-def of(msgid):
+def of(msgid, path=""):
     """A message's link by its id as the database gave it, or None (also for one that can't be read)."""
     try:
-        return find(email.message_from_bytes(raw(msgid), policy=email.policy.default))
+        return find(email.message_from_bytes(raw(msgid, path), policy=email.policy.default))
     except (subprocess.CalledProcessError, ValueError, LookupError):
         return None
 
@@ -179,7 +191,9 @@ def of(msgid):
 def main():
     if len(sys.argv) < 2:
         sys.exit("usage: unsubscribe.py MSGID…")
-    links = {m: got for m in sys.argv[1:] if (got := of(m))}
+    args = sys.argv[1:]
+    pairs = zip(args[1::2], args[2::2]) if args[0] == "--files" else ((m, "") for m in args)
+    links = {m: got for m, path in pairs if (got := of(m, path))}
     print(json.dumps({"links": links}))
 
 

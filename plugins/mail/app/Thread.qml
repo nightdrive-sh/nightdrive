@@ -96,14 +96,14 @@ Flickable {
         loadUnsubscribes()
     }
     // A newsletter's unsubscribe link, by message id (lib/unsubscribe.py, #2393): read for the whole thread in one go
-    // when it opens, as notmuch's JSON hasn't the List-Unsubscribe header. A late answer for an earlier thread only
+    // when it opens, from the files, as notmuch's JSON hasn't the List-Unsubscribe header. A late answer for an earlier thread only
     // adds ids this one hasn't.
     property var unsubscribes: ({})
     function loadUnsubscribes() {
         unsubscribes = ({})
-        const ids = messages.filter(m => !m.draft).map(m => m.id)
-        if (!ids.length) return
-        nm.nightmail(["unsubscribe"].concat(ids), t => {
+        const files = messages.filter(m => !m.draft).reduce((a, m) => a.concat([m.id, m.file]), [])
+        if (!files.length) return
+        nm.nightmail(["unsubscribe", "--files"].concat(files), t => {
             let r
             try { r = JSON.parse(t) } catch (e) { return }
             if (r.links) unsubscribes = Object.assign({}, unsubscribes, r.links)
@@ -173,32 +173,28 @@ Flickable {
     // A right click on the sender or a recipient: copy the address, write to it (#4412)
     AddressMenu { id: addressMenu; c: root.c; app: root.app }
     MessageMenu { id: messageMenu; c: root.c; thread: root }
-    // The buttons measured with their names and short names, to see which fit left of the view button
-    Row {
-        id: fullBar
+    // The buttons measured in each of the bar's shapes, to see which fits left of the view button
+    component Measured: Row {
+        id: shape
+        required property var thread
+        property string names: ""       // "short", or "none": the glyphs alone
+        property bool lean: false       // Unsubscribe as its glyph alone (its tip says it)
         visible: false
         spacing: 2
-        Repeater { model: root.barActions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; label: modelData.text } }
+        Repeater {
+            model: shape.thread.barActions
+            delegate: AppBarButton {
+                required property var modelData
+                large: true; c: shape.thread.c
+                glyph: modelData.icon; label: shape.names === "short" && modelData.short || modelData.text
+                compact: shape.names === "none" || shape.lean && modelData.id === "unsubscribe"
+            }
+        }
     }
-    Row {
-        id: shortBar
-        visible: false
-        spacing: 2
-        Repeater { model: root.barActions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; label: modelData.short || modelData.text } }
-    }
-    // The short names with Unsubscribe as its glyph alone (its tip says it), before every name gives way to it
-    Row {
-        id: leanBar
-        visible: false
-        spacing: 2
-        Repeater { model: root.barActions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; label: modelData.short || modelData.text; compact: modelData.id === "unsubscribe" } }
-    }
-    Row {
-        id: iconBar
-        visible: false
-        spacing: 2
-        Repeater { model: root.barActions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; compact: true } }
-    }
+    Measured { id: fullBar; thread: root }
+    Measured { id: shortBar; thread: root; names: "short" }
+    Measured { id: leanBar; thread: root; names: "short"; lean: true }      // before every name gives way to it
+    Measured { id: iconBar; thread: root; names: "none" }
     // The buttons stay at the top while the thread scrolls under them, on a solid band of the page's colour, level with
     // the folders' logo and the search (c.barTop), large as Notes' and with no line under them (#3977)
     readonly property int barHeight: c.barTop + 36 + 8
