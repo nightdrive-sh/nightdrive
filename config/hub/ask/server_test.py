@@ -14,6 +14,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -107,6 +108,43 @@ class HubAskTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/ask", {"text": "hi"}, companion=False)[0], 403)
         code, st = self.call("GET", "/api/ask/state")
         self.assertEqual((code, st["ask"], st["hub"], st["limit"]), (200, {}, True, {"used": 0, "max": 3}))
+
+    def test_a_refusal_reaches_a_client_still_sending(self):
+        """The answer goes out before the body is read: closed right then, the body's write failed with a broken pipe
+        and the client (tailscale serve too) could lose the 403 (#5806)."""
+        body = json.dumps({"text": "hi"}).encode()
+        size = "Content-Length: %d" % len(body)
+        for name, code, headers in (
+                ("no login", 403, ["X-Companion: 1"]),
+                ("another login", 403, ["Tailscale-User-Login: friend@example.com", "X-Companion: 1"]),
+                ("no X-Companion", 403, ["Tailscale-User-Login: " + OWNER])):
+            with self.subTest(name), socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                s.settimeout(5)
+                s.connect(self.sock)
+                s.sendall("\r\n".join(["POST /api/ask HTTP/1.1", "Host: hub", size] + headers).encode() + b"\r\n\r\n")
+                out = b""
+                while chunk := s.recv(65536):    # to the end of the answer: the server is done with the request
+                    out += chunk
+                time.sleep(0.1)                  # the old server has closed the socket by now, every time
+                s.sendall(body)
+                self.assertIn(b" %d " % code, out.split(b"\r\n")[0])
+
+    def test_a_refused_client_is_not_waited_for_long(self):
+        """One that never sends its body, or never stops sending, is let go."""
+        head = b"POST /api/ask HTTP/1.1\r\nHost: hub\r\nContent-Length: 9\r\n\r\n"
+        for name, linger, pause, more in (("silent", 0.3, 1, b"x"),      # its one write comes after the time is up
+                                          ("trickling", 0.3, 0.02, b"x"),
+                                          ("endless", 30, 0, b"x" * 65536)):   # stopped by the size, not the time
+            with self.subTest(name), mock.patch.object(server, "LINGER", linger), \
+                    socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                s.settimeout(5)
+                s.connect(self.sock)
+                s.sendall(head)
+                end = time.monotonic() + 5
+                with self.assertRaises((BrokenPipeError, ConnectionResetError)):
+                    while time.monotonic() < end:
+                        time.sleep(pause)
+                        s.sendall(more)
 
     def raw(self, head, body):
         """Everything the server answers to these bytes on one connection, up to its closing it."""

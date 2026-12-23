@@ -42,6 +42,7 @@ import turn  # noqa: E402
 TAILSCALED_UID = 0      # tailscaled runs as root; the unit has no user namespace, so it shows as 0
 DAY_LIMIT = 30          # requests a day (#4399: a stolen token or a loop can't spend the subscription's quota)
 BODY_MAX = 64 * 1024
+LINGER = 2              # seconds an answered client may still take to send its body (Handler.finish)
 PLUGINS = "tasks\nnotes\ninbox\n"   # the apps the copy syncs (the Hub rules' wanted(): not Recorder)
 
 
@@ -146,6 +147,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(data)
+
+    def finish(self):
+        """The answer goes out, then what the client still sends is read and thrown away before the socket closes. A
+        refusal is answered with the body unread: closed right then, the client's write of it fails with a broken pipe,
+        and it may never read the 403 (#5806). At most BODY_MAX and LINGER, so nobody refused holds a thread."""
+        super().finish()
+        end, left = time.monotonic() + LINGER, BODY_MAX
+        try:
+            self.connection.shutdown(socket.SHUT_WR)     # the client sees the answer's end now, not after the wait
+            while left > 0 and (wait := end - time.monotonic()) > 0:
+                self.connection.settimeout(wait)
+                got = self.connection.recv(min(left, 65536))
+                if not got:
+                    break
+                left -= len(got)
+        except OSError:          # the client went away, or the time is up
+            pass
 
     def allowed(self):
         login = self.headers.get("Tailscale-User-Login")
