@@ -63,6 +63,7 @@ ShellRoot {
         Component { id: tile; FileTile { modelData: win.file; index: 3; c: look; app: made } }
         Component { id: col; ColumnRow { modelData: win.file; index: 3; c: look; app: made; column: win.column; width: 400 } }
         Loader { id: holder; x: 20; y: 20 }
+        AppMouseNav { onBack: win.note("back"); onForward: win.note("forward") }     // over it all, as in Files' window
         // What is dropped: an item of the window's own, which a DropArea takes as it does a drag from elsewhere
         Item { id: carried; x: 440; y: 350; width: 1; height: 1; Drag.keys: ["text/uri-list"] }
         TestCase {
@@ -81,6 +82,7 @@ ShellRoot {
                 out.both = did(() => mouseClick(it, 30, 20, Qt.LeftButton, Qt.ShiftModifier | Qt.ControlModifier))
                 out.alt = did(() => mouseClick(it, 30, 20, Qt.LeftButton, Qt.AltModifier))
                 out.right = did(() => mouseClick(it, 30, 20, Qt.RightButton))
+                out.nav = did(() => { mouseClick(it, 30, 20, Qt.BackButton); mouseClick(it, 30, 20, Qt.ForwardButton) })
                 out.drag = did(() => { mousePress(it, 30, 20); for (let i = 1; i < 8; i++) mouseMove(it, 30 + 8 * i, 20 + i, 5); mouseRelease(it, 90, 27) })
                 out.drop = did(() => {
                     carried.Drag.active = true; carried.x = 50; carried.y = 40; wait(20)
@@ -115,6 +117,7 @@ ShellRoot {
 
 MARKS = {"ctrl": ["current 3", "toggle 3", "toList"], "shift": ["markTo 3 false", "toList"],
          "both": ["markTo 3 true", "toList"], "alt": [], "right": ["menu 3 true 30,20"]}
+NAV = ["back", "forward"]
 CLICK = {"row": ["current 3", "toList"], "tile": ["current 3", "toList"],
          "column": ["toList", "columnTap sub false", "current 3"]}
 
@@ -147,12 +150,16 @@ class Hands(unittest.TestCase):
             self.assertEqual("open 3" in self.r[part]["twice"], part != "column", part)
 
     def test_a_tap_of_a_finger_picks_and_opens_no_menu(self):
-        # A touch has no button: a plain right-button TapHandler took it too (AppRightTap, #5824)
+        # A touch has no button: a plain right-button TapHandler took it too, and the mouse's forward (#5824)
         for part in CLICK:
             for place in ("", "Trash", "Archive"):
                 got = self.r[part + place]
                 self.assertEqual(got["touch"], got["click"], part + place)
                 self.assertFalse([x for x in got["twice"] if x.startswith("menu")], part + place)
+
+    def test_the_mouses_back_and_forward(self):
+        for name, got in self.r.items():
+            self.assertEqual(got["nav"], NAV, name)
 
     def test_marks_and_the_menu(self):
         for part in CLICK:

@@ -16,6 +16,8 @@ Item {
 
     TapHandler {
         acceptedButtons: Qt.BackButton | Qt.ForwardButton
+        // A touch has no button, so every tap of a finger would come here too, as forward (AppRightTap, #5824)
+        acceptedDevices: PointerDevice.AllDevices & ~PointerDevice.TouchScreen
         onTapped: (point, button) => button === Qt.BackButton ? nav.back() : nav.forward()
     }
 }
