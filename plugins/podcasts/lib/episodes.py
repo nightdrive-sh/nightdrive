@@ -2,6 +2,7 @@
 each is, the new ones, and an episode or a podcast found by what a person or a script calls it."""
 import time
 
+import known
 import podfeed
 import store
 
@@ -39,23 +40,24 @@ def snapshot(pid, title, e, image=""):
 def with_place(snap, queued, about="", link=""):
     p = store.place(snap["id"])
     return {**snap, "secs": p.get("secs") or snap.get("secs") or 0, "about": about, "link": link,
-            "place": p["place"], "played": p["played"], "queued": snap["id"] in queued}
+            "place": p["place"], "played": p["played"], "queued": snap["id"] in queued,
+            "at": p["at"], "by": p.get("by") or ""}
 
 
-def of_podcast(pid, doc=None):
-    """Its episodes, the newest first."""
+def of_podcast(pid, doc=None, since=0):
+    """Its episodes, the newest first; since: only those published after it."""
     doc = doc or store.read("feeds/%s.json" % pid)
     if not doc:
         return []
     queued = {e["id"] for e in store.queue()}
     return [with_place(snapshot(pid, doc["title"], e, doc.get("image") or ""), queued, e.get("about") or "",
-                       e.get("link") or "") for e in doc["episodes"]]
+                       e.get("link") or "") for e in doc["episodes"] if e["published"] >= since]
 
 
 def new(days=NEW_DAYS):
     """Every subscription's episodes of the last days that weren't heard, the newest first."""
     since = time.time() - days * 86400
-    return sorted((e for pid in store.ids("subs") for e in of_podcast(pid) if e["published"] >= since and not e["played"]),
+    return sorted((e for pid in store.ids("subs") for e in of_podcast(pid, since=since) if not e["played"]),
                   key=lambda e: -e["published"])
 
 
@@ -98,16 +100,19 @@ def find_podcast(ref):
 
 def find(ref, doc=None):
     """An episode's snapshot by its id (<podcast>/<episode>), or the beginning of its own part as the lists print it:
-    from the subscriptions, Up Next and what plays, or from doc, a feed not subscribed to."""
-    known = {}
+    from the subscriptions, Up Next, what plays and (by its whole id) what was done to one before, or from doc, a feed not subscribed to."""
+    found_in = {}
     docs = [doc] if doc else [d for d in (store.read("feeds/%s.json" % pid) for pid in store.ids("feeds")) if d]
     for d in docs:
         for e in d["episodes"]:
-            known["%s/%s" % (d["id"], e["id"])] = (d, e)
+            found_in["%s/%s" % (d["id"], e["id"])] = (d, e)
     for e in [] if doc else store.queue() + [store.now()]:
         if e:
-            known.setdefault(e["id"], (None, e))
-    found = [ref] if ref in known else [i for i in known
+            found_in.setdefault(e["id"], (None, e))
+    past = None if doc or ref in found_in else known.episode(ref)
+    if past:
+        return past
+    found = [ref] if ref in found_in else [i for i in found_in
                                         if len(ref) >= PREFIX and (i.startswith(ref) or i.partition("/")[2].startswith(ref))]
-    d, e = known[_one(found, ref, "episode")]
+    d, e = found_in[_one(found, ref, "episode")]
     return snapshot(d["id"], d["title"], e, d.get("image") or "") if d else e

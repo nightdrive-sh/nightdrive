@@ -2,7 +2,41 @@
 
 Your podcasts, in step on every device: subscriptions, new episodes, Up Next, and how far you are in each.
 
-This is its first part, a command. The window, the phone's side in Companion and Claude's tools come next.
+![Podcasts: New episodes by day with their covers, the podcasts at the left, the player along the foot](podcasts.jpg)
+
+Install it from Launcher › System › Install or with `nightdrive apps install podcasts`; it opens from the launcher or with `podcasts`. The phone's side in Companion and Claude's tools come next.
+
+## The window
+
+- **New episodes:** what came in the last two weeks and you haven't heard, by day. A click opens an episode, ▷ plays it.
+- **Up Next** plays by itself after the one that plays, from the top. Drag a row by its grip to move it.
+- **Search** finds a podcast by its name, maker or topic, or takes a feed's address. Its page shows the episodes before you subscribe.
+- **The player** is at the window's foot; its cover opens Now playing. Closing the window stops it, and how far you are is kept.
+- **On another device:** what plays there shows here too (*On phone*), and Space goes on from there. Started there while it plays here, it stops here.
+
+| Keys | |
+| --- | --- |
+| `Space` | Play, pause |
+| `←` `→` | Back 15 s, on 30 s |
+| `p` | Play the episode |
+| `n` | Now playing, and back |
+| `q` `⇧Q` | Add to Up Next or take away; play next |
+| `⇧J` `⇧K` | Move it in Up Next |
+| `d` | Remove from Up Next; in the sidebar, unsubscribe |
+| `e` | Mark as played, or not |
+| `w` | Download, or remove the download |
+| `m`, `⇧F10` | The episode's menu |
+| `⌘K` | Go to a podcast |
+| `⌘R` | Fetch new episodes |
+| `⌘Z` | Undo |
+
+The rest are [every app's](../../docs/app-keys.md).
+
+**Settings** (`⌘,`): how far ← and → go, and whether Up Next is downloaded by itself while the window is open. The same on every device.
+
+**Downloads** play without a network. One goes once you have heard it. They stay on this computer, in `~/.cache/nightdrive/podcasts`.
+
+## Where it comes from
 
 - **Finding one:** `podcasts search` looks in Apple's podcast directory (your words and country go there, no account). Any podcast's feed address works too, and so does its Apple Podcasts address.
 - **With a [Hub](../../docs/hub.md#podcasts):** it fetches the feeds about once an hour, also while your computers are off, and carries everything between your devices. An episode goes on from where you last listened.
@@ -23,6 +57,8 @@ podcasts place EPISODE 12:30         # how far you are; without a time, tells it
 podcasts played EPISODE              # heard: out of Up Next. unplayed: not heard
 podcasts now EPISODE                 # this one plays now; a half-heard one before it goes first in Up Next
 podcasts fetch                       # the feeds now
+podcasts download EPISODE            # onto this computer; --remove takes it away. downloads lists them
+podcasts play                        # the window: go on with what played last; pause, toggle
 ```
 
 EPISODE is the code at the start of its line. Each takes `--json`. `--feed ADDRESS` names an episode of a podcast you
@@ -31,9 +67,10 @@ don't subscribe to.
 ## Limits
 
 - A podcast's 300 newest episodes show, with the first 1000 characters of their notes.
+- The keyboard's play key doesn't reach it yet.
 - A feed that needs a user name and password isn't taken; a private address with a code in it is. It is kept in files only you can read, on each device and on the Hub.
-- The Hub fetches from the public web only: with one, a feed on your local network comes with `podcasts fetch`.
+- The Hub fetches from the public web only: with one, a feed on your local network comes with `podcasts fetch`, run on each computer that is to play it.
 
 Your data is in `~/.local/share/nightdrive/podcasts`.
 
-Needs: python3
+Needs: python3, ffmpeg

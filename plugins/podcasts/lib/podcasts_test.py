@@ -60,6 +60,23 @@ class CommandTest(Case):
         self.pod("queue", "add", d["items"][0]["id"], "--feed", self.bread)
         self.assertEqual(self.pod.titles("queue"), ["Episode b3"])       # shown without its feed
 
+    def test_a_looked_at_episode_whose_address_moved(self):
+        first = item("b9", 1, url="https://cdn.example.com/old.mp3")
+        far = self.feeds.put("far", first)
+        ep = self.pod("show", far)["items"][0]["id"]
+        self.pod("place", ep, 5, "--feed", far)
+        self.feeds.put("far", first.replace("old.mp3", "new.mp3"))
+        self.pod("show", far)
+        self.assertIn("new.mp3", self.pod("now", ep, "--feed", far)["url"])
+
+    def test_an_open_page_after_the_hour(self):
+        d = self.pod("show", self.bread)
+        look = Path(self.home, ".cache/nightdrive/podcasts/looks", d["id"] + ".json")
+        os.utime(look, (time.time() - 7200,) * 2)
+        ep = d["items"][0]["id"]
+        r = json.loads(self.pod.run("played", ep, "--feed", self.bread, "--view", d["id"]).stdout)
+        self.assertTrue(next(e for e in r["page"]["items"] if e["id"] == ep)["played"])
+
     def test_what_isnt_a_podcast(self):
         self.feeds.pages["/page"] = b"<html>Hello</html>"
         self.assertIn("web page", self.error("subscribe", self.feeds.url + "/page"))

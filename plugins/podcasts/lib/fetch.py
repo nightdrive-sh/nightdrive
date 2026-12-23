@@ -5,6 +5,7 @@ import hashlib
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+import known
 import podfeed
 import store
 import web
@@ -19,11 +20,14 @@ def load(url, etag="", modified=""):
     address = podfeed.feed_url(url)
     if not address:
         raise store.Error("%s isn't a web address" % url)
-    data, etag, modified = web.fetch(address, etag, modified, local=True)
+    saw = []
+    data, etag, modified = web.fetch(address, etag, modified, local=True, saw=saw.append)
     try:
-        return podfeed.parse(data, address), etag, modified
+        doc = podfeed.parse(data, address)
     except podfeed.NotAFeed as e:
         raise store.Error("%s: %s" % (address.partition("?")[0], e)) from None
+    known.keep_feed(doc["id"], address, saw[0])
+    return doc, etag, modified
 
 
 def keep(pid, doc, wrote):

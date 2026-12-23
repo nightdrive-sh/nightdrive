@@ -191,6 +191,22 @@ def get(url, limit=PAGE_LIMIT, etag="", modified="", referer="", accept="*/*", l
     return data[:limit], final, headers
 
 
+def stream(url, headers=None, local=False):
+    """An open reply, for the caller to read piece by piece and close: an episode, which takes an hour (Podcasts). Held
+    to the same addresses as get, with a time limit on each read but none on the whole. Raises Error, as get does."""
+    _check(url, local)
+    rq = _Request(local, False)
+    opener = urllib.request.build_opener(_HTTP(rq), _HTTPS(rq), _Redirect(rq))
+    try:
+        return opener.open(urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "*/*", **(headers or {})}),
+                           timeout=TIMEOUT)
+    except urllib.error.HTTPError as e:
+        e.close()
+        raise Error("HTTP %d" % e.code)
+    except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as e:
+        raise (Unreachable if unreachable(e) else Error)(str(getattr(e, "reason", e)) or type(e).__name__)
+
+
 def unreachable(e):
     """Whether a failure is the network's: the name not found, no route, the connection refused or timed out. Not a
     certificate refused, a connection reset or a broken reply: those are the server's, and its feed's error."""

@@ -14,8 +14,8 @@ LIMIT = 32 * 1024 * 1024        # bytes, as the Hub's service takes at most (hub
 NotModified = net.NotModified
 
 
-def fetch(url, etag="", modified="", local=False):
-    """(bytes, ETag, Last-Modified). local: the address may be on the local network, and then must be."""
+def fetch(url, etag="", modified="", local=False, saw=lambda local: None):
+    """(bytes, ETag, Last-Modified). local: the address may be on the local network, and then must be; saw() is told which."""
     local = local and net.is_local(url)
     try:
         data, _, headers = net.get(url, limit=LIMIT, etag=etag, modified=modified, local=local, pin=local)
@@ -23,8 +23,17 @@ def fetch(url, etag="", modified="", local=False):
         raise (store.Offline if isinstance(e, net.Unreachable) else store.Error)("%s: %s" % (url.partition("?")[0], e)) from None
     if len(data) >= LIMIT:
         raise store.Error("%s: too big" % url.partition("?")[0])
+    saw(local)
     return data, headers.get("etag", ""), headers.get("last-modified", "")
 
 
 def get(url, local=False):
     return fetch(url, local=local)[0]
+
+
+def stream(url, headers=None, local=False):
+    """An open reply to read piece by piece (net.stream). local: the address may be on the local network."""
+    try:
+        return net.stream(url, headers, local)
+    except net.Error as e:
+        raise (store.Offline if isinstance(e, net.Unreachable) else store.Error)(str(e)) from None

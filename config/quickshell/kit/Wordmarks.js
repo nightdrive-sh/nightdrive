@@ -26,7 +26,8 @@ var files = {
     "Claude's access": "claude-s-access.svg",
     "Welcome to Nightdrive": "welcome-to-nightdrive.svg",
     "Reader": "reader.svg",
-    "Photos": "photos.svg"
+    "Photos": "photos.svg",
+    "Podcasts": "podcasts.svg"
 }
 
 var sizes = {
@@ -54,5 +55,6 @@ var sizes = {
     "Claude's access": [ 141.0, 22.44 ],
     "Welcome to Nightdrive": [ 197.4, 22.44 ],
     "Reader": [ 56.4, 22.44 ],
-    "Photos": [ 56.4, 22.44 ]
+    "Photos": [ 56.4, 22.44 ],
+    "Podcasts": [ 75.2, 22.44 ]
 }

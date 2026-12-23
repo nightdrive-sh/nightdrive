@@ -1,16 +1,20 @@
 """The podcasts command (../README.md › Commands): prints for a person, or JSON with --json."""
 import argparse
 import json
+import os
 import re
 import sys
 import time
 
 import changes
+import covers
 import directory
 import episodes
 import fetch
+import media
 import news
 import store
+import window
 
 
 def clock(secs):
@@ -98,7 +102,7 @@ def cmd_queue(a):
     if a.do in ("add", "remove", "move") and not a.episode:
         raise store.Error("Which episode? podcasts queue %s EPISODE" % a.do)
     if a.do == "add":
-        changes.queue_add(a.episode, a.first, a.feed)
+        changes.queue_add(a.episode, a.first, a.feed, a.at)
     elif a.do == "remove":
         changes.queue_remove(a.episode)
     elif a.do == "move":
@@ -123,7 +127,10 @@ def listened(ep):
 def cmd_place(a):
     if a.seconds is None:
         return listened(changes._snapshot(a.episode, a.feed)["id"])
-    return listened(changes.place(a.episode, a.seconds, a.length, a.feed))
+    ep = changes.place(a.episode, a.seconds, a.length, a.feed)
+    if a.push:
+        window.push()
+    return listened(ep)
 
 
 def cmd_played(a):
@@ -137,6 +144,56 @@ def cmd_now(a):
         changes.start(a.episode, a.feed)
     e = episodes.playing()
     return e, lambda: print(episode_line(e) if e else "Nothing plays.")
+
+
+def megabytes(n):
+    return "%d MB" % max(1, round(n / 1e6))
+
+
+def cmd_download(a):
+    """--lines (the window's): a JSON line as it comes, {"got": bytes, "size": of how many, 0 when not said}"""
+    if a.remove:
+        here = media.have()
+        ep = a.episode if a.episode in here else changes._snapshot(a.episode, a.feed)["id"]     # its podcast may be gone
+        media.remove(ep)
+        return {"id": ep, "bytes": 0}, lambda: print("Removed from this computer." if ep in here else "It isn't on this computer.")
+    snap = changes._snapshot(a.episode, a.feed)
+
+    def tell(got, size):
+        if a.lines:
+            print(json.dumps({"got": got, "size": size}), flush=True)
+        elif sys.stderr.isatty() and not a.json:
+            print("\r%s%s " % (megabytes(got), " of " + megabytes(size) if size else ""), end="", file=sys.stderr, flush=True)
+    media.download(snap, "queue" if a.queued else "hand", tell)
+    n = media.have().get(snap["id"], 0)
+    return {"id": snap["id"], "bytes": n}, lambda: print("%s is on this computer (%s)." % (snap["title"], megabytes(n)))
+
+
+def cmd_downloads(a):
+    rows = []
+    for ep, n in media.have().items():
+        try:
+            rows.append({**episodes.with_place(episodes.find(ep), set()), "bytes": n})
+        except store.Error:         # its podcast is no longer known here
+            rows.append({"id": ep, "title": ep, "podcast": "", "bytes": n})
+    return rows, lambda: show(rows, lambda e: "%s  %s · %s  (%s)" % (short(e), e["podcast"], e["title"], megabytes(e["bytes"])),
+                              "Nothing downloaded.")
+
+
+def cmd_view(a):
+    return window.view(), lambda: print("For the window: --json")
+
+
+def cmd_watch(a):
+    try:
+        window.watch()
+    except (BrokenPipeError, KeyboardInterrupt):        # the window has gone
+        os._exit(0)
+
+
+def cmd_covers(a):
+    covers.get(a.urls, lambda url, path: print(json.dumps({"url": url, "path": path}), flush=True))
+    return {}, lambda: None
 
 
 def cmd_fetch(a):
@@ -170,6 +227,8 @@ def parser():
         if feed:
             s.add_argument("--feed", metavar="ADDRESS", help="the episode is of this podcast, not subscribed to")
         s.add_argument("--json", action="store_true")
+        # The window's: answer with its view, and with the page of the podcast it shows
+        s.add_argument("--view", nargs="?", const="", metavar="PODCAST", help=argparse.SUPPRESS)
         s.set_defaults(fn=fn)
         return s
     s = add("search", cmd_search, "find podcasts in Apple's directory")
@@ -188,9 +247,11 @@ def parser():
     s.add_argument("episode", nargs="?")
     s.add_argument("to", nargs="?", type=int, help="move: its new place, 1 the first")
     s.add_argument("--first", action="store_true", help="add: before the others")
+    s.add_argument("--at", type=int, help="add: to this place, 1 the first")
     s = add("place", cmd_place, "how far an episode is, or set it (90, 1:30, 1:02:03)", "episode", feed=True)
     s.add_argument("seconds", nargs="?", type=seconds)
     s.add_argument("--length", type=seconds, default=0, help="its real length, when the player knows it")
+    s.add_argument("--push", action="store_true", help="and to the Hub at once")
     add("played", cmd_played, "mark an episode heard", "episode", feed=True)
     add("unplayed", cmd_played, "mark an episode not heard", "episode", feed=True)
     s = add("now", cmd_now, "what plays or played last; with an episode, that one plays now", feed=True)
@@ -198,6 +259,15 @@ def parser():
     s.add_argument("--none", action="store_true", help="nothing does")
     s = add("fetch", cmd_fetch, "fetch every subscription's feed now")
     s.add_argument("--timer", action="store_true", help=argparse.SUPPRESS)      # quiet, and only where no Hub fetches
+    s = add("download", cmd_download, "get an episode onto this computer, or --remove it", "episode", feed=True)
+    s.add_argument("--remove", action="store_true")
+    s.add_argument("--queued", action="store_true", help=argparse.SUPPRESS)
+    s.add_argument("--lines", action="store_true", help=argparse.SUPPRESS)
+    add("downloads", cmd_downloads, "the episodes on this computer")
+    add("view", cmd_view, "all the window shows, as JSON")
+    add("watch", cmd_watch, "a line at each change (the window runs this)")
+    s = add("covers", cmd_covers, "pictures' files, a JSON line each (the window runs this)")
+    s.add_argument("urls", nargs="+")
     add("announce", cmd_announce, "send podcast.episode for what a sync brought (the sync runs this)")
     return p
 
@@ -206,14 +276,16 @@ def main(argv=None):
     a = parser().parse_args(argv)
     try:
         data, text = a.fn(a)
+        if a.view is not None:
+            data = window.view(a.view)
     except (store.Error, store.file_lock.Busy) as e:
         if a.json:
             print(json.dumps({"error": str(e)}, ensure_ascii=False))
         else:
             print("podcasts: %s" % e, file=sys.stderr)
         return 1
-    if a.json:
-        print(json.dumps(data, ensure_ascii=False, indent=1))
+    if a.json or a.view is not None:
+        print(json.dumps(data, ensure_ascii=False, indent=None if a.view is not None else 1))
     else:
         text()
     return 0

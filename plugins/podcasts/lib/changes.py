@@ -5,8 +5,35 @@ import time
 import directory
 import episodes
 import fetch
+import known
+import media
 import podfeed
 import store
+
+LOOK = 3600         # s a feed looked at without subscribing answers for its episodes, before it is fetched again
+KEEP = 7 * 86400    # s it is kept for its page, which may stay open
+
+
+def _look(pid):
+    return media.cache() / "looks" / (pid + ".json")
+
+
+def looked(pid, within=LOOK):
+    """The feed of a podcast looked at within the hour (preview), or None: what is done to its episodes, and the window
+    drawing its page again, needn't fetch it each time."""
+    try:
+        if time.time() - _look(pid).stat().st_mtime < within:
+            return store.merge.parse("feeds/%s.json" % pid, _look(pid).read_bytes())
+    except OSError:
+        pass
+    return None
+
+
+def _keep_look(doc):
+    store.write_file(_look(doc["id"]), podfeed.dump(doc))
+    for f in _look(doc["id"]).parent.iterdir():
+        if time.time() - f.stat().st_mtime > KEEP:
+            f.unlink(missing_ok=True)
 
 
 def preview(ref):
@@ -18,7 +45,9 @@ def preview(ref):
         found = directory.lookup(ref)
         if not found and "." not in ref and ":" not in ref:       # a name, not an address
             raise
-        return fetch.load(found["feed"] if found else ref)[0], found
+        doc = fetch.load(found["feed"] if found else ref)[0]
+        _keep_look({**doc, "image": doc["image"] or (found or {}).get("image", "")})
+        return doc, found
     doc = store.read("feeds/%s.json" % pid)
     return doc or fetch.load(store.read("subs/%s.json" % pid)["feed"])[0], None
 
@@ -44,10 +73,15 @@ def unsubscribe(ref):
     """What was heard and how far stays, and so do its episodes in Up Next: subscribing again goes on from there."""
     with store.locked():
         pid = episodes.find_podcast(ref)
-        row = episodes.podcast(pid)
+        row, doc = episodes.podcast(pid), store.read("feeds/%s.json" % pid)
         store.set_ended(add=store.files_of(pid))
         store.remove("subs/%s.json" % pid)
         store.remove("feeds/%s.json" % pid)
+        known.keep_episodes(store.queue() + [store.now()])
+    # Its page may be open: it goes on showing, and can subscribe again
+    if doc:
+        _keep_look(doc)
+    known.keep_feed(pid, row["feed"], known.is_local(pid))
     return row
 
 
@@ -55,19 +89,41 @@ def unsubscribe(ref):
 
 def _snapshot(ref, feed=None):
     """feed: the address of a podcast not subscribed to, whose episode it is"""
-    return episodes.find(ref, fetch.load(feed)[0] if feed else None)
+    pid = podfeed.feed_id(podfeed.feed_url(feed) or feed) if feed else ref.partition("/")[0]
+    look, snap = None if pid in store.ids("subs") else looked(pid), None
+    # The look first: an address in Up Next, or remembered, may have moved since
+    for doc in [look, None] if look else [None]:
+        try:
+            snap = episodes.find(ref, doc)
+        except store.Error:
+            continue
+        if doc or not feed or snap["id"] == ref:        # a beginning of an id is that podcast's first
+            break
+        snap = None
+    if not snap and feed:
+        doc = fetch.load(feed)[0]
+        _keep_look(doc)
+        snap = episodes.find(ref, doc)
+    elif not snap:
+        snap = episodes.find(ref)       # says what is wrong
+    if snap["id"].partition("/")[0] not in store.ids("subs"):
+        with store.locked():
+            known.keep_episodes([snap])
+    return snap
 
 
-def queue_add(ref, first=False, feed=None):
+def queue_add(ref, first=False, feed=None, at=None):
+    """at: its place, 1 the first (an undo puts one back where it was)"""
     snap = _snapshot(ref, feed)
     with store.locked():
         rest = [e for e in store.queue() if e["id"] != snap["id"]]
-        store.set_queue([snap] + rest if first else rest + [snap])
+        rest.insert(0 if first else len(rest) if at is None else max(0, at - 1), snap)
+        store.set_queue(rest)
 
 
 def queue_remove(ref):
+    snap = _snapshot(ref)
     with store.locked():
-        snap = episodes.find(ref)
         store.set_queue([e for e in store.queue() if e["id"] != snap["id"]])
 
 

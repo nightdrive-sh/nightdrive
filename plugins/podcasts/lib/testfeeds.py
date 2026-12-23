@@ -17,10 +17,10 @@ from urllib.parse import parse_qs, urlsplit
 CLI = str(Path(__file__).resolve().parent / "cli.py")
 
 
-def item(n, days=1.0, title=None, secs=1800):
+def item(n, days=1.0, title=None, secs=1800, url=None):
     return ('<item><title>%s</title><guid>guid-%s</guid><pubDate>%s</pubDate><itunes:duration>%d</itunes:duration>'
-            '<description>About %s.</description><enclosure url="https://cdn.example.com/%s.mp3" type="audio/mpeg"/></item>'
-            % (title or "Episode %s" % n, n, formatdate(time.time() - days * 86400), secs, n, n))
+            '<description>About %s.</description><enclosure url="%s" type="audio/mpeg"/></item>'
+            % (title or "Episode %s" % n, n, formatdate(time.time() - days * 86400), secs, n, url or "https://cdn.example.com/%s.mp3" % n))
 
 
 def rss(title, *items):
@@ -32,6 +32,10 @@ def rss(title, *items):
 class Feeds:
     def __init__(self):
         self.pages, self.asked, self.directory, me = {}, [], [], self
+        self.files = {}         # path: bytes, given in pieces (Range) as a podcast's server gives its episodes
+        self.whole = set()      # those of them it gives only whole
+        self.cuts = {}          # path: [bytes sent before the connection breaks, for each of its next replies]
+        self.ranges = []        # (path, the Range asked)
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def log_message(self, *a):
@@ -40,6 +44,8 @@ class Feeds:
             def do_GET(self):
                 me.asked.append(self.path)
                 u = urlsplit(self.path)
+                if u.path in me.files:
+                    return self.piece(u.path, me.files[u.path])
                 body = me.pages.get(u.path)
                 if u.path in ("/search", "/lookup"):
                     q = parse_qs(u.query)
@@ -49,6 +55,19 @@ class Feeds:
                 self.send_header("Content-Length", str(len(body or b"")))
                 self.end_headers()
                 self.wfile.write(body or b"")
+
+            def piece(self, path, data):
+                asked = self.headers.get("Range") or ""
+                me.ranges.append((path, asked))
+                at = int(asked[6:].partition("-")[0]) if asked and path not in me.whole else 0
+                self.send_response(206 if asked and path not in me.whole else 200)
+                self.send_header("Content-Type", "audio/mpeg")
+                self.send_header("Content-Length", str(len(data) - at))
+                if asked and path not in me.whole:
+                    self.send_header("Content-Range", "bytes %d-%d/%d" % (at, len(data) - 1, len(data)))
+                self.end_headers()
+                cut = me.cuts.get(path)
+                self.wfile.write(data[at:at + cut.pop(0)] if cut else data[at:])
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.url = "http://127.0.0.1:%d" % self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()

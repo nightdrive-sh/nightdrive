@@ -1,4 +1,52 @@
 #!/bin/bash
-# podcasts: subscriptions, new episodes, Up Next and how far you are, the same on every device through the Hub
-# (plugins/podcasts, README.md). The window comes with #5740.
-exec python3 "$(dirname "$(dirname "$(readlink -f "$0")")")/lib/cli.py" "$@"
+# podcasts: Nightdrive Podcasts (plugins/podcasts, README.md): its window, and in a terminal the subscriptions, new
+# episodes, Up Next and how far you are (lib/cli.py), the same on every device through the Hub.
+set -uo pipefail
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app                                     # Podcasts' own Quickshell config, apart from the desktop's shell
+
+# The window: started, brought forward, waited for and stopped by the apps' kit
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Podcasts
+# shellcheck disable=SC2034  # the same
+APP_IPC=podcasts
+. "$QS_DIR/kit/app.sh"
+
+# Podcasts out of the desktop's apps, and its hourly fetch off; what you subscribe to and have heard stays
+uninstall_app() {
+  app_command quit >/dev/null 2>&1 || true
+  systemctl --user disable --now nightdrive-podcasts-fetch.timer 2>/dev/null || true
+  entry_remove nightdrive-podcasts
+  echo "Podcasts is out of your apps; your podcasts stay in ~/.local/share/nightdrive/podcasts."
+}
+
+usage() {
+  cat <<USAGE
+Usage: podcasts [command]
+
+  (none), open       open Podcasts, or bring it forward if it is open
+  play, pause, toggle   the window's player: go on with what played last (opens the window), pause
+  settings           open its settings
+  restart            close and open again (after a change to the app)
+  quit               close Podcasts; how far you are is kept
+  log                follow the app's log (QML errors show up here)
+  install            Podcasts among the desktop's apps (the installer)
+  uninstall          take it out again (your podcasts stay)
+  help               this text
+
+In the terminal, each with --json and --help:
+USAGE
+  python3 "$APP_DIR/lib/cli.py" --help | sed -n '/^    [a-z]/,/^$/p'
+}
+
+case ${1:-open} in
+  play)      open_ready && ipc play ;;
+  toggle)    if running; then ipc toggle; else open_ready && ipc play; fi ;;
+  pause)     if running; then ipc pause; fi ;;
+  install)   entry_add nightdrive-podcasts ;;
+  uninstall) uninstall_app ;;
+  help|-h|--help) usage ;;
+  open|settings|restart|quit|log) app_command "$@" ;;
+  *) exec python3 "$APP_DIR/lib/cli.py" "$@" ;;
+esac
