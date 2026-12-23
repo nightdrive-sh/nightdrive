@@ -19,6 +19,7 @@
 // The view and an open message are steps in the browser's history, so Back and the edge swipe (swipe.js) go back one.
 // The list is looked at again every few seconds while the view is open, and when the state's inbox.stamp changes.
 import { esc, store, subscribe, toast } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { icon } from "./icons.js";
 import { clock } from "./region.js";
 import { markdown } from "./markdown.js";
@@ -123,11 +124,11 @@ function renderSide() {
   headLine();
   el.querySelector(".isearch").placeholder = `Search ${name.toLowerCase()}`;
   // The inbox's unread count by Inbox and Unread; the archive has none to count (as the window's)
-  el.querySelector(".af-rows").innerHTML = VIEWS.map(x => {
+  rewrite(el.querySelector(".af-rows"), VIEWS.map(x => {
     const n = x.key !== "archive" && data.unread ? data.unread : "";
     return `<button class="af-row${x.key === scope ? " on" : ""}${n ? " needs" : ""}" data-scope="${x.key}">
       ${glyph(x.glyph)}<span>${x.label}</span><b>${n}</b></button>`;
-  }).join("");
+  }).join(""));
 }
 
 // Back: from a message to the list on a narrow screen, else out of the view
@@ -212,7 +213,7 @@ function renderList() {
   const { msg, el } = view;
   headLine();
   const rows = shownRows(view.scope, msg?.id);
-  el.querySelector(".irows").innerHTML = !data.loaded ? `<div class="af-empty">${esc(data.error || "Loading…")}</div>`
+  rewrite(el.querySelector(".irows"), !data.loaded ? `<div class="af-empty">${esc(data.error || "Loading…")}</div>`
     : rows.length ? rows.map(m => `
       <button class="af-item irow${m.read ? "" : " unread"}${msg?.id === m.id ? " on" : ""}" data-id="${esc(m.id)}">
         <i class="dot"></i>
@@ -220,7 +221,7 @@ function renderList() {
         <span class="iwhen"><span>${esc(when(m.at))}</span>
           ${m.attachments ? `<span class="ifiles">${icon("paperclip", 13)}${esc(m.attachments)}</span>` : ""}</span>
       </button>`).join("")
-    : `<div class="af-empty">${esc(emptyLine())}</div>`;
+    : `<div class="af-empty">${esc(emptyLine())}</div>`);
 }
 
 function files(list) {

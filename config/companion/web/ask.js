@@ -12,6 +12,7 @@
 // reaches only Tasks, Notes and Inbox there. The view shows the newer of the computer's and the Hub's conversations
 // (#5105): when it is the other machine's, a line says a request starts a new one where it goes.
 import { esc, store, subscribe, toast } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { icon } from "./icons.js";
 import { glyph } from "./glyph.js";
 import { markdown } from "./markdown.js";
@@ -185,7 +186,7 @@ function draw() {
   const sig = html;
   if (sig !== view.logSig) {
     view.logSig = sig;
-    box.innerHTML = html;
+    rewrite(box, html);
     view.te.pin();
   }
   // a conversation read for the first time opens at its end; one your request started goes on being followed

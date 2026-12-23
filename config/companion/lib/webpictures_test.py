@@ -168,7 +168,7 @@ class MessagePictures(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         with tempfile.TemporaryDirectory() as d:
-            for name in ("msgpics.js", "taskthread.js", "writebar.js", "writerow.js", "fieldmic.js"):
+            for name in ("msgpics.js", "taskthread.js", "keepplace.js", "writebar.js", "writerow.js", "fieldmic.js"):
                 shutil.copy(os.path.join(WEB, name), d)
             for name, text in STUBS.items():
                 with open(os.path.join(d, name), "w") as f:

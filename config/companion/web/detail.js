@@ -10,6 +10,7 @@
 // The view is a step in the browser's history, so Back (Android's, Safari's edge gesture in a tab) closes it; in the
 // app on the home screen a swipe from the left edge does (swipe.js).
 import { esc, get, store, subscribe } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { icon } from "./icons.js";
 import { act, ASKS } from "./act.js";
 import { askHTML, drawAsk } from "./askcard.js";
@@ -119,8 +120,8 @@ function draw(first) {
   const box = view.el.querySelector(".log");
   view.live = live();
   const sent = pendingHTML(view.id);       // your words on their way, after all the log has
-  box.innerHTML = (logHTML(view.log, { live: view.live, open: view.open, text: line }) + sent)
-    || '<div class="msg tool">Nothing said yet</div>';
+  rewrite(box, (logHTML(view.log, { live: view.live, open: view.open, text: line }) + sent)
+    || '<div class="msg tool">Nothing said yet</div>');
   if (first) view.te.follow(); else view.te.pin();
 }
 

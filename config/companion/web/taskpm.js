@@ -7,6 +7,7 @@
 // question comes as its row's question (sessions.py: a run's asks is always ""); while one question waits, a line
 // written in the field is its answer, as PmPane.send does it, not a message kept for a later turn.
 import { esc, post, store, toast } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { glyph } from "./glyph.js";
 import { threadView, PM } from "./taskthread.js";
 import { openDetail } from "./detail.js";
@@ -71,7 +72,7 @@ export function pmPage(box, on) {
     const h = `<h1 class="tp-title">${glyph("bot")} ${esc(pm.name)}</h1>${status ? `<div class="tp-meta">${status}</div>` : ""}`;
     const b = s && st.kind === "working"
       ? `<button class="pill quiet tp-stop" aria-label="Stop">${glyph("square")}<span>Stop</span></button>` : "";
-    if (h !== shown.head) head.innerHTML = h;
+    if (h !== shown.head) rewrite(head, h);
     if (b !== shown.btns) btns.innerHTML = b;
     shown = { head: h, btns: b };
     thread.show(pm, { kind: st.kind }, s);

@@ -8,6 +8,7 @@
 // The songs are on the computer (its Hub folder, studioview.py), so the view needs it on; one plays through the
 // page's own <audio>, which asks for it in byte ranges (media.py), so it plays on the device, not on the computer.
 import { esc, get } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { frame, frameHtml, setHead } from "./appframe.js";
 import { glyph } from "./glyph.js";
 import { linkTrouble } from "./viewhead.js";
@@ -159,8 +160,8 @@ function render() {
   if (!view) return;
   const { el } = view;
   const side = sideHtml(), rows = rowsHtml();
-  if (side !== shown.side) el.querySelector(".af-rows").innerHTML = side;
-  if (rows !== shown.rows && !dragging) el.querySelector(".srows").innerHTML = rows;
+  if (side !== shown.side) rewrite(el.querySelector(".af-rows"), side);
+  if (rows !== shown.rows && !dragging) rewrite(el.querySelector(".srows"), rows);
   shown = { side, rows: dragging ? shown.rows : rows };
   const n = data.songs.filter(s => !view.host || s.host === view.host).length;
   setHead(el, esc(view.host || "All songs"), data.loaded && !data.error ? `${n} song${n === 1 ? "" : "s"}` : "");

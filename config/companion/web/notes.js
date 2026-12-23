@@ -7,6 +7,7 @@
 // computer off and with no network, and its line under the title says how the sync stands.
 // The view and an open note are steps in the browser's history, so Back and the edge swipe go back one.
 import { esc } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { searchHtml, wireSearch } from "./floatsearch.js";
 import { glyph } from "./glyph.js";
 import { frame, frameHtml, setHead } from "./appframe.js";
@@ -151,8 +152,8 @@ function render() {
   if (!view) return;
   const { el } = view;
   const side = sideHtml(), rows = rowsHtml();
-  if (side !== shown.side) el.querySelector(".af-rows").innerHTML = side;
-  if (rows !== shown.rows) el.querySelector(".nrows").innerHTML = rows;
+  if (side !== shown.side) rewrite(el.querySelector(".af-rows"), side);
+  if (rows !== shown.rows) rewrite(el.querySelector(".nrows"), rows);
   shown = { side, rows };
   // the count and the sync under the scope's name
   setHead(el, esc(scopeName()), syncLine());

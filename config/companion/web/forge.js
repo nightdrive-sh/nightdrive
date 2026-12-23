@@ -6,6 +6,7 @@
 // The camera is a still every CAMERA_MS, as the desktop's (Camera.qml), and "live" while they keep coming; without a
 // camera, the print's own picture, else Forge's box.
 import { ask, esc, post, store, subscribe, toast } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { frameHtml, setHead } from "./appframe.js";
 import { glyph } from "./glyph.js";
 import { clock } from "./region.js";
@@ -118,7 +119,7 @@ function shut() {
 // Parts are written only when they changed: a state comes every second and a rewrite would restart a tap's :active
 function put(sel, html) {
   const part = view.el.querySelector(sel);
-  if (part && view.shown[sel] !== html) { view.shown[sel] = html; part.innerHTML = html; }
+  if (part && view.shown[sel] !== html) { view.shown[sel] = html; rewrite(part, html); }
 }
 
 function render() {

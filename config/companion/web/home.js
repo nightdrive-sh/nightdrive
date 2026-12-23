@@ -20,6 +20,7 @@ import { todayTile } from "./tiletoday.js";
 import { deckTile } from "./tiledeck.js";
 import { sessions, askCard, inboxCard, notesCard, desktopCard, studioCard, readerCard, forgeCard, recorderCard, needCount } from "./tilecards.js";
 import { edgeSwipe } from "./swipe.js";
+import { keepPlace } from "./keepplace.js";
 import { push, pop, PHONE } from "./viewslide.js";
 
 export { needCount };
@@ -81,12 +82,13 @@ function create(t) {
   return made.content.firstElementChild;
 }
 
-function render() {
+const keep = keepPlace(box);        // the scroll stays where it was through each draw (#5890)
+const render = () => keep(() => {
   const list = present();
   const ids = list.map(t => t.id).join(" ");
   if (ids !== drawn) { drawn = ids; draw(list); }
   for (const t of list) t.render(box.querySelector(`[data-tile="${t.id}"]`));
-}
+});
 
 let current = "home";
 const listeners = [];

@@ -6,6 +6,7 @@
 // when it was read; a task never opened here while the computer was on says it is on the computer.
 // A project manager's page (taskpm.js, #4982) is the same view on another source (PM below): `tasks pm show|say`.
 import { esc, toast } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { glyph } from "./glyph.js";
 import { inApp } from "./off.js";
 import { clock } from "./region.js";
@@ -112,7 +113,7 @@ export function threadView(el, src = TASK) {
     if (html === sig && !force) return;
     const first = !sig || (opening && te.following());
     sig = html;
-    log.innerHTML = html;
+    rewrite(log, html);
     if (first) te.follow(); else te.pin();
   }
 

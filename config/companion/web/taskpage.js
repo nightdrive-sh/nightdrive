@@ -5,6 +5,7 @@
 // as on the desktop. The title, the due and the note open their sheets (tasksheet.js); the type and the priority
 // show, as the app's copy can't change them. Drawn again from the view's model with every look, the thread apart.
 import { esc, post, store, toast } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { glyph } from "./glyph.js";
 import { data, edit } from "./taskdata.js";
 import { Kinds, Status } from "./taskstatus.js";
@@ -132,9 +133,9 @@ export function taskPage(box, on) {
     const st = m.states[uid] || {};
     backLabel.textContent = stack.length ? "#" + (stack[stack.length - 1].number || "") : backTo;
     const h = headHtml(row, st, m), s = noteSide(row, m), b = btnsHtml(row, st);
-    if (h !== shown.head) head.innerHTML = h;
-    if (s !== shown.side) side.innerHTML = s;
-    if (b !== shown.btns) btns.innerHTML = b;
+    if (h !== shown.head) rewrite(head, h);
+    if (s !== shown.side) rewrite(side, s);
+    if (b !== shown.btns) rewrite(btns, b);
     shown = { head: h, side: s, btns: b };
     box.classList.toggle("working", st.kind === "working");
     thread.show({ ...row, uid: row.id }, st, sessionOf(row));

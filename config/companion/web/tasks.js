@@ -8,6 +8,7 @@
 // own copy, synced through the Hub (taskdata.js), so this view works with the computer off and with no network; its
 // head says how the sync stands. The computer adds its sessions' states while it answers (tasklive.py).
 import { ask, esc, subscribe, toast } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { glyph } from "./glyph.js";
 import { clock } from "./region.js";
 import { data, edit, inside, load, onTasks, ticked } from "./taskdata.js";
@@ -127,10 +128,10 @@ function render() {
           : `<div class="tk-empty">Quick tasks are the computer's: they show while it answers.</div>`;
   const s = sideHtml(srcs, view), y = syncLine();
   const count = [n ? n + noun + (n === 1 ? "" : "s") : "", y].filter(Boolean).join(" · ");
-  if (s !== shownHtml.side) rowsBox.innerHTML = s;
+  if (s !== shownHtml.side) rewrite(rowsBox, s);
   if (head !== shownHtml.head) nameBox.innerHTML = head;
   if (count !== countBox.textContent) countBox.textContent = count;
-  if (l !== shownHtml.list) list.innerHTML = l;
+  if (l !== shownHtml.list) rewrite(list, l);
   const why = data.error || syncTrouble(data.sync);
   linkTrouble(root, why && `Tasks: ${why}`, !!data.error);
   shownHtml = { side: s, list: l, head };

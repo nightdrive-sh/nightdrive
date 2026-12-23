@@ -65,6 +65,13 @@ function buttons(d) {
     button("like", "heart", d.liked ? "Unlike" : "Like", `dk-like${d.liked ? " liked" : ""}`);
 }
 
+// In the text the element has, not a new one: WebKit lays that out as no height at first, and the home at its end went
+// up by the playhead's line as a second passed (keepplace.js, #5890; the tick is outside the home's own draw)
+function words(el, text) {
+  if (!el.firstChild) el.textContent = text;
+  else if (el.firstChild.data !== text) el.firstChild.data = text;
+}
+
 // The playhead: a bar and the time; set straight on its parts each tick, not through put (a tap's :active stays)
 function tick(el) {
   const bar = el?.querySelector(".dk-bar");
@@ -74,8 +81,8 @@ function tick(el) {
   bar.hidden = !show;
   if (!show) return;
   bar.querySelector(".dk-fill").style.width = `${(100 * at / deck.duration_ms).toFixed(2)}%`;
-  bar.querySelector(".dk-now").textContent = clock(at);
-  bar.querySelector(".dk-len").textContent = clock(deck.duration_ms);
+  words(bar.querySelector(".dk-now"), clock(at));
+  words(bar.querySelector(".dk-len"), clock(deck.duration_ms));
 }
 
 async function press(act) {

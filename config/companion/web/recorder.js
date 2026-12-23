@@ -8,6 +8,7 @@
 // - A recording's page, beside the list on an iPad across (af-split), in its place on a phone: its sound to play where this device has it (the app's own, or the computer's WAV) and the
 //   transcript, each paragraph's time a tap to play from there; Copy; Delete for the app's own copy.
 import { esc, post, toast, ask } from "./api.js";
+import { rewrite } from "./keepplace.js";
 import { frame, frameHtml, setHead } from "./appframe.js";
 import { glyph } from "./glyph.js";
 import { linkTrouble } from "./viewhead.js";
@@ -158,17 +159,21 @@ function render() {
   const { el } = view;
   const side = sideHtml();
   const rows = el.querySelector(".af-rows");
-  if (rows.innerHTML !== side) rows.innerHTML = side;
+  if (rows.innerHTML !== side) rewrite(rows, side);
   const list = deckHtml() + `<div class="rc-rows">${rowsHtml()}</div>`;
   if (list !== shown.list) {
-    el.querySelector(".rc-body").innerHTML = list;
+    rewrite(el.querySelector(".rc-body"), list);
     shown.list = list;
   }
   for (const row of el.querySelectorAll(".rc-row")) row.classList.toggle("on", row.dataset.name === view.open);
   const pane = view.open ? itemHtml(view.item) : "";
   if (pane !== shown.pane && !dragging) {
+    // the same recording drawn again (Play, its transcript come) stays where it was read
+    const top = shown.open === view.open ? el.querySelector(".rc-page")?.scrollTop || 0 : 0;
     el.querySelector(".rc-pane").innerHTML = pane;
+    if (top) el.querySelector(".rc-page").scrollTop = top;
     shown.pane = pane;
+    shown.open = view.open;
   }
   el.classList.toggle("reading", !!view.open);
   const n = data.recordings.length;
