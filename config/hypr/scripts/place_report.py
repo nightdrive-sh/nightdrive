@@ -1,0 +1,118 @@
+"""What the user's phone says about places (#5790): what it watches, and that it came to a place or left one. Told by
+Companion's server (config/companion/lib/placesapi.py; its protocol.md › Places), or by the Hub's files when the phone
+couldn't reach this computer, handed on at its next sync (config/hub/lib/remind_rule.py). `places phone` runs it.
+
+The rules are place_phone.py's, the state place_check.py's, under its lock. A report's signal has the time of the
+crossing, not of its coming, so a reminder's "not before" holds for one that came late.
+
+A told crossing the bus didn't take (it starts with the session, and a sync may come before it) isn't done: the state
+stays as it was, the Hub's file too, and it is tried at the next sync, or by the phone.
+
+The Hub's file (config/signals/remind_hub.py: the reminders' collection, as their answers) is places/HOST/DEVICE.json,
+{device, places: {NAME: {event, made, left?}}}: each place's latest crossing only, written by the phone, taken away here
+once done. One there whose crossing came straight too does nothing: its time is no newer (place_phone.report).
+"""
+import os, re, sys, time
+
+import place_check
+import place_phone
+import places
+
+DEVICE = re.compile(r"[A-Za-z0-9_-]{1,64}")      # the install's id, as Companion's push has it (a UUID)
+MOST = 100                # places one phone may name
+TITLE = 60                # characters of the phone's name
+
+
+class NoBus(Exception):
+    """A crossing to tell, and nobody to tell it to: to be tried again."""
+
+
+def _device(d):
+    if not isinstance(d, str) or not DEVICE.fullmatch(d):
+        raise places.PlaceError("device: the phone's id")
+    return d
+
+
+def _when(v):
+    return places._number(v) and 0 < v < 1e11
+
+
+def _known(rows, name):
+    place = places.find(rows, name) if isinstance(name, str) else None
+    if place is None or not place.get("centre"):
+        raise places.PlaceError(f"No place called {str(name)[:places.MAX_NAME]!r} with a circle to watch")
+    return place["name"]
+
+
+def watch(d, now=None, send=None):
+    """{device, name, places: [{place, here}]}: what the phone watches from now on, and whether it is there; none: it
+    watches no more. → {watching: [names]}. A place that isn't here any more, or has no circle, is left out."""
+    now = int(time.time()) if now is None else now
+    device, rows, given = _device(d.get("device")), places.load(), d.get("places")
+    if not isinstance(given, list) or len(given) > MOST or not all(isinstance(p, dict) for p in given):
+        raise places.PlaceError("places: a list of {place, here}")
+    found = []
+    for p in given:
+        place = places.find(rows, p["place"]) if isinstance(p.get("place"), str) else None
+        if place is not None and place.get("centre"):
+            found.append((place["name"], p.get("here") is True))
+    with place_check.locked_state() as state:
+        place_phone.watch(state, device, str(d.get("name") or "")[:TITLE], found, now)
+        place_check.tell_phone(state, now, send or place_check.to_bus, place_check.bus_started())
+    return {"watching": [n for n, _ in found]}
+
+
+def event(d, now=None, send=None):
+    """{device, place, event: arrive | leave, made, left?}: one crossing. → {place, event, told}: told is false when it
+    was known already, or came back too soon to count."""
+    now = time.time() if now is None else now
+    device, what, made = _device(d.get("device")), d.get("event"), d.get("made")
+    if what not in ("arrive", "leave"):
+        raise places.PlaceError("event: arrive or leave")
+    if not _when(made):
+        raise places.PlaceError("made: when it happened, in Unix seconds")
+    left = d.get("left") if _when(d.get("left")) and d["left"] < made else None
+    name = _known(places.load(), d.get("place"))
+    send = send or place_check.to_bus
+    with place_check.locked_state() as state:
+        told = place_phone.report(state, device, name, what, made, now, left)
+        if told:
+            if send("place." + what, {"place": name, "by": "phone"}, "event", min(made, now)) is False:
+                raise NoBus("the signal bus isn't up: not told yet")      # nothing of it is kept: locked_state
+        place_check.tell_phone(state, now, send, place_check.bus_started())
+    place_check.log(f"{what} {name} (phone{'' if told else ', not told'})")
+    return {"place": name, "event": what, "told": told}
+
+
+def hub_side():
+    """config/signals/remind_hub.py: the Hub's folder on this computer."""
+    signals = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
+    if signals not in sys.path:
+        sys.path.append(signals)        # last: none of its names hide ours
+    import remind_hub
+    return remind_hub
+
+
+def from_hub(now=None, send=None):
+    """The phones' files the Hub handed on, done in the order they happened, then taken away. A NoBus leaves the
+    file for the next sync; what was done of it does nothing then. → {events: […]}"""
+    hub, done = hub_side(), []
+    for device in hub.ids("places"):
+        got = hub.phones.read(hub.file("places", device), {}).get("places")
+        rows = [dict(v, device=device, place=n) for n, v in got.items() if isinstance(v, dict) and _when(v.get("made"))
+                ] if isinstance(got, dict) else []
+        for r in sorted(rows, key=lambda r: r["made"]):
+            try:
+                done.append(event(r, now, send))
+            except places.PlaceError as e:      # a place removed here since
+                place_check.log(f"from the Hub: {e}")
+        hub.drop("places", device)
+    return {"events": done}
+
+
+def for_phone():
+    """What the phone needs to watch (Companion's GET /api/places): each place and its circle, and where this computer's
+    file is on the Hub (host, and the Hub's id; null without one)."""
+    hub = hub_side()
+    return {"host": hub.phones.host(), "hub": hub.hub_id(),
+            "places": [{"place": r["name"], "centre": r.get("centre")} for r in places.load()]}

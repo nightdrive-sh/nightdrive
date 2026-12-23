@@ -94,6 +94,40 @@ class Stubbed(unittest.TestCase):
         return [t[0] for t in self.told]
 
 
+class PhoneArrives(Stubbed):
+    def test_home_by_the_phone_with_the_computer_there_all_along(self):
+        """Jari's own (#5790): out on an errand, the computer left on at home, on its Wi-Fi the whole time."""
+        import place_check
+        import place_report
+        now = int(time.time())
+        home = os.environ["HOME"]
+        with open(os.path.join(home, ".config", "nightdrive", "places.json"), "w") as f:
+            json.dump({"places": [{"name": "home", "wifi": ["Den"],
+                                   "centre": {"lat": 60.17, "lon": 24.94, "radius": 150}}]}, f)
+        send = lambda topic, data, kind="event", ts=None: kind == "event" and self.signal(topic, **data)
+        wifi = lambda at: place_check.check(now=at, wifi=["Den"], arm=lambda at: None, disarm=lambda u: None,
+                                            bus=lambda *a: place_check.tell_bus(*a, send=send, started=0))
+        phone = lambda event, at: place_report.event({"device": "p1", "place": "home", "event": event, "made": at},
+                                                     at, send)
+        wifi(now - 7200)
+        place_report.watch({"device": "p1", "places": [{"place": "home", "here": True}]}, now - 7200, send)
+        self.add("arrive home", "Dishwasher on, ham in the oven")
+        phone("leave", now - 3000)
+        wifi(now - 1500)
+        self.assertEqual(self.told, [])
+        phone("arrive", now)
+        self.assertEqual(self.told, [("Dishwasher on, ham in the oven", "On arriving at home")])
+
+    def test_an_arrival_told_late_isnt_a_later_reminders(self):
+        """The phone reached nobody as it came home; its word comes hours later, after "when I come home" was said."""
+        self.add("arrive home", "Take the bins in")
+        msg = {"t": "place.arrive", "kind": "event", "id": "s1", "ts": time.time() - 3 * 3600, "src": "test",
+               "data": {"place": "home", "by": "phone"}}
+        fires = lambda m: [r["id"] for r in rules_match.Index(rules_store.read()).fired(m, lambda topic, key="": None)]
+        self.assertEqual(fires(msg), [])
+        self.assertEqual(len(fires({**msg, "ts": time.time()})), 1)
+
+
 class Add(Stubbed):
     def test_events_as_when(self):
         for when, kind, place in [("wake", "wake", None), ("login", "login", None),

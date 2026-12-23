@@ -5,8 +5,10 @@ through the Hub are done here before a late one is shown.
 
     .github/ci/check.py --test config/hub/rules/computer_test.py
 """
+import hashlib
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -330,6 +332,37 @@ class AnswerTest(Case):
             self.a.remind("answers")
             self.assertEqual({r["id"]}, set(self.a.lists()[1]), a)
             self.assertEqual({}, self.a.folder("answers"))
+
+
+class PhonePlacesTest(Case):
+    """A phone's arrival that couldn't reach the computer (#5790): on the Hub, done at the next sync, then gone."""
+
+    def test_arrived_while_the_computer_was_off(self):
+        p = os.path.join(self.a.home, ".config/nightdrive/places.json")
+        with open(p, "w") as f:
+            json.dump({"places": [{"name": "home", "wifi": ["Den"],
+                                   "centre": {"lat": 60.17, "lon": 24.94, "radius": 150}}]}, f)
+        now = int(time.time())
+        path = "places/%s/phone-1.json" % self.host
+        body = json.dumps({"device": "phone-1", "places": {
+            "home": {"event": "arrive", "made": now - 600, "left": now - 7200},
+            "gone": {"event": "leave", "made": now - 60}}}).encode()
+        self.svc.hub.put("remind", path, body, 0, hashlib.sha256(body).hexdigest())
+        self.a.only()
+        self.assertIn("phone-1", self.a.folder("places"), "synced before the session's bus was up: kept")
+        # What the bus gets, as net_signals sends it: a datagram each
+        os.makedirs(os.path.join(self.a.env["XDG_RUNTIME_DIR"], "nightdrive"))
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as bus:
+            bus.bind(os.path.join(self.a.env["XDG_RUNTIME_DIR"], "nightdrive/emit.sock"))
+            bus.settimeout(5)
+            self.a.only()
+            got = [json.loads(bus.recv(65536)) for _ in range(2)]
+        self.assertEqual([(m["t"], m["data"]) for m in got],
+                         [("place.arrive", {"place": "home", "by": "phone"}), ("place.phone", {"place": "home", "was": ""})])
+        self.assertEqual(now - 600, got[0]["ts"])
+        self.assertEqual({}, self.a.folder("places"))
+        self.a.only()
+        self.assertNotIn(path, self.hub.live("remind"), "done, so it goes")
 
 
 if __name__ == "__main__":

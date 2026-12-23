@@ -2,8 +2,9 @@
 and `schedule` share, beside timers.py (which keeps the times), so neither grows its own copy.
 
 - WHEN as an event: wake (the first unlock after the computer next wakes), login (the next login), arrive PLACE and
-  leave PLACE (a place of places.py: its Wi-Fi comes or goes; `places check` notices it and sends place.arrive, which
-  the row's rule waits for: config/signals/rules_rows.py). An unknown place is refused with the places there are, so a
+  leave PLACE (a place of places.py: its Wi-Fi comes or goes, which `places check` notices, or the user's phone comes or
+  goes, which it says itself: place_report.py; either sends place.arrive, which the row's rule waits for:
+  config/signals/rules_rows.py). An unknown place is refused with the places there are, so a
   typo never waits for ever.
 - --from WHEN: not before then (a time of day: the next one, minutes, @UNIX or an ISO date and time). "When I arrive at
   work in the morning", said in the evening, is `arrive work --from 05:00`: being at work already doesn't count.
@@ -103,13 +104,14 @@ def describe(r, now=None):
 
 
 def card_when(r, now, rows=None):
-    """When, said in full for Claude's card: the place's networks too, so the user sees which arrival is meant."""
+    """When, said in full for Claude's card: the place's networks and circle too, so the user sees which arrival is meant."""
     if r["on"] in PLACED:
         rows = places.load() if rows is None else rows
         place = places.find(rows, r["place"]) or {"wifi": []}
-        nets = ", ".join(place["wifi"])
+        nets, centre = ", ".join(place["wifi"]), place.get("centre")
+        by = ([f"Wi-Fi {nets}"] if nets else []) + ([f"your phone within {centre['radius']} m"] if centre else [])
         text = ("When I next arrive at " if r["on"] == "arrive" else "When I next leave ") + r["place"]
-        text += f" (Wi-Fi {nets})" if nets else " (it has no Wi-Fi yet: nightdrive places add)"
+        text += f" ({', or '.join(by)})" if by else " (it has no Wi-Fi yet: nightdrive places add)"
     else:
         text = {"wake": "At the first unlock after the computer next wakes from sleep",
                 "login": "At the next login"}[r["on"]]

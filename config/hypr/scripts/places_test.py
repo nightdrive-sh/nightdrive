@@ -148,8 +148,10 @@ class Command(Base):
 
     def test_list_and_here(self):
         self.write({"places": [{"name": "work", "wifi": ["OfficeWiFi"]}, {"name": "home", "wifi": ["Koti"]}]})
-        self.assertEqual(self.json("list"), {"places": [{"name": "work", "wifi": ["OfficeWiFi"], "here": True},
-                                                        {"name": "home", "wifi": ["Koti"], "here": False}],
+        self.assertEqual(self.json("list"), {"places": [{"name": "work", "wifi": ["OfficeWiFi"], "here": True,
+                                                         "phone": False, "centre": None},
+                                                        {"name": "home", "wifi": ["Koti"], "here": False,
+                                                         "phone": False, "centre": None}],
                                              "wifi": ["OfficeWiFi"]})
         self.assertEqual(self.json("here", wifi="Koti"), {"wifi": ["Koti"], "places": ["home"]})
         self.assertEqual(self.json("here", wifi=""), {"wifi": [], "places": []})

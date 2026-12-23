@@ -8,6 +8,8 @@ A row's rule: {"id": "remind-<row id>", "app": "remind", "row": {the row as the 
   wake, login  on wake, on login
   arrive PLACE on place.arrive, if place eq PLACE (leave: place.leave)
   --from       if @ts ge FROM: an event before then doesn't count
+               for a place, else @ts ge the row's making: a phone's arrival may come hours late (place_report.py), and
+               "when I come home", said at home, means the next time
   do           remind: the Remind banner; schedule: `schedule fire ID`, so its notifications and journal stay its own
 
 Once and only once (the user relies on these every day): whatever starts a row (the bus's runner, a timer whose bus
@@ -61,8 +63,9 @@ def as_rule(app, row, created=None):
         cond.append({"field": "place", "op": "eq", "value": row.get("place", "")})
     else:
         trigger = on
-    if row.get("from"):
-        cond.append({"field": "@ts", "op": "ge", "value": row["from"]})
+    start = row.get("from") or (row.get("added") if on in PLACED else None)
+    if start:
+        cond.append({"field": "@ts", "op": "ge", "value": start})
     if app == "remind":
         text = row.get("message") or "Reminder"
         do = [{"type": "remind", "text": text, "note": note(row)}]

@@ -115,8 +115,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/state":
             return self._send(200, self.state.json.encode())
         if path == "/api/push":
-            # the VAPID key the app registers with its relay; 404 without push (push.py, #4361)
-            return self._send(*push.api(self.state.push, "GET", None))
+            return self._send(*push.api(self.state.push, "GET", None))      # the VAPID key, for the app's relay (#4361)
+        if path == "/api/places":       # the circles the app watches (placesapi.py, #5790)
+            return self._send(*self.state.places.get())
         if path == "/api/presets":
             return self._send(200, control.presets())
         if path == "/api/events":
@@ -389,10 +390,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
         if parts == ["push", "subscribe"]:
             return self._send(*push.api(self.state.push, self.command, body))
-        if parts[:1] in (["deck"], ["vnc"], ["ask"], ["cards"], ["remind"]):
+        if parts[:1] in (["deck"], ["vnc"], ["ask"], ["cards"], ["remind"], ["places"]):
             # Deck's controls, the Deck view's play, queue, seek, speaker and volume (deckapi.py); vncshare.py's screen;
             # a request to Ask Claude, its Stop (ask.py); a confirmation card's Allow or Deny (cards.py); a reminder's
-            # Done or Later from the phone's notification (remindapi.py)
+            # Done or Later from the phone's notification (remindapi.py); where the phone came or went (placesapi.py)
             code, answer = getattr(self.state, parts[0]).post(parts[1:], body)
             self.state.wake.set()
             return self._send(code, answer)

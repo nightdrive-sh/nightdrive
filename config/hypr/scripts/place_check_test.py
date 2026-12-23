@@ -60,18 +60,18 @@ class Bus(unittest.TestCase):
 
     def test_arrive_current_once_and_after_a_bus_restart(self):
         self.f.check([], 900)                       # the first check: nowhere, told as the state
-        self.assertEqual(self.f.signals, [("place.current", {"place": ""})])
+        self.assertEqual(self.f.signals, [("place.current", {"place": "", "was": ""})])
         self.f.signals.clear()
         self.f.check(["OfficeWiFi"], 1000)
         self.f.check(["OfficeWiFi"], 1100)
-        self.assertEqual(self.f.signals, [("place.arrive", {"place": "work"}), ("place.current", {"place": "work"})])
+        self.assertEqual(self.f.signals, [("place.arrive", {"place": "work", "by": "wifi"}), ("place.current", {"place": "work", "was": ""})])
         self.f.started = 1150
         self.f.check(["OfficeWiFi"], 1200)
-        self.assertEqual(self.f.signals[-1], ("place.current", {"place": "work"}))
+        self.assertEqual(self.f.signals[-1], ("place.current", {"place": "work", "was": "work"}))
         self.assertEqual(len(self.f.signals), 3)
         self.f.check([], 1300)
         self.f.check([], 1300 + LEAVE_HOLD)
-        self.assertEqual(self.f.signals[3:], [("place.leave", {"place": "work"}), ("place.current", {"place": ""})])
+        self.assertEqual(self.f.signals[3:], [("place.leave", {"place": "work", "by": "wifi"}), ("place.current", {"place": "", "was": "work"})])
 
 
 class Check(unittest.TestCase):
