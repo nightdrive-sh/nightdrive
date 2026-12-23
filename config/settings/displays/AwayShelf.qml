@@ -14,12 +14,11 @@ Rectangle {
     border.color: lit ? c.primary : c.line
     border.width: 1
 
-    // A section title as the settings panel's (RESOLUTION): small capitals in the theme's colour
+    // A section's name, as the panel's and the pages'
     Text {
         x: root.firstX; y: 11
         text: "Away"
-        color: root.c.primary; font.family: root.c.font; font.pixelSize: Theme.size.caption; font.weight: Theme.weight.demibold
-        font.letterSpacing: 1.2; font.capitalization: Font.AllUppercase
+        color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small; font.weight: Theme.weight.demibold
     }
     Text {
         visible: root.empty

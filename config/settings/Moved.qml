@@ -7,7 +7,7 @@ Scope {
     property string page: ""                // the one that shows
     property bool shows: true               // the window is there to be seen
     readonly property alias appearance: appearance
-    readonly property var pages: ({ appearance: appearance, behaviour: behaviour, sound: sound, region: region })
+    readonly property var pages: ({ appearance: appearance, behaviour: behaviour, sound: sound, region: region, displays: displays, claude: claude })
     readonly property var current: pages[page] || null
     readonly property var controls: current ? current.controls : ({})
     function read() { if (current) current.read() }
@@ -16,4 +16,6 @@ Scope {
     BehaviourPage { id: behaviour; active: root.shows && root.page === "behaviour" }
     SoundPage { id: sound; active: root.shows && root.page === "sound" }
     RegionPage { id: region; active: root.shows && root.page === "region" }
+    DisplaysPage { id: displays; active: root.shows && root.page === "displays" }
+    ClaudePage { id: claude; active: root.shows && root.page === "claude" }
 }

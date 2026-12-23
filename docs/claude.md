@@ -282,7 +282,7 @@ Undo is on the notification for an hour; then Redo undoes the undo.
 
 ## Settings › Claude › Access
 
-![The Access window on the Normal level: each area's Read, Modify and Delete, Allow or Ask; Notifications and What's on screen ask before a read](screenshots/claude-access.jpg)
+![Claude's access on the Normal level: each area's Read, Modify and Delete, Allow or Ask; Notifications and What's on screen ask before a read](screenshots/claude-access.jpg)
 
 Launcher › Settings › Claude › *Access*, much like the privacy settings of a phone:
 
@@ -294,7 +294,7 @@ Launcher › Settings › Claude › *Access*, much like the privacy settings of
   - *Open*: everything allowed.
 
   Once you change any choice below, the level shows as *Custom* (from the level you changed).
-- **Areas…** opens the Access window (`nightdrive mcp access open`). Each area has up to three choices, **Read**,
+- **Areas…** opens [Settings](settings.md) › Claude › Access (`nightdrive mcp access open`). Each area has up to three choices, **Read**,
   **Modify** and **Delete**, each *Allow*, *Ask* or *No*:
   - *Allow*: Claude does it when it needs to (a change comes with Undo).
   - *Ask*: Nightdrive's card asks you each time, showing what Claude wants to read, change or delete. A read's card
@@ -459,7 +459,7 @@ lets it reach (`files: home` is all your files), and for a plugin the repositori
 commands and editing files, is set in Claude Code. A command can do what a tool here can't without asking: `nightmail`
 sends mail, `nightdrive mcp access level open` changes these choices.
 
-So keep Claude Code asking before commands. The Access window, its page in Settings and `nightdrive mcp status` warn
+So keep Claude Code asking before commands. Settings › Claude › Access, its page in the Launcher and `nightdrive mcp status` warn
 you, naming each rule, if your `~/.claude/settings.json` or `settings.local.json`:
 
 - allows any command (`Bash`, `Bash(*)`), or any arguments to a shell, an interpreter, `nightdrive` or a command that
@@ -556,7 +556,7 @@ to Anthropic as part of that session, like anything else Claude reads.
 
 ## Turning it off
 
-- One area, or one of its Read, Modify and Delete: *No* in the Access window.
+- One area, or one of its Read, Modify and Delete: *No* in Settings › Claude › Access.
 - Everything but the docs: the level *Strict*.
 - All of it: the switch at the top of Access, or `nightdrive mcp remove`. `nightdrive mcp install` gives the tools back,
   and `nightdrive mcp status` tells whether they're on.

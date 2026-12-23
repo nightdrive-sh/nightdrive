@@ -15,6 +15,7 @@ Item {
     readonly property var away: screens.filter(s => s.away)
     property var waiting: null
     signal changed()                  // a change came back applied
+    property bool follows: true       // the view is there to be seen
 
     readonly property string cmd: Quickshell.env("HOME") + "/.config/hypr/scripts/arrange"
 
@@ -53,6 +54,7 @@ Item {
     }
 
     // A screen that comes or goes (a lid, a device connecting) shows by itself
-    Timer { interval: 3000; repeat: true; running: true; onTriggered: root.refresh() }
+    Timer { interval: 3000; repeat: true; running: root.follows; onTriggered: root.refresh() }
+    onFollowsChanged: if (follows) refresh()
     Component.onCompleted: refresh()
 }

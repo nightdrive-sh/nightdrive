@@ -125,7 +125,7 @@
     {
       "name": "display_arrangement",
       "title": "Where the screens are",
-      "description": "The screens as the Displays window shows them (Settings › Display › Arrange displays): each one's id (output), name, kind (builtin = the laptop's own, external, virtual = a tablet or phone over VNC Display), size (w, h) and place (x, y) in layout pixels, on (false: lid closed or not connected), away (a virtual screen out of the pointer's reach) and main (the display with workspaces 1–9).",
+      "description": "The screens as Arrange displays shows them (Settings › Display › Arrange displays): each one's id (output), name, kind (builtin = the laptop's own, external, virtual = a tablet or phone over VNC Display), size (w, h) and place (x, y) in layout pixels, on (false: lid closed or not connected), away (a virtual screen out of the pointer's reach) and main (the display with workspaces 1–9).",
       "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
       "command": ["nightdrive", "arrange", "--json"],
       "class": "read",

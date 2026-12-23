@@ -4,7 +4,7 @@ import Quickshell.Io
 
 // Each display's own settings, as hypr/scripts/display has them: resolutions and the saved one (json), the scales that
 // keep text sharp as the size they look like (list), the refresh rates at its resolution (rates). Read again when the
-// screens change (Screens: a reload, a display plugged in), and set with the same commands as Settings › Display. A new
+// screens change (Screens: a reload, a display plugged in), and set with the same commands as the launcher's Settings › Display. A new
 // resolution or refresh rate asks to be kept (--keep: Nightdrive's card, back in 20 s unless kept), as one can leave a
 // screen unreadable.
 Item {

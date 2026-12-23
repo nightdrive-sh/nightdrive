@@ -4,8 +4,8 @@ import Quickshell.Io
 
 // The launcher's Settings › Claude › Access: what Claude Code may use of this desktop through Nightdrive's MCP server
 // (config/mcp, plan: Dashboard #1761). At the top the server itself, on or off (`nightdrive mcp install|remove`); then
-// the level, Strict, Normal or Open, which sets every area; then a row that opens the Access window
-// (config/claude-access, #1831), where each area's Read, Modify and Delete are Allow, Ask or No: a grid of choices is
+// the level, Strict, Normal or Open, which sets every area; then a row that opens Settings' Access
+// (config/settings/access, #1831), where each area's Read, Modify and Delete are Allow, Ask or No: a grid of choices is
 // too much for the launcher's rows.
 // config/mcp/access.py owns ~/.config/nightdrive/claude-access.json: this only runs `nightdrive mcp access …`, and
 // reads back what applies (`nightdrive mcp access`). Welcome to Nightdrive asks once (config/welcome).
@@ -146,7 +146,7 @@ Item {
                                    sub: presetName(now.level) + " with " + changed
                                         + (changed === 1 ? " choice" : " choices") + " of your own" }] : [])
             const open = { kind: "cawindow", name: "Areas: what Claude may read, modify and delete…", glyph: "app-window",
-                           sub: "Each area Allow, Ask or No, in plain words, in a window of its own" }
+                           sub: "Each area Allow, Ask or No, in plain words, in Settings" }
             const only = { kind: "note", name: "These cover Nightdrive's tools, and the web for Ask Claude: what Claude Code may do with its own (commands, files) is set in Claude Code" }
             return [about].concat(top, [{ kind: "header", name: "Level" }], presetRows, [{ kind: "header", name: "Areas" }], [open],
                               now.problem ? [{ kind: "note", name: now.problem }] : [], [only])

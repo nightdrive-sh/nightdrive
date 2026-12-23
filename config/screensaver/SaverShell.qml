@@ -3,7 +3,7 @@
 // <Style>Face.qml (clock: ClockFace.qml), the same file the lock loads after its idle time (greeter/LockSaver.qml): a screensaver window can't
 // show over the session lock. Exits on any key or mouse movement.
 // The face goes in through a Loader: if it fails to load, the screen is black and any input still ends it.
-// With more screens than one, the face shows on the main one only (main-screen: the Displays window's Main display) and
+// With more screens than one, the face shows on the main one only (main-screen: Arrange displays' Main display) and
 // the others are black (#4062): one picture to look at, not the same one beside itself.
 // A Claude session's test screen (nightdrive testwin, out of sight) gets none: it would cover the test windows there.
 import QtQuick

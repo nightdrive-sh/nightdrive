@@ -1,4 +1,4 @@
-// What the Access window says about each choice, in plain words: the user decides what Claude may do from these, so
+// What Settings' Access page says about each choice, in plain words: the user decides what Claude may do from these, so
 // they say what happens and what leaves the computer, without tools or classes (Dashboard #1831: "very, very clear").
 // The areas' own words ("searches and reads your mail…") come from config/mcp/areas.py through `nightdrive mcp access`.
 .pragma library

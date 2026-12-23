@@ -40,7 +40,7 @@ Plugins add menus of their own.
 
 ## Displays
 
-**Arrange displays** (Launcher › Settings › Display, or `nightdrive displays`) shows the screens as tiles. Drag them
+**Arrange displays** ([Settings](settings.md#arrange-displays) › Displays, or `nightdrive displays`) shows the screens as tiles. Drag them
 where they stand on your desk, the laptop's too with the lid closed, and the pointer crosses where they meet. A drop
 applies at once.
 

@@ -21,6 +21,8 @@ class Settings(appkeys_case.Case):
     # The third page is Sound, whose first row is a slider; Background is Appearance's third row,
     # where the keys start on the picture in use, the last, and h h leads to the home's own, which d may delete
     PLACES = {"list": ["j"], "sidebar": ["Tab", "j"], "slider": ["3"], "grid": ["j", "j", "Return", "h", "h"],
+              # Arrange displays, and Claude's access on its second area
+              "displays": ["2", "j", "j", "j", "Return"], "access": ["8", "Return", "j"],
               "narrow list": ["j"], "narrow sidebar": ["Tab", "j"]}
     STUBS = testhome.STUBS
 
@@ -35,6 +37,13 @@ class Settings(appkeys_case.Case):
         app.press(*self.PLACES[place][:-2])
         app.until(lambda s: len(s["rows"]) == 4)
         return app, app.press(*self.PLACES[place][-2:])
+
+    # More areas than show at once, so the list says itself where the pick is
+    def pick(self, s):
+        return s["lists"][0]["current"] if "AccessView" in s["focus"] else super().pick(s)
+
+    def count(self, s):
+        return s["lists"][0]["count"] if "AccessView" in s["focus"] else super().count(s)
 
     def ready(self, s):
         return len(s["rows"]) > 3 and len(s["nav"]) > 3

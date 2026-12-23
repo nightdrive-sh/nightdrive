@@ -9,6 +9,7 @@ import Quickshell
 //   { kind: "slider", value (0…1), set(value), muted, toggle() }
 //   { kind: "list", rows: [{ id, name, glyph, detail, on, pick() }], none }     rows in the row's place; none: without any
 //   { kind: "page", text, rows: as a list's, each a switch: { …, on, set(on), move(±1) } }     a page of its own
+//   { kind: "view", view, at }                          a view of its own (ViewPane.qml), opened at `at` in it
 //   { kind: "grid" }                                    the wallpapers' page (WallGrid.qml)
 //   { kind: "action", run() }
 // }, each with note (over the row's own in the JSON) and off (greyed: it does nothing just now).

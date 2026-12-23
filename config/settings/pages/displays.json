@@ -9,9 +9,10 @@
       {"id": "night-light", "name": "Night light", "glyph": "moon", "words": "night shift warm yellow blue evening", "level": "display"}
     ] },
     { "name": "Screens", "rows": [
-      {"id": "arrange-displays", "name": "Arrange displays", "glyph": "move", "words": "arrangement position place main primary order", "run": ["~/.config/displays/displays"]},
-      {"id": "scale", "name": "Scale", "glyph": "scaling", "words": "resolution retina hidpi zoom size bigger smaller", "level": "display"},
-      {"id": "refresh-rate", "name": "Refresh rate", "glyph": "gauge", "words": "hz hertz smooth 120 60", "level": "display"},
+      {"id": "arrange-displays", "name": "Arrange displays", "glyph": "move", "words": "arrangement position place main primary order side"},
+      {"id": "resolution", "name": "Resolution", "title": "Arrange displays", "glyph": "maximize", "words": "4k 1080p pixels size mode"},
+      {"id": "scale", "name": "Scale", "title": "Arrange displays", "glyph": "scaling", "words": "resolution retina hidpi zoom size bigger smaller"},
+      {"id": "refresh-rate", "name": "Refresh rate", "title": "Arrange displays", "glyph": "gauge", "words": "hz hertz smooth 120 60"},
       {"id": "other-displays", "name": "Other displays", "glyph": "monitor-smartphone", "words": "ipad iphone tablet phone second extend sidecar vnc airplay cast mirror tv", "level": "otherdisplays", "needs": ["plugin:vnc-display", "plugin:mirroring"]}
     ] }
   ]

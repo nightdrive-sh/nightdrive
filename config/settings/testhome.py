@@ -34,6 +34,44 @@ DUMP = [node(41, "Sink", "speakers", "MacBook Pro Speakers"), node(42, "Sink", "
             {"key": "default.audio.sink", "value": {"name": "speakers"}},
             {"key": "default.audio.source", "value": {"name": "builtin-mic"}}]}]
 
+# Three made-up screens, in place of the desk's: what is asked of arrange is written down, and a step moves that screen
+SIZES = [(1000, 700), (1100, 700), (1200, 700)]
+SCREENS = [{"id": "TEST-%d" % i, "key": "TEST-%d" % i, "name": "Screen %d" % i, "kind": "external", "w": w, "h": h,
+            "x": 1500 * i, "y": 0, "on": True, "note": "", "away": False, "main": i == 0} for i, (w, h) in enumerate(SIZES)]
+ARRANGE = """#!/usr/bin/python3
+import json, sys
+state, asked = __file__ + ".json", sys.argv[2:]
+with open(state) as f:
+    screens = json.load(f)
+if asked:
+    with open(__file__ + ".asked", "a") as f:
+        f.write(" ".join(asked) + "\\n")
+if asked[:1] == ["step"]:
+    s = next(s for s in screens if s["id"] == asked[1])
+    dx, dy = {"left": (-1, 0), "right": (1, 0), "above": (0, -1), "below": (0, 1)}[asked[2]]
+    s["x"], s["y"] = s["x"] + dx * 1500, s["y"] + dy * 800
+    with open(state, "w") as f:
+        json.dump(screens, f)
+print(json.dumps({"screens": screens}))
+"""
+# Their settings, the same for each: scripts/display's json, list and rates. A change is written down
+DISPLAY = """#!/usr/bin/python3
+import json, sys
+names = ["TEST-0", "TEST-1", "TEST-2"]
+if sys.argv[1] == "json":
+    print(json.dumps([{"name": n, "resolution": "3840x2160", "refresh": 60, "scale": 1.5, "saved_mode": None,
+                       "resolutions": ["1920x1080", "3840x2160"]} for n in names]))
+elif sys.argv[1] == "list":
+    for n in names:
+        print(n, "-", 1.5, "1:3840×2160", "1.5:2560×1440", "2:1920×1080", sep="\\t")
+elif sys.argv[1] == "rates":
+    for n in names:
+        print(n, "3840x2160", "auto", 60, 120, sep="\\t")
+else:
+    with open(__file__ + ".asked", "a") as f:
+        f.write(" ".join(sys.argv[1:]) + "\\n")
+"""
+
 STUBS = {"qs": QS, "wpctl": WPCTL, "pw-dump": '#!/bin/sh\ncat "$HOME/dump.json"\n',
          # the file picker: a picture picked in it
          "zenity": '#!/bin/sh\necho "$HOME/new.jpg"\n',
@@ -42,7 +80,32 @@ STUBS = {"qs": QS, "wpctl": WPCTL, "pw-dump": '#!/bin/sh\ncat "$HOME/dump.json"\
          **{n: QUIET for n in ("pkill", "hyprctl", "swaybg", "gsettings", "pw-play", "paplay", "pavucontrol", "nightdrive")}}
 
 
+def screens(home, there=SCREENS):
+    """The stand-ins for the screens' scripts. hypr/scripts is a link to the checkout's in testwin's home: a folder of links
+    in its place, so they stay here."""
+    scripts = home / ".config/hypr/scripts"
+    if scripts.is_symlink():
+        scripts.unlink()
+        scripts.mkdir()
+        for f in (ROOT / "config/hypr/scripts").iterdir():
+            if f.name not in ("arrange", "display"):
+                (scripts / f.name).symlink_to(f)
+    (scripts / "arrange.json").write_text(json.dumps(there))
+    for name, text in (("arrange", ARRANGE), ("display", DISPLAY)):
+        (scripts / name).write_text(text)
+        (scripts / name).chmod(0o755)
+
+
+def asked(home, script):
+    """What has been asked of arrange or display since the last look."""
+    log = home / ".config/hypr/scripts" / (script + ".asked")
+    lines = log.read_text().splitlines() if log.exists() else []
+    log.unlink(missing_ok=True)
+    return lines
+
+
 def fill(home, env):
+    screens(home)
     (home / "dump.json").write_text(json.dumps(DUMP))
     cache = home / ".cache/nightdrive"
     cache.mkdir(parents=True, exist_ok=True)

@@ -1,4 +1,4 @@
-"""The displays' arrangement as geometry (#1800): where a screen dropped in the Displays window (config/displays) or
+"""The displays' arrangement as geometry (#1800): where a screen dropped in Settings' Arrange displays or
 moved by `arrange` lands. Pure functions over rectangles in layout pixels (after the scale), so the window, the command
 and Claude's tool place a screen the same way, and arrange_layout_test.py checks them without a desktop.
 

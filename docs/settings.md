@@ -3,7 +3,8 @@
 Every setting of the desktop in one window: the pages in a sidebar, and a search over them all. Hyper S opens it, or
 `settings` in a terminal, or *Settings window* in the Launcher.
 
-Appearance, Behaviour, Sound and Region are set here. The other pages are on their way: a setting with an arrow (↗)
+Appearance, Behaviour, Sound and Region are set here, and so are [Arrange displays](#arrange-displays) and
+[Claude's access](claude.md#settings--claude--access). The other pages are on their way: a setting with an arrow (↗)
 opens elsewhere, in the Launcher's Settings or an app's own. The Launcher's Settings stays as it was, and both change the
 same settings.
 
@@ -15,6 +16,14 @@ same settings.
 - **Top bar › Items**: ⌥↑ ⌥↓ move an item (or ⌘-drag it in the bar itself).
 - **Background**: your own pictures come first; `d` moves one of them to the trash.
 - **Region** sets how dates and times are written, and the week's first day. The language stays.
+
+## Arrange displays
+
+Displays › **Arrange displays** (or `nightdrive displays`) is a picture of your screens to drag where they stand, with the
+picked one's resolution, scale and refresh rate beside it. What it does: [Displays](top-bar.md#displays).
+
+- **← → ↑ ↓** move the picked screen, **Tab** picks another, `m` makes it the main one and `a` puts a phone or tablet away.
+- **`j` `k`** go through its resolutions, scales and refresh rates, and Enter uses one.
 
 ## Finding a setting
 
@@ -31,6 +40,8 @@ The keys are the ones [every app has](app-keys.md); `?` shows them.
 | `settings` | Opens the window, or brings it forward |
 | `settings sound` | Opens it at a page |
 | `settings night-light` | Opens it at a page with that setting picked |
+| `settings arrange-displays eDP-1` | Opens Arrange displays, with that screen picked |
+| `settings claude-access mail` | Opens Claude's access at an area; `mail details` opens its details |
 | `settings list` | The pages and settings by these names; `settings --json` for scripts |
 
 `nightdrive settings` is another command: it reads and writes the [shared settings](sync.md)' files.

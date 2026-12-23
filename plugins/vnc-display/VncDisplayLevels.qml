@@ -4,7 +4,7 @@ import qs
 
 // VNC Display's part of the launcher (plugin-parts lists it while the plugin is on): its rows in Settings › Other displays
 // (displayRows: each device, on or off, and Add a display, whose pages are VncAddLevels.qml's), and a device's page (its
-// screen on or off, its workspace, place (the Displays window, config/displays), size (VncAddLevels.qml's form) and name, how to connect, remove). bin/vnc-display does the work; this reads
+// screen on or off, its workspace, place (Settings' Arrange displays), size (VncAddLevels.qml's form) and name, how to connect, remove). bin/vnc-display does the work; this reads
 // `list --json` and `show NAME --json`.
 // The password stays out of the rows until asked for (Enter on its row, or the QR card: VncDisplayCard.qml), so a
 // screenshot of the launcher doesn't give it away.
@@ -76,9 +76,9 @@ Item {
             const i = info
             const rows = [{ kind: "vncswitch", name: "Display", glyph: phone(dev()) ? "smartphone" : "tablet", switchOn: i.on },   // the workspace is on its own row
                           { kind: "nav", name: "Workspace", glyph: "layout-grid", target: "vncws", summary: "⌘" + i.workspace },
-                          // Where it is beside the desk's screens, or away: the Displays window (config/displays), with it picked
+                          // Where it is beside the desk's screens, or away: Settings' Arrange displays, with it picked
                           { kind: "vncarrange", name: "Place", glyph: "move", summary: dev().place === "away" ? "Away" : undefined,
-                            footer: "Enter: open Displays  ·  drag it beside your displays, or to Away" },
+                            footer: "Enter: open Settings  ·  drag it beside your displays, or to Away" },
                           { kind: "vncsize", name: "Size", glyph: "scaling", summary: sizeName(dev()) },
                           // Typed into in place (FieldBox.qml), set with Enter or by leaving the row: rename
                           { kind: "vncname", key: "name", field: true, name: "Name", glyph: "tag", summary: cur },
@@ -145,7 +145,7 @@ Item {
         }
         if (it.kind === "vncarrange") {
             l.open = false
-            Quickshell.execDetached([Quickshell.env("HOME") + "/.config/displays/displays", "select", dev().output])
+            Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/nightdrive", "displays", "select", dev().output])
             return true
         }
         if (it.kind === "vncsize") { if (adder()) adder().edit(dev()); return true }

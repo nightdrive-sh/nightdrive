@@ -20,7 +20,7 @@ Item {
         if (kind === "choice" && control.text === undefined) return (control.options.find(o => o.id === control.value) || {}).name || ""
         return (kind === "check" ? control.detail : control.text) || ""
     }
-    readonly property string glyph: ({ elsewhere: "arrow-up-right", choice: "chevrons-up-down", page: "chevron-right", grid: "chevron-right",
+    readonly property string glyph: ({ elsewhere: "arrow-up-right", choice: "chevrons-up-down", page: "chevron-right", grid: "chevron-right", view: "chevron-right",
                                        check: control && control.on ? "check" : "" })[kind] || ""
     readonly property bool glyphRoom: glyph !== "" || kind === "check"      // the unchecked keep the check's place
     implicitWidth: line.width

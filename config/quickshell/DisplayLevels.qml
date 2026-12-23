@@ -4,7 +4,7 @@ import "DisplayInfo.js" as Info
 import "BatteryInfo.js" as Batt
 
 // The launcher's Settings › Display (brightness, night light, Screen Mirroring's rows from MirroringLevels.qml, the
-// Arrangement row that opens the Displays window (config/displays: where the screens are, the main one), the keyboard's backlight, and each output's scales and refresh rates) and Battery (charge and state, Low Power Mode, then the details, as in the top bar's battery menu).
+// Arrangement row that opens Settings' Arrange displays (config/settings/displays: where the screens are, the main one), the keyboard's backlight, and each output's scales and refresh rates) and Battery (charge and state, Low Power Mode, then the details, as in the top bar's battery menu).
 // The brightness rows (screen, keyboard: the row's key) are sliders that Launcher.qml draws (bright, keys, setBright) and
 // ←/→ steps (stepBright), also in the root search; Launcher.qml's displayItems() puts them there.
 // Launcher.qml asks it like DefaultAppsLevels (levels, titles, parents, items, activate, footer, entered).
@@ -65,12 +65,12 @@ Item {
             if (keys >= 0) out.push({ kind: "brightness", key: "keys", name: "Keyboard", glyph: "keyboard", summary: Math.round(keys * 100) + "%" })
             if (night !== "") out.push({ kind: "nightlight", name: "Night light", glyph: "moon", switchOn: night === "on" })
             if (out.length > 0) out.unshift({ kind: "header", name: "Brightness" })
-            // Where the screens are and which is the main one: the Displays window, a picture to drag them in. Always
+            // Where the screens are and which is the main one: Settings' Arrange displays, a picture to drag them in. Always
             // there, also with one screen on (a closed lid hid the laptop's old side rows, #1800), as a virtual screen or
             // a display plugged in later is placed there too
             out.push({ kind: "header", name: "Arrangement" },
                      { kind: "arrange", name: "Arrange displays", glyph: "move", summary: desk.length > 1 ? desk.length + " displays" : undefined,
-                       footer: "Enter: open Displays  ·  drag the screens where they are on your desk" })
+                       footer: "Enter: open Settings  ·  drag the screens where they are on your desk" })
             // Scales the panel divides evenly, shown as the resulting desktop size ("looks like" in macOS); current one marked
             for (const d of desk) {
                 out.push({ kind: "header", name: "Scale" + (desk.length > 1 ? " · " + d.name + (d.desc !== "-" ? "  " + d.desc : "") : "") })
@@ -139,9 +139,9 @@ Item {
                                                            : [scripts + "/low-power", "suggest", on ? "on" : "off"])
             return true
         }
-        if (it.kind === "arrange") {      // the Displays window comes next
+        if (it.kind === "arrange") {      // Settings' window comes next
             l.open = false
-            Quickshell.execDetached([Quickshell.env("HOME") + "/.config/displays/displays"])
+            Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/nightdrive", "displays"])
             return true
         }
         if (it.kind === "rate") {         // stays open like the scale rows; Hyprland reloads with the new mode

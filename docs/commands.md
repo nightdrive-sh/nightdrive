@@ -45,7 +45,7 @@ Font page only with `font` in the local slot `trials` ([Private additions](make-
 | Command | What it does |
 |---|---|
 | `nightdrive display list` | Each screen's even scales; `display scale eDP-1 2` sets one, `display mode eDP-1 2560x1440` the resolution, `auto` for either the default |
-| `nightdrive displays` | The Displays window ([Displays](top-bar.md#displays)) |
+| `nightdrive displays` | Arrange displays in Settings ([Displays](top-bar.md#displays)); `select OUTPUT` picks that screen |
 | `nightdrive arrange` | Where the screens are; `arrange side DP-1 left HDMI-A-1` puts one beside another, `main DP-1` makes it the main display, `away HEADLESS-IPHONE` puts a phone out of reach, `reset` goes back to Hyprland's own places |
 | `nightdrive brightness 60` | The screen's brightness in percent; without a number, prints it |
 | `nightdrive nightlight on` | Night light's warm tint: `on`, `off` or `toggle` |

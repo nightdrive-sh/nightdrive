@@ -12,6 +12,7 @@ AppRow {
     property int col: -1                // the keyboard's column when this row is picked: 0–2 a right, 3 the panel
     property int nameWidth: 230
     property int cellWidth: 112
+    property bool tight: false          // a narrow window: More is its arrow alone
     signal cellClicked(int col, Item cell)
     implicitHeight: body.implicitHeight + 14
     function cellAt(i) { return cells.itemAt(i) }
@@ -54,6 +55,7 @@ AppRow {
                     width: row.cellWidth
                     anchors.verticalCenter: parent.verticalCenter
                     c: row.c
+                    tight: row.tight
                     info: row.area.rights[modelData] || null
                     current: row.selected && row.col === index
                     onClicked: row.cellClicked(index, cell)
@@ -62,12 +64,12 @@ AppRow {
             // The area's details: every tool, and its own choices. A word beside the arrow, as a bare › didn't say
             // there was more behind it (#1902)
             Item {
-                width: moreBox.width + 16; height: parent.height
+                width: moreBox.width + (row.tight ? 6 : 16); height: parent.height
                 Rectangle {
                     id: moreBox
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    width: moreRow.implicitWidth + 20; height: 26; radius: 7
+                    width: moreRow.implicitWidth + (row.tight ? 12 : 20); height: 26; radius: 7
                     color: more.hovered ? row.c.hover : "transparent"
                     border.color: row.selected && row.col === 3 ? row.c.primary : row.c.line
                     border.width: row.selected && row.col === 3 ? 2 : 1
@@ -78,6 +80,7 @@ AppRow {
                         anchors.centerIn: parent
                         spacing: 6
                         Text {
+                            visible: !row.tight
                             anchors.verticalCenter: parent.verticalCenter
                             text: "More"; color: row.c.text
                             font { family: row.c.font; pixelSize: Theme.size.body }

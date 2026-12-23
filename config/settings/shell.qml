@@ -29,7 +29,7 @@ ShellRoot {
         Pages {
             id: model
             onLoaded: {
-                if (win.wanted) win.place(win.wanted.page, win.wanted.row)
+                if (win.wanted) win.place(win.wanted.page, win.wanted.row, win.wanted.what)
                 if (!page(win.page) && pages.length) win.page = pages[0].id
             }
             onErrorChanged: if (error !== "") toast.show(error, { danger: true })
@@ -43,6 +43,10 @@ ShellRoot {
         property string inner: ""
         readonly property var innerRow: inner && current ? current.rows.find(r => r.id === inner) || null : null
         readonly property bool grid: !!innerRow && !searching && Rows.control(innerRow, moved.controls)?.kind === "grid"
+        // … or a view that isn't rows at all (Arrange displays, Claude's access): it has the page's place and keys. null: none, or
+        // the search's hits are over it
+        readonly property var viewed: { const k = innerRow ? Rows.control(innerRow, moved.controls) : null; return k && k.kind === "view" ? k : null }
+        readonly property Item view: viewed && !searching ? pane.item : null
         Moved { id: moved; page: win.page; shows: win.visible }
         Connections {       // the pictures read: on the one in use, unless the keys have moved already
             target: moved.appearance.walls
@@ -50,7 +54,7 @@ ShellRoot {
         }
 
         readonly property var found: searching ? Search.find(model.pages, search.text) : !current ? []
-            : grid ? tiles : innerRow ? Rows.inside(innerRow, moved.controls) : Rows.expand(current.rows, moved.controls)
+            : grid ? tiles : viewed ? [] : innerRow ? Rows.inside(innerRow, moved.controls) : Rows.expand(current.rows, moved.controls)
         // Only a real change: the same rows again would draw each anew, and end a slider's drag
         property var shown: []
         onFoundChanged: {
@@ -69,12 +73,15 @@ ShellRoot {
         function show(id, row) { search.text = ""; place(id, row) }
         // Asked for before the pages are read (`settings NAME` starting the window, a reload): then once they are
         property var wanted: null
-        function place(id, row) {
-            wanted = model.pages.length ? null : { page: id, row: row }
+        // what: opened by its name, so a row that is a view opens too, at that in it ("": as it is)
+        function place(id, row, what) {
+            wanted = model.pages.length ? null : { page: id, row: row, what: what }
             inner = ""
             page = id
             index = row ? Rows.at(shown, row) : 0
-            Qt.callLater(inSight)
+            const it = row && what !== undefined && current ? current.rows.find(r => r.id === row) : null
+            if (it && Rows.control(it, moved.controls)?.kind === "view") enter(it, what)
+            else Qt.callLater(inSight)
         }
         function inSight() {
             if (grid) walls.positionViewAtIndex(index, GridView.Contain)
@@ -83,9 +90,10 @@ ShellRoot {
         }
         function pick(i) { index = i; inSight() }
         // Into a row's own page, and back to the row
-        function enter(row) {
+        function enter(row, what) {
             inner = row.id
             index = 0
+            if (view) view.show(what || viewed.at || "")
             if (grid) moved.appearance.walls.read()
             Qt.callLater(() => { inSight(); keys.toList() })
         }
@@ -109,7 +117,7 @@ ShellRoot {
             case "slider": if (control.toggle) control.toggle(); break
             case "action": control.run(); break
             case "choice": menu.show(list.itemAtIndex(index).ground, row.id); break
-            case "page": case "grid": enter(row)
+            case "page": case "grid": case "view": enter(row)
             }
         }
         // ← → on a slider: a step down, up. false: the row isn't one
@@ -128,7 +136,13 @@ ShellRoot {
         IpcHandler {
             target: "settings"
             // Not `show`: qs takes that for a command of its own
-            function openAt(page: string, row: string): void { win.show(page, row); keys.toList(true) }
+            function openAt(page: string, row: string): void { openView(page, row, "") }
+            // With what to show in a row's view: an output in Arrange displays, "AREA" or "AREA details" in Claude's access
+            function openView(page: string, row: string, what: string): void {
+                search.text = ""
+                win.place(page, row, what)
+                keys.toList(!win.view)
+            }
         }
 
         RowLayout {
@@ -143,11 +157,12 @@ ShellRoot {
                 id: keys
                 app: "settings"
                 c: win.look
-                sheet: sheet; sidebar: nav; list: win.grid ? walls : list; search: search
+                sheet: sheet; sidebar: nav; list: win.view ? win.view.list : win.grid ? walls : list; search: search
                 navCount: model.pages.length; navIndex: model.pages.findIndex(p => p.id === win.page)
                 onNavPicked: i => win.show(model.pages[i].id, "")
-                rows: win.shown; index: win.index; marks: false
-                onPicked: i => win.pick(i)
+                rows: win.view ? win.view.rows : win.shown; index: win.view ? win.view.index : win.index; marks: false
+                view: win.view ? null : list
+                onPicked: i => win.view ? win.view.pick(i) : win.pick(i)
                 readonly property int across: win.grid ? walls.columns : 1
                 // Among the pictures sideways, on to the next row at its end: from the first one h goes back to the page
                 function sideways(d) {
@@ -160,21 +175,21 @@ ShellRoot {
                     if (to >= 0 && row(to) <= row(count - 1)) win.pick(clamp(to, count))
                 }
                 does: ({
-                    open: row => win.open(row),
+                    open: row => win.view ? win.view.open() : win.open(row),
                     move: d => win.grid ? upDown(d) : pass,
                     back: () => win.innerRow ? win.leave() : pass,
                     close: () => win.innerRow && !win.searching ? win.leave() : pass,
                     "delete": () => win.grid && win.shown[win.index]?.own ? ask.visible = true : undefined
                 })
-                own: ({
+                own: Object.assign({
                     "←": () => win.grid ? sideways(-1) : win.step(-1) ? undefined : pass,
                     "→": () => win.grid ? sideways(1) : win.step(1) ? undefined : pass,
                     "h": () => win.grid ? sideways(-1) : pass,
                     "l": () => win.grid ? sideways(1) : pass,
                     "⌥↑": () => win.move(-1),
                     "⌥↓": () => win.move(1)
-                })
-                ownRepeats: ["h", "l", "⌥↑", "⌥↓"]
+                }, win.view ? win.view.own : {})
+                ownRepeats: ["h", "l", "⌥↑", "⌥↓"].concat(win.view ? win.view.ownRepeats : [])
             }
 
             NavSidebar {
@@ -228,9 +243,26 @@ ShellRoot {
                     index: win.index
                     onPicked: i => { win.index = i; keys.toList(); win.open(win.shown[i]) }
                 }
+                ViewPane {
+                    id: pane
+                    visible: win.view !== null
+                    name: win.viewed ? win.viewed.view : ""
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.leftMargin: header.indent - (name === "displays" ? 0 : win.look.rowPad)
+                    Layout.rightMargin: Layout.leftMargin
+                    Layout.bottomMargin: 14
+                    Layout.maximumWidth: name === "access" ? win.most : -1
+                    c: win.look
+                    shows: win.visible
+                    behind: content
+                    over: win.contentItem
+                    onSaid: (text, danger) => toast.show(text, danger ? { danger: true } : undefined)
+                    onLeaving: win.leave()
+                }
                 ListView {
                     id: list
-                    visible: !win.grid
+                    visible: !win.grid && !win.view
                     TouchScroll { view: list }
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -275,7 +307,7 @@ ShellRoot {
                 keys.toList()
             }
         }
-        KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
+        KeySheet { id: sheet; c: win.look; groups: keyHelp.of(win.viewed ? win.viewed.view : "") }
         AppToast { id: toast; c: win.look }
     }
 

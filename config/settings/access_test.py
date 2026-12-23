@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Claude's access's own keys (#5706), beside appkeys_test.py: the grid of areas and rights, and what 1 to 3 write. In a
-home of the test's own, whose access file the keys change."""
+"""Claude › Access, Settings' view of what Claude may do (#5723, before it an app of its own: #5706): the grid of areas and
+rights, and what 1 to 3 write. In a home of the test's own, whose access file the keys change."""
+# verify-scans: config/settings/access/* config/settings/shell.qml config/settings/ViewPane.qml
 import json
 import sys
 import unittest
@@ -8,7 +9,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "config/quickshell/kit"))
+sys.path.insert(1, str(ROOT / "config/settings"))
 import appkeys  # noqa: E402
+import testhome  # noqa: E402
 
 RIGHTS = ("Read", "Modify", "Delete")
 
@@ -16,11 +19,15 @@ RIGHTS = ("Read", "Modify", "Delete")
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
 class OwnKeys(unittest.TestCase):
     def setUp(self):
-        self.app = appkeys.App("config/claude-access")
+        self.app = appkeys.App("config/settings", testhome.fill, testhome.STUBS)
         self.addCleanup(self.app.close)
-        self.app.until(lambda s: s["lists"] and s["lists"][0]["count"])
-        self.app.call("claudeAccess", "area", "apps-files")       # it has all three rights
+        self.app.until(lambda s: s["rows"])
+        self.open("apps-files")                     # it has all three rights
+        self.app.until(lambda s: "AccessView" in s["focus"] and s["lists"][0]["current"] > 0, 15)
         self.row = self.app.state()["lists"][0]["current"]
+
+    def open(self, what=""):
+        self.app.call("settings", "openView", "claude", "claude-access", what)
 
     def column(self, *keys):
         """The column the keys go to: the right whose menu ⏎ opens there, or the details."""
@@ -36,7 +43,7 @@ class OwnKeys(unittest.TestCase):
         for right, left in (("Right", "Left"), ("l", "h"), ("shift+Right", "shift+Left")):
             for to in ("Modify", "Delete", "details", "details"):
                 self.assertEqual(self.column(right), to, right)
-            for to in ("Delete", "Modify", "Read", "Read"):
+            for to in ("Delete", "Modify", "Read"):
                 self.assertEqual(self.column(left), to, left)
         self.assertEqual(self.column("ctrl+l", "ctrl+Right"), "Read")       # the desktop's
 
@@ -63,27 +70,53 @@ class OwnKeys(unittest.TestCase):
         self.assertEqual(value(), seen[-1])
 
     def test_rows(self):
-        # Up and down from the picked area, ⇧ or not; with ⌘ or Ctrl they are the desktop's
+        # Up and down from the picked area, ⇧ or not
         for down, up in (("j", "k"), ("Down", "Up"), ("shift+Down", "shift+Up")):
             self.assertEqual(self.app.press(down)["lists"][0]["current"], self.row + 1, down)
             self.assertEqual(self.app.press(up)["lists"][0]["current"], self.row, up)
-        self.assertEqual(self.app.press("ctrl+Down", "ctrl+j")["lists"][0]["current"], self.row)
+        self.assertEqual(self.app.press("ctrl+j")["lists"][0]["current"], self.row)
 
     def test_sheet_up(self):
-        # The key that closes the sheet does its own thing too
+        # The key that closes the sheet does nothing else, as in the rest of Settings
         self.assertTrue(self.app.press("?")["sheet"])
         s = self.app.press("j")
         self.assertFalse(s["sheet"])
-        self.assertEqual(s["lists"][0]["current"], self.row + 1)
+        self.assertEqual(s["lists"][0]["current"], self.row)
 
     def test_quit_over_details(self):
         self.app.press("i")
         self.app.press("ctrl+q")
         self.assertFalse(self.app.running())
 
-    def test_close(self):
+    def test_level(self):
+        """⌘1 to ⌘3, over a choice of one's own only after a yes."""
+        path = self.app.home / ".config/nightdrive/claude-access.json"
+        self.app.press("3")
+        s = self.app.press("ctrl+1")
+        self.assertIn("Use Strict?", s["texts"])
         self.app.press("Escape")
-        self.assertFalse(self.app.running())
+        self.assertNotIn('"strict"', path.read_text())
+        self.app.press("ctrl+1", "Return")
+        self.app.until(lambda _: '"strict"' in path.read_text(), 10)
+        self.assertIn('"strict"', path.read_text())
+
+    def test_back(self):
+        for key in ("Escape", "h", "Left"):
+            self.open()
+            self.app.until(lambda s: "AccessView" in s["focus"] and s["lists"][0]["count"])
+            s = self.app.press(key)
+            self.assertNotIn("AccessView", s["focus"], key)
+            self.assertIn("Claude", s["texts"], key)
+
+    def test_opened_at_details(self):
+        self.open("apps-files details")
+        s = self.app.until(lambda s: s["panels"])
+        self.assertIn("AreaPanel", s["panels"])
+        # Another page asked for over the panel: its keys work
+        self.app.call("settings", "openAt", "sound", "volume")
+        self.assertEqual(self.app.state(200)["panels"], [])
+        s = self.app.press("j")
+        self.assertEqual(s["lists"][0]["current"], 1)
 
 
 if __name__ == "__main__":
