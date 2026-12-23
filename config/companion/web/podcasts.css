@@ -130,3 +130,16 @@
 }
 /* A toast (its Undo) stands over the player's bar, not on its buttons */
 body:has(.podcasts .pd-mini) .toast { bottom: calc(max(24px, env(safe-area-inset-bottom)) + 76px); }
+
+/* For you: Claude's suggestions (podcastsuggest.js) */
+.pd-ideas { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 6px; }
+.pd-sug { display: flex; flex-direction: column; gap: 14px; max-width: 640px; margin: 6px 6px 14px; padding: 16px; border-radius: 14px; background: var(--card); }
+.pd-sug-top { display: flex; align-items: flex-start; gap: 14px; padding: 0; text-align: left; }
+.pd-sug-top .pd-cover { width: 76px; height: 76px; border-radius: 10px; font-size: 30px; }
+.pd-sug-top .af-t > b { white-space: normal; }
+.pd-sug-top .pd-sug-about { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; margin-top: 4px; color: var(--text); line-height: 1.4; }
+.pd-why { display: flex; gap: 10px; margin: 0; color: var(--text); font-size: var(--fs-body); line-height: 1.4; }
+.pd-why .g { flex: none; margin-top: 2px; color: var(--accent); }
+.pd-try { display: flex; align-items: center; gap: 12px; }
+.pd-try.playing b { color: var(--accent); }
+.pd-sug .pd-btns { margin: 0; }

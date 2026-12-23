@@ -1,7 +1,7 @@
 // Podcasts on the page (#5741, protocol.md › Podcasts), over the whole screen in the apps' frame (appframe.js), as the
 // computer's Podcasts window has it; the home's Podcasts card (tilecards.js) opens it.
 // - The sidebar (a phone's menu under the name): New episodes by day, Up Next (moved by its grips), the podcasts (a
-//   grid on a phone, by name in the sidebar elsewhere), Search, Settings.
+//   grid on a phone, by name in the sidebar elsewhere), Search, For you (Claude's suggestions, podcastsuggest.js), Settings.
 // - A podcast's and an episode's page open over the list, each a step in the history; ← and the swipe go back one.
 // - In the iOS app the episodes play there, natively (podcastsdata.js, podcastplayer.js), the computer on or off. A
 //   browser has no play buttons: it lists, reads and changes.
@@ -16,12 +16,13 @@ import { dropPages, popPage, pushPage } from "./pageslide.js";
 import { act, bridge, count, current, data, day, fresh, load, loadSoon, look, onPlace, onPodcasts, pages, podcastOf, search, showing, toggle } from "./podcastsdata.js";
 import { coverHtml, episodeMenu, episodeRow, patch, podcastCard, tickRings, tickRows, unqueue } from "./podcastrows.js";
 import { episodePage, podcastPage, searchPage, settingsPage } from "./podcastpages.js";
+import { askFor, forYouPage, lastAsked, onSuggested, playSuggested, suggestedEpisode, suggestedPodcast } from "./podcastsuggest.js";
 import { barHtml, letGo, nowHtml, playerAct, seekTo, seeking, tickPlayer } from "./podcastplayer.js";
 import { moveRows } from "./podcastmove.js";
 
 const LOOK_MS = 60000;          // the open view asks again this often; the app says itself when something changed
 const COMING_MS = 1500;         // … and while downloads or new episodes come
-const NAMES = { new: "New episodes", queue: "Up Next", podcasts: "Podcasts", search: "Search", settings: "Settings" };
+const NAMES = { new: "New episodes", queue: "Up Next", podcasts: "Podcasts", search: "Search", foryou: "For you", settings: "Settings" };
 let view = null;                // { el, section, stack: [{ podcast } | { episode }], drawer, now }
 const find = { words: "", found: null, busy: false, error: "" };
 let lastLook = 0;
@@ -133,6 +134,7 @@ function pick(name) {
   view.stack = [];
   view.section = name;
   view.scrolls = {};
+  if (name === "foryou") lastAsked();
   section();
   view.drawer(false);
   // Out of the pages in one step; popstate finds them closed already
@@ -153,7 +155,7 @@ function sideHtml() {
     ${glyph(g)}<span>${NAMES[key]}</span><b>${n || ""}</b></button>`;
   const open = top()?.podcast;
   return row("new", "podcast", data.new.length) + row("queue", "list-music", data.queue.length) + row("podcasts", "layout-grid", data.podcasts.length, " pd-grid-row")
-    + row("search", "search") + (bridge && data.settings ? row("settings", "settings-2") : "")
+    + row("search", "search") + row("foryou", "sparkles") + (bridge && data.settings ? row("settings", "settings-2") : "")
     + (data.podcasts.length ? `<div class="af-sec pd-names">Podcasts</div>` + data.podcasts.map(p => `<button class="af-row pd-names${open === p.id ? " on" : ""}" data-pod="${esc(p.id)}">
       ${coverHtml(p.image, "tiny")}<span>${esc(p.title)}</span>${p.error ? `<b class="bad">!</b>` : ""}</button>`).join("") : "");
 }
@@ -165,6 +167,7 @@ function listRows() {
   if (p?.podcast) return podcastPage(p.podcast, p);
   if (p?.episode) return episodePage(p.episode = fresh(p.episode));
   if (view.section === "search") return searchPage(find);
+  if (view.section === "foryou") return forYouPage();
   if (view.section === "settings") return settingsPage();
   if (!data.loaded) return empty("Loading…");
   if (data.error && !data.podcasts.length) return empty(data.error);
@@ -227,6 +230,7 @@ function drawPlayer() {
   tickPlayer(el);
 }
 onPodcasts(render);
+onSuggested(() => { if (view?.section === "foryou" && !view.stack.length) render(); });
 onPlace(() => { if (view) { tickPlayer(view.el); tickRows(view.el); } });
 
 // MARK: Taps
@@ -238,6 +242,7 @@ async function submit(e) {
   const words = e.target.elements.q.value.trim();
   e.target.elements.q.blur();
   if (!words) return;
+  if (e.target.matches(".pd-say")) return askFor(words);
   // An address is a podcast's own, or Apple's page of one: read, and its page opened
   const address = /^(https?|feed|podcast|pcast):\/\//i.test(words) || /^[\w-]+(\.[\w-]+)+\/\S+$/.test(words);
   Object.assign(find, { words, busy: true, error: "", found: null });
@@ -260,8 +265,16 @@ async function unsubscribe(p) {
   if (await act("unsubscribe", { podcast: p.id })) undo(`Unsubscribed from ${p.title}`, () => act("subscribe", { podcast: p.feed }));
 }
 
-function pressed(what, e) {
+function pressed(what, e, el) {
   if (playerAct(what)) return;
+  if (what === "say") return askFor(el.textContent.trim());
+  const sug = suggestedPodcast(el.closest("[data-sug]")?.dataset.sug);
+  if (sug) {
+    if (what === "play") return playSuggested(sug);
+    if (what === "sug-all") return openPodcast(sug.id, sug.feed);
+    if (what === "sug-subscribe") return act("subscribe", { podcast: sug.feed });
+    if (what === "sug-unsubscribe") return unsubscribe(sug);
+  }
   const p = top()?.podcast && pages.get(top().podcast);
   if (what === "open-now") { history.pushState({ podcasts: true, pod: view.stack.length, playing: true }, ""); return showNow(true); }
   if (what === "close-now") return back();
@@ -289,9 +302,9 @@ function click(ev) {
   if (s) return pick(s.dataset.section);
   const set = t.closest("[data-set]");
   if (set) return act("settings", { [set.dataset.set]: set.dataset.n ? +set.dataset.n : !data.settings.downloads });
-  const row = t.closest("[data-ep]"), e = row && fresh({ id: row.dataset.ep, ...(top()?.episode?.id === row.dataset.ep ? top().episode : {}) });
+  const row = t.closest("[data-ep]"), e = row && fresh({ id: row.dataset.ep, ...(top()?.episode?.id === row.dataset.ep ? top().episode : suggestedEpisode(row.dataset.ep)) });
   const a = t.closest("[data-act]");
-  if (a) return pressed(a.dataset.act, e);
+  if (a) return pressed(a.dataset.act, e, a);
   const pod = t.closest("[data-pod]");
   if (pod) {
     if (pod.closest(".af-side")) { if (view.stack.length) pick(view.section); view.drawer(false); }
@@ -299,7 +312,7 @@ function click(ev) {
   }
   const found = t.closest(".pd-found");
   if (found) return openPodcast(found.dataset.key, found.dataset.feed);
-  if (row?.matches(".pd-row")) openEpisode(e);
+  if (row?.matches(".pd-row, .pd-try")) openEpisode(e);
 }
 
 setInterval(() => {

@@ -102,6 +102,30 @@ class HubAskTest(unittest.TestCase):
     def events(self, cid):
         return [json.loads(ln) for ln in (self.state / cid / "events.jsonl").read_text().splitlines()]
 
+    def test_podcast_suggestions(self):
+        """For you in Podcasts with the computer off (#5742): the service's Claude, its token, one of the day's requests"""
+        claude = Path(self.tmp.name) / "claude"
+        claude.write_text("#!/usr/bin/env python3\nimport json, os, sys\njson.dump([os.environ.get('CLAUDE_CODE_OAUTH_TOKEN'), "
+                          "os.environ['HOME'], sys.stdin.read()], open(%r, 'w'))\nprint(json.dumps({'result': '{\"podcasts\": []}'}))\n"
+                          % str(self.home / "asked"))
+        self.assertEqual(self.call("POST", "/api/ask/podcasts", {"say": "games"}, login="friend@example.com")[0], 403)
+        synced = []
+        self.runner.sync = lambda cid=None: synced.append(cid)
+        self.assertEqual(self.call("POST", "/api/ask/podcasts", {"say": "games", "country": "FI"})[0], 200)
+        for _ in range(200):
+            code, got = self.call("GET", "/api/ask/podcasts")
+            if got["state"] != "asking":
+                break
+            time.sleep(0.05)
+        self.assertEqual((code, got["state"], got["say"], got["found"]), (200, "done", "games", []), got)
+        tok, home, said = json.loads((self.home / "asked").read_text())
+        self.assertEqual((tok, home, json.loads(said)["country"]), ("sk-ant-oat01-test", str(self.home), "FI"))
+        self.assertEqual(synced, [None], "what they follow now, before Claude is asked")
+        self.assertEqual(self.call("GET", "/api/ask/state")[1]["limit"]["used"], 1)
+        for n in range(2):
+            self.call("POST", "/api/ask/podcasts", {"say": "more %d" % n})
+        self.assertEqual(self.call("POST", "/api/ask/podcasts", {"say": "past the limit"})[0], 429)
+
     def test_only_the_owner(self):
         self.assertEqual(self.call("GET", "/api/ask/state", login=None)[0], 403)
         self.assertEqual(self.call("GET", "/api/ask/state", login="friend@example.com")[0], 403)

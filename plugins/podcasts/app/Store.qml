@@ -18,6 +18,9 @@ Item {
     property var downloads: ({})    // episode → bytes, on this computer
     property var page: null         // the podcast's page that shows: { id, title …, items: [episodes] }
     property string shown: ""       // its id
+    property var others: []         // ids of episodes shown from elsewhere (For you's): also has what was done to them
+    property var also: ({})         // episode → { place, played, queued, at, by }
+    onOthersChanged: if (ready && others.length) refresh()
     property bool ready: false
     property bool fetching: false
     property string text: ""
@@ -36,6 +39,7 @@ Item {
         fresh = d.new
         queue = d.queue
         downloads = d.downloads
+        also = d.also
         // A page asked for earlier isn't put over the one now open
         if (d.page && d.page.id === shown) page = d.page
         else if (page && page.id === shown && d.podcasts.some(p => p.id === shown) !== page.subscribed) {
@@ -52,7 +56,7 @@ Item {
     // steps: the command's arguments, one array for each change; the last answers with the view. then(whether all went well)
     function run(steps, then) {
         let bad = ""
-        steps.forEach((args, i) => local.run(args.concat(i === steps.length - 1 ? ["--view", s.shown] : []), (d, why, text) => {
+        steps.forEach((args, i) => local.run(args.concat(i === steps.length - 1 ? ["--view", s.shown].concat(s.others.length ? ["--also", s.others.join(",")] : []) : []), (d, why, text) => {
             if (why && !bad) { bad = why; s.failed(s.plain(why)) }
             if (d && d.podcasts) s.take(d, text)
             if (i === steps.length - 1) {

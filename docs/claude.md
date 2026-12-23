@@ -513,6 +513,7 @@ access level strict|normal|open`, `set mail read allow` (an area, `read`, `modif
 | Notes | **list, search, read (`~/Notes`)** | a new note, add to the end of one | **to the trash** |
 | Recorder | **recordings, transcripts (`~/Recordings`)**, transcriptions under way | transcribe, rename | |
 | Reader | the feeds, their stories (what Reader fetched) and a story's text; Saved and Read later | add a feed, put a story in Saved or Read later or take it out, open a story in Reader (with Undo) | **a feed (with Undo)** |
+| Podcasts | search Apple's directory, the podcasts you follow, their episodes, Up Next, what plays | subscribe, put an episode in Up Next or take it out, play one in Podcasts (with Undo) | **a podcast (with Undo)** |
 | Deck | what plays, search, albums | play, queue, pause and skip, like, Pick for me | |
 | Ferry | whether it's on, devices, the box | send files or a text to a device † | |
 | Home Assistant | devices and sensors and their history (presence and location: a choice), [Home](../plugins/home/README.md)'s pages, scripts and automations | arrange Home's pages (with Undo), switch a device, dim a light (with Undo), lock, close, run a scene or an automation †, call any service † (unlock, open, disarm, an automation on or off: choices); write a script or an automation, on the card, with Undo (changing an existing automation: the automations choice) | a script or an automation, on the card, with Undo |

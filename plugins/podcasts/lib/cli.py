@@ -14,6 +14,7 @@ import fetch
 import media
 import news
 import store
+import suggest
 import window
 
 
@@ -31,6 +32,12 @@ def seconds(text):
     for part in text.split(":"):
         n = n * 60 + float(part)
     return n
+
+
+def country(text):
+    if not re.fullmatch(r"[A-Za-z]{2}", text):
+        raise argparse.ArgumentTypeError("%s isn't a country (FI, SE, US)" % text)
+    return text.upper()
 
 
 def day(at):
@@ -61,6 +68,14 @@ def cmd_search(a):
     return rows, lambda: show(rows, lambda p: "%s  %s%s%s\n          %s" % (
         p["apple"].ljust(10), p["title"], " · " + p["author"] if p["author"] else "",
         "  [subscribed]" if p["subscribed"] else "", p["feed"]), "Nothing found.")
+
+
+def cmd_suggest(a):
+    rows = suggest.suggest(" ".join(a.words), a.country)
+    return rows, lambda: show(rows, lambda p: "%s%s\n  %s\n  Newest: %s%s\n  %s\n" % (
+        p["title"], " · " + p["author"] if p["author"] else "", p["why"], p["newest"]["title"],
+        " (%s)" % clock(p["newest"]["secs"]) if p["newest"]["secs"] else "", p["feed"]),
+        "Nothing Claude thought of is in Apple's directory: say it another way.")
 
 
 def cmd_show(a):
@@ -229,12 +244,16 @@ def parser():
         s.add_argument("--json", action="store_true")
         # The window's: answer with its view, and with the page of the podcast it shows
         s.add_argument("--view", nargs="?", const="", metavar="PODCAST", help=argparse.SUPPRESS)
+        s.add_argument("--also", default="", metavar="EPISODE,…", help=argparse.SUPPRESS)
         s.set_defaults(fn=fn)
         return s
     s = add("search", cmd_search, "find podcasts in Apple's directory")
     s.add_argument("words", nargs="+")
     s.add_argument("--country", help="the store asked, FI (default: your locale's)")
     s.add_argument("--limit", type=int, default=directory.LIMIT)
+    s = add("suggest", cmd_suggest, "podcasts Claude suggests by what you are into")
+    s.add_argument("words", nargs="+")
+    s.add_argument("--country", type=country, help="your country, FI (default: your locale's)")
     s = add("show", cmd_show, "a podcast and its episodes, subscribed to or not", "podcast")
     s.add_argument("--limit", type=int, default=0)
     add("subscribe", cmd_subscribe, "subscribe by a feed's address, an Apple Podcasts address or its number", "podcast")
@@ -277,7 +296,7 @@ def main(argv=None):
     try:
         data, text = a.fn(a)
         if a.view is not None:
-            data = window.view(a.view)
+            data = window.view(a.view, [ep for ep in a.also.split(",") if ep])
     except (store.Error, store.file_lock.Busy) as e:
         if a.json:
             print(json.dumps({"error": str(e)}, ensure_ascii=False))

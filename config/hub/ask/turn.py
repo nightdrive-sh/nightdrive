@@ -7,7 +7,7 @@ toast's AskClaudeEvents.js) reads these too:
     …Claude Code's stream-json, one object a line…
     {"type":"nightdrive_end","status":done|error|timeout|cancelled,"message":…,"at":ms}
 
-The copy of Tasks, Notes and Inbox is synced with the Hub before the turn (what the phone just changed) and after it
+The copy of Tasks, Notes, Inbox and Podcasts is synced with the Hub before the turn (what the phone just changed) and after it
 (what Claude changed), joined to it again first when `ask on` named another (joined.py). A sync that fails is said in
 the conversation, in a line of text before Claude's answer or after it (notice()), and Claude is told of the first in
 its system prompt: else Claude would answer from an old copy, and its changes stay on the server, unseen (#4679). Each
@@ -38,15 +38,15 @@ LIMIT = 900             # seconds Claude gets for one turn (ask-claude's LIMIT)
 SYNC_WAIT = 120         # seconds a sync may take before the turn goes on without it
 SERVER = "nightdrive"   # the tools are mcp__nightdrive__*, as on the desktop
 # The apps the copy syncs, the most (apps.rules: not Snippets, whose texts a desktop types, #4575); the plugins of
-# server.PLUGINS among them make Notes' and Inbox's rules want their folders
-APPS = "tasks notes inbox"
+# server.PLUGINS among them make Notes', Inbox's and Podcasts' rules want their folders
+APPS = "tasks notes inbox podcasts"
 HOST = "hub"            # the copy's name where a device's name goes (an Inbox message's, a conflict's copy)
 CREDENTIAL = "claude-token"     # LoadCredentialEncrypted='s name (install.py)
 
 SYSTEM = ("You run on the user's Nightdrive Hub, a small always-on server, while their computer is off: they asked "
           "from their phone (Nightdrive's Ask Claude) and see each step you take and your messages as they come. "
-          "Your only tools are Nightdrive's on the Hub: their Tasks, Notes and Inbox. No shell, no files, no web "
-          "pages, no mail, music, calendar or devices: if the request needs those, say briefly that it works once "
+          "Your only tools are Nightdrive's on the Hub: their Tasks, Notes, Inbox and Podcasts. No shell, no files, "
+          "no web pages, no mail, music, calendar or devices: if the request needs those, say briefly that it works once "
           "the computer is on. Do what the request asks with the tools, then answer briefly in plain text (no "
           "Markdown, tables or headings), in the language of the request.")
 
@@ -101,8 +101,8 @@ def mcp_config(cid):
 
 def unsynced(why):
     """The system prompt's line for a turn whose sync before it failed."""
-    return (" Syncing with the Hub failed just before this request (%s), so their Tasks, Notes and Inbox here may be "
-            "out of date, and what you change reaches their devices only once it syncs. They see this too; mention it "
+    return (" Syncing with the Hub failed just before this request (%s), so their Tasks, Notes, Inbox and Podcasts here "
+            "may be out of date, and what you change reaches their devices only once it syncs. They see this too; mention it "
             "only when it matters to the answer." % why)
 
 
@@ -151,6 +151,16 @@ class Runner:
         self.proc = None
         self.thread = None
         self.cancelled = False
+
+    def podcasts_env(self):
+        """For `podcasts suggest` (Companion's podcastsuggest.py, #5742): the copy's podcasts, and Claude with its token,
+        found in PATH as on a computer"""
+        env = child_env(self.home, None)
+        env["PATH"] = os.path.dirname(self.claude) + os.pathsep + env["PATH"]
+        tok = token()
+        if tok:
+            env["CLAUDE_CODE_OAUTH_TOKEN"] = tok
+        return env
 
     def running(self):
         return self.thread is not None and self.thread.is_alive()
@@ -201,7 +211,7 @@ class Runner:
         if before:
             with open(ev, "ab") as f:
                 f.write(notice("Couldn't sync with the Hub first, so this answer may come from an older copy of "
-                               "Tasks, Notes and Inbox: %s\n" % before))
+                               "Tasks, Notes, Inbox and Podcasts: %s\n" % before))
             start = ev.stat().st_size
         status, message = "error", ""
         mcp = conv / "mcp.json"

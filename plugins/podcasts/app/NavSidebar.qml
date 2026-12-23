@@ -3,13 +3,13 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 
-// The sidebar: New episodes, Up Next and Search, then the podcasts subscribed to with their covers. `rows` is what the
+// The sidebar: New episodes, Up Next, Search and For you, then the podcasts subscribed to with their covers. `rows` is what the
 // keys go by.
 AppSidebar {
     id: root
     required property var store
     required property var covers
-    property string view: ""                // the page that shows: new, queue, search or podcast
+    property string view: ""                // the page that shows: new, queue, search, foryou or podcast
     property string podcast: ""             // and whose, on a podcast's
     signal picked(int i)
     signal menuAsked(var podcast, Item item, point at)
@@ -19,7 +19,8 @@ AppSidebar {
     readonly property var pages: [
         { view: "new", label: "New episodes", glyph: "podcast", count: store.fresh.length },
         { view: "queue", label: "Up Next", glyph: "list-music", count: store.queue.length },
-        { view: "search", label: "Search", glyph: "search", count: 0 }]
+        { view: "search", label: "Search", glyph: "search", count: 0 },
+        { view: "foryou", label: "For you", glyph: "sparkles", count: 0 }]
     readonly property var rows: pages.concat(store.podcasts.map(p => ({ view: "podcast", podcast: p })))
     readonly property int index: rows.findIndex(r => r.view === view && (view !== "podcast" || r.podcast.id === podcast))
 

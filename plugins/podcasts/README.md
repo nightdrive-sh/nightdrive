@@ -4,13 +4,14 @@ Your podcasts, in step on every device: subscriptions, new episodes, Up Next, an
 
 ![Podcasts: New episodes by day with their covers, the podcasts at the left, the player along the foot](podcasts.jpg)
 
-Install it from Launcher › System › Install or with `nightdrive apps install podcasts`; it opens from the launcher or with `podcasts`. On the phone it is in [Companion](../../docs/companion.md#more-views)'s app, which plays the episodes itself. Claude's tools come next.
+Install it from Launcher › System › Install or with `nightdrive apps install podcasts`; it opens from the launcher or with `podcasts`. On the phone it is in [Companion](../../docs/companion.md#more-views)'s app, which plays the episodes itself.
 
 ## The window
 
 - **New episodes:** what came in the last two weeks and you haven't heard, by day. A click opens an episode, ▷ plays it.
 - **Up Next** plays by itself after the one that plays, from the top. Drag a row by its grip to move it.
 - **Search** finds a podcast by its name, maker or topic, or takes a feed's address. Its page shows the episodes before you subscribe.
+- **For you:** write what you like (*games and their history*), and [Claude](#with-claude) picks up to four podcasts, each with why and its newest episode. `p` plays that before you subscribe.
 - **The player** is at the window's foot; its cover opens Now playing. Closing the window stops it, and how far you are is kept.
 - **On another device:** what plays there shows here too (*On iPhone*), and Space goes on from there. Started there while it plays here, it stops here.
 
@@ -18,7 +19,7 @@ Install it from Launcher › System › Install or with `nightdrive apps install
 | --- | --- |
 | `Space` | Play, pause |
 | `←` `→` | Back 15 s, on 30 s |
-| `p` | Play the episode |
+| `p` | Play the episode; in For you, the card's newest |
 | `n` | Now playing, and back |
 | `q` `⇧Q` | Add to Up Next or take away; play next |
 | `⇧J` `⇧K` | Move it in Up Next |
@@ -43,10 +44,18 @@ The rest are [every app's](../../docs/app-keys.md).
 - **Without one:** this computer fetches them every hour.
 - **When a new episode comes:** nothing pops up. A [rule](../../docs/signals.md) can act on it: `podcast.episode`.
 
+## With Claude
+
+- **For you** asks Claude Code on this computer, with your account (`podcasts suggest` in a terminal). Your words, your country and the names of the podcasts you follow go to it, never a feed's address. With Podcasts › Read off in Access, the names stay here too.
+- **Every podcast shown is a real one:** what Claude names is looked up in Apple's directory, and what isn't there is left out.
+- **In any conversation** Claude can search, subscribe, unsubscribe, put an episode in Up Next or play it, each with Undo. Settings › Claude › Access › Podcasts says which.
+- **With the computer off,** [Ask Claude on the Hub](../../docs/hub.md) does the same but for playing and unsubscribing.
+
 ## Commands
 
 ```sh
 podcasts search night baker          # --country FI, --limit N
+podcasts suggest calm science        # Claude's picks for what you like; --country FI
 podcasts show ADDRESS                # a podcast and its episodes, without subscribing
 podcasts subscribe ADDRESS           # a feed's or Apple Podcasts address, or the number search shows
 podcasts unsubscribe NAME            # what you have heard stays, if you subscribe again
@@ -73,4 +82,4 @@ don't subscribe to.
 
 Your data is in `~/.local/share/nightdrive/podcasts`.
 
-Needs: python3, ffmpeg
+Needs: python3, ffmpeg, jq; Claude Code for For you

@@ -32,8 +32,11 @@ def looked(pid, within=LOOK):
 def _keep_look(doc):
     store.write_file(_look(doc["id"]), podfeed.dump(doc))
     for f in _look(doc["id"]).parent.iterdir():
-        if time.time() - f.stat().st_mtime > KEEP:
-            f.unlink(missing_ok=True)
+        try:
+            if time.time() - f.stat().st_mtime > KEEP:
+                f.unlink(missing_ok=True)
+        except FileNotFoundError:       # another look's, renamed into its place meanwhile (suggest.py reads several at once)
+            pass
 
 
 def preview(ref):
@@ -186,6 +189,23 @@ def start(ref, feed=None):
         if store.place(snap["id"])["played"]:
             store.set_place(snap["id"], 0)
         store.set_now(snap)
+
+
+def unstart(ref, was="", at=0, heard=False):
+    """Takes back a start (Claude's podcasts_play): `was` is what plays again ("": nothing), ref back in Up Next at `at`
+    (1 the first, 0: it wasn't there), and heard as before."""
+    snap = _snapshot(ref)
+    before = _snapshot(was) if was else None
+    with store.locked():
+        if (store.now() or {}).get("id") != snap["id"]:
+            raise store.Error("Something else plays now, so there is nothing to take back")
+        items = [e for e in store.queue() if e["id"] not in (snap["id"], was)]
+        if at:
+            items.insert(at - 1, snap)
+        store.set_queue(items)
+        if heard:
+            store.set_place(snap["id"], 0, played=True)
+        store.set_now(before)
 
 
 def stop():

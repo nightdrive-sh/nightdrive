@@ -1,7 +1,7 @@
 """Companion's Podcasts on the computer (podcastsview.py, #5741), against the plugin's own command in a throwaway home with
 made-up feeds: a feed looked at has its page, subscribed to it is in the view with its new episodes; Up Next, a place and
 heard change as asked, on an episode of a podcast not subscribed to too; a search; a cover comes from the plugin's cache;
-what a page sends is never an option of the command; the demo.
+what a page sends is never an option of the command; Claude's suggestions (podcastsuggest.py), asked and waited for; the demo.
 
     .github/ci/check.py --test config/companion/lib/podcastsview_test.py
 """
@@ -14,11 +14,12 @@ from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import podcastsuggest  # noqa: E402
 import podcastsview  # noqa: E402
 import podcastsview_demo  # noqa: E402
 
 sys.path.append(os.path.join(HERE, "../../../plugins/podcasts/lib"))
-from testfeeds import Feeds, item  # noqa: E402
+from testfeeds import Feeds, fake_claude, item  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 40
 
@@ -31,7 +32,8 @@ class ViewTest(unittest.TestCase):
         self.addCleanup(self.feeds.close)
         keep = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "NIGHTDRIVE_"))}
         env = mock.patch.dict(os.environ, {**keep, "HOME": tmp.name, "NIGHTDRIVE_HOST": "desk", "XDG_RUNTIME_DIR": tmp.name,
-                                           "NIGHTDRIVE_PODCASTS_DIRECTORY": self.feeds.url}, clear=True)
+                                           "NIGHTDRIVE_PODCASTS_DIRECTORY": self.feeds.url, "NIGHTDRIVE_PODCASTS_TEST_LOCAL": "1",
+                                           "PATH": tmp.name + "/bin:" + os.environ["PATH"]}, clear=True)
         env.start()
         self.addCleanup(env.stop)
         self.bread = self.feeds.put("bread", item("b3", 1), item("b2", 5))
@@ -45,6 +47,38 @@ class ViewTest(unittest.TestCase):
         got = podcastsview.post(["act"], body)
         self.assertEqual(got[0], code, got)
         return got[1]
+
+    def suggested(self, s, state):
+        end = time.time() + 30
+        while s.get()["state"] == "asking" and time.time() < end:
+            time.sleep(0.05)
+        self.assertEqual(s.get()["state"], state, s.get())
+        return s.get()
+
+    def test_suggestions(self):
+        s = podcastsuggest.Suggest()
+        self.assertEqual(s.get()["state"], "")
+        self.assertEqual([s.ask({"say": w})[0] for w in ("", None, "x" * 600)], [400] * 3)
+        self.feeds.list("bread", 1234567)
+        home = os.environ["HOME"]
+        fake_claude(home + "/bin", ("Bread", "Mill Lane", "Warm."))
+        asks = []
+        self.assertEqual(s.ask({"say": "--view baking ", "country": "se"}, lambda: asks.append(1))[0], 200)
+        self.assertEqual(s.ask({"say": "--view baking"}, lambda: asks.append(1))[0], 200)
+        self.assertEqual(asks, [1], "the same words again are the same request")
+        got = self.suggested(s, "done")
+        self.assertEqual([(p["title"], p["why"], p["newest"]["title"]) for p in got["found"]], [("Bread", "Warm.", "Episode b3")])
+        self.assertTrue(any("country=SE" in a for a in self.feeds.asked))
+        # Another asked meanwhile takes its place
+        with open(home + "/bin/claude", "w") as f:
+            f.write("#!/bin/sh\nexec sleep 20\n")
+        s.ask({"say": "slow"})
+        time.sleep(0.5)
+        fake_claude(home + "/bin", say="No.")
+        s.ask({"say": "quick"})
+        got = self.suggested(s, "failed")
+        self.assertEqual(got["say"], "quick")
+        self.assertIn("can't be read", got["error"])
 
     def test_looked_at_then_subscribed(self):
         pid = self.get("look", of=self.bread)["id"]

@@ -7,7 +7,7 @@ A service of its own beside the Hub (the Hub's process has no network and no Nig
 setup USER@HOST ask on` (install.py). It listens on a Unix socket that `tailscale serve --https=8471` proxies to, and
 lets in as the Hub does (nightdrive-hub's access.py): only tailscaled (root) on the socket, checked from the socket
 itself, and only the owner's Tailscale-User-Login, which tailscale serve sets itself. Its HOME holds a copy of the
-user's Tasks, Notes and Inbox, a Hub client like any computer (host "hub"), joined to --hub at the first start.
+user's Tasks, Notes, Inbox and Podcasts, a Hub client like any computer (host "hub"), joined to --hub at the first start.
 
 The requests are Companion's Ask Claude's (config/companion/lib/ask.py, protocol.md › Ask Claude), so the phone reads
 both the same way:
@@ -15,6 +15,7 @@ both the same way:
     GET  /api/ask?id=ID&from=N      its events from byte N, slimmed
     POST /api/ask {text, fresh?}    a request: 409 while one runs, 429 past the day's limit
     POST /api/ask/cancel            stops the running turn
+    GET, POST /api/ask/podcasts     Podcasts' For you (podcastsuggest.py, #5742); counted as a request too
 A POST needs the header X-Companion: 1, as Companion's (a web page elsewhere can't send it without asking first).
 """
 import argparse
@@ -43,7 +44,7 @@ TAILSCALED_UID = 0      # tailscaled runs as root; the unit has no user namespac
 DAY_LIMIT = 30          # requests a day (#4399: a stolen token or a loop can't spend the subscription's quota)
 BODY_MAX = 64 * 1024
 LINGER = 2              # seconds an answered client may still take to send its body (Handler.finish)
-PLUGINS = "tasks\nnotes\ninbox\n"   # the apps the copy syncs (the Hub rules' wanted(): not Recorder)
+PLUGINS = "tasks\nnotes\ninbox\npodcasts\n"   # the apps the copy syncs (the Hub rules' wanted(): not Recorder)
 
 
 def peer_uid(conn):
@@ -86,6 +87,9 @@ class HubAsk(ask.Ask):
     def __init__(self, runner, counter):
         super().__init__(script=None, state_dir=str(runner.dir))
         self.runner, self.counter = runner, counter
+        self.podcasts.env = runner.podcasts_env
+        # What they follow and have heard, as it is now; the copy as it is when the sync fails. A turn under way syncs it
+        self.podcasts.before = lambda: None if runner.running() else runner.sync()
 
     def state(self):
         look = super().state()
@@ -111,11 +115,14 @@ class HubAsk(ask.Ask):
             name = first if len(first) <= ask.NAME_MAX else re.sub(r"\s+\S*$", "", first[:ask.NAME_MAX]) + "…"
         else:
             resumed = True
-        if not self.counter.take():
-            raise ask.AskError(429, "The Hub's Ask Claude has had its %d requests today" % self.counter.limit)
+        self.allow()
         if not self.runner.start(cid, text, name, resumed):
             raise ask.AskError(409, "Claude is still on the last request")
         return {"id": cid, "hub": True}      # the page knows which machine answered (#5105)
+
+    def allow(self):
+        if not self.counter.take():
+            raise ask.AskError(429, "The Hub's Ask Claude has had its %d requests today" % self.counter.limit)
 
     def cancel(self):
         self.runner.cancel()

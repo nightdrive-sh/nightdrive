@@ -1,6 +1,6 @@
 """Podcasts on the page (#5741): the home's card with how many are new; New episodes by day, Up Next moved by its grip,
 a podcast's page and an episode's over the list, each a step back; a menu's Add to Up Next and Mark as played with Undo;
-a search and Subscribe. With the app's player (bridge 8, a stand-in here) an episode plays from its row, the bar and Now
+a search and Subscribe; For you, whose cards Claude's suggestions come on (#5742). With the app's player (bridge 8, a stand-in here) an episode plays from its row, the bar and Now
 playing follow it, seek and skip; one playing on another device says where; offline only the downloaded ones play. In a
 browser (no bridge) nothing plays. The demo's server in a headless Chromium driven through DevTools; PODCASTS_SHOTS=DIR
 keeps its pictures.
@@ -230,6 +230,35 @@ out.subscribed = await until(`!!document.querySelector('.podcasts [data-act="uns
 await sleep(600);
 await click('[data-act="unsubscribe"]');
 out.unsubscribed = await until(`!!document.querySelector('.podcasts [data-act="subscribe"]')`);
+// For you: what one is into, a card for each, its newest episode played before subscribing, then Subscribe and Undo
+if (PHONE) { await click(".af-head [data-back]"); await sleep(700); }
+await pick("foryou");
+await shot("foryou-empty");
+out.ideas = await ev(`document.querySelectorAll(".podcasts .pd-ideas .pill").length`);
+await ev(`(() => { const f = document.querySelector(".podcasts .pd-say"); f.elements.q.value = "something  calm"; f.requestSubmit(); })()`);
+out.asking = await until(`/Claude looks/.test(document.querySelector(".podcasts .af-empty")?.textContent)`);
+await until(`document.querySelectorAll(".podcasts .pd-sug").length === 2`);
+out.cards = await ev(`[...document.querySelectorAll(".podcasts .pd-sug-top b, .podcasts .pd-try b")].map(b => b.textContent).join("|")`);
+await shot("foryou");
+if (APP) {
+  await click('.pd-sug [data-act="play"]');
+  out.heardFirst = await until(`!!document.querySelector('.podcasts .pd-sug .pd-play.on')`);
+  await ev(`podEmit({ playing: false })`);
+}
+await click('.pd-sug [data-act="sug-subscribe"]');
+out.sugSubscribed = await until(`!!document.querySelector('.podcasts .pd-sug [data-act="sug-unsubscribe"]')`);
+await click('.pd-sug [data-act="sug-unsubscribe"]');
+out.sugBack = await until(`!document.querySelector('.podcasts .pd-sug [data-act="sug-unsubscribe"]')`);
+await click('.pd-sug .pd-try b');
+await until(`document.querySelector(".podcasts .af-name").textContent === "Episode"`);
+out.sugEpisode = await text(".pd-ep h3");
+await sleep(600);
+await click(".af-head [data-back]");
+await until(`document.querySelectorAll(".podcasts .pd-sug").length === 2`);
+await sleep(600);
+await click('.pd-sug .pd-btns [data-act="sug-all"]');
+out.sugPage = await until(`document.querySelector(".podcasts .pd-who h3")?.textContent === "Moss and Lichen"`);
+await sleep(600);
 if (!PHONE) { await pick("podcasts"); await sleep(500); }
 out.deepPick = PHONE ? null : [await head(), await ev("history.state.pod || 0")];
 if (PHONE) { await click(".af-head [data-back]"); await sleep(700); await pick("podcasts"); await until(`!!document.querySelector(".podcasts .pd-card")`);
@@ -296,11 +325,13 @@ class PodcastsPageTest(unittest.TestCase):
         self.assertTrue(out["first"].startswith("The last wooden ferry|Why the Moon is leaving us|"), out["first"])
         self.assertEqual(["Episode", "Why the Moon is leaving us", "Thirty-eight millimetres a year. It adds up."], out["episode"])
         self.assertEqual("Why the Moon is leaving us|A telescope in a salt mine|The quiet planets", out["podcast"])
-        for k in ("backOne", "backTwo", "scroll", "menuAdd", "menuPlayed", "heard", "undone", "subscribed", "unsubscribed", "left_"):
+        for k in ("backOne", "backTwo", "scroll", "menuAdd", "menuPlayed", "heard", "undone", "subscribed", "unsubscribed", "left_", "asking", "sugSubscribed", "sugBack", "sugPage"):
             self.assertTrue(out[k], (k, out))
         self.assertEqual("Why the Moon is leaving us|Is it done yet?|The atlas with a missing sea|Fog", out["queue"])
         self.assertEqual("Is it done yet?|Why the Moon is leaving us|The atlas with a missing sea|Fog", out["moved"])
         self.assertEqual("On a north wall|Under the snow", out["found"])
+        self.assertEqual((4, "Moss and Lichen|On a north wall|One Lamp On|The baker's window"), (out["ideas"], out["cards"]))
+        self.assertEqual("On a north wall", out["sugEpisode"])
 
     def app(self, out):
         self.common(out)
@@ -308,7 +339,7 @@ class PodcastsPageTest(unittest.TestCase):
         self.assertTrue(out["plays"] and out["bar"])
         self.assertEqual("30 min left", out["left"])
         self.assertEqual("27:20 −19:40", out["times"])
-        for k in ("playing", "ticked", "kept", "skipped", "sought", "fromNow", "paused", "elsewhere", "downloading", "settings"):
+        for k in ("heardFirst", "playing", "ticked", "kept", "skipped", "sought", "fromNow", "paused", "elsewhere", "downloading", "settings"):
             self.assertTrue(out[k], (k, out))
         self.assertEqual("New episodes", out["afterNow"])
         self.assertEqual(["Offline · the downloaded ones play", False, True], out["offline"])

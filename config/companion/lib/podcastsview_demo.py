@@ -1,5 +1,5 @@
 """Made-up podcasts for Companion's demo and its tests (podcastsview.py): a shelf of five, one episode half heard, three
-in Up Next, and one more that a search finds. Its covers are drawn here. What is done to them holds until the server
+in Up Next, and two more that a search or Claude finds. Its covers are drawn here. What is done to them holds until the server
 stops; the demo has no sound."""
 import hashlib
 import html
@@ -35,7 +35,12 @@ SHELF = {
 }
 FAR = {"moss": ("Moss and Lichen", "Green Hour", "What grows where nobody looks.", "#1e4222", "#bedc5a",
                 "M20 80c0-30 16-46 30-50 14 4 30 20 30 50z", [
-    ("On a north wall", 2, 31, "It has been there longer than the wall's owner."), ("Under the snow", 9, 28, "It doesn't mind.")])}
+    ("On a north wall", 2, 31, "It has been there longer than the wall's owner."), ("Under the snow", 9, 28, "It doesn't mind.")]),
+       "lamp": ("One Lamp On", "Ida Fern", "Twenty quiet minutes from one lit window, read slowly.", "#2a2338", "#f4cf7a",
+                "M34 26h32l12 30H22zM47 56h6v24h-6zM36 80h28v6H36z", [
+           ("The baker's window", .6, 21, "Four in the morning, and one light on the street."), ("A letter to nobody", 7.6, 19, "It was never posted.")])}
+WHYS = {"moss": "Slow and close to the ground, with hardly any talk.", "lamp": "By the maker of Slow Orbit, which you follow already."}
+THINKS = 1.2        # s Claude takes in the demo
 ALL = {**SHELF, **FAR}
 NEW_DAYS = 30
 
@@ -57,6 +62,29 @@ def picture(name):
             '<g transform="translate(14 28) scale(.72)"><path d="%s" fill="%s"/></g>'
             '<g font-family="Inter, system-ui, sans-serif" font-size="10.5" font-weight="700" fill="%s">%s</g></svg>'
             % (ground, shape, ink, ink, text)).encode()
+
+
+class Suggest:
+    """Claude's suggestions in the demo (podcastsuggest.py's get and ask): the same two for anything said."""
+
+    def __init__(self):
+        self.say, self.at = "", 0
+
+    def get(self):
+        if not self.say:
+            return {"say": "", "state": "", "found": [], "error": ""}
+        if time.time() - self.at < THINKS:
+            return {"say": self.say, "state": "asking", "found": [], "error": ""}
+        shelf, found = Demo(), []
+        for name, why in WHYS.items():
+            pid = ident(SITE + name)
+            newest = max((k for k in shelf.eps if k.startswith(pid + "/")), key=lambda k: shelf.eps[k]["published"])
+            found.append({**shelf.podcast(pid), "genre": "Nature" if name == "moss" else "Stories", "why": why, "newest": shelf.episode(newest)})
+        return {"say": self.say, "state": "done", "found": found, "error": ""}
+
+    def ask(self, body, allow=None):
+        self.say, self.at = str(body.get("say") or "")[:500], time.time()
+        return 200, {"ok": True}
 
 
 class Demo:

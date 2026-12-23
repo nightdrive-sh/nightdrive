@@ -21,6 +21,55 @@ uninstall_app() {
   echo "Podcasts is out of your apps; your podcasts stay in ~/.local/share/nightdrive/podcasts."
 }
 
+# Claude's podcasts_play (#5742, ../mcp.json). A window already open plays it where it is; one that must be opened waits
+# until the user pauses their typing, as Claude's other window tools (Reader's open-story), QUIET_WAIT s at most: what
+# they type mustn't land in it.
+QUIET_WAIT=20
+not_typing() {
+  local end=$((SECONDS + QUIET_WAIT))
+  while [[ $(hyprctl repl 'return NightdriveTyping()' 2>/dev/null) == true ]]; do
+    if ((SECONDS >= end)); then
+      echo "The user kept typing for $QUIET_WAIT s, so Podcasts wasn't opened. Call this again in a little while, as it is." >&2
+      return 1
+    fi
+    sleep 0.3
+  done
+}
+helper() { python3 "$APP_DIR/lib/claude.py" "$@"; }
+play_episode() {
+  local info
+  info=$(helper episode "$1") || return 1
+  if ! running; then
+    not_typing || return 1
+    open_ready
+  fi
+  ipc playEpisode "$(jq -r .id <<<"$info")" "$(jq -r .feed <<<"$info")" || { echo "Podcasts didn't open." >&2; return 1; }
+  # The window has it play a moment later: only then is it so
+  for _ in $(seq 50); do
+    if [[ $(helper playing | jq -r .was) == "$1" ]]; then jq -c 'del(.feed)' <<<"$info"; return 0; fi
+    sleep 0.2
+  done
+  echo "Podcasts didn't start it." >&2
+  return 1
+}
+# Its undo: WAS EPISODE PLACE HEARD, and whether WAS was playing. The window saves the paused one's place by itself, a
+# moment later: before the files are put back, or it would be over them. What the user has started since is left alone
+unplay_episode() {
+  if [[ $(helper playing | jq -r .was) != "$2" ]]; then
+    echo "Something else plays now, so there is nothing to take back" >&2
+    return 1
+  fi
+  if running; then ipc pause; sleep 0.7; fi
+  helper unplay "$1" "$2" "$3" "$4" || return 1
+  if [[ $5 == yes && -n $1 ]] && running; then ipc playEpisode "$1" "$(helper episode "$1" | jq -r .feed)"; fi
+}
+# What plays before it: the episode, and whether it sounds
+playing_now() {
+  local on=no
+  if running && [[ $(qs ipc -p "$QS_DIR" call "$APP_IPC" state 2>/dev/null | jq -r .playing 2>/dev/null) == true ]]; then on=yes; fi
+  helper playing | jq -c --arg on "$on" '. + {sounding: $on}'
+}
+
 usage() {
   cat <<USAGE
 Usage: podcasts [command]
@@ -44,6 +93,10 @@ case ${1:-open} in
   play)      open_ready && ipc play ;;
   toggle)    if running; then ipc toggle; else open_ready && ipc play; fi ;;
   pause)     if running; then ipc pause; fi ;;
+  claude)    helper "${@:2}" ;;                         # Claude's tools (../mcp.json)
+  play-episode)   [[ $# -eq 2 ]] || { usage >&2; exit 2; }; play_episode "$2" ;;
+  unplay-episode) [[ $# -eq 6 ]] || { usage >&2; exit 2; }; unplay_episode "${@:2}" ;;
+  playing-now)    playing_now ;;
   install)   entry_add nightdrive-podcasts ;;
   uninstall) uninstall_app ;;
   help|-h|--help) usage ;;

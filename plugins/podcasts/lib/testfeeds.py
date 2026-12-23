@@ -29,6 +29,18 @@ def rss(title, *items):
             '<itunes:image href="https://cdn.example.com/cover.jpg"/>%s</channel></rss>' % (title, "".join(items))).encode()
 
 
+def fake_claude(folder, *podcasts, say=None):
+    """A `claude` in FOLDER, for PATH: it keeps what it was given (argv and stdin, as JSON) in FOLDER/asked and names
+    these (title, maker, why), or says SAY as it is."""
+    answer = say if say is not None else "Here:\n```json\n%s\n```" % json.dumps(
+        {"podcasts": [dict(zip(("title", "maker", "why"), p)) for p in podcasts]})
+    path = Path(folder) / "claude"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("#!%s\nimport json, sys\njson.dump([sys.argv[1:], sys.stdin.read()], open(%r, 'w'))\nprint(%r)\n" % (
+        sys.executable, str(path.parent / "asked"), json.dumps({"result": answer, "is_error": False})))
+    path.chmod(0o755)
+
+
 class Feeds:
     def __init__(self):
         self.pages, self.asked, self.directory, me = {}, [], [], self
@@ -92,7 +104,8 @@ class Listener:
     """The podcasts command in a home (a hub test's devices.Device, or one's env)."""
 
     def __init__(self, env, feeds):
-        self.env = {**env, "NIGHTDRIVE_PODCASTS_DIRECTORY": feeds.url, "NIGHTDRIVE_HOST": os.path.basename(env["HOME"])}
+        self.env = {**env, "NIGHTDRIVE_PODCASTS_DIRECTORY": feeds.url,
+                    "NIGHTDRIVE_PODCASTS_TEST_LOCAL": "1", "NIGHTDRIVE_HOST": os.path.basename(env["HOME"])}
 
     def run(self, *args):
         return subprocess.run([sys.executable, CLI, *map(str, args)], env=self.env, capture_output=True, text=True,

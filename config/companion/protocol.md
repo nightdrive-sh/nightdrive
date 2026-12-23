@@ -517,6 +517,8 @@ plays nothing. The home's card is there with the Podcasts plugin on, dimmed with
 | `GET /api/podcasts/look?of=REF` | `{ id }`: a podcast by its feed's address, its Apple address or its id, read so that `?page=` has it, subscribed to or not |
 | `GET /api/podcasts/cover?of=URL` | a feed's picture, fetched by the computer or the app (the page's CSP allows only its own) |
 | `POST /api/podcasts/act` | `{ do, … }`: `subscribe`, `unsubscribe` (`podcast`: an address, an id); `queue` (`episode`, `at` 1 the first), `unqueue`, `move` (`at`), `played`, `unplayed`, `place` (`to` s); `fetch`. The app's too: `download`, `undownload`, `settings` (`back`, `on`, `downloads`). `feed` beside an episode is its podcast's address when that isn't subscribed to |
+| `POST /api/ask/podcasts` | `{ say, country? }`: For you (#5742): Claude picks podcasts for these words, in the background (`lib/podcastsuggest.py`). Under `/api/ask` as the app sends that on to the computer, or with it off to the Hub, and answers `/api/podcasts` itself |
+| `GET /api/ask/podcasts` | `{ say, state: "" \| asking \| done \| failed, found, error }`: the latest; `found` as the search's, with `why` and `newest` (an episode with its `feed`) |
 
 - An episode: `{ id: "PODCAST/EPISODE", podcast, title, url, type, secs, published, image, about, link, place, played,
   queued, at, by, feed? }`; `at` (ms) and `by` when and on which device its place was last changed.
@@ -603,7 +605,7 @@ while a turn runs (one at a time, the desktop's too), `503` without Claude Code 
 (`config/hub/ask/server.py`, #4421: the Hub's host, port 8471), which answers these same requests (no cards' files)
 and `GET /api/ask/state` → `{ ask, limit: { used, max }, hub: true }`, `ask` as the state's. With no state stream from
 it, the page asks for that every 20 s, every 1.5 s while a request runs (`web/askdata.js`); its `hub: true` lights the
-tile ("On the Hub") and the view says *On the Hub: Tasks, Notes and Inbox only*. Without one, the app answers `503`
+tile ("On the Hub") and the view says *On the Hub: Tasks, Notes, Inbox and Podcasts only*. Without one, the app answers `503`
 (or the Hub's machine `404`) and the tile stays dimmed. `429` past its requests a day.
 
 The view shows the newer of the two conversations by its last request (`turn`; `at` and `ended` without one, which a

@@ -5,7 +5,7 @@ import QtQuick
 QtObject {
     id: root
     required property var store
-    property string view: "new"             // new, queue, search, podcast or episode
+    property string view: "new"             // new, queue, search, foryou, podcast or episode
     property var podcast: null              // the one whose page shows, as it was opened; the store has more of it
     property var episode: null
     property bool failed: false             // its page didn't come
@@ -48,7 +48,7 @@ QtObject {
     // What the way back is called
     readonly property string under: {
         const p = trail[trail.length - 1]
-        return !p ? "" : p.view === "new" ? "New episodes" : p.view === "queue" ? "Up Next" : p.view === "search" ? "Search"
+        return !p ? "" : p.view === "new" ? "New episodes" : p.view === "queue" ? "Up Next" : p.view === "search" ? "Search" : p.view === "foryou" ? "For you"
              : p.podcast ? p.podcast.title : p.episode ? p.episode.title : ""
     }
 }

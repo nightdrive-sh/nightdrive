@@ -151,6 +151,7 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
   - *New episodes* are by day. An episode's ⋯ has *Play next*, *Add to Up Next*, *Mark as played* and *Download*. Drag *Up Next* by the dots at a row's end; its next one plays by itself.
   - Up Next's first episodes download by themselves on Wi-Fi and go once heard; others when you ask. With no network the downloaded ones play and the rest are dimmed.
   - Tap the bar at the foot for *Now playing*. *Search* finds podcasts in Apple's directory or takes a feed's address. *Settings* has the skips and the downloads, for this device.
+  - *For you:* write what you like and Claude picks up to four podcasts, to hear or subscribe to. It needs the computer on, or [Ask Claude on the Hub](hub.md#ask-claude-on-the-hub).
   - A podcast whose files have no secure address (`https`) doesn't play on the phone. With no Hub, the phone has podcasts of its own.
   - In a browser the view lists and changes, and doesn't play.
 - **Studio:** with [Studio](../plugins/studio/README.md), the songs it exports for the [Hub](hub.md) (Sync songs to Hub, ⌘O), newest first. Tap one to play it on the device, again to pause; drag the bar under it. Every computer's songs come once the Hub has them, a sidebar row for each; a song shows up about a minute after it was saved. They come from the computer, so the card is dimmed with it off.

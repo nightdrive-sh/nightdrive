@@ -7,7 +7,7 @@ QtObject {
         { title: "Playing", keys: [
             ["Space", "Play, pause"],
             ["← →", "Back, on (15 and 30 s; Settings)"],
-            ["p", "Play the episode"],
+            ["p", "Play the episode; in For you, the podcast’s newest"],
             ["n", "Now playing, and back"]] },
         { title: "Episodes: the picked one, or those marked", keys: [
             Shared.line("move"),

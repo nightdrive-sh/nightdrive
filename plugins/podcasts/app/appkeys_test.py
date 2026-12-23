@@ -25,7 +25,7 @@ class Podcasts(appkeys_case.Case):
         podwindow.fill(home, env)
 
     def ready(self, s):
-        return len(s["nav"]) == 8 and len(s["rows"]) > 4 and s["pod"]["ready"]
+        return len(s["nav"]) == 9 and len(s["rows"]) > 4 and s["pod"]["ready"]
 
     def setUp(self):
         # A list shows only the rows in sight, in the order they were made: the window says which is picked

@@ -1,7 +1,7 @@
 """What this computer remembers of podcasts not subscribed to (#5740), so that what was done to one of their episodes can
 be undone, and the podcast found again, once the episode is in no list any more. State, never synced:
 
-    seen.json     {episode: {"t": when, "e": its snapshot}}, the last ones something was done to
+    episodes.json {episode: {"t": when, "e": its snapshot}}, the last ones something was done to
     feeds.json    {podcast: {"t": when, "feed": address, "local": whether its feed came from the local network}}
 
 `local` is what the fetch itself saw. Asked of the name again later, the feed's owner could answer with an address in this
@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 
 import store
 
-SEEN, FEEDS = "seen.json", "feeds.json"
+SEEN, FEEDS = "episodes.json", "feeds.json"     # not seen.json: that is news.py's, which writes it whole
 MOST = 300      # of each: the oldest go
 
 

@@ -314,7 +314,8 @@ A new Hub gets the file from the computers at once.
 
 ## Ask Claude on the Hub
 
-Optional: Ask Claude also works while your computer is off, on the Hub's machine, with only Tasks, Notes and Inbox.
+Optional: Ask Claude also works while your computer is off, on the Hub's machine, with only Tasks, Notes, Inbox and
+Podcasts.
 
 ```sh
 nightdrive hub setup you@server ask on   # or here; --limit N requests a day (default 30), --new-token
@@ -325,13 +326,15 @@ nightdrive hub setup you@server ask off
 newer (EL9 is fine) and Claude Code installed for your user (`curl -fsSL https://claude.ai/install.sh | bash`).
 
 - **What runs:** `nightdrive-hub-ask`, a system service that runs as your user beside the Hub, not inside it. It is a Hub
-  client like a computer, named `hub`, with its own copy of Tasks, Notes and Inbox in
+  client like a computer, named `hub`, with its own copy of Tasks, Notes, Inbox and Podcasts in
   `~/.local/share/nightdrive/hub-ask/home`.
 - **Its sync:** before and after each request, with the Hub (address and id) this computer synced with when you ran
   `ask on`. A sync that fails is said in the conversation.
 - **What Claude may do:** a request runs `claude -p` as the desktop's Ask Claude does, but with only these tools. Claude
   can read and change, but not delete, run commands, use the web or reach Mail, Deck or devices; secrets stay hidden
-  from it. Every change can be undone: ask Claude to undo it.
+  from it. In [Podcasts](../plugins/podcasts/README.md) it finds podcasts in Apple's directory, subscribes and puts
+  episodes in Up Next, which your phone plays. A service set up before Podcasts needs `ask on` again for that.
+  Every change can be undone: ask Claude to undo it.
 - **Who gets in:** `tailscale serve` on port 8471 (`https://server.tailnet.ts.net:8471`), for your own Tailscale login
   only, as with the Hub.
 - **The token:** `claude setup-token` runs on this computer (a sign-in in the browser), and you paste the token it

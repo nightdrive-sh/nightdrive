@@ -12,11 +12,12 @@ AppKeys {
     onNavPicked: i => win.showRow(i)
 
     readonly property var row: rows[index] || null
-    readonly property bool episodes: win.view !== "search"
+    readonly property bool episodes: !win.finder
+    // A suggestion's keys are its newest episode's: p plays it before subscribing
     // Now playing covers the lists: what is done there is done to what plays, and what moves in a list waits
     readonly property bool over: win.nowOpen
     readonly property var still: () => {}
-    function those() { return over ? win.playingRow : episodes ? targets() : [] }
+    function those() { return over ? win.playingRow : episodes ? targets() : win.view === "foryou" && row ? [row.newest] : [] }
     function after(f) { return () => { const t = those(); if (t.length) { f(t); clearMarks() } } }
 
     readonly property var both: ({

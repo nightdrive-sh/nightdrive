@@ -2,6 +2,7 @@
 (store.hub_fetches), by nightdrive-podcasts-fetch.timer and `podcasts fetch`. The Hub's own service
 (hub/podcasts/fetcher.py there) does the same for all devices, and both write the same bytes for the same feed."""
 import hashlib
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -13,6 +14,15 @@ import web
 TOGETHER = 6            # feeds fetched at once
 TAGS = "fetch.json"     # state: {podcast: {etag, modified, wrote, hash}}: hash is the file they go with
 DAY = 86400
+# Whether an address on the local network may be read: the user's own may. Claude's calls and what it suggests turn it off
+# (public_only): an address that comes from a directory or a page mustn't reach what only this network can
+_local = True
+
+
+def public_only():
+    """For the rest of this process, only the public web. The tests' feeds are on 127.0.0.1, which they say."""
+    global _local
+    _local = os.environ.get("NIGHTDRIVE_PODCASTS_TEST_LOCAL") == "1"
 
 
 def load(url, etag="", modified=""):
@@ -21,7 +31,7 @@ def load(url, etag="", modified=""):
     if not address:
         raise store.Error("%s isn't a web address" % url)
     saw = []
-    data, etag, modified = web.fetch(address, etag, modified, local=True, saw=saw.append)
+    data, etag, modified = web.fetch(address, etag, modified, local=_local, saw=saw.append)
     try:
         doc = podfeed.parse(data, address)
     except podfeed.NotAFeed as e:

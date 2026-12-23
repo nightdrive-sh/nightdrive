@@ -14,7 +14,7 @@ Item {
     property bool sidebarShown: true
     signal sidebarAsked()
     readonly property var store: win.store
-    readonly property bool list: places.view === "new" || places.view === "queue" || places.view === "search"
+    readonly property bool list: places.view === "new" || places.view === "queue" || places.view === "search" || places.view === "foryou"
     implicitHeight: list ? head.implicitHeight : places.trail.length || !sidebarShown ? 58 : c.top
 
     AppPageHeader {
@@ -24,7 +24,7 @@ Item {
         c: root.c
         indent: root.indent
         subtitleRoom: false
-        title: root.places.view === "queue" ? "Up Next" : root.places.view === "search" ? "Search" : "New episodes"
+        title: root.places.view === "queue" ? "Up Next" : root.places.view === "search" ? "Search" : root.places.view === "foryou" ? "For you" : "New episodes"
         subtitle: {
             const q = root.store.queue
             if (root.places.view !== "queue" || !q.length) return ""

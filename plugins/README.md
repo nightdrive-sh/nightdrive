@@ -443,7 +443,7 @@ card before each call, and an `act` tool asks whatever the choice. `python3 conf
 server would give, and the files it left out and why.
 
 The Hub's machine runs a server of its own for Ask Claude while the computer is off (`config/mcp/hub.py`): Tasks',
-Notes' and Inbox's tools named in `TOOLS` in `config/mcp/hub_profile.py`, Read and Modify only, no card, no
+Notes', Inbox's and Podcasts' tools named in `TOOLS` in `config/mcp/hub_profile.py`, Read and Modify only, no card, no
 notification, secrets masked. A new tool of theirs stays off there until it is listed, and runs on Python 3.9 (EL9).
 
 An `act` tool's call first waits on Nightdrive's confirmation card, which shows the tool's `title` and every argument

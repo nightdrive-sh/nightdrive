@@ -27,10 +27,11 @@ def page(pid):
     return {**p, "items": [{**e, **feed} for e in episodes.of_podcast(pid, doc)]}
 
 
-def view(shown=""):
+def view(shown="", also=()):
     """The subscriptions, New episodes, Up Next and what plays, each episode with what it is about, and this computer's
     downloads. `by` and `at` of an episode: the device its place was last changed on, and when (ms). shown: the podcast
-    whose page is open, which comes along."""
+    whose page is open, which comes along. also: episodes shown from elsewhere (For you's), of which only what was done to
+    them is told, {episode: {place, played, …}}."""
     media.tidy()
     podcasts = episodes.subscriptions()
     about, subs = {}, set(store.ids("subs"))
@@ -43,10 +44,11 @@ def view(shown=""):
         x = about[e["id"].partition("/")[0]].get(e["id"].partition("/")[2]) or {}
         pid = e["id"].partition("/")[0]
         return {**e, "about": x.get("about") or "", "link": x.get("link") or "", **({} if pid in subs else {"feed": known.feed(pid)})}
-    now = episodes.playing()
+    now, queued = episodes.playing(), {e["id"] for e in store.queue()}
+    done = {ep: {k: v for k, v in episodes.with_place({"id": ep}, queued).items() if k in ("place", "played", "queued", "at", "by")} for ep in also}
     return {"host": store.host(), "podcasts": podcasts, "new": episodes.new(), "queue": [told(e) for e in episodes.up_next()],
             "now": told(now) if now else None, "downloads": media.have(),
-            **({"page": page(shown)} if shown else {})}
+            "also": done, **({"page": page(shown)} if shown else {})}
 
 
 def watch():

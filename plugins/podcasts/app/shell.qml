@@ -6,7 +6,7 @@ import qs.kit
 import "Words.js" as Words
 
 // Podcasts, Nightdrive's podcast player: New episodes, Up Next and Search in the sidebar with the podcasts under them
-// (NavSidebar), the page beside it (EpisodeList, EpisodePage, SearchPage), the player along its foot (PlayerBar) and over
+// (NavSidebar), the page beside it (EpisodeList, EpisodePage, SearchPage, ForYouPage), the player along its foot (PlayerBar) and over
 // everything when it is opened (NowPlaying). What there is comes from the `podcasts` command (Store), the sound from
 // Player, and what is done to an episode is in Acts. This file holds them together: which page shows (Places), the
 // panels over it and the place kept over a reload. The keys are PodKeys'.
@@ -24,7 +24,7 @@ ShellRoot {
         readonly property QtObject look: c
         KeyHelp { id: keyHelp }
         NdSettings { id: settings; area: "podcasts" }
-        Store { id: store_; onFailed: why => toast_.show(why, { danger: true }) }
+        Store { id: store_; others: suggest_.rows.map(p => p.newest.id); onFailed: why => toast_.show(why, { danger: true }) }
         Covers { id: covers_; command: store_.command }
         Player {
             id: player_
@@ -35,6 +35,7 @@ ShellRoot {
         }
         Downloads { id: downloads_; store: store_; follows: win.keepsQueue; onTrouble: why => toast_.show("Not downloaded: " + why, { danger: true }) }
         Acts { id: acts_; store: store_; player: player_; downloads: downloads_; toast: toast_ }
+        Suggest { id: suggest_; store: store_ }
         Places { id: places; store: store_; onMoved: win.arrived() }
 
         // What the parts share -------------------------------------------------------------------------------------------
@@ -50,13 +51,15 @@ ShellRoot {
         readonly property int skipOn: settings.values.on || 30
         readonly property bool keepsQueue: settings.values.downloads === "queue"
         readonly property string view: places.view
+        // The pages of podcasts found, by a field at their top: Search and For you
+        readonly property var finder: view === "search" ? search_ : view === "foryou" ? forYou_ : null
         readonly property var playingRow: store_.now ? [store_.now] : []
         property bool nowOpen: false
         onNowOpenChanged: (nowOpen ? now_ : pane).forceActiveFocus()    // the pane is off under it
 
         // The page's rows and the picked one ------------------------------------------------------------------------------
         // An episode's page has the episode as its one row, so each key does there what it does in a list
-        readonly property var page: store_.page && places.view !== "search" ? store_.page : null
+        readonly property var page: store_.page && !finder ? store_.page : null
         readonly property var episode: {
             const e = places.episode
             if (!e) return null
@@ -69,7 +72,7 @@ ShellRoot {
             case "queue": return store_.queue
             case "podcast": return page ? page.items : []
             case "episode": return episode ? [episode] : []
-            case "search": return search_.rows
+            case "search": case "foryou": return finder.rows
             }
             let last = ""
             return store_.fresh.map(e => {
@@ -92,8 +95,8 @@ ShellRoot {
             keys.clearMarks()
             index = rows.findIndex(r => r.id === places.pick)
             if (view === "episode") { index = 0; page_.contentY = 0 }
-            else if (view !== "search" && index < 0) list_.positionViewAtBeginning()
-            if (view !== "search" || search_.field.text) pane.forceActiveFocus()
+            else if (!finder && index < 0) list_.positionViewAtBeginning()
+            if (!finder || finder.field.text) pane.forceActiveFocus()
         }
 
         // Going about ----------------------------------------------------------------------------------------------------
@@ -102,11 +105,12 @@ ShellRoot {
             if (!r) return
             nowOpen = false
             if (r.view === "search" && view !== "search") { search(); return }
+            if (r.view === "foryou" && view !== "foryou") { forYou(); return }
             places.to(r.podcast ? { view: "podcast", podcast: r.podcast } : { view: r.view }, true)
         }
         function openRow(r) {
             nowOpen = false
-            if (view === "search") openPodcast(r)
+            if (finder) openPodcast(r)
             else if (view !== "episode" || r.id !== episode.id) places.to({ view: "episode", episode: r })
         }
         function openPodcast(p) { nowOpen = false; places.to({ view: "podcast", podcast: p }); keys.toList() }
@@ -118,6 +122,7 @@ ShellRoot {
         function openFeed(address) { openPodcast({ id: "", title: address.replace(/^\w+:\/*/, ""), image: "", feed: address, subscribed: false }) }
         function back() { return places.back() }
         function search() { nowOpen = false; keys.navOpen = false; places.to({ view: "search" }, true); search_.field.forceActiveFocus() }
+        function forYou() { nowOpen = false; keys.navOpen = false; places.to({ view: "foryou" }, true); if (!forYou_.rows.length) forYou_.field.forceActiveFocus() }
         function fetch() { store_.fetch() }
         function openSettings() { settingsPanel.open() }
         function showNow() { if (store_.now) nowOpen = !nowOpen }
@@ -126,7 +131,7 @@ ShellRoot {
         function unsubscribeRow(i) { const r = nav.rows[i]; if (r && r.podcast) acts_.subscribe(r.podcast) }
         function menuAtPicked() {
             if (nowOpen) { menu_.episode(store_.now, now_, Qt.point(now_.width - 40, 50)); return }
-            if (view === "search" || !rows[index]) return
+            if (finder || !rows[index]) return
             const at = view === "episode" ? page_ : list_.itemAtIndex(index)
             if (at) menu_.episode(rows[index], at, Qt.point(Math.max(0, at.width - 290), view === "episode" ? 60 : at.height - 8))
         }
@@ -134,11 +139,13 @@ ShellRoot {
 
         AppKeep {
             name: "podcasts"
-            state: ({ here: places.here(), trail: places.trail, words: search_.field.text, now: win.nowOpen, playing: player_.playing, id: player_.id, at: player_.at })
+            state: ({ here: places.here(), trail: places.trail, words: search_.field.text, suggested: { said: suggest_.said, rows: suggest_.rows, asked: suggest_.asked, trouble: suggest_.trouble }, now: win.nowOpen, playing: player_.playing, id: player_.id, at: player_.at })
             onLoaded: k => {
                 if (!k || !k.here) return
                 search_.field.text = k.words
                 if (k.words) search_.look()
+                suggest_.put(k.suggested)
+                forYou_.field.text = suggest_.said
                 places.trail = k.trail
                 places.put(k.here)
                 win.nowOpen = k.now
@@ -158,11 +165,17 @@ ShellRoot {
             function now(): void { win.showNow() }
             function subscribe(): void { if (win.view === "podcast") acts_.subscribe(win.podcast) }
             function find(words: string): void { win.search(); search_.field.text = words; search_.look() }
+            function suggest(words: string): void { win.forYou(); forYou_.say(words) }
+            // Claude's podcasts_play (bin/podcasts play-episode); feed: its podcast's, when that isn't subscribed to
+            function playEpisode(id: string, feed: string): void {
+                if (store_.now && store_.now.id === id) { if (!player_.playing) player_.play() }
+                else acts_.play({ id: id, feed: feed })
+            }
             function state(): string {
                 return JSON.stringify({ view: win.view, podcast: win.view === "podcast" ? win.podcast.title || "" : "", episode: win.view === "episode" ? win.episode.id : "", index: win.index, count: win.rows.length,
                     ids: win.rows.map(r => r.id), marks: keys.markedCount, now: store_.now ? store_.now.id : "", nowOpen: win.nowOpen, playing: player_.playing, loading: player_.loading,
                     place: Math.round(player_.position * 10) / 10, duration: player_.duration, elsewhere: player_.elsewhere, back: win.skipBack, on: win.skipOn, downloads: Object.keys(store_.downloads),
-                    coming: downloads_.coming, podcasts: store_.podcasts.length, subscribed: win.view === "podcast" && !!win.podcast.subscribed, fresh: store_.fresh.length, queue: store_.queue.map(e => e.id), toast: toast_.text, ready: store_.ready, trouble: store_.trouble })
+                    coming: downloads_.coming, podcasts: store_.podcasts.length, subscribed: win.view === "podcast" && !!win.podcast.subscribed, fresh: store_.fresh.length, queue: store_.queue.map(e => e.id), toast: toast_.text, said: suggest_.said, asking: suggest_.asking, suggested: suggest_.trouble, ready: store_.ready, trouble: store_.trouble })
             }
         }
 
@@ -180,8 +193,8 @@ ShellRoot {
                 sheet: sheet
                 sidebar: nav
                 list: pane
-                view: win.view === "search" ? search_.list : list_
-                search: win.view === "search" ? search_.field : null
+                view: win.finder ? win.finder.list : list_
+                search: win.finder ? win.finder.field : null
                 goTo: goTo
                 rows: win.rows; index: win.index
                 onPicked: i => win.pickRow(i)
@@ -199,7 +212,7 @@ ShellRoot {
                 covers: covers_
                 view: places.trail.length ? places.trail[0].view : win.view
                 podcast: { const p = places.trail.length ? places.trail[0].podcast : places.podcast; return p ? p.id : "" }
-                onPicked: i => { win.showRow(i); if (nav.rows[i].view !== "search") keys.toList() }
+                onPicked: i => { win.showRow(i); if (!win.finder) keys.toList() }
                 onMenuAsked: (p, item, at) => menu_.podcast(p, item, at)
             }
             Item {
@@ -221,7 +234,7 @@ ShellRoot {
                 }
                 EpisodeList {
                     id: list_
-                    visible: win.view !== "search" && win.view !== "episode"
+                    visible: !win.finder && win.view !== "episode"
                     anchors { left: parent.left; right: parent.right; top: top_.bottom; bottom: parent.bottom }
                     anchors.leftMargin: pane.indent - win.look.rowPad; anchors.rightMargin: pane.indent - win.look.rowPad
                     anchors.topMargin: win.view === "podcast" ? 0 : 10
@@ -254,6 +267,17 @@ ShellRoot {
                     visible: win.view === "search"
                     anchors { left: parent.left; right: parent.right; top: top_.bottom; bottom: parent.bottom; topMargin: 16 }
                     c: win.look; win: win
+                    indent: pane.indent
+                    index: win.index
+                    active: pane.activeFocus
+                    onPicked: i => win.pickRow(i)
+                }
+                ForYouPage {
+                    id: forYou_
+                    visible: win.view === "foryou"
+                    anchors { left: parent.left; right: parent.right; top: top_.bottom; bottom: parent.bottom; topMargin: 16 }
+                    c: win.look; win: win
+                    from: suggest_
                     indent: pane.indent
                     index: win.index
                     active: pane.activeFocus
@@ -293,7 +317,7 @@ ShellRoot {
             c: win.look
             placeholder: "Go to a podcast"
             places: () => nav.rows.map((r, i) => ({ text: r.podcast ? r.podcast.title : r.label, glyph: r.glyph || "podcast", row: i }))
-            onPicked: r => { win.showRow(r.row); if (nav.rows[r.row].view !== "search") keys.toList() }
+            onPicked: r => { win.showRow(r.row); if (!win.finder) keys.toList() }
         }
         SettingsPanel { id: settingsPanel; behind: content; c: win.look; win: win; onClosed: pane.forceActiveFocus() }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }

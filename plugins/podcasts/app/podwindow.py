@@ -38,7 +38,10 @@ def made():
 def fill(home, env):
     feeds, whole, _ = made()
     shutil.copytree(whole, home, dirs_exist_ok=True, symlinks=True)
-    env.update(NIGHTDRIVE_PODCASTS_SILENT="1", NIGHTDRIVE_PODCASTS_DIRECTORY=feeds.url, NIGHTDRIVE_HOST="desk")
+    # Claude, for For you: it names the one podcast not subscribed to
+    testfeeds.fake_claude(Path(home) / "claude-bin", ("Moss and Lichen", "Green Hour", "Slow and close to the ground."))
+    env["PATH"] = "%s/claude-bin:%s" % (home, env.get("PATH") or "/usr/bin:/bin")
+    env.update(NIGHTDRIVE_PODCASTS_TEST_LOCAL="1", NIGHTDRIVE_PODCASTS_SILENT="1", NIGHTDRIVE_PODCASTS_DIRECTORY=feeds.url, NIGHTDRIVE_HOST="desk")
 
 
 class App(appkeys.App):
