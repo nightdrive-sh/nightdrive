@@ -1,5 +1,5 @@
 {
-  "about": "Novation Launchkey MK3 (25, 37, 49, 61, 88). Numbers from Novation's programmer's reference and read from a 25 (plugins/studio/engine/src/launchkey.rs says how). Channels are 1-16. x y w h: the control's place on a drawing w wide and h high.",
+  "about": "Novation Launchkey MK3 (25, 37, 49, 61, 88). Numbers from Novation's programmer's reference and read from a 25 (plugins/studio/engine/src/launchkey.rs says how). Channels are 1-16. on: DAW mode, then the pads' Session layout, as Studio leaves them in Drum when it crashes. x y w h: the control's place on a drawing w wide and h high.",
   "id": "launchkey-mk3",
   "name": "Launchkey MK3",
   "icon": "keyboard-music",
@@ -23,20 +23,8 @@
         ]
       }
     },
-    "on": [
-      [
-        159,
-        12,
-        127
-      ]
-    ],
-    "off": [
-      [
-        159,
-        12,
-        0
-      ]
-    ],
+    "on": [[159, 12, 127], [191, 3, 2]],
+    "off": [[159, 12, 0]],
     "layout": {
       "start": "session",
       "report": {

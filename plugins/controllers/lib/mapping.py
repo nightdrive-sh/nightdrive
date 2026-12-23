@@ -72,15 +72,3 @@ def actions(device, values=None):
 def put(device, control, action):
     """action: "" for none, None for the device's own again"""
     ndsettings.update(AREA, {f"{device.id}.{control}": action})
-
-
-def stamp():
-    """Changes when the settings do: the files' times, cheap to ask every second"""
-    out = []
-    for p in (ndsettings.path(AREA), ndsettings.here_path(AREA)):
-        try:
-            st = os.stat(p)
-            out.append((st.st_mtime_ns, st.st_ino))
-        except OSError:
-            out.append(None)
-    return out

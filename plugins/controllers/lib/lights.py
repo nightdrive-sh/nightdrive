@@ -9,7 +9,7 @@ import time
 
 COMMAND = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../home/bin/nighthome")
 CONFIG = os.path.expanduser("~/.config/nightdrive/home-assistant")
-AGAIN = 10                # s before a watcher that ended is started again
+AGAIN = 10                # s before a watcher that ended by itself is started again: one that can't run would go round and round
 WARM = (255, 180, 90)     # a light that is on and tells no colour
 
 
@@ -17,21 +17,25 @@ class Lights:
     def __init__(self, command=COMMAND, config=CONFIG):
         self.command, self.config = command, config
         self.ids, self.proc, self.buf, self.states = (), None, b"", {}
-        self.started = -AGAIN
+        self.ended = None         # when it ended by itself
 
     def follow(self, ids):
         """Exactly these from now on; none: nothing runs"""
         ids = tuple(sorted(set(ids))) if os.path.exists(self.config) else ()
-        if ids == self.ids and (self.proc or not ids):
+        if ids == self.ids and (self.proc or not ids or self.wait(time.monotonic())):
             return
         self.close()
-        if ids and time.monotonic() - self.started >= AGAIN:
-            self.ids, self.started = ids, time.monotonic()
+        self.ids = ids
+        if ids:
             try:
                 self.proc = subprocess.Popen([self.command, "watch", *ids], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
                 os.set_blocking(self.proc.stdout.fileno(), False)
             except OSError:
-                self.proc = None
+                self.ended = time.monotonic()
+
+    def wait(self, now):
+        """Seconds until it is started again, None while it runs or nothing is followed"""
+        return None if self.proc or not self.ids or self.ended is None else max(0.0, self.ended + AGAIN - now)
 
     def fileno(self):
         return self.proc.stdout.fileno()
@@ -43,7 +47,9 @@ class Lights:
         except BlockingIOError:
             return True
         if not got:
+            ids = self.ids
             self.close()
+            self.ids, self.ended = ids, time.monotonic()
             return False
         *lines, self.buf = (self.buf + got).split(b"\n")
         for line in lines:
@@ -76,4 +82,4 @@ class Lights:
             self.proc.terminate()
             self.proc.stdout.close()
             self.proc.wait()
-        self.proc, self.buf, self.states, self.ids = None, b"", {}, ()
+        self.proc, self.buf, self.states, self.ids, self.ended = None, b"", {}, (), None

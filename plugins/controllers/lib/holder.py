@@ -75,6 +75,14 @@ class Holder:
             self.disconnect()
         self.state, self.ports, self.layout = ABSENT, {}, None
 
+    def woke(self):
+        """The computer slept: the keyboard may have lost its power, and its DAW mode with it, with no word from the
+        sequencer, so it is taken anew"""
+        if self.state == HELD:
+            self.drop()
+            return True
+        return False
+
     def disconnect(self):
         for addr in self.ports.values():
             self.seq.disconnect(addr)

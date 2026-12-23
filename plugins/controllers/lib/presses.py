@@ -9,11 +9,7 @@ from actions import own_scope  # noqa: E402
 from spawn import spawn  # noqa: E402
 
 BIN = os.path.expanduser("~/.local/bin")
-SINK = "@DEFAULT_AUDIO_SINK@"
-OSD = "qs ipc call osd volume"
-# The volume keys' own lines (config/hypr/bindings.lua)
-UP = f"wpctl set-mute {SINK} 0; wpctl set-volume -l 1 {SINK} 5%+; {OSD}"
-DOWN = f"wpctl set-volume {SINK} 5%-; {OSD}"
+VOLUME = os.path.join(CONFIG, "hypr/scripts/volume")     # the volume keys' own
 # Deck's player started first when none runs, as deck-ctl does; with none, next and the like have nothing to act on
 PLAY = f'"{BIN}/deck-window" player && exec "{BIN}/deck" ctl toggle'
 
@@ -21,7 +17,7 @@ PLAY = f'"{BIN}/deck-window" player && exec "{BIN}/deck" ctl toggle'
 def command(kind, target=""):
     """The argv of an action; claude.run's is runs.py's"""
     return {
-        "volume.up": ["bash", "-c", UP], "volume.down": ["bash", "-c", DOWN],
+        "volume.up": [VOLUME, "up"], "volume.down": [VOLUME, "down"],
         "ha.toggle": [f"{BIN}/home-assistant", "toggle", target],
         "ha.run": [f"{BIN}/home-assistant", "set", target, "run"],
         "deck.play": ["bash", "-c", PLAY], "deck.next": [f"{BIN}/deck", "ctl", "next"],

@@ -15,3 +15,7 @@ regexes = [
   '''^api_key=q7Zt2LxV9bNc4KwR8mYp3HsD6fJg1TaE$''',
   '''^me:hunter2$''',
 ]
+
+[[allowlists]]
+description = "A Launchkey's controls (launchkey.pad.1, launchkey-mk3.knob1): its name has the word key in it (#5755)"
+regexes = ['''^launchkey(-mk3)?\.[a-z]+\.?[0-9]*$''']

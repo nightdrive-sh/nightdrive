@@ -2,6 +2,7 @@
 it and Studio come and go (#5755), what each control does and says, and what the pads show."""
 import json
 import os
+import select
 import sys
 import unittest
 
@@ -12,12 +13,15 @@ import mapping  # noqa: E402
 import palette  # noqa: E402
 import service  # noqa: E402
 
-ON, OFF = (0x9F, 0x0C, 0x7F), (0x9F, 0x0C, 0x00)
+ON, SESSION, OFF = (0x9F, 0x0C, 0x7F), (0xBF, 3, 2), (0x9F, 0x0C, 0x00)
 KNOB1, PAD1, PLAY = 21, 96, 115
 
 
 class NoSessions:
     sock = None
+
+    def wait(self, now):
+        return 3.0
 
     def open(self, now):
         return False
@@ -31,6 +35,9 @@ class SomeLights:
 
     def __init__(self):
         self.on, self.ids = {}, []
+
+    def wait(self, now):
+        return None
 
     def follow(self, ids):
         self.ids = sorted(ids)
@@ -70,6 +77,7 @@ class ServiceTest(unittest.TestCase):
         self.lights = SomeLights()
         self.s = service.Service(self.seq, layouts.load(), NoSessions(), self.lights, send=lambda t, d: self.signals.append((t, d)),
                                  start=self.started.append, knob=FakeKnob)
+        self.addCleanup(self.s.close)
         self.one = self.s.ones[0]
         for f in (mapping.ndsettings.path(mapping.AREA),):
             if os.path.exists(f):
@@ -91,7 +99,24 @@ class ServiceTest(unittest.TestCase):
         self.seq.plug()
         self.go()
         self.assertEqual(self.state(), "held")
-        self.seq.took()
+        self.assertEqual(self.seq.took()[:2], [ON, SESSION], "the Session layout too: Studio leaves Drum when it crashes")
+
+    def test_nothing_is_asked_by_the_clock(self):
+        self.held()
+        self.assertEqual(self.s.wait(self.now), 3.0, "only the bus's next try")
+        self.s.ones[0].actions = {}
+        self.assertIsNone(self.s.wait(self.now))
+
+    def test_after_a_sleep_it_is_taken_anew(self):
+        self.held()
+        self.s.woke(self.now)
+        self.go()
+        self.assertEqual((self.state(), self.seq.took()[0]), ("held", ON))
+        self.seq.studio(True)
+        self.go()
+        self.s.woke(self.now)
+        self.go()
+        self.assertEqual((self.state(), self.seq.took()), ("owner", []), "Studio's stays Studio's")
 
     def test_plugged_in_it_is_taken_and_given_back_at_the_end(self):
         self.go()
@@ -203,7 +228,7 @@ class ServiceTest(unittest.TestCase):
     def test_pads_show_the_runs_and_open_them(self):
         self.held()
         self.s.runs.update([status("a", "working", 101), status("b", "asking", 102, ts=2), status("pm", "waiting", ts=3),
-                            status("c", "waiting", window="0xabc", ts=4)])
+                            status("c", "waiting", 42, "0xabc", ts=4)])
         self.go(0.2)
         purple, orange, green = 49, 9, 21
         self.assertEqual(self.seq.took(), [(0x90, 96, purple), (0x92, 97, orange), (0x90, 98, orange)], "asking pulses")
@@ -240,7 +265,10 @@ class ServiceTest(unittest.TestCase):
         mapping.put(self.one.device, "knob1", "ha.dim:light.study")
         mapping.put(self.one.device, "pad9", "ha.toggle:light.study")
         self.lights.on = {"light.study": (255, 0, 0)}
-        self.go(1.5)
+        self.assertTrue(select.select([self.s.settings], [], [], 5)[0], "told, not asked")
+        self.s.settings.read()
+        self.s.dirty = True
+        self.go(0.2)
         self.assertTrue(FakeKnob.made[0].stopped)
         self.assertEqual(self.lights.ids, ["light.study"] * 2)
         self.assertIn((0x90, 112, palette.index((255, 0, 0))), self.seq.took())

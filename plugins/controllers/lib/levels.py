@@ -16,7 +16,7 @@ import time
 
 FULL = 127             # a knob's own steps
 AGAIN = 1.5            # s of rest after which the level is read again: something else may have changed it
-SCRIPTS = os.path.expanduser("~/.config/hypr/scripts")
+SCRIPTS = os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/hypr/scripts")
 BIN = os.path.expanduser("~/.local/bin")
 SINK = "@DEFAULT_AUDIO_SINK@"
 # What records the microphone with no call: the sound system's own parts and Nightdrive's meters (config/signals/sensors/pw_users.py)
@@ -44,17 +44,16 @@ def takeover(level, last, pos):
 
 
 class System:
-    """The default output's, as the volume keys set it (config/hypr/bindings.lua): turned up it isn't muted, at 0 it is"""
+    """The default output's, set by the volume keys' own script: turned up it isn't muted, at 0 it is"""
     pause = 0
+    command = os.path.join(SCRIPTS, "volume")
 
     def read(self):
         words = (run(["wpctl", "get-volume", SINK]) or "").split()
         return float(words[1]) * 100 if len(words) > 1 else None
 
     def write(self, pct):
-        run(["wpctl", "set-volume", "-l", "1", SINK, f"{pct}%"])
-        run(["wpctl", "set-mute", SINK, "0" if pct else "1"])
-        run(["qs", "ipc", "call", "osd", "volume"])
+        run([self.command, str(pct)])
 
 
 def listed(kind):
@@ -71,7 +70,8 @@ def who(stream):
 
 
 def deck_streams(outputs, inputs):
-    return [s for s in outputs if "deck" in who(s)]
+    """Its player's, "PipeWire ALSA [deck]" as PipeWire names a program that plays through ALSA"""
+    return [s for s in outputs if any(n == "deck" or n.endswith("[deck]") for n in who(s))]
 
 
 def call_streams(outputs, inputs):

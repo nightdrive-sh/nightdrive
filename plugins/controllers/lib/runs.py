@@ -46,10 +46,11 @@ class Runs:
         return LOOKS[run["status"]] if run else None
 
     def opens(self, control):
-        """The command that opens the pad's run: its task in Tasks, or its terminal's window"""
+        """The command that opens the pad's run: its terminal's window, or its task in Tasks. The window first: only a
+        run inside Tasks has none, and a terminal's #42 may be some other tracker's number"""
         run = self.runs.get(self.pads.get(control)) or {}
-        if run.get("task"):
-            return ["tasks", "task", str(int(run["task"]))]
         if WINDOW.fullmatch(str(run.get("window") or "")):
             return ["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:%s" })' % run["window"]]
+        if run.get("task"):
+            return ["tasks", "task", str(int(run["task"]))]
         return None

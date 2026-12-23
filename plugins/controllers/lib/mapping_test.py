@@ -2,7 +2,9 @@
 bytes (alsaseq.py)."""
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -111,10 +113,28 @@ class LevelsTest(unittest.TestCase):
     def test_a_call_is_who_records_the_microphone(self):
         def stream(i, name, **k):
             return {"index": i, "properties": {"application.name": name}, **k}
-        out = [stream(1, "Firefox"), stream(2, "Deck"), stream(3, "zoom")]
+        out = [stream(1, "Firefox"), stream(2, "PipeWire ALSA [deck]"), stream(3, "zoom")]
         self.assertEqual([s["index"] for s in levels.call_streams(out, lambda: [stream(9, "ZOOM"), stream(8, "easyeffects"),
                                                                                 stream(7, "Firefox", corked=True)])], [3])
         self.assertEqual([s["index"] for s in levels.deck_streams(out, list)], [2])
+
+    def test_the_volume_is_the_keys_script(self):
+        """config/hypr/scripts/volume with a wpctl of the test's: muted at 0 and not above, never past 100"""
+        with tempfile.TemporaryDirectory() as d:
+            log = os.path.join(d, "log")
+            for name, body in (("wpctl", f'echo "$*" >> {log}; [[ $1 == get-volume ]] && echo "Volume: $NOW"; true'), ("qs", "true")):
+                with open(os.path.join(d, name), "w") as f:
+                    f.write(f"#!/bin/bash\n{body}\n")
+                os.chmod(os.path.join(d, name), 0o755)
+            for argv, now, mute in ((["0"], "0.00", "1"), (["40"], "0.40", "0"), (["down"], "0.00 [MUTED]", "1"),
+                                    (["down"], "0.35 [MUTED]", "0"), (["up"], "0.05", "0")):
+                if os.path.exists(log):
+                    os.remove(log)
+                subprocess.run([levels.System.command, *argv], check=True, env={"PATH": f"{d}:/usr/bin:/bin", "NOW": now})
+                with open(log) as f:
+                    self.assertIn(f"set-mute @DEFAULT_AUDIO_SINK@ {mute}", f.read(), (argv, now))
+            for bad in ("101", "-5", "x", ""):
+                self.assertEqual(subprocess.run([levels.System.command, bad], capture_output=True).returncode, 2)
 
     def test_the_display_never_goes_dark(self):
         with mock.patch.object(levels, "run") as run:

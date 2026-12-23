@@ -259,6 +259,8 @@ mapfile -t stale < <(python3 -I "$repo/config/signals/stale.py" 2>/dev/null)
 [[ -f ${XDG_DATA_HOME:-$HOME/.local/share}/applications/nightforge.desktop && ! -e $HOME/.local/state/nightdrive/plugins-off/forge ]] &&
   { systemctl --user enable nightdrive-forge-awake.service 2>/dev/null && systemctl --user restart nightdrive-forge-awake.service \
     2>/dev/null || true; }
+# Controllers' service runs all the time with the code it started with; try: only where it is installed and on
+systemctl --user try-restart nightdrive-controllers.service 2>/dev/null || true
 for u in "${reenable[@]}"; do
   [[ -e $HOME/.config/systemd/user/$u ]] && systemctl --user enable "$u" 2>/dev/null && echo "enabled     $u (again)"
 done

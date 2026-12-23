@@ -23,8 +23,8 @@ import mapping
 import palette
 import presses
 import runs
+import watches
 
-SETTINGS_EVERY = 1.0            # s between looks at the settings' files, only while a controller is ours
 NAME = "nightdrive-controllers"     # our MIDI client's
 RECHECK = (0.05, 0.3)           # s after something came: a new client gets its name a moment after it is announced
 SCENE = (91, 108, 255)          # a scene's or a script's pad, which has no state to show
@@ -121,12 +121,13 @@ class One:
 
 
 class Service:
-    def __init__(self, seq, devices, sessions=None, watched=None, **one):
+    def __init__(self, seq, devices, sessions=None, watched=None, settings=None, **one):
         self.seq = seq
         self.sessions, self.runs = sessions or bus.Sessions(), runs.Runs()
         self.lights = watched or lights.Lights()
         self.ones = [One(seq, d, self.runs, self.lights, **one) for d in devices]
-        self.looks, self.stamp, self.settings_at, self.told = [0.0], None, 0.0, None
+        self.settings, self.resume = settings or watches.Settings(), watches.Resume()
+        self.looks, self.dirty, self.told = [0.0], True, None      # dirty: the settings are to be read
 
     def look(self, now):
         """Who has what, after something came or went"""
@@ -136,6 +137,12 @@ class Service:
                 print(f"controllers: {o.device.name}: {o.holder.state}", file=sys.stderr, flush=True)
                 if not o.held:
                     o.let_go()
+
+    def woke(self, now):
+        for o in self.ones:
+            if o.holder.woke():
+                o.let_go()
+        self.looks = [now, *(now + s for s in RECHECK)]
 
     def events(self, now):
         for e in self.seq.read():
@@ -157,13 +164,10 @@ class Service:
         elif any((w := o.holder.wait(now)) is not None and now >= o.holder.since + holder.SETTLE for o in self.ones):
             self.look(now)
         held = [o for o in self.ones if o.held]
-        if held and now >= self.settings_at:
-            self.settings_at = now + SETTINGS_EVERY
-            stamp = mapping.stamp()
-            if stamp != self.stamp:
-                self.stamp, values = stamp, mapping.ndsettings.read(mapping.AREA)
-                for o in self.ones:
-                    o.set_actions(mapping.actions(o.device, values))
+        if held and self.dirty:
+            self.dirty, values = False, mapping.ndsettings.read(mapping.AREA)
+            for o in self.ones:
+                o.set_actions(mapping.actions(o.device, values))
         pads = [c for o in held for c in o.device.controls if o.actions.get(c) == "claude.run"]
         if pads:
             self.sessions.open(now)
@@ -179,10 +183,10 @@ class Service:
 
     def wait(self, now):
         """Seconds the loop may sleep, None for until something comes"""
-        held = any(o.held for o in self.ones)
-        due = [at - now for at in self.looks] + [w for o in self.ones for w in (o.holder.wait(now), o.turns.wait(now)) if w is not None]
-        if held:
-            due.append(self.settings_at - now)
+        pads = any(o.held and "claude.run" in o.actions.values() for o in self.ones)
+        others = [self.lights.wait(now), self.sessions.wait(now) if pads else None]
+        due = [w for w in others if w is not None]
+        due += [at - now for at in self.looks] + [w for o in self.ones for w in (o.holder.wait(now), o.turns.wait(now)) if w is not None]
         return max(0.0, min(due)) if due else None
 
     def tell(self):
@@ -209,6 +213,9 @@ class Service:
             with selectors.DefaultSelector() as sel:
                 sel.register(self.seq.fileno(), selectors.EVENT_READ, "midi")
                 sel.register(stop, selectors.EVENT_READ, "stop")
+                sel.register(self.settings, selectors.EVENT_READ, "settings")
+                if self.resume.fd is not None:
+                    sel.register(self.resume.fd, selectors.EVENT_READ, "resume")
                 if self.sessions.sock:
                     sel.register(self.sessions.sock, selectors.EVENT_READ, "sessions")
                 if self.lights.proc:
@@ -216,6 +223,11 @@ class Service:
                 ready = {k.data for k, _ in sel.select(self.wait(time.monotonic()))}
             if "stop" in ready:
                 return
+            if "settings" in ready:
+                self.settings.read()
+                self.dirty = True
+            if "resume" in ready and self.resume.read():
+                self.woke(time.monotonic())
             if "midi" in ready:
                 self.events(time.monotonic())
             if "sessions" in ready:
@@ -233,6 +245,8 @@ class Service:
             o.holder.release()
         self.lights.close()
         self.sessions.close()
+        self.settings.close()
+        self.resume.close()
         try:
             os.remove(state_path() or "")
         except OSError:

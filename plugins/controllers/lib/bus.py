@@ -76,6 +76,10 @@ class Sessions:
         self.sock, self.buf = s, b""
         return True
 
+    def wait(self, now):
+        """Seconds until the next try, None while connected"""
+        return None if self.sock else max(0.0, self.tried + RETRY - now)
+
     def read(self):
         """The signals waiting; None when the bus went away"""
         out = []

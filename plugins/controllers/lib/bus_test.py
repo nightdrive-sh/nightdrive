@@ -82,6 +82,20 @@ class LightsTest(unittest.TestCase):
             self.assertIsNone(li.proc)
             self.assertIsNone(li.colour("light.a"))
 
+    def test_one_that_ends_at_once_is_started_again_later(self):
+        li = lights.Lights("/bin/false", "/etc/hostname")
+        self.addCleanup(li.close)
+        with mock.patch.object(lights.subprocess, "Popen", side_effect=lights.subprocess.Popen) as made:
+            li.follow(["light.a"])
+            select.select([li.fileno()], [], [], 10)
+            self.assertFalse(li.read())
+            for _ in range(5):
+                li.follow(["light.a"])
+            self.assertEqual(made.call_count, 1)
+            self.assertGreater(li.wait(time.monotonic()), lights.AGAIN - 5)
+            li.follow(["light.b"])
+            self.assertEqual(made.call_count, 2, "another light picked isn't kept waiting")
+
     def test_nothing_runs_without_home_assistant(self):
         li = lights.Lights("/bin/false", "/nonexistent")
         li.follow(["light.a"])
