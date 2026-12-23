@@ -5,6 +5,7 @@
 import { esc, post, toast } from "./api.js";
 import { backButton } from "./appframe.js";
 import { glyph } from "./glyph.js";
+import { awake, rest } from "./studioawake.js";
 import { libs } from "./studiolibs.js";
 import { act, button, live, showMeters, start, stop } from "./studiolive.js";
 import { releaseAll, tap } from "./studioknob.js";
@@ -68,6 +69,7 @@ export function open(el, back) {
   return () => {
     releaseAll();
     stop();
+    rest();
     view.sizes.disconnect();
     view = null;
     root.remove();
@@ -98,6 +100,7 @@ function draw(at) {
   el.classList.toggle("bare", !!bad && !bad.over);
   el.classList.toggle("lost", !!bad?.over);
   note(bad);
+  awake(!bad);
   if (bad && !bad.over) { view.shown = view.tracks = ""; view.page = null; return; }
 
   const play = el.querySelector(".sc-play"), going = !!(t.playing || t.counting);

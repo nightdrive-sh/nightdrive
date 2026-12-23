@@ -427,7 +427,7 @@ The home's Studio card is there with the Studio plugin on (the state's `plugins`
 
 The song open in Studio on this computer, turned from an iPad while its keyboard is played (#5292). The Studio view's
 Control (`web/studiocontrol.js`, #5727) shows it: `studiolive.js` keeps the stream and sends, `studiosound.js` has the
-sounds, `studiofx.js` the effects (#5729), `studiomixer.js` the mixer (#5730), `studioscope.js` the curve, `studioknob.js` a slider, all in Studio's own words, ranges and presets
+sounds, `studiofx.js` the effects (#5729), `studiomixer.js` the mixer (#5730), `studioscope.js` the curve, `studioknob.js` a slider, `studioawake.js` the screen kept on (#5731), all in Studio's own words, ranges and presets
 (`studiolibs.js`, shared by `lib/sharedjs.py`). `lib/studiolive.py` passes between the page and Studio's window, which listens on
 `$XDG_RUNTIME_DIR/nightdrive/studio-remote.sock` (`plugins/studio/app/RemoteControl.qml`) and checks every change
 (`remote.js`). With two Studios open the first has it.
@@ -668,10 +668,11 @@ The app's Desktop view shows the computer's own screen over VNC (`lib/vncshare.p
 
 Nightdrive's iOS app (iPhone and iPad; its own repo,
 [nightdrive-companion](https://github.com/nightdrive-sh/nightdrive-companion)) shows this page in a web view and adds,
-before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 6, device: "iPad", SpeechRecognition,
-microphone, settings, desktop, recorder }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
+before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 7, device: "iPad", SpeechRecognition,
+microphone, settings, desktop, awake, recorder }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
 app's first, version 2 has no `settings`, version 3 (build 112) doesn't bring new files on a reload, version 4 has no
-`desktop`, version 5 no `recorder`.
+`desktop`, version 5 no `recorder`, version 6 no
+`awake`.
 
 `recorder` (bridge 6, #5511) is the app's own recorder: `start()`, `pause()`, `resume()`, `save()` and `look()` post
 `{ op }` to `webkit.messageHandlers.nightdriveRecorder`, and the app answers each, and four times a second while it
@@ -686,6 +687,10 @@ The page calls it when the computer's name in its top bar is tapped.
 RoyalVNC), which asks for it with `/api/vnc/start` and ends it with `/api/vnc/stop` when it closes or the app leaves
 the front (#3185's contract). The home's Desktop card calls it; the card is there only when `desktop` is, and dims with
 the computer off, as Sessions' does.
+
+`awake(on)` (bridge 7, #5731) posts `{ id: 0, op: "awake", on }`: the app keeps the screen on until `false`, a page's load
+or the page's end. Studio's Control says it while it has a song (`web/studioawake.js`), and lets go a minute after Studio
+closed or the computer went; without it (a browser, an older app) it asks for the browser's Wake Lock.
 
 `SpeechRecognition` is the app's own dictation (Apple's speech recognition, natively) in the Web Speech API's shape:
 `lang`, `continuous`, `interimResults`, `start()`, `stop()`, `abort()`, and `onstart`, `onresult` (`results[0][0].transcript`:
