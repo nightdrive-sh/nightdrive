@@ -74,7 +74,7 @@ def target(path, dest, unread=False):
 
 
 def all_files(mids):
-    """{message id, without "id:": its files}, a notmuch run for every BATCH of them. One whose file mbsync renamed
+    """{message id: its files}, a notmuch run for every BATCH of them. One whose file mbsync renamed
     meanwhile isn't in it (notmuch show opens each, and ends with 1): files_of asks for that by itself."""
     import browse       # only here: the window's own move is mostly of one message
     found = {}
@@ -139,16 +139,16 @@ def moved_files(dest, query, sources, unread, syntax):
     def lost(files):
         return any(source(f) and not os.path.exists(f) for f in files)
 
-    # As notmuch prints them, "id:" before each: ids.message takes that off once, and a stranger's Message-ID that
-    # itself starts with "id:" would be another message's id if it were taken off here too
-    found = notmuch("search", "--output=messages", "--exclude=false", *syntax, "--", query).split()
+    # notmuch prints "id:" before each: taken off here and nowhere after (ids.message)
+    printed = notmuch("search", "--output=messages", "--exclude=false", *syntax, "--", query).split()
+    found = [line.removeprefix("id:") for line in printed]
     if not found:
         return 0, []
     known = all_files(found) if len(found) > 1 else {}
     kept = all_mail_dirs()
     moved, done, rescanned = 0, [], False
     for mid in found:
-        files = known.get(mid.removeprefix("id:"))
+        files = known.get(mid)
         if files is None or lost(files):
             files = files_of(mid)
         if not rescanned and lost(files):
@@ -160,7 +160,7 @@ def moved_files(dest, query, sources, unread, syntax):
         n = move_one([f for f in files if os.path.exists(f)], dest, unread, source, kept)
         if n:
             moved += n
-            done.append(mid.removeprefix("id:"))
+            done.append(mid)
     if moved:
         index()
     return moved, done

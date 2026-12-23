@@ -248,7 +248,11 @@ class Forms(unittest.TestCase):
             ids.term("thread:0000000000000005", threads=False)
 
     def test_database_ids_are_quoted(self):
-        self.assertEqual(ids.message('id:x"y\\z'), '(id "x\\"y\\\\z")')
+        self.assertEqual(ids.message('x"y\\z'), '(id "x\\"y\\\\z")')
+
+    def test_an_id_that_starts_with_id_is_its_own(self):
+        """A stranger's Message-ID "id:x@y" isn't x@y (#5828)"""
+        self.assertEqual(ids.messages(["id:x@y", "x@y"]), '(or (id "id:x@y") (id "x@y"))')
 
 
 if __name__ == "__main__":

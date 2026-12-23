@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Moves and fetches that passed mail by (#4713): `.github/ci/check.py --test plugins/mail/lib/moves_test.py`. The
 throwaway notmuch database and account of sorting_test.py; a file renamed by mbsync behind notmuch's back still moves,
-and what didn't move keeps its inbox tag; an id without an @ archives; unread leaves out the server's Spam; one
-account's failed mbsync still indexes the rest. Reaches no server: mbsync and qs are stand-ins on PATH."""
+and what didn't move keeps its inbox tag; an id that starts with "id:" is never another message's
+(#5828); an id without an @ archives; unread leaves out the server's Spam; one account's failed mbsync still indexes
+the rest. Reaches no server: mbsync and qs are stand-ins on PATH."""
 
+import json
 import os
 import subprocess
 import sys
@@ -21,6 +23,7 @@ HERE = Path(__file__).resolve().parent
 class Moves(unittest.TestCase):
     S = sorting_test.Sorting
     setUp, deliver, notmuch, run_lib, folder_of, tags = S.setUp, S.deliver, S.notmuch, S.run_lib, S.folder_of, S.tags
+    thread = S.thread
     del S
 
     def files(self, folder):
@@ -64,6 +67,46 @@ class Moves(unittest.TestCase):
         out = self.run_lib("move.py", "Archive", "subject:Crafted or id:n1@shop.fi", "acc/Trash", "acc/INBOX")
         self.assertEqual(sorted(out["ids"]), ["id:a1@b.c", "n1@shop.fi"])
         self.assertEqual(self.folder_of("a1@b.c"), ["INBOX"])
+
+    def crafted(self, sender="Mallory <m@evil.example>"):
+        """A stranger's mail whose Message-ID is another message's with "id:" before it, and the other's tags."""
+        self.deliver("id:a1@b.c", sender, "Crafted")
+        self.notmuch("new", "--quiet")
+        self.notmuch("tag", "-notified", "--", "id:a1@b.c")
+        return self.tags("a1@b.c")
+
+    def test_archive_tags_only_the_message_asked_for(self):
+        # #5828: archiving the stranger's took the inbox tag from the message its id names
+        before = self.crafted()
+        self.assertIn("inbox", before)
+        out = json.loads(self.inbox("archive", self.thread("id:a1@b.c")).stdout)
+        self.assertEqual((out["ids"], out["subjects"]), (["id:a1@b.c"], "“Crafted”"))
+        self.assertEqual(self.folder_of("id:a1@b.c"), ["Archive"])
+        self.assertNotIn("inbox", self.tags("id:a1@b.c"))
+        self.assertEqual(self.tags("a1@b.c"), before)
+        # and the undo, by the id it printed
+        self.notmuch("tag", "-inbox", "--", "id:a1@b.c")
+        self.inbox("unarchive", *out["ids"])
+        self.assertIn("inbox", self.tags("id:a1@b.c"))
+        self.assertNotIn("inbox", self.tags("a1@b.c"))
+
+    def test_sorting_tags_only_the_message_asked_for(self):
+        before = self.crafted()
+        self.run_lib("folders.py", "create", "acc", "Offers")
+        step = self.run_lib("sorting.py", "learn", "acc", "Offers", self.thread("id:a1@b.c"))
+        self.assertEqual(step["moved"], ["id:a1@b.c"])
+        self.assertEqual(self.folder_of("id:a1@b.c"), ["Offers"])
+        self.assertNotIn("inbox", self.tags("id:a1@b.c"))
+        self.assertEqual((self.folder_of("a1@b.c"), self.tags("a1@b.c")), (["INBOX"], before))
+
+    def test_new_mail_sorted_tags_only_itself(self):
+        self.run_lib("folders.py", "create", "acc", "Offers")
+        self.run_lib("sorting.py", "learn", "acc", "Offers", self.thread("n1@shop.fi"))
+        before = self.crafted("Shop <news@shop.fi>")
+        self.assertEqual(self.run_lib("classify.py")["sorted"], 1)
+        self.assertEqual(self.folder_of("id:a1@b.c"), ["Offers"])
+        self.assertNotIn("inbox", self.tags("id:a1@b.c"))
+        self.assertEqual((self.folder_of("a1@b.c"), self.tags("a1@b.c")), (["INBOX"], before))
 
     def test_more_than_one_argument_holds(self):
         # 3000 ids of ~200 characters are past what one argument may hold on any of our machines (128 or 512 KiB)

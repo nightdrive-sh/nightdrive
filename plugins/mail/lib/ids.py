@@ -28,8 +28,10 @@ def string(text):
 
 
 def message(mid):
-    """The s-expression that finds a message by its id, as the database has it (unchecked: it is quoted)."""
-    return f"(id {string(mid.removeprefix('id:'))})"
+    """The s-expression that finds a message by its id, as the database has it (unchecked: it is quoted). Taken as it
+    is: `notmuch search --output=messages` prints "id:" before each, which its reader takes off, once. Not here too, as
+    a stranger's Message-ID may itself start with "id:", and would become another message's (#5828)."""
+    return f"(id {string(mid)})"
 
 
 def messages(mids):
