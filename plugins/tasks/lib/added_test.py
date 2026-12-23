@@ -12,6 +12,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -118,6 +119,29 @@ class Added(unittest.TestCase):
         time.sleep(0.5)
         self.assertEqual(self.shown(), [])
         self.assertFalse((self.state / "runs" / f"{RUN}.added.jsonl").exists())
+
+    def test_no_bus_no_notification_left_waiting(self):
+        """A runtime folder with no bus in it, as every test has: `notify-send -w` would wait there for ever (#5831)"""
+        run = Path(self.tmp.name) / "run"
+        run.mkdir()
+        del self.env["NIGHTDRIVE_TASKS_NOTICE_HERE"]
+        self.add("Nowhere to show", CLAUDECODE="1", XDG_RUNTIME_DIR=str(run))
+        # The batch is written before its process is started, so without it none was
+        self.assertFalse((self.state / "added-notice.json").exists())
+
+    def test_a_bus_is_found(self):
+        import added
+        run = Path(self.tmp.name) / "run"
+        run.mkdir()
+        with mock.patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(run)}):
+            for name in ("DBUS_SESSION_BUS_ADDRESS", "NIGHTDRIVE_TASKS_NO_SIGNALS", added.HERE_ENV):
+                os.environ.pop(name, None)
+            self.assertFalse(added.may_notify())
+            os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nowhere"
+            self.assertTrue(added.may_notify())
+            del os.environ["DBUS_SESSION_BUS_ADDRESS"]
+            (run / "bus").touch()
+            self.assertTrue(added.may_notify())
 
 
 class Batch(unittest.TestCase):

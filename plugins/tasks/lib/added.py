@@ -97,11 +97,18 @@ def read(sid):
 # --- the notification ------------------------------------------------------------------------------------------------
 
 def may_notify():
-    """Not from a test window's tasks (NIGHTDRIVE_TASKS_NO_SIGNALS) nor without the session's runtime folder (a test,
-    a shell outside the session: no desktop to show it on), unless a test asks for it (HERE_ENV)"""
+    """Not from a test window's tasks (NIGHTDRIVE_TASKS_NO_SIGNALS) nor without a session bus (a test, a shell outside
+    the session: no desktop to show it on), unless a test asks for it (HERE_ENV)"""
     if os.environ.get(HERE_ENV):
         return True
-    return bool(os.environ.get("XDG_RUNTIME_DIR")) and not os.environ.get("NIGHTDRIVE_TASKS_NO_SIGNALS")
+    return has_bus() and not os.environ.get("NIGHTDRIVE_TASKS_NO_SIGNALS")
+
+
+def has_bus():
+    """Whether a notification has a bus to go on. Without one `notify-send -w` says it failed and then waits for ever, so
+    each add of a test's with a runtime folder of its own left its notice process behind (#5831)"""
+    run = os.environ.get("XDG_RUNTIME_DIR")
+    return bool(run) and (bool(os.environ.get("DBUS_SESSION_BUS_ADDRESS")) or os.path.exists(os.path.join(run, "bus")))
 
 
 def who():
