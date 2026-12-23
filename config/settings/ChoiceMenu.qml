@@ -1,0 +1,21 @@
+import qs.kit
+
+// A choice's options under its row, the one in use checked, or by its colour's dot and its word
+AppMenu {
+    id: root
+    property var control: null              // SettingsPage's: read anew as it changes, while the menu stays open
+    property string row: ""                 // its id
+    readonly property var options: !control || !control.options ? [] : control.options.map(o => ({
+        id: o.id, text: o.name, dot: o.color || "", stay: control.stay === true,
+        glyph: o.id === control.value ? "check" : o.glyph || "check", tint: o.id === control.value ? c.accent : o.glyph ? undefined : "transparent",
+        detail: o.id === control.value && o.color ? "Current" : o.detail || "" }))
+    search: false
+    menuWidth: 280
+    offsetX: anchorItem ? anchorItem.width - menuWidth : 0      // under the value, at the row's right end
+    onOptionsChanged: if (shown) refresh(options)
+    onPicked: item => control.pick(item.id)
+    function show(anchor, id) {
+        row = id
+        open(anchor, options, options.findIndex(o => o.id === control.value))
+    }
+}

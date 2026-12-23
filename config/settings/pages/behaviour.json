@@ -4,21 +4,30 @@
   "words": "behavior",
   "sections": [
     { "name": "Notifications", "rows": [
-      {"id": "notification-time", "name": "Show for", "glyph": "timer", "words": "notification popup timeout seconds duration", "level": "notiftime"},
-      {"id": "notification-volume", "name": "Sound volume", "glyph": "volume-2", "words": "notification alert loud", "level": "soundlevel"},
-      {"id": "regular-sound", "name": "Regular sound", "glyph": "bell", "words": "notification alert chime tone", "level": "soundregular"},
-      {"id": "urgent-sound", "name": "Urgent sound", "glyph": "bell-ring", "words": "notification alert critical alarm", "level": "soundurgent"},
-      {"id": "system-sounds", "name": "System sounds", "glyph": "volume-1", "words": "screenshot charger lock error tick volume key", "level": "sounds"},
-      {"id": "internet-alerts", "name": "Internet connection", "glyph": "globe", "words": "notification offline online alert", "level": "sounds"}
+      {"id": "notification-time", "name": "Show for", "glyph": "timer", "words": "notification popup timeout seconds duration"},
+      {"id": "internet-alerts", "name": "Internet connection", "glyph": "globe", "words": "notification offline online alert network", "note": "When it drops and comes back"},
+      {"id": "service-alerts", "name": "Failed services", "glyph": "triangle-alert", "words": "notification systemd unit fumon alert", "needs": ["fumon"]}
+    ] },
+    { "name": "Sounds", "rows": [
+      {"id": "notification-volume", "name": "Volume", "glyph": "volume-2", "words": "notification alert loud quiet"},
+      {"id": "regular-sound", "name": "Notification", "glyph": "bell", "words": "regular alert chime tone"},
+      {"id": "urgent-sound", "name": "Urgent notification", "glyph": "bell-ring", "words": "alert critical alarm sound"},
+      {"id": "system-sounds", "name": "System sounds", "glyph": "audio-lines", "words": "screenshot charger battery lock error", "note": "Screenshot, charger, lock, errors"},
+      {"id": "volume-key-sound", "name": "Volume keys", "glyph": "volume-1", "words": "tick volume sound"}
     ] },
     { "name": "Launcher", "rows": [
-      {"id": "fuzzy-search", "name": "Fuzzy search", "glyph": "wand-sparkles", "words": "typos initials", "level": "launcherprefs"},
-      {"id": "shortcut-hints", "name": "Shortcut hints", "glyph": "keyboard", "words": "keys rows", "level": "launcherprefs"},
-      {"id": "decimal-comma", "name": "Decimal comma", "glyph": "calculator", "words": "calculator results", "level": "launcherprefs"},
-      {"id": "launcher-results", "name": "Search results", "glyph": "text-search", "words": "include deck contacts notes calendar", "level": "launcherprefs"}
+      {"id": "fuzzy-search", "name": "Fuzzy search", "glyph": "wand-sparkles", "words": "typos initials", "note": "Typos and initials match too"},
+      {"id": "shortcut-hints", "name": "Shortcut hints", "glyph": "keyboard", "words": "keys rows", "note": "An app’s keys on its row"},
+      {"id": "decimal-comma", "name": "Decimal comma", "glyph": "calculator", "words": "calculator results", "note": "3,5 instead of 3.5"}
+    ] },
+    { "name": "Launcher finds", "rows": [
+      {"id": "launcher-music", "name": "Music", "glyph": "disc-3", "words": "include deck artists albums songs search", "needs": ["plugin:deck"]},
+      {"id": "launcher-contacts", "name": "Contacts", "glyph": "contact", "words": "include people search", "needs": ["plugin:contacts"]},
+      {"id": "launcher-notes", "name": "Notes", "glyph": "notebook-pen", "words": "include search", "needs": ["plugin:notes"]},
+      {"id": "launcher-calendar", "name": "Calendar events", "glyph": "calendar", "words": "include search", "needs": ["plugin:calendar"]}
     ] },
     { "name": "Mouse", "rows": [
-      {"id": "scroll-speed", "name": "Scroll speed", "glyph": "mouse", "words": "mouse wheel scrolling fast slow", "level": "mousescroll"}
+      {"id": "scroll-speed", "name": "Scroll speed", "glyph": "mouse", "words": "mouse wheel scrolling fast slow", "note": "The trackpad has its own"}
     ] }
   ]
 }

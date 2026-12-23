@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "prefs/Steps.js" as Steps
 
 // The launcher's Settings › Sound and its Headphones page: the top bar's VolumeMenu, OutputList and HeadphonesMenu as
 // launcher rows, so the launcher doesn't hand over to a menu. Headphones is here too because it is Sound's sublevel and
@@ -48,8 +49,7 @@ Item {
         if (it.kind === "sounddev") {
             sel()
             const src = snd.sources.find(x => x.id === it.id), d = snd.sinks.find(x => x.id === it.id)
-            snd.pick(src || d || { id: it.id }, src !== undefined)
-            if (d && d.airplay) Quickshell.execDetached([snd.airplayCheck, "notify", d.node])   // warns if it refuses audio
+            if (d) snd.useOutput(d); else snd.pick(src || { id: it.id }, src !== undefined)
             return true
         }
         if (it.kind === "btmic") { snd.useBtMic(it.card); return true }
@@ -70,11 +70,7 @@ Item {
         sel()
         if (key === "mic") snd.setMicVolume(v); else snd.setVolume(v)
     }
-    function stepSlider(key, dir) {
-        const p = Math.round(sliderValue(key) * 100)
-        const n = dir > 0 ? (Math.floor(p / 5) + 1) * 5 : (p % 5 === 0 ? p - 5 : Math.floor(p / 5) * 5)
-        setSlider(key, Math.max(0, Math.min(100, n)) / 100)
-    }
+    function stepSlider(key, dir) { setSlider(key, Steps.next(sliderValue(key), dir)) }
 
     // ================= Sound (SoundState.qml, as VolumeMenu and OutputList) =================
     SoundState {

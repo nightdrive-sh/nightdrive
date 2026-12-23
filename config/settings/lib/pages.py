@@ -5,9 +5,10 @@
   pages.py --json       the same as JSON: {"pages": [{id, name, glyph, words, rows: [{id, name, glyph, words, section, …}]}]}
   pages.py find NAME    "PAGE ROW" of a page or a row by its id (ROW is empty for a page); exit 1 when there is none
 
-A page is pages/<id>.json: its name, icon, search words and rows in sections. A row not yet moved here names what opens it:
-`level` is the launcher's level, `run` a command ("~/" is the home folder). `needs` leaves a row out where the machine has
-none of what it lists; a new kind of it is a function in NEEDS.
+A page is pages/<id>.json: its name, icon, search words and rows in sections, a row's `note` a quiet line under its name.
+What a row shows and changes is its page's (../<Name>Page.qml, by the row's id). A row that opens elsewhere names what
+opens it: `level` is the launcher's level, not moved here yet, `run` a command ("~/" is the home folder). `needs` leaves
+a row out where the machine has none of what it lists; a new kind of it is a function in NEEDS.
 """
 import json
 import os
@@ -70,6 +71,10 @@ def firefox(_):     # started once: its settings are in its profile
     return says(CONFIG / "hypr/scripts/firefox-prefs", "status") not in ("", "none")
 
 
+def fumon(_):       # uwsm's failed unit monitor, in its versions up to 0.26
+    return says(CONFIG / "hypr/scripts/fumon", "status") in ("on", "off")
+
+
 def trial(name):    # what is being tried on this machine only (ThemeLevels.qml's trials, docs/make-it-yours.md)
     try:
         lines = (HOME / ".config/quickshell/local/trials").read_text().splitlines()
@@ -82,7 +87,7 @@ def claude_accounts(_):
     return len(answer([CONFIG / "topbar/scripts/claude-accounts", "--all", "--json"]) or []) > 1
 
 
-NEEDS = {"plugin": plugin, "trial": trial, "battery": battery, "firefox": firefox, "ssh-server": ssh_server,
+NEEDS = {"plugin": plugin, "trial": trial, "battery": battery, "firefox": firefox, "fumon": fumon, "ssh-server": ssh_server,
          "game-mode": game_mode, "claude-accounts": claude_accounts}
 
 

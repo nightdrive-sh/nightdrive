@@ -4,12 +4,17 @@
   "words": "audio",
   "sections": [
     { "name": "Output", "rows": [
-      {"id": "volume", "name": "Volume", "glyph": "volume-2", "words": "loud quiet mute", "level": "sound"},
-      {"id": "sound-output", "name": "Output", "glyph": "speaker", "words": "speakers headphones airplay hdmi airpods", "level": "sound"}
+      {"id": "volume", "name": "Volume", "glyph": "volume-2", "words": "loud quiet mute"},
+      {"id": "sound-output", "name": "Output", "glyph": "speaker", "words": "speakers headphones airplay hdmi airpods"}
     ] },
     { "name": "Input", "rows": [
-      {"id": "microphone", "name": "Microphone", "glyph": "mic", "words": "input mic level mute", "level": "sound"},
-      {"id": "dictation", "name": "Dictation", "glyph": "mic-vocal", "words": "speech voice lid media pause", "level": "dictation"}
+      {"id": "microphone", "name": "Volume", "glyph": "mic", "words": "microphone input level mute"},
+      {"id": "sound-input", "name": "Microphone", "glyph": "mic", "words": "input mic headset"}
+    ] },
+    { "name": "More", "rows": [
+      {"id": "headphones", "name": "Headphones", "glyph": "headphones", "words": "bluetooth airpods noise cancelling transparency equalizer battery", "level": "headphones"},
+      {"id": "dictation", "name": "Dictation", "glyph": "mic-vocal", "words": "speech voice lid media pause", "level": "dictation"},
+      {"id": "app-volumes", "name": "App volumes", "glyph": "sliders-horizontal", "words": "mixer pavucontrol per app devices ports", "run": ["pavucontrol"]}
     ] }
   ]
 }

@@ -155,6 +155,9 @@ there and opened with `nightdrive demo NAME` (`docs/demos/README.md`); the PM as
 - *Launcher level:* a page or group of pages goes in its own `quickshell/<Name>Levels.qml` (copy `BehaviourLevels.qml`:
   `levels`, `titles`, `parents`, `items`, `activate`, `footer`, `entered`; optional keys: `extCtrl`, `extDelete`, `extMove` there),
   listed in `qmldir` and in `exts` in `Launcher.qml`; the row that opens it goes in `rootItems`/`statics` there.
+- *Settings page* (Settings' window, `config/settings`): its rows (name, icon, search words) in `pages/<id>.json`, what they
+  show and change in `<Name>Page.qml` (the kinds of control: `SettingsPage.qml`), listed in `Moved.qml`. The reading and
+  writing go in a part of `config/quickshell/prefs/`, which the launcher's level uses too: never a second copy.
 - *Keybinding:* `hypr/bindings.lua`, and the same entry in `hypr/SHORTCUTS.md` (the launcher reads that file). An app opens
   with Hyper + a letter (`"MOD3 + X"`, `Hyper X` in SHORTCUTS.md); desktop features use ⌘⇧ / ⌘⌥; ⌘ + a letter is the apps'.
 - *Command:* a subcommand in the case at the bottom of `bin/nightdrive` (link.sh links it to `~/.local/bin`), its code in

@@ -18,6 +18,9 @@ import pages  # noqa: E402
 RAW = {f.stem: json.loads(f.read_text()) for f in pages.PAGES.glob("*.json")}
 ROWS = [(page, row) for page, p in RAW.items() for s in p["sections"] for row in s["rows"]]
 
+# The launcher's pages whose settings are the window's own now (../moved_test.py)
+MOVED = ("theme", "topbar", "screensaver", "sounds", "launcherprefs", "mousescroll", "region")
+
 
 def launcher():
     """The launcher's levels as its files name them: {level: its parent}."""
@@ -39,7 +42,7 @@ class Pages(unittest.TestCase):
                 self.assertTrue(row["name"] and row["words"])
                 self.assertRegex(row["id"], r"^[a-z][a-z-]*$")
                 self.assertIn(row["glyph"], icons)
-                self.assertEqual(("level" in row) + ("run" in row), 1, "opens one thing")
+                self.assertLessEqual(("level" in row) + ("run" in row), 1, "opens one thing")
                 for n in row.get("needs", []):
                     self.assertIn(n.partition(":")[0], pages.NEEDS)
         self.assertLessEqual({p["glyph"] for p in RAW.values()}, icons)
@@ -62,7 +65,8 @@ class Pages(unittest.TestCase):
             return level in have or any(covered(c) for c, p in parents.items() if p == level)
         tops = [c for c, p in parents.items() if p in ("settings", "appsettings") and c != "appsettings"]
         self.assertGreater(len(tops), 20)
-        self.assertEqual([t for t in tops if not covered(t)], [])
+        self.assertEqual([t for t in tops if t not in MOVED and not covered(t)], [])
+        self.assertEqual([t for t in MOVED if t not in tops], [])
 
     def test_needs(self):
         with tempfile.TemporaryDirectory() as home, mock.patch.object(pages, "HOME", Path(home)), \

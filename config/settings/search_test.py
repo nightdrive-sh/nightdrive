@@ -2,28 +2,21 @@
 """Settings' search (#5721): it finds a setting by its name, its words or its page, a hit opens its page with the row
 picked, and `settings NAME`'s IPC does the same. Pressed in the window, offscreen."""
 # verify-scans: config/settings/*.qml config/settings/*.js config/settings/pages/*.json config/quickshell/Rank.js
-import shutil
 import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "config/quickshell/kit"))
+sys.path[:0] = [str(ROOT / "config/quickshell/kit"), str(ROOT / "config/settings")]
 import appkeys  # noqa: E402
 import appkeys_case  # noqa: E402
-
-# The qs that runs the window, but for what a setting opens in the desktop's shell, which it writes down
-LOG = """#!/bin/sh
-[ "$1 $2" = "ipc call" ] || exec %s "$@"
-echo "$@" >> "$HOME/called"
-""" % shutil.which("qs")
-
+import testhome  # noqa: E402
 
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
 class Search(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.app = appkeys.App("config/settings", stubs={"qs": LOG})
+        cls.app = appkeys.App("config/settings", fill=testhome.fill, stubs=testhome.STUBS)
         cls.addClassCleanup(cls.app.close)
         cls.app.until(lambda s: s["rows"])
 
@@ -47,6 +40,10 @@ class Search(unittest.TestCase):
     def test_finds(self):
         for words, name in (("night", "Night light"),       # its name
                             ("wallpaper", "Background"),    # its words
+                            ("fuzzy", "Fuzzy search"),      # a row of each page that has moved
+                            ("mute", "Volume"),
+                            ("am pm", "Dates and times"),
+                            ("icon opacity", "Icon opacity"),
                             ("ssh", "Remote login"),
                             ("region", "Region"),           # a page
                             ("bar opac", "Opacity"),        # its section and name
@@ -98,7 +95,7 @@ class Search(unittest.TestCase):
     def test_ipc_before_the_pages_are_read(self):
         # `settings night-light` starting the window: it answers before pages.py has
         slow = "#!/bin/sh\nsleep 1.5\nexec %s \"$@\"\n" % sys.executable
-        with appkeys.App("config/settings", stubs={"python3": slow}) as app:
+        with appkeys.App("config/settings", fill=testhome.fill, stubs={**testhome.STUBS, "python3": slow}) as app:
             app.call("settings", "openAt", "displays", "night-light")
             s = app.until(lambda s: s["rows"])
             self.assertEqual(self.page(s), "Displays")

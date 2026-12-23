@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.prefs
 
 // The launcher's Settings › Mouse (the wheel's scroll speed), Launcher (fuzzy search, shortcut hints), Firefox (its links, tab bar and start), Computer name, Remote login (sshd), Notifications (how long a popup stays,
 // the two sounds, the desktop's own sounds on/off, the internet connection's notifications, FUMonitor's alerts), Crash reports and Update channel. Startup stays in Launcher.qml: its rows are the app rows.
@@ -106,86 +107,44 @@ Item {
         const o = Object.assign({}, firefox); o[key] = value; firefox = o
         Quickshell.execDetached([scripts + "/firefox-prefs", key, value])
     }
-    // Settings › Mouse: the wheel's scroll speed, a multiplier in a state file that input.lua reads when it loads (input
-    // scroll_factor; the trackpad has its own). "" = not read yet
-    readonly property string mouseScrollFile: Quickshell.env("HOME") + "/.local/state/nightdrive/mouse-scroll"
-    readonly property var mouseScrolls: [0.5, 0.75, 1, 1.5, 2, 3]
-    property string mouseScroll: ""
-    Sh {
-        id: mouseScrollProc
-        script: 'v=$(cat "$HOME/.local/state/nightdrive/mouse-scroll" 2>/dev/null); echo "${v:-1}"'
-        onResult: text => {
-            b.mouseScroll = String(Number(text.trim()) || 1)
-            const l = b.launcher
-            if (l.level === "mousescroll" && l.query === "") l.selectWhere(r => r.value === Number(b.mouseScroll))
-        }
+    // Settings › Mouse and Notifications: the values, their choices and their writing are prefs/, which Settings' Behaviour
+    // page uses too. Once read, the selection goes on the open page's current one
+    MousePrefs {
+        id: mouse
+        onDone: b.selectCurrent({ mousescroll: scroll })
     }
-    // Saved, then set in the running Hyprland: no reload needed
-    function setMouseScroll(v) {
-        mouseScroll = String(v)
-        Quickshell.execDetached(["bash", "-c",
-            'mkdir -p "$(dirname "$2")" && printf "%s\\n" "$1" > "$2.tmp" && mv "$2.tmp" "$2" && hyprctl eval "hl.config({ input = { scroll_factor = $1 } })" >/dev/null',
-            "_", String(v), mouseScrollFile])
+    readonly property string mouseScroll: mouse.scroll ? String(mouse.scroll) : ""     // Settings' own row; "" = not read yet
+    AlertPrefs {
+        id: alerts
+        onSoundsDone: b.selectCurrent({ soundlevel: level, soundregular: regular, soundurgent: urgent })
     }
-    // Settings › Notifications (hypr/scripts/sounds): file name, shown name, icon
-    property string soundRegular: ""
-    property string soundUrgent: ""
-    readonly property var soundChoices: ({
-        regular: [["plip", "Plip", "bell"], ["drop", "Drop", "bell"], ["tick", "Tick", "bell"], ["retro", "Retro", "bell"], ["glass", "Glass", "bell"]],
-        urgent: [["double-plip", "Double plip", "bell-ring"], ["plip-fall", "Falling plip", "bell-ring"], ["synth-fall", "Synth fall", "bell-ring"],
-                 ["arpeggio", "Arpeggio", "bell-ring"], ["pulse", "Pulse", "bell-ring"]]
-    })
-    readonly property var soundDefaults: ({ regular: "plip", urgent: "double-plip" })
-    // The desktop's own sounds (hypr/scripts/sounds event: screenshot, charger, devices, lock…) and the volume keys'
-    // tick: on | off, "" = not read yet (shown on)
-    property string systemSounds: ""
-    property string volumeTick: ""
-    property string soundLevel: ""            // how loud they all play, % of the output's volume; "" = not read yet
-    readonly property var soundLevelChoices: ["100", "80", "60", "40"]
-    property string netWatch: ""              // "No internet" / "Back online" (hypr/scripts/net-watch): on | off, "" = not read yet (shown on)
-    property string fumon: ""                 // uwsm's failed unit monitor (hypr/scripts/fumon): on | off | none, "" = not read yet
-    function soundName(which, v) { return v === "none" ? "none" : (soundChoices[which].find(t => t[0] === v) || [])[1] }
-    // Settings › Notifications › Show for: how long a popup stays (Notifs.timeout, its notifications.json)
-    readonly property var notifTimes: [2, 3, 4, 5, 7, 10, 15, 20, 30]
-    function setNotifTime(sec) { Notifs.setSeconds(sec) }
+    NotifTime { id: notifTime }
+    function selectCurrent(values) {
+        const l = launcher
+        if (l.query === "" && values[l.level] !== undefined) l.selectWhere(r => r.value === values[l.level])
+    }
+    function soundName(which, v) { return v === "none" ? "none" : alerts.nameOf(which, v) }
     // Settings › Notifications: how long they show, and the two choices with their current sound
     function soundsItems() {
         return [
-            { kind: "nav", name: "Show for", glyph: "timer", target: "notiftime", summary: Math.round(Notifs.timeout / 1000) + " s" },
-            { kind: "nav", name: "Sound volume", glyph: "sliders-horizontal", target: "soundlevel", summary: soundLevel ? soundLevel + " %" : "" },
-            { kind: "nav", name: "Regular sound", glyph: "bell", target: "soundregular", summary: soundName("regular", soundRegular) },
-            { kind: "nav", name: "Urgent sound", glyph: "bell-ring", target: "soundurgent", summary: soundName("urgent", soundUrgent) },
-            { kind: "syssound", key: "system", name: "System sounds", glyph: "volume-2", switchOn: systemSounds !== "off",
+            { kind: "nav", name: "Show for", glyph: "timer", target: "notiftime", summary: notifTime.seconds + " s" },
+            { kind: "nav", name: "Sound volume", glyph: "sliders-horizontal", target: "soundlevel", summary: alerts.level ? alerts.level + " %" : "" },
+            { kind: "nav", name: "Regular sound", glyph: "bell", target: "soundregular", summary: soundName("regular", alerts.regular) },
+            { kind: "nav", name: "Urgent sound", glyph: "bell-ring", target: "soundurgent", summary: soundName("urgent", alerts.urgent) },
+            { kind: "syssound", key: "system", name: "System sounds", glyph: "volume-2", switchOn: alerts.system !== "off",
               sub: "Screenshot, charger, battery, devices, lock, log out, errors" },
-            { kind: "syssound", key: "volume", name: "Volume key tick", glyph: "volume-1", switchOn: volumeTick !== "off",
-              sub: systemSounds === "off" ? "Off with the system sounds" : "A tick at the new level on each step" },
-            { kind: "netwatch", name: "Internet connection", glyph: "globe", switchOn: netWatch !== "off",
+            { kind: "syssound", key: "volume", name: "Volume key tick", glyph: "volume-1", switchOn: alerts.volume !== "off",
+              sub: alerts.system === "off" ? "Off with the system sounds" : "A tick at the new level on each step" },
+            { kind: "netwatch", name: "Internet connection", glyph: "globe", switchOn: alerts.netWatch !== "off",
               sub: "“No internet”, “Back online” and sign-in pages" }
-        ].concat(fumon === "on" || fumon === "off" ? [   // only where uwsm has fumon (up to 0.26)
-            { kind: "fumon", name: "Failed service alerts", glyph: "triangle-alert", switchOn: fumon === "on",
+        ].concat(alerts.hasFumon ? [   // only where uwsm has fumon (up to 0.26)
+            { kind: "fumon", name: "Failed service alerts", glyph: "triangle-alert", switchOn: alerts.fumon === "on",
               sub: "FUMonitor’s “Failed unit detected” and “Unit recovered”" }] : [])
     }
     // ⇧Enter on a sound: plays it without choosing it ("None" has nothing to play)
     function listenSound(it) {
         if (it.value === "none") { launcher.shakeNow(); return }
-        Quickshell.execDetached([scripts + "/sounds", "play", it.which, it.value])
-    }
-    // Settings › Notifications: the current sounds; select the current one
-    Sh {
-        id: soundsProc
-        script: 's="$HOME/.config/hypr/scripts/sounds"; "$s" regular; "$s" urgent; "$s" system; "$s" volume; "$s" level'
-        onResult: text => {
-            const f = text.trim().split("\n")
-            b.soundRegular = f[0] || ""
-            b.soundUrgent = f[1] || ""
-            b.systemSounds = f[2] || ""
-            b.volumeTick = f[3] || ""
-            b.soundLevel = f[4] || ""
-            const l = b.launcher
-            if (l.level === "soundlevel" && l.query === "") l.selectWhere(r => r.value === b.soundLevel)
-            if ((l.level === "soundregular" || l.level === "soundurgent") && l.query === "")
-                l.selectWhere(r => r.value === (l.level === "soundregular" ? b.soundRegular : b.soundUrgent))
-        }
+        alerts.listen(it.which, it.value)
     }
     // Settings › Crash reports (hypr/scripts/crash-report): on | off, "" = not read yet (its row shows once read)
     property string crashReports: ""
@@ -195,18 +154,6 @@ Item {
         id: crashReportsProc
         command: [b.scripts + "/crash-report", "status"]
         onResult: text => { b.crashReports = text.trim() }
-    }
-    // Settings › Notifications: whether net-watch tells of the internet dropping (the bar's icon shows it either way)
-    Sh {
-        id: netWatchProc
-        script: '"$HOME/.config/hypr/scripts/net-watch" status'
-        onResult: text => { b.netWatch = text.trim() }
-    }
-    // Settings › Notifications: whether FUMonitor runs (its row shows only where uwsm has it)
-    Sh {
-        id: fumonProc
-        script: '"$HOME/.config/hypr/scripts/fumon" status'
-        onResult: text => { b.fumon = text.trim() }
     }
 
     function footer(level, query) {
@@ -221,23 +168,21 @@ Item {
     }
     // The rows that show only once read (Firefox, Remote login, Crash reports) are in the root search too, so read
     // them on every open, not only on entering Settings: after a reload they were missing until Settings was opened
-    function opened() { firefoxProc.running = true; remoteLoginProc.running = true; crashReportsProc.running = true }
+    function opened() { firefoxProc.running = true; remoteLoginProc.running = true; crashReportsProc.running = true; launcher.readPrefs() }
     function entered(level) {
         if (level === "settings" || level === "compname") compNameProc.running = true
         if (level === "settings" || level === "channel") channelProc.running = true
         if (level === "settings" || level === "remotelogin") remoteLoginProc.running = true
         if (level === "settings" || level === "browser") firefoxProc.running = true
-        if (level === "settings" || level === "mousescroll") mouseScrollProc.running = true
-        if (level === "sounds" || level === "soundlevel" || level === "soundregular" || level === "soundurgent") soundsProc.running = true
-        if (level === "sounds") { fumonProc.running = true; netWatchProc.running = true }
+        if (level === "settings" || level === "mousescroll") mouse.read()
+        if (level === "sounds" || level === "soundlevel" || level === "soundregular" || level === "soundurgent") alerts.readSounds()
+        if (level === "sounds") alerts.readAlerts()
         if (level === "settings" || level === "crashreports") crashReportsProc.running = true
         if (level === "notiftime") Qt.callLater(() => launcher.selectWhere(r => r.summary === "current"))   // the cursor on the current time
     }
-    // What each switch's row plays on Shift+Enter
-    readonly property var syssoundFile: ({ system: "system/screenshot", volume: "system/volume" })
     function shiftActivate(it) {
         if (it.kind === "sound") listenSound(it)
-        if (it.kind === "syssound") Quickshell.execDetached([scripts + "/sounds", "file", Quickshell.env("HOME") + "/.local/share/nightdrive/sounds/" + syssoundFile[it.key] + ".wav"])
+        if (it.kind === "syssound") alerts.listenEvent(it.key)
     }
 
     function items(level, q) {
@@ -259,8 +204,8 @@ Item {
                       sub: "The next 30 days’ events by title or place; Enter opens one in Calendar", switchOn: launcher.prefs.calendar }] : [])
         }
         if (level === "mousescroll") {
-            const cur = Number(mouseScroll)
-            return [{ kind: "header", name: "Scroll speed" }].concat(mouseScrolls.map(v => ({ kind: "mousescroll", value: v, name: v + "× " + (v < 1 ? "slower" : v > 1 ? "faster" : "(normal)"),
+            const cur = mouse.scroll
+            return [{ kind: "header", name: "Scroll speed" }].concat(mouse.scrolls.map(v => ({ kind: "mousescroll", value: v, name: v + "× " + (v < 1 ? "slower" : v > 1 ? "faster" : "(normal)"),
                 glyph: v === cur ? "check" : "mouse", summary: v === cur ? "current" : (v === 1 ? "default" : undefined) })))
                 .concat([{ kind: "note", name: "The mouse wheel’s speed. The trackpad keeps its own" }])
         }
@@ -297,20 +242,20 @@ Item {
         }
         if (level === "sounds") return { all: soundsItems().map(t => ({ item: t, text: t.name })) }
         if (level === "notiftime") {
-            const cur = Math.round(Notifs.timeout / 1000)
-            return notifTimes.map(v => ({ kind: "notiftime", value: v, name: v + " seconds", glyph: v === cur ? "check" : "timer",
-                summary: v === cur ? "current" : (v * 1000 === Notifs.defaultTimeout ? "default" : undefined) }))
+            const cur = notifTime.seconds
+            return notifTime.choices.map(v => ({ kind: "notiftime", value: v, name: v + " seconds", glyph: v === cur ? "check" : "timer",
+                summary: v === cur ? "current" : (v === notifTime.defaultSeconds ? "default" : undefined) }))
         }
         if (level === "soundlevel") {
-            return soundLevelChoices.map(v => ({ kind: "soundlevel", value: v, name: v + " %", glyph: v === soundLevel ? "check" : "volume-2",
-                summary: v === soundLevel ? "current" : (v === "100" ? "default" : undefined) }))
+            return alerts.levels.map(v => ({ kind: "soundlevel", value: v, name: v + " %", glyph: v === alerts.level ? "check" : "volume-2",
+                summary: v === alerts.level ? "current" : (v === "100" ? "default" : undefined) }))
                 .concat([{ kind: "note", name: "Of the output’s own volume. An alarm always plays at 100 %" }])
         }
         if (level === "soundregular" || level === "soundurgent") {
             const which = level === "soundregular" ? "regular" : "urgent"
-            const cur = which === "regular" ? soundRegular : soundUrgent
-            return soundChoices[which].concat([["none", "None", "bell-off"]]).map(t => ({ kind: "sound", which: which, value: t[0], name: t[1],
-                glyph: t[0] === cur ? "check" : t[2], summary: t[0] === cur ? "current" : (t[0] === soundDefaults[which] ? "default" : undefined) }))
+            const cur = which === "regular" ? alerts.regular : alerts.urgent
+            return alerts.choicesOf(which).map(t => ({ kind: "sound", which: which, value: t[0], name: t[1],
+                glyph: t[0] === cur ? "check" : t[2], summary: t[0] === cur ? "current" : (t[0] === alerts.defaults[which] ? "default" : undefined) }))
         }
         if (level === "channel") {
             // Choosing the other one switches the branch and updates in a terminal (it says why if it can't, e.g. own changes)
@@ -326,10 +271,10 @@ Item {
         const l = launcher
         if (it.kind === "lpref") { l.keepSelection(); l.setPref(it.key, !l.prefs[it.key]); return true }
         if (it.kind === "firefox") { l.keepSelection(); setFirefox(it.key, it.switchOn ? it.off : it.on); return true }
-        if (it.kind === "mousescroll") { l.keepSelection(); setMouseScroll(it.value); return true }   // stays open: try it, then another
-        if (it.kind === "notiftime") {   // stays open, like the sounds: the check moves once Notifs has read the file
+        if (it.kind === "mousescroll") { l.keepSelection(); mouse.setScroll(it.value); return true }   // stays open: try it, then another
+        if (it.kind === "notiftime") {   // stays open, like the sounds: the check moves at once
             l.keepSelection()
-            setNotifTime(it.value)
+            notifTime.set(it.value)
             return true
         }
         if (it.kind === "crashreports") {
@@ -342,37 +287,28 @@ Item {
         if (it.kind === "remotenet") { l.keepSelection(); setRemoteNet(!it.switchOn); return true }
         if (it.kind === "netwatch") {
             l.keepSelection()
-            netWatch = netWatch === "off" ? "on" : "off"
-            Quickshell.execDetached([scripts + "/net-watch", netWatch])
+            alerts.setNetWatch(!it.switchOn)
             return true
         }
         if (it.kind === "fumon") {
             l.keepSelection()
-            fumon = fumon === "on" ? "off" : "on"
-            Quickshell.execDetached([scripts + "/fumon", fumon])
+            alerts.setFumon(!it.switchOn)
             return true
         }
         if (it.kind === "syssound") {    // turned on, it plays one (the tick, or the screenshot's shutter) to hear it
             l.keepSelection()
-            const on = !it.switchOn
-            if (it.key === "system") systemSounds = on ? "on" : "off"
-            else volumeTick = on ? "on" : "off"
-            Quickshell.execDetached(["bash", "-c", '"$1" "$2" "$3" && [ "$3" = on ] && "$1" event "$4"', "_", scripts + "/sounds",
-                                     it.key, on ? "on" : "off", it.key === "volume" ? "volume" : "screenshot"])
+            if (it.key === "system") alerts.setSystem(!it.switchOn)
+            else alerts.setVolume(!it.switchOn)
             return true
         }
         if (it.kind === "soundlevel") {  // stays open and plays one, as the sounds below do
             l.keepSelection()
-            soundLevel = it.value
-            Quickshell.execDetached(["bash", "-c", '"$1" level "$2" && "$1" file "$3"', "_", scripts + "/sounds", it.value,
-                                     Quickshell.env("HOME") + "/.local/share/nightdrive/sounds/regular/plip.wav"])
+            alerts.setLevel(it.value)
             return true
         }
         if (it.kind === "sound") {       // stays open: each sound plays as it's chosen, so they can be compared
             l.keepSelection()
-            if (it.which === "regular") soundRegular = it.value
-            else soundUrgent = it.value
-            Quickshell.execDetached(["bash", "-c", '"$1" "$2" "$3" && "$1" play "$2"', "_", scripts + "/sounds", it.which, it.value])
+            alerts.setSound(it.which, it.value)
             return true
         }
         if (it.kind === "channel") {

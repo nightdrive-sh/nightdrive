@@ -3,17 +3,24 @@ import qs
 import qs.kit
 
 // A setting on its page, under its section's name when it is the section's first; among the search's hits, with its page at
-// the right. The arrow says it opens elsewhere: the launcher, or an app's own settings.
+// the right. What stands at its right is its control's (SettingsPage.qml): a value, a switch, a slider, a check. Without a
+// control an arrow says it opens elsewhere: the launcher, or an app's own settings.
 Item {
     id: root
     required property QtObject c
     required property var row
+    property var control: null
     property string heading: ""
     property bool first: false          // the page's first: no room over its heading
     property bool selected: false
     property bool active: false
     signal clicked()
+    signal muted()                      // a slider's icon clicked
     readonly property bool hit: row.where !== undefined
+    readonly property string kind: hit ? "hit" : control ? control.kind : "elsewhere"
+    readonly property string note: hit ? "" : (control && control.note) || row.note || ""
+    readonly property bool off: !hit && !!control && control.off === true
+    readonly property alias ground: ground
     implicitHeight: ground.y + ground.height
 
     Text {
@@ -29,33 +36,49 @@ Item {
         c: root.c
         y: head.visible ? head.y + head.height + 6 : 0
         width: root.width
-        height: 40
+        height: root.note !== "" ? 52 : 40
         selected: root.selected
         active: root.active
-        TapHandler { onTapped: root.clicked() }
+        TapHandler {
+            id: tap
+            onTapped: if (root.kind === "slider" && tap.point.pressPosition.x < name.x) root.muted(); else root.clicked()
+        }
         Text {
             id: glyph
             textFormat: Text.PlainText
             x: root.c.rowPad; anchors.verticalCenter: parent.verticalCenter
-            text: Icons.g(root.row.glyph); font.family: Icons.familyLight; font.pixelSize: 17
+            text: Icons.g((root.control && root.control.glyph) || root.row.glyph); font.family: Icons.familyLight; font.pixelSize: 17
             color: root.selected ? root.c.accent : root.c.dim
         }
-        Text {
-            textFormat: Text.PlainText
+        Column {
+            id: name
             anchors { left: glyph.right; leftMargin: 14; right: end.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-            elide: Text.ElideRight
-            text: root.row.name
-            color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
+            spacing: 1
+            opacity: root.off ? 0.5 : 1
+            Text {
+                width: parent.width
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                text: root.row.name
+                color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
+            }
+            Text {
+                visible: root.note !== ""
+                width: parent.width
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+                text: root.note
+                color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
+            }
         }
-        Text {
+        RowEnd {
             id: end
-            textFormat: Text.PlainText
             anchors { right: parent.right; rightMargin: root.c.rowPad; verticalCenter: parent.verticalCenter }
-            width: Math.min(implicitWidth, ground.width * 0.45)
-            elide: Text.ElideRight
-            text: root.hit ? root.row.where : Icons.g("arrow-up-right")
-            color: root.c.faint
-            font.family: root.hit ? root.c.font : Icons.familyLight; font.pixelSize: root.hit ? Theme.size.small : 15
+            c: root.c
+            kind: root.kind
+            row: root.row
+            control: root.control
+            room: ground.width
         }
     }
 }

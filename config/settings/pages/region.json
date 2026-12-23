@@ -3,8 +3,8 @@
   "glyph": "calendar-clock",
   "words": "country",
   "sections": [
-    { "name": "", "rows": [
-      {"id": "date-time", "name": "Dates and times", "glyph": "calendar-clock", "words": "format locale 24 hour 12 hour am pm week starts monday sunday country", "level": "region"}
+    { "name": "Dates and times", "rows": [
+      {"id": "date-time", "name": "Dates and times", "glyph": "calendar-clock", "words": "format locale 24 hour 12 hour am pm week starts monday sunday country"}
     ] }
   ]
 }

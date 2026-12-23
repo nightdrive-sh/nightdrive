@@ -4,28 +4,30 @@
   "words": "look style",
   "sections": [
     { "name": "Theme", "rows": [
-      {"id": "themes", "name": "Themes", "glyph": "swatch-book", "words": "appearance look style", "level": "themes"},
-      {"id": "color", "name": "Color", "glyph": "palette", "words": "accent violet purple blue teal green amber rose gray", "level": "themecolor"},
-      {"id": "font", "name": "Font", "glyph": "type", "words": "typeface text letters", "level": "themefont", "needs": ["trial:font"]},
-      {"id": "background", "name": "Background", "glyph": "wallpaper", "words": "wallpaper desktop image picture", "level": "background"},
+      {"id": "themes", "name": "Theme", "glyph": "swatch-book", "words": "appearance look style"},
+      {"id": "color", "name": "Color", "glyph": "palette", "words": "accent violet purple blue teal green amber rose gray"},
+      {"id": "font", "name": "Font", "glyph": "type", "words": "typeface text letters", "needs": ["trial:font"]},
+      {"id": "background", "name": "Background", "glyph": "wallpaper", "words": "wallpaper desktop image picture"},
       {"id": "theme-editor", "name": "Theme Editor", "glyph": "paint-bucket", "words": "window terminal opacity transparency border shadow", "run": ["qs", "ipc", "call", "themeeditor", "open"]}
     ] },
     { "name": "Top bar", "rows": [
-      {"id": "top-bar-items", "name": "Items", "glyph": "layout-list", "words": "panel modules icons show hide clock battery order", "level": "baritems"},
-      {"id": "top-bar-opacity", "name": "Opacity", "glyph": "panel-top", "words": "panel transparency transparent", "level": "baropacity"},
-      {"id": "top-bar-icons", "name": "Icon colors", "glyph": "contrast", "words": "panel white black light dark text", "level": "baricons"},
-      {"id": "top-bar-highlight", "name": "Highlight", "glyph": "highlighter", "words": "panel active workspace", "level": "barhl"},
-      {"id": "top-bar-date", "name": "Date format", "glyph": "calendar", "words": "panel clock time day", "level": "bardate"},
-      {"id": "top-bar-logo", "name": "Logo", "glyph": "square", "words": "panel launcher icon", "level": "topbar"}
+      {"id": "top-bar-items", "name": "Items", "title": "Top bar items", "glyph": "layout-list", "words": "panel modules icons show hide clock battery order"},
+      {"id": "top-bar-opacity", "name": "Opacity", "glyph": "panel-top", "words": "panel transparency transparent"},
+      {"id": "top-bar-icons", "name": "Icon color", "glyph": "contrast", "words": "panel white black light dark text"},
+      {"id": "top-bar-icon-opacity", "name": "Icon opacity", "glyph": "blend", "words": "panel transparency text faint"},
+      {"id": "top-bar-highlight", "name": "Highlight", "glyph": "highlighter", "words": "panel active workspace"},
+      {"id": "top-bar-date", "name": "Date format", "glyph": "calendar", "words": "panel clock time day"},
+      {"id": "top-bar-logo", "name": "Logo", "glyph": "square", "words": "panel launcher icon", "note": "Opens the launcher"}
     ] },
     { "name": "Bottom bar", "rows": [
       {"id": "bottom-bar", "name": "Show bottom bar", "glyph": "panel-bottom", "words": "sessions claude quick tasks dock taskbar panel hide", "level": "bottombar"},
       {"id": "bottom-bar-sound", "name": "Bottom bar sound", "glyph": "volume-2", "words": "sessions claude chime", "level": "bottombar"}
     ] },
     { "name": "Screensaver", "rows": [
-      {"id": "screensaver-style", "name": "Style", "glyph": "sparkles", "words": "saver idle lock", "level": "saverstyle"},
-      {"id": "screensaver-after", "name": "Start after", "glyph": "timer", "words": "saver idle lock minutes", "level": "saverafter"},
-      {"id": "screen-off", "name": "Screen off after", "glyph": "monitor-off", "words": "idle sleep minutes display", "level": "screenoff"}
+      {"id": "screensaver-style", "name": "Style", "glyph": "sparkles", "words": "saver idle lock"},
+      {"id": "screensaver-after", "name": "Start after", "glyph": "timer", "words": "saver idle lock minutes"},
+      {"id": "screen-off", "name": "Screen off after", "glyph": "monitor-off", "words": "idle sleep minutes display"},
+      {"id": "screensaver-preview", "name": "Preview", "glyph": "monitor-play", "words": "try saver"}
     ] }
   ]
 }

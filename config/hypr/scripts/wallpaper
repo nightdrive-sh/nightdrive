@@ -5,7 +5,8 @@
 #                          copied to ~/Pictures/Wallpapers first, as add does, so it stays when the original goes
 #   wallpaper list         "path<TAB>preview<TAB>name<TAB>group<TAB>own (1/0)" for the launcher's Settings › Background; creates missing previews
 #   wallpaper list --json  {current, wallpapers: [{path, name, group, own}]}, without making previews
-#   wallpaper add          picks images with a file chooser, copies them to ~/Pictures/Wallpapers and sets the last one as wallpaper
+#   wallpaper add [--stay] picks images with a file chooser, copies them to ~/Pictures/Wallpapers and sets the last one as wallpaper; the launcher
+#                          opens at Background then, unless --stay (Settings' window)
 #   wallpaper remove <image> moves an own image (~/Pictures/Wallpapers) to the trash; if it was the wallpaper, falls back to the default
 #   wallpaper current [--json]  prints the current image path ({"path": …})
 set -euo pipefail
@@ -84,7 +85,8 @@ case ${1:-} in
       last=$dst
     done <<<"$files"
     [[ -n $last ]] && "$0" set "$last"
-    qs ipc call launcher openLevel background >/dev/null 2>&1 || true ;;
+    # The launcher closed for the picker; a Settings window asks for its own page by itself (--stay)
+    [[ ${2:-} == --stay ]] || qs ipc call launcher openLevel background >/dev/null 2>&1 || true ;;
   remove)
     f=$(readlink -f "${2:?usage: wallpaper remove <file>}")
     [[ $f == "$(readlink -f "$own")"/* && -f $f ]] || { echo "not an own wallpaper: $f" >&2; exit 1; }
@@ -114,5 +116,5 @@ case ${1:-} in
         mine=$([[ $f == "$own"/* ]] && echo 1 || echo 0)   # own image: the launcher lets ⌘⌫ delete it
         printf '%s\t%s\t%s\t%s\t%s\n' "$f" "$t" "$name" "$group" "$mine"
       done ;;
-  *) sed -n '2,8p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,12p' "$0" >&2; exit 2 ;;
 esac
