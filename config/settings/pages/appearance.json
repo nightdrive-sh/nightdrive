@@ -6,7 +6,7 @@
     { "name": "Theme", "rows": [
       {"id": "themes", "name": "Themes", "glyph": "swatch-book", "words": "appearance look style", "level": "themes"},
       {"id": "color", "name": "Color", "glyph": "palette", "words": "accent violet purple blue teal green amber rose gray", "level": "themecolor"},
-      {"id": "font", "name": "Font", "glyph": "type", "words": "typeface text letters", "level": "themefont"},
+      {"id": "font", "name": "Font", "glyph": "type", "words": "typeface text letters", "level": "themefont", "needs": ["trial:font"]},
       {"id": "background", "name": "Background", "glyph": "wallpaper", "words": "wallpaper desktop image picture", "level": "background"},
       {"id": "theme-editor", "name": "Theme Editor", "glyph": "paint-bucket", "words": "window terminal opacity transparency border shadow", "run": ["qs", "ipc", "call", "themeeditor", "open"]}
     ] },

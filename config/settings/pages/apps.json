@@ -12,7 +12,7 @@
     ] },
     { "name": "Installed apps", "rows": [
       {"id": "contacts", "name": "Contacts", "glyph": "contact", "words": "accounts", "run": ["~/.local/bin/contacts", "settings"], "needs": ["plugin:contacts"]},
-      {"id": "firefox", "name": "Firefox", "glyph": "globe", "words": "browser tabs tab bar links new window", "level": "browser", "needs": ["command:firefox"]},
+      {"id": "firefox", "name": "Firefox", "glyph": "globe", "words": "browser tabs tab bar links new window", "level": "browser", "needs": ["firefox"]},
       {"id": "forge", "name": "Forge", "glyph": "box", "words": "3d printer", "run": ["~/.local/bin/nightforge", "settings"], "needs": ["plugin:forge"]},
       {"id": "home-assistant", "name": "Home Assistant", "glyph": "house", "words": "home buttons lights types", "level": "homeprefs", "needs": ["plugin:home-assistant"]},
       {"id": "mail", "name": "Mail", "glyph": "mail", "words": "email accounts signature", "run": ["~/.local/bin/nightmail", "settings"], "needs": ["plugin:mail"]}

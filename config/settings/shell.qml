@@ -25,7 +25,10 @@ ShellRoot {
 
         Pages {
             id: model
-            onLoaded: if (!page(win.page) && pages.length) win.page = pages[0].id
+            onLoaded: {
+                if (win.wanted) win.place(win.wanted.page, win.wanted.row)
+                if (!page(win.page) && pages.length) win.page = pages[0].id
+            }
             onErrorChanged: if (error !== "") toast.show(error, { danger: true })
         }
         readonly property int most: 760     // the rows' width: wider, a setting's name and its end would be far apart
@@ -38,8 +41,11 @@ ShellRoot {
         onSearchingChanged: index = 0
 
         // The page, with that row picked (its first one without): the sidebar, a hit, `settings NAME`
-        function show(id, row) {
-            search.text = ""
+        function show(id, row) { search.text = ""; place(id, row) }
+        // Asked for before the pages are read (`settings NAME` starting the window, a reload): then once they are
+        property var wanted: null
+        function place(id, row) {
+            wanted = model.pages.length ? null : { page: id, row: row }
             page = id
             index = Math.max(0, shown.findIndex(r => r.id === row))
             Qt.callLater(() => { if (index) list.positionViewAtIndex(index, ListView.Contain); else list.positionViewAtBeginning() })
@@ -149,8 +155,8 @@ ShellRoot {
 
     AppKeep {
         name: "settings"
-        state: ({ page: win.page, index: win.index, search: search.text })
-        onLoaded: kept => { if (kept) { win.page = kept.page; search.text = kept.search; win.index = kept.index } }
+        state: ({ page: win.page, row: win.searching ? "" : win.shown[win.index]?.id || "", search: search.text })
+        onLoaded: kept => { if (kept) { search.text = kept.search; win.place(kept.page, kept.row) } }
     }
     AppReload {}
 }

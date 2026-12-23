@@ -66,16 +66,19 @@ class Pages(unittest.TestCase):
 
     def test_needs(self):
         with tempfile.TemporaryDirectory() as home, mock.patch.object(pages, "HOME", Path(home)), \
-                mock.patch.object(pages, "POWER", Path(home) / "power"), mock.patch.object(pages, "answer", lambda _: None):
+                mock.patch.object(pages, "POWER", Path(home) / "power"), mock.patch.object(pages, "answer", lambda _: None), \
+                mock.patch.object(pages, "says", lambda *_: "none"):
             ids = {r["id"] for p in pages.load() for r in p["rows"]}
-            self.assertFalse(ids & {"battery", "mail", "tailscale", "game-mode", "claude-accounts", "other-displays"})
+            self.assertFalse(ids & {"battery", "mail", "tailscale", "game-mode", "claude-accounts", "other-displays", "font", "firefox", "remote-login"})
             self.assertIn("wifi", ids)
             (Path(home) / ".cache/nightdrive").mkdir(parents=True)
             (Path(home) / ".cache/nightdrive/plugins").write_text("mail\nmirroring\n")
             (Path(home) / "power/BAT0").mkdir(parents=True)
             (Path(home) / "power/BAT0/type").write_text("Battery\n")
+            (Path(home) / ".config/quickshell/local").mkdir(parents=True)
+            (Path(home) / ".config/quickshell/local/trials").write_text("font  # tried\n")
             rows = {r["id"]: r for p in pages.load() for r in p["rows"]}
-            self.assertLessEqual({"battery", "mail", "other-displays"}, set(rows))
+            self.assertLessEqual({"battery", "mail", "other-displays", "font"}, set(rows))
             self.assertEqual(rows["mail"]["run"], [home + "/.local/bin/nightmail", "settings"])
             (Path(home) / "power/BAT0/scope").write_text("Device\n")        # a mouse's
             self.assertFalse(pages.battery(""))

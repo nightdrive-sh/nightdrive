@@ -11,7 +11,6 @@ none of what it lists; a new kind of it is a function in NEEDS.
 """
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -55,11 +54,35 @@ def game_mode(_):
     return (answer([CONFIG / "hypr/scripts/game-mode", "status", "--json"]) or {}).get("available") is True
 
 
+def says(*command):
+    """The first word one of the desktop's own scripts prints, "" when it can't run."""
+    try:
+        return (subprocess.run(command, capture_output=True, text=True, timeout=3).stdout.split() or [""])[0]
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def ssh_server(_):
+    return says(CONFIG / "hypr/scripts/remote-login", "status") in ("on", "off")
+
+
+def firefox(_):     # started once: its settings are in its profile
+    return says(CONFIG / "hypr/scripts/firefox-prefs", "status") not in ("", "none")
+
+
+def trial(name):    # what is being tried on this machine only (ThemeLevels.qml's trials, docs/make-it-yours.md)
+    try:
+        lines = (HOME / ".config/quickshell/local/trials").read_text().splitlines()
+    except OSError:
+        return False
+    return name in [line.partition("#")[0].strip() for line in lines]
+
+
 def claude_accounts(_):
     return len(answer([CONFIG / "topbar/scripts/claude-accounts", "--all", "--json"]) or []) > 1
 
 
-NEEDS = {"plugin": plugin, "command": lambda name: shutil.which(name) is not None, "battery": battery,
+NEEDS = {"plugin": plugin, "trial": trial, "battery": battery, "firefox": firefox, "ssh-server": ssh_server,
          "game-mode": game_mode, "claude-accounts": claude_accounts}
 
 

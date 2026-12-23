@@ -14,7 +14,6 @@
   F8 (play)          Play/pause {!deck}
   Hyper W            WhatsApp {whatsapp}
   Hyper S            Settings (a search over them all)
-  Hyper A            Slack {slack}
   Hyper Y            YouTube {youtube}
   ⌘ Esc / F3         Notifications (history, do not disturb)
   ⌘ Ctrl L           Lock screen

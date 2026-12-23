@@ -95,6 +95,15 @@ class Search(unittest.TestCase):
         self.app.until(lambda s: called.exists(), 5)
         self.assertIn("ipc call launcher openLevel wifi", called.read_text())
 
+    def test_ipc_before_the_pages_are_read(self):
+        # `settings night-light` starting the window: it answers before pages.py has
+        slow = "#!/bin/sh\nsleep 1.5\nexec %s \"$@\"\n" % sys.executable
+        with appkeys.App("config/settings", stubs={"python3": slow}) as app:
+            app.call("settings", "openAt", "displays", "night-light")
+            s = app.until(lambda s: s["rows"])
+            self.assertEqual(self.page(s), "Displays")
+            self.assertIn("Night light", self.picked(s))
+
 
 if __name__ == "__main__":
     unittest.main()
