@@ -54,6 +54,27 @@ class Moves(unittest.TestCase):
         self.assertEqual((out["moved"], sorted(out["ids"])), (2, ["a1@b.c", "n1@shop.fi"]))
         self.assertEqual([self.folder_of(i) for i in out["ids"]], [["Trash"], ["Trash"]])
 
+    def test_an_id_that_starts_with_id(self):
+        # A stranger's Message-ID "id:a1@b.c" is not a1@b.c: alone or among others, only the mail asked for moves
+        self.deliver("id:a1@b.c", "Mallory <m@evil.example>", "Crafted")
+        self.notmuch("new", "--quiet")
+        out = self.run_lib("move.py", "Trash", "subject:Crafted", "acc/INBOX")
+        self.assertEqual(out, {"moved": 1, "ids": ["id:a1@b.c"]})
+        self.assertEqual(self.folder_of("a1@b.c"), ["INBOX"])
+        out = self.run_lib("move.py", "Archive", "subject:Crafted or id:n1@shop.fi", "acc/Trash", "acc/INBOX")
+        self.assertEqual(sorted(out["ids"]), ["id:a1@b.c", "n1@shop.fi"])
+        self.assertEqual(self.folder_of("a1@b.c"), ["INBOX"])
+
+    def test_more_than_one_argument_holds(self):
+        # 3000 ids of ~200 characters are past what one argument may hold on any of our machines (128 or 512 KiB)
+        n = 3000
+        for i in range(n):
+            (self.root / "acc/INBOX/cur" / f"many{i}:2,S").write_text(
+                f"From: l@b.c\nTo: me@x.y\nSubject: Many\nMessage-ID: <{'m' * 190}{i}@b.c>\n"
+                "Date: Mon, 07 Dec 2026 10:00:00 +0200\n\nx\n")
+        self.notmuch("new", "--quiet")
+        self.assertEqual(self.run_lib("move.py", "Trash", "subject:Many", "acc/INBOX")["moved"], n)
+
     def test_delete_of_a_renamed_file(self):
         self.renamed_behind("a1@b.c")
         self.inbox("delete", "a1@b.c")

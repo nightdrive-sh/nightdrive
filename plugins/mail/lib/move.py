@@ -36,6 +36,7 @@ from ids import notmuch
 
 ARCHIVE = "Archive"
 EX_TEMPFAIL = 75
+BATCH = 200      # messages asked about in one run: an argument has a limit (128 KiB on x86)
 
 
 def index():
@@ -72,16 +73,20 @@ def target(path, dest, unread=False):
     return os.path.join(d, name)
 
 
-def all_files(query):
-    """{message id: its files} for the s-expression's messages, in one run. One whose file mbsync renamed meanwhile isn't
-    in it (notmuch show opens each, and ends with 1): files_of asks for that by itself."""
+def all_files(mids):
+    """{message id, without "id:": its files}, a notmuch run for every BATCH of them. One whose file mbsync renamed
+    meanwhile isn't in it (notmuch show opens each, and ends with 1): files_of asks for that by itself."""
     import browse       # only here: the window's own move is mostly of one message
-    out = subprocess.run(["notmuch", "show", "--format=json", "--body=false", "--entire-thread=false", "--exclude=false",
-                          "--query=sexp", query], capture_output=True, text=True).stdout
-    try:
-        return {m["id"]: m["filename"] for m in browse.walk(json.loads(out or "[]"), [])}
-    except ValueError:
-        return {}
+    found = {}
+    for i in range(0, len(mids), BATCH):
+        try:
+            out = subprocess.run(["notmuch", "show", "--format=json", "--body=false", "--entire-thread=false",
+                                  "--exclude=false", "--query=sexp", ids.messages(mids[i:i + BATCH])],
+                                 capture_output=True, text=True).stdout
+            found.update((m["id"], m["filename"]) for m in browse.walk(json.loads(out or "[]"), []))
+        except (ValueError, OSError):
+            pass
+    return found
 
 
 def files_of(mid):
@@ -134,15 +139,16 @@ def moved_files(dest, query, sources, unread, syntax):
     def lost(files):
         return any(source(f) and not os.path.exists(f) for f in files)
 
-    found = [i.removeprefix("id:") for i in notmuch("search", "--output=messages", "--exclude=false", *syntax, "--",
-                                                    query).split()]
+    # As notmuch prints them, "id:" before each: ids.message takes that off once, and a stranger's Message-ID that
+    # itself starts with "id:" would be another message's id if it were taken off here too
+    found = notmuch("search", "--output=messages", "--exclude=false", *syntax, "--", query).split()
     if not found:
         return 0, []
-    known = all_files(ids.messages(found)) if len(found) > 1 else {}
+    known = all_files(found) if len(found) > 1 else {}
     kept = all_mail_dirs()
     moved, done, rescanned = 0, [], False
     for mid in found:
-        files = known.get(mid)
+        files = known.get(mid.removeprefix("id:"))
         if files is None or lost(files):
             files = files_of(mid)
         if not rescanned and lost(files):
@@ -154,7 +160,7 @@ def moved_files(dest, query, sources, unread, syntax):
         n = move_one([f for f in files if os.path.exists(f)], dest, unread, source, kept)
         if n:
             moved += n
-            done.append(mid)
+            done.append(mid.removeprefix("id:"))
     if moved:
         index()
     return moved, done
