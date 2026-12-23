@@ -265,7 +265,8 @@ That copy guards against mistakes, not against losing the machine. To have it el
 - **Without** (a server): `install-server.sh --offsite REPO` there sends it with [restic](https://restic.net) after
   each nightly run, to a server over SSH (a Hetzner Storage Box), S3 or another disk. Setting it up and getting the
   Hub back from it: the Hub's [README](https://github.com/nightdrive-sh/nightdrive-hub#off-the-machine). **Save the
-  password it makes** in your password manager. Settings › Hub and `nightdrive hub status` say when it last went; the
+  password it makes** in your password manager. "Unknown option: --offsite" means older Hub code: get the newer
+  first ([Updating the Hub](#updating-the-hub)). Settings › Hub and `nightdrive hub status` say when it last went; the
   top bar shows a red box with a cross once none has in 3 days.
 
 The commands, on the Hub's machine:
