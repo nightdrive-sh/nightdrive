@@ -1,5 +1,6 @@
 import QtQuick
 import qs.kit
+import "Chips.js" as Chips
 import "Page.js" as Page
 
 // ⌘K (#5819): the groups as the sidebar has them, under their headings, each with how many of its lights are on. With
@@ -20,10 +21,19 @@ AppGoTo {
     }
     function things() {
         const out = []
-        for (const r of store.rooms) for (const s of Page.sections(r)) for (const b of s.blocks)
-            if (Page.known(store.types, b))
-                out.push({ text: store.blockName(r, b), room: r.id, key: b.id, inside: s, glyph: b.glyph || store.types[b.type].glyph,
-                           detail: r.name + (s.title ? " · " + s.title : ""), section: "On the pages", whenTyped: true })
+        for (const r of store.rooms) for (const p of Page.places(store.types, r, true)) {
+            const row = look(r, p)
+            if (row) out.push(Object.assign(row, { room: r.id, key: p.key, section: "On the pages", whenTyped: true,
+                                                   detail: r.name + (p.section && p.section.title ? " · " + p.section.title : "") }))
+        }
         return out
+    }
+    // A chip, a block or a light in a group of them by its name; null for a section, and for what this Home can't show
+    function look(r, p) {
+        if (p.kind === "chip") return Chips.known(store.chipDomains, p.chip)
+            ? { text: store.nameOf(r, { id: p.chip.entity, name: p.chip.name }), glyph: p.chip.glyph || "rectangle-ellipsis" } : null
+        if (p.kind === "member") return { text: store.nameOf(r, r.lights.find(l => l.id === p.id) || { id: p.id }), glyph: "lightbulb" }
+        return p.kind === "block" && Page.known(store.types, p.block)
+            ? { text: store.blockName(r, p.block), glyph: p.block.glyph || store.types[p.block.type].glyph } : null
     }
 }

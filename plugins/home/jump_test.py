@@ -51,6 +51,7 @@ DRIVER = r"""
                 // From Claude's field, its text kept
                 win.claudeShown = true; claude.focusForward()
                 until(() => TextKeys.typing(keys.Window.activeFocusItem), "Claude's field")
+                keys.Window.activeFocusItem.clear()       // the other test's draft, kept on disk
                 type("ab")
                 const field = keys.Window.activeFocusItem
                 field.cursorPosition = 0
@@ -63,6 +64,26 @@ DRIVER = r"""
                 type("row"); keyClick(Qt.Key_Return)
                 wait(50)
                 out.left = [at(), keys.activeFocus, win.claudeShown]
+                // A light in a group of them, the group opened for it
+                keys.forceActiveFocus(); jump.show()
+                const e = jump.items.find(r => r.key === "all/light.e")
+                win.goPlace(e); jump.close(); wait(50)
+                out.member = [at(), page.key]
+                // Far down a closed section of a long page: opened and in sight
+                const many = (p, n) => Array.from({ length: n }, (_, i) => ({ id: p + i, type: "light", entity: "light." + p + i }))
+                store.rooms = store.rooms.concat([{ id: "long", name: "Long", lights: [], sections: [
+                    { id: "l1", blocks: many("x", 20) }, { id: "l2", title: "Deep", closed: true, blocks: many("y", 30) }] }])
+                win.inPage = false
+                jump.show(); type("y29"); keyClick(Qt.Key_Return)
+                wait(400)
+                const y = page.face.mapToItem(page.view, 0, 0).y
+                out.far = [at(), page.key, y >= 0 && y + page.face.height <= page.view.height]
+                // Gone while the menu was open: nothing else gets the keys
+                win.pickRoom("rows"); win.inPage = false
+                jump.show(); type("y29")
+                store.rooms = store.rooms.filter(r => r.id !== "long")
+                keyClick(Qt.Key_Return)
+                out.gone = at()
             } catch (e) { out.error = String(e) + e.stack }
             console.warn("RESULT " + JSON.stringify(out))
             Qt.quit()
@@ -84,7 +105,8 @@ class Jump(unittest.TestCase):
             "ctrl": "hall page menu", "again": ["hall page", True], "kept": ["hall page menu", 3, 1],
             "thing": "front", "shown": ["cards page", "l1"],
             "field": ["cards page menu", "ab"], "back": ["cards page", True, "ab"],
-            "left": ["rows page", True, True]}, log[-2000:])
+            "left": ["rows page", True, True],
+            "member": ["cards page", "all/light.e"], "far": ["long page", "y29", True], "gone": "rows groups"}, log[-2000:])
 
     def test_covered(self):
         # In one pane Claude covers the page: it makes way for the group picked
@@ -96,6 +118,7 @@ class Jump(unittest.TestCase):
         self.assertTrue(got, log[-4000:])
         self.assertTrue(got.get("covered"), got)
         self.assertEqual(got["left"], ["rows page", True, False])
+        self.assertEqual((got["far"], got["gone"]), (["long page", "y29", True], "rows groups"))
 
 
 if __name__ == "__main__":

@@ -36,9 +36,11 @@ ShellRoot {
         function roomAt(i) { if (store.rooms.length) pickRoom(store.rooms[Math.max(0, Math.min(store.rooms.length - 1, i))].id) }
         // ⌘K's pick (RoomJump): the page's keys, as one goes there to do something; Claude over the page makes way
         function goPlace(p) {
+            // Taken away while the menu was open (Claude, another computer): the keys mustn't land on another group's lights
+            if (!store.rooms.some(r => r.id === p.room)) { toast.show(p.text + " isn't in Home any more"); return }
             if (covered) claudeShown = false
             pickRoom(p.room)
-            if (p.key) page.show(p.key, p.inside)
+            if (p.key && !page.show(p.key)) { toast.show(p.text + " isn't on the page any more"); inPage = false; keys.forceActiveFocus(); return }
             inPage = onePane || page.places.length > 0
             keys.forceActiveFocus()
         }

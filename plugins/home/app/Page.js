@@ -109,8 +109,8 @@ function sectionKey(s) { return "s:" + s.id }
 function memberKey(b, id) { return b.id + "/" + id }
 // A section has a heading when it has a name, or when it must have one to be opened or filled
 function headed(s) { return !!s.title || !!s.closed || !s.blocks.length }
-// open: key → true or false, as the user left it; else closed sections and all groups start closed
-function isOpen(open, key, s) { return open[key] !== undefined ? open[key] : s ? !s.closed : false }
+// open: key → true or false, as the user left it; else closed sections and all groups start closed. true: all are open
+function isOpen(open, key, s) { return open === true ? true : open[key] !== undefined ? open[key] : s ? !s.closed : false }
 
 // What the keys go through, in order: [{ key, kind: "chip" | "section" | "block" | "member", chip, section, block, id }]
 function places(types, room, open) {
