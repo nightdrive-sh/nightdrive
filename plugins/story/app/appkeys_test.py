@@ -15,6 +15,7 @@ import appkeys_case  # noqa: E402
 class Story(appkeys_case.Case):
     APP, FOLDER = "story", "plugins/story/app"
     PLACES = {"tree": ["j"], "narrow tree": ["j"]}
+    GOES = ((["j"], "epi", "Epilogue"), (["g", "g", "j", "h"], "day", "Day 1"))
     SKIP = {k: "the tree marks nothing: ⇧ held moves as without it" for k in ("⇧↑", "⇧↓")}
 
     @classmethod
@@ -41,6 +42,9 @@ class Story(appkeys_case.Case):
         if token == "⌘J" and "Claude" in a["texts"]:
             return "Claude" not in b["texts"]       # a wide window has it beside the text already: it hides
         return super().right(token, *({**s, "nav": self.tree(s)} for s in (a, b)))
+
+    def test_link_while_writing(self):
+        self.link_while_writing("tree", "Return")
 
     def test_tab_on_a_group(self):
         """Tab on a group with no text of its own makes none: only ⏎ does (#5667)."""

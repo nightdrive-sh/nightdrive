@@ -206,6 +206,14 @@ ShellRoot {
             store.pick(row.id)
         }
 
+        // ⌘K's file (FileJump): picked in the tree, its groups unfolded; where the tree doesn't show, its text
+        function goTo(id) {
+            if (!store.rows.some(r => r.id === id)) return
+            store.reveal(id)
+            store.pick(id)
+            if (store.file && (panes.onePane || !panes.treeWanted)) toText(); else toTree()
+        }
+
         // The stories: switch, or make a new one with its Overview.md and Characters/
         function storyMenu(anchor) {
             const items = store.projects.map(p => ({ text: p.name, glyph: p.name === store.project ? "book-open-text" : "book",
@@ -262,7 +270,7 @@ ShellRoot {
         }
 
         // A prompt or a menu has the keys: a turn of the panes would take them from it
-        readonly property bool asking: namePanel.visible || menu.shown
+        readonly property bool asking: namePanel.visible || menu.shown || fileJump.shown
         // From the text and Claude's field too: what AppKeys does only where the tree has the keys, or has no word for.
         // Not over the key sheet: the key then closes it, as any does (⌘\ went to the text under it, and letters into the file)
         Shortcut { sequence: "F2"; enabled: !namePanel.visible && !sheet.shown; onActivated: win.rename() }
@@ -283,6 +291,7 @@ ShellRoot {
                 app: "story"
                 c: win.look
                 sheet: sheet; list: tree; view: tree.view
+                goTo: win.asking || editor.writing ? null : fileJump        // while writing ⌘K is the text's link
                 marks: false
                 rows: store.shown; index: store.index
                 onPicked: i => store.pickAt(i)
@@ -432,6 +441,12 @@ ShellRoot {
             }
         }
 
+        FileJump {
+            id: fileJump
+            c: win.look; store: store
+            onWent: id => win.goTo(id)
+            onStory: name => { win.openStory(name); win.toTree() }
+        }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }
 

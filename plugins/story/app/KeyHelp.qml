@@ -9,6 +9,7 @@ QtObject {
             Shared.line("move", "Move, opening each file"),
             Shared.like("stepView", "Ctrl ↑ ↓", "The same: the file before, after"),
             Shared.line("ends"),
+            Shared.line("goto", "Go to a file, or another story: a few letters of its name, ⏎"),
             Shared.line("views", "The tree's rows, by their place"),
             Shared.like(["back", "open"], "← →  h l", "Fold a group, unfold it (←: to its group)"),
             Shared.like("open", "⏎  o  e  Esc", "Write in it (a group: a text of its own)"),

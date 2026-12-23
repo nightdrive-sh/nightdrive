@@ -19,6 +19,7 @@ A writing app for stories, with Claude as your helper on the right. Each story i
 | ⌥→ ⌥← | Move into the one above, and out of its group again |
 | `d`, `Delete` or ⌘⌫ | Move to the trash; Undo (⌘Z) in the notice puts it back in its place |
 | `s` or ⌘O | Another story, or a new one |
+| ⌘K | Go to a file, in a folded group too, or to another story: type a few letters of its name, `Enter` (while writing ⌘K is a link) |
 | ⌘B or ⌘\ | Hide or show the tree (while writing ⌘B is bold) |
 | `c` in the tree, ⌘J | To Claude's field (its question, when it asks one); ⌘J again hides Claude |
 | ⌘End in Claude's field, the round ↓ | Claude's conversation back to its newest line; read back, new lines don't pull it down |
