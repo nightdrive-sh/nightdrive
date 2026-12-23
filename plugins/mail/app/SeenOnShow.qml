@@ -24,7 +24,7 @@ QtObject {
         if (!shown || !pending.length) return
         const ids = pending
         pending = []
-        nm.tag(["-unread"], ids.map(i => nm.idQuery(i)).join(" or "), () => seen.marked())
+        nm.tagIds(["-unread"], ids, () => seen.marked())
     }
     onShownChanged: flush()
 }

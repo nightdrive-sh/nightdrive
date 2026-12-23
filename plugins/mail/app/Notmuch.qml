@@ -162,10 +162,14 @@ QtObject {
         try { return JSON.parse(t) } catch (e) { return { error: t.trim() || "No answer from " + script.replace(/^.*\//, ""), lost: true } }
     }
 
-    // Moves a query's messages to a folder of their account (lib/move.py), e.g. "Trash".
+    // Moves messages to a folder of their account (lib/move.py), e.g. "Trash". which: a query, or a list of ids, which
+    // goes on stdin as it may be thousands (one argument holds some 1500 of them, #5834)
     readonly property string mover: composer.replace(/compose\.py$/, "move.py")
     // from: the folders the files may move from ("account/INBOX"); a message's files elsewhere stay
-    function move(folder, query, from, done) { python(mover, [folder, query].concat(from), done) }
+    function move(folder, which, from, done) {
+        if (Array.isArray(which)) python(mover, ["--ids", folder].concat(from), done, JSON.stringify(which))
+        else python(mover, [folder, which].concat(from), done)
+    }
 
     // Deletes a query's messages in Trash (or folder: "Spam") for good (lib/erase.py); done gets { erased } or { error }.
     readonly property string eraser: composer.replace(/compose\.py$/, "erase.py")
@@ -228,6 +232,18 @@ QtObject {
     // done(ok): whether notmuch took them (it prints nothing itself, and a Process gives only its output here)
     function tag(changes, query, done) {
         proc.createObject(nm, { command: ["sh", "-c", "notmuch tag \"$@\" && echo ok", "tag"].concat(changes, ["--", query]),
+                                done: t => { if (done) done(t.trim() === "ok") } })
+    }
+    // The same for messages by their ids, however many: notmuch reads them on stdin, 200 a line, as one argument holds
+    // only some 1500 (#5834). changes: tags of Mail's own, which need no encoding there. and: more of the query, for
+    // each line ("and not …"). A line end in an id would begin a line of its own (notmuch keeps none in one)
+    function tagIds(changes, ids, done, and) {
+        const lines = []
+        for (let i = 0; i < ids.length; i += 200) {
+            const some = ids.slice(i, i + 200).map(x => idQuery(x).replace(/[\r\n]/g, " ")).join(" or ")
+            lines.push(changes.join(" ") + " -- (" + some + ")" + (and ? " " + and : "") + "\n")
+        }
+        proc.createObject(nm, { command: ["sh", "-c", "notmuch tag --batch && echo ok"], input: lines.join(""),
                                 done: t => { if (done) done(t.trim() === "ok") } })
     }
 

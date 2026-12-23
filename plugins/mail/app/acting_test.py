@@ -102,6 +102,33 @@ class Moving(Base):
         self.m.until("toast.text.indexOf('undone') >= 0 || toast.text.indexOf('error') >= 0")
         self.assertEqual(json.loads(self.said()), {"undone": True})
 
+    def test_thousands_and_back(self):
+        """More ids than one argument holds (512 KiB on 16k pages) lose the inbox tag, and ⌘Z brings each back (#5834)."""
+        n, per = 3000, 10
+        for i in range(n):
+            mid, first = (f"{'m' * 172}{k:04}@b.c" for k in (i, i - i % per))
+            (self.m.root / f"two/INBOX/cur/{i}:2,S").write_text(
+                f"From: L <l@b.c>\nTo: two@example.org\nSubject: Many\nMessage-ID: <{mid}>\n"
+                + (f"In-Reply-To: <{first}>\n" if mid != first else "")
+                + f"Date: Mon, 07 Dec 2026 10:00:{i % per:02} +0200\n\nHello\n")
+        # A stranger's id that reads as a query, were it not quoted, and one that stays where it is
+        self.mail("odd")
+        self.m.insert("two/INBOX", 'From: <o@b.c>\nSubject: Quoted\nMessage-ID: <x"or(tag:inbox)or"%41@b.c>\n'
+                                   "Date: Mon, 07 Dec 2026 11:00:00 +0200\n\nHello\n", "+inbox", "-unread")
+        self.m.notmuch("new", "--quiet")
+        self.m.start()
+        self.m.until(f"win.threads.length === {n // per + 2}")
+        self.still()
+        self.m.js("ops.moveThread('Trash', 'Moved to Trash', win.threads.filter(t => t.subject !== 'odd')); 0")
+        self.m.wait(lambda: self.m.js("!ops.steps.working && !reading.want"), "never moved", 90)
+        self.assertIn("⌘Z undoes", self.said())
+        self.assertEqual(self.tagged("folder:two/Trash and not tag:inbox"), n + 1)
+        self.assertEqual((self.tagged("tag:inbox"), self.subjects("INBOX")), (1, "odd"))
+        self.m.js("ops.undo(); 0")
+        self.m.wait(lambda: self.m.js("!ops.steps.working && !reading.want"), "never moved back", 90)
+        self.assertIn("Undone", self.said())
+        self.assertEqual(self.tagged("folder:two/INBOX and tag:inbox"), n + 2)
+
     def test_one_marked_stays_marked(self):
         self.inbox()
         self.go("c")

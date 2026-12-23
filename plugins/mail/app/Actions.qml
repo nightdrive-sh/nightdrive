@@ -99,8 +99,8 @@ QtObject {
     // it has a copy in an inbox (one you sent yourself, or from one of your accounts to another), which would go from
     // there too, though its file stays.
     function tagMoved(dir, ids, done) {
-        if (dir === "INBOX") nm.tag(["+inbox"], ids, done)
-        else nm.tag(["-inbox"], "(" + ids + ") and not folder:/INBOX$/", done)
+        if (dir === "INBOX") nm.tagIds(["+inbox"], ids, done)
+        else nm.tagIds(["-inbox"], ids, done, "and not folder:/INBOX$/")
     }
     readonly property string untagged: "the mail index didn't take the change"
     // done(why): "" once it has moved, else why it didn't
@@ -110,13 +110,13 @@ QtObject {
             done(why)
         })
     }
-    // done(why, ids): ids is the query of the messages that did move (#4713): only they get the tag, and come back with
-    // ⌘Z. One whose file couldn't be moved stays where it shows
-    function moveIds(to, query, from, done) {
-        nm.move(to, query, from, r => {
-            if (r.error !== undefined) { done(r.error || "no answer from move.py", ""); return }
-            const ids = (r.ids || []).map(i => nm.idQuery(i)).join(" or ")
-            if (!ids) { done("nothing was there to move. Try again after the next sync", ""); return }
+    // which: a query, or a list of ids. done(why, ids): ids are the messages that did move (#4713), null when none did:
+    // only they get the tag, and come back with ⌘Z. One whose file couldn't be moved stays where it shows
+    function moveIds(to, which, from, done) {
+        nm.move(to, which, from, r => {
+            if (r.error !== undefined) { done(r.error || "no answer from move.py", null); return }
+            const ids = r.ids || []
+            if (!ids.length) { done("nothing was there to move. Try again after the next sync", null); return }
             tagMoved(to, ids, ok => done(ok ? "" : untagged, ids))
         })
     }

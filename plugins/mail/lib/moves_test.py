@@ -129,6 +129,18 @@ class Moves(unittest.TestCase):
         self.many("INBOX", n)
         self.assertEqual(self.run_lib("move.py", "Trash", "subject:Many", "acc/INBOX")["moved"], n)
 
+    def test_ids_on_stdin(self):
+        # The window's ⌘Z gives back every id that moved (#5834); an id is only itself, whatever it holds
+        n = 3000
+        self.many("INBOX", n)
+        self.crafted()
+        mids = self.run_lib("move.py", "Trash", "subject:Many or subject:Crafted", "acc/INBOX")["ids"]
+        p = subprocess.run([sys.executable, str(HERE / "move.py"), "--ids", "INBOX", "acc/Trash"], env=self.env,
+                           capture_output=True, text=True, input=json.dumps([*mids, 'x") (tag inbox', "* or *"]))
+        out = json.loads(p.stdout)
+        self.assertEqual((out["moved"], sorted(out["ids"])), (n + 1, sorted(mids)), p.stderr)
+        self.assertEqual(self.count("folder:acc/Trash"), 0)
+
     def test_sorting_more_than_one_argument_holds(self):
         # Sorted into a folder, brought back, and sorted by the fetch: each moves and tags all of them (#5829)
         n = 3000

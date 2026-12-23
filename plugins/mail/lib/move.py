@@ -2,9 +2,11 @@
 """Moves the messages of a notmuch query to a sibling folder of the one they are in (the account's Trash, Archive …).
 
     move.py [--sexp] [--unread] FOLDER QUERY [FROM …]     e.g. move.py Trash thread:0000000000000005 example/INBOX
+    move.py --ids [--unread] FOLDER [FROM …]              the messages' ids on stdin, a JSON list
 
 QUERY is notmuch's infix syntax (Mail's window), or with --sexp its s-expression syntax (inbox.py, whose ids are
-quoted strings there: ids.py).
+quoted strings there: ids.py). --ids is for any number of messages (the window's ⌘Z after thousands moved), which one
+argument doesn't hold (#5834).
 
 FROM are the folders files may move from: "account/INBOX" (under ~/Mail), or "INBOX" for that folder in any account.
 A message's files elsewhere stay: one mailed between two of your accounts is in both, and only the account being
@@ -169,8 +171,12 @@ def main():
     args = sys.argv[1:]
     unread = "--unread" in args
     args = [a for a in args if a != "--unread"]
-    syntax = ["--query=sexp"] if args[:1] == ["--sexp"] else []
-    dest, query, *sources = args[len(syntax):]
+    syntax = ["--query=sexp"] if args[:1] in (["--sexp"], ["--ids"]) else []
+    if args[:1] == ["--ids"]:
+        dest, *sources = args[1:]
+        query = ids.batches(json.load(sys.stdin))
+    else:
+        dest, query, *sources = args[len(syntax):]
     # Only the messages that did move: a caller tags (and undoes) those, not what the query asked for
     moved, done = move_files(dest, query, sources, unread, syntax)
     print(json.dumps({"moved": moved, "ids": done}))
