@@ -74,7 +74,10 @@ function connect() {
     changed();
   });
   on("change", d => {
+    const was = chain();
     Object.assign(live.parts, d.parts);
+    // Before the next drawing: of two effects alike, only this tells that the one under a finger moved
+    if (chain() !== was) replaced();
     era(d.era);
     settle();
     changed();
@@ -89,6 +92,7 @@ function connect() {
     changed();
   };
 }
+const chain = () => JSON.stringify([live.parts.picked, live.parts.effects?.map(f => f.type)]);
 function era(now) {
   if (now === live.era) return;
   live.era = now;
@@ -119,11 +123,14 @@ const place = o => o.op === "effect" ? `effect ${o.track} ${o.index} ${o.type}` 
 
 // The song's own values of a track's sound, with those set here over them. A null isn't kept: back at the preset's place
 export const values = (op, track, own) => over(place({ op, track }), own);
-// The picked track's effect at `index` the same way: { type, on, params }
-export function effect(index) {
-  const f = live.parts.effects[index], at = place({ op: "effect", track: live.parts.picked, index, type: f.type });
-  const { [ON]: on, ...params } = over(at, { ...f.params, [ON]: f.on !== false });
-  return { type: f.type, on, params };
+// One effect of the picked track's chain, for what is drawn of it to hold on to: a finger that moves after another track
+// was picked or the chain changed, before the page is drawn anew, turns nothing then, rather than what came in its place
+export const aim = index => ({ op: "effect", track: live.parts.picked, index, type: live.parts.effects[index].type });
+const there = fx => live.parts.picked === fx.track ? live.parts.effects?.find((f, i) => i === fx.index && f.type === fx.type) : undefined;
+// It the same way as values: { type, on, params }
+export function effect(fx) {
+  const f = there(fx), { [ON]: on, ...params } = over(place(fx), { ...f?.params, [ON]: f?.on !== false });
+  return { type: fx.type, on, params };
 }
 function over(at, own) {
   const out = { ...own }, head = at + " ";
@@ -163,16 +170,15 @@ export const isHeld = () => held > 0;
 
 // A track's sound turned: op "synth", "fm" or "sound", changes { control: value }
 export const set = (op, track, changes) => turn({ op, track }, changes);
-// The picked track's effect at `index`: its knobs, or on and off
-export const setEffect = (index, changes) => turn(aimed(index), changes);
-export function switchEffect(index, on) {
-  if (live.status !== "open") return;
-  const op = { ...aimed(index), on };
+// An effect's knobs (fx: aim's), or on and off
+export const setEffect = (fx, changes) => { if (there(fx)) turn(fx, changes); };
+export function switchEffect(fx, on) {
+  if (live.status !== "open" || !there(fx)) return;
+  const op = { ...fx, on };
   mine.set(`${place(op)} ${ON}`, { v: on, at: 0 });
   act(op);
 }
-export const effectPreset = (index, preset) => act({ ...aimed(index), preset });
-const aimed = index => ({ op: "effect", track: live.parts.picked, index, type: live.parts.effects[index].type });
+export const effectPreset = (fx, preset) => { if (there(fx)) act({ ...fx, preset }); };
 
 function turn(what, changes) {
   if (live.status !== "open") return;

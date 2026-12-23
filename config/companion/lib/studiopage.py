@@ -132,6 +132,17 @@ class Handler(server.Handler):
                     every + [{"type": "vocoder", "on": True, "params": {"bands": 0.5}}]
             demo._tell()
             return self._send(200, {})
+        if self.path == "/test/both":
+            # Bells has at the same place an effect with a knob of the same name as Bass's
+            with demo.lock:
+                demo.song["tracks"][3]["effects"].append({"type": "reverb", "on": True, "params": {
+                    "size": 0.5, "decay": 0.5, "tone": 0.5, "mix": 0.3}})
+            return self._send(200, {})
+        if self.path == "/test/bells":
+            with demo.lock:
+                demo.picked = 4
+            demo._tell()
+            return self._send(200, {})
         if self.path == "/test/slow":
             demo.slow = 0.4
             return self._send(200, {})

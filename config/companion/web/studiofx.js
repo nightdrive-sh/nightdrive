@@ -5,7 +5,7 @@
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { libs } from "./studiolibs.js";
-import { effect, effectPreset, live, setEffect, switchEffect } from "./studiolive.js";
+import { aim, effect, effectPreset, live, setEffect, switchEffect } from "./studiolive.js";
 import { lay, slider, tap } from "./studioknob.js";
 import { div, names } from "./studioparts.js";
 
@@ -26,7 +26,7 @@ export function open(box, colour, again) {
     box.append(div("sc-none", live.parts.picked === null ? "This song has no tracks" : "No effects on this track. Add one in Studio"));
     return { draw() {}, lay() {} };
   }
-  const at = picked(), kind = Effects.byType(chain()[at].type);
+  const at = picked(), fx = aim(at), kind = Effects.byType(fx.type);
   const row = div("sc-chain"), tiles = chain().map((f, i) => tile(f, i, i === at, again));
   tiles.forEach((t, i) => { if (i) row.append(div("sc-then", glyph("chevron-right"))); row.append(t); });
   box.append(row);
@@ -39,13 +39,13 @@ export function open(box, colour, again) {
 
   const first = kind.presets[0].params;
   // A knob the song doesn't have yet stands where Studio's panel shows it, at the first preset's place
-  const now = () => { const f = effect(at); return { ...f, params: { ...first, ...f.params } }; };
-  const presets = names("sc-presets", kind.presets.map(p => p.name), i => effectPreset(at, kind.presets[i].name));
+  const now = () => { const f = effect(fx); return { ...f, params: { ...first, ...f.params } }; };
+  const presets = names("sc-presets", kind.presets.map(p => p.name), i => effectPreset(fx, kind.presets[i].name));
   const cells = div("sc-cells");
   for (const { k, label } of kind.knobs) {
     cells.append(slider({
       label, colour, centred: kind.type === "eq" && k !== "focus", get: () => now().params[k],
-      set: v => setEffect(at, { [k]: v }), reset: () => first[k], text: () => Effects.show(kind.type, k, now().params[k]),
+      set: v => setEffect(fx, { [k]: v }), reset: () => first[k], text: () => Effects.show(kind.type, k, now().params[k]),
     }));
   }
   box.append(presets, cells);
@@ -53,7 +53,7 @@ export function open(box, colour, again) {
     lay: () => lay(cells, box, NARROW),
     draw() {
       drawTiles();
-      const f = now(), i = Effects.presetIndex(f);
+      const f = effect(fx), i = Effects.presetIndex(f);
       presets.mark(i, i < 0 ? Effects.nearestPreset(f) : -1);
       for (const c of cells.children) c.draw();
       // Off it still turns, as in Studio: set up first, then switched in
@@ -67,11 +67,12 @@ function tile(f, i, on, again) {
   const kind = Effects.byType(f.type), name = kind ? kind.name : f.type;
   const el = div("sc-fx" + (on ? " on" : ""), `<button class="sc-fn" aria-pressed="${on}"><b>${esc(name)}</b><span></span></button>`
     + (kind ? `<button class="sc-switch" role="switch" aria-label="${esc(name)}"><i></i></button>` : ""));
+  const fx = aim(i);
   const [pick, power] = el.children, says = pick.querySelector("span");
   tap(pick, () => { own[live.parts.picked] = i; again(); });
-  if (power) tap(power, () => switchEffect(i, !effect(i).on));
+  if (power) tap(power, () => switchEffect(fx, !effect(fx).on));
   el.draw = () => {
-    const now = effect(i), p = kind ? Effects.presetIndex(now) : -1;
+    const now = effect(fx), p = kind ? Effects.presetIndex(now) : -1;
     const words = !now.on ? "Off" : !kind ? "Unknown" : p >= 0 ? kind.presets[p].name : "Your own";
     if (says.textContent !== words) says.textContent = words;
     el.classList.toggle("quiet", !now.on);

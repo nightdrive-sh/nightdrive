@@ -53,6 +53,26 @@ out.near = await ev(`document.querySelector('.sc-presets .near')?.textContent`);
 await tap(0, knob("Mix")); await tap(0, knob("Mix"));
 await sleep(200);
 out.putBack = (await chain(1))[1].params.mix;
+// Another track picked in Studio while a finger moves, its next step before the page is drawn anew: nothing is turned
+await ev(`fetch("/test/both").then(r => r.text())`);
+await sleep(200);
+await press(0, knob("Mix")); await move(0, 0, 30, 4); await sleep(150);
+out.late = await ev(`(async () => {
+  const { live, setEffect } = await import("/studiolive.js"), slide = document.querySelector('${knob("Mix")}');
+  const y = slide.getBoundingClientRect().y, drawn = window.requestAnimationFrame, waits = [];
+  window.requestAnimationFrame = f => { waits.push(f); return 0; };     // the drawing doesn't come first
+  await fetch("/test/bells").then(r => r.text());
+  for (let i = 0; i < 100 && live.parts.picked !== 4; i++) await new Promise(r => setTimeout(r, 10));
+  for (let id = 0; id < 20; id++) slide.dispatchEvent(new PointerEvent("pointermove", { pointerId: id, clientY: y - 300, bubbles: true }));
+  setEffect({ op: "effect", track: 2, index: 1, type: "delay" }, { mix: 1 });
+  await new Promise(r => setTimeout(r, 200));
+  window.requestAnimationFrame = drawn;
+  waits.forEach(f => drawn(f));
+  return live.parts.picked; })()`);
+await lift(0);
+out.lateSong = await song();
+out.lateToast = await ev(`document.querySelector('.toast')?.textContent || ""`);
+await track("Drums"); await track("Bass");
 // The pick stays while another track is looked at
 await track("Keys");
 out.empty = await ev(`document.querySelector('.sc-none').textContent`);
@@ -134,6 +154,13 @@ class Effects(unittest.TestCase):
             self.assertEqual((s["wrong"], s["turns"]), ([], 41), name)
         self.assertEqual([w for w in self.saw["phone"]["wrong"] if len(w) > 2], [])
         self.assertTrue(s["unknown"] and not s["unknownSwitch"])
+
+    def test_another_track_picked_under_a_moving_finger(self):
+        s = self.saw["effects"]
+        bells = s["lateSong"]["tracks"][3]["effects"]
+        self.assertEqual((s["late"], [f["params"]["mix"] for f in bells]), (4, [0.3, 0.3]))
+        self.assertLess(s["lateSong"]["tracks"][1]["effects"][1]["params"]["mix"], 1)
+        self.assertEqual(s["lateToast"], "")
 
     def test_an_effect_taken_away_under_a_finger(self):
         s = self.saw["effects"]
