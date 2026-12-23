@@ -7,8 +7,9 @@ import "Format.js" as Format
 // Nautilus and the others) and prints each as it is ready; got maps a file's path to its thumbnail's URL. Asked for the
 // rows on show whenever they change (a moment later, so a folder read in parts or j held down asks once), only for
 // the files not asked yet as they are now (path and modified time): a picture changed is drawn again, and one that
-// can't be drawn isn't tried at every change (#5785). A new folder stops the last one's run. Pictures, PDFs, videos,
-// 3D models (3MF, STL) and G-code only: thumbs.py passes over the rest.
+// can't be drawn isn't tried at every change (#5785). A new folder stops the last one's run; a change in the same one
+// doesn't, or a video would never be drawn beside a file written on and on. Pictures, PDFs, videos, 3D models (3MF,
+// STL) and G-code only (Format.isDrawn).
 Item {
     id: root
     required property string helperDir   // plugins/files/lib
@@ -20,6 +21,7 @@ Item {
     property var asked: ({})              // path → the file's time when it was answered, with a thumbnail or without
     property var next: ({})               // path → time: the run about to start
     property var batch: ({})              // the same of the run going on
+    property bool again: false            // the rows changed during a run let go on: asked for the rest after it
 
     onRowsChanged: if (on) later.restart()
     onOnChanged: if (on) later.restart()
@@ -31,8 +33,16 @@ Item {
 
     Timer { id: later; interval: 150; onTriggered: root.ask() }
     function ask() {
-        const want = rows.filter(r => !r.dir && asked[r.path] !== time(r))
-        if (runner.running) runner.running = false
+        const want = rows.filter(r => !r.dir && Format.isDrawn(r.path.slice(r.path.lastIndexOf("/") + 1)) && asked[r.path] !== time(r))
+        again = false
+        if (runner.running) {
+            // Still at work on what is on show (one of them changed is asked again after)
+            const shown = {}
+            for (const r of rows) shown[r.path] = true
+            const left = Object.keys(batch).filter(p => asked[p] !== batch[p])
+            if (left.length && left.every(p => shown[p])) { again = true; return }
+            runner.running = false
+        }
         if (!want.length) return
         next = {}
         for (const r of want) next[r.path] = time(r)
@@ -75,6 +85,7 @@ Item {
                 for (const p in root.batch) if (root.asked[p] !== root.batch[p]) { root.asked[p] = root.batch[p]; root.pending[p] = "" }
             root.batch = {}
             root.apply()
+            if (root.again) { root.again = false; later.restart() }
         }
     }
 }

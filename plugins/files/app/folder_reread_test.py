@@ -54,6 +54,10 @@ class Reread(unittest.TestCase):
         # The wait lets listing.py's watch be there first, as a person's save comes long after the folder is opened
         self.grown("", ["sh", "-c", 'sleep 1; head -c 12000 /dev/zero > "$0"'])
 
+    def test_a_write_told_before_its_row_came(self):
+        """listing.py quicker than the model (a slow drive): the write waits for the rows (#5785, in review)"""
+        self.grown("f.unmatched = { 'f.bin': { size: 12000, modified: 0 } }; f.rebuild()", ["truncate", "-s", "12000"])
+
     def grown(self, then, grow):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp) / "d"

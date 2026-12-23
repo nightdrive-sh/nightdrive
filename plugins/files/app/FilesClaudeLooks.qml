@@ -43,7 +43,7 @@ Item {
     Thumbs {
         id: thumbs
         helperDir: Quickshell.shellDir + "/../lib"
-        rows: Object.keys(looks.known).filter(p => looks.known[p] && !looks.known[p].dir).map(p => ({ path: p, dir: false, modified: looks.known[p].modified }))
+        rows: Object.keys(looks.known).filter(p => looks.known[p] && !looks.known[p].dir).map(p => ({ path: p, dir: false, modified: looks.known[p].modified_ms }))
         on: true
     }
 }
