@@ -66,6 +66,8 @@ export function holdToTalk(button, { heard = () => {}, started = () => {}, done,
     e.preventDefault();
     downAt = Date.now(); upAt = 0;
     if (rec || !when()) return;
+    // a mouse let go beside the button ends it too, as a finger does
+    try { button.setPointerCapture(e.pointerId); } catch { /* gone already */ }
     clearTimeout(soon);
     if (after) soon = setTimeout(listen, after); else listen();
   });

@@ -25,9 +25,10 @@ body.machine-off:not(.hub-ask) .askfab { background: var(--card); box-shadow: no
 body.machine-off:not(.hub-ask) .askfab svg { opacity: .35; }
 /* No room over a question's card (askfab.js): out of sight, still there to measure */
 .askfab.noroom { visibility: hidden; }
-/* Away while you write, under what opens over the page's own column (a view's menu, the phone's side drawer), and on
+/* Away while you write, under what opens over the page's own column (a view's menu or sheet, the phone's side drawer), and on
    Studio's Control: every corner of it is a fader, played with several fingers */
-html.kb .askfab, body.studio-control .askfab, body.side-over .askfab, body:has(.af-app.narrow.drawer) .askfab { display: none; }
+html.kb .askfab, body.studio-control .askfab, body.side-over .askfab, body:has(.af-app.narrow.drawer) .askfab,
+body:has(.detail .scrim) .askfab { display: none; }
 /* An iPad's side panel (Dictate, Actions) keeps its corner: the button stands at the view's end beside it */
 body.side-beside :is(.askfab, .askheard) { right: calc(380px + max(16px, env(safe-area-inset-right))); }
 /* Room at a list's end, so its last row scrolls up clear of the button (and of a floating search it stands on, on a phone) */

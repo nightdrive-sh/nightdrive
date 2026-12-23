@@ -16,6 +16,7 @@ import { icon } from "./icons.js";
 import { glyph } from "./glyph.js";
 import { markdown } from "./markdown.js";
 import { holdToTalk, Recognition } from "./speech.js";
+import { atUnder, leave, moved, release, take } from "./drawerstep.js";
 import { pullDown, rise, sink } from "./sheetdrag.js";
 import { uaSlid } from "./viewslide.js";
 import { writeBar } from "./writebar.js";
@@ -30,7 +31,6 @@ const Cards = await import("./shared/AskClaudeCards.js").catch(() => null);
 const AT_END_PX = 40;      // this close to the bottom still counts as following along
 let view = null;           // the drawer while it is open: { host, el, shade, bar, holding, logSig, headSig, footSig, following, top }
 let made = null;           // the same, kept while it is closed
-let under = "";            // the history's state it opened over (JSON)
 let next = null;           // a notification's view to open once it has closed (its event's detail)
 
 function make() {
@@ -62,11 +62,7 @@ function make() {
 
 export function openAsk() {
   if (view) return;
-  // The step keeps the state of the view under it, which stays open (lightbox.js does the same)
-  if (!history.state?.ask) {
-    under = JSON.stringify(history.state);
-    history.pushState({ ...history.state, ask: true }, "");
-  }
+  take();
   view = made ??= make();
   document.body.append(view.host);
   const box = view.el.querySelector(".log");
@@ -80,23 +76,25 @@ export function openAsk() {
 // A dictated request, from the drawer's button or the floating one (askfab.js): it goes, the drawer showing it
 export function say(words) {
   openAsk();
-  // Claude still on the last request: the words wait in the field, as on the desktop
+  // Claude still on the last request: the words wait in the field, as on the desktop; those that didn't get there too
   if (conv.busy) { view.bar.put(words); return toast("Claude is still on the last request"); }
-  askClaude(words, true);
+  askClaude(words, true).then(ok => { if (!ok) made.bar.put(words); });
 }
 
 function close() {
-  if (history.state?.ask) history.back(); else shut();
+  if (!leave()) shut();
 }
 // The drawer's step left: the views under it didn't change, so they don't hear of it (capture: before their listeners)
 addEventListener("popstate", e => {
-  if (!view || history.state?.ask) return;
+  if (!view) return;
+  if (history.state?.ask) {      // the picture viewer's step over it: a notification's view takes the drawer's too
+    if (next) leave();
+    return;
+  }
+  if (moved()) return void setTimeout(() => { if (view) take(); }, 0);      // the view's own step: once it has heard
+  const mine = atUnder();
   shut({ now: !!next || uaSlid() });
-  if (JSON.stringify(history.state) === under) e.stopImmediatePropagation();
-  if (!next) return;
-  const detail = next;
-  next = null;
-  setTimeout(() => dispatchEvent(new CustomEvent("nightdrive:open-session", { detail, cancelable: true })), 0);
+  if (mine) e.stopImmediatePropagation();
 }, true);
 if (history.state?.ask) history.replaceState(null, "");
 
@@ -108,7 +106,12 @@ function shut({ now = false } = {}) {
   v.bar.rest();
   Object.assign(v, { holding: false, footSig: "" });
   view = null;
+  release();
   sink(v.el, v.shade, () => { if (view !== v) v.host.remove(); }, { now });
+  if (!next) return;
+  const detail = next;
+  next = null;
+  setTimeout(() => dispatchEvent(new CustomEvent("nightdrive:open-session", { detail, cancelable: true })), 0);
 }
 document.addEventListener("keydown", e => {
   if (view && e.key === "Escape" && !document.querySelector(".scrim:not(.askscrim)")) close();

@@ -69,7 +69,8 @@ export function writeBar(el, id, { atEnd, toEnd, to = (words, files) => send(id,
     // the view goes out of sight (Ask Claude's drawer): the field stays only while it holds words
     rest() { if (row.area.value.trim()) row.area.blur(); else close(); },
     // words to check before they go (Ask Claude's, dictated while Claude is still on the last request)
-    put(words) { row.put(words); open(); },
+    // after those written there already
+    put(words) { row.put([row.area.value.trimEnd(), words].filter(Boolean).join(" ")); open(); },
     // Hidden while a question or a permission is what the session waits on (its answers are the footer's); the
     // words written stay in it
     shown(visible) {

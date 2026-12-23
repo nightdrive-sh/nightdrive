@@ -89,7 +89,7 @@ const pull = async (sel, dy, { end = true, step = 25 } = {}) => {
 };
 const click = sel => ev(`document.querySelector(${JSON.stringify(sel)}).click()`);
 const key = k => ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(k)}, bubbles: true }))`);
-const back = () => ev(`history.back()`);
+const back = () => ev(`History.prototype.back.call(history)`);      // the browser's own
 const shown = `!!document.querySelector(".askview")`;
 const still = `!document.querySelector(".askview")?.getAnimations().length && !document.querySelector(".askfab").getAnimations().length`;
 const opened = async () => await until(shown) && await until(still);
@@ -158,7 +158,39 @@ await back(); await closed();
   out.listened = await ev("window.__recs");
   out.quiet = await ev(`document.querySelector(".askheard").hidden`);
 }
-await opened(); await back(); await closed();
+await opened();
+// Held again while Claude works: the words go after a draft in the field, not over it
+{
+  await until(`import("/askdata.js").then(m => !m.conv.busy)`);
+  await ev(`import("/askdata.js").then(m => { m.conv.busy = true; })`);
+  const area = `document.querySelector(".askview textarea")`;
+  await ev(`${area}.value = "Remind me to"`);
+  await ev(`import("/ask.js").then(m => m.say("buy milk"))`);
+  out.after1 = await ev(`${area}.value`);
+  // ... and those that don't get there come back into it
+  await ev(`import("/askdata.js").then(m => { m.conv.busy = false; })`);
+  await ev(`${area}.value = ""`);
+  await ev(`(() => { const f = fetch; window.fetch = (u, o) => o?.method === "POST" ? Promise.reject(new Error("gone")) : f(u, o); window.__f = f; })()`);
+  await ev(`import("/ask.js").then(m => m.say("call Ada"))`);
+  await sleep(300);
+  out.lost = await ev(`${area}.value`);
+  await ev(`window.fetch = window.__f; ${area}.value = ""`);
+}
+await back(); await closed();
+
+// The view under it moves meanwhile: its steps go under the drawer's, which stays, and each closes its own
+{
+  const state = async () => JSON.parse(await ev("JSON.stringify(history.state)"));
+  await press(".askfab"); await opened();
+  await ev(`history.pushState({ app: "tasks", page: 1 }, "")`);
+  await sleep(100);
+  const s1 = await state(), open1 = await ev(shown);
+  await ev(`history.back()`); await sleep(300);           // the view's own step back
+  const s2 = await state(), open2 = await ev(shown);
+  await key("Escape"); await closed(); await sleep(100);
+  const s3 = await state();
+  out.moves = [s1, open1, s2, open2, s3];
+}
 
 // A session's view: over its buttons, not on them; gone with the keyboard up; Escape closes the drawer alone
 await back(); await sleep(700);
@@ -176,11 +208,12 @@ await press(".askfab"); await opened();
 await key("Escape"); await closed(); await sleep(100);
 out.sessionStill = await ev(`!!document.querySelector("body > .detail:not(.leaving)")`);
 
-// Another notification while it is open: its view, the drawer gone
+// Another notification while it is open, a picture of its conversation over it: its view, both gone
 await press(".askfab"); await opened();
+await ev(`import("/lightbox.js").then(m => m.openPictures([{ url: "/icon.png", name: "icon" }]))`);
 await ev(`(() => { const id = document.querySelector('.sessions .tile.ask [data-act="open"]').dataset.id;
   dispatchEvent(new CustomEvent("nightdrive:open-session", { detail: { id }, cancelable: true })); })()`);
-out.notified = await closed() && await until(`document.querySelector("body > .detail:not(.leaving) .dfoot .qs")`) && await ev(`!!document.querySelector("body > .detail:not(.leaving)") && !!history.state?.detail && !history.state.ask`);
+out.notified = await closed() && await until(`document.querySelector("body > .detail:not(.leaving) .dfoot .qs")`) && await ev(`!!document.querySelector("body > .detail:not(.leaving)") && !!history.state?.detail && !history.state.ask && !document.querySelector(".lbox")`);
 // ... which asks a question: the button is over its card, or not there
 await sleep(1300);
 await shot("question");
@@ -190,7 +223,9 @@ out.onQuestion = (await at(".askfab")).bottom > (await at("body > .detail:not(.l
 // The computer off: dimmed, and a tap only says so; with the Hub's Ask Claude there (askdata.js) it isn't
 await back();
 await until(`!document.querySelector("body > .detail")`); await sleep(900);
-await ev(`document.body.classList.add("machine-off")`);
+// (the next state would say it is on again: off.js)
+await ev(`(() => { const l = document.body.classList; l.add("machine-off");
+  l.toggle = (c, on) => c === "machine-off" ? true : DOMTokenList.prototype.toggle.call(l, c, on); })()`);
 const dim = `+getComputedStyle(document.querySelector(".askfab svg")).opacity`;
 out.dim = await ev(dim);
 await press(".askfab", 600); await sleep(300);
@@ -269,6 +304,10 @@ class AskFabTest(unittest.TestCase):
         self.assertEqual(s["draft"], "half a request")
         self.assertTrue(s["heard"] and s["said"] and s["quiet"])
         self.assertEqual(s["listened"], 1)
+        self.assertEqual(s["after1"], "Remind me to buy milk")
+        self.assertEqual(s["lost"], "call Ada")
+        self.assertEqual(s["moves"], [{"app": "tasks", "page": 1, "ask": True}, True,
+                                      {"app": "tasks", "ask": True}, True, {"app": "tasks"}])
         self.assertLessEqual(s["fab"]["bottom"], s["foot"]["top"])
         self.assertFalse(s["onQuestion"])
         self.assertFalse(s["keyboard"])
