@@ -33,8 +33,8 @@ case "$1 $2" in
 EOF
   ;;
   "set switch.gate") echo '{"Device": "Gate", "Note": "Its name says a door, gate or lock"}' ;;
-  "set script.leave") [ "$NIGHTDRIVE_MCP_OPTIONS" = '{"unlock": true}' ] || { echo "home-assistant: script.leave opens lock.front" >&2; exit 1; }
-    echo '{"Device": "Leave"}' ;;
+  "set script.leave") case "$NIGHTDRIVE_MCP_OPTIONS" in *'"unlock": true'*) ;; *) echo "home-assistant: script.leave opens lock.front" >&2; exit 1 ;; esac
+    echo '{"Device": "Leave", "Sets": "lock.front"}' ;;
   *) echo '{"Device": "x"}' ;;
 esac
 """ % json.dumps(STATES)
@@ -108,16 +108,26 @@ class SetTest(Case):
         self.refused("isn't set up", "launchkey-mk3", "knob1", "ha.dim:light.study")
 
     def test_nothing_that_opens_a_door(self):
-        """Access's Unlock and open covers what a control does for Claude too"""
+        """Not even with Unlock and open on: that is for the card, once, and a pad is bumped"""
         self.refused("opens lock.front", "launchkey-mk3", "pad9", "ha.run:script.leave")
         self.refused("looks like a door's", "launchkey-mk3", "pad9", "ha.toggle:switch.gate")
         os.environ["NIGHTDRIVE_MCP_OPTIONS_FROM"] = "oops"
         self.refused("opens lock.front", "launchkey-mk3", "pad9", "ha.run:script.leave")
         self.assertIn('1 {} states', Path(str(self.home) + ".log").read_text(), "asked as Claude, with no choice on")
-        self.allow(unlock=True)
-        claude.put("launchkey-mk3", "pad9", "ha.toggle:switch.gate")
-        claude.put("launchkey-mk3", "pad10", "ha.run:script.leave")
-        self.assertEqual(len(self.own()), 2)
+        self.allow(unlock=True, presence=True)
+        self.refused("opens lock.front", "launchkey-mk3", "pad9", "ha.run:script.leave")
+        self.refused("looks like a door's", "launchkey-mk3", "pad9", "ha.toggle:switch.gate")
+        self.assertIn('1 {"unlock": false, "presence": true} set', Path(str(self.home) + ".log").read_text())
+
+    def test_home_assistant_is_no_in_access(self):
+        for right in ("read", "modify"):
+            access = Path(self.dir.name) / "access.py"
+            access.write_text(f"import sys\nprint('no' if sys.argv[1:] == ['value', 'home-assistant', '{right}'] else 'allow')\n")
+            with mock.patch.object(claude, "ACCESS", str(access)):
+                self.refused("says No to Home Assistant", "launchkey-mk3", "knob1", "ha.dim:light.study")
+        with mock.patch.object(claude, "ACCESS", "/nonexistent"):
+            self.refused("says No to Home Assistant", "launchkey-mk3", "knob1", "ha.dim:light.study")
+            claude.put("launchkey-mk3", "knob1", "volume.deck")     # the rest is Controllers' own
 
 
 class ListTest(Case):

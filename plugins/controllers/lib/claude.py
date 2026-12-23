@@ -5,9 +5,9 @@ action in the user's own words ("the first knob dims the study"). Undo puts back
   claude.py set DEVICE CONTROL ACTION      an action's id, "none" or "default" (the one it came with)
   claude.py restore DEVICE CONTROL WAS     set's undo: its answer's "was"
 
-What Home Assistant's Access keeps from Claude, a control mustn't do for it either: a scene or a script that would open a
-lock, or a switch that looks like a door's, is refused as when Claude runs it (home-assistant set … --check), unless its
-choice Unlock and open is on.
+Home Assistant's row in Access holds here too: No there, and Claude gives no control anything of it. A scene or a script that
+would open a lock (home-assistant set … --check tells), or a switch that looks like a door's, is refused even with its choice
+Unlock and open on: that one lets Claude open a door on the card, once, and a pad would do it whenever it is bumped.
 """
 import json
 import os
@@ -20,6 +20,7 @@ import levels
 import mapping
 import window
 
+ACCESS = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/mcp/access.py"))
 THEIRS = "That is the user's to pick, in Controllers' window; don't try it another way."
 
 
@@ -71,12 +72,28 @@ def checked(entity):
     return facts
 
 
-def thing(action, unlock):
+def as_claude():
+    """Home Assistant as Access has it for Claude: refused where it is No, and home-assistant asked with the area's choices (none
+    that can't be read is on), Unlock and open never"""
+    for right in ("read", "modify"):
+        r = subprocess.run([sys.executable, "-I", ACCESS, "value", "home-assistant", right], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        if r.stdout.strip() not in ("allow", "ask"):
+            raise cli.Wrong("The user's Access (Settings › Claude › Access) says No to Home Assistant, so Claude gives no control anything of it. " + THEIRS)
+    try:
+        options = json.loads(os.environ.get("NIGHTDRIVE_MCP_OPTIONS_FROM") or "{}").get("home-assistant")
+    except (ValueError, AttributeError):
+        options = None
+    options = {**options, "unlock": False} if isinstance(options, dict) else {}
+    os.environ.update(NIGHTDRIVE_MCP="1", NIGHTDRIVE_MCP_OPTIONS=json.dumps(options))
+
+
+def thing(action):
     """The name of what a Home Assistant action is for, "" for another action. Raises when it can't be: a wrong id would leave a
     control that does nothing, with no one told"""
     kind, entity = mapping.split(action)
     if not entity:
         return ""
+    as_claude()
     got = window.things()
     if got["home"]:
         raise cli.Wrong("Home Assistant isn't set up here" if got["home"] == "none" else f"Home Assistant didn't answer ({got['home']}): nothing was changed")
@@ -85,21 +102,9 @@ def thing(action, unlock):
         raise cli.Wrong(f"Home Assistant has no {entity} that a control can have")
     if kind == "ha.dim" and not found["dim"]:
         raise cli.Wrong(f"{entity} can't be dimmed, only turned on and off (ha.toggle, on a pad or a button)")
-    if kind != "ha.dim" and not unlock and checked(entity).get("Note"):
-        raise cli.Wrong(f"{entity} looks like a door's, a gate's or a lock's by its name, which the user's Access (Settings › Claude › "
-                        f"Access › Home Assistant) keeps from Claude. {THEIRS}")
+    if kind != "ha.dim" and checked(entity).get("Note"):
+        raise cli.Wrong(f"{entity} looks like a door's, a gate's or a lock's by its name, and a bumped control shouldn't open one. {THEIRS}")
     return found["name"]
-
-
-def home_options():
-    """Home Assistant's choices in Access, which home-assistant then reads as its own; none that can't be read is on"""
-    try:
-        options = json.loads(os.environ.get("NIGHTDRIVE_MCP_OPTIONS_FROM") or "{}").get("home-assistant")
-    except (ValueError, AttributeError):
-        options = None
-    options = options if isinstance(options, dict) else {}
-    os.environ.update(NIGHTDRIVE_MCP="1", NIGHTDRIVE_MCP_OPTIONS=json.dumps(options))
-    return options
 
 
 def put(device, cid, action):
@@ -108,11 +113,15 @@ def put(device, cid, action):
     value = {"none": "", "default": None}.get(action, action)
     if value and (why := mapping.problem(control, value)):
         raise cli.Wrong(why)
-    name = thing(value, home_options().get("unlock") is True) if value else ""
+    name = thing(value) if value else ""
     key = f"{device.id}.{cid}"
-    values = mapping.ndsettings.read(mapping.AREA)
-    was = values.get(key)
-    mapping.put(device, cid, value)
+    was = None
+
+    def change(values):     # read under the settings' lock, so Undo has what this replaced
+        nonlocal was
+        was = values.get(key)
+        return {key: value}
+    mapping.ndsettings.update(mapping.AREA, change)
     now = mapping.actions(device).get(cid, "")
     state, running = states()
     # device_id, control_id: undo's, as the names are the notification's
