@@ -46,6 +46,7 @@ Your notes as Markdown files in `~/Notes`, in a window to read and write them: y
 - A note or a task Claude makes shows as a card in the conversation; a click opens it (the task in Tasks). A note renamed or moved since says it is no longer there.
 - The note you have open goes to Claude when you ask about it. Your other notes it reads, and any note it changes, only as Access allows (below).
 - There is one conversation for all your notes, kept when you close Notes; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md); without it the robot isn't there.
+- ⌘V in Claude's field, or a drop on Claude, sends a picture with your message; in the note, it goes into the text as before ([more](../../docs/claude.md#claude-beside-an-apps-own-work)).
 
 In Settings › Claude › Access, the Notes row lets Claude list (also by folder or tag), search and read your notes, and, with reads and changes, write a new note (in a folder too), add to the end of one, rename one, move one to another folder and move one to the trash. Each change shows a notification with Undo; nothing is deleted for good.
 

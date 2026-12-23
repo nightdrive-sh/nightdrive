@@ -168,6 +168,7 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 - **Which account:** it looks in the account on show, or in others when you ask. Spam and Trash it reads only while you have that folder open.
 - **Access:** Settings › Claude › Access › Mail applies: with Read at Ask, one card for each message you write; at No, the panel only says so. With Modify at No it proposes nothing. Mail Claude never gets, and codes and passwords, stay hidden as ever.
 - **The conversation:** there is one, kept when you close Mail; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md).
+- **A picture:** paste one with ⌘V (a screenshot) or drop one on Claude, and it goes with your message ([more](../../docs/claude.md#claude-beside-an-apps-own-work)).
 
 ### Sorting into folders
 

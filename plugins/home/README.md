@@ -94,6 +94,7 @@ Claude can arrange the groups for you: ⌘J, or the robot in the page's corner, 
 
 - A group it makes is a card in the conversation, with its icon, lights and sections; a click opens it. A group it changes gets none.
 - The conversation in the window can only read and change the pages: it has no commands, files, web or devices. It goes on from where you left it, until ⋯ › New conversation. It needs Claude Code; without it the button isn't there. Ask Claude and any Claude Code session can arrange the pages too.
+- Hard to say which tile? Take a screenshot of it, paste it with ⌘V in the field (or drop a picture on Claude), and it goes with your message ([more](../../docs/claude.md#claude-beside-an-apps-own-work)).
 
 - Arranging switches nothing: that stays behind Nightdrive's card ([Home Assistant](../home-assistant/README.md)). Claude may put a lock or a door on a page, but opening it asks you all the same, and Claude can't take that question away.
 - What it may do is in Settings › Claude › Access › Home Assistant: Read shows it your pages, Modify lets it change them. Without Presence and location it doesn't see the sensors that tell whether anyone is home, nor an alarm panel (armed away says it too); one you put on a page is only "something" to it, which it can move but not remove.

@@ -189,6 +189,11 @@ Manager): a conversation beside what you are doing, with that app's tools only.
   ([Files](../plugins/files/README.md#claude-beside-the-files)).
 - **Forge**: it talks over the models before you print them and proposes their settings, which one press takes to the
   print's page ([Forge](../plugins/forge/README.md#claude-beside-your-models)).
+- **A picture** goes with what you write in any of them: ⌘V in the field pastes a screenshot or a copied picture, and a
+  picture can be dropped on the conversation. It waits under the field, × takes it back. Other files go only in Story and
+  Forge's designs, where Claude can open them.
+- **Kept until the conversation ends:** Nightdrive's copy of the picture is in `~/.local/state/nightdrive/tasks/pasted/`,
+  and ⋯ › New conversation deletes it. Claude Code keeps its own record of the conversation, as of any session.
 
 ## Signing in again
 

@@ -147,6 +147,7 @@ GNOME's file manager stays installed as Files (Nautilus), out of the Launcher's 
 - **Never read,** selected or not: hidden files, and keys and passwords by their name (`.env`, `id_ed25519`, a `.pem` or `.kdbx`, `passwords.txt`…) or by what they start with. One message reads at most 30 files and 300 000 characters (a file's first 40 000; a PDF's first 40 pages); the next message reads more.
 - **No tools that act:** a file's name and text can be anyone's, so Claude has no tool that writes, sends mail, runs commands or opens the web, and its links are plain text. It reads text, PDF, ODT and DOCX, and a picture's date (exiv2).
 - **The conversation:** there is one for every Files window, kept when you close Files; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md). Hyper Space over Files still offers the selected files to Ask Claude.
+- **A picture:** paste one with ⌘V (a screenshot) or drop one on Claude, and it goes with your message ([more](../../docs/claude.md#claude-beside-an-apps-own-work)).
 
 ### The Open and Save window
 
