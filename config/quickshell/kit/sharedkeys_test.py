@@ -49,6 +49,7 @@ APPS = {
     "claude-access": ["config/claude-access/KeyHelp.qml", "config/claude-access/shell.qml"],
     "studio": ["plugins/studio/app/KeyHelp.qml", "plugins/studio/app/Studio.qml"],
     "reader": ["plugins/reader/app/KeyHelp.qml", "plugins/reader/app/shell.qml"],
+    "photos": ["plugins/photos/app/KeyHelp.qml", "plugins/photos/app/shell.qml"],
     "viewer": ["plugins/viewer/app/KeyHelp.qml", "plugins/viewer/app/ViewerWindow.qml"],
     "example": ["config/quickshell/kit-example/KeyHelp.qml", "config/quickshell/kit-example/shell.qml"],    # the kit's, on AppKeys (#5668)
 }

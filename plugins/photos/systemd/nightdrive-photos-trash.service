@@ -1,0 +1,10 @@
+# Photos' Trash (plugins/photos): deletes for good what was moved there 30 days ago or earlier. Run daily by
+# nightdrive-photos-trash.timer, whether the window is open or not.
+[Unit]
+Description=Nightdrive Photos: empty the Trash of what is over 30 days old
+# A notification when it keeps failing (config/hypr/scripts/unit_failed.py)
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/photos purge

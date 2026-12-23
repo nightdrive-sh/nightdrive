@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Photos' app icon: Lucide's images as a neon sign, made like Mail's and Notes' (near black, a glow under the
+       line), in a dawn's gold to rose to violet, more colours than the others have, as a photo has -->
+  <defs>
+    <clipPath id="tile"><rect width="512" height="512" rx="102"/></clipPath>
+    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd166"/><stop offset=".55" stop-color="#ff7aa8"/><stop offset="1" stop-color="#8f7bff"/></linearGradient>
+    <filter id="glow" filterUnits="userSpaceOnUse" x="-8" y="-8" width="40" height="40"><feGaussianBlur stdDeviation="16"/></filter>
+  </defs>
+  <!-- A rounded tile, a fifth of the side (#5170): the rect's own rx for Qt, whose SVG renderer ignores clip-path;
+       the clip keeps the glow within it everywhere else -->
+  <g clip-path="url(#tile)">
+    <rect width="512" height="512" rx="102" fill="#16141f"/>
+    <g transform="translate(76 76) scale(15)" fill="none" stroke="url(#neon)" stroke-linecap="round" stroke-linejoin="round">
+      <g stroke-width="2.2" filter="url(#glow)">
+        <path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16"/>
+        <path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/>
+        <circle cx="13" cy="7" r="1" fill="url(#neon)"/>
+        <rect x="8" y="2" width="14" height="14" rx="2"/>
+      </g>
+      <g stroke-width="1.5">
+        <path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16"/>
+        <path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2"/>
+        <circle cx="13" cy="7" r="1" fill="url(#neon)"/>
+        <rect x="8" y="2" width="14" height="14" rx="2"/>
+      </g>
+    </g>
+  </g>
+</svg>

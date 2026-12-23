@@ -1,0 +1,11 @@
+# The Trash's clean-up once a day (plugins/photos; `photos install` turns it on)
+[Unit]
+Description=Nightdrive Photos: look daily for what has been in the Trash for 30 days
+
+[Timer]
+OnCalendar=daily
+# A day the computer slept or was off through is made up for
+Persistent=true
+
+[Install]
+WantedBy=timers.target

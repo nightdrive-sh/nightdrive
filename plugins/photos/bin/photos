@@ -1,0 +1,73 @@
+#!/bin/bash
+# photos: Nightdrive Photos (plugins/photos, README.md), the photo library in ~/Pictures: its timeline, folders and
+# thumbnails for the window and a terminal (lib/photos.py).
+set -uo pipefail
+
+APP_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")   # the plugin's folder
+QS_DIR=$APP_DIR/app                                     # Photos' own Quickshell config, apart from the desktop's shell
+
+# The window: started, brought forward, waited for and stopped by the apps' kit
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Photos
+# shellcheck disable=SC2034  # the same
+APP_IPC=photos
+. "$QS_DIR/kit/app.sh"
+TRASH_TIMER=nightdrive-photos-trash.timer               # systemd/: what is deleted goes for good after 30 days
+
+# Photos among the desktop's apps, and its Trash's clean-up
+install_app() {
+  entry_add nightdrive-photos
+  # By its path in the folder: a unit disabled before has lost its link
+  systemctl --user enable --now "$APP_DIR/systemd/$TRASH_TIMER"
+}
+
+# Takes Photos out of the desktop's apps; the photos stay, and so does the cache, which it would only make again
+uninstall_app() {
+  app_command quit >/dev/null 2>&1 || true
+  systemctl --user disable --now "$TRASH_TIMER" 2>/dev/null || true
+  entry_remove nightdrive-photos
+  echo "Photos is out of your apps; your photos stay where they are, and so does its Trash (.photos-trash beside them)."
+}
+
+usage() {
+  cat <<USAGE
+Usage: photos [command]
+
+  (none), open       open Photos, or bring it forward if it is open
+  timeline           every photo by month, newest first, but for Screenshots, Wallpapers and the hidden folders
+  folder NAME        a folder's photos the same way, those in the folders in it too (Norway, Norway/Lofoten)
+                     both: --month YYYY-MM one month; --counts only how many each month has
+  folders            the folders in ~/Pictures and how many photos each has
+  info FILE          one photo: when it was taken, its dimensions, size, camera and thumbnails
+  sync               read what is new and make every missing thumbnail now, rather than in the background
+  thumbs FILE...     these photos' thumbnails first, a JSON line as each is ready
+  view FILE          the photo as a file Qt can show: itself, or a copy of a HEIC, WebP, AVIF or TIFF in the cache
+  trash [FILE...]    photos to Photos' Trash; without any, what is there and the days each has left
+  restore NAME...    back from the Trash to where they were
+  delete NAME...     out of the Trash for good
+  purge              delete for good what has been in the Trash for 30 days (the timer runs it daily)
+  move --to FOLDER FILE...   photos into a folder (. for none); --new makes it if it isn't there
+  mkdir FOLDER       a new folder in the library
+  hide FOLDER, unhide FOLDER   a folder off the timeline, and back on it
+  wallpaper FILE...  a copy of each in Wallpapers, among the desktop's backgrounds
+  watch              stay and print a JSON line at each change in the library (the window's)
+  install            Photos among the desktop's apps (the installer)
+  uninstall          take it out again (your photos stay)
+  restart            close and open again (after a change to the app)
+  quit               close Photos
+  log                follow the app's log (QML errors show up here)
+  help               this text
+
+  --json             the answer as JSON (all but thumbs and watch)
+  --cached           from the index as it is, without looking for new photos first
+USAGE
+}
+
+case ${1:-open} in
+  timeline|folder|folders|info|sync|thumbs|view|watch|trash|restore|delete|purge|move|mkdir|hide|unhide|wallpaper) exec "$APP_DIR/lib/photos.py" "$@" ;;
+  help|-h|--help) usage ;;
+  install)   install_app ;;
+  uninstall) uninstall_app ;;
+  open|restart|quit|log) app_command "$@" ;;
+  *) usage >&2; exit 2 ;;
+esac
