@@ -84,6 +84,24 @@ class Moving(Base):
         self.assertEqual((self.subjects("Trash"), self.subjects("Sent")), ("", "bc"))
         self.assertEqual(self.tagged("tag:inbox and folder:/INBOX$/"), 2)
 
+    def test_sorting_undone(self):
+        """Sorted into a folder of your own and taken back; the step may be longer than one argument holds (#5829)."""
+        for sub in ("cur", "new", "tmp"):
+            (self.m.root / "two/Offers" / sub).mkdir(parents=True)
+        self.inbox("ab")
+        self.m.until("win.folders.some(f => f.dir === 'Offers')")
+        self.m.js("ops.sortInto(win.folders.findIndex(f => f.dir === 'Offers'), [win.threads[0]], false); 0")
+        self.still()
+        self.assertEqual((self.subjects("Offers"), self.subjects("INBOX")), ("a", "b"))
+        self.m.js("ops.undo(); 0")
+        self.still()
+        self.assertEqual((self.subjects("Offers"), self.subjects("INBOX")), ("", "ab"))
+        rule = "{account: win.account.id, folder: 'Offers', sender: 'b@example.com'}"
+        self.m.js(f"win.sorter.undo({{added: [], removed: [{rule}], pad: 'x'.repeat(600000)}},"
+                  " r => win.say(JSON.stringify(r))); 0")
+        self.m.until("toast.text.indexOf('undone') >= 0 || toast.text.indexOf('error') >= 0")
+        self.assertEqual(json.loads(self.said()), {"undone": True})
+
     def test_one_marked_stays_marked(self):
         self.inbox()
         self.go("c")
