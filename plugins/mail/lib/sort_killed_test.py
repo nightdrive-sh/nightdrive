@@ -87,7 +87,8 @@ class Killed(unittest.TestCase):
             self.setUp()
             self.killed("one", f"sorting.learn('acc', 'Offers', ['{SHOP[0]}'], False)")
             out = self.run_lib("sorting.py", "learn", "acc", "Offers", mid)
-            self.assertEqual((len(out["moved"]), out["line"]), (1, "1 message moved from the inbox to Offers"))
+            self.assertEqual((sorted(out["moved"]), out["line"]),
+                             (list(SHOP), "Mail from news@shop.fi goes to Offers from now on (2 from the inbox too)"))
             self.assertEqual(self.count("tag:inbox and from:news@shop.fi"), 0, mid)
 
     def test_learn_again_with_copies(self):
@@ -100,6 +101,71 @@ class Killed(unittest.TestCase):
         self.run_lib("sorting.py", "learn", "acc", "Offers", SHOP[0])
         self.assertEqual(self.count("folder:acc/Offers and from:news@shop.fi"), 2)
         self.assertEqual(self.count("tag:inbox and from:news@shop.fi"), 0)
+
+    def rules(self):
+        return [(r.get("sender"), r["folder"]) for r in self.run_lib("rules.py", "list")["rules"]]
+
+    def learn(self, *ids, folder="Offers"):
+        return self.run_lib("sorting.py", "learn", "acc", folder, *ids)
+
+    def undone(self, step):
+        self.assertEqual(self.run_lib("sorting.py", "undo", json.dumps(step)), {"undone": True})
+
+    def test_undo_of_the_second_try(self):
+        # The rule the first try made goes, the one it replaced comes back, and so does all the mail (#5846)
+        for old in ([], [("news@shop.fi", "Other")]):
+            for point in self.each_point():
+                self.run_lib("folders.py", "create", "acc", "Other")
+                if old:
+                    self.run_lib("rules.py", "add", "acc", "Other", "sender", "news@shop.fi")
+                # Killed twice: the third try takes over from both
+                for _ in range(2 if point == "one" else 1):
+                    self.killed(point, f"sorting.learn('acc', 'Offers', ['{SHOP[0]}'], False)")
+                self.deliver("p1@shop.fi", "Shop <news@shop.fi>", "Filed on a phone", folder="Offers")
+                self.notmuch("new", "--quiet", "--no-hooks")
+                step = self.learn(SHOP[0])
+                self.assertEqual(sorted(step["moved"]), list(SHOP), point)
+                self.undone(step)
+                self.assertEqual((self.rules(), self.shown()), (old, 2), point)
+                self.assertEqual(self.folder_of("p1@shop.fi"), ["Offers"])
+
+    def test_second_try_with_one_more_sender(self):
+        self.killed("indexed", f"sorting.learn('acc', 'Offers', ['{SHOP[0]}'], False)")
+        step = self.learn(SHOP[0], "a1@b.c")
+        self.assertEqual(len(step["added"]), 2)
+        self.undone(step)
+        self.assertEqual((self.rules(), self.shown()), ([], 2))
+
+    def test_nobody_reads_the_output(self):
+        # The caller timed out, but the sort went on to its end: its output is as lost as a killed one's
+        read, write = os.pipe()
+        os.close(read)
+        subprocess.run([sys.executable, str(HERE / "sorting.py"), "learn", "acc", "Offers", SHOP[0]], env=self.env,
+                       stdout=write, stderr=subprocess.DEVNULL)
+        os.close(write)
+        self.assertEqual(self.rules(), [("news@shop.fi", "Offers")])
+        self.undone(self.learn(SHOP[0]))
+        self.assertEqual((self.rules(), self.shown()), ([], 2))
+
+    def test_what_is_no_second_try(self):
+        kept = self.dir / ".local/state/nightdrive/mail-sorts.json"
+        # Finished: sorted again, there is nothing of the first in its undo
+        self.learn(SHOP[0])
+        self.assertEqual(json.loads(kept.read_text()), [])
+        self.assertEqual([self.learn(SHOP[0])[k] for k in ("added", "removed", "moved")], [[], [], []])
+        # Long ago, or the file broken
+        for spoil in (lambda s: json.dumps([{**e, "time": e["time"] - 7200} for e in json.loads(s)]), lambda s: s[:9]):
+            self.setUp()
+            kept = self.dir / ".local/state/nightdrive/mail-sorts.json"
+            self.killed("indexed", f"sorting.learn('acc', 'Offers', ['{SHOP[0]}'], False)")
+            kept.write_text(spoil(kept.read_text()))
+            self.assertEqual([self.learn(SHOP[0])[k] for k in ("added", "removed", "moved")], [[], [], []])
+        # Into another folder: its undo goes back to the rule the first made, which stays there for its own retry
+        self.setUp()
+        self.run_lib("folders.py", "create", "acc", "Other")
+        self.killed("indexed", f"sorting.learn('acc', 'Offers', ['{SHOP[0]}'], False)")
+        self.undone(self.learn(SHOP[0], folder="Other"))
+        self.assertEqual(self.rules(), [("news@shop.fi", "Offers")])
 
     @unittest.skipIf(os.geteuid() == 0, "root writes in a read-only folder too")
     def test_undo_that_moves_nothing(self):

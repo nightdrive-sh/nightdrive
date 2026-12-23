@@ -121,17 +121,29 @@ def covering(rules, account, addr):
             (r.get("sender") == addr or r.get("domain") and (d == r["domain"] or d.endswith("." + r["domain"])))]
 
 
-def add(account, folder, kind, value):
-    """Adds a rule, the same sender's (or domain's) old one in the account replaced: {added, removed}."""
-    value = clean(kind, value)
+def add_all(account, folder, kind, values, before=lambda change: None):
+    """Adds a rule for each value, the same sender's (or domain's) old one in the account replaced: {added, removed}.
+    All or none. before(that) is called ahead of the change, under the same lock (sorting.py keeps its undo there)."""
+    values = [clean(kind, v) for v in values]
     with locked():
-        rules = load()
-        old = [r for r in rules if r["account"] == account and r.get(kind) == value]
-        rule = {"account": account, "folder": folder, kind: value, "added": datetime.date.today().isoformat()}
-        if any(o["folder"] == folder for o in old):
-            return {"added": [], "removed": []}          # already so
-        save([r for r in rules if r not in old] + [rule])
-    return {"added": [rule], "removed": old}
+        rules, added, removed = load(), [], []
+        for value in values:
+            old = [r for r in rules if r["account"] == account and r.get(kind) == value]
+            if any(o["folder"] == folder for o in old):
+                continue            # already so
+            rule = {"account": account, "folder": folder, kind: value, "added": datetime.date.today().isoformat()}
+            rules = [r for r in rules if r not in old] + [rule]
+            added.append(rule)
+            removed += old
+        change = {"added": added, "removed": removed}
+        before(change)
+        if added:
+            save(rules)
+    return change
+
+
+def add(account, folder, kind, value):
+    return add_all(account, folder, kind, [value])
 
 
 def remove(account, kind, value):

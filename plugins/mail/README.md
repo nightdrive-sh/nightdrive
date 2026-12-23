@@ -179,7 +179,7 @@ Below Trash, after a gap, are the account's own folders, such as Offers for adve
 - **Renaming:** a double click on one of your folders, or F2 on it after Tab, renames it, on the server too; its rules follow the new name.
 - **Deleting:** ⌫ or `d` on one of your folders after Tab deletes it, after asking: it is synced first, its mail goes back to the inbox, unannounced, its rules end, and it is deleted on the server too. Only if every message made it back: a server out of reach, mail on the server Mail hasn't fetched yet, or a folder inside it (Offers/2025) leaves it as it is, with the reason.
 - **The rules:** Settings (⌘,) lists the account's rules, each with ✕ (or ⌫).
-- **Sorting:** Mail sorts new mail on this computer, as it arrives: while it is off, new mail waits in the inbox, on your phone too, and is sorted at the next sync. The rules are kept in `~/.config/nightmail/rules.json`.
+- **Sorting:** Mail sorts new mail on this computer, as it arrives: while it is off, new mail waits in the inbox, on your phone too, and is sorted at the next sync. The rules are kept in `~/.config/nightmail/rules.json`. A sort that was cut off can be tried again within an hour: its undo then takes back both tries.
 - **Channels:** an account whose `isyncrc` syncs each folder by a channel of its own (Gmail, iCloud) gets a channel for each new folder in Mail's own `~/.config/nightmail/isyncrc-folders`, never in `isyncrc`, which stays as you wrote it; renaming the folder renames it, deleting the folder takes it away again. One with `Patterns *` and `Create Both` needs none. mbsync reads one file, so Mail's sync joins the two (`nightmail sync`); a plain `mbsync -a` leaves those folders out.
 
 ### New mail

@@ -77,7 +77,7 @@ class Sorting(unittest.TestCase):
         (self.dir / "notmuch").write_text(f"[database]\npath={self.root}\n[new]\ntags=inbox;unread;\n"
                                           "[user]\nprimary_email=me@x.y\n[search]\nexclude_tags=deleted;spam;\n")
         (self.dir / "run").mkdir()
-        self.env = {**os.environ, "NOTMUCH_CONFIG": str(self.dir / "notmuch"), "XDG_CONFIG_HOME": str(config),
+        self.env = {**os.environ, "HOME": str(self.dir), "NOTMUCH_CONFIG": str(self.dir / "notmuch"), "XDG_CONFIG_HOME": str(config),
                     "XDG_CACHE_HOME": str(self.dir / "cache"), "XDG_RUNTIME_DIR": str(self.dir / "run"),
                     "NIGHTMAIL_NO_SYNC": "1"}
         self.env.pop("NOTMUCH_PROFILE", None)
