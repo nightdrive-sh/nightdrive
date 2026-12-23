@@ -9,6 +9,8 @@ game and it has the controller; quit it and the desktop has it back.
 A preview. Controllers in the Launcher (or `controllers`) opens its window: the device drawn as it is, with what each control
 does on it, the pads in their lights and the knobs where their levels are.
 
+![Controllers: a Launchkey MK3 drawn with what each knob and pad does, and the actions for the picked knob at the right](controllers.jpg)
+
 ## What it does to start with
 
 - Knobs 1–4: the system's volume, Deck's, a call's (the app that uses the microphone), and the built-in display's brightness.
@@ -49,6 +51,12 @@ study's light. The knob dims it at once.
 | `?` | The keys |
 
 "As it came" in the list takes a control back to the action it had. A touch on the device shows on the drawing too.
+
+Or tell [Claude](../../docs/claude.md): "the Launchkey's first knob dims the study's light", "pad 8 runs the scene Evening", "what do
+the Xbox buttons do?", "when I press pad 9, take a screenshot" (a rule, on its [signal](#signals)).
+
+- Its change shows as a notification with Undo, and Settings › Claude › Access › Controllers says whether it may.
+- It checks the light or the scene in Home Assistant first. What would open a door or a lock it gives no control, unless *Unlock and open* is on for Home Assistant there.
 
 The same from a terminal:
 
