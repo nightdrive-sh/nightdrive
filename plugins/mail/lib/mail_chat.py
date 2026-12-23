@@ -22,26 +22,14 @@ The limits are in those tools (chat_read.py, chat_offer.py) and in the window, n
     nightmail chat outside MSGID                    the addresses Claude added to the reply to a message
 """
 
-import fcntl
-import json
-import os
 import re
-import subprocess
 import sys
-import uuid
-from contextlib import contextmanager
 from pathlib import Path
 
-import compose
+sys.path.append(str(Path(__file__).resolve().parent.parent / "app" / "kit"))
+from app_chat import AppChat, ChatError, given  # noqa: E402  (after the path above)
 
-HERE = Path(__file__).resolve().parent
-sys.path.append(str(HERE.parent / "app" / "kit"))
-sys.path.append(str(HERE.parents[2] / "config" / "mcp"))
-import claude_chat  # noqa: E402  (after the paths above)
-
-KEY = "mail"
 TOOLS = ("mail_here", "mail_find", "mail_read", "mail_propose", "mail_reply")
-OWN = ("account", "folder", "open", "picked", "search")
 THREAD = re.compile(r"[0-9a-f]{16}")
 PICKED = 100          # threads picked that go with a line
 
@@ -78,125 +66,18 @@ user's Access keeps it from you: Settings › Claude › Access › Mail.
 cards show what you propose, so don't repeat it."""
 
 
-class ChatError(Exception):
-    """A line for the user, or for Claude"""
+def shown(own):
+    return {"account": own["account"], "folder": own["folder"],
+            "open": own["open"] if THREAD.fullmatch(own["open"]) else "",
+            "picked": [t for t in own["picked"].split(",") if THREAD.fullmatch(t)][:PICKED], "search": own["search"][:500]}
 
 
-def state_dir():
-    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "nightdrive/mail/claude"
-
-
-def made(path):
-    path.mkdir(parents=True, exist_ok=True, mode=0o700)
-    return path
-
-
-def folder():
-    """Where it works: an empty folder to Claude Code, which finds a conversation by its folder"""
-    return made(made(state_dir()) / "chat")
-
-
-@contextmanager
-def alone():
-    """One at a time: the tools and the window write the same files"""
-    with open(made(state_dir()) / "lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
-
-
-def load(name):
-    try:
-        kept = json.loads((state_dir() / f"{name}.json").read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError):
-        raise ChatError(f"{state_dir() / name}.json can't be read. New conversation (⋯) starts afresh.") from None
-    return kept if isinstance(kept, dict) else {}
-
-
-def store(name, data):
-    path = made(state_dir()) / f"{name}.json"
-    tmp = path.with_suffix(".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)     # mail's subjects and texts: the user's alone
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False)
-    os.replace(tmp, path)
-
-
-def showing():
-    """What was on show as the user last wrote: {turn, account, folder, open, picked, search}. The tools read it as they
-    are called, as a line written while a turn runs goes to that turn."""
-    return load("showing")
-
-
-def keep_showing(given):
-    threads = [t for t in given["picked"].split(",") if THREAD.fullmatch(t)][:PICKED]
-    with alone():
-        store("showing", {"turn": uuid.uuid4().hex, "account": given["account"], "folder": given["folder"],
-                          "open": given["open"] if THREAD.fullmatch(given["open"]) else "", "picked": threads,
-                          "search": given["search"][:500]})
-
-
-def forget():
-    """A new conversation knows no threads and has proposed nothing. What Claude added to a reply is still marked."""
-    with alone():
-        for name in ("showing", "seen", "offers"):
-            (state_dir() / f"{name}.json").unlink(missing_ok=True)
-
-
-def rights():
-    """{read, modify} of Access › Mail"""
-    import access   # config/mcp's: here, as only these lines need it
-    rules = access.load()
-    return {r: rules.value("mail", r) for r in ("read", "modify")}
-
-
-def can():
-    out = claude_chat.can("Mail")
-    return dict(out, **rights()) if out["can"] else out
-
-
-def argv(action, rest):
-    if action not in claude_chat.ACTIONS:
-        raise ChatError("chat takes can, " + ", ".join(claude_chat.ACTIONS))
-    why = claude_chat.why_not("Mail")
-    if why:
-        raise ChatError(why)
-    options, words = claude_chat.split(rest)
-    own = {}
-    for name in OWN:
-        own[name], options = claude_chat.take(options, name)
-    if action == "say" and rights()["read"] == "no":
-        raise ChatError("Claude can't read your mail: Settings › Claude › Access › Mail says No.")
-    # An answer to its question goes on with the same message, on the same yes; what is on show then is the same too
-    if action == "say":
-        keep_showing(own)
-        options = ["--dir", str(folder()), "--name", "Mail", "--system", SYSTEM, "--only-tools", ",".join(TOOLS), *options]
-    return claude_chat.command(options, action, KEY, words)
-
-
-def new(rest):
-    """A new conversation, and only once the old one has ended: its threads and proposals go with it"""
-    done = subprocess.run(argv("new", rest))
-    if done.returncode == 0:
-        forget()
-    return done.returncode
-
-
-def given():
-    try:
-        args = json.loads(sys.stdin.read() or "{}")
-    except ValueError:
-        raise ChatError("The arguments must be JSON.") from None
-    if not isinstance(args, dict):
-        raise ChatError("The arguments must be a JSON object.")
-    return args
+CHAT = AppChat("Mail", "mail", SYSTEM, TOOLS, area="mail", access="Mail", rights=("read", "modify"),
+               own=("account", "folder", "open", "picked", "search"), shown=shown)
 
 
 def answer(action, rest):
     """The commands that answer with JSON"""
-    if action == "can":
-        return can()
     if action in ("here", "find", "read"):
         import chat_read
         return getattr(chat_read, action)(given())
@@ -212,28 +93,5 @@ def answer(action, rest):
     return None
 
 
-def main(args):
-    action, rest = (args[0], args[1:]) if args else ("", [])
-    if action == "turn":
-        print(showing().get("turn", ""))
-        return 0
-    if action == "new":
-        return new(rest)
-    out = answer(action, rest)
-    if out is None:
-        claude_chat.become(argv(action, rest))
-    print(json.dumps(out, ensure_ascii=False))
-    return 0
-
-
-def words(e):
-    """A command's failure in its own words: notmuch says what is wrong with a query"""
-    return (getattr(e, "stderr", "") or "").strip() or str(e)
-
-
 if __name__ == "__main__":
-    sys.modules["mail_chat"] = sys.modules[__name__]      # chat_read's import of it is this one, with the same ChatError
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except (ChatError, LookupError, ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
-        sys.exit(words(error))
+    CHAT.run(answer)

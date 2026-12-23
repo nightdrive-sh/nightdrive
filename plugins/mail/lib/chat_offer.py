@@ -12,9 +12,7 @@ The card and the writing window show it as such, and sending asks once more (app
 
 import json
 import re
-import secrets
 import sys
-import time
 from email.utils import getaddresses
 from pathlib import Path
 
@@ -23,10 +21,9 @@ import chat_read
 import compose
 import folders
 import ids
-import mail_chat
 import recipients
 import redraft
-from mail_chat import ChatError
+from mail_chat import CHAT, ChatError
 
 sys.path.append(str(Path(__file__).resolve().parents[3] / "config" / "mcp"))
 import mask  # noqa: E402  (after the path above)
@@ -41,23 +38,9 @@ KEPT = ("Sent", "Drafts", *chat_read.CLOSED)        # no message moves out of th
 ADDRESS = re.compile(r"[^\s@<>()\[\]\\,;:\"]{1,64}@[^\s@<>()\[\]\\,;:\"]{1,255}")
 
 
-def put(offer, replaces=""):
-    """The proposal among those that wait, in the place of the one it replaces. With mail_chat.alone()"""
-    offers = mail_chat.load("offers").get("offers", [])
-    if replaces and not any(o["id"] == replaces and o["state"] == "open" for o in offers):
-        raise ChatError(f"No proposal {replaces!r} waits: the user has answered it, or it isn't there. Propose without replaces.")
-    for o in offers:
-        if o["id"] == replaces:
-            o["state"] = "replaced"
-    offer.update(id=secrets.token_hex(4), state="open", made=int(time.time()))
-    offers.append(offer)
-    waiting = [o for o in offers if o["state"] == "open"]
-    for o in waiting[:-OPEN]:
-        o["state"] = "dismissed"
-    # An answered one is only named to Claude (mail_here): its threads and texts needn't stay on the disk
-    short = [o if o["state"] == "open" else {k: o[k] for k in ("id", "action", "state", "made")} for o in offers[-50:]]
-    mail_chat.store("offers", {"offers": short})
-    return offer["id"]
+def brief(o):
+    """An answered proposal is only named to Claude (mail_here): its threads and texts needn't stay on the disk"""
+    return {k: o[k] for k in ("id", "action", "state", "made")}
 
 
 def place(m, action, to):
@@ -93,7 +76,7 @@ def propose(args):
     threads = list(dict.fromkeys(str(i).removeprefix("thread:") for i in args.get("ids") or []))
     if not threads or len(threads) > MOST:
         raise ChatError(f"Give 1–{MOST} threads, not {len(threads)}")
-    with mail_chat.alone():
+    with CHAT.alone():
         show, seen = chat_read.started()
         strange = [t for t in threads if t not in seen["known"]]
         if strange:
@@ -117,7 +100,7 @@ def propose(args):
         count = sum(len(x["messages"]) for x in listed)
         if count > MESSAGES:
             raise ChatError(f"{count} messages are more than one proposal takes ({MESSAGES}): propose fewer threads")
-        oid = put({"action": action, "to": to, "threads": listed}, str(args.get("replaces") or ""))
+        oid = CHAT.put({"action": action, "to": to, "threads": listed}, str(args.get("replaces") or ""), brief, OPEN, dropped="dismissed")
     return {"proposal": oid, "threads": len(listed), **({"left_out": skipped, "left_out_why": "nothing to do to them"} if skipped else {}),
             "note": "Nothing has been done: the user sees the threads in a card and accepts it, or not."}
 
@@ -152,7 +135,7 @@ def reply(args):
         raise ChatError(f"A reply's text is 1–{BODY} characters, not {len(text)}")
     if len(added) > ADDED or not all(ADDRESS.fullmatch(a) for a in added):
         raise ChatError(f"add takes at most {ADDED} bare addresses (maija@example.com)")
-    with mail_chat.alone():
+    with CHAT.alone():
         show, seen = chat_read.started()
         t = chat_read.notmuch("search", "--output=threads", "--exclude=false", "--query=sexp", ids.message(mid)).strip()
         t = t.removeprefix("thread:")
@@ -171,10 +154,10 @@ def reply(args):
                   "in_reply_to": r["in_reply_to"], "references": r["references"]}
         outside = [p["address"] for p in to + cc if p["outside"]]
         drafts = [d for d in redraft.answering(mid) if not blocked.among([d], blocked.query(blocked.entries()))]
-        oid = put({"action": "reply", "thread": t, "message": mid, "subject": r["subject"], "to": to, "cc": cc, "text": text,
+        oid = CHAT.put({"action": "reply", "thread": t, "message": mid, "subject": r["subject"], "to": to, "cc": cc, "text": text,
                    "fields": fields, "outside": outside, "quotes": any(x.startswith(">") for x in r["body"].split("\n")), "drafts": len(drafts),
                    # What the text may hold of others: the user is told how many threads Claude had read by then
-                   "others": len([x for x in seen["read"] if x != t])}, str(args.get("replaces") or ""))
+                   "others": len([x for x in seen["read"] if x != t])}, str(args.get("replaces") or ""), brief, OPEN, dropped="dismissed")
         mark(mid, outside)
     return {"proposal": oid, "to": [p["address"] for p in to], "cc": [p["address"] for p in cc], "user_is_warned_of": outside,
             **({"drafts": f"{len(drafts)} of the user's drafts already answer this message: tell them"} if drafts else {}),
@@ -187,36 +170,36 @@ def line(listed):
 
 def mark(mid, outside):
     """Remembers the receivers from outside of the reply to a message, so a draft of it taken up again is shown so too"""
-    marks = mail_chat.load("marks").get("marks", [])
+    marks = CHAT.load("marks").get("marks", [])
     had = next((m for m in marks if m["message"] == mid), {"outside": []})
     every = list(dict.fromkeys(had["outside"] + outside))
     if every:
-        mail_chat.store("marks", {"marks": ([m for m in marks if m["message"] != mid] + [{"message": mid, "outside": every}])[-MARKS:]})
+        CHAT.store("marks", {"marks": ([m for m in marks if m["message"] != mid] + [{"message": mid, "outside": every}])[-MARKS:]})
 
 
 def outside(mid):
-    return {"outside": next((m["outside"] for m in mail_chat.load("marks").get("marks", []) if m["message"] == mid), [])}
+    return {"outside": next((m["outside"] for m in CHAT.load("marks").get("marks", []) if m["message"] == mid), [])}
 
 
 def window():
     """What the window shows: the proposals that wait, what was read for the last message, and the threads found (threads:
     their subjects and senders, by id)"""
-    with mail_chat.alone():
-        seen = mail_chat.load("seen")
-        offers = [o for o in mail_chat.load("offers").get("offers", []) if o["state"] == "open"]
-        now = mail_chat.load("showing").get("turn") == seen.get("turn")
+    with CHAT.alone():
+        seen = CHAT.load("seen")
+        offers = [o for o in CHAT.offers() if o["state"] == "open"]
+        now = CHAT.load("showing").get("turn") == seen.get("turn")
     return {"offers": offers, "threads": seen.get("known", {}), "read": {"threads": seen.get("threads", []) if now else [], "left": seen.get("left", 0) if now else 0}}
 
 
 def settle(oid, state):
     if state not in ("accepted", "dismissed"):
         raise ChatError("accepted or dismissed")
-    with mail_chat.alone():
-        offers = mail_chat.load("offers").get("offers", [])
+    with CHAT.alone():
+        offers = CHAT.offers()
         hit = next((o for o in offers if o["id"] == oid and o["state"] == "open"), None)
         if hit:
-            offers[offers.index(hit)] = {"id": oid, "action": hit["action"], "state": state, "made": hit["made"]}
-            mail_chat.store("offers", {"offers": offers})
+            offers[offers.index(hit)] = brief({**hit, "state": state})
+            CHAT.store("offers", {"offers": offers})
     if hit and state == "accepted":
         told(hit)
     return {"settled": bool(hit)}
@@ -228,4 +211,4 @@ def told(offer):
     if offer["action"] != "reply":
         return
     ref = json.dumps(["reply", offer["thread"], offer["message"]], ensure_ascii=False)
-    mail_chat.claude_chat.added(mail_chat.KEY, [(ref, offer["subject"] or "(no subject)")])     # only a card
+    CHAT.added([(ref, offer["subject"] or "(no subject)")])     # only a card

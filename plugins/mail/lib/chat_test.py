@@ -14,6 +14,7 @@ import chat_mailbox  # noqa: E402
 import chat_offer  # noqa: E402
 import chat_read  # noqa: E402
 import mail_chat  # noqa: E402
+import claude_chat  # noqa: E402  (on the path by mail_chat)
 from chat_mailbox import ME, mail  # noqa: E402
 
 
@@ -176,20 +177,20 @@ class Proposes(chat_mailbox.Boxed):
 
 class Conversation(unittest.TestCase):
     def test_its_tools_and_nothing_else(self):
-        with mock.patch.object(mail_chat.claude_chat, "why_not", return_value=""), \
-             mock.patch.object(mail_chat, "keep_showing") as kept, mock.patch.object(mail_chat, "folder", return_value="/x"), \
-             mock.patch.object(mail_chat, "rights", return_value={"read": "ask", "modify": "allow"}):
-            a = mail_chat.argv("say", ["--json", "--account=two", "--folder=INBOX", "--open=abc", "--", "--folder=Spam"])
+        with mock.patch.object(claude_chat, "why_not", return_value=""), \
+             mock.patch.object(mail_chat.CHAT, "keep_showing") as kept, mock.patch.object(mail_chat.CHAT, "folder", return_value="/x"), \
+             mock.patch.object(mail_chat.CHAT, "rights", return_value={"read": "ask", "modify": "allow"}):
+            a = mail_chat.CHAT.argv("say", ["--json", "--account=two", "--folder=INBOX", "--open=abc", "--", "--folder=Spam"])
         self.assertEqual(a[a.index("--only-tools") + 1], "mail_here,mail_find,mail_read,mail_propose,mail_reply")
         self.assertEqual(kept.call_args[0][0]["folder"], "INBOX")       # what the user wrote is no option
         self.assertEqual(a[-4:], ["say", "mail", "--", "--folder=Spam"])
         self.assertNotIn("--account=two", a)
 
     def test_no_reading_no_talk(self):
-        with mock.patch.object(mail_chat.claude_chat, "why_not", return_value=""), \
-             mock.patch.object(mail_chat, "rights", return_value={"read": "no", "modify": "no"}), \
+        with mock.patch.object(claude_chat, "why_not", return_value=""), \
+             mock.patch.object(mail_chat.CHAT, "rights", return_value={"read": "no", "modify": "no"}), \
              self.assertRaisesRegex(mail_chat.ChatError, "Access › Mail"):
-            mail_chat.argv("say", ["--", "hi"])
+            mail_chat.CHAT.argv("say", ["--", "hi"])
 
     def test_its_tools_are_its_own(self):
         """No other session has them, one yes covers one message, and Modify: No takes the proposals away"""

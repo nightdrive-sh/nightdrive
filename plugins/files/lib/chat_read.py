@@ -20,8 +20,7 @@ import zipfile
 from pathlib import Path
 
 import chat_guard
-import files_chat
-from files_chat import ChatError
+from files_chat import CHAT, ChatError
 
 TEXT = 40_000            # characters of one file's text
 TURN_FILES = 30          # files read for one message of the user's
@@ -65,9 +64,9 @@ def entry(path):
 
 def budget(names=0, files=0, chars=0):
     """Counts what one message reads, and refuses past its limits. Remembers no paths (see)"""
-    with files_chat.alone():
-        turn = files_chat.showing().get("turn", "")
-        seen = files_chat.load("seen")
+    with CHAT.alone():
+        turn = CHAT.showing().get("turn", "")
+        seen = CHAT.load("seen")
         if seen.get("turn") != turn:
             seen = {"turn": turn, "names": 0, "files": 0, "chars": 0, "known": seen.get("known", [])}
         if names and seen["names"] >= TURN_NAMES:
@@ -84,26 +83,26 @@ def budget(names=0, files=0, chars=0):
 
 def see(paths, names=0, files=0, chars=0):
     """Remembers the paths given, and counts them for this message"""
-    with files_chat.alone():
-        turn = files_chat.showing().get("turn", "")
-        seen = files_chat.load("seen")
+    with CHAT.alone():
+        turn = CHAT.showing().get("turn", "")
+        seen = CHAT.load("seen")
         if seen.get("turn") != turn:
             seen = {"turn": turn, "names": 0, "files": 0, "chars": 0, "known": seen.get("known", [])}
         seen["known"] = list(dict.fromkeys(seen["known"] + [str(p) for p in paths]))[-SEEN:]
         seen["names"] += names
         seen["files"] += files
         seen["chars"] += chars
-        files_chat.store("seen", seen)
+        CHAT.store("seen", seen)
 
 
 def known(path):
     """Whether this conversation was given the path (here, list, find, read)"""
-    return str(path) in files_chat.load("seen").get("known", [])
+    return str(path) in CHAT.load("seen").get("known", [])
 
 
 def here(args):
     import chat_offer
-    show = files_chat.showing()
+    show = CHAT.showing()
     rows, given = [], []
     for p in show.get("selected", []):
         try:
@@ -147,7 +146,7 @@ def visible_entries(folder):
 
 
 def listing(args):
-    show = files_chat.showing()
+    show = CHAT.showing()
     folder, how = chat_guard.listable(args.get("folder"), show)
     room = budget(names=1)["names"]
     most = min(number(args, "limit", LIST_MOST, LIST_MOST), room)
@@ -173,7 +172,7 @@ def day(value, name):
 
 
 def find(args):
-    show = files_chat.showing()
+    show = CHAT.showing()
     top, how = chat_guard.listable(args.get("folder"), show)
     if how != "folders":
         raise ChatError(f"{top} is outside the folders Claude can use: only its own names can be listed (files_list).")
@@ -263,7 +262,7 @@ def read(args):
     paths = args.get("paths")
     if not isinstance(paths, list) or not 1 <= len(paths) <= READ_MOST:
         raise ChatError(f"Give 1–{READ_MOST} paths")
-    show = files_chat.showing()
+    show = CHAT.showing()
     out, read_files, chars = [], 0, 0
     room = budget()            # what this message may still read: past it each says so, rather than all failing
     for arg in paths:

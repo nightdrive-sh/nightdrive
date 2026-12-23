@@ -17,6 +17,8 @@ sys.path.insert(0, str(HERE))
 
 import curate  # noqa: E402
 import deck_chat  # noqa: E402
+import claude_chat  # noqa: E402  (on the path by deck_chat)
+from app_chat import ChatError  # noqa: E402
 import taste  # noqa: E402
 
 PROFILE = {
@@ -169,8 +171,8 @@ class Curate(Home):
 
 class Chat(Home):
     def test_say_has_only_decks_tools(self):
-        with mock.patch.object(deck_chat.claude_chat, "why_not", return_value=""):
-            argv = deck_chat.argv("say", ["--json", "--", "hi"])
+        with mock.patch.object(claude_chat, "why_not", return_value=""):
+            argv = deck_chat.CHAT.argv("say", ["--json", "--", "hi"])
         tools = argv[argv.index("--only-tools") + 1].split(",")
         self.assertTrue(all(t.startswith("deck_") for t in tools))
         self.assertIn("deck_taste_write", tools)
@@ -181,13 +183,13 @@ class Chat(Home):
         self.assertLessEqual(set(tools), names)
 
     def test_refuses_unknown_action(self):
-        with self.assertRaises(deck_chat.Refused):
-            deck_chat.argv("rm", [])
+        with self.assertRaises(ChatError):
+            deck_chat.CHAT.argv("rm", [])
 
     def test_can(self):
         out = io.StringIO()
         with mock.patch("sys.stdout", out):
-            deck_chat.main(["can"])
+            deck_chat.CHAT.main(["can"])
         self.assertIn("can", json.loads(out.getvalue()))
 
 

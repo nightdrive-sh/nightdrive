@@ -11,15 +11,12 @@ It has Deck's tools for the taste, Curated, Spotify's catalogue and the queue, a
     deck-window chat ACTION [OPTION…] [-- TEXT…]   tasks chat ACTION: show, say, stop, permit, new
 """
 
-import json
-import os
 from pathlib import Path
 import sys
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "app" / "kit"))
-import claude_chat  # noqa: E402  (after the path above)
+from app_chat import AppChat  # noqa: E402  (after the path above)
 
-KEY = "deck"
 TOOLS = ("deck_taste_notes", "deck_taste_write", "deck_taste_profile", "deck_curate_check", "deck_curate_write",
          "deck_now_playing", "deck_search", "deck_album", "deck_artist_albums", "deck_queue_album", "deck_queue_song",
          "deck_play_album", "deck_play_song")
@@ -62,44 +59,7 @@ you: Settings › Claude › Access › Deck, Read to see the music and Modify t
 8. Reply in a line or two, in the language the user writes in, without tables or ids."""
 
 
-def state_dir():
-    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "nightdrive/deck/claude"
-
-
-def folder():
-    """Where it works: an empty folder of its own, as Claude Code finds a conversation by its folder"""
-    path = state_dir() / "chat"
-    path.mkdir(parents=True, exist_ok=True, mode=0o700)
-    return path
-
-
-class Refused(Exception):
-    pass
-
-
-def argv(action, rest):
-    if action not in claude_chat.ACTIONS:
-        raise Refused("chat takes can, " + ", ".join(claude_chat.ACTIONS))
-    why = claude_chat.why_not("Deck")
-    if why:
-        raise Refused(why)
-    options, words = claude_chat.split(rest)
-    if action == "say":
-        options = ["--dir", str(folder()), "--name", "Deck", "--system", SYSTEM, "--only-tools", ",".join(TOOLS), *options]
-    return claude_chat.command(options, action, KEY, words)
-
-
-def main(args):
-    action, rest = (args[0], args[1:]) if args else ("", [])
-    if action == "can":
-        print(json.dumps(claude_chat.can("Deck")))
-        return
-    claude_chat.become(argv(action, rest))
-
+CHAT = AppChat("Deck", "deck", SYSTEM, TOOLS)
 
 if __name__ == "__main__":
-    try:
-        main(sys.argv[1:])
-    except Refused as e:
-        print(e, file=sys.stderr)
-        sys.exit(1)
+    CHAT.run()

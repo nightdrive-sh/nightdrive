@@ -28,7 +28,7 @@ from chat_guard import files_rules
 import fsops
 import trash
 import trash_signal
-from files_chat import ChatError
+from files_chat import CHAT, ChatError
 from fsops import Refused, rename_noreplace
 
 CARDS_MOST = 6          # cards of an accept's own things; past this, the files' folders instead
@@ -197,8 +197,7 @@ def told(items, done):
     if not things:
         return
     try:
-        import files_chat
-        files_chat.claude_chat.added(files_chat.KEY, things)
+        CHAT.added(things)
     except Exception:       # noqa: BLE001  (the changes are made, and the accept says so)
         pass
 

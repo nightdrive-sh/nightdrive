@@ -16,18 +16,15 @@ file the same plan converts waits for it (after: the conversion's n): the origin
 written and opens, and not at all when the conversion is skipped or dropped."""
 
 import os
-import secrets
 import stat
-import time
 import unicodedata
 from pathlib import Path
 
 import chat_guard
 import chat_read
 import convert as converter
-import files_chat
 from chat_guard import files_rules, rule
-from files_chat import ChatError
+from files_chat import CHAT, ChatError
 
 MOST = 200            # changes in a proposal
 OPEN = 10             # proposals waiting at once: the oldest goes
@@ -151,7 +148,7 @@ def propose(args):
     changes = expand(changes)
     if len(changes) > MOST:
         raise ChatError(f"At most {MOST} changes in one proposal: propose the rest after the user has answered")
-    trashes = files_chat.rights().get("delete") != "no"
+    trashes = CHAT.rights().get("delete") != "no"
     items = []
     for n, c in enumerate(changes):
         if not isinstance(c, dict) or c.get("action") not in ACTIONS:
@@ -173,8 +170,8 @@ def propose(args):
     made = {i["path"] for i in items if i["action"] == "mkdir"}
     if len(set(taken)) < len(taken) or len(set(targets) - made) < len([t for t in targets if t not in made]):
         raise ChatError("A path is changed twice, or two changes end at one name: give each once. Nothing proposed.")
-    with files_chat.alone():
-        oid = put({"items": items}, str(args.get("replaces") or ""))
+    with CHAT.alone():
+        oid = CHAT.put({"items": items}, str(args.get("replaces") or ""), brief, OPEN, "files_here")
     out = {"proposal": oid, "changes": len(items),
            "note": "Nothing has been changed: the user sees each change in a card and accepts it, or not."}
     skipped = [{"n": i["n"], "from": i["from"], "why": i["why"]} for i in items if i["state"] == "skipped"]
@@ -193,26 +190,6 @@ def after(items):
             i.update(state="skipped", why=f"kept, as its {Path(c['to']).name} wasn't made")
 
 
-def put(offer, replaces=""):
-    """The proposal among those that wait, in the place of the one it replaces. With files_chat.alone()"""
-    offers = files_chat.load("offers").get("offers", [])
-    if replaces and not any(o["id"] == replaces and o["state"] == "open" for o in offers):
-        raise ChatError(f"No proposal {replaces!r} waits: the user has answered it, or it isn't there. Propose without replaces.")
-    if any(o["id"] == replaces and any(i["state"] == "accepting" for i in o["items"]) for o in offers):
-        raise ChatError("The user is accepting that proposal now: propose without replaces, after files_here shows what was made.")
-    for o in offers:
-        if o["id"] == replaces:
-            o["state"] = "replaced"
-    offer.update(id=secrets.token_hex(4), state="open", made=int(time.time()))
-    offers.append(offer)
-    # The oldest that wait go, but not one being accepted now: its results come back to it (settle)
-    waiting = [o for o in offers if o["state"] == "open" and not any(i["state"] == "accepting" for i in o["items"])]
-    for o in waiting[:-OPEN]:
-        o["state"] = "dropped"
-    files_chat.store("offers", {"offers": [o if o["state"] == "open" else brief(o) for o in offers[-50:]]})
-    return offer["id"]
-
-
 def brief(o):
     """An answered proposal as Claude is told of it: what became of each change"""
     return {"id": o["id"], "state": o["state"], "made": o["made"],
@@ -222,12 +199,7 @@ def brief(o):
 
 
 def summary():
-    return [brief(o) for o in files_chat.load("offers").get("offers", [])]
-
-
-def window():
-    with files_chat.alone():
-        return {"offers": [o for o in files_chat.load("offers").get("offers", []) if o["state"] == "open"]}
+    return [brief(o) for o in CHAT.offers()]
 
 
 def close(offers, hit):
@@ -244,8 +216,8 @@ def chosen(item, which):
 
 def state(oid, n):
     """What became of change n of the proposal: open, accepted… ("" when it isn't there)"""
-    with files_chat.alone():
-        for o in files_chat.load("offers").get("offers", []):
+    with CHAT.alone():
+        for o in CHAT.offers():
             if o["id"] == oid:
                 return next((i["state"] for i in o.get("items", []) if i.get("n") == n), "")
     return ""
@@ -254,20 +226,20 @@ def state(oid, n):
 def claim(oid, which):
     """The window's Accept: the changes that still wait in a proposal that still waits, marked accepting, so a second
     press, or Claude's replaces meanwhile, makes nothing twice. [] when none is left"""
-    with files_chat.alone():
-        offers = files_chat.load("offers").get("offers", [])
+    with CHAT.alone():
+        offers = CHAT.offers()
         hit = next((o for o in offers if o["id"] == oid and o["state"] == "open"), None)
         found = [] if hit is None else [i for i in hit["items"] if i["state"] == "open" and chosen(i, which)]
         for i in found:
             i["state"] = "accepting"
-        files_chat.store("offers", {"offers": offers})
+        CHAT.store("offers", {"offers": offers})
         return [dict(i) for i in found]
 
 
 def settle(oid, results):
     """What became of the claimed changes: {n: (state, why)}, accepted or open again with why"""
-    with files_chat.alone():
-        offers = files_chat.load("offers").get("offers", [])
+    with CHAT.alone():
+        offers = CHAT.offers()
         hit = next((o for o in offers if o["id"] == oid and o.get("state") == "open"), None)
         if hit is None:
             return
@@ -279,13 +251,13 @@ def settle(oid, results):
                 else:
                     i.pop("why", None)
         close(offers, hit)
-        files_chat.store("offers", {"offers": offers})
+        CHAT.store("offers", {"offers": offers})
 
 
 def drop(oid, which):
     """The user's No to one change (its n) or to all that wait: nothing on the disk changes"""
-    with files_chat.alone():
-        offers = files_chat.load("offers").get("offers", [])
+    with CHAT.alone():
+        offers = CHAT.offers()
         hit = next((o for o in offers if o["id"] == oid and o["state"] == "open"), None)
         found = [] if hit is None else [i for i in hit["items"] if i["state"] == "open" and chosen(i, which)]
         # An original that was to go once converted stays when its conversion is dropped
@@ -296,5 +268,5 @@ def drop(oid, which):
             i["state"] = "dropped"
         if found:
             close(offers, hit)
-            files_chat.store("offers", {"offers": offers})
+            CHAT.store("offers", {"offers": offers})
     return {"settled": bool(found)}
