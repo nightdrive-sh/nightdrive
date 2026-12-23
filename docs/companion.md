@@ -166,7 +166,7 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
   - Nothing from Mail, Calendar or other apps (the phone has its own), nothing in Do not disturb, and a permission's notification never shows the command.
   - They are end-to-end encrypted: the relay (`notify.nightdrive.sh`) can't read them.
   - A print's comes from the computer that started it, once it is awake to see the end. One the printer's computer began at its time comes from there when the other sleeps, if the phone has that computer in Companion too.
-- **On a phone** a view's head has only ← and its name; the dot at its end is the connection. In Inbox and Notes it turns amber when their sync needs a look (*Offline · 2 waiting*, *No Hub set*) and red on an error: tap it to see why.
+- **On a phone** a view's head has only ← and its name; the dot after the name is the connection. In Inbox and Notes it turns amber when their sync needs a look (*Offline · 2 waiting*, *No Hub set*) and red on an error: tap it to see why.
 
 ## The app
 

@@ -24,6 +24,7 @@
 .tk-pm .tp-title .g { color: var(--accent); font-size: 22px; }
 .tk-app.narrow .tk-pm .tp-title .g { font-size: 19px; }
 .tk-pmbtn { flex: none; width: 44px; height: 44px; padding: 0; justify-content: center; font-size: 20px; }
+.tk-app.narrow .tk-pmbtn { border-radius: 10px; border-color: transparent; background: var(--card); color: var(--accent); }
 .tk-app.paged .af-head, .tk-app.paged .af-list { display: none; }
 .tk-app.paged .tk-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 0 4px 0 22px; }
 
@@ -128,7 +129,9 @@ button.tp-pick:active { background: var(--hover); }
 .tt-off[hidden], .tt-log ~ .wrow[hidden] { display: none; }
 
 .tk-app.narrow .tk-page { padding-left: 0; }
-.tk-app.narrow .tp-btns .pill { width: 44px; padding: 0; justify-content: center; }
+/* icons alone: square as the heads' other buttons (appframe.css, #5842); a strong one keeps its fill */
+.tk-app.narrow .tp-btns .pill { width: 44px; padding: 0; justify-content: center; border-radius: 10px; border-color: transparent; }
+.tk-app.narrow .tp-btns .pill.quiet { background: var(--card); }
 .tk-app.narrow .tp-btns .pill span { display: none; }
 .tk-sheet .tk-f-note { min-height: 240px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
                        font-size: 16px; line-height: 1.45; }

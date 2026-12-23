@@ -17,8 +17,8 @@ import { dropPages, popPage, pushPage } from "./pageslide.js";
 
 // box: the page's element; on: { back() } from tasks.js
 export function pmPage(box, on) {
-  box.innerHTML = `<div class="tp-bar"><button class="tp-back">${glyph("chevron-left")}<span></span></button>
-      <span class="spacer"></span><div class="tp-btns"></div>${linkMark()}</div>
+  box.innerHTML = `<div class="tp-bar"><button class="tp-back">${glyph("chevron-left")}<span></span></button>${linkMark()}
+      <span class="spacer"></span><div class="tp-btns"></div></div>
     <div class="tp-head pm-head"></div><div class="tp-right pm-thread"></div>`;
   const head = box.querySelector(".pm-head"), btns = box.querySelector(".tp-btns");
   const backLabel = box.querySelector(".tp-back span");

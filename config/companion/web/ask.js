@@ -188,9 +188,9 @@ function frame() {
   if (!view) return;
   const at = latestAt();
   const state = conv.busy ? "Working…" : conv.entries.length && at ? `Answered ${when(at)}` : "";
-  const head = `<div class="af-names"><h2 class="af-name">Ask Claude</h2>
+  const head = `<div class="af-names"><div class="af-nm"><h2 class="af-name">Ask Claude</h2>${linkMark()}</div>
     <div class="af-count">${esc(state)}</div></div>
-    <button class="pill quiet" data-ask="new" aria-label="New chat">${icon("plus", 16)}<span>New</span></button>${linkMark()}
+    <button class="af-tool" data-ask="new" aria-label="New chat">${glyph("plus")}<span>New</span></button>
     <button class="af-back" data-ask="close" aria-label="Close">${glyph("chevron-down")}</button>`;
   if (head !== view.headSig) { view.headSig = head; view.el.querySelector(".dhead").innerHTML = head; }
   const word = conv.entries.length ? "Answer" : "Ask";

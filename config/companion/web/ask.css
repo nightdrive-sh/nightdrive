@@ -19,8 +19,8 @@ html.kb .askview { --gap: calc(env(safe-area-inset-top) + 8px); padding-bottom: 
 .ask-grab { flex: none; height: 24px; margin: 0 -16px -14px; padding: 0; display: flex; align-items: center; justify-content: center;
             touch-action: none; }
 .ask-grab::before { content: ""; width: 40px; height: 5px; border-radius: 3px; background: var(--border); }
-.askview .dhead .pill[data-ask="new"] { flex: none; height: 44px; padding: 0 14px; }
-@media (max-width: 600px) { .askview .dhead .pill[data-ask="new"] span { display: none; } }
+.askview .dhead [data-ask="new"] { padding: 0 14px 0 10px; }
+@media (max-width: 600px) { .askview .dhead [data-ask="new"] { padding: 0; } .askview .dhead [data-ask="new"] span { display: none; } }
 .ask-step { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); color: var(--dim); line-height: 1.4; }
 .ask-step .g { font-size: 15px; width: 18px; text-align: center; flex: none; }
 .ask-step > svg { flex: none; }

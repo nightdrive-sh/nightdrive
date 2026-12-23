@@ -26,7 +26,7 @@ export function backButton() {
 }
 
 // The frame's markup. title: the app's name over the sidebar; label: the sidebar's for a screen reader; back: the head's
-// ← (Tasks' is the home's, viewhead.js); status: beside the connection's dot (Tasks' sync); actions: the head's end
+// ← (Tasks' is the home's, viewhead.js); the connection's dot follows the name (#5842); status: before the actions (Tasks' sync); actions: the head's end
 // (an add pill: .af-add); body: what goes under the head (.af-list, a page)
 export function frameHtml({ title, label, back = backButton(), status = "", actions = "", body = '<div class="af-list"></div>', cls = "" }) {
   return `<div class="af-app${cls ? " " + cls : ""}">
@@ -36,8 +36,8 @@ export function frameHtml({ title, label, back = backButton(), status = "", acti
     <div class="af-head">
       ${back}
       <button class="af-menu" aria-label="${esc(label)}">${glyph("panel-left")}</button>
-      <div class="af-names" aria-label="${esc(label)}"><div class="af-nm"><h2 class="af-name"></h2>${glyph("chevron-down", "af-chev")}</div><div class="af-count"></div></div>
-      ${status}${linkMark()}${actions}
+      <div class="af-names" aria-label="${esc(label)}"><div class="af-nm"><h2 class="af-name"></h2>${glyph("chevron-down", "af-chev")}${linkMark()}</div><div class="af-count"></div></div>
+      ${status}${actions}
     </div>
     ${body}
   </div></div>`;
@@ -82,7 +82,7 @@ function titleMenu(root, open) {
   opens.set(root, open);
   root.addEventListener("click", e => {
     if (!PHONE.matches || !root.classList.contains("narrow")) return;
-    const onName = e.target.closest(".af-names") && !e.target.closest(".tappable");   // Notes' sync stays a tap of its own
+    const onName = e.target.closest(".af-names") && !e.target.closest(".tappable, .vh-link[data-why]");   // Notes' sync and the dot's why stay taps of their own
     if (!onName && !(menuOpen() && e.target.closest(".af-back"))) return;
     e.stopPropagation();
     e.preventDefault();

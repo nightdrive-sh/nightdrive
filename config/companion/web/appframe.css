@@ -56,14 +56,20 @@
 .af-app.narrow .af-menu { display: inline-flex; }
 .af-app.narrow .af-head { padding-left: 0; gap: 10px; }
 .af-app.narrow .af-name { font-size: 21px; }
-.af-app.narrow .af-add { width: 44px; padding: 0; }
+/* (square as ← and the head's other buttons, #5842; a strong one keeps its fill) */
+.af-app.narrow .af-add { width: 44px; padding: 0; border-radius: 10px; border-color: transparent; }
+.af-app.narrow .af-add:not(.main) { background: var(--card); }
 .af-app.narrow .af-add span { display: none; }
 
 /* ← in the head: out of the view, or a step back in it (Tasks' is the home's, shown on a phone only: viewhead.css) */
 .af-back { display: inline-flex; width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--accent);
            flex: none; align-items: center; justify-content: center; }
 .af-back .g { font-size: 22px; }
-.af-back:active, .af-menu:active { filter: brightness(1.4); }
+/* Another of a head's buttons, in ←'s look: an icon, or an icon and a word (Ask Claude's New) */
+.af-tool { display: inline-flex; min-width: 44px; height: 44px; border-radius: 10px; background: var(--card); color: var(--accent);
+           flex: none; align-items: center; justify-content: center; gap: 8px; font-size: var(--fs-text); font-weight: 500; }
+.af-tool .g { font-size: 22px; }
+.af-back:active, .af-menu:active, .af-tool:active { filter: brightness(1.4); }
 
 /* A list's row, as Tasks' (TaskLine.qml): no box, a press's ground, its title over a dim line; .on the one open.
    An app's own row keeps its parts (a cover, a time) and takes this spacing and these sizes */

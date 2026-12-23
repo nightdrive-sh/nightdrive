@@ -31,8 +31,8 @@ const ROLES = { danger: "danger", primary: "primary", warning: "caution", faint:
 
 // box: the page's element; on: { back(), tick(task), open(task) } from tasks.js
 export function taskPage(box, on) {
-  box.innerHTML = `<div class="tp-bar"><button class="tp-back">${glyph("chevron-left")}<span></span></button>
-      <span class="spacer"></span><div class="tp-btns"></div>${linkMark()}</div>
+  box.innerHTML = `<div class="tp-bar"><button class="tp-back">${glyph("chevron-left")}<span></span></button>${linkMark()}
+      <span class="spacer"></span><div class="tp-btns"></div></div>
     <div class="tp-cols">
       <div class="tp-left"><div class="tp-head"></div>
         <div class="tp-segs" role="tablist"><button data-pane="0">${glyph("notebook-text")}Note</button><button data-pane="1">${glyph("message-circle")}Claude<i class="tp-dot"></i></button></div>
