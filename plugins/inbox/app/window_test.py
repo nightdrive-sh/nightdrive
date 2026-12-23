@@ -174,7 +174,7 @@ class Window(unittest.TestCase):
         """Its ⌥1 comes as another character with no Alt, after an AltGr (kit/AppOption.qml, AppKeys' option)"""
         self.post("Top", "--action", "run", "First", "true", "--action", "run", "Second", "true")
         out = self.play('''
-            const key = (k, text, code) => { const e = { key: k, modifiers: 0, text: text, nativeScanCode: code, accepted: false }; keys.pressed(e) }
+            const key = (k, text, code) => { const e = { key: k, modifiers: 0, text: text, nativeScanCode: code, isAutoRepeat: false, accepted: false }; keys.pressed(e) }
             then(() => open() === "Top", () => {
                 key(Qt.Key_At, "@", 11)
                 out.alone = runPanel.visible
