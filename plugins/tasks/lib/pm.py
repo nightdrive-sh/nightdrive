@@ -269,12 +269,14 @@ def _start(lst, text, opener, acct):
     return out if how == "turn" else dict(out, already=True, delivered=how)
 
 
-def say(ref, text, address="", acct="", replace=""):
+def say(ref, text, address="", acct="", replace="", shown=""):
     """The user's, from the window: kept while a turn runs, typed into a terminal that shows it, else a turn.
     replace: your queued message this one takes the place of (work.say, #4052)"""
     lst = store.find_list(ref)
     user_given.note(user_given.of_pm(lst), text)
     sid = session(lst)
+    if shown and shown != sid:
+        address = ""        # the terminal of the session the pane showed: another is the project's by now (#5776)
     out = {"list": lst["name"], "name": name(lst), "replaced": False}
     if deliver.changed(sid, replace, text, "The Project Manager"):
         return dict(out, session=sid, typed=False, queued=True, replaced=True)
@@ -437,7 +439,7 @@ def cmd_pm(a):
     if not text and not (a.action == "say" and a.replace):     # with --replace, none takes it away (#4052)
         raise ValueError("Nothing to say.")
     if a.action == "say":
-        out = say(a.list, text, a.address or "", a.account or "", a.replace or "")
+        out = say(a.list, text, a.address or "", a.account or "", a.replace or "", a.session or "")
         return out if a.json else ("Changed in the queue." if out["replaced"] else "Typed in." if out["typed"] else "Kept for the next turn." if out["queued"] else "Sent to the running turn." if out.get("sent") else "A turn with it.")
     out = message(a.list, text)
     return out if a.json else {"queued": "Kept for its next turn.", "sent": "Sent to its running turn.",
@@ -448,6 +450,7 @@ def cmd_pm(a):
 def add_commands(command):
     c = command("pm", cmd_pm)
     c.add_argument("--address")
+    c.add_argument("--session", help="say: the session --address shows, left alone when the project has another by now")
     c.add_argument("--account")
     c.add_argument("--replace", help="say: your queued message to change into this one (#4052)")
     c.add_argument("--answer", dest="chosen", action="append")

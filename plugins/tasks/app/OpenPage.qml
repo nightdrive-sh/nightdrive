@@ -58,7 +58,7 @@ TaskPage {
     onTickStep: (k, on) => edits.tickStep(app.openTask, k, on)
     onRunStep: k => {
         const step = ((app.openTask || {}).steps || [])[k]
-        if (step) app.quick.run({ id: "step:" + app.openTask.id + ":" + (step.id || k + 1) })
+        if (step) app.quick.run({ id: "step:" + app.openTask.id + ":" + (step.id || k + 1) }, page.toast)
     }
     onStopWaiting: edits.stopWaiting(app.openTask)
     onPickDue: anchor => dueMenu.open(anchor, app.openTask)

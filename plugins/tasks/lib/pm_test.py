@@ -56,6 +56,10 @@ class Pm(unittest.TestCase):
         self.assertEqual((a[a.index("--resume") + 1], a[-1]), (sid, "Next"))
         self.assertIn("--append-system-prompt", a)          # on every turn: nothing of it is kept
         self.ended(sid, 2)
+        # Written while the pane showed a session it no longer has: a turn, not typed in that one's terminal (#5776)
+        self.assertFalse(self.tasks("pm", "--json", "--address", "0x1", "--session", "gone", "say", "Nightdrive", "Third")["typed"])
+        self.assertEqual(self.calls(log, 3)[2]["argv"][-1], "Third")
+        self.ended(sid, 3)
         # In the sessions bar as its project's: no task, the project's name
         rows = self.tasks("runs", "--sessions", "--json")
         self.assertEqual([(r["task"], r["project"], r["name"], r["id"]) for r in rows],

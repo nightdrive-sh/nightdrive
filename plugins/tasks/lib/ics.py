@@ -102,14 +102,13 @@ def parse_time(line):
         t = datetime(*map(int, m.groups())) if m else datetime.strptime(v[:15], "%Y%m%dT%H%M%S")
     except ValueError:
         return None
-    if v.endswith("Z"):
-        return t.replace(tzinfo=timezone.utc).astimezone(local_zone()).replace(tzinfo=None)
-    if "TZID" in line.params:
-        try:
-            return t.replace(tzinfo=ZoneInfo(line.params["TZID"])).astimezone(local_zone()).replace(tzinfo=None)
-        except (KeyError, ValueError):
-            pass   # a zone the system doesn't know (an Outlook name): taken as local
-    return t
+    try:
+        zone = timezone.utc if v.endswith("Z") else ZoneInfo(line.params["TZID"]) if "TZID" in line.params else None
+        return t.replace(tzinfo=zone).astimezone(local_zone()).replace(tzinfo=None) if zone else t
+    except (KeyError, ValueError, OverflowError):
+        # A zone the system doesn't know (an Outlook name), or some apps' "never", 99991231T235959Z, which is past the
+        # last date here and stopped every read of the tasks: taken as local
+        return t
 
 
 def time_line(name, when):

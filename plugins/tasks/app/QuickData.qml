@@ -57,10 +57,12 @@ Item {
         if (r.kind === "step" && r.task && r.task.number) { openNumber(r.task.number); return }
         cli.run(["quick", "open", "--json", r.id], (d, err) => { if (!d) undos.toast.show(err, { danger: true }) })
     }
-    function run(r) {
+    // toast: the window's it was pressed in, when that is a task's own
+    function run(r, toast) {
+        const says = toast || undos.toast
         cli.run(["quick", "run", "--json", r.id], (d, err) => {
-            if (!d) undos.toast.show(err, { danger: true })
-            else undos.toast.show("Running in a terminal: success clears it")
+            if (!d) says.show(err, { danger: true })
+            else says.show("Running in a terminal: success clears it")
         })
     }
     function clear(r) {

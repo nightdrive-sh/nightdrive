@@ -100,7 +100,7 @@ Item {
         const sent = outbox.add(id, text, here ? info.thread || [] : [])
         const acct = here && picksAccount && picked ? ["--account", picked] : []
         const address = here ? st.address : ""
-        cli.run(["pm", "--json"].concat(address ? ["--address", address] : [], acct, ["--", "say", id, text]),
+        cli.run(["pm", "--json"].concat(address ? ["--address", address, "--session", info.session] : [], acct, ["--", "say", id, text]),
                 (d, err) => {
                     busy = false
                     if (d) {
@@ -118,7 +118,7 @@ Item {
     function edit(old, text) {
         const id = listId
         outbox.edit(id, old, text, info.thread || [])
-        cli.run(["pm", "--json"].concat(st.address ? ["--address", st.address] : [], ["--replace=" + old, "--", "say", id, text]),
+        cli.run(["pm", "--json"].concat(st.address ? ["--address", st.address, "--session", info.session] : [], ["--replace=" + old, "--", "say", id, text]),
                 (d, err) => {
                     // Failed: the new words come back to the field (#4773)
                     if (!d) { outbox.editLost(id, old, text); toast.show(err, { danger: true }); return }

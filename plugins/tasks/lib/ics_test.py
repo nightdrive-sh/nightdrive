@@ -5,10 +5,13 @@ or the user gives can't end its line and add a property (END:VTODO, STATUS, a VA
 
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from ics import Task, unfold  # noqa: E402
+import ics  # noqa: E402
+from ics import Line, Task, unfold  # noqa: E402
 
 BREAKS = ["\r\n", "\r", "\n", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85", " ", " "]
 INJECT = "STATUS:COMPLETED{0}DUE;VALUE=DATE:20000101{0}BEGIN:VALARM{0}ACTION:DISPLAY{0}END:VALARM{0}END:VTODO"
@@ -50,6 +53,12 @@ class Escape(unittest.TestCase):
                 task = Task(text)
                 self.assertEqual(task.get("STATUS"), "NEEDS-ACTION")
                 self.assertEqual(task.get("SUMMARY"), f"Milk{br}STATUS:COMPLETED")
+
+    def test_a_time_past_the_last_date_is_read_as_local(self):
+        """Some apps' "never" is past the last date Python has in zones east of UTC, 0001 before the first in the west"""
+        for hours, value in ((2, "99991231T235959Z"), (-5, "00010101T000000Z")):
+            with mock.patch.object(ics, "local_zone", return_value=timezone(timedelta(hours=hours))):
+                self.assertEqual(ics.parse_time(Line("DUE", {}, value)), datetime.strptime(value, "%Y%m%dT%H%M%SZ"))
 
     def test_unfold(self):
         self.assertEqual(unfold("A:b\r\n c\r\nD:e\nF:g"), ["A:bc", "D:e", "F:g"])
