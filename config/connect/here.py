@@ -4,7 +4,8 @@ Screen again, the Launcher's row, the command) brings the open one forward inste
 
 Each running `connect NAME` holds an flock on XDG_RUNTIME_DIR/nightdrive/connect/hosts/NAME.lock for as long as it runs:
 the kernel lets only one have it, and drops it when the process ends however it ends, so there is never a stale claim
-to clear (nor two sessions clearing one at once). NAME.json beside it says {pid, output, view} for the others. The lock
+to clear (nor two sessions clearing one at once). NAME.json beside it says {pid, name, output, view, since} for the others
+(view and since once its window is on its way; the top bar's mark reads it too, topbar/scripts/status screenshare). The lock
 files stay (a few bytes each): removing one while another process waits on it would let two hold "the" lock.
 
 Looking never takes the lock (a look taking it for a moment would turn a real connect away): the holder is read from
@@ -72,6 +73,27 @@ def running(folder, host):
     return _record(lock, rec, pid) if pid else None
 
 
+def viewing(folder):
+    """[{name, output, since, open}], the computers whose screens are open here now, oldest first; output "": a screen of
+    the window's own there; open false (since 0): still connecting."""
+    rows = []
+    for f in sorted(os.listdir(_dir(folder))):
+        rec = running(folder, f[:-5]) if f.endswith(".json") else None
+        if rec is not None:
+            rows.append({"name": str(rec.get("name") or f[:-5]), "output": str(rec.get("output") or ""),
+                         "since": int(rec.get("since") or 0), "open": bool(rec.get("view"))})
+    return sorted(rows, key=lambda r: (not r["open"], r["since"]))
+
+
+def refresh_bar():
+    """The top bar's mark follows at once; without a bar (a server, a test) nothing."""
+    try:
+        subprocess.run(["qs", "ipc", "--any-display", "call", "bar", "refresh"], stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def claim(folder, host, output=""):
     """Takes host for this process until release() or its end: None when it has it, else the session that does."""
     lock, rec = _paths(folder, host)
@@ -87,7 +109,7 @@ def claim(folder, host, output=""):
             time.sleep(0.05)   # its holder just ended: free in a moment
             continue
         _held[host.casefold()] = fd
-        _write(rec, {"pid": os.getpid(), "output": output})
+        _write(rec, {"pid": os.getpid(), "name": host, "output": output})
         return None
     return {}
 
@@ -102,7 +124,8 @@ def _write(path, data):
 def set_view(folder, host, view, output=""):
     """The viewer's pid, once its window is on its way: what focus() brings forward."""
     if host.casefold() in _held:
-        _write(_paths(folder, host)[1], {"pid": os.getpid(), "output": output, "view": view})
+        _write(_paths(folder, host)[1], {"pid": os.getpid(), "name": host, "output": output, "view": view,
+                                         "since": int(time.time())})
 
 
 def release(folder, host):

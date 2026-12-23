@@ -174,7 +174,8 @@ calendar's grid, Ferry's drop zone and QR code are all fine).
   *Screen ✕*). Keyboard navigation comes with it too, the trail a stop of its own.
 - **Small parts more than one menu has**: `MenuPill` (a small round-ended button in a row of them: `icon`, `label`, `on`,
   `usable`), `MenuSwitchRow` (a row with a switch at its end), `MenuSliderRow` (an icon, a slider and its value) and
-  `MenuMeter` (a share in use: `label`, `value`, `frac`, `note`). A QR code to scan with a phone is a `QrCard`, a card of
+  `MenuMeter` (a share in use: `label`, `value`, `frac`, `note`), `MenuRowButton` (a small icon button over a row's right
+  edge, for a second thing to do: `row`, `icon`, `onClicked`; Tailscale's copy). A QR code to scan with a phone is a `QrCard`, a card of
   its own on the screen (`title`, `steps`, `qr`; Ferry's Add device).
 - **Section titles are `MenuSection`**: `title`, and an optional `subtitle` on the right (what the numbers below mean).
 - **Hint, error and empty-state lines are `MenuNote`**: `variant` `"dim"` (default), `"warning"` or `"danger"`; it

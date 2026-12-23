@@ -138,7 +138,7 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
 - **Today:** with the [Calendar](../plugins/calendar/README.md) plugin, today's events (all-day first, past ones dimmed), then tomorrow's, and how long until the next. *Join* opens an event's video call; tap an event for its time, place and calendar. With the computer off, they are as last read, with that time at the foot.
 - **Desktop** (the iOS app): the computer's own screen, to use it from the sofa or away, lock screen too.
   - Pick a screen when there are several, or **Extend**: a new screen of the device's size beside the desk's, on workspace 9 or the next free one down. It goes when the view closes, its windows back to workspace 1.
-  - While it is shown, the top bar has an orange screen icon, whose menu ends it. Each time it opens with a new password, which the app gets by itself.
+  - While it is shown, the top bar has an orange screen icon, whose menu ends it (*Sharing this screen*). Each time it opens with a new password, which the app gets by itself.
   - It needs `wayvnc` (`sudo dnf install wayvnc`, or the [VNC Display](../plugins/vnc-display/README.md) plugin's newer one) and listens only on Tailscale.
 - **Recorder:** with [Recorder](../plugins/recorder/README.md), record an idea on the device and read it as text a minute later.
   - In the iOS app: *Record*, then *Pause* (*Go on*) and *Save*. It goes on with the screen locked; a phone call pauses it.

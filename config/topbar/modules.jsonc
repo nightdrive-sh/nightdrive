@@ -35,7 +35,7 @@
   { "name": "screenrecord",  "interval": 60, "first": true, "live": true, "menu": "", "click": "~/.config/hypr/scripts/screen-record stop", "label": "Screen recording", "glyph": "video" },
   { "name": "camera",        "interval": 2,  "first": true },
   { "name": "microphone",    "interval": 2,  "first": true },
-  { "name": "screenshare",   "interval": 5,  "first": true, "label": "Screen shared", "glyph": "screen-share" },
+  { "name": "screenshare",   "interval": 5,  "first": true, "label": "Shared screens", "glyph": "screen-share" },
   { "name": "hub",           "interval": 30, "first": true, "menu": "", "click": "qs ipc call launcher openLevel hub", "label": "Hub", "glyph": "server" },
   { "name": "backup",        "interval": 60, "first": true, "menu": "", "click": "qs ipc call launcher openLevel backup", "label": "Backup", "glyph": "archive-x" },
   { "name": "printers",      "interval": 3,  "first": true, "label": "Printing", "glyph": "printer" },

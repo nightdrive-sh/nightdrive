@@ -33,6 +33,9 @@
   connect close NAME [--json]
                  closes NAME's window here (Close in Tailscale's menu and the Launcher): the session ends on both sides.
                  A computer has one window: `connect NAME` again brings it forward ({opened: true, already: true}).
+  connect viewing [--json]
+                 the other way: whose screens are open here now: {viewing: [{name, output, since, open}]} (output "": a
+                 screen of the window's own there; open false: still connecting).
   connect viewers [--json]
                  who is looking at this computer's screen from another now: {viewers: [{id, viewer, output, window,
                  since}]}.
@@ -49,6 +52,7 @@ import re
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -63,7 +67,7 @@ import viewers  # noqa: E402
 from lib import ConnectError, Unreachable  # noqa: E402
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
-RESERVED = {"viewers", "stop", "close"}   # the command's own words: a computer by such a name isn't offered (Screen, the Launcher)
+RESERVED = {"viewers", "viewing", "stop", "close"}   # the command's own words: a computer by such a name isn't offered (Screen, the Launcher)
 CLOSE_WAIT = 15   # s for a closed session to end: Session.end() alone may take 9 (the viewer, ssh, its terminate)
 OWN = "own"   # --output's word for its focused screen as it is
 DETACH_WAIT = 70   # s for --detach to see the window open: a probe (25) and wayvnc's start (25), with room
@@ -186,7 +190,7 @@ def wake(name, a):
 
 
 def only_words(a, cmd):
-    """viewers, stop and close take no computer's options: `connect stop --detach` is a computer called stop, not ours to run"""
+    """viewers, viewing, stop and close take no computer's options: `connect stop --detach` is a computer called stop, not ours to run"""
     if a.output or a.wake or a.detach or a.scale or a.stats:
         raise ConnectError(f"connect {cmd} takes no --output, --scale, --wake or --detach (a computer called {cmd}: ssh it by "
                            "its full name)")
@@ -199,6 +203,16 @@ def cmd_viewers(a):
     text = "\n".join(f"{r['id']}\t{r['viewer']}\t{'its window' if r['window'] else r['output']}\tsince {clock(r['since'])}" for r in rows) \
         or "Nobody is looking at this screen"
     out({"viewers": rows}, a.json, text)
+    return 0
+
+
+def cmd_viewing(a):
+    only_words(a, "viewing")
+    rows = here.viewing(lib.local_dir())
+    def line(r):
+        since = f"since {time.strftime('%H:%M', time.localtime(r['since']))}" if r["open"] else "connecting"
+        return f"{r['name']}\t{r['output'] or 'its window'}\t{since}"
+    out({"viewing": rows}, a.json, "\n".join(map(line, rows)) or "No other computer's screen is open here")
     return 0
 
 
@@ -341,6 +355,7 @@ def cmd_connect(a):
         return connect(a, name, folder, choice)
     finally:
         here.release(folder, name)
+        here.refresh_bar()
 
 
 def first_size(choice):
@@ -399,7 +414,10 @@ def connect(a, name, folder, choice):
     size = first_size(choice) if not a.output and lib.own_viewer() else ""
     packed = lib.packs()
     session = lib.Session(name, rundir, output, say, me(), size, packed)
-    session.on_view = lambda pid: here.set_view(folder, name, pid, "" if session.size else output)
+    def on_view(pid):
+        here.set_view(folder, name, pid, "" if session.size else output)
+        threading.Thread(target=here.refresh_bar, daemon=True).start()   # not waited on: the picture comes meanwhile
+    session.on_view = on_view
     ended = "interrupted"
     try:
         session.start()
@@ -451,6 +469,8 @@ def main(argv):
     try:
         if a.name == "viewers":
             return cmd_viewers(a)
+        if a.name == "viewing":
+            return cmd_viewing(a)
         if a.name == "stop":
             return cmd_stop(a)
         if a.name == "close":

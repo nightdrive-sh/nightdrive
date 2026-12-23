@@ -90,6 +90,7 @@ MenuSection 1.0 MenuSection.qml
 MenuNote 1.0 MenuNote.qml
 MenuButton 1.0 MenuButton.qml
 MenuPill 1.0 MenuPill.qml
+MenuRowButton 1.0 MenuRowButton.qml
 MenuSliderRow 1.0 MenuSliderRow.qml
 MenuSwitchRow 1.0 MenuSwitchRow.qml
 MenuMeter 1.0 MenuMeter.qml

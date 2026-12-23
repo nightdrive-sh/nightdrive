@@ -9,16 +9,20 @@ import Quickshell
 // A connect runs with --detach: the session goes on by itself, so a menu closing or Quickshell restarting never ends it,
 // and its "Connecting" and error come as notifications. Here it is only waited on, for the button's dots.
 // A computer has one window (#5059): open() again brings it forward, and close() ends it (`connect close NAME`); the list
-// says which are open here (open), for the ✕ on Screen (#5402).
+// says which are open here (open), for the ✕ on Screen (#5402). `viewing` is only those, any computer connect was given
+// (one in ~/.ssh/config only, too), and asks nobody: the bar's screen menu polls it (ScreenshareMenu.qml, #5826).
 Singleton {
     id: c
 
     readonly property string cmdPath: Quickshell.env("HOME") + "/.local/bin/nightdrive"
     property var machines: []       // connect --json's: [{ name, os, online, connect, desktop, … }], as last read
     property var connecting: ({})   // { name: true }
+    property var viewing: []        // connect viewing --json's: [{ name, output, since, open }]
+    property var closing: ({})      // { name: true } from close() till its session has ended (a few seconds)
     signal opened(string name)      // its window came: the menu that asked closes
 
     function read() { listProc.reread() }
+    function readViewing() { viewingProc.reread() }
 
     // The computer whose screen can be shown, by Tailscale's names (MagicDNS short or whole), or null: one of one's own
     // that is on, and known to have Nightdrive's desktop (a server has none)
@@ -30,7 +34,17 @@ Singleton {
 
     function isConnecting(name) { return connecting[name] === true }
     function isOpen(name) { return machines.some(x => x.name === name && x.open) }
-    function close(name) { closeProc.createObject(c, { machine: name }).running = true }
+    function isClosing(name) { return closing[name] === true }
+    function setClosing(name, on) {
+        const next = Object.assign({}, closing)
+        if (on) next[name] = true; else delete next[name]
+        closing = next
+    }
+    function close(name) {
+        if (isClosing(name)) return
+        setClosing(name, true)
+        closeProc.createObject(c, { machine: name }).running = true
+    }
     function setConnecting(name, on) {
         const next = Object.assign({}, connecting)   // a new object, so what is bound to it follows
         if (on) next[name] = true; else delete next[name]
@@ -46,6 +60,11 @@ Singleton {
         id: listProc
         command: [c.cmdPath, "connect", "--json"]
         onResult: text => { try { c.machines = JSON.parse(text).machines || [] } catch (e) { c.machines = [] } }
+    }
+    Sh {
+        id: viewingProc
+        command: [c.cmdPath, "connect", "viewing", "--json"]
+        onResult: text => { try { c.viewing = JSON.parse(text).viewing || [] } catch (e) { c.viewing = [] } }
     }
     Component {
         id: openProc
@@ -75,6 +94,11 @@ Singleton {
                 try { r = JSON.parse(text.trim().split("\n").pop()) } catch (e) {}
                 if (r.error) Quickshell.execDetached(["notify-send", "-a", "Connect", "-i", "video-display", "--",
                                                       "Couldn't close " + machine + "'s screen", r.error])
+                else if (c.viewing.some(v => v.name === machine)) {
+                    c.viewing = c.viewing.filter(v => v.name !== machine)   // at once
+                    c.readViewing()   // a read begun before it closed is dropped
+                }
+                c.setClosing(machine, false)
                 c.read()
                 destroy()
             }

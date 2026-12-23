@@ -149,10 +149,11 @@ case $kind in
     elif (( ${idle:-0} > 0 )); then emit printer-x "" critical
     else emit "" ""; fi ;;
   screenshare)
-    # Only while this screen is shared: Companion's Desktop view has it (config/companion/lib/vncshare.py, #4362), or
+    # Only while a screen is shared, either way (#5826). This one: Companion's Desktop view has it (config/companion/lib/vncshare.py, #4362), or
     # another computer looks at it through `nightdrive connect` (config/connect/far.py leaves ID.pid and ID.json while it
-    # does, #5058). Orange as the camera's while someone looks, dimmed while Companion's waits for the app. Both refresh
-    # the bar as they start and stop; a click opens ScreenshareMenu.qml: who looks, and Stop
+    # does, #5058). Orange as the camera's while someone looks, dimmed while Companion's waits for the app. Another's, in
+    # a window here (config/connect/here.py): the arrow comes in, in the bar's own colour, as nobody sees this screen;
+    # both at once: the arrow both ways. All refresh the bar as they start and stop; a click opens ScreenshareMenu.qml
     rt=${XDG_RUNTIME_DIR:-/nonexistent}
     looking=0
     for p in "$rt"/nightdrive-connect/*.pid; do
@@ -161,8 +162,18 @@ case $kind in
       # far.py's own command line names its id (as viewers.py checks): a reused pid of a share killed outright isn't it
       tr '\0' ' ' <"/proc/$(<"$p")/cmdline" 2>/dev/null | grep -q " serve $id " && looking=1
     done
+    viewing=0
+    for f in "$rt"/nightdrive/connect/hosts/*.json; do
+      [[ -f $f ]] || continue
+      # Its window is up (view), and its session still holds the lock (as here.py checks): one killed outright leaves its
+      # file, and its pid may be another program's by now
+      pid=$(jq -r 'select(.view) | .pid' "$f" 2>/dev/null); ino=$(stat -c %i "${f%.json}.lock" 2>/dev/null)
+      [[ $pid =~ ^[0-9]+$ && -n $ino ]] && grep -Eq "FLOCK +ADVISORY +WRITE +$pid [0-9a-f:]+:$ino " /proc/locks && viewing=1
+    done
+    icon=screen-share; (( viewing )) && icon=screen-both
     f=$rt/nightdrive/companion-vnc/state.json
-    if (( looking )) || [[ -f $f && $(jq -r '.watched' "$f" 2>/dev/null) == true ]]; then emit screen-share "" warning
+    if (( looking )) || [[ -f $f && $(jq -r '.watched' "$f" 2>/dev/null) == true ]]; then emit "$icon" "" warning
+    elif (( viewing )); then [[ -f $f ]] || icon=screen-view; emit "$icon" ""
     elif [[ -f $f ]]; then emit screen-share "" off
     else emit "" ""; fi ;;
   screenrecord)

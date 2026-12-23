@@ -1,8 +1,9 @@
 import QtQuick
 import Quickshell
 
-// This screen shared: the top bar's screen-share mark (topbar/scripts/status screenshare) opens it. Who looks now, each
-// with its own Stop: another of one's computers through `nightdrive connect` (#5058, config/connect/viewers.py: its
+// Screens shared, both ways (#5826): the top bar's screen-share mark (topbar/scripts/status screenshare) opens it.
+// Viewing: other computers' screens open in a window here (ConnectScreens): a click brings the window forward, ✕ closes
+// it. Sharing this screen: who looks now, each with its own Stop: another of one's computers through `nightdrive connect` (#5058, config/connect/viewers.py: its
 // window there closes and says this computer stopped it), and Companion's Desktop view (#4362, its wayvnc's control
 // socket: wayvnc-exit ends it, config/companion/lib/vncshare.py).
 Column {
@@ -15,19 +16,27 @@ Column {
     readonly property string companionCtl: Quickshell.env("XDG_RUNTIME_DIR") + "/nightdrive/companion-vnc/control"
     property var viewers: []        // connect viewers --json's: [{ id, viewer, output, window, since }]
     property var companion: null    // Companion's state.json ({ watched, … }) while it shares, else null
+    readonly property var viewing: ConnectScreens.viewing
+    readonly property int sharing: viewers.length + (companion !== null ? 1 : 0)
+    property bool closed: false     // one was closed from here: with the last thing listed gone the menu goes too
 
-    function refresh() { viewersProc.reread(); companionProc.reread() }
-    function clock(t) { return Qt.formatTime(new Date(t * 1000), "HH:mm") }
+    function refresh() { viewersProc.reread(); companionProc.reread(); ConnectScreens.readViewing() }
+    // Which screen only when it is one of the computer's own: a window's own screen, the usual, would only cut the name
+    function since(output, t) { return (output ? output + "  ·  " : "") + "since " + Qt.formatTime(new Date(t * 1000), "HH:mm") }
     function stop(id) {
         Quickshell.execDetached([cmdPath, "connect", "stop", id])
         m.viewers = m.viewers.filter(v => v.id !== id)   // at once; the next read confirms
-        if (m.viewers.length === 0 && !m.companion) m.close()
+        if (m.sharing + m.viewing.length === 0) m.close()
     }
     function stopCompanion() {
         Quickshell.execDetached(["wayvncctl", "-S", companionCtl, "wayvnc-exit"])
         m.companion = null
-        if (m.viewers.length === 0) m.close()
+        if (m.sharing + m.viewing.length === 0) m.close()
     }
+    // Forward after the menu, which holds the keyboard, has gone
+    function show(name) { m.close(); ConnectScreens.open(name) }
+    function closeScreen(name) { m.closed = true; ConnectScreens.close(name) }
+    onViewingChanged: if (closed && sharing + viewing.length === 0) m.close()
 
     Component.onCompleted: refresh()
     Timer { interval: 2000; repeat: true; running: true; onTriggered: m.refresh() }
@@ -42,13 +51,51 @@ Column {
         onResult: text => { try { m.companion = JSON.parse(text) } catch (e) { m.companion = null } }
     }
 
-    MenuHeader { width: parent.width; title: "Screen shared" }
+    MenuHeader { width: parent.width; title: "Shared screens" }
 
     Column {
-        visible: m.viewers.length > 0 || m.companion !== null
+        visible: m.viewing.length > 0
         width: parent.width
         spacing: 2
-        MenuSection { title: "Looking now"; bottomPadding: 4 }
+        MenuSection { title: "Viewing"; bottomPadding: 4 }
+        Repeater {
+            model: m.viewing
+            delegate: Item {
+                id: screen
+                required property var modelData
+                readonly property alias row: viewRow
+                readonly property alias closeButton: x
+                width: parent.width
+                height: viewRow.height
+                MenuRow {
+                    id: viewRow
+                    width: parent.width
+                    icon: "monitor"
+                    label: screen.modelData.name
+                    detail: m.since(screen.modelData.output, screen.modelData.since)
+                    busy: !screen.modelData.open || ConnectScreens.isClosing(screen.modelData.name)
+                    interactive: !busy   // no window to bring forward yet, or any more
+                    reserve: x.reserve
+                    onClicked: m.show(screen.modelData.name)
+                }
+                MenuRowButton {
+                    id: x
+                    row: viewRow
+                    icon: "x"
+                    iconSize: viewRow.checkIconSize   // as the ✕ of the rows below
+                    visible: !ConnectScreens.isClosing(screen.modelData.name)
+                    onClicked: m.closeScreen(screen.modelData.name)
+                }
+            }
+        }
+        MenuNote { text: "A click brings its window forward." }
+    }
+
+    Column {
+        visible: m.sharing > 0
+        width: parent.width
+        spacing: 2
+        MenuSection { title: "Sharing this screen"; apart: m.viewing.length > 0; bottomPadding: 4 }
         Repeater {
             model: m.viewers
             delegate: MenuRow {
@@ -56,7 +103,7 @@ Column {
                 width: parent.width
                 icon: "monitor"
                 label: modelData.viewer
-                detail: (modelData.window ? "Desktop in a window" : modelData.output) + "  ·  since " + m.clock(modelData.since)
+                detail: m.since(modelData.window ? "" : modelData.output, modelData.since)
                 checkIcon: "x"
                 function navActivate() { m.stop(modelData.id) }
                 onClicked: navActivate()
@@ -75,12 +122,12 @@ Column {
     }
 
     MenuNote {
-        visible: m.viewers.length === 0 && m.companion === null
-        text: "Nobody is looking at this screen."
+        visible: m.sharing + m.viewing.length === 0
+        text: "No other computer's screen is open here, and nobody is looking at this one."
     }
 
     MenuButton {
-        visible: m.viewers.length + (m.companion !== null ? 1 : 0) > 1
+        visible: m.sharing > 1
         width: parent.width
         icon: "screen-share-off"
         label: "Stop all"
@@ -88,7 +135,7 @@ Column {
         onClicked: { m.viewers.forEach(v => m.stop(v.id)); if (m.companion) m.stopCompanion() }
     }
     MenuNote {
-        visible: m.viewers.length + (m.companion !== null ? 1 : 0) > 0
+        visible: m.sharing > 0
         text: "A click on one stops it."
     }
 }

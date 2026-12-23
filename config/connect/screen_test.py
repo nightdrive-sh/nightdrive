@@ -109,7 +109,10 @@ class Screen(connect_test.Connect):
         self.assertEqual([(v["viewer"], v["output"]) for v in seen], [("desk", "HDMI-A-1")])
         self.assertIn("--key desk/HDMI-A-1 screen.viewed share=desk/HDMI-A-1 viewer=desk output=HDMI-A-1 viewing:=true",
                       self.read("nightdrive.log"))
+        hosts = os.path.join(self.run_dir, "nightdrive", "connect", "hosts")   # this end's: stood aside, only the share is left
+        os.rename(hosts, hosts + ".aside")
         self.assertEqual(self.mark(), ("screen-share", "warning"))
+        os.rename(hosts + ".aside", hosts)
         self.assertEqual(self.connect("stop", "ffff0000ffff0000").returncode, 1)   # no such look
         r = self.connect("stop", seen[0]["id"], "--json")
         self.assertEqual(json.loads(r.stdout)["stopped"], [seen[0]["id"]])
@@ -120,6 +123,44 @@ class Screen(connect_test.Connect):
         self.assertEqual(json.loads(self.connect("viewers", "--json").stdout)["viewers"], [])
         self.assertIsNone(self.mark())
         self.assert_clean()
+
+    def test_the_bar_and_viewing_tell_whose_screen_is_open_here(self):
+        """#5826: here the far side is this computer too, so its share is stood aside to see this side alone."""
+        self.tool("qs", LOGGER.format(name="qs", tail=""))
+        self.assertEqual(json.loads(self.connect("viewing", "--json").stdout), {"viewing": []})
+        self.assertEqual(self.connect("PC", "--detach", env={"VIEW_SECS": "60"}).returncode, 0)
+        row = json.loads(self.connect("viewing", "--json").stdout)["viewing"][0]
+        self.assertEqual((row["name"], row["output"], row["open"]), ("PC", "HDMI-A-1", True))   # as it was given
+        self.assertLess(abs(time.time() - row["since"]), 60)
+        self.assertIn("PC\tHDMI-A-1\tsince ", self.connect("viewing").stdout)
+        self.assertEqual(self.mark(), ("screen-both", "warning"))
+        far = os.path.join(self.run_dir, "nightdrive-connect")
+        os.rename(far, far + ".aside")
+        self.assertEqual(self.mark(), ("screen-view", ""))
+        vnc = os.path.join(self.run_dir, "nightdrive", "companion-vnc")   # Companion's waits for the app: nobody looks
+        os.makedirs(vnc)
+        with open(os.path.join(vnc, "state.json"), "w") as f:
+            f.write('{"watched": false}')
+        self.assertEqual(self.mark(), ("screen-both", ""))
+        shutil.rmtree(vnc)
+        os.rename(far + ".aside", far)
+        before = self.read("qs.log").count("bar refresh")
+        self.assertEqual(self.connect("close", "PC").returncode, 0)
+        self.assertEqual(json.loads(self.connect("viewing", "--json").stdout), {"viewing": []})
+        self.assertIsNone(self.mark())
+        end = time.monotonic() + 5   # after the lock is free, so the bar reads the end
+        while self.read("qs.log").count("bar refresh") <= before and time.monotonic() < end:
+            time.sleep(0.1)
+        self.assertGreater(self.read("qs.log").count("bar refresh"), before)
+
+    def test_a_killed_sessions_file_is_no_screen_open_here(self):
+        hosts = os.path.join(self.run_dir, "nightdrive", "connect", "hosts")
+        os.makedirs(hosts)
+        open(os.path.join(hosts, "pc.lock"), "w").close()
+        with open(os.path.join(hosts, "pc.json"), "w") as f:   # its pid is another program's by now: this test's
+            json.dump({"pid": os.getpid(), "name": "pc", "output": "", "view": 1, "since": 1}, f)
+        self.assertEqual(json.loads(self.connect("viewing", "--json").stdout), {"viewing": []})
+        self.assertIsNone(self.mark())
 
     def test_a_pid_file_naming_another_program_is_never_stopped(self):
         far = os.path.join(self.run_dir, "nightdrive-connect")
