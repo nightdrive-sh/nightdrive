@@ -158,6 +158,20 @@ class Continued(unittest.TestCase):
             f.write(said("anew", FIRST) + "\n")
         self.assertEqual((self.sessions()["transcript"], self.sessions()["last"]), (first, "anew"))
 
+    def test_a_record_or_a_cache_of_another_kind_leaves_the_window(self):
+        """Claude Code's record format isn't documented: a field of another type must not take every session and
+        Tasks' runs off the bar; nor must a cache that isn't what this version keeps."""
+        self.write(FIRST, [said("hello", FIRST)])
+        os.makedirs(os.path.join(self.runtime, "nightdrive"))
+        for cache in ([1], {os.path.join(self.folder, FIRST + ".jsonl"): 5}, {os.path.join(self.folder, FIRST + ".jsonl"): {}}):
+            with open(os.path.join(self.runtime, "nightdrive", "claude-sessions.json"), "w") as f:
+                json.dump(cache, f)
+            self.assertEqual(self.sessions()["last"], "hello")
+        with open(os.path.join(self.conf, "sessions", f"{self.proc.pid}.json"), "w") as f:
+            json.dump({"pid": self.proc.pid, "sessionId": FIRST, "name": "x", "statusUpdatedAt": "2026-12-23T10:00:00Z"}, f)
+        found = self.sessions()
+        self.assertEqual((found["address"], found["dir"], found["name"], found["since"]), ("0xa1", self.dir, "", 0))
+
     def test_a_project_manager_by_its_name_alone(self):
         """pm, which the PM space and Companion's pinned tiles both read (#3079): the name ends "… Project Manager" or
         "… PM"; a topic that only mentions PM isn't one."""

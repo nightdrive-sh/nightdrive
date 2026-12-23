@@ -139,8 +139,11 @@ def bg_record(conf, title):
 class Transcripts:
     """What was read of each transcript, kept until it changes: {path: {ino, size, mtime, scanned, next, last}}"""
 
+    KEYS = {"ino", "size", "mtime", "scanned", "next", "last"}
+
     def __init__(self):
-        self.old = parsed(read(CACHE), dict) if CACHE else {}
+        kept = parsed(read(CACHE), dict) if CACHE else {}
+        self.old = {p: e for p, e in kept.items() if isinstance(e, dict) and self.KEYS <= e.keys()}
         self.now = {}      # only those asked for this time, so the kept ones don't pile up
 
     def entry(self, path):
@@ -239,13 +242,16 @@ def accounts():
     return names, next(iter(names), HOME + "/.claude")
 
 
-def session(pid, window, names, default_dir, transcripts, now):
+def session(pid, window, names, default_dir, transcripts, now, records=True):
+    """Its row; records: False leaves out what Claude Code's own files say of it"""
     where, env = cwd(pid), environ(pid)
     if not where:
         return None
     conf = env.get("CLAUDE_CONFIG_DIR", "").removesuffix("/") or default_dir
     record = f"{conf}/sessions/{pid}.json"
-    if os.access(record, os.R_OK):
+    if not records:
+        rec = {}
+    elif os.access(record, os.R_OK):
         rec = parsed(read(record), dict)
     else:
         # No record: a window showing a background session (bg_record). The session stands in for it, the window kept:
@@ -285,10 +291,15 @@ def window_rows(clients):
         return []
     (names, default_dir), transcripts, now, rows = accounts(), Transcripts(), int(time.time()), {}
     for pid, window in found:
+        about = (pid, window, names, default_dir, transcripts, now)
         try:
-            row = session(pid, window, names, default_dir, transcripts, now)
+            row = session(*about)
         except OSError:              # it ended, or its transcript went, as it was read
             continue
+        except (AttributeError, KeyError, TypeError, ValueError):
+            # Its record isn't what it used to be (Claude Code's own format, not a documented one): the window alone,
+            # and the other sessions as they are
+            row = session(*about, records=False)
         if row:
             rows.setdefault(row["address"], row)
     transcripts.keep()

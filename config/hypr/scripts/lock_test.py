@@ -47,6 +47,7 @@ exit "${code:-0}"
 """,
     "hyprlock": '#!/bin/sh\necho "$*" >> "$FAKE/hyprlock-ran"\nexit "$(cat "$FAKE/hyprlock-rc" 2>/dev/null || echo 0)"\n',
     "hyprctl": '#!/bin/sh\necho "$*" >> "$FAKE/hyprctl"\n',
+    "loginctl": '#!/bin/sh\ncat "$FAKE/hint" 2>/dev/null || echo no\n',
     "busctl": '#!/bin/sh\necho "$*" >> "$FAKE/busctl"\n',
     "logger": '#!/bin/sh\nshift 2\necho "$*" >> "$FAKE/log"\n',
     "sleep": '#!/bin/sh\necho "$1" >> "$FAKE/sleeps"\n',
@@ -188,7 +189,10 @@ class LockTest(unittest.TestCase):
         self.assertIn("--grace 0", self.read("hyprlock-ran"))
         self.assertIn("NightdriveUnlocked()", self.read("hyprctl"))
         # Said to be locked while hyprlock is up (no lock.qml may have got to say so), and no longer after it
-        self.assertEqual(sorted(re.findall(r"SetLockedHint b (\w+)", self.read("busctl"))), ["false", "true"])
+        self.assertEqual(self.hints(), ["true", "false"])
+
+    def hints(self):
+        return re.findall(r"SetLockedHint b (\w+)", self.read("busctl"))
 
     def test_hyprlock_failing_too_exits_with_an_error(self):
         self.write("exits", "1\n" * 10)
@@ -196,6 +200,14 @@ class LockTest(unittest.TestCase):
         self.assertEqual(self.lock(), 1)
         self.assertIn("hyprlock failed too", self.read("log"))
         self.assertNotIn("NightdriveUnlocked()", self.read("hyprctl"))
+        self.assertEqual(self.hints(), ["true", "false"])   # nothing ever locked it: not left said to be locked
+
+    def test_hyprlock_failing_over_a_secure_lock_stays_locked(self):
+        self.write("exits", "1\n" * 10)
+        self.write("hyprlock-rc", "1")
+        self.write("hint", "yes\n")                         # a lock.qml was secure before it died
+        self.assertEqual(self.lock(), 1)
+        self.assertEqual(self.hints(), ["true"])
 
     # --replace
     def test_replace_closes_the_old_lock_once_the_new_one_is_secure(self):

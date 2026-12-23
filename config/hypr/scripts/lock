@@ -68,10 +68,10 @@ if [[ -z $1 ]]; then
   running=$(pgrep -a "${mine[@]}" -f '^qs -p .*/screensaver/(synthwave|rain|clock)$' | head -1)
   case $running in */synthwave) saving=saver ;; */rain) saving=rain ;; */clock) saving=clock ;; esac
 fi
-# logind's LockedHint (config/signals/sensors/logind.py reads it too)
+# logind's LockedHint (config/signals/sensors/logind.py reads it too). Waited for, so two of them stay in order
 locked_hint() {
-  busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session \
-    SetLockedHint b "$1" >/dev/null 2>&1 &
+  timeout 2 busctl call org.freedesktop.login1 /org/freedesktop/login1/session/auto org.freedesktop.login1.Session \
+    SetLockedHint b "$1" >/dev/null 2>&1
 }
 # hyprlock over a lock that keeps dying; on its unlock, the steps lock.qml takes at its own. NightdriveLocked first: it
 # does nothing once it has run, and at an autologin start whose lock was never secure the session hasn't started (that
@@ -80,9 +80,12 @@ fallback() {
   logger -t lock "the lock keeps dying (exit $1), hyprlock takes over"
   close_replaced
   # The hint lock.qml sets once it is secure, which none may have been: the bottom bar goes by it (quickshell/Claude.qml)
+  local was; was=$(loginctl show-session auto -p LockedHint --value 2>/dev/null)
   locked_hint true
   hyprlock --grace 0 --immediate-render --no-fade-in   # no grace: a moved pointer must not unlock
   local st=$?
+  # Still locked only if a lock was secure before: with none, the desktop is open and mustn't be told to be locked
+  (( st == 0 )) || [[ $was == yes ]] || locked_hint false
   (( st == 0 )) || { logger -t lock "hyprlock failed too (exit $st): ⌃⌥F3 starts the lock again"; exit 1; }
   "$HOME/.config/screensaver/stop" >/dev/null 2>&1
   locked_hint false   # as lock.qml clears it
