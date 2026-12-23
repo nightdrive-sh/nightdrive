@@ -239,7 +239,7 @@ class Window:
     """Files' window, put in a place before each key."""
 
     def __init__(self, place):
-        self.app = appkeys.App(APP.rstrip("/"), fill, stubs=STUBS, root=HERE, stand_ins=stand_ins())
+        self.app = appkeys.App(APP.rstrip("/"), fill, stubs=STUBS, root=HERE, stand_ins=stand_ins(), stays=("listing.py",))
         self.place, self.was = json.dumps(place), None
         self.app.until(lambda s: len(s["nav"]) == 4)
 

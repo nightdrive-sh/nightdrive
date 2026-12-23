@@ -35,7 +35,9 @@ FINDMNT = "#!/bin/sh\necho $$ > \"$HOME/findmnt.pid\"\nexec sleep 60\n"
 
 def fill(home, env):
     appkeys_test.Files.fill(home, env)
-    (home / "Work/run.sh").write_text("echo hi\n")
+    (home / "a #1").mkdir()
+    for folder in ("Work", "a #1"):
+        (home / folder / "run.sh").write_text("echo hi\n")
     with zipfile.ZipFile(home / "Work/pack.zip", "w") as z:
         z.writestr("a.txt", "from the archive\n")
 
@@ -46,6 +48,7 @@ class Again(unittest.TestCase):
         window = (ROOT / APP / "FilesWindow.qml").read_text()
         self.assertIn("    AppTestKeys {}", window)
         self.app = appkeys.App(APP.rstrip("/"), fill, stubs={**appkeys_test.Files.STUBS, "findmnt": FINDMNT},
+                               stays=appkeys_test.Files.STAYS,
                                stand_ins={**appkeys_test.Files.STAND_INS,
                                           APP + "FilesWindow.qml": window.replace("    AppTestKeys {}", PROBE + "    AppTestKeys {}", 1)})
         self.addCleanup(self.app.close)
@@ -61,10 +64,17 @@ class Again(unittest.TestCase):
             time.sleep(0.1)
 
     def test_made_a_program(self):
+        self.made_a_program(self.work)
+
+    def test_made_a_program_where_listing_py_reads(self):
+        """A folder Qt's model can't read, for the # in its name (#5823)"""
+        self.made_a_program(self.app.home / "a #1")
+
+    def made_a_program(self, folder):
         self.app.call("probe", "pane", "true")
-        self.app.call("probe", "go", self.work, self.work / "run.sh")
+        self.app.call("probe", "go", folder, folder / "run.sh")
         self.assertEqual(self.info(lambda d: d["path"].endswith("run.sh"))["executable"], False)
-        (self.work / "run.sh").chmod(0o755)
+        (folder / "run.sh").chmod(0o755)
         self.assertTrue(self.info(lambda d: d["executable"])["executable"])
 
     def test_an_archive_left_and_entered_again(self):

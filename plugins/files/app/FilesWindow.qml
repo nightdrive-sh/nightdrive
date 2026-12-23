@@ -144,6 +144,7 @@ FloatingWindow {
     readonly property var rows: pickBar.narrow(trashShown ? trashRows : inArchive ? archive.rows : searching ? search.rows : folder.rows)
     // The rows are the folder's on show: false for a moment after a step to another one, while it is read (ColumnView)
     readonly property bool fresh: trashShown || inArchive || searching || folder.readPath === path
+    readonly property bool gone: !trashShown && !inArchive && !searching && folder.gone     // the folder isn't there (EmptyNote)
 
     property int current: -1
     property string keep: ""             // the path to pick once the rows come (one just made, the folder come up from)

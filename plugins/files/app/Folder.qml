@@ -1,5 +1,6 @@
 import QtQuick
 import Qt.labs.folderlistmodel
+import Quickshell
 import Quickshell.Io
 import "Format.js" as Format
 
@@ -9,6 +10,7 @@ import "Format.js" as Format
 // folders apart only by a flag. A change in the folder (a copy landing, another app's) comes back as a rebuild.
 // The model leaves out a name that isn't UTF-8 (Latin-1 from an old USB stick, a Windows zip), and can't open a
 // folder whose own path isn't: lib/listing.py lists and watches those (extra), and the rows have them too (#4900).
+// It also says whether the folder is there, which the model doesn't (missing, #5823).
 Item {
     id: root
     property string path: ""
@@ -18,17 +20,30 @@ Item {
     property string filter: ""              // words in the name, case left aside
     property var rows: []
     property int total: 0                   // before the filter
-    // The folder's path isn't UTF-8 (Format.raw): the model can't read it, and listing.py lists all of it
-    readonly property bool raw: Format.raw(path)
+    // The model can't read the folder (its path isn't UTF-8, Format.raw, or see whole), and listing.py lists all of it
+    readonly property bool raw: Format.raw(path) || path !== "" && whole === path
     readonly property bool ready: raw ? extraPath === path : model.status === FolderListModel.Ready
-    readonly property bool loading: (raw ? !ready : model.status === FolderListModel.Loading) || later.running
+    readonly property bool loading: (raw ? !ready : model.status === FolderListModel.Loading || missing() && extraPath !== path) || later.running
+    // The folder isn't there (deleted, its disk unmounted): no rows, and EmptyNote says so
+    readonly property bool gone: path !== "" && extraPath === path && !there
     signal changing()                       // rows are about to be set again (the window holds its view's place)
     signal rebuilt()
     signal read()                           // built from the folder read again, not only narrowed or put in order
 
+    // What the model is asked for, as the url it gives back: the two compare the same, whatever QUrl does to a path
+    readonly property url wanted: path && !raw ? Format.url(path) : ""
+    // The model found no such folder: it is Null; but one set first, before it starts, it swaps for the working
+    // directory and says Ready, so that folder's files were listed under a path that isn't there (#5823). True for a
+    // moment as a folder is entered, too, and for some that are there: one with a # or ? in its name, one made
+    // since. So listing.py has the last word, and lists one that is there itself (whole)
+    function missing() {
+        return path !== "" && !raw && (model.status === FolderListModel.Null
+            || model.status === FolderListModel.Ready && String(model.folder) !== String(wanted))
+    }
+    property string whole: ""               // a folder found there that the model can't read
     FolderListModel {
         id: model
-        folder: root.path && !root.raw ? Format.url(root.path) : ""
+        folder: root.wanted
         showDirsFirst: false
         sortField: FolderListModel.Unsorted
         showHidden: root.showHidden
@@ -44,7 +59,10 @@ Item {
     // listing.py's rows (their time as a Date) and the folder they are of: one line now and one at each change
     property var extra: []
     property string extraPath: ""
-    readonly property string lister: Format.path(Qt.resolvedUrl("../lib/listing.py"))
+    property bool there: true               // whether extraPath is a folder that is there
+    // In Files itself a url beside this file is Quickshell's own (qs:), not a path: "" there, and listing.py never ran
+    // (#5823). The url is for a test, whose shell is elsewhere and imports this folder as file:
+    readonly property string lister: Format.path(Qt.resolvedUrl("../lib/listing.py")) || Quickshell.shellDir + "/../lib/listing.py"
     onPathChanged: list()
     Component.onCompleted: list()
     function list() {
@@ -53,7 +71,7 @@ Item {
         if (!path) return
         // --wire: Qt drops such a byte from argv
         // Format.raw here, not raw: in onPathChanged that binding still has the folder before's value (found in review)
-        listing.command = ["python3", "-I", lister, "--wire", Format.wire(path)].concat(Format.raw(path) ? ["--all"] : [])
+        listing.command = ["python3", "-I", lister, "--wire", Format.wire(path)].concat(Format.raw(path) || whole === path ? ["--all"] : [])
         listing.running = true
     }
     Process {
@@ -65,10 +83,12 @@ Item {
                 if (d.folder !== root.path) return       // a line of the folder left
                 if (d.written) { root.written(d.written); return }
                 if (!d.rows) return
+                if (d.there && root.missing()) { root.whole = d.folder; root.list(); return }
                 // Nothing to add to the rows already built, as in nearly every folder. Not built yet: the model may say
                 // nothing more (back in the folder it had before a raw one), and this line is what builds them
-                const same = root.readPath === root.path && !d.rows.length && !root.extra.length
+                const same = root.readPath === root.path && !d.rows.length && !root.extra.length && root.there === d.there
                 root.extra = d.rows.map(r => Object.assign(r, { modified: new Date(r.modified) }))
+                root.there = d.there
                 root.extraPath = d.folder
                 if (same) return
                 if (root.raw) root.rebuild(); else later.restart()
@@ -120,11 +140,12 @@ Item {
     property string readPath: ""
     function rebuild() {
         if (later.running) later.stop()
-        if (!ready && readPath === path && rows.length) return
-        readPath = ready ? path : ""
+        const known = gone || ready && !missing()
+        if (!known && readPath === path && rows.length) return
+        readPath = known ? path : ""
         const out = []
         // No path (a window waiting for its first folder): no rows, not the working directory's, which "" lists
-        if (ready && root.path) {
+        if (known && !gone && root.path) {
             for (let i = 0; !raw && i < model.count; i++) {
                 const name = model.get(i, "fileName")
                 if (name === "." || name === "..") continue
@@ -137,7 +158,7 @@ Item {
         all = Format.order(out, sortBy, reversed)
         total = all.length
         narrow()
-        if (ready) { matchWritten(); read() }
+        if (known) { matchWritten(); read() }
     }
     // Another order or filter of the rows already read: the model isn't read again for them, nor for a letter in the
     // filter the rows sorted

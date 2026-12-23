@@ -34,6 +34,7 @@ class Files(appkeys_case.Case):
     PLACES = {"list": ["j"], "grid": ["t", "l"], "columns": ["t", "t", "j"], "sidebar": ["Tab", "j"], "preview": ["j", "Space"]}
     STUBS = {"python3": PYTHON, **{n: "#!/bin/sh\nexit 1\n" for n in ("wl-copy", "wl-paste", "xdg-open", "gio", "gdbus", "udisksctl")}}
     STAND_INS = {LOOK: look((appkeys_case.Case.ROOT / LOOK).read_text())}
+    STAYS = ("listing.py",)         # the folder's watch, started anew for each
     # The preview is a layer over the whole screen, with the window it would search or explain under it
     STILL = {("preview", t): "the window is under it" for t in ("/", "⌘F", "?", "Ctrl↑", "Ctrl↓")}
 

@@ -8,7 +8,7 @@ import qs.kit
 // While a folder is read, the column shows its rows as last seen (store, ColumnView), else the rows it showed: never
 // a blank moment or the folder before, which flickered at each step. A folder in the archive looked into (Archive) has
 // its rows from the archive's listing instead, and takes no drop. An empty folder shows nothing; a filter that matches
-// nothing, or an archive still being read, says so.
+// nothing, a folder that isn't there, or an archive still being read, says so.
 Item {
     id: root
     required property QtObject c
@@ -88,10 +88,10 @@ Item {
         // A right click below the window's own column's rows: the folder's menu (FileMenu, #4324)
         TapHandler { acceptedButtons: Qt.RightButton; enabled: root.own; onTapped: (pt) => root.app.fileMenu.atSpace(list, pt.scenePosition) }
 
-        // Only a filter that found nothing, or an archive still read or unreadable, is worth words here: an empty
+        // Only a filter that found nothing, a folder that isn't there, or an archive still read or unreadable, is worth words here: an empty
         // folder is an empty column
         EmptyNote {
-            visible: root.own && shown && (root.app.filter !== "" || root.app.inArchive && (root.app.archive.loading || root.app.archive.error !== ""))
+            visible: root.own && shown && (root.app.gone || root.app.filter !== "" || root.app.inArchive && (root.app.archive.loading || root.app.archive.error !== ""))
             anchors.centerIn: parent; most: list.width - 16; c: root.c; app: root.app
         }
     }

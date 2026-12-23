@@ -10,7 +10,7 @@ stick, a Windows zip) wasn't in the folder view at all (#4900). Without --all on
 
 One JSON line now and another each time the list changes (inotify: a file made, removed, renamed or written):
 
-  {"folder": FOLDER, "rows": [{"name", "path", "dir", "size", "modified"}, …]}
+  {"folder": FOLDER, "there": whether it is a folder that is there, "rows": [{"name", "path", "dir", "size", "modified"}, …]}
 
 and without --all, for the other files (whose rows are the model's, which watches the folder's entries, not what is
 written in them: a picture saved in place kept its old time and thumbnail, #5785), those written and closed since:
@@ -18,8 +18,8 @@ written in them: a picture saved in place kept its old time and thumbnail, #5785
   {"folder": FOLDER, "written": [row, …]}
 
 Rows as Folder.qml's have them ("modified" in ms). The JSON is ASCII, a name's bytes as its lone surrogates (cli.py
-says why). Hidden names are listed too: the window leaves them out as its . says. It ends when the folder goes, on
-SIGTERM, and with the window (PR_SET_PDEATHSIG, and a closed stdout on the next print).
+says why). Hidden names are listed too: the window leaves them out as its . says. It ends when the folder goes (a
+last line says so), on SIGTERM, and with the window (PR_SET_PDEATHSIG, and a closed stdout on the next print).
 """
 import ctypes
 import ctypes.util
@@ -79,7 +79,7 @@ def rows(folder, everything):
 
 def emit(folder, found, key="rows"):
     """The folder too, so the window knows a line of the folder it left (a stopped helper's last) from its own"""
-    print(json.dumps({"folder": os.fsdecode(folder), key: found}), flush=True)     # ASCII: a byte as \udcXX (#4721)
+    print(json.dumps({"folder": os.fsdecode(folder), "there": os.path.isdir(folder), key: found}), flush=True)     # ASCII: a byte as \udcXX (#4721)
 
 
 def watch(folder):
@@ -130,11 +130,11 @@ def main(argv):
         while hit and not gone and time.monotonic() < end:
             hit, gone = events(fd, QUIET, written)
         if gone:
-            if last:
-                emit(folder, [])
+            emit(folder, [])
             return 0
         now = rows(folder, everything)
-        if now != last:
+        # With everything, any change is told, as the model tells it: a chmod is in no row, but the preview shows it
+        if everything or now != last:
             emit(folder, now)
             last = now
         if not everything:
