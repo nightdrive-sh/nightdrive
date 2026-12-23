@@ -3,7 +3,9 @@ read back) and `rebuild` (a lost record made again from what the cloud has)."""
 import os
 import time
 
-from . import Stop, conf, local, remote, state
+import library
+
+from . import Stop, aside, conf, keep, local, remote, state
 from .run import enter
 
 BATCH, BATCH_BYTES = 500, 4 << 30       # what is read back between two notes of how far it is
@@ -32,9 +34,7 @@ def verify(source, download=False, told=None):
             enter(cloud, there, st)
             rows = sorted((r for r in st.rows().values() if r.state != "sending"), key=lambda r: (r.checked or 0, r.path))
             for some in batches(rows):
-                looks = there.look({r.path: ([k for k in state.SUMS if getattr(r, k)], r.size) for r in some}, download)
-                enter(cloud, there, st)         # a disk that went away meanwhile isn't photos missing
-                _note(st, some, looks, got)
+                look_back(cloud, there, st, some, got, download)
                 if told:
                     told(f"{got['checked']} of {len(rows)} checked")
             st["verified"] = int(time.time())
@@ -44,15 +44,27 @@ def verify(source, download=False, told=None):
             return got, e
 
 
+def look_back(cloud, there, st, some, got, download=False):
+    """Photos of the record read back from the cloud, and the record brought to what was seen. The rows of those that are there
+    as they were sent; the others are told of in got"""
+    looks = there.look({r.path: ([k for k in state.SUMS if getattr(r, k)], r.size) for r in some}, download)
+    enter(cloud, there, st)         # a disk that went away meanwhile isn't photos missing
+    return _note(st, some, looks, got)
+
+
 def _note(st, some, looks, got):
-    now = int(time.time())
+    now, good = int(time.time()), []
     with st.at_once():
-        for r in some:
-            look = looks[r.path]
+        for was in some:
+            look, r = looks[was.path], st.row(was.path)
+            if not r or r[6:9] != was[6:9]:
+                continue
+            # As it is now: one that was only in the cloud may have been fetched meanwhile
             got["checked"] += 1
             if look and state.same(r, dict([look])):
                 got["bytes"] += r.size
-                st.put([r._replace(state="verified", checked=now)])
+                good.append(r._replace(state="verified", checked=now))
+                st.put(good[-1:])
                 continue
             again = "the next upload sends it again" if r.here else "and it isn't on this computer"
             if look == remote.UNREAD:           # nothing is known of it, for bad or good: as it was, and first next time
@@ -67,6 +79,7 @@ def _note(st, some, looks, got):
                 why = f"the cloud's copy isn't what was sent: {again}"
                 st.put([r._replace(state="wrong", checked=now)])
             got["failed"].append({"file": r.path, "why": why})
+    return good
 
 
 def status(source):
@@ -81,6 +94,9 @@ def status(source):
         return {**out, "error": {"kind": e.kind, "text": str(e)}}
     try:
         rows, here = st.rows(), local.Local(source, st)
+        on, limit = conf.room(source.root)
+        sizes = here.counted()
+        kept = keep.Kept(set_up["id"])
         there = [r for r in rows.values() if r.state == "verified"]
         done = {r.path for r in there if r.here and here.files.get(r.path) == (r.size, r.mtime, r.ctime)}
         count = lambda sizes: {"count": len(sizes), "bytes": sum(sizes)}        # noqa: E731
@@ -89,6 +105,8 @@ def status(source):
                 "waiting": count([s[0] for p, s in here.files.items() if p not in done]),
                 "gone": sum(r.here and p not in here.files and not here.kept(p) for p, r in rows.items()),
                 "only_cloud": sum(not r.here for r in there),
+                "here": count(sizes.values()), "free": on, "limit": limit,
+                "kept": sum(kept.has(p, rows[p].sha256 if p in rows else "") for p in here.files),
                 "unmounted": here.unmounted,
                 "wrong": [p for p, r in rows.items() if r.state == "wrong"],
                 "problems": [{"file": p, "why": w} for p, w in st.problems().items()],
@@ -97,13 +115,18 @@ def status(source):
         st.close()
 
 
+def apart(source, there):
+    """That the cloud isn't a folder of this computer with the library in it, or in the library"""
+    top = there.features().get("String", "")
+    if top.startswith("Local file system at ") and local.overlaps(source, top.removeprefix("Local file system at ")):
+        raise Stop("setup", f"{there.spec} is in the library itself, or the library in it.")
+
+
 def set_up(source, spec, moved=False, take_over=False):
     """A remote for this library: a new cloud there, or the library's own from before. moved: it was at another place on this
     machine; take_over: another machine wrote it, and doesn't any more"""
     there, had = remote.Remote(spec), conf.get(source.root)
-    top = there.features().get("String", "")
-    if top.startswith("Local file system at ") and local.overlaps(source, top.removeprefix("Local file system at ")):
-        raise Stop("setup", f"{spec} is in the library itself, or the library in it.")
+    apart(source, there)
     me, known = conf.machine(), there.library()
     if had and (known or {}).get("id") != had["id"] and _begun(had["id"]):      # the same cloud may have a new address
         raise Stop("setup", f"Photos Cloud is at {had['remote']} already, with photos there." if had["remote"] != there.spec else
@@ -150,22 +173,26 @@ def _begun(cloud):
         return True
 
 
-def rebuild(source, told=None):
+def rebuild(source, told=None, about=lambda path: None):
     """The record made again: each file in the cloud with its checksum, and whether it is here as the same. What is only in the
-    cloud is kept as such: whether it was deleted here can't be told any more. One that differs from the file here isn't on
-    record, so upload leaves it alone and says so"""
+    cloud is kept as such: whether it was deleted here can't be told any more. So is one that differs from the file here, which
+    upload leaves alone and says so. unseen: the photos of those that the timeline can't show; empty: the folders with nothing
+    here, when the old record can't tell which of them are other disks. about: what the index knows of a photo that isn't here"""
     set_up_ = conf.need(source.root)
     cloud, there, p = set_up_["id"], remote.Remote(set_up_["remote"]), state.path(set_up_["id"])
     with state.locked(cloud):
         enter(cloud, there)
+        aside.recover(source.root)
         fresh = p.with_name(f"{p.name}.new")
         fresh.unlink(missing_ok=True)
         st = state.State.make(fresh, cloud, source.root, there.last_run())
         try:
+            disks = st.mounts_of(p)
+            st.mounts(disks)            # or a photo on a disk that is away would be fetched to the folder under it
             here = local.Local(source, st)
             if here.away:
                 raise Stop("library", f"{source.root} can't be read.")
-            got = {"both": 0, "only_cloud": 0, "failed": []}
+            got = {"both": 0, "only_cloud": 0, "unseen": 0, "empty": [], "failed": []}
             files = [state.Row(f, "verified", 0, n, None, None, "", "", "", 0) for f, n in there.everything().items()]
             for some in batches(files):
                 looks = there.look({r.path: (state.SUMS, r.size) for r in some})
@@ -173,6 +200,14 @@ def rebuild(source, told=None):
                 if told:
                     told(f"{got['both'] + got['only_cloud'] + len(got['failed'])} of {len(files)} read")
             enter(cloud, there)
+            away = {f: a for f, r in st.rows().items() if not r.here and (a := about(f)) and a["size"] == r.size}
+            with st.at_once():
+                st.away(away)
+            only = {f for f, r in st.rows().items() if not r.here}
+            got["unseen"] = sum(os.path.splitext(f)[1].lower() in library.PHOTOS for f in only - away.keys())
+            if disks is None:
+                full = {f.partition("/")[0] for f in here.files}
+                got["empty"] = sorted({f.partition("/")[0] for f in only if "/" in f} - full - {library.HIDDEN})
         except BaseException:
             st.close()
             fresh.unlink(missing_ok=True)
@@ -191,9 +226,9 @@ def _found(st, root, here, some, looks, got):
     for r in some:
         look = looks[r.path]
         if not look:
-            got["failed"].append({"file": r.path, "why": "it couldn't be read from the cloud, so it isn't on record"})
+            got["failed"].append({"file": r.path, "why": "it couldn't be read from the cloud, so it isn't on record: rebuild again when it can"})
             continue
-        r = r._replace(checked=now, **{look[0]: look[1]})
+        r = r._replace(checked=now, sent=now, **{look[0]: look[1]})
         if r.path not in here.files:
             rows.append(r)
             got["only_cloud"] += 1
@@ -204,9 +239,11 @@ def _found(st, root, here, some, looks, got):
             got["failed"].append({"file": r.path, "why": e.strerror or str(e)})
             continue
         if state.same(r, found.sums):
-            rows.append(state.Row(r.path, "verified", 1, *found.stat, *(found.sums[k] for k in state.SUMS), now))
+            rows.append(state.Row(r.path, "verified", 1, *found.stat, *(found.sums[k] for k in state.SUMS), now, sent=now))
             got["both"] += 1
         else:
+            rows.append(r)          # as one that is only there, which it is
+            got["only_cloud"] += 1
             got["failed"].append({"file": r.path, "why": "the cloud has another version of it, which is left alone: rename this one to send it"})
     with st.at_once():
         st.put(rows)

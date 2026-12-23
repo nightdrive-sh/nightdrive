@@ -198,11 +198,12 @@ Item {
     }
     // Apart from the bar, as it stays when that fades
     Text {
-        visible: root.open && stage.front.failed
+        readonly property bool coming: !!root.photo && stage.front.sharp && store.coming(root.photo, store.pictureCount)
+        visible: root.open && (stage.front.failed || coming)
         anchors.horizontalCenter: stage.horizontalCenter
         anchors.bottom: stage.bottom; anchors.bottomMargin: 24
         textFormat: Text.PlainText
-        text: root.photo && !root.photo.here ? "This photo isn’t on this computer now" : "This photo can’t be read" + (root.photo && store.has(root.photo) ? ": only its thumbnail shows" : "")
+        text: coming ? "Getting it from the cloud…" : root.photo && !root.photo.here ? "This photo can’t be fetched from the cloud now" : "This photo can’t be read" + (root.photo && store.has(root.photo) ? ": only its thumbnail shows" : "")
         font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
     }
 

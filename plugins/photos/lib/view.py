@@ -2,11 +2,12 @@
 of it (HEIC, WebP, AVIF, TIFF) drawn into the cache by the readers the thumbnails use. Not qt6-qtimageformats, which
 would read them in every Qt app (#5153).
 
-The window asks here for each photo it can't show itself, so an original kept elsewhere (a Storage Box) will be fetched
-in this one place."""
+The window asks here for each photo it can't show itself, so an original that is only in the cloud is fetched in this one
+place."""
 import contextlib
 import os
 
+import index
 import library
 import thumbs
 
@@ -26,11 +27,17 @@ def _tidy(d):
 def picture(db, source, file, copy=False):
     """The path of what to show for the photo file, None when the library has no such photo. copy: Qt failed at the
     original (damaged, or over its limit), so a copy whatever its kind"""
-    r = db.execute("SELECT key, size, mtime, width, height, turn FROM photos WHERE file = ?", (os.fsencode(file),)).fetchone()
-    if not r:
+    ask = lambda: db.execute("SELECT key, size, mtime, width, height, turn FROM photos WHERE file = ?",      # noqa: E731
+                             (os.fsencode(file),)).fetchone()
+    if not (r := ask()):
         return None
-    key, size, mtime, width, height, turn = r
     path = source.local(file)
+    if not path and index.elsewhere(db, file):
+        from cloud import fetch
+        if failed := fetch.fetch(source, db, [file])["failed"]:
+            raise library.LibraryError(f"{file} can't be fetched from the cloud: {failed[0]['why']}")
+        path, r = source.local(file), ask()
+    key, size, mtime, width, height, turn = r
     if not path:
         raise library.LibraryError(f"{file} isn't on this computer now.")
     if not copy:

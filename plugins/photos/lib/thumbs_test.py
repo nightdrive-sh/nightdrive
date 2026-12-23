@@ -162,6 +162,14 @@ class Thumbs(Case):
         self.assertEqual(db.execute("SELECT broken FROM photos").fetchone(), (None,))
         self.assertEqual(thumbs.fill(db, self.source), 1)
 
+    def test_the_first_thing_a_process_does(self):
+        """Nothing has loaded gi yet when the drawing begins, in many threads"""
+        for n in range(8):
+            self.add(f"{n}.jpg", data=bytes([n]))
+        index.whole(self.open(), self.source)
+        r = self.run_photos("thumbs", *(self.top / f"{n}.jpg" for n in range(8)))
+        self.assertEqual((r.returncode, len(r.stdout.splitlines())), (0, 8), r.stderr)
+
     @unittest.skipUnless(heic_makes(), "needs ffmpeg's libx265 and a HEIC reader (libheif-ffmpeg)")
     def test_an_iphones_heic(self):
         import heif_sample

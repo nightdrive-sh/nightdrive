@@ -217,7 +217,9 @@ Item {
         const url = photo.here && own.test(photo.file) && !FilePath.raw(photo.file) ? FilePath.url(library + "/" + photo.file) : ""
         return url && url + "#" + photo.key
     }
-    function unreadable(photo, seen) { const got = pictures[idOf(photo)]; return got ? got.url === "" : !photo.here }
+    function unreadable(photo, seen) { const got = pictures[idOf(photo)]; return !!got && got.url === "" }
+    // Its original is only in the cloud, and `photos view` hasn't brought it yet
+    function coming(photo, seen) { return !photo.here && !pictures[idOf(photo)] }
     function showed(photo) { const got = pictures[idOf(photo)]; if (got) got.ok = true }
 
     // failed: Qt couldn't read what whole() gave. An original then needs a copy, and a copy that has shown was cleared
@@ -225,9 +227,9 @@ Item {
     property var wanted: null
     function wantWhole(photo, failed) {
         const got = pictures[idOf(photo)]
-        if (!photo.here || got && got.url && !failed) return
+        if (got && got.url && !failed) return
         if (failed && got && got.copy && !got.ok) { keepPicture(photo, "", true); return }
-        wanted = { photo: photo, copy: failed || own.test(photo.file) }
+        wanted = { photo: photo, copy: failed || photo.here && own.test(photo.file) }
         if (!copy.running) copyNext()
     }
     function keepPicture(photo, url, copied) {

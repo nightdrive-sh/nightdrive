@@ -4,6 +4,7 @@ cloud until it goes for good here."""
 import collections
 import hashlib
 import os
+import stat as modes
 
 import index
 import library
@@ -39,11 +40,28 @@ class Local:
         # A disk mounted in the library, on it, or at the end of a link in it leaves its folder when it is away, empty or with
         # what a program wrote there since: what isn't there then is on the disk
         self.unmounted = [f for f in st.mounts([d for d in ("", *walk.dirs) if self._mount(d)]) if not self._mount(f)]
-        self.away = "" in self.unread or "" in self.unmounted and not self.files
+        self.away = "" in self.unread or "" in self.unmounted
         self.unread += self.unmounted
+        # Taken for the library's, what was written there would be photos deleted once the disk is back over it
+        self.files = {f: s for f, s in self.files.items() if not any(library.under(f, d) for d in self.unmounted)}
 
     def _mount(self, folder):
-        return os.path.ismount(os.path.realpath(os.path.join(self.root, folder)))
+        return mounted(self.root, folder)
+
+    def counted(self):
+        """{path: bytes} of what the limit is about: not what is on another disk linked in, a link, the Trash's, which are on
+        their way out, or Wallpapers', which the desktop shows"""
+        disk, out = os.stat(self.root).st_dev, {}
+        for p in self.files:
+            if library.in_trash(p) or library.under(p, library.OWN[1]):
+                continue
+            try:
+                st = os.lstat(os.path.join(self.root, p))
+            except OSError:
+                continue
+            if modes.S_ISREG(st.st_mode) and st.st_dev == disk:
+                out[p] = st.st_size
+        return out
 
     def kept(self, path):
         """Whether a file that isn't in files may be there all the same"""
@@ -58,6 +76,15 @@ class Local:
         except OSError:
             pass
         return False
+
+
+def mounted(root, folder):
+    return os.path.ismount(os.path.realpath(os.path.join(root, folder)))
+
+
+def off_disk(root, path, st):
+    """Whether a photo's place is on a disk that is away now: what is put there would be under the disk once it is back"""
+    return any((not d or library.under(path, d)) and not mounted(root, d) for d in st.mounts())
 
 
 def overlaps(source, place):

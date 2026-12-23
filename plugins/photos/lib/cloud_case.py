@@ -26,7 +26,7 @@ from cloud import conf  # noqa: E402
 REAL = shutil.which("rclone")
 
 # An rclone in front of the real one. What it breaks is in the file $RC_FAULT, "COMMAND HOW", and it breaks once, or each time
-# with "COMMAND HOW always":
+# with "COMMAND HOW always", or once after N that go well with "COMMAND HOW N":
 #   down         nothing done, as with no network
 #   kill         done whole, and then photos is killed before it hears of it
 #   kill-before  photos is killed before anything is done
@@ -34,10 +34,15 @@ REAL = shutil.which("rclone")
 #                a copy shows before it is whole)
 #   full         the same, and the error is the remote's full disk
 #   rot          done whole, and then the last file loses its end in the cloud, with no error at all
+#   cut, short   the first half of what it prints, and an error, or none
 FAKE = r"""#!/bin/bash
 read -r cmd how always < "$RC_FAULT" 2>/dev/null
 [[ $1 == "$cmd" ]] || exec "$RC_REAL" "$@"
-[[ $always ]] || rm -f "$RC_FAULT"
+if [[ $always == [1-9]* ]]; then
+  echo "$cmd $how $((always - 1))" > "$RC_FAULT"
+  exec "$RC_REAL" "$@"
+fi
+[[ $always == always ]] || rm -f "$RC_FAULT"
 cat > "$RC_FAULT.list"
 halve() { mkdir -p "$(dirname "$RC_BOX/$1")"; head -c "$(( $(stat -Lc %s "$RC_TOP/$1") / 2 ))" "$RC_TOP/$1" > "$RC_BOX/$1"; }
 case $how in
@@ -45,6 +50,11 @@ case $how in
   kill-before) kill -9 $PPID ;;
   kill) "$RC_REAL" "$@" < "$RC_FAULT.list"; kill -9 $PPID ;;
   rot) "$RC_REAL" "$@" < "$RC_FAULT.list"; halve "$(tail -n 1 "$RC_FAULT.list")" ;;
+  cut|short)
+    "$RC_REAL" "$@" < "$RC_FAULT.list" > "$RC_FAULT.out"
+    head -c "$(( $(stat -c %s "$RC_FAULT.out") / 2 ))" "$RC_FAULT.out"
+    [[ $how == short ]] && exit 0
+    echo "2026/12/23 20:00:00 ERROR : connection reset by peer" >&2; exit 1 ;;
   half|full)
     head -n 1 "$RC_FAULT.list" | "$RC_REAL" "$@"
     second=$(sed -n 2p "$RC_FAULT.list"); [[ $second ]] && halve "$second"
@@ -101,11 +111,12 @@ class Case(unittest.TestCase):
     def run_photos(self, *args):
         return subprocess.run([str(LIB.parent / "bin/photos"), *map(str, args)], capture_output=True, text=True, timeout=120)
 
-    def photos(self, *args, ok=True):
-        """photos cloud …'s answer; ok: whether it is to end well"""
+    def photos(self, *args, ok=True, changes=False):
+        """photos cloud …'s answer; ok: whether it is to end well; changes: whether it may change the library here"""
         before = self.tree(self.top)
         r = self.run_photos("cloud", *args, "--json")
-        self.assertEqual(self.tree(self.top), before, "the library here was changed")
+        if not changes:
+            self.assertEqual(self.tree(self.top), before, "the library here was changed")
         self.assertEqual(r.returncode == 0, ok, r.stdout + r.stderr)
         self.assertSafe()
         return json.loads(r.stdout)

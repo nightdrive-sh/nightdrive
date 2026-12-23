@@ -82,6 +82,12 @@ class Plans(unittest.TestCase):
         got = plan.make(rows, self.files(b="another", c="3"))
         self.assertEqual((got.trash, got.held, got.send, list(got.problems)), ([], [], ["c.jpg"], ["b.jpg"]))
 
+    def test_the_only_copy_damaged(self):
+        """Another photo of its name isn't it, and what is left of it stays"""
+        rows = {p: r._replace(here=0, state="wrong") for p, r in self.rows(a="1", b="2").items()}
+        got = plan.make(rows, self.files(a="another", b="2"))
+        self.assertEqual((got.trash, got.send, list(got.problems)), (["b.jpg"], ["b.jpg"], ["a.jpg"]))
+
 
 class Disks(Plans):
     def test_a_disk_that_is_away(self):

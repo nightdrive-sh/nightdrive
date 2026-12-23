@@ -2,8 +2,7 @@
 shared settings, and the cache's place. The file system is the truth (#3284): a folder in Photos is a directory here.
 
 The index (index.py) and the thumbnails (thumbs.py) reach originals only through a source, DiskSource here: its name,
-walk() and local(). A store elsewhere (a Storage Box with the originals, the newest on this machine) is another source
-with the same three, and nothing else has to know."""
+walk() and local(). What has its original only in the cloud (Photos Cloud, #5855) the source tells of too, by elsewhere()."""
 import contextlib
 import errno
 import hashlib
@@ -120,6 +119,11 @@ class DiskSource:
         """The original as a file to read here; a source elsewhere answers None for one it would have to fetch"""
         p = os.path.join(self.root, file)
         return p if os.path.isfile(p) else None
+
+    def elsewhere(self, since=None):
+        """The photos whose originals are only in the cloud (cloud/away.told)"""
+        from cloud import away
+        return away.told(self.root, since)
 
     def walk(self, photos=True):
         """photos=False: the folders alone, without a stat for each photo"""

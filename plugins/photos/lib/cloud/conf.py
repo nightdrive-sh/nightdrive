@@ -1,9 +1,9 @@
 """Which remote each library on this machine has: ~/.config/nightdrive/photos-cloud.json, this machine's own and never synced,
 as one machine writes a library's cloud (docs/sync.md).
 
-  {"/home/me/Pictures": {"remote": "box:Photos", "id": "4f0c…"}}
+  {"/home/me/Pictures": {"remote": "box:Photos", "id": "4f0c…", "free": true, "limit": 200000000000}}
 
-id is the cloud's own (remote.CONTROL's library.json): the record (state.py) is named by it, so another remote never
+free: originals over limit bytes, the oldest first, are only in the cloud (free.py); not unless the user has turned it on. id is the cloud's own (remote.CONTROL's library.json): the record (state.py) is named by it, so another remote never
 meets this one's record."""
 import hashlib
 import json
@@ -15,6 +15,7 @@ from pathlib import Path
 from . import Stop
 
 ID = re.compile(r"[0-9a-f]{32}")
+LIMIT = 100 * 10**9     # bytes of originals on this computer, unless the user says otherwise
 
 
 def file():
@@ -53,9 +54,28 @@ def need(root):
 
 
 def put(root, remote, cloud):
-    """The library at root has this cloud, and no other library has it any more"""
-    rest = {r: c for r, c in _load().items() if not isinstance(c, dict) or c.get("id") != cloud}
-    write(file(), {**rest, root: {"remote": remote, "id": cloud}})
+    """The library at root has this cloud, and no other library has it any more. What was chosen for the cloud stays, so a new
+    cloud starts with nothing removed"""
+    had, chosen = _load(), {}
+    for c in had.values():
+        if isinstance(c, dict) and c.get("id") == cloud:
+            chosen = {k: c[k] for k in ("free", "limit") if k in c}
+    rest = {r: c for r, c in had.items() if not isinstance(c, dict) or c.get("id") != cloud}
+    write(file(), {**rest, root: {**chosen, "remote": remote, "id": cloud}})
+
+
+def room(root):
+    """(whether originals are removed from this computer, how many bytes of them stay). Only a plain yes is one"""
+    got = need(root)
+    limit = got.get("limit", LIMIT)
+    if type(limit) is not int or limit <= 0:
+        raise Stop("setup", f"{file()} has no usable limit for {root}.")
+    return got.get("free") is True, limit
+
+
+def choose(root, **what):
+    """free, limit"""
+    write(file(), {**_load(), root: {**need(root), **what}})
 
 
 def root_of(cloud):

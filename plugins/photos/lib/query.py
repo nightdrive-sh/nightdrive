@@ -5,6 +5,7 @@ import os
 import library
 import thumbs
 import trash
+from cloud import keep
 
 
 def _in(folder):
@@ -125,5 +126,5 @@ def info(db, source, file):
     return {**(_deleted(source, file) if library.in_trash(file) else {}),
             "file": file, "name": os.path.basename(file), "folder": os.fsdecode(folder), "here": here,
             "path": os.path.join(source.root, file) if here else None, "taken": taken, "dated": dated, "size": size,
-            "width": w, "height": h, "camera": cam, "key": key, "broken": bool(broken),
+            "kept": keep.has(source.root, file), "width": w, "height": h, "camera": cam, "key": key, "broken": bool(broken),
             "thumbs": {s: str(thumbs.folder(source, s) / key) if made else None for s in thumbs.SIZES}}

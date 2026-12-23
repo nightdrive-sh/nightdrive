@@ -78,6 +78,19 @@ def photo(source, file):
     return file
 
 
+def original(db, source, file):
+    """photo(), with its original here to be moved or copied"""
+    file = photo(source, file)
+    if index.elsewhere(db, file) and not os.path.lexists(os.path.join(source.root, file)):
+        raise library.LibraryError("its original is only in the cloud: open it first, which fetches it")
+    return file
+
+
+def taken(db, source):
+    """moves.into's: a photo that is only in the cloud has its name too"""
+    return lambda path: index.elsewhere(db, os.path.relpath(path, source.root))
+
+
 def in_trash(file):
     """The name in the Trash of a file given as the listing has it. A name alone isn't enough: it could be a photo of the
     library, and the Trash's of the same name would go for good in its place"""
@@ -89,7 +102,7 @@ def in_trash(file):
 
 def put(db, source, files):
     with changing():
-        got = each(files, lambda f: f"{library.TRASH}/{trash.put(source.root, photo(source, f))}")
+        got = each(files, lambda f: f"{library.TRASH}/{trash.put(source.root, original(db, source, f))}")
         with noting():
             index.renamed(db, got["done"])
     return got
@@ -97,7 +110,7 @@ def put(db, source, files):
 
 def restore(db, source, files):
     with changing():
-        got = each(files, lambda f: trash.restore(source.root, in_trash(f)))
+        got = each(files, lambda f: trash.restore(source.root, in_trash(f), taken(db, source)))
         with noting():
             index.renamed(db, [(f"{library.TRASH}/{in_trash(f)}", now) for f, now in got["done"]])
     return got
@@ -159,10 +172,10 @@ def move(db, source, files, folder, new=False):
             raise library.LibraryError(f"There is no folder {folder} in {source.root}.")
 
         def one(f):
-            f = photo(source, f)
+            f = original(db, source, f)
             if os.path.dirname(f) == folder:
                 return None
-            return os.path.relpath(moves.into(os.path.join(source.root, f), there), source.root)
+            return os.path.relpath(moves.into(os.path.join(source.root, f), there, taken=taken(db, source)), source.root)
         got = each(files, one)
         with noting():
             index.renamed(db, got["done"])
@@ -177,7 +190,8 @@ def back(db, source, pairs):
         to = photo(source, was[f])
         there = os.path.join(source.root, os.path.dirname(to))
         os.makedirs(there, exist_ok=True)
-        return os.path.relpath(moves.into(os.path.join(source.root, photo(source, f)), there, os.path.basename(to)), source.root)
+        return os.path.relpath(moves.into(os.path.join(source.root, original(db, source, f)), there, os.path.basename(to),
+                                          taken(db, source)), source.root)
     with changing():
         got = each(was, one)
         with noting():
@@ -208,7 +222,7 @@ def wallpaper(db, source, files):
     folder = library.OWN[1]
 
     def one(f):
-        f = photo(source, f)
+        f = original(db, source, f)
         if library.under(f, folder):
             return None
         path, name = _picture(db, source, f)

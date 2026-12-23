@@ -112,7 +112,7 @@ class Looking(Case):
         (self.top / "a.jpg").unlink()
         self.add("b.jpg", b"changed")
         got = self.photos("rebuild")
-        self.assertEqual((got["both"], got["only_cloud"], len(got["failed"])), (1, 1, 1))
+        self.assertEqual((got["both"], got["only_cloud"], len(got["failed"])), (1, 2, 1))          # a, and the version of b
         got = self.photos("upload")
         # What went while there was no record is kept, and so is the version of b that nobody knows
         self.assertEqual((got["trashed"], got["uploaded"], [f["file"] for f in got["failed"]]), (0, 0, ["b.jpg"]))

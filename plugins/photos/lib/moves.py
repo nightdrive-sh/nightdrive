@@ -58,14 +58,14 @@ def exact(src, dst):
             raise
         copy(src, dst)
         try:
-            _named(dst)
+            named(dst)
         except OSError:         # the original stays, so its copy doesn't: each try would leave another
             os.unlink(dst)
             raise
         _gone(src, dst)
 
 
-def _named(path):
+def named(path):
     """The name of a new file on the disk too, not only its bytes, before the original on another disk goes: a power cut
     could keep the deletion and lose the copy"""
     fd = os.open(os.path.dirname(path), os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
@@ -91,7 +91,7 @@ def copy(src, dst, times=True):
             if times:           # before the sync: a power cut would otherwise date the photo by today
                 shutil.copystat(src, part)
             else:
-                os.chmod(part, 0o666 & ~_umask())
+                os.chmod(part, 0o666 & ~umask())
             os.fsync(out.fileno())
         noreplace.rename_noreplace(part, dst)
     except BaseException:
@@ -100,16 +100,19 @@ def copy(src, dst, times=True):
         raise
 
 
-def _umask():
+def umask():
     mask = os.umask(0o077)
     os.umask(mask)
     return mask
 
 
-def into(src, folder, name=None):
-    """src into folder under its name, or the first numbered one free there; returns the new path"""
+def into(src, folder, name=None, taken=None):
+    """src into folder under its name, or the first numbered one free there; returns the new path. taken(path): whether a
+    name is another photo's though nothing is there"""
     for candidate in names(name or os.path.basename(src)):
         dst = os.path.join(folder, candidate)
+        if taken and taken(dst):
+            continue
         try:
             exact(src, dst)
             return dst

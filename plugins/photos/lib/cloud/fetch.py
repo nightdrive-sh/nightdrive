@@ -1,0 +1,134 @@
+"""`photos cloud fetch`, and a photo opened whose original is only in the cloud: the original here again, at its place. It comes
+beside the library first (aside.py), and goes to its place only once its checksum is the one the photo had when it was here.
+Nothing in the cloud is changed, and an upload under way isn't waited for."""
+import os
+import sqlite3
+import time
+
+import index
+import library
+import moves
+
+from . import Stop, aside, conf, local, remote, state
+
+SPARE = 500 * 10**6     # bytes left free on this computer's disk
+
+
+def now():
+    return int(time.time())
+
+
+def fetch(source, db, files, told=None):
+    """{done: [file], failed: [{file, why}]}. One that is here already is done. told(file, bytes so far, all of them)"""
+    set_up = conf.need(source.root)
+    there, got = remote.Remote(set_up["remote"]), {"done": [], "failed": []}
+    with state.beside(set_up["id"]) as st:
+        for f in files:
+            try:
+                _one(source, db, there, st, f, told)
+                got["done"].append(f)
+            except (OSError, library.LibraryError) as e:
+                got["failed"].append({"file": f, "why": getattr(e, "strerror", None) or str(e)})
+    return got
+
+
+def only_there(source):
+    """All that are only in the cloud; Stop when they wouldn't fit here"""
+    with state.beside(conf.need(source.root)["id"]) as st:
+        rows = [r for r in st.rows().values() if not r.here]
+    size, room = sum(r.size for r in rows), aside.room(source.root)
+    if room < size + SPARE:
+        raise Stop("full", f"They are {size / 1e9:.1f} GB, and this computer's disk has {room / 1e9:.1f} GB free.")
+    return [r.path for r in rows]
+
+
+def _here(source, st, path):
+    """Whether it is here now, and then free.py lets it be for a while: it is about to be looked at. Another file at the place of
+    one that is only in the cloud isn't it"""
+    place = os.path.join(source.root, path)
+    with index.lock("change"):      # free.py has it at its place or away, not between them
+        if os.path.isdir(place):
+            raise library.LibraryError("it is a folder")
+        if not os.path.lexists(place):
+            return False
+        if (row := st.row(path)) and not row.here:
+            _same(source, row)
+        # An original that never left isn't one of the fetched, which go first
+        st.db.execute("UPDATE photos SET sent = ?1, fetched = CASE WHEN fetched IS NOT NULL THEN ?1 END WHERE path = ?2",
+                      (now(), os.fsencode(path)))
+        return True
+
+
+def _same(source, row):
+    if not state.same(row, local.digest(source.root, row.path).sums):
+        raise library.LibraryError("another file has its place here: move that first")
+
+
+def _one(source, db, there, st, path, told):
+    if _here(source, st, path):
+        return
+    row = st.row(path)
+    if not row or row.state == "sending":
+        raise library.LibraryError("it is neither on this computer nor in the cloud")
+    _on_disk(source, st, path)
+    if aside.room(source.root) < row.size + SPARE:
+        raise library.LibraryError("there is no room for it on this computer's disk")
+    fd, part = aside.part(source.root)
+    whole = os.path.join(source.root, part)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            there.fetch(path, f, row.size, told and (lambda n: told(path, n, row.size)))
+        sums = local.digest(source.root, part).sums
+        if os.stat(whole).st_size != row.size or not state.same(row, sums):
+            raise library.LibraryError(f"it couldn't be fetched: {there.fault}" if there.fault else
+                                       "what the cloud has isn't the photo that was sent there")
+        _dress(whole, row.mtime if row.mtime is not None else there.dated(path))
+        _put(source, db, st, row, sums, whole)
+    finally:
+        if os.path.lexists(whole):
+            os.unlink(whole)
+
+
+def _on_disk(source, st, path):
+    if local.off_disk(source.root, path, st):
+        raise library.LibraryError("the disk it was on isn't mounted")
+
+
+def _dress(whole, mtime):
+    """With the photo's own time, which dates one without EXIF, and on the disk"""
+    os.chmod(whole, 0o666 & ~moves.umask())
+    if mtime is not None:
+        os.utime(whole, ns=(time.time_ns(), mtime))
+    with open(whole, "rb") as f:
+        os.fsync(f.fileno())
+
+
+def _put(source, db, st, row, sums, whole):
+    place = os.path.join(source.root, row.path)
+    with index.lock("change"):
+        _on_disk(source, st, row.path)      # still: a big one takes a while
+        was = local.stat(os.stat(whole))
+        os.makedirs(os.path.dirname(place), exist_ok=True)
+        try:
+            moves.exact(whole, place)
+        except FileExistsError:     # fetched by another at the same time, or put there
+            return _same(source, row)
+        # What a program writes to it from here on isn't what was fetched, though the record is made only after this: then the
+        # record has a time that the file hasn't, and the next upload reads it
+        found = local.stat(os.stat(place))
+        found = found if found[:2] == was[:2] else (*was[:2], 0)
+        # On the disk before the record says so: after a power cut, one on record as here and not found would be a photo
+        # deleted, and go to the cloud's trash
+        folder = place
+        while folder != source.root:
+            moves.named(folder)
+            folder = os.path.dirname(folder)
+        with st.at_once():
+            if (now_ := st.row(row.path)) and state.same(now_, sums):
+                st.put([now_._replace(here=1, size=found[0], mtime=found[1], ctime=found[2], fetched=now(),
+                                      **{k: sums[k] for k in state.SUMS})])
+                st.came([row.path])
+        try:
+            index.came(db, source, row.path, *found[:2])
+        except sqlite3.Error:       # the next scan reads it
+            pass

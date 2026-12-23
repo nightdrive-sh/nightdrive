@@ -73,7 +73,7 @@ def make(rows, local, case=False, deleted=False):
                 want.append(path)
             elif row.state == "sending":
                 plan.problems[path] = "its copy in the cloud can't be read back yet"
-            elif row.state == "wrong":
+            elif row.state == "wrong" and (row.here or same(row, digest(path).sums)):   # else the only copy, damaged or not
                 plan.trash.append(path)
                 want.append(path)
             elif row.here and now == (row.size, row.mtime, row.ctime):

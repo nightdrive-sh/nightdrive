@@ -1,11 +1,16 @@
 """`photos cloud …` in a terminal, and with --json for programs"""
 import argparse
+import re
 import shlex
 import sys
 import time
 
+import index
+from common import in_library
 
-from . import Stop, check, run
+from . import Stop, check, conf, fetch, free, keep, run, state
+
+UNITS = {"KB": 10**3, "MB": 10**6, "GB": 10**9, "TB": 10**12}
 
 
 def _size(n):
@@ -13,6 +18,14 @@ def _size(n):
         if n >= by:
             return f"{n / by:.1f} {unit}"
     return f"{n / 1e3:.0f} kB"
+
+
+def size(text):
+    """200, 200GB, 1.5TB in bytes"""
+    m = re.fullmatch(r"(\d+(?:[.,]\d+)?) ?([kmgt]b)?", text.strip(), re.I)
+    if not m or not (n := int(float(m[1].replace(",", ".")) * UNITS[(m[2] or "GB").upper()])):
+        raise argparse.ArgumentTypeError("a limit is a size, as 200GB")
+    return n
 
 
 def _when(t):
@@ -43,7 +56,7 @@ def _answer(got, stop):
     return {**got, "error": {"kind": stop.kind, "text": str(stop)} if stop else None}
 
 
-def cmd_status(source, _args):
+def cmd_status(source, _db, _args):
     def show(s):
         if not s["remote"]:
             print("Photos Cloud isn't set up: photos cloud setup REMOTE")
@@ -52,12 +65,14 @@ def cmd_status(source, _args):
         if s.get("error"):
             print(f"photos: {s['error']['text']}", file=sys.stderr)
             return
-        rows = [("In the cloud", s["cloud"]), ("To be sent", s["waiting"])]
+        rows = [("In the cloud", s["cloud"]), ("To be sent", s["waiting"]), ("Here", s["here"])]
         for name, n in rows:
             print(f"{name:<14}{n['count']:>8}  {_size(n['bytes'])}")
-        for name, n in (("Gone from here", s["gone"]), ("Only in cloud", s["only_cloud"]), ("Not as sent", len(s["wrong"]))):
+        for name, n in (("Gone from here", s["gone"]), ("Only in cloud", s["only_cloud"]), ("Kept here", s["kept"]), ("Not as sent", len(s["wrong"]))):
             if n:
                 print(f"{name:<14}{n:>8}")
+        print(f"Originals over {_size(s['limit'])} leave this computer, the oldest first" if s["free"] else
+              "All originals stay on this computer")
         print(f"Uploaded {_when(s['uploaded'])}, verified {_when(s['verified'])}")
         _unmounted(s)
         for f in s["problems"]:
@@ -67,7 +82,14 @@ def cmd_status(source, _args):
     return check.status(source), show
 
 
-def cmd_upload(source, args):
+def _freed(g):
+    print(f"{g['removed']} removed from this computer ({_size(g['bytes'])}), and in the cloud")
+    if g["over"]:
+        print(f"Still {_size(g['over'])} over the limit: what is left is kept here, was sent within a day, isn't checked in "
+              "the cloud yet or isn't on the timeline (videos, raw files)", file=sys.stderr)
+
+
+def cmd_upload(source, db, args):
     disk = args.forget_disk
     if disk is not None:
         disk = "" if disk in (".", source.root) else disk.removeprefix(f"{source.root}/").rstrip("/")
@@ -76,19 +98,77 @@ def cmd_upload(source, args):
         if g["held"]:
             print(f"{g['held']} photos have gone from this computer at once, so they are left as they are in the cloud. "
                   "If you deleted them: photos cloud upload --deleted", file=sys.stderr)
+        if g["freed"]:
+            _freed(g["freed"])
         _unmounted(g)
         _failed(g)
-    return _answer(*run.upload(source, args.deleted, _told(args), disk)), show
+    got, stop = run.upload(source, args.deleted, _told(args), disk)
+    got["freed"] = None
+    if not stop and conf.room(source.root)[0]:
+        got["freed"], stop = free.free(source, db, _told(args))
+        got["failed"] = got["failed"] + got["freed"]["failed"]
+    return _answer(got, stop), show
 
 
-def cmd_verify(source, args):
+def cmd_free(source, db, args):
+    if args.on is None and not args.limit:
+        def show(g):
+            _freed(g)
+            _failed(g)
+        return _answer(*free.free(source, db, _told(args))), show
+    if args.on == "on":
+        with state.beside(conf.need(source.root)["id"]) as st:
+            if not (st["uploaded"] and st["verified"]):
+                raise Stop("setup", "Nothing is removed before the cloud has the whole library and it has been read back: "
+                           "photos cloud upload, then photos cloud verify")
+    with index.lock("change"):          # a run at work asks it under this: once it says off, nothing more goes
+        conf.choose(source.root, **({"free": args.on == "on"} if args.on else {}), **({"limit": args.limit} if args.limit else {}))
+    on, limit = conf.room(source.root)
+    return {"free": on, "limit": limit}, lambda g: print(
+        f"Originals over {_size(limit)} leave this computer at the end of each upload, the oldest first (now: photos cloud free)"
+        if on else f"All originals stay on this computer (the limit would be {_size(limit)})")
+
+
+def _brought(source, db, args, files):
+    """How a fetch in a terminal is told of"""
+    told = _told(args)
+    return fetch.fetch(source, db, files, told and (lambda f, n, of: told(f"{f}: {_size(n)} of {_size(of)}")))
+
+
+def cmd_fetch(source, db, args):
+    def show(g):
+        print("\n".join(g["done"]) or "Nothing fetched")
+        _failed(g)
+    if bool(args.files) == args.all:
+        raise Stop("setup", "Which photos? photos cloud fetch FILE…, or --all")
+    files = fetch.only_there(source) if args.all else [in_library(source, f) for f in args.files]
+    return _brought(source, db, args, files), show
+
+
+def cmd_keep(source, db, args):
+    """Those that are only in the cloud come here at once, as they are to be here"""
+    files, on, cloud = [in_library(source, f) for f in args.files], args.what == "keep", conf.need(source.root)["id"]
+    with state.beside(cloud) as st:
+        rows = {f: st.row(f) for f in files}
+        wrong = [f for f in files if not source.local(f) and not (rows[f] or f in keep.load(cloud))]
+        keep.change(cloud, st, source.root, [f for f in files if f not in wrong], on)
+    got = _brought(source, db, args, [f for f in files if f not in wrong]) if on else {"done": files, "failed": []}
+    got["failed"] += [{"file": f, "why": "it isn't a file of the library"} for f in wrong]
+
+    def show(g):
+        print(f"{len(g['done'])} {'stay on this computer' if on else 'may be only in the cloud'}")
+        _failed(g)
+    return got, show
+
+
+def cmd_verify(source, _db, args):
     def show(g):
         print(f"{g['checked']} read back, {g['checked'] - len(g['failed'])} as they were sent ({_size(g['bytes'])})")
         _failed(g)
     return _answer(*check.verify(source, args.download, _told(args))), show
 
 
-def cmd_setup(source, args):
+def cmd_setup(source, _db, args):
     def show(g):
         print(f"Photos Cloud is at {g['remote']}. " + (
             "photos cloud upload sends the library there." if g["record"] else
@@ -96,16 +176,22 @@ def cmd_setup(source, args):
     return check.set_up(source, args.remote, args.moved, args.take_over), show
 
 
-def cmd_rebuild(source, args):
+def cmd_rebuild(source, db, args):
     def show(g):
         print(f"{g['both']} here and in the cloud, {g['only_cloud']} only in the cloud")
+        if g["unseen"]:
+            print(f"{g['unseen']} photos of those aren't on the timeline until they are fetched: photos cloud fetch --all, or by name",
+                  file=sys.stderr)
+        if g["empty"]:
+            print(f"Nothing is here of {', '.join(g['empty'])}. If one of those is on a disk that is away, mount it and rebuild again "
+                  "before you fetch or upload.", file=sys.stderr)
         _failed(g)
-    return check.rebuild(source, _told(args)), show
+    return check.rebuild(source, _told(args), lambda f: index.about(db, f)), show
 
 
-def cmd_cloud(_db, source, args):
+def cmd_cloud(db, source, args):
     try:
-        return args.act(source, args)
+        return args.act(source, db, args)
     except Stop as e:
         if not args.json:
             raise
@@ -118,7 +204,8 @@ def add(sub):
     p.add_argument("--json", action="store_true")
     which = p.add_subparsers(dest="what")
     for name, act in (("status", cmd_status), ("upload", cmd_upload), ("verify", cmd_verify), ("setup", cmd_setup),
-                      ("rebuild", cmd_rebuild)):
+                      ("rebuild", cmd_rebuild), ("fetch", cmd_fetch), ("keep", cmd_keep), ("unkeep", cmd_keep),
+                      ("free", cmd_free)):
         s = which.add_parser(name)
         s.set_defaults(act=act)
         s.add_argument("--json", action="store_true", default=argparse.SUPPRESS)     # else it would undo the one before it
@@ -131,5 +218,12 @@ def add(sub):
             s.add_argument("remote")
             s.add_argument("--moved", action="store_true")
             s.add_argument("--take-over", action="store_true")
+        if name in ("fetch", "keep", "unkeep"):
+            s.add_argument("files", nargs="*" if name == "fetch" else "+")
+        if name == "fetch":
+            s.add_argument("--all", action="store_true")
+        if name == "free":
+            s.add_argument("on", nargs="?", choices=("on", "off"))
+            s.add_argument("--limit", type=size)
 
 

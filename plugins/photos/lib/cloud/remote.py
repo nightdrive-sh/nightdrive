@@ -7,6 +7,7 @@ Photos Cloud's own things are in one hidden folder in the remote, which no libra
                    /writer-1.json             another machine that writes it since (setup --take-over); the last one does
                    /run-12.json               the last run's number: a record that hasn't come as far is an old one
                    /trash/2026-12-23/12/PATH  what went on that day, in run 12, under its path in the library"""
+import datetime
 import json
 import os
 import posixpath
@@ -73,24 +74,25 @@ class Remote:
     def at(self, path=""):
         return self.spec + ("" if not path or self.spec.endswith((":", "/")) else "/") + path
 
-    def _rclone(self, *args, paths=None, given=None, limit=SHORT):
-        """(exit code, stdout, stderr). paths: the only files it is about, on stdin. It ends with this process, or a copy
-        from a run that was killed would go on under the next one"""
+    def _rclone(self, *args, paths=None, given=None, limit=SHORT, into=None, told=None):
+        """(exit code, stdout, stderr). paths: the only files it is about, on stdin; into: a file that takes its stdout;
+        told: called each second it takes. It ends with this process, or a copy from a run that was killed would go on under
+        the next one"""
         if paths is not None:
             args += ("--files-from-raw=-", "--no-traverse")
             given = "".join(f"{p}\n" for p in paths)
         with subprocess.Popen(["setpriv", "--pdeathsig=KILL", "rclone", args[0], *FLAGS, *args[1:]], env=_env(),
-                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
+                              stdin=subprocess.PIPE, stdout=into or subprocess.PIPE, stderr=subprocess.PIPE) as p:
             try:
-                out, err = self._heard(p, (given or "").encode(), limit, paths is not None)
+                out, err = self._heard(p, (given or "").encode(), limit, paths is not None, told)
             except BaseException:       # Stop: the remote has gone
                 p.kill()
                 raise
-            if out is None:
+            if err is None:
                 return 1, "", "x x ERROR : it didn't answer in time"
-        return p.returncode, out.decode(errors="surrogateescape"), err.decode(errors="replace")
+        return p.returncode, (out or b"").decode(errors="surrogateescape"), err.decode(errors="replace")
 
-    def _heard(self, p, given, limit, many):
+    def _heard(self, p, given, limit, many, told):
         """What it answers; (None, None) when that took too long. many: about many files, of which some may fail"""
         end, asked = time.monotonic() + limit, ERRORS
         while True:
@@ -98,6 +100,8 @@ class Remote:
                 return p.communicate(given, timeout=1)
             except subprocess.TimeoutExpired as e:
                 given = None
+                if told:
+                    told()
                 if time.monotonic() > end:
                     p.kill()
                     p.communicate()
@@ -202,6 +206,23 @@ class Remote:
         again = {p: wanted[p] for (_, fetch), sizes in groups.items() if not fetch for p in sizes
                  if out[p] == UNREAD and there.get(p) != ODD}
         return {**out, **(self.look(again, True) if again else {})}
+
+    # ── A photo's bytes ──
+
+    def fetch(self, path, into, size, told=None):
+        """A photo into the open file into; told(bytes so far). Whether they are its bytes is for its checksum to tell"""
+        self.fault = ""
+        code, _, err = self._rclone("cat", self.at(path), into=into, limit=SHORT + size / SLOWEST,
+                                    told=told and (lambda: told(os.fstat(into.fileno()).st_size)))
+        self._did(code, err, [path])
+
+    def dated(self, path):
+        """The time of a file there, in ns; None when it has none"""
+        code, out, _ = self._rclone("lsjson", "--stat", "--no-mimetype", self.at(path))
+        try:
+            return int(datetime.datetime.fromisoformat(json.loads(out)["ModTime"]).timestamp()) * 10**9 if not code else None
+        except (ValueError, KeyError, TypeError):
+            return None
 
     # ── What changes it ──
 

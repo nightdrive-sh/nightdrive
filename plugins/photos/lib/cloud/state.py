@@ -6,7 +6,11 @@ A row of photos is a file in the cloud, by its path:
   state   sending: a copy was begun and isn't checked yet; verified: read back, the same as here; wrong: read back, and it
           isn't what it was
   here    0 for one that this machine doesn't have: that it isn't here says nothing then
+  sent    when it was first read back whole or moved there, which may not be on the remote's own disk yet, or asked for
+          here: for a day from then it isn't removed (free.py)
+  fetched when one that wasn't here was fetched or last asked for (fetch.py); such a copy goes first when room is needed
   size, mtime, ctime   the file here when its checksums were counted; ctime tells a change that kept the other two
+away has what the index knew of each photo that isn't here (away.py), which it can't read again.
 moves holds each move in the cloud from before it until it is known how it went; trash, how long each day of the cloud's
 trash has been there by this record's own count (run.Run.purge)."""
 import collections
@@ -19,14 +23,15 @@ import time
 
 from . import Stop, conf
 
-VERSION = 1
+VERSION = 2
 SUMS = ("sha256", "sha1", "md5")
-COLUMNS = ("path", "state", "here", "size", "mtime", "ctime", *SUMS, "checked")
-Row = collections.namedtuple("Row", COLUMNS)
+COLUMNS = ("path", "state", "here", "size", "mtime", "ctime", *SUMS, "checked", "fetched", "sent")
+Row = collections.namedtuple("Row", COLUMNS, defaults=(None, None))
 
 TABLES = """
 CREATE TABLE photos (path BLOB PRIMARY KEY, state TEXT NOT NULL, here INTEGER NOT NULL, size INTEGER NOT NULL, mtime INTEGER,
-  ctime INTEGER, sha256 TEXT, sha1 TEXT, md5 TEXT, checked INTEGER) WITHOUT ROWID;
+  ctime INTEGER, sha256 TEXT, sha1 TEXT, md5 TEXT, checked INTEGER, fetched INTEGER, sent INTEGER) WITHOUT ROWID;
+CREATE TABLE away (path BLOB PRIMARY KEY, about TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE moves (src BLOB PRIMARY KEY, dst BLOB NOT NULL, trash INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE problems (path BLOB PRIMARY KEY, why TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE mounts (folder BLOB PRIMARY KEY) WITHOUT ROWID;
@@ -127,7 +132,7 @@ class State:
             raise
         self.db.execute("COMMIT")
 
-    # ── Single values: id, root, run, uploaded, verified, purged, aged, day, error ──
+    # ── Single values: id, root, run, uploaded, verified, purged, aged, day, error, away ──
 
     def __getitem__(self, key):
         got = self.db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
@@ -149,12 +154,30 @@ class State:
         got = self.db.execute(f"SELECT {', '.join(COLUMNS)} FROM photos {where}", args)
         return {p: Row(p, *r[1:]) for r in got if (p := os.fsdecode(r[0])) is not None}
 
+    def row(self, path):
+        got = self.db.execute(f"SELECT {', '.join(COLUMNS)} FROM photos WHERE path = ?", (os.fsencode(path),)).fetchone()
+        return got and Row(path, *got[1:])
+
     def put(self, rows):
         self.db.executemany(f"INSERT OR REPLACE INTO photos VALUES ({', '.join('?' * len(COLUMNS))})",
                             [(os.fsencode(r.path), *r[1:]) for r in rows])
 
     def drop(self, paths):
         self.db.executemany("DELETE FROM photos WHERE path = ?", [(os.fsencode(p),) for p in paths])
+
+    def away(self, now=None):
+        """{path: what the index knew of it} of the photos that aren't here; now: more of them"""
+        if now is not None:
+            self.db.executemany("INSERT OR REPLACE INTO away VALUES (?, ?)",
+                                [(os.fsencode(p), json.dumps(a)) for p, a in now.items()])
+            self["away"] = time.time_ns()
+        return {os.fsdecode(p): json.loads(a) for p, a in self.db.execute(
+            "SELECT path, about FROM away JOIN photos USING (path) WHERE here = 0")}
+
+    def came(self, paths):
+        """Photos that are here again"""
+        self.db.executemany("DELETE FROM away WHERE path = ?", [(os.fsencode(p),) for p in paths])
+        self["away"] = time.time_ns()
 
     # ── Moves under way ──
 
@@ -180,6 +203,15 @@ class State:
                 self.db.executemany("INSERT INTO problems VALUES (?, ?)", [(os.fsencode(p), w) for p, w in now.items()])
         return {os.fsdecode(p): w for p, w in self.db.execute("SELECT path, why FROM problems ORDER BY path")}
 
+    @staticmethod
+    def mounts_of(file):
+        """mounts() of a record that may be broken or of another version; None when it can't tell"""
+        try:
+            with contextlib.closing(sqlite3.connect(f"{file.absolute().as_uri()}?mode=rw", uri=True, timeout=20)) as db:
+                return State(db).mounts()
+        except (sqlite3.Error, ValueError):
+            return None
+
     def forget_mount(self, folder):
         """Whether there was one"""
         return bool(self.db.execute("DELETE FROM mounts WHERE folder = ?", (os.fsencode(folder),)).rowcount)
@@ -193,13 +225,19 @@ class State:
 
 @contextlib.contextmanager
 def using(cloud):
-    """The record, its lock held. Its own errors stop the run (a full disk here): photos.py would take a broken database for
-    its index"""
-    with locked(cloud):
-        st = State.open(cloud)
-        try:
-            yield st
-        except sqlite3.Error as e:
-            raise Stop("state", f"The record of what the cloud has can't be written: {e}") from None
-        finally:
-            st.close()
+    """The record, its lock held"""
+    with locked(cloud), beside(cloud) as st:
+        yield st
+
+
+@contextlib.contextmanager
+def beside(cloud):
+    """The record without its lock, as an upload may take days: for what changes only a photo that isn't here. Its own errors
+    stop the run (a full disk here): photos.py would take a broken database for its index"""
+    st = State.open(cloud)
+    try:
+        yield st
+    except sqlite3.Error as e:
+        raise Stop("state", f"The record of what the cloud has can't be written: {e}") from None
+    finally:
+        st.close()

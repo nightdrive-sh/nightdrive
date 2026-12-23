@@ -205,15 +205,15 @@ def put(root, file):
             raise
 
 
-def restore(root, name):
-    """Back where it was, in a folder made anew if that has gone; its path in the library"""
+def restore(root, name, taken=None):
+    """Back where it was, in a folder made anew if that has gone; its path in the library. taken: moves.into's"""
     library.trash_ok(root)
     src = _place(root, name)
     os.lstat(src)
     known = read(root, name)
     origin = _safe(known[0], name) if known else ""
     folder, base = os.path.split(origin or name)
-    dst = moves.into(src, _into(root, folder), base)
+    dst = moves.into(src, _into(root, folder), base, taken)
     with contextlib.suppress(FileNotFoundError):
         os.unlink(_info(root, name))
     return os.path.relpath(dst, root)

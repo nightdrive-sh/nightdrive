@@ -1,8 +1,8 @@
 """The library's index: a row for each photo in an SQLite file in the cache, brought up to date from a source's walk
 (library.py). Only the files that are new or changed by size or time are read, so a rescan costs a stat a file.
 
-A row says where its original is (store): a scan of the disk drops only the disk's own rows that have gone, so a photo
-whose original is in another store stays in the timeline. Paths are kept as bytes, as a file's name needn't be UTF-8."""
+A row says where its original is (store): a scan of the disk drops only the disk's own rows that have gone, and those whose
+original is only in the cloud (ELSEWHERE) stay in the timeline, as the cloud's record has them (_elsewhere). Paths are kept as bytes, as a file's name needn't be UTF-8."""
 import contextlib
 import fcntl
 import os
@@ -15,6 +15,7 @@ import meta
 VERSION = 1             # raised with the tables or with what meta reads: the index is made again
 BATCH = 200             # photos written at a time, so a window open meanwhile fills as they come
 STEP = 1.5              # s of reading in one scan of whole()
+ELSEWHERE = "cloud"
 KEEP_GONE = 45 * 86400  # s a thumbnail outlives its photo, which may come back (moved out and in again)
 
 TABLES = """
@@ -70,6 +71,8 @@ def _open(p):
             db.execute("INSERT INTO stamp VALUES (?)", (time.time_ns(),))   # never an earlier index's again
             db.execute(f"PRAGMA user_version={VERSION}")
         db.execute("COMMIT")
+    # Not in TABLES, which would have a library's every photo read again for it
+    db.execute("CREATE TABLE IF NOT EXISTS elsewhere (stamp TEXT)")
     return db
 
 
@@ -125,6 +128,8 @@ def renamed(db, pairs):
         old, new = os.fsencode(old), os.fsencode(new)
         if db.execute("SELECT 1 FROM photos WHERE file = ?", (old,)).fetchone():     # else a scan has seen it already
             db.execute("DELETE FROM photos WHERE file = ?", (new,))
+            # A photo that is only in the cloud may have had the same place as the one that went: the record is asked again
+            db.execute("DELETE FROM elsewhere")
             db.execute("UPDATE photos SET file = ?, folder = ? WHERE file = ?", (new, os.path.dirname(new), old))
     bump(db)
     db.execute("COMMIT")
@@ -164,6 +169,53 @@ def _write(db, rows):
     db.execute("COMMIT")
 
 
+def elsewhere(db, file):
+    """Whether a photo's original is only in the cloud"""
+    return db.execute("SELECT 1 FROM photos WHERE file = ? AND store = ?", (os.fsencode(file), ELSEWHERE)).fetchone() is not None
+
+
+def about(db, file):
+    """What the index knows of a photo, for the time its original isn't here; None for one it doesn't have"""
+    r = db.execute(f"SELECT {', '.join(COLUMNS[3:])} FROM photos WHERE file = ?", (os.fsencode(file),)).fetchone()
+    return r and dict(zip(COLUMNS[3:], r))
+
+
+def left(db, rows):
+    """Photos whose originals went to the cloud alone, {file: about()}: they stay as they were"""
+    if rows:
+        _write(db, [(os.fsencode(f), os.fsencode(os.path.dirname(f)), ELSEWHERE, *(a.get(c) for c in COLUMNS[3:]))
+                    for f, a in rows.items()])
+
+
+def came(db, source, file, size, mtime):
+    """A photo's original is here again, the same as it was: nothing is to be read"""
+    db.execute("UPDATE photos SET store = ?, size = ?, mtime = ? WHERE file = ?", (source.name, size, mtime, os.fsencode(file)))
+    bump(db)
+
+
+def _elsewhere(db, source, walk, gone):
+    """Brings the photos that are only in the cloud to what its record has; the rest of gone, which are nowhere"""
+    since = db.execute("SELECT stamp FROM elsewhere").fetchone()
+    try:
+        got = source.elsewhere(None if gone or not since else since[0])
+    except library.LibraryError:        # which of them were removed to make room can't be told: they all stay
+        return []
+    if not got or got[1] is None:
+        return gone
+    stamp, rows = got
+    rows = {f: a for f, a in rows.items() if f not in walk.files}
+    have = {os.fsdecode(f): key for f, key in db.execute("SELECT file, key FROM photos WHERE store = ?", (ELSEWHERE,))}
+    left(db, {f: a for f, a in rows.items() if have.get(f) != a["key"]})
+    if lost := [os.fsencode(f) for f in have if f not in rows and f not in walk.files]:
+        db.execute("BEGIN IMMEDIATE")
+        _drop(db, lost)
+        bump(db)
+        db.execute("COMMIT")
+    db.execute("DELETE FROM elsewhere")
+    db.execute("INSERT INTO elsewhere VALUES (?)", (stamp,))
+    return [f for f in gone if os.fsdecode(f) not in rows]
+
+
 def _todo(db, source, walk):
     """The index's files ({file: (size, mtime)}, None for one in another store) and the walk's it has to read"""
     known = {os.fsdecode(f): (size, mtime) if store == source.name else None
@@ -183,7 +235,7 @@ def scan(db, source, budget=None, failed=None):
     walk = source.walk()
     known, todo = _todo(db, source, walk)
     kept = lambda f: any(not d or library.under(f, d) for d in walk.unread)     # noqa: E731
-    gone = [os.fsencode(f) for f, now in known.items() if now and f not in walk.files and not kept(f)]
+    gone = _elsewhere(db, source, walk, [os.fsencode(f) for f, now in known.items() if now and f not in walk.files and not kept(f)])
     dirs = {os.fsencode(d) for d in walk.dirs}
     old_dirs = {d for (d,) in db.execute("SELECT folder FROM dirs")}
     lost = {d for d in old_dirs - dirs if not kept(os.fsdecode(d))}

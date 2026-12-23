@@ -161,6 +161,8 @@ def make(db, source, todo, done=None):
     def one(r):
         path = source.local(r[0])
         return r, path, path and draw(source, path, *r[1:])
+    if todo:
+        _pixbuf()       # not first in the threads: gi loads its parts wrong when two ask at once
     from concurrent.futures import ThreadPoolExecutor      # here: a fifth of an answer's time, which draws nothing
     n = 0
     with ThreadPoolExecutor(WORKERS) as pool:

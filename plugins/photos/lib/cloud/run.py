@@ -10,7 +10,7 @@ import time
 
 import library
 
-from . import Stop, conf, local, plan, remote, state
+from . import Stop, aside, conf, keep, local, plan, remote, state
 
 BATCH, BATCH_BYTES = 200, 2 << 30   # how much is copied between two checks, and so sent again at most after a cut
 MOVES = 500                         # moves between two looks at how they went
@@ -56,6 +56,9 @@ class Run:
                        f"photos cloud setup {self.there.spec} --moved")
         if self.there.spec.startswith("/") and local.overlaps(self.source, self.there.spec):
             raise Stop("setup", f"{self.there.spec} is in the library itself, or the library in it.")
+        aside.recover(self.source.root)
+        # Before the walk: a photo fetched meanwhile then has come here, where one after it would have gone
+        self.rows = self.st.rows()
         self.local = local.Local(self.source, self.st)
         if self.local.away:
             raise Stop("library", f"{self.source.root} can't be read: nothing is done in the cloud.")
@@ -64,7 +67,7 @@ class Run:
         if disk is not None and not self.st.forget_mount(disk):
             raise Stop("setup", f"{disk or 'The library'} hasn't been on a disk of its own.")
         self.look_here()
-        todo = plan.make(self.st.rows(), self.local, deleted=deleted)
+        todo = plan.make(self.rows, self.local, deleted=deleted)
         behind = self.st.moves() or self.st.rows("sending")
         if todo.work() or behind or self.st["purged"] != str(today()):
             enter(self.cloud, self.there, self.st)
@@ -75,7 +78,7 @@ class Run:
                 self.settle()
                 self.look_here()
             if behind or case:
-                todo = plan.make(self.st.rows(), self.local, case, deleted)
+                todo = plan.make(self.rows, self.local, case, deleted)
         self.problems.update(todo.problems)
         self.touch(todo)
         self.got["held"], self.got["unmounted"] = len(todo.held), self.local.unmounted
@@ -86,6 +89,7 @@ class Run:
             # What didn't go last time goes last: it would hold up the others each time
             self.send(sorted(todo.send, key=lambda p: p in self.before), todo.digests)
         self.purge()
+        keep.follow(self.cloud, self.st)
         return self.done()
 
     def done(self, stopped=False):
@@ -104,7 +108,7 @@ class Run:
         with self.st.at_once():
             for p, r in self.st.rows().items():
                 if p in todo.touch:
-                    self.st.put([self.row(p, "verified", todo.digests[p])._replace(checked=r.checked)])
+                    self.st.put([self.row(p, "verified", todo.digests[p])._replace(checked=r.checked, fetched=r.fetched, sent=r.sent)])
 
     # ── What an earlier run left ──
 
@@ -153,7 +157,7 @@ class Run:
                 self.shift(pairs, False)
                 new = {b for _, b in pairs}
                 with self.st.at_once():         # with what the file is at its new place
-                    self.st.put([self.row(p, r.state, digests[p])._replace(checked=r.checked)
+                    self.st.put([self.row(p, r.state, digests[p])._replace(checked=r.checked, fetched=r.fetched, sent=r.sent)
                                  for p, r in self.st.rows().items() if p in new])
 
     def shift(self, pairs, trash):
@@ -176,7 +180,7 @@ class Run:
                     how = "sending" if look in (remote.MISSING, remote.UNREAD) else \
                         "verified" if state.same(came[b], dict([look])) else "wrong"
                     if how == "verified" or a not in there:
-                        self.st.put([came[b]._replace(path=b, state=how, checked=int(now()))])
+                        self.st.put([came[b]._replace(path=b, state=how, checked=int(now()), sent=int(now()))])
                     else:                       # another file is there, and the photo where it was: nothing of ours moved
                         self.problems[b] = OTHERS
                     self.got["moved"] += how == "verified" and a not in there
@@ -250,7 +254,7 @@ class Run:
             enter(self.cloud, self.there, self.st)
         for p, r in same.items():
             if looks.get(p) and state.same(r, dict([looks[p]])):
-                self.st.put([r._replace(state="verified")])
+                self.st.put([r._replace(state="verified", sent=int(now()))])
             else:
                 self.problems.setdefault(p, self.taken(p) if looks.get(p) != remote.UNREAD else "the cloud's file at its place can't be read")
 
@@ -267,7 +271,7 @@ class Run:
         with self.st.at_once():
             for p, r in rows.items():
                 if looks[p] and state.same(r, dict([looks[p]])):
-                    self.st.put([r._replace(state="verified", checked=int(now()))])
+                    self.st.put([r._replace(state="verified", checked=int(now()), sent=int(now()))])
                     if not dropped:
                         self.got["uploaded"] += 1
                         self.got["bytes"] += r.size

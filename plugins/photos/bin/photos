@@ -56,6 +56,10 @@ Usage: photos [command]
     cloud upload         send what is new, move what has moved, and check each by reading it back; --deleted when many have
                          gone from here and you did delete them, --forget-disk FOLDER when a disk that was there is out of use
     cloud verify         read every photo in the cloud back; --download the bytes too, where the server counts checksums
+    cloud free on|off    whether the oldest originals leave this computer when they are over the limit (off at first): they are
+                         only in the cloud then, and come back when opened; --limit 200GB; alone: make room now
+    cloud fetch FILE...  originals from the cloud, here again; --all of them
+    cloud keep FILE...   photos whose originals always stay on this computer; cloud unkeep takes it back
     cloud rebuild        make the lost record of what the cloud has again
   watch              stay and print a JSON line at each change in the library (the window's)
   install            Photos among the desktop's apps (the installer)
