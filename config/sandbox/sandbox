@@ -10,9 +10,9 @@
 #   nightdrive sandbox vnc [stop]  wayvnc on the tailnet address only, prints it, the password and the TLS certificate;
 #                                  the display drops to the VNC size
 #   nightdrive sandbox vnc size WxH [SCALE]  the display at a viewer's size in pixels and its screen's scale (try-sandbox)
-#   nightdrive sandbox down        removes this checkout's container
+#   nightdrive sandbox down [--all]  removes this checkout's container; --all: those started from it with --name too
 #   nightdrive sandbox list [--json]  every sandbox container: its checkout, state, VNC port, memory; and the images
-#   nightdrive sandbox prune       removes the images no container uses (older Containerfiles)
+#   nightdrive sandbox prune       removes the images no container uses (older Containerfiles), except the newest
 #   nightdrive sandbox build       rebuilds the image (up does it when the Containerfile or the package lists change)
 #   nightdrive sandbox --name ID … a container of its own (nightdrive-sandbox-ID), e.g. one per session
 # Each checkout gets its own container: the main one nightdrive-sandbox, a worktree ~/dotfiles-ask nightdrive-sandbox-ask.
@@ -208,6 +208,16 @@ nightdrive sandbox down there, or nightdrive sandbox --name ${id:-main} down to 
   echo "Sandbox $NAME down"
 }
 
+# Every container that runs this checkout (#5849: a run's go with its work), each by its own name; then the checkout's
+# own as `down` does, for its placeholders also when its container is gone
+down_all() {
+  local n
+  while read -r n; do
+    [[ -n $n && $n != "$NAME" && $(mounted "$n") == "$repo" ]] && "$here/sandbox" --name "${n#"$IMAGE"-}" down </dev/null
+  done < <(podman ps -a --filter "name=^$IMAGE-" --format '{{.Names}}' 2>/dev/null)
+  down
+}
+
 shot() {
   local name=${1:-shot}
   [[ $name =~ ^[A-Za-z0-9._-]+$ ]] || die "a screenshot name is letters, digits, . _ and - (got: $name)"
@@ -263,7 +273,7 @@ vnc() {
 
 case ${1:-} in
   up) up ;;
-  down) down ;;
+  down) if [[ ${2:-} == --all ]]; then down_all; else down; fi ;;
   build) build ;;
   # The container's paths as the repo's (config/hypr/hyprland.lua:361 rather than /home/nd/.config/hypr/hyprland.lua:361)
   # The size guard runs here on the host, where git is: the working tree against HEAD (AGENTS.md › Conventions)

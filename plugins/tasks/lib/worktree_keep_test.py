@@ -106,6 +106,7 @@ with one_run.starting(store.find("1")[2]):
         (self.repo / "bin/nightdrive").chmod(0o755)
         self.commit(self.repo, "Sandbox")
         wt = self.made()
+        downs.unlink()      # landing took it down (#5849); one brought up since is the tidy's
         self.write(wt / "scratch.txt", "mine\n")
         self.tasks("done", "1")
         kept = self.tasks("worktrees", "--tidy", "--json")

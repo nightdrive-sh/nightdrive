@@ -106,7 +106,7 @@ How landing works:
 
 - An app it changes opens a second window from the worktree beside yours (the open one comes forward the next time).
 - Other changes open a terminal in the worktree, whose `nightdrive` and plugin commands are the branch's.
-- A change to the shell itself (top bar, launcher, Hyprland) opens the worktree's own [sandbox](../../docs/sandbox.md), watched and clicked in TigerVNC (`sudo dnf install tigervnc`; Remmina can't open it), signed in and with no question about its key. Its desktop fills the viewer's window at your screen's scale, with the menu or launcher level the change is in open, and it goes down with the worktree.
+- A change to the shell itself (top bar, launcher, Hyprland) opens the worktree's own [sandbox](../../docs/sandbox.md), watched and clicked in TigerVNC (`sudo dnf install tigervnc`; Remmina can't open it), signed in and with no question about its key. Its desktop fills the viewer's window at your screen's scale, with the menu or launcher level the change is in open. It goes down as the branch lands or the task's next turn ends.
 - `tasks try ID [app:NAME|terminal|sandbox]`, `--list`; `sandbox:menu:NAME`, `sandbox:level:NAME`, `sandbox:launcher`, `sandbox:desktop` pick what opens.
 - A branch that changes only documentation (`*.md`, `docs/`) has no Try, only Land.
 

@@ -45,6 +45,7 @@ TURN_LINE = b'{"type": "nightdrive_turn"'     # a turn's first line (append's js
 PERMIT = Path(__file__).resolve().parent / "permit.py"
 REMOTE_TOOLS = Path(__file__).resolve().parent / "remote_tools.py"
 BEGAN = Path(__file__).resolve().parent / "began.py"
+SANDBOX_END = Path(__file__).resolve().parent / "sandbox_end.py"
 TAKEN_ENV = "NIGHTDRIVE_TAKEN"   # a run on another computer: take_queue writes down what it took (remote_agent.py)
 # Messages wait in the queue for the turn's end, as before #4308 (tests of the queue itself)
 QUEUE_ONLY = "NIGHTDRIVE_TASKS_QUEUE_ONLY"     # in the spec's env (runs.PASS): turn.py runs with the unit's
@@ -356,6 +357,7 @@ def main(sid):
         hold_path.unlink(missing_ok=True)
         live_path.unlink(missing_ok=True)
         mcp_file(sid).unlink(missing_ok=True)   # Claude read it as it started, and has ended
+    close_sandbox(spec)
 
 
 def feed(claude, spec, spec_path, queue_path, ev, begin, end, hold, stopped, sent, live_path):
@@ -503,6 +505,19 @@ def turn_began(spec):
                        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         pass    # the turn goes on: the task's Ready is a mark, not the work
+
+
+def close_sandbox(spec):
+    """The worktree's sandbox down now that the task's Claude has ended (sandbox_end.py, #5849). After the pid file has
+    gone: the task shows as ended meanwhile, and a new turn waits for it (one_run's lock). Not for a session with no
+    task, nor on another computer, where Tasks makes no worktree"""
+    if not spec.get("number") or os.environ.get(TAKEN_ENV):
+        return
+    try:
+        subprocess.run([sys.executable, str(SANDBOX_END), str(spec["number"])], env=child_env(spec), timeout=60,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        pass    # it goes with Land or the worktree
 
 
 def started_as(spec, begun=None):

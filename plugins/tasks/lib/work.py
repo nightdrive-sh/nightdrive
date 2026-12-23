@@ -502,6 +502,8 @@ def land(ref, repo=""):
         out["rehashed"] = rehash.notes(out.pop("rewritten", {}))
     out["number"] = n
     out["removed"] = n in tidy(only=n)["removed"] if store.is_done(task) else False
+    if out["landed"] and not out["removed"]:
+        worktree.sandbox_down(wt)   # Try's or the run's own: nothing is left to look at there (sandbox_end.py, #5849)
     return out
 
 

@@ -119,14 +119,19 @@ over each other's.
 
 `up` won't remove a container of its name that runs another checkout (an older shared one, or two worktrees with the same
 folder name elsewhere), and `down` removes only this checkout's: `--name ID down` removes that one whatever it runs.
+`down --all` removes every container started from this checkout, those with a `--name` too.
 `list` marks a container whose checkout is gone, e.g. a removed worktree: remove it with `--name ID down`.
+
+A Tasks run's sandboxes go by themselves (its worktree's, those with a `--name` too): as its turn ends, when its branch
+lands and with its worktree. They stay up while the task waits for you and while Try shows one. The next command that
+needs one starts it again.
 
 ### Memory, inotify and the image
 
 - A sandbox takes about 1 GB of memory and some of your inotify instances (`fs.inotify.max_user_instances`, 1024 after `nightdrive update`): when those run out, a new sandbox's Hyprland starts with no output.
 - `up` warns when memory or instances run short and says how many other sandboxes are up.
 - The image is shared: it is tagged with a hash of the Containerfile and the package lists, so checkouts with the same ones use one image, and a branch that changes them builds its own beside it instead of over it.
-- `nightdrive sandbox prune` removes the images no container uses.
+- `nightdrive sandbox prune` removes the images no container uses, except the newest and this checkout's own.
 
 ## Display and VNC
 

@@ -3,8 +3,8 @@
 # open beside the live one, so it runs in the worktree's own sandbox (docs/sandbox.md: one per checkout, this one named
 # after the worktree's folder, dotfiles-N → N). Runs in a terminal Try opens: brings the sandbox up from the worktree,
 # turns its VNC on and opens TigerVNC's viewer at it, signed in (the password `vnc` prints stays on screen too), and
-# opens there what the change is in (trial.py's sandbox_view: a menu, a launcher level). The worktree's tidy takes the
-# sandbox down with it (worktree.remove).
+# opens there what the change is in (trial.py's sandbox_view: a menu, a launcher level). It goes down as the branch
+# lands or the task's next turn ends (sandbox_end.py).
 #   try-sandbox WORKTREE [IPC…]   IPC: `qs ipc call` arguments for what to open (menu toggle wifi)
 #
 # What makes it usable (#4010):
@@ -82,4 +82,4 @@ if [[ -n $addr ]] && command -v vncviewer >/dev/null; then
 elif [[ -n $addr ]]; then
   echo; echo "To watch and click it, a VNC viewer with TLS or RSA-AES: sudo dnf install tigervnc, then vncviewer $addr"
 fi
-echo; echo "When done: $nd sandbox down (or it goes with the worktree, once the task is done and landed)."
+echo; echo "When done: $nd sandbox down (or it goes as the branch lands, or a turn of the task ends)."

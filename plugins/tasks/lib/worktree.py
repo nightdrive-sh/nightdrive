@@ -486,15 +486,18 @@ def known(top, wt):
 
 
 def sandbox_down(wt):
-    """Its sandbox (Try's, #3914) goes with it: `down` removes only this checkout's container, and does nothing when
-    there is none. A repo without Nightdrive's sandbox has nothing to take down."""
+    """The worktree's sandboxes (a run's or Try's, #3914), those a session named too (--all: older branches' script
+    takes down its own alone). Nothing happens when there is none, or in a repo without Nightdrive's sandbox. When: as
+    the run ends (sandbox_end.py), as its branch lands and as the worktree goes."""
     nd = Path(wt) / "bin/nightdrive"
     if not (Path(wt) / "config/sandbox/sandbox").exists() or not os.access(nd, os.X_OK):
         return
+    env = {k: v for k, v in os.environ.items() if k != "NIGHTDRIVE_SANDBOX"}    # another one's name, picked by hand
     try:
-        subprocess.run([str(nd), "sandbox", "down"], capture_output=True, timeout=120, stdin=subprocess.DEVNULL)
+        subprocess.run([str(nd), "sandbox", "down", "--all"], capture_output=True, timeout=120, env=env,
+                       stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
-        pass    # the worktree goes anyway: `nightdrive sandbox list` marks a container whose checkout is gone
+        pass    # `nightdrive sandbox list` shows what stayed, and marks a container whose checkout is gone
 
 
 def every():
