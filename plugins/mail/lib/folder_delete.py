@@ -23,10 +23,10 @@ import shutil
 import subprocess
 
 import folders
+import ids
 import isync
 import rules
 import sorting
-from move import move_files
 
 MAILDIR = {"cur", "new", "tmp"}
 LIST_LINE = re.compile(rb'\(([^)]*)\) (NIL|"((?:[^"\\]|\\.)*)")')
@@ -145,12 +145,9 @@ def sync(m, name, root):
 def move_back(m, name):
     """Every message in the folder to the inbox, announced as old: the ids of those that moved, and why the rest
     didn't ("")."""
-    where = f"{m}/{name}"
-    query = f'(path "{where}/**")'
-    _, moved, why = move_files("INBOX", query, [where], unread=True)
-    if moved:
-        sorting.tag(["+inbox", "+notified"], moved)
-    return moved, why
+    query = f'(path "{m}/{name}/**")'
+    found = ids.printed(folders.notmuch("search", "--output=messages", "--exclude=false", "--query=sexp", query))
+    return sorting.to_inbox(found, m, name) if found else ([], "")
 
 
 def refuse_inner(name, here, there):

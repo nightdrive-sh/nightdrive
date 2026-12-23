@@ -29,8 +29,9 @@ import ids
 import isync
 import rules
 from ids import notmuch
-from move import move_files
+from move import index, move_files
 
+IN_INBOX = '(folder (rx "INBOX$"))'
 
 
 def yours():
@@ -42,11 +43,22 @@ def yours():
     return found
 
 
+def headers(query):
+    """The messages query finds, with their headers. notmuch show opens each one's file and fails when one isn't where
+    the index has it (a move that ended before it was indexed, #5843, or a sync's rename): then the folders are read
+    again, once."""
+    args = ("show", "--format=json", "--body=false", "--entire-thread=false", "--exclude=false", "--query=sexp", query)
+    try:
+        out = notmuch(*args)
+    except subprocess.CalledProcessError:
+        index()
+        out = notmuch(*args)
+    return browse.walk(json.loads(out or "[]"), [])
+
+
 def sender(term, mine):
     """The address of the newest message in what term finds that isn't from you, or ""."""
-    shown = json.loads(notmuch("show", "--format=json", "--body=false", "--entire-thread=false", "--exclude=false",
-                               "--query=sexp", term) or "[]")
-    msgs = sorted(browse.walk(shown, []), key=lambda m: m.get("timestamp", 0), reverse=True)
+    msgs = sorted(headers(term), key=lambda m: m.get("timestamp", 0), reverse=True)
     for m in msgs:
         a = rules.address(m["headers"].get("From", ""))
         if a and a not in mine:
@@ -66,12 +78,16 @@ def inbox_of(m):
     return f'(and (tag inbox) (path "{m}/INBOX/**"))'
 
 
+def left_in(m, folder):
+    """What still has the inbox tag in the account's folder: moved there by a learn that ended before it tagged them
+    (#5843), or on a phone or by the server's filter."""
+    return f'(and (tag inbox) (path "{m}/{folder}/**") (not {IN_INBOX}))'
+
+
 def from_addresses(query, test):
     """The ids of the messages query finds whose From passes test (notmuch's from: search is by words, so each is
     checked against its header)."""
-    shown = json.loads(notmuch("show", "--format=json", "--body=false", "--entire-thread=false", "--exclude=false",
-                               "--query=sexp", query) or "[]")
-    return [m["id"] for m in browse.walk(shown, []) if test(rules.address(m["headers"].get("From", "")))]
+    return [m["id"] for m in headers(query) if test(rules.address(m["headers"].get("From", "")))]
 
 
 def visible(ident, block):
@@ -88,31 +104,35 @@ def move(ids_, m, to, back=False):
     ([the ids that moved], why others didn't or "")."""
     if not ids_:
         return [], ""
-    src, dest = (to, "INBOX") if back else ("INBOX", to)
+    if back:
+        return to_inbox(ids_, m, to)
     try:
-        _, done, why = move_files(dest, ids.batches(ids_), [f"{m}/{src}"], unread=True)
+        _, done, why = move_files(to, ids.batches(ids_), [f"{m}/INBOX"], unread=True)
     except RuntimeError as e:
         done, why = [], str(e)
-    # Only what moved (#4713): a file that couldn't be moved stays shown where it is. An undo tried again also tags
-    # what the first try brought back but couldn't tag (#5840)
-    tag_moved(list(dict.fromkeys(done + in_folder(ids_, m, dest))) if back else done, back)
+    # Only what moved (#4713): a file that couldn't be moved stays shown where it is
+    tag_moved(done)
     return done, why
 
 
-def in_folder(ids_, m, folder):
-    """Those of the messages that have a file in the account's folder."""
-    where = f'(path "{m}/{folder}/**")'
-    return [i for q in ids.batches(ids_) for i in ids.printed(
-        notmuch("search", "--output=messages", "--exclude=false", "--query=sexp", f"(and {q} {where})"))]
+def to_inbox(ids_, m, folder):
+    """Messages of the account's folder back to its INBOX, announced as old: as move(). Tagged before they move: a run
+    ended in between (a timeout, a kill) left them in INBOX without the tag, so not shown there (#5843). In a folder of
+    yours the tag shows nothing. `notified` goes on first, or a sync meanwhile would announce them, or sort them again."""
+    tag(["+notified", "+inbox"], ids_)
+    try:
+        _, done, why = move_files("INBOX", ids.batches(ids_), [f"{m}/{folder}"], unread=True)
+    except RuntimeError as e:
+        return [], str(e)
+    moved = set(done)
+    tag(["-inbox"], [i for i in ids_ if i not in moved], but=IN_INBOX)      # what stayed behind
+    return done, why
 
 
-def tag_moved(ids_, back=False):
-    """The inbox tag of messages that moved, and no notification. One with a copy in another account's inbox keeps the
+def tag_moved(ids_):
+    """No inbox tag for messages that moved, and no notification. One with a copy in another account's inbox keeps the
     tag, which is what shows it there (#4714)."""
-    if back:
-        tag(["+inbox"], ids_)
-    else:
-        tag(["-inbox"], ids_, but='(folder (rx "INBOX$"))')
+    tag(["-inbox"], ids_, but=IN_INBOX)
     tag(["+notified"], ids_)
 
 
@@ -150,13 +170,18 @@ def learn(account, folder, idents, by_domain):
             return False
         d = rules.domain(a)
         return any(d == v or d.endswith("." + v) for v in values) if by_domain else a in senders
-    picked = from_addresses(f"(and {inbox_of(m)} (or {' '.join(terms)}))", lambda a: True)
     # notmuch's from: narrows it down first (by words: news@shop.fi, shop.fi in mail.shop.fi), covered() decides
     words = " ".join(f"(from {ids.string(v)})" for v in values)
-    # The sender's other mail goes along, but not what Access › Mail keeps from Claude (tag:health, a To at bank.fi)
-    theirs = from_addresses(unblocked(f"(and {inbox_of(m)} (or {words}))", block), covered)
+
+    def going(where):
+        """The IDs' own messages in where, and the senders' others, but not what Access › Mail keeps from Claude
+        (tag:health, a To at bank.fi)"""
+        picked = from_addresses(f"(and {where} (or {' '.join(terms)}))", lambda a: True)
+        return list(dict.fromkeys(picked + from_addresses(unblocked(f"(and {where} (or {words}))", block), covered)))
+    # Only their tags, not in "moved": they may as well have been filed on a phone, and an undo would take those out
+    tag_moved(going(left_in(m, folder)))
     # The rules are made by now: mail that couldn't be moved is told beside them, so that they still have their undo
-    done, why = move(list(dict.fromkeys(picked + theirs)), m, folder)
+    done, why = move(going(inbox_of(m)), m, folder)
     return {"account": account, "folder": folder, "senders": senders, "added": added, "removed": removed,
             "moved": done, **({"failed": why} if why else {})}
 
