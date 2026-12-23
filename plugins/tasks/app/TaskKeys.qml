@@ -13,6 +13,7 @@ AppKeys {
     readonly property string here: inSidebar ? "side" : win.openTask ? "page" : win.view.kind === "quick" ? "quick" : "list"
 
     app: "tasks"
+    goTo: win.jumper                    // ⌘K (JumpMenu): from the message fields too
     marks: false                        // the app's own (Marks, #3928), by select below
     sheetTakes: false                   // with the sheet up a key does its own thing too
     inSidebar: win.pane === "side"      // Tab on a page puts the keys in the sidebar beside it (#5667)
@@ -20,7 +21,7 @@ AppKeys {
     enabled: !win.keysAway && pageKeys.within(list)
     Keys.enabled: enabled
     overPanel: ["claude"]               // from the note too; turnPm knows when not
-    inFields: ["⌘K", "⌘End", "Ctrl D", "Ctrl ⇧D", "Ctrl L"]
+    inFields: ["⌘End", "Ctrl D", "Ctrl ⇧D", "Ctrl L"]
     ownRepeats: ["s", "⇧J", "⇧K", "⌥↑", "⌥↓", "⌥←", "⌥→", "undo"]
 
     readonly property PageKeys pageKeys: PageKeys {
@@ -47,7 +48,6 @@ AppKeys {
         quit: () => {}                                  // ⌘Q is Hyprland's: closing the window only hides Tasks (#3967)
     })
     readonly property var anyOwn: ({
-        "⌘K": () => win.jumper.jump(),
         "⌘End": () => win.threadToEnd() ? undefined : pass,         // the conversation to its newest line (#4948)
         // Back and forward through the places the window has been, as the mouse's buttons (#3976)
         "⌥←": () => win.stepHistory(-1), "⌥→": () => win.stepHistory(1)

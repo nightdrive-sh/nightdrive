@@ -12,7 +12,6 @@ Item {
     id: page
     required property var c
     property var task: ({})
-    property var jumper: null           // JumpMenu: ⌘K from the message field too (#5648); a task's own window has none
     property var st: ({ kind: "", last: "", address: "" })
     property var inner: []
     property var states: ({})
@@ -460,7 +459,6 @@ Item {
         reopens: !!page.task.done
         askedIn: page.task.waiting && !page.task.done ? page.task.waiting_by || 0 : 0
         outside: page.outside
-        jumper: page.jumper
         onShowOutside: page.showOutside()
         visible: page.wide || page.pane === 1
         x: page.wide ? note.x + note.width + 36 : note.x

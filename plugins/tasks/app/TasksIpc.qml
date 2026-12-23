@@ -63,7 +63,7 @@ Item {
         function editAsk(row: int): void { root.app.editAsk(row) }
         // ⌘K's menu (JumpMenu) and w's due menu (DueMenu) on the open task or the picked row: for tests and screenshots,
         // as ask() (#4144)
-        function jump(): void { root.app.whenRead(() => root.app.jumper.jump()) }
+        function jump(): void { root.app.whenRead(() => root.app.jumper.show()) }
         function due(): void { root.app.whenRead(() => root.app.editDue(root.app.openTask || root.app.picked())) }
         // ↑ in the open task's empty message field (#4052): its last queued message back in the field to change; the
         // words, "" when none waits. For tests and screenshots, as ask()

@@ -33,7 +33,8 @@ ASKED = {
     "Reorder.qml": "step",
     "ProjectPins.qml": "toggle step",
     "InnerFold.qml": "toggle",
-    "JumpMenu.qml": "jump newTask",
+    "JumpMenu.qml": "newTask",
+    "AppGoTo.qml": "show",
     "QuickData.qml": "open run clear",
     "DueMenu.qml": "open",
     "DuePanel.qml": "open",
@@ -159,12 +160,13 @@ APART_PROBE = r"""
 def stand_ins(apart):
     out = {KIT + "AppTestProbe.js": (HERE / KIT / "AppTestProbe.js").read_text() + SAID}
     for name, names in ASKED.items():
-        text = (HERE / APP / name).read_text()
+        path = (KIT if name.startswith("App") else APP) + name
+        text = (HERE / path).read_text()
         for f in names.split():
             text, n = re.subn(r"^(\s*function %s\(.*?\) \{)" % f, r'\1 if (Said.said("%s %s", arguments)) return true;' % (name[:-4], f),
                               text, count=1, flags=re.M)
             assert n == 1, (name, f)
-        out[APP + name] = 'import "kit/AppTestProbe.js" as Said\n' + text
+        out[path] = 'import "%sAppTestProbe.js" as Said\n' % ("" if path.startswith(KIT) else "kit/") + text
     shell, window, keys = APP + "shell.qml", APP + "TaskWindow.qml", KIT + "AppTestKeys.qml"
     mark = "AppTestKeys {}"
     assert mark in out[shell] and mark in out[window]
@@ -249,7 +251,7 @@ LIST = {
     "W": {"asked": ["DuePanel open #2"]}, "Space": {"asked": ["InnerFold toggle #2"]}, "shift+Return": {"asked": ["TaskRuns start do #2"]},
     "alt+Up": {"asked": ["Reorder step -1"]}, "alt+Down": {"asked": ["Reorder step 1"]}, "alt+Left": {"asked": ["shell stepHistory -1"]},
     "alt+Right": {"asked": ["shell stepHistory 1"]}, "ctrl+Up meta+Up": {"view": "Running", "at": -1}, "ctrl+Down": {"view": "Upcoming", "at": -1},
-    "ctrl+b meta+b": {"folders": False}, "ctrl+r": {"asked": ["shell load"]}, "ctrl+k meta+k": {"asked": ["JumpMenu jump"]},
+    "ctrl+b meta+b": {"folders": False}, "ctrl+r": {"asked": ["shell load"]}, "ctrl+k meta+k": {"asked": ["AppGoTo show"]},
     "ctrl+z meta+z": {"asked": ["UndoSteps undo"]}, "ctrl+a meta+a": {"marks": 5}, "ctrl+,": {"asked": ["shell openSettings"]},
     "ctrl+d": {"asked": ["TaskEdits finish #2"]}, "ctrl+shift+d": {"asked": ["TaskEdits acknowledge #2"]},
     "ctrl+l": {"toast": "#2 has nothing waiting to land"}
@@ -263,7 +265,7 @@ SIDE = {
     "7": {"view": "Plain", "at": -1, "pm": True}, "/ ctrl+f meta+f": {"asked": ["shell openSearch"]}, "? ctrl+?": {"sheet": True},
     "A": {"asked": ["shell openActions"], "side": False}, "Space": {"asked": ["ProjectPins toggle"]}, "alt+Up": {"asked": ["ProjectPins step -1"]},
     "alt+Down": {"asked": ["ProjectPins step 1"]}, "alt+Left": {"asked": ["shell stepHistory -1"]}, "alt+Right": {"asked": ["shell stepHistory 1"]},
-    "ctrl+b meta+b": {"side": False, "folders": False}, "ctrl+r": {"asked": ["shell load"]}, "ctrl+k meta+k": {"asked": ["JumpMenu jump"]},
+    "ctrl+b meta+b": {"side": False, "folders": False}, "ctrl+r": {"asked": ["shell load"]}, "ctrl+k meta+k": {"asked": ["AppGoTo show"]},
     "ctrl+z meta+z": {"asked": ["UndoSteps undo"]}, "ctrl+c meta+c ctrl+Insert": {"asked": ["TaskEdits copyNumber #2"]},
     "ctrl+,": {"asked": ["shell openSettings"]}
 }
@@ -282,7 +284,7 @@ PAGE = {
     "Space": {"asked": ["TaskPage toggleNote"]}, "alt+Left": {"asked": ["shell stepHistory -1"]}, "alt+Right": {"asked": ["shell stepHistory 1"]},
     "ctrl+Up meta+Up": {"view": "Running", "at": -1, "open": 0}, "ctrl+Down": {"view": "Upcoming", "at": -1, "open": 0},
     "ctrl+shift+n": {"asked": ["ListEdits create"]}, "ctrl+b meta+b": {"folders": False}, "ctrl+j meta+j": {"asked": ["TaskPage turnClaude"]},
-    "ctrl+r": {"asked": ["shell load"]}, "ctrl+k meta+k": {"asked": ["JumpMenu jump"]}, "ctrl+z meta+z": {"asked": ["UndoSteps undo"]},
+    "ctrl+r": {"asked": ["shell load"]}, "ctrl+k meta+k": {"asked": ["AppGoTo show"]}, "ctrl+z meta+z": {"asked": ["UndoSteps undo"]},
     "ctrl+v meta+v shift+Insert": {"asked": ["TaskPage pasteFiles"]}, "ctrl+,": {"asked": ["shell openSettings"]},
     "ctrl+d": {"asked": ["TaskEdits finish #2"]}, "ctrl+shift+d": {"asked": ["TaskEdits acknowledge #2"]},
     "ctrl+l": {"toast": "#2 has nothing waiting to land"}, "ctrl+End": {"asked": ["TaskPage threadToEnd"]}
@@ -293,7 +295,7 @@ FIELD = {
     "ctrl+n meta+n": {"asked": ["JumpMenu newTask"]}, "ctrl+shift+n": {"asked": ["ListEdits create"]},
     "ctrl+f meta+f": {"asked": ["shell openSearch"]}, "ctrl+b meta+b": {"folders": False},
     "ctrl+j meta+j": {"asked": ["TaskPage turnClaude"], "on": "keys"}, "ctrl+r": {"asked": ["shell load"]},
-    "ctrl+k meta+k": {"asked": ["JumpMenu jump"]}, "ctrl+,": {"asked": ["shell openSettings"]}, "ctrl+d": {"asked": ["TaskEdits finish #2"]},
+    "ctrl+k meta+k": {"asked": ["AppGoTo show"]}, "ctrl+,": {"asked": ["shell openSettings"]}, "ctrl+d": {"asked": ["TaskEdits finish #2"]},
     "ctrl+shift+d": {"asked": ["TaskEdits acknowledge #2"]}, "ctrl+l": {"toast": "#2 has nothing waiting to land"}, "ctrl+?": {"sheet": True}
 }
 APART = {
@@ -418,10 +420,10 @@ DOES = {
         "ctrl+a shift+Insert": {}}),
     "sheet, page": (PAGE, {}),
     "sheet, field": (FIELD, {
-        # Written, or nothing: the sheet stays
+        # Written, or nothing: the sheet stays, but for the menu of ⌘K
         "j 1 ? Return Tab Home End Delete BackSpace Space shift+Return alt+Left alt+Right ctrl+BackSpace meta+BackSpace ctrl+Delete ctrl+z "
         "meta+z ctrl+a meta+a ctrl+c meta+c ctrl+Insert ctrl+x ctrl+v meta+v shift+Insert ctrl+End shift+Home shift+Delete gg": {},
-        "Left shift+Escape Escape": {"on": "keys"}, "ctrl+k meta+k": {"asked": ["JumpMenu jump"]}}),
+        "Left shift+Escape Escape": {"on": "keys"}, "ctrl+k meta+k": {"asked": ["AppGoTo show"], "sheet": False}}),
     "window": (APART, {}),
     "window, one inside picked": (APART, {
         "j Down": {"inside": 1}, "Up Escape": {"inside": -1}, "Return l": {"open": 7, "inside": -1},

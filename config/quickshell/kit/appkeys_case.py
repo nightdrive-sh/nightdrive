@@ -143,6 +143,28 @@ class Case(unittest.TestCase):
             self.fail("%s's data never showed:\n%s\n%s" % (self.APP, s, app.output()))
         return app
 
+    # ⌘K (#5820): the keys pressed before it, the letters typed, and the sidebar's row it then is on
+    GOES = ()
+
+    def test_go_to(self):
+        for before, typed, label in self.GOES:
+            with self.subTest(before=before, typed=typed):
+                app = self.fresh()
+                app.press(*before, "ctrl+k", *typed, "Return")
+                s = app.until(lambda s: self.on_row(s) == label)
+                self.assertEqual((self.on_row(s), s["field"]), (label, False))
+
+    @staticmethod
+    def on_row(s):
+        return next((n["label"] for n in s["nav"] if n["selected"]), "")
+
+    def link_while_writing(self, place, *into):
+        """While a text is written in ⌘K is its link: no menu of places."""
+        app, _ = self.go(place)
+        s = app.press(*into, "ctrl+k", quiet=300)
+        self.assertTrue(s["field"])
+        self.assertFalse([t for t in s["texts"] if t.startswith("Go to")])
+
     def go(self, place):
         app = self.fresh()
         if place.startswith("narrow"):

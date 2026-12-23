@@ -26,7 +26,7 @@ Item {
     property bool sheetTakes: true              // the key that closes the sheet does nothing else; false: it does its own thing too
     property var sheetKeys: []                  // more keys for the sheet beside ?, from a text field too (Ask Claude's F1)
     property Item search: null                  // an AppSearchField: / ⌘F go there, ⏎ ↓ to the list, Esc empties it too
-    property Item goTo: null                    // an AppGoTo: ⌘K opens it, from a text field too
+    property Item goTo: null                    // an AppGoTo: ⌘K opens it, from a text field too; null while a text has ⌘K for a link
 
     // The list's rows and the one picked. Marks are kept by the rows' `id`
     property var rows: []
@@ -162,7 +162,7 @@ Item {
         case "views": if (Number(t) > navCount) return false; goNav(Number(t) - 1); return true
         case "stepView": if (!navCount) return false; stepNav(d); return true
         case "search": if (!search) return false; navOpen = false; search.forceActiveFocus(); return true
-        case "goto": if (!goTo) return false; goTo.show(); return true
+        case "goto": if (!goTo) return false; if (sheet) sheet.shown = false; goTo.show(); return true
         case "select": return select(t, side)
         case "sidebar": return toggleSidebar()
         case "quit": Qt.quit(); return true
@@ -262,10 +262,12 @@ Item {
 
     // The sheet open over a text: a key there is the text's before it comes to pressed() (a letter is written, ⏎ sends in
     // Claude's field), so while it is up the text hands its keys here first, and they do as outside one (#5711). The focus
-    // stays in the text, as some fields close or save as they lose it
+    // stays in the text, as some fields close or save as they lose it.
+    // And ⌘K come as Ctrl+K (#5820): a field deletes to the line's end with it, before the Shortcut has it
+    readonly property bool sheetUp: !!sheet && sheet.shown && sheetTakes
     readonly property Item covered: {
-        const i = sheet && sheet.shown && sheetTakes ? Window.activeFocusItem : null
-        return i && typeof i.cursorPosition === "number" ? i : null
+        const i = Window.activeFocusItem
+        return i && typeof i.cursorPosition === "number" && (sheetUp || goCmd.enabled) ? i : null
     }
     property Item handing: null                 // the text that hands its keys over now
     property var handedTo: []                   // and whom it gave them to before
@@ -274,16 +276,24 @@ Item {
         handing = covered
         if (!handing) return
         handedTo = Array.from(handing.Keys.forwardTo)       // a copy: the list itself changes with the next line
-        handing.Keys.forwardTo = [cover]
+        handing.Keys.forwardTo = [cover].concat(handedTo)
     }
     Item {
         id: cover
         Keys.onPressed: e => {
+            if (!root.sheetUp) {
+                e.accepted = goCmd.enabled && Tokens.token(e) === "⌘k"
+                if (e.accepted && !e.isAutoRepeat) goCmd.activated()
+                return
+            }
             if (root.option) root.option.pressed(e)         // it follows ⌥ up and down
             root.sheet.pressed(e)
             e.accepted = true
         }
-        Keys.onReleased: e => { if (root.option) root.option.released(e); e.accepted = true }
+        Keys.onReleased: e => {
+            if (root.sheetUp && root.option) root.option.released(e)
+            e.accepted = root.sheetUp
+        }
     }
 
     Keys.onPressed: e => pressed(e)
@@ -321,7 +331,7 @@ Item {
         }
     }
     Cmd { does: "search" }
-    Cmd { does: "goto" }
+    Cmd { id: goCmd; does: "goto" }
     Cmd { does: "new" }
     Cmd { does: "newFolder" }
     Cmd { does: "claude" }

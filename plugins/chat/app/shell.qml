@@ -298,7 +298,7 @@ ShellRoot {
             // ⌘F's search of the open conversation's messages (#5534), and a hit shown (its place in the list), for pictures
             function search(text: string): void { win.searchMessages(); messageSearch.searchField.text = text; chat.searchMessages(store.picked, text) }
             function hit(i: int): void { messageSearch.current = i; messageSearch.choose(i) }
-            function jump(): void { jumpMenu.jump() }                      // ⌘K's menu (#5208), for pictures
+            function jump(): void { jumpMenu.show() }                      // ⌘K's menu (#5208), for pictures
             function networks(net: string): void { win.find(); if (net) findView.lookAt(net); else findView.choose(findView.count - 1) }
             function look(name: string): void { store.personLook = name }
             function people(shown: bool): void { panes.peopleWanted = shown }
@@ -334,9 +334,6 @@ ShellRoot {
             }
         }
 
-        // A switch to another channel or person by a few letters of its name, from anywhere (#5208)
-        Shortcut { sequences: ["Ctrl+K", "Meta+K"]; enabled: chat.started && !jumpMenu.shown; onActivated: jumpMenu.jump() }
-
         RowLayout {
             id: content
             anchors.fill: parent
@@ -353,7 +350,7 @@ ShellRoot {
                 enabled: chat.started
                 app: "chat"
                 c: win.look
-                sheet: sheet; list: sideKeys
+                sheet: sheet; list: sideKeys; goTo: jumpMenu
                 marks: false
                 escCloses: true
                 inSidebar: sideKeys.activeFocus && panes.side
@@ -547,7 +544,7 @@ ShellRoot {
         JumpMenu {
             id: jumpMenu
             c: win.look; chat: chat; store: store
-            onPicked: id => win.open(id, true)
+            onWent: id => win.open(id, true)
             onFind: text => win.findText(text)
         }
         // An operator's question (#5205): a removal's reason, an invite's name

@@ -487,7 +487,6 @@ ShellRoot {
             Reorder { id: reorder; view: taskList.listView; app: win; cli: cli; toast: toast; undos: undoSteps; c: win.look }
             OpenPage {
                 id: taskPage
-                jumper: jumpMenu
                 anchors.left: side.right
                 anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
                 visible: win.openTask !== null && !win.sideOnly
@@ -501,7 +500,7 @@ ShellRoot {
             DuePanel { id: duePanel; c: win.look; app: win; edits: taskEdits; onVisibleChanged: if (!visible) win.keysBack() }
             // The due and the priority from their own places on a task's page (#3881)
             DuePopup { id: duePopup; c: win.look; edits: taskEdits; onClosed: win.keysBack() }
-            JumpMenu { id: jumpMenu; c: win.look; app: win; edits: taskEdits; toast: toast; onClosed: win.keysBack() }
+            JumpMenu { id: jumpMenu; c: win.look; app: win; edits: taskEdits; toast: toast }
             DueMenu { id: dueMenu; c: win.look; edits: taskEdits; popup: duePopup; today: win.today; onClosed: win.keysBack() }
             AskMenu { id: askMenu; c: win.look; app: win; cli: cli; toast: toast; onClosed: win.keysBack() }
             SettingsPanel { id: settingsPanel; c: win.look; onClosed: win.keysBack(); onEditAsk: win.editAsk() }

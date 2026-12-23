@@ -13,7 +13,7 @@ learnt in one works in the next. `?` shows an app's own.
 | `1`–`9` | The sidebar's rows |
 | Ctrl ↑ ↓ | The sidebar's row before, after |
 | `/` ⌘F | Search |
-| ⌘K | Go to: a few letters of a name, ⏎ (Home's groups, Tasks' projects, Chat's channels) |
+| ⌘K | Go to: a few letters of a name, ⏎ (Home's groups, Tasks' projects, Chat's channels, the folders of Mail, Files and Notes, Reader's feeds, Logs' sources, Story's files) |
 | `s` | Select and go on to the next; ⇧↑ ⇧↓ on the way, ⌘A all, `Esc` lets go |
 | `c` `x` `v` | Copy, cut, paste (or move there), as ⌘C ⌘X ⌘V; `p` pastes too |
 | `n` `r` `d` | New, rename, delete (F2 renames, Delete deletes) |

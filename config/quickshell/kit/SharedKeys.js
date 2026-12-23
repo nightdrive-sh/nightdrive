@@ -66,7 +66,6 @@ const DATA = (
     { "app": "story", "key": "⌘B", "places": [], "what": "While writing: bold", "why": "as in every editor; elsewhere it is the tree's" },
     { "app": "notes", "key": "⌘K", "places": [], "what": "While writing: a link", "why": "as in every editor; the keyboard is in the text then" },
     { "app": "story", "key": "⌘K", "places": [], "what": "While writing: a link", "why": "as in every editor; the keyboard is in the text then" },
-    { "app": "tasks", "key": "⌘K", "what": "Go to a project, or a task by its number", "why": "the shared meaning, from Tasks' own menu until it is on AppGoTo (#5820)" },
     { "app": "recorder", "key": "Tab", "places": [], "what": "While recording: the recordings, or back to the strip", "why": "there is no sidebar: these are its only two panes" },
     { "app": "recorder", "key": "⇧Tab", "places": [], "what": "While recording: the recordings, or back to the strip", "why": "there is no sidebar: these are its only two panes" },
     { "app": "files", "key": "h", "places": ["grid"], "what": "In the grid: the one at the left", "why": "the grid moves in two directions: hjkl, as Today's; Esc goes back" },

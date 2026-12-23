@@ -1,6 +1,6 @@
 import QtQuick
 
-// ⌘K, Go to (#5819; Tasks' #3881 and Chat's #5208 before it): the kit's menu in the window's middle, over the named
+// ⌘K, Go to (#5819, from Tasks' #3881 and Chat's #5208): the kit's menu in the window's middle, over the named
 // places the app's sidebar has (Home's groups). A few letters narrow it, ⏎ goes, Esc or ⌘K again closes it and the keys
 // go back where they were, a text field too.
 //

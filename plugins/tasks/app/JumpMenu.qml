@@ -2,25 +2,22 @@ import QtQuick
 import qs.kit
 import "Status.js" as Status
 
-// ⌘K: a jump to another project (Jari, #3881), the kit's menu in the window's middle: typing narrows it, ⏎ goes.
+// ⌘K: a jump to another project (Jari, #3881), on the kit's AppGoTo: typing narrows it, ⏎ goes.
 // The projects first, as that is what one jumps between, then the views. And New task's way to its project: n outside
 // a project (Today, Upcoming…) asks for its project first, in the same menu with the projects alone, then its title
 // (Jari, #3881). Split from shell.qml (#3932). Every project, those folded under More too (#3908): the pinned first, the archived last (#3945).
 // A task's number typed goes to that task (#4143). Each row has its sidebar glyph: a project its own in its colour, a view
 // its own, not the menu's default window for all (#4144).
-Item {
+AppGoTo {
     id: root
-    required property QtObject c
     required property var app           // shell.qml: sources, lists, view, openTask, pickSource
     required property var edits         // TaskEdits: add
     required property var toast
-    property bool forNew: false
+    readonly property bool forNew: items.length > 0 && !!items[0].forNew     // its rows are the projects for a new task
     property var draft: null            // New task from an Inbox message (#3955): handed on with the project picked
-    readonly property bool shown: menu.shown
     // Opened from a message field (#5648): Esc gives the keys back to it, the text as it was (AppMenu's focusBefore),
-    // so closed() waits for a pick, which goes elsewhere and gives them to the window
-    property bool fromField: false
-    signal closed()
+    // so only a pick, which goes elsewhere, gives them to the window
+    readonly property bool fromField: !forNew && TextKeys.typing(focusBefore)
 
     // A new task in the project named (`tasks new LIST`), else the open task's (on its page, whatever the view:
     // Jari, #3897), else the one on show, else the list a task goes in when none is named (cli.py: Tasks).
@@ -57,18 +54,13 @@ Item {
         })
     }
     function pickProject(d) {
-        fromField = false
         draft = d || null
-        forNew = true
-        menu.open(null, projects("New task in"))
+        open(null, projects("New task in").map(r => Object.assign(r, { forNew: true })))
     }
-    function jump() {
-        fromField = TextKeys.typing(root.Window.activeFocusItem)
-        forNew = false
-        draft = null
+    places: () => {
         const views = app.sources.map((s, i) => ({ text: s.name, detail: s.count ? String(s.count) : "", index: i,
                                                   section: "Views", kind: s.kind, glyph: s.glyph })).filter(r => r.kind !== "list" && r.kind !== "more")
-        menu.open(null, projects("Projects").concat(views, projects("Archived", true)))
+        return projects("Projects").concat(views, projects("Archived", true))
     }
     // A number typed (4143 or #4143) finds that task, wherever it is, and ⏎ opens its page (Jari, #4143)
     function byNumber(q) {
@@ -78,20 +70,15 @@ Item {
                       glyph: t.done ? "circle-check-big" : "circle" }] : []
     }
 
-    AppMenu {
-        id: menu
-        c: root.c
-        placeholder: root.forNew ? "Project for the new task" : "Go to a project or a task's number"
-        menuWidth: 360
-        typed: q => root.byNumber(q)
-        onPicked: item => {
-            // AppMenu closes before it tells the pick: the window's keys now, before the page or project changes
-            if (root.fromField) { root.fromField = false; root.closed() }
-            if (item.number) root.app.openNumber(item.number)
-            else if (root.forNew) root.edits.add("", item.id, item.text, root.draft)
-            else if (item.id) root.app.pinner.show(item.id)
-            else root.app.pickSource(item.index)
-        }
-        onClosed: if (!root.fromField) root.closed()
+    placeholder: forNew ? "Project for the new task" : "Go to a project or a task's number"
+    typed: q => byNumber(q)
+    // The keys are the window's before the page or project changes: AppMenu closes before it tells the pick
+    onClosed: if (!fromField) app.keysBack()
+    onPicked: item => {
+        if (fromField) app.keysBack()
+        if (item.number) app.openNumber(item.number)
+        else if (item.forNew) edits.add("", item.id, item.text, draft)
+        else if (item.id) app.pinner.show(item.id)
+        else app.pickSource(item.index)
     }
 }
