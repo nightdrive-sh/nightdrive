@@ -184,7 +184,7 @@ function frame(state) {
   // the field for writing while the session takes words: not while a question or a permission waits on its answer
   const free = !!s && !s.question && s.state !== "permission";
   // The head as the apps' frame's (#4372, appframe.css .af-head): ← back where it was opened from (the home, Sessions,
-  // a task's page), the name (the connection's dot after it, a phone's) over its line, and a Tasks run's Done
+  // a task's page), the name (the mark of a lost connection after it, a phone's) over its line, and a Tasks run's Done
   // (another's End, while the field is docked) at its end
   const head = `${backButton()}<div class="af-names"><div class="af-nm"><h2 class="af-name">${esc(name)}</h2>${linkMark()}</div>
     <div class="af-count">${under}</div></div>

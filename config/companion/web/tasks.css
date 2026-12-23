@@ -4,10 +4,6 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 
 /* The list's side of the window (TaskList.qml, #4198): its name and count over the rows, as the desktop's. The frame
    (the sidebar, the drawer, the head and the list's box) is appframe.css's, shared with the other apps' views (#4367). */
-.tk-sync { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-caption); color: var(--dim); }
-.tk-sync .g { font-size: 15px; }
-.tk-sync.tappable { cursor: pointer; }
-.tk-sync .bad { color: var(--danger); }
 /* The headings of Upcoming and a project (TaskList's section): a day, Overdue, Later, No due */
 .tk-day { font-size: var(--fs-text); font-weight: 600; letter-spacing: .02em; color: var(--dim); padding: 22px 22px 6px; }
 .tk-day:first-child { padding-top: 6px; }
@@ -166,7 +162,6 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
               border: 1px solid var(--line); color: var(--muted); }
 
 /* Narrow (appframe.js's .narrow) */
-.tk-app.narrow .tk-sync span { display: none; }
 .tk-app.narrow .tk-row { margin: 2px 0; padding-right: 8px; padding-left: calc(2px + var(--depth) * 22px); }
 .tk-app.narrow .tk-day { padding-left: 14px; }
 .tk-app.narrow .tk-meta { flex-wrap: wrap; row-gap: 4px; white-space: normal; }

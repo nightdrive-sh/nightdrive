@@ -1,7 +1,8 @@
-"""The connection's dot in a phone's view heads (web/viewhead.js, appframe.js, #5842): right after the view's name, never
-among the head's buttons, and those buttons of one shape and height, in Ask Claude's drawer and every app's view. A sync
-that needs a look still says why by a tap on the dot, which is not the name's own (its menu stays shut). The demo's
-server in a headless Chromium at an iPhone's size, driven through DevTools.
+"""A phone's view heads (web/viewhead.js, appframe.js, #5842, #5879): no mark of the connection while it is there, in Ask
+Claude's drawer and every app's view (the green dot is in the home's Nightdrive badge alone); with it lost, one mark right
+after the view's name, never among the head's buttons, and those buttons of one shape and height. A sync that needs a look
+has the mark too and says why by a tap on it, which is not the name's own (its menu stays shut). No head opens the app's
+settings: the badge does. The demo's server in a headless Chromium at an iPhone's size, driven through DevTools.
 
     .github/ci/check.py --test config/companion/lib/webhead_test.py
 """
@@ -79,9 +80,20 @@ const settled = async (sel, name) => {
   })`);
   if (r) throw new Error(`${sel}: ${r}`);
 };
-// The head's parts, left to right: the name's end (its words', not its box), the dot, the buttons after the name
+// The head's parts, left to right: the name's end (its words', not its box), the mark, the buttons after the name
 const head = async (sel, name) => {
   await settled(sel, name);
+  // connected first: no mark; then as app.js has the page with the computer gone
+  const calm = await ev(`[...document.querySelectorAll(".link, .vh-link")].filter(x => {
+    const r = x.getBoundingClientRect();        // seen: the home's bar is still there under a view over the whole screen
+    return r.width && x.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }).length`);
+  await ev(`document.body.classList.add("offline")`);
+  await settled(sel, name);
+  const seen = await measured(sel, name);
+  await ev(`document.body.classList.remove("offline")`);
+  return { calm, ...seen };
+};
+const measured = async (sel, name) => {
   return JSON.parse(await ev(`JSON.stringify((() => {
     const h = document.querySelector(${JSON.stringify(sel)}), n = h.querySelector(${JSON.stringify(name)});
     const words = document.createRange(); words.selectNodeContents(n);
@@ -96,8 +108,18 @@ const head = async (sel, name) => {
 };
 // The home's tiles don't all come at once, nor does the state
 const tap = async a => { await until(`!!document.querySelector(".tile[data-app=${a}]")`); await ev(`document.querySelector(".tile[data-app=${a}]").click()`); };
+// The home's badge: its dot, and a tap on it the app's settings
+const badge = async () => JSON.parse(await ev(`(() => {
+  let opened = 0;
+  window.nightdrive = { settings: () => opened++ };
+  const b = document.querySelector(".top .brand"), dot = b.querySelector(".link").getBoundingClientRect().width;
+  b.click();
+  delete window.nightdrive;
+  return JSON.stringify({ dot, opened });
+})()`));
 const out = {};
 await load();
+out.badge = await badge();
 await ev(`import("/ask.js").then(m => m.openAsk())`);
 out.ask = await head(".askview .dhead", ".af-name");
 for (const a of ["deck", "notes", "inbox", "reader", "recorder", "studio"]) {
@@ -122,11 +144,11 @@ out.project = await head("section.tasks .af-head", ".af-name");
 await until(`!!document.querySelector(".tk-pmbtn")`);
 await ev(`document.querySelector(".tk-pmbtn").click()`);
 out.manager = await head(".tk-app.pmed .tk-pm .tp-bar", ".tp-back span");
-// The dot's why, by a tap where the dot is
+// The mark's why, by a tap where the mark is
 await load(); await tap("inbox");
 await head(".detail .af-head", ".af-name");
 out.why = JSON.parse(await ev(`import("/viewhead.js").then(m => { const v = document.querySelector(".detail");
-  m.linkTrouble(v, "Inbox: Offline"); const r = v.querySelector(".vh-link").getBoundingClientRect();
+  m.linkTrouble(v, "Inbox: Offline", true); const r = v.querySelector(".vh-link").getBoundingClientRect();
   document.elementFromPoint(r.left + 4, r.top + 4).click();
   return JSON.stringify({ menu: v.querySelector(".af-app").classList.contains("drawer"), said: document.body.innerText.includes("Inbox: Offline") }); })`));
 console.log(JSON.stringify(out));
@@ -177,9 +199,11 @@ class HeadTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         seen = json.loads(p.stdout.strip().splitlines()[-1])
         self.assertEqual(seen.pop("why"), {"menu": False, "said": True})
+        self.assertEqual(seen.pop("badge"), {"dot": 8, "opened": 1})
         for name, h in seen.items():
             with self.subTest(view=name):
-                self.assertEqual((h["dots"], h["dot"]), (1, 8), h)
+                self.assertEqual((h["dots"], h["dot"]), (1, 20), h)
+                self.assertEqual(h["calm"], 0, h)
                 self.assertTrue(0 < h["gap"] <= 20, h)          # right after the name (and its chevron)
                 self.assertEqual(h["before"], 0, h)             # no button between them
                 self.assertLessEqual(len(h["shapes"]), 1, h)

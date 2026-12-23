@@ -31,7 +31,7 @@ The home has a tile for each app, beside the dictation button and the actions.
 - **Layout:** wider than a phone, two tiles in a row, the low ones three in a row on a wide screen once there are more than six, so they fit on one screen. A phone has one column that scrolls.
 - **Computer off** (the red dot by its name): Sessions, Now playing, Ask Claude, Desktop, Studio and Reader are dimmed, and a tap only says it is off. The rest show what was last read.
 - **Going back:** the arrow in the top left corner, a swipe from the left edge, or a browser's Back. Views and their pages slide in from the right as an iPhone app's do; on a page the swipe goes back one step, to its list. With *Reduce motion* on nothing slides.
-- **Top bar:** the computer's name in the middle (tap it to pick another), *Away* (the moon) and the usage at the right. Wider than a phone it stays over every app's view. On a phone it is on the home only, and a view has its own ← and a dot for the connection.
+- **Top bar:** the Nightdrive badge in the middle, with the computer's name and a dot for the connection (green, red when it is lost); in the iOS app a tap on it opens Companion's settings: the computers, the Hub, notifications, *Away* (the moon) and the usage at the right. Wider than a phone it stays over every app's view. On a phone it is on the home only, and a view has its own ←.
 - **Panel button** (top right): shows and hides Dictate and Actions beside every page. On an iPad they are open at the computer and closed while *Away*, so a conversation has the whole width; the choice is kept for each of the two. On a phone they slide in over the page, and a tap beside them closes them.
 - **Times** everywhere are written as the computer's Settings › Region has them (*13:00* or *1:00 PM*), whatever the phone's language.
 - **Colours** follow your theme.
@@ -166,7 +166,7 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
   - Nothing from Mail, Calendar or other apps (the phone has its own), nothing in Do not disturb, and a permission's notification never shows the command.
   - They are end-to-end encrypted: the relay (`notify.nightdrive.sh`) can't read them.
   - A print's comes from the computer that started it, once it is awake to see the end. One the printer's computer began at its time comes from there when the other sleeps, if the phone has that computer in Companion too.
-- **On a phone** a view's head has only ← and its name; the dot after the name is the connection. In Inbox and Notes it turns amber when their sync needs a look (*Offline · 2 waiting*, *No Hub set*) and red on an error: tap it to see why.
+- **On a phone** a view's head has only ← and its name while all is well. A crossed-out cloud after the name is red when the connection is lost or on an error, and amber when the sync of Tasks, Inbox or Notes needs a look (*Offline · 2 waiting*, *No Hub set*): tap it to see why.
 
 ## The app
 

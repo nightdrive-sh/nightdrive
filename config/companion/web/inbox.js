@@ -182,7 +182,7 @@ async function load(scope) {
 }
 
 // "3 unread · Synced 14:32": the app's sync as the Tasks and Notes views say it; the unread alone in a browser. A
-// phone's head hasn't this line (viewhead.css, #4432): the sync's trouble colours its dot instead (headLine)
+// phone's head hasn't this line (viewhead.css, #4432): the sync's trouble shows as a mark there instead (headLine)
 function countLine() {
   if (data.error && !data.loaded) return "";
   const unread = data.unread ? `${data.unread} unread` : "All read";
@@ -192,7 +192,7 @@ function countLine() {
   return [unread, sync].filter(Boolean).join(" · ");
 }
 
-// The head's name, its line and the dot's trouble
+// The head's name, its line and the mark of the sync's trouble
 function headLine() {
   const { el } = view;
   setHead(el, esc(VIEWS.find(x => x.key === view.scope).label), esc(countLine()));

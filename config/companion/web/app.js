@@ -32,7 +32,7 @@ top.addEventListener("click", e => {
   if (e.target.closest(".home-btn")) barBack();      // out of the view on top, else home (viewbar.js)
   if (e.target.closest(".usage-btn")) openUsage();
   if (e.target.closest(".side-btn")) toggleSide();
-  // In Nightdrive's iOS app (bridge 3), the computer's name opens the app's computers and Hub (protocol.md › The app)
+  // The Nightdrive badge has the connection's dot, the page's only one (#5879). In Nightdrive's iOS app (bridge 3) it opens the app's computers and Hub (protocol.md › The app)
   if (e.target.closest(".brand") && window.nightdrive?.settings) window.nightdrive.settings();
   const p = e.target.closest(".presence");
   if (p) togglePresence(p);

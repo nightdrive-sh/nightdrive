@@ -1,22 +1,24 @@
 /* A phone's views without the top bar (viewhead.js, #4220): deeper than the home the bar hides, and a view's head has
-   ← home and the connection's dot after its name instead, never among the buttons (#5842). On a wider screen the bar stays and these don't show. */
-.vh-home, .vh-link, .vhead { display: none; }
-.vh-link { flex: none; }
+   ← home instead. On a wider screen the bar stays and this doesn't show. */
+.vh-home, .vhead { display: none; }
+/* The mark after a view's name (never among the buttons, #5842) that something is wrong, and only then (#5879): red with
+   the computer gone (body.offline) or on an error, amber for a sync that needs a look (viewhead.js linkTrouble, #4432).
+   A tap on it (a finger's room round it) says why */
+.vh-link { display: none; flex: none; position: relative; color: var(--danger); cursor: pointer; }
+.vh-link svg { display: block; }
+.vh-link::after { content: ""; position: absolute; inset: -12px -20px -12px -6px; }   /* most of it past the mark: the name before it is a button */
 .af-nm .vh-link { margin-left: 4px; }
-body.offline .vh-link { background: var(--danger); }
-/* A sync that needs a look (viewhead.js linkTrouble, #4432): the dot amber or red, a tap on it (a finger's room round
-   it) says why. The computer gone (body.offline) still wins */
-.vh-link.trouble { background: var(--caution); }
-.vh-link.bad { background: var(--danger); }
-.vh-link[data-why] { position: relative; cursor: pointer; }
-.vh-link[data-why]::after { content: ""; position: absolute; inset: -18px -28px -18px -8px; }   /* most of it past the dot: the name before it is a button */
+body:not(.offline) .vh-link.trouble { color: var(--caution); }
+/* A change on its way ("1 to send") is through in a moment: the mark waits, so it doesn't blink at each one */
+@keyframes vh-trouble { from { visibility: hidden; } }
 
 @media (max-width: 600px) {
   /* (it shows with the home's cards while a view in the column slides over them, home.css) */
   body:not(.at-home):not(:has(.left > .swiping)) .top { display: none; }
   .vh-home { display: inline-flex; }     /* the look is appframe.css's .af-back */
-  .vh-link { display: block; }
-  /* Sessions' head: ←, its name as Tasks' (appframe.css .af-name, a size less), the dot after it. It slides with the view
+  body.offline .vh-link, .vh-link.trouble, .vh-link.bad { display: block; }
+  body:not(.offline) .vh-link.trouble { animation: vh-trouble 0s 3s backwards; }
+  /* Sessions' head: ←, its name as Tasks' (appframe.css .af-name, a size less), the mark after it. It slides with the view
      (home.js, viewslide.js), and else isn't there while the cards show under it (home.css) */
   body.app-sessions .vhead { display: flex; align-items: center; gap: 12px; flex: none; }
   body.app-sessions .left:has(> .swiping) > .vhead:not(.swiping) { display: none; }

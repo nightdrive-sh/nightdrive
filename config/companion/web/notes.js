@@ -154,10 +154,9 @@ function render() {
   if (side !== shown.side) el.querySelector(".af-rows").innerHTML = side;
   if (rows !== shown.rows) el.querySelector(".nrows").innerHTML = rows;
   shown = { side, rows };
-  // the count and the sync under the scope's name, a tap on it the app's Hub settings
+  // the count and the sync under the scope's name
   setHead(el, esc(scopeName()), syncLine());
-  el.querySelector(".af-count").classList.toggle("tappable", !!window.nightdrive?.settings && !!data.sync);
-  // a phone's head has no such line (viewhead.css, #4432): its trouble colours the dot, red for an error
+  // a phone's head has no such line (viewhead.css, #4432): its trouble shows as a mark, red for an error
   const bad = data.error && data.loaded, why = bad ? data.error : syncTrouble(data.sync);
   linkTrouble(el, why && `Notes: ${why}`, !!bad);
 }
@@ -229,7 +228,6 @@ function click(e) {
   if (e.target.closest(".af-head [data-back]")) return out();
   if (e.target.closest(".af-menu, .af-scrim")) return;     // the drawer's (appframe.js)
   if (e.target.closest(".nnew")) return startNew();
-  if (e.target.closest(".af-count.tappable")) return window.nightdrive.settings();
   const nav = e.target.closest(".af-row[data-scope]");
   if (nav) return pick({ kind: nav.dataset.scope, value: nav.dataset.value });
   const row = e.target.closest(".nrow");
