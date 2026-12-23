@@ -7,6 +7,7 @@ Only a turn that ended is kept (runs.every): what a turn cut off or running read
 
 import json
 
+import file_cache
 import private
 import store
 
@@ -14,20 +15,15 @@ KEPT = store.STATE / "run-ends.json"    # {sid: [ino, mtime_ns, size, status, me
 
 
 def read():
-    try:
-        data = json.loads(KEPT.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return file_cache.read(KEPT)
 
 
 def stamp(entry):
     """What tells the events file (its os.DirEntry) is the same; None when it has gone since the folder was read"""
     try:
-        st = entry.stat()
+        return file_cache.stamp(entry.stat())
     except OSError:
         return None
-    return [st.st_ino, st.st_mtime_ns, st.st_size]
 
 
 def hit(kept, sid, now):

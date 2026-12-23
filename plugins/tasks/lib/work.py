@@ -19,18 +19,19 @@ of its project (list), and the session started, continued or written to from the
   later sets it aside (X-NIGHTDRIVE-ASKED, still in the thread) and starts the real one where it belongs.
 """
 
-import atexit
 import glob
 import json
 import os
 import subprocess
 import sys
+import time
 import uuid
 from pathlib import Path
 
 import account
 import build
 import connectors
+import file_cache
 import lander
 import landing
 import mcp_servers
@@ -83,10 +84,17 @@ def set_parent(task, uid):
 
 # The session
 
+_dirs = None        # (home, when it was looked at, the folders)
+
+
 def config_dirs():
-    """Claude Code's accounts: ~/.claude and the ~/.claude-* ones (topbar/scripts/claude-accounts finds them so too)"""
-    home = Path.home()
-    return [str(home / ".claude")] + sorted(glob.glob(str(home / ".claude-*")))
+    """Claude Code's accounts: ~/.claude and the ~/.claude-* ones (topbar/scripts/claude-accounts finds them so too).
+    Kept for a moment, as session_index: a list asks for each session, and each look reads the whole home (#5776)"""
+    global _dirs
+    home, now = Path.home(), time.monotonic()
+    if _dirs is None or _dirs[0] != home or now - _dirs[1] >= session_index.FRESH:
+        _dirs = home, now, [str(home / ".claude")] + sorted(glob.glob(str(home / ".claude-*")))
+    return _dirs[2]
 
 
 def transcript(sid):
@@ -141,17 +149,11 @@ def last_lines(task):
     The row's line under the title takes before when last is only the run's closing "✅ Valmis: #N" (Status.js
     subline, #4295), which the row's state already says."""
     path = transcript(task.get(SESSION))
-    if not path:
-        return "", ""
-    try:
-        st = os.stat(path)
-    except OSError:
-        return "", ""
-    cache = _last_lines()
-    hit = cache.get(path)
-    # An entry of four, as one kept before #4295 had no line before: it's read again once
-    if hit and len(hit) == 4 and hit[:2] == [st.st_mtime_ns, st.st_size]:
-        return hit[2], hit[3]
+    kept = LAST_LINES.of(path, lambda: _read_last_lines(path)) if path else None
+    return tuple(kept) if kept else ("", "")
+
+
+def _read_last_lines(path):
     found, before = "", ""
     for line in reversed(reader().recent(path, "", 0)):
         if line["role"] == "assistant" and line["kind"] == "text":
@@ -159,41 +161,11 @@ def last_lines(task):
             found = lines[-1] if lines else ""
             before = lines[-2] if len(lines) > 1 else ""
             break
-    cache[path] = [st.st_mtime_ns, st.st_size, found, before]
-    if not _last_dirty:
-        _last_dirty.append(True)
-        atexit.register(_save_last_lines)     # once, whichever command read them: row() is used by many
-    return found, before
+    return [found, before]
 
 
-LAST_LINES = store.STATE / "last-lines.json"    # {transcript: [mtime_ns, size, its last line]}
-LAST_LINES_KEPT = 2000
-_last = None
-_last_dirty = []
-
-
-def _last_lines():
-    global _last
-    if _last is None:
-        try:
-            _last = json.loads(LAST_LINES.read_text())
-        except (OSError, ValueError):
-            _last = {}
-        if not isinstance(_last, dict):
-            _last = {}
-    return _last
-
-
-def _save_last_lines():
-    """Written whole through a temporary, as another command may be reading it; the oldest beyond LAST_LINES_KEPT go"""
-    kept = dict(list(_last.items())[-LAST_LINES_KEPT:])
-    try:
-        LAST_LINES.parent.mkdir(parents=True, exist_ok=True)
-        tmp = LAST_LINES.with_name(f".{LAST_LINES.name}.{os.getpid()}")
-        tmp.write_text(json.dumps(kept))
-        os.replace(tmp, LAST_LINES)
-    except OSError:
-        pass
+# {transcript: [mtime_ns, size, its last line, the one before]}
+LAST_LINES = file_cache.Kept(store.STATE / "last-lines.json", 2000, 2)
 
 
 def place(lst, sid, given, n, ask=False, uid=""):

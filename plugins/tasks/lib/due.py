@@ -19,10 +19,11 @@ import os
 import shutil
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import cli
+import heads
 import ics
 import numbering
 import signal_emit
@@ -47,7 +48,12 @@ def check():
     now = datetime.now()
     seen = read_seen()
     due, alive = [], {}
-    for lst, _, task in store.load():
+    # Read whole only what may be due (#5776). Two days of margin: heads keeps the day as it was here when the task was
+    # read, and a due in another zone may have moved since the computer did
+    for lst, path in heads.due_by(now.date() + timedelta(days=2)):
+        task = heads.task(path)
+        if task is None:
+            continue
         uid, at = task.get("UID"), task.time("DUE")
         if not uid or at is None or cli.is_done(task):
             continue

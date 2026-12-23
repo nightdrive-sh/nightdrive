@@ -16,6 +16,7 @@ import os
 import subprocess
 from pathlib import Path
 
+import file_cache
 import remote
 import runs
 import store
@@ -24,12 +25,9 @@ import worktree
 WRITERS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 SHOWN = 5           # files named in the row's field: the count says the rest
 GIT_SECONDS = 5
-TOUCHED = store.STATE / "touched.json"    # {transcript: [mtime_ns, size, [paths]]}, as work.py's LAST_LINES
-TOUCHED_KEPT = 500
+TOUCHED = file_cache.Kept(store.STATE / "touched.json", 500, 1)    # {transcript: [mtime_ns, size, [paths]]}
 
 _status = {}        # top → set of changed paths, once per command: list reads many rows of one repo
-_touched = None
-_dirty = []
 
 
 def of(task, last="", always=False):
@@ -103,14 +101,11 @@ def _changed(top):
 
 def touched(path):
     """The absolute paths the session's own tools wrote, from its transcript; kept on disk by its size and time"""
-    try:
-        st = os.stat(path)
-    except OSError:
-        return set()
-    cache = _cache()
-    hit = cache.get(path)
-    if hit and hit[:2] == [st.st_mtime_ns, st.st_size]:
-        return set(hit[2])
+    kept = TOUCHED.of(path, lambda: _written(path))
+    return set(kept[0]) if kept else set()
+
+
+def _written(path):
     found = set()
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
@@ -120,13 +115,8 @@ def touched(path):
                     continue
                 found |= _paths(line)
     except OSError:
-        return set()
-    cache[path] = [st.st_mtime_ns, st.st_size, sorted(found)]
-    if not _dirty:
-        _dirty.append(True)
-        import atexit
-        atexit.register(_save)
-    return found
+        return None
+    return [sorted(found)]
 
 
 def _paths(line):
@@ -141,26 +131,3 @@ def _paths(line):
             if isinstance(given, str) and os.path.isabs(given):
                 out.add(os.path.realpath(given))
     return out
-
-
-def _cache():
-    global _touched
-    if _touched is None:
-        try:
-            _touched = json.loads(TOUCHED.read_text())
-        except (OSError, ValueError):
-            _touched = {}
-        if not isinstance(_touched, dict):
-            _touched = {}
-    return _touched
-
-
-def _save():
-    kept = dict(list(_touched.items())[-TOUCHED_KEPT:])
-    try:
-        TOUCHED.parent.mkdir(parents=True, exist_ok=True)
-        tmp = TOUCHED.with_name(f".{TOUCHED.name}.{os.getpid()}")
-        tmp.write_text(json.dumps(kept))
-        os.replace(tmp, TOUCHED)
-    except OSError:
-        pass

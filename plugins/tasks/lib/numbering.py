@@ -31,9 +31,8 @@ def number(task):
 
 def highest():
     """The highest number given out: the tasks' and the trash's"""
-    best = 0
-    for _, _, task in store.load():
-        best = max(best, number(task) or 0)
+    import heads    # here: heads imports this file
+    best = max((n or 0 for _, _, _, n in heads.heads()), default=0)
     for f in store.TRASH.glob("*/*.ics") if store.TRASH.is_dir() else ():
         try:
             m = re.search(rf"^{NUMBER}:(\d+)", f.read_text(encoding="utf-8", errors="replace"), re.M)
@@ -136,7 +135,9 @@ def find(ref):
     if not m:
         return None
     want = int(m.group(1))
-    for t in store.load():
-        if number(t[2]) == want:
-            return t
+    import heads    # here: heads imports this file
+    for lst, path, _, n in heads.heads():       # only the one read whole, not every task (#5776)
+        task = heads.task(path) if n == want else None
+        if task is not None and number(task) == want:
+            return lst, path, task
     raise store.NotFound(f"No task #{want}.")
