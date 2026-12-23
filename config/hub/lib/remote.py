@@ -85,6 +85,12 @@ def is_target(where):
 TARGET = re.compile(r"^(ssh://)?([A-Za-z0-9_.][A-Za-z0-9_.+-]*@)?[A-Za-z0-9_\[][A-Za-z0-9._:\[\]%-]*$")
 
 
+def unknown(where):
+    """Why `nightdrive update` didn't go to where by itself (known): in the user's words, by the command to run"""
+    return ("%s: an address from a synced file, where this computer hasn't gone before. Run the command only if that is your "
+            "Hub's machine" % clean(ssh_target(where)))
+
+
 def ssh_target(where):
     """The destination ssh gets for where: ssh:NAME's NAME, else where itself."""
     return where[4:] if where.startswith("ssh:") and not where.startswith("ssh://") else where

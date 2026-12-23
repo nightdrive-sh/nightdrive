@@ -178,15 +178,18 @@ class RulesSetupTest(unittest.TestCase):
     def test_a_synced_address_isnt_gone_to_by_itself(self):
         """service.json comes through the Hub: whoever writes it mustn't choose where nightdrive update opens ssh"""
         self.assertEqual(0, self.on())
-        gone, remote = [], rules_setup.remote
+        gone, remote, why = [], rules_setup.remote, io.StringIO()
 
         def run(where):
             rules_setup.write_service(dict(self.service(), code=1, setup=dict(self.service()["setup"], where=where)))
             said = io.StringIO()
-            with mock.patch.object(rules_setup, "update", lambda w, batch: gone.append(w) or 0), contextlib.redirect_stdout(said):
+            why.seek(0), why.truncate()
+            with mock.patch.object(rules_setup, "update", lambda w, batch: gone.append(w) or 0), contextlib.redirect_stdout(said), \
+                    contextlib.redirect_stderr(why):
                 return rules_setup.run(), said.getvalue()
         self.assertEqual((1, "nightdrive hub setup jari@evil.example rules update\n"), run("jari@evil.example"))
         self.assertEqual([], gone)
+        self.assertIn("jari@evil.example: an address from a synced file", why.getvalue())
         remote.remember("jari@evil.example")            # the user gave it themselves
         self.assertEqual((0, ""), run("jari@evil.example"))
         self.joined.write_text(json.dumps({"url": "https://box.tail1.ts.net:8470", "server": self.hub.mem.server_id}))

@@ -88,6 +88,7 @@ def by_hand(h, batch=False):
     if where != "here" and remote.bad_target(where):
         return "nightdrive hub setup USER@HOST chat update (the Hub's machine)"
     if batch and where != "here" and not remote.known(where):     # the synced file's word alone: the user runs it once
+        print("    " + remote.unknown(where), file=sys.stderr)
         return "nightdrive hub setup %s chat update" % where
     if not hubsetup.can_build():
         return "sudo dnf install golang git, then nightdrive hub setup %s chat update" % where

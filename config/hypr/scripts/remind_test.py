@@ -300,6 +300,15 @@ class Open(unittest.TestCase):
             remind.remind_open.tell("abc", "Bins out", "", row=row)
         self.assertEqual(rung, ["abc"])
 
+    def test_half_a_letter_from_the_hub_never_stops_the_banner(self):
+        """A lone surrogate is fine in JSON and can't be a command's argument"""
+        rung, row = [], {"id": "abc", "at": 5, "message": "Bins out"}
+        hub = types.SimpleNamespace(told=lambda r: {"told_by": "hub", "told_to": ["\ud800"]})
+        with mock.patch.dict(sys.modules, remind_hub=hub), mock.patch.object(remind.remind_open, "ring", lambda r, *a: rung.append(r["id"])), \
+                mock.patch.dict(os.environ, NIGHTDRIVE_SIGNALS="/bin/true"):
+            remind.remind_open.tell("abc", "Bins out", "", row=row)
+        self.assertEqual(rung, ["abc"])
+
     def test_tell_without_quickshell_still_kept(self):
         """No banner (Quickshell down): a pinned notification, and it is open all the same."""
         self.banner_up = False

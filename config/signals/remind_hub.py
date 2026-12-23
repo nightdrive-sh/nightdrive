@@ -227,7 +227,7 @@ def told(row):
     to = s.get("to")
     if s.get("at") != int(row["at"]) or not isinstance(to, list) or not to:
         return {}
-    return {"told_by": "hub", "told_to": [d for d in to if isinstance(d, str)]}
+    return {"told_by": "hub", "told_to": [d for d in to if isinstance(d, str) and phones.REMIND_ID.fullmatch(d)]}
 
 
 ANSWER_AHEAD = 8 * 24 * 3600      # the furthest a Later may be: a reminder's own week, and a day for clocks

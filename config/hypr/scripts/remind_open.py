@@ -123,11 +123,11 @@ def came(rid, message, note="", row=None):
             data.update(remind_hub.told(row))
         except Exception as e:      # noqa: BLE001: whatever is wrong with the Hub's files, the banner still comes
             print(f"remind: the Hub's word on {rid}: {e!r}", file=sys.stderr, flush=True)
-    data = json.dumps(data, ensure_ascii=False)
+    data = json.dumps(data)         # as \u…: half a letter from a synced file can't be an argument as it is
     try:
         subprocess.run([cmd, "emit", "remind.came", "--json", data, "--src", "remind", "-q"], stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, ValueError, subprocess.SubprocessError):
         pass
 
 

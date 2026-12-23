@@ -347,8 +347,11 @@ def run():
     where, hand = reach(s)
     if where:
         # Named by a synced file: ssh goes there by itself only where the user has gone from here
-        if (where == "here" or remote.known(where)) and update(where, batch=True) == 0:
+        known = where == "here" or remote.known(where)
+        if known and update(where, batch=True) == 0:
             return 0
+        if not known:
+            print("    " + remote.unknown(where), file=sys.stderr)
         hand = "nightdrive hub setup %s rules update" % where
     print(hand)
     return 1

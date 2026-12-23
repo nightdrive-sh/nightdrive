@@ -219,6 +219,21 @@ class Watching(Base):
         os.remove(place_report.key_path())
         self.assertEqual(self.hub({"home": {**good, "made": T + 70}}), [], "no key given yet: nobody can have signed")
 
+    def test_a_kept_file_isnt_done_again(self):
+        """Signed as it is: the phone's own entry, with the time of its last crossing, goes as it stops watching"""
+        self.watch(T, here=["work"])
+        good = {"home": self.signed("arrive", T + 60)}
+        self.assertTrue(self.hub(good)[0]["told"])
+        place_report.watch({"device": "p1", "places": []}, T + HOUR, self.send)
+        self.assertFalse(self.hub(good)[0]["told"])
+        self.assertTrue(self.hub({"home": self.signed("arrive", T + 120)})[0]["told"], "a newer one is")
+
+    def test_one_that_came_straight_isnt_done_from_the_hub(self):
+        self.watch(T, here=["work"])
+        self.assertTrue(self.says("arrive", T + 60))
+        place_report.watch({"device": "p1", "places": []}, T + 90, self.send)
+        self.assertFalse(self.hub({"home": self.signed("arrive", T + 60)})[0]["told"])
+
     def test_the_key(self):
         first = place_report.for_phone()["key"]
         self.assertRegex(first, "^[0-9a-f]{64}$")
@@ -231,7 +246,7 @@ class Watching(Base):
                               env={"HOME": HOME, "PATH": "/usr/bin:/bin", "NIGHTDRIVE_PLACES_WIFI": ""}).stdout
 
     def test_the_signature_is_the_phones(self):
-        """The same as in the app's tests (nightdrive-companion, PlaceComputerTests)"""
+        """The same as in the app's tests (nightdrive-companion, PlacesOnHubTests)"""
         self.assertEqual(place_report.mac("0123456789abcdef" * 4, "phone-1", "Mökki", "arrive", 1798000200, 1797996600), VECTOR)
         self.assertEqual(place_report.mac("0123456789abcdef" * 4, "phone-1", "home", "leave", 1798000200, None), VECTOR_LEAVE)
 

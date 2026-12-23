@@ -14,7 +14,8 @@ once done. One there whose crossing came straight too does nothing: its time is 
 
 Whoever writes in that collection (the Hub, any device that syncs) could write such a file, and an arrival sets off the
 user's rules. So each crossing there is signed (mac) with a key this computer gives only to the phone, in GET /api/places;
-one that isn't is dropped. Straight from the phone Tailscale has said whose it is, and nothing is signed.
+one that isn't is dropped, and so is one that isn't newer than the last done, whatever became of the phone's list since
+(`crossed`): a file kept from before is signed too. Straight from the phone Tailscale has said whose it is, and nothing is signed.
 """
 import contextlib, hashlib, hmac, os, re, secrets, sys, time
 
@@ -66,9 +67,19 @@ def watch(d, now=None, send=None):
     return {"watching": [n for n, _ in found]}
 
 
-def event(d, now=None, send=None):
+def _newest(state, device, name, made, now):
+    """Notes a crossing as done → whether it is newer than the last one. Apart from the phone's own entry, which goes as it
+    stops watching; past place_phone.OLD none is told anyway, so none is remembered longer."""
+    kept = {k: v for k, v in (state.get("crossed") or {}).items() if now - v <= place_phone.OLD}
+    was, kept[f"{device} {name}"] = kept.get(f"{device} {name}", 0), min(made, now)
+    kept[f"{device} {name}"] = max(was, kept[f"{device} {name}"])
+    state["crossed"] = kept
+    return min(made, now) > was
+
+
+def event(d, now=None, send=None, by_hub=False):
     """{device, place, event: arrive | leave, made, left?}: one crossing. → {place, event, told}: told is false when it
-    was known already, or came back too soon to count."""
+    was known already, or came back too soon to count. by_hub: from the Hub's file, where one done may come again."""
     now = time.time() if now is None else now
     device, what, made = _device(d.get("device")), d.get("event"), d.get("made")
     if what not in ("arrive", "leave"):
@@ -79,7 +90,8 @@ def event(d, now=None, send=None):
     name = _known(places.load(), d.get("place"))
     send = send or place_check.to_bus
     with place_check.locked_state() as state:
-        told = place_phone.report(state, device, name, what, made, now, left)
+        newest = _newest(state, device, name, made, now)
+        told = (newest or not by_hub) and place_phone.report(state, device, name, what, made, now, left)
         if told:
             if send("place." + what, {"place": name, "by": "phone"}, "event", min(made, now)) is False:
                 raise NoBus("the signal bus isn't up: not told yet")      # nothing of it is kept: locked_state
@@ -151,7 +163,7 @@ def from_hub(now=None, send=None):
                 place_check.log("from the Hub: a crossing the phone didn't sign: left out")
                 continue
             try:
-                done.append(event(r, now, send))
+                done.append(event(r, now, send, by_hub=True))
             except places.PlaceError as e:      # a place removed here since
                 place_check.log(f"from the Hub: {e}")
         hub.drop("places", device)

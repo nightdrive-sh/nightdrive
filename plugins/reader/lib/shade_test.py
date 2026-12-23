@@ -5,6 +5,7 @@ a photo, a dark picture, one that can't be read) to 1 (the strongest: a white ap
 it, and the stories fetched before get it once. On a throwaway home, with nothing fetched."""
 
 import os
+import struct
 import sys
 import tempfile
 import unittest
@@ -87,6 +88,14 @@ class Light(unittest.TestCase):
         self.assertEqual(images.shade_of(white), 1.0)
         with mock.patch.object(images, "MAX_PIXELS", 200 * 160 - 1):
             self.assertIsNone(images.light(white))
+
+    def test_a_jpegs_size_is_what_a_decoder_finds(self):
+        """A filler byte before the frame's marker hid it behind a small one further on"""
+        def sof(w, h):
+            return b"\xff\xc0\x00\x11\x08" + struct.pack(">HH", h, w) + b"\x03" + bytes(9)
+        data = b"\xff\xd8\xff" + sof(8000, 6000)
+        data += bytes(2 + 2 + 0xC000 - len(data)) + sof(300, 200) + bytes(20)
+        self.assertEqual(images.size(data), (8000, 6000))
 
     def test_fetched_picture_has_its_shade(self):
         white = picture(self.at("w.png"), 0xFFFFFFFF, 0xFFFFFFFF)
