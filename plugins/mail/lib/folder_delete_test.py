@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import fakeimap  # noqa: E402
+import folder_delete  # noqa: E402
 import sorting_test  # noqa: E402
 
 LOYDOT = "L&APY-yd&APY-t"      # Löydöt in IMAP's modified UTF-7
@@ -92,6 +93,47 @@ done
         self.assertEqual((done["moved"], done["server"]), (n + 2, True))
         self.assertEqual(self.count("subject:Many and folder:acc/INBOX and tag:inbox and tag:notified"), n)
         self.assertFalse((self.root / "acc" / "Offers").exists())
+
+    def odd(self, name, header):
+        """A message with this header in Offers, here and on the server (whose lines end in CRLF)."""
+        (self.root / "acc" / "Offers" / "cur" / f"{name}:2,S").write_text(header + "\nHello\n")
+        self.server.boxes["Offers"].append(header.replace("\n", "\r\n"))
+
+    def test_ids_notmuch_does_not_keep(self):
+        # notmuch names these notmuch-sha1-…, so each counted as not fetched yet and the folder never went (#5835)
+        self.offers()
+        self.odd("long", f"From: a@b.c\nSubject: Odd\nMessage-ID:\n <{'x' * 300}@b.c>\n")
+        self.odd("none", "From: a@b.c\nSubject: Odd one,\n folded\nDate: Thu, 26 Nov 2026 10:00:00 +0200\n")
+        self.odd("empty", "From: a@b.c\nSubject: Odd too\nMessage-ID:\n")
+        done = self.run_lib("folders.py", "delete", "acc", "Offers")
+        self.assertEqual((done["moved"], done["server"]), (5, True))
+        self.assertEqual(self.count("subject:Odd and folder:acc/INBOX and tag:inbox"), 3)
+
+    def test_the_server_holds_more_without_an_id(self):
+        # One like the one here, and one of its own: neither was fetched
+        self.offers()
+        header = "From: a@b.c\nSubject: Odd\n"
+        self.odd("none", header)
+        self.server.boxes["Offers"] += [header.replace("\n", "\r\n"), "From: a@b.c\r\nSubject: Another\r\n"]
+        failed = self.run_lib("folders.py", "delete", "acc", "Offers", ok=False)
+        self.assertIn("2 messages Mail hasn't fetched", failed["error"])
+        self.assertEqual(self.commands("DELETE"), [])
+
+    def test_a_message_with_no_fields(self):
+        # Said as "" or NIL instead of a literal, it is still a message
+        class Imap:
+            def list(self, _, pattern):
+                return "OK", [b'(\\HasNoChildren) "/" "Offers"' if "*" not in pattern else None]
+
+            def select(self, *_, **__):
+                return "OK", [b"3"]
+
+            def fetch(self, *_):
+                return "OK", [b'1 (FLAGS () BODY[HEADER.FIELDS (DATE)] "")', b"2 (FLAGS () BODY[HEADER.FIELDS (DATE)] NIL)",
+                              (b"3 (FLAGS () BODY[HEADER.FIELDS (DATE)] {20}", b"Message-ID: <a@b>\r\n\r\n"), b")",
+                              b"1 (FLAGS (\\Seen))"]
+        self.assertEqual(folder_delete.server_look(Imap(), "Offers"), ([], [(), (), b"a@b"]))
+        self.assertEqual(folder_delete.strangers([(), (), b"a@b"], [(), b"a@b"]), 1)
 
     def test_the_server_holds_more(self):
         # Came to the server after the sync: the folder stays there and here, its rule too

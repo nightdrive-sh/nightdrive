@@ -15,7 +15,7 @@ lock so no fetch comes in between:
    had moved stays in the inbox).
 """
 
-import email.parser
+import collections
 import fcntl
 import os
 import re
@@ -30,6 +30,7 @@ from move import move_files
 
 MAILDIR = {"cur", "new", "tmp"}
 LIST_LINE = re.compile(rb'\(([^)]*)\) (NIL|"((?:[^"\\]|\\.)*)")')
+FIELD = re.compile(rb"^(message-id|date|from|subject)[ \t]*:(.*(?:\n[ \t].*)*)", re.I | re.M)
 
 
 def inner(path):
@@ -51,15 +52,48 @@ def left(path):
     return n
 
 
-def message_id(header):
-    value = email.parser.HeaderParser().parsestr(header.decode("utf-8", "replace")).get("Message-ID") or ""
-    m = re.search(r"<([^<>]+)>", value)
-    return (m.group(1) if m else value).strip() or None
+def message_key(header):
+    """What tells a message apart, here and on the server alike: its Message-ID, or for one without, its date, sender
+    and subject lines (a tuple). Not notmuch's id, which is a notmuch-sha1-… of its own for a missing or a long
+    (over 188 characters) Message-ID (#5835), nor the ,U= in a file's name, which is mbsync's, not the server's UID.
+    Whitespace is left out: a folded line ends in CRLF there and in LF here."""
+    fields = [(name.lower(), b"".join(value.split())) for name, value in FIELD.findall(header)]
+    for name, value in fields:
+        if name == b"message-id":
+            m = re.search(rb"<([^<>]+)>", value)
+            if m or value:
+                return m.group(1) if m else value
+    return tuple(sorted(f for f in fields if f[0] != b"message-id"))
+
+
+def file_keys(path):
+    """The message_key of every message in a maildir's cur and new."""
+    keys = []
+    for sub in ("cur", "new"):
+        try:
+            names = os.listdir(os.path.join(path, sub))
+        except FileNotFoundError:
+            continue
+        for name in names:
+            if name.startswith("."):
+                continue
+            with open(os.path.join(path, sub, name), "rb") as f:
+                keys.append(message_key(b"".join(iter(lambda: f.readline().rstrip(b"\r\n") + b"\n", b"\n"))))
+    return keys
+
+
+def strangers(there, here):
+    """How many of the server's messages (their keys) aren't among the files' ones. Two without a Message-ID may look
+    the same, so those are counted: one more there than here is a stranger."""
+    ids = {k for k in here if isinstance(k, bytes)}
+    alike = collections.Counter(k for k in there if isinstance(k, tuple))
+    alike.subtract(k for k in here if isinstance(k, tuple))
+    return sum(k not in ids for k in there if isinstance(k, bytes)) + sum(n for n in alike.values() if n > 0)
 
 
 def server_look(imap, box):
-    """What the server's folder holds: None if there is none, else (the folders inside it, [the Message-ID of each
-    message not marked deleted, None for one without])."""
+    """What the server's folder holds: None if there is none, else (the folders inside it, [the message_key of each
+    message not marked deleted])."""
     typ, found = imap.list('""', folders.quoted(box))
     found = [f for f in found or [] if isinstance(f, bytes)]
     if typ != "OK" or not found:
@@ -75,15 +109,17 @@ def server_look(imap, box):
     typ, said = imap.select(folders.quoted(box), readonly=True)
     if typ != "OK":
         raise RuntimeError(f"The server didn't open {box}: {said[0].decode(errors='replace') if said else typ}")
-    mids = []
+    keys = []
     if int(said[0] or 0):
-        typ, data = imap.fetch("1:*", "(FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])")
+        typ, data = imap.fetch("1:*", "(FLAGS BODY.PEEK[HEADER.FIELDS (MESSAGE-ID DATE FROM SUBJECT)])")
         if typ != "OK":
             raise RuntimeError(f"The server didn't list {box}'s messages")
         for item in data:
-            if isinstance(item, tuple) and b"\\deleted" not in item[0].lower():
-                mids.append(message_id(item[1]))
-    return children, mids
+            # One with none of the fields may come as "" or NIL, no literal: still a message, never passed by
+            info, header = item if isinstance(item, tuple) else (item or b"", b"")
+            if b"BODY[" in info.upper() and b"\\deleted" not in info.lower():
+                keys.append(message_key(header))
+    return children, keys
 
 
 def looked(box, account):
@@ -144,6 +180,7 @@ def delete(account, name, root):
         # 2.–3. All it holds known, then back to the inbox
         sync(m, name, root)
         refuse_inner(name, inner(path), [])
+        here = file_keys(path)
         moved = move_back(m, name)
         # 4. Nothing left here, nothing on the server but what moved
         n = left(path)
@@ -156,11 +193,10 @@ def delete(account, name, root):
                 now = looked(box, server)
                 if now:
                     refuse_inner(name, [], now[0])
-                    known = set(moved)
-                    strangers = [i for i in now[1] if i not in known]
-                    if strangers:
+                    more = strangers(now[1], here)
+                    if more:
                         raise RuntimeError(
-                            f"The server's {name} holds {len(strangers)} message{'s' if len(strangers) != 1 else ''}"
+                            f"The server's {name} holds {more} message{'s' if more != 1 else ''}"
                             " Mail hasn't fetched yet. Nothing was deleted; what moved is in the inbox."
                             " Delete it again after the next sync.")
                     on_server = folders.server_delete_box(box, server)

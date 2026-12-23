@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A tiny IMAP server for the tests (folder_delete_test.py): enough of RFC 3501 for folders.py's connection, LIST,
-EXAMINE, FETCH of Message-IDs, DELETE and RENAME, plain text on 127.0.0.1. Not a module the plugin runs.
+EXAMINE, FETCH of a few header fields, DELETE and RENAME, plain text on 127.0.0.1. Not a module the plugin runs.
 
     server = FakeImap({"INBOX": [], "Offers": ["n1@shop.fi"]})    names as the server has them (modified UTF-7)
+    (a message is its Message-ID, or its whole header when that has a colon and a space: "Subject: Hi\\r\\n")
     server.port, server.boxes, server.log (each command's words, e.g. ["DELETE", "Offers"]); server.close()
 """
 
@@ -78,8 +79,8 @@ class FakeImap:
                 say(f"* {len(self.boxes[selected])} EXISTS")
             elif cmd == "FETCH":
                 for i, mid in enumerate(self.boxes.get(selected, []), 1):
-                    head = f"Message-ID: <{mid}>\r\n\r\n"
-                    say(f"* {i} FETCH (FLAGS () BODY[HEADER.FIELDS (MESSAGE-ID)] {{{len(head)}}}")
+                    head = (mid if ": " in mid else f"Message-ID: <{mid}>\r\n") + "\r\n"
+                    say(f"* {i} FETCH (FLAGS () BODY[HEADER.FIELDS (MESSAGE-ID DATE FROM SUBJECT)] {{{len(head)}}}")
                     f.write(head.encode())
                     say(")")
             elif cmd == "DELETE":
