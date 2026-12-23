@@ -291,13 +291,11 @@ Item {
     function openMenu(i, beat, x, y) {
         menuSection = i
         menuBeat = beat
-        spot.x = x - 24
-        spot.y = y
         if (i < 0) {
-            menu.open(spot, [{ id: "add", text: "Add Section", glyph: "plus" }])
+            menu.openAt(strip, Qt.point(x, y), [{ id: "add", text: "Add Section", glyph: "plus" }])
             return
         }
-        menu.open(spot, [
+        menu.openAt(strip, Qt.point(x, y), [
             { id: "loop", text: looped === i ? "Stop Looping" : "Loop", glyph: "repeat", keys: "L" },
             { id: "rename", text: "Rename", glyph: "pencil" },
             { id: "duplicate", text: "Duplicate", glyph: "copy" },
@@ -320,8 +318,6 @@ Item {
         else if (id === "after") commit(Sections.insertAfter(project, i))
         else if (id === "delete") commit(Sections.remove(project, i))
     }
-
-    Item { id: spot; width: 1; height: 0 }
 
     AppMenu {
         id: menu

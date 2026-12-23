@@ -22,10 +22,7 @@ Item {
     function at(row, id, pos) {
         m = store.materials.find(x => x.id === id) || null
         if (!m) return
-        spot.parent = row
-        spot.x = pos.x - 24                 // AppMenu shows 24 px right of its anchor: the corner at the pointer
-        spot.y = pos.y
-        menu.open(spot, items())
+        menu.openAt(row, pos, items())
     }
     function items() {
         return [{ id: "edit", text: "Edit values…", glyph: "sliders-horizontal", keys: "⇧M" },
@@ -96,7 +93,6 @@ Item {
         })
     }
 
-    Item { id: spot; width: 1; height: 0 }
     AppMenu {
         id: menu
         c: root.app.look

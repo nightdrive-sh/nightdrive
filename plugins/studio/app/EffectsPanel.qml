@@ -82,6 +82,7 @@ Item {
     }
     function effectsLevel() { menu.backable = false; menu.title = ""; menu.hint = ""; menu.menuWidth = 260 }
     function openMenu(from) { effectsLevel(); menu.open(from, menuRows()) }
+    function openMenuAt(item, pos) { effectsLevel(); menu.openAt(item, pos, menuRows()) }
     function openAdd() { openMenu(chainList.addButton) }
     // A right click on the list: an effect's own menu, or on its empty room this one at the pointer (EffectMenu.qml)
     EffectMenu { id: rowMenu; c: panel.c; song: panel.song; panel: panel }

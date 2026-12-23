@@ -33,10 +33,7 @@ Item {
         const ts = win.targets()
         if (!ts.length) return
         about = ids(ts)
-        spot.parent = row
-        spot.x = pos.x - 24                  // AppMenu shows 24 px right of its anchor: the corner at the pointer
-        spot.y = pos.y
-        menu.open(spot, items(ts))
+        menu.openAt(row, pos, items(ts))
     }
     // The threads the menu was opened on: a read of the list while it is open may take one away, and then no row acts on
     // the one that came in its place
@@ -87,7 +84,6 @@ Item {
         win.say(ts.length > 1 ? ts.length + " message IDs copied" : "Message ID copied")
     }
 
-    Item { id: spot; width: 1; height: 0 }
     ClipCopy { id: clip }
     AppMenu {
         id: menu

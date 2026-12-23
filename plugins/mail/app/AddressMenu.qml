@@ -21,11 +21,8 @@ Item {
     function show(item, pos, people) {
         const ps = people.filter(p => p.address.indexOf("@") > 0)
         if (!ps.length) return
-        spot.parent = item
-        spot.x = pos.x - 24                  // AppMenu shows 24 px right of its anchor: the corner at the pointer
-        spot.y = pos.y
         menu.hint = ps.map(p => p.address).join(", ")
-        menu.open(spot, ps.length === 1 ? one(ps[0]) : many(ps))
+        menu.openAt(item, pos, ps.length === 1 ? one(ps[0]) : many(ps))
     }
     // The name a header gave, or Contacts' for a bare address; "" when there is none to add
     function nameOf(p) {
@@ -60,7 +57,6 @@ Item {
     function copy(text, said) { clip.copy(text); app.say(said) }
     function write(to) { app.compose("new", null, { to: to }) }
 
-    Item { id: spot; width: 1; height: 0 }
     ClipCopy { id: clip }
     AppMenu {
         id: menu

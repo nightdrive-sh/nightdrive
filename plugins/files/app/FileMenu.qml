@@ -44,10 +44,7 @@ Item {
         kind = k
         const items = list()
         if (!items.length) return
-        spot.parent = item
-        spot.x = pos.x - 24                  // AppMenu shows 24 px right of its anchor: the corner at the pointer
-        spot.y = pos.y
-        menu.open(spot, items)
+        menu.openAt(item, pos, items)
         probe.running = true                 // whether Paste belongs: once known, the rows again
     }
     function state() {
@@ -128,7 +125,6 @@ Item {
         app.say(ps.length > 1 ? ps.length + " paths copied" : "Path copied")
     }
 
-    Item { id: spot; width: 1; height: 0 }
     ClipCopy { id: clip }
     AppMenu {
         id: menu

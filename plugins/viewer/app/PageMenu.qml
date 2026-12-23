@@ -21,17 +21,13 @@ Item {
         if (selected) rows.push({ act: "copy", text: "Copy", glyph: "copy", keys: "⌘C" })
         if (link && link.page < 0 && link.url) rows.push({ act: "link", text: "Copy Link", glyph: "link", url: link.url })
         if (!rows.length) return ""
-        // The menu shows 24 px right of its anchor (AppMenu.place): a spot that far left puts its corner at the pointer
-        spot.parent = item
-        spot.x = x - 24; spot.y = y
         menu.hint = link && link.page < 0 ? link.url : ""
-        menu.open(spot, rows)
+        menu.openAt(item, Qt.point(x, y), rows)
         return rows.map(r => r.text).join(", ")
     }
     function close() { menu.close() }
     readonly property bool shown: menu.shown
 
-    Item { id: spot; width: 1; height: 0 }
     AppMenu {
         id: menu
         c: root.c

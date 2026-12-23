@@ -21,10 +21,7 @@ Item {
             items.push(a.places.bookmarked(at) ? { id: "bookmark", text: "Remove Bookmark", glyph: "bookmark-minus", keys: "" }
                                                : { id: "bookmark", text: "Bookmark", glyph: "bookmark", keys: "" })
         }
-        spot.parent = item
-        spot.x = -24                     // AppMenu shows 24 px right of its anchor: the card's edge at the part's
-        spot.y = item.height + 4
-        menu.open(spot, items)
+        menu.openAt(item, Qt.point(0, item.height + 4), items)
     }
     function run(id) {
         const p = path
@@ -36,7 +33,6 @@ Item {
         }
     }
 
-    Item { id: spot; width: 1; height: 0 }
     ClipCopy { id: clip }
     AppMenu {
         id: menu

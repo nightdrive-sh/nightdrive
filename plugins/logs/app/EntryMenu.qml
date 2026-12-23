@@ -31,11 +31,8 @@ Item {
     function show(item, pos) {
         const n = app.logStore.chosen().length
         if (!n) return
-        spot.parent = item
-        spot.x = pos.x - 24                  // AppMenu shows 24 px right of its anchor: the corner at the pointer
-        spot.y = pos.y
         menu.title = n > 1 ? n + " entries" : ""
-        menu.open(spot, [
+        menu.openAt(item, pos, [
             { id: "inspect", text: "Inspect with Claude", glyph: "sparkles", keys: "⇧C" },
             { id: "copy", text: n > 1 ? "Copy " + n + " entries" : "Copy", glyph: "copy", keys: "c" }
         ])
@@ -45,7 +42,6 @@ Item {
         else if (id === "copy") app.copy()
     }
 
-    Item { id: spot; width: 1; height: 0 }
     AppMenu {
         id: menu
         c: root.app.look

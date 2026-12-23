@@ -18,9 +18,6 @@ Item {
         const cl = lane.clips[i]
         if (!cl) return
         clip = lane.clipKey(cl)
-        spot.parent = item
-        spot.x = pos.x - 24
-        spot.y = pos.y
         const db = Clips.gainOf(cl)
         const rows = [
             { id: "normalize", text: "Normalize", glyph: "maximize-2", detail: Clips.gainText(Clips.NORMALIZE_DB) + " peak" },
@@ -28,7 +25,7 @@ Item {
             { id: "split", text: "Split at Marker", glyph: "scissors", keys: "b", line: true },
             { id: "delete", text: "Delete", glyph: "trash-2", keys: "⌫", line: true },
         ]
-        menu.open(spot, rows)
+        menu.openAt(item, pos, rows)
     }
 
     function act(id) {
@@ -42,8 +39,6 @@ Item {
     }
 
     function close() { menu.close() }
-
-    Item { id: spot; width: 1; height: 0 }
 
     AppMenu {
         id: menu

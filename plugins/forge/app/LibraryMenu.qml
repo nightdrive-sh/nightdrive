@@ -24,11 +24,8 @@ Item {
         else { marks.clear(); rows = [p] }
         store.picked = p.id
         app.toList()
-        spot.parent = row
-        spot.x = pos.x - 24                 // AppMenu shows 24 px right of its anchor: the corner at the pointer
-        spot.y = pos.y
         menu.title = ""
-        menu.open(spot, items())
+        menu.openAt(row, pos, items())
     }
     function items() {
         const one = rows.length === 1 ? rows[0] : null
@@ -66,12 +63,11 @@ Item {
         case "rename": actions.rename(one); break
         case "rename-group": groups.rename(one.name); break
         case "ungroup": groups.ungroup(one.name); break
-        case "join": joiner.start(rows, spot); break
+        case "join": joiner.start(rows, menu.anchorItem); break
         case "trash": if (one) actions.trash(one); else actions.trashAll(rows); break
         }
     }
 
-    Item { id: spot; width: 1; height: 0 }
     AppMenu {
         id: menu
         c: root.app.look

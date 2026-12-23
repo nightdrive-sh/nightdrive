@@ -20,11 +20,8 @@ Item {
 
     // At the pointer: pos in item's coordinates, as TrackMenu's; j the effect, -1 for the list's empty room
     function openAt(item, pos, j) {
-        spot.parent = item
-        spot.x = pos.x - 24
-        spot.y = pos.y
         const list = panel.effects, fx = list[j]
-        if (!fx) { effect = -1; panel.openMenu(spot); return }
+        if (!fx) { effect = -1; panel.openMenuAt(item, pos); return }
         effect = j
         type = fx.type
         wasOn = fx.on
@@ -35,7 +32,7 @@ Item {
         if (j > 0) rows.push({ id: "top", text: "Move to Top", glyph: "arrow-up-to-line", line: true })
         if (j < n - 1) rows.push({ id: "bottom", text: "Move to Bottom", glyph: "arrow-down-to-line", line: j === 0 })
         rows.push({ id: "delete", text: "Delete", glyph: "trash-2", line: true })
-        menu.open(spot, rows)
+        menu.openAt(item, pos, rows)
     }
 
     function act(id) {
@@ -53,8 +50,6 @@ Item {
     // The chain changed under an open menu (⌘Z, a MIDI knob): its rows may name another effect at that place now, so
     // it goes rather than act on the wrong one (the review's finding)
     Connections { target: em.panel; function onEffectsChanged() { em.close() } }
-
-    Item { id: spot; width: 1; height: 0 }
 
     AppMenu {
         id: menu
