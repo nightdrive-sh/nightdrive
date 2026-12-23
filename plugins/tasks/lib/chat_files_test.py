@@ -95,20 +95,42 @@ class Files(unittest.TestCase):
         self.tasks("chat", "--json", "new", "forge:b")
         self.assertFalse(f.exists())
 
+    def test_one_that_did_not_go_is_still_the_fields(self):
+        """A message that failed to start isn't the conversation's: New conversation leaves its picture for Retry"""
+        self.fakes()
+        self.ended(self.say("home:pages", "Hi"), 1)
+        f = self.paste()
+        self.assertIn("goes with --sandbox", self.tasks("chat", "--dir", str(self.home), "--allow", "Bash(ls)", "say", "home:pages",
+                                                        f"[Image: {f}]", ok=False).stderr)
+        self.tasks("chat", "--json", "new", "home:pages")
+        self.assertTrue(f.exists())
+
+    def test_a_name_with_brackets(self):
+        """"[Image: …]" ends at the first ]: the kept name has none, so Claude gets the picture and it goes in the end"""
+        f = self.paste(name="shot [1].png")
+        self.assertEqual(f.name, "shot (1).png")
+        self.assertEqual(chat_files.message_pictures.MARK.findall(f"[Image: {f}]"), [str(f)])
+
     def test_an_answers_picture_follows_it(self):
         """An answer to Claude's question is words alone: without Read, its picture goes as a message, and only when the
         ask answered is the one that waits"""
-        words = "This one\n\n[Image: /s/pasted/chat-home/a.png]"
-        for spec, request, sent in (({"only": ["home_layout"]}, "q1", 1), ({"only": ["home_layout"]}, "q0", 0), ({}, "q1", 0)):
+        mark = f"[Image: {chat_files.paste.PASTED.resolve()}/chat-home/a.png]"
+        words = f"This one\n\n{mark}"
+        only = {"only": ["home_layout"]}
+        # And never one that Claude's own choice names, nor a picture from elsewhere
+        for spec, request, words, choice, sent in ((only, "q1", words, "No", 1), (only, "q0", words, "No", 0), ({}, "q1", words, "No", 0),
+                                                   (only, "q1", words, words, 0), (only, "q1", "[Image: /etc/a.png]", "No", 0)):
+            ask = {"id": "q1", "tool": "AskUserQuestion", "input": {"questions": [{"question": "Which?", "options": [{"label": choice}]}]}}
             f = self.home / "spec.json"
             f.write_text(json.dumps(spec))
             with mock.patch.object(chat, "own", return_value="sid"), \
-                    mock.patch.object(chat.runs, "asking", return_value={"id": "q1"}), \
+                    mock.patch.object(chat.runs, "asking", return_value=ask), \
                     mock.patch.object(chat.runs, "files", return_value={"spec": f}), \
                     mock.patch.object(chat.runs, "answer", return_value={"tool": "AskUserQuestion"}) as answer, \
-                    mock.patch.object(chat.runs, "say") as say:
+                    mock.patch.object(chat, "note_files") as noted, mock.patch.object(chat.runs, "say") as say:
                 chat.permit("home:pages", True, [words], request=request)
-            self.assertEqual([c.args for c in say.call_args_list], [("sid", "[Image: /s/pasted/chat-home/a.png]")] * sent)
+            self.assertEqual([c.args for c in say.call_args_list], [("sid", mark)] * sent)
+            self.assertEqual(bool(noted.call_args.args[1]), choice == "No" and words.endswith(mark))
             answer.assert_called_once()
 
 

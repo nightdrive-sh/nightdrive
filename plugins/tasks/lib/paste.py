@@ -106,7 +106,9 @@ def keep(files, task=None, lst=""):
             if f.stat().st_size > attach.MAX_BYTES:
                 raise ValueError(f"{f.name} is over {attach.MAX_BYTES // 1024 // 1024} MB: not pasted.")
         for f in files:
-            name = attach.free_name(d, attach.clean_name(f.name))
+            # No [ or ]: the message names it as "[Image: …]", whose readers (ClaudePasted.js, message_pictures.py) end at
+            # the first ], and "shot [1].png" never reached a Claude with no Read (#5810)
+            name = attach.free_name(d, attach.clean_name(f.name.replace("[", "(").replace("]", ")")))
             shutil.copyfile(f, d / name)
             names.append(name)
     # image: shown as a thumbnail and sent as "[Image: …]"; another file as a chip and "[File: …]" (ClaudePasted.js)

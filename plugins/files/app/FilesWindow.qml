@@ -34,7 +34,8 @@ FloatingWindow {
     implicitWidth: 1100
     implicitHeight: 720
     color: c.bg
-    onClosed: { archive.leave(); manager.closed(win) }
+    onClosed: { archive.leave(); leaveClaude(); manager.closed(win) }
+    function leaveClaude() { claude.dropUnsent() }      // here or by ⌘Q (shell.qml)
     Component.onCompleted: {
         if (startKept) { places.loadCache(); windowPlace.resume(startKept); return }
         if (startPath) enter(startPath, startSelect)

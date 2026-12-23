@@ -1,5 +1,7 @@
 import QtQuick
+import Quickshell
 import qs
+import "ClaudePasted.js" as Pasted
 
 // An app's own Claude beside its work (Story's #4117, Forge's #4626): ClaudeThread over the app's chat command, which is
 // Tasks' `tasks chat` with the app's key, folder and rules (plugins/tasks/lib/chat.py). One conversation per `where`,
@@ -101,6 +103,16 @@ FocusScope {
     property var pasteArgs: canArgs.slice(0, -1)
     // Files to go with the next message, as if dropped on the field: false when they can't
     function takeFiles(paths) { return thread.takeFiles(paths) }
+    // The window closes and keeps no draft (Files has no AppDraft): the pictures under its field go, or none would ever
+    // delete them. By itself, as the window's own commands end with it
+    function dropUnsent() {
+        const files = []
+        for (const k in thread.allDrafts) for (const f of thread.allDrafts[k].files || []) files.push(f.path)
+        unpaste(files)
+    }
+    function unpaste(paths) {
+        if (paths.length && pasteArgs.length) Quickshell.execDetached(command.concat(pasteArgs, ["unpaste", "--json", "--"], paths))
+    }
 
     AppCli { id: offersCli; command: pane.command }
     AppCli { id: asker; command: pane.command }
@@ -231,7 +243,11 @@ FocusScope {
         onEdit: (old, text) => pane.edit(old, text)
         onAnswered: (allow, chosen, request) => pane.permit(allow, chosen, "", request)
         onRetry: line => pane.retry(line)
-        onDiscard: line => outbox.discard(pane.where, line)
+        onDiscard: line => {
+            // One that never went (the outbox's own): nothing else names its pictures
+            if (line.local && line.pending === "failed") pane.unpaste(Pasted.split(line.text).files.map(f => f.path))
+            outbox.discard(pane.where, line)
+        }
         onLeave: pane.leave()
         onUndoAsked: back => pane.undoAsked(back)
         refs: pane.refs

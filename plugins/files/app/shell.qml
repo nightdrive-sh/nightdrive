@@ -49,6 +49,7 @@ ShellRoot {
     // there before, which p in another app then pastes (#4722). It ends once that copy has (a second or so), unless
     // a window opened meanwhile (ever: ⌘Q quits all the same).
     function quit(ever) {
+        for (const w of instances.instances) w.leaveClaude()
         if (copying) copying.over.connect(() => { if (ever || !windows.length) Qt.quit() })
         else Qt.quit()
     }
