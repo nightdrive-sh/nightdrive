@@ -46,7 +46,7 @@ look at each one after it.
 | `ask-claude` | Ask Claude's field at the bottom, the answer animating in, the conversation as a card | #5478 |
 | `ask-claude-robot` | Ask Claude's robot: a small motion for each thinking line (moods), and lines of the running tool's area | #5556 |
 | `bottom-bar` | What comes and goes in the bottom bar (sessions, prints, music, quick tasks), tried and not taken: the split stays (the page says why) | #5503 |
-| `controllers` | Controllers, an app to come: a Launchkey and an Xbox controller drawn, an action picked for each control, the pads lit as they would be; the bottom bar has three ways to show a device, to pick from | #5754 |
+| `controllers` | Controllers, an app to come: a Launchkey and an Xbox controller drawn, an action picked for each control, the pads lit as they would be; it opens with what was picked (the actions in a pane at the side), the bottom bar has the ways not taken | #5754 |
 | `photos` | Photos, a photo library to come: the timeline, zooming out, going years back, a photo open; it opens with what was picked, the bottom bar has the ways not taken | #5720 |
 | `podcasts` | Podcasts, an app to come: the same app in the window and on the phone, kept in step; it opens with what was picked, the strip over the bottom bar has the ways not taken | #5738 |
 | `studio-ipad` | Studio's controls on an iPad: the synth a row at a time with its curve, effects, the mixer, by several fingers; it opens with the size and grip picked, the bottom strip has the others | #5725 |
