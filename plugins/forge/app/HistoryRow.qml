@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell.Widgets
 import qs
 import qs.kit
+import "kit/FilePath.js" as FilePath
 
 // A print in History (#5441): the finished print's photo or the model's picture, the model's name ("deleted" once it went
 // to the trash), when it began and how long it took, its material and copies; at the right how it ended, as a badge, and
@@ -42,7 +43,7 @@ AppRow {
             id: image
             // A photo fills its square; the model's picture keeps its margin, as the library's
             anchors.fill: parent; anchors.margins: row.h.photo ? 0 : 4
-            source: row.h.image ? "file://" + row.h.image.split("/").map(encodeURIComponent).join("/") : ""
+            source: FilePath.url(row.h.image)
             sourceSize: Qt.size(128, 128)       // a camera's picture, shown small, would take the memory
             fillMode: row.h.photo ? Image.PreserveAspectCrop : Image.PreserveAspectFit
             asynchronous: true; mipmap: true

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell.Widgets
 import qs
 import qs.kit
+import "kit/FilePath.js" as FilePath
 
 // Printed (#5442), on a model's page: its own prints, the latest first (`nightforge history --print ID --json`, the
 // same lines as History), each its day, how long it took, how it ended and the finished print's photo when there is
@@ -68,7 +69,7 @@ Column {
                 Image {
                     id: photo
                     anchors.fill: parent
-                    source: line.h.photo ? "file://" + line.h.photo.split("/").map(encodeURIComponent).join("/") : ""
+                    source: FilePath.url(line.h.photo)
                     sourceSize: Qt.size(96, 96)         // a camera's picture, shown small, would take the memory
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true; mipmap: true

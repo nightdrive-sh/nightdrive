@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import "Format.js" as Format
 import "SidebarDrop.js" as Where
@@ -37,7 +38,7 @@ DropArea {
         else if (!own && paths.length) {
             probe.asked = paths
             // Through unwire.py: a folder named in Latin-1 keeps the byte Qt drops from argv (#4900)
-            probe.command = ["python3", "-I", app.helper.replace(/cli\.py$/, "unwire.py")].concat(
+            probe.command = ["python3", "-I", Quickshell.shellDir + "/kit/unwire.py"].concat(
                 ["sh", "-c", 'for p; do [ -d "$p" ] || exit 1; done', "sh"].concat(paths).map(Format.wire))
             probe.running = true
         }

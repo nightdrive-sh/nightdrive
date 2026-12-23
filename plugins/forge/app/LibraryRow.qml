@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
+import "kit/FilePath.js" as FilePath
 
 // A print in the library: its picture, its name and what it was last set to (copies, time), and at the right its material
 // and how it went the last time. In a narrow window how it went comes under the name instead, and the material goes.
@@ -93,7 +94,7 @@ AppRow {
         Image {
             id: image
             anchors.fill: parent; anchors.margins: 4
-            source: row.pictureFile ? "file://" + row.pictureFile.split("/").map(encodeURIComponent).join("/") : ""
+            source: FilePath.url(row.pictureFile)
             sourceSize: Qt.size(128, 128)       // the file's 512 px, shown small, would shimmer and take the memory
             fillMode: Image.PreserveAspectFit; asynchronous: true; mipmap: true
         }

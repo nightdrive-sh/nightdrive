@@ -74,6 +74,7 @@ class PdfPagesTurn(unittest.TestCase):
         # PdfPages and the Format.js it imports beside the shell: Quickshell takes no import from outside its folder
         for name in ("PdfPages.qml", "Format.js"):
             shutil.copy(HERE / name, cls.tmp)
+        Path(cls.tmp, "kit").symlink_to((HERE / "kit").resolve())       # Format.js' FilePath.js
         cli = LIB / "cli.py"
         shell.write_text(RUNNER % (cli, pdf, cli, Path(cls.tmp, "gone.pdf")))
         env = dict(os.environ, QT_QPA_PLATFORM="offscreen", NO_COLOR="1", XDG_CACHE_HOME=cls.tmp + "/cache")

@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs
 import QtQuick.Layouts
 import Quickshell.Io
@@ -161,7 +162,7 @@ Rectangle {
         id: checker
         property string target
         // Through unwire.py: a name with a Latin-1 byte (a folder so named) keeps it, which Qt drops from argv (#4900)
-        command: ["python3", "-I", bar.app.helper.replace(/cli\.py$/, "unwire.py")].concat(
+        command: ["python3", "-I", Quickshell.shellDir + "/kit/unwire.py"].concat(
             ["sh", "-c", '[ -d "$1" ] && echo dir || { [ -e "$1" ] && echo file; }; true', "-", target].map(Format.wire))
         stdout: StdioCollector {
             onStreamFinished: {

@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import "kit/FilePath.js" as FilePath
 
 // What the printer's camera sees, or until it has seen something (or without a camera) the print's picture, with whether
 // it is live in the corner. Always whole: the bed's edges are what is looked at.
@@ -20,7 +21,7 @@ Rectangle {
         id: image
         anchors.fill: parent
         anchors.margins: view.photo ? 0 : 16
-        source: view.seen ? view.camera.source : view.picture ? "file://" + view.picture.split("/").map(encodeURIComponent).join("/") : ""
+        source: view.seen ? view.camera.source : FilePath.url(view.picture)
         sourceSize: Qt.size(1280, 1280)
         retainWhileLoading: true                // the last one stays until the next is read, without a flash between
         cache: false

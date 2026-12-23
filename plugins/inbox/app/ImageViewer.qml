@@ -1,7 +1,7 @@
 import QtQuick
 import qs
 import qs.kit
-import "FileUrl.js" as FileUrl
+import "kit/FilePath.js" as FilePath
 
 // A message's picture over the whole window, as large as it fits (never larger than it is), its name and place under
 // it: ← → the others, Esc, a click or Space back to the message. o opens it in the desktop's image viewer.
@@ -26,7 +26,7 @@ Rectangle {
         if (k === Qt.Key_Escape || k === Qt.Key_Space || k === Qt.Key_Return || k === Qt.Key_Enter) close()
         else if (k === Qt.Key_Right || k === Qt.Key_L || k === Qt.Key_J) step(1)
         else if (k === Qt.Key_Left || k === Qt.Key_H || k === Qt.Key_K) step(-1)
-        else if (e.text === "o" && current) Qt.openUrlExternally(FileUrl.of(current.path))
+        else if (e.text === "o" && current) Qt.openUrlExternally(FilePath.url(current.path))
         else return
         e.accepted = true
     }
@@ -38,7 +38,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: 24
         anchors.bottomMargin: 52
-        source: root.current ? FileUrl.of(root.current.path) : ""
+        source: root.current ? FilePath.url(root.current.path) : ""
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         smooth: true; mipmap: true

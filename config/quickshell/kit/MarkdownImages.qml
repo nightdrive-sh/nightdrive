@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import "MarkdownMarks.js" as Marks
+import "FilePath.js" as FilePath
 
 // Pictures in the Markdown editor's text (#4141, MarkdownEditor.qml): ![](path), drawn as the picture (LiveMarkdown.js)
 // and put in by a drop from Files or ⌘V of a picture (a screenshot, a browser's "Copy image", files copied in Files).
@@ -52,7 +53,7 @@ Item {
     // The address the editor reads it from (MarkdownDoc.imageUrl)
     function url(src) {
         const p = path(src)
-        return p ? "file://" + p.split("/").map(encodeURIComponent).join("/") : ""
+        return FilePath.url(p)
     }
 
     property var sizes: ({})                    // its own size by address, [w, h], once loaded

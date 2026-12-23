@@ -1,12 +1,12 @@
 #!/usr/bin/python3 -I
-"""Runs a command whose arguments come as Fmt.wire writes them ("%25" a "%", "%XX" a byte that isn't UTF-8):
+"""Runs a command whose arguments come as FilePath.js' wire writes them ("%25" a "%", "%XX" a byte that isn't UTF-8):
 
   unwire.py CMD ARG...
 
-Qt drops such a byte when it puts a string in argv, so a closer look at a folder named in Latin-1 (an old USB stick, a
-Windows zip) scanned a folder that isn't there, and Delete trashed nothing (#4821). This reads each argument back as
-bytes and execs the command with them: for every command the window gives a path (scan.py, gio trash, xdg-open,
-wl-copy). A copy of Files' lib/unwire.py (#4900), as either plugin is installed without the other.
+Qt drops such a byte when it puts a string in argv, so a command given a folder named in Latin-1 (an old USB stick, a
+Windows zip) got another name (#4900): Disk Usage scanned a folder that isn't there, and its Delete trashed nothing
+(#4821). This reads each argument back as bytes and execs the command with them: for every command that takes a path
+but no --wire of its own (the terminal, a shell's test of what is at a path, scan.py, gio trash, wl-copy).
 """
 import os
 import signal
