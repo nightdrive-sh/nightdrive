@@ -226,6 +226,34 @@ class Killed(unittest.TestCase):
                 self.assertEqual(self.shown(), 2, point)
                 self.assertEqual([self.folder_of(i) for i in SHOP], [["INBOX"]] * 2)
 
+    def test_unarchive_between_two_accounts(self):
+        # One mailed to both accounts has a copy in each: the second's comes back on the second try
+        rename = ("rename = os.rename\ndef first(*a):\n    rename(*a)\n    die()\nmove.os.rename = first\n")
+        for synced in (False, True):
+            self.setUp()
+            for box in ("INBOX", "Archive"):
+                for sub in ("cur", "new", "tmp"):
+                    (self.root / "b" / box / sub).mkdir(parents=True)
+            for acc in ("acc", "b"):
+                (self.root / acc / "INBOX/cur/two:2,S").write_text(sorting_test.mail("two@b.c", "Bo <bo@b.c>", "Both"))
+            self.notmuch("new", "--quiet", "--no-hooks")
+            self.run_lib("inbox.py", "archive", "two@b.c")
+            self.assertEqual(self.folder_of("two@b.c"), ["Archive"])
+            self.killed("one", f"{rename}sys.argv = ['x', 'unarchive', 'two@b.c']\ninbox.main()")
+            if synced:
+                self.notmuch("new", "--quiet", "--no-hooks")
+                self.assertEqual(self.folder_of("two@b.c"), ["Archive", "INBOX"])
+            self.assertEqual(self.run_lib("inbox.py", "unarchive", "two@b.c")["moved"], 1)
+            self.assertEqual(self.count("folder:acc/INBOX and folder:b/INBOX and tag:inbox and id:two@b.c"), 1)
+            self.assertEqual(self.folder_of("two@b.c"), ["INBOX"])
+
+    def test_unarchive_leaves_all_mail(self):
+        # A copy in Archive beside one in the same account's inbox stays
+        (self.root / "acc/Archive/cur/copy:2,S").write_text(sorting_test.mail(SHOP[0], "Shop <news@shop.fi>", "Sale"))
+        self.notmuch("new", "--quiet", "--no-hooks")
+        self.assertEqual(self.run_lib("inbox.py", "unarchive", SHOP[0])["moved"], 0)
+        self.assertEqual(self.folder_of(SHOP[0]), ["Archive", "INBOX"])
+
     def test_unarchive_tagged_and_not_moved(self):
         self.run_lib("inbox.py", "archive", *SHOP)
         self.killed("one", f"move.moved_files = die\nsys.argv = ['x', 'unarchive', *{SHOP}]\ninbox.main()")

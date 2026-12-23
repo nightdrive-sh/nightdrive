@@ -29,7 +29,7 @@ import browse
 import ids
 import sorting
 from ids import notmuch
-from move import move_files
+from move import account_dir, files_of, folder, move_files
 
 INBOX = "(tag inbox)"
 IN_INBOX = '(folder (rx "INBOX$"))'
@@ -87,10 +87,20 @@ def move(to, query):
 def unarchive(terms):
     """What terms (s-expressions) find in Archive back to the inbox: as move(). One tagged but still in Archive goes
     too: an unarchive ended midway (a timeout, a kill) left it so, as the tag goes on before the move (#5847)."""
-    found = list(dict.fromkeys(i for q in ids.any_of(terms) for i in ids.printed(notmuch(
-        "search", "--output=messages", "--exclude=false", "--query=sexp", f"(and {q} {ARCHIVED} (not {SHOWN}))"))))
+    def archived(which):
+        return [i for q in ids.any_of(terms) for i in ids.printed(notmuch(
+            "search", "--output=messages", "--exclude=false", "--query=sexp", f"(and {q} {ARCHIVED} {which})"))]
+    found = list(dict.fromkeys(archived(f"(not {SHOWN})") + [i for i in archived(SHOWN) if half_back(i)]))
     done, why = sorting.to_inbox(found, "Archive", unread=False) if found else ([], "")
     return done, [subject(ids.message(i)) for i in done], why
+
+
+def half_back(mid):
+    """Whether an account has the message in Archive and not in its inbox, though another account's copy is in one: an
+    unarchive ended between the two. Beside a copy in its own inbox, one in Archive is no leftover (Gmail's All Mail)."""
+    files = files_of(mid)
+    shown = {account_dir(f) for f in files if folder(f) == "INBOX"}
+    return any(folder(f) == "Archive" and account_dir(f) not in shown for f in files)
 
 
 def all_shown(terms):

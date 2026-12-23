@@ -179,12 +179,12 @@ class Moves(unittest.TestCase):
                 mock.patch.object(inbox.blocked, "entries", return_value=[]), \
                 mock.patch.object(inbox, "subject", return_value="Many"), \
                 mock.patch.object(inbox, "notmuch", side_effect=lambda *a: "".join(
-                    f"id:{m}\n" for m in re.findall(r'\(id "([^"]*)"\)', a[-1]))) as run, \
+                    f"id:{m}\n" for m in re.findall(r'\(id "([^"]*)"\)', a[-1]) if "(not " in a[-1])) as run, \
                 mock.patch.object(sys, "argv", ["inbox.py", "unarchive", *mids]), mock.patch("builtins.print"):
             inbox.main()
         given = [c.args[-1] for c in run.call_args_list]
         self.assertLess(max(map(len, given)), 128 * 1024)
-        self.assertTrue(all(q.endswith(f"{inbox.ARCHIVED} (not {inbox.SHOWN}))") for q in given))
+        self.assertTrue(all(inbox.ARCHIVED in q for q in given))
         self.assertEqual(moved.call_args.args[0], mids)
 
     def test_delete_of_a_renamed_file(self):
