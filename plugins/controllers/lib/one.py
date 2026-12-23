@@ -106,7 +106,8 @@ class One:
     def press(self, cid):
         action = self.actions.get(cid, "")
         if action == "claude.run":
-            if self.desk.open() and self.desk.locked:       # a window's focus is the desktop's, as presses.DESKTOP
+            # A window's focus is the desktop's, as presses.DESKTOP; a compositor that doesn't answer may be locked
+            if not self.desk.open() or self.desk.locked:
                 return
             argv = self.runs.opens(cid)
             if argv:

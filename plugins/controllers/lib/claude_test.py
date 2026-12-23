@@ -24,6 +24,7 @@ TOOLS = {t["name"]: t for t in json.loads((HERE.parent / "mcp.json").read_text()
 STATES = [{"id": "light.study", "domain": "light", "name": "Study light", "dimmable": True, "area": "Study"},
           {"id": "light.old", "domain": "light", "name": "Old lamp"}, {"id": "switch.gate", "domain": "switch", "name": "Gate"},
           {"id": "script.leave", "domain": "script", "name": "Leave"}, {"id": "scene.evening", "domain": "scene", "name": "Evening"},
+          {"id": "light.garage", "domain": "light", "name": "Garage"}, {"id": "scene.away", "domain": "scene", "name": "Away"},
           {"id": "scene.arrive", "domain": "scene", "name": "Avaa autotalli"}]
 # A Home Assistant that tells its states, and answers set's --check as bin/home-assistant does
 HOME = """#!/bin/sh
@@ -34,6 +35,7 @@ case "$1 $2" in
 EOF
   ;;
   "set switch.gate") echo '{"Device": "Gate", "Note": "Its name says a door, gate or lock"}' ;;
+  "set scene.away") echo '{"Device": "Away", "Note": "It uses switch.garage_door, whose name says a door"}' ;;
   "set script.leave") case "$NIGHTDRIVE_MCP_OPTIONS" in *'"unlock": true'*) ;; *) echo "home-assistant: script.leave opens lock.front" >&2; exit 1 ;; esac
     echo '{"Device": "Leave", "Sets": "lock.front"}' ;;
   *) echo '{"Device": "x"}' ;;
@@ -113,6 +115,8 @@ class SetTest(Case):
         self.refused("opens lock.front", "launchkey-mk3", "pad9", "ha.run:script.leave")
         self.refused("looks like a door's", "launchkey-mk3", "pad9", "ha.toggle:switch.gate")
         self.refused("looks like a door's", "launchkey-mk3", "pad9", "ha.run:scene.arrive")     # its members don't tell
+        self.refused("by what it uses", "launchkey-mk3", "pad9", "ha.run:scene.away")
+        self.assertEqual(claude.card("launchkey-mk3", "pad9", "ha.toggle:light.garage")["Does"], "Home Assistant: On and off (Garage)")
         os.environ["NIGHTDRIVE_MCP_OPTIONS_FROM"] = "oops"
         self.refused("opens lock.front", "launchkey-mk3", "pad9", "ha.run:script.leave")
         self.assertIn('1 {} states', Path(str(self.home) + ".log").read_text(), "asked as Claude, with no choice on")
@@ -128,11 +132,14 @@ class SetTest(Case):
 
     def test_home_assistants_ask_every_time(self):
         """As Claude's Home Assistant tools do: a pad isn't the way around the card"""
-        self.assertEqual(TOOLS["controllers_set"]["asks_if"], ["python3", "lib/claude.py", "asks", "{action}"])
+        self.assertEqual(TOOLS["controllers_set"]["asks_if"], ["python3", "lib/claude.py", "asks", "{device}", "{control}", "{action}"])
         for action, said in (("ha.run:script.leave", "yes"), ("ha.toggle:switch.a", "yes"), ("ha.dim:light.study", "yes"),
                              ("volume.system", "no"), ("none", "no"), ("default", "no")):
-            r = subprocess.run(["python3", "lib/claude.py", "asks", action], cwd=HERE.parent, capture_output=True, text=True)
+            r = subprocess.run(["python3", "lib/claude.py", "asks", "xbox", "a", action], cwd=HERE.parent, capture_output=True, text=True)
             self.assertEqual((r.stdout, r.returncode), (said + "\n", 0), action)
+        # Enter back on a button the user took it from: Enter is Allow on Claude's own card
+        mapping.ndsettings.update(mapping.AREA, {"xbox.a": ""})
+        self.assertEqual((claude.asks("xbox", "a", "default"), claude.asks("xbox", "b", "default")), ("yes", "no"))
 
     def test_the_card_names_the_thing(self):
         self.assertEqual(claude.card("launchkey-mk3", "pad9", "ha.run:scene.evening"),

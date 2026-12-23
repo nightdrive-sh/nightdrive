@@ -4,11 +4,11 @@ action in the user's own words ("the first knob dims the study"). Undo puts back
   claude.py list [DEVICE]                  the devices, their controls and the actions there are
   claude.py set DEVICE CONTROL ACTION      an action's id, "none" or "default" (the one it came with)
   claude.py restore DEVICE CONTROL WAS     set's undo: its answer's "was"
-  claude.py asks ACTION                    "yes" when set asks the user on the card first (mcp.json's asks_if)
+  claude.py asks DEVICE CONTROL ACTION     "yes" when set asks the user on the card first (mcp.json's asks_if)
   claude.py card DEVICE CONTROL ACTION     the card's rows, or why it can't be
 
 What is Home Assistant's asks on the card every time, as Claude's own Home Assistant tools do (home-assistant asks): a control
-with a script would otherwise be the way around the question.
+with a script would otherwise be the way around the question. So does "default" where it makes a button Enter again.
 
 Home Assistant's row in Access holds here too: No there, and Claude gives no control anything of it. A scene or a script that
 would open a lock (home-assistant set … --check tells), or anything named as a door's, is refused even with its choice
@@ -103,8 +103,10 @@ def as_claude():
 
 
 def named_as_a_door(entity, name):
-    """By Home Assistant's own words for it. Its --check notes a switch and a script only, as a scene there tells what it sets;
-    one that turns on a door's relay sets a switch, though, and only its name says what that is"""
+    """By Home Assistant's own words for it. Its --check looks at a switch's and a script's own name, and at what a scene sets;
+    here a scene's own name counts too ("Open the garage"), whatever its members are called. A light or a fan opens nothing"""
+    if not entity.startswith("scene."):
+        return False
     if HOME_LIB not in sys.path:
         sys.path.append(HOME_LIB)       # last, so that this folder's own modules stay the ones found
     import opens
@@ -127,7 +129,7 @@ def thing(action):
     if kind == "ha.dim" and not found["dim"]:
         raise cli.Wrong(f"{entity} can't be dimmed, only turned on and off (ha.toggle, on a pad or a button)")
     if kind != "ha.dim" and (checked(entity).get("Note") or named_as_a_door(entity, found["name"])):
-        raise cli.Wrong(f"{entity} looks like a door's, a gate's or a lock's by its name, and a bumped control shouldn't open one. {THEIRS}")
+        raise cli.Wrong(f"{entity} looks like a door's, a gate's or a lock's by its name or by what it uses, and a bumped control shouldn't open one. {THEIRS}")
     return found["name"]
 
 
@@ -143,8 +145,13 @@ def wanted_of(device, cid, action):
     return device, control, value, thing(value) if value else ""
 
 
-def asks(action):
-    return "yes" if mapping.split(action)[0].startswith("ha.") else "no"
+def asks(device, cid, action):
+    if mapping.split(action)[0].startswith("ha."):
+        return "yes"
+    if action != "default":
+        return "no"
+    d = cli.device_of([device, cid], 1)[0]      # one there isn't is refused, as set does
+    return "yes" if d.start.get(cid) == "key.enter" != mapping.actions(d).get(cid) else "no"
 
 
 def card(device, cid, action):
@@ -181,7 +188,7 @@ def restore(device, cid, was):
 def main(argv):
     cmd, *args = argv or [""]
     todo = {"list": (listing, (0, 1)), "set": (put, (3, 3)), "restore": (restore, (3, 3)),
-            "asks": (asks, (1, 1)), "card": (card, (3, 3))}.get(cmd)
+            "asks": (asks, (3, 3)), "card": (card, (3, 3))}.get(cmd)
     if not todo or not todo[1][0] <= len(args) <= todo[1][1]:
         print(__doc__.strip(), file=sys.stderr)
         return 2

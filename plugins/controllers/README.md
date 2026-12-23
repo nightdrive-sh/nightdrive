@@ -55,7 +55,7 @@ study's light. The knob dims it at once.
 Or tell [Claude](../../docs/claude.md): "the Launchkey's first knob dims the study's light", "pad 8 runs the scene Evening", "what do
 the Xbox buttons do?", "when I press pad 9, take a screenshot" (a rule, on its [signal](#signals)).
 
-- Its change shows as a notification with Undo, and Settings › Claude › Access › Controllers says whether it may. What is Home Assistant's it asks you first, every time.
+- Its change shows as a notification with Undo, and Settings › Claude › Access › Controllers says whether it may. What is Home Assistant's it asks you first, every time, and also before it gives a button back an Enter you took from it.
 - It checks the light or the scene in Home Assistant first. What would open a door or a lock it gives no control, nor anything of Home Assistant when that is No in Access.
 
 The same from a terminal:

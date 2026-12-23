@@ -126,6 +126,10 @@ class ServiceTest(unittest.TestCase):
             self.one.press("pad1")
             self.assertEqual(self.started, [])
             desk.locked = False
+            desk.open = lambda: False       # no answer: it may be locked
+            self.one.press("pad1")
+            self.assertEqual(self.started, [])
+            desk.open = lambda: True
             self.one.press("pad1")
         self.assertEqual(self.started, [["tasks", "task", "7"]])
 
@@ -268,7 +272,8 @@ class ServiceTest(unittest.TestCase):
         self.go(0.2)
         self.assertEqual(self.seq.took(), [(0x90, 96, purple)])
         self.seq.play((0x90, 97, 90), (0x90, 98, 90), (0x90, 99, 90))
-        self.go(0.2)
+        with mock.patch.object(self.one, "desk", mock.Mock(open=lambda: True, locked=False)):
+            self.go(0.2)
         self.assertEqual(self.started, [["tasks", "task", "102"],
                                         ["hyprctl", "dispatch", 'hl.dsp.focus({ window = "address:0xabc" })']])
 

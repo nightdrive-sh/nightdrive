@@ -30,7 +30,7 @@
         "additionalProperties": false
       },
       "command": ["python3", "lib/claude.py", "set", "{device}", "{control}", "{action}"],
-      "asks_if": ["python3", "lib/claude.py", "asks", "{action}"],
+      "asks_if": ["python3", "lib/claude.py", "asks", "{device}", "{control}", "{action}"],
       "card": ["python3", "lib/claude.py", "card", "{device}", "{control}", "{action}"],
       "undo": ["python3", "lib/claude.py", "restore", "{device_id}", "{control_id}", "{was}"],
       "notice": "{device}, {control}: {does}",
