@@ -5,7 +5,8 @@
 A long conversation Claude Code carried on in new transcripts (each old one ends with a continued-in record, while the
 session's record keeps the first id): the sessions bar's last line and Companion's view (config/companion/lib
 transcript.py) must come from the newest, and follow it as it grows. claude-sessions runs for real against a made-up
-config dir, with hyprctl and pgrep stubbed to name one stand-in process (a sleep) as the session's window.
+config dir, with hyprctl stubbed to name stand-in processes (named claude, as it looks for them in /proc) as the
+sessions' windows.
 """
 import json
 import os
@@ -23,6 +24,23 @@ import transcript  # noqa: E402
 FIRST = "11111111-1111-4111-8111-111111111111"
 SECOND = "22222222-2222-4222-8222-222222222222"
 THIRD = "33333333-3333-4333-8333-333333333333"
+
+
+def stand_in(test, tmp, cwd, env):
+    """A process named claude that does nothing: Python by a link of that name, as sleep may be a script for coreutils"""
+    link = os.path.join(tmp, "claude")
+    if not os.path.lexists(link):
+        os.symlink(sys.executable, link)
+    proc = subprocess.Popen([link, "-c", "import time; time.sleep(60)"], cwd=cwd, env=env)
+    test.addCleanup(proc.wait)
+    test.addCleanup(proc.kill)
+    return proc
+
+
+def stub(path, body):
+    with open(path, "w") as f:
+        f.write(f"#!/bin/sh\n{body}\n")
+    os.chmod(path, 0o755)
 
 
 def line(**kw):
@@ -75,9 +93,7 @@ class Continued(unittest.TestCase):
         self.folder = os.path.join(self.conf, "projects", "-pm")
         for d in (self.dir, self.folder, os.path.join(self.conf, "sessions")):
             os.makedirs(d)
-        self.proc = subprocess.Popen(["sleep", "60"], cwd=self.dir, env={**os.environ, "CLAUDE_CONFIG_DIR": self.conf})
-        self.addCleanup(self.proc.wait)
-        self.addCleanup(self.proc.kill)
+        self.proc = stand_in(self, self.tmp, self.dir, {**os.environ, "CLAUDE_CONFIG_DIR": self.conf})
         # The session's record names the first transcript, as Claude Code's did
         with open(os.path.join(self.conf, "sessions", f"{self.proc.pid}.json"), "w") as f:
             json.dump({"pid": self.proc.pid, "sessionId": FIRST, "name": "Project Manager", "status": "idle"}, f)
@@ -86,12 +102,11 @@ class Continued(unittest.TestCase):
         clients = os.path.join(self.tmp, "clients.json")
         with open(clients, "w") as f:
             json.dump([{"address": "0xa1", "pid": self.proc.pid}], f)
-        for name, body in (("hyprctl", f'cat "{clients}"'), ("pgrep", f"echo {self.proc.pid}")):
-            path = os.path.join(stubs, name)
-            with open(path, "w") as f:
-                f.write(f"#!/bin/sh\n{body}\n")
-            os.chmod(path, 0o755)
-        self.env = {**os.environ, "HOME": self.home, "PATH": f"{stubs}:{os.environ['PATH']}"}
+        stub(os.path.join(stubs, "hyprctl"), f'cat "{clients}"')
+        # A runtime dir of its own: what was read of the transcripts is kept there between the scans
+        self.runtime = os.path.join(self.tmp, "run")
+        os.makedirs(self.runtime)
+        self.env = {**os.environ, "HOME": self.home, "PATH": f"{stubs}:{os.environ['PATH']}", "XDG_RUNTIME_DIR": self.runtime}
         self.env.pop("CLAUDE_CONFIG_DIR", None)
 
     def write(self, sid, lines):
@@ -124,6 +139,24 @@ class Continued(unittest.TestCase):
         shown = transcript.recent(found["transcript"], found["dir"], found["started"])
         self.assertEqual(shown[-1]["text"], "the very latest")
         self.assertEqual(self.sessions()["last"], "the very latest")
+
+    def test_what_was_kept_of_a_transcript_goes_with_its_changes(self):
+        """The scan keeps each transcript's last line and continuation by its size and time (#5781): both must follow
+        a file that grows, is continued, is written anew, or has a half-written line at its end."""
+        first = self.write(FIRST, chatter(FIRST, 2, "one"))
+        self.assertEqual([self.sessions()["last"] for _ in range(2)], ["one answer 1"] * 2)
+        self.assertTrue(os.path.exists(os.path.join(self.runtime, "nightdrive", "claude-sessions.json")))
+        onward = line(type="continued-in", sessionId=FIRST, continuedInSessionId=SECOND)
+        with open(first, "a") as f:
+            f.write(onward[:40])
+        second = self.write(SECOND, [said("Done.\n\n✅ Ready  \n\n", SECOND)])
+        self.assertEqual(self.sessions()["last"], "one answer 1")
+        with open(first, "a") as f:
+            f.write(onward[40:] + "\n")
+        self.assertEqual((self.sessions()["transcript"], self.sessions()["last"]), (second, "✅ Ready"))
+        with open(first, "w") as f:
+            f.write(said("anew", FIRST) + "\n")
+        self.assertEqual((self.sessions()["transcript"], self.sessions()["last"]), (first, "anew"))
 
     def test_a_project_manager_by_its_name_alone(self):
         """pm, which the PM space and Companion's pinned tiles both read (#3079): the name ends "… Project Manager" or
@@ -167,9 +200,13 @@ class Background(unittest.TestCase):
         self.folder = os.path.join(self.conf, "projects", "-pm")
         for d in (self.pm_dir, self.folder, os.path.join(self.conf, "sessions")):
             os.makedirs(d)
-        # The window's `claude agents`, started in another folder, and the daemon's session, under no window
-        self.agents = self.spawn(self.tmp, {})
-        self.bg = self.spawn(self.pm_dir, {"NIGHTDRIVE_OPENER_PID": "0"})
+        # The window's `claude agents`, started in another folder, and the daemon's session, under no window (its
+        # process isn't named claude)
+        env = {**os.environ, "CLAUDE_CONFIG_DIR": self.conf}
+        self.agents = stand_in(self, self.tmp, self.tmp, env)
+        self.bg = subprocess.Popen(["sleep", "60"], cwd=self.pm_dir, env={**env, "NIGHTDRIVE_OPENER_PID": "0"})
+        self.addCleanup(self.bg.wait)
+        self.addCleanup(self.bg.kill)
         with open(os.path.join(self.folder, FIRST + ".jsonl"), "w") as f:
             f.write(said("the manager's answer", FIRST) + "\n")
         self.record(self.bg.pid, FIRST, self.NAME, kind="bg", cwd=self.pm_dir, procStart=self.start(self.bg.pid))
@@ -177,19 +214,9 @@ class Background(unittest.TestCase):
         os.makedirs(stubs)
         self.clients = os.path.join(self.tmp, "clients.json")
         self.title("◑ " + self.NAME)
-        for name, body in (("hyprctl", f'cat "{self.clients}"'), ("pgrep", f"echo {self.agents.pid}")):
-            path = os.path.join(stubs, name)
-            with open(path, "w") as f:
-                f.write(f"#!/bin/sh\n{body}\n")
-            os.chmod(path, 0o755)
+        stub(os.path.join(stubs, "hyprctl"), f'cat "{self.clients}"')
         self.env = {**os.environ, "HOME": self.home, "PATH": f"{stubs}:{os.environ['PATH']}"}
         self.env.pop("CLAUDE_CONFIG_DIR", None)
-
-    def spawn(self, cwd, env):
-        proc = subprocess.Popen(["sleep", "60"], cwd=cwd, env={**os.environ, "CLAUDE_CONFIG_DIR": self.conf, **env})
-        self.addCleanup(proc.wait)
-        self.addCleanup(proc.kill)
-        return proc
 
     @staticmethod
     def start(pid):
@@ -256,12 +283,9 @@ class TasksRuns(unittest.TestCase):
             os.makedirs(d)
         run = {"address": "", "pid": 0, "dir": self.tmp, "started": 1795987896, "status": "busy", "task": 1}
         runs = [dict(run, id=FIRST, name="#1 one"), dict(run, id=SECOND, name="#2 two", task=2, status="waiting")]
-        # No windows, no claude processes: only the runs; tasks only in ~/.local/bin, as link.sh puts it
-        for path, body in ((os.path.join(stubs, "hyprctl"), "echo '[]'"), (os.path.join(stubs, "pgrep"), "exit 1"),
-                           (os.path.join(local, "tasks"), f"echo '{json.dumps(runs)}'")):
-            with open(path, "w") as f:
-                f.write(f"#!/bin/sh\n{body}\n")
-            os.chmod(path, 0o755)
+        # No windows: only the runs; tasks only in ~/.local/bin, as link.sh puts it
+        stub(os.path.join(stubs, "hyprctl"), "echo '[]'")
+        stub(os.path.join(local, "tasks"), f"echo '{json.dumps(runs)}'")
         self.env = {"HOME": self.home, "PATH": f"{stubs}:/usr/local/bin:/usr/bin:/bin"}
 
     def test_runs_without_local_bin_on_path(self):
@@ -295,21 +319,14 @@ class TaskPms(unittest.TestCase):
             json.dump([{"address": self.address[n], "pid": p.pid} for n, p in procs.items()], f)
         pms = {FIRST: "Alpha PM", "#7": "Beta PM", "#8": "Gamma PM"}
         looks = {FIRST: {"icon": "rocket", "color": "#7198eb"}}   # as if FIRST were a PM: its project's look (#3979)
-        for path, body in ((os.path.join(stubs, "hyprctl"), f'cat "{clients}"'),
-                           (os.path.join(stubs, "pgrep"), "echo " + " ".join(str(p.pid) for p in procs.values())),
-                           (os.path.join(local, "tasks"), f"echo '{json.dumps({'rows': [], 'pms': pms, 'looks': looks})}'")):
-            with open(path, "w") as f:
-                f.write(f"#!/bin/sh\n{body}\n")
-            os.chmod(path, 0o755)
+        stub(os.path.join(stubs, "hyprctl"), f'cat "{clients}"')
+        stub(os.path.join(local, "tasks"), f"echo '{json.dumps({'rows': [], 'pms': pms, 'looks': looks})}'")
         self.env = {"HOME": self.home, "XDG_DATA_HOME": data, "PATH": f"{stubs}:/usr/local/bin:/usr/bin:/bin"}
 
     def spawn(self, cwd, env):
         # Not the caller's NIGHTDRIVE_TASK: a test run from a task's session has one
         clean = {k: v for k, v in os.environ.items() if not k.startswith("NIGHTDRIVE_")}
-        proc = subprocess.Popen(["sleep", "60"], cwd=cwd, env={**clean, "CLAUDE_CONFIG_DIR": self.conf, **env})
-        self.addCleanup(proc.wait)
-        self.addCleanup(proc.kill)
-        return proc
+        return stand_in(self, self.tmp, cwd, {**clean, "CLAUDE_CONFIG_DIR": self.conf, **env})
 
     def test_each_finds_its_pm(self):
         out = subprocess.run([SCRIPT], env=self.env, capture_output=True, text=True, timeout=60, check=True).stdout

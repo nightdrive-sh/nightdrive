@@ -1,156 +1,331 @@
-#!/bin/bash
-# The Claude Code sessions running in a terminal window on this desktop, for the Claude menu (Claude.qml):
-# [{address, pid, dir, started, name, status, waitingFor, last, since}], address = the window (hyprctl clients), started
-# = epoch seconds. The window's title tells the rest live (Claude Code sets it: ✳ when it waits for you, a spinner while it works).
-# account: the Claude Code account it runs on (claude-accounts: its CLAUDE_CONFIG_DIR, ~/.claude without one), and
-# accountDefault, true for ~/.claude's: the sessions bar tags the others with the account's name.
-# From Claude Code's own record of the session (<its config dir>/sessions/PID.json, missing in an old version: then empty):
-# id (its sessionId, "" without a record), name (the session's name, /rename), status (busy, idle, waiting: it asks you something) and waitingFor (what), and
-# last, the last line of its last reply (its transcript), for the sessions bar's hover (SessionsBar.qml); since, when its
-# status last changed (epoch seconds, 0 if unknown): the bar's time, how long a turn has run or it has waited for you.
-# pm: true for a project manager's session (PM_NAME).
-# Tasks' runs come after the windows' sessions: a task's Claude session run inside the Tasks window (plugins/tasks,
-# `tasks runs --sessions`) has no window, so its address is "" and task is its task's number (the bar opens the task).
-# openerPid and openerName: the session that opened it with `nightdrive ask` (terminal-or-claude puts them in its
-# environment), 0 and "" for one you opened; the bar groups a session's openings beside it (SessionGroups.js).
-# pmName: the project manager of the project whose task the session works on (#3981; Tasks' `runs --sessions --pms`,
-# runs_bar.py), "" for none: the bar puts it in that PM's group when nobody here opened it (Do task, a terminal, a
-# resumed session). A window's session is known for a task's by its session id, its NIGHTDRIVE_TASK
-# (terminal-or-claude --task) or its folder, a task's worktree (WORKTREES/<repo>-N).
-# projectIcon and projectColor: a project manager's project's own icon and colour (Tasks' list-look, #3979; runs_bar.py's
-# looks by session id), "" for none: its chip shows that icon instead of the bar's generic ones.
-# transcript: the path of its conversation (<its config dir>/projects/<dir>/<sessionId>.jsonl), "" when not found; Companion
-# reads it (config/companion/lib/transcript.py), as a folder may hold several sessions' transcripts on several accounts.
-# A background session of Claude Code's daemon (`claude --bg`) is listed by the window showing it (`claude agents`),
-# found by the window's title: its record, PID and folder (bg_record). A session in tmux or over ssh has no window of its
-# own and isn't listed.
-set -uo pipefail
-readonly TAIL=300    # transcript lines read from the end for the last reply: a long tool run has no text in between
-readonly LAST=300    # characters of the last line kept
-readonly HOPS=20     # continued-in links followed at most, so a loop of them can't hang the bar
+#!/usr/bin/python3 -I
+"""The Claude Code sessions running in a terminal window on this desktop, for the Claude menu (Claude.qml):
+[{address, pid, dir, started, name, status, waitingFor, last, since}], address = the window (hyprctl clients), started
+= epoch seconds. The window's title tells the rest live (Claude Code sets it: ✳ when it waits for you, a spinner while it works).
+account: the Claude Code account it runs on (claude-accounts: its CLAUDE_CONFIG_DIR, ~/.claude without one), and
+accountDefault, true for ~/.claude's: the sessions bar tags the others with the account's name.
+From Claude Code's own record of the session (<its config dir>/sessions/PID.json, missing in an old version: then empty):
+id (its sessionId, "" without a record), name (the session's name, /rename), status (busy, idle, waiting: it asks you something) and waitingFor (what), and
+last, the last line of its last reply (its transcript), for Claude.qml's done (✅) and the menu; since, when its
+status last changed (epoch seconds, 0 if unknown): the bar's time, how long a turn has run or it has waited for you.
+pm: true for a project manager's session (PM_NAME).
+Tasks' runs come after the windows' sessions: a task's Claude session run inside the Tasks window (plugins/tasks,
+`tasks runs --sessions`) has no window, so its address is "" and task is its task's number (the bar opens the task).
+openerPid and openerName: the session that opened it with `nightdrive ask` (terminal-or-claude puts them in its
+environment), 0 and "" for one you opened; the bar groups a session's openings beside it (SessionGroups.js).
+pmName: the project manager of the project whose task the session works on (#3981; Tasks' `runs --sessions --pms`,
+runs_bar.py), "" for none: the bar puts it in that PM's group when nobody here opened it (Do task, a terminal, a
+resumed session). A window's session is known for a task's by its session id, its NIGHTDRIVE_TASK
+(terminal-or-claude --task) or its folder, a task's worktree (WORKTREES/<repo>-N).
+projectIcon and projectColor: a project manager's project's own icon and colour (Tasks' list-look, #3979; runs_bar.py's
+looks by session id), "" for none: its chip shows that icon instead of the bar's generic ones.
+transcript: the path of its conversation (<its config dir>/projects/<dir>/<sessionId>.jsonl), "" when not found; Companion
+reads it (config/companion/lib/transcript.py), as a folder may hold several sessions' transcripts on several accounts.
+A background session of Claude Code's daemon (`claude --bg`) is listed by the window showing it (`claude agents`),
+found by the window's title: its record, PID and folder (bg_record). A session in tmux or over ssh has no window of its
+own and isn't listed.
+
+The bar runs this every 4 s all day, so it is one process that reads /proc and the records itself: as a shell script it
+started some twenty for each session (#5781). What it read of a transcript it keeps in CACHE, by the file's size and time.
+"""
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+TAIL = 300           # transcript lines read from the end for the last reply: a long tool run has no text in between
+LAST = 300           # characters of the last line kept
+HOPS = 20            # continued-in links followed at most, so a loop of them can't hang the bar
+BLOCK = 256 * 1024   # bytes read at a time from a transcript's end
 # A project manager's session: its name ends "… Project Manager" or "… PM" (ndpm's "Nightdrive Project Manager", "Cold
 # Start PM"). Decided here, once, as pm: the PM space (Claude.qml → hypr/pm-space.lua) and Companion's pinned tiles
 # (companion/lib/sessions.py) both read it. Only the name: a topic such as "#3078 Companion PM order" isn't one (#3079).
-readonly PM_NAME='\s+(project\s+manager|pm)\s*$'
+PM_NAME = re.compile(r"\s+(project\s+manager|pm)\s*$", re.I)
+HOME = os.path.expanduser("~")
 # Tasks' worktrees (plugins/tasks/lib/worktree.py's ROOT): a session in <repo>-N or below works on task N
-readonly WORKTREES=${XDG_DATA_HOME:-$HOME/.local/share}/nightdrive/worktrees
+WORKTREE = re.compile(re.escape(os.environ.get("XDG_DATA_HOME") or HOME + "/.local/share")
+                      + r"/nightdrive/worktrees/[^/]+-([0-9]+)/")
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR", "")
+CACHE = RUNTIME and RUNTIME + "/nightdrive/claude-sessions.json"   # without a runtime dir (a test, CI) nothing is kept
 
-# The rows of Tasks' runs added to the windows' (stdin, a JSON array), when the Tasks plugin is installed; a session
-# both run in Tasks and shown in a terminal is listed once, by its window. Each window's row gets its pmName from
-# Tasks' pms (by its id, else its taskOf, which is then dropped), and a PM's its project's look from looks (#3979); an
-# older tasks gives a bare array, without pms.
-# tasks is found where link.sh links it, not only on PATH: the shell that runs this for the bar may have been started
-# with a PATH without ~/.local/bin, and then no run reached the bar at all (#3891)
-with_tasks_runs() {
-  local windows runs tasks=$HOME/.local/bin/tasks
-  windows=$(cat)
-  [[ -x $tasks ]] || tasks=$(command -v tasks 2>/dev/null) || tasks=
-  # An older tasks (before #3981) has no --pms: its bare rows then
-  runs=$([[ -n $tasks ]] && { "$tasks" runs --sessions --pms --json || "$tasks" runs --sessions --json; } 2>/dev/null) || runs=
-  [[ -n $runs ]] || runs='[]'
-  jq -c --argjson r "$runs" '
-    ($r | if type == "array" then {rows: ., pms: {}, looks: {}} else {rows: (.rows // []), pms: (.pms // {}), looks: (.looks // {})} end) as $t
-    | map(. + {pmName: ($t.pms[.id // ""] // (if .taskOf > 0 then $t.pms["#\(.taskOf)"] else null end) // ""),
-               projectIcon: ($t.looks[.id // ""].icon // ""), projectColor: ($t.looks[.id // ""].color // "")}
-          | del(.taskOf)) as $w
-    | $w + ($t.rows | map(select(.id as $i | ($w | map(.id) | index($i)) == null)))' \
-    <<<"$windows" 2>/dev/null || printf '%s\n' "$windows"
-}
-# The transcript being written now. Claude Code may carry a conversation on in a new transcript (a new sessionId) and
-# end the old one with {"type":"continued-in","continuedInSessionId":…}, while the session's record keeps the first id:
-# without following that, the bar's last line and Companion's view stop where the old file ends (#3134).
-current() {
-  local t=$1 next hop
-  for (( hop = 0; hop < HOPS; hop++ )); do
-    next=$(grep -F '{"type":"continued-in"' "$t" 2>/dev/null \
-             | jq -r 'select(.type == "continued-in") | .continuedInSessionId // empty' 2>/dev/null | tail -n 1)
-    [[ $next =~ ^[A-Za-z0-9-]+$ && -r ${t%/*}/$next.jsonl ]] || break
-    t=${t%/*}/$next.jsonl
-  done
-  printf '%s\n' "$t"
-}
 
-# The record of the background session a window shows (#3200), for a claude with no record of its own: a session of
-# Claude Code's daemon (`claude --bg`, /bg) runs under the daemon, no window's child (its process isn't even named
-# claude), and a terminal shows it with `claude agents`, which has no record. Nothing on disk says which session that
-# shows (the daemon's attach journal names only its PID), but its window's title is the session's name as Claude Code
-# titles any session ("✳ NAME", a spinner while it works). A bg record of that name in the same account whose process
-# lives (procStart: its start time, so a reused PID doesn't count); the newest if there are several.
-bg_record() {
-  local conf=$1 title=$2 p start f
-  [[ -n $title ]] || return
-  jq -r --arg t "$title" 'select(.kind == "bg" and (.name // "") != "" and (.name == $t or .name == ($t | sub("^\\S+\\s+"; ""))))
-        | "\(.updatedAt // 0)\t\(.pid)\t\(.procStart // "")\t\(input_filename)"' "$conf"/sessions/*.json 2>/dev/null \
-    | sort -rn | while IFS=$'\t' read -r _ p start f; do
-        [[ $p =~ ^[0-9]+$ && -r /proc/$p/stat ]] || continue
-        [[ -z $start || $(sed 's/.*) //' "/proc/$p/stat" | awk '{print $20}') == "$start" ]] || continue
-        echo "$f"; break
-      done
-}
+def output(argv):
+    """The command's output, or None when it failed or isn't there"""
+    try:
+        done = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    except OSError:
+        return None
+    return done.stdout.decode(errors="replace") if done.returncode == 0 else None
 
-clients=$(hyprctl -j clients 2>/dev/null) || { echo '[]'; exit 0; }
-now=$(date +%s)
-# The accounts' names by config dir; the first is the default's
-declare -A accounts=()
-default_dir=
-# (--all: a session on an account turned off still goes by its name; #5230)
-while IFS=$'\t' read -r aname adir _; do
-  accounts[$adir]=$aname; [[ -n $default_dir ]] || default_dir=$adir
-done < <("$(dirname "$0")/claude-accounts" --all)
-for pid in $(pgrep -x claude); do
-  # Up the parents to the terminal's window
-  p=$pid addr=
-  while (( p > 1 )); do
-    addr=$(jq -r --argjson p "$p" 'first(.[] | select(.pid == $p) | .address) // empty' <<<"$clients")
-    [[ -n $addr ]] && break
-    p=$(awk '{print $4}' "/proc/$p/stat" 2>/dev/null) || break
-  done
-  [[ -n $addr ]] || continue
-  dir=$(readlink "/proc/$pid/cwd" 2>/dev/null) || continue
-  age=$(ps -o etimes= -p "$pid" | tr -d ' ')
-  # Its environment is readable as it's ours; NUL-separated: its account, and who opened it
-  env=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -E '^(NIGHTDRIVE_OPENER_(PID|NAME)|NIGHTDRIVE_TASK|CLAUDE_CONFIG_DIR)=')
-  conf=$(sed -n 's/^CLAUDE_CONFIG_DIR=//p' <<<"$env"); conf=${conf%/}; conf=${conf:-$default_dir}
-  # A dir no account lists (a one-off CLAUDE_CONFIG_DIR) goes by its own name, as claude-accounts would name it
-  account=${accounts[$conf]:-$(b=${conf##*/}; b=${b#.}; echo "${b#claude-}")}
-  rec="$conf/sessions/$pid.json"
-  # No record: a window showing a background session (bg_record). The session stands in for it, the window kept: its
-  # PID (the sessions it opened name it as their opener, SessionGroups.js), folder, start, account and opener
-  if [[ ! -r $rec ]] && bg=$(bg_record "$conf" "$(jq -r --arg a "$addr" 'first(.[] | select(.address == $a) | .title) // ""' <<<"$clients")") \
-     && [[ -n $bg ]]; then
-    rec=$bg pid=$(jq -r .pid "$rec")
-    dir=$(jq -r '.cwd // empty' "$rec"); dir=${dir:-$(readlink "/proc/$pid/cwd" 2>/dev/null)}
-    age=$(ps -o etimes= -p "$pid" | tr -d ' ')
-    env=$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null | grep -E '^(NIGHTDRIVE_OPENER_(PID|NAME)|NIGHTDRIVE_TASK)=')
-  fi
-  [[ -r $rec ]] && info=$(jq -c '{name: (.name // ""), status: (.status // ""), waitingFor: (.waitingFor // ""), sid: (.sessionId // ""),
-                                    since: ((.statusUpdatedAt // 0) / 1000 | floor)}' "$rec" 2>/dev/null) || info=
-  [[ -n $info ]] || info='{"name":"","status":"","waitingFor":"","sid":"","since":0}'
-  # The last reply's last line: the transcript is <its config dir>/projects/<the dir, mangled>/<sessionId>.jsonl, found
-  # by its id rather than by mangling the dir as Claude Code does
-  last='""' tpath='' sid=$(jq -r .sid <<<"$info")
-  if [[ -n $sid ]]; then
-    for t in "$conf"/projects/*/"$sid".jsonl; do
-      [[ -r $t ]] || continue
-      t=$(current "$t")
-      tpath=$t
-      # As a JSON string, one line however many the reply has
-      last=$(tac "$t" | head -n "$TAIL" | jq -c 'select(.type == "assistant") | [.message.content[]? | select(.type == "text") | .text]
-               | join("\n") | select(test("\\S"))' 2>/dev/null | head -n 1)
-      [[ -n $last ]] || last='""'
-      break
-    done
-  fi
-  opid=$(sed -n 's/^NIGHTDRIVE_OPENER_PID=//p' <<<"$env"); [[ $opid =~ ^[0-9]+$ ]] || opid=0
-  oname=$(sed -n 's/^NIGHTDRIVE_OPENER_NAME=//p' <<<"$env")
-  # The task it works on, for its pmName (with_tasks_runs): its NIGHTDRIVE_TASK, else its worktree's number
-  tnum=$(sed -n 's/^NIGHTDRIVE_TASK=#\{0,1\}//p' <<<"$env")
-  [[ $tnum =~ ^[0-9]+$ ]] || { [[ $dir/ =~ ^"$WORKTREES"/[^/]+-([0-9]+)/ ]] && tnum=${BASH_REMATCH[1]}; } || tnum=0
-  [[ $tnum =~ ^[0-9]+$ ]] || tnum=0
-  jq -nc --arg acc "$account" --argjson accdef "$([[ $conf == "$default_dir" ]] && echo true || echo false)" \
-     --argjson op "$opid" --arg on "$oname" --argjson tn "$tnum" --arg a "$addr" --argjson pid "$pid" --arg d "$dir" --argjson s "$(( now - ${age:-0} ))" --argjson i "$info" \
-     --argjson l "$last" --argjson n "$LAST" --arg tp "$tpath" --arg pm "$PM_NAME" \
-     '{address: $a, pid: $pid, dir: $d, started: $s, id: $i.sid} + ($i | del(.sid)) + {pm: ($i.name | test($pm; "i"))}
-      + {openerPid: $op, openerName: $on, taskOf: $tn, account: $acc, accountDefault: $accdef, transcript: $tp}
-      + {last: ($l | gsub("^\\s+|\\s+$"; "") | split("\n") | map(select(test("\\S"))) | last // "" | .[0:$n])}'
-done | jq -sc 'unique_by(.address)' | with_tasks_runs
+
+def parsed(text, kind):
+    """JSON of that kind (dict, list), or an empty one"""
+    try:
+        value = json.loads(text or "")
+    except ValueError:
+        return kind()
+    return value if isinstance(value, kind) else kind()
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+# --- Processes ---
+
+def stat(pid):
+    """/proc/PID/stat's fields after the name (which may hold spaces): [1] the parent, [19] the start, or []"""
+    return read(f"/proc/{pid}/stat").rpartition(") ")[2].split()
+
+
+def started(pid, now):
+    """When it started, epoch seconds: from the boot time, so it is the same number at every scan"""
+    boot = re.search(r"^btime (\d+)", read("/proc/stat"), re.M)
+    fields = stat(pid)
+    return int(int(boot[1]) + int(fields[19]) / os.sysconf("SC_CLK_TCK")) if boot and len(fields) > 19 else now
+
+
+def environ(pid):
+    """Its environment, readable as it's ours: its account, and who opened it"""
+    return dict(v.split("=", 1) for v in read(f"/proc/{pid}/environ").split("\0") if "=" in v)
+
+
+def cwd(pid):
+    try:
+        return os.readlink(f"/proc/{pid}/cwd")
+    except OSError:
+        return ""
+
+
+def window_of(pid, windows):
+    """The terminal's window it runs in, up its parents"""
+    while pid > 1:
+        if pid in windows:
+            return windows[pid]
+        fields = stat(pid)
+        pid = int(fields[1]) if len(fields) > 1 else 0
+    return None
+
+
+# --- Records ---
+
+def bg_record(conf, title):
+    """The record of the background session a window shows (#3200), for a claude with no record of its own: a session of
+    Claude Code's daemon (`claude --bg`, /bg) runs under the daemon, no window's child (its process isn't even named
+    claude), and a terminal shows it with `claude agents`, which has no record. Nothing on disk says which session that
+    shows (the daemon's attach journal names only its PID), but its window's title is the session's name as Claude Code
+    titles any session ("✳ NAME", a spinner while it works). A bg record of that name in the same account whose process
+    lives (procStart: its start time, so a reused PID doesn't count); the newest if there are several."""
+    names = {title, re.sub(r"^\S+\s+", "", title)} - {""}
+    found = [r for r in (parsed(read(p), dict) for p in glob.glob(glob.escape(conf) + "/sessions/*.json"))
+             if r.get("kind") == "bg" and r.get("name") in names]
+    for r in sorted(found, key=lambda r: r.get("updatedAt") or 0, reverse=True):
+        fields = stat(r.get("pid"))
+        if len(fields) > 19 and str(r.get("procStart") or fields[19]) == fields[19]:
+            return r
+    return {}
+
+
+# --- Transcripts ---
+
+class Transcripts:
+    """What was read of each transcript, kept until it changes: {path: {ino, size, mtime, scanned, next, last}}"""
+
+    def __init__(self):
+        self.old = parsed(read(CACHE), dict) if CACHE else {}
+        self.now = {}      # only those asked for this time, so the kept ones don't pile up
+
+    def entry(self, path):
+        if path in self.now:
+            return self.now[path]
+        st, e = os.stat(path), self.old.get(path)
+        key = {"ino": st.st_ino, "size": st.st_size, "mtime": st.st_mtime_ns}
+        if not e or any(e.get(k) != v for k, v in key.items()):
+            # It only grows: its new lines alone are looked through for where it is continued
+            grown = e and e["ino"] == st.st_ino and e["scanned"] <= st.st_size
+            e = {**key, "scanned": e["scanned"] if grown else 0, "next": e["next"] if grown else "", "last": None}
+            self.scan(path, e)
+        self.now[path] = e
+        return e
+
+    @staticmethod
+    def scan(path, e):
+        with open(path, "rb") as f:
+            f.seek(e["scanned"])
+            for line in f:
+                if line.endswith(b"\n"):     # one still being written is read again
+                    e["scanned"] += len(line)
+                if b'{"type":"continued-in"' in line:
+                    r = parsed(line, dict)
+                    if r.get("type") == "continued-in" and r.get("continuedInSessionId"):
+                        e["next"] = str(r["continuedInSessionId"])
+
+    def current(self, path):
+        """The transcript being written now. Claude Code may carry a conversation on in a new transcript (a new
+        sessionId) and end the old one with {"type":"continued-in","continuedInSessionId":…}, while the session's
+        record keeps the first id: without following that, the bar's last line and Companion's view stop where the old
+        file ends (#3134)."""
+        for _ in range(HOPS):
+            sid = self.entry(path)["next"]
+            onward = f"{os.path.dirname(path)}/{sid}.jsonl"
+            if not re.fullmatch(r"[A-Za-z0-9-]+", sid) or not os.access(onward, os.R_OK):
+                break
+            path = onward
+        return path
+
+    def last(self, path):
+        """The last line of its last reply"""
+        e = self.entry(path)
+        if e["last"] is None:
+            e["last"] = next(filter(None, map(reply_end, lines_back(path, TAIL))), "")
+        return e["last"]
+
+    def keep(self):
+        if not CACHE or self.now == self.old:
+            return
+        tmp = f"{CACHE}.{os.getpid()}"
+        try:
+            os.makedirs(os.path.dirname(CACHE), exist_ok=True)
+            with open(tmp, "w", encoding="utf-8", errors="replace") as f:
+                json.dump(self.now, f)
+            os.replace(tmp, CACHE)
+        except OSError:
+            pass
+
+
+def lines_back(path, count):
+    """The file's last lines, the last one first"""
+    with open(path, "rb") as f:
+        at, rest = f.seek(0, os.SEEK_END), b""
+        while at > 0:
+            step = min(BLOCK, at)
+            at -= step
+            f.seek(at)
+            rest, *whole = (f.read(step) + rest).split(b"\n")
+            for line in filter(None, reversed(whole)):
+                yield line
+                count -= 1
+                if not count:
+                    return
+        if rest:
+            yield rest
+
+
+def reply_end(line):
+    """The last line of the text in a transcript's record, "" when it isn't a reply with some"""
+    r = parsed(line, dict) if b'"assistant"' in line else {}
+    content = (r.get("message") or {}).get("content") if r.get("type") == "assistant" else None
+    texts = [c.get("text") or "" for c in content if isinstance(c, dict) and c.get("type") == "text"] \
+        if isinstance(content, list) else []
+    lines = [part for part in "\n".join(texts).strip().split("\n") if part.strip()]
+    return lines[-1][:LAST] if lines else ""
+
+
+# --- Rows ---
+
+def accounts():
+    """({config dir: its account's name}, the default's dir). --all: a session on an account turned off still goes by
+    its name (#5230)"""
+    out = output([os.path.join(os.path.dirname(os.path.abspath(__file__)), "claude-accounts"), "--all"]) or ""
+    names = {row[1]: row[0] for row in (line.split("\t") for line in out.splitlines()) if len(row) > 1}
+    return names, next(iter(names), HOME + "/.claude")
+
+
+def session(pid, window, names, default_dir, transcripts, now):
+    where, env = cwd(pid), environ(pid)
+    if not where:
+        return None
+    conf = env.get("CLAUDE_CONFIG_DIR", "").removesuffix("/") or default_dir
+    record = f"{conf}/sessions/{pid}.json"
+    if os.access(record, os.R_OK):
+        rec = parsed(read(record), dict)
+    else:
+        # No record: a window showing a background session (bg_record). The session stands in for it, the window kept:
+        # its PID (the sessions it opened name it as their opener, SessionGroups.js), folder, start, account and opener
+        rec = bg_record(conf, window.get("title") or "")
+        if rec:
+            pid = rec["pid"]
+            where, env = rec.get("cwd") or cwd(pid), environ(pid)
+    # The transcript is <its config dir>/projects/<the dir, mangled>/<sessionId>.jsonl, found by its id rather than by
+    # mangling the dir as Claude Code does
+    sid = rec.get("sessionId") or ""
+    paths = glob.glob(f"{glob.escape(conf)}/projects/*/{glob.escape(sid)}.jsonl") if sid else []
+    path = next((p for p in sorted(paths) if os.access(p, os.R_OK)), "")
+    path = path and transcripts.current(path)
+    # The task it works on, for its pmName: its NIGHTDRIVE_TASK, else its worktree's number
+    task = env.get("NIGHTDRIVE_TASK", "").removeprefix("#")
+    if not re.fullmatch(r"[0-9]+", task):
+        task = (WORKTREE.match(where + "/") or ["", "0"])[1]
+    opener, name = env.get("NIGHTDRIVE_OPENER_PID", ""), rec.get("name") or ""
+    return {"address": window["address"], "pid": pid, "dir": where, "started": started(pid, now), "id": sid,
+            "name": name, "status": rec.get("status") or "", "waitingFor": rec.get("waitingFor") or "",
+            "since": int((rec.get("statusUpdatedAt") or 0) // 1000), "pm": bool(PM_NAME.search(name)),
+            "openerPid": int(opener) if re.fullmatch(r"[0-9]+", opener) else 0,
+            "openerName": env.get("NIGHTDRIVE_OPENER_NAME", ""), "taskOf": int(task),
+            # A dir no account lists (a one-off CLAUDE_CONFIG_DIR) goes by its own name, as claude-accounts would name it
+            "account": names.get(conf) or os.path.basename(conf).removeprefix(".").removeprefix("claude-"),
+            "accountDefault": conf == default_dir, "transcript": path, "last": transcripts.last(path) if path else ""}
+
+
+def window_rows(clients):
+    windows = {}
+    for c in clients:
+        windows.setdefault(c.get("pid"), c)     # the first of a terminal with several
+    pids = sorted(int(p) for p in os.listdir("/proc") if p.isdecimal() and read(f"/proc/{p}/comm") == "claude\n")
+    found = [(pid, w) for pid, w in ((pid, window_of(pid, windows)) for pid in pids) if w]
+    if not found:
+        return []
+    (names, default_dir), transcripts, now, rows = accounts(), Transcripts(), int(time.time()), {}
+    for pid, window in found:
+        try:
+            row = session(pid, window, names, default_dir, transcripts, now)
+        except OSError:              # it ended, or its transcript went, as it was read
+            continue
+        if row:
+            rows.setdefault(row["address"], row)
+    transcripts.keep()
+    return [rows[a] for a in sorted(rows)]
+
+
+def with_tasks_runs(windows):
+    """The rows of Tasks' runs added to the windows', when the Tasks plugin is installed; a session both run in Tasks
+    and shown in a terminal is listed once, by its window. Each window's row gets its pmName from Tasks' pms (by its
+    id, else its taskOf, which is then dropped), and a PM's its project's look from looks (#3979); an older tasks gives
+    a bare array, without pms.
+    tasks is found where link.sh links it, not only on PATH: the shell that runs this for the bar may have been started
+    with a PATH without ~/.local/bin, and then no run reached the bar at all (#3891)"""
+    tasks = HOME + "/.local/bin/tasks"
+    if not os.access(tasks, os.X_OK):
+        tasks = shutil.which("tasks")
+    text = None
+    if tasks:
+        text = output([tasks, "runs", "--sessions", "--pms", "--json"])
+        if text is None:             # an older tasks (before #3981) has no --pms: its bare rows then
+            text = output([tasks, "runs", "--sessions", "--json"])
+    runs = parsed(text, dict) or {"rows": parsed(text, list)}
+    pms, looks = runs.get("pms") or {}, runs.get("looks") or {}
+    for w in windows:
+        task, look = w.pop("taskOf"), looks.get(w["id"]) or {}
+        w["pmName"] = pms.get(w["id"]) or (task and pms.get(f"#{task}")) or ""
+        w["projectIcon"], w["projectColor"] = look.get("icon") or "", look.get("color") or ""
+    ids = {w["id"] for w in windows}
+    return windows + [r for r in runs.get("rows") or [] if r.get("id") not in ids]
+
+
+def main():
+    clients = output(["hyprctl", "-j", "clients"])
+    rows = with_tasks_runs(window_rows(parsed(clients, list))) if clients is not None else []
+    # Bytes: a lone surrogate (a name cut in the middle of an emoji) can't be printed as text
+    sys.stdout.buffer.write(json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode(errors="replace") + b"\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -8,6 +8,7 @@ real process (a `sleep` of the test's), so --replace's kill -9 hits nothing else
 /proc (NIGHTDRIVE_LOCK_PROC) and its log from a fake XDG_RUNTIME_DIR.
 """
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -186,7 +187,8 @@ class LockTest(unittest.TestCase):
         self.assertIn("keeps dying (exit 1), hyprlock takes over", self.read("log"))
         self.assertIn("--grace 0", self.read("hyprlock-ran"))
         self.assertIn("NightdriveUnlocked()", self.read("hyprctl"))
-        self.assertIn("SetLockedHint b false", self.read("busctl"))
+        # Said to be locked while hyprlock is up (no lock.qml may have got to say so), and no longer after it
+        self.assertEqual(sorted(re.findall(r"SetLockedHint b (\w+)", self.read("busctl"))), ["false", "true"])
 
     def test_hyprlock_failing_too_exits_with_an_error(self):
         self.write("exits", "1\n" * 10)
