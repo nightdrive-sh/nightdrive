@@ -208,6 +208,8 @@ ShellRoot {
                 toast.show("Removed the folder " + path, { action: "Undo", run: () => win.makeFolder(path) })
             }, win.failed))
         }
+        // ⌘K's note: the keys are its list's then, not still in the search or Claude's field
+        function goNote(id) { openNote(id); if (store.picked === id) view.forceActiveFocus() }
         // ⌘K's folder or tag (NoteJump): every note of it, whatever was searched for, the keys in the list
         function openPlace(place) {
             if (!view.leave()) return

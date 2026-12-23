@@ -274,6 +274,7 @@ Item {
                     }
                     TextInput {
                         id: field
+                        readonly property bool ofMenu: true       // AppKeys: no ⌘K over an open menu
                         anchors.left: glass.right; anchors.leftMargin: 8; anchors.right: parent.right; anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text

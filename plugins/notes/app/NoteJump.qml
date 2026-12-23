@@ -17,7 +17,7 @@ AppGoTo {
                     store.notes.map(n => ({ text: n.title, glyph: "file-text", detail: n.folder || "", note: n.id, section: "Notes", whenTyped: true })))
     }
     onPicked: place => {
-        if (place.note !== undefined) win.openNote(place.note)
+        if (place.note !== undefined) win.goNote(place.note)
         else win.openPlace(place)
     }
 }

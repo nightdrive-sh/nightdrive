@@ -46,6 +46,12 @@ class Notes(appkeys_case.Case):
         s = app.until(lambda s: self.pick(s) == 4)
         self.assertEqual((self.pick(s), self.on_row(s), s["field"]), (4, "All notes", False))
 
+    def test_go_to_a_note_from_the_search(self):
+        """The keys leave the field ⌘K was pressed in."""
+        app = self.fresh()
+        s = app.press("/", "ctrl+k", *"gard", "Return", quiet=300)
+        self.assertEqual((self.pick(s), s["field"]), (2, False))
+
     def test_link_while_writing(self):
         self.link_while_writing("list", "Return")
 

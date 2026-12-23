@@ -84,6 +84,15 @@ class Files(appkeys_case.Case):
             return now > was if token in ("↓", "j") else now <= was
         return super().right(token, a, b)
 
+    def test_no_go_to_over_a_menu(self):
+        """Left open under ⌘K's, the file's menu would act on what is picked in the place gone to."""
+        app = self.fresh()
+        opened = app.press("j", "Menu", quiet=300)
+        self.assertIn("Rename", " ".join(opened["texts"]))
+        for key in ("ctrl+k", "meta+k"):
+            self.assertFalse([t for t in app.press(key, quiet=300)["texts"] if t.startswith("Go to a place")], key)
+        self.assertTrue([t for t in app.press("Escape", "ctrl+k", quiet=300)["texts"] if t.startswith("Go to a place")])
+
 
 if __name__ == "__main__":
     appkeys_case.main()

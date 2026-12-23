@@ -316,6 +316,9 @@ Item {
     // in the window: Forge's ⌘⌫ with the model full screen over the list
     // "quit" among them is then does.quit's alone (Files' big preview, a layer over its window)
     property var asKeys: []
+    // No ⌘K over another menu: left open under it, that one would act on what is in the place gone to (Files' Cut). AppGoTo's
+    // own field closes it with ⌘K itself
+    readonly property bool inMenu: !!Window.activeFocusItem && Window.activeFocusItem.ofMenu === true
     component Cmd: Shortcut {
         required property string does
         property bool inField: true             // in a text field too, whose own ⌘C ⌘Z these aren't
@@ -325,6 +328,7 @@ Item {
         // And with the key sheet up: the key then comes to pressed(), which closes it and does nothing else
         enabled: (root.enabled || root.overPanel.indexOf(does) >= 0) && !(root.sheet && root.sheet.shown && root.sheetTakes)
                  && root.has(does) && root.asKeys.indexOf(does) < 0 && (inField || root.inFields.indexOf(does) >= 0 || !root.typing()) && !(does === "select" && root.reading())
+                 && !(does === "goto" && root.inMenu)
         onActivated: {
             root.c.pointedRow = null            // as c.moved(e) does for the keys: j after ⌘A goes on from the pick
             root.act(does, sequences[0].endsWith("+A") ? "⌘a" : "")
