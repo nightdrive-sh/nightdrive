@@ -60,6 +60,11 @@ and answers like `100 eur in usd` ([The Launcher](docs/launcher.md)).
 
 ![The Launcher: Ask Claude, Apps, Clipboard, Sessions, Tools, Keybindings, Settings, System and Power](docs/screenshots/launcher.jpg)
 
+### Screen recording
+
+**⌘⌥R** records a region, a window or a display as an MP4 in your Videos folder, with the microphone, the computer's sound,
+both or neither; ⌘⌥R again stops it ([Screen recording](docs/desktop.md#screen-recording)).
+
 ### Claude, built in
 
 [Claude Code](https://claude.com/claude-code) is part of the desktop, as far as you let it be: Hyper Space asks Claude

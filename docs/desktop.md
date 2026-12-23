@@ -70,6 +70,26 @@ edge) leaves the keyboard where it was, until the mouse moves on into a window o
 the install and `nightdrive update` add their `tesseract-langpack-<lang>` and list them in
 `~/.config/nightdrive/ocr-languages`, e.g. `eng+fin`. Edit that file to choose others (each needs its langpack).
 
+## Screen recording
+
+⌘⌥R records the screen as an MP4. Pick what as with a screenshot: drag a region, click a window, or right-click for the
+whole display. ⌘⌥R again, or a click on the red dot and time in the top bar, stops it.
+
+- **Files** go to your Videos folder as `screen-recording_<date>_<time>.mp4`. The notification opens the video or shows it
+  in Files.
+- **Launcher › Tools › Screen Recording** starts a region, a window or the screen (the display the pointer is on), and has
+  two switches: **Record the microphone** and **Record the computer's sound**. Both are off until you turn them on, and
+  the choice stays, for ⌘⌥R too.
+- A window is recorded as the place it was in: what comes over it is in the video, and it isn't followed if it moves. A
+  region over two displays is cut to the one with most of it.
+- It records 60 pictures a second, 30 when the area is larger than 2560×1440 pixels.
+- From a terminal or a key of your own: `nightdrive screen-record toggle region` (or `window`, `screen`), and `stop`.
+- Claude can record too, when you allow each one ([What each area gives](claude.md#what-each-area-gives)), and
+  a rule can act on a finished video ([Signals](signals.md)).
+
+To film an app's window without your desktop in it, for a demo: `nightdrive testwin record`
+([The sandbox](sandbox.md#one-apps-window-nightdrive-testwin)).
+
 ## Games
 
 The controller's Xbox button opens [Games](../plugins/games/README.md) (without that app, Launcher › Games), and the

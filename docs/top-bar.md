@@ -18,7 +18,7 @@ enough, the logo and then the empty workspaces make room.
 | **Sound** | volume and the output, the microphone's volume and which one |
 | **Headphones** | while Bluetooth headphones are connected: their battery (AirPods per pod and case), an EQ preset made for them, noise cancelling, and music or headset mode |
 | **Microphone**, **Camera** | only while an app uses them: which apps |
-| **Red dot and a time** | only while the screen is recorded (⌘⌥R): a click stops it |
+| **Red dot and a time** | only while [the screen is recorded](desktop.md#screen-recording) (⌘⌥R): a click stops it |
 | **Notifications** | the ones you've had, and Do Not Disturb ([below](#notifications)) |
 | **Music** | what Deck is playing, and the controls |
 | **Claude** | your Claude Code sessions and usage limits ([Claude sessions](sessions.md)) |

@@ -26,8 +26,8 @@ rates refresh daily. Settings › Launcher › *Decimal comma in results* answer
   same on all your computers.
 - **Remind** and **Schedule**: something to tell you, or to run, later ([Reminders](reminders.md)).
 - **Rules**: what the desktop does when something happens ([Signals](signals.md#rules)).
-- **Screen Recording**: a region, a window or a display as an MP4 in Videos (⌘⌥R too). It is silent until you turn on
-  the microphone, the computer's sound or both; the choice stays. ⌘⌥R again, or a click on the top bar's red dot, stops it.
+- **[Screen Recording](desktop.md#screen-recording)**: a region, a window or the screen as an MP4 in Videos (⌘⌥R too),
+  with the microphone, the computer's sound, both or neither.
 - **Screenshot**, **Emoji** and **Color Picker**.
 - Found by searching: **Rename current space** names the workspace you're on in the bar, and **Clean keyboard** locks
   the keyboard and touchpad for a while ([Cleaning the keyboard](desktop.md#cleaning-the-keyboard)).
