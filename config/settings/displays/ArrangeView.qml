@@ -11,7 +11,8 @@ import qs.kit
 GridLayout {
     id: view
     required property QtObject c
-    property bool shows: true               // seen: the screens are followed only then
+    required property Desk desk             // the screens, kept beyond the view
+    readonly property Screens screens: desk.screens
     signal said(string text, bool danger)
 
     // The view's part in the window's keys (ViewPane.qml): the picked screen's choices are its rows
@@ -55,21 +56,6 @@ GridLayout {
         if (s.away) screens.bringBack(s.id); else screens.putAway(s.id)
     }
 
-    Screens {
-        id: screens
-        visible: false                                      // no place in the grid
-        follows: view.shows
-        onChanged: view.said("Arranged", false)
-        onErrorChanged: if (error !== "") view.said(error, true)
-        onScreensChanged: displayCtl.refresh()              // a reload or a display plugged in: its settings may be new too
-    }
-    DisplayCtl {
-        id: displayCtl
-        visible: false
-        onApplied: screens.refresh()                        // a new scale or resolution resizes it, and display fits the arrangement
-        onErrorChanged: if (error !== "") view.said(error, true)
-    }
-
     // Wide: the picture on the left, a line, the picked screen's panel on the right. Narrow: one under the other
     readonly property bool wide: width >= 640
     columns: wide ? 3 : 1
@@ -81,7 +67,7 @@ GridLayout {
         Layout.fillHeight: view.wide
         Layout.preferredHeight: view.wide ? -1 : Math.max(220, view.height * 0.46)
         c: view.c
-        model: screens
+        model: view.screens
         selected: view.current ? view.current.id : ""
         onPicked: id => { view.picked = id; settings.forceActiveFocus() }
         onRefused: text => view.said(text, true)
@@ -98,7 +84,7 @@ GridLayout {
         Layout.fillWidth: !view.wide
         Layout.preferredWidth: view.wide ? Math.min(320, view.width * 0.4) : -1
         c: view.c
-        ctl: displayCtl
+        ctl: view.desk.ctl
         screen: view.current
         onMakeMain: screens.makeMain(view.current.id)
         onToggleAway: view.toggleAway(view.current)

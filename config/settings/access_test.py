@@ -108,6 +108,12 @@ class OwnKeys(unittest.TestCase):
             self.assertNotIn("AccessView", s["focus"], key)
             self.assertIn("Claude", s["texts"], key)
 
+    def test_a_choice_outlives_the_view(self):
+        path = self.app.home / ".config/nightdrive/claude-access.json"
+        self.app.press("3", "l", "3", "l", "3", "Escape")       # left with the first still being written
+        self.app.until(lambda _: path.exists() and path.read_text().count('"no"') == 3, 10)
+        self.assertEqual(path.read_text().count('"no"'), 3)
+
     def test_opened_at_details(self):
         self.open("apps-files details")
         s = self.app.until(lambda s: s["panels"])

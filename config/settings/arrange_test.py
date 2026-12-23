@@ -90,6 +90,11 @@ class Arrange(unittest.TestCase):
             self.assertIn("Arrange displays", s["rows"][appkeys_case.row_pick(s)]["text"], key)
             self.assertIn("Displays", s["texts"])
 
+    def test_a_move_outlives_the_view(self):
+        arrange = self.app.home / ".config/hypr/scripts/arrange"
+        arrange.write_text(arrange.read_text().replace("import json, sys", "import json, sys, time\ntime.sleep(0.4)"))
+        self.assertEqual(self.asked("TEST-1", "Left", "Down", "h"), ["step TEST-1 left", "step TEST-1 below"])
+
     def test_search_over_it(self):
         s = self.app.press("/", *"night light")
         self.assertIn("Night light", s["rows"][0]["text"])

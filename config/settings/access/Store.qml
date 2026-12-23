@@ -113,5 +113,6 @@ QtObject {
         run(["level", level])
     }
 
-    Component.onCompleted: { refresh(); status.running = true }
+    // As the view opens, the first time and again
+    function read() { refresh(); status.running = true }
 }

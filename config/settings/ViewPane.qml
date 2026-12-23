@@ -20,16 +20,35 @@ Loader {
     signal leaving()
     sourceComponent: name === "displays" ? displays : name === "access" ? access : null
 
+    // What a view reads and writes with outlives it: a choice made just before Esc is still being written. Made as first needed
+    readonly property var made: ({})
+    function kept(name, component) { return made[name] || (made[name] = component.createObject(pane)) }
+    Component {
+        id: deskMade
+        Displays.Desk {
+            follows: pane.name === "displays" && pane.shows && pane.visible
+            onSaid: (text, danger) => pane.said(text, danger)
+        }
+    }
+    Component {
+        id: storeMade
+        Access.Store { onErrorChanged: if (error !== "" && pane.name !== "access") pane.said(error, true) }     // in the view it shows by itself
+    }
     Component {
         id: displays
         Displays.ArrangeView {
             c: pane.c
-            shows: pane.shows && pane.visible
+            desk: pane.kept("desk", deskMade)
             onSaid: (text, danger) => pane.said(text, danger)
         }
     }
     Component {
         id: access
-        Access.AccessView { c: pane.c; behind: pane.behind; over: pane.over; onLeaving: pane.leaving() }
+        Access.AccessView {
+            c: pane.c; behind: pane.behind; over: pane.over
+            store: pane.kept("store", storeMade)
+            onLeaving: pane.leaving()
+            Component.onCompleted: store.read()
+        }
     }
 }

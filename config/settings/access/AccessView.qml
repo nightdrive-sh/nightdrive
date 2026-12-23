@@ -13,6 +13,7 @@ ColumnLayout {
     id: view
     required property QtObject c
     required property Item behind               // the window's content, off under a panel
+    required property Store store               // what applies, and the writes: kept beyond the view
     required property Item over                 // what the panels and the drop-down fill: the window
     spacing: 14
 
@@ -55,8 +56,6 @@ ColumnLayout {
     property int col: 0                         // its column: 0–2 Read, Modify, Delete; 3 the panel
     property string askLevel: ""                // a level waiting for its yes (it would undo the user's own choices)
     readonly property var areas: store.areas
-
-    Store { id: store }
 
     function rights(i) { return areas[i] ? areas[i].rights : {} }
     // The column on a right the row has, nearest to where it was: a row without Delete doesn't hold the keys on a dash
