@@ -16,7 +16,24 @@ QtObject {
     required property QtObject recorder
     required property QtObject takes
 
-    // A take that would record nothing isn't begun, and why is said (#5767)
+    // Why a take begun now would record nothing, or not the armed input ("": it would): said instead of a count-in and a
+    // red Record over nothing (#5767). An audio track picked and not armed is refused though a keyboard's pads would
+    // still reach the drum track: whether it has pads isn't known, and a sung take lost costs more than picking the drums
+    readonly property bool keysHeard: engine.midiPorts.length > 0 && !studio.audioTrack
+    readonly property string noTake: takes.canRecord ? ""
+        : takes.armed >= 0 ? "The input is still opening: record again in a moment"
+        : studio.audioTrack ? studio.track.name + " isn't armed: arm it to record onto it, or pick the track to play"
+        : keysHeard ? ""
+        : "Nothing to record from: no MIDI keyboard on the computer, and no audio track armed"
+    // The audio take ended by itself (its track disarmed, another armed, the engine couldn't begin it): Record goes on
+    // only for a keyboard, else it would stay red over nothing. The song plays on; a count-in ends
+    function cut() {
+        if (!recorder.on || keysHeard) return
+        if (studio.counting) studio.stop()
+        else recorder.stop()
+    }
+
+    // A take that would record nothing isn't begun, and why is said
     function refused() {
         if (studio.noTake === "") return false
         studio.say(studio.noTake, true)

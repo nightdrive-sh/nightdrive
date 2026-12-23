@@ -76,7 +76,10 @@ Item {
     AudioTakes {
         id: takes
         song: song; engine: studio.engine; folder: studio.folder
+        counting: studio.counting
         onSay: (text, bad) => studio.say(text, bad)
+        onCut: keyboardRec.cut()
+        onLate: name => { if (recorder.on) studio.say(name + " is armed: record again to take onto it", true) }
     }
     readonly property bool audioTrack: track !== null && track.kind === "audio"
 
@@ -149,13 +152,7 @@ Item {
     readonly property bool recording: (recorder.on || takes.recording) && !counting
     // Whether Record has a place here: a MIDI keyboard, or an audio track picked or armed
     readonly property bool canRecord: engine.midiPorts.length > 0 || takes.canRecord || audioTrack
-    // Why a take begun now would record nothing, or not the armed input ("": it would): said instead of a count-in and a
-    // red Record over nothing (#5767)
-    readonly property string noTake: takes.canRecord ? ""
-        : takes.armed >= 0 ? "The input is still opening: record again in a moment"
-        : audioTrack ? track.name + " isn't armed: arm it to record onto it"
-        : engine.midiPorts.length > 0 ? ""
-        : "Nothing to record from: no MIDI keyboard on the computer, and no audio track armed"
+    readonly property string noTake: keyboardRec.noTake
     readonly property Item toast: toastCard
 
     readonly property var project: song.project

@@ -49,6 +49,10 @@ ShellRoot {
         property var sent: []
         signal midi(var m)
         signal recorded(var m)
+        signal recordBegun()
+        signal failed(string message)
+        signal armAnswered(string error)
+        property string takeError: ""
         property bool slow: false           // as the real one: it says it has stopped a moment later
         property int took: 0                // takes begun (record)
         function send(o) {
@@ -158,7 +162,28 @@ ShellRoot {
                         eng.armed = studio.track.id; o.armed = tried("punch"); studio.stop()
                         eng.recorded({ track: studio.track.id, path: "", start: 0, len: 0, dropped: 0 })
                         studio.audioTakes.armed = -1; eng.armed = -1; s.pick(0); eng.midiPorts = []; root.sent()
-                        o.nothing = tried("punch"); o.shown = studio.canRecord },
+                        o.nothing = tried("punch"); o.shown = studio.canRecord
+                        // An audio take alone, ended or never begun without Stop: Record goes out with it
+                        const t = studio.audioTakes, voice = s.project.tracks[1].id
+                        const end = () => { eng.recorded({ track: voice, path: "", start: 0, len: 0, dropped: 0 }); return [studio.recording, studio.counting, studio.message] }
+                        const go = beat => { t.arm(voice); eng.armed = voice; eng.armAnswered(""); eng.takeError = ""
+                                             if (beat) root.playAt(beat); else eng.playing = false
+                                             studio.message = ""; root.press("punch") }
+                        s.pick(1)
+                        go(); o.wasCounting = studio.counting; t.arm(-1); o.cutCount = end()
+                        go(3); eng.recordBegun(); o.wasRed = studio.recording; t.arm(-1); o.cutTake = [end()[0], eng.playing]
+                        go(3); eng.failed("No room"); o.neverBegun = [studio.recording, t.recording, t.ending]
+                        go(3); eng.recordBegun(); eng.failed("Another thing"); o.goesOn = [studio.recording, t.recording]
+                        // A full disk stays the reason
+                        eng.takeError = "No space left"; root.press("punch"); o.full = end()[2]
+                        // With a keyboard on a track of its own, Record goes on; the track armed meanwhile says so
+                        eng.midiPorts = ["keys"]; s.pick(0)
+                        go(3); eng.recordBegun(); t.arm(-1); end(); o.keysOn = studio.recording
+                        t.arm(voice); o.late = studio.message; root.press("punch"); t.arm(-1)
+                        // An input that failed to open late, another track armed since
+                        t.arming = 0; t.arm(1); t.arm(voice)
+                        while (t.arming > 1) eng.armAnswered("No such input")
+                        o.other = t.armed === voice; eng.armAnswered("No such input"); o.own = t.armed },
             ]
             tick.start()
         }
@@ -257,6 +282,18 @@ class KeyboardRec(unittest.TestCase):
         self.assertEqual((self.out["armed"]["said"], self.out["armed"]["state"]["counting"]), ("", True))
         self.assertIn("no MIDI keyboard", self.out["nothing"]["said"])
         self.assertEqual((self.out["nothing"]["sent"], self.out["shown"]), ([], False))
+
+    def test_a_take_ended_without_stop_leaves_no_red_record(self):
+        o = self.out
+        self.assertEqual((o["wasCounting"], o["cutCount"]), (True, [False, False, ""]))
+        self.assertEqual((o["wasRed"], o["cutTake"]), (True, [False, True]))
+        self.assertEqual((o["neverBegun"], o["goesOn"]), ([False, False, False], [True, True]))
+        self.assertIn("No space left", o["full"])
+        self.assertTrue(o["keysOn"])
+        self.assertIn("record again", o["late"])
+
+    def test_a_late_failure_leaves_the_track_armed_since(self):
+        self.assertEqual((self.out["other"], self.out["own"]), (True, -1))
 
 
 if __name__ == "__main__":

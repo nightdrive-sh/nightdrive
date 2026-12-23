@@ -66,6 +66,7 @@ Item {
     signal exported(string path)
     signal songs(var list)
     signal failed(string message)
+    signal recordBegun()                      // its answer to record, when the take's file is open
     signal armAnswered(string error)          // the engine's answer to arm: "" or why it couldn't
     signal recorded(var m)
     signal peaks(var m)
@@ -136,6 +137,7 @@ Item {
             takeStart = m.start === null || m.start === undefined ? NaN : m.start
             takeError = m.error || ""
             break
+        case "recording": eng.recordBegun(); break
         case "recorded": takeSecs = -1; eng.recorded(m); break
         case "peaks": eng.peaks(m); break
         case "stats": stats = m; break
