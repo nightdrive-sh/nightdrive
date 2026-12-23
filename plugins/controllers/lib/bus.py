@@ -5,7 +5,11 @@ bare environment mustn't find the user's, #3816)."""
 import json
 import os
 import socket
+import sys
 import time
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/signals"))
+import signal_send  # noqa: E402
 
 SRC = "controllers"
 STATUS = "session.status"
@@ -19,17 +23,7 @@ def path(name):
 
 
 def send(topic, data):
-    p = path("emit.sock")
-    if not p:
-        return False
-    msg = {"v": 1, "t": topic, "kind": "event", "ts": time.time(), "src": SRC, "data": data}
-    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
-        s.setblocking(False)
-        try:
-            s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), p)
-            return True
-        except OSError:
-            return False
+    return signal_send.send(SRC, topic, data)
 
 
 class Turns:

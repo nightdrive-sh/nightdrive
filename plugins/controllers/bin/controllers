@@ -15,29 +15,18 @@ APP_TITLE=Controllers
 APP_IPC=controllers
 . "$QS_DIR/kit/app.sh"
 
-# The service, and Controllers among the desktop's apps (share/controllers.desktop) with Exec's full path filled in: the
-# compositor's PATH may not have ~/.local/bin.
+# The service, and Controllers among the desktop's apps
 install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
   python3 -I "$LIB/main.py" enable || return
   systemctl --user try-restart nightdrive-controllers.service 2>/dev/null || true   # one that ran already has its old code
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/controllers.svg" "$icons/nightdrive-controllers.svg"
-  sed "s|^Exec=controllers|Exec=$HOME/.local/bin/controllers|" "$APP_DIR/share/controllers.desktop" > "$apps/nightdrive-controllers.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
-  echo "Installed: $apps/nightdrive-controllers.desktop"
+  entry_add nightdrive-controllers
 }
 
 # Out of the desktop's apps, and its service off; the actions stay in the shared settings
 uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
   python3 -I "$LIB/main.py" disable
-  rm -f "$data/applications/nightdrive-controllers.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-controllers.svg"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_remove nightdrive-controllers
   echo "Controllers is out of your apps; your actions stay in the settings."
 }
 
