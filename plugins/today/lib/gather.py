@@ -141,7 +141,7 @@ def newest_message(thread):
                            capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired):
         return ""
-    line = p.stdout.strip().splitlines()[:1]
+    line = p.stdout.split("\n")[:1]     # not splitlines: an id may hold what it cuts at (Mail's ids.printed)
     return line[0][3:] if p.returncode == 0 and line and line[0].startswith("id:") else ""
 
 

@@ -29,9 +29,16 @@ def string(text):
 
 def message(mid):
     """The s-expression that finds a message by its id, as the database has it (unchecked: it is quoted). Taken as it
-    is: `notmuch search --output=messages` prints "id:" before each, which its reader takes off, once. Not here too, as
+    is: `notmuch search --output=messages` prints "id:" before each, which printed() takes off, once. Not here too, as
     a stranger's Message-ID may itself start with "id:", and would become another message's (#5828)."""
     return f"(id {string(mid)})"
+
+
+def printed(out):
+    """The ids in what `notmuch search --output=messages` printed: one a line, "id:" before each. Split at line feeds
+    only: split() and splitlines() also cut at control characters and no-break spaces, which a Message-ID may hold, and
+    <x\\x1fid:victim@b.c> would then give victim@b.c (#5828)."""
+    return [line.removeprefix("id:") for line in out.split("\n") if line]
 
 
 def messages(mids):

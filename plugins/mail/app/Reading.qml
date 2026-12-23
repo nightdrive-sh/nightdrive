@@ -194,7 +194,7 @@ QtObject {
         const i = win.threads.findIndex(t => t.thread === id)
         if (i >= 0 && !turning) { if (win.onePane) win.readerOpen = true; open(i); return }
         nm.run(["search", "--output=messages", "--exclude=false", "thread:" + id], out => {
-            const first = out.split("\n")[0].trim().replace(/^id:/, "")
+            const first = out.split("\n")[0].replace(/^id:/, "")
             if (first) openMessage(first, () => {}); else win.say("That thread is gone")
         })
     }

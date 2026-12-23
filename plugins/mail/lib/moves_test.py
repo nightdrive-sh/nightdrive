@@ -108,6 +108,19 @@ class Moves(unittest.TestCase):
         self.assertNotIn("inbox", self.tags("id:a1@b.c"))
         self.assertEqual((self.folder_of("a1@b.c"), self.tags("a1@b.c")), (["INBOX"], before))
 
+    def test_an_id_with_another_after_a_separator(self):
+        # Python's split() cuts at \x1f and a no-break space, notmuch doesn't: the rest was read as another's id
+        for i, sep in enumerate(("\x1f", "\u00a0")):
+            with self.subTest(sep=sep):
+                mid = f"q{i}{sep}id:a1@b.c"
+                self.deliver(mid, "Mallory <m@evil.example>", f"Split{i}")
+                self.notmuch("new", "--quiet")
+                before = self.tags("a1@b.c")
+                thread = self.notmuch("search", "--output=threads", f"subject:Split{i}").strip()
+                self.assertEqual(json.loads(self.inbox("archive", thread).stdout)["ids"], [mid])
+                self.assertEqual((self.folder_of("a1@b.c"), self.tags("a1@b.c")), (["INBOX"], before))
+                self.assertEqual(self.run_lib("move.py", "Trash", f"subject:Split{i}", "acc/Archive")["ids"], [mid])
+
     def test_more_than_one_argument_holds(self):
         # 3000 ids of ~200 characters are past what one argument may hold on any of our machines (128 or 512 KiB)
         n = 3000

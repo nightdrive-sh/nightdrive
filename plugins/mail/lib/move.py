@@ -139,9 +139,7 @@ def moved_files(dest, query, sources, unread, syntax):
     def lost(files):
         return any(source(f) and not os.path.exists(f) for f in files)
 
-    # notmuch prints "id:" before each: taken off here and nowhere after (ids.message)
-    printed = notmuch("search", "--output=messages", "--exclude=false", *syntax, "--", query).split()
-    found = [line.removeprefix("id:") for line in printed]
+    found = ids.printed(notmuch("search", "--output=messages", "--exclude=false", *syntax, "--", query))
     if not found:
         return 0, []
     known = all_files(found) if len(found) > 1 else {}

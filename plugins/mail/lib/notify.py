@@ -62,10 +62,10 @@ def announce():
     else:
         for thread in new:
             # The thread's newest unread message in the inbox: the one that is new.
-            msg = notmuch("search", "--output=messages", "--sort=newest-first", "--limit=1",
-                          f"thread:{thread['thread']} and ({NEW})").split()
-            if msg and not tell(msg[0].removeprefix("id:")):
-                detached("wait", msg[0].removeprefix("id:"))
+            msg = ids.printed(notmuch("search", "--output=messages", "--sort=newest-first", "--limit=1",
+                                      f"thread:{thread['thread']} and ({NEW})"))
+            if msg and not tell(msg[0]):
+                detached("wait", msg[0])
     # Everything new is announced now, older mail stays quiet.
     if notmuch("count", NEW).strip() != "0":
         notmuch("tag", "+notified", "--", NEW)

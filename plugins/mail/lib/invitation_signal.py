@@ -27,7 +27,7 @@ def with_invitation(mids):
         return []
     out = subprocess.run(["notmuch", "search", "--output=messages", "--exclude=false", "--query=sexp",
                           QUERY.format(ids=ids.messages(mids))], capture_output=True, text=True, check=True).stdout
-    found = {line.removeprefix("id:") for line in out.split()}
+    found = set(ids.printed(out))
     return [m for m in mids if m in found]
 
 

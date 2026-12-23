@@ -31,7 +31,7 @@ import subprocess
 import sys
 import time
 
-from ids import notmuch
+from ids import notmuch, printed
 
 STATE = os.path.expanduser("~/.local/state/nightdrive/mail-signals.json")
 SLACK = 86400          # seconds a new message may be dated before now (clocks, slow servers): watch.py's
@@ -159,8 +159,8 @@ def new():
         state["rev"] = rev
         if not isinstance(last, int):
             # The first run: what is there now is the baseline, not news
-            ids = notmuch("search", "--output=messages", f"date:@{now - SLACK}..").split()
-            state["seen"] = {i.removeprefix("id:"): now for i in ids[-SEEN_MAX:]}
+            there = printed(notmuch("search", "--output=messages", f"date:@{now - SLACK}.."))
+            state["seen"] = {i: now for i in there[-SEEN_MAX:]}
             return 0
         seen = state["seen"]
         query = candidates(last, now - SLACK)

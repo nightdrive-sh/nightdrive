@@ -74,13 +74,13 @@ def matching(mids, waiting=None, notmuch=None):
     out = {}
     for r in waiting:
         try:
-            found = notmuch("search", "--output=messages", "--query=sexp",
-                            f"(and {r['row']['sexp']} {ids.messages(mids)})").split()
+            found = ids.printed(notmuch("search", "--output=messages", "--query=sexp",
+                                        f"(and {r['row']['sexp']} {ids.messages(mids)})"))
         except (subprocess.CalledProcessError, OSError) as e:
             print(f"mail watch {r['row']['id']}: {e}", file=sys.stderr)
             continue
         for m in found:
-            out.setdefault(m.removeprefix("id:"), []).append(r["id"])
+            out.setdefault(m, []).append(r["id"])
     return out
 
 

@@ -250,6 +250,11 @@ class Forms(unittest.TestCase):
     def test_database_ids_are_quoted(self):
         self.assertEqual(ids.message('x"y\\z'), '(id "x\\"y\\\\z")')
 
+    def test_printed_ids_are_cut_at_line_feeds_only(self):
+        odd = ["q\x1fid:a@b.c", "q\u00a0id:a@b.c", "q\x85x@y", "id:a@b.c"]
+        self.assertEqual(ids.printed("".join(f"id:{i}\n" for i in odd)), odd)
+        self.assertEqual(ids.printed(""), [])
+
     def test_an_id_that_starts_with_id_is_its_own(self):
         """A stranger's Message-ID "id:x@y" isn't x@y (#5828)"""
         self.assertEqual(ids.messages(["id:x@y", "x@y"]), '(or (id "id:x@y") (id "x@y"))')

@@ -30,11 +30,11 @@ def message_id(ident):
     """A message's id: as given, or a thread's newest message's."""
     if ident.startswith("thread:"):
         ids.one(ident)
-        found = notmuch("search", "--output=messages", "--sort=newest-first", "--limit=1", "--exclude=false",
-                        "--query=sexp", ids.term(ident)).split()
+        found = ids.printed(notmuch("search", "--output=messages", "--sort=newest-first", "--limit=1",
+                                    "--exclude=false", "--query=sexp", ids.term(ident)))
         if not found:
             raise LookupError(f"No thread {ident}")
-        return found[0].removeprefix("id:")
+        return found[0]
     ids.exact(ident)    # quoted whatever it holds: a bulk mailer's id may lack an @ or have a * (never a query)
     return ident
 

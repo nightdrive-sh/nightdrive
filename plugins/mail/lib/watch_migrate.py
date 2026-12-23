@@ -42,7 +42,7 @@ def caught_up(w):
     window = ids.string(f"lastmod:{w['rev']}.. date:@{w['since']}..")
     q = f"(and {w['sexp']} (not (tag sent)) (not (tag draft)) (infix {window}))"
     base = {m.removeprefix("id:") for m in w.get("baseline", [])}
-    new = [m.removeprefix("id:") for m in notmuch("search", "--output=messages", "--query=sexp", q).split()]
+    new = ids.printed(notmuch("search", "--output=messages", "--query=sexp", q))
     new = [m for m in new if m not in base]
     return new[0] if new else None
 
