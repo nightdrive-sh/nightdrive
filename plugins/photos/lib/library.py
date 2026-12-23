@@ -4,6 +4,8 @@ shared settings, and the cache's place. The file system is the truth (#3284): a 
 The index (index.py) and the thumbnails (thumbs.py) reach originals only through a source, DiskSource here: its name,
 walk() and local(). A store elsewhere (a Storage Box with the originals, the newest on this machine) is another source
 with the same three, and nothing else has to know."""
+import contextlib
+import errno
 import hashlib
 import os
 import re
@@ -73,6 +75,18 @@ def hidden():
     return [f.strip("/") for f in got if isinstance(f, str) and f.strip("/")] if isinstance(got, list) else []
 
 
+def trash_ok(top):
+    """OSError when Photos' Trash isn't folders of its own: a link in the place of one would have the clean-up delete, and
+    Restore move, what is where it leads"""
+    for d in (HIDDEN, TRASH, TRASH_INFO):
+        try:
+            mode = os.lstat(os.path.join(top, d)).st_mode
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISDIR(mode):
+            raise OSError(errno.ENOTDIR, f"{d} is a link or a file, not Photos' own folder: remove it", d)
+
+
 def in_trash(file):
     return under(file, HIDDEN)
 
@@ -120,8 +134,10 @@ class DiskSource:
             seen.append(real)
             out.dirs.append(rel)
             self._dir(rel, out, links)
-        if os.path.isdir(os.path.join(self.root, TRASH)):
-            self._dir(TRASH, out, [])
+        with contextlib.suppress(OSError):          # a Trash that leads elsewhere has nothing of ours to show
+            trash_ok(self.root)
+            if os.path.isdir(os.path.join(self.root, TRASH)):
+                self._dir(TRASH, out, [])
         return out
 
     def _dir(self, rel, out, links):

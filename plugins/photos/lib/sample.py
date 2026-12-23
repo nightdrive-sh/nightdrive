@@ -120,5 +120,7 @@ if __name__ == "__main__":
     a.add_argument("--size", default="800x600")
     a.add_argument("--scenes", action="store_true", help="drawn landscapes, of trips and days up to today")
     o = a.parse_args()
+    if os.path.isdir(o.dir) and os.listdir(o.dir):      # its IMG_0001.jpg would go over a real one's
+        a.error(f"{o.dir} isn't empty: a sample library is made in a folder of its own")
     made = scenes(o.dir, o.count) if o.scenes else library(o.dir, o.count, tuple(map(int, o.size.split("x"))))
     print(len(made), "photos in", o.dir)

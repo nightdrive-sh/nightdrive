@@ -1,6 +1,10 @@
 """Photos' Trash (trash.py): what goes there, back, and for good after 30 days, with the clock where the test puts it"""
+import errno
 import json
 import os
+import shutil
+import stat
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -179,6 +183,124 @@ class Trash(Case):
         self.addCleanup(os.chmod, self.top / "Locked", 0o700)
         got = acts.put(db, self.source, ["Locked/a.jpg"])
         self.assertEqual((len(got["failed"]), self.library(), self.infos()), (1, ["Locked/a.jpg"], []))
+
+    def outside(self, name="thesis.odt", data="years of work"):
+        """A file of the user's elsewhere, old enough for any clean-up to take"""
+        p = self.home / "Documents" / name
+        p.parent.mkdir(exist_ok=True)
+        p.write_text(data)
+        os.utime(p, (1, 1))
+        return p
+
+    def test_a_trash_that_leads_elsewhere_is_left_alone(self):
+        """Links come with a synced or unpacked ~/Pictures: the clean-up would delete what is where they lead"""
+        db = self.open()
+        d = self.top / ".photos-trash"
+        old = json.dumps({"from": "a.jpg", "deleted": "2000-01-01T00:00:00Z"})
+        for link in ("info", "files", ""):
+            with self.subTest(link=link):
+                shutil.rmtree(self.home / "Documents", True)
+                papers = [self.outside(), self.outside("a.jpg"), self.outside("files/a.jpg"), self.outside("info/x.json")] \
+                    if not link else [self.outside(), self.outside("a.jpg")]
+                if link:
+                    d.mkdir()
+                    os.symlink("../../Documents", d / link)
+                    other = d / ("info" if link == "files" else "files")
+                    other.mkdir()
+                    if link == "files":
+                        (other / "a.jpg.json").write_text(old)
+                else:
+                    os.symlink("../Documents", d)
+                    (self.home / "Documents/info/a.jpg.json").write_text(old)
+                self.add("b.jpg")
+                index.scan(db, self.source)
+                self.assertEqual(query.in_trash(db), 0)     # nor shown, where Empty would take it
+                got = acts.purge(db, self.source)
+                self.assertEqual((got["done"], len(got["failed"])), ([], 1))
+                for act, file in ((acts.delete, ".photos-trash/files/a.jpg"), (acts.restore, ".photos-trash/files/a.jpg"),
+                                  (acts.put, "b.jpg")):
+                    self.assertEqual((act(db, self.source, [file])["done"], self.library()), ([], ["b.jpg"]))
+                self.assertTrue(all(p.exists() for p in papers))
+                shutil.rmtree(d) if link else d.unlink()
+
+    def test_an_info_that_is_a_link(self):
+        db = self.open()
+        self.add("a.jpg")
+        acts.put(db, self.source, ["a.jpg"])
+        rc = self.outside(".bashrc", "alias ll=ls")
+        info = self.top / ".photos-trash/info/a.jpg.json"
+        info.unlink()
+        os.symlink("../../../Documents/.bashrc", info)
+        self.assertEqual(acts.purge(db, self.source), {"done": [], "failed": []})
+        self.assertEqual(rc.read_text(), "alias ll=ls")
+        self.assertFalse(info.is_symlink())                     # its days are told of in a file of its own
+        self.assertEqual(json.loads(info.read_text())["from"], "")
+
+    def test_only_infos_are_cleaned_up(self):
+        db = self.open()
+        self.add("a.jpg")
+        acts.put(db, self.source, ["a.jpg"])
+        other = self.top / ".photos-trash/info/notes.txt"
+        other.write_text("x")
+        os.utime(other, (1, 1))
+        acts.purge(db, self.source)
+        self.assertTrue(other.exists())
+
+    def test_a_photo_comes_back_as_a_photo(self):
+        """An info naming another kind of file would plant it in a folder that is linked in"""
+        db = self.open()
+        (self.home / "autostart").mkdir()
+        os.symlink("../autostart", self.top / "x")
+        self.add("cat.jpg")
+        acts.put(db, self.source, ["cat.jpg"])
+        (self.top / ".photos-trash/info/cat.jpg.json").write_text(
+            json.dumps({"from": "x/evil.desktop", "deleted": "2026-12-01T00:00:00Z"}))
+        self.assertEqual(acts.restore(db, self.source, [".photos-trash/files/cat.jpg"])["done"],
+                         [[".photos-trash/files/cat.jpg", "cat.jpg"]])
+        self.assertEqual(os.listdir(self.home / "autostart"), [])
+
+    def test_an_info_of_another_photo(self):
+        """Two machines' Trashes synced into one: the other's old info on this one's new photo of the same name"""
+        db = self.open()
+        self.add("a.jpg")
+        acts.put(db, self.source, ["a.jpg"])
+        info = self.top / ".photos-trash/info/a.jpg.json"
+        info.write_text(json.dumps({"from": "a.jpg", "deleted": "2000-01-01T00:00:00Z", "size": 5}))
+        self.assertEqual(acts.purge(db, self.source)["done"], [])
+        self.assertEqual(self.there(), ["a.jpg"])
+
+    def test_from_another_disk_the_name_is_on_the_disk_first(self):
+        import moves
+        db, order = self.open(), []
+        self.add("a.jpg")
+        unlink, fsync = os.unlink, os.fsync
+
+        def synced(fd):
+            order.append("folder" if stat.S_ISDIR(os.fstat(fd).st_mode) else "file")
+            fsync(fd)
+
+        def gone(path, *a, **k):
+            if str(path) == str(self.top / "a.jpg"):
+                order.append("gone")
+            unlink(path, *a, **k)
+        real = moves.fsops.rename_noreplace
+
+        def rename(src, dst):
+            if not os.path.basename(src).startswith(".photos-"):
+                raise OSError(errno.EXDEV, "another disk")
+            real(src, dst)
+        with mock.patch.object(moves.fsops, "rename_noreplace", rename), mock.patch.object(os, "fsync", synced), \
+                mock.patch.object(os, "unlink", gone):
+            self.assertEqual(acts.put(db, self.source, ["a.jpg"])["failed"], [])
+        self.assertEqual(order[-2:], ["folder", "gone"])
+
+    def test_the_sample_library_never_goes_over_a_real_one(self):
+        p = self.add("IMG_9999.jpg")
+        was = p.read_bytes()
+        r = subprocess.run([sys.executable, "-I", str(Path(trash.__file__).with_name("sample.py")), str(self.top), "3"],
+                           capture_output=True, text=True, timeout=60)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual((p.read_bytes(), self.library()), (was, ["IMG_9999.jpg"]))
 
     def test_a_linked_photo(self):
         db = self.open()

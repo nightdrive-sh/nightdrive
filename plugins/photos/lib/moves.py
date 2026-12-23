@@ -65,7 +65,21 @@ def exact(src, dst):
         if e.errno != errno.EXDEV:
             raise
         copy(src, dst)
+        _named(dst)
         _gone(src, dst)
+
+
+def _named(path):
+    """The name of a new file on the disk too, not only its bytes, before the original on another disk goes: a power cut
+    could keep the deletion and lose the copy"""
+    fd = os.open(os.path.dirname(path), os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    try:
+        os.fsync(fd)
+    except OSError as e:
+        if e.errno not in (errno.EINVAL, errno.ENOTSUP):        # a file system that can't sync a folder (some FUSE)
+            raise
+    finally:
+        os.close(fd)
 
 
 def copy(src, dst, times=True):
