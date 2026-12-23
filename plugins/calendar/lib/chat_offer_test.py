@@ -204,6 +204,18 @@ class Proposals(unittest.TestCase):
                                                "replaces": a["proposal"]})
         self.assertEqual([o["items"][0]["title"] for o in self.run_cal("chat", "offers")["offers"]], ["B", "C"])
 
+    def test_too_many_keep_the_one_being_accepted(self):
+        def add(title):
+            return self.propose({"action": "add", "title": title, "calendar": "Work", "start": self.d(1, "13:00")})
+        first = add("First")
+        claim = ["chat", "settle", first["proposal"], "0"]
+        self.assertTrue(self.run_cal(*claim, "accepting")["settled"])
+        for n in range(11):         # one more than wait at once (chat_offer.OPEN)
+            add(f"E{n}")
+        titles = [o["items"][0]["title"] for o in self.run_cal("chat", "offers")["offers"]]
+        self.assertEqual(titles, ["First"] + [f"E{n}" for n in range(1, 11)], "the oldest that only waits goes")
+        self.assertTrue(self.run_cal(*claim, "accepted")["settled"])
+
 
 if __name__ == "__main__":
     unittest.main()
