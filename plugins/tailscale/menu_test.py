@@ -21,14 +21,15 @@ HERE = Path(__file__).resolve().parent
 QS = HERE.parents[1] / "config/quickshell"
 
 # What the menu is made of: not the whole shell, whose singletons need a screen to draw on
-PARTS = ["Icons", "Theme", "LastState", "Sh", "WakeMachines", "ConnectScreens", "MenuPointer", "MenuPill", "MenuHeader", "MenuRow", "MenuRowButton", "MenuSection",
+PARTS = ["Icons", "Theme", "LastState", "Sh", "WakeMachines", "ConnectScreens", "TailscaleState", "MenuPointer", "MenuPill", "MenuHeader", "MenuRow", "MenuRowButton", "MenuSection",
          "MenuNote", "MenuButton", "BusyDots", "LevelRing", "Toggle"]
 # The big preview is a layer over the screen, which offscreen has none of
 PREVIEW = "import QtQuick\nItem { property var c; signal dismissed() }\n"
 
 
 def peer(name, online=False, user=1, os_="linux", ip="0.1"):
-    return {"DNSName": name + ".tail1234.ts.net.", "HostName": name, "TailscaleIPs": [f"100.64.{ip}"],
+    return {"DNSName": name + ".tail1234.ts.net.", "HostName": "os-" + name,   # shown by its MagicDNS name
+            "TailscaleIPs": [f"100.64.{ip}"],
             "Online": online, "OS": os_, "UserID": user}
 
 

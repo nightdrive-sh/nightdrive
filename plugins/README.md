@@ -193,7 +193,7 @@ calendar's grid, Ferry's drop zone and QR code are all fine).
 - **Commands that must not be lost** (clicks one after another) go in a `ShQueue`: they run in order, where an `Sh` that is
   still running drops the next.
 - **A menu and a launcher page of the same thing** read it from one file, a `<Name>State.qml` with an `active` (Keep
-  Awake's `KeepAwakeState`; the core's `SoundState`, `WifiState`, `BluetoothState`), not each with commands of its own.
+  Awake's `KeepAwakeState`; the core's `SoundState`, `WifiState`, `BluetoothState`, `TailscaleState`), not each with commands of its own.
 - `Divider` is the separator line; `Slider`, `BusyDots` and `Plugins.has("tailscale")` (is another plugin on?) are there
   too.
 - **A text field** gets the keys once it has the focus (`forceActiveFocus()` as it shows, as Ferry's Aa): an open menu

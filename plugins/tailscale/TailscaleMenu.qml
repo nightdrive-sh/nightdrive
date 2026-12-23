@@ -18,16 +18,16 @@ Column {
     spacing: 8
     readonly property int preferredWidth: 340   // room for the buttons side by side under an open row (TailscalePeer.qml)
 
-    property bool running: LastState.tailscale
-    onRunningChanged: LastState.tailscale = running
-    property bool needsLogin: false
-    property string selfIp: ""
-    property string selfName: ""
-    property var peers: []           // this user's own machines: [{ host, dns, ip, online, os }]
-    property var others: []          // other users' machines, by owner: [{ owner, peers: [...] }]
+    // Read and set by TailscaleState.qml, as for the launcher's Settings › Tailscale
+    readonly property bool running: ts.running
+    readonly property bool needsLogin: ts.needsLogin
+    readonly property string selfIp: ts.selfIp
+    readonly property string selfName: ts.selfName
+    readonly property var peers: ts.peers
+    readonly property var others: ts.others
+    TailscaleState { id: ts }
     property string openOwner: ""    // the other user whose machines are shown
     property bool offlineOpen: false // the offline machines wait behind a closed row, as other users' do
-    property string message: ""
     property string copied: ""
     property string openPeer: ""     // the machine whose row is open (TailscalePeer's key), "" for none
     property var openRow: null       // its row (set by it, made anew too), which the arrows come back to when Esc closes it
@@ -54,12 +54,9 @@ Column {
         return row || true
     }
 
-    function refresh() { statusProc.running = true }
     function toggle() {
-        if (m.needsLogin && !m.running) { m.login(); return }   // tailscale up would only wait for the login
-        m.message = ""
-        toggleProc.script = m.running ? "tailscale down" : "tailscale up"
-        toggleProc.running = true
+        if (m.needsLogin && !m.running) m.login()   // tailscale up would only wait for the login
+        else ts.toggle()
     }
     // Detached, with its error as a notification: the browser takes the focus and the menu closes
     function login() {
@@ -80,53 +77,12 @@ Column {
         m.copied = ip
         copiedTimer.restart()
     }
-    Component.onCompleted: { refresh(); WakeMachines.read(); ConnectScreens.read() }
+    Component.onCompleted: { WakeMachines.read(); ConnectScreens.read() }
     Connections { target: ConnectScreens; function onOpened() { m.close() } }
     // The screens too: one opened or closed elsewhere, a computer that came on or went off meanwhile
-    Timer { interval: 3000; repeat: true; running: true; onTriggered: { m.refresh(); ConnectScreens.poll() } }
+    Timer { interval: 3000; repeat: true; running: true; onTriggered: ConnectScreens.poll() }
     Timer { id: copiedTimer; interval: 1500; onTriggered: m.copied = "" }
     Timer { id: settleTimer; interval: Qt.styleHints.mouseDoubleClickInterval; onTriggered: m.settling = false }
-
-    Sh {
-        id: statusProc
-        command: ["tailscale", "status", "--json"]
-        onResult: text => {
-            let j
-            // User ids are 17 digits, past what a JS number holds: as strings, so the User table finds them
-            try { j = JSON.parse(text.replace(/"UserID":\s*(\d+)/g, '"UserID":"$1"')) } catch (e) { m.running = false; m.peers = []; return }
-            m.running = j.BackendState === "Running"
-            m.needsLogin = j.BackendState === "NeedsLogin"
-            m.selfIp = ((j.Self || {}).TailscaleIPs || [""])[0]
-            // Machine name from the admin console (MagicDNS name), not the OS hostname: they differ after a rename
-            const name = p => ((p.DNSName || "").split(".")[0]) || p.HostName || ""
-            m.selfName = name(j.Self || {})
-            const me = (j.Self || {}).UserID
-            const arr = [], byOwner = {}
-            for (const k in (j.Peer || {})) {
-                const p = j.Peer[k]
-                const peer = { host: name(p), dns: p.DNSName || "", ip: (p.TailscaleIPs || [""])[0], online: !!p.Online, os: p.OS }
-                if (!me || !p.UserID || p.UserID === me) { arr.push(peer); continue }
-                const u = (j.User || {})[p.UserID] || {}
-                const owner = u.DisplayName || u.LoginName || "Another user"
-                ;(byOwner[owner] = byOwner[owner] || []).push(peer)
-            }
-            const order = (a, b) => (b.online - a.online) || a.host.localeCompare(b.host)
-            arr.sort(order)
-            // Only a change: a new list makes the rows anew, and the arrows' selection and an open row's buttons with them
-            const others = Object.keys(byOwner).sort().map(o => ({ owner: o, peers: byOwner[o].sort(order) }))
-            if (JSON.stringify(arr) !== JSON.stringify(m.peers)) m.peers = arr
-            if (JSON.stringify(others) !== JSON.stringify(m.others)) m.others = others
-        }
-    }
-    Sh {
-        id: toggleProc
-        onResult: text => {
-            if (toggleProc.exitCode !== 0)
-                m.message = /denied|operator/i.test(text) ? "Permission denied. Run once: sudo tailscale set --operator=$USER"
-                                                          : text.trim().split("\n").pop()
-            m.refresh()
-        }
-    }
 
     MenuHeader {
         width: parent.width
@@ -225,9 +181,9 @@ Column {
     }
 
     MenuNote {
-        visible: m.message !== ""
+        visible: ts.message !== ""
         variant: "danger"
-        text: m.message
+        text: ts.message
     }
 
     MenuButton {

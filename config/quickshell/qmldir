@@ -109,6 +109,7 @@ PrintersLevels 1.0 PrintersLevels.qml
 SoundLevels 1.0 SoundLevels.qml
 DictationLevels 1.0 DictationLevels.qml
 TailscaleLevels 1.0 TailscaleLevels.qml
+TailscaleState 1.0 TailscaleState.qml
 CompanionLevels 1.0 CompanionLevels.qml
 HubLevels 1.0 HubLevels.qml
 BackupLevels 1.0 BackupLevels.qml
