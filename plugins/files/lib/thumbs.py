@@ -14,7 +14,7 @@ then the ones drawn, a few at a time. Files of other kinds print nothing. Pictur
 first page with pdftoppm, a video's frame with ffmpeg, a 3MF's or STL's picture with model3d.py and a G-code's with
 gcode.py (the same kinds the preview draws, peek.py).
 """
-import hashlib, json, os, stat, subprocess, shutil, sys
+import hashlib, json, os, stat, struct, subprocess, shutil, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote, unquote_to_bytes
@@ -63,15 +63,32 @@ def _pixbuf():
     return GdkPixbuf
 
 
+def _text(png):
+    """A PNG's text fields (its tEXt chunks) without decoding the picture, ~30 times faster; raises when the file isn't
+    a whole one"""
+    found = {}
+    with open(png, "rb") as f:
+        if f.read(len(gcode.PNG)) != gcode.PNG:
+            raise ValueError("not a PNG")
+        while True:
+            size, chunk = struct.unpack(">I4s", f.read(8))      # struct.error past the end: cut short
+            if chunk == b"IEND":
+                return found
+            if chunk == b"tEXt":
+                key, _, value = f.read(size).partition(b"\0")
+                found[key.decode("latin-1")] = value.decode("latin-1")
+                size = 0
+            f.seek(size + 4, os.SEEK_CUR)                       # and the chunk's checksum
+
+
 def valid(png, st):
     """A thumbnail in the cache is good while its Thumb::MTime is the file's, and its Thumb::Size where it has one: the
     time is in whole seconds, and a picture drawn half written is often done within the same one (#5785)"""
     try:
-        GdkPixbuf = _pixbuf()
-        pb = GdkPixbuf.Pixbuf.new_from_file(str(png))
-        return (pb.get_option("tEXt::Thumb::MTime") == str(int(st.st_mtime))
-                and pb.get_option("tEXt::Thumb::Size") in (None, str(st.st_size)))
-    except Exception:
+        text = _text(png)
+        return (text.get("Thumb::MTime") == str(int(st.st_mtime))
+                and text.get("Thumb::Size") in (None, str(st.st_size)))
+    except (OSError, ValueError, struct.error):
         return False
 
 

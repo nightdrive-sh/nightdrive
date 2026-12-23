@@ -1,6 +1,6 @@
 """thumbs.py: the freedesktop cache's names, a picture drawn once and used again, a changed file drawn again, a file
 that can't be drawn marked as failed, and the other kinds left out. Runs in a throwaway XDG_CACHE_HOME."""
-import hashlib, io, json, os, shutil, subprocess, sys, tempfile, unittest
+import hashlib, io, json, os, shutil, subprocess, sys, tempfile, unittest, unittest.mock
 from contextlib import redirect_stdout
 from pathlib import Path
 
@@ -79,6 +79,21 @@ class Draw(unittest.TestCase):
         pb = GdkPixbuf.Pixbuf.new_from_file(str(out))
         self.assertEqual(pb.get_option("tEXt::Thumb::MTime"), "1000000000")
         self.assertEqual(pb.get_width(), 256)
+
+    def test_a_cached_one_is_checked_without_drawing_it(self):
+        """Its text fields alone, as gdk-pixbuf reads them; one cut short, or no PNG at all, is drawn again (#5778)"""
+        out = thumbs.draw(self.src, "large")
+        whole = out.read_bytes()
+        text = thumbs._text(out)
+        pb = GdkPixbuf.Pixbuf.new_from_file(str(out))
+        for key in ("Thumb::URI", "Thumb::MTime", "Thumb::Size", "Software"):
+            self.assertEqual(text[key], pb.get_option("tEXt::" + key))
+        with unittest.mock.patch.object(thumbs, "_pixbuf", side_effect=AssertionError("decoded")):
+            self.assertTrue(thumbs.valid(out, self.src.stat()))
+        for broken in (whole[:-20], whole[:60], b"", b"not a picture"):
+            out.write_bytes(broken)
+            self.assertFalse(thumbs.valid(out, self.src.stat()))
+            self.assertEqual(thumbs.draw(self.src, "large").read_bytes(), whole)
 
     def test_broken_marked_failed_and_left(self):
         bad = Path(self.dir) / "broken.jpg"
