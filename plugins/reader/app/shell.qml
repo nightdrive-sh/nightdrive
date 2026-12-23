@@ -446,7 +446,7 @@ ShellRoot {
             AppPointer { c: win.look }
             ReaderKeys {
                 id: keys
-                win: win; c: win.look; sheet: sheet; feedsPage: feedsView
+                win: win; c: win.look; sheet: sheet; feedsPage: feedsView; goTo: sourceJump
                 page: win.feedsPage ? feedsView : win.reading ? article : win.book ? (win.book.format === "pdf" ? pdfView : bookView)
                     : win.shelving ? shelfView : front.preview.focus ? front.preview : frontKeys
             }
@@ -534,6 +534,7 @@ ShellRoot {
             app: win; epub: bookView; pdf: pdfView; shelf: library
         }
         AddFeedPanel { id: addPanel; behind: content; c: win.look; app: win; onClosed: win.refocus() }
+        SourceJump { id: sourceJump; c: win.look; app: win }
         StoryMenu { id: storyMenuItem; c: win.look; app: win }
         ClipCopy { id: clip }
         FeedMenu { id: feedMenuItem; c: win.look; app: win }

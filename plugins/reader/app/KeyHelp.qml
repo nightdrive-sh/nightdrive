@@ -21,6 +21,7 @@ QtObject {
             Shared.line("delete", "Remove the feed, after asking"),
             Shared.like("close", "Esc", "Back to the Feeds page, when the feed was opened there")] },
         { title: "Sidebar", keys: [
+            Shared.line("goto", "Go to a feed, those under More too: a few letters of its name, ⏎"),
             Shared.like("move", "↑ ↓  j k", "The row above, below, its page beside it at once"),
             Shared.line("ends", "First, last row"),
             Shared.like("open", "→  l  ⏎", "Back to the page (Esc and Tab too)"),
