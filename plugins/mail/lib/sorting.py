@@ -27,12 +27,9 @@ import compose
 import ids
 import isync
 import rules
+from ids import notmuch
+from move import move_files
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-
-
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
 
 
 def yours():
@@ -88,15 +85,10 @@ def move(ids_, m, to, back=False):
     """Messages to the account's folder `to` (from INBOX, or from `to` back to INBOX), tagged as moved by hand."""
     if not ids_:
         return
-    exact = ids.messages(ids_)
-    src = f"{m}/{to}" if back else f"{m}/INBOX"
-    out = subprocess.run([sys.executable, os.path.join(HERE, "move.py"), "--sexp", "--unread", "INBOX" if back else to, exact, src],
-                         capture_output=True, text=True, check=True).stdout
-    result = json.loads(out)
-    if result.get("error"):
-        raise RuntimeError(result["error"])
-    if result.get("ids"):           # only what moved (#4713): a file that couldn't be moved stays shown where it is
-        tag_moved(result["ids"], back)
+    src, dest = (to, "INBOX") if back else ("INBOX", to)
+    _, done = move_files(dest, ids.messages(ids_), [f"{m}/{src}"], unread=True)
+    if done:           # only what moved (#4713): a file that couldn't be moved stays shown where it is
+        tag_moved(done, back)
 
 
 def tag_moved(ids_, back=False):

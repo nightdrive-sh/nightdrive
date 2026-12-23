@@ -25,16 +25,13 @@ import sys
 import blocked
 import browse
 import ids
+from ids import notmuch
+from move import move_files
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 INBOX = "(tag inbox)"
 ARCHIVED = '(folder (rx "Archive$"))'
 SUBJECTS_MAX = 100   # characters of "subjects", the line of a notification
 BLOCK = None         # for Claude, the mail Access › Mail keeps from it (blocked.query), set by main
-
-
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
 
 
 def subject(query):
@@ -73,18 +70,8 @@ def check(idents, terms, shown):
 
 def move(to, query, source, tag):
     """The s-expression query's messages to the folder `to` from `source`; the ids and subjects of those that moved."""
-    found = [i.removeprefix("id:") for i in notmuch("search", "--output=messages", "--exclude=false", "--query=sexp",
-                                                    query).split()]
-    if not found:
-        return [], []
-    # Each message by its own id, quoted: a Message-ID with a quote in it stays one id
-    out = subprocess.run([sys.executable, os.path.join(HERE, "move.py"), "--sexp", to, ids.messages(found), source],
-                         capture_output=True, text=True, check=True).stdout
-    result = json.loads(out)
-    if result.get("error"):
-        raise RuntimeError(result["error"])
     # Only what did move loses (or gets) its inbox tag: one whose file couldn't be moved stays where Mail shows it
-    done = result.get("ids", [])
+    _, done = move_files(to, query, [source])
     if done:
         notmuch("tag", "--query=sexp", tag, "--", ids.messages(done))
     return done, [subject(ids.message(i)) for i in done]

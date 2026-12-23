@@ -31,6 +31,8 @@ import subprocess
 import sys
 import time
 
+from ids import notmuch
+
 STATE = os.path.expanduser("~/.local/state/nightdrive/mail-signals.json")
 SLACK = 86400          # seconds a new message may be dated before now (clocks, slow servers): watch.py's
 KEEP = 3 * 86400       # how long an announced id is remembered: past SLACK, a message can't be new again
@@ -51,10 +53,6 @@ QUERY_ID = re.compile(r'id:("(?:[^"]|"")*"|\S+)')
 def send(topic, data, key=None):
     """One event to the bus; False when it isn't running"""
     return signal_send.send(SRC, topic, data, key)
-
-
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
 
 
 def muted(topic):

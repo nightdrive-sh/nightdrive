@@ -18,12 +18,13 @@ before Mail's rules file it (signal_emit.py).
 import email.utils
 import json
 import os
-import shutil
 import subprocess
 import sys
 
+import detached as apart
 import ids
 import signal_emit
+from ids import notmuch
 
 NEW = "folder:/INBOX$/ and tag:inbox and tag:unread and not tag:notified"
 # Mail sent from one of your accounts to another: its Message-ID is the Sent copy's, so notmuch adds the received file
@@ -40,29 +41,9 @@ GLYPH = "--hint=string:x-nightdrive-glyph:mail"     # what a quick task made wit
 NIGHTMAIL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin", "nightmail")
 
 
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
-
-
 def detached(*args):
-    """Runs this script again outside the caller: the mail sync's service would end a waiting child with itself.
-    systemd-run is waited for (it returns once the unit is there): left running as a child, it could be killed with the
-    oneshot service before it got there, and the notification was lost (#3326, as Tasks' were)."""
-    cmd = [sys.executable, os.path.abspath(__file__), *args]
-    quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if shutil.which("systemd-run") and os.environ.get("XDG_RUNTIME_DIR"):
-        # It starts from the user manager's environment: carry over which notmuch database this is.
-        env = [f"--setenv={k}={os.environ[k]}" for k in ("NOTMUCH_CONFIG", "NOTMUCH_PROFILE", "XDG_CONFIG_HOME", "XDG_CACHE_HOME")
-               if k in os.environ]
-        try:
-            if subprocess.run(["systemd-run", "--user", "--quiet", "--collect", *env, "--"] + cmd, timeout=20,
-                              **quiet).returncode == 0:
-                return
-        except subprocess.TimeoutExpired:
-            return   # started, probably: a second one would show it twice
-        except OSError:
-            pass
-    subprocess.Popen(cmd, start_new_session=True, **quiet)
+    """Runs this script again outside the caller (detached.py)."""
+    apart.run([sys.executable, os.path.abspath(__file__), *args])
 
 
 def name(sender):

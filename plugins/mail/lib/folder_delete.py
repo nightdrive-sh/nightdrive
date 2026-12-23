@@ -17,20 +17,18 @@ lock so no fetch comes in between:
 
 import email.parser
 import fcntl
-import json
 import os
 import re
 import shutil
 import subprocess
-import sys
 
 import folders
 import ids
 import isync
 import rules
 import sorting
+from move import move_files
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 MAILDIR = {"cur", "new", "tmp"}
 LIST_LINE = re.compile(rb'\(([^)]*)\) (NIL|"((?:[^"\\]|\\.)*)")')
 
@@ -112,14 +110,7 @@ def move_back(m, name):
     """Every message in the folder to the inbox, announced as old: the ids of those that moved."""
     where = f"{m}/{name}"
     query = f'(path "{where}/**")'
-    if not folders.notmuch("search", "--output=messages", "--exclude=false", "--query=sexp", query).split():
-        return []
-    out = subprocess.run([sys.executable, os.path.join(HERE, "move.py"), "--sexp", "--unread", "INBOX", query, where],
-                         capture_output=True, text=True, check=True).stdout
-    result = json.loads(out)
-    if result.get("error"):
-        raise RuntimeError(result["error"])
-    moved = result.get("ids", [])
+    _, moved = move_files("INBOX", query, [where], unread=True)
     if moved:
         sorting.tag(["+inbox", "+notified"], ids.messages(moved))
     return moved

@@ -19,6 +19,7 @@ import time
 
 import ids
 import watch_rules
+from ids import notmuch
 from watch_rules import rules_rows
 
 def old_path():
@@ -28,10 +29,6 @@ def old_path():
 
 def schedule_old():
     return os.path.expanduser("~/.local/state/nightdrive/schedule.json")   # schedule's own, before #3762
-
-
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
 
 
 def row_of(w):

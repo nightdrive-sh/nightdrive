@@ -47,6 +47,13 @@ class Moves(unittest.TestCase):
         self.assertEqual(self.folder_of("a1@b.c"), ["Trash"])
         self.assertNotIn("a1@b.c", "".join(self.files("INBOX")))      # nothing left behind in INBOX
 
+    def test_one_renamed_of_many(self):
+        # They are looked up in one run, which leaves out the renamed one: it moves all the same
+        self.renamed_behind("a1@b.c")
+        out = self.run_lib("move.py", "Trash", "id:a1@b.c or id:n1@shop.fi", "acc/INBOX")
+        self.assertEqual((out["moved"], sorted(out["ids"])), (2, ["a1@b.c", "n1@shop.fi"]))
+        self.assertEqual([self.folder_of(i) for i in out["ids"]], [["Trash"], ["Trash"]])
+
     def test_delete_of_a_renamed_file(self):
         self.renamed_behind("a1@b.c")
         self.inbox("delete", "a1@b.c")

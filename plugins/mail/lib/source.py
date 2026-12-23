@@ -20,13 +20,10 @@ import sys
 import ids
 import newfile
 import parts
+from ids import notmuch
 
 SHOW_BYTES = 256 * 1024     # of a message read into the window
 HEADERS_MAX = 32_000        # characters of one message's header block for Claude (a Received chain can run long)
-
-
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
 
 
 def message_id(ident):

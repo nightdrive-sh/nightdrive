@@ -84,7 +84,7 @@ class Replaced(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
         self.moves = []
-        m = mock.patch.object(redraft, "run_move", lambda dest, mid, src: self.moves.append((dest, mid, src)))
+        m = mock.patch.object(redraft, "move_files", lambda dest, query, src: self.moves.append((dest, query, src)))
         m.start()
         self.addCleanup(m.stop)
 
@@ -92,7 +92,7 @@ class Replaced(unittest.TestCase):
         redraft.remember("new@x.y", "old@x.y")
         self.assertEqual(redraft.replaced_by("old@x.y"), "new@x.y")
         self.assertEqual(redraft.restore("new@x.y"), "old@x.y")
-        self.assertEqual(self.moves, [("Drafts", "old@x.y", "Trash")])
+        self.assertEqual(self.moves, [("Drafts", '(id "old@x.y")', ["Trash"])])
         self.assertEqual(redraft.restore("new@x.y"), "")      # once
         self.assertEqual(redraft.replaced_by("old@x.y"), "")
 

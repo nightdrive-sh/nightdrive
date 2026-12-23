@@ -25,7 +25,7 @@ import subprocess
 import sys
 from datetime import datetime
 
-from ids import string  # noqa: F401 (browse.py's too)
+from ids import notmuch, string  # noqa: F401 (string: browse.py's too)
 from notify import name
 
 # One entry, as access.py checks it (config/mcp/areas.py has the same pattern): nothing that could leave its string
@@ -68,10 +68,6 @@ def tags(listed):
 def without(infix, blocked):
     """An infix query (Claude's, or a thread's) as an s-expression that leaves the blocked mail out."""
     return f"(and (infix {string(infix)}) (not {blocked}))"
-
-
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
 
 
 def among(ids, blocked):

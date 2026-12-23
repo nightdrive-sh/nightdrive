@@ -9,7 +9,6 @@ its reader is left out (hidden_html.py)."""
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -24,6 +23,7 @@ import hidden_html
 import ids
 import mailnotes
 import notesearch
+from ids import notmuch
 from mail_chat import CHAT, ChatError
 
 sys.path.append(str(Path(__file__).resolve().parents[3] / "config" / "mcp"))
@@ -38,10 +38,6 @@ FINDS = 30            # searches for one message of the user's
 NUMBERS = 10          # numbers in one search
 KNOWN = 5000          # threads of a conversation remembered as found
 CLOSED = ("Spam", "Trash")
-
-
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
 
 
 def started():

@@ -27,6 +27,7 @@ import unicodedata
 import compose
 import isync
 import rules
+from ids import notmuch
 
 MAILS = {"inbox", "sent", "drafts", "archive", "spam", "trash"}
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,10 +35,6 @@ NIGHTMAIL = os.path.join(os.path.dirname(HERE), "bin", "nightmail")
 # The sync's lock (bin/nightmail fetch): a folder isn't taken away while mbsync is at it
 FETCH_LOCK = os.path.join(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"), "nightdrive", "mail-fetch.lock")
 NAME_MAX = 60
-
-
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
 
 
 def maildirs():

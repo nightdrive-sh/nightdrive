@@ -70,9 +70,7 @@ def matching(mids, waiting=None, notmuch=None):
     if not mids or not waiting:
         return {}
     import ids
-    if notmuch is None:
-        def notmuch(*args):
-            return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
+    notmuch = notmuch or ids.notmuch
     out = {}
     for r in waiting:
         try:
