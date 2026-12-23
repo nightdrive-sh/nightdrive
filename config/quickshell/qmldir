@@ -51,12 +51,16 @@ DictationToast 1.0 DictationToast.qml
 AskClaudeGlyph 1.0 AskClaudeGlyph.qml
 AskClaudeMoods 1.0 AskClaudeMoods.qml
 SessionsAsk 1.0 SessionsAsk.qml
+Hop 1.0 Hop.qml
 SessionsNew 1.0 SessionsNew.qml
 SessionsNewPanel 1.0 SessionsNewPanel.qml
 SessionsSound 1.0 SessionsSound.qml
 SessionsSignals 1.0 SessionsSignals.qml
 KeyFooter 1.0 KeyFooter.qml
 Picker 1.0 Picker.qml
+DialogWindow 1.0 DialogWindow.qml
+DialogHead 1.0 DialogHead.qml
+DialogTile 1.0 DialogTile.qml
 PowerDialog 1.0 PowerDialog.qml
 CodeDialog 1.0 CodeDialog.qml
 Drawer 1.0 Drawer.qml

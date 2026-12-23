@@ -22,11 +22,6 @@ function openerOf(s, all) {
     return null
 }
 
-// Whether o opened s itself (its PID or name), not only leads s's project (pmName): the hover card's "Opened by"
-function opened(s, o) {
-    return !!o && ((!!s.openerPid && o.pid === s.openerPid) || (!!s.openerName && o.name === s.openerName))
-}
-
 // Whether s led a group before, though its openings have all closed: kept = { addrs: { address: true }, names: [name…] }
 // (Claude.qml remembers them), so a project manager stays a lead (its bot, its place, Hyper ↑/↓) while it has no sessions running
 function wasLead(s, kept) {

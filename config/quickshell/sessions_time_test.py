@@ -14,7 +14,7 @@ NODE = shutil.which("node")
 RUN = """
 const fs = require("fs")
 const src = fs.readFileSync(process.argv[1], "utf8").replace(".pragma library", "")
-const T = new Function(src + "; return { age, stuck }")()
+const T = new Function(src + "; return { age, stuck, away }")()
 const calls = JSON.parse(fs.readFileSync(0, "utf8"))
 console.log(JSON.stringify(calls.map(([f, ...a]) => T[f](...a))))
 """
@@ -42,6 +42,14 @@ class Times(unittest.TestCase):
     def test_orange_only_past_an_hour_of_work(self):
         out = self.call(*[["stuck", True, False, self.ago(m), NOW] for m in (11, 35, 59.9, 60, 65)])
         self.assertEqual(out, [False, False, False, True, True])
+
+    def test_away(self):
+        def hints(locked, idle, minutes=0):
+            return f"LockedHint={locked}\nIdleHint={idle}\nIdleSinceHint={self.ago(minutes) * 1_000_000}\n"
+        out = self.call(*[["away", h, NOW, 300] for h in
+                          (hints("yes", "no"), hints("no", "no", 90), hints("no", "yes", 3.9), hints("no", "yes", 4), "")])
+        # Idle since four minutes: the hint comes a minute after the last input. Nothing from logind: here
+        self.assertEqual(out, [True, False, False, True, False])
 
     def test_waiting_for_you_is_never_orange(self):
         # asking (a question, a permission) or not working (waits for your next prompt): not stuck however long

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import "SessionGroups.js" as Groups
+import "SessionsTime.js" as Times
 
 // The Claude Code sessions on this desktop, for the Claude menu and the bar's Claude icon. Which windows run Claude comes
 // from topbar/scripts/claude-sessions (every few seconds); what each one is doing comes live from its window's title,
@@ -83,14 +84,10 @@ Singleton {
     readonly property bool barShown: barVisible && barSessions && !barCovered && !away && !Notifs.locked
     Sh {
         id: presence
-        // Only this session's lock (a sandbox container's runs as the same user): hypr/scripts/lock's own match.
-        // IdleSinceHint is when hypridle set the hint, a minute after the last input (hypridle.conf).
-        script: 'mine="pgrep --ns $PPID --nslist pid -u $(id -u)"
-                 if $mine -f "[q]s -p .*/greeter/lock\\.qml" >/dev/null || $mine -x hyprlock >/dev/null; then echo away; exit; fi
-                 sid=$(loginctl show-user "$(id -u)" -p Display --value 2>/dev/null) || exit 0
-                 eval "$(loginctl show-session "$sid" -p IdleHint -p IdleSinceHint 2>/dev/null | grep -E "^Idle(Hint|SinceHint)=[0-9a-z]*$")"
-                 [ "${IdleHint:-}" = yes ] && [ $(( $(date +%s) - ${IdleSinceHint:-0} / 1000000 + 60 )) -ge ' + c.awayAfter + ' ] && echo away'
-        onResult: text => c.away = text.trim() === "away"
+        // One process, as this runs all day (#5781). LockedHint: greeter/lock.qml tells logind, and hypr/scripts/lock
+        // for hyprlock. A look for the lock's process would also take a preview of it for one (#4743)
+        command: ["loginctl", "show-session", "auto", "-p", "LockedHint", "-p", "IdleHint", "-p", "IdleSinceHint"]
+        onResult: text => c.away = Times.away(text, Date.now() / 1000, c.awayAfter)
     }
     Timer { interval: 5000; repeat: true; running: c.barVisible && c.barSessions; triggeredOnStart: true; onTriggered: presence.running = true }
 
@@ -140,7 +137,11 @@ Singleton {
 
     // [{ address, dir, project, topic, state, started }] from the windows' titles. Kept apart from wants: the change
     // handler below writes wants, and a binding that read it would be re-evaluated from its own change (a binding loop).
-    readonly property var seen: {
+    // looked is worked out at every change of a title, a turn of Claude's spinner too, and at every refresh of the windows;
+    // seen changes only when what it says does, as the bar's groups, layout and signals all follow it (#5781).
+    property var seen: []
+    onLookedChanged: if (looked && JSON.stringify(looked) !== JSON.stringify(seen)) seen = looked
+    readonly property var looked: {
         const tops = Hyprland.toplevels.values
         const out = []
         for (const f of found) {
@@ -276,7 +277,6 @@ Singleton {
     // The sessions in the sessions bar's order (SessionGroups.row: groups and all), its chips without the dots. The same
     // order whether the bar is on or not, so the keys work without it.
     function order() { return Groups.row(sessions, keptLeads).filter(it => it.kind === "chip").map(it => it.session) }
-    readonly property int maxDigit: 9   // Hyper 1…9 (bindings.lua)
 
     // Focus goes n sessions on in that order, round from the end to the start; from a window that isn't a session, to
     // the first (or with n < 0 the last). The bar shows the new one as focused (SessionChip.active).

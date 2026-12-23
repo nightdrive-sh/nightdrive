@@ -7,9 +7,9 @@ import QtQuick
 // working: the spinner; waiting for you: a prompt (›; the terminal >_ read as noise). iconOnly on a crowded, narrow
 // bar.
 // Asking and not yet seen (Claude.qml's hop: you haven't been to its window since it began to ask, a permission request
-// too): its icon hops twice, hopHeight px up and back, every hopEvery ms, the bar's one movement that wants you
-// (#3126). One 2 px hop every 8 s went unseen. A permission request (Claude Code's record waits for a "permission
-// prompt", not a question's "input needed") has a shield in the warning colour instead of the question: it stops the
+// too): its icon hops twice every hopEvery ms (Hop.qml), the bar's one movement that wants you (#3126).
+// One 2 px hop every 8 s went unseen. A permission request (Claude Code's record waits for a "permission prompt", not a
+// question's "input needed") has a shield in the warning colour instead of the question: it stops the
 // session mid-work, while a question waits at its end. While the bar shows, the chip is all you get of it (no
 // notification, #3182), so one left unseen for urgentAfter (SessionsBar) turns red and hops every 2 s: a stuck
 // session doesn't go unnoticed, and still nothing pops up.
@@ -35,7 +35,6 @@ Rectangle {
     property string time: ""             // "" = none
     property bool showTime: true
     property string tag: ""              // "#2427", or ""
-    property bool showTag: true
     property bool stuck: false
     property int timeGap: 10             // between the name and the time (or the tag)
     property int tagGap: 5               // between the tag and the time
@@ -43,11 +42,11 @@ Rectangle {
     // The tag only while the whole name fits beside it (and the time, when that shows): crowded, the number goes and
     // the name keeps its room (#2443). Measured on implicit widths, so it doesn't loop through nm's width.
     // tagKept (a run's "in #N", the task it is inside, #4499): the tag stays and the name is shortened instead, while
-    // at least minName of it shows
+    // at least minName of it shows (all of a shorter one)
     property bool tagKept: false
     property int minName: 48
-    readonly property bool tagShown: showTag && !iconOnly && tag !== ""
-        && (tagKept ? minName : nm.implicitWidth) + timeGap + tg.implicitWidth + (tm.visible ? tagGap + bracketed.width : 0)
+    readonly property bool tagShown: !iconOnly && tag !== ""
+        && (tagKept ? Math.min(minName, nm.implicitWidth) : nm.implicitWidth) + timeGap + tg.implicitWidth + (tm.visible ? tagGap + bracketed.width : 0)
            <= width - nm.x - padding
     // What follows the name; the name's width takes the same measures as tagShown, or a name that just fits is elided
     readonly property real afterName: tagShown ? timeGap + tg.implicitWidth + (tm.visible ? tagGap + bracketed.width : 0)
@@ -71,8 +70,7 @@ Rectangle {
     // the rest ("permission prompt", "sandbox request", …) want your permission
     readonly property bool permission: asking && !!session.waitingFor && session.waitingFor !== "input needed"
     property bool urgent: false          // a permission request left unseen too long (SessionsBar.urgentAfter)
-    property int hopEvery: urgent ? 2000 : 6000
-    property int hopHeight: 3
+    readonly property int hopEvery: urgent ? 2000 : 6000
     // Its project's own icon (a PM's, #3979): only a question or a permission request goes before it
     readonly property bool own: !asking && !!session.projectIcon
     readonly property string icon: permission ? "shield-alert" : asking ? "message-circle-question" : own ? session.projectIcon : lead ? "bot"
@@ -102,18 +100,7 @@ Rectangle {
         text: Icons.g(chip.icon)
         color: chip.iconColor
         font { family: Icons.family; pixelSize: 14 }
-        transform: Translate { id: lift }
-        // The hop: at once when it begins to ask, then every hopEvery ms; two quick ones, a knock rather than a wave
-        SequentialAnimation {
-            running: chip.hop && chip.visible
-            loops: Animation.Infinite
-            NumberAnimation { target: lift; property: "y"; to: -chip.hopHeight; duration: 120; easing.type: Easing.OutQuad }
-            NumberAnimation { target: lift; property: "y"; to: 0; duration: 140; easing.type: Easing.InQuad }
-            NumberAnimation { target: lift; property: "y"; to: -chip.hopHeight; duration: 120; easing.type: Easing.OutQuad }
-            NumberAnimation { target: lift; property: "y"; to: 0; duration: 220; easing.type: Easing.OutBounce }
-            PauseAnimation { duration: Math.max(0, chip.hopEvery - 600) }
-            onRunningChanged: if (!running) lift.y = 0
-        }
+        transform: Hop { on: chip.hop && chip.visible; every: chip.hopEvery }
         // The spinner turns while it works; a lead keeps its bot and a PM its project's icon, which breathe instead.
         // Both on Spin's shared 20-frame clock, not animations at the display's rate: the bar redrew at 120 Hz while
         // any session worked, nearly always, and Hyprland composited each frame (#3999). Upright and whole when still.

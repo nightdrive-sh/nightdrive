@@ -199,41 +199,13 @@ PanelWindow {
             width: parent.width - 36
             spacing: 14
 
-            Row {
+            DialogHead {
                 width: parent.width
-                spacing: 10
-                Text {
-                    id: glyph
-                    width: 36
-                    anchors.verticalCenter: parent.verticalCenter
-                    horizontalAlignment: Text.AlignHCenter
-                    text: Icons.g(win.req.glyph || "shield-alert")
-                    color: Theme.warning
-                    font { family: Icons.familyThin; pixelSize: 30 }
-                }
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - glyph.width - 10
-                    spacing: 2
-                    Text {
-                        width: parent.width
-                        // An act's title says what it does ("Send an email"); an Ask names the kind, then the tool
-                        text: win.req.heading || "Claude asks to: " + (win.req.title || "")
-                        textFormat: Text.PlainText
-                        wrapMode: Text.Wrap
-                        color: Theme.title
-                        // A dialog's question: lead and demibold, as Inter's bold read heavy beside the rows (#4917)
-                        font { family: Theme.font; pixelSize: Theme.size.lead; weight: Theme.weight.demibold }
-                    }
-                    Text {
-                        width: parent.width
-                        text: (win.req.source || "") + " · " + ((win.req.heading ? win.req.title : win.req.tool) || "")
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        color: Theme.dim
-                        font { family: Theme.font; pixelSize: Theme.size.small }
-                    }
-                }
+                glyph: win.req.glyph || "shield-alert"; tint: Theme.warning
+                // An act's title says what it does ("Send an email"); an Ask names the kind, then the tool
+                title: win.req.heading || "Claude asks to: " + (win.req.title || "")
+                line: (win.req.source || "") + " · " + ((win.req.heading ? win.req.title : win.req.tool) || "")
+                lineSize: Theme.size.small
             }
 
             // Every argument, scrolling when they don't fit in most of the screen

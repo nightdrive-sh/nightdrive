@@ -26,8 +26,6 @@ Rectangle {
     readonly property int iconW: 19
     readonly property int labelGap: 7
     readonly property int resizeMs: 260
-    readonly property int hopEvery: 6000  // as SessionChip's asking hop
-    readonly property int hopHeight: 3
 
     readonly property bool working: AskClaudeSession.busy
     readonly property bool answered: AskClaudeSession.unseen && !working
@@ -50,18 +48,7 @@ Rectangle {
         // As Inbox's mailbox beside it: Theme.dim with nothing going on, so the bar's eye goes to what does (#3790)
         color: btn.answered ? Theme.danger : btn.idle ? Theme.dim : Theme.accent
         running: btn.working && btn.bar.visible
-        transform: Translate { id: lift }
-        // The knock: two quick hops, then a rest
-        SequentialAnimation {
-            running: btn.answered && btn.bar.visible
-            loops: Animation.Infinite
-            NumberAnimation { target: lift; property: "y"; to: -btn.hopHeight; duration: 120; easing.type: Easing.OutQuad }
-            NumberAnimation { target: lift; property: "y"; to: 0; duration: 140; easing.type: Easing.InQuad }
-            NumberAnimation { target: lift; property: "y"; to: -btn.hopHeight; duration: 120; easing.type: Easing.OutQuad }
-            NumberAnimation { target: lift; property: "y"; to: 0; duration: 220; easing.type: Easing.OutBounce }
-            PauseAnimation { duration: btn.hopEvery - 600 }
-            onRunningChanged: if (!running) lift.y = 0
-        }
+        transform: Hop { on: btn.answered && btn.bar.visible }   // as a session asking you
     }
     Text {
         id: label

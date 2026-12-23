@@ -128,9 +128,10 @@ PanelWindow {
     // A typical time's room, for when shared chips are too narrow to show theirs (an unshared chip fits its time as is)
     readonly property int timeW: Math.ceil(tfm.advanceWidth("59 min")) + 6
 
-    // Now, in epoch seconds, once a second while the bar shows: only the chips' times read it, so a tick rebuilds nothing
+    // Now, in epoch seconds, while the bar shows. The times are in minutes, and each tick measures every chip again
+    // (layout reads them through chipTime), so not each second (#5781)
     property real now: Date.now() / 1000
-    Timer { interval: 1000; repeat: true; running: sb.visible; onTriggered: sb.now = Date.now() / 1000 }
+    Timer { interval: 10000; repeat: true; triggeredOnStart: true; running: sb.visible; onTriggered: sb.now = Date.now() / 1000 }
     function age(since) { return Times.age(since, now) }
 
     // A chip's time: none on a done one (#2443), whose name matters more than how long ago it finished
@@ -145,7 +146,7 @@ PanelWindow {
         const n = items.length
         if (n === 0) return { widths: [], times: [], icons: [] }
         const leadW = it => Math.min(maxLead, Math.ceil(2 * chipPad + iconW + 6 + fm.advanceWidth(label(it)) + tagW(it)))
-        // The time as it reads now: it grows a step at 10 s, 1 min, 10 min, 1 h (the font's digits are one width)
+        // The time as it reads now: it grows a step at 1 h and 10 h (the font's digits are one width)
         // Past maxChip the chip drops its tag (SessionChip.tagShown), so it is sized without one: sized with it and then
         // capped, the tag's room stayed empty after the time (#2467)
         const ownW = it => {
@@ -210,8 +211,7 @@ PanelWindow {
                     text: visible ? sb.label(cell.it) : ""
                     iconOnly: !!sb.layout.icons[cell.index]
                     showTime: !!sb.layout.times[cell.index]
-                    tag: visible ? sb.tag(cell.it) : ""
-                    showTag: true   // the chip shows it only while its name fits beside it
+                    tag: visible ? sb.tag(cell.it) : ""   // the chip shows it only while its name fits beside it
                     tagKept: sb.tagKept(cell.it)   // but "in #N" before the name's end (#4499)
                     tagGap: sb.tagGap
                     time: visible ? sb.chipTime(chip.session) : ""

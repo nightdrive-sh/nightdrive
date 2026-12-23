@@ -1,6 +1,7 @@
 .pragma library
 // The bottom bar's session times (SessionsBar.qml): when a chip shows how long its turn has run or it has waited, and
-// when that time turns orange. Kept apart so sessions_time_test.py can check the thresholds under Node.
+// when that time turns orange; and whether you are away from it (Claude.qml). Kept apart so
+// sessions_time_test.py can check the thresholds under Node.
 
 // A shorter turn or wait shows no time: a quarter of an hour of work is still normal, and a time shown then only draws
 // the eye (#5500; it was 5 min)
@@ -22,4 +23,14 @@ function age(since, now) {
 // A working turn past STUCK_AFTER (one asking you isn't stuck: it waits for you)
 function stuck(working, asking, since, now) {
     return !!working && !asking && since > 0 && now - since >= STUCK_AFTER
+}
+
+// Whether you are away: locked, or no input for `after` seconds. text: loginctl show-session's LockedHint, IdleHint and
+// IdleSinceHint (µs; hypridle sets the hint IDLE_AFTER after the last input: hypridle.conf's first listener). Nothing
+// from logind (a container): here. Companion's presence.py tells it the same way
+var IDLE_AFTER = 60
+function away(text, now, after) {
+    var v = {}
+    String(text).split("\n").forEach(function(l) { var i = l.indexOf("="); if (i > 0) v[l.slice(0, i)] = l.slice(i + 1).trim() })
+    return v.LockedHint === "yes" || (v.IdleHint === "yes" && now - v.IdleSinceHint / 1e6 + IDLE_AFTER >= after)
 }

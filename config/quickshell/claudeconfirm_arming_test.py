@@ -138,7 +138,7 @@ class ClaudeConfirmArming(unittest.TestCase):
             app = Path(tmp) / "app"
             app.mkdir()
             (app / "ClaudeConfirm.qml").write_text(as_floating((HERE / "ClaudeConfirm.qml").read_text()))
-            for name in ("ClaudeConfirmField.qml", "Theme.qml", "Icons.qml", "kit"):   # kit: its buttons (#4917)
+            for name in ("ClaudeConfirmField.qml", "DialogHead.qml", "Theme.qml", "Icons.qml", "kit"):   # kit: its buttons (#4917)
                 (app / name).symlink_to(HERE / name)
             (app / "Typing.qml").write_text(TYPING)
             (app / "AskClaudeSession.qml").write_text(SESSION)

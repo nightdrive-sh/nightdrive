@@ -19,11 +19,9 @@ NODE = shutil.which("node")
 RUN = """
 const fs = require("fs")
 const src = fs.readFileSync(process.argv[1], "utf8").replace(".pragma library", "")
-const G = new Function(src + "; return { row, openerOf, opened }")()
+const G = new Function(src + "; return { row }")()
 const given = JSON.parse(fs.readFileSync(0, "utf8"))
-if (given.opened) {     // the hover card's question: [whether its opener opened it itself] for each session
-    console.log(JSON.stringify(given.sessions.map(x => G.opened(x, G.openerOf(x, given.sessions)))))
-} else console.log(JSON.stringify(G.row(given.sessions, given.kept).map(r => r.kind === "dot" ? "·" : (r.lead ? "*" : "") + r.session.name)))
+console.log(JSON.stringify(G.row(given.sessions, given.kept).map(r => r.kind === "dot" ? "·" : (r.lead ? "*" : "") + r.session.name)))
 """
 
 
@@ -35,8 +33,8 @@ def s(name, started, **kw):
 
 @unittest.skipUnless(NODE, "needs node")
 class Groups(unittest.TestCase):
-    def row(self, sessions, kept=None, opened=False):
-        p = subprocess.run([NODE, "-e", RUN, GROUPS], input=json.dumps({"sessions": sessions, "kept": kept, "opened": opened}),
+    def row(self, sessions, kept=None):
+        p = subprocess.run([NODE, "-e", RUN, GROUPS], input=json.dumps({"sessions": sessions, "kept": kept}),
                            capture_output=True, text=True, timeout=30, check=True)
         return json.loads(p.stdout)
 
@@ -66,13 +64,6 @@ class Groups(unittest.TestCase):
         a = s("#1 one", 200, pmName="Nightdrive PM")
         b = s("#2 two", 300, pmName="Joulu PM")
         self.assertEqual(self.row([nd, other, a, b]), ["*Nightdrive PM", "#1 one", "·", "*Joulu PM", "#2 two"])
-
-    def test_the_card_tells_opened_from_grouped(self):
-        # "Opened by" only for the PM's own openings: a Do task run is "With" it
-        pm = s("Nightdrive PM", 100)
-        mine = s("#1 one", 200, openerName="Nightdrive PM", pmName="Nightdrive PM")
-        done = s("#2 two", 300, pmName="Nightdrive PM")
-        self.assertEqual(self.row([pm, mine, done], opened=True), [False, True, False])
 
     def test_no_pm_running_leaves_it_alone(self):
         self.assertEqual(self.row([s("#1 one", 200, pmName="Nightdrive PM")]), ["#1 one"])
