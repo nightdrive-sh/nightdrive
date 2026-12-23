@@ -127,27 +127,28 @@ def embedded(path):
     return None
 
 
-def render(path, out, timeout=RENDER_TIMEOUT):
+def render(path, out, timeout=RENDER_TIMEOUT, run=subprocess.run):
     """The toolpath drawn into out (a PNG); False when it can't be in time"""
     try:
         if os.path.getsize(path) > GCODE_MAX:
             return False
-        r = subprocess.run([sys.executable, "-I", str(Path(__file__).with_name("toolpath.py")), str(path), str(out),
-                            str(os.getpid())], capture_output=True, timeout=timeout)
+        r = run([sys.executable, "-I", str(Path(__file__).with_name("toolpath.py")), str(path), str(out),
+                 str(os.getpid())], capture_output=True, timeout=timeout)
         return r.returncode == 0 and os.path.exists(out) and os.path.getsize(out) > 0
     except (OSError, subprocess.SubprocessError):
         return False
 
 
-def picture(path, out_dir, timeout=RENDER_TIMEOUT):
-    """The file's picture written into out_dir (picture.png or picture.jpg); its path, or None"""
+def picture(path, out_dir, timeout=RENDER_TIMEOUT, run=subprocess.run):
+    """The file's picture written into out_dir (picture.png or picture.jpg); its path, or None. run: what starts the
+    drawing (thumbs.py's own, leftovers.run, ends it when the run is stopped)"""
     data = embedded(path)
     if data:
         out = Path(out_dir) / ("picture.png" if data.startswith(PNG) else "picture.jpg")
         out.write_bytes(data)
         return out
     out = Path(out_dir) / "picture.png"
-    return out if render(path, out, timeout) else None
+    return out if render(path, out, timeout, run) else None
 
 
 # The facts. Each comment is split on ";" (Orca puts two on a line) and then at its first "=" or ":".

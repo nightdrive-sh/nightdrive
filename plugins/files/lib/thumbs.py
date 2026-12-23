@@ -14,12 +14,12 @@ then the ones drawn, a few at a time. Files of other kinds print nothing. Pictur
 first page with pdftoppm, a video's frame with ffmpeg, a 3MF's or STL's picture with model3d.py and a G-code's with
 gcode.py (the same kinds the preview draws, peek.py).
 """
-import hashlib, json, os, stat, subprocess, shutil, sys, tempfile
+import hashlib, json, os, stat, subprocess, shutil, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote, unquote_to_bytes
 
-import gcode, model3d
+import gcode, leftovers, model3d
 from peek import IMAGES, VIDEOS
 
 SIZES = {"large": 256, "x-large": 512}
@@ -88,24 +88,19 @@ def _scaled(src, px):
 def _save(pb, out, u, st):
     """Written beside its place first and moved in, so another app never reads half a file"""
     out.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    fd, tmp = tempfile.mkstemp(dir=out.parent, suffix=".part")
-    os.close(fd)
-    try:
+    with leftovers.part(out.parent) as tmp:
         pb.savev(tmp, "png", ["tEXt::Thumb::URI", "tEXt::Thumb::MTime", "tEXt::Thumb::Size", "tEXt::Software"],
                  [u, str(int(st.st_mtime)), str(st.st_size), "Nightdrive Files"])
         os.chmod(tmp, 0o600)
         os.replace(tmp, out)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
 
 
 def _render(path, k, px, tmpdir):
     """A PDF's first page, a video's frame, a model's or a G-code's picture in tmpdir; None when the tool is missing or fails"""
     if k == "model":
-        return model3d.picture(path, tmpdir)
+        return model3d.picture(path, tmpdir, run=leftovers.run)
     if k == "gcode":
-        return gcode.picture(path, tmpdir)
+        return gcode.picture(path, tmpdir, run=leftovers.run)
     out = Path(tmpdir) / "frame.png"
     if k == "pdf":
         cmd = ["pdftoppm", "-png", "-f", "1", "-l", "1", "-singlefile", "-scale-to", str(px), str(path), str(out)[:-4]]
@@ -117,7 +112,7 @@ def _render(path, k, px, tmpdir):
         return None
     for attempt in (cmd, cmd[:4] + cmd[6:]) if k == "video" else (cmd,):
         try:
-            subprocess.run(attempt, capture_output=True, timeout=TIMEOUT, check=True)
+            leftovers.run(attempt, timeout=TIMEOUT, check=True)
             if out.exists() and out.stat().st_size:
                 return out
         except (OSError, subprocess.SubprocessError):
@@ -148,7 +143,7 @@ def draw(path, size):
                 raise ValueError("too large")
             pb = _scaled(path, px)
         else:
-            with tempfile.TemporaryDirectory() as tmp:
+            with leftovers.folder() as tmp:
                 frame = _render(path, k, px, tmp)
                 if not frame:
                     raise ValueError("not drawn")
@@ -202,7 +197,8 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    leftovers.stop_on_signals()      # the grid moved on to another folder
     try:
         sys.exit(main(sys.argv))
-    except (BrokenPipeError, KeyboardInterrupt):     # the grid moved on to another folder
+    except BrokenPipeError:
         sys.exit(0)
