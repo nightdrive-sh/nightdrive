@@ -17,6 +17,7 @@ time, its click, ⌘⌥R and the notification stop them and show them as any oth
   screen-record-claude keep …          the recording itself, in a process of its own that start leaves behind
 """
 import argparse
+import hashlib
 import importlib.machinery
 import importlib.util
 import json
@@ -54,6 +55,11 @@ def load(name, file):
 rec = load("screen_record", "screen-record")
 shot = load("screenshot_save", "screenshot-save")   # its rules of what Claude never sees, its areas' names
 geo = shot.pick
+# This Claude session's latest recording (a hash, as the id comes from the environment): several sessions run at once, and
+# each stops and gets only its own. Without an id they share one
+SESSION = hashlib.sha256(os.environ.get("CLAUDE_CODE_SESSION_ID", "").encode()).hexdigest()[:16]
+OWN = f"{rec.JOB}-{SESSION}"
+CANCEL = rec.JOB + "-cancel-"       # + the recording's id: its start was cancelled
 die = shot.die
 
 
@@ -86,8 +92,11 @@ def refuse_hidden(rect):
 
 def refuse_second():
     if rec.recorder():
-        die("The screen is being recorded already" + (": stop that one first." if rec.job().get("by") == "claude" else
-            " by the user: that one is theirs to stop."))
+        now = rec.job()
+        die("The screen is being recorded already" + (
+            " by the user: that one is theirs to stop." if now.get("by") != "claude" else
+            ": stop that one first." if now["id"] == rec.job(OWN).get("id") else
+            " by another Claude session: that one is for it to stop."))
 
 
 def sounds():
@@ -147,11 +156,15 @@ def cmd_start(a):
 
 
 def begin(where, pixels, kind, limit):
-    """Starts keep and waits until it records: its job. A cancelled call (SIGTERM) stops what it started."""
-    cancelled = []
-    signal.signal(signal.SIGTERM, lambda *_: cancelled.append(True))
+    """Starts keep and waits until it records: its job. A cancelled call (SIGTERM) tells keep by a
+    file, as this may be killed before the recorder has begun: keep then throws the recording away."""
     ident = uuid.uuid4().hex
-    cmd = [str(SCRIPTS / "screen-record-claude"), "keep", ident, kind, json.dumps(where), str(pixels), str(limit)]
+
+    def cancelled(*_):
+        Path(CANCEL + ident).touch()
+        die("The call was cancelled: nothing is recorded.")
+    signal.signal(signal.SIGTERM, cancelled)
+    cmd = [str(SCRIPTS / "screen-record-claude"), "keep", ident, kind, json.dumps(where), str(pixels), str(limit), OWN]
     # A scope of its own: Ask Claude's process has a unit whose end would take the recording with it. Without a user
     # manager to ask, a session of its own does
     ways = [["systemd-run", "--user", "--scope", "--collect", "--quiet", "--", *cmd], cmd]
@@ -162,12 +175,9 @@ def begin(where, pixels, kind, limit):
         if job.get("id") == ident:
             if "error" in job:
                 die(f"The recording didn't start: {job['error']}")
-            if cancelled:
-                rec.stop()
-                die("The call was cancelled: the recording was stopped.")
             return job
         if gone:
-            if not ways or cancelled:
+            if not ways:
                 break
             try:
                 keeper = subprocess.Popen(ways.pop(0), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -180,13 +190,15 @@ def begin(where, pixels, kind, limit):
     die("The recording didn't start: another one is just starting or ending. Try again in a moment.")
 
 
-def watcher(rect):
+def watcher(rect, cancel):
     """keep()'s watch: why the recording must end, or None. A look is one hyprctl call; claude-write, a process per
     window, is asked once for each window's class and title. A window that comes and goes between two looks isn't seen."""
     asked, missed = {}, 0
 
     def look():
         nonlocal missed
+        if os.path.exists(cancel):
+            return "Claude's call was cancelled, so nothing was saved"
         try:
             monitors, clients = shot.hypr("monitors"), shot.hypr("clients")
             missed = 0
@@ -208,12 +220,15 @@ def watcher(rect):
 
 
 def cmd_keep(a):
-    where = json.loads(a.where)
+    where, cancel = json.loads(a.where), CANCEL + a.ident
     try:
         with rec.lock():
-            rec.keep(where, a.pixels, a.kind, "claude", a.ident, a.limit, watcher(place(where, shot.hypr("monitors"))))
+            rec.keep(where, a.pixels, a.kind, "claude", a.ident, a.limit,
+                     watcher(place(where, shot.hypr("monitors")), cancel), a.own)
     except rec.Busy:
         sys.exit(1)
+    finally:
+        Path(cancel).unlink(missing_ok=True)
 
 
 def ident(path):
@@ -228,16 +243,17 @@ def about(path):
 
 
 def cmd_stop(_):
-    job = rec.job()
-    running = rec.recorder()
-    if job.get("by") != "claude":
-        die("The user is recording the screen themselves: that one is theirs to stop." if running else
-            "Nothing is being recorded, and you have started no recording since the login.")
+    job, now = rec.job(OWN), rec.job() if rec.recorder() else {}
+    running = bool(now) and now.get("id") == job.get("id")
+    if not job:
+        die("Nothing is being recorded, and you have started no recording since the login." if not now else
+            "Another Claude session is recording the screen: that one is for it to stop." if now.get("by") == "claude" else
+            "The user is recording the screen themselves: that one is theirs to stop.")
     if running:
         rec.stop()
     until = time.monotonic() + END_S
     while "ended" not in job:
-        job = rec.job()
+        job = rec.job(OWN)
         if time.monotonic() > until:
             die("The recording hasn't ended yet: its file isn't whole.")
         time.sleep(0.03)
@@ -295,7 +311,7 @@ def main():
     command("last", cmd_last)
     command("trash", cmd_trash, ("path", {}), ("--id", {"required": True}))
     command("keep", cmd_keep, ("ident", {}), ("kind", {}), ("where", {}), ("pixels", {"type": int}),
-            ("limit", {"type": int}))
+            ("limit", {"type": int}), ("own", {}))
     a = ap.parse_args()
     os.makedirs(rec.RUNTIME, mode=0o700, exist_ok=True)
     try:

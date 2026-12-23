@@ -84,6 +84,16 @@ class Record(unittest.TestCase):
             tr.stop(WINDOW)
         self.assertEqual(os.listdir(os.path.dirname(self.out)), [])
 
+    def test_a_folder_in_its_place(self):
+        os.makedirs(self.out)
+        with self.assertRaisesRegex(tr.RecordFailed, "folder"):
+            self.start()
+        os.rmdir(self.out)
+        self.start()
+        os.makedirs(self.out)
+        with self.assertRaisesRegex(tr.RecordFailed, "stays at"):
+            tr.stop(WINDOW)
+
     def test_a_pid_that_is_anothers_now_is_left_alone(self):
         other = subprocess.Popen(["sleep", "30"])
         self.addCleanup(lambda: (other.kill(), other.wait()))

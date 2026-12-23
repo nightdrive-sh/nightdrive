@@ -304,6 +304,8 @@ def close(name):
     except testwin_record.RecordFailed as e:
         if str(e) != testwin_record.NONE:
             print(f"testwin: {e}", file=sys.stderr)
+    except OSError as e:                # the window is closed all the same
+        print(f"testwin: its recording: {e}", file=sys.stderr)
     st = read_slot(name)
     if st and st["pid"] != os.getpid() and alive(st["pid"]):
         for sig in (signal.SIGTERM, signal.SIGKILL):
@@ -410,6 +412,8 @@ def record(argv):
     p.add_argument("file")
     p.add_argument("--seconds", type=float, help="record so long and return when it is done (else: until record stop)")
     a = p.parse_args(argv)
+    if a.seconds is not None and not 0 < a.seconds <= testwin_record.LIMIT_S:
+        die(f"--seconds: more than 0, at most {testwin_record.LIMIT_S}", 2)
     stopping = a.name == "stop"
     name = a.file if stopping else a.name
     if not read_slot(name):

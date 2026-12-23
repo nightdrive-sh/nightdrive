@@ -152,11 +152,11 @@ def write(path, text):
     os.replace(path + ".new", path)
 
 
-def job():
+def job(path=JOB):
     """The latest recording, as keep() wrote it: {id, by, kind, path, began, sound}, once ended "ended" too, with
     "error" when there is no video. {} when none was made since the login."""
     try:
-        with open(JOB) as f:
+        with open(path) as f:
             return json.load(f)
     except (OSError, ValueError):
         return {}
@@ -183,23 +183,27 @@ def record(mode, by):
     return 1 if keep(where, pixels, kind, by) else 0
 
 
-def keep(where, pixels, kind, by, ident="", limit=None, watch=None):
+def keep(where, pixels, kind, by, ident="", limit=None, watch=None, own=None):
     """Records until something stops it, with JOB telling how it goes: why there is no video, or None. limit: it stops
     by itself after so many seconds. watch: asked every WATCH_S; the reason it answers ends the recording and throws
-    it away. Called with LOCK held."""
+    it away. own: a second file for the job, once it records, which others' recordings don't write over. Called with
+    LOCK held."""
     about = {"id": ident, "by": by, "kind": kind}
     try:
-        error = _keep(where, pixels, about, limit, watch)
+        error = _keep(where, pixels, about, limit, watch, own)
     except OSError as e:   # no Videos folder to write in (an unmounted drive), a full /tmp: no one sees a traceback
         error = failed(str(e))
-    write(JOB, json.dumps({**about, "ended": time.time(), **({"error": error} if error else {})}))
+    said = json.dumps({**about, "ended": time.time(), **({"error": error} if error else {})})
+    write(JOB, said)
+    if own and "began" in about:
+        write(own, said)
     if "began" in about:
         signal_out("screen-recording.stopped", path="" if error else about["path"], kind=kind, by=by, saved=not error,
                    seconds=round(about["seconds"]))
     return error
 
 
-def _keep(where, pixels, about, limit, watch):
+def _keep(where, pixels, about, limit, watch, own):
     path = new_file()
     audio, link, missing = sound.plan()
     with tempfile.TemporaryFile() as log:
@@ -211,7 +215,8 @@ def _keep(where, pixels, about, limit, watch):
             return fail(log, path)
         about.update(path=path, began=time.time(), sound=sound.words(audio, link))
         write(STATE, f"{p.pid} {int(about['began'])}\n")
-        write(JOB, json.dumps(about))
+        for file in filter(None, (own, JOB)):
+            write(file, json.dumps(about))
         refresh_bar()
         signal_out("screen-recording.started", path=path, kind=about["kind"], by=about["by"], sound=about["sound"])
         try:

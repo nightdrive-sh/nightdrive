@@ -54,6 +54,8 @@ def start(name, box, scale, path):
     path = os.path.abspath(path)
     if not path.endswith(".mp4"):
         raise RecordFailed(f"the video is an MP4: {path}.mp4?")
+    if os.path.isdir(path):
+        raise RecordFailed(f"{path} is a folder")
     if current(name):
         raise RecordFailed(f"{name} is being recorded already (nightdrive testwin record stop {name})")
     folder, base = os.path.split(path)
@@ -77,21 +79,31 @@ def start(name, box, scale, path):
         f.write(f"{p.pid}\n{part}\n{path}\n")
 
 
+def send(how, pid, sig):
+    try:
+        how(pid, sig)
+    except ProcessLookupError:
+        pass        # it has just ended
+
+
 def stop(name):
     """Ends the recording: (the video's path, its length in seconds)."""
     now = current(name)
     if not now:
         raise RecordFailed(NONE)
     pid, part, path = now
+    try:
+        os.remove(state(name))      # first: of two that stop it at once (record --seconds and close) one ends it
+    except FileNotFoundError:
+        raise RecordFailed(NONE) from None
     if running(pid, part):
-        os.kill(pid, signal.SIGINT)
+        send(os.kill, pid, signal.SIGINT)
         end = time.monotonic() + STOP_S
         while running(pid, part):
             if time.monotonic() > end:
-                os.killpg(pid, signal.SIGKILL)
+                send(os.killpg, pid, signal.SIGKILL)
                 break
             time.sleep(0.03)
-    os.remove(state(name))
     seconds = video.seconds(part)
     if seconds is None:
         with open(log_path(name)) as log:
@@ -99,5 +111,8 @@ def stop(name):
         if os.path.exists(part):
             os.remove(part)
         raise RecordFailed(f"the recording has no end, so there is no video: {why}")
-    os.replace(part, path)
+    try:
+        os.replace(part, path)
+    except OSError as e:
+        raise RecordFailed(f"the video stays at {part}: {e.strerror}") from None
     return path, seconds

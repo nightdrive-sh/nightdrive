@@ -7,7 +7,6 @@ import os
 import signal
 import subprocess
 import sys
-import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -110,14 +109,32 @@ class Claude(Case):
         self.assertIn("no such output", self.ask("start", "screen", "--json", ok=False, STUB_BROKEN="1"))
         self.assertEqual(len(self.lines("wf-recorder")), 1)     # not tried again as if it had never run
 
+    def test_each_session_has_its_own(self):
+        a, b = {"CLAUDE_CODE_SESSION_ID": "a"}, {"CLAUDE_CODE_SESSION_ID": "b"}
+        path = self.ask("start", "screen", "--json", **a)["path"]
+        self.assertIn("another Claude", self.ask("start", "screen", "--json", ok=False, **b))
+        self.assertIn("Another Claude", self.ask("stop", "--json", ok=False, **b))
+        self.assertTrue(self.recording())
+        self.run_it("stop")
+        self.until(self.ended, "it didn't end")
+        # The user's own since then doesn't hide it, nor is it stopped
+        self.begin()
+        self.assertEqual(self.ask("stop", "--json", **a)["path"], path)
+        self.assertTrue(self.recording())
+
     def test_a_cancelled_start_leaves_nothing_recording(self):
+        # A recorder slow to begin, and the server's SIGKILL before it has
+        with open(os.path.join(self.tmp, "recorder.sh")) as f:
+            slow = f.read().replace('echo "Output #0', 'sleep 1.5; echo "Output #0')
+        self.write("recorder.sh", slow)
         p = subprocess.Popen([SCRIPT, "start", "screen", "--json"], env=self.env, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL)
         self.until(lambda: self.lines("wf-recorder") or p.poll() is not None, "it didn't start")
         p.send_signal(signal.SIGTERM)
-        p.wait(20)
-        time.sleep(0.3)
+        p.wait(1)
+        self.until(lambda: os.path.exists(self.state + ".job") and self.ended(), "it went on")
         self.assertFalse(self.recording())
+        self.assertEqual(os.listdir(self.videos), [])
 
     def test_the_signals(self):
         bus = testbus.Bus().start()
