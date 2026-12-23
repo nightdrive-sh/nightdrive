@@ -96,7 +96,7 @@ How landing works:
 - It is refused while the checkout is switched to another branch (until switched back), while the worktree's HEAD isn't its `task/N`, or while an ignored file in the checkout sits where the branch adds one.
 - The rebase gives the commits new hashes: a task's note that names one (a release line added before it landed) gets its new hash.
 - Landing shows no notification. `tasks unland ID`, or Claude's undo of the change, reverts it there (a commit per landing, on the card), and the task waits to land again: its next Land brings the work back with what came since.
-- Either reloads Hyprland when it changed its config in the desktop's own checkout (a `.lua` in `config/hypr/` or a plugin).
+- Either reloads Hyprland when it changed its config in the desktop's own checkout (a `.lua` in `config/hypr/` or a plugin), and has the signal bus read its catalogue again when that changed (`config/signals/*.json`, a plugin's `signals.json`).
 - Once the task is done and its branch landed, the worktree goes once nothing works in it any more (a turn, Try's window or terminal, a shell there). `tasks worktrees` lists them; `--tidy` removes those and says why it kept the rest.
 - A worktree has only what git tracks (submodules checked out): an ignored file the run makes there (a build, a local setting) goes with it unsaid.
 
