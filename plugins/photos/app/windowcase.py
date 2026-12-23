@@ -70,7 +70,8 @@ class Window(unittest.TestCase):
         self.addCleanup(self.app.close)
         self.top = self.app.home / "Pictures"
         self.until(lambda s: s["count"] == 6 and {"Shots", "Trip", "Trip/In"} <= {*s["folders"]} and not s["reading"])
-        self.app.steady |= self.watching()      # it stays: press() would wait its 4 s for it to end
+        self.watch = self.watching()
+        self.app.steady |= self.watch           # it stays: press() would wait its 4 s for it to end
 
     def watching(self):
         end = time.monotonic() + 5

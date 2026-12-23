@@ -3,6 +3,7 @@
 shows the same, and Undo takes it back."""
 import json
 import os
+import signal
 import sys
 import time
 import unittest
@@ -53,6 +54,15 @@ class Actions(windowcase.Window):
         self.add("new.jpg", 20)                     # another program's
         self.until(lambda s: s["count"] == 6)
         self.assertGreater(self.reads()[0], timeline + 1)
+
+    def test_a_watch_begun_again_is_followed_by_a_read(self):
+        timeline, _ = self.reads()
+        self.assertTrue(self.watch)
+        for pid in self.watch:                      # thumbnails drawn from here on are told of by nobody
+            os.kill(int(pid), signal.SIGKILL)
+        end = time.monotonic() + 15
+        while self.reads()[0] == timeline:
+            self.assertLess(time.monotonic(), end, "nothing read after the watch came back")
 
     def test_a_folder_that_isnt_there(self):
         self.reads()

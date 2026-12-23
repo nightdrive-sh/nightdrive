@@ -149,6 +149,7 @@ Item {
     // Kept running: it also draws the thumbnails. One that ended (its program was updated, the disk full) starts again
     Process {
         id: watch
+        property bool anew: false           // one before it ended: thumbnails drawn meanwhile are told of by none
         command: [root.command, "watch"]
         running: true
         stdout: SplitParser {
@@ -166,9 +167,10 @@ Item {
         stderr: SplitParser { onRead: line => { console.warn(line); if (!root.looked) root.wrong = line.replace(/^photos: /, "") } }
         onExited: revive.start()
     }
-    Timer { id: revive; interval: 5000; onTriggered: watch.running = true }
+    Timer { id: revive; interval: 5000; onTriggered: { watch.anew = true; watch.running = true } }
     // Together, while many come one after another (a camera's card being copied)
-    Timer { id: changes; interval: 60; onTriggered: root.follow() }
+    // What is wrong is cleared by a read that goes well, so there is one then, whatever the stamp
+    Timer { id: changes; interval: 60; onTriggered: if (watch.anew || root.wrong) { watch.anew = false; root.again() } else root.follow() }
     Component.onCompleted: again()
 
     // The thumbnails --------------------------------------------------------------------------------------------------
