@@ -46,6 +46,21 @@ FocusScope {
         if (can) show(!shown)
         else look(() => { if (can) show(true); else if (toast) toast.show(why) })
     }
+    // What it proposes, for an app whose Claude does (`chat offers`): its ClaudeOfferCards (put in `over`), which ⇧Tab in
+    // the field takes the keys to. Asked again as the conversation goes on, as each of its steps is a line there
+    property Item offers: null
+    property var proposed: []
+    signal offersRead(var all)            // all that was answered: an app's own may say more (Mail)
+    function readOffers() {
+        const was = open
+        if (!was) { proposed = []; return }
+        offersCli.run(chat.concat(["offers"]), d => { if (d && open === was) { proposed = d.offers; offersRead(d) } })
+    }
+    onInfoChanged: if (offers) readOffers()
+    Shortcut { sequence: "Shift+Tab"; enabled: !!pane.offers && pane.visible && pane.activeFocus && pane.typing && pane.proposed.length > 0; onActivated: pane.offers.takeKeys() }
+    // What Access says (an app that tells it, canInfo.read) may have changed since
+    readonly property bool inFront: visible && Window.active
+    onInFrontChanged: if (inFront && canInfo.read !== undefined) look()
     signal hide()
     signal leave()                        // Esc in the field: the keys back to the window
     property alias undoes: thread.undoes  // the window has an undo: undoAsked from the empty field (ClaudeThread)
@@ -86,6 +101,7 @@ FocusScope {
     // Files to go with the next message, as if dropped on the field: false when they can't
     function takeFiles(paths) { return thread.takeFiles(paths) }
 
+    AppCli { id: offersCli; command: pane.command }
     AppCli { id: asker; command: pane.command }
     AppCli { id: cli; command: pane.command; failure: pane.failure }
     AppCli { id: pasteCli; command: pane.command.concat(pane.pasteArgs); failure: pane.failure }

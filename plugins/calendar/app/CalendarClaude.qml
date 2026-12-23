@@ -28,11 +28,6 @@ ClaudeChat {
                  + "until you accept it; nothing is written before that."
     startHint: "Find three two-hour slots for work this week"
 
-    // What Access says may have changed since
-    readonly property bool inFront: visible && Window.active
-    onVisibleChanged: if (visible) look()
-    onInFrontChanged: if (inFront) look()
-
     // An event an accepted proposal added, its card here (#5471): ref is [calendar, uid, start] (lib/chat_offer.told).
     // As the window has it while it is among the events read; null once it isn't where it was (the days read hold
     // its day, and it is in none of them); out of them, the day it was added on, which a click opens all the same
@@ -73,15 +68,7 @@ ClaudeChat {
     }
     function takeKeys() { focusForward() }
 
-    // ⇧Tab from the field: to the cards' keys, as Mail's
-    Shortcut { sequence: "Shift+Tab"; enabled: pane.visible && pane.activeFocus && pane.typing && pane.proposed.length > 0; onActivated: cards.takeKeys() }
-
-    // The proposals that wait: asked again as the conversation goes on, as each of its steps is a line there
-    property var proposed: []
-    function readOffers() { cli.run(["chat", "offers"], d => { if (d) proposed = d.offers }) }
-    onInfoChanged: if (can) readOffers()
-    AppCli { id: cli; command: pane.command }
-    readonly property alias offers: cards      // (the window's click on a proposal, tests)
+    offers: cards      // (the window's click on a proposal, tests)
 
     over: [
         ClaudeOfferCards {

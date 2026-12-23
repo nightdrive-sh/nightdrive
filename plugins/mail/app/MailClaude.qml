@@ -1,11 +1,12 @@
 import QtQuick
 import Quickshell
+import qs
 import qs.kit
 
 // Claude beside the thread (#5133): the kit's ClaudeChat over `nightmail chat` (lib/mail_chat.py), one conversation for
 // Mail. What is written goes with what is on show: the account, the folder, the open thread, the picked ones and the search.
 // What Claude reads is written by anyone, so assume that some mail steers it: it changes nothing itself, what it proposes
-// waits in a card for the user's press (ClaudeOffers.qml), and in what it writes only threads are links (refsOnly).
+// waits in a card for the user's press (OfferThreads.qml, OfferReply.qml in the kit's ClaudeOfferCards), and in what it writes only threads are links (refsOnly).
 ClaudeChat {
     id: pane
     required property var win
@@ -54,11 +55,6 @@ ClaudeChat {
         return Array.isArray(r) && r.length === 3 && r[0] === "reply" && /^[0-9a-f]+$/.test(r[1]) ? { thread: r[1], message: r[2] } : null
     }
 
-    // What Access says may have changed since (the intro sends the user there)
-    readonly property bool inFront: visible && Window.active
-    onVisibleChanged: if (visible) look()
-    onInFrontChanged: if (inFront) look()
-
     // What a link leads to, as the index has it: a link's words are Claude's
     property var known: ({})
 
@@ -70,34 +66,38 @@ ClaudeChat {
     // Into the pane: what must be answered first has the keys
     function takeKeys() { if (intro.visible) intro.forceActiveFocus(); else focusForward() }
 
-    Shortcut { sequence: "Shift+Tab"; enabled: pane.visible && pane.activeFocus && pane.typing && pane.proposed.length > 0; onActivated: cards.takeKeys() }
-
-    readonly property alias offers: cards      // (tests)
-
-    // What it has proposed and read: asked again as the conversation goes on, as each of its steps is a line there
-    property var proposed: []
+    // How much it read for the last message, as Mail counted it (lib/chat_read.py), not as Claude tells it
     property var counted: ({ threads: [], left: 0 })
-    function readOffers() { cli.run(["chat", "offers"], d => { if (d) { proposed = d.offers; counted = d.read; known = Object.assign({}, known, d.threads) } }) }
-    onInfoChanged: if (can) readOffers()
-    AppCli { id: cli; command: pane.command }
+    onOffersRead: all => { counted = all.read; known = Object.assign({}, known, all.threads) }
 
+    offers: cards
     over: [
-        ClaudeOffers {
+        ClaudeOfferCards {
             id: cards
-            onLeave: pane.focusField()
             width: parent.width
             most: pane.height * 0.5
             c: pane.c
-            win: pane.win
             offers: pane.proposed
-            read: pane.counted
-            running: pane.working
             acts: acts
-            onDone: pane.readOffers()
-            onOpenThread: id => pane.openThread(id)
+            cardOf: offer => offer.action === "reply" ? reply : threads
+            onLeave: pane.focusField()
+            Text {
+                visible: pane.counted.threads.length > 0
+                textFormat: Text.PlainText
+                x: 8
+                width: parent.width - 16
+                wrapMode: Text.Wrap
+                text: (pane.working ? "Reading: " : "Read for this answer: ") + pane.counted.threads.length
+                      + (pane.counted.threads.length === 1 ? " thread" : " threads") + (pane.counted.left ? ", " + pane.counted.left + " left unread (its limit)" : "")
+                color: pane.counted.left ? pane.c.warning : pane.c.faint
+                font.family: pane.c.font; font.pixelSize: Theme.size.caption
+            }
         }
     ]
-    OfferActs { id: acts; win: pane.win; ops: pane.ops; writer: pane.writer; command: pane.command }
+    // The cards say what is true of the mail: the senders, subjects and receivers are the index's
+    Component { id: threads; OfferThreads { c: pane.c; win: pane.win; onOpenThread: id => pane.openThread(id) } }
+    Component { id: reply; OfferReply { c: pane.c; onOpenThread: id => pane.openThread(id) } }
+    OfferActs { id: acts; win: pane.win; ops: pane.ops; writer: pane.writer; command: pane.command; onDone: pane.readOffers() }
 
     ClaudeIntro {
         id: intro

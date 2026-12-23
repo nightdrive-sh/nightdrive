@@ -10,15 +10,17 @@ Rectangle {
     id: root
     required property QtObject c
     required property var win
-    required property var offer             // lib/chat_offer.py's: { id, action, to, threads: [{ thread, subject, from, date, messages }] }
+    property var offer: ({ action: "move", to: "", threads: [] })    // lib/chat_offer.py's: { id, action, to, threads: [{ thread, subject, from, date, messages }] }
     property bool busy: false
-    property int keyAt: -1                  // the keys' button (kit ClaudeOfferButtons.qml)
+    property int keyRow: -2                 // -1: the keys on its buttons (the kit's ClaudeOfferCards), -2 elsewhere
+    property int keyAt: 0
+    readonly property var rows: []
     function press() { buttons.press() }
     function scroll(d) { list.contentY = Math.max(0, Math.min(list.contentHeight - list.height, list.contentY + d * 80)) }
     property var off: ({})                  // the threads left out
     readonly property var chosen: offer.threads.filter(t => !off[t.thread])
     signal accept(var threads)
-    signal dismiss()
+    signal drop(var which)
     signal openThread(string id)
     function words(n) {
         const many = n + (n === 1 ? " thread" : " threads")
@@ -124,9 +126,9 @@ Rectangle {
             label: root.words(root.chosen.length)
             able: root.chosen.length > 0
             busy: root.busy
-            keyAt: root.keyAt
+            keyAt: root.keyRow === -1 ? root.keyAt : -1
             onAccept: root.accept(root.chosen)
-            onDismiss: root.dismiss()
+            onDismiss: root.drop("all")
         }
     }
 }

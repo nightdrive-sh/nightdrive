@@ -9,12 +9,15 @@ import qs.kit
 Rectangle {
     id: root
     required property QtObject c
-    required property var offer             // lib/chat_offer.py's: { id, thread, subject, to, cc, text, outside, drafts, others }
-    property int keyAt: -1                  // the keys' button (kit ClaudeOfferButtons.qml)
+    property var offer: ({ subject: "", to: [], cc: [], text: "", outside: [], drafts: 0, others: 0 })    // lib/chat_offer.py's: { id, thread, subject, to, cc, text, outside, drafts, others }
+    property bool busy: false
+    property int keyRow: -2                 // -1: the keys on its buttons (the kit's ClaudeOfferCards), -2 elsewhere
+    property int keyAt: 0
+    readonly property var rows: []
     function press() { buttons.press() }
     function scroll(d) { view.contentY = Math.max(0, Math.min(view.contentHeight - view.height, view.contentY + d * 60)) }
-    signal accept()
-    signal dismiss()
+    signal accept(var items)
+    signal drop(var which)
     signal openThread(string id)
     readonly property var receivers: offer.to.map(p => Object.assign({ row: "To" }, p)).concat(offer.cc.map(p => Object.assign({ row: "Cc" }, p)))
     implicitHeight: col.implicitHeight + 26
@@ -92,9 +95,10 @@ Rectangle {
             width: parent.width
             glyph: "mail-pen"
             label: "Open to check and send"
-            keyAt: root.keyAt
-            onAccept: root.accept()
-            onDismiss: root.dismiss()
+            busy: root.busy
+            keyAt: root.keyRow === -1 ? root.keyAt : -1
+            onAccept: root.accept([])
+            onDismiss: root.drop("all")
         }
     }
 }

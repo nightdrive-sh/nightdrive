@@ -14,9 +14,9 @@ Item {
     readonly property int most: 60000       // characters of a query: ids, for one argument (the kernel takes 128 KiB)
     AppCli { id: cli; command: acts.command }
 
-    function settle(offer, state, then) { cli.run(["chat", "settle", offer.id, state], (d, why) => { if (!d) win.say(why, { danger: true }); then() }) }
-    function dismiss(offer, then) { settle(offer, "dismissed", then) }
-    function write(offer, then) { if (writer.composeProposed(offer)) settle(offer, "accepted", then) }
+    signal done()
+    function settle(offer, state) { cli.run(["chat", "settle", offer.id, state], (d, why) => { if (!d) win.say(why, { danger: true }); done() }) }
+    function drop(offer) { settle(offer, "dismissed") }
 
     // The messages' ids as queries short enough for a command
     function queries(ids) {
@@ -37,7 +37,8 @@ Item {
         for (const p in places) for (const q of queries(places[p])) out.push({ from: p, query: q })
         return out
     }
-    function accept(offer, threads, then) {
+    function accept(offer, threads) {
+        if (offer.action === "reply") { if (writer.composeProposed(offer)) settle(offer, "accepted"); return }
         if (busy) return
         busy = offer.id
         const mark = offer.action === "read" ? "-unread" : offer.action === "unread" ? "+unread" : ""
@@ -54,7 +55,7 @@ Item {
                 win.reload(true)
                 busy = ""
                 // Nothing done: the card stays, to try again
-                if (undos.length) settle(offer, "accepted", then); else then()
+                if (undos.length) settle(offer, "accepted"); else done()
                 next()
             }
             const go = i => {

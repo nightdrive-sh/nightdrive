@@ -142,18 +142,10 @@ ClaudeChat {
         follow.restart()
     }
 
-    // The proposals that wait, asked again as the conversation goes on
-    property var proposed: []
-    function readOffers() {
-        const id = subject ? subject.id : ""
-        if (!id) { proposed = []; return }
-        cli.run(["chat", id, "offers"], d => { if (d && subject && subject.id === id) proposed = d.offers })
-    }
-    onInfoChanged: readOffers()
     onSubjectChanged: readOffers()
     AppCli { id: cli; command: pane.command; failure: pane.failure }
     property string accepting: ""
-    readonly property alias offers: cards      // (tests)
+    offers: cards
     QtObject {
         id: acts
         readonly property string busy: pane.accepting
@@ -221,8 +213,6 @@ ClaudeChat {
                                      + store.materialName(m.base) : ""))
     }
     function takeKeys() { focusForward() }
-    // ⇧Tab from the field: to the card's buttons, as Calendar's and Mail's
-    Shortcut { sequence: "Shift+Tab"; enabled: pane.visible && pane.activeFocus && pane.typing && pane.proposed.length > 0; onActivated: cards.takeKeys() }
     // ⌘O while the keys are here: files to talk about before they are added
     Shortcut { sequences: ["Ctrl+O", "Meta+O"]; enabled: pane.visible && pane.activeFocus; onActivated: picker.open() }
     FilePicker { id: picker; onChosen: paths => pane.talkAbout(paths) }

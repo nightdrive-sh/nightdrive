@@ -32,10 +32,7 @@ ClaudeChat {
                  + "them back."
     startHint: "Which of these is the newest contract?"
 
-    // What Access says may have changed since
-    readonly property bool inFront: visible && Window.active
-    onVisibleChanged: if (visible) { look(); readOffers(); looks.refresh() }
-    onInFrontChanged: if (inFront) look()
+    onVisibleChanged: if (visible) { readOffers(); looks.refresh() }
 
     // The paths that go along: never from the trash or inside an archive, whose paths aren't files on the disk
     readonly property bool hasFiles: !win.trashShown && !win.inArchive
@@ -50,15 +47,7 @@ ClaudeChat {
     }
     function takeKeys() { focusForward() }
 
-    // ⇧Tab from the field: to the cards' keys, as Calendar's and Mail's
-    Shortcut { sequence: "Shift+Tab"; enabled: pane.visible && pane.activeFocus && pane.typing && pane.proposed.length > 0; onActivated: cards.takeKeys() }
-
-    // The proposals that wait: asked again as the conversation goes on, as each of its steps is a line there
-    property var proposed: []
-    function readOffers() { cli.run(["chat", "offers"], d => { if (d) proposed = d.offers }) }
-    onInfoChanged: if (can) readOffers()
-    AppCli { id: cli; command: pane.command }
-    readonly property alias offers: cards      // (tests)
+    offers: cards      // (tests)
 
     over: [
         ClaudeOfferCards {
