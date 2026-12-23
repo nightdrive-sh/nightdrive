@@ -27,26 +27,15 @@ edit() {
   fi
 }
 
-# Puts Notes among the desktop's apps (share/notes.desktop), with Exec's full path filled in: the compositor's PATH may
-# not have ~/.local/bin.
 install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons" "${NOTES_DIR:-$HOME/Notes}"
-  cp "$APP_DIR/share/notes.svg" "$icons/nightdrive-notes.svg"
-  sed "s|^Exec=notes|Exec=$HOME/.local/bin/notes|" "$APP_DIR/share/notes.desktop" > "$apps/nightdrive-notes.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
-  echo "Installed: $apps/nightdrive-notes.desktop"
+  mkdir -p "${NOTES_DIR:-$HOME/Notes}"
+  entry_add nightdrive-notes
 }
 
 # Takes Notes out of the desktop's apps; the notes stay in ~/Notes
 uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
-  rm -f "$data/applications/nightdrive-notes.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-notes.svg"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_remove nightdrive-notes
   echo "Notes is out of your apps; your notes stay in ${NOTES_DIR:-$HOME/Notes}."
 }
 

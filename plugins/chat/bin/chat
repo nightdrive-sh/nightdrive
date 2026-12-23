@@ -15,18 +15,9 @@ APP_TITLE=Chat
 APP_IPC=chat
 . "$QS_DIR/kit/app.sh"
 
-# Puts Chat among the desktop's apps (share/chat.desktop), with Exec's full path filled in: the compositor's PATH may
-# not have ~/.local/bin. The launcher finds it by its name and keywords there.
 install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/chat.svg" "$icons/nightdrive-chat.svg"
-  sed "s|^Exec=chat|Exec=$HOME/.local/bin/chat|" "$APP_DIR/share/chat.desktop" > "$apps/nightdrive-chat.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_add nightdrive-chat
   enable_watch || true       # said by it: Chat itself is installed all the same
-  echo "Installed: $apps/nightdrive-chat.desktop"
 }
 
 # The bar's dot and menu follow soju with the window closed: the watcher starts with the session from now on
@@ -41,14 +32,11 @@ enable_watch() {
 
 # Takes Chat out of the desktop's apps and off the networks; its history and names stay in ~/.local/share/nightdrive/chat
 uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
   systemctl --user stop nightdrive-chat-soju 2>/dev/null || true
   systemctl --user disable --now nightdrive-chat-watch 2>/dev/null || true
-  rm -f "$data/applications/nightdrive-chat.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-chat.svg"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
-  echo "Chat is out of your apps and off the networks; its history stays in $data/nightdrive/chat."
+  entry_remove nightdrive-chat
+  echo "Chat is out of your apps and off the networks; its history stays in ${XDG_DATA_HOME:-$HOME/.local/share}/nightdrive/chat."
 }
 
 usage() {

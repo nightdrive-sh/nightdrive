@@ -13,19 +13,9 @@ APP_TITLE=Reader
 APP_IPC=reader
 . "$QS_DIR/kit/app.sh"
 
-# Puts Reader among the desktop's apps (share/reader.desktop); link.sh has put `reader` in ~/.local/bin.
-enable() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/reader.svg" "$icons/nightdrive-reader.svg"
-  sed "s|^Exec=reader|Exec=$HOME/.local/bin/reader|" "$APP_DIR/share/reader.desktop" > "$apps/nightdrive-reader.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  echo "Installed: $apps/nightdrive-reader.desktop"
-}
+enable() { entry_add nightdrive-reader; }
 disable() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  rm -f "$data/applications/nightdrive-reader.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-reader.svg"
+  entry_remove nightdrive-reader
   echo "Reader is out of the apps. Your feeds stay in ~/.config/reader, the stories in ~/.local/share/reader."
 }
 

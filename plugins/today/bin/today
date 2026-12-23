@@ -14,26 +14,12 @@ APP_TITLE=Today
 APP_IPC=today
 . "$QS_DIR/kit/app.sh"
 
-# Puts Today among the desktop's apps (share/today.desktop), with Exec's full path filled in: the compositor's PATH may
-# not have ~/.local/bin.
-install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/today.svg" "$icons/nightdrive-today.svg"
-  sed "s|^Exec=today|Exec=$HOME/.local/bin/today|" "$APP_DIR/share/today.desktop" > "$apps/nightdrive-today.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
-  echo "Installed: $apps/nightdrive-today.desktop"
-}
+install_app() { entry_add nightdrive-today; }
 
 # Takes Today out of the desktop's apps; its settings stay in ~/.config/nightdrive/today.json
 uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
-  rm -f "$data/applications/nightdrive-today.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-today.svg"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_remove nightdrive-today
   echo "Today is out of your apps."
 }
 

@@ -25,28 +25,17 @@ open_files() {
   done
 }
 
-# Puts Text among the desktop's apps (share/text.desktop), with Exec's full path filled in (the compositor's PATH may
-# not have ~/.local/bin), and makes it the text editor while none is chosen: text/plain had no app of its own, so a .txt
-# opened in LibreOffice Writer, the last to register it (#3414). A choice the user made stays (--if-unset).
+# Text also becomes the text editor while none is chosen: text/plain had no app of its own, so a .txt opened in
+# LibreOffice Writer, the last to register it (#3414). A choice the user made stays (--if-unset).
 install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/text.svg" "$icons/nightdrive-text.svg"
-  sed "s|^Exec=text|Exec=$HOME/.local/bin/text|" "$APP_DIR/share/text.desktop" > "$apps/$DESKTOP_ID"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_add "${DESKTOP_ID%.desktop}"
   "$DEFAULT_APPS" set text "$DESKTOP_ID" --if-unset
-  echo "Installed: $apps/$DESKTOP_ID"
 }
 
 # Takes Text out of the desktop's apps. Where it was the text editor, the files go to whatever GIO finds next.
 uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
-  rm -f "$data/applications/$DESKTOP_ID" "$data/icons/hicolor/scalable/apps/nightdrive-text.svg"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_remove "${DESKTOP_ID%.desktop}"
   echo "Text is out of your apps."
 }
 

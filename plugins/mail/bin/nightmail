@@ -31,18 +31,6 @@ stop() {
   kit_stop
 }
 
-# Puts Mail among the desktop's apps (share/nightmail.desktop); link.sh has put `nightmail` in ~/.local/bin.
-install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local bin=$HOME/.local/bin apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/nightmail.svg" "$icons/nightmail.svg"
-  sed "s|^Exec=nightmail|Exec=$bin/nightmail|" "$APP_DIR/share/nightmail.desktop" > "$apps/nightmail.desktop"
-  install_hook
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  echo "Installed: $apps/nightmail.desktop"
-}
-
 # Notifications of new mail come from notmuch's post-new hook, so they arrive with Mail closed too. A hook of
 # your own stays: then it is up to you to run `nightmail notify` from it.
 HOOK_MARK="# nightmail: notifications of new mail"
@@ -69,15 +57,15 @@ install_hook() {
 uninstall_app() {
   local hook
   hook=$(hook_path) && [[ -e $hook ]] && grep -qF "$HOOK_MARK" "$hook" && rm -f "$hook"
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  rm -f "$data/applications/nightmail.desktop" "$data/icons/hicolor/scalable/apps/nightmail.svg"
+  entry_remove nightmail
   echo "Removed Mail's desktop entry and notifications."
 }
 
 # The sync's units in the plugin's folder, enabled by their path: that links them again after a disable (systemctl
 # disable removes a linked unit's link too).
 enable() {
-  install_app
+  entry_add nightmail
+  install_hook
   systemctl --user link "$APP_DIR/systemd/$SYNC_UNIT" >/dev/null
   systemctl --user enable --now "$APP_DIR/systemd/${SYNC_UNIT%.service}.timer"
   # Without an account yet its condition keeps it from starting: the setup's `nightmail enable` starts it, and restarts

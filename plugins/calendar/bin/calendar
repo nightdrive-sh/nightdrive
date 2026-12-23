@@ -143,25 +143,10 @@ google() {
   python3 "$LIB/calendars.py" | grep -F "($name/" || true
 }
 
-# Puts Calendar among the desktop's apps (share/calendar.desktop); link.sh has put `calendar` in ~/.local/bin.
-install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/calendar.svg" "$icons/nightdrive-calendar.svg"
-  sed "s|^Exec=calendar|Exec=$HOME/.local/bin/calendar|" "$APP_DIR/share/calendar.desktop" > "$apps/nightdrive-calendar.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  echo "Installed: $apps/nightdrive-calendar.desktop"
-}
-uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  rm -f "$data/applications/nightdrive-calendar.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-calendar.svg"
-}
-
 # The sync's and the reminders' units in the plugin's folder, enabled by their path (as Contacts': that links them
 # again after a disable)
 enable() {
-  install_app
+  entry_add nightdrive-calendar
   local unit
   for unit in "$SYNC_UNIT" "$REMIND_UNIT"; do
     systemctl --user link "$APP_DIR/systemd/$unit" >/dev/null
@@ -170,7 +155,7 @@ enable() {
 }
 disable() {
   systemctl --user disable --now "${SYNC_UNIT%.service}.timer" "${REMIND_UNIT%.service}.timer" 2>/dev/null
-  uninstall_app
+  entry_remove nightdrive-calendar
   echo "The sync and the reminders are off. Your events stay in $DATA_DIR."
 }
 

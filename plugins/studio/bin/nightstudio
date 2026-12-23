@@ -57,14 +57,8 @@ install_app() {
   # child (-P), never another Studio's.
   local qs; qs=$(pid)
   if [[ -n $qs ]] && pkill -P "$qs" -f 'nightstudio-engine serve'; then echo "Studio's open window now uses the new engine."; fi
-  local apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
-  local icons=${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/nightstudio.svg" "$icons/nightstudio.svg"
-  sed "s|^Exec=nightstudio|Exec=$HOME/.local/bin/nightstudio|" "$APP_DIR/share/nightstudio.desktop" > "$apps/nightstudio.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
-  echo "Installed: $ENGINE, $apps/nightstudio.desktop"
+  echo "Installed: $ENGINE"
+  entry_add nightstudio
 }
 
 # Builds the engine again when engine/ isn't what it was built from (a stamp missing too: built before it). Only an
@@ -80,9 +74,8 @@ update_app() {
 # Takes Studio out of the desktop's apps (and so back into Install › Plugins). The songs stay in the Music folder.
 uninstall_app() {
   app_command quit >/dev/null 2>&1 || true
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  rm -f "$ENGINE" "$STAMP" "$data/applications/nightstudio.desktop" "$data/icons/hicolor/scalable/apps/nightstudio.svg"
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  rm -f "$ENGINE" "$STAMP"
+  entry_remove nightstudio
 }
 
 engine() {

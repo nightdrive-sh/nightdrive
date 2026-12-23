@@ -28,26 +28,13 @@ vm_name() {
   esac
 }
 
-# Puts Garage among the desktop's apps (share/garage.desktop, its Keywords for the launcher's search, and its icon
-# share/garage.svg), with Exec's full path filled in: the compositor's PATH may not have ~/.local/bin.
-install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/garage.svg" "$icons/garage.svg"
-  sed "s|^Exec=garage|Exec=$HOME/.local/bin/garage|" "$APP_DIR/share/garage.desktop" > "$apps/garage.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  echo "Installed: $apps/garage.desktop"
-}
+install_app() { entry_add garage; }
 
 # Takes Garage out of the desktop's apps, so it is back in Install › Recommended (plugin.conf's installed test). The
 # VMs stay in garage-ctl's folder and qemu stays installed: removing the app shouldn't take a user's machines with it.
 uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
-  rm -f "$data/applications/garage.desktop" "$data/icons/hicolor/scalable/apps/garage.svg"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_remove garage
   "$HOME/.local/bin/nightdrive" plugins installed >/dev/null 2>&1 || true      # its key and key-list line go
   echo "Garage is out of your apps; your VMs stay in ${GARAGE_ROOT:-$HOME/.local/share/nightdrive/garage}."
   echo "Install it again from launcher › System › Install › Recommended, or: nightdrive plugins install garage"

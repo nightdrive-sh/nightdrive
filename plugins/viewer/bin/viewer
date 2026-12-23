@@ -62,9 +62,8 @@ open_file() {
   with_app_lock _open_file "$f" || { echo "Viewer didn't start: viewer log says why" >&2; return 1; }
 }
 
-# Puts Viewer among the desktop's apps (share/viewer.desktop), with Exec's full path filled in (the compositor's PATH
-# may not have ~/.local/bin), and makes it the PDF app unless the user chose one: a PDF from Mail opened in Chromium
-# (#5444), which until now stood in as the browser's. A PDF app the user picked stays (default-apps' --if-unset).
+# Viewer also becomes the PDF app unless the user chose one: a PDF from Mail opened in Chromium (#5444), which until now
+# stood in as the browser's. A PDF app the user picked stays (default-apps' --if-unset).
 install_app() {
   # Qt's PDFium first: nothing else pulls qt6-qtpdf in, and a PDF app whose window can't load would leave PDFs opening
   # nowhere (Mail's Open, Files) where the browser opened them before
@@ -75,24 +74,14 @@ install_app() {
       return 1
     fi
   fi
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/viewer.svg" "$icons/nightdrive-viewer.svg"
-  sed "s|^Exec=viewer|Exec=$HOME/.local/bin/viewer|" "$APP_DIR/share/viewer.desktop" > "$apps/$DESKTOP_ID"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_add "${DESKTOP_ID%.desktop}"
   "$DEFAULT_APPS" set pdf "$DESKTOP_ID" --if-unset
-  echo "Installed: $apps/$DESKTOP_ID"
 }
 
 # Takes Viewer out of the desktop's apps. Where it was the PDF app, PDFs go to the browser again (default-apps).
 uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
-  rm -f "$data/applications/$DESKTOP_ID" "$data/icons/hicolor/scalable/apps/nightdrive-viewer.svg"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_remove "${DESKTOP_ID%.desktop}"
   "$DEFAULT_APPS" forget pdf "$DESKTOP_ID"
   echo "Viewer is out of your apps."
 }

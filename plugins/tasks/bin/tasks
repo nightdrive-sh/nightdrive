@@ -21,26 +21,14 @@ change() {
   return $status
 }
 
-# Puts Tasks among the desktop's apps (share/tasks.desktop); link.sh has put `tasks` in ~/.local/bin.
-install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/tasks.svg" "$icons/nightdrive-tasks.svg"
-  sed "s|^Exec=tasks|Exec=$HOME/.local/bin/tasks|" "$APP_DIR/share/tasks.desktop" > "$apps/nightdrive-tasks.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  echo "Installed: $apps/nightdrive-tasks.desktop"
-}
-
 enable() {
-  install_app
+  entry_add nightdrive-tasks
   systemctl --user link "$APP_DIR/systemd/${DUE_TIMER%.timer}.service" >/dev/null
   systemctl --user enable --now "$APP_DIR/systemd/$DUE_TIMER"
 }
 disable() {
   systemctl --user disable --now "$DUE_TIMER" 2>/dev/null
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  rm -f "$data/applications/nightdrive-tasks.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-tasks.svg"
+  entry_remove nightdrive-tasks
   echo "Due tasks aren't notified any more. Your tasks stay in ${XDG_DATA_HOME:-$HOME/.local/share}/nightdrive/tasks."
 }
 

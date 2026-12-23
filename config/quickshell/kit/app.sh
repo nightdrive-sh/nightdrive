@@ -3,6 +3,7 @@
 #   QS_DIR      its Quickshell config (the plugin's app/)
 #   APP_TITLE   its window's title ("Mail"), which is also how it is named in messages
 #   APP_IPC     its IpcHandler's target ("mail")
+#   APP_DIR     the plugin's folder, for entry_add (its share/)
 # app_command handles what every app's command does (open, restart, quit, log, settings); the app's own case comes first.
 
 running() { qs list -p "$QS_DIR" 2>/dev/null | grep -q 'Process ID'; }
@@ -134,6 +135,31 @@ _open_ipc() {
   _open_ready; ipc "$@"
 }
 open_ipc() { with_app_lock _open_ipc "$@"; }
+
+# The app among the desktop's apps: `entry_add ID` puts its entry and icon there, `entry_remove ID` takes them away. ID is
+# the entry's name, from the plugin's share/ID.desktop and .svg without its nightdrive- (nightdrive-notes: notes.desktop,
+# whose Exec is `notes`). Exec gets its full path: the compositor's PATH may not have ~/.local/bin, where link.sh put it.
+# The entry comes after the icon, as plugin.conf's installed test looks for it.
+_entry_files() { local d=${XDG_DATA_HOME:-$HOME/.local/share}; ENTRY=$d/applications/$1.desktop ICON=$d/icons/hicolor/scalable/apps/$1.svg; }
+_entry_told() {   # what Files and the launcher read the apps from
+  command -v update-desktop-database >/dev/null && update-desktop-database "${ENTRY%/*}" 2>/dev/null
+  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+}
+entry_add() {
+  local ENTRY ICON cmd=${1#nightdrive-}
+  _entry_files "$1"
+  mkdir -p "${ENTRY%/*}" "${ICON%/*}"
+  cp "$APP_DIR/share/$cmd.svg" "$ICON"
+  sed "s|^Exec=$cmd|Exec=$HOME/.local/bin/$cmd|" "$APP_DIR/share/$cmd.desktop" > "$ENTRY"
+  _entry_told
+  echo "Installed: $ENTRY"
+}
+entry_remove() {
+  local ENTRY ICON
+  _entry_files "$1"
+  rm -f "$ENTRY" "$ICON"
+  _entry_told
+}
 
 # open, restart, quit, log and settings; 2 for anything else, for the app's usage
 app_command() {

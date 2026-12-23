@@ -13,28 +13,14 @@ APP_TITLE="Disk Usage"
 APP_IPC=diskusage
 . "$QS_DIR/kit/app.sh"
 
-# Puts Disk Usage among the desktop's apps (share/disk-usage.desktop, its Keywords for the launcher's search, and its
-# icon), with Exec's full path filled in: the compositor's PATH may not have ~/.local/bin.
-install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/disk-usage.svg" "$icons/nightdrive-disk-usage.svg"
-  sed "s|^Exec=disk-usage|Exec=$HOME/.local/bin/disk-usage|" "$APP_DIR/share/disk-usage.desktop" > "$apps/nightdrive-disk-usage.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true     # the launcher's list
-  echo "Installed: $apps/nightdrive-disk-usage.desktop"
-}
+install_app() { entry_add nightdrive-disk-usage; }
 
 # Takes it out of the apps, so it is back in Install › Recommended (plugin.conf's installed test). The scans' cache goes
 # with it; nothing of yours was ever in it.
 uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
-  rm -f "$data/applications/nightdrive-disk-usage.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-disk-usage.svg"
+  entry_remove nightdrive-disk-usage
   rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/nightdrive/disk-usage"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
   echo "Disk Usage is out of your apps. Install it again from Launcher › System › Install › Recommended."
 }
 
