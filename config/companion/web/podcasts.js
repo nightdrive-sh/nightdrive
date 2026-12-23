@@ -13,14 +13,14 @@ import { linkTrouble, syncTrouble } from "./viewhead.js";
 import { edgeSwipe } from "./swipe.js";
 import { enter, leave } from "./viewslide.js";
 import { dropPages, popPage, pushPage } from "./pageslide.js";
-import { act, bridge, count, data, day, fresh, load, look, onPlace, onPodcasts, pages, podcastOf, search, showing, toggle } from "./podcastsdata.js";
+import { act, bridge, count, current, data, day, fresh, load, loadSoon, look, onPlace, onPodcasts, pages, podcastOf, search, showing, toggle } from "./podcastsdata.js";
 import { coverHtml, episodeMenu, episodeRow, patch, podcastCard, tickRings, tickRows, unqueue } from "./podcastrows.js";
 import { episodePage, podcastPage, searchPage, settingsPage } from "./podcastpages.js";
 import { barHtml, letGo, nowHtml, playerAct, seekTo, seeking, tickPlayer } from "./podcastplayer.js";
 import { moveRows } from "./podcastmove.js";
 
 const LOOK_MS = 60000;          // the open view asks again this often; the app says itself when something changed
-const COMING_MS = 1500;         // … and while downloads come, for how much
+const COMING_MS = 1500;         // … and while downloads or new episodes come
 const NAMES = { new: "New episodes", queue: "Up Next", podcasts: "Podcasts", search: "Search", settings: "Settings" };
 let view = null;                // { el, section, stack: [{ podcast } | { episode }], drawer, now }
 const find = { words: "", found: null, busy: false, error: "" };
@@ -50,7 +50,7 @@ export function openPodcasts() {
     const deep = (history.state?.pod || 0) + (history.state?.playing ? 1 : 0);
     if (history.state?.podcasts) history.go(-1 - deep); else shut();
   });
-  moveRows(el, (id, at) => act("move", { episode: id, at }));
+  moveRows(el, (id, at) => act("move", { episode: id, at }), render);
   section();
   ask();
 }
@@ -61,10 +61,12 @@ function back() { if (history.state?.podcasts) history.back(); else shut(); }
 addEventListener("popstate", () => {
   if (!view) return;
   if (!history.state?.podcasts) return shut();
-  if (!history.state.playing && view.now) showNow(false);
   const deep = history.state.pod || 0;
+  // Forward (the app's swipe from the right edge): what was closed isn't opened again, and its step isn't left to be dead
+  if (deep > view.stack.length || history.state.playing && !view.now) return history.back();
+  if (!history.state.playing && view.now) showNow(false);
   if (view.stack.length > deep) {
-    popPage(main(), () => { view.stack.length = deep; section(); });
+    popPage(main(), () => { view.stack.length = deep; section(); if (!current(open())) loadSoon(); });
   }
 });
 if (history.state?.podcasts) history.replaceState(null, "");    // a reload opens the page, not the view
@@ -77,6 +79,8 @@ function shut() {
   view = null;
 }
 
+// The podcast whose page comes with each look: the open one's, or the open episode's, which may be in no list
+const open = () => top()?.podcast || (top()?.episode ? podcastOf(top().episode.id) : "");
 const main = () => view.el.querySelector(".af-main");
 
 // MARK: Pages
@@ -106,6 +110,7 @@ async function openPodcast(pid, feed = "") {
 function openEpisode(e) {
   if (top()?.episode?.id === e.id) return view.now && back();
   openPage({ episode: e });
+  if (!current(open())) loadSoon();
 }
 
 // Another section, or a page over it: a box of its own for its rows, so the one under keeps where it was scrolled
@@ -117,7 +122,7 @@ function section() {
   for (const k of Object.keys(view.scrolls)) if (+k.split(":")[1] > depth) delete view.scrolls[k];
   box.dataset.of = key;
   box.replaceChildren();
-  showing(view.stack.findLast(p => p.podcast)?.podcast || "");
+  showing(open());
   render();
   box.scrollTop = view.scrolls[key] || 0;
 }
@@ -148,7 +153,7 @@ function sideHtml() {
     ${glyph(g)}<span>${NAMES[key]}</span><b>${n || ""}</b></button>`;
   const open = top()?.podcast;
   return row("new", "podcast", data.new.length) + row("queue", "list-music", data.queue.length) + row("podcasts", "layout-grid", data.podcasts.length, " pd-grid-row")
-    + row("search", "search") + (bridge ? row("settings", "settings-2") : "")
+    + row("search", "search") + (bridge && data.settings ? row("settings", "settings-2") : "")
     + (data.podcasts.length ? `<div class="af-sec pd-names">Podcasts</div>` + data.podcasts.map(p => `<button class="af-row pd-names${open === p.id ? " on" : ""}" data-pod="${esc(p.id)}">
       ${coverHtml(p.image, "tiny")}<span>${esc(p.title)}</span>${p.error ? `<b class="bad">!</b>` : ""}</button>`).join("") : "");
 }
@@ -194,7 +199,9 @@ function render() {
   if (!view) return;
   const { el } = view, html = sideHtml(), rows = el.querySelector(".af-rows");
   if (side !== html || !rows.childElementCount) { rows.innerHTML = html; side = html; }
-  patch(el.querySelector(".pd-list"), listRows());
+  // Not under a finger that moves a row: podcastmove.js has it drawn once let go
+  const list = el.querySelector(".pd-list");
+  if (!list.classList.contains("moving")) patch(list, listRows());
   // On the frame too: its own ← shows then under the top bar as well (viewbar.css)
   for (const x of [el, el.querySelector(".af-app")]) x.classList.toggle("deep", !!view.stack.length);
   el.querySelector(".pd-fetch").classList.toggle("busy", data.fetching);
@@ -297,6 +304,6 @@ function click(ev) {
 
 setInterval(() => {
   if (!view || document.visibilityState !== "visible") return;
-  if (Date.now() - lastLook >= (Object.keys(data.coming).length ? COMING_MS : LOOK_MS)) ask();
+  if (Date.now() - lastLook >= (data.fetching || Object.keys(data.coming).length ? COMING_MS : LOOK_MS)) ask();
 }, 500);
 document.addEventListener("visibilitychange", () => { if (view && document.visibilityState === "visible") { bridge?.look(); ask(); } });

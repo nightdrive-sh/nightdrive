@@ -50,7 +50,18 @@ const load = async () => {
   await until(`!!document.querySelector(".tile[data-app=notes]")`);
 };
 // The head's parts, left to right: the name's end (its words', not its box), the dot, the buttons after the name
+// Measured once it stands still: on a busy computer its words, font and buttons come one after another
 const head = async (sel, name) => {
+  let was = "";
+  for (let t = 0; t < 5000; t += 150) {
+    const now = JSON.stringify(await measured(sel, name));
+    if (now === was && JSON.parse(now).gap > 0) break;
+    was = now;
+    await sleep(150);
+  }
+  return JSON.parse(was);
+};
+const measured = async (sel, name) => {
   await until(`!!document.querySelector(${JSON.stringify(sel)})?.querySelector(${JSON.stringify(name)})?.textContent`);
   return JSON.parse(await ev(`JSON.stringify((() => {
     const h = document.querySelector(${JSON.stringify(sel)}), n = h.querySelector(${JSON.stringify(name)});

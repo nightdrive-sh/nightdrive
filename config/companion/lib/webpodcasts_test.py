@@ -178,6 +178,21 @@ out.backTwo = await until(`document.querySelector(".podcasts .af-name").textCont
 await sleep(600);
 out.scroll = Math.abs(await ev(`document.querySelector(".podcasts .pd-list").scrollTop`) - scrolled) < 2;
 
+// An open episode's page follows what is done to it, though it leaves every list; forward to a page left does nothing
+await ev(`${row("The zip")}.querySelector("b").click()`);
+await until(`document.querySelector(".podcasts .pd-ep h3")?.textContent.startsWith("The zip")`);
+await sleep(600);
+await ev(`fetch("/api/podcasts").then(r => r.json()).then(d => { const e = d.new.find(e => e.title.startsWith("The zip")); return import("/podcastsdata.js").then(m => m.act("played", { episode: e.id })); })`);
+out.pagePlayed = await until(`/Played/.test(document.querySelector(".podcasts .pd-ep").textContent)`);
+await ev(`fetch("/api/podcasts").then(r => r.json()).then(d => import("/podcastsdata.js").then(m => m.act("unplayed", { episode: document.querySelector(".podcasts .pd-ep").dataset.ep || document.querySelector(".podcasts [data-ep]").dataset.ep })))`);
+out.pageUnplayed = await until(`!/Played/.test(document.querySelector(".podcasts .pd-ep").textContent)`);
+await click(".af-head [data-back]");
+await until(`document.querySelector(".podcasts .af-name").textContent === "New episodes"`);
+await sleep(600);
+await ev("history.forward()");
+await sleep(600);
+out.forward = [await head(), await ev("history.state.pod || 0")];
+
 // Its menu: Up Next, then heard and undone
 out.menuAdd = await menu("Fog", "Add to Up Next");
 await sleep(300);
@@ -273,6 +288,8 @@ class PodcastsPageTest(unittest.TestCase):
         return out
 
     def common(self, out):
+        self.assertTrue(out["pagePlayed"] and out["pageUnplayed"])
+        self.assertEqual(["New episodes", 0], out["forward"])
         self.assertEqual([], out["errors"])
         self.assertRegex(out["card"], r"^\d+ new$")
         self.assertRegex(out["days"], r"^(Today|Yesterday)\|(Yesterday|[A-Z][a-z]+day)$")      # by the hour it is run at

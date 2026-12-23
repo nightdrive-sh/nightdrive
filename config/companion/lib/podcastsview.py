@@ -46,6 +46,9 @@ def run(*args, names=(), timeout=TIMEOUT, json_flag=("--json",)):
 
 
 _fetching = threading.Event()
+_covers = {}            # {address: its file}, so that a cover seen once needs no command
+_few = threading.Semaphore(4)       # a big library's covers are asked for at once: so many commands at a time
+COVERS = 5000
 
 
 def _fetch():
@@ -75,9 +78,15 @@ def cover(url):
     if not url.startswith(("http://", "https://")) or len(url) > ADDRESS:
         return None
     try:
-        path = run("covers", names=[url], json_flag=()).get("path")       # its own line of JSON
-        if not path:
-            return None
+        path = _covers.get(url)
+        if not path or not Path(path).is_file():
+            with _few:
+                path = run("covers", names=[url], json_flag=()).get("path")       # its own line of JSON
+            if not path:
+                return None
+            if len(_covers) >= COVERS:
+                _covers.clear()
+            _covers[url] = path
         with open(path, "rb") as f:
             start = f.read(8)
     except (Error, OSError):

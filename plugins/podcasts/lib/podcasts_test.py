@@ -94,6 +94,13 @@ class CommandTest(Case):
         self.pod("subscribe", self.bread)
         self.assertEqual(self.pod("new")[0]["place"], 750)
 
+    def test_unsubscribing_is_undone_offline(self):
+        self.pod("subscribe", self.bread)
+        self.pod("unsubscribe", "bread")
+        self.feeds.close()
+        self.assertTrue(self.pod("subscribe", self.bread)["new"])
+        self.assertEqual(self.pod("list")[0]["episodes"], 3)
+
     def test_up_next(self):
         self.pod("subscribe", self.bread)
         a, b, c = [e["id"] for e in self.pod("show", "bread")["items"]]

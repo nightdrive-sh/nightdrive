@@ -1,8 +1,9 @@
 // Up Next moved by its rows' grips (podcasts.js, #5741): the row follows the finger, the others make room, and let go
-// it is where it was dropped. done(id, place): place 1 is the first.
+// it is where it was dropped. done(id, place): place 1 is the first. settled(): nothing moved, and the
+// list, left alone meanwhile, is to be drawn as it is now.
 const EDGE = 60, STEP = 9;      // px from the list's end where it scrolls by itself, and how far at a time
 
-export function moveRows(root, done) {
+export function moveRows(root, done, settled) {
   let m = null;                 // { row, rows, from, to, y, h, list, top, timer }
   const rowsOf = list => [...list.querySelectorAll(".pd-row")];
 
@@ -32,7 +33,7 @@ export function moveRows(root, done) {
     list.classList.remove("moving");
     row.classList.remove("held");
     for (const r of rows) r.style.transform = "";
-    if (!keep || to === from) return;
+    if (!keep || to === from || !row.isConnected) return settled();
     // In its new place at once; the answer's list then finds it there (podcastrows.js patch)
     if (to > from) rows[to].after(row); else rows[to].before(row);
     done(row.dataset.ep, to + 1);

@@ -45,7 +45,15 @@ def preview(ref):
         found = directory.lookup(ref)
         if not found and "." not in ref and ":" not in ref:       # a name, not an address
             raise
-        doc = fetch.load(found["feed"] if found else ref)[0]
+        address = found["feed"] if found else ref
+        try:
+            doc = fetch.load(address)[0]
+        except store.Error:
+            # Undo of an unsubscribing gives the address: offline, or with the feed gone, as it was kept then
+            doc = looked(podfeed.feed_id(address), KEEP)
+            if not doc:
+                raise
+            return doc, found
         _keep_look({**doc, "image": doc["image"] or (found or {}).get("image", "")})
         return doc, found
     doc = store.read("feeds/%s.json" % pid)

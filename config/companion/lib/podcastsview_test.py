@@ -109,6 +109,8 @@ class ViewTest(unittest.TestCase):
         self.assertEqual(kind, "image/png")
         with open(path, "rb") as f:
             self.assertEqual(f.read(), PNG)
+        with mock.patch.object(podcastsview, "run", side_effect=AssertionError("a command for a cover seen already")):
+            self.assertEqual(self.get("cover", of=url), (path, kind))
         self.get("cover", of=self.feeds.url + "/other.png", code=404)
         self.get("cover", of="file:///etc/passwd", code=404)
 

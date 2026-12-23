@@ -8,7 +8,7 @@ import { get, post, toast } from "./api.js";
 export const bridge = window.nightdrive?.version >= 8 ? window.nightdrive.podcasts || null : null;
 export const data = { loaded: false, error: "", host: "", podcasts: [], new: [], queue: [], now: null, downloads: {}, coming: {},
                       settings: null, offline: false, fetching: false, sync: null };
-export const pages = new Map();         // {podcast's id: its page, with its episodes}, those opened this load
+export const pages = new Map();         // {podcast's id: its page, with its episodes}, those opened since the page loaded
 // The app's player: the episode its sound is of, where it is and how long that is
 export const live = { id: "", playing: false, loading: false, at: 0, length: 0 };
 
@@ -17,8 +17,9 @@ export function onPodcasts(fn) { listeners.push(fn); }
 export function onPlace(fn) { tickers.push(fn); }       // only the place moved: twice a second while it plays
 const tell = () => { for (const fn of listeners) fn(); };
 
-let page = "", asked = 0;
+let page = "", asked = 0, newest = "";   // newest: the page that came with the latest look, as new as the lists
 export function showing(pid) { page = pid; }            // the podcast whose page is open: it comes along
+export const current = pid => !pid || newest === pid;
 
 export async function load() {
   const mine = ++asked, pid = page;
@@ -27,6 +28,7 @@ export async function load() {
     if (mine !== asked) return;         // a later look is on its way: this one may be from before a change
     if (got.error) throw new Error(got.error);
     if (got.page) pages.set(got.page.id, got.page);
+    newest = got.page?.id || "";
     Object.assign(data, { downloads: {}, coming: {}, settings: null, offline: false, fetching: false, sync: null }, got, { error: "" });
     delete data.page;
   } catch (e) {
@@ -68,8 +70,10 @@ export const podcastOf = id => id.split("/")[0];
 // An episode as it is now, wherever it is listed; `was` when it is in no list any more
 export function fresh(was) {
   const id = was?.id;
-  const lists = [pages.get(podcastOf(id || ""))?.items, data.new, data.queue, data.now ? [data.now] : null];
-  for (const l of lists) { const e = l?.find(x => x.id === id); if (e) return e; }
+  // A page opened earlier is older than the lists: only the latest look's goes before them
+  const pid = podcastOf(id || ""), items = pages.get(pid)?.items;
+  const lists = [newest === pid && items, data.new, data.queue, data.now && [data.now], items];
+  for (const l of lists) { const e = l && l.find(x => x.id === id); if (e) return e; }
   return was;
 }
 
