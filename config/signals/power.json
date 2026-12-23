@@ -152,12 +152,9 @@
           {
             "label": "Restart anyway",
             "run": [
-              "nightdrive",
-              "power",
-              "restart",
-              "--by",
-              "button",
-              "--anyway"
+              "sh",
+              "-c",
+              "nightdrive power restart --by button --anyway || true"
             ]
           }
         ]
@@ -187,12 +184,9 @@
           {
             "label": "Shut down anyway",
             "run": [
-              "nightdrive",
-              "power",
-              "shutdown",
-              "--by",
-              "button",
-              "--anyway"
+              "sh",
+              "-c",
+              "nightdrive power shutdown --by button --anyway || true"
             ]
           }
         ]

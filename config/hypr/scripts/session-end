@@ -5,7 +5,7 @@
 # sounds off (Settings › Notifications › System sounds) it doesn't wait.
 # A restart or shutdown that a program's lock refuses says why instead, before the sound, and so does one that systemctl
 # refuses (shutdown-held, #5822). session-end reboot|poweroff --anyway (that notification's button) goes past the locks:
-# polkit asks for the password.
+# polkit asks for the password. Exit 3: refused, and told.
 case ${1:-} in
   logout)   sound=logout;   cmd=(hyprctl dispatch 'hl.dsp.exit()') ;;
   reboot)   sound=shutdown; cmd=(systemctl reboot) ;;
@@ -15,20 +15,24 @@ esac
 # Closing the lid during the sound would suspend the machine first, and the frozen `systemctl poweroff` would only
 # run when the lid is next opened, hours of battery later: hold off the lid and sleep until the command has run.
 if [[ $1 != logout && -z ${SESSION_END_INHIBITED:-} ]] && command -v systemd-inhibit >/dev/null; then
-  SESSION_END_INHIBITED=1 exec systemd-inhibit --what=handle-lid-switch:sleep --mode=block \
+  SESSION_END_INHIBITED=1 systemd-inhibit --what=handle-lid-switch:sleep --mode=block \
     --who=Nightdrive --why="Shutting down" "$0" "$@"
+  code=$?
+  # 1 is systemd-inhibit's own, never this script's: it got no lock (logind busy, a session over ssh) and ran nothing.
+  # Then without one, as a lid closed in those seconds is rarer than a Restart that does nothing
+  [[ $code == 1 ]] || exit "$code"
 fi
 held=${0%/*}/shutdown-held
 if [[ $1 != logout ]]; then
   if [[ ${2:-} == --anyway ]]; then
     # No sound: the password may still be cancelled, and the machine stay on. With the lock gone meanwhile, as any other
     if "$held" "$1" --check; then sound='' cmd+=(--check-inhibitors=no); fi
-  elif "$held" "$1"; then exit 1
+  elif "$held" "$1"; then exit 3
   fi
 fi
 # At most a few seconds: a stuck audio server never keeps the machine from going down
 [[ -n $sound ]] && timeout 4 "$HOME/.config/hypr/scripts/sounds" event "$sound" >/dev/null 2>&1
 [[ $1 == logout ]] && exec "${cmd[@]}"
 error=$("${cmd[@]}" 2>&1) && exit
-"$held" "$1" --refused "$error"
-exit 1
+"$held" "$1" --refused "$error" && exit 3
+exit 0   # refused only because it is going down already

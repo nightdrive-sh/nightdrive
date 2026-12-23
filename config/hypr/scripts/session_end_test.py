@@ -32,7 +32,9 @@ class SessionEndTest(unittest.TestCase):
         self.tmp = tmp.name
         self.did = os.path.join(self.tmp, "did")
         self.script("systemd-inhibit", 'while [ "${1#--}" != "$1" ]; do shift; done\nexec "$@"')
-        self.script("busctl", 'cat "%s/locks"' % self.tmp)
+        self.script("busctl", 'case "$*" in *PreparingForShutdown) cat "%s/going";; *) cat "%s/locks";; esac' % (
+            self.tmp, self.tmp))
+        self.going(False)
         self.systemctl(0)
         self.script("sounds", 'echo "sound $2" >>"%s"' % self.did,
                     os.path.join(self.bus.root, ".config/hypr/scripts"))
@@ -53,6 +55,10 @@ class SessionEndTest(unittest.TestCase):
     def locks(self, *rows):
         with open(os.path.join(self.tmp, "locks"), "w") as f:
             json.dump({"type": "a(ssssuu)", "data": [rows]}, f)
+
+    def going(self, down):
+        with open(os.path.join(self.tmp, "going"), "w") as f:
+            json.dump({"type": "b", "data": down}, f)
 
     def end(self, *args):
         """session-end run → (exit code, what it did in order, the signals it sent)."""
@@ -75,12 +81,12 @@ class SessionEndTest(unittest.TestCase):
 
     def test_a_lock_is_told_before_the_sound(self):
         self.locks(DELAY, AKMODS)
-        self.assertEqual(self.end("reboot"), (1, [], [("restart.held", {"why": BUILDING, "who": "akmods"})]))
+        self.assertEqual(self.end("reboot"), (3, [], [("restart.held", {"why": BUILDING, "who": "akmods"})]))
         self.assertEqual(self.end("poweroff")[2], [("shutdown.held", {"why": BUILDING, "who": "akmods"})])
 
     def test_systemctl_refuses(self):
         self.systemctl(1, "Call to Reboot failed: Access denied")
-        self.assertEqual(self.end("reboot"), (1, ["sound shutdown", "systemctl reboot"], [
+        self.assertEqual(self.end("reboot"), (3, ["sound shutdown", "systemctl reboot"], [
             ("restart.held", {"why": "Call to Reboot failed: Access denied", "who": ""})]))
         self.systemctl(1)
         self.assertEqual(self.end("poweroff")[2][0][1]["why"], "The system refused it and gave no reason.")
@@ -88,6 +94,40 @@ class SessionEndTest(unittest.TestCase):
     def test_anyway_goes_past_the_lock(self):
         self.locks(AKMODS)
         self.assertEqual(self.end("reboot", "--anyway"), (0, ["systemctl reboot --check-inhibitors=no"], []))
+
+    def test_anyway_refused_says_the_real_reason(self):
+        self.locks(AKMODS)
+        self.systemctl(1, "Call to Reboot failed: Connection timed out")
+        self.assertEqual(self.end("reboot", "--anyway")[2][0][1]["why"], "Call to Reboot failed: Connection timed out")
+
+    def test_a_lock_taken_during_the_sound(self):
+        self.script("sounds", 'cp "%s/later" "%s/locks"' % (self.tmp, self.tmp),
+                    os.path.join(self.bus.root, ".config/hypr/scripts"))
+        self.locks(AKMODS)
+        os.rename(os.path.join(self.tmp, "locks"), os.path.join(self.tmp, "later"))
+        self.locks(DELAY)
+        self.systemctl(1, "Call to Reboot failed: Operation denied due to active block inhibitor")
+        self.assertEqual(self.end("reboot")[2], [("restart.held", {"why": BUILDING, "who": "akmods"})])
+
+    def test_pressed_twice_is_not_a_refusal(self):
+        self.going(True)
+        self.systemctl(1, "Call to Reboot failed: There's already a shutdown or sleep operation in progress")
+        self.assertEqual(self.end("reboot"), (0, ["sound shutdown", "systemctl reboot"], []))
+
+    def test_no_lid_lock_goes_without(self):
+        self.script("systemd-inhibit", "exit 1")
+        self.assertEqual(self.end("reboot"), (0, ["sound shutdown", "systemctl reboot"], []))
+
+    def test_the_button_never_fails_the_rule(self):
+        """actions.py shows "A rule failed" for a button whose command fails, beside the refusal already told."""
+        with open(os.path.join(HERE, "../../signals/power.json")) as f:
+            entries = {e["name"]: e for e in json.load(f)["signals"]}
+        self.script("nightdrive", 'echo "$*" >>"%s"; exit 3' % self.did)
+        for topic, action in (("restart.held", "restart"), ("shutdown.held", "shutdown")):
+            run = entries[topic]["notify"]["actions"][0]["run"]
+            self.assertEqual(subprocess.run(run, env=self.env, timeout=30).returncode, 0)
+            with open(self.did) as f:
+                self.assertEqual(f.read().splitlines()[-1], f"power {action} --by button --anyway")
 
     def test_anyway_once_the_lock_is_gone(self):
         self.assertEqual(self.end("reboot", "--anyway"), (0, ["sound shutdown", "systemctl reboot"], []))
