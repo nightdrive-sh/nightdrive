@@ -6,8 +6,7 @@ import "Format.js" as Format
 // A file or folder in the list: its glyph, name, size and when it changed (in the trash: the folder it came from and
 // when it went; found by a search, the folder it is in after its name, and by a search in the files' text the first
 // line that has the words before that). Marked (Space) it shows a tick in the accent; cut (x), it is faded until pasted. A click picks it, a
-// double click opens it; dragged, it goes out as text/uri-list with the other marked ones (the window's FileDrag), and
-// a folder's row takes a drop itself.
+// double click opens it; the pointer's other ways with it are FileHands'.
 AppRow {
     id: row
     required property var modelData
@@ -23,48 +22,14 @@ AppRow {
     active: app.listFocused
     opacity: app.clip.cutSet[file.path] ? 0.5 : 1
     checked: isMarked                    // the kit's bar beside the tick: the tick alone was easy to miss in a range
-    color: drop.containsDrag ? c.hover : fill
-    border.color: drop.containsDrag ? c.primary : line
+    color: hands.dropping ? c.hover : fill
+    border.color: hands.dropping ? c.primary : line
 
-    TapHandler {
-        acceptedModifiers: Qt.NoModifier
+    FileHands {
+        id: hands
+        app: row.app; file: row.file; index: row.index
         onTapped: { row.app.current = row.index; row.app.toList() }
         onDoubleTapped: row.app.openAt(row.index)
-        // The picture a drag from here would carry, taken now: it isn't ready in time once the drag starts
-        onPressedChanged: if (pressed && !row.app.trashShown && !row.app.inArchive) row.app.drag.prepare(row.file, row.app.dragPaths(row.file.path).length)
-    }
-    // Ctrl-click marks or unmarks it, ⇧-click marks the rows from the anchor to it, ⌘⇧-click adds them (the window's
-    // markTo). Not ⌘-click, as elsewhere: ⌘ + a press is Hyprland's window drag (hypr/bindings.lua) and never reaches
-    // the app, so a click with Ctrl held is the physical Control key. One handler for every modifier: acceptedModifiers
-    // wants them exact, and ⌘⇧ comes as Meta (Hyprland turns only some ⌘ keys into Ctrl). The plain click is the
-    // handler above.
-    TapHandler {
-        acceptedModifiers: Qt.KeyboardModifierMask
-        onTapped: {
-            const m = point.modifiers
-            const cmd = (m & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
-            if (m & Qt.ShiftModifier) row.app.markTo(row.index, cmd)
-            else if (m & Qt.ControlModifier) { row.app.current = row.index; row.app.toggleMarkAt(row.index) }
-            else return
-            row.app.toList()
-        }
-    }
-    // A right click: the menu of what the keys do to it, or to the marked ones when it is one of them (FileMenu, #4324)
-    TapHandler {
-        acceptedButtons: Qt.RightButton
-        onTapped: (pt) => row.app.fileMenu.at(row, row.index, pt.position)
-    }
-    DragHandler {
-        id: dragger
-        target: null
-        enabled: !row.app.trashShown && !row.app.inArchive
-        onActiveChanged: active ? row.app.drag.start(row, row.app.dragPaths(row.file.path)) : row.app.drag.release(row)
-    }
-    FileDrop {
-        id: drop
-        anchors.fill: parent
-        enabled: row.file.dir && !row.app.trashShown && !row.app.inArchive
-        app: row.app; into: row.file.path
     }
 
     Text {

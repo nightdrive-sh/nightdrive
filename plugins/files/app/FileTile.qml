@@ -4,8 +4,7 @@ import "Format.js" as Format
 
 // A file or folder in the grid (FileGrid): its thumbnail (Thumbs: a picture, a PDF's first page, a video's frame, a
 // 3D model's or G-code's picture), or its glyph large while there is none, and its name under it in two lines at
-// most. The same hands as a list's row (FileRow): a click picks it, a double click opens it, Ctrl-click and ⇧-click
-// mark, a drag takes it out with the other marked ones, and a folder's tile takes a drop. Marked it has the list's
+// most. The same hands as a list's row (FileHands): a click picks it, a double click opens it. Marked it has the list's
 // bar colour and a tick at its corner; cut, it is faded.
 Rectangle {
     id: tile
@@ -27,49 +26,19 @@ Rectangle {
     opacity: app.clip.cutSet[file.path] ? 0.5 : 1
     // Marked: the list's bar colour (AppRow's checked), stronger for the picked one; the picked tile among marked ones
     // only outlined (#4949). The kit's rules (AppLook.rowFill), and the tile counts its mark as an AppRow does
-    color: drop.containsDrag ? c.hover : c.rowFill(isMarked, selected, false, hovered)
-    border.color: drop.containsDrag ? c.primary : c.rowLine(isMarked, selected, false, app.listFocused)
+    color: hands.dropping ? c.hover : c.rowFill(isMarked, selected, false, hovered)
+    border.color: hands.dropping ? c.primary : c.rowLine(isMarked, selected, false, app.listFocused)
     border.width: c.rowFramed(selected, app.listFocused) ? 2 : 1
     onIsMarkedChanged: c.countChecked(isMarked ? 1 : -1)
     Component.onCompleted: if (isMarked) c.countChecked(1)
     Component.onDestruction: if (isMarked) c.countChecked(-1)
 
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-    TapHandler {
-        acceptedModifiers: Qt.NoModifier
+    FileHands {
+        id: hands
+        app: tile.app; file: tile.file; index: tile.index
         onTapped: { tile.app.current = tile.index; tile.app.toList() }
         onDoubleTapped: tile.app.openAt(tile.index)
-        // The drag's picture, taken now: it isn't ready in time once the drag starts (FileDrag)
-        onPressedChanged: if (pressed && !tile.app.trashShown && !tile.app.inArchive) tile.app.drag.prepare(tile.file, tile.app.dragPaths(tile.file.path).length)
-    }
-    // Ctrl-click marks or unmarks it, ⇧-click marks from the anchor to it, ⌘⇧-click adds those (as FileRow; not
-    // ⌘-click, Hyprland's window drag): one handler for every modifier, as acceptedModifiers wants an exact match
-    TapHandler {
-        acceptedModifiers: Qt.KeyboardModifierMask
-        onTapped: {
-            const m = point.modifiers
-            const cmd = (m & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
-            if (m & Qt.ShiftModifier) tile.app.markTo(tile.index, cmd)
-            else if (m & Qt.ControlModifier) { tile.app.current = tile.index; tile.app.toggleMarkAt(tile.index) }
-            else return
-            tile.app.toList()
-        }
-    }
-    // A right click: the menu of what the keys do to it, or to the marked ones when it is one of them (FileMenu, #4324)
-    TapHandler {
-        acceptedButtons: Qt.RightButton
-        onTapped: (pt) => tile.app.fileMenu.at(tile, tile.index, pt.position)
-    }
-    DragHandler {
-        target: null
-        enabled: !tile.app.trashShown
-        onActiveChanged: active ? tile.app.drag.start(tile, tile.app.dragPaths(tile.file.path)) : tile.app.drag.release(tile)
-    }
-    FileDrop {
-        id: drop
-        anchors.fill: parent
-        enabled: tile.file.dir && !tile.app.trashShown
-        app: tile.app; into: tile.file.path
     }
 
     // The thumbnail's square, at the top: the picture fits in it, centred, at its own shape

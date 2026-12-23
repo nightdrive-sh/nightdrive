@@ -7,7 +7,7 @@ import "Format.js" as Format
 // and › after a folder, as Finder has it. In the window's own column it is FileRow's row: picked, marked and cut as
 // there, a click picks it and a double click opens it. In another column, the folder on the way is lit faintly, and a
 // click goes to that column's folder with the row picked (the window's go), so it becomes the window's own column.
-// Dragged, it goes out with the other marked files (the window's FileDrag); a folder's row takes a drop itself.
+// Marks, the menu, drags and drops are FileHands'.
 AppRow {
     id: row
     required property var modelData
@@ -24,13 +24,14 @@ AppRow {
     active: own && app.listFocused
     opacity: app.clip.cutSet[file.path] ? 0.5 : 1
     checked: isMarked
-    color: drop.containsDrag ? c.hover : fill
-    border.color: drop.containsDrag ? c.primary : line
+    color: hands.dropping ? c.hover : fill
+    border.color: hands.dropping ? c.primary : line
 
     // A row another column shows becomes the window's own once clicked, and the columns move: the window's columnTap()
     // tells a double click by the row clicked first, wherever the second click lands
-    TapHandler {
-        acceptedModifiers: Qt.NoModifier
+    FileHands {
+        id: hands
+        app: row.app; file: row.file; index: row.index; own: row.own
         onTapped: {
             const a = row.app
             a.toList()
@@ -38,42 +39,6 @@ AppRow {
             if (row.own) a.current = row.index
             else a.go(row.column.path, row.file.path)
         }
-        onPressedChanged: if (pressed && row.draggable) row.app.drag.prepare(row.file, row.dragPaths().length)
-    }
-    // Ctrl-click and ⇧-click mark, as in the list: only in the window's own column, where the marks are
-    TapHandler {
-        acceptedModifiers: Qt.KeyboardModifierMask
-        enabled: row.own
-        onTapped: {
-            const m = point.modifiers
-            const cmd = (m & (Qt.ControlModifier | Qt.MetaModifier)) !== 0
-            if (m & Qt.ShiftModifier) row.app.markTo(row.index, cmd)
-            else if (m & Qt.ControlModifier) { row.app.current = row.index; row.app.toggleMarkAt(row.index) }
-            else return
-            row.app.toList()
-        }
-    }
-    // A right click, in the window's own column (the rows the keys act on): as the list's (FileMenu, #4324)
-    TapHandler {
-        acceptedButtons: Qt.RightButton
-        enabled: row.own
-        onTapped: (pt) => row.app.fileMenu.at(row, row.index, pt.position)
-    }
-    // Out of another column it is the one file: the marks are the window's own column's. A file in an archive isn't on
-    // disk to drag (c and p take it out), and nothing drops into one
-    readonly property bool inArchive: file.member !== undefined
-    readonly property bool draggable: !app.trashShown && !inArchive
-    function dragPaths() { return own ? app.dragPaths(file.path) : [file.path] }
-    DragHandler {
-        target: null
-        enabled: row.draggable
-        onActiveChanged: active ? row.app.drag.start(row, row.dragPaths()) : row.app.drag.release(row)
-    }
-    FileDrop {
-        id: drop
-        anchors.fill: parent
-        enabled: row.file.dir && !row.app.trashShown && !row.inArchive
-        app: row.app; into: row.file.path
     }
 
     Text {
