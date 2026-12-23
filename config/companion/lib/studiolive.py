@@ -42,6 +42,7 @@ class Stream:
         self.cond = threading.Condition()
         self.open, self.era, self.parts = False, None, {}
         self.whole, self.changed, self.levels = False, set(), None
+        self.says = []
         self.knows = False      # it was told once whether Studio is open: not before a first look
         self.ended = False
 
@@ -69,10 +70,17 @@ class Stream:
             self.levels = levels
             self.cond.notify_all()
 
+    def said(self, text):
+        """Something that went wrong in Studio, in its words: each is told, the last few on a slow network"""
+        with self.cond:
+            self.says = self.says[-3:] + [text]
+            self.cond.notify_all()
+
     def next(self, timeout=PING):
         """[(event, data)] once there is something to tell, or a ping after `timeout` seconds without"""
         with self.cond:
-            self.cond.wait_for(lambda: self.whole or self.changed or self.levels is not None or self.ended, timeout)
+            self.cond.wait_for(lambda: self.whole or self.changed or self.says or self.levels is not None
+                               or self.ended, timeout)
             out = []
             if self.whole:
                 out.append(("state", {"client": self.client, "open": self.open, "era": self.era, "parts": dict(self.parts)}))
@@ -80,7 +88,8 @@ class Stream:
                 out.append(("change", {"era": self.era, "parts": {k: self.parts[k] for k in self.changed if k in self.parts}}))
             if self.levels is not None:
                 out.append(("levels", self.levels))
-            self.whole, self.changed, self.levels = False, set(), None
+            out += [("say", {"text": s}) for s in self.says]
+            self.whole, self.changed, self.levels, self.says = False, set(), None, []
             return out or [("ping", None)]
 
     def close(self):
@@ -129,7 +138,9 @@ class Wire(Stream):
         if m["ev"] == "state":
             self.told(m["era"], m["parts"])
         elif m["ev"] == "levels":
-            self.loud({"levels": m["levels"], "peak": m["peak"]})
+            self.loud({k: m[k] for k in ("levels", "peak", "input") if k in m})
+        elif m["ev"] == "say":
+            self.said(m["text"])
         elif m["ev"] == "answer":
             with self.cond:
                 if m.get("id") in self.asked:

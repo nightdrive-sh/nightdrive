@@ -143,7 +143,22 @@ ShellRoot {
                         o.outIn = [eng.took, studio.audioTakes.recording, studio.recording]
                         eng.recorded({ track: 1, path: "", start: 2, len: 0, dropped: 0 })
                         o.outInThen = [eng.took, studio.audioTakes.recording, studio.recording]
-                        studio.stop(); o.outInStop = [studio.audioTakes.ending, studio.recording] },
+                        studio.stop(); o.outInStop = [studio.audioTakes.ending, studio.recording]
+                        eng.recorded({ track: 1, path: "", start: 2, len: 0, dropped: 0 }) },
+                // Nothing would be recorded (#5767): an audio track picked and none armed, its input still opening, no
+                // keyboard. Not begun from a stop, while it plays or by ⇧ Rec, the song playing on, and said why
+                () => { const s = studio.songModel
+                        eng.slow = false; eng.playing = false; studio.audioTakes.armed = -1; eng.armed = -1
+                        s.addTrack("audio"); s.setTrack(s.picked, { name: "Voice" }); root.sent()
+                        const tried = name => { studio.message = ""; root.press(name)
+                            return { sent: root.sent(), state: root.state(), said: studio.message, bad: studio.messageBad } }
+                        o.unarmed = [tried("punch")]
+                        root.playAt(3); o.unarmed.push(tried("punch"), tried("record"))
+                        eng.playing = false; studio.audioTakes.armed = studio.track.id; o.opening = tried("punch")
+                        eng.armed = studio.track.id; o.armed = tried("punch"); studio.stop()
+                        eng.recorded({ track: studio.track.id, path: "", start: 0, len: 0, dropped: 0 })
+                        studio.audioTakes.armed = -1; eng.armed = -1; s.pick(0); eng.midiPorts = []; root.sent()
+                        o.nothing = tried("punch"); o.shown = studio.canRecord },
             ]
             tick.start()
         }
@@ -231,6 +246,17 @@ class KeyboardRec(unittest.TestCase):
         self.assertEqual(self.out["outIn"], [1, False, True])
         self.assertEqual(self.out["outInThen"], [2, True, True])
         self.assertEqual(self.out["outInStop"], [True, False])
+
+    def test_a_take_that_would_record_nothing(self):
+        still = {"counting": False, "recording": False}
+        for o, playing in zip(self.out["unarmed"], (False, True, True)):
+            self.assertEqual((o["sent"], o["state"], o["bad"]), ([], dict(still, playing=playing), True))
+            self.assertIn("Voice isn't armed", o["said"])
+        self.assertEqual(self.out["opening"]["sent"], [])
+        self.assertIn("still opening", self.out["opening"]["said"])
+        self.assertEqual((self.out["armed"]["said"], self.out["armed"]["state"]["counting"]), ("", True))
+        self.assertIn("no MIDI keyboard", self.out["nothing"]["said"])
+        self.assertEqual((self.out["nothing"]["sent"], self.out["shown"]), ([], False))
 
 
 if __name__ == "__main__":

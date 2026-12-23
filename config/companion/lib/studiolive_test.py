@@ -155,6 +155,8 @@ class Live(Case):
         self.assertEqual(p.event(), ("change", {"era": 4, "parts": {}}))
         studio.say({"ev": "levels", "levels": {"1": 0.5}, "peak": 0.6})
         self.assertEqual(p.event(), ("levels", {"levels": {"1": 0.5}, "peak": 0.6}))
+        studio.say({"ev": "say", "text": "Nothing was recorded"})
+        self.assertEqual(p.event(), ("say", {"text": "Nothing was recorded"}))
         ops = [{"op": "pick", "track": 2}]
         self.assertEqual(p.post(era=4, ops=ops, held=True, more="x"), (200, {"ok": True}))
         self.assertEqual(studio.got, [{"id": 1, "era": 4, "ops": ops, "held": True}])

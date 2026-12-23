@@ -21,9 +21,9 @@ const HISTORY = ["undo", "redo"];
 
 // status: "wait" before the first word, "open", "closed" (Studio isn't open) or "off" (no connection)
 export const live = { status: "wait", era: null, parts: {}, client: null };
-// The meters' peaks as last told: { levels: { track id: peak }, peak }
-export const heard = { levels: {}, peak: 0 };
-let changed = () => {}, replaced = () => {};
+// The meters' peaks as last told: { levels: { track id: peak }, peak, input: the armed track's input's }
+export const heard = { levels: {}, peak: 0, input: 0 };
+let changed = () => {}, replaced = () => {}, warn = () => {};
 let es = null, wanted = false, heardAt = 0;
 let queue = [];             // { op, era } (era: the song it was made for, none for the transport's) or { end: true }
 let held = 0;               // fingers down
@@ -37,10 +37,12 @@ const ON = "@on";           // an effect's switch among its knobs there
 // ---- The stream
 
 // onChange: something to draw; onReplaced: another song (or this one after an undo), so no finger may go on turning it;
-// with "chain" only another track is picked or its effects changed, which the mixer's fingers needn't mind
-export function start(onChange, onReplaced) {
+// with "chain" only another track is picked or its effects changed, which the mixer's fingers needn't mind;
+// onSay(text): something went wrong in Studio (a take the disk refused)
+export function start(onChange, onReplaced, onSay) {
   changed = onChange;
   replaced = onReplaced;
+  warn = onSay;
   wanted = true;
   Object.assign(live, { status: "wait", era: null, parts: {}, client: null });
   connect();
@@ -52,7 +54,7 @@ export function stop() {
   forget();
 }
 function forget() { queue = []; mine.clear(); told = metersTold = false; live.client = null; silent(); }
-function silent() { heard.levels = {}; heard.peak = 0; }
+function silent() { heard.levels = {}; heard.peak = heard.input = 0; }
 
 function connect() {
   es?.close();
@@ -90,6 +92,7 @@ function connect() {
     changed();
   });
   on("levels", d => { Object.assign(heard, d); if (meters) changed(); });
+  on("say", d => warn(d.text));
   on("ping", () => {});
   s.onerror = () => {
     if (s !== es) return;
@@ -223,6 +226,8 @@ export function act(op) {
   if (!held) queue.push({ end: true });
   flush();
 }
+// An audio track's input opened for a take, or closed
+export const arm = (track, on) => act({ op: "arm", track, on });
 // Whether the levels are to come: told to Studio with the next POST, and again on a new connection
 export function showMeters(on) {
   if (meters === on) return;

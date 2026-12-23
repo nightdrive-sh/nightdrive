@@ -4,9 +4,9 @@
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 import { libs } from "./studiolibs.js";
-import { act, live, set, values } from "./studiolive.js";
+import { act, heard, live, set, values } from "./studiolive.js";
 import { lay, slider, touching } from "./studioknob.js";
-import { btn, div, names } from "./studioparts.js";
+import { armer, btn, div, meter, names } from "./studioparts.js";
 import { scope } from "./studioscope.js";
 
 const { Rows, Steps, Presets, Fm, Sampled, Words } = libs || {};
@@ -31,10 +31,9 @@ const family = s => own.family?.at === stands(s) ? own.family.i : Math.floor(s.p
 // The picked track's page into box: { draw(now), lay() }. colour: the track's; again(): draws the page anew
 export function open(box, colour, again) {
   const s = live.parts.sound;
-  const page = { synth, fm, sampled, drums }[s?.kind];
+  const page = { synth, fm, sampled, drums, audio }[s?.kind];
   if (page) return page(box, s.track, colour, again);
-  box.append(div("sc-none", !s ? "This song has no tracks"
-    : s.kind === "audio" ? "An audio track has no sound to turn: its input is picked in Studio" : "This track is turned in Studio"));
+  box.append(div("sc-none", !s ? "This song has no tracks" : "This track is turned in Studio"));
   return { draw() {}, lay() {} };
 }
 const now = kind => live.parts.sound?.[kind];
@@ -165,4 +164,21 @@ function drums(box, id) {
   const list = names("sc-names", kits.map(k => k.name), i => act({ op: "kit", track: id, kit: kits[i].id }));
   box.append(div("sc-cap", "Kit"), list);
   return { lay() {}, draw: () => list.mark(kits.findIndex(k => k.id === now("kit"))) };
+}
+
+// An audio track has no sound to turn: its input opened for a take, and the level it hears, to try before one (#5767)
+function audio(box, id) {
+  const el = div("sc-audio"), b = armer(id), level = meter(true), why = div("sc-none");
+  el.append(b, level, why);
+  box.append(el);
+  return {
+    lay() {},
+    draw() {
+      const on = live.parts.transport.armed === id;
+      b.draw();
+      level.draw(on ? heard.input : 0);
+      const words = on ? "Record takes a take onto this track" : "Arm the track to record onto it. Its input is picked in Studio";
+      if (why.textContent !== words) why.textContent = words;
+    },
+  };
 }

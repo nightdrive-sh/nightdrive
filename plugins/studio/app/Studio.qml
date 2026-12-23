@@ -70,7 +70,7 @@ Item {
     KeyboardRec { id: keyboardRec; studio: studio; engine: studio.engine; recorder: recorder; takes: takes }
 
     // The control surface on an iPad, through Companion (#5726)
-    RemoteControl { studio: studio; song: song; engine: studio.engine; recorder: recorder }
+    RemoteControl { studio: studio; song: song; engine: studio.engine; recorder: recorder; takes: takes }
 
     // Audio tracks' recording (#5318): the armed track, its takes, the clips' waveforms
     AudioTakes {
@@ -147,14 +147,26 @@ Item {
     // and its d would have moved a song to the trash unseen
     onShowSongsChanged: if (!showSongs) forceActiveFocus()
     readonly property bool recording: (recorder.on || takes.recording) && !counting
-    readonly property bool canRecord: engine.midiPorts.length > 0 || takes.canRecord     // something to record from
+    // Whether Record has a place here: a MIDI keyboard, or an audio track picked or armed
+    readonly property bool canRecord: engine.midiPorts.length > 0 || takes.canRecord || audioTrack
+    // Why a take begun now would record nothing, or not the armed input ("": it would): said instead of a count-in and a
+    // red Record over nothing (#5767)
+    readonly property string noTake: takes.canRecord ? ""
+        : takes.armed >= 0 ? "The input is still opening: record again in a moment"
+        : audioTrack ? track.name + " isn't armed: arm it to record onto it"
+        : engine.midiPorts.length > 0 ? ""
+        : "Nothing to record from: no MIDI keyboard on the computer, and no audio track armed"
     readonly property Item toast: toastCard
 
     readonly property var project: song.project
     readonly property var track: song.track
     readonly property bool panelOpen: showSettings || showScale || showSongs
 
-    function say(text, bad) { message = text; messageBad = !!bad; messageTimer.restart() }
+    signal troubled(string text)              // something went wrong: told on an iPad's control surface too (#5767)
+    function say(text, bad) {
+        message = text; messageBad = !!bad; messageTimer.restart()
+        if (bad) troubled(text)
+    }
     Timer { id: messageTimer; interval: 7000; onTriggered: studio.message = "" }
 
     // ---- The engine

@@ -17,6 +17,7 @@ Item {
     required property QtObject song
     required property QtObject engine
     required property QtObject recorder
+    required property QtObject takes
 
     readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR") || ""
     property string path: runtime ? runtime + "/nightdrive/studio-remote.sock" : ""
@@ -34,7 +35,8 @@ Item {
     readonly property var now: pages.length === 0 ? null
         : Remote.parts(song.project, song.picked, engine, transport, song.undoStack.length > 0, song.redoStack.length > 0)
     readonly property var transport: ({ playing: engine.playing, recording: studio.recording, counting: studio.counting,
-                                        countLeft: studio.countLeft, canRecord: studio.canRecord,
+                                        countLeft: studio.countLeft, canRecord: studio.noTake === "", noTake: studio.noTake,
+                                        armed: takes.armed >= 0 ? takes.armed : null,
                                         metronome: studio.metronome, beat: beat })
     // The beat the playhead is on, or the marker's: whole ones, so it is told once a beat and not with every step
     readonly property int beat: Math.floor((engine.playing ? engine.beat : studio.marker) + 1e-6)
@@ -44,21 +46,30 @@ Item {
     function tellAll() { late = false; for (const p of pages) p.tell(now) }
     Timer { id: pace; interval: remote.stateEvery; onTriggered: if (remote.late && remote.now) { remote.tellAll(); restart() } }
 
+    // What went wrong (a take the disk refused, nothing recorded): said on the pages too, where the eyes are (#5767)
+    Connections {
+        target: remote.studio
+        function onTroubled(text) { for (const p of remote.pages) p.say({ ev: "say", text: text }) }
+    }
+
     // The meters, told ten times a second: each track's loudest since the last telling, as the engine's are of ~30 ms
     // each, and a drum hit between two tellings would never show. Told only when they change, so silence says nothing
     readonly property bool metering: pages.some(p => p.levels)
     property var loudest: ({})
     property real loudestPeak: 0
+    property real loudestInput: 0              // the armed track's input
     function hear() {
         const now = engine.levels
         for (const id in now) loudest[id] = Math.max(loudest[id] || 0, now[id])
         loudestPeak = Math.max(loudestPeak, engine.peak)
+        loudestInput = Math.max(loudestInput, engine.inputPeak)
     }
-    onMeteringChanged: { loudest = {}; loudestPeak = 0 }
+    onMeteringChanged: { loudest = {}; loudestPeak = loudestInput = 0 }
     Connections {
         target: remote.engine
         enabled: remote.metering
         function onLevelsChanged() { remote.hear() }
+        function onInputPeakChanged() { remote.hear() }
     }
     Timer {
         interval: remote.levelsEvery
@@ -66,9 +77,10 @@ Item {
         running: remote.metering
         onTriggered: {
             remote.hear()                      // one that stands still too
-            const out = { ev: "levels", levels: remote.loudest, peak: remote.loudestPeak }, line = JSON.stringify(out)
+            const out = { ev: "levels", levels: remote.loudest, peak: remote.loudestPeak, input: remote.loudestInput },
+                  line = JSON.stringify(out)
             remote.loudest = {}
-            remote.loudestPeak = 0
+            remote.loudestPeak = remote.loudestInput = 0
             for (const p of remote.pages) if (p.levels && p.metered !== line) { p.metered = line; p.say(out) }
         }
     }
@@ -92,7 +104,8 @@ Item {
         if (!msg || typeof msg !== "object") { page.say({ ev: "answer", error: "Not JSON" }); return }
         page.heardAt = Date.now()
         const was = song.era
-        const got = Remote.read(msg, { era: song.era, project: song.project, picked: song.picked, kits: engine.kits, programs: engine.programs })
+        const got = Remote.read(msg, { era: song.era, project: song.project, picked: song.picked, armed: takes.armed,
+                                       kits: engine.kits, programs: engine.programs })
         if (typeof msg.levels === "boolean") {
             if (msg.levels && !page.levels) page.metered = ""      // told at once, though nothing changes
             page.levels = msg.levels
@@ -113,6 +126,7 @@ Item {
     function apply(c) {
         if (c.do === "button") recorder.button(c.name)
         else if (c.do === "pick") song.pick(c.index)
+        else if (c.do === "arm") takes.arm(c.on ? c.track : -1)
         else if (c.do === "track") song.setTrack(c.index, c.values)
         else if (c.do === "synth") song.setSynth(c.index, c.values)
         else if (c.do === "fm") song.setFm(c.index, c.values)

@@ -93,6 +93,10 @@ function change(op, ctx) {
     if (onMaster) return fail("Only effects are the master's")
     switch (op.op) {
     case "pick": return { do: "pick", index: index }
+    // An audio track's input opened for a take, or closed (AudioTakes.arm): one track at a time, and not part of the song
+    case "arm":
+        if (t.kind !== "audio") return fail("Only an audio track is armed")
+        return typeof op.on === "boolean" ? { do: "arm", track: t.id, on: op.on } : fail("Not on or off")
     case "mix": {
         const got = checked(op.values, Mix.LIST.map(d => d.k).concat(["mute", "solo"]), (k, v) => {
             const d = Mix.LIST.find(x => x.k === k)
@@ -188,12 +192,13 @@ function effect(op, index, chain) {
 }
 
 // Whether a change does anything: a value already so, or a track already picked, needs no undo step and no message
-function acts(c, picked) {
-    if (c.do === "pick") return c.index !== picked
+function acts(c, at) {
+    if (c.do === "pick") return c.index !== at.picked
+    if (c.do === "arm") return c.on !== (at.armed === c.track)
     return c.do === "button" || c.on !== undefined || Object.keys(c.values).length > 0
 }
-// Whether it is the song's (an undo step): a pick and the transport aren't
-function edits(c) { return c.do !== "pick" && c.do !== "button" }
+// Whether it is the song's (an undo step): a pick, an arm and the transport aren't
+function edits(c) { return ["pick", "arm", "button"].indexOf(c.do) < 0 }
 
 // The song as change c leaves it, for the next one's check alone (Song.qml makes the real change)
 function after(p, c) {
@@ -229,9 +234,10 @@ function read(msg, ctx) {
     for (const op of ops) {
         const c = change(op, at)
         if (c.error) return c
-        if (!acts(c, at.picked)) continue
+        if (!acts(c, at)) continue
         changes.push(c)
-        at = Object.assign({}, at, c.do === "pick" ? { picked: c.index } : { project: after(at.project, c) })
+        at = Object.assign({}, at, c.do === "pick" ? { picked: c.index } : c.do === "arm" ? { armed: c.on ? c.track : -1 }
+                                    : { project: after(at.project, c) })
     }
     return { changes: changes }
 }

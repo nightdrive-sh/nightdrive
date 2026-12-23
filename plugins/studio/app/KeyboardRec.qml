@@ -16,6 +16,13 @@ QtObject {
     required property QtObject recorder
     required property QtObject takes
 
+    // A take that would record nothing isn't begun, and why is said (#5767)
+    function refused() {
+        if (studio.noTake === "") return false
+        studio.say(studio.noTake, true)
+        return true
+    }
+
     function punch() {
         if (!engine.playing || studio.counting || studio.stopping) { studio.record(); return }
         if (recorder.on || takes.recording) {
@@ -28,6 +35,7 @@ QtObject {
     // The notes at once; the audio once the take before is put down (out and in again before the engine has closed its
     // file, #5728): its `recorded`, coming late, would end the new take in the window while the engine recorded on
     function punchIn() {
+        if (refused()) return
         recorder.start(-1)
         takes.finish(() => { if (recorder.on && engine.playing && !takes.recording) takes.start(engine.beat) })
     }
@@ -37,6 +45,7 @@ QtObject {
     // takes it back
     function afterStop() {
         if (waiting) { waiting = false; return }
+        if (refused()) return
         waiting = true
         settle.restart()
     }
@@ -44,6 +53,7 @@ QtObject {
         if (waiting) return
         if (studio.counting) { studio.stop(); return }
         if (!engine.playing || studio.stopping) { studio.record(); return }
+        if (refused()) return               // the song plays on
         studio.stop()                       // before waiting, which a Stop ends
         waiting = true
         settle.restart()
@@ -56,6 +66,7 @@ QtObject {
     }
     // A take still being put down first, so the next starts in a file of its own after it (AudioTakes.finish)
     function fromStop() {
+        if (refused()) return
         takes.finish(() => { if (!kr.studio.counting && !kr.recorder.on) kr.studio.recordFromMarker() })
     }
     property Connections stopped: Connections {

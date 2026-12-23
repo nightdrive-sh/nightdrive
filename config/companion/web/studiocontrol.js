@@ -15,10 +15,11 @@ import * as Sound from "./studiosound.js";
 
 export const available = libs !== null;
 const OPENING_MS = 20000;       // how long Open Studio says it opens before it can be pressed again
+const LOOK_MS = 1500;           // what went wrong shows at least this long, however soon the page is touched
 const FLASH_MS = 120;           // the metronome's light on a beat
 const PAGES = { sound: Sound, effects: Fx, mixer: Mixer };
 let tab = "sound";              // the page shown, kept while the app is open
-let view = null;                // { el, page, shown, tracks, note, asked, opening, sizes, beat }
+let view = null;                // { el, page, shown, tracks, note, asked, opening, sizes, beat, saidAt }
 
 const PRESS = {
   restart: () => button("restart"),
@@ -28,7 +29,7 @@ const PRESS = {
   // plays in and out at once, the song going on
   punch(t) {
     if (records(t) || t.recording || t.counting) button("punch");
-    else toast("Nothing to record from: no MIDI keyboard on the computer, and no audio track armed in Studio", true);
+    else toast(t.noTake || "Nothing to record from", true);
   },
   click: () => button("click"),
 };
@@ -47,9 +48,9 @@ export function open(el, back) {
       <div class="sc-pages" role="group" aria-label="Page">${Object.keys(PAGES).map(p =>
         `<button data-page="${p}">${p[0].toUpperCase() + p.slice(1)}</button>`).join("")}</div>
       <button class="sc-hb" data-b="undo" aria-label="Undo">${glyph("undo-2")}</button></div>
-    <div class="sc-tracks"></div><div class="sc-page"></div><div class="sc-note"></div>`;
+    <div class="sc-tracks"></div><div class="sc-page"></div><div class="sc-note"></div><div class="sc-bad" role="alert"></div>`;
   el.append(root);
-  view = { el: root, page: null, shown: "", tracks: "", note: "", asked: false, opening: 0, beat: null };
+  view = { el: root, page: null, shown: "", tracks: "", note: "", asked: false, opening: 0, beat: null, saidAt: 0 };
   tap(root.querySelector("[data-back]"), back);
   // On the finger down, not up: they are timed by hand
   for (const b of root.querySelectorAll('[data-b]:not([data-b="undo"])')) {
@@ -64,7 +65,8 @@ export function open(el, back) {
   view.sizes = new ResizeObserver(() => { view?.page?.lay(); dirty(); });
   view.sizes.observe(root);
   // Another track picked under the mixer's fingers changes nothing there: each slider is its own track's
-  start(dirty, why => { if (why !== "chain" || tab !== "mixer") releaseAll(); });
+  start(dirty, why => { if (why !== "chain" || tab !== "mixer") releaseAll(); }, say);
+  root.addEventListener("pointerdown", () => { if (performance.now() - view.saidAt > LOOK_MS) say(""); }, true);
   dirty();
   return () => {
     releaseAll();
@@ -74,6 +76,14 @@ export function open(el, back) {
     view = null;
     root.remove();
   };
+}
+
+// What went wrong in Studio (a take the disk refused, nothing recorded): it stays until the page is touched next, as the
+// hands and the eyes may be on an instrument when it comes
+function say(words) {
+  if (!view) return;
+  if (words) view.saidAt = performance.now();
+  text(".sc-bad", words);
 }
 
 // A change asks for one drawing, however many come before the screen's next
@@ -117,7 +127,7 @@ function draw(at) {
   el.querySelector(".sc-where").classList.toggle("count", !!t.counting);
   text(".sc-name", p.song.name);
   el.classList.toggle("mixing", tab === "mixer");
-  showMeters(tab === "mixer");
+  showMeters(tab === "mixer" || tab === "sound" && p.sound?.kind === "audio" && t.armed === p.picked);
   el.querySelector('[data-b="undo"]').disabled = !p.song.undo;
 
   tracks(p);
@@ -170,7 +180,8 @@ function note(bad) {
 
 function tracks(p) {
   const solo = p.tracks.some(t => t.solo);
-  const now = JSON.stringify([p.picked, getComputedStyle(view.el).getPropertyValue("--primary"),
+  const armed = p.transport?.armed;
+  const now = JSON.stringify([p.picked, armed, getComputedStyle(view.el).getPropertyValue("--primary"),
                               p.tracks.map(t => [t.id, t.name, t.mute || solo && !t.solo])]);
   if (now === view.tracks) return;
   view.tracks = now;
@@ -180,7 +191,7 @@ function tracks(p) {
     const b = document.createElement("button");
     b.className = `sc-track${t.id === p.picked ? " on" : ""}${t.mute || solo && !t.solo ? " quiet" : ""}`;
     b.setAttribute("aria-pressed", String(t.id === p.picked));
-    b.innerHTML = `<i style="background:${colour(t.id)}"></i>${esc(t.name)}`;
+    b.innerHTML = `<i${t.id === armed ? ' class="armed"' : ""} style="background:${colour(t.id)}"></i>${esc(t.name)}`;
     tap(b, () => act({ op: "pick", track: t.id }));
     box.append(b);
   }

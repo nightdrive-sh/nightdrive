@@ -121,8 +121,20 @@ class Handler(server.Handler):
             return self._send(200, {})
         if self.path == "/test/nokeys":
             with demo.lock:
-                demo.transport["canRecord"] = False
+                demo.keyboard = False
             demo._tell()
+            return self._send(200, {})
+        if self.path == "/test/voice":
+            # An audio track, picked
+            with demo.lock:
+                demo.song["tracks"].append({"id": 5, "name": "Voice", "kind": "audio", "volume": 0.8, "pan": 0,
+                                            "mute": False, "solo": False, "effects": []})
+                demo.picked = 5
+            demo._tell()
+            return self._send(200, {})
+        if self.path == "/test/say":
+            for p in list(demo.streams.values()):
+                p.said("The take can't be written: No space left on device")
             return self._send(200, {})
         if self.path in ("/test/every", "/test/fewer"):
             # Ends of the presets' lists, so no knob of one starts where its name's first preset has it

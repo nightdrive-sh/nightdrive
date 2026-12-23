@@ -443,14 +443,15 @@ The stream's events:
 - `state` `{ client, open, era, parts }`: the whole, at the start and when Studio opens or closes (`open` false, `parts`
   empty). `client` names this stream in the page's POSTs.
 - `change` `{ era, parts }`: the parts that changed, each whole. At most one in 30 ms; only the newest waits for a slow page.
-- `levels` `{ levels: { track id: peak }, peak }`, each the loudest since the last, at most ten a second and only when they
+- `levels` `{ levels: { track id: peak }, peak, input }` (`input`: the armed track's input), each the loudest since the last, at most ten a second and only when they
   change, once a POST has said `levels: true` (until `false`; a new stream, or Studio opened again, needs it said again).
+- `say` `{ text }`: something went wrong in Studio (a take the disk refused, nothing recorded), in its words to show.
 - `ping` every 15 s without another.
 
 The parts: `song` `{ name, tempo, bars, beatsPerBar, undo, redo }` (null with none open), `tracks`
 `[{ id, name, kind, volume, pan, mute, solo }]`, `picked` (a track's id), `sound` of the picked track
 (`{ track, kind }` and its `synth`, `fm`, `kit`, or `program` and `sound`), its `effects` and the `master`'s
-(`[{ type, on, params }]`), `transport` `{ playing, recording, counting, countLeft, canRecord, metronome, beat }` (`countLeft`: the count-in's beats left in its bar, 4 3 2 1; `canRecord`: a MIDI keyboard is there or an audio track armed; `beat`: whole beats from the song's start, the playhead's or the marker's, so once a beat while playing) and `instruments`
+(`[{ type, on, params }]`), `transport` `{ playing, recording, counting, countLeft, canRecord, noTake, armed, metronome, beat }` (`countLeft`: the count-in's beats left in its bar, 4 3 2 1; `canRecord`: a take begun now would record something, else `noTake` says why not; `armed`: the audio track whose input is open for a take, or null; `beat`: whole beats from the song's start, the playhead's or the marker's, so once a beat while playing) and `instruments`
 `{ kits, programs }`. Never the notes.
 
 `ops` is a list of changes, made all or none. Values are the song's own (`synthrows.js`, `fm_presets.js`, `effects.js`,
@@ -462,6 +463,7 @@ The parts: `song` `{ name, tempo, bars, beatsPerBar, undo, redo }` (null with no
 | `mix` | `track`, `values`: `volume`, `pan`, `mute`, `solo` |
 | `effect` | `track` (or `"master"`), `index`, `type`, and any of `values`, `preset`, `on` |
 | `preset`, `kit`, `program`, `pick` | `track`, and `name`, `kit` or `program` |
+| `arm` | `track` (an audio track), `on`; one at a time, not an undo step |
 | `button` | `name`: `play`, `stop`, `restart`, `punch` (Record: from a stop after the count-in, while playing in and out at once), `record` (a take again from the marker after the count-in), `click` (the metronome); `undo` and `redo`, each alone |
 
 - `era` is the one last told in the stream: a change made for a song since replaced (another opened, an undo) is refused.

@@ -26,7 +26,7 @@ TRACKS = [
      "effects": [{"type": "reverb", "on": True, "params": {"size": 0.8, "decay": 0.65, "tone": 0.5, "mix": 0.3}}]},
 ]
 MASTER = [{"type": "compressor", "on": True, "params": {}}, {"type": "eq", "on": False, "params": {}}]
-OWN = {"synth": ("synth",), "fm": ("fm",), "sampled": ("program", "sound"), "drums": ("kit",)}
+OWN = {"synth": ("synth",), "fm": ("fm",), "sampled": ("program", "sound"), "drums": ("kit",), "audio": ()}
 KITS = [{"id": i, "name": n} for i, n in (("808", "808"), ("909", "909"), ("lofi", "Lo-fi"), ("gm:0", "Acoustic"),
                                          ("gm:8", "Room"), ("gm:32", "Jazz"), ("gm:40", "Brushes"))]
 TEMPO = 110
@@ -84,8 +84,9 @@ class Demo(studiolive.Live):
                                 for t in copy.deepcopy(TRACKS)], "master": copy.deepcopy(MASTER)}
         self.undo, self.redo, self.dragged = [], [], False
         self.picked, self.era = 2, 1
-        self.transport = {"playing": False, "recording": False, "counting": False, "countLeft": 0, "canRecord": True,
-                          "metronome": False, "beat": 0}
+        self.transport = {"playing": False, "recording": False, "counting": False, "countLeft": 0, "canRecord": True, "noTake": "",
+                          "armed": None, "metronome": False, "beat": 0}
+        self.keyboard = True        # a MIDI keyboard to record from
         self.presets, self.programs = presets(), programs()
         self.ticking = None
 
@@ -103,6 +104,12 @@ class Demo(studiolive.Live):
     def parts(self):
         with self.lock:
             t = next(t for t in self.song["tracks"] if t["id"] == self.picked)
+            tr = self.transport
+            # As Studio.qml's noTake
+            tr["noTake"] = "" if tr["armed"] else f"{t['name']} isn't armed: arm it to record onto it" if t["kind"] == "audio" \
+                else "" if self.keyboard else \
+                "Nothing to record from: no MIDI keyboard on the computer, and no audio track armed"
+            tr["canRecord"] = not tr["noTake"]
             return copy.deepcopy({
                 "song": {"name": "Night drive", "tempo": TEMPO, "bars": 32, "beatsPerBar": 4, "undo": bool(self.undo),
                          "redo": bool(self.redo)},
@@ -167,13 +174,14 @@ class Demo(studiolive.Live):
                 levels = {str(t["id"]): 0 if t["mute"] or solo and not t["solo"] else
                           round(0.7 * t["volume"] * math.exp(-3 * (beat * (1, 2, 0.5, 1)[i % 4] % 1)), 4)
                           for i, t in enumerate(tracks)}
-            self._loud(levels, min(1, 1.3 * max(levels.values())))
+                sung = 0.4 + 0.2 * math.sin(beat) if self.transport["armed"] else 0
+            self._loud(levels, min(1, 1.3 * max(levels.values())), sung)
         self._loud({}, 0)
 
-    def _loud(self, levels, peak):
+    def _loud(self, levels, peak, sung=0):
         for p in list(self.streams.values()):
             if getattr(p, "metered", False):
-                p.loud({"levels": levels, "peak": peak})
+                p.loud({"levels": levels, "peak": peak, "input": sung})
 
     def _op(self, op):
         what = op["op"]
@@ -193,6 +201,10 @@ class Demo(studiolive.Live):
             fx["on"] = op.get("on", fx["on"])
         elif what == "pick":
             self.picked = t["id"]
+        elif what == "arm":
+            if t["kind"] != "audio":
+                raise ValueError("Only an audio track is armed")
+            self.transport["armed"] = t["id"] if op["on"] else None
         elif what == "mix":
             t.update({k: op["values"][k] for k in ("volume", "pan", "mute", "solo") if k in op["values"]})
         elif what in ("synth", "fm", "sound"):

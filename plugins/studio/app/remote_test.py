@@ -4,7 +4,7 @@ in Quickshell offscreen, and this test at the other end of the real socket, as C
 the song in parts and then only what changed; a change turns the synth, an effect, the mix; one for another era, track,
 effect or with no real value changes nothing; a drag of many messages, with two fingers and over two tracks, is one undo
 step, also when the connection drops or the page falls silent in the middle; and a second Studio leaves the socket to
-the first until that one has gone.
+the first until that one has gone. An audio track is armed from there, and what goes wrong in Studio is said there (#5767).
 
     .github/ci/check.py --test plugins/studio/app/remote_test.py
 """
@@ -28,7 +28,7 @@ import "effects.js" as Effects
 ShellRoot {
     QtObject {
         id: eng
-        property bool playing: false; property real beat: 0; property real peak: 0.5
+        property bool playing: false; property real beat: 0; property real peak: 0.5; property real inputPeak: 0
         property var levels: ({ "12": 0.25 })
         property var kits: [{ id: "808", name: "808" }, { id: "909", name: "909" }]
         property var programs: ["Grand piano", "Bright piano"]
@@ -36,7 +36,7 @@ ShellRoot {
     }
     Item {
         id: win
-        property bool recording: false; property bool canRecord: false; property bool counting: false; property int countLeft: 0; property bool metronome: false; property real marker: 4
+        property bool recording: false; property string noTake: "No keyboard"; signal troubled(string text); property bool counting: false; property int countLeft: 0; property bool metronome: false; property real marker: 4
         property var track: song.track
         function hearChange(key) {}
     }
@@ -51,13 +51,19 @@ ShellRoot {
         // A drum's hit between two tellings of the levels, and its end
         else if (b === "stop") { eng.peak = 0.9; eng.levels = { "12": 0.8 }; eng.peak = 0; eng.levels = {} }
     } }
-    RemoteControl { studio: win; song: song; engine: eng; recorder: rec }
+    QtObject {
+        id: tak
+        property int armed: -1
+        function arm(id) { armed = id; eng.inputPeak = id < 0 ? 0 : 0.6; if (id < 0) win.troubled("Nothing was recorded") }
+    }
+    RemoteControl { studio: win; song: song; engine: eng; recorder: rec; takes: tak }
     Component.onCompleted: song.open({ name: "Test", tempo: 110, bars: 4, beatsPerBar: 4, loopStart: 0, loopEnd: 0, tracks: [
         { id: 12, name: "Bass", kind: "synth", synth: { wave: 0.67, bright: 0.3 }, volume: 0.8, pan: 0, notes: [{ t: 0, len: 1, key: 60, vel: 100 }],
           effects: [{ type: "delay", on: true, params: { time: 0.3, mix: 0.3 } }] },
         { id: 13, name: "Drums", kind: "drums", kit: "808", volume: 0.8, pan: 0, notes: [] },
         { id: 14, name: "Bell", kind: "fm", fm: {}, volume: 0.8, pan: 0, notes: [],
-          effects: Effects.LIST.map(d => Effects.make(d.type)) }] }, "/nonexistent/x.studio")
+          effects: Effects.LIST.map(d => Effects.make(d.type)) },
+        { id: 15, name: "Voice", kind: "audio", volume: 0.8, pan: 0, notes: [], clips: [] }] }, "/nonexistent/x.studio")
 }
 '''
 
@@ -70,7 +76,7 @@ class Page:
         self.s.settimeout(5)
         self.s.connect(path)
         self.f = self.s.makefile("r")
-        self.parts, self.era, self.levels, self.n = {}, None, None, 0
+        self.parts, self.era, self.levels, self.n, self.said = {}, None, None, 0, []
         self.last = None
         self.read()
 
@@ -81,6 +87,8 @@ class Page:
             self.era, self.last = m["era"], m
         elif m["ev"] == "levels":
             self.levels = m
+        elif m["ev"] == "say":
+            self.said.append(m["text"])
         return m
 
     def send(self, *ops, **kw):
@@ -150,7 +158,7 @@ class Remote(unittest.TestCase):
 
     def test_told_and_changed(self):
         p = self.page
-        self.assertEqual([t["id"] for t in p.parts["tracks"]], [12, 13, 14])
+        self.assertEqual([t["id"] for t in p.parts["tracks"]], [12, 13, 14, 15])
         self.assertNotIn("notes", p.parts["tracks"][0])
         self.assertEqual((p.parts["picked"], p.parts["sound"]["synth"]["bright"]), (12, 0.3))
         self.assertFalse(p.parts["song"]["undo"])
@@ -199,10 +207,27 @@ class Remote(unittest.TestCase):
     def test_where_it_is(self):
         # The marker at rest, the playhead while playing (the stub engine stands at the start)
         p = self.page
-        self.assertEqual((p.parts["transport"]["beat"], p.parts["transport"]["canRecord"]), (4, False))
+        t = p.parts["transport"]
+        self.assertEqual((t["beat"], t["canRecord"], t["noTake"], t["armed"]), (4, False, "No keyboard", None))
         p.send({"op": "button", "name": "play"})
         p.until(lambda p: p.parts["transport"]["playing"])
         p.until(lambda p: p.parts["transport"]["beat"] == 0)
+
+    def test_an_audio_track_armed(self):
+        p = self.page
+        arm = {"op": "arm", "track": 15, "on": True}
+        for bad in (dict(arm, track=12), dict(arm, track=99), dict(arm, on=1), dict(arm, track="master")):
+            self.assertIn("error", p.send(bad), bad)
+        self.assertNotIn("error", p.send(arm, levels=True))
+        p.until(lambda p: p.parts["transport"]["armed"] == 15)
+        p.until(lambda p: p.levels and p.levels["input"] == 0.6)
+        # Not the song's: nothing to undo. Armed already, nothing is done; off, what went wrong is said here
+        self.assertFalse(p.parts["song"]["undo"])
+        p.send(arm)
+        self.assertEqual(p.said, [])
+        p.send(dict(arm, on=False))
+        p.until(lambda p: p.parts["transport"]["armed"] is None and p.said)
+        self.assertEqual(p.said, ["Nothing was recorded"])
 
     def test_refused(self):
         p = self.page
