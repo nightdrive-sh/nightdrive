@@ -62,7 +62,7 @@ Flow {
                 enabled: root.drag !== null
                 grabPermissions: PointerHandler.TakeOverForbidden
                 cursorShape: Qt.ClosedHandCursor
-                onActiveChanged: active ? root.drag.start(file) : root.drag.release(file)
+                onActiveChanged: active ? root.drag.start(file) : root.drag.stop(file)
             }
             Row {
                 id: fileRow

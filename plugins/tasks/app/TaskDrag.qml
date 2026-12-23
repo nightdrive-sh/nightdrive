@@ -1,23 +1,15 @@
 import QtQuick
-import QtQuick.Effects
-import qs
 import qs.kit
 
-// A task dragged out of Tasks (Jari, #3881), as Mail's threads go (plugins/mail/app/OutDrag.qml, #3611): text/plain, a
-// line saying what it is and how Claude reads it, for a Claude Code terminal; any app that takes text gets the same:
+// A task dragged out of Tasks (Jari, #3881; the kit's AppDragOut), as Mail's threads go (its OutDrag.qml, #3611):
+// text/plain, a line saying what it is and how Claude reads it, for a Claude Code terminal; any app that takes text gets
+// the same:
 //     Task #3881: "Keyboard highlight" (Nightdrive; read it with tasks_get)
 // It starts once the pointer leaves the window (TaskLine), as inside it a drag reorders a project's tasks, or moves the
 // task to another project dropped on in the sidebar (over, drop: Sidebar's dropIndex shows where, as Mail's folders).
-// The drag runs from this item, which lives as long as the window, not from the row: Qt makes the drag's mime data a
-// child of the item that started it and runs a nested loop until the drop, so a row recycled meanwhile took the data
-// with it and the drop read freed memory (OutDrag.qml, the desktop's DragOut.qml, #3020). grabToImage takes a frame,
-// too late once the drag runs, so prepare() makes the chip's picture as the drag may begin.
-Item {
+AppDragOut {
     id: root
-    required property QtObject c
-    property var grab: null                // the chip's picture: kept alive, its url is the drag's image
-    property var chain: []
-    readonly property bool active: src.Drag.active
+    chip.lifted: true
     property var sidebar: null             // Sidebar: its projects take a dragged task
     property var marks: null               // Marks: a marked task dragged takes the other marked ones along (#4857)
     property var mover: null               // CutTasks: moveInto, as p's paste
@@ -69,79 +61,22 @@ Item {
     function prepare(t) {
         held = true
         const ts = group(t)
-        chip.label = ts.length > 1 ? ts.length + " tasks" : "#" + t.number + "  " + (t.title || "")
-        chip.grabToImage(r => root.grab = r, Qt.size(chip.width, chip.height))
+        picture("list-checks", ts.length > 1 ? ts.length + " tasks" : "#" + t.number + "  " + (t.title || ""))
     }
-    function start(item, t) {
-        if (src.Drag.active || !t) return
-        const c = []
-        for (let o = item; o; o = o.parent) c.push(o)
-        chain = c
-        src.Drag.mimeData = { "text/plain": group(t).map(line).join("\n") }
-        src.Drag.imageSource = grab ? grab.url : ""
-        src.Drag.hotSpot = Qt.point(chip.room - 12, chip.height / 2)     // the chip just right of the pointer
-        src.Drag.active = true
-    }
-    // Cancels a drag Qt hasn't started yet; one that runs goes on until the drop
-    function release(item) { if (chain.indexOf(item) >= 0) src.Drag.active = false }
+    function start(item, t) { if (t) carry(item, { "text/plain": group(t).map(line).join("\n") }) }
 
-    // The chip: what follows the pointer, inside the window (ghost) and out of it (chip's picture). No edge, a soft
-    // shadow under it as the kit's menus have (Jari, #3881); room around the card for the shadow, in the picture too
-    component Chip: Item {
-        id: box
-        property string label: ""
-        readonly property int room: 24
-        width: card.width + 2 * room; height: card.height + 2 * room
-        RectangularShadow {
-            anchors.fill: card
-            radius: card.radius
-            blur: 20
-            offset.y: 6
-            color: Qt.rgba(0, 0, 0, 0.6)
-        }
-        Rectangle {
-            id: card
-            x: box.room; y: box.room
-            width: Math.min(320, 12 + 18 + 10 + name.implicitWidth + 14); height: 34
-            radius: 8
-            color: root.c.solid
-            Text {
-                x: 12; width: 18
-                anchors.verticalCenter: parent.verticalCenter
-                text: Icons.g("list-checks"); font.family: Icons.family; font.pixelSize: 15
-                color: root.c.primary
-            }
-            Text {
-                id: name
-                x: 40; width: card.width - 40 - 14
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                text: box.label; font.family: root.c.font; font.pixelSize: Theme.size.small
-                color: root.c.title
-            }
-        }
-    }
-    // Drawn out of sight, for grabToImage; its width from the label's implicitWidth (a Row lays out a frame later)
-    Chip { id: chip; x: -2000; y: 0 }
     // Inside the window the chip follows the pointer, as it does once the drag is out (Jari, #3881): moved up to the
     // window's content item, so it draws over the sidebar and the list alike
     readonly property Item windowItem: Window.window ? Window.window.contentItem : null
     property point at
     property bool inside: false
-    Chip {
+    AppDragChip {
         parent: root.inside && root.windowItem ? root.windowItem : root
         visible: root.inside
-        label: chip.label
+        c: root.c; lifted: true
+        glyph: root.chip.glyph; label: root.chip.label
         x: root.at.x + 12 - room; y: root.at.y - height / 2     // just right of the pointer, as the drag's hotSpot
         z: 1000
         opacity: 0.95
-    }
-
-    Item {
-        id: src
-        Drag.dragType: Drag.Automatic
-        Drag.supportedActions: Qt.CopyAction
-        Drag.onActiveChanged: if (!Drag.active) root.chain = []
     }
 }
