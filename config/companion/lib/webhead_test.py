@@ -44,14 +44,44 @@ const ev = async e => {
 const until = async e => { for (let t = 0; t < 10000; t += 50) { if (await ev(e)) return; await sleep(50); } throw new Error("never: " + e); };
 await cmd("Page.enable");
 await cmd("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+// No slides: what is measured is where a head comes to rest (webviewslide_test.py has the slides)
+await cmd("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
 const load = async () => {
   await cmd("Page.navigate", { url: "about:blank" });
   await cmd("Page.navigate", { url: `http://127.0.0.1:${PORT}/` });
-  await until(`!!document.querySelector(".tile[data-app=notes]")`);
+  // .ready (boot.js): every module has run. Tasks' tile only sends an event that tasks.js listens for: a tap on it
+  // before that is lost
+  await until(`!!document.querySelector("html.ready .tile[data-app=notes]")`);
+};
+// A head whose layout stands still: a view's name has its text before the view has its place (its slide in, and the
+// frame's sidebar still beside the head until appframe.js's first measure makes it a phone's drawer), and measured
+// then the name was cut short, its words ending past the dot (#5867). Still: shown, nothing it is in or holds moves
+// (what pulses for ever aside), and the same boxes for some frames in a row
+const settled = async (sel, name) => {
+  const r = await ev(`new Promise(done => {
+    const FRAMES = 6, MOST_MS = 10000, began = performance.now();
+    let last = "", same = 0;
+    const look = () => {
+      const h = document.querySelector(${JSON.stringify(sel)}), n = h?.querySelector(${JSON.stringify(name)});
+      const moves = !h || !!document.querySelector(".swiping, .leaving") || document.getAnimations().some(a => {
+        const t = a.effect?.target;
+        return t && (t.contains(h) || h.contains(t)) && a.effect.getComputedTiming().endTime !== Infinity;
+      });
+      const now = n?.textContent && h.getBoundingClientRect().width ? JSON.stringify([h, ...h.querySelectorAll("*")].map(x => {
+        const b = x.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; })) : "";
+      same = now && !moves && now === last ? same + 1 : 0;
+      last = now;
+      if (same >= FRAMES) done("");
+      else if (performance.now() - began > MOST_MS) done(!n?.textContent ? "no name" : !now ? "not shown" : moves ? "still moving" : "its layout still changes");
+      else requestAnimationFrame(look);
+    };
+    look();
+  })`);
+  if (r) throw new Error(`${sel}: ${r}`);
 };
 // The head's parts, left to right: the name's end (its words', not its box), the dot, the buttons after the name
 const head = async (sel, name) => {
-  await until(`!!document.querySelector(${JSON.stringify(sel)})?.querySelector(${JSON.stringify(name)})?.textContent`);
+  await settled(sel, name);
   return JSON.parse(await ev(`JSON.stringify((() => {
     const h = document.querySelector(${JSON.stringify(sel)}), n = h.querySelector(${JSON.stringify(name)});
     const words = document.createRange(); words.selectNodeContents(n);
@@ -64,7 +94,8 @@ const head = async (sel, name) => {
              shapes: [...new Set(buttons.map(x => x.r.width + "x" + x.r.height + " " + x.s.borderRadius))] };
   })())`));
 };
-const tap = a => ev(`document.querySelector(".tile[data-app=${a}]").click()`);
+// The home's tiles don't all come at once, nor does the state
+const tap = async a => { await until(`!!document.querySelector(".tile[data-app=${a}]")`); await ev(`document.querySelector(".tile[data-app=${a}]").click()`); };
 const out = {};
 await load();
 await ev(`import("/ask.js").then(m => m.openAsk())`);
@@ -75,6 +106,7 @@ for (const a of ["deck", "notes", "inbox", "reader", "recorder", "studio"]) {
 }
 await load(); await tap("sessions");
 out.sessions = await head(".vhead", "h2");
+await until(`import("/api.js").then(a => !!a.store.state?.sessions?.length)`);
 await ev(`Promise.all([import("/detail.js"), import("/api.js")]).then(([d, a]) => d.openDetail(a.store.state.sessions[0].id))`);
 out.session = await head(".detail .dhead", ".af-name");
 await load(); await tap("tasks");
@@ -87,12 +119,12 @@ await load(); await tap("tasks");
 await until(`!!document.querySelector("section.tasks .af-rows [data-view=nightdrive]")`);
 await ev(`document.querySelector("section.tasks .af-rows [data-view=nightdrive]").click()`);
 out.project = await head("section.tasks .af-head", ".af-name");
+await until(`!!document.querySelector(".tk-pmbtn")`);
 await ev(`document.querySelector(".tk-pmbtn").click()`);
 out.manager = await head(".tk-app.pmed .tk-pm .tp-bar", ".tp-back span");
 // The dot's why, by a tap where the dot is
 await load(); await tap("inbox");
 await head(".detail .af-head", ".af-name");
-await sleep(600);        // the view's slide in
 out.why = JSON.parse(await ev(`import("/viewhead.js").then(m => { const v = document.querySelector(".detail");
   m.linkTrouble(v, "Inbox: Offline"); const r = v.querySelector(".vh-link").getBoundingClientRect();
   document.elementFromPoint(r.left + 4, r.top + 4).click();
@@ -127,7 +159,10 @@ class HeadTest(unittest.TestCase):
     def test_heads(self):
         cdp = free_port()
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            # Without the back/forward cache: a page left for the next view's load stayed in it with its event stream
+            # open, and at the seventh load Chromium's six connections to a server were all taken: it hung ~50 s (#5867)
             browser = subprocess.Popen([CHROMIUM, "--headless=new", "--disable-gpu", "--no-first-run",
+                                        "--disable-features=BackForwardCache",
                                         f"--user-data-dir={tmp}", f"--remote-debugging-port={cdp}", "about:blank"],
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
