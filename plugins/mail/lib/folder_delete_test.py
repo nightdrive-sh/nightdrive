@@ -22,6 +22,7 @@ LOYDOT = "L&APY-yd&APY-t"      # Löydöt in IMAP's modified UTF-7
 class FolderDelete(unittest.TestCase):
     S = sorting_test.Sorting
     deliver, notmuch, run_lib, folder_of, tags = S.deliver, S.notmuch, S.run_lib, S.folder_of, S.tags
+    many, count = S.many, S.count
 
     def setUp(self):
         sorting_test.Sorting.setUp(self)
@@ -78,6 +79,18 @@ done
         self.assertIn("unread", self.tags("phone@shop.fi"))
         self.assertIn("acc:Offers", (self.dir / "mbsync.log").read_text())      # synced first, its channel alone
         self.assertEqual(self.commands("DELETE"), [["Offers"]])
+        self.assertFalse((self.root / "acc" / "Offers").exists())
+
+    def test_more_than_one_argument_holds(self):
+        # 3000 long ids are past what one argument may hold (128 or 512 KiB): it stopped once the files had moved,
+        # before they were tagged, so they showed nowhere (#5829)
+        n = 3000
+        self.offers()
+        mids = self.many("Offers", n)
+        self.server.boxes["Offers"] += mids
+        done = self.run_lib("folders.py", "delete", "acc", "Offers")
+        self.assertEqual((done["moved"], done["server"]), (n + 2, True))
+        self.assertEqual(self.count("subject:Many and folder:acc/INBOX and tag:inbox and tag:notified"), n)
         self.assertFalse((self.root / "acc" / "Offers").exists())
 
     def test_the_server_holds_more(self):

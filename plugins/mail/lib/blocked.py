@@ -25,7 +25,7 @@ import subprocess
 import sys
 from datetime import datetime
 
-from ids import notmuch, printed, string  # noqa: F401 (string: browse.py's too)
+from ids import batches, notmuch, printed, string  # noqa: F401 (string: browse.py's too)
 from notify import name
 
 # One entry, as access.py checks it (config/mcp/areas.py has the same pattern): nothing that could leave its string
@@ -74,9 +74,8 @@ def among(ids, blocked):
     """Which of these message ids are blocked mail."""
     if not ids or not blocked:
         return set()
-    found = notmuch("search", "--output=messages", "--exclude=false", "--query=sexp",
-                    f"(and (or {' '.join(f'(id {string(i)})' for i in ids)}) {blocked})")
-    return set(printed(found))
+    return {mid for query in batches(list(ids)) for mid in printed(
+        notmuch("search", "--output=messages", "--exclude=false", "--query=sexp", f"(and {query} {blocked})"))}
 
 
 def visible(ident, term, block, what="message or thread"):

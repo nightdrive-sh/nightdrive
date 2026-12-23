@@ -72,8 +72,8 @@ def move(to, query, source, tag):
     """The s-expression query's messages to the folder `to` from `source`; the ids and subjects of those that moved."""
     # Only what did move loses (or gets) its inbox tag: one whose file couldn't be moved stays where Mail shows it
     _, done = move_files(to, query, [source])
-    if done:
-        notmuch("tag", "--query=sexp", tag, "--", ids.messages(done))
+    for batch in ids.batches(done):
+        notmuch("tag", "--query=sexp", tag, "--", batch)
     return done, [subject(ids.message(i)) for i in done]
 
 

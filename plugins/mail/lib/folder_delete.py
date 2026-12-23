@@ -23,7 +23,6 @@ import shutil
 import subprocess
 
 import folders
-import ids
 import isync
 import rules
 import sorting
@@ -112,7 +111,7 @@ def move_back(m, name):
     query = f'(path "{where}/**")'
     _, moved = move_files("INBOX", query, [where], unread=True)
     if moved:
-        sorting.tag(["+inbox", "+notified"], ids.messages(moved))
+        sorting.tag(["+inbox", "+notified"], moved)
     return moved
 
 
@@ -157,7 +156,8 @@ def delete(account, name, root):
                 now = looked(box, server)
                 if now:
                     refuse_inner(name, [], now[0])
-                    strangers = [i for i in now[1] if i not in set(moved)]
+                    known = set(moved)
+                    strangers = [i for i in now[1] if i not in known]
                     if strangers:
                         raise RuntimeError(
                             f"The server's {name} holds {len(strangers)} message{'s' if len(strangers) != 1 else ''}"

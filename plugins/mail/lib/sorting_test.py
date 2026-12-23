@@ -91,6 +91,20 @@ class Sorting(unittest.TestCase):
         name = f"{self.n}.test,U={self.n}" + ("" if sub == "new" else ":2,S")
         (self.root / "acc" / folder / sub / name).write_text(mail(mid, sender, subject, reply_to))
 
+    def many(self, folder, n):
+        """n messages from l@b.c in the folder, indexed out of the inbox unless they are in it: their ids, about as long
+        as notmuch keeps (188 characters; past that it names the message by a short notmuch-sha1- of its own)."""
+        mids = [f"{'m' * 175}{i}@b.c" for i in range(n)]
+        for i, mid in enumerate(mids):
+            (self.root / "acc" / folder / "cur" / f"many{i}:2,S").write_text(mail(mid, "List <l@b.c>", "Many"))
+        self.notmuch("new", "--quiet")
+        if folder != "INBOX":
+            self.notmuch("tag", "-inbox", "--", "subject:Many")
+        return mids
+
+    def count(self, query):
+        return int(self.notmuch("count", "--exclude=false", query))
+
     def notmuch(self, *args):
         return subprocess.run(["notmuch", *args], env=self.env, capture_output=True, text=True, check=True).stdout
 

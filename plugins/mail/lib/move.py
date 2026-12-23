@@ -36,7 +36,6 @@ from ids import notmuch
 
 ARCHIVE = "Archive"
 EX_TEMPFAIL = 75
-BATCH = 200      # messages asked about in one run: an argument has a limit (128 KiB on x86)
 
 
 def index():
@@ -74,14 +73,14 @@ def target(path, dest, unread=False):
 
 
 def all_files(mids):
-    """{message id: its files}, a notmuch run for every BATCH of them. One whose file mbsync renamed
+    """{message id: its files}, a notmuch run for every batch of them. One whose file mbsync renamed
     meanwhile isn't in it (notmuch show opens each, and ends with 1): files_of asks for that by itself."""
     import browse       # only here: the window's own move is mostly of one message
     found = {}
-    for i in range(0, len(mids), BATCH):
+    for query in ids.batches(mids):
         try:
             out = subprocess.run(["notmuch", "show", "--format=json", "--body=false", "--entire-thread=false",
-                                  "--exclude=false", "--query=sexp", ids.messages(mids[i:i + BATCH])],
+                                  "--exclude=false", "--query=sexp", query],
                                  capture_output=True, text=True).stdout
             found.update((m["id"], m["filename"]) for m in browse.walk(json.loads(out or "[]"), []))
         except (ValueError, OSError):
@@ -121,8 +120,8 @@ def move_one(files, dest, unread, source, kept):
 
 
 def move_files(dest, query, sources=(), unread=False, syntax=("--query=sexp",)):
-    """Moves the query's messages to dest: (how many files, [the ids of the messages that moved]). RuntimeError when it
-    couldn't."""
+    """Moves the query's messages (or those of a list of queries: ids.batches) to dest: (how many files, [the ids of
+    the messages that moved]). RuntimeError when it couldn't."""
     try:
         return moved_files(dest, query, sources, unread, syntax)
     except (subprocess.CalledProcessError, OSError) as e:
@@ -139,7 +138,9 @@ def moved_files(dest, query, sources, unread, syntax):
     def lost(files):
         return any(source(f) and not os.path.exists(f) for f in files)
 
-    found = ids.printed(notmuch("search", "--output=messages", "--exclude=false", *syntax, "--", query))
+    queries = [query] if isinstance(query, str) else query
+    found = list(dict.fromkeys(mid for q in queries for mid in ids.printed(
+        notmuch("search", "--output=messages", "--exclude=false", *syntax, "--", q))))
     if not found:
         return 0, []
     known = all_files(found) if len(found) > 1 else {}

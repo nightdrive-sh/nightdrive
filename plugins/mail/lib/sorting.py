@@ -53,11 +53,12 @@ def sender(term, mine):
     return ""
 
 
-def tag(changes, query):
-    """One notmuch tag per change: with --query=sexp, notmuch 0.40 skips a message that has one of the tags being
+def tag(changes, mids, but=""):
+    """Tags the messages mids, except those the s-expression `but` finds. One notmuch tag per change: with --query=sexp, notmuch 0.40 skips a message that has one of the tags being
     added already, so "-inbox +notified" left the inbox tag on mail that was notified before."""
     for change in changes:
-        notmuch("tag", "--query=sexp", change, "--", query)
+        for query in ids.batches(mids):
+            notmuch("tag", "--query=sexp", change, "--", f"(and {query} (not {but}))" if but else query)
 
 
 def inbox_of(m):
@@ -86,7 +87,7 @@ def move(ids_, m, to, back=False):
     if not ids_:
         return
     src, dest = (to, "INBOX") if back else ("INBOX", to)
-    _, done = move_files(dest, ids.messages(ids_), [f"{m}/{src}"], unread=True)
+    _, done = move_files(dest, ids.batches(ids_), [f"{m}/{src}"], unread=True)
     if done:           # only what moved (#4713): a file that couldn't be moved stays shown where it is
         tag_moved(done, back)
 
@@ -94,9 +95,11 @@ def move(ids_, m, to, back=False):
 def tag_moved(ids_, back=False):
     """The inbox tag of messages that moved, and no notification. One with a copy in another account's inbox keeps the
     tag, which is what shows it there (#4714)."""
-    exact = ids.messages(ids_)
-    tag(["+inbox"] if back else ["-inbox"], exact if back else f'(and {exact} (not (folder (rx "INBOX$"))))')
-    tag(["+notified"], exact)
+    if back:
+        tag(["+inbox"], ids_)
+    else:
+        tag(["-inbox"], ids_, but='(folder (rx "INBOX$"))')
+    tag(["+notified"], ids_)
 
 
 def account_dir(account):

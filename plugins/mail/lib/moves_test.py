@@ -7,10 +7,12 @@ the rest. Reaches no server: mbsync and qs are stand-ins on PATH."""
 
 import json
 import os
+import re
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -23,7 +25,7 @@ HERE = Path(__file__).resolve().parent
 class Moves(unittest.TestCase):
     S = sorting_test.Sorting
     setUp, deliver, notmuch, run_lib, folder_of, tags = S.setUp, S.deliver, S.notmuch, S.run_lib, S.folder_of, S.tags
-    thread = S.thread
+    thread, many, count = S.thread, S.many, S.count
     del S
 
     def files(self, folder):
@@ -122,14 +124,39 @@ class Moves(unittest.TestCase):
                 self.assertEqual(self.run_lib("move.py", "Trash", f"subject:Split{i}", "acc/Archive")["ids"], [mid])
 
     def test_more_than_one_argument_holds(self):
-        # 3000 ids of ~200 characters are past what one argument may hold on any of our machines (128 or 512 KiB)
+        # 3000 ids of ~180 characters are past what one argument may hold on any of our machines (128 or 512 KiB)
         n = 3000
-        for i in range(n):
-            (self.root / "acc/INBOX/cur" / f"many{i}:2,S").write_text(
-                f"From: l@b.c\nTo: me@x.y\nSubject: Many\nMessage-ID: <{'m' * 190}{i}@b.c>\n"
-                "Date: Mon, 07 Dec 2026 10:00:00 +0200\n\nx\n")
-        self.notmuch("new", "--quiet")
+        self.many("INBOX", n)
         self.assertEqual(self.run_lib("move.py", "Trash", "subject:Many", "acc/INBOX")["moved"], n)
+
+    def test_sorting_more_than_one_argument_holds(self):
+        # Sorted into a folder, brought back, and sorted by the fetch: each moves and tags all of them (#5829)
+        n = 3000
+        self.run_lib("folders.py", "create", "acc", "Offers")
+        self.many("INBOX", n)
+        first = f"{'m' * 175}0@b.c"
+        step = self.run_lib("sorting.py", "learn", "acc", "Offers", first)
+        self.assertEqual(len(step["moved"]), n)
+        self.assertEqual(self.count("folder:acc/Offers and tag:notified and not tag:inbox"), n)
+        p = subprocess.run([sys.executable, str(HERE / "sorting.py"), "undo"], env=self.env, capture_output=True,
+                           text=True, input=json.dumps(step))
+        self.assertEqual(json.loads(p.stdout), {"undone": True}, p.stderr)
+        self.assertEqual(self.count("subject:Many and folder:acc/INBOX and tag:inbox"), n)
+        self.run_lib("rules.py", "add", "acc", "Offers", "sender", "l@b.c")
+        self.notmuch("tag", "-notified", "--", "subject:Many")
+        self.assertEqual(self.run_lib("classify.py")["sorted"], n)
+        self.assertEqual(self.count("folder:acc/Offers and tag:notified and not tag:inbox"), n)
+
+    def test_archive_tags_in_batches(self):
+        # inbox.py asks each message's subject, so 3000 for real would take long: what notmuch is given is looked at
+        import inbox
+        mids = [f"{'m' * 175}{i}@b.c" for i in range(3000)]
+        with mock.patch.object(inbox, "move_files", return_value=(len(mids), mids)), \
+                mock.patch.object(inbox, "subject", return_value="Many"), mock.patch.object(inbox, "notmuch") as run:
+            inbox.move("Archive", "(tag inbox)", "INBOX", "-inbox")
+        given = [c.args[-1] for c in run.call_args_list]
+        self.assertLess(max(map(len, given)), 128 * 1024)
+        self.assertEqual([m for q in given for m in re.findall(r'\(id "([^"]*)"\)', q)], mids)
 
     def test_delete_of_a_renamed_file(self):
         self.renamed_behind("a1@b.c")

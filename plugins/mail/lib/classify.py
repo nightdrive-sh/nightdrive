@@ -85,10 +85,11 @@ def main():
     done, filed = {}, []
     for (top, folder), mids in found.items():
         try:
-            _, gone = move_files(folder, ids.messages(mids), [f"{top}/INBOX"], unread=True)
+            _, gone = move_files(folder, ids.batches(mids), [f"{top}/INBOX"], unread=True)
         except RuntimeError:
             continue
-        moved = [m for m in mids if m in set(gone)]
+        gone = set(gone)
+        moved = [m for m in mids if m in gone]
         if not moved:
             continue
         # Only what moved (#4713): a message whose file couldn't be moved stays in the inbox, to be announced there
