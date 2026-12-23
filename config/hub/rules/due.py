@@ -71,7 +71,7 @@ def stale(files, now):
     out = []
     for (host, rid), of in by_reminder(files).items():
         s, a = of.get("sent"), of.get("answers")
-        if s is not None and "waiting" not in of and a is None and not now - (s.get("sent") or 0) < SENT_KEPT:
+        if s is not None and "waiting" not in of and a is None and not now - (s.get("sent") if number(s.get("sent")) else 0) < SENT_KEPT:
             out.append("sent/%s/%s.json" % (host, rid))
         if a is not None and not now - (a.get("made") if number(a.get("made")) else 0) < ANSWER_KEPT:
             out.append("answers/%s/%s.json" % (host, rid))

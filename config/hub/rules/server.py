@@ -98,7 +98,7 @@ class Service:
                 if e.code != "damaged":
                     raise
                 log("%s: %s" % (path, e))      # lost there: the computer sends it again, as a new version
-            except ValueError:
+            except (ValueError, RecursionError):        # RecursionError: nested too deep. Read again it would be the same
                 log("%s isn't JSON" % path)
         self.versions[path] = version
         self.files.pop(path, None)

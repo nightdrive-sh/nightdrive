@@ -108,8 +108,8 @@ def minutes(limit):
     return f"{limit // 60} min" if limit % 60 == 0 else f"{limit} s"
 
 
-def rows(area, limit):
-    """What the card says; the recording that follows must still be of this."""
+def rows(area, limit, said):
+    """What the card says; the recording that follows must still be of this. said: sounds()"""
     if area == "pick":
         what = "What you pick next (drag a region, click a window, right-click for the display)"
     else:
@@ -117,7 +117,6 @@ def rows(area, limit):
         name = display(area, monitors)
         refuse_hidden(place(["-o", name], monitors))
         what = f"The display {name}"
-    said = sounds()
     return {"Records": what, "Sound": said[:1].upper() + said[1:] if said else "None",
             "Ends": f"When Claude or you stop it, at the latest after {minutes(limit)}",
             "Saved in": rec.videos().replace(os.path.expanduser("~"), "~", 1)}
@@ -127,7 +126,8 @@ def cmd_start(a):
     if not LIMITS_S[0] <= a.limit <= LIMITS_S[1]:
         die(f"--limit is {LIMITS_S[0]} to {LIMITS_S[1]} seconds.")
     refuse_second()
-    now = rows(a.area, a.limit)
+    said = sounds()
+    now = rows(a.area, a.limit, said)
     if a.check:
         print(json.dumps(now, ensure_ascii=False))
         return
@@ -149,14 +149,15 @@ def cmd_start(a):
     except (ValueError, StopIteration) as e:
         die(str(e) or f"No display {value}")
     refuse_hidden(place(where, monitors))
-    job = begin(where, pixels, kind, a.limit)
+    job = begin(where, pixels, kind, a.limit, said)
     what = f"the display {value}" if flag == "-o" else f"a {kind}"
     print(json.dumps({"recording": True, "path": job["path"], "what": what, "sound": job["sound"] or "none",
                       "limit": a.limit}, ensure_ascii=False))
 
 
-def begin(where, pixels, kind, limit):
-    """Starts keep and waits until it records: its job. A cancelled call (SIGTERM) tells keep by a
+def begin(where, pixels, kind, limit, said):
+    """Starts keep and waits until it records: its job. said: the sound allowed, as sounds() had it; keep plans it anew,
+    maybe minutes later (pick waits for the user), and another sound isn't recorded. A cancelled call (SIGTERM) tells keep by a
     file, as this may be killed before the recorder has begun: keep then throws the recording away."""
     ident = uuid.uuid4().hex
 
@@ -164,7 +165,7 @@ def begin(where, pixels, kind, limit):
         Path(CANCEL + ident).touch()
         die("The call was cancelled: nothing is recorded.")
     signal.signal(signal.SIGTERM, cancelled)
-    cmd = [str(SCRIPTS / "screen-record-claude"), "keep", ident, kind, json.dumps(where), str(pixels), str(limit), OWN]
+    cmd = [str(SCRIPTS / "screen-record-claude"), "keep", ident, kind, json.dumps(where), str(pixels), str(limit), OWN, said]
     # A scope of its own: Ask Claude's process has a unit whose end would take the recording with it. Without a user
     # manager to ask, a session of its own does
     ways = [["systemd-run", "--user", "--scope", "--collect", "--quiet", "--", *cmd], cmd]
@@ -224,7 +225,7 @@ def cmd_keep(a):
     try:
         with rec.lock():
             rec.keep(where, a.pixels, a.kind, "claude", a.ident, a.limit,
-                     watcher(place(where, shot.hypr("monitors")), cancel), a.own)
+                     watcher(place(where, shot.hypr("monitors")), cancel), a.own, a.sound)
     except rec.Busy:
         sys.exit(1)
     finally:
@@ -311,7 +312,7 @@ def main():
     command("last", cmd_last)
     command("trash", cmd_trash, ("path", {}), ("--id", {"required": True}))
     command("keep", cmd_keep, ("ident", {}), ("kind", {}), ("where", {}), ("pixels", {"type": int}),
-            ("limit", {"type": int}), ("own", {}))
+            ("limit", {"type": int}), ("own", {}), ("sound", {}))
     a = ap.parse_args()
     os.makedirs(rec.RUNTIME, mode=0o700, exist_ok=True)
     try:

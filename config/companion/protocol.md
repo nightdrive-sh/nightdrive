@@ -818,7 +818,7 @@ it sends is a place's centre, when the user presses *Set to where I am now*. `li
 `GET /api/places` →
 
 ```json
-{ "host": "laptop-2343653c", "hub": "<the Hub's id, or null>",
+{ "host": "laptop-2343653c", "hub": "<the Hub's id, or null>", "key": "<64 hex digits>",
   "places": [ { "place": "home", "centre": { "lat": 60.1699, "lon": 24.9384, "radius": 150 } },
               { "place": "work", "centre": null } ] }
 ```
@@ -853,8 +853,12 @@ no `service.json`: only this computer reads it.
 
 ```json
 { "device": "<the install's id>",
-  "places": { "home": { "event": "arrive", "made": 1798000200, "left": 1797996600 } } }
+  "places": { "home": { "event": "arrive", "made": 1798000200, "left": 1797996600, "mac": "<64 hex digits>" } } }
 ```
+
+`mac` says that the phone wrote it, as others sync that collection too: HMAC-SHA256, in hex, with `key` above (its 32
+bytes), of these lines joined by `\n`: `nightdrive-place-1`, the device, the place, the event, `made`, and `left` (empty
+without one). The computer drops a crossing without it.
 
 It has each place's latest crossing that the computer hasn't answered, and is written over whole (`PUT` with `base`; on a
 `409` again with the version there). The computer does what is in it at its next sync and deletes it. A crossing over a

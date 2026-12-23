@@ -5,6 +5,7 @@ back or another one.
 
     .github/ci/check.py --test config/hub/rules/rules_test.py
 """
+import hashlib
 import os
 import sys
 import unittest
@@ -124,6 +125,16 @@ class ServiceTest(Case):
         waits = []
         self.run_until(lambda: len(waits) > 2, waits.append, tick=server.AGAIN + 1)
         self.assertEqual([], self.relay.sent)
+
+    def test_files_made_to_break_it(self):
+        """One device's file mustn't keep the others' reminders from the phone: nested too deep, a time that is text"""
+        self.due()
+        host = "sent/%s/" % self.host
+        for name, body in (("deep.json", b"[" * 60000), ("text.json", b'{"id": "text", "at": 1, "sent": "x", "to": []}')):
+            self.svc.hub.put("remind", host + name, body, 0, hashlib.sha256(body).hexdigest())
+        waits = []
+        self.run_until(lambda: len(self.relay.sent) > 0, waits.append, tick=1)
+        self.assertEqual((1, []), (len(self.relay.sent), waits), "at once, with no error to wait after")
 
     def test_no_phone_is_no_error(self):
         os.unlink(os.path.join(self.a.home, ".local/state/nightdrive/companion-push.json"))

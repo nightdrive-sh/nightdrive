@@ -6,6 +6,7 @@ through the Hub are done here before a late one is shown.
     .github/ci/check.py --test config/hub/rules/computer_test.py
 """
 import hashlib
+import hmac
 import json
 import os
 import socket
@@ -344,8 +345,13 @@ class PhonePlacesTest(Case):
                                    "centre": {"lat": 60.17, "lon": 24.94, "radius": 150}}]}, f)
         now = int(time.time())
         path = "places/%s/phone-1.json" % self.host
+        # The phone has the computer's key from before, and signs with it (protocol.md › Places)
+        r = subprocess.run([sys.executable, "-I", os.path.join(REPO, "config/hypr/scripts/places"), "phone", "list"], env=self.a.env,
+                           capture_output=True, text=True, check=True, stdin=subprocess.DEVNULL)
+        lines = "\n".join(["nightdrive-place-1", "phone-1", "home", "arrive", str(now - 600), str(now - 7200)])
+        mac = hmac.new(bytes.fromhex(json.loads(r.stdout)["key"]), lines.encode(), hashlib.sha256).hexdigest()
         body = json.dumps({"device": "phone-1", "places": {
-            "home": {"event": "arrive", "made": now - 600, "left": now - 7200},
+            "home": {"event": "arrive", "made": now - 600, "left": now - 7200, "mac": mac},
             "gone": {"event": "leave", "made": now - 60}}}).encode()
         self.svc.hub.put("remind", path, body, 0, hashlib.sha256(body).hexdigest())
         self.a.only()

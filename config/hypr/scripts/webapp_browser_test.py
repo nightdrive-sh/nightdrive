@@ -233,6 +233,27 @@ class Classes(unittest.TestCase):
         self.assertEqual(json.loads(out.stdout), ["chrome-a.b__-default"] * 2 + ["brave-origin", "slack", ""])
 
 
+class Links(unittest.TestCase):
+    def test_only_the_users_click_leaves_the_app(self):
+        """A page's own a.click() would open tabs in the default browser, past Chromium's popup blocker"""
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("needs node")
+        js = """const sent = [], on = {};
+globalThis.Element = class {};
+globalThis.window = { addEventListener: (n, f) => { on[n] = f; } };
+globalThis.document = { querySelector: () => null };
+globalThis.location = new URL("https://app.example/");
+globalThis.chrome = { runtime: { sendMessage: m => sent.push(m.open) } };
+const a = { href: "https://other.example/x", target: "_blank", hasAttribute: () => false };
+const click = isTrusted => on.click({ type: "click", button: 0, isTrusted, target: Object.assign(new Element(), { closest: () => a }),
+                                      preventDefault() {}, stopImmediatePropagation() {} });
+""" + (HERE.parent / "webapp-links/content.js").read_text().replace('"use strict";', "") + """
+click(false); const own = sent.length; click(true); console.log(JSON.stringify([own, sent]));"""
+        out = subprocess.run([node, "-e", js], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out), [0, ["https://other.example/x"]])
+
+
 class OldWindow(Home):
     """A web app moved to Brave whose window still is Chromium's: brought up, not started a second time."""
 

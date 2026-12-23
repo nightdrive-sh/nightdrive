@@ -62,7 +62,8 @@ class RequestTest(unittest.TestCase):
         api = placesapi.Places(run=lambda *a: self.fail("ran"))
         for parts, body, code in ((["centre"], {"lat": 1, "lon": 2}, 400), (["centre"], {"place": "--json", "lat": 1, "lon": 2}, 400),
                                   (["centre"], {"place": "home"}, 400), (["centre"], {"place": "home", "lat": "1", "lon": 2}, 400),
-                                  (["centre"], {"place": "home", "lat": True, "lon": 2}, 400), ([], {}, 404), (["hub"], {}, 404)):
+                                  (["centre"], {"place": "home", "lat": True, "lon": 2}, 400),
+                                  (["centre"], {"place": "home", "lat": int("9" * 400), "lon": 2}, 400), ([], {}, 404), (["hub"], {}, 404)):
             self.assertEqual(api.post(parts, body)[0], code, (parts, body))
 
     def test_its_own_failure_is_tried_again(self):

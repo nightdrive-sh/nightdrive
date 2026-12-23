@@ -331,6 +331,8 @@ def tool(a, rule):
     rules = access.load()
     if rule.get("by") == "claude" and rules.decide(t.cls, t.area, t.right) == "no":
         raise RuntimeError(f"{t.name}: Access no longer lets Claude use {t.area}")
+    if rule.get("by") == "claude" and not t.spec.get("in_rules", True):
+        raise RuntimeError(f"{t.name} asks the user each time: a rule of Claude's doesn't run it")
     t.keep(rules.options(t.area))
     t.options_from = {x: rules.options(x) for x in t.spec.get("options_from", [])}
     args = a.get("args", {})

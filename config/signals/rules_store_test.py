@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -117,6 +118,19 @@ class ActionsTest(unittest.TestCase):
 
 
 class RunnerTest(unittest.TestCase):
+    def test_a_recording_is_never_run_by_a_rule_of_claudes(self):
+        """One made before it was refused, or restored"""
+        sys.path.insert(0, os.path.join(HERE, "../mcp"))
+        import run
+        ran = []
+        a = {"type": "tool", "tool": "screen_recording_start", "args": {"area": "screen"}}
+        with mock.patch.object(run, "run", lambda t, args: ran.append(t.name)), mock.patch.object(actions, "log"):
+            with self.assertRaisesRegex(RuntimeError, "asks the user each time"):
+                actions.tool(a, {"id": "r", "by": "claude"})
+            self.assertEqual(ran, [])
+            actions.tool(a, {"id": "r"})
+        self.assertEqual(ran, ["screen_recording_start"])
+
     def test_run_and_once(self):
         with tempfile.TemporaryDirectory() as home:
             env = {**os.environ, "HOME": home}

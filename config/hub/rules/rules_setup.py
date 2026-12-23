@@ -13,7 +13,8 @@ Each service has an id of its own, in its unit and in service.json: the one name
 Off: the unit and its folder gone, and every file of the collection with service.json, here and on the Hub; those stay
 when it is another machine's service that they name.
 
-Update brings a newer code there: `rules update` by hand, and `nightdrive update` by itself (ssh in BatchMode). The
+Update brings a newer code there: `rules update` by hand, and `nightdrive update` by itself (ssh in BatchMode), where this
+computer knows the address from its user or its Hub (remote.known); else it says the command. The
 age of the code is its newest commit's time, so a computer on stable never takes a newer one back.
 
     rules_setup.py pending  exit 1 when the service's code is older than this checkout's (no network: service.json), else 0
@@ -345,7 +346,8 @@ def run():
         return 0
     where, hand = reach(s)
     if where:
-        if update(where, batch=True) == 0:
+        # Named by a synced file: ssh goes there by itself only where the user has gone from here
+        if (where == "here" or remote.known(where)) and update(where, batch=True) == 0:
             return 0
         hand = "nightdrive hub setup %s rules update" % where
     print(hand)

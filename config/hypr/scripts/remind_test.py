@@ -290,6 +290,16 @@ class Open(unittest.TestCase):
         self.assertIsNotNone(r["closed"])                              # as it was
         self.assertEqual(self.cli("reopen", rid, "--json"), ("exit", 1))
 
+    def test_the_hubs_files_never_stop_the_banner(self):
+        """remind_hub.told reads what others sync: whatever it raises, the reminder is told"""
+        rung = []
+        row = {"id": "abc", "at": 5, "message": "Bins out"}
+        hub = types.SimpleNamespace(told=mock.Mock(side_effect=RecursionError("too deep")))
+        with mock.patch.dict(sys.modules, remind_hub=hub), mock.patch.object(remind.remind_open, "ring", lambda r, *a: rung.append(r["id"])), \
+                mock.patch.object(remind.remind_open.subprocess, "run"), mock.patch.object(sys, "stderr"):
+            remind.remind_open.tell("abc", "Bins out", "", row=row)
+        self.assertEqual(rung, ["abc"])
+
     def test_tell_without_quickshell_still_kept(self):
         """No banner (Quickshell down): a pinned notification, and it is open all the same."""
         self.banner_up = False

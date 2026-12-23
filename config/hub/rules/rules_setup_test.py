@@ -5,7 +5,9 @@ sudo; what is missing there is said and changes nothing; update brings newer cod
 
     .github/ci/check.py --test config/hub/rules/rules_setup_test.py
 """
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import shutil
@@ -172,6 +174,25 @@ class RulesSetupTest(unittest.TestCase):
             self.assertEqual(0, rules_setup.update("jari@hub", ssh=self.machine))
             self.assertNotEqual("old", old.read_text())
             self.assertEqual((1000, "jari@hub"), (self.service()["code"], self.service()["setup"]["where"]))
+
+    def test_a_synced_address_isnt_gone_to_by_itself(self):
+        """service.json comes through the Hub: whoever writes it mustn't choose where nightdrive update opens ssh"""
+        self.assertEqual(0, self.on())
+        gone, remote = [], rules_setup.remote
+
+        def run(where):
+            rules_setup.write_service(dict(self.service(), code=1, setup=dict(self.service()["setup"], where=where)))
+            said = io.StringIO()
+            with mock.patch.object(rules_setup, "update", lambda w, batch: gone.append(w) or 0), contextlib.redirect_stdout(said):
+                return rules_setup.run(), said.getvalue()
+        self.assertEqual((1, "nightdrive hub setup jari@evil.example rules update\n"), run("jari@evil.example"))
+        self.assertEqual([], gone)
+        remote.remember("jari@evil.example")            # the user gave it themselves
+        self.assertEqual((0, ""), run("jari@evil.example"))
+        self.joined.write_text(json.dumps({"url": "https://box.tail1.ts.net:8470", "server": self.hub.mem.server_id}))
+        for where, ok in (("jari@box", True), ("jari@box.tail1.ts.net", True), ("ssh://jari@BOX:22", True), ("ssh:box", True),
+                          ("jari@box.evil.example", False), ("jari@ts.net", False), ("jari@boxes", False)):
+            self.assertEqual(ok, remote.known(where), where)
 
     def test_by_hand_where_update_cant_reach_it(self):
         self.assertIn("on box-1: nightdrive hub setup here rules update",

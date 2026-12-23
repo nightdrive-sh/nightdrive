@@ -23,8 +23,10 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import settings  # noqa: E402
 import setup  # noqa: E402
 
 # A Hub just put on the tailnet may take most of a minute to answer: the machine's MagicDNS name reaching this
@@ -94,6 +96,32 @@ def bad_target(where):
         return "%r isn't an ssh login: USER@HOST, ssh://USER@HOST[:PORT] or ssh:NAME (a Host in ~/.ssh/config)" % (
             clean(where),)
     return None
+
+
+# Where a service on the Hub was set up is kept in a synced file, for every computer to update it from; so that file, which
+# the Hub or any device could change, would say where `nightdrive update` opens ssh unasked, with this user's keys. It goes
+# only where the user has set something up from this computer, or to the Hub this computer joined.
+def known_file():
+    return settings.state_dir() / "ssh-targets.json"
+
+
+def remember(where):
+    """The user gave this address themselves (hub setup)."""
+    got = settings.read_json(known_file(), [])
+    got = got if isinstance(got, list) else []
+    if where not in got:
+        settings.write_json(known_file(), [*got, where])
+
+
+def known(where):
+    got = settings.read_json(known_file(), [])
+    if isinstance(got, list) and where in got:
+        return True
+    host = ssh_target(where).removeprefix("ssh://").rpartition("@")[2]
+    host = re.sub(r":[0-9]+$", "", host).lower()
+    hub = (urllib.parse.urlsplit((settings.load_config() or {}).get("url") or "").hostname or "").lower()
+    # Its short name too, but never another domain's machine of that name
+    return bool(host) and host in (hub, hub.split(".")[0])
 
 
 def clean(text):

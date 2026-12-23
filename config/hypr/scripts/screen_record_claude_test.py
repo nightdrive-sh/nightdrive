@@ -14,6 +14,7 @@ sys.path[:0] = [HERE, os.path.join(HERE, "../../signals")]
 sys.dont_write_bytecode = True
 import screen_record_file as video  # noqa: E402
 import testbus  # noqa: E402
+from screen_record_sound_test import DESK  # noqa: E402
 from screen_record_case import HYPR, SCRIPT, Case  # noqa: E402
 
 VAULT = {**HYPR["clients"][0], "class": "1password", "title": "Vault"}
@@ -108,6 +109,18 @@ class Claude(Case):
     def test_a_recorder_that_fails_says_why(self):
         self.assertIn("no such output", self.ask("start", "screen", "--json", ok=False, STUB_BROKEN="1"))
         self.assertEqual(len(self.lines("wf-recorder")), 1)     # not tried again as if it had never run
+
+    def test_no_other_sound_than_the_card_said(self):
+        """The user may pick for minutes, and the setting change meanwhile (a sync from another computer)"""
+        settings = os.path.join(self.tmp, ".config/nightdrive/settings")
+        os.makedirs(settings)
+        self.write("graph", json.dumps(DESK))
+        turn_on = f"""echo '{{"microphone": true}}' > {settings}/screen-recording.json; echo 10 10 100 100"""
+        said = self.ask("start", "pick", "--json", ok=False, STUB_SLURP=turn_on)
+        self.assertIn("sound changed after it was allowed", said)
+        self.assertEqual(self.lines("wf-recorder"), [])
+        # As it is now, it is on the card
+        self.assertEqual(self.ask("start", "pick", "--json")["sound"], "the microphone")
 
     def test_each_session_has_its_own(self):
         a, b = {"CLAUDE_CODE_SESSION_ID": "a"}, {"CLAUDE_CODE_SESSION_ID": "b"}

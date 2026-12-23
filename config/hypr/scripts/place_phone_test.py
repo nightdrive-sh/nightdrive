@@ -6,6 +6,7 @@ signals with `by`, what a phone may say, and `places centre` and `places phone`.
 """
 import json
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -27,11 +28,13 @@ PLACES = os.path.join(HOME, ".config/nightdrive/places.json")
 CENTRE = {"lat": 60.17, "lon": 24.94, "radius": 150}
 HOUR = 3600
 T = 1_800_000_000
+VECTOR = "30713cf1afbd5f104b73b7b03bb6860e5347da4d1ef505fef54eccd2ad741621"
+VECTOR_LEAVE = "bab57afb96fabf3b71ea7672ba6822dc820983da03dff9cdf9e23647aa2b12c8"
 
 
 class Base(unittest.TestCase):
     def setUp(self):
-        for p in (PLACES, place_check.state_path()):
+        for p in (PLACES, place_check.state_path(), place_report.key_path()):
             if os.path.exists(p):
                 os.remove(p)
         os.makedirs(os.path.dirname(PLACES), exist_ok=True)
@@ -188,6 +191,59 @@ class Watching(Base):
         self.watch(T + 1, names=())
         self.assertEqual(place_check.read_state()["phones"], {})
         self.assertEqual(self.signals, [("place.phone", {"place": "", "was": "home"}, None)])
+
+    def hub(self, crossings, device="p1"):
+        """What came through the Hub, done: the events told"""
+        self.file = os.path.join(HOME, ".local/share/nightdrive/remind-hub/places", place_report.hub_side().phones.host(), device + ".json")
+        os.makedirs(os.path.dirname(self.file), exist_ok=True)
+        with open(self.file, "w") as f:
+            f.write(crossings if isinstance(crossings, str) else json.dumps({"device": device, "places": crossings}))
+        return place_report.from_hub(T + HOUR, self.send)["events"]
+
+    def signed(self, event, made, place="home", device="p1", left=None):
+        more = {} if left is None else {"left": left}
+        return {"event": event, "made": made, "mac": place_report.mac(place_report.key(make=True), device, place, event, made, left), **more}
+
+    def test_through_the_hub_only_what_the_phone_signed(self):
+        """The Hub and every device that syncs can write there, and an arrival sets off the user's rules"""
+        self.watch(T, here=["work"])
+        self.signals.clear()
+        good = self.signed("arrive", T + 60, left=T - HOUR)
+        for forged in ({"event": "arrive", "made": T + 60}, {**good, "mac": "0" * 64}, {**good, "mac": None}, {**good, "mac": "ä"},
+                       {**good, "made": T + 61}, {**good, "left": T - 2 * HOUR}, {k: v for k, v in good.items() if k != "left"},
+                       {**good, "event": "leave"}, self.signed("arrive", T + 60, place="work"), self.signed("arrive", T + 60, device="p2")):
+            self.assertEqual(self.hub({"home": forged}), [], forged)
+            self.assertFalse(os.path.exists(self.file), "taken away all the same")
+        self.assertEqual(self.signals, [])
+        self.assertEqual([(e["place"], e["told"]) for e in self.hub({"home": good})], [("home", True)])
+        os.remove(place_report.key_path())
+        self.assertEqual(self.hub({"home": {**good, "made": T + 70}}), [], "no key given yet: nobody can have signed")
+
+    def test_the_key(self):
+        first = place_report.for_phone()["key"]
+        self.assertRegex(first, "^[0-9a-f]{64}$")
+        self.assertEqual(place_report.for_phone()["key"], first)
+        self.assertEqual(stat.S_IMODE(os.stat(place_report.key_path()).st_mode), 0o600)
+        self.assertNotIn(first, json.dumps(self.run_list()))
+
+    def run_list(self):
+        return subprocess.run([sys.executable, "-I", os.path.join(HERE, "places"), "list", "--json"], capture_output=True, text=True,
+                              env={"HOME": HOME, "PATH": "/usr/bin:/bin", "NIGHTDRIVE_PLACES_WIFI": ""}).stdout
+
+    def test_the_signature_is_the_phones(self):
+        """The same as in the app's tests (nightdrive-companion, PlaceComputerTests)"""
+        self.assertEqual(place_report.mac("0123456789abcdef" * 4, "phone-1", "Mökki", "arrive", 1798000200, 1797996600), VECTOR)
+        self.assertEqual(place_report.mac("0123456789abcdef" * 4, "phone-1", "home", "leave", 1798000200, None), VECTOR_LEAVE)
+
+    def test_a_number_too_big_holds_up_nobody(self):
+        """JSON's integers have any length, and one too big for a float raised"""
+        self.watch(T, device="p2")
+        big = '{"places": {"home": {"event": "arrive", "made": 1' + "0" * 400 + ', "left": 1}}}'
+        self.assertEqual(self.hub(big, device="p1"), [])
+        self.assertFalse(os.path.exists(self.file))
+        self.assertTrue(self.hub({"home": self.signed("arrive", T + 60, device="p2")}, device="p2")[0]["told"])
+        with self.assertRaises(places.PlaceError):
+            self.says("arrive", int("1" + "0" * 400), now=T)
 
     def test_a_removed_place_goes(self):
         self.watch(T, here=["home"])

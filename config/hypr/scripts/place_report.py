@@ -11,8 +11,12 @@ stays as it was, the Hub's file too, and it is tried at the next sync, or by the
 The Hub's file (config/signals/remind_hub.py: the reminders' collection, as their answers) is places/HOST/DEVICE.json,
 {device, places: {NAME: {event, made, left?}}}: each place's latest crossing only, written by the phone, taken away here
 once done. One there whose crossing came straight too does nothing: its time is no newer (place_phone.report).
+
+Whoever writes in that collection (the Hub, any device that syncs) could write such a file, and an arrival sets off the
+user's rules. So each crossing there is signed (mac) with a key this computer gives only to the phone, in GET /api/places;
+one that isn't is dropped. Straight from the phone Tailscale has said whose it is, and nothing is signed.
 """
-import os, re, sys, time
+import contextlib, hashlib, hmac, os, re, secrets, sys, time
 
 import place_check
 import place_phone
@@ -84,6 +88,47 @@ def event(d, now=None, send=None):
     return {"place": name, "event": what, "told": told}
 
 
+def key_path():
+    return os.path.expanduser("~/.local/state/nightdrive/places-phone.key")
+
+
+def key(make=False):
+    """The phone's key, 64 hex digits; None before one was given (make: made now)."""
+    try:
+        with open(key_path()) as f:
+            got = f.read().strip()
+        if re.fullmatch(r"[0-9a-f]{64}", got):
+            return got
+    except (OSError, ValueError):
+        pass
+    if not make:
+        return None
+    with place_check.locked_state():        # two requests at once give the same one
+        if got := key():
+            return got
+        got, tmp = secrets.token_hex(32), key_path() + ".tmp"
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(tmp)
+        with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+            f.write(got + "\n")
+        os.replace(tmp, key_path())
+    return got
+
+
+def mac(secret, device, place, what, made, left):
+    """A crossing's signature (protocol.md › Places): HMAC-SHA256 of its lines, in hex."""
+    lines = "\n".join(["nightdrive-place-1", device, place, what, str(made), "" if left is None else str(left)])
+    return hmac.new(bytes.fromhex(secret), lines.encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()
+
+
+def signed(r, secret):
+    """Whether the phone wrote this crossing of the Hub's file: {device, place, event, made, left?, mac}."""
+    made, left, said = r.get("made"), r.get("left"), r.get("mac")
+    whole = all(isinstance(v, int) and _when(v) for v in ([made] if left is None else [made, left]))
+    return bool(secret) and whole and isinstance(said, str) and isinstance(r.get("event"), str) and hmac.compare_digest(
+        said.encode("utf-8", "surrogatepass"), mac(secret, r["device"], r["place"], r["event"], made, left).encode())
+
+
 def hub_side():
     """config/signals/remind_hub.py: the Hub's folder on this computer."""
     signals = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../signals"))
@@ -94,14 +139,17 @@ def hub_side():
 
 
 def from_hub(now=None, send=None):
-    """The phones' files the Hub handed on, done in the order they happened, then taken away. A NoBus leaves the
-    file for the next sync; what was done of it does nothing then. → {events: […]}"""
-    hub, done = hub_side(), []
+    """The phones' files the Hub handed on, done in the order they happened, then taken away; what the phone didn't sign
+    is dropped. A NoBus leaves the file for the next sync; what was done of it does nothing then. → {events: […]}"""
+    hub, done, secret = hub_side(), [], key()
     for device in hub.ids("places"):
         got = hub.phones.read(hub.file("places", device), {}).get("places")
         rows = [dict(v, device=device, place=n) for n, v in got.items() if isinstance(v, dict) and _when(v.get("made"))
                 ] if isinstance(got, dict) else []
         for r in sorted(rows, key=lambda r: r["made"]):
+            if not signed(r, secret):
+                place_check.log("from the Hub: a crossing the phone didn't sign: left out")
+                continue
             try:
                 done.append(event(r, now, send))
             except places.PlaceError as e:      # a place removed here since
@@ -111,8 +159,8 @@ def from_hub(now=None, send=None):
 
 
 def for_phone():
-    """What the phone needs to watch (Companion's GET /api/places): each place and its circle, and where this computer's
-    file is on the Hub (host, and the Hub's id; null without one)."""
+    """What the phone needs to watch (Companion's GET /api/places): each place and its circle, where this computer's
+    file is on the Hub (host, and the Hub's id; null without one), and the key it signs its crossings there with."""
     hub = hub_side()
-    return {"host": hub.phones.host(), "hub": hub.hub_id(),
+    return {"host": hub.phones.host(), "hub": hub.hub_id(), "key": key(make=True),
             "places": [{"place": r["name"], "centre": r.get("centre")} for r in places.load()]}

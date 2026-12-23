@@ -360,8 +360,8 @@ python3-cryptography; nothing there needs sudo. Settings › Hub shows whether i
 - **Which phone:** the ones with *Notifications* on for the computer that has the reminder.
 - **What the Hub has:** every computer's waiting reminders and the keys that notify its phones, unencrypted on its disk
   as everything there. What goes to the phone is end-to-end encrypted.
-- **Updating:** `nightdrive update` copies newer code there over ssh, or lists the command when it can't
-  (`nightdrive hub setup you@server rules update`). After the Hub is set up again, run `rules on` again.
+- **Updating:** `nightdrive update` copies newer code there over ssh, or lists the command when it can't, or
+  when the address is new to this computer (`nightdrive hub setup you@server rules update`, once). After the Hub is set up again, run `rules on` again.
 - **Its log:** `journalctl --user -u nightdrive-hub-rules` on that machine.
 
 ## Chat on the Hub

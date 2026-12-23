@@ -36,7 +36,10 @@ def path():
 
 
 def _number(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    try:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    except OverflowError:       # an integer too big for a float: JSON has them of any length
+        return False
 
 
 def is_centre(c):

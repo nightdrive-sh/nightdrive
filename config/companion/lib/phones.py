@@ -25,7 +25,7 @@ def read(path, default):
     try:
         with open(path) as f:
             got = json.load(f)
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):       # RecursionError: nested too deep, by whoever syncs the folder
         return default
     return got if isinstance(got, type(default)) else default
 

@@ -407,6 +407,9 @@ def cmd_find(a):
 
 
 def cmd_setup(a):
+    import remote
+    if a.where and remote.is_target(a.where) and not remote.bad_target(a.where):
+        remote.remember(a.where)        # what nightdrive update may open by itself later
     if a.rest and a.rest[0] == "chat":
         # `setup WHERE chat on|off`: Chat's soju on the Hub's machine (plugins/chat/hub/hubsetup.py, #5164)
         if len(a.rest) != 2 or a.rest[1] not in ("on", "off", "update") or not a.where:

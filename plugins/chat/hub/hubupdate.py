@@ -76,8 +76,9 @@ def pending():
     return h if h and behind(h) else None
 
 
-def by_hand(h):
-    """The command that updates it by hand, for update's missed steps; None when it can be run from here."""
+def by_hand(h, batch=False):
+    """The command that updates it by hand, for update's missed steps; None when it can be run from here. batch: by
+    itself, so only to an address this computer has from its user or its Hub."""
     setup = h.get("setup") if isinstance(h.get("setup"), dict) else {}
     where = setup.get("where")
     if not isinstance(where, str) or not where:
@@ -86,6 +87,8 @@ def by_hand(h):
         return "on %s: nightdrive hub setup here chat update" % remote.clean(setup.get("from") or "the Hub's machine")
     if where != "here" and remote.bad_target(where):
         return "nightdrive hub setup USER@HOST chat update (the Hub's machine)"
+    if batch and where != "here" and not remote.known(where):     # the synced file's word alone: the user runs it once
+        return "nightdrive hub setup %s chat update" % where
     if not hubsetup.can_build():
         return "sudo dnf install golang git, then nightdrive hub setup %s chat update" % where
     return None
@@ -188,7 +191,7 @@ def run():
     h = pending()
     if h is None:
         return 0
-    hand = by_hand(h)
+    hand = by_hand(h, batch=True)
     if hand is None:
         setup = h["setup"]
         if update(setup["where"], batch=True) == 0:

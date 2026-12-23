@@ -118,8 +118,11 @@ def came(rid, message, note="", row=None):
     cmd = os.environ.get("NIGHTDRIVE_SIGNALS") or os.path.join(os.path.dirname(os.path.realpath(__file__)), "signals")
     data = {"id": rid, "text": message[:300], "note": (note or "")[:300]}
     if row:
-        import remind_hub       # config/signals: on the path of whatever claims rows
-        data.update(remind_hub.told(row))
+        try:
+            import remind_hub       # config/signals: on the path of whatever claims rows
+            data.update(remind_hub.told(row))
+        except Exception as e:      # noqa: BLE001: whatever is wrong with the Hub's files, the banner still comes
+            print(f"remind: the Hub's word on {rid}: {e!r}", file=sys.stderr, flush=True)
     data = json.dumps(data, ensure_ascii=False)
     try:
         subprocess.run([cmd, "emit", "remind.came", "--json", data, "--src", "remind", "-q"], stdin=subprocess.DEVNULL,

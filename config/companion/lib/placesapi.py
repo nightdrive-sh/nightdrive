@@ -27,7 +27,8 @@ def run(args, given=None):
 
 
 def number(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
+    """One float() takes: JSON's integers may be of any length. `places` says which are a position."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and -1e9 < v < 1e9
 
 
 class Places:

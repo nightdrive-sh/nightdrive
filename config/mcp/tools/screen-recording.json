@@ -17,6 +17,7 @@
       "card": ["nightdrive", "screen-record", "start", "{area}", ["--limit", "{seconds}"], "--check"],
       "card_note": "The video shows all that comes on screen there, notifications and menus too; Claude may read or send the file.",
       "needs": "read",
+      "in_rules": false,
       "timeout": 150,
       "stops_on_cancel": true,
       "class": "act",
