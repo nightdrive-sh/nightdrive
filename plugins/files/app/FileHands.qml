@@ -1,4 +1,5 @@
 import QtQuick
+import qs.kit
 
 // The pointer on a file, wherever it shows (FileRow, FileTile, ColumnRow): marking clicks, the right click's menu, a
 // drag out with the other marked ones (the window's FileDrag) and a drop onto a folder. What a plain click does is
@@ -43,8 +44,7 @@ Item {
         }
     }
     // A right click: the menu of what the keys do to it, or to the marked ones when it is one of them (FileMenu, #4324)
-    TapHandler {
-        acceptedButtons: Qt.RightButton
+    AppRightTap {
         enabled: root.own
         onTapped: (pt) => root.app.fileMenu.at(root.parent, root.index, pt.position)
     }

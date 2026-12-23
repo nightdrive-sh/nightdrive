@@ -122,8 +122,7 @@ AppSidebar {
                         root.store.fold(slot.modelData.id, !row.folded)
                     }
                 }
-                TapHandler {
-                    acceptedButtons: Qt.RightButton
+                AppRightTap {
                     onTapped: { root.store.pick(slot.modelData.id); root.rowMenu(row, slot.modelData) }
                 }
             }

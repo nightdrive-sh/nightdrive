@@ -48,8 +48,7 @@ AppSidebar {
         selected: modelData.index === root.app.source && !root.app.feedsPage
         onClicked: root.app.pickSource(modelData.index)
         // A feed's menu: Rename, Remove (FeedMenu.qml)
-        TapHandler {
-            acceptedButtons: Qt.RightButton
+        AppRightTap {
             enabled: navRow.modelData.kind === "feed"
             onTapped: p => root.app.feedMenu(navRow.modelData.index, navRow, p.position)
         }

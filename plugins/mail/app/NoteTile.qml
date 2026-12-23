@@ -22,7 +22,7 @@ Rectangle {
     border.color: picked ? c.primary : "transparent"
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: if (!label.hoveredLink) root.edit() }
-    TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => root.menu(point.position) }
+    AppRightTap { onTapped: point => root.menu(point.position) }
     Rectangle { x: 6; y: 10; width: 3; height: parent.height - 20; radius: 2; color: c.primary }
     Text { x: 20; y: 13; text: Icons.g("sticky-note"); font.family: Icons.family; font.pixelSize: 15; color: c.accent }
     Text {

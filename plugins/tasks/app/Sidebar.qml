@@ -160,8 +160,7 @@ AppSidebar {
                 active: side.active
                 dropTarget: entry.index === side.dropIndex
                 onClicked: side.picked(entry.index)
-                TapHandler {
-                    acceptedButtons: Qt.RightButton
+                AppRightTap {
                     enabled: entry.modelData.kind === "list"
                     onTapped: side.menu(entry.index, row)
                 }

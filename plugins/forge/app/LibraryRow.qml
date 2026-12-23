@@ -49,8 +49,7 @@ AppRow {
         acceptedModifiers: Qt.NoModifier
         onTapped: { row.app.inSidebar = false; if (row.isGroup) { row.app.toList(); row.store.openGroup(row.p.name) } else row.app.openPrint(row.p.id) }
     }
-    TapHandler {
-        acceptedButtons: Qt.RightButton
+    AppRightTap {
         onTapped: pt => row.library.menu.at(row, row.p, pt.position)
     }
     // A print onto a group's row, or onto the back arrow out of its group (LibraryDrag). A finger scrolls the list instead

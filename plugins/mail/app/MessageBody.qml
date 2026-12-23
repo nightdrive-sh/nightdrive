@@ -82,7 +82,7 @@ Column {
         selectedTextColor: paper ? m.thread.paperText : m.c.textSelText
         onLinkActivated: link => m.thread.openLink(link)
         HoverHandler { id: hover; cursorShape: te.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => te.m.thread.linkAt(te, point.position, te.m.msg) }
+        AppRightTap { onTapped: point => te.m.thread.linkAt(te, point.position, te.m.msg) }
         LinkTip { c: te.m.c; view: te; pointer: hover }
     }
 }

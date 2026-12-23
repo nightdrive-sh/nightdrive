@@ -16,7 +16,7 @@ AppRow {
     signal carried(string phase, point at)
     implicitHeight: 34
     BlockHold { enabled: root.movable; onCarried: (phase, at) => root.carried(phase, at) }
-    TapHandler { acceptedButtons: Qt.RightButton; onTapped: e => { root.clicked(); root.menuAsked(e.scenePosition) } }
+    AppRightTap { onTapped: e => { root.clicked(); root.menuAsked(e.scenePosition) } }
     TapHandler { onTapped: { root.clicked(); root.pressed() } }
     Text {
         id: name

@@ -43,7 +43,7 @@ Column {
             active: true
             readonly property var changed: modelData.changed || []
             TapHandler { onTapped: root.picked(row.modelData.id); onLongPressed: root.menu(row.modelData.id, row, point.position) }
-            TapHandler { acceptedButtons: Qt.RightButton; onTapped: (p, b) => root.menu(row.modelData.id, row, p.position) }
+            AppRightTap { onTapped: (p, b) => root.menu(row.modelData.id, row, p.position) }
             Text {
                 id: name
                 x: root.inset; anchors.verticalCenter: parent.verticalCenter

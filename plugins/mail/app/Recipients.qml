@@ -47,7 +47,7 @@ Item {
             color: shortHover.hovered ? c.text : c.dim; font.family: c.font; font.pixelSize: Theme.size.small
             HoverHandler { id: shortHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: root.open = true }
-            TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => root.menu.show(parent, point.position, root.people) }
+            AppRightTap { onTapped: point => root.menu.show(parent, point.position, root.people) }
         }
         // Open: everyone with their address; a click on a name closes it again
         Repeater {
@@ -58,7 +58,7 @@ Item {
                 readonly property bool known: app.book.known(modelData.address)
                 readonly property bool hasButton: app.book.available && modelData.address.indexOf("@") > 0
                 width: lines.width; height: nameText.implicitHeight
-                TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => root.menu.show(person, point.position, [person.modelData]) }
+                AppRightTap { onTapped: point => root.menu.show(person, point.position, [person.modelData]) }
                 // The name keeps at least half the line; the address gives way first
                 readonly property real room: width - (hasButton ? bookButton.width + 6 : 0)
                 Text {

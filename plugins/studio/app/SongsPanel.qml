@@ -127,8 +127,7 @@ AppPanel {
                 font.family: panel.c.font; font.pixelSize: Theme.size.body; color: panel.c.faint
             }
             TapHandler { onTapped: if (panel.editing !== row.index) panel.open(row.modelData.path) }
-            TapHandler {
-                acceptedButtons: Qt.RightButton
+            AppRightTap {
                 onTapped: ev => { panel.cursor = row.index; panel.menuAt(row, ev.position, row.modelData) }
             }
             HoverHandler { cursorShape: Qt.PointingHandCursor }

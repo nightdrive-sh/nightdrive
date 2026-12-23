@@ -57,8 +57,7 @@ AppSidebar {
             countInset: modelData.hidden ? 23 : 0
             onClicked: side.pick(index)
             TapHandler { onDoubleTapped: side.editing = row.index }
-            TapHandler {
-                acceptedButtons: Qt.RightButton
+            AppRightTap {
                 // Only the menu: the picked track, its roll and the panel's page stay as they were (#5422)
                 onTapped: ev => side.menu(row, ev.position, row.index)
             }

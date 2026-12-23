@@ -33,8 +33,7 @@ AppRow {
             row.page.current = row.index
         }
     }
-    TapHandler {
-        acceptedButtons: Qt.RightButton
+    AppRightTap {
         onTapped: p => { row.page.current = row.index; row.page.menu(row.index, row, p.position) }
     }
 

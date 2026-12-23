@@ -398,8 +398,7 @@ Flickable {
                     HoverHandler { enabled: head.canFold; cursorShape: Qt.PointingHandCursor }
                     TapHandler { enabled: head.canFold; acceptedButtons: Qt.LeftButton; onTapped: root.toggle(msgCol.modelData) }
                     // Not over the menu of what lies under the pointer (an address, an attachment), which comes first
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
+                    AppRightTap {
                         onTapped: point => {
                             const pos = Qt.point(point.position.x, point.position.y)
                             Qt.callLater(() => { if (!addressMenu.shown && !fileMenu.shown) messageMenu.message(head, pos, msgCol.modelData) })
@@ -427,7 +426,7 @@ Flickable {
                                 anchors.rightMargin: head.wide ? 24 : 0
                                 elide: Text.ElideRight
                                 text: app.name(modelData.from); color: c.accent; font.family: c.font; font.pixelSize: Theme.size.text; font.weight: Theme.weight.medium
-                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => addressMenu.show(sender, point.position, [fromLine.person]) }
+                                AppRightTap { onTapped: point => addressMenu.show(sender, point.position, [fromLine.person]) }
                             }
                             Text {
                                 id: sideDate
@@ -457,7 +456,7 @@ Flickable {
                                 width: Math.min(implicitWidth, parent.width - (bookButton.visible ? bookButton.width + 6 : 0))
                                 elide: Text.ElideRight
                                 text: app.address(modelData.from); color: c.faint; font.family: c.font; font.pixelSize: Theme.size.small
-                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => addressMenu.show(addrText, point.position, [fromLine.person]) }
+                                AppRightTap { onTapped: point => addressMenu.show(addrText, point.position, [fromLine.person]) }
                             }
                             AppIconButton {
                                 id: bookButton

@@ -2,7 +2,7 @@
 """The pointer on a file in the list, the grid and the columns (FileHands, #5778): `.github/ci/check.py --test
 plugins/files/app/hands_test.py`. Real clicks and drags (QtTest) on a FileRow, a FileTile and a ColumnRow in a
 Quickshell window, offscreen, with a made-up window that writes down what it is asked: a plain and a double click,
-Ctrl-, ⇧- and both, the right button, a drag out and a drop onto a folder; none of them on a file in an archive or the
+a finger's tap, Ctrl-, ⇧- and both, the right button, a drag out and a drop onto a folder; none of them on a file in an archive or the
 trash but the clicks, and in another column no marks and no menu."""
 
 import json
@@ -75,6 +75,7 @@ ShellRoot {
                 out.twice = did(() => { for (let i = 0; i < 2; i++) {
                     const t = touchEvent(it); t.press(1, it, 30, 20).commit(); t.release(1, it, 30, 20).commit()
                 } }); wait(450)
+                out.touch = did(() => { const t = touchEvent(it); t.press(1, it, 30, 20).commit(); t.release(1, it, 30, 20).commit() }); wait(450)
                 out.ctrl = did(() => mouseClick(it, 30, 20, Qt.LeftButton, Qt.ControlModifier))
                 out.shift = did(() => mouseClick(it, 30, 20, Qt.LeftButton, Qt.ShiftModifier))
                 out.both = did(() => mouseClick(it, 30, 20, Qt.LeftButton, Qt.ShiftModifier | Qt.ControlModifier))
@@ -144,6 +145,14 @@ class Hands(unittest.TestCase):
                 self.assertEqual(self.r[part + place]["click"], click, part + place)
             # The columns tell a double click by themselves (columnTap)
             self.assertEqual("open 3" in self.r[part]["twice"], part != "column", part)
+
+    def test_a_tap_of_a_finger_picks_and_opens_no_menu(self):
+        # A touch has no button: a plain right-button TapHandler took it too (AppRightTap, #5824)
+        for part in CLICK:
+            for place in ("", "Trash", "Archive"):
+                got = self.r[part + place]
+                self.assertEqual(got["touch"], got["click"], part + place)
+                self.assertFalse([x for x in got["twice"] if x.startswith("menu")], part + place)
 
     def test_marks_and_the_menu(self):
         for part in CLICK:

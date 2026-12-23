@@ -107,9 +107,8 @@ Flow {
                     horizontalAlignment: Image.AlignLeft; verticalAlignment: Image.AlignTop
                 }
             }
-            TapHandler {
+            AppRightTap {
                 enabled: pic.modelData.menu === true
-                acceptedButtons: Qt.RightButton
                 onTapped: box.menuRequested(pic.index, pic)
             }
             // Its menu, left of the ×

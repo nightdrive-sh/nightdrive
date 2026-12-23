@@ -1,4 +1,5 @@
 import QtQuick
+import qs.kit as Kit
 import "AskClaudeMarkdown.js" as Md
 
 // Claude's own words in Ask Claude's conversation (AskClaudeThread), as formatted Markdown; an error in the same place
@@ -41,8 +42,7 @@ Item {
         font.pixelSize: a.fontSize
         onLinkActivated: link => a.thread.openLink(link)
         HoverHandler { cursorShape: body.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
-        TapHandler {
-            acceptedButtons: Qt.RightButton
+        Kit.AppRightTap {
             onTapped: point => a.thread.linkMenuAt(body, point.position)
         }
     }

@@ -47,7 +47,7 @@ ListView {
             onTapped: list.split ? list.pick(row.index) : list.open(row.index)
             onDoubleTapped: if (list.split) list.open(row.index)
         }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: p => list.menu(row.index, row, p.position) }
+        AppRightTap { onTapped: p => list.menu(row.index, row, p.position) }
 
         // The picture, small and with the kit's corners; a story without one keeps its place, so the headlines line up
         Rectangle {

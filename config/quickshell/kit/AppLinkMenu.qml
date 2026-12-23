@@ -10,7 +10,7 @@ import qs
 // copies its id at once, as a click on Tasks' #N chip copies it (#4148). Copying goes through ClipCopy, so the app links
 // ClipCopy.qml into its folder as well.
 // One per view; an AppText given it as linkMenu opens it by itself, any other TextEdit with
-//   TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => linkMenu.at(textEdit, point.position) }
+//   AppRightTap { onTapped: point => linkMenu.at(textEdit, point.position) }
 Item {
     id: root
     required property QtObject c

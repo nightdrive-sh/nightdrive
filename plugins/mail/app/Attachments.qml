@@ -45,8 +45,7 @@ Flow {
                 interval: Qt.styleHints.mouseDoubleClickInterval
                 onTriggered: app.savePart(root.msg, file.modelData)
             }
-            TapHandler {
-                acceptedButtons: Qt.RightButton
+            AppRightTap {
                 onTapped: (point) => { if (root.menu) root.menu.show(file, point.position, root.msg, file.modelData) }
             }
             // Not over the right click's menu, which opens under the pointer

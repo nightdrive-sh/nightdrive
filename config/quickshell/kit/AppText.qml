@@ -108,9 +108,8 @@ TextEdit {
             })
         }
     }
-    TapHandler {
+    AppRightTap {
         enabled: t.linkMenu !== null
-        acceptedButtons: Qt.RightButton
         onTapped: point => t.linkMenu.at(t, point.position)
     }
 }

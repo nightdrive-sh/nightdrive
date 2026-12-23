@@ -211,7 +211,7 @@ Item {
                  : "Record the MIDI keyboard into the track (" + bar.countText + "; right click: change)"
             keys: "r"
             onClicked: bar.record()
-            TapHandler { acceptedButtons: Qt.RightButton; onTapped: bar.openCountIn(recordButton) }
+            AppRightTap { onTapped: bar.openCountIn(recordButton) }
             // Pulses while it counts in, steady once it records
             SequentialAnimation on opacity {
                 running: bar.shownCounting
@@ -233,7 +233,7 @@ Item {
                  + " (scroll: volume " + Math.round(bar.metronomeVolume * 100) + "%; right click: " + bar.countText + ")"
             keys: "c"
             onClicked: bar.toggleMetronome()
-            TapHandler { acceptedButtons: Qt.RightButton; onTapped: bar.openCountIn(metronomeButton) }
+            AppRightTap { onTapped: bar.openCountIn(metronomeButton) }
             // Only up or down: a sideways swipe (y 0) changes nothing
             WheelHandler {
                 onWheel: w => w.angleDelta.y !== 0 && bar.setMetronomeVolume(Math.round(Math.max(0.1, Math.min(1, bar.metronomeVolume + (w.angleDelta.y > 0 ? 0.1 : -0.1))) * 10) / 10)

@@ -324,9 +324,8 @@ ShellRoot {
                             }
                         }
                         // Its colour (#2031): a right click, or the palette under the pointer, as Mail's gear shows
-                        TapHandler {
+                        AppRightTap {
                             enabled: nav.modelData.id !== ""
-                            acceptedButtons: Qt.RightButton
                             onTapped: win.pickColor(nav.modelData)
                         }
                         AppIconButton {

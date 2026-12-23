@@ -40,7 +40,7 @@ AppRow {
         onTapped: row.picked(point.modifiers)
         onDoubleTapped: if (!(point.modifiers & (Qt.ShiftModifier | Qt.ControlModifier | Qt.MetaModifier))) row.toggled()
     }
-    TapHandler { acceptedButtons: Qt.RightButton; onTapped: row.menu(point.position) }
+    AppRightTap { onTapped: row.menu(point.position) }
 
     Item {
         id: body

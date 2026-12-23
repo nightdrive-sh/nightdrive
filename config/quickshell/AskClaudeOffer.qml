@@ -57,7 +57,7 @@ Item {
         }
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: o.taken() }
-        TapHandler { acceptedButtons: Qt.RightButton; enabled: o.hasMenu; onTapped: o.menuRequested(chip) }
+        Kit.AppRightTap { enabled: o.hasMenu; onTapped: o.menuRequested(chip) }
         // The other parts, at its right end
         Text {
             visible: o.hasMenu

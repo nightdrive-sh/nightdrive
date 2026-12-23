@@ -86,7 +86,7 @@ Item {
         // A plain click on the free space lets go of the marks (#4949)
         AppBlankTap { view: list; enabled: root.own; onBlank: root.app.marks = ({}) }
         // A right click below the window's own column's rows: the folder's menu (FileMenu, #4324)
-        TapHandler { acceptedButtons: Qt.RightButton; enabled: root.own; onTapped: (pt) => root.app.fileMenu.atSpace(list, pt.scenePosition) }
+        AppRightTap { enabled: root.own; onTapped: (pt) => root.app.fileMenu.atSpace(list, pt.scenePosition) }
 
         // Only a filter that found nothing, a folder that isn't there, or an archive still read or unreadable, is worth words here: an empty
         // folder is an empty column

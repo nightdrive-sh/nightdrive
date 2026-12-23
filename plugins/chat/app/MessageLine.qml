@@ -27,8 +27,7 @@ Item {
     // 28 px between runs (12 after the last + 16 before the next head), 34 before (Jari, #5206)
     implicitHeight: col.y + col.implicitHeight + (line.last ? 12 : 4)
 
-    TapHandler {
-        acceptedButtons: Qt.RightButton
+    AppRightTap {
         enabled: !root.line.mine && !!root.line.from
         onTapped: point => {
             const at = body.mapFromItem(root, point.position.x, point.position.y)

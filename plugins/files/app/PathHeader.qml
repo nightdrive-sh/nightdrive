@@ -100,8 +100,7 @@ RowLayout {
                         HoverHandler { id: crumbHover; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: root.app.go(modelData.path, "") }
                         // A right click: Copy Path and the folder's own rows, for this part (CrumbMenu, #5405)
-                        TapHandler {
-                            acceptedButtons: Qt.RightButton
+                        AppRightTap {
                             onTapped: crumbMenu.show(parent, modelData.path)
                         }
                         // Files dropped on a part of the path go into that folder, as onto a folder's row: moved or

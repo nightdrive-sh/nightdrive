@@ -49,7 +49,7 @@ Item {
         // A plain click on the free space lets go of the marks and the picked row (#4949, #5189)
         AppBlankTap { view: grid; onBlank: root.app.unpick() }
         // A right click there: the folder's menu (New File, Paste, the order…), not a tile's; the gaps between tiles too (FileMenu, #4324)
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: (pt) => root.app.fileMenu.atSpace(grid, pt.scenePosition) }
+        AppRightTap { onTapped: (pt) => root.app.fileMenu.atSpace(grid, pt.scenePosition) }
 
         EmptyNote { anchors.centerIn: parent; c: root.c; app: root.app }
     }

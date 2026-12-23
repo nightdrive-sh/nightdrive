@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.kit
 
 // A story on the front page, in its slot's style (FrontLayout.js): cover (the picture fills the slot, the headline over
 // it), side (the picture on the left half), top (the picture above) or text (a headline in big type and the excerpt).
@@ -29,7 +30,7 @@ Rectangle {
     clip: true
     HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: card.open() }
-    TapHandler { acceptedButtons: Qt.RightButton; onTapped: p => card.menu(p.position) }
+    AppRightTap { onTapped: p => card.menu(p.position) }
 
     // The picture: the whole card (cover), its left half (side) or its top (top)
     Image {

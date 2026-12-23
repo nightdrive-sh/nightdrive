@@ -29,7 +29,7 @@ Item {
         Rectangle { anchors.fill: parent; radius: parent.radius; color: hover.hovered ? c.hover : "transparent" }
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: root.open() }
-        TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => root.menu(point.position) }
+        AppRightTap { onTapped: point => root.menu(point.position) }
         border.width: 2; border.color: root.picked ? c.primary : "transparent"
         Rectangle {
             id: dot

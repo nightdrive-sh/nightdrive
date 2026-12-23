@@ -49,7 +49,7 @@ AppSidebar {
             selected: root.store.picked === modelData.id && root.store.view === "conv"
             active: root.active
             onClicked: root.opened(modelData.id)
-            TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.rowMenu(crow, crow.modelData.id) }
+            AppRightTap { onTapped: root.rowMenu(crow, crow.modelData.id) }
         }
     }
     AppNavSection {
@@ -72,7 +72,7 @@ AppSidebar {
             selected: root.store.picked === modelData.id && root.store.view === "conv"
             active: root.active
             onClicked: root.opened(modelData.id)
-            TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.rowMenu(prow, prow.modelData.id) }
+            AppRightTap { onTapped: root.rowMenu(prow, prow.modelData.id) }
         }
     }
     Item { Layout.fillHeight: true }

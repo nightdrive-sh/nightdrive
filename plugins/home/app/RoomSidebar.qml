@@ -79,7 +79,7 @@ AppSidebar {
                 selected: root.current === entry.modelData.id
                 active: root.active
                 onClicked: root.picked(entry.modelData.id)
-                TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.menuAsked(entry.modelData.id) }
+                AppRightTap { onTapped: root.menuAsked(entry.modelData.id) }
             }
         }
     }
