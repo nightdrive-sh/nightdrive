@@ -39,6 +39,7 @@ import ids
 from ids import notmuch
 
 ARCHIVE = "Archive"
+INBOX = "INBOX"
 EX_TEMPFAIL = 75
 
 
@@ -110,16 +111,15 @@ def copy(path, to):
 
 
 def move_one(files, dest, unread, source, kept):
-    """One message's files out of the source folders into dest: (how many files moved, [why each of the others
-    didn't]). (0, []): none was there to move."""
-    moved, failed = 0, []
+    """One message's files out of the source folders into dest: ([the files that moved], [why each of the others
+    didn't]). ([], []): none was there to move."""
+    moved, failed = [], []
 
     def each(paths, act):
-        nonlocal moved
         for f in paths:
             try:
                 act(f)
-                moved += 1
+                moved.append(f)
             except OSError as e:
                 failed.append(str(e))
 
@@ -157,7 +157,7 @@ def moved_files(dest, query, sources, unread, syntax):
         return not sources or any(s == where or "/" not in s and s == folder(f) for s in sources)
 
     def lost(files):
-        return any(source(f) and not os.path.exists(f) for f in files)
+        return any(not os.path.exists(f) for f in files)
 
     queries = [query] if isinstance(query, str) else query
     found = list(dict.fromkeys(mid for q in queries for mid in ids.printed(
@@ -167,6 +167,7 @@ def moved_files(dest, query, sources, unread, syntax):
     known = all_files(found) if len(found) > 1 else {}
     kept = all_mail_dirs()
     moved, done, failed, rescanned = 0, [], [], False
+    out = []            # the messages that moved with no file left in an inbox
     for mid in found:
         # What fails with one message (mbsync renames its file just now, a full disk) is its own: the rest still move,
         # and those moved already are told, or they would keep their inbox tag and have no undo (#5840)
@@ -183,16 +184,27 @@ def moved_files(dest, query, sources, unread, syntax):
         except (subprocess.CalledProcessError, OSError) as e:
             failed.append(str(e))
             continue
-        n, why = move_one([f for f in files if os.path.exists(f)], dest, unread, source, kept)
+        there = [f for f in files if os.path.exists(f)]
+        # Renamed again since that one reading: said, not passed by as if it had moved
+        failed += [f"{os.path.basename(f)} was renamed by a sync just now" for f in files
+                   if source(f) and f not in there][:1]
+        gone, why = move_one(there, dest, unread, source, kept)
         failed += why
-        if n:
-            moved += n
+        if gone:
+            moved += len(gone)
             done.append(mid)
+            if not any(folder(f) == INBOX and f not in gone for f in files):
+                out.append(mid)
     if moved:
         try:
             index()
         except (subprocess.CalledProcessError, OSError) as e:
             failed.append(str(e))
+            # The callers take the inbox tag from what has no file in an inbox, as the index has it, and it still has
+            # these there: they would stay tagged once it is read again. Here it is known what has left
+            if dest != INBOX:
+                for query in ids.batches(out):
+                    notmuch("tag", "--query=sexp", "-inbox", "--", query)
     elif failed:
         raise RuntimeError(failed[0])
     return moved, done, failed[0] if failed else ""

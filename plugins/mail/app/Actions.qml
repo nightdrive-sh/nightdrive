@@ -90,7 +90,7 @@ QtObject {
                         go(i + 1)
                     })
                 }
-                else if (then && count) then(finish)
+                else if (then && undos.length) then(finish)     // some of it moved: its senders are sorted all the same
                 else finish(null)
             }
             go(0)

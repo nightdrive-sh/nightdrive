@@ -215,14 +215,35 @@ class Moving(Base):
         self.assertIn("Trash", self.said())
         self.assertEqual(self.m.js("ops.steps.stack.length"), 0)
 
-    def test_some_of_a_move_fail(self):
-        """One message can't be moved: the others are out of the inbox with their ⌘Z, and the toast says why (#5840)."""
-        self.inbox("abc")
+    def stuck(self, name):
+        """The message in a new/ that is read-only, so its file can't be moved."""
         new = self.m.root / "two/INBOX/new"
-        next(p for p in new.parent.glob("[cn]*/*") if self.m.parse(p)["Subject"] == "b").rename(new / "stuck")
+        next(p for p in new.parent.glob("[cn]*/*") if self.m.parse(p)["Subject"] == name).rename(new / "stuck")
         self.m.notmuch("new", "--quiet")
         new.chmod(0o500)
         self.addCleanup(new.chmod, 0o700)
+
+    def test_some_of_a_sort_fail(self):
+        """Dragged into a folder of your own, one stuck: the senders are sorted from now on all the same."""
+        for sub in ("cur", "new", "tmp"):
+            (self.m.root / "two/Offers" / sub).mkdir(parents=True)
+        self.inbox("abc")
+        self.m.until("win.folders.some(f => f.dir === 'Offers')")
+        self.stuck("b")
+        self.m.js("ops.sortInto(win.folders.findIndex(f => f.dir === 'Offers'), win.threads.slice(), false); 0")
+        self.still()
+        self.assertEqual((self.subjects("Offers"), self.subjects("INBOX")), ("ac", "b"))
+        self.assertIn("from now on, but not all", self.said())
+        self.m.until("win.sorter.rules.length === 3")
+        self.m.js("ops.undo(); 0")
+        self.still()
+        self.assertEqual((self.subjects("INBOX"), self.tagged("tag:inbox")), ("abc", 3))
+        self.m.until("win.sorter.rules.length === 0")
+
+    def test_some_of_a_move_fail(self):
+        """One message can't be moved: the others are out of the inbox with their ⌘Z, and the toast says why (#5840)."""
+        self.inbox("abc")
+        self.stuck("b")
         self.m.js("win.pickAll(); ops.trash(); 0")
         self.still()
         self.assertEqual((self.subjects("Trash"), self.rows()), ("ac", "b"))

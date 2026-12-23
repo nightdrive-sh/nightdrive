@@ -89,6 +89,42 @@ class Partial(unittest.TestCase):
         self.assertIn("inbox", self.tags("a1@b.c"))
         self.assertNotIn("inbox", self.tags("b1@b.c"))
 
+    def stub(self, code):
+        """notmuch with code run first: $1 is the command, $real the real one."""
+        fake = self.dir / "fakebin"
+        fake.mkdir(exist_ok=True)
+        (fake / "notmuch").write_text(f"#!/bin/bash\nreal={sorting_test.shutil.which('notmuch')}\n{code}\nexec $real \"$@\"\n")
+        (fake / "notmuch").chmod(0o755)
+        path = self.env["PATH"]
+        self.env["PATH"] = f"{fake}:{path}"
+        return lambda: self.env.update(PATH=path)
+
+    def test_the_index_fails(self):
+        # Moved, but notmuch still has them in INBOX: they lose the tag all the same, and come back at once
+        self.run_lib("folders.py", "create", "acc", "Offers")
+        self.run_lib("rules.py", "add", "acc", "Offers", "sender", "news@shop.fi")
+        self.notmuch("tag", "-notified", "--", "from:news@shop.fi")
+        well = self.stub("[[ $1 == new ]] && exit 1")
+        self.assertIn("failed", json.loads(self.script("inbox.py", "archive", "a1@b.c").stdout))
+        self.assertEqual(json.loads(self.script("classify.py").stdout)["sorted"], 2)
+        well()
+        back = json.loads(self.script("move.py", "--ids", "INBOX", "acc/Archive", stdin='["a1@b.c"]').stdout)
+        self.assertEqual(back, {"moved": 1, "ids": ["a1@b.c"]})
+        for mid in ("a1@b.c", "n1@shop.fi", "n2@shop.fi"):
+            self.assertNotIn("inbox", self.tags(mid))
+        self.assertEqual(self.folder_of("n1@shop.fi"), ["Offers"])
+
+    def test_renamed_after_the_rescan(self):
+        # mbsync renames n1 before the run and n2 once the folders have been read again: n2 stays, and it is said
+        box = self.root / "acc/INBOX"
+        (box / "new/1.test,U=1").rename(box / "cur/1.test,U=1:2,S")
+        self.stub(f"if [[ $1 == new && ! -e {self.dir}/once ]]; then touch {self.dir}/once; $real \"$@\"\n"
+                  f"mv {box}/new/2.test,U=2 {box}/cur/2.test,U=2:2,S; exit 0; fi")
+        out = json.loads(self.script("move.py", "--ids", "Trash", "INBOX",
+                                     stdin='["n1@shop.fi", "n2@shop.fi", "a1@b.c"]').stdout)
+        self.assertEqual(sorted(out["ids"]), ["a1@b.c", "n1@shop.fi"])
+        self.assertIn("renamed by a sync", out["error"])
+
     def offers(self):
         """The folder Offers, and one of the shop's two messages in new/, which is read-only: that one is stuck."""
         self.run_lib("folders.py", "create", "acc", "Offers")
