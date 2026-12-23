@@ -136,6 +136,26 @@ class Auto(Case):
         self.assertIn("b.jpg", self.said[0][1]["text"])
         self.assertEqual(self.said[0][1]["count"], 1)
 
+    def test_a_photo_that_never_goes_does_not_hold_up_the_others(self):
+        self.begin()
+        (self.box / "a.jpg").write_bytes(b"somebody else's")
+        for _ in range(6):
+            self.auto()
+            self.now += 7200
+        self.auto()
+        runs = auto.failing(self.id)["runs"]
+        self.add("new.jpg")
+        self.now += 900
+        self.assertIn("new.jpg", self.auto())
+        self.assertEqual(auto.failing(self.id)["runs"], runs)           # a.jpg hasn't been tried again
+        self.assertIn("a.jpg", [p["file"] for p in self.photos("status")["problems"]])
+        (self.box / "a.jpg").unlink()
+        self.auto()
+        self.assertFalse((self.box / "a.jpg").exists())
+        self.now += 7200
+        self.assertIn("a.jpg", self.auto())
+        self.assertIsNone(auto.failing(self.id))
+
     def test_a_full_cloud_is_told_of_at_once_and_once(self):
         self.begin()
         self.add("b.jpg")
@@ -182,6 +202,109 @@ class Auto(Case):
         self.auto()
         self.assertTrue((self.top / "a.jpg").exists())
 
+    def only_there(self, *files):
+        with state.beside(self.id) as st:
+            for f in files:
+                st.db.execute("UPDATE photos SET here = 0 WHERE path = ?", (os.fsencode(f),))
+                (self.top / f).unlink()
+
+    def test_a_kept_photo_does_not_come_over_a_phones_network(self):
+        Server(self)
+        self.begin("box:")
+        self.auto()
+        self.only_there("a.jpg")
+        conf.write(conf.states() / f"keep-{self.id}.json", {"a.jpg": ""})
+        for n in range(2):
+            self.add(f"{n}.jpg")
+        real = remote.Remote.copy
+
+        def copy(there, *args):
+            real(there, *args)
+            self.metered = True
+        with mock.patch.object(run, "BATCH", 1), mock.patch.object(remote.Remote, "copy", copy):
+            self.auto()
+        self.assertFalse((self.top / "a.jpg").exists())
+        self.metered = False
+        self.auto()
+        self.assertTrue((self.top / "a.jpg").exists())
+
+    def test_a_kept_photo_that_is_damaged_there_is_told_of_once(self):
+        self.begin()
+        self.auto()
+        self.only_there("a.jpg")
+        conf.write(conf.states() / f"keep-{self.id}.json", {"a.jpg": ""})
+        self.had.clear()
+        (self.box / "a.jpg").write_bytes(b"rotten")
+        with mock.patch.object(self, "assertSafe"):
+            for _ in range(3):
+                self.auto()
+        self.assertEqual([(k, d["count"], d["lost"]) for k, d in self.said], [("mismatch", 1, 1)])
+        self.assertEqual(self.photos("status")["wrong"], ["a.jpg"])
+        self.assertEqual(self.photos("status")["not_come"], [])
+
+    def test_a_kept_photo_that_cannot_come_says_why(self):
+        self.begin()
+        self.auto()
+        self.only_there("a.jpg")
+        conf.write(conf.states() / f"keep-{self.id}.json", {"a.jpg": ""})
+        (self.top / "a.jpg").mkdir()
+        self.auto()
+        self.assertEqual([f["file"] for f in self.photos("status")["not_come"]], ["a.jpg"])
+        (self.top / "a.jpg").rmdir()
+        self.auto()
+        self.assertTrue((self.top / "a.jpg").exists())
+        self.assertEqual(self.photos("status")["not_come"], [])
+
+    def test_one_started_in_the_window_stops_at_a_phones_network_too(self):
+        Server(self)
+        self.begin("box:")
+        for n in range(3):
+            self.add(f"{n}.jpg")
+        real = remote.Remote.copy
+
+        def copy(there, *args):
+            real(there, *args)
+            self.metered = True
+        with mock.patch.object(run, "BATCH", 1), mock.patch.object(remote.Remote, "copy", copy):
+            self.assertEqual(self.command("upload")[0], 1)
+            self.assertEqual(len(self.cloud()), 1)
+            self.assertEqual(self.command("upload")[0], 0)      # there already, and asked for: all of it
+        self.assertEqual(len(self.cloud()), 4)
+
+    def test_how_a_run_ended_that_the_record_does_not_know(self):
+        self.begin()
+        with mock.patch.object(run, "upload", side_effect=Stop("setup", "rclone isn't there")):
+            self.auto()
+        self.assertEqual(self.photos("status")["ended"], {"what": "upload", "kind": "setup", "text": "rclone isn't there"})
+        self.now += 900
+        self.auto()
+        self.assertIsNone(self.photos("status")["ended"])
+        self.record().unlink()
+        self.box.rename(self.home / "away")
+        with mock.patch.object(self, "assertSafe"):
+            self.photos("rebuild", ok=False)
+            got = self.photos("status", ok=False)
+            self.assertEqual((got["ended"]["what"], got["error"]["kind"]), ("rebuild", "state"))
+        (self.home / "away").rename(self.box)
+        self.photos("rebuild")
+        self.assertIsNone(self.photos("status")["ended"])
+
+    def test_deleted_goes_for_those_that_were_asked_about(self):
+        self.begin()
+        for n in range(120):
+            self.add(f"{'one' if n < 60 else 'two'}/{n}.jpg")
+        self.auto()
+        for n in range(60):
+            (self.top / f"one/{n}.jpg").unlink()
+        self.auto()
+        key = self.photos("status")["held_key"]
+        for n in range(60, 120):
+            (self.top / f"two/{n}.jpg").unlink()
+        self.assertEqual(self.photos("upload", "--deleted", "--if-held", key)["trashed"], 0)
+        got = self.photos("status")
+        self.assertEqual(got["held"], 120)
+        self.assertEqual(self.photos("upload", "--deleted", "--if-held", got["held_key"])["trashed"], 120)
+
     def test_many_gone_are_on_record_until_said(self):
         self.begin()
         for n in range(60):
@@ -225,7 +348,8 @@ class Progress(Case):
         while not (progress.read(id_) or {}).get("bytes"):
             self.assertLess(time.monotonic(), end)
             time.sleep(0.1)
-        self.assertFalse(self.photos("start", "upload", ok=False)["failed"])        # one at a time
+        self.photos("start", "upload")                                              # it is on its way already
+        self.assertIn("at work", self.photos("start", "verify", ok=False)["error"]["text"])
         self.photos("auto", "off")
         while state.running(id_):
             self.assertLess(time.monotonic(), end)

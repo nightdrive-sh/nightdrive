@@ -21,7 +21,7 @@ Item {
     // It goes through the library's files, so not at each change of a library being copied in
     function refresh() { if (asker.running) asker.again = true; else asker.running = true }
     Component.onCompleted: refresh()
-    Connections { target: root.store; function onStampChanged() { if (root.on) soon.restart() } }
+    Connections { target: root.store; function onStampChanged() { if (root.on) soon.restart() } function onNotFetched() { root.refresh() } }
     Timer { id: soon; interval: 3000; onTriggered: root.refresh() }
     // The network and the timer's runs say nothing here when they change
     Timer { interval: 300000; repeat: true; running: root.on; onTriggered: root.refresh() }
@@ -57,44 +57,11 @@ Item {
 
     // What changes it ------------------------------------------------------------------------------------------------------
     // then(got): the command's answer, with error { kind, text } when it couldn't be done. input: for its stdin
-    property var queue: []
-    readonly property bool busy: queue.length > 0
-    function run(args, then, input) {
-        queue = queue.concat([{ args: args, then: then || (() => {}), input: input || "" }])
-        if (queue.length === 1) next()
-    }
-    function next() { if (queue.length) one.createObject(root, { job: queue[0] }) }
-    Component {
-        id: one
-        Process {
-            id: process
-            property var job
-            property bool began: false
-            property var got: null
-            running: true
-            command: [root.store.command, "cloud", job.args[0], "--json"].concat(job.args.slice(1))
-            stdinEnabled: true
-            // A line for each second of a fetch, and the answer last
-            stdout: SplitParser {
-                onRead: line => {
-                    let d
-                    try { d = JSON.parse(line) } catch (e) { return }
-                    if (d.got !== undefined && process.job.told) process.job.told(d); else process.got = d
-                }
-            }
-            stderr: StdioCollector { id: why }
-            onStarted: { began = true; if (job.input) write(job.input); stdinEnabled = false }
-            onExited: finish(got || { error: { kind: "failed", text: why.text.trim().split("\n").pop().replace(/^photos: /, "") || "Photos’ command failed." } })
-            onRunningChanged: if (!running && !began) finish({ error: { kind: "failed", text: "Photos’ command couldn’t start." } })
-            function finish(got) {
-                root.queue = root.queue.slice(1)
-                process.job.then(got)
-                root.next()
-                root.refresh()
-                destroy()
-            }
-        }
-    }
+    readonly property bool busy: settings.jobs.length > 0
+    CloudQueue { id: settings; command: root.store.command; onDid: root.refresh() }
+    // Originals coming here may take hours, and a setting changed meanwhile (removal turned off) is to hold at once
+    CloudQueue { id: originals; command: root.store.command; onDid: root.refresh() }
+    function run(args, then, input) { settings.add({ args: args, then: then || (() => {}), input: input || "" }) }
     function said_(got) { if (got.error) toast.show(got.error.text, { danger: true }); return !got.error }
     // upload, verify or rebuild, apart from the window
     function start(what, more) { run(["start", what].concat(more || []), got => { if (said_(got)) begun.restart() }) }
@@ -103,11 +70,10 @@ Item {
     function set(args) { run(args, said_) }
 
     // Keep on this computer; those that are only in the cloud come at once
-    property var getting: null              // { file, got, of, at, count }: the fetch under way
     function keep(photos, on) {
         const away = on ? photos.filter(p => !p.here).length : 0, seen = new Set()
         if (away) toast.show("Getting " + Words.photos(away) + " from the cloud…", { busy: true })
-        queue = queue.concat([{
+        originals.add({
             args: [on ? "keep" : "unkeep", "--stdin", "--told"], input: photos.map(p => FilePath.wire(p.file)).join("\0"),
             told: d => {
                 seen.add(d.file)
@@ -121,8 +87,7 @@ Item {
                 else toast.show(on ? Words.photos(n) + (n === 1 ? " stays" : " stay") + " on this computer"
                                    : Words.photos(n) + " may be only in the cloud, when room is needed")
             }
-        }])
-        if (queue.length === 1) next()
+        })
     }
 
     // A place for the library: then(error text), "" when it is set up and its first upload has begun
@@ -130,9 +95,10 @@ Item {
         run(["setup", remote], got => {
             if (got.error) { then(got.error.text); return }
             then("")
-            // It has this library from before, and the record of that is lost here
-            start(got.record ? "upload" : "rebuild")
-            toast.show(got.record ? "Your photos are on their way to " + got.remote : "The cloud has this library from before: reading what is there")
+            // As the timer's: it waits for Wi-Fi, and is no second one beside that. When the cloud has this library from before, the
+            // record of that is lost here
+            start(got.record ? "upload" : "rebuild", got.record ? ["--auto"] : [])
+            toast.show(got.record ? "Your photos go to " + got.remote + " from now on" : "The cloud has this library from before: reading what is there")
         })
     }
 }

@@ -17,18 +17,20 @@ function state(s, now) {
     if (!s || !s.remote) return null
     if (now) return working(now)
     if (s.error) return { glyph: "cloud-alert", tone: "bad", title: s.error.kind === "state" ? "The cloud’s record is lost" : "The cloud needs you",
-                          note: "Click to see", more: s.error.text }
+                          note: "Click to see", more: s.error.text + (s.ended && s.ended.what === "rebuild" ? " Reading it again stopped: " + s.ended.text : "") }
     if (s.held) return { glyph: "cloud-alert", tone: "warn", title: Words.number(s.held) + " gone from here", note: "Were they deleted?",
                          more: "They went from this computer at once, which may be a disk or a folder that is away. The cloud still has them, and nothing is done about them until you say." }
-    const e = s.last_error, left = s.waiting ? s.waiting.count : 0
+    const e = s.last_error || s.ended, left = s.waiting ? s.waiting.count : 0
     if (e) {
-        const name = { full: "The cloud is full", unreachable: "Can’t reach the cloud", mismatch: "Damaged in the cloud" }[e.kind] || "Sending has stopped"
-        return { glyph: "cloud-alert", tone: e.kind === "unreachable" ? "warn" : "bad", title: name, note: left ? Words.number(left) + " to go" : "Click to see", more: e.text }
+        const name = { full: "The cloud is full", unreachable: "Can’t reach the cloud", mismatch: "Damaged in the cloud", unread: "Not all could be read" }[e.kind] || "Sending has stopped"
+        return { glyph: "cloud-alert", tone: e.kind === "unreachable" || e.kind === "unread" ? "warn" : "bad", title: name, note: left ? Words.number(left) + " to go" : "Click to see", more: e.text }
     }
     if (s.problems.length) return { glyph: "cloud-alert", tone: "warn", title: Words.number(s.problems.length) + " can’t go", note: "The others are there",
                                     more: "The others are in the cloud. These are tried again by themselves:" }
+    if (s.not_come.length) return { glyph: "cloud-alert", tone: "warn", title: Words.number(s.not_come.length) + " can’t come", note: "To be kept here",
+                                    more: "These are to be kept on this computer, and are tried again by themselves:" }
     if (s.wrong.length) return { glyph: "cloud-alert", tone: "bad", title: "Damaged in the cloud", note: files(s.wrong.length),
-                                 more: "The cloud’s copy isn’t what was sent. What is on this computer too is sent again." }
+                                 more: "The cloud’s copy isn’t what was sent. What is on this computer too is sent again:" }
     if (left) {
         const why = !s.auto ? "Sending is off" : { offline: "Waits to be online", metered: "Waits for Wi-Fi" }[s.hold] || "Goes in a moment"
         return { glyph: s.auto && !s.hold ? "cloud-upload" : "cloud-off", tone: "", title: Words.number(left) + " to go", note: why,

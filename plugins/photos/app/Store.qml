@@ -22,6 +22,7 @@ Item {
     property int trashCount: 0
     property string wrong                           // why there is nothing to show
     signal arrived(string view)
+    signal notFetched()                             // an original didn't come from the cloud: it may be damaged there
     signal upToDate(string view)                    // photos are what the library has now, changed or not
 
     readonly property bool ready: shown === view
@@ -261,6 +262,7 @@ Item {
         onExited: code => {
             root.fetching = null
             root.keepPicture(of.photo, code === 0 && path ? FilePath.url(path) : "", of.copy)
+            if (code !== 0 && !of.photo.here) root.notFetched()
             root.copyNext()
         }
     }

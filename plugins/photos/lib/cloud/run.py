@@ -4,6 +4,7 @@ what an earlier run left halfway, the trash, the moves, the copies, and last wha
 Each step is on record before the cloud is touched, and settled by what the cloud then has, by the same code whether that is a
 moment later or in the next run after a crash."""
 import datetime
+import hashlib
 import os
 import posixpath
 import time
@@ -43,12 +44,13 @@ def enter(cloud, there, st=None):
 
 
 class Run:
-    def __init__(self, source, there, st, cloud, told, hold=None):
+    def __init__(self, source, there, st, cloud, told, hold=None, patient=False):
         self.source, self.there, self.st, self.cloud = source, there, st, cloud
         self.told, self.hold = told, hold or (lambda: "")
         self.problems, self.lost, self.failing = {}, {}, 0
         self.got = {"uploaded": 0, "bytes": 0, "moved": 0, "trashed": 0, "held": 0, "purged": 0, "unmounted": []}
         self.before = st.problems()
+        self.later = self.before if patient else {}
 
     def look_here(self):
         if self.st["root"] != self.source.root:
@@ -63,11 +65,18 @@ class Run:
         if self.local.away:
             raise Stop("library", f"{self.source.root} can't be read: nothing is done in the cloud.")
 
+    def plan(self, case=False, deleted=False):
+        """deleted: True, or held_key() of those the user was asked about: when others are gone by now, they are asked again"""
+        todo = plan.make(self.rows, self.local, case, deleted is True, self.later)
+        if deleted and deleted is not True and held_key(todo.held) == deleted:
+            todo = plan.make(self.rows, self.local, case, True, self.later)
+        return todo
+
     def go(self, deleted=False, disk=None):
         if disk is not None and not self.st.forget_mount(disk):
             raise Stop("setup", f"{disk or 'The library'} hasn't been on a disk of its own.")
         self.look_here()
-        todo = plan.make(self.rows, self.local, deleted=deleted)
+        todo = self.plan(deleted=deleted)
         behind = self.st.moves() or self.st.rows("sending")
         if todo.work() or behind or self.st["purged"] != str(today()):
             enter(self.cloud, self.there, self.st)
@@ -78,10 +87,11 @@ class Run:
                 self.settle()
                 self.look_here()
             if behind or case:
-                todo = plan.make(self.rows, self.local, case, deleted)
+                todo = self.plan(case, deleted)
         self.problems.update(todo.problems)
         self.touch(todo)
         self.got["held"], self.got["unmounted"] = len(todo.held), self.local.unmounted
+        self.st["held_key"] = held_key(todo.held)
         if todo.work():
             self.trash(todo.trash, todo.gone)
             for pairs in todo.rounds:
@@ -317,6 +327,11 @@ class Run:
         return bool(unsent) and any(p in unsent or n in sizes for p, n in self.there.trash_files(day))
 
 
+def held_key(paths):
+    """Which photos these are, in a word"""
+    return hashlib.sha256("\0".join(sorted(paths)).encode(errors="surrogateescape")).hexdigest()[:16]
+
+
 def _age(day):
     try:
         return (today() - datetime.date.fromisoformat(day)).days
@@ -333,13 +348,13 @@ def _parts(items, n):
     return (items[i:i + n] for i in range(0, len(items), n))
 
 
-def upload(source, deleted=False, told=None, disk=None, hold=None):
+def upload(source, deleted=False, told=None, disk=None, hold=None, patient=False):
     """disk: a folder whose disk is no longer in use, "" the library's own. hold: why nothing more is to be sent now, "" when
-    there is nothing against it (auto.hold). (what was done, the Stop that ended it or None)"""
+    there is nothing against it (auto.hold). patient: those that couldn't go last time wait. (what was done, the Stop that ended it or None)"""
     set_up = conf.need(source.root)
     there = remote.Remote(set_up["remote"])
     with state.using(set_up["id"]) as st, progress.Now(set_up["id"], "upload", told) as now_:
-        run = Run(source, there, st, set_up["id"], now_, hold)
+        run = Run(source, there, st, set_up["id"], now_, hold, patient)
         try:
             got = run.go(deleted, disk)
             st["uploaded"], st["error"], st["held"] = int(now()), None, got["held"]

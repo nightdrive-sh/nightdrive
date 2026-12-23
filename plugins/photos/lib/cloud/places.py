@@ -102,7 +102,8 @@ def _tried(options, name, port):
 
 
 def _kept(name, options):
-    """In rclone's own settings, under a name that isn't taken: the remote as NAME:"""
+    """In rclone's own settings, under a name that isn't taken: the remote as NAME:. One made here before for the same box gets
+    the password, so trying again leaves no second one"""
     file = Path(os.path.realpath(_rclone("config", "file").strip().splitlines()[-1]))
     try:
         old = file.read_text()
@@ -110,6 +111,12 @@ def _kept(name, options):
         old = ""
     if "RCLONE_ENCRYPT_V" in old:
         raise Stop("setup", f"rclone's settings ({file}) are encrypted, so a remote can be added only with rclone config.")
+    for m in re.finditer(r"^\[(.+?)\]\n((?:(?!\s*\[).*\n?)*)", old, re.M):
+        has = dict(re.split(r"\s*=\s*", x.strip(), maxsplit=1) for x in m[2].splitlines() if "=" in x)
+        if "pass" in has and {**has, "pass": ""} == {**options, "pass": ""}:
+            section = re.sub(r"^\s*pass\s*=.*$", lambda _: f"pass = {options['pass']}", m[0], flags=re.M)
+            _write(file, old[:m.start()] + section + old[m.end():])
+            return f"{m[1]}:"
     taken, n = {m.lower() for m in re.findall(r"^\s*\[(.+?)\]", old, re.M)}, 1
     while (one := name if n == 1 else f"{name}{n}") in taken:
         n += 1

@@ -38,7 +38,8 @@ def cmd_auto(source, _db, args):
 
 
 def cmd_start(source, _db, args):
-    units.start(source.root, [args.job, *(["--deleted"] if args.deleted else [])])
+    units.start(source.root, [args.job, *(["--deleted"] if args.deleted else []), *(["--if-held", args.if_held] if args.if_held else []),
+                              *(["--auto"] if args.auto else [])])
     return {"started": args.job}, lambda g: print(f"{g['started']} has begun: photos cloud tells how it goes")
 
 
@@ -56,3 +57,5 @@ def add(which):
     auto.add_argument("on", nargs="?", choices=("on", "off"))
     start.add_argument("job", choices=("upload", "verify", "rebuild"))
     start.add_argument("--deleted", action="store_true")
+    start.add_argument("--if-held", metavar="KEY")
+    start.add_argument("--auto", action="store_true")       # as the timer's: it waits for Wi-Fi, where one asked for doesn't

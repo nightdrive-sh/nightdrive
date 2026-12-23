@@ -58,7 +58,15 @@ ShellRoot {
         }
         // One in the other's place: a notification's Open may come while either is there
         function showSettings() { cloudPanel.visible = false; settings.open() }
-        function showCloud() { if (!cloud.on) { showSettings(); return } for (const p of [boxPanel, settings]) if (p.visible) p.close(); cloudPanel.open() }
+        property bool cloudAsked: false     // before it was known how it stands: a notification's Open may have started Photos
+        function showCloud() {
+            cloudAsked = cloud.status === null
+            if (cloudAsked) return
+            if (!cloud.on) { showSettings(); return }
+            for (const p of [boxPanel, settings]) if (p.visible) p.close()
+            cloudPanel.open()
+        }
+        Connections { target: cloud; function onStatusChanged() { if (win.cloudAsked) win.showCloud() } }
         function leave() { if (view && view !== store.trash && store.folders.length && !folder) show("") }
         // A panel closed: the keys where they were before it
         function keysBack(panel) { (panel.focusBefore || grid).forceActiveFocus() }
@@ -243,9 +251,9 @@ ShellRoot {
             c: win.look; behind: content; cloud: cloud
             onClosed: win.keysBack(cloudPanel)
             onSettingsAsked: win.showSettings()
-            onDeletedAsked: n => confirm.ask("Were these " + Words.photos(n) + " deleted?",
+            onDeletedAsked: (n, key) => confirm.ask("Were these " + Words.photos(n) + " deleted?",
                 "The cloud’s copies then go to its trash, where they stay for 30 days. If they are on a disk that is away, cancel and connect it.",
-                "They Were Deleted", () => cloud.start("upload", ["--deleted"]))
+                "They Were Deleted", () => cloud.start("upload", ["--deleted", "--if-held", key]))
         }
         SettingsPanel {
             id: settings
@@ -255,7 +263,7 @@ ShellRoot {
             onDetailsAsked: win.showCloud()
             onRemovalAsked: limit => confirm.ask("Keep only the newest " + CloudWords.size(limit) + " of originals here?",
                 "The oldest over that leave this computer at the end of each upload, each after its copy has been read back. The cloud then has their only copy, so keep another one somewhere else too.",
-                "Make Room", () => { cloud.set(["free", "on", "--limit", Math.max(1, Math.round(limit / 1e3)) + "KB"]); cloud.start("upload") }, "cloud")
+                "Make Room", () => { cloud.set(["free", "on", "--limit", Math.max(1, Math.round(limit / 1e3)) + "KB"]); settings.saved(); cloud.start("upload", cloud.status.auto ? ["--auto"] : []) }, "cloud")
         }
         StorageBoxPanel { id: boxPanel; c: win.look; behind: content; cloud: cloud; onClosed: win.keysBack(boxPanel); onSettled: win.keysBack(boxPanel) }
         AppConfirm {

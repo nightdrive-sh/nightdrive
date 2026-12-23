@@ -5,7 +5,7 @@ import time
 
 import library
 
-from . import Stop, aside, auto, conf, keep, local, progress, remote, state
+from . import Stop, aside, auto, conf, ended, keep, local, progress, remote, state
 from .run import enter
 
 BATCH, BATCH_BYTES = 500, 4 << 30       # what is read back between two notes of how far it is
@@ -28,7 +28,7 @@ def verify(source, download=False, told=None):
     in the cloud: what isn't as it was sent is on record as such, and the next upload sends it again from here"""
     set_up = conf.need(source.root)
     cloud, there = set_up["id"], remote.Remote(set_up["remote"])
-    got = {"checked": 0, "bytes": 0, "mismatched": 0, "lost": 0, "failed": []}
+    got = {"checked": 0, "bytes": 0, "mismatched": 0, "lost": 0, "unread": 0, "failed": []}
     with state.using(cloud) as st, progress.Now(cloud, "verify", told) as now:
         try:
             enter(cloud, there, st)
@@ -37,11 +37,20 @@ def verify(source, download=False, told=None):
             for some in batches(rows):
                 look_back(cloud, there, st, some, got, download)
                 now(f"{got['checked']} of {len(rows)} checked", done=got["checked"])
-            st["verified"] = int(time.time())
+            if not got["unread"]:           # the whole of it: by this originals may leave this computer
+                st["verified"] = int(time.time())
+            if got["unread"] and not got["mismatched"]:
+                return got, unread(got)
             return got, Stop("mismatch", f"{len(got['failed'])} in the cloud aren't as they were sent") if got["failed"] else None
         except Stop as e:
             st.failed(e)
             return got, e
+
+
+def unread(got):
+    n = got["unread"]
+    return Stop("unread", f"{n} of the files in the cloud couldn't be read back, so it isn't known how {'it is' if n == 1 else 'they are'}. "
+                "Check the cloud again when it can be read.") if n else None
 
 
 def look_back(cloud, there, st, some, got, download=False):
@@ -79,7 +88,9 @@ def _note(st, some, looks, got):
                 why = f"the cloud's copy isn't what was sent: {again}"
                 st.put([r._replace(state="wrong", checked=now)])
             got["failed"].append({"file": r.path, "why": why})
-            if look != remote.UNREAD:
+            if look == remote.UNREAD:
+                got["unread"] += 1
+            else:
                 got["mismatched"] += 1
                 got["lost"] += not r.here
     return good
@@ -92,7 +103,7 @@ def status(source):
         return {"remote": None}
     cloud = set_up["id"]
     out = {"remote": set_up["remote"], "running": state.running(cloud), "now": progress.read(cloud), "now_file": str(progress.file(cloud)),
-           "auto": set_up.get("auto") is not False, "hold": auto.hold(set_up), "failing": auto.failing(cloud)}
+           "auto": set_up.get("auto") is not False, "hold": auto.hold(set_up), "ended": ended.read(cloud)}
     try:
         st = state.State.open(set_up["id"])
     except Stop as e:
@@ -115,6 +126,8 @@ def status(source):
                 "here": count(sizes.values()), "free": on, "limit": limit,          # here: what counts towards the limit
                 "not_photos": count(fixed),         # videos and raw files, which free.py leaves here
                 "held": st["held"] or 0,            # gone from here at once, and left alone until the user says
+                "held_key": st["held_key"] or "",   # which ones: `upload --deleted --if-held`
+                "not_come": [f for f in st["not_come"] or [] if (r := rows.get(f["file"])) and not r.here],    # to be kept here
                 "kept": sum(kept.has(p, rows[p].sha256 if p in rows else "") for p in here.files),
                 "unmounted": here.unmounted,
                 "wrong": [p for p, r in rows.items() if r.state == "wrong"],
@@ -201,7 +214,7 @@ def rebuild(source, told=None, about=lambda path: None):
             here = local.Local(source, st)
             if here.away:
                 raise Stop("library", f"{source.root} can't be read.")
-            got = {"both": 0, "only_cloud": 0, "unseen": 0, "empty": [], "failed": []}
+            got = {"both": 0, "only_cloud": 0, "unread": 0, "unseen": 0, "empty": [], "failed": []}
             files = [state.Row(f, "verified", 0, n, None, None, "", "", "", 0) for f, n in there.everything().items()]
             for some in batches(files):
                 looks = there.look({r.path: (state.SUMS, r.size) for r in some})
@@ -235,6 +248,7 @@ def _found(st, root, here, some, looks, got):
     for r in some:
         look = looks[r.path]
         if not look:
+            got["unread"] += 1
             got["failed"].append({"file": r.path, "why": "it couldn't be read from the cloud, so it isn't on record: rebuild again when it can"})
             continue
         r = r._replace(checked=now, sent=now, **{look[0]: look[1]})

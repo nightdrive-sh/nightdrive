@@ -53,9 +53,9 @@ def rounds(moves, case=False):
     return out, stuck
 
 
-def make(rows, local, case=False, deleted=False):
+def make(rows, local, case=False, deleted=False, later=()):
     """rows: the record's; case: the remote takes IMG.jpg and img.jpg for one; deleted: the user says that the many that have
-    gone are deleted"""
+    gone are deleted; later: {path: why} of those that didn't go last time, and whose time to be tried again hasn't come"""
     plan = Plan()
     want, loose = [], {}        # paths the cloud is to get; {path: Row} of its photos that aren't at their place here
 
@@ -96,6 +96,8 @@ def make(rows, local, case=False, deleted=False):
     moved = {a for a, _ in moves} - {a for a, _ in stuck}
     to = {b for a, b in moves if a in moved}
     plan.send = sorted((p for p in want if p not in to and p not in plan.problems), key=lambda p: -local.files[p][1])
+    plan.problems.update({p: later[p] for p in plan.send if p in later})
+    plan.send = [p for p in plan.send if p not in later]
 
     plan.trash += [p for p in loose if p not in moved and p in local.files]
     # Where the new version can't go, the one before it stays

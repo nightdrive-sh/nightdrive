@@ -4,7 +4,8 @@ import qs.kit
 import "CloudWords.js" as CloudWords
 
 // Settings, once Photos Cloud is set up: whether new photos go by themselves, and whether the oldest originals leave this computer
-// over a limit. Each change is saved as it is made; the last one asks first (removalAsked)
+// over a limit. A switch is saved as it is made, the limit by ⏎ or its button, never half typed; what lets more originals go
+// asks first (removalAsked)
 Column {
     id: root
     required property QtObject c
@@ -20,20 +21,22 @@ Column {
     function toggleAuto() { if (s) cloud.set(["auto", s.auto ? "off" : "on"]) }
     function toggleRemoval() {
         if (!s || notYet) return
-        saveLimit()
         if (s.free) cloud.set(["free", "off"]); else removalAsked(asked())
     }
-    // The limit as typed, once it is another than was shown: one set in a terminal may be of megabytes, and stays as it is
-    readonly property int shown: s ? Math.max(1, Math.round(s.limit / 1e9)) : 1
-    function asked() { return limit.value === shown ? s.limit : limit.value * 1e9 }
+    // The limit there is, in the field's whole gigabytes: one set in a terminal may be of megabytes, and stays as it is
+    property string shown: ""
+    readonly property bool edited: limit.text !== shown
+    function show() { shown = s ? String(Math.max(1, Math.round(s.limit / 1e9))) : ""; limit.text = shown }
+    function asked() { return edited && limit.ok ? limit.read * 1e9 : s.limit }
     function saveLimit() {
-        saver.stop()
-        if (s && limit.ok && limit.value !== shown) cloud.set(["free", "--limit", limit.value + "GB"])
+        if (!s || !edited || !limit.ok) return
+        if (s.free && asked() < s.limit) { removalAsked(asked()); return }
+        cloud.set(["free", "--limit", limit.read + "GB"])
+        saved()
     }
-    Timer { id: saver; interval: 900; onTriggered: root.saveLimit() }
-    // As it is on this computer, unless it is being typed
-    function show() { if (s && !limit.input.activeFocus && !saver.running) limit.set(shown) }
-    onSChanged: show()
+    function saved() { shown = limit.text }
+    // What is being typed stays when the status comes anew
+    onSChanged: if (!edited) show()
     Component.onCompleted: show()
 
     component Said: Text {
@@ -109,9 +112,14 @@ Column {
             c: root.c
             label: "Limit"; hint: "GB of originals here"; cap: "l"
             from: 1; to: 100000
-            onTextChanged: if (root.s && ok && value !== root.shown) saver.restart()
-            onAccepted: { root.saveLimit(); root.done() }
-            onEscaped: { root.saveLimit(); root.done() }
+            onAccepted: { root.done(); root.saveLimit() }         // the question that may come has the keys then
+            onEscaped: { root.show(); root.done() }
+        }
+        AppButton {
+            visible: root.edited && limit.ok
+            c: root.c; strong: true
+            label: "Set the Limit to " + limit.read + " GB"; cap: "⏎"
+            onClicked: root.saveLimit()
         }
         Said { visible: text !== ""; text: root.s ? CloudWords.stays(root.s) : "" }
     }

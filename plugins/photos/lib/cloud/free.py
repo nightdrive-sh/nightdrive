@@ -108,7 +108,7 @@ class Free:
 
     def step(self, some):
         """Bytes that went"""
-        looked = {"checked": 0, "bytes": 0, "mismatched": 0, "lost": 0, "failed": self.got["failed"]}
+        looked = {"checked": 0, "bytes": 0, "mismatched": 0, "lost": 0, "unread": 0, "failed": self.got["failed"]}
         good = check.look_back(self.cloud, self.there, self.st, some, looked)
         for k in ("mismatched", "lost"):
             self.got[k] += looked[k]

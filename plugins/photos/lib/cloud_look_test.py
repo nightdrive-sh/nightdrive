@@ -91,6 +91,24 @@ class Looking(Case):
         self.assertMirrored()
         self.assertEqual(len(self.trashed()), 1)
 
+    def test_a_verify_that_could_not_read_all_is_not_a_whole_one(self):
+        for n in "abc":
+            self.add(f"{n}.jpg")
+        self.set_up()
+        self.photos("upload")
+        (self.box / "b.jpg").chmod(0)
+        with mock.patch.object(self, "assertSafe"):         # which reads them all too
+            self.assertEqual(self.photos("verify", ok=False)["error"]["kind"], "unread")
+            self.photos("upload")
+            got = self.photos("status")
+            self.assertEqual((got["verified"], got["ended"]["kind"]), (None, "unread"))
+            self.assertIn("read back", self.photos("free", "on", ok=False)["error"]["text"])
+        (self.box / "b.jpg").chmod(0o644)
+        self.photos("verify")
+        got = self.photos("status")
+        self.assertTrue(got["verified"])
+        self.assertIsNone(got["ended"])
+
     def test_status(self):
         self.assertEqual(self.photos("status"), {"remote": None})
         self.add("a.jpg", b"12345")

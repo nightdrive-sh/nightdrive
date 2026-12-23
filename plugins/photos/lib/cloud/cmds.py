@@ -10,7 +10,7 @@ import acts
 import index
 from common import in_library
 
-from . import Stop, auto, check, conf, fetch, free, keep, place_cmds, run, state, tell, units
+from . import Stop, auto, check, conf, ended, fetch, free, keep, place_cmds, run, state, tell, units
 
 UNITS = {"KB": 10**3, "MB": 10**6, "GB": 10**9, "TB": 10**12}
 
@@ -96,6 +96,16 @@ def _freed(g):
               "the cloud yet or isn't on the timeline (videos, raw files)", file=sys.stderr)
 
 
+def _hold(source, set_up, by_itself):
+    """Why an upload under way is to send no more, asked again as it goes on (run.send). One that the user started on a metered
+    network goes on there; one that comes to such a network, as a phone's on a journey, doesn't"""
+    if by_itself:
+        return lambda: auto.WHY.get(auto.waits(source.root), "")
+    if auto.hold(set_up) == "metered":
+        return None
+    return lambda: f"{auto.WHY['metered']}: start it again to send all the same" if auto.hold(set_up) == "metered" else ""
+
+
 def cmd_upload(source, db, args):
     disk = args.forget_disk
     if disk is not None:
@@ -109,27 +119,32 @@ def cmd_upload(source, db, args):
             _freed(g["freed"])
         _unmounted(g)
         _failed(g)
-    if args.auto and (auto.waits(source.root) or not auto.due(conf.need(source.root)["id"])):
+    if args.auto and auto.waits(source.root):
         return None, None
     set_up = conf.need(source.root)
+    patient = args.auto and not auto.due(set_up["id"])
+    if patient and not auto.failing(set_up["id"])["some"]:
+        return None, None
     try:
-        got, stop = run.upload(source, args.deleted, _told(args), disk,
-                               (lambda: auto.WHY.get(auto.waits(source.root), "")) if args.auto else None)
+        got, stop = run.upload(source, args.if_held or True if args.deleted else False, _told(args), disk, _hold(source, set_up, args.auto), patient)
     except Stop as e:       # before it began
+        ended.note(set_up["id"], "upload", e)
         if e.kind != "busy":
             auto.after(set_up, {"failed": []}, e)
         if args.auto:
             print(f"photos: {e}", file=sys.stderr)
             return None, None
         raise
-    auto.after(set_up, got, stop)
+    auto.after(set_up, got, stop, patient)
+    ended.note(set_up["id"], "upload", stop)
     got["freed"] = None
     if not stop and conf.room(source.root)[0]:
         got["freed"], stop = free.free(source, db, _told(args))
         got["failed"] = got["failed"] + got["freed"]["failed"]
         tell.mismatch(set_up["remote"], got["freed"])
     if args.auto:       # what is wrong has been told (tell.py): the unit itself hasn't failed
-        auto.brought(source, db)
+        if not stop:
+            auto.brought(source, db)
         _failed(_answer(got, stop))
         return None, None
     return _answer(got, stop), show
@@ -203,8 +218,11 @@ def cmd_verify(source, _db, args):
     def show(g):
         print(f"{g['checked']} read back, {g['checked'] - len(g['failed'])} as they were sent ({_size(g['bytes'])})")
         _failed(g)
-    got, stop = check.verify(source, args.download, _told(args))
-    tell.mismatch(conf.need(source.root)["remote"], got)
+    set_up = conf.need(source.root)
+    with ended.noted(set_up["id"], "verify"):
+        got, stop = check.verify(source, args.download, _told(args))
+    ended.note(set_up["id"], "verify", check.unread(got) or stop)
+    tell.mismatch(set_up["remote"], got)
     return _answer(got, stop), show
 
 
@@ -228,7 +246,11 @@ def cmd_rebuild(source, db, args):
             print(f"Nothing is here of {', '.join(g['empty'])}. If one of those is on a disk that is away, mount it and rebuild again "
                   "before you fetch or upload.", file=sys.stderr)
         _failed(g)
-    return check.rebuild(source, _told(args), lambda f: index.about(db, f)), show
+    cloud = conf.need(source.root)["id"]
+    with ended.noted(cloud, "rebuild"):
+        got = check.rebuild(source, _told(args), lambda f: index.about(db, f))
+    ended.note(cloud, "rebuild", check.unread(got))
+    return got, show
 
 
 def cmd_cloud(db, source, args):
@@ -253,6 +275,7 @@ def add(sub):
         s.add_argument("--json", action="store_true", default=argparse.SUPPRESS)     # else it would undo the one before it
         if name == "upload":
             s.add_argument("--deleted", action="store_true")
+            s.add_argument("--if-held", metavar="KEY")          # the window's: --deleted only for those it asked about
             s.add_argument("--forget-disk", metavar="FOLDER")
             s.add_argument("--auto", action="store_true")       # the timer's: only when it is time, and quiet about it
         if name == "verify":

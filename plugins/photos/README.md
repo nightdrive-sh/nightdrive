@@ -61,7 +61,7 @@ Set it up in Photos' settings (`⌘,` or the gear by the sidebar's title):
 
 From then on:
 
-- **New photos go by themselves**, looked for every 15 minutes, whether Photos is open or not (`nightdrive-photos-cloud.timer`). They wait while this computer is offline or the network is metered.
+- **New photos go by themselves**, looked for every 15 minutes, whether Photos is open or not (`nightdrive-photos-cloud.timer`). They wait while this computer is offline or the network is metered (*Upload Now* sends them all the same).
 - **The sidebar's last row** says how it stands. Click it for the details: how much is where, what couldn't go and why, *Upload Now* and *Check the Cloud*, which reads every file there back.
 - **A notification** comes only when the cloud is full, when photos haven't gone for a day, or when a file there isn't as it was sent. [Rules](../../docs/signals.md) can use the same (`photos.cloud.full`, `.error`, `.mismatch`).
 - **Everything goes**, videos and raw files too, though the timeline doesn't show them. Hidden folders don't.

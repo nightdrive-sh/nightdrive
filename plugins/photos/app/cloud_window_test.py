@@ -97,8 +97,61 @@ class Cloud(Base):
         self.stands("Up to date")
         self.app.call("photos", "openSettings")
         self.says("Make room on this computer")
+        limits = lambda: {self.cloud("status")["limit"] for _ in range(6)}      # noqa: E731
+        # Half typed it is nothing yet, however long it takes, and Escape takes it back
+        self.app.press("l", "3")
+        self.says("Set the Limit to 3 GB")
+        time.sleep(1.5)
+        self.assertEqual(limits(), {1000})
+        self.app.press("Escape")
+        self.assertFalse([t for t in self.app.state()["texts"] if "Set the Limit" in t])
+        # More of them stay: at once, and it stays so with the panel open and closed
         self.app.press("l", "2", "5", "Return")
         self.becomes(lambda s: s["limit"] == 25 * 10**9)
+        self.assertEqual(limits(), {25 * 10**9})
+        self.app.press("Escape")
+        self.assertEqual(limits(), {25 * 10**9})
+        # Fewer: asked first
+        self.app.call("photos", "openSettings")
+        self.says("Make room on this computer")
+        self.app.press("l", "1", "0", "Return")
+        self.says("Keep only the newest 10 GB")
+        self.assertEqual(limits(), {25 * 10**9})
+        self.app.press("Return")
+        self.becomes(lambda s: s["limit"] == 10 * 10**9)
+        self.assertEqual(limits(), {10 * 10**9})
+        # Another program's change is shown, and not taken back
+        self.cloud("free", "--limit", "70GB")
+        self.app.press("Escape")
+        self.app.call("photos", "openSettings")
+        self.says("70")
+        self.assertEqual(limits(), {70 * 10**9})
+
+    def test_what_is_wrong_is_listed(self):
+        (self.app.home / "box/2021.jpg").write_bytes(b"rotten")
+        self.app.call("photos", "open", "2021.jpg")
+        self.stands("Damaged in the cloud")
+        self.app.press("Escape")
+        self.app.call("photos", "openCloud")
+        self.says("2021.jpg", "Its copy in the cloud is damaged.")
+
+    def test_a_setting_does_not_wait_for_originals(self):
+        """Removal turned off while many originals come: at once, not once they are here"""
+        slow = self.app.home / ".local/bin/rclone"
+        slow.write_text('#!/bin/bash\n[[ " $* " == *" cat "* ]] && sleep 15\nexec %s "$@"\n' % shutil.which("rclone"))
+        slow.chmod(0o755)
+        self.addCleanup(slow.unlink)
+        self.stands("Up to date")
+        self.app.press("Home", "shift+F10")
+        self.says("Keep on This Computer")
+        self.app.press("Down", "Down", "Down", "Down", "Down", quiet=0)
+        self.app.ask({"keys": ["Return"], "quiet": 0})
+        self.app.call("photos", "openSettings")
+        began = time.monotonic()
+        self.app.ask({"keys": ["r"], "quiet": 0})
+        self.becomes(lambda s: not s["free"])
+        self.assertLess(time.monotonic() - began, 12)
+        self.assertFalse(list(self.top.glob("*.jpg")))
 
     def test_kept_on_this_computer(self):
         self.stands("Up to date")

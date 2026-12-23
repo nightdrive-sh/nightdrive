@@ -46,8 +46,12 @@ def follow():
 
 
 def start(root, args):
-    """photos cloud ARGS on its own. How it goes is in the record and progress.py's file"""
-    if state.running(conf.need(root)["id"]):
+    """photos cloud ARGS on its own. How it goes is in the record, progress.py's file and ended.py's"""
+    cloud = conf.need(root)["id"]
+    if state.running(cloud):
+        # The timer's own, which begins at once when a cloud is set up
+        if args[0] == "upload" and "--deleted" not in args and (progress.read(cloud) or {}).get("what") == "upload":
+            return
         raise Stop("busy", "Photos Cloud is at work already.")
     command = [sys.executable, "-I", str(HERE / "photos.py"), "cloud", *args]
     if own_home() and shutil.which("systemd-run"):

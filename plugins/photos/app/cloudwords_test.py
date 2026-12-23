@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-WELL = {"remote": "box:Photos", "auto": True, "hold": "", "held": 0, "last_error": None, "problems": [], "wrong": [],
+WELL = {"remote": "box:Photos", "auto": True, "hold": "", "held": 0, "last_error": None, "problems": [], "wrong": [], "not_come": [], "ended": None,
         "waiting": {"count": 0, "bytes": 0}, "cloud": {"count": 1234, "bytes": 5e9}, "not_photos": {"count": 0, "bytes": 0},
         "free": False, "limit": 100e9, "uploaded": 1, "verified": 1}
 
@@ -36,7 +36,9 @@ class CloudWords(unittest.TestCase):
     def test_the_worst_comes_first(self):
         # Each is added to those before it, and is what is said
         ladder = [({}, "Up to date"), ({"waiting": {"count": 7, "bytes": 1}}, "7 to go"), ({"wrong": ["a.jpg"]}, "Damaged in the cloud"),
+                  ({"not_come": [{"file": "a.jpg", "why": "no"}]}, "1 can’t come"),
                   ({"problems": [{"file": "a.jpg", "why": "no"}]}, "1 can’t go"),
+                  ({"ended": {"what": "verify", "kind": "unread", "text": "2 …"}}, "Not all could be read"),
                   ({"last_error": {"kind": "full", "text": "Full."}}, "The cloud is full"), ({"held": 300}, "300 gone from here"),
                   ({"error": {"kind": "state", "text": "Lost."}}, "The cloud’s record is lost")]
         s = {}
@@ -51,6 +53,10 @@ class CloudWords(unittest.TestCase):
         # Such a status has no counts at all
         got = self.js("W.state(a, b)", {"remote": "?", "error": {"kind": "setup", "text": "The settings can't be read."}})
         self.assertEqual((got["tone"], got["more"]), ("bad", "The settings can't be read."))
+
+    def test_why_the_record_could_not_be_made_again(self):
+        got = self.state(error={"kind": "state", "text": "It is missing."}, ended={"what": "rebuild", "kind": "unreachable", "text": "No answer."})
+        self.assertIn("No answer.", got["more"])
 
     def test_what_waits_says_why(self):
         left = {"waiting": {"count": 2, "bytes": 1}}

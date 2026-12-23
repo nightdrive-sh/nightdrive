@@ -14,8 +14,9 @@ AppPanel {
     visible: false
     cardWidth: 540
     spacing: 20
-    function open() { cloud.refresh(); if (!cloud.on) place.look(); visible = true; forceActiveFocus() }
-    function close() { if (cloud.on) settings.saveLimit(); visible = false; closed() }
+    function open() { cloud.refresh(); if (!cloud.on) place.look(); settings.show(); visible = true; forceActiveFocus() }
+    function close() { visible = false; settings.show(); closed() }
+    function saved() { settings.saved() }
     onOutsideTapped: close()
     Keys.onPressed: e => {
         const cmd = e.modifiers & (Qt.ControlModifier | Qt.MetaModifier), on = cloud.on, s = settings.s
@@ -23,6 +24,7 @@ AppPanel {
         else if (cmd || e.isAutoRepeat) return
         else if (!on && e.text === "b" && place.ready) boxAsked()
         else if (on && e.text === "d") detailsAsked()
+        else if (s && settings.edited && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) settings.saveLimit()
         else if (s && e.text === "s") settings.toggleAuto()
         else if (s && e.text === "r") settings.toggleRemoval()
         else if (s && e.text === "l") { settings.field.input.forceActiveFocus(); settings.field.input.selectAll() }

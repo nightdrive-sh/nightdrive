@@ -11,7 +11,7 @@ AppPanel {
     required property var cloud             // Cloud.qml
     signal closed()
     signal settingsAsked()
-    signal deletedAsked(int count)          // those gone at once: they were deleted
+    signal deletedAsked(int count, string key)      // those gone at once: they were deleted
     visible: false
     cardWidth: 680
     spacing: 20
@@ -20,7 +20,8 @@ AppPanel {
     readonly property var s: cloud.on && !cloud.status.error ? cloud.status : null
     readonly property var state: cloud.state
     readonly property bool idle: cloud.now === null && !cloud.busy
-    readonly property bool lost: cloud.on && !!cloud.status.error && cloud.status.error.kind === "state"
+    readonly property bool lost: cloud.on && (!!cloud.status.error && cloud.status.error.kind === "state" || unread && cloud.status.ended.what === "rebuild")
+    readonly property bool unread: cloud.on && !!cloud.status.ended && cloud.status.ended.kind === "unread"
     onOutsideTapped: close()
     Keys.onPressed: e => {
         if (e.modifiers & (Qt.ControlModifier | Qt.MetaModifier) && e.key !== Qt.Key_Comma) return
@@ -75,10 +76,10 @@ AppPanel {
     }
 
     AppButton {
-        visible: !!root.s && root.s.held > 0
+        visible: !!root.s && root.s.held > 0 && root.idle
         c: root.c; large: true
         glyph: "trash-2"; label: "They Were Deleted…"
-        onClicked: root.deletedAsked(root.s.held)
+        onClicked: root.deletedAsked(root.s.held, root.s.held_key)
     }
     AppButton {
         visible: root.lost && root.idle
@@ -90,7 +91,7 @@ AppPanel {
     // What couldn't go, or come back as it was
     Column {
         id: wrong
-        readonly property var rows: !root.s ? [] : root.s.problems.concat(
+        readonly property var rows: !root.s ? [] : root.s.problems.concat(root.s.not_come, root.s.wrong.map(f => ({ file: f, why: "Its copy in the cloud is damaged." })),
             root.s.unmounted.map(f => ({ file: f || "Your photos", why: "Its disk isn’t mounted. What the cloud has of it stays there." })))
         readonly property int most: 40
         width: parent.width

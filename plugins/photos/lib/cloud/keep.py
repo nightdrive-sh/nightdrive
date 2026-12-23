@@ -93,12 +93,12 @@ def change(cloud, st, root, paths, on):
 
 
 def away(cloud):
-    """Those kept that aren't here all the same"""
+    """Those kept that aren't here all the same, and that the cloud has as they were sent"""
     kept = load(cloud)
     if not kept:
         return []
     with state.beside(cloud) as st:
-        return [p for p, r in st.rows().items() if p in kept and not r.here]
+        return [p for p, r in st.rows().items() if p in kept and not r.here and r.state == "verified"]
 
 
 def paths(root):
