@@ -224,7 +224,7 @@ def _writable(path):
 
 def remove(path):
     """path gone for good: a file, a link, or a folder with all in it, read-only folders in it too (a Go module
-    cache, an unpacked ISO), which get u+w on the way. trash.delete can use it as well."""
+    cache, an unpacked ISO), which get u+w on the way (trash.delete's too)"""
     path = Path(path)
     if path.is_dir() and not path.is_symlink():
         try:

@@ -16,11 +16,10 @@ ripgrep leaves out what fd does (search.py): hidden files unless --hidden (.git 
 .rgignore exclude, other disks; and binary files, so a PDF or a picture isn't searched. WORDS is plain text, case left
 aside. At most search.LIMIT files are found. The JSON is ASCII, as search.py's.
 """
-import base64, json, os, shutil, subprocess, sys
-from urllib.parse import unquote_to_bytes
+import base64, json, os, shutil, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # -I leaves the script's folder out
-from search import BATCH, LIMIT, dies_with_us, row, stop_on_term  # noqa: E402
+from search import main, row, stream  # noqa: E402
 
 PER_FILE = 100      # matching lines counted in a file at most: "+99 more" is enough to know there are many
 BEFORE = 24         # characters kept before the match; the rest of a long line's start becomes "…" (a narrow row still shows it)
@@ -72,11 +71,10 @@ def search(folder, words, hidden=False, emit=print, rg=None):
         emit(json.dumps({"missing": "rg"}))
         return None
     root = os.path.realpath(folder)
-    proc = subprocess.Popen(command(rg, root, words, hidden), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                            preexec_fn=dies_with_us)
-    count, batch, first = 0, [], {}     # first: path -> its row, from its first match until its "end" counts the rest
-    try:
-        for raw in proc.stdout:
+
+    def rows(out):
+        first = {}      # path -> its row, from its first match until its "end" counts the rest
+        for raw in out:
             try:
                 ev = json.loads(raw)
             except ValueError:
@@ -100,39 +98,9 @@ def search(folder, words, hidden=False, emit=print, rg=None):
                     continue
                 hits = d.get("stats", {}).get("matched_lines", 1) or 1
                 r["hits"], r["more"] = hits, hits >= PER_FILE
-                batch.append(r)
-                count += 1
-                if len(batch) >= BATCH:
-                    emit(json.dumps({"rows": batch}))
-                    batch = []
-                if count >= LIMIT:
-                    break
-    finally:
-        if proc.poll() is None:
-            proc.terminate()            # LIMIT reached, or stopped (SIGTERM): rg would go on through the rest of home
-        proc.stdout.close()
-        proc.wait()
-    if batch:
-        emit(json.dumps({"rows": batch}))
-    emit(json.dumps({"done": True, "count": count, "capped": count >= LIMIT}))
-    return count
-
-
-def main(argv):
-    if argv[:1] == ["--wire"]:      # Format.wire's "%XX": a folder named in Latin-1 keeps its byte (#4900)
-        argv = [os.fsdecode(unquote_to_bytes(a)) for a in argv[1:]]
-    args = [a for a in argv if a != "--hidden"]
-    if len(args) != 2:
-        print(__doc__.strip(), file=sys.stderr)
-        return 2
-    found = search(args[0], args[1], hidden="--hidden" in argv, emit=lambda s: print(s, flush=True))
-    return 1 if found is None else 0
+                yield r
+    return stream(command(rg, root, words, hidden), rows, emit)
 
 
 if __name__ == "__main__":
-    stop_on_term()
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except (BrokenPipeError, KeyboardInterrupt):
-        # The window stops a search that a new letter replaced: no traceback for that
-        sys.exit(0)
+    sys.exit(main(sys.argv[1:], __doc__, search))

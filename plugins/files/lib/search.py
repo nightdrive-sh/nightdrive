@@ -63,31 +63,23 @@ def row(path, root):
             "size": 0 if is_dir else st.st_size, "modified": int(st.st_mtime * 1000), "folder": folder}
 
 
-def search(folder, words, hidden=False, emit=print, fd=None):
-    """Runs fd and emits the batches and the last line; returns the number found, or None when fd is missing"""
-    fd = fd or shutil.which("fd") or shutil.which("fdfind")     # Debian and Ubuntu name it fdfind
-    if not fd:
-        emit(json.dumps({"missing": "fd"}))
-        return None
-    root = os.path.realpath(folder)
-    proc = subprocess.Popen(command(fd, root, words, hidden), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                            preexec_fn=dies_with_us)
-    count, batch, rest = 0, [], b""
+def stream(cmd, rows, emit):
+    """Runs cmd (fd, rg) and emits what it finds, rows(its output) giving one row at a time: the batches, then the last
+    line; returns the number of rows"""
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, preexec_fn=dies_with_us)
+    count, batch = 0, []
     try:
-        for chunk in iter(lambda: proc.stdout.read1(65536), b""):
-            *paths, rest = (rest + chunk).split(b"\0")
-            for p in paths:
-                r = row(os.fsdecode(p), root)
-                if r is None:
-                    continue
-                batch.append(r)
-                count += 1
-                if len(batch) >= BATCH:
-                    emit(json.dumps({"rows": batch}))
-                    batch = []
+        for r in rows(proc.stdout):
+            batch.append(r)
+            count += 1
+            if len(batch) >= BATCH:
+                emit(json.dumps({"rows": batch}))
+                batch = []
+            if count >= LIMIT:
+                break
     finally:
         if proc.poll() is None:
-            proc.terminate()            # stopped early (SIGTERM, a closed pipe): fd would go on alone
+            proc.terminate()            # LIMIT reached, or stopped (SIGTERM, a closed pipe): it would go on alone
         proc.stdout.close()
         proc.wait()
     if batch:
@@ -96,21 +88,38 @@ def search(folder, words, hidden=False, emit=print, fd=None):
     return count
 
 
-def main(argv):
+def search(folder, words, hidden=False, emit=print, fd=None):
+    """Runs fd and emits the batches and the last line; returns the number found, or None when fd is missing"""
+    fd = fd or shutil.which("fd") or shutil.which("fdfind")     # Debian and Ubuntu name it fdfind
+    if not fd:
+        emit(json.dumps({"missing": "fd"}))
+        return None
+    root = os.path.realpath(folder)
+
+    def rows(out):
+        rest = b""
+        for chunk in iter(lambda: out.read1(65536), b""):
+            *paths, rest = (rest + chunk).split(b"\0")
+            yield from filter(None, (row(os.fsdecode(p), root) for p in paths))
+    return stream(command(fd, root, words, hidden), rows, emit)
+
+
+def main(argv, doc, find):
+    """The command line of this and grep.py, find being its search()"""
     if argv[:1] == ["--wire"]:      # Format.wire's "%XX": a folder named in Latin-1 keeps its byte (#4900)
         argv = [os.fsdecode(unquote_to_bytes(a)) for a in argv[1:]]
     args = [a for a in argv if a != "--hidden"]
     if len(args) != 2:
-        print(__doc__.strip(), file=sys.stderr)
+        print(doc.strip(), file=sys.stderr)
         return 2
-    found = search(args[0], args[1], hidden="--hidden" in argv, emit=lambda s: print(s, flush=True))
+    stop_on_term()
+    try:
+        found = find(args[0], args[1], hidden="--hidden" in argv, emit=lambda s: print(s, flush=True))
+    except (BrokenPipeError, KeyboardInterrupt):
+        # The window stops a search that a new letter replaced: no traceback for that
+        return 0
     return 1 if found is None else 0
 
 
 if __name__ == "__main__":
-    stop_on_term()
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except (BrokenPipeError, KeyboardInterrupt):
-        # The window stops a search that a new letter replaced: no traceback for that
-        sys.exit(0)
+    sys.exit(main(sys.argv[1:], __doc__, search))

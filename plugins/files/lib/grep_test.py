@@ -16,7 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import grep  # noqa: E402
+import grep, search  # noqa: E402
 
 RG = shutil.which("rg")
 
@@ -97,13 +97,13 @@ class Grep(unittest.TestCase):
         self.assertEqual((r["hits"], r["more"]), (grep.PER_FILE, True))
 
     def test_batches(self):
-        for i in range(grep.BATCH + 5):
+        for i in range(search.BATCH + 5):
             (self.root / f"many-{i}").write_text("needle\n")
         lines = []
         grep.search(str(self.root), "needle", emit=lines.append, rg=RG)
         batches = [json.loads(x)["rows"] for x in lines[:-1]]
-        self.assertEqual([len(b) for b in batches], [grep.BATCH, 5])
-        self.assertEqual(json.loads(lines[-1])["count"], grep.BATCH + 5)
+        self.assertEqual([len(b) for b in batches], [search.BATCH, 5])
+        self.assertEqual(json.loads(lines[-1])["count"], search.BATCH + 5)
 
 
 @unittest.skipUnless(RG, "ripgrep isn't installed (dnf install ripgrep)")

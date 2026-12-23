@@ -6,11 +6,11 @@ stick's trash goes with it.
 A trashed thing is named by its info file's full path (an id), which tells the trash and the name apart: restore and
 delete take those, and Undo keeps them. Nothing here follows a link: a link is trashed as the link.
 """
-import datetime, os, shutil
+import datetime, os
 from pathlib import Path
 from urllib.parse import quote, unquote_to_bytes
 
-from fsops import Refused, free_name, numbered
+from fsops import Refused, free_name, numbered, remove
 
 
 def home_trash():
@@ -251,39 +251,6 @@ def count():
     return len(listing())
 
 
-def _writable(folder):
-    """u+rwx on every folder of folder the user owns, so rmtree can empty it: a Go module cache is read-only (555).
-    Its links are left as they are (chmod would change where they point)."""
-    uid = os.getuid()
-
-    def own(p):
-        st = os.lstat(p)
-        if st.st_uid == uid and (st.st_mode & 0o700) != 0o700:
-            os.chmod(p, st.st_mode | 0o700)
-    own(folder)
-    for root, dirs, _ in os.walk(folder):
-        for d in dirs:
-            p = os.path.join(root, d)
-            if not os.path.islink(p):
-                try:
-                    own(p)
-                except OSError:
-                    pass
-
-
-def _remove(files):
-    if not os.path.lexists(files):
-        return
-    if files.is_dir() and not files.is_symlink():
-        try:
-            shutil.rmtree(files)
-        except PermissionError:
-            _writable(files)
-            shutil.rmtree(files)
-    else:
-        files.unlink()
-
-
 def delete(ids):
     """For good, from the trash: {deleted: n}, and left (names) and error (the first's reason) when some couldn't
     be: one that can't doesn't stop the rest, so Empty empties what it can."""
@@ -291,7 +258,8 @@ def delete(ids):
     for item_id in ids:
         try:
             info, files = _parts(item_id)
-            _remove(files)
+            if os.path.lexists(files):
+                remove(files)
             info.unlink(missing_ok=True)
             n += 1
         except (OSError, Refused) as e:
