@@ -258,6 +258,8 @@ def card(c, eid, now, extra=None):
         out["Now"] = state if said in ("", state) else said if said.startswith(state) else f"{state} · {said}"
     if domain in ("scene", "script", "automation") and (sets := opens.card_line(c, eid, now)):
         out["Sets"] = sets
+    elif domain in ("scene", "script", "automation") and (doors := opens.relays(c, eid, now)):
+        out["Note"] = f"It uses {', '.join(doors)}, whose name says a door, gate or lock: this may open or unlock it"
     elif domain in INDIRECT and opening(eid, now.get("attributes", {})):
         # What a relay does can't be read, only what it's called: a switch may open a door, and a script may turn
         # one on, which Access's unlock choice covers for locks and covers alone (#1880)
