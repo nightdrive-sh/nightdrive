@@ -20,6 +20,7 @@ import cards
 import forgeview
 import control
 import inbox
+import linger
 import media
 import mic
 import mic_socket
@@ -69,7 +70,7 @@ class State(state.State):
         return WEBFILES.version()
 
 
-class Handler(BaseHTTPRequestHandler):
+class Handler(linger.Linger, BaseHTTPRequestHandler):
     server_version = "NightdriveCompanion"
     state: State = None
     owner: access.Owner = None
