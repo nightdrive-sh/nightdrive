@@ -1,0 +1,4 @@
+#!/bin/bash
+# controllers [status | list | actions | set | reset | enable | disable | serve]: what a controller's knobs, pads and
+# buttons do on the desktop, and the service that holds it (../lib/cli.py has the usage)
+exec python3 -I "$(dirname "$(dirname "$(readlink -f "$0")")")/lib/main.py" "$@"

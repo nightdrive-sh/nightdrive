@@ -1,0 +1,21 @@
+{
+  "signals": [
+    {
+      "name": "launchkey.*",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A control of a Launchkey MK3 used while Studio is closed, each its own topic: launchkey.knob.1 to .8, launchkey.pad.1 to .16 (1 to 8 the upper row), launchkey.play, .stop, .record, .loop, .prev, .next (Track), .up, .down, .scene (the button by the upper pads), .ssm (Stop, Solo, Mute), .capture, .pitch and .mod (the wheels). A knob or a wheel sends once it comes to rest. Sent whether the control has an action or not; the keys send nothing.",
+      "data": {
+        "device": "the controller's id (launchkey-mk3)",
+        "control": "the control's id (pad5, knob1, play)",
+        "name": "its name (Pad 5)",
+        "value": "0 to 100: where a knob or a wheel stands (the pitch wheel's middle is 50), how hard a pad was hit"
+      },
+      "examples": [
+        "when I press pad 9 on the Launchkey, start a screen recording",
+        "when I press Record on the Launchkey, start Recorder"
+      ],
+      "source": "Controllers' service (plugins/controllers/lib/bus.py, #5755)"
+    }
+  ]
+}

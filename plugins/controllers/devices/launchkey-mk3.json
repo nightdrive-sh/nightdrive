@@ -1,0 +1,123 @@
+{
+  "about": "Novation Launchkey MK3 (25, 37, 49, 61, 88). Numbers from Novation's programmer's reference and read from a 25 (plugins/studio/engine/src/launchkey.rs says how). Channels are 1-16. x y w h: the control's place on a drawing w wide and h high.",
+  "id": "launchkey-mk3",
+  "name": "Launchkey MK3",
+  "icon": "keyboard-music",
+  "signal": "launchkey",
+  "w": 1000,
+  "h": 540,
+  "midi": {
+    "ports": {
+      "daw": {
+        "has": [
+          "launchkey mk3",
+          "daw"
+        ]
+      },
+      "keys": {
+        "has": [
+          "launchkey mk3"
+        ],
+        "not": [
+          "daw"
+        ]
+      }
+    },
+    "on": [
+      [
+        159,
+        12,
+        127
+      ]
+    ],
+    "off": [
+      [
+        159,
+        12,
+        0
+      ]
+    ],
+    "layout": {
+      "start": "session",
+      "report": {
+        "port": "daw",
+        "type": "cc",
+        "channel": 16,
+        "number": 3
+      },
+      "values": {
+        "1": "drum",
+        "2": "session"
+      }
+    },
+    "lights": {
+      "palette": "novation",
+      "steady": {
+        "session": 1,
+        "drum": 10
+      },
+      "pulse": {
+        "session": 3,
+        "drum": 12
+      }
+    }
+  },
+  "owner": {
+    "name": "Studio",
+    "client": "nightstudio"
+  },
+  "start": {
+    "knob1": "volume.system",
+    "knob2": "volume.deck",
+    "knob3": "volume.call",
+    "knob4": "brightness.builtin",
+    "pad1": "claude.run",
+    "pad2": "claude.run",
+    "pad3": "claude.run",
+    "pad4": "claude.run",
+    "pad5": "claude.run",
+    "pad6": "claude.run",
+    "play": "deck.play",
+    "prev": "deck.previous",
+    "next": "deck.next"
+  },
+  "controls": [
+    {"id": "knob1", "name": "Knob 1", "type": "knob", "for": "turn", "group": "Knobs", "x": 183, "y": 34, "w": 48, "h": 48, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 21}]},
+    {"id": "knob2", "name": "Knob 2", "type": "knob", "for": "turn", "group": "Knobs", "x": 259, "y": 34, "w": 48, "h": 48, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 22}]},
+    {"id": "knob3", "name": "Knob 3", "type": "knob", "for": "turn", "group": "Knobs", "x": 335, "y": 34, "w": 48, "h": 48, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 23}]},
+    {"id": "knob4", "name": "Knob 4", "type": "knob", "for": "turn", "group": "Knobs", "x": 411, "y": 34, "w": 48, "h": 48, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 24}]},
+    {"id": "knob5", "name": "Knob 5", "type": "knob", "for": "turn", "group": "Knobs", "x": 487, "y": 34, "w": 48, "h": 48, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 25}]},
+    {"id": "knob6", "name": "Knob 6", "type": "knob", "for": "turn", "group": "Knobs", "x": 563, "y": 34, "w": 48, "h": 48, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 26}]},
+    {"id": "knob7", "name": "Knob 7", "type": "knob", "for": "turn", "group": "Knobs", "x": 639, "y": 34, "w": 48, "h": 48, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 27}]},
+    {"id": "knob8", "name": "Knob 8", "type": "knob", "for": "turn", "group": "Knobs", "x": 715, "y": 34, "w": 48, "h": 48, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 28}]},
+    {"id": "pad1", "name": "Pad 1", "type": "pad", "for": "press", "group": "Pads", "x": 172, "y": 134, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 96, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 40, "layout": "drum"}], "light": true},
+    {"id": "pad2", "name": "Pad 2", "type": "pad", "for": "press", "group": "Pads", "x": 248, "y": 134, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 97, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 41, "layout": "drum"}], "light": true},
+    {"id": "pad3", "name": "Pad 3", "type": "pad", "for": "press", "group": "Pads", "x": 324, "y": 134, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 98, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 42, "layout": "drum"}], "light": true},
+    {"id": "pad4", "name": "Pad 4", "type": "pad", "for": "press", "group": "Pads", "x": 400, "y": 134, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 99, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 43, "layout": "drum"}], "light": true},
+    {"id": "pad5", "name": "Pad 5", "type": "pad", "for": "press", "group": "Pads", "x": 476, "y": 134, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 100, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 48, "layout": "drum"}], "light": true},
+    {"id": "pad6", "name": "Pad 6", "type": "pad", "for": "press", "group": "Pads", "x": 552, "y": 134, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 101, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 49, "layout": "drum"}], "light": true},
+    {"id": "pad7", "name": "Pad 7", "type": "pad", "for": "press", "group": "Pads", "x": 628, "y": 134, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 102, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 50, "layout": "drum"}], "light": true},
+    {"id": "pad8", "name": "Pad 8", "type": "pad", "for": "press", "group": "Pads", "x": 704, "y": 134, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 103, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 51, "layout": "drum"}], "light": true},
+    {"id": "pad9", "name": "Pad 9", "type": "pad", "for": "press", "group": "Pads", "x": 172, "y": 202, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 112, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 36, "layout": "drum"}], "light": true},
+    {"id": "pad10", "name": "Pad 10", "type": "pad", "for": "press", "group": "Pads", "x": 248, "y": 202, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 113, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 37, "layout": "drum"}], "light": true},
+    {"id": "pad11", "name": "Pad 11", "type": "pad", "for": "press", "group": "Pads", "x": 324, "y": 202, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 114, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 38, "layout": "drum"}], "light": true},
+    {"id": "pad12", "name": "Pad 12", "type": "pad", "for": "press", "group": "Pads", "x": 400, "y": 202, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 115, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 39, "layout": "drum"}], "light": true},
+    {"id": "pad13", "name": "Pad 13", "type": "pad", "for": "press", "group": "Pads", "x": 476, "y": 202, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 116, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 44, "layout": "drum"}], "light": true},
+    {"id": "pad14", "name": "Pad 14", "type": "pad", "for": "press", "group": "Pads", "x": 552, "y": 202, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 117, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 45, "layout": "drum"}], "light": true},
+    {"id": "pad15", "name": "Pad 15", "type": "pad", "for": "press", "group": "Pads", "x": 628, "y": 202, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 118, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 46, "layout": "drum"}], "light": true},
+    {"id": "pad16", "name": "Pad 16", "type": "pad", "for": "press", "group": "Pads", "x": 704, "y": 202, "w": 70, "h": 62, "midi": [{"port": "daw", "type": "note", "channel": 1, "number": 119, "layout": "session"}, {"port": "daw", "type": "note", "channel": 10, "number": 47, "layout": "drum"}], "light": true},
+    {"id": "up", "name": "Up", "type": "button", "for": "press", "group": "Buttons", "x": 122, "y": 134, "w": 40, "h": 62, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 106}], "print": "chevron-up"},
+    {"id": "down", "name": "Down", "type": "button", "for": "press", "group": "Buttons", "x": 122, "y": 202, "w": 40, "h": 62, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 107}], "print": "chevron-down"},
+    {"id": "scene", "name": "▶ by the pads", "type": "button", "for": "press", "group": "Buttons", "x": 780, "y": 134, "w": 40, "h": 62, "midi": [{"port": "daw", "type": "cc", "channel": 1, "number": 104}], "print": "chevron-right"},
+    {"id": "ssm", "name": "Stop, Solo, Mute", "type": "button", "for": "press", "group": "Buttons", "x": 780, "y": 202, "w": 40, "h": 62, "midi": [{"port": "daw", "type": "cc", "channel": 1, "number": 105}], "print": "Stop Solo Mute"},
+    {"id": "prev", "name": "Track ◀", "type": "button", "for": "press", "group": "Transport", "x": 838, "y": 34, "w": 62, "h": 28, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 103}], "print": "chevron-left"},
+    {"id": "next", "name": "Track ▶", "type": "button", "for": "press", "group": "Transport", "x": 910, "y": 34, "w": 62, "h": 28, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 102}], "print": "chevron-right"},
+    {"id": "capture", "name": "Capture MIDI", "type": "button", "for": "press", "group": "Buttons", "x": 838, "y": 92, "w": 62, "h": 28, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 74}], "print": "Capture"},
+    {"id": "loop", "name": "Loop", "type": "button", "for": "press", "group": "Transport", "x": 910, "y": 92, "w": 62, "h": 28, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 118}], "print": "repeat"},
+    {"id": "play", "name": "Play", "type": "button", "for": "press", "group": "Transport", "x": 838, "y": 150, "w": 62, "h": 28, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 115}], "print": "play"},
+    {"id": "stop", "name": "Stop", "type": "button", "for": "press", "group": "Transport", "x": 910, "y": 150, "w": 62, "h": 28, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 116}], "print": "square"},
+    {"id": "record", "name": "Record", "type": "button", "for": "press", "group": "Transport", "x": 838, "y": 208, "w": 134, "h": 28, "midi": [{"port": "daw", "type": "cc", "channel": 16, "number": 117}], "print": "circle"},
+    {"id": "pitch", "name": "Pitch wheel", "type": "wheel", "for": "turn", "group": "Wheels", "x": 34, "y": 312, "w": 44, "h": 150, "midi": [{"port": "keys", "type": "bend"}], "springs": true},
+    {"id": "mod", "name": "Mod wheel", "type": "wheel", "for": "turn", "group": "Wheels", "x": 96, "y": 312, "w": 44, "h": 150, "midi": [{"port": "keys", "type": "cc", "number": 1}]}
+  ]
+}

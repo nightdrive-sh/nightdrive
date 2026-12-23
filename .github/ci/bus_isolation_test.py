@@ -33,6 +33,7 @@ SENDERS = [
     "config/inbox/signal_emit.py",
     "plugins/calendar/lib/signal_emit.py",
     "plugins/contacts/lib/signal_emit.py",
+    "plugins/controllers/lib/bus.py",
     "plugins/mail/lib/signal_emit.py",
     "plugins/notes/lib/signal_emit.py",
     "plugins/recorder/lib/signal_emit.py",

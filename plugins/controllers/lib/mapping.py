@@ -1,0 +1,86 @@
+"""Which action each control does: the device's own to start with (devices/*.json's start), and what the user picked over
+them, in the shared settings (controllers.json, docs/sync.md), so it is the same on every computer.
+
+A key per control, "launchkey-mk3.knob1": "volume.system" ("" for none), and not an object per device: a sync then merges
+two computers' changes control by control, and a computer may have its own for one of them (`nightdrive sync`'s machines/).
+"""
+import os
+import re
+import sys
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/hypr/scripts"))
+import ndsettings  # noqa: E402
+
+AREA = "controllers"
+# What an action needs: a turn (a knob, a wheel) or a press (a pad, a button); target: the Home Assistant domains it takes.
+# Locks and covers aren't among them on purpose: a pad bumped mustn't open a door.
+ACTIONS = {
+    "volume.system": {"for": "turn", "group": "Volume", "name": "System volume"},
+    "volume.deck": {"for": "turn", "group": "Volume", "name": "Deck's volume"},
+    "volume.call": {"for": "turn", "group": "Volume", "name": "A call's volume"},
+    "volume.up": {"for": "press", "group": "Volume", "name": "Volume up"},
+    "volume.down": {"for": "press", "group": "Volume", "name": "Volume down"},
+    "brightness.builtin": {"for": "turn", "group": "Brightness", "name": "Built-in display"},
+    "ha.dim": {"for": "turn", "group": "Home Assistant", "name": "Dim a light", "target": ("light",)},
+    "ha.toggle": {"for": "press", "group": "Home Assistant", "name": "On and off",
+                  "target": ("light", "switch", "fan", "input_boolean")},
+    "ha.run": {"for": "press", "group": "Home Assistant", "name": "Run a scene or a script", "target": ("scene", "script")},
+    "claude.run": {"for": "press", "group": "Claude", "name": "Claude run"},
+    "deck.play": {"for": "press", "group": "Deck", "name": "Play, pause"},
+    "deck.next": {"for": "press", "group": "Deck", "name": "Next song"},
+    "deck.previous": {"for": "press", "group": "Deck", "name": "Previous song"},
+    "deck.like": {"for": "press", "group": "Deck", "name": "Like the song"},
+}
+ENTITY = re.compile(r"[a-z_]+\.[a-z0-9_]+")
+
+
+def split(action):
+    """"ha.dim:light.study" -> ("ha.dim", "light.study")"""
+    kind, _, target = action.partition(":")
+    return kind, target
+
+
+def problem(control, action):
+    """Why a control can't have an action, in words; None when it can"""
+    kind, target = split(action)
+    a = ACTIONS.get(kind)
+    if not a:
+        return f"no action {kind!r} (controllers actions lists them)"
+    if a["for"] != control["for"]:
+        return f"{control['name']} is {'turned' if control['for'] == 'turn' else 'pressed'}, and {kind} isn't for that"
+    if control.get("springs"):
+        return f"{control['name']} springs back to its middle, so it can't set a level: only its signal is of use"
+    want = a.get("target")
+    if not want:
+        return f"{kind} takes no target" if target else None
+    if not ENTITY.fullmatch(target) or target.split(".")[0] not in want:
+        return f"{kind} needs an entity: {kind}:{want[0]}.something ({', '.join(want)})"
+    return None
+
+
+def actions(device, values=None):
+    """{control: action} of a device now; a value that can't be (a newer Nightdrive's, a typo) is as none"""
+    values = ndsettings.read(AREA) if values is None else values
+    out = {}
+    for cid, c in device.controls.items():
+        a = values.get(f"{device.id}.{cid}", device.start.get(cid, ""))
+        if isinstance(a, str) and a and not problem(c, a):
+            out[cid] = a
+    return out
+
+
+def put(device, control, action):
+    """action: "" for none, None for the device's own again"""
+    ndsettings.update(AREA, {f"{device.id}.{control}": action})
+
+
+def stamp():
+    """Changes when the settings do: the files' times, cheap to ask every second"""
+    out = []
+    for p in (ndsettings.path(AREA), ndsettings.here_path(AREA)):
+        try:
+            st = os.stat(p)
+            out.append((st.st_mtime_ns, st.st_ino))
+        except OSError:
+            out.append(None)
+    return out

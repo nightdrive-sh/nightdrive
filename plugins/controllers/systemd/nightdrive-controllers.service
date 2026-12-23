@@ -1,0 +1,15 @@
+# Controllers' service (plugins/controllers/lib/service.py): a Launchkey's knobs, pads and buttons on the desktop while
+# Studio is closed. Enabled by install.sh. Stopped, it puts the controller back in its own mode.
+[Unit]
+Description=Nightdrive Controllers: a MIDI controller's knobs and pads on the desktop
+PartOf=nightdrive-session.target
+After=nightdrive-session.target nightdrive-signals.service
+OnFailure=nightdrive-unit-failed@%n.service
+
+[Service]
+ExecStart=%h/.local/bin/controllers serve
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=nightdrive-session.target

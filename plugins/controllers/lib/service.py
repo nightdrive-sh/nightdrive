@@ -1,0 +1,261 @@
+"""The service behind Controllers (nightdrive-controllers.service, #5755): holds each controller plugged in while its owner
+doesn't need it (holder.py), does each control's action (mapping.py) and sends its signal (bus.py), and lights the pads.
+
+One loop that sleeps until something happens: MIDI or a device coming and going (alsaseq.py), a Claude session's state, a
+light's. With no controller it only waits for one. Where each controller is, for `controllers status` and the window,
+is in $XDG_RUNTIME_DIR/nightdrive/controllers.json.
+"""
+import json
+import os
+import selectors
+import signal
+import socket
+import sys
+import time
+
+import alsaseq
+import bus
+import holder
+import layouts
+import levels
+import lights
+import mapping
+import palette
+import presses
+import runs
+
+SETTINGS_EVERY = 1.0            # s between looks at the settings' files, only while a controller is ours
+NAME = "nightdrive-controllers"     # our MIDI client's
+RECHECK = (0.05, 0.3)           # s after something came: a new client gets its name a moment after it is announced
+SCENE = (91, 108, 255)          # a scene's or a script's pad, which has no state to show
+
+
+def state_path():
+    base = os.environ.get("XDG_RUNTIME_DIR")
+    return os.path.join(base, "nightdrive", "controllers.json") if base else None
+
+
+class One:
+    """A kind of controller: who has it, its actions, and what its pads show"""
+
+    def __init__(self, seq, device, sessions_runs, watched, send=bus.send, start=presses.start, knob=levels.Knob):
+        self.seq, self.device, self.runs, self.lights = seq, device, sessions_runs, watched
+        self.send, self.start, self.knob = send, start, knob
+        self.holder = holder.Holder(seq, device)
+        self.turns = bus.Turns(send)
+        self.actions, self.knobs, self.shown = {}, {}, {}
+
+    @property
+    def held(self):
+        return self.holder.state == holder.HELD
+
+    def set_actions(self, actions):
+        """Knobs whose action changed get a new one; the others keep where they are"""
+        for cid in [c for c in self.knobs if actions.get(c) != self.actions.get(c)]:
+            self.knobs.pop(cid).stop()
+        self.actions = actions
+
+    def let_go(self):
+        """No longer ours: the knobs may be anywhere when it comes back"""
+        for k in self.knobs.values():
+            k.stop()
+        self.knobs, self.shown = {}, {}
+
+    def on_midi(self, addr, message, now):
+        port = self.holder.which(addr)
+        got = port and self.device.read(port, message)
+        if not got:
+            return
+        if got[0] == "layout":
+            if got[1] != self.holder.layout:
+                self.holder.layout, self.shown = got[1], {}
+            return
+        what, control, value = got
+        topic = layouts.topic(self.device, control["id"])
+        data = {"device": self.device.id, "control": control["id"], "name": control["name"], "value": round(value * 100)}
+        if what == "turn":
+            self.turns.turned(topic, data, now)
+            self.turn(control["id"], value)
+        else:
+            self.send(topic, data)
+            self.press(control["id"])
+
+    def turn(self, cid, value):
+        action = self.actions.get(cid)
+        if not action:
+            return
+        if cid not in self.knobs:
+            self.knobs[cid] = self.knob(levels.level(*mapping.split(action), self.lights.level))
+        self.knobs[cid].turn(round(value * levels.FULL))
+
+    def press(self, cid):
+        kind, target = mapping.split(self.actions.get(cid, ""))
+        argv = self.runs.opens(cid) if kind == "claude.run" else presses.command(kind, target) if kind else None
+        if argv:
+            self.start(argv)
+
+    def look(self, cid):
+        """(palette index, pulsing) of a pad"""
+        kind, target = mapping.split(self.actions.get(cid, ""))
+        if kind == "claude.run":
+            look = self.runs.look(cid)
+            return (palette.index(look[0]), look[1]) if look else (palette.OFF, False)
+        if kind == "ha.toggle":
+            colour = self.lights.colour(target)
+            return (palette.index(colour) if colour else palette.GREY), False
+        if kind == "ha.run":
+            return palette.index(SCENE, dim=True), False
+        return (palette.GREY if kind else palette.OFF), False
+
+    def paint(self):
+        """The pads as they should be, sending only what changed"""
+        if not self.held:
+            return
+        for c in self.device.lit():
+            want = self.look(c["id"])
+            if self.shown.get(c["id"]) == want:
+                continue
+            message = self.device.light(c, self.holder.layout, *want)
+            if message and self.holder.send(message):
+                self.shown[c["id"]] = want
+
+
+class Service:
+    def __init__(self, seq, devices, sessions=None, watched=None, **one):
+        self.seq = seq
+        self.sessions, self.runs = sessions or bus.Sessions(), runs.Runs()
+        self.lights = watched or lights.Lights()
+        self.ones = [One(seq, d, self.runs, self.lights, **one) for d in devices]
+        self.looks, self.stamp, self.settings_at, self.told = [0.0], None, 0.0, None
+
+    def look(self, now):
+        """Who has what, after something came or went"""
+        clients, inputs = self.seq.look()
+        for o in self.ones:
+            if o.holder.look(clients, inputs, now):
+                print(f"controllers: {o.device.name}: {o.holder.state}", file=sys.stderr, flush=True)
+                if not o.held:
+                    o.let_go()
+
+    def events(self, now):
+        for e in self.seq.read():
+            if e[0] == "midi":
+                for o in self.ones:
+                    o.on_midi(e[1], e[2], now)
+                continue
+            if e[0] == "gone":
+                for o in self.ones:
+                    if o.holder.gone(e[1]):
+                        o.let_go()
+            self.looks = [now, *(now + s for s in RECHECK)]
+
+    def settle(self, now):
+        """Everything that follows from what has come: the holders, the settings, the pads and their sources"""
+        if any(at <= now for at in self.looks):
+            self.looks = [at for at in self.looks if at > now]
+            self.look(now)
+        elif any((w := o.holder.wait(now)) is not None and now >= o.holder.since + holder.SETTLE for o in self.ones):
+            self.look(now)
+        held = [o for o in self.ones if o.held]
+        if held and now >= self.settings_at:
+            self.settings_at = now + SETTINGS_EVERY
+            stamp = mapping.stamp()
+            if stamp != self.stamp:
+                self.stamp, values = stamp, mapping.ndsettings.read(mapping.AREA)
+                for o in self.ones:
+                    o.set_actions(mapping.actions(o.device, values))
+        pads = [c for o in held for c in o.device.controls if o.actions.get(c) == "claude.run"]
+        if pads:
+            self.sessions.open(now)
+        elif self.sessions.sock:
+            self.sessions.close()
+            self.runs.clear()
+        self.runs.place(pads)
+        self.lights.follow([t for o in held for a in o.actions.values() for k, t in [mapping.split(a)] if k in ("ha.dim", "ha.toggle")])
+        for o in self.ones:
+            o.turns.flush(now)
+            o.paint()
+        self.tell()
+
+    def wait(self, now):
+        """Seconds the loop may sleep, None for until something comes"""
+        held = any(o.held for o in self.ones)
+        due = [at - now for at in self.looks] + [w for o in self.ones for w in (o.holder.wait(now), o.turns.wait(now)) if w is not None]
+        if held:
+            due.append(self.settings_at - now)
+        return max(0.0, min(due)) if due else None
+
+    def tell(self):
+        """state: absent, waiting (about to be taken), held (ours) or owner (its owner's)"""
+        state = {"devices": [{"id": o.device.id, "name": o.device.name, "state": o.holder.state, "owner": o.device.owner["name"],
+                              "runs": {c: s for c, s in self.runs.pads.items()} if o.held else {}} for o in self.ones]}
+        p = state_path()
+        if state == self.told or not p:
+            return
+        self.told = state
+        try:
+            os.makedirs(os.path.dirname(p), mode=0o700, exist_ok=True)
+            with open(p + ".new", "w", encoding="utf-8") as f:
+                json.dump(state, f)
+            os.replace(p + ".new", p)
+        except OSError as e:
+            print(f"controllers: {p}: {e}", file=sys.stderr, flush=True)
+
+    def run(self, stop):
+        """Until stop (a socket) has something to read"""
+        while True:
+            now = time.monotonic()
+            self.settle(now)
+            with selectors.DefaultSelector() as sel:
+                sel.register(self.seq.fileno(), selectors.EVENT_READ, "midi")
+                sel.register(stop, selectors.EVENT_READ, "stop")
+                if self.sessions.sock:
+                    sel.register(self.sessions.sock, selectors.EVENT_READ, "sessions")
+                if self.lights.proc:
+                    sel.register(self.lights.fileno(), selectors.EVENT_READ, "lights")
+                ready = {k.data for k, _ in sel.select(self.wait(time.monotonic()))}
+            if "stop" in ready:
+                return
+            if "midi" in ready:
+                self.events(time.monotonic())
+            if "sessions" in ready:
+                got = self.sessions.read()
+                if got is None:
+                    self.runs.clear()
+                else:
+                    self.runs.update(got)
+            if "lights" in ready:
+                self.lights.read()
+
+    def close(self):
+        for o in self.ones:
+            o.let_go()
+            o.holder.release()
+        self.lights.close()
+        self.sessions.close()
+        try:
+            os.remove(state_path() or "")
+        except OSError:
+            pass
+
+
+def main():
+    try:
+        seq = alsaseq.Seq(NAME)
+    except alsaseq.Failed as e:
+        # A container, or a kernel without the sequencer: nothing to hold, and no restart loop
+        print(f"controllers: no MIDI here: {e}", file=sys.stderr)
+        return 0
+    stop, wake = socket.socketpair()
+    stop.setblocking(False)
+    wake.setblocking(False)
+    signal.set_wakeup_fd(wake.fileno())
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, lambda *_: None)     # the loop ends by itself and gives the controller back
+    service = Service(seq, layouts.load())
+    try:
+        service.run(stop)
+    finally:
+        service.close()
+        seq.close()
+    return 0

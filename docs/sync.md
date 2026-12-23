@@ -132,6 +132,7 @@ nightdrive sync programs add dnf htop             # one installed before the lis
 | Calendar | `~/.config/calendar/calendars.conf`, `colors.json` | `calendar/` | – (its next sync) |
 | Recorder | `~/.config/recorder/settings.json`, but the mic | `recorder/` | – |
 | Forge in the top bar | in `settings/` (what it shows, changed with a right click on its icon) | `forge.json` (`bar`) | – (read at each update) |
+| Controllers | in `settings/`: the action of each knob, pad and button you changed (`"launchkey-mk3.knob1": "volume.system"`, `""` for none) | `controllers.json` | – (watched) |
 | Studio | in `settings/`: the metronome, on or off, its volume and the count-in | `studio.json` | – (watched) |
 | Deck | `~/.config/deck/config.toml` (`bitrate`) | `deck.json` | written to `config.toml` (Deck knows nothing of Nightdrive) |
 | Forge's materials | in `settings/`: your own values of a material (its temperatures, fan, flow …), over its bundled profile, and the materials you made (PLA+) | `forge.json` (`materials`, `custom_materials`, `deleted_materials`) | – (read when it slices) |
