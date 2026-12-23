@@ -36,6 +36,7 @@ class Files(appkeys_case.Case):
     STAND_INS = {LOOK: look((appkeys_case.Case.ROOT / LOOK).read_text())}
     STAYS = ("listing.py",)         # the folder's watch, started anew for each
     # The preview is a layer over the whole screen, with the window it would search or explain under it
+    GOES = ((["j"], "res", "Rest"), (["Tab"], "pla", "Play"), (["2", "/", "a"], "wor", "Work"), (["j"], "tra", "Trash"))
     STILL = {("preview", t): "the window is under it" for t in ("/", "⌘F", "?", "Ctrl↑", "Ctrl↓")}
 
     @classmethod
