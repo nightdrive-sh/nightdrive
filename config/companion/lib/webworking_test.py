@@ -61,6 +61,16 @@ SCRIPT = r"""
   // the page isn't narrow yet (appframe.js) and the log not at its end (toend.js), as nobody ever sees them (#5793)
   const drawn = () => new Promise(r => requestAnimationFrame(() => setTimeout(r)));
   const seen = e => !!e && !!e.getClientRects().length;
+  // The write row under it (writerow.css, #5792): the words' lines of room while empty, its lowest button's height, and
+  // whether the buttons are all in one row under the words, inside the box
+  const writing = root => {
+    const el = [...document.querySelectorAll(`${root} .wrow`)].find(seen);
+    if (!el) return null;
+    const area = el.querySelector("textarea"), a = area.getBoundingClientRect(), box = el.querySelector(".wr-field").getBoundingClientRect();
+    const buttons = [...el.querySelectorAll("button")].filter(seen).map(b => b.getBoundingClientRect());
+    return { lines: a.height / parseFloat(getComputedStyle(area).lineHeight), button: Math.min(...buttons.map(b => b.height)),
+             under: buttons.length > 1 && buttons.every(b => b.top >= a.bottom && b.top === buttons[0].top && b.bottom <= box.bottom) };
+  };
   // root's Working line or card (what), between its log and its field, all on the screen
   const look = async (root, what, below) => {
     await drawn();
@@ -68,7 +78,7 @@ SCRIPT = r"""
     const last = [...$(root).querySelectorAll(".te-box .msg, .te-box .steps")].pop()?.getBoundingClientRect();
     return { order: log.bottom <= it.top + 1 && it.bottom <= under.top + 1, gap: Math.round(under.top - it.bottom),
              last: !!last && last.bottom <= it.top + 1 && last.bottom > log.top, log: Math.round(log.height),
-             fits: under.bottom <= innerHeight + 1, words: $(`${root} ${what}`).textContent.trim() };
+             row: writing(root), fits: under.bottom <= innerHeight + 1, words: $(`${root} ${what}`).textContent.trim() };
   };
   const out = {};
   await until("the home", () => $('[data-app="tasks"]') && $('[data-act="open"][data-id]'));
@@ -220,6 +230,14 @@ class WorkingLineTest(unittest.TestCase):
                 self.under_the_log(self.seen[where])
                 self.assertTrue(self.seen[where]["words"].endswith("Working"))     # after its glyph
         self.assertTrue(self.seen["pm"]["stop"])
+
+    def test_the_buttons_are_under_the_words(self):
+        for where in ("pm", "task"):         # a session's field is behind Write at the computer
+            with self.subTest(where):
+                row = self.seen[where]["row"]
+                self.assertGreaterEqual(row["lines"], 2, row)
+                self.assertGreaterEqual(row["button"], 44, row)
+                self.assertTrue(row["under"], row)
 
     def test_it_goes_with_the_turn(self):
         self.assertEqual(self.seen["pmEnded"], {"stop": False, "card": False})
