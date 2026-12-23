@@ -83,7 +83,7 @@ Column {
     Component.onCompleted: { refresh(); WakeMachines.read(); ConnectScreens.read() }
     Connections { target: ConnectScreens; function onOpened() { m.close() } }
     // The screens too: one opened or closed elsewhere, a computer that came on or went off meanwhile
-    Timer { interval: 3000; repeat: true; running: true; onTriggered: { m.refresh(); ConnectScreens.read() } }
+    Timer { interval: 3000; repeat: true; running: true; onTriggered: { m.refresh(); ConnectScreens.poll() } }
     Timer { id: copiedTimer; interval: 1500; onTriggered: m.copied = "" }
     Timer { id: settleTimer; interval: Qt.styleHints.mouseDoubleClickInterval; onTriggered: m.settling = false }
 

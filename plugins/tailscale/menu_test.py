@@ -180,11 +180,22 @@ FloatingWindow {
         () => { out.closing = screenState()["den"]; shot("closing") },
         () => {}, () => {}, () => {},
         () => { out.ended = screenState()["den"]; out.ended.closes = w.closes
-                out.kept = out.kept === screens()["den"]; shot("ended") },   // the same row: the arrows stay on it
+                out.kept = out.kept === screens()["den"]; shot("ended")
+                screens()["den"].closeButton.navActivate() },   // Enter again on the ✕ that went: no second close   // the same row: the arrows stay on it
         () => {   // open again, from elsewhere: the menu closes at once, before the window comes forward
             ConnectScreens.machines = ConnectScreens.machines.map(x => x.name === "den" ? Object.assign({}, x, { open: true }) : x)
             screens()["den"].mainRow.navActivate()
             out.forward = w.closes; menu.active = false
+        },
+        () => { menu.active = true; w.closes = 0 },
+        () => {   // connecting, started elsewhere: dots with its ✕, and Enter doesn't close the menu. A computer that came on
+            // moves the rows: a click at once is dropped
+            ConnectScreens.machines = ConnectScreens.machines.map(x => x.name === "den" ? Object.assign({}, x, { open: true, connecting: true }) : x)
+                .concat([{ name: "aaa", online: true, connect: true, desktop: true }])
+            click(screens()["aaa"].mainRow)
+            screens()["den"].mainRow.navActivate()
+            out.coming = screenState()["den"]; out.coming.closes = w.closes; out.moved = ConnectScreens.isConnecting("aaa")
+            menu.active = false
         },
         () => { menu.active = true },
         () => {},
@@ -303,6 +314,13 @@ class Menu(unittest.TestCase):
         self.assertEqual((c["busy"], c["x"], c["clickable"]), (True, False, False), c)
         self.assertEqual((e["busy"], e["x"], e["detail"], e["clickable"], e["closes"]), (False, False, "", True, 0), e)
         self.assertIs(self.r["kept"], True, "a read made the rows anew")
+
+    def test_one_connecting_from_elsewhere_has_dots_and_its_x(self):
+        c = self.r["coming"]
+        self.assertEqual((c["busy"], c["x"], c["clickable"], c["closes"]), (True, True, False, 0), c)
+
+    def test_a_click_as_the_rows_move_does_nothing(self):
+        self.assertIs(self.r["moved"], False)
 
     def test_an_open_one_comes_forward_after_the_menu_closes(self):
         self.assertEqual(self.r["forward"], 1)

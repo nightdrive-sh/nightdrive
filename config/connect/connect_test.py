@@ -355,7 +355,8 @@ class Connect(unittest.TestCase):
                 json.dump({"Peer": {"a": {"DNSName": "pc.ts.net.", "OS": "linux", "Online": True},
                                     "b": {"DNSName": "lap.ts.net.", "OS": "linux", "Online": True}}}, f)
             rows = {m["name"]: m for m in json.loads(self.connect("--json").stdout)["machines"]}
-            self.assertEqual((rows["pc"]["open"], rows["lap"]["open"]), (True, False))   # Close beside Screen
+            self.assertEqual((rows["pc"]["open"], rows["lap"]["open"]), (True, False))   # ✕ on its row
+            self.assertIs(rows["pc"]["connecting"], False)   # its window is there
             r = self.connect("close", "pc", "--json", timeout=20)   # Close: the session ends on both sides
             self.assertEqual(json.loads(r.stdout), {"closed": "pc"}, r.stderr)
             out, _ = p.communicate(timeout=20)

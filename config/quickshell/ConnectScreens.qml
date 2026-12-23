@@ -22,6 +22,8 @@ Singleton {
     signal opened(string name)      // its window came: the menu that asked closes
 
     function read() { listProc.reread() }
+    // On a timer: a slow read (Tailscale not answering) is let finish, where read() would drop each one for the next
+    function poll() { listProc.running = true }
     function readViewing() { viewingProc.reread() }
 
     // The computers whose screen can be shown: one's own that are on, and known to have Nightdrive's desktop (a server
@@ -30,6 +32,8 @@ Singleton {
 
     function isConnecting(name) { return connecting[name] === true }
     function isOpen(name) { return machines.some(x => x.name === name && x.open) }
+    // Its session is on but its window still to come, whoever started it (a terminal, before Quickshell restarted)
+    function isComing(name) { return machines.some(x => x.name === name && x.connecting === true) }
     // Only forward, where open() would start a new session if its window went since the list was read
     function show(name) { showProc.createObject(c, { machine: name }).running = true }
     function isClosing(name) { return closing[name] === true }
@@ -106,7 +110,7 @@ Singleton {
                 try { r = JSON.parse(text.trim().split("\n").pop()) } catch (e) {}
                 if (r.error) Quickshell.execDetached(["notify-send", "-a", "Connect", "-i", "video-display", "--",
                                                       "Couldn't close " + machine + "'s screen", r.error])
-                else c.machines = c.machines.map(x => x.name === machine ? Object.assign({}, x, { open: false }) : x)   // at once
+                else c.machines = c.machines.map(x => x.name === machine ? Object.assign({}, x, { open: false, connecting: false }) : x)   // at once
                 if (!r.error && c.viewing.some(v => v.name === machine)) {
                     c.viewing = c.viewing.filter(v => v.name !== machine)   // at once
                     c.readViewing()   // a read begun before it closed is dropped

@@ -26,7 +26,8 @@
                  ({opened: true}) or it failed.
   connect [--json]
                  your computers in Tailscale and those `nightdrive wake` knows, Nightdrive's desktops first: {machines:
-                 [{name, ip, os, online, wake, connect, desktop}]}. connect: on and Linux (a server too); desktop: known
+                 [{name, ip, os, online, wake, connect, desktop, open, connecting}]}. open: shown here now,
+                 connecting: its window still to come. connect: on and Linux (a server too); desktop: known
                  to have a Nightdrive desktop, from files here and never asked over ssh (known.py: the computers in
                  `nightdrive sync`, and those connect has reached once); wake: off but `nightdrive wake` can start it.
                  Tailscale's menu and the Launcher offer its screen where connect and desktop are both true.
@@ -157,8 +158,10 @@ def cmd_list(a):
         folder = lib.local_dir()
     except ConnectError:
         folder = ""
-    for r in rows:   # its window open here now: Close beside Screen
-        r["open"] = bool(folder) and here.running(folder, r["name"]) is not None
+    for r in rows:   # open here now (✕ on its row), and whether its window is still to come
+        rec = here.running(folder, r["name"]) if folder else None
+        r["open"] = rec is not None
+        r["connecting"] = rec is not None and not rec.get("view")
     def line(r):
         state = "on, Nightdrive" if r["connect"] and r["desktop"] else "on" if r["connect"] else "off, can wake" if r["wake"] and not r["online"] else \
                 "not in Tailscale, can wake" if r["online"] is None else "off" if not r["online"] else \
