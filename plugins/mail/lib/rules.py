@@ -162,11 +162,19 @@ def rename_folder(account, old, new):
 
 
 def restore(added, removed):
-    """Takes back a change: the rules it added go, the ones it removed come back."""
-    keys = [(r["account"], kind_of(r), r[kind_of(r)]) for r in added + removed]
+    """Takes back a change: the rules it added go, the ones it removed come back. ValueError, and nothing changed, when
+    one of them has another folder by now: Claude's Undo can come long after, and a rule you made since is yours."""
+    def key(r):
+        return r["account"], kind_of(r), r[kind_of(r)]
+    known = {}
+    for r in added + removed:
+        known.setdefault(key(r), set()).add(r["folder"])
     with locked():
-        rules = [r for r in load() if (r["account"], kind_of(r), r[kind_of(r)]) not in keys]
-        save(rules + removed)
+        rules = load()
+        for r in rules:
+            if r["folder"] not in known.get(key(r), {r["folder"]}):
+                raise ValueError(f"Mail from {r[kind_of(r)]} has been sorted into {r['folder']} since: nothing was undone")
+        save([r for r in rules if key(r) not in known] + removed)
 
 
 def main():

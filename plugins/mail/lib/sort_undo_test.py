@@ -123,6 +123,17 @@ class SortUndo(unittest.TestCase):
         undo.perform(change, "undo")
         self.assertEqual(self.rules(), [("news@shop.fi", "Offers")])
 
+    def test_a_rule_made_since_stays(self):
+        self.run_lib("folders.py", "create", "acc", "Other")
+        sort = self.call("mail_sort", account="acc", folder="Offers", ids=["n1@shop.fi"])
+        remove = self.call("mail_rule_remove", account="acc", kind="sender", value="news@shop.fi")
+        self.run_lib("sorting.py", "learn", "acc", "Other", "n1@shop.fi")     # the user's own drag, later
+        for change in (remove, sort):
+            with self.assertRaisesRegex(run.ToolError, "sorted into Other since"):
+                undo.perform(change, "undo")
+            self.assertEqual(changes.get(change)["state"], "done")
+        self.assertEqual((self.rules(), self.folder_of("n2@shop.fi")), ([("news@shop.fi", "Other")], ["Offers"]))
+
     def test_an_account_that_is_gone_changes_no_rules(self):
         step = self.run_lib("sorting.py", "learn", "acc", "Offers", "n1@shop.fi")
         p = self.nightmail(stdin=json.dumps({**step, "account": "gone"}))
