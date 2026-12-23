@@ -87,13 +87,19 @@ def local_zone():
     return datetime.now().astimezone().tzinfo
 
 
+DAY = re.compile(r"\d{8}", re.ASCII)
+TIME = re.compile(r"(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)", re.ASCII)
+
+
 def parse_time(line):
     """A DATE or DATE-TIME as a date (all-day) or a naive local datetime; None if it can't be read"""
     v = line.value.strip()
     try:
-        if line.params.get("VALUE") == "DATE" or re.fullmatch(r"\d{8}", v):
+        if line.params.get("VALUE") == "DATE" or DAY.fullmatch(v):
             return datetime.strptime(v[:8], "%Y%m%d").date()
-        t = datetime.strptime(v[:15], "%Y%m%dT%H%M%S")
+        # As it is nearly always written; strptime, ~10 times slower over a list's 8 000 times, for the rest (#5776)
+        m = TIME.match(v)
+        t = datetime(*map(int, m.groups())) if m else datetime.strptime(v[:15], "%Y%m%dT%H%M%S")
     except ValueError:
         return None
     if v.endswith("Z"):
@@ -126,13 +132,14 @@ class Task:
         if not begins:
             raise ValueError("no VTODO in it")
         self.start = begins[0]
+        self._named = None
 
     def copy(self):
         """A task of its own with the same lines: store.load gives one of a file parsed before (#4940), and a change to
-        it mustn't reach the parsed one"""
+        it mustn't reach the parsed one. The Lines are shared: put() replaces a Line, and nothing writes in
+        one of a task from the store (the Hub's tasks_rule.py does, in tasks it parses itself)"""
         c = object.__new__(type(self))
-        c.lines = [Line(l.name, l.params, l.value) for l in self.lines]
-        c.start = self.start
+        c.lines, c.start, c._named = list(self.lines), self.start, None
         return c
 
     @classmethod
@@ -159,7 +166,14 @@ class Task:
                 yield i
 
     def line(self, name):
-        return next((self.lines[i] for i in self.own() if self.lines[i].name == name), None)
+        """The VTODO's first line of that name. Kept by name, as a list reads ~25 of each task's (#5776): for these
+        lines only, so a new list of them (merge.py) or one more is looked at again; put() says when one is replaced"""
+        if self._named is None or self._named[0] is not self.lines or self._named[1] != len(self.lines):
+            by_name = {}
+            for i in self.own():
+                by_name.setdefault(self.lines[i].name, self.lines[i])
+            self._named = (self.lines, len(self.lines), by_name)
+        return self._named[2].get(name)
 
     def get(self, name, default=""):
         l = self.line(name)
@@ -175,6 +189,7 @@ class Task:
 
     def put(self, line):
         """Replaces the property, or adds it before the VTODO's nested parts and its END"""
+        self._named = None
         idx = [i for i in self.own() if self.lines[i].name == line.name]
         if idx:
             self.lines[idx[0]] = line
