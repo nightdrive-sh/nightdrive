@@ -11,7 +11,7 @@ import mapping
 
 CONFIG = os.path.expanduser("~/.config/nightdrive/home-assistant")
 DOMAINS = {d for a in mapping.ACTIONS.values() for d in a.get("target", ())}
-DRAWN = ("id", "name", "type", "for", "group", "x", "y", "w", "h", "print", "light", "springs")
+DRAWN = ("id", "name", "type", "for", "group", "x", "y", "w", "h", "print", "light", "springs", "side", "ly", "tint")
 
 
 def devices(found=None):
@@ -27,7 +27,7 @@ def devices(found=None):
         controls = [{**{k: c[k] for k in DRAWN if k in c}, "signal": layouts.topic(d, c["id"]), "action": now.get(c["id"], ""),
                      "start": d.start.get(c["id"], ""), "own": f"{d.id}.{c['id']}" in values, **kept(c)} for c in d.controls.values()]
         out.append({"id": d.id, "name": d.name, "icon": d.data["icon"], "owner": d.owner["name"], "w": d.data["w"], "h": d.data["h"],
-                    "drawn": d.data.get("drawn", []), "controls": controls})
+                    "drawn": d.data.get("drawn", []), "controls": controls, **{k: d.data[k] for k in ("half", "core") if k in d.data}})
     return {"devices": out, "actions": [{"id": k, **a} for k, a in mapping.ACTIONS.items()]}
 
 

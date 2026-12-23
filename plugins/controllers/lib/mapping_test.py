@@ -16,6 +16,7 @@ import levels  # noqa: E402
 import mapping  # noqa: E402
 import palette  # noqa: E402
 import presses  # noqa: E402
+import wl  # noqa: E402
 
 
 class MappingTest(unittest.TestCase):
@@ -25,12 +26,13 @@ class MappingTest(unittest.TestCase):
     def test_every_device_file_is_whole(self):
         for d in layouts.load():
             for cid, c in d.controls.items():
-                self.assertIn(c["for"], ("turn", "press"), cid)
-                self.assertTrue(c["midi"], cid)
+                self.assertIn(c["for"], ("turn", "press", "move"), cid)
+                self.assertTrue(c["midi"] if d.midi else c.get("keys") or c.get("axes"), cid)
                 self.assertTrue(0 <= c["x"] and c["x"] + c["w"] <= d.data["w"] and c["y"] + c["h"] <= d.data["h"], cid)
             for cid, a in d.start.items():
                 self.assertIsNone(mapping.problem(d.controls[cid], a), cid)
-            self.assertEqual(len(d.by_midi), sum(len(c["midi"]) for c in d.controls.values()), "one control a message")
+            self.assertFalse(bool(d.midi) == bool(d.pad), "one of the two")
+            self.assertEqual(len(d.by_midi), sum(len(c.get("midi", ())) for c in d.controls.values()), "one control a message")
 
     def test_the_users_pick_over_the_devices_own(self):
         values = {"launchkey-mk3.knob1": "ha.dim:light.study", "launchkey-mk3.pad1": "", "launchkey-mk3.pad2": "robot.dance",
@@ -52,6 +54,8 @@ class MappingTest(unittest.TestCase):
         for kind, a in mapping.ACTIONS.items():
             if a["for"] == "turn":
                 levels.level(kind, "light.x", lambda e: None)
+            elif kind.startswith("key."):
+                self.assertTrue(a["for"] == "move" or presses.KEYS[kind[4:]] in wl.KEYS)
             elif kind != "claude.run":
                 self.assertTrue(presses.command(kind, "light.x"))
 
@@ -61,6 +65,9 @@ class MappingTest(unittest.TestCase):
             self.assertEqual(cli.main(["set", "launchkey-mk3", "knob1", "none"]), 0)
             self.assertEqual(cli.main(["set", "knob6", "ha.dim:cover.door"]), 1)
             self.assertEqual(cli.main(["set", "knob99", "volume.system"]), 1)
+            self.assertEqual(cli.main(["set", "up", "deck.play"]), 1, "both have one")
+            self.assertEqual((cli.main(["set", "xbox", "up", "key.up"]), cli.main(["reset", "xbox", "up"])), (0, 0))
+            self.assertEqual((cli.main(["set", "lb", "deck.play"]), cli.main(["reset", "lb"]), cli.main(["list"])), (0, 0, 0))
         with open(mapping.ndsettings.path(mapping.AREA)) as f:
             self.assertEqual(json.load(f), {"launchkey-mk3.knob6": "ha.dim:light.study", "launchkey-mk3.knob1": ""})
         self.assertNotIn("knob1", mapping.actions(self.device))

@@ -51,7 +51,7 @@ rules use most.
 
 **Plugins**
 
-- Controllers: each knob, pad and button of a Launchkey (`launchkey.pad.5`; its README › Signals).
+- Controllers: each knob, pad and button of a Launchkey (`launchkey.pad.5`) and of an Xbox controller (`xbox.a`); its README › Signals.
 - Garage: a VM started, up or stopped, and a snapshot taken.
 - Forge: a 3D print started, paused, done or failed, and what the printer does.
 - Files: a long copy or move done.

@@ -11,6 +11,7 @@ import mapping
 
 # inotify's events: a file written, moved in or out, made or removed
 CLOSE_WRITE, MOVED, CREATE, DELETE = 0x8, 0xC0, 0x100, 0x200
+ATTRIB = 0x4                # its permissions: udev lets the user in a moment after a device's file has come
 FAR = 10 * 365 * 86400      # s: the timer never comes by itself
 # Where sync keeps this machine's name, which picks its own folder: a join writes it after it has moved the folder
 SYNC = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "nightdrive/sync")
@@ -29,9 +30,8 @@ class Settings:
             self.failed()
         self.watch()
 
-    @staticmethod
-    def failed():
-        print(f"controllers: the settings aren't followed: {os.strerror(ctypes.get_errno())}", file=sys.stderr, flush=True)
+    def failed(self):
+        print(f"controllers: {type(self).__name__.lower()} aren't followed: {os.strerror(ctypes.get_errno())}", file=sys.stderr, flush=True)
 
     def fileno(self):
         return self.fd
@@ -56,6 +56,18 @@ class Settings:
         if self.fd >= 0:
             os.close(self.fd)
         self.fd = -1
+
+
+class Inputs(Settings):
+    """Readable when an input device came or went (gamepad.py looks which)"""
+
+    def __init__(self, folder="/dev/input"):
+        self.folder = folder
+        super().__init__()
+
+    def watch(self):
+        if self.fd >= 0 and self.libc.inotify_add_watch(self.fd, os.fsencode(self.folder), CREATE | ATTRIB | DELETE) < 0:
+            self.failed()
 
 
 class Resume:

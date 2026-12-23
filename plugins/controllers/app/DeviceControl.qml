@@ -13,7 +13,8 @@ Item {
     readonly property var entry: view.store.entry(view.device.id, control.id)
     readonly property bool has: !!entry && !view.away
     readonly property bool picked: view.picked === control.id
-    readonly property bool round: control.type === "knob"
+    readonly property bool round: ["knob", "round", "stick"].indexOf(control.type) >= 0
+    readonly property bool pads: !!control.side       // a game controller's: its action's words are beside the body (DeviceLabel)
     readonly property var live: view.live.pads && view.live.pads[control.id] || null
     // Where it stands: its action's level, else where the device says it is
     readonly property real value: {
@@ -43,7 +44,7 @@ Item {
     Loader {
         id: face
         anchors.fill: parent
-        sourceComponent: ({ knob: knob, wheel: wheel, pad: pad })[root.control.type] || button
+        sourceComponent: ({ knob: knob, wheel: wheel, pad: pad, stick: stick })[root.control.type] || button
     }
     Component {
         id: knob
@@ -64,6 +65,19 @@ Item {
         }
     }
     Component {
+        id: stick
+        Rectangle {
+            radius: width / 2
+            color: root.view.hollow
+            Rectangle {
+                anchors.centerIn: parent
+                width: parent.width * 0.74; height: width; radius: width / 2
+                border.width: Math.max(1, 5 * root.u); border.color: root.view.cap
+                gradient: Gradient { GradientStop { position: 0; color: root.view.buttonTop } GradientStop { position: 1; color: root.view.buttonFoot } }
+            }
+        }
+    }
+    Component {
         id: pad
         DevicePad { view: root.view; entry: root.has ? root.entry : null; live: root.live }
     }
@@ -72,9 +86,12 @@ Item {
         Rectangle {
             readonly property string stamp: root.control.print || ""
             readonly property bool glyph: /^[a-z][a-z0-9-]+$/.test(stamp)
-            radius: 6 * root.u
+            radius: root.round ? width / 2 : (root.control.type === "bumper" ? 12 : 6) * root.u
+            topLeftRadius: root.control.type === "trigger" ? 26 * root.u : radius
+            topRightRadius: topLeftRadius
+            border.width: root.pads ? 1 : 0; border.color: root.view.track
             gradient: Gradient { GradientStop { position: 0; color: root.view.buttonTop } GradientStop { position: 1; color: root.view.buttonFoot } }
-            Rectangle { width: parent.width - 2 * parent.radius; x: parent.radius; height: 1; color: root.view.shine }
+            Rectangle { visible: !root.round && root.control.type !== "trigger"; width: parent.width - 2 * parent.radius; x: parent.radius; height: 1; color: root.view.shine }
             Text {
                 textFormat: Text.PlainText
                 anchors.centerIn: parent
@@ -84,8 +101,9 @@ Item {
                 lineHeight: 1.1
                 text: parent.glyph ? Icons.g(parent.stamp) : parent.stamp
                 font.family: parent.glyph ? Icons.familyLight : root.c.font
-                font.pixelSize: Math.max(1, (parent.glyph ? 16 : root.control.w < 50 ? 9.5 : 11) * root.u)
-                color: root.control.id === "record" ? root.view.red : root.has ? root.view.bright : root.view.printed
+                font.pixelSize: Math.max(1, (root.round ? root.control.w * (parent.glyph ? 0.52 : 0.44) : root.pads ? 14 : parent.glyph ? 16 : root.control.w < 50 ? 9.5 : 11) * root.u)
+                font.weight: root.pads && !parent.glyph ? Theme.weight.demibold : Theme.weight.normal
+                color: root.control.tint ? root.control.tint : root.control.id === "record" ? root.view.red : root.has ? root.view.bright : root.view.printed
             }
         }
     }
@@ -104,7 +122,7 @@ Item {
     // The action under it. A pad has its own, and a tall button between the pads no room
     Text {
         textFormat: Text.PlainText
-        visible: root.has && root.control.type !== "pad" && !(root.control.type === "button" && root.control.w < 50)
+        visible: root.has && !root.pads && root.control.type !== "pad" && !(root.control.type === "button" && root.control.w < 50)
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height + (root.round ? 4 : 3) * root.u
         width: (root.round ? 74 : root.control.w + 6) * root.u

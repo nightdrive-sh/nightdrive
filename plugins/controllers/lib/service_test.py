@@ -55,6 +55,19 @@ class SomeLights:
         pass
 
 
+class NoDesk:
+    sock, locked = None, False
+
+    def wait(self, now):
+        return None
+
+    def open(self):
+        return False
+
+    def close(self):
+        pass
+
+
 class FakeKnob:
     made = []
 
@@ -78,8 +91,8 @@ class ServiceTest(unittest.TestCase):
         self.seq, self.signals, self.started, self.now = fakeseq.FakeSeq(), [], [], 100.0
         FakeKnob.made = []
         self.lights = SomeLights()
-        self.s = service.Service(self.seq, layouts.load(), NoSessions(), self.lights, send=lambda t, d: self.signals.append((t, d)),
-                                 start=self.started.append, knob=FakeKnob)
+        self.s = service.Service(self.seq, [d for d in layouts.load() if d.midi], NoSessions(), self.lights, desk=NoDesk(), send=lambda t, d: self.signals.append((t, d)),
+                                 start=self.started.append, midi={"knob": FakeKnob})
         self.addCleanup(self.s.close)
         self.one = self.s.ones[0]
         for f in (mapping.ndsettings.path(mapping.AREA),):

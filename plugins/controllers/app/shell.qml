@@ -75,7 +75,7 @@ ShellRoot {
             const has = store.count(device) + " of " + device.controls.length + " controls have an action"
             return ({ owner: (store.live[device.id] || {}).owner + " has it. Your actions come back when it closes.",
                       held: "Free · " + has, off: "Off: nothing here works until you turn it on",
-                      absent: "Not plugged in · " + has, waiting: "Just plugged in · " + has })[where] || ""
+                      unread: "This computer can't read it: a part it needs is missing", absent: "Not connected · " + has, waiting: "Just connected · " + has })[where] || ""
         }
 
         IpcHandler {

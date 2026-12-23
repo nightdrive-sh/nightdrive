@@ -40,7 +40,7 @@ def devices(home, env):
     env["NIGHTDRIVE_CONTROLLERS_DEVICES"] = str(folder)
 
 
-def told(runtime, state="held", **more):
+def told(runtime, state="held", xbox="absent", **more):
     """The service's state file as service.py writes it"""
     runs = {"pad1": ([164, 92, 255], False, "#501 Mail: search by sender", "working"), "pad2": ([255, 140, 30], True, "Notes: tables", "asking"),
             "pad3": ([0, 255, 0], False, "Deck: gapless", "done")}
@@ -50,10 +50,12 @@ def told(runtime, state="held", **more):
     if state == "held":
         device.update({"levels": {"knob1": 48, "knob2": 70, "knob3": 60, "knob4": 80, "knob5": 64}, "places": {"mod": 20}, "touched": [0, ""],
                        "pads": pads, **more})
+    pad = {"id": "xbox", "name": "Xbox controller", "state": xbox, "owner": "A game", "runs": {},
+           **({"levels": {}, "places": {}, "touched": [0, ""], "pads": {}} if xbox == "held" else {})}
     path = Path(runtime) / "nightdrive/controllers.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     new = path.with_name("controllers.json.new")
-    new.write_text(json.dumps({"devices": [device]}))
+    new.write_text(json.dumps({"devices": [device, pad]}))
     new.replace(path)
 
 

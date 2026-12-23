@@ -89,6 +89,20 @@ class Window(unittest.TestCase):
         (Path(self.app.env["XDG_RUNTIME_DIR"]) / "nightdrive/controllers.json").unlink()
         self.shows("Turn on")
 
+    def test_the_xbox_controller(self):
+        self.app.call("controllers", "pick", "xbox", "guide")
+        self.shows("Xbox button", "xbox.guide", "Launcher", "Next window", "Move", "Volume up")
+        fake_home.told(self.app.env["XDG_RUNTIME_DIR"], xbox="held")
+        self.shows("Free · 16 of 18 controls have an action")
+        self.app.call("controllers", "pick", "xbox", "ls")
+        s = self.app.press("Return")
+        self.assertEqual([r["text"].split(" | ")[0] for r in s["rows"]], ["No action", "Move in lists", "Scroll"], "a stick's only")
+        self.app.press("Up", "Return")
+        self.shows("Left stick: No action")
+        self.assertEqual(self.saved(), {"xbox.ls": ""})
+        fake_home.told(self.app.env["XDG_RUNTIME_DIR"], xbox="owner")
+        self.shows("A game has it. Your actions come back when it closes.")
+
     def test_a_wheel_that_springs_back_has_nothing_to_pick(self):
         self.app.call("controllers", "pick", "launchkey-mk3", "pitch")
         s = self.shows("Pitch wheel", "It springs back to its middle, so it can't set a level. Rules can use its signal."[:80])

@@ -2,7 +2,7 @@ import QtQuick
 import qs
 
 // What is on the drawing and does nothing here (the device file's `drawn`): the display, a printed button of the device's
-// own, the piano keys.
+// own, the piano keys, a stick's hollow.
 Item {
     id: root
     required property var view
@@ -12,7 +12,7 @@ Item {
     width: modelData.w * u; height: modelData.h * u
     Loader {
         anchors.fill: parent
-        sourceComponent: ({ display: displayPart, print: printPart, keys: keysPart })[root.modelData.type] || null
+        sourceComponent: ({ display: displayPart, print: printPart, keys: keysPart, well: wellPart })[root.modelData.type] || null
     }
     Component {
         id: displayPart
@@ -38,6 +38,11 @@ Item {
                 }
             }
         }
+    }
+    // The hollow a stick or the d-pad sits in
+    Component {
+        id: wellPart
+        Rectangle { radius: width / 2; color: "#1f1f27" }
     }
     Component {
         id: printPart

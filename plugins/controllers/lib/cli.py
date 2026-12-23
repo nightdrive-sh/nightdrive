@@ -1,8 +1,8 @@
 """controllers: what the buttons, knobs and pads of your controllers do (README.md).
 
   controllers                              open the window, or bring it forward (open CONTROL: with that one picked)
-  controllers status [--json]              each controller: plugged in, and who has it
-  controllers list [DEVICE] [--json]       its controls, their actions and signals
+  controllers status [--json]              each controller: connected, and who has it
+  controllers list [DEVICE] [--json]       the controls, their actions and signals
   controllers actions [--json]             the actions there are
   controllers set [DEVICE] CONTROL ACTION  gives a control an action (knob6 ha.dim:light.study), "none" for none
   controllers reset [DEVICE] CONTROL       the action it came with
@@ -26,7 +26,7 @@ import mapping
 import window
 
 UNIT = "nightdrive-controllers.service"
-WORDS = {"absent": "not plugged in", "waiting": "plugged in", "held": "in use here", "owner": "{owner} has it"}
+WORDS = {"absent": "not connected", "waiting": "connected", "unread": "can't be read here (controllers needs MIDI for a Launchkey, python3-evdev for an Xbox controller)", "held": "in use here", "owner": "{owner} has it"}
 
 
 class Wrong(Exception):
@@ -34,14 +34,19 @@ class Wrong(Exception):
 
 
 def device_of(args, rest):
-    """The device named first, or the only one there is; rest: how many arguments come after it"""
+    """The device named first, or the one that has the control; rest: how many arguments come after it"""
     devices = {d.id: d for d in layouts.load()}
     if len(args) > rest:
         name, args = args[0], args[1:]
         if name not in devices:
             raise Wrong(f"no controller {name}: {', '.join(devices)}")
         return devices[name], args
-    return next(iter(devices.values())), args
+    having = [d for d in devices.values() if args[0] in d.controls]
+    if len(having) > 1:
+        raise Wrong(f"{args[0]} is on {' and '.join(d.id for d in having)}: name the one before it")
+    if not having:
+        raise Wrong(f"no controller has {args[0]} (controllers list)")
+    return having[0], args
 
 
 def control_of(device, cid):
@@ -63,6 +68,18 @@ def status(as_json):
     if not got["running"]:
         return "The service isn't running: controllers enable"
     return "\n".join(f"{d['name']}: {WORDS[d['state']].format(**d)}" for d in got["devices"])
+
+
+def listings(args, as_json):
+    """The device named, or every one"""
+    found = [d for d in layouts.load() if not args or d.id == args[0]]
+    if not found:
+        raise Wrong(f"no controller {args[0]}: {', '.join(d.id for d in layouts.load())}")
+    if args:
+        return listing(found[0], as_json)
+    if as_json:
+        return json.dumps({"devices": [json.loads(listing(d, True)) for d in found]}, ensure_ascii=False)
+    return "\n\n".join(f"{d.name} ({d.id})\n{listing(d, False)}" for d in found)
 
 
 def listing(device, as_json):
@@ -130,7 +147,7 @@ def main(argv):
         if cmd in ("drawing", "levels", "things"):
             print(json.dumps({"drawing": window.devices, "levels": levels.now, "things": window.things}[cmd](), ensure_ascii=False))
             return 0
-        print({"status": lambda: status(as_json), "list": lambda: listing(device_of(args, 0)[0], as_json),
+        print({"status": lambda: status(as_json), "list": lambda: listings(args, as_json),
                "actions": lambda: actions(as_json), "set": lambda: put(args), "restore": lambda: restore(args), "reset": lambda: reset(args)}[cmd]())
         return 0
     except Wrong as e:

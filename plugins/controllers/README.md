@@ -3,6 +3,9 @@
 Your Launchkey MK3's knobs, pads and buttons work the desktop while Studio is closed: a knob turns the volume, a pad shows
 a Claude run in colour, Play plays Deck. Open Studio and it has the keyboard at once; close it and the desktop has it back.
 
+An Xbox controller works the desktop from the couch while no game runs: the Launcher, windows, Deck and the volume. Start a
+game and it has the controller; quit it and the desktop has it back.
+
 A preview. Controllers in the Launcher (or `controllers`) opens its window: the device drawn as it is, with what each control
 does on it, the pads in their lights and the knobs where their levels are.
 
@@ -12,6 +15,21 @@ does on it, the pads in their lights and the knobs where their levels are.
 - Pads 1–6 (the upper row): your Claude runs, each on its own pad until it ends. Purple works, pulsing orange asks you, orange has stopped, green is ready. A press opens it.
 - Track ◀ ▶ and Play: Deck's previous, next, and play or pause.
 - The keys do nothing here, and nothing reads them.
+
+The Xbox controller's:
+
+| Control | |
+| --- | --- |
+| Xbox button | The Launcher, open or closed |
+| Left stick, A, B | Move in lists, open (Enter), back (Esc), in any window |
+| Right stick | Scroll |
+| LB, RB | Previous, next window of the workspace |
+| LT, RT | Previous, next workspace |
+| D-pad ▲ ▼, ◀ ▶ | Volume, Deck's previous and next |
+| X, Y | Deck: play or pause, like |
+| View | [Games](../games/README.md): there LB and RB change the view, and Y is Game Mode |
+
+Menu and Share are free. For the d-pad to move in lists, give its buttons Move up, Move down and so on.
 
 A knob never makes a level jump: turned up, the level rises from where it is, and meets the knob at the end.
 
@@ -37,10 +55,11 @@ The same from a terminal:
 | Command | What it does |
 | --- | --- |
 | `controllers`, `controllers open pad5` | The window, with that control picked |
-| `controllers status` | Whether the controller is plugged in, and who has it |
-| `controllers list` | Its controls, their actions and signals |
+| `controllers status` | Whether each controller is connected, and who has it |
+| `controllers list`, `list xbox` | The controls, their actions and signals |
 | `controllers actions` | The actions there are |
 | `controllers set knob6 ha.dim:light.study` | Gives a control an action; `none` for none |
+| `controllers set xbox up key.up` | The same for a control two devices have |
 | `controllers reset knob6` | The action it came with |
 | `controllers disable`, `enable` | The service off or on |
 | `controllers uninstall`, `install` | Out of your apps with its service, or back; your actions stay |
@@ -56,12 +75,18 @@ Every control sends one too, with an action or without, so a [rule](../../docs/s
     nightdrive signals watch 'launchkey.*'    # see them as you press
     nightdrive rules add launchkey.pad.9 --run 'nightdrive screenshot full'
 
+The Xbox controller's are `xbox.a`, `xbox.lb`, `xbox.menu` …, and a stick's has its `direction` (`xbox.ls`).
+
 A knob sends once it comes to rest (`launchkey.knob.1`, its `value` 0–100), a pad and a button as they go down
-(`launchkey.pad.5`, `launchkey.play`). While Studio has the keyboard none are sent.
+(`launchkey.pad.5`, `launchkey.play`). While Studio has the keyboard, or a game the controller, none are sent.
 
 ## Good to know
 
 - If another music program needs the Launchkey's DAW mode, `controllers disable` first: only Studio is known to it.
-- A device is a file in `devices/`: its controls, their MIDI and their places on the drawing.
+- A game is one in Games, any of Steam's, one in Gamescope, or Steam's Big Picture. While one runs the controller is the game's, also when another window is in front. If a game isn't known, add it to your apps with the category Game.
+- While the desktop has the Xbox controller, no other program gets its buttons, Steam in the background neither.
+- On a locked screen only the volume, Deck and Home Assistant's actions work.
+- A PlayStation controller isn't known here yet: its home button opens [Games](../games/README.md) as before.
+- A device is a file in `devices/`: its controls, what they send and their places on the drawing.
 
-Needs: a Novation Launchkey MK3 (25, 37, 49, 61 or 88)
+Needs: a Novation Launchkey MK3 (25, 37, 49, 61 or 88), or an Xbox controller over [Bluetooth](../../docs/top-bar.md#bluetooth) or a cable

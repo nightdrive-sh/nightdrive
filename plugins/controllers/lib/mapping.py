@@ -12,7 +12,7 @@ sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../..
 import ndsettings  # noqa: E402
 
 AREA = "controllers"
-# What an action needs: a turn (a knob, a wheel) or a press (a pad, a button); target: the Home Assistant domains it takes.
+# What an action needs: a turn (a knob, a wheel), a press (a pad, a button) or a move (a stick); target: the Home Assistant domains it takes.
 # Locks and covers aren't among them on purpose: a pad bumped mustn't open a door. icon and short (its name where there is
 # little room): for the window; lit: it shows as a pad's light, so the window offers it on pads only.
 ACTIONS = {
@@ -31,7 +31,22 @@ ACTIONS = {
     "deck.next": {"for": "press", "group": "Deck", "name": "Next song", "icon": "skip-forward", "short": "Next"},
     "deck.previous": {"for": "press", "group": "Deck", "name": "Previous song", "icon": "skip-back", "short": "Previous"},
     "deck.like": {"for": "press", "group": "Deck", "name": "Like the song", "icon": "heart", "short": "Like"},
+    "desktop.launcher": {"for": "press", "group": "Desktop", "name": "Launcher", "icon": "rocket"},
+    "desktop.games": {"for": "press", "group": "Desktop", "name": "Games", "icon": "gamepad-2"},
+    "window.next": {"for": "press", "group": "Desktop", "name": "Next window", "icon": "arrow-right"},
+    "window.previous": {"for": "press", "group": "Desktop", "name": "Previous window", "icon": "arrow-left"},
+    "workspace.next": {"for": "press", "group": "Desktop", "name": "Next workspace", "icon": "chevron-right"},
+    "workspace.previous": {"for": "press", "group": "Desktop", "name": "Previous workspace", "icon": "chevron-left"},
+    "key.enter": {"for": "press", "group": "Desktop", "name": "Open what is picked", "icon": "corner-down-left", "short": "Open"},
+    "key.back": {"for": "press", "group": "Desktop", "name": "Back", "icon": "undo-2"},
+    "key.up": {"for": "press", "group": "Desktop", "name": "Move up", "icon": "arrow-up"},
+    "key.down": {"for": "press", "group": "Desktop", "name": "Move down", "icon": "arrow-down"},
+    "key.left": {"for": "press", "group": "Desktop", "name": "Move left", "icon": "move-left"},
+    "key.right": {"for": "press", "group": "Desktop", "name": "Move right", "icon": "move-right"},
+    "key.move": {"for": "move", "group": "Desktop", "name": "Move in lists", "icon": "move", "short": "Move"},
+    "key.scroll": {"for": "move", "group": "Desktop", "name": "Scroll", "icon": "scroll-text"},
 }
+USED = {"turn": "turned", "press": "pressed", "move": "moved"}
 ENTITY = re.compile(r"[a-z_]+\.[a-z0-9_]+")
 
 
@@ -48,7 +63,9 @@ def problem(control, action):
     if not a:
         return f"no action {kind!r} (controllers actions lists them)"
     if a["for"] != control["for"]:
-        return f"{control['name']} is {'turned' if control['for'] == 'turn' else 'pressed'}, and {kind} isn't for that"
+        return f"{control['name']} is {USED[control['for']]}, and {kind} isn't for that"
+    if a.get("lit") and not control.get("light"):
+        return f"{control['name']} has no light, and {kind} shows as one"
     if control.get("springs"):
         return f"{control['name']} springs back to its middle, so it can't set a level: only its signal is of use"
     want = a.get("target")

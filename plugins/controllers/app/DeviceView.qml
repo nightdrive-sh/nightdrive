@@ -15,7 +15,10 @@ Item {
     readonly property string where: store.state(device.id)
     readonly property bool away: where === "owner"         // its owner has it: the actions wait
     readonly property var live: store.held(device.id) ? store.live[device.id] : ({})
-    readonly property real unit: Math.max(0.1, Math.min(width / device.w, height / device.h, 1.35))
+    // A game controller has its actions' words beside it; without the room for them only its middle (core) is drawn
+    readonly property bool beside: !!device.core && Math.min(width / device.w, height / device.h) >= 0.72
+    readonly property real wide: device.core && !beside ? device.core[1] : device.w
+    readonly property real unit: Math.max(0.1, Math.min(width / wide, height / device.h, 1.35))
     readonly property bool small: unit < 0.72               // too small for the actions' names: their icons
     signal clicked(string id)
 
@@ -46,7 +49,7 @@ Item {
     readonly property var said: {
         if (away) return [(live.owner || store.live[device.id].owner), "has it"]
         if (where === "off") return ["Nightdrive", "Off"]
-        if (where !== "held") return ["Nightdrive", "Not plugged in"]
+        if (where !== "held") return ["Nightdrive", "Not connected"]
         const id = (live.touched || [0, ""])[1], e = id ? store.entry(device.id, id) : null
         const control = device.controls.find(x => x.id === id)
         if (!control) return ["Nightdrive", "Ready"]
@@ -58,10 +61,13 @@ Item {
     Item {
         id: body
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: root.wide === root.device.w ? 0 : (root.device.w / 2 - root.device.core[0] - root.wide / 2) * root.unit
         width: root.device.w * root.unit; height: root.device.h * root.unit
         y: Math.max(0, (root.height - height) / 2)
-        RectangularShadow { anchors.fill: parent; radius: 16 * root.unit; blur: 40; offset.y: 14; color: Qt.rgba(0, 0, 0, 0.4) }
+        Loader { active: !!root.device.half; anchors.fill: parent; sourceComponent: PadBody { view: root } }
+        RectangularShadow { visible: !root.device.half; anchors.fill: parent; radius: 16 * root.unit; blur: 40; offset.y: 14; color: Qt.rgba(0, 0, 0, 0.4) }
         Rectangle {
+            visible: !root.device.half
             anchors.fill: parent
             radius: 16 * root.unit
             border.color: Qt.rgba(1, 1, 1, 0.07)
@@ -74,6 +80,14 @@ Item {
         Repeater {
             model: root.device.controls
             delegate: DeviceControl {
+                required property var modelData
+                view: root; control: modelData
+                onClicked: root.clicked(modelData.id)
+            }
+        }
+        Repeater {
+            model: root.beside ? root.device.controls : []
+            delegate: DeviceLabel {
                 required property var modelData
                 view: root; control: modelData
                 onClicked: root.clicked(modelData.id)

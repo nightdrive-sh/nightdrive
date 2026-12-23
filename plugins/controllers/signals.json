@@ -16,6 +16,24 @@
         "when I press Record on the Launchkey, start Recorder"
       ],
       "source": "Controllers' service (plugins/controllers/lib/bus.py, #5755)"
+    },
+    {
+      "name": "xbox.*",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A control of an Xbox controller used while no game runs, each its own topic: xbox.a, .b, .x, .y, .lb, .rb (bumpers), .lt, .rt (triggers), .guide (the Xbox button), .view, .menu, .share, .up, .down, .left, .right (the d-pad), .ls and .rs (the sticks). A button sends as it goes down, a trigger past its middle, a stick once for each push in a direction. Sent whether the control has an action or not.",
+      "data": {
+        "device": "the controller's id (xbox)",
+        "control": "the control's id (a, lb, ls)",
+        "name": "its name (Left bumper)",
+        "value": "100 for a button, how far a trigger had gone; none for a stick",
+        "direction": "a stick's only: up, down, left or right"
+      },
+      "examples": [
+        "when I press Menu on the Xbox controller, turn Do Not Disturb on",
+        "when I press Share on the controller, take a screenshot"
+      ],
+      "source": "Controllers' service (plugins/controllers/lib/pad.py, #5757)"
     }
   ]
 }

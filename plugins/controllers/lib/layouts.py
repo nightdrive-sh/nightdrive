@@ -1,6 +1,6 @@
-"""The devices as data (../devices/*.json): each control's place on the drawing, its MIDI and the action it starts with.
-Reads a device's messages as its controls, and says which message lights a pad. A new MIDI controller is a new file
-there; what a file may hold is what this one reads."""
+"""The devices as data (../devices/*.json): each control's place on the drawing, what it sends and the action it starts with.
+Reads a MIDI device's messages as its controls, and says which message lights a pad; a game controller's are gamepad.py's.
+A new controller is a new file there; what a file may hold is what these two read."""
 import glob
 import json
 import os
@@ -20,9 +20,12 @@ class Device:
     def __init__(self, data):
         self.data = data
         self.id, self.name, self.signal = data["id"], data["name"], data["signal"]
-        self.midi, self.owner, self.start = data["midi"], data["owner"], data.get("start", {})
+        self.owner, self.start = data["owner"], data.get("start", {})
         self.controls = {c["id"]: c for c in data["controls"]}
+        self.midi, self.pad = data.get("midi"), data.get("pad")     # one of the two: a MIDI controller, or a game's (gamepad.py)
         self.by_midi = {}
+        if not self.midi:
+            return
         for c in data["controls"]:
             for m in c["midi"]:
                 self.by_midi[(m["port"], m["type"], m.get("channel"), m.get("number"))] = c
