@@ -50,7 +50,7 @@ ShellRoot {
         property var undone: []
         function give(action) {
             if (!control) return
-            const before = store.own(device.id, control.id) ? store.action(device.id, control.id) : null
+            const before = store.before(device.id, control.id)
             if (action === before || action !== null && action === store.action(device.id, control.id)) return
             undone = undone.concat([[device, control, before]])
             store.put(device, control, action)

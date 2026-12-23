@@ -188,6 +188,7 @@ class Knob(threading.Thread):
     def __init__(self, level):
         super().__init__(daemon=True)
         self.turner, self.cond, self.pos, self.over = Turner(level), threading.Condition(), None, False
+        self.done = lambda: None        # called after each turn's level is set, from this thread
         self.start()
 
     @property
@@ -221,4 +222,5 @@ class Knob(threading.Thread):
                 self.turner.turn(pos, time.monotonic())
             except Exception as e:      # a surprise in one level mustn't end the knob for good
                 print(f"controllers: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+            self.done()
             time.sleep(self.turner.level.pause)

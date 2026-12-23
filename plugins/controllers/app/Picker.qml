@@ -15,7 +15,7 @@ Rectangle {
     property var control: null          // the device file's
     property bool under: false          // below the drawing (a narrow window), not at its right
     readonly property bool typing: field.activeFocus
-    readonly property int side: under ? c.pad : 18
+    readonly property int side: under ? c.pad + 16 : 18
     signal chosen(var action)           // "" for none, null for the one it came with
     signal gone()                       // the keys go back to the drawing
 
@@ -25,22 +25,31 @@ Rectangle {
     readonly property bool run: !!entry && entry.action === "claude.run"
     readonly property var rows: control ? Actions.choices(Object.assign({}, control, { action: action }), store.kinds, store.things, field.text) : []
     property int at: 0
-    // Another control starts from the action it has; what is typed, from the first that matches
+    // Another control, or its action changed, starts from the action it has; other words, from the first that matches. The
+    // same list read anew (Home Assistant's answer came) keeps the row that is lit, so ⏎ gives the one that was seen
+    readonly property string key: device.id + "." + (control ? control.id : "")
+    onKeyChanged: field.text = ""
     property string shownFor: ""
+    property string shownText: ""
+    property var lit                    // the lit row's action
     onRowsChanged: {
-        const key = device.id + "." + (control ? control.id : "")
-        if (key !== shownFor) { shownFor = key; if (field.text) { field.text = ""; return } home() }
-        else if (field.text) at = 0
+        const now = key + (typing ? "" : " " + action), fresh = shownFor.split(" ")[0] !== key || !typing && now !== shownFor || field.text !== shownText
+        shownFor = now
+        shownText = field.text
+        const i = fresh ? -1 : rows.findIndex(r => r.action === lit)
+        if (i >= 0) light(i)
+        else if (field.text) light(0)
         else home()
     }
+    function light(i) { at = i; lit = rows[i] ? rows[i].action : undefined }
     function home() {
-        at = Math.max(0, rows.findIndex(r => r.action === action))
+        light(Math.max(0, rows.findIndex(r => r.action === action)))
         Qt.callLater(() => list.positionViewAtIndex(root.at, ListView.Center))
     }
     function start() { field.forceActiveFocus() }
     function move(d) {
         if (!rows.length) return
-        at = Math.max(0, Math.min(rows.length - 1, at + d))
+        light(Math.max(0, Math.min(rows.length - 1, at + d)))
         list.positionViewAtIndex(at, ListView.Contain)
     }
     function pick(i) {
@@ -48,6 +57,7 @@ Rectangle {
         if (!r) return
         field.text = ""
         chosen(r.action)
+        home()
     }
     // What a row's thing is at now
     function now(row) {

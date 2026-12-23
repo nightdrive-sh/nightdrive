@@ -2,13 +2,16 @@
 it and Studio come and go (#5755), what each control does and says, and what the pads show."""
 import json
 import os
+import queue
 import select
 import sys
+import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import fakeseq  # noqa: E402
 import layouts  # noqa: E402
+import levels  # noqa: E402
 import mapping  # noqa: E402
 import palette  # noqa: E402
 import service  # noqa: E402
@@ -293,6 +296,34 @@ class ServiceTest(unittest.TestCase):
         self.assertLessEqual(self.s.wait(self.now), service.TELL, "the last one doesn't wait for the next turn")
         self.go(0.2)
         self.assertEqual(self.told()["levels"], {"knob1": 79})
+
+    def test_a_level_set_late_wakes_the_loop(self):
+        self.held()
+        self.seq.play((0xBF, KNOB1, 10))
+        self.go()
+        self.assertFalse(select.select([self.s.turned], [], [], 0)[0])
+        FakeKnob.made[0].done()
+        self.assertTrue(select.select([self.s.turned], [], [], 1)[0])
+
+    def test_a_knob_says_when_its_level_is_set(self):
+        class Slow:
+            pause, at = 0, 40
+
+            def read(self):
+                return self.at
+
+            def write(self, pct):
+                time.sleep(0.05)
+                self.at = pct
+        level, said = Slow(), queue.Queue()
+        knob = levels.Knob(level)
+        self.addCleanup(knob.stop)
+        knob.done = lambda: said.put((knob.value, level.at))
+        knob.turn(20)
+        knob.turn(90)
+        value, at = said.get(timeout=5)
+        self.assertEqual(value, at)
+        self.assertGreater(value, 40)
 
     def test_a_picked_action_counts_at_once(self):
         self.held()

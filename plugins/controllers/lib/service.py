@@ -45,6 +45,7 @@ class One:
         self.holder = holder.Holder(seq, device)
         self.turns = bus.Turns(send)
         self.actions, self.knobs, self.shown = {}, {}, {}
+        self.wake = lambda: None        # the service's: a knob's thread has set its level
         self.places, self.touched = {}, [0, ""]     # where each knob and wheel stands, and what was used last (counted)
 
     @property
@@ -90,6 +91,7 @@ class One:
             return
         if cid not in self.knobs:
             self.knobs[cid] = self.knob(levels.level(*mapping.split(action), self.lights.level))
+            self.knobs[cid].done = self.wake
         self.knobs[cid].turn(round(value * levels.FULL))
 
     def press(self, cid):
@@ -146,7 +148,19 @@ class Service:
         self.ones = [One(seq, d, self.runs, self.lights, **one) for d in devices]
         self.settings, self.resume = settings or watches.Settings(), watches.Resume()
         self.looks, self.dirty = [0.0], True      # dirty: the settings are to be read
+        # A knob's level is set by its thread, maybe after the last thing that wakes the loop: it says so here
+        self.turned, self.turn = socket.socketpair()
+        self.turned.setblocking(False)
+        self.turn.setblocking(False)
+        for o in self.ones:
+            o.wake = self.wake
         self.told, self.told_at, self.untold = None, 0.0, False      # untold: something new waits for TELL to pass
+
+    def wake(self):
+        try:
+            self.turn.send(b"\0")
+        except OSError:         # full, so it wakes anyway; or closed
+            pass
 
     def look(self, now):
         """Who has what, after something came or went"""
@@ -243,6 +257,7 @@ class Service:
             with selectors.DefaultSelector() as sel:
                 sel.register(self.seq.fileno(), selectors.EVENT_READ, "midi")
                 sel.register(stop, selectors.EVENT_READ, "stop")
+                sel.register(self.turned, selectors.EVENT_READ, "turned")
                 if self.settings.fd >= 0:
                     sel.register(self.settings, selectors.EVENT_READ, "settings")
                 if self.resume.fd is not None:
@@ -254,6 +269,8 @@ class Service:
                 ready = {k.data for k, _ in sel.select(self.wait(time.monotonic()))}
             if "stop" in ready:
                 return
+            if "turned" in ready:
+                self.turned.recv(4096)
             if "settings" in ready:
                 self.settings.read()
                 self.dirty = True
@@ -278,6 +295,8 @@ class Service:
         self.sessions.close()
         self.settings.close()
         self.resume.close()
+        self.turned.close()
+        self.turn.close()
         try:
             os.remove(state_path() or "")
         except OSError:

@@ -16,7 +16,7 @@ Item {
     readonly property string runtime: Quickshell.env("XDG_RUNTIME_DIR") || ""
 
     property var devices: []            // drawings only: rebuilt when a device file changes, not with an action
-    property var given: ({})            // "launchkey-mk3.knob1" → { action, own }
+    property var given: ({})            // "launchkey-mk3.knob1" → { action, own, kept }
     property var kinds: ({})            // the actions there are, by id
     property var levels: ({})           // an action → its level now, 0–100
     property var things: ({})           // Home Assistant's, by id
@@ -36,8 +36,8 @@ Item {
             const actions = {}, map = {}
             for (const a of d.actions) actions[a.id] = a
             for (const dev of d.devices) for (const c of dev.controls) {
-                map[dev.id + "." + c.id] = { action: c.action, own: c.own }
-                delete c.action; delete c.own
+                map[dev.id + "." + c.id] = { action: c.action, own: c.own, kept: c.kept }
+                delete c.action; delete c.own; delete c.kept
             }
             if (JSON.stringify(actions) !== JSON.stringify(kinds)) kinds = actions
             if (JSON.stringify(map) !== JSON.stringify(given)) given = map
@@ -64,15 +64,20 @@ Item {
     function action(device, control) { const g = given[device + "." + control]; return g ? g.action : "" }
     function own(device, control) { const g = given[device + "." + control]; return !!g && g.own }
     function entry(device, control) { return Actions.entry(action(device, control), kinds, things) }
+    // What put() takes to have it as it is now again
+    function before(device, control) {
+        const g = given[device + "." + control]
+        return !g || !g.own ? null : g.kept ? { kept: g.kept } : g.action
+    }
     // How many of a device's controls do something
     function count(device) { return device.controls.filter(c => action(device.id, c.id)).length }
 
-    // action: "" for none, null for the one it came with. Shown at once, and as it is in the settings if it fails
+    // action: "" for none, null for the one it came with, { kept } for one this version doesn't know (window.py). Shown at once, and as it is in the settings if it fails
     function put(device, control, action) {
-        const map = Object.assign({}, given)
-        map[device.id + "." + control.id] = { action: action === null ? control.start : action, own: action !== null }
+        const map = Object.assign({}, given), kept = action && action.kept
+        map[device.id + "." + control.id] = { action: action === null ? control.start : kept ? "" : action, own: action !== null, kept: kept || undefined }
         given = map
-        const args = action === null ? ["reset", device.id, control.id] : ["set", device.id, control.id, action || "none"]
+        const args = kept ? ["restore", device.id, control.id, kept] : action === null ? ["reset", device.id, control.id] : ["set", device.id, control.id, action || "none"]
         cli.run(args, (d, err) => { if (err) { root.failed(err); root.load() } })
     }
     function enable() { cli.run(["enable"], (d, err) => { if (err) root.failed(err) }) }

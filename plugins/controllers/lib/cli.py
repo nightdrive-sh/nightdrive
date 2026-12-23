@@ -12,7 +12,8 @@
   controllers restart, quit, log           the window: after a change to it; close it; its log
 
   The window's own, JSON: drawing (the devices, their controls and actions), levels (this computer's volumes and
-  brightness now), things (what Home Assistant has for an action)
+  brightness now), things (what Home Assistant has for an action); restore DEVICE CONTROL ACTION puts back an action
+  this version doesn't know
 """
 import json
 import os
@@ -91,6 +92,13 @@ def put(args):
     return f"{control['name']}: {action or 'no action'}"
 
 
+def restore(args):
+    device, (cid, action) = device_of(args, 2)
+    control = control_of(device, cid)
+    mapping.put(device, cid, action)
+    return f"{control['name']}: {action}"
+
+
 def reset(args):
     device, (cid,) = device_of(args, 1)
     control = control_of(device, cid)
@@ -107,7 +115,7 @@ def switch(on):
 def main(argv):
     as_json = "--json" in argv
     cmd, *args = [a for a in argv if a != "--json"] or ["status"]
-    want = {"status": (0, 0), "list": (0, 1), "actions": (0, 0), "set": (2, 3), "reset": (1, 2), "enable": (0, 0),
+    want = {"status": (0, 0), "list": (0, 1), "actions": (0, 0), "set": (2, 3), "reset": (1, 2), "restore": (3, 3), "enable": (0, 0),
             "disable": (0, 0), "serve": (0, 0), "drawing": (0, 0), "levels": (0, 0), "things": (0, 0)}.get(cmd)
     if not want or not want[0] <= len(args) <= want[1]:
         asked = cmd in ("help", "-h", "--help")
@@ -123,7 +131,7 @@ def main(argv):
             print(json.dumps({"drawing": window.devices, "levels": levels.now, "things": window.things}[cmd](), ensure_ascii=False))
             return 0
         print({"status": lambda: status(as_json), "list": lambda: listing(device_of(args, 0)[0], as_json),
-               "actions": lambda: actions(as_json), "set": lambda: put(args), "reset": lambda: reset(args)}[cmd]())
+               "actions": lambda: actions(as_json), "set": lambda: put(args), "restore": lambda: restore(args), "reset": lambda: reset(args)}[cmd]())
         return 0
     except Wrong as e:
         print(f"controllers: {e}", file=sys.stderr)

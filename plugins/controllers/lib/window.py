@@ -15,13 +15,17 @@ DRAWN = ("id", "name", "type", "for", "group", "x", "y", "w", "h", "print", "lig
 
 
 def devices(found=None):
-    """action: what the control does now ("" for nothing), start: what it came with, own: the user has picked for it"""
+    """action: what the control does now ("" for nothing), start: what it came with, own: the user has picked for it; kept: what
+    they picked when this version can't do it (a newer one's), for undo to put back as it was"""
     values = mapping.ndsettings.read(mapping.AREA)
     out = []
     for d in found or layouts.load():
         now = mapping.actions(d, values)
+        def kept(c):
+            v = values.get(f"{d.id}.{c['id']}")
+            return {"kept": v} if isinstance(v, str) and v and c["id"] not in now else {}
         controls = [{**{k: c[k] for k in DRAWN if k in c}, "signal": layouts.topic(d, c["id"]), "action": now.get(c["id"], ""),
-                     "start": d.start.get(c["id"], ""), "own": f"{d.id}.{c['id']}" in values} for c in d.controls.values()]
+                     "start": d.start.get(c["id"], ""), "own": f"{d.id}.{c['id']}" in values, **kept(c)} for c in d.controls.values()]
         out.append({"id": d.id, "name": d.name, "icon": d.data["icon"], "owner": d.owner["name"], "w": d.data["w"], "h": d.data["h"],
                     "drawn": d.data.get("drawn", []), "controls": controls})
     return {"devices": out, "actions": [{"id": k, **a} for k, a in mapping.ACTIONS.items()]}

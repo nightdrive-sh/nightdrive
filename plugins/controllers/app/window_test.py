@@ -48,6 +48,34 @@ class Window(unittest.TestCase):
         self.shows("Knob 1: System volume")
         self.assertEqual(self.saved(), {})
 
+    def test_undo_puts_back_an_action_this_version_doesnt_know(self):
+        self.settings.write_text(json.dumps({"launchkey-mk3.knob1": "volume.future"}))
+        self.shows("Knob 1", "No action")
+        self.app.press("Return", *"deck", "Return")
+        self.shows("Knob 1: Deck's volume")
+        self.app.press("ctrl+z")
+        self.shows("Knob 1: No action again")
+        self.assertEqual(self.saved(), {"launchkey-mk3.knob1": "volume.future"})
+
+    def test_home_assistants_answer_keeps_the_lit_row(self):
+        for typed in ("", "vol"):
+            with self.subTest(typed=typed):
+                command = self.app.home / ".local/bin/home-assistant"
+                go, script = self.app.home / "go", command.read_text()
+                go.unlink(missing_ok=True)
+                name = "New lamp" + typed
+                command.write_text(script.replace("#!/bin/sh\n", "#!/bin/sh\nwhile [ ! -e %s ]; do sleep 0.05; done\n" % go).replace("Floor lamp", name))
+                # Not press(), which waits for the command
+                self.app.ask({"keys": ["Home", *["l"] * 4, "ctrl+r", "Return", *typed, "Down", "Down"], "quiet": 60})
+                lit = [r["text"] for r in self.app.ask({"keys": [], "quiet": 60})["rows"] if r["selected"]]
+                self.assertEqual(len(lit), 1)
+                go.touch()
+                self.app.until(lambda s: not self.app.busy(), 10)
+                s = self.app.press("Return")
+                self.assertTrue(any(t == "Knob 5: " + lit[0].split(" | ")[0] for t in s["texts"]), (lit, s["texts"]))
+                command.write_text(script)
+                self.app.press("ctrl+z")
+
     def test_a_change_from_elsewhere_and_the_service(self):
         self.settings.write_text(json.dumps({"launchkey-mk3.knob1": "ha.dim:light.floor_lamp"}))
         self.shows("Off: nothing here works until you turn it on", "Floor lamp", "45 %")

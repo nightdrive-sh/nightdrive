@@ -21,6 +21,7 @@ install_app() {
   local data=${XDG_DATA_HOME:-$HOME/.local/share}
   local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
   python3 -I "$LIB/main.py" enable || return
+  systemctl --user try-restart nightdrive-controllers.service 2>/dev/null || true   # one that ran already has its old code
   mkdir -p "$apps" "$icons"
   cp "$APP_DIR/share/controllers.svg" "$icons/nightdrive-controllers.svg"
   sed "s|^Exec=controllers|Exec=$HOME/.local/bin/controllers|" "$APP_DIR/share/controllers.desktop" > "$apps/nightdrive-controllers.desktop"
