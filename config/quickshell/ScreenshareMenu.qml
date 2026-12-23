@@ -22,7 +22,8 @@ Column {
 
     function refresh() { viewersProc.reread(); companionProc.reread(); ConnectScreens.readViewing() }
     // Which screen only when it is one of the computer's own: a window's own screen, the usual, would only cut the name
-    function since(output, t) { return (output ? output + "  ·  " : "") + "since " + Qt.formatTime(new Date(t * 1000), "HH:mm") }
+    // No time: a session begun before an update that writes it down
+    function since(output, t) { return [output, t ? "since " + Qt.formatTime(new Date(t * 1000), "HH:mm") : ""].filter(s => s).join("  ·  ") }
     function stop(id) {
         Quickshell.execDetached([cmdPath, "connect", "stop", id])
         m.viewers = m.viewers.filter(v => v.id !== id)   // at once; the next read confirms
@@ -34,11 +35,12 @@ Column {
         if (m.sharing + m.viewing.length === 0) m.close()
     }
     // Forward after the menu, which holds the keyboard, has gone
-    function show(name) { m.close(); ConnectScreens.open(name) }
+    function show(name) { m.close(); ConnectScreens.show(name) }
     function closeScreen(name) { m.closed = true; ConnectScreens.close(name) }
     onViewingChanged: if (closed && sharing + viewing.length === 0) m.close()
 
-    Component.onCompleted: refresh()
+    // The list outlives the menu (a singleton's): what it was the last time it was open may have closed since
+    Component.onCompleted: { ConnectScreens.viewing = []; refresh() }
     Timer { interval: 2000; repeat: true; running: true; onTriggered: m.refresh() }
     Sh {
         id: viewersProc

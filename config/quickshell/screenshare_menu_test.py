@@ -31,7 +31,6 @@ FAKES = {
 [ "$2" = --json ] && exec echo '{"machines": []}'
 echo "$*" >> "$HOME/calls"
 [ "$2" = close ] && { sleep 0.8; python3 -c 'import json,sys; p=sys.argv[1]; j=json.load(open(p)); j["viewing"]=[v for v in j["viewing"] if v["name"]!=sys.argv[2]]; json.dump(j,open(p,"w"))' "$HOME/viewing.json" "$3"; echo '{}'; }
-[ "$3" = --detach ] && echo '{"opened": true, "already": true}'
 # Stopped: the next read lists the others only
 [ "$2" = stop ] && python3 -c 'import json,sys; p=sys.argv[1]; j=json.load(open(p)); j["viewers"]=[v for v in j["viewers"] if v["id"]!=sys.argv[2]]; json.dump(j,open(p,"w"))' "$HOME/viewers.json" "$3"
 """,
@@ -58,12 +57,16 @@ FloatingWindow {
         id: bg
         anchors.fill: parent
         color: Theme.bg
-        Loader { id: menu; x: 14; y: 14; width: parent.width - 28; source: "ScreenshareMenu.qml" }
+        Loader { id: menu; x: 14; y: 14; width: parent.width - 28 }
     }
     Connections { target: menu.item; function onClose() { w.closes++ } }
+    // The list as the last time the menu was open left it: gone before the first read
+    Component.onCompleted: { ConnectScreens.viewing = [{ name: "gone", output: "", since: 1, open: true }]; menu.source = "ScreenshareMenu.qml"
+                             out.atOpen = menu.item.viewing.length }
     property var steps: [
         () => { menu.item.companion = { watched: true }   // as Companion's state.json would say
                 out.rows = rows().map(r => [r.label, r.detail]); shot("screenshare")
+                out.untimed = [menu.item.since('', 0), menu.item.since('DP-1', 0)]
                 out.keys = screens().map(s => [s.row.navEnabled, s.closeButton.navEnabled]) },
         () => { row("laptop").navActivate() },
         () => { out.after = menu.item.viewers.map(v => v.viewer); out.closesAfterOne = w.closes
@@ -151,10 +154,14 @@ class ScreenshareMenu(unittest.TestCase):
         self.assertEqual(self.r["closesAfterOne"], 0, "others still look: the menu stays")
 
     def test_x_closes_that_screen_and_a_click_brings_one_forward(self):
-        self.assertEqual(self.calls[1:], ["connect close attic --json", "connect tower --detach --json"])
+        self.assertEqual(self.calls[1:], ["connect close attic --json", "connect show tower --json"])
+        self.assertEqual(self.r["untimed"], ["", "DP-1"], "a session from before the update: no 1970")
         self.assertEqual(self.r["closing"], [True, False], "dots while its session ends")
         self.assertEqual(self.r["viewingAfter"], ["tower", "slow"])
         self.assertEqual((self.r["closesAfterClose"], self.r["closesAfterShow"]), (0, 1))
+
+    def test_it_opens_without_the_last_times_list(self):
+        self.assertEqual(self.r["atOpen"], 0)
 
     def test_the_menu_goes_with_the_last_one_closed(self):
         self.assertEqual(self.r["closesAtLast"], 1)

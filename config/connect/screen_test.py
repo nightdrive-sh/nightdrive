@@ -144,10 +144,15 @@ class Screen(connect_test.Connect):
         self.assertEqual(self.mark(), ("screen-both", ""))
         shutil.rmtree(vnc)
         os.rename(far + ".aside", far)
+        sessions = self.read("ssh.log").count("serve")
+        self.assertEqual(json.loads(self.connect("show", "PC", "--json").stdout), {"shown": "PC"})
         before = self.read("qs.log").count("bar refresh")
         self.assertEqual(self.connect("close", "PC").returncode, 0)
         self.assertEqual(json.loads(self.connect("viewing", "--json").stdout), {"viewing": []})
         self.assertIsNone(self.mark())
+        r = self.connect("show", "PC")   # its window is gone: an error, never a new session
+        self.assertEqual((r.returncode, "has no window here" in r.stderr), (1, True))
+        self.assertEqual(self.read("ssh.log").count("serve"), sessions)
         end = time.monotonic() + 5   # after the lock is free, so the bar reads the end
         while self.read("qs.log").count("bar refresh") <= before and time.monotonic() < end:
             time.sleep(0.1)

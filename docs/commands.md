@@ -118,7 +118,8 @@ desktop: those in [`nightdrive sync`](sync.md), and any `connect` has reached on
 computer's screen is looked at, its top bar has the orange screen icon, and yours has the icon with the arrow coming in
 while another's screen is open here (both ways at once: orange, the arrow both ways). Its menu, *Shared screens*, lists
 the ones open here under *Viewing* (a click brings the window forward, ✕ closes it) and who looks at yours under *Sharing
-this screen* (a click stops it); `connect viewing` and `connect viewers` list the same.
+this screen* (a click stops it); `connect viewing` and `connect viewers` list the same, and
+`connect show NAME` brings its window forward.
 
 ## Reminders, notifications and rules
 

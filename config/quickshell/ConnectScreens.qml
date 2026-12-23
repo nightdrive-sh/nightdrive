@@ -34,6 +34,8 @@ Singleton {
 
     function isConnecting(name) { return connecting[name] === true }
     function isOpen(name) { return machines.some(x => x.name === name && x.open) }
+    // Only forward, where open() would start a new session if its window went since the list was read
+    function show(name) { showProc.createObject(c, { machine: name }).running = true }
     function isClosing(name) { return closing[name] === true }
     function setClosing(name, on) {
         const next = Object.assign({}, closing)
@@ -79,6 +81,20 @@ Singleton {
                 c.setConnecting(machine, false)
                 if (r.opened) c.opened(machine)
                 c.read()   // open now: the ✕ on Screen
+                destroy()
+            }
+        }
+    }
+    Component {
+        id: showProc
+        Sh {
+            property string machine: ""
+            command: ["sh", "-c", 'exec "$0" connect show "$1" --json', c.cmdPath, machine]
+            onResult: text => {
+                let r = {}
+                try { r = JSON.parse(text.trim().split("\n").pop()) } catch (e) {}
+                if (r.error) Quickshell.execDetached(["notify-send", "-a", "Connect", "-i", "video-display", "--",
+                                                      "Couldn't show " + machine + "'s screen", r.error])
                 destroy()
             }
         }

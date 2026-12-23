@@ -33,6 +33,8 @@
   connect close NAME [--json]
                  closes NAME's window here (Close in Tailscale's menu and the Launcher): the session ends on both sides.
                  A computer has one window: `connect NAME` again brings it forward ({opened: true, already: true}).
+  connect show NAME [--json]
+                 brings NAME's window here forward, and never opens one: an error when there is none.
   connect viewing [--json]
                  the other way: whose screens are open here now: {viewing: [{name, output, since, open}]} (output "": a
                  screen of the window's own there; open false: still connecting).
@@ -67,7 +69,7 @@ import viewers  # noqa: E402
 from lib import ConnectError, Unreachable  # noqa: E402
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$")
-RESERVED = {"viewers", "viewing", "stop", "close"}   # the command's own words: a computer by such a name isn't offered (Screen, the Launcher)
+RESERVED = {"viewers", "viewing", "show", "stop", "close"}   # the command's own words: a computer by such a name isn't offered (Screen, the Launcher)
 CLOSE_WAIT = 15   # s for a closed session to end: Session.end() alone may take 9 (the viewer, ssh, its terminate)
 OWN = "own"   # --output's word for its focused screen as it is
 DETACH_WAIT = 70   # s for --detach to see the window open: a probe (25) and wayvnc's start (25), with room
@@ -190,7 +192,7 @@ def wake(name, a):
 
 
 def only_words(a, cmd):
-    """viewers, viewing, stop and close take no computer's options: `connect stop --detach` is a computer called stop, not ours to run"""
+    """viewers, viewing, show, stop and close take no computer's options: `connect stop --detach` is a computer called stop, not ours to run"""
     if a.output or a.wake or a.detach or a.scale or a.stats:
         raise ConnectError(f"connect {cmd} takes no --output, --scale, --wake or --detach (a computer called {cmd}: ssh it by "
                            "its full name)")
@@ -210,9 +212,20 @@ def cmd_viewing(a):
     only_words(a, "viewing")
     rows = here.viewing(lib.local_dir())
     def line(r):
-        since = f"since {time.strftime('%H:%M', time.localtime(r['since']))}" if r["open"] else "connecting"
+        # No time: a session from before `since` was written down (an update while it runs)
+        since = "connecting" if not r["open"] else f"since {time.strftime('%H:%M', time.localtime(r['since']))}" if r["since"] else "open"
         return f"{r['name']}\t{r['output'] or 'its window'}\t{since}"
     out({"viewing": rows}, a.json, "\n".join(map(line, rows)) or "No other computer's screen is open here")
+    return 0
+
+
+def cmd_show(a):
+    only_words(a, "show")
+    name = check(a.extra or "", "A computer's name")
+    rec = here.running(lib.local_dir(), name)
+    if rec is None or not here.focus(rec):
+        raise ConnectError(f"{name}'s screen has no window here")
+    out({"shown": name}, a.json, f"{name}'s screen is in front")
     return 0
 
 
@@ -471,6 +484,8 @@ def main(argv):
             return cmd_viewers(a)
         if a.name == "viewing":
             return cmd_viewing(a)
+        if a.name == "show":
+            return cmd_show(a)
         if a.name == "stop":
             return cmd_stop(a)
         if a.name == "close":
