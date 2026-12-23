@@ -19,6 +19,8 @@ QtObject {
 
     function done(d, err, words) { return undos.took(d, err, words) }
     function num(t) { return "#" + (t.number || "") }
+    // When a change was made, as cli.py will say it: not the window's now, which stays until something comes due (Reads)
+    function minute() { return Qt.formatDateTime(new Date(), "yyyy-MM-dd'T'HH:mm") }
     // A due about to change: the list's picked row goes to the task taking its place, and the list doesn't scroll after
     // it (ListKeys.dueLeaves, #4939). A task's own window passes it to the main one
     function dueLeaves(ts) { if (app.dueLeaves) app.dueLeaves(ts) }
@@ -41,7 +43,7 @@ QtObject {
         const held = t.done ? [] : Status.waitsStill(t)
         const go = () => {
             // Shown at once (#4219): the command and the read after it take ~0.6 s, which the button seemed to ignore
-            const when = t.done ? null : (app.now || new Date().toISOString().slice(0, 16)), to = {}
+            const when = t.done ? null : minute(), to = {}
             for (const x of [t].concat(inside)) to[x.id] = { done: !t.done, completed: when }
             if (todo.length) to[t.id].steps = tickAll(t.steps, when)
             const shown = app.patchTasks(to)
@@ -76,7 +78,7 @@ QtObject {
     function tickStep(t, k, on) {
         const step = ((t || {}).steps || [])[k]
         if (!step) return
-        const when = on ? (app.now || new Date().toISOString().slice(0, 16)) : ""
+        const when = on ? minute() : ""
         const shown = app.patchTasks({ [t.id]: { steps: (t.steps || []).map((s, i) => i === k ? Object.assign({}, s, { done: when }) : s) } })
         cli.run(["step", "--json", on ? "--tick" : "--untick", step.id || String(k + 1), t.id],
                 (d, err) => settled(shown, d) && done(d, err, () => (on ? "Ticked a step of " : "Unticked a step of ") + num(t)))
@@ -151,7 +153,7 @@ QtObject {
         const go = () => each(tops, ["done"].concat(plan.withInner ? ["--with-inner"] : [], todo.length ? ["--steps-done"] : [],
                                                     held.length ? ["--anyway"] : []),
                               n => "Done: " + n,
-                              patchOf(tops, { done: true, completed: app.now || new Date().toISOString().slice(0, 16) }),
+                              patchOf(tops, { done: true, completed: minute() }),
                               n => "Marking " + n + " done…")
         const then = () => extra.length ? askInside((extra.length === 1 ? "1 task" : extra.length + " tasks") + " inside these are still open", extra, go)
                                         : go()

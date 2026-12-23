@@ -15,7 +15,6 @@ Item {
     property var tasks: []            // the view's (Status.shown)
     property var quick: null          // QuickData: Quick tasks' rows, shown by QuickList in this view (#4489)
     readonly property bool quickView: view.kind === "quick" && quick !== null
-    property var every: []            // all of them, for the counts of tasks inside a task
     property var states: ({})
     property var looks: ({})          // {list id: {icon, color}} (#3882)
     property string folder: ""
@@ -285,7 +284,7 @@ Item {
             c: page.c
             task: modelData
             st: page.states[modelData.id] || { kind: "", last: "" }
-            inner: Status.children(modelData, page.every)
+            inner: st.inner || ({ total: 0, done: 0 })      // counted with the states, once for every row
             selected: index === page.current && page.active
             marked: index === page.current && !page.active
             checked: page.marks !== null && page.marks.ids[modelData.id] === true

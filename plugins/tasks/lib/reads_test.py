@@ -44,6 +44,8 @@ if args[0] == "list" and r.returncode == 0 and not os.path.exists(FLAG):
     for t in d["tasks"]:
         if t["id"] == ids["LAND"]:
             t.update(to_land=1, land_word="Land in dev")
+    if os.path.exists(FLAG + ".now"):       # another minute of the same day
+        d["now"] = d["now"][:11] + open(FLAG + ".now").read()
     out = json.dumps(d)
 sys.stdout.write(out)
 sys.exit(r.returncode)
@@ -67,9 +69,24 @@ DRIVER = r'''
             Quickshell.execDetached(["python3", Quickshell.env("REAL_CLI"), "edit", "--json", "--title=Other " + renames, ids.OTHER])
         }
         function renamed() { return task("OTHER").title === "Other " + renames }
+        property var was: null
+        property string wasNow: ""
+        function minute(hm) {
+            was = win.tasks; wasNow = win.now
+            const f = Quickshell.env("LANDED") + ".now"
+            Quickshell.execDetached(hm ? ["sh", "-c", 'printf %s "$1" > "$2"', "sh", hm, f] : ["rm", "-f", f])
+            later.start()
+        }
+        // Read since, nothing set: the late task's due is ahead of both minutes
+        function quiet() { return Date.now() - began > 1200 && !later.running && !reads.listing && win.tasks === was && win.now === wasNow }
         function open(k) { taskWindows.open(task(k)); own = taskWindows.windows[taskWindows.windows.length - 1] }
         readonly property var steps: [
             { name: "read", act: () => {}, ok: () => win.opened && landWaits() },
+            // A read in which only the minute is another sets nothing, until something came due by it (#5776)
+            { name: "quietMinute", act: () => minute("00:00"), ok: quiet },
+            { name: "quietNext", act: () => minute("00:01"), ok: quiet },
+            { name: "dueMinute", act: () => minute("23:59"), ok: () => win.now.slice(11) === "23:59" && win.tasks === was },
+            { name: "ownMinute", act: () => minute(""), ok: () => Date.now() - began > 500 && !reads.listing },
             // Ctrl+D in the task's own window closes it at once
             { name: "opens", act: () => open("OWN"), ok: () => Date.now() - began > 500 && own.backingWindowVisible },
             { name: "doneInOwnWindow", act: () => { own.pressing.pressed({ key: Qt.Key_D, text: "", modifiers: Qt.ControlModifier, isAutoRepeat: false }) },
@@ -106,6 +123,7 @@ DRIVER = r'''
             Qt.quit()
         }
     }
+    Timer { id: later; interval: 300; onTriggered: win.load() }
     Timer { id: late; interval: 2500; onTriggered: win.load() }     // the minute's read, sooner
 }
 '''
@@ -125,6 +143,9 @@ class Reads(unittest.TestCase):
                 r = subprocess.run([sys.executable, str(HERE / "cli.py"), "add", "--json", "--list", "Test", name], env=env,
                                    capture_output=True, text=True, check=True)
                 ids[name] = json.loads(r.stdout)["id"]
+            # In a list of its own: the first one's rows are moved below
+            subprocess.run([sys.executable, str(HERE / "cli.py"), "add", "--json", "--list", "Zzz", "--due", "today 23:58", "LATE"],
+                           env=env, capture_output=True, text=True, check=True)
             env["IDS"] = json.dumps(ids)
             run = subprocess.run(["qs", "-p", str(app)], env=env, capture_output=True, text=True, timeout=100)
             rows = subprocess.run([sys.executable, str(HERE / "cli.py"), "list", "--json", "--view", "all"], env=env,
@@ -143,6 +164,9 @@ class Reads(unittest.TestCase):
         self.came("read", "opens", "doneInOwnWindow", "readAfterOwnWindow")
         self.assertTrue(self.done["OWN"], "the Done that closed its window was never written")
         self.came("ownWindowGone")
+
+    def test_a_minute_passing_sets_nothing_until_something_is_due(self):
+        self.came("quietMinute", "quietNext", "dueMinute", "ownMinute")
 
     def test_land_goes_on_when_its_window_closes(self):
         self.came("opensLand", "landInOwnWindow")

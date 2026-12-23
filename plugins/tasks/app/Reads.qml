@@ -3,18 +3,15 @@ import Quickshell
 import Quickshell.Io
 import "Status.js" as Status
 
-// What the window reads and when (#4197, split from shell.qml): every list (load), the open task's conversation
-// (readThread), the sessions as the sessions bar has them, and the turns run inside Tasks. What is read is set on the
-// window (tasks, lists, sessions, runs), which works out the views from it.
+// What the window reads and when (#4197, split from shell.qml): every list (load), the sessions as the sessions bar has
+// them, and the turns run inside Tasks. What is read is set on the window (tasks, lists, sessions, runs), which works
+// out the views from it. The open task's conversation is PageReads'.
 Item {
     id: reads
     required property var app           // shell.qml: tasks, lists, sessions, runs, opened, arranged, the view's picks
     required property var listCli       // load()'s own: a change that takes long, or never returns, doesn't hold it (#4642)
-    required property var threadCli     // the conversation's own, not behind a read of every list (#3956)
     required property var toast
     required property var viewKeep
-    required property var threads       // ThreadCache
-    required property var talk          // TaskTalk: its outbox learns what came
     required property var reorder
     required property var runs          // TaskRuns: a trial read again when a turn ends
 
@@ -76,8 +73,13 @@ Item {
             // The same as the last read (a run's end, a file written back as it was): nothing to redo. A read
             // set anew works out every task's state and the rows again, 10–60 ms the window can't draw in: a
             // hitch in what is being typed (#3957)
-            if (text === loadedText && app.opened && !app.arranged && !keep) return
-            loadedText = patches.length ? "" : text
+            // now, the minute it was read, is apart: in the text, no read was the same but one within its minute (#5776)
+            const rest = text.replace(d.now, "")
+            if (rest === loadedText && app.opened && !app.arranged && !keep && d.now.slice(0, 10) === app.today) {
+                if (cameDue(app.now, d.now)) app.now = d.now
+                return
+            }
+            loadedText = patches.length ? "" : rest
             // The view on show stays when the rows above it change (a project pinned, made or gone, here or on
             // another computer): its row is found again by what it is
             // Not on the first read: the view then is source's placeholder, which the first read picks itself
@@ -109,15 +111,11 @@ Item {
             app.repick(pick, at)
         })
     }
-    function readThread() {
-        const t = app.openTask
-        if (!t || !t.session) { app.readingId = ""; return }
-        // Only something new replaces it: a new model would put a conversation scrolled back at its end again
-        threadCli.run(["thread", "--json", t.id], d => {
-            if (d) { talk.outbox.seen(t.id, d.thread); threads.keep(t.id, d.thread) }
-            if (app.readingId === t.id) app.readingId = ""      // read, or failed: the pane says what it has
-            if (d && app.openTask && app.openTask.id === t.id && JSON.stringify(d.thread) !== JSON.stringify(app.lines)) app.lines = d.thread
-        })
+    // Whether a due or a quick task's time passed between two minutes: only then does the later one change what shows
+    // (Status.later, held; QuickData's rows)
+    function cameDue(from, to) {
+        return app.tasks.some(t => Status.later(t, from) !== Status.later(t, to))
+            || app.quick.all.some(r => r.until > from && r.until <= to)
     }
 
     // A sync, Claude's tools or `tasks` in a terminal change the files: lib/watch.py says when (as the old window)
@@ -129,7 +127,7 @@ Item {
     Timer { id: reread; interval: 150; onTriggered: reads.load() }
     // The files' changes are read while hidden too (watch.py above), so a page opened over IPC finds a new task
     Timer { interval: 60000; running: app.reading; repeat: true; onTriggered: reads.load() }
-    // The sessions, as the sessions bar reads them; and the open task's conversation while its session lives
+    // The sessions, as the sessions bar reads them
     Process {
         id: readSessions
         // The sessions bar's own scan (Claude.qml keeps it every 4 s) while it is younger than 6 s, not a second
@@ -167,21 +165,9 @@ Item {
                 const ended = Object.keys(r).some(k => (was[k] || {}).at !== r[k].at || (was[k] || {}).running !== r[k].running)
                 reads.app.runs = r
                 reads.runs.runsRead(r)
-                if (ended) { reads.load(); reads.readThread(); reads.runs.readTrial() }
+                if (ended) { reads.load(); reads.app.readThread(); reads.runs.readTrial() }
             }
         }
     }
     Timer { interval: 2000; running: app.reading; repeat: true; triggeredOnStart: true; onTriggered: if (!readRuns.running) readRuns.running = true }
-    // The open task's conversation while its session works or asks (Status.threadLive, #4769), and once more as it stops
-    readonly property bool threadLive: app.openTask !== null && Status.threadLive(app.states[app.openTask.id])
-    onThreadLiveChanged: if (!threadLive) Qt.callLater(readThread)
-    // A terminal's turn may start and end between two reads of the sessions, never working here: its new last line
-    // or end read it all the same
-    readonly property string threadTurn: app.openTask ? Status.turnMark(app.states[app.openTask.id]) : ""
-    onThreadTurnChanged: Qt.callLater(readThread)
-    Timer {
-        interval: 3000; repeat: true
-        running: app.visible && reads.threadLive
-        onTriggered: reads.readThread()
-    }
 }

@@ -54,7 +54,10 @@ Item {
             if (listId === id) readFor = id     // read, or failed: the pane says what it has
             if (d) outbox.seen(id, d.thread || [])
             // Only something new replaces it: a new model would put a conversation scrolled back at its end again
-            if (d && listId === id && JSON.stringify(d) !== JSON.stringify(info)) info = d
+            if (!d || listId !== id || JSON.stringify(d) === JSON.stringify(info)) return
+            taking = true
+            info = d
+            taking = false
         })
     }
     // The project whose first read has come: until then the turning mark (#5060), not "No Project Manager yet." and
@@ -64,17 +67,19 @@ Item {
     // The project's account changed in its menu (#4912): a pane with no session yet starts on the new one, not on one
     // picked here before, and shows it now
     function accountSet() { picked = ""; read() }
-    // While it has a session and shows, the window too (closing only hides it, #3967): its turns come in as written
-    Timer { interval: 3000; repeat: true; running: pane.visible && pane.app.visible && !!pane.info.session; onTriggered: pane.read() }
-    // A turn's end changes its last line and state: read then too
-    Connections {
-        target: pane.app
-        function onRunsChanged() { if (pane.info.session && pane.st.kind !== "working") pane.read() }
-        // A change from elsewhere (`tasks pm` in a terminal, a task's report) comes as a read of the tasks
-        function onTasksChanged() { if (pane.visible) pane.read() }
-        // Shown again after a close (#3967): what was written while hidden
-        function onVisibleChanged() { if (pane.visible && pane.app.visible) pane.read() }
-    }
+    // While it shows, the window too (closing only hides it, #3967): its turns come in as written. Between them only
+    // what `tasks pm` or another app does to its session can change, which touches no task's file: once a minute (#5776)
+    readonly property bool live: Status.threadLive(st)
+    readonly property bool shows: visible && app.visible
+    onShowsChanged: if (shows) read()       // what was written while hidden
+    Timer { interval: pane.live ? 3000 : 60000; repeat: true; running: pane.shows; onTriggered: pane.read() }
+    // A turn's start and end, and a terminal's last line, as a task's page (PageReads.turn, #4769). Not as the pane's own
+    // read brings them
+    property bool taking: false
+    readonly property string turn: live + Status.turnMark(st)
+    onTurnChanged: if (!taking && shows && info.session) Qt.callLater(read)
+    // A change of the tasks may be its session's
+    Connections { target: pane.app; function onTasksChanged() { if (pane.shows) pane.read() } }
 
     // forId: the project it was written for, when sent again after its folder was asked (#4764): the pane may show
     // another by then, whose question, address and account aren't this one's

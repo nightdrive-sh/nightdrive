@@ -37,10 +37,7 @@ ShellRoot {
         Look { id: c; compact: win.width < 900 }
         readonly property QtObject look: c
         Cli { id: cli }
-        // The open task's conversation is read apart from the rest: a page opened from the sessions bar shouldn't wait
-        // behind a read of every list (~0.4 s) or a change on its way (#3956)
-        Cli { id: threadCli }
-        Cli { id: listCli }                 // and so are the lists (Reads, #4642)
+        Cli { id: listCli }                 // the lists' own, not behind a change on its way (Reads, #4642)
         readonly property string helper: cli.helper
         // A task's changes (title, note, due, priority, Later, done, trash) and their ⌘Z, as the old window's (#3874)
         UndoSteps { id: undoSteps; app: win; cli: cli; toast: toast }
@@ -102,7 +99,9 @@ ShellRoot {
         property var tasks: []
         property var lists: []
         property string today: ""
-        property string now: ""                 // cli.py's "YYYY-MM-DDTHH:MM": a task moved later leaves Needs you till then
+        // cli.py's "YYYY-MM-DDTHH:MM": a task moved later leaves Needs you till then. The minute something last changed or
+        // came due, not the clock (Reads, #5776)
+        property string now: ""
         property var sessions: []
         property var runs: ({})                 // the turns run inside Tasks (cli.py runs: runs.py), by session
         readonly property var states: {
@@ -231,31 +230,18 @@ ShellRoot {
         function openWindow(t) { taskWindows.open(t) }
         // While one is open, the reads below go on with this window hidden: that one shows what they read
         readonly property bool reading: visible || taskWindows.count > 0
-        // A page whose thread isn't in the cache shows a turning mark until its first read comes (#4911), not "The
-        // session has said nothing yet." over a thread not read yet. Reads.readThread clears it
+        // Its thread's first read not come yet: a turning mark (PageReads)
         property string readingId: ""
-        onOpenIdChanged: { if (openId) pane = "list"; Qt.callLater(history.note); lines = threads.get(openId) || []; readingId = threads.get(openId) ? "" : openId; taskRuns.trial = []; Qt.callLater(readThread); Qt.callLater(taskRuns.readTrial); Qt.callLater(taskRuns.readAccount) }
+        onOpenIdChanged: { if (openId) pane = "list"; Qt.callLater(history.note); pageReads.opened() }
+        // Its conversation, read while its session works, and its reply marked read
+        PageReads { id: pageReads; app: win; cli: cli; threads: threads; talk: talk; runs: taskRuns; front: win.inFront }
 
-        // A reply read (#3920): its page open, with the window in front, marks it (cli.py seen, seen.py), so it leaves
-        // Needs you until the next turn. A reply that comes while the page is open and in front is read too
         readonly property bool inFront: keyRoot.Window.active      // ViewKeep's front (#4176)
-        readonly property bool unreadOpen: openTask !== null && keyRoot.Window.active
-                                           && Status.unread(openTask, states[openTask.id] || {})
-        onUnreadOpenChanged: if (unreadOpen) Qt.callLater(markSeen)
-        property string marking: ""
-        function markSeen() {
-            const t = openTask
-            if (!unreadOpen || marking === t.id) return
-            marking = t.id
-            // --last=: a line that starts with a dash isn't an option
-            cli.run(["seen", "--json", "--last=" + ((states[t.id] || {}).last || ""), t.id], d => { marking = ""; if (d) load() })
-        }
 
-        // What is read and when: every list, the open task's conversation, the sessions and the runs (Reads, #4197)
+        // What is read and when: every list, the sessions and the runs (Reads, #4197)
         Reads {
             id: reads
-            app: win; listCli: listCli; threadCli: threadCli; toast: toast; viewKeep: viewKeep; threads: threads; talk: talk
-            reorder: reorder; runs: taskRuns
+            app: win; listCli: listCli; toast: toast; viewKeep: viewKeep; reorder: reorder; runs: taskRuns
         }
         // A row, a project or a task inside is dragged, here or in a task's own window: what is read waits (Reads.held)
         readonly property bool dragging: taskDrag.held || reorder.dragging || side.dragging || taskPage.dragging
@@ -263,7 +249,7 @@ ShellRoot {
         function load() { reads.load() }        // the actions are read as the tasks change (onTasksChanged)
         function patchTasks(to) { return reads.patch(to) }   // shown before its command returns (#4219)
         function settled(shown, ok) { reads.settle(shown, ok) }
-        function readThread() { reads.readThread() }
+        function readThread() { pageReads.readThread() }
         function keepList(id) { reads.keptList = id }
         function pickSource(i) {
             const row = sources[i]
@@ -432,7 +418,6 @@ ShellRoot {
                 onTogglePm: win.togglePm()
                 tasks: win.shown
                 quick: quickData
-                every: win.tasks
                 states: win.states
                 looks: win.looks
                 folder: projectMenu.folder
@@ -500,73 +485,18 @@ ShellRoot {
                 frameParent: keyRoot
             }
             Reorder { id: reorder; view: taskList.listView; app: win; cli: cli; toast: toast; undos: undoSteps; c: win.look }
-            TaskPage {
+            OpenPage {
                 id: taskPage
                 jumper: jumpMenu
                 anchors.left: side.right
                 anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom
                 visible: win.openTask !== null && !win.sideOnly
-                c: win.look
-                task: win.openTask || ({})
-                st: win.openTask ? win.states[win.openTask.id] : ({ kind: "", last: "", address: "" })
-                inner: win.openTask ? Status.children(win.openTask, win.tasks).tasks : []
-                states: win.states
-                tasks: win.tasks
-                lines: talk.outbox.merged(win.openId, win.lines)
-                loading: win.readingId !== "" && win.readingId === win.openId
-                outbox: talk.outbox
+                c: win.look; app: win; toast: toast; edits: taskEdits; runs: taskRuns; talk: talk; undos: undoSteps
+                dueMenu: dueMenu; kindMenu: kindMenu; priorityMenu: priorityMenu
                 backTo: win.view.name || ""
-                look: win.openTask ? win.looks[win.openTask.list_id] || ({}) : ({})
-                toast: toast
-                startKind: taskRuns.starting && taskRuns.startId === win.openId ? taskRuns.startKind : ""
                 onBack: win.openId = ""
-                onCopyNumber: taskEdits.copyNumber(win.openTask)
-                onWork: taskRuns.start("do")
-                onTerminal: taskRuns.terminal(win.openTask)
-                outside: win.openTask ? Status.outside(win.openTask, win.sessions) : null
-                onShowOutside: taskRuns.showOutside(win.openTask)
-                trial: taskRuns.trial
-                onTryIt: taskRuns.tryIt()
-                onLand: repo => taskRuns.land(win.openTask, repo)
-                landing: taskRuns.landingId === win.openId && win.openId !== ""
-                picksAccount: taskRuns.picksAccount
-                account: taskRuns.account
-                onPickAccount: taskRuns.pickAccount()
-                onAsk: win.askAbout(win.openTask)
-                onPermit: (allow, chosen, request) => talk.permit(allow, chosen, "", request)
                 // Done goes back to the list, the task finished with (Jari, #3885); Open again stays on the page
-                onSeen: taskEdits.acknowledge(win.openTask)
-                now: win.now
-                onToggleDone: { const t = win.openTask; taskEdits.finish(t, () => { if (t && !t.done) win.openId = "" }) }
-                onTickStep: (k, on) => taskEdits.tickStep(win.openTask, k, on)
-                onRunStep: k => {
-                    const st = ((win.openTask || {}).steps || [])[k]
-                    if (st) quickData.run({ id: "step:" + win.openTask.id + ":" + (st.id || k + 1) })
-                }
-                onOpenNumber: n => win.openNumber(n)
-                onStopWaiting: taskEdits.stopWaiting(win.openTask)
-                onOpenTask: t => win.open(t)
-                onCopyInner: t => taskEdits.copyNumber(t)
-                onDoInner: t => taskRuns.start("do", t)
-                onUndoAdded: sids => undoSteps.undo({ sid: sids[0], sids: sids })
-                onAddInside: taskEdits.add(win.openTask.id, "", "")
-                onMoveInside: (t, where, failed) => taskEdits.moveInside(t, where, failed)
-                onSend: text => talk.send(text)
-                onEdit: (old, text) => talk.edit(old, text)
-                onRetry: line => talk.retry(line)
-                onDiscard: line => talk.outbox.discard(win.openId, line)
-                onLeaveField: win.keysBack()
-                onPickDue: anchor => dueMenu.open(anchor, win.openTask)
-                onPickPriority: anchor => {
-                    const p = win.openTask ? win.openTask.priority || "normal" : "normal"
-                    priorityMenu.open(anchor, [{ text: "High", id: "high", glyph: "flag", detail: p === "high" ? "now" : "" },
-                                               { text: "Normal", id: "normal", glyph: "minus", detail: p === "normal" ? "now" : "" },
-                                               { text: "Low", id: "low", glyph: "arrow-down", detail: p === "low" ? "now" : "" }])
-                }
-                onPickKind: anchor => kindMenu.pick(anchor, win.openTask ? [win.openTask] : [])
-                onLater: taskEdits.later(win.openTask)
-                onNoteWritten: (id, text) => taskEdits.noteWritten(id, text)
-                onNoteLeft: (id, before, text) => taskEdits.noteGiven(id, before, text)
+                finished: () => { win.openId = "" }
             }
             DuePanel { id: duePanel; c: win.look; app: win; edits: taskEdits; onVisibleChanged: if (!visible) win.keysBack() }
             // The due and the priority from their own places on a task's page (#3881)
@@ -582,14 +512,7 @@ ShellRoot {
             }
             // Over the Ask menu's rows, which get the keys back once it closes
             AskRowEdit { id: askRowEdit; c: win.look; onClosed: askEdit.forceActiveFocus() }
-            AppMenu {
-                id: priorityMenu
-                c: win.look
-                title: "Priority"
-                menuWidth: 220
-                onPicked: item => { if (win.openTask && item.id !== (win.openTask.priority || "normal")) taskEdits.save(win.openTask, { priority: item.id }) }
-                onClosed: win.keysBack()
-            }
+            PriorityMenu { id: priorityMenu; c: win.look; app: win; edits: taskEdits }
             KindMenu { id: kindMenu; c: win.look; app: win; edits: taskEdits; onClosed: win.keysBack() }
             ListEdits {
                 id: listEdits
@@ -610,19 +533,7 @@ ShellRoot {
             ActionsMenu { id: actionsMenu; c: win.look; app: win; cli: actionCli; toast: toast; actions: actions; onClosed: win.keysBack() }
             KeySheet { id: sheet; c: win.look; groups: keyHelp.groups; KeyHelp { id: keyHelp } }
             // The keys come back to the window once a question closes
-            // A title or a folder asked for: the kit's question, whose look came from here (#3885). open() as the old Ask's:
-            // its hint second, and an empty answer is no answer. Its answer is a button too (#3946): okLabel, Add unless
-            // the caller names another (Save)
-            AppPrompt {
-                id: ask
-                c: win.look
-                buttons: true
-                onClosed: win.keysBack()
-                function open(title, hint, initial, then, ok) {
-                    ask.okLabel = ok || "Add"
-                    ask.ask(title, initial, text => { if (text) then(text) }, -1, hint)
-                }
-            }
+            AskText { id: ask; c: win.look; onClosed: win.keysBack() }
             DoneAsk { id: doneAsk; c: win.look; onVisibleChanged: if (!visible) win.keysBack() }
             // New task's own (TaskEdits.add): its title and due (#3911), ⏎ adds, ⇧⏎ adds and does it (#3922), ⌃⇧⏎ opens it (#4100)
             NewTaskPrompt { id: askNew; c: win.look; edits: taskEdits; today: win.today; toast: toast; onClosed: win.keysBack() }

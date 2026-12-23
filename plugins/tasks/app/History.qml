@@ -15,7 +15,6 @@ QtObject {
     signal moved()                      // places or at changed (ViewKeep keeps them, #4011)
 
     readonly property bool canBack: at > 0
-    readonly property bool canForward: at < places.length - 1
 
     function here() {
         const v = app.view
