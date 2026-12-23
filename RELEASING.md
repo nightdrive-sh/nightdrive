@@ -27,3 +27,7 @@ For the session that makes a release. A release, and pushing, are the user's dec
   Changelog shows it, the GitHub release too (the script points it at the tag), `nightdrive update` leaves it out.
 - Before a release, check the website's build against `dev` (`tools/build.sh --ref dev` in its checkout): a README
   section or `docs/` file with no place in its contents stops the build (AGENTS.md › Documentation).
+- After a release, once the website is published, collect its new pictures for the look back at how Nightdrive has
+  changed: in the website's checkout, `git pull --ff-only`, then `python3 tools/collect-shots.py`. It adds only the
+  pictures it hasn't collected yet to the folder set there (`git config nightdrive.shots DIR`; a folder in
+  `~/Pictures` shows in Photos).
