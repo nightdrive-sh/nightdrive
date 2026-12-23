@@ -170,8 +170,8 @@ calendar's grid, Ferry's drop zone and QR code are all fine).
   `false` when it has none). A menu's `function navStart()` returns the row the keys start on (or `null`: the top).
 - **Buttons are `MenuButton`** (Open …, Settings…, Send): a round-ended pill, `icon`, `label`, `onClicked`; `usable:
   false` dims it, `busy` adds animated dots, `danger` makes it red and `gap` gives it more room above (10 where no
-  `Divider` sets it apart), and `trailIcon` a small second button at its right end (`onTrailClicked`; Tailscale's
-  *Screen ✕*). Keyboard navigation comes with it too, the trail a stop of its own.
+  `Divider` sets it apart), and `trailIcon` a small second button at its right end (`onTrailClicked`; a
+  window's name with ✕ to close it). Keyboard navigation comes with it too, the trail a stop of its own.
 - **Small parts more than one menu has**: `MenuPill` (a small round-ended button in a row of them: `icon`, `label`, `on`,
   `usable`), `MenuSwitchRow` (a row with a switch at its end), `MenuSliderRow` (an icon, a slider and its value) and
   `MenuMeter` (a share in use: `label`, `value`, `frac`, `note`), `MenuRowButton` (a small icon button over a row's right

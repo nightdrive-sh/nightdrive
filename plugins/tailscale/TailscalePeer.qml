@@ -2,7 +2,7 @@ import QtQuick
 import qs
 
 // One machine in Tailscale's menu (#5056). A click on its row opens it: the row gets the open background and its buttons
-// come under it (Terminal, Screen, Wake); a second click closes it, and opening another closes this one (menu.openPeer). The copy
+// come under it (Terminal, Wake; its screen is in Screens above, TailscaleScreens.qml); a second click closes it, and opening another closes this one (menu.openPeer). The copy
 // button at the row's right edge copies the IP without opening anything. A row with nothing to do (a phone, another
 // user's machine, an offline one that can't be woken from here) doesn't open: it isn't clickable, only its copy button is.
 Rectangle {
@@ -18,29 +18,17 @@ Rectangle {
         return m ? m.name : ""
     }
     readonly property bool waking: wakeName !== "" && WakeMachines.isWaking(wakeName)
-    // Its name in `nightdrive connect` when its screen can be shown here (#5058): on, and known to run Nightdrive's
-    // desktop (ConnectScreens), "" else: a server, a Mac
-    readonly property string screenName: {
-        const m = canSsh ? ConnectScreens.find(modelData.host, modelData.dns) : null
-        return m ? m.name : ""
-    }
-    readonly property bool connecting: screenName !== "" && ConnectScreens.isConnecting(screenName)
     readonly property string key: modelData.dns || modelData.host + " " + modelData.ip
 
     // What can be done with it, in the buttons' order. Another is one more entry here and its case in act()
     readonly property var actions: {
         const a = []
         if (canSsh) a.push({ id: "ssh", icon: "terminal", label: "Terminal" })
-        // Its window open here (#5059): "Screen ✕", the name bringing it forward and ✕ ending it, as ⌘W over it goes to
-        // that computer. One pill, so the buttons stay on one line (a Close of its own took a second, #5402)
-        if (screenName !== "") a.push({ id: "screen", icon: "monitor", label: "Screen", trail: ConnectScreens.isOpen(screenName) })
         if (wakeName !== "") a.push({ id: "wake", icon: "power", label: "Wake" })
         return a
     }
     function act(id) {
         if (id === "ssh") menu.ssh(modelData.host)
-        else if (id === "screen") ConnectScreens.open(screenName)   // its window closes the menu (TailscaleMenu)
-        else if (id === "close") { ConnectScreens.close(screenName); menu.close() }
         else if (id === "wake") WakeMachines.wake(wakeName)   // does nothing while it is being woken
     }
     readonly property alias mainRow: row   // for the menu and its test
@@ -81,9 +69,8 @@ Rectangle {
     }
 
     // The buttons under the open row: small pills as wide as their text, in line with its name. A press closes nothing:
-    // Terminal and Screen's ✕ close the menu themselves, and Wake and Screen stay on their dots, in the button's place,
-    // so nothing moves (Screen's window closes the menu once it opens). They wrap onto a second line when they don't fit the menu's width
-    // (a long name's)
+    // Terminal closes the menu itself, and Wake stays on its dots, in the button's place, so nothing moves. They wrap
+    // onto a second line when they don't fit the menu's width
     Flow {
         id: buttons
         visible: peer.open
@@ -97,7 +84,6 @@ Rectangle {
                 required property var modelData
                 readonly property string actionId: modelData.id   // for the test
                 readonly property bool waiting: modelData.id === "wake" && peer.waking
-                                                || modelData.id === "screen" && peer.connecting
                 size: 28
                 // While it waits, the width its text had, so the dots don't shrink it and nothing beside it moves
                 property real restWidth: 0
@@ -109,10 +95,6 @@ Rectangle {
                 usable: !busy
                 function navActivate() { if (usable) peer.act(modelData.id) }   // a key: no wait (mouseOk)
                 onClicked: if (peer.menu.mouseOk()) peer.act(modelData.id)
-                trailIcon: modelData.trail ? "x" : ""
-                trailLabel: "Disconnect"
-                function trailNavActivate() { if (usable) peer.act("close") }
-                onTrailClicked: if (peer.menu.mouseOk()) peer.act("close")
             }
         }
     }

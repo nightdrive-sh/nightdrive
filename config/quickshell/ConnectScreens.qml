@@ -3,13 +3,13 @@ import QtQuick
 import Quickshell
 
 // Another Nightdrive computer's screen in a window (#5058, `nightdrive connect`, config/connect): which computers can be
-// shown, for Tailscale's menu (plugins/tailscale/TailscalePeer.qml's Screen) and the Launcher's "Connect to NAME"
+// shown, for Tailscale's menu (its Screens, plugins/tailscale/TailscaleScreens.qml) and the Launcher's "Connect to NAME"
 // (plugins/tailscale/ConnectLevels.qml), and the ones connecting now. The list is `connect --json`'s, which reads
 // Tailscale's status and files here only (known.py): no computer is asked over the network to fill it.
 // A connect runs with --detach: the session goes on by itself, so a menu closing or Quickshell restarting never ends it,
-// and its "Connecting" and error come as notifications. Here it is only waited on, for the button's dots.
+// and its "Connecting" and error come as notifications. Here it is only waited on, for the row's dots.
 // A computer has one window (#5059): open() again brings it forward, and close() ends it (`connect close NAME`); the list
-// says which are open here (open), for the ✕ on Screen (#5402). `viewing` is only those, any computer connect was given
+// says which are open here (open), for the ✕ on its row (#5402). `viewing` is only those, any computer connect was given
 // (one in ~/.ssh/config only, too), and asks nobody: the bar's screen menu polls it (ScreenshareMenu.qml, #5826).
 Singleton {
     id: c
@@ -24,12 +24,8 @@ Singleton {
     function read() { listProc.reread() }
     function readViewing() { viewingProc.reread() }
 
-    // The computer whose screen can be shown, by Tailscale's names (MagicDNS short or whole), or null: one of one's own
-    // that is on, and known to have Nightdrive's desktop (a server has none)
-    function find(host, dns) {
-        const names = [host, dns].filter(n => n).map(n => n.toLowerCase().replace(/\.$/, "").split(".")[0])
-        return machines.find(x => x.connect && x.desktop && names.indexOf(x.name.toLowerCase()) >= 0) || null
-    }
+    // The computers whose screen can be shown: one's own that are on, and known to have Nightdrive's desktop (a server
+    // has none)
     readonly property var screens: machines.filter(x => x.connect && x.desktop)
 
     function isConnecting(name) { return connecting[name] === true }
@@ -80,7 +76,7 @@ Singleton {
                 try { r = JSON.parse(text.trim().split("\n").pop()) } catch (e) {}
                 c.setConnecting(machine, false)
                 if (r.opened) c.opened(machine)
-                c.read()   // open now: the ✕ on Screen
+                c.read()   // open now: the ✕ on its row
                 destroy()
             }
         }
@@ -110,7 +106,8 @@ Singleton {
                 try { r = JSON.parse(text.trim().split("\n").pop()) } catch (e) {}
                 if (r.error) Quickshell.execDetached(["notify-send", "-a", "Connect", "-i", "video-display", "--",
                                                       "Couldn't close " + machine + "'s screen", r.error])
-                else if (c.viewing.some(v => v.name === machine)) {
+                else c.machines = c.machines.map(x => x.name === machine ? Object.assign({}, x, { open: false }) : x)   // at once
+                if (!r.error && c.viewing.some(v => v.name === machine)) {
                     c.viewing = c.viewing.filter(v => v.name !== machine)   // at once
                     c.readViewing()   // a read begun before it closed is dropped
                 }

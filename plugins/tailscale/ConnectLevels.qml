@@ -3,7 +3,7 @@ import Quickshell
 import qs
 
 // "Connect to NAME" in the Launcher's search (#5058): another of one's own computers' screen in a window, the same as
-// Screen in Tailscale's menu, for the same computers (ConnectScreens: on, and known to run Nightdrive's desktop). Rows
+// Screens in Tailscale's menu, for the same computers (ConnectScreens: on, and known to run Nightdrive's desktop). Rows
 // for the root search only, no page of its own. plugin-parts lists it while the Tailscale plugin is on; Launcher.qml asks
 // it like its own level files.
 Item {

@@ -1,5 +1,5 @@
 """Which computers have a Nightdrive desktop to share (#5058), known without asking the network: Tailscale's menu and
-the Launcher offer Screen only for them, and `nightdrive connect` lists them first.
+the Launcher offer a screen only for them, and `nightdrive connect` lists them first.
 
 Two sources, both files on this computer:
 - the computers in `nightdrive sync` (their bundles in ~/.local/state/nightdrive/sync/bundles: one per machine that

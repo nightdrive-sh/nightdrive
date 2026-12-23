@@ -4,7 +4,7 @@
       "name": "screen.viewed",
       "kind": "state",
       "area": "screen",
-      "summary": "Another of your computers is looking at this one's screen through nightdrive connect (Tailscale's menu › Screen), or stopped: per computer that looks and screen it sees. Sent by the share itself, so a computer without Nightdrive's bus sends none.",
+      "summary": "Another of your computers is looking at this one's screen through nightdrive connect (Tailscale's menu › Screens), or stopped: per computer that looks and screen it sees. Sent by the share itself, so a computer without Nightdrive's bus sends none.",
       "data": {
         "share": "viewer/output: which look it is",
         "viewer": "the computer that looks: its Tailscale name",

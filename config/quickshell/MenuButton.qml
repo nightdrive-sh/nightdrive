@@ -9,8 +9,8 @@ import QtQuick
 //   gap: more room above it than the menu's spacing, so it stands apart from the rows over it
 //   size: the pill's height (28 for a small one under a row: Tailscale's Terminal); contentWidth: its icon and label's,
 //   for a pill as wide as its text (its trail's room too)
-//   trailIcon, trailLabel, onTrailClicked: a second, small button at the pill's right end ("Screen ✕": the name brings
-//   the window forward, ✕ ends it, #5402), with its own hover and its own keyboard stop (trailLabel names it there)
+//   trailIcon, trailLabel, onTrailClicked: a second, small button at the pill's right end ("NAME ✕": the name brings
+//   its window forward, ✕ ends it, #5402), with its own hover and its own keyboard stop (trailLabel names it there)
 // Keyboard navigation (⌘⇧Space) comes with it.
 Item {
     id: b

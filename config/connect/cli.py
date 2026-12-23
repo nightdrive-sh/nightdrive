@@ -29,9 +29,9 @@
                  [{name, ip, os, online, wake, connect, desktop}]}. connect: on and Linux (a server too); desktop: known
                  to have a Nightdrive desktop, from files here and never asked over ssh (known.py: the computers in
                  `nightdrive sync`, and those connect has reached once); wake: off but `nightdrive wake` can start it.
-                 Tailscale's menu and the Launcher offer Screen where connect and desktop are both true.
+                 Tailscale's menu and the Launcher offer its screen where connect and desktop are both true.
   connect close NAME [--json]
-                 closes NAME's window here (Close in Tailscale's menu and the Launcher): the session ends on both sides.
+                 closes NAME's window here (✕ in Tailscale's menu and the Launcher): the session ends on both sides.
                  A computer has one window: `connect NAME` again brings it forward ({opened: true, already: true}).
   connect show NAME [--json]
                  brings NAME's window here forward, and never opens one: an error when there is none.
@@ -404,7 +404,7 @@ def connect(a, name, folder, choice):
     if err:
         raise ConnectError(f"{name}: {err}")
     try:
-        known.remember(name)   # a desktop answered: Screen in Tailscale's menu and the Launcher from now on
+        known.remember(name)   # a desktop answered: in Tailscale's menu (Screens) and the Launcher from now on
     except OSError:
         pass
     if not info.get("wayvnc"):

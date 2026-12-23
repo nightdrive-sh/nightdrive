@@ -1,6 +1,6 @@
 """Which computers' screens have a window here now (#5059): one window per computer. A second `connect NAME` (a click on
 Screen again, the Launcher's row, the command) brings the open one forward instead of opening another session, and
-`connect close NAME` (Close in Tailscale's menu and the Launcher) ends it.
+`connect close NAME` (✕ in Tailscale's menu and the Launcher) ends it.
 
 Each running `connect NAME` holds an flock on XDG_RUNTIME_DIR/nightdrive/connect/hosts/NAME.lock for as long as it runs:
 the kernel lets only one have it, and drops it when the process ends however it ends, so there is never a stale claim

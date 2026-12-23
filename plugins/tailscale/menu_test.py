@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Tailscale's menu (#5056, Wake #4832, Screen #5058): a click on a machine opens its row with its buttons (Terminal on
-one's own online computer, Screen on one of them known to run Nightdrive's desktop, Wake on an offline one `nightdrive
-wake` has learned), one row at a time; a row with nothing to do
+"""Tailscale's menu (#5056, Wake #4832, Screens #5827): a click on a machine opens its row with its buttons (Terminal on
+one's own online computer, Wake on an offline one `nightdrive wake` has learned), one row at a time; a row with nothing to do
 doesn't open, and the copy button copies without opening. A double click's second press, after the rows moved, does
-nothing. Screen runs `nightdrive connect NAME --detach` once, with its dots till the window opens, which closes the
-menu. Wake runs `nightdrive wake NAME` once, with its end in a notification even when the menu is closed meanwhile.
+nothing. Screens, over the machines, has the computers whose screen can be shown and no other: a click runs
+`nightdrive connect NAME --detach` once, with dots till the window opens, which closes the menu; on an open one it closes
+the menu at once and brings that forward, and its ✕ ends it, the menu staying. Wake runs `nightdrive wake NAME` once, with its end in a notification even when the menu is closed meanwhile.
 The real menu in Quickshell, offscreen, with stand-ins for tailscale, the terminal, nightdrive and notify-send.
 Run: .github/ci/check.py --test plugins/tailscale/menu_test.py
 (MENU_SHOTS=DIR MENU_FONTS=~/.local/share/fonts as well: the menu's pictures, with made-up machines)"""
@@ -46,10 +46,12 @@ MACHINES = [learned("server", True), learned("desk-pc", via="helper"), learned("
             learned("far-nas"), learned("sams-pc", True)]
 
 # `nightdrive connect --json`: studio runs Nightdrive's desktop; server is on and Linux, but a server
-# den's screen has a window here already (#5059): Screen with its ✕ (#5402)
+# den's screen has a window here already (#5059): its row has ✕. attic runs Nightdrive too but is off, mini is a Mac
 CONNECT = {"machines": [{"name": "studio", "online": True, "connect": True, "desktop": True},
                         {"name": "den", "online": True, "connect": True, "desktop": True, "open": True},
-                        {"name": "server", "online": True, "connect": True, "desktop": False}]}
+                        {"name": "server", "online": True, "connect": True, "desktop": False},
+                        {"name": "attic", "online": False, "connect": False, "desktop": True},
+                        {"name": "mini", "online": True, "connect": False, "desktop": False, "os": "macOS"}]}
 
 FAKES = {
     "bin/tailscale": '#!/bin/sh\ncat "$HOME/status.json"\n',
@@ -63,7 +65,8 @@ echo "$*" >> "$HOME/calls"
 sleep 1.5
 case "$1 $2" in
   "connect studio") echo '{"name": "studio", "opened": true}'; exit ;;
-  "connect close") echo '{"closed": "den"}'; exit ;;
+  "connect den") echo '{"name": "den", "opened": true, "already": true}'; exit ;;
+  "connect close") sed -i 's/, "open": true//' "$HOME/connect.json"; echo '{"closed": "den"}'; exit ;;
 esac
 case $2 in
   desk-pc) echo '{"name": "desk-pc", "sent": true, "awake": true, "already": false, "seconds": 42}' ;;
@@ -86,6 +89,17 @@ FloatingWindow {
     function peers() {
         const r = {}
         walk(menu.item, it => { if (it.wakeName !== undefined && it.mainRow) r[it.modelData.host] = it })
+        return r
+    }
+    function screens() {
+        const r = {}
+        walk(menu.item, it => { if (it.screenName !== undefined && it.closeButton && it.visible) r[it.screenName] = it })
+        return r
+    }
+    function screenState() {
+        const r = {}, s = screens()
+        for (const k in s) r[k] = { x: s[k].closeButton.visible, busy: s[k].mainRow.busy, clickable: s[k].mainRow.interactive,
+                                    detail: s[k].mainRow.detail, stops: menuNavLabels(s[k]) }
         return r
     }
     function buttons(p) { const r = {}; walk(p, it => { if (it.actionId !== undefined && it.visible) r[it.actionId] = it }); return r }
@@ -151,32 +165,29 @@ FloatingWindow {
             menu.item.toggleRow(peers()["workstation-upstairs"].key); menu.item.offlineOpen = false
         },
         () => { out.gone = menu.item.navEscape(); menu.item.offlineOpen = true },
-        () => { menu.item.toggleRow(peers()["studio"].key) },
-        () => shot("screen-open"),
-        () => {   // Screen, double-clicked: one connect, its dots in the button's place, and the menu closes once it opens
-            out.studioShown = Object.keys(buttons(peers()["studio"]))
-            const c = click(buttons(peers()["studio"]).screen); clickAt(c.x, c.y)
+        () => {
+            out.screens = screenState()
+            out.above = screens()["studio"].mapToItem(bg, 0, 0).y < peers()["server"].mapToItem(bg, 0, 0).y
+            const c = click(screens()["studio"].mainRow); clickAt(c.x, c.y)   // double-clicked: one connect
         },
-        () => { const b = buttons(peers()["studio"]).screen
-                out.screen = { busy: b.busy, label: b.label, closes: w.closes }; shot("connecting") },
+        () => { out.connecting = screenState()["studio"]; out.connecting.closes = w.closes; shot("connecting") },
         () => {}, () => {}, () => {},
-        () => { out.screen.after = ConnectScreens.isConnecting("studio"); out.screen.closed = w.closes },
-        () => { w.closes = 0; menu.active = true },
-        () => { menu.item.toggleRow(peers()["den"].key) },
-        () => shot("close"),
-        () => { walk(buttons(peers()["den"]).screen, it => { if (it.label === "Disconnect" && it.navActivate) it.navSelected = true }) },
-        () => shot("close-x-selected"),
-        () => { const bs = buttons(peers()["den"]), p = peers()["den"]
-                // every button inside the menu's width (Close came out past its edge, #5059)
-                out.denInside = Object.keys(bs).every(k => bs[k].mapToItem(p, bs[k].width, 0).x <= p.width)
-                out.denShown = Object.keys(bs); out.denLabel = bs.screen.label
-                out.denOneLine = Object.keys(bs).every(k => bs[k].y === bs.ssh.y)   // one line, no Close below (#5402)
-                // Screen's ✕: its own stop for the keys (named Disconnect), and its own place for the mouse
-                let x = null; walk(bs.screen, it => { if (it.label === "Disconnect" && it.navActivate) x = it })
-                out.denStops = menuNavLabels(p)
-                click(x) },
-        () => { out.denClosed = w.closes },
+        () => { out.connected = { busy: ConnectScreens.isConnecting("studio"), closes: w.closes }; w.closes = 0 },
+        () => {   // open already: ✕, double-clicked, ends it once, dots meanwhile, and the menu stays
+            out.kept = screens()["den"]
+            const c = click(screens()["den"].closeButton); clickAt(c.x, c.y)
+        },
+        () => { out.closing = screenState()["den"]; shot("closing") },
+        () => {}, () => {}, () => {},
+        () => { out.ended = screenState()["den"]; out.ended.closes = w.closes
+                out.kept = out.kept === screens()["den"]; shot("ended") },   // the same row: the arrows stay on it
+        () => {   // open again, from elsewhere: the menu closes at once, before the window comes forward
+            ConnectScreens.machines = ConnectScreens.machines.map(x => x.name === "den" ? Object.assign({}, x, { open: true }) : x)
+            screens()["den"].mainRow.navActivate()
+            out.forward = w.closes; menu.active = false
+        },
         () => { menu.active = true },
+        () => {},
         () => { menu.item.toggleRow(peers()["server"].key) },
         () => { buttons(peers()["server"]).ssh.navActivate() },
         () => { menu.active = false },   // closed while it waits
@@ -247,7 +258,7 @@ class Menu(unittest.TestCase):
     def test_each_machine_has_the_buttons_it_can_use(self):
         s = self.r["start"]
         self.assertEqual({k: v["actions"] for k, v in s.items()},
-                         {"server": ["ssh"], "studio": ["ssh", "screen"], "den": ["ssh", "screen"], "Desk-PC": ["wake"], "workstation-upstairs": ["wake"], "far-nas": [],
+                         {"server": ["ssh"], "studio": ["ssh"], "den": ["ssh"], "Desk-PC": ["wake"], "workstation-upstairs": ["wake"], "far-nas": [],
                           "phone": [], "sams-pc": []}, s)
         self.assertEqual({k for k, v in s.items() if v["clickable"]}, {"server", "studio", "den", "Desk-PC", "workstation-upstairs"},
                          "a row with nothing to do isn't clickable")
@@ -276,19 +287,25 @@ class Menu(unittest.TestCase):
         self.assertEqual((w["busy"], w["label"]), (True, ""), w)
         self.assertEqual(w["after"], w["x"], "the button stays where it was")
 
-    def test_screen_connects_once_with_dots_and_its_window_closes_the_menu(self):
-        self.assertEqual(self.r["studioShown"], ["ssh", "screen"])
-        sc = self.r["screen"]
-        self.assertEqual((sc["busy"], sc["label"], sc["closes"]), (True, "", 0), sc)
-        self.assertEqual((sc["after"], sc["closed"]), (False, 1), sc)
+    def test_screens_has_each_computer_whose_screen_can_be_opened_and_no_other(self):
+        row = {"busy": False, "clickable": True}
+        self.assertEqual(self.r["screens"], {"studio": {**row, "x": False, "detail": "", "stops": ["studio"]},
+                                             "den": {**row, "x": True, "detail": "open", "stops": ["den", "Close den's screen"]}})
+        self.assertTrue(self.r["above"], "over the machines")
 
-    def test_an_open_screen_has_its_x_which_ends_it_and_closes_the_menu(self):
-        self.assertEqual(self.r["denShown"], ["ssh", "screen"])
-        self.assertEqual(self.r["denLabel"], "Screen")
-        self.assertEqual(self.r["denStops"], ["den", "Terminal", "Screen", "Disconnect"], "the ✕ is a stop of its own")
-        self.assertTrue(self.r["denOneLine"], "Terminal and Disconnect on one line")
-        self.assertEqual(self.r["denClosed"], 1)
-        self.assertTrue(self.r["denInside"], "a button past the menu's edge")
+    def test_a_click_connects_once_with_dots_and_its_window_closes_the_menu(self):
+        c = self.r["connecting"]
+        self.assertEqual((c["busy"], c["clickable"], c["closes"]), (True, False, 0), c)
+        self.assertEqual(self.r["connected"], {"busy": False, "closes": 1})
+
+    def test_x_ends_an_open_one_and_the_menu_stays(self):
+        c, e = self.r["closing"], self.r["ended"]
+        self.assertEqual((c["busy"], c["x"], c["clickable"]), (True, False, False), c)
+        self.assertEqual((e["busy"], e["x"], e["detail"], e["clickable"], e["closes"]), (False, False, "", True, 0), e)
+        self.assertIs(self.r["kept"], True, "a read made the rows anew")
+
+    def test_an_open_one_comes_forward_after_the_menu_closes(self):
+        self.assertEqual(self.r["forward"], 1)
 
     def test_keys_press_and_esc_closes_the_row_first(self):
         k = self.r["keys"]
@@ -297,7 +314,7 @@ class Menu(unittest.TestCase):
         self.assertIs(self.r["gone"], False, "a row out of sight isn't closed by Esc: the menu is")
 
     def test_the_presses_ran_once_each(self):
-        self.assertEqual(sorted(self.calls), ["connect close den --json", "connect studio --detach --json", "terminal -- bash -c ssh \"$1\"; [ $? = 255 ] && read -rsn1 -p \"Press a key to close\" _ server",
+        self.assertEqual(sorted(self.calls), ["connect close den --json", "connect den --detach --json", "connect studio --detach --json", "terminal -- bash -c ssh \"$1\"; [ $? = 255 ] && read -rsn1 -p \"Press a key to close\" _ server",
                                               "wake desk-pc --json", "wake workstation-upstairs.tail1234.ts.net --json"])
 
     def test_its_end_is_told_with_the_menu_closed(self):
