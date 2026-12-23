@@ -1,6 +1,7 @@
 """Claude's thread on a phone runs the screen's width (#5658): a session's view and a Tasks run's thread lay their
 messages on the page's own ground, without the boxed panel (its border and card background) around them, so the text
-is wider; the side padding stays, and an iPad keeps the panel as it was. The demo's server in a headless Chromium,
+is wider; the side padding stays, and an iPad keeps the panel as it was. On a phone the messages' words are a step
+larger too, in Ask Claude's drawer as well (#5888). The demo's server in a headless Chromium,
 at a phone's width (390) and an iPad's (820); THREAD_SHOTS=DIR keeps its pictures.
 
     .github/ci/check.py --test config/companion/lib/webthread_test.py
@@ -46,10 +47,12 @@ const shot = async name => {
   const r = await cmd("Page.captureScreenshot", { format: "png" });
   writeFileSync(`${SHOTS}/${name}-${W}.png`, Buffer.from(r.result.data, "base64"));
 };
-// A thread's box and its widest message, against the screen: its frame, its ground and the text's edges
+// A thread's box and its widest message, against the screen: its frame, its ground and the text's edges; and the size
+// of Claude's words and of yours
 const look = sel => `(() => { const b = document.querySelector('${sel}'), s = getComputedStyle(b), r = b.getBoundingClientRect();
   const m = [...b.querySelectorAll('.msg:not(.you):not(.from):not(.tool)')].map(e => e.getBoundingClientRect()).sort((x, y) => y.width - x.width)[0];
   return JSON.stringify({ border: s.borderTopWidth, bg: s.backgroundColor, page: getComputedStyle(document.body).backgroundColor,
+    sizes: [".claude", ".you"].map(k => b.querySelector(".msg" + k)).map(e => e && getComputedStyle(e).fontSize + "/" + getComputedStyle(e).lineHeight),
     left: m && Math.round(m.left), right: m && Math.round(innerWidth - m.right), text: m && Math.round(m.width), box: Math.round(r.width) }); })()`;
 const out = {};
 await cmd("Emulation.setDeviceMetricsOverride", { width: +W, height: +H, deviceScaleFactor: 1, mobile: true });
@@ -75,6 +78,12 @@ await until(`!!document.querySelector('.tk-page .tt-log .msg')`);
 await sleep(600);
 out.run = JSON.parse(await ev(look(".tk-page .tt-log")));
 await shot("run");
+// Ask Claude's drawer, a question asked and answered (the demo's)
+await ev(`import("/ask.js").then(m => m.openAsk())`);
+await until(`!!document.querySelector('.askview .log')`);
+await sleep(600);
+out.ask = JSON.parse(await ev(look(".askview .log")));
+await shot("ask");
 console.log(JSON.stringify(out));
 process.exit(0);
 """
@@ -135,11 +144,23 @@ class ThreadTest(unittest.TestCase):
                     self.assertEqual(s["border"], "1px", s)         # the iPad's panel as it was
                     self.assertNotIn(s["bg"], ("rgba(0, 0, 0, 0)", s["page"]), s)
 
+    def sizes(self, seen, size):
+        """Every thread's words in one size, Claude's and yours (#5888)."""
+        for key in ("session", "run", "ask"):
+            with self.subTest(key):
+                got = [s for s in seen[key]["sizes"] if s]
+                self.assertTrue(got, seen[key])
+                self.assertEqual(set(got), {size}, seen[key])
+
     def test_ipad(self):
-        self.check(self.drive(820, 1180), False)
+        seen = self.drive(820, 1180)
+        self.check(seen, False)
+        self.sizes(seen, "14px/21.7px")
 
     def test_phone(self):
-        self.check(self.drive(390, 844), True)
+        seen = self.drive(390, 844)
+        self.check(seen, True)
+        self.sizes(seen, "15px/23.25px")
 
 
 if __name__ == "__main__":
