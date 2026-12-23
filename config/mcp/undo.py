@@ -105,6 +105,7 @@ def offer(tool, arguments, answer, state=None):
     try:
         argv, stdin = run.prepare(tool, arguments)
         undo = run.undo_argv(tool, arguments, answer, state)
+        undo_stdin = run.undo_stdin(tool, arguments, answer, state)
     except ToolError as e:
         answer["content"].append({"type": "text", "text": f"(This change can't be undone: its undo {e})"})
         return
@@ -113,6 +114,7 @@ def offer(tool, arguments, answer, state=None):
         entry = changes.add({
             "tool": tool.name, "notice": notice_text(tool, now),
             "arguments": arguments, "before": state or {}, "do": argv, "stdin": stdin, "undo": undo,
+            **({"undo_stdin": undo_stdin} if undo_stdin is not None else {}),
             "remake": tool.spec["undo"], "dir": str(tool.dir), "timeout": run.timeout_of(tool),
             "area": tool.area, "options_from": tool.spec.get("options_from", []),
             "deletes": bool(tool.spec.get("deletes")), "server": server_id(os.getpid()),
@@ -170,7 +172,7 @@ def perform(entry_id, action, claude=False):
             why = (err.strip() or out.strip() or "no message")[-run.MESSAGE_MAX:]
             raise ToolError(f"{action.capitalize()} of change {entry_id} ({entry['notice']}) failed "
                             f"({Path(argv[0]).name} exited with {status}): {why}")
-        fields = {"undo": redone_undo(tool, entry, out)} if action == "redo" else {}
+        fields = redone_undo(tool, entry, out) if action == "redo" else {}
         changes.mark(entry_id, then, **fields)
         return {**entry, **fields}
 
@@ -185,7 +187,7 @@ def runnable(entry_id, action, shown=None):
     if entry["state"] != want:
         now = "undone already" if want == "done" else "in place"
         raise ToolError(f"Change {entry_id} ({entry['notice']}) is {now}.")
-    argv, stdin = (entry["undo"], None) if action == "undo" else (entry["do"], entry.get("stdin"))
+    argv, stdin = (entry["undo"], entry.get("undo_stdin")) if action == "undo" else (entry["do"], entry.get("stdin"))
     if argv is None:
         raise ToolError(f"Change {entry_id} ({entry['notice']}) can't be undone: its redo didn't report what "
                         "undoing it needs.")
@@ -198,8 +200,9 @@ def runnable(entry_id, action, shown=None):
 
 def registered(entry, action, argv, stdin):
     """The tool the entry names, as installed now, once the logged command is one it would run (#1881): an undo must
-    fit its `undo` template word for word (same_command, strict), a redo be its command with the logged arguments,
-    which its schema still takes. ToolError otherwise: what wrote the log can't have Undo run something else."""
+    fit its `undo` template word for word (same_command, strict) and its stdin `undo_stdin` (same_stdin), a redo be
+    its command with the logged arguments, which its schema still takes. ToolError otherwise: what wrote the log can't
+    have Undo run something else."""
     what = f"Change {entry['id']} ({entry.get('notice')})"
     try:
         import registry   # here, not at the top: registry imports this module as its seam
@@ -211,7 +214,8 @@ def registered(entry, action, argv, stdin):
         raise ToolError(f"{what} can't be {action}ne now: {entry.get('tool')!r} isn't a change tool that is "
                         "installed and on.")
     if action == "undo":
-        fits = same_command(tool.spec["undo"], argv, strict=True)
+        fits = (same_command(tool.spec["undo"], argv, strict=True)
+                and same_stdin(tool.spec.get("undo_stdin"), stdin))
     else:
         try:
             run.check(tool, entry.get("arguments") if isinstance(entry.get("arguments"), dict) else {})
@@ -259,6 +263,15 @@ def same_command(template, argv, strict=False):
     return fits(list(template), list(argv) if strict else [w for w in argv if w not in QUIET])
 
 
+def same_stdin(template, stdin):
+    """Whether an undo's logged stdin is what its tool's `undo_stdin` template gives for some values: none without a
+    template, and never missing with one, as the command would then undo nothing (#5833)."""
+    if template is None or stdin is None:
+        return template is stdin
+    parts = run.PLACEHOLDER.split(template)[::2]   # split puts the names at the odd places
+    return isinstance(stdin, str) and bool(re.fullmatch(".*".join(map(re.escape, parts)), stdin, re.S))
+
+
 def acts_like(entry, argv):
     """What makes undoing the entry need the card: the act tool whose command the undo is (dnd_off's undo is
     dnd_on's), or True when its own tool says undo_asks or the tools can't be read (an undo that might act doesn't run
@@ -287,7 +300,8 @@ def ask(entry_id, action, argv, tool, claude=False):
         # so (#1945). The notification's Undo is the user's own, and puts back what they had
         if not (claude and tool.spec.get("asks_if")):
             return None
-        call = as_call(tool.spec["command"], argv)
+        # One with a stdin says there what it does, which its argv doesn't show: that one asks on the undo's own card
+        call = None if tool.spec.get("undo_stdin") else as_call(tool.spec["command"], argv)
         if call is not None:
             return ask_call(entry, tool, call, "allow", "undoing")
     import confirm   # only now: the card needs Quickshell, a plain undo doesn't
@@ -390,14 +404,15 @@ def choices(tool):
 
 
 def redone_undo(tool, entry, out):
-    """A redo's undo, built from its own output as offer() builds the first one's, by the tool's own template (not
-    the log's remake): running the tool again may make something new (mail_draft: a new draft with a new Message-ID),
-    and the first run's undo would miss it. None when the output lacks what the undo needs; undoing then says so
-    rather than acting on the old one."""
+    """A redo's undo (the entry's `undo` and `undo_stdin`), built from its own output as offer() builds the first one's,
+    by the tool's own templates (not the log's remake): running the tool again may make something new (mail_draft: a
+    new draft with a new Message-ID), and the first run's undo would miss it. `undo` is None when the output lacks
+    what the undo needs; undoing then says so rather than acting on the old one."""
     try:
-        return run.expand(tool.spec["undo"], run.undo_values(entry["arguments"], run.result(out), entry["before"]))
+        call = (tool, entry["arguments"], run.result(out), entry["before"])
+        return {"undo": run.undo_argv(*call), "undo_stdin": run.undo_stdin(*call)}
     except ToolError:
-        return None
+        return {"undo": None}
 
 
 # The notify-send of each row that waits for its button, by entry: retire() ends one (notices.py's helper)

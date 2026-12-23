@@ -6,7 +6,8 @@ then on, and mail dragged out of it back to the inbox ends that. For Mail's drag
                                                      into FOLDER, then the sender's mail in the inbox, and the IDs'
                                                      own inbox messages, moved there
     sorting.py forget ACCOUNT ID…                    the rules that sort the IDs' senders, gone
-    sorting.py undo [JSON]                           takes back a learn or forget: its output, or on stdin
+    sorting.py undo [JSON]                           takes back a learn or forget: its output, or on stdin (long:
+                                                     it names every message moved, past what an argument holds)
 
 An ID is a message's id or a thread (ids.py). Its sender is the From of its newest message that isn't from one of
 your addresses. Prints {"senders": [...], "added": [rules], "removed": [rules], "moved": [message ids],
@@ -158,6 +159,12 @@ def forget(account, idents):
 
 
 def undo(step):
+    # Input that is no learn's or forget's output (none at all: a caller that lost it) must not say it undid (#5833).
+    # A step whose lists are empty is one: its call changed nothing, and an error would stop the batch it is in
+    if not isinstance(step, dict) or not any(isinstance(step.get(k), list) for k in ("added", "removed", "moved")):
+        raise ValueError("Nothing to undo: give the output of the sort or the rule's removal")
+    if step.get("moved"):
+        account_dir(step["account"])     # an account that is gone fails before the rules change, not halfway
     rules.restore(step.get("added") or [], step.get("removed") or [])
     # Claude's undo gives back its own ids, but one it made up doesn't bring blocked mail into the inbox either
     hidden = blocked.among(step.get("moved") or [], blocked.query(blocked.entries()))
@@ -188,7 +195,7 @@ def main():
     elif args[:1] == ["forget"] and len(args) >= 3:
         out = forget(args[1], args[2:])
     elif args[:1] == ["undo"]:
-        out = undo(json.loads(args[1] if len(args) > 1 else sys.stdin.read() or "{}"))
+        out = undo(json.loads(args[1] if len(args) > 1 else sys.stdin.read().strip() or "{}"))
     else:
         sys.exit(__doc__.split("\n\n")[1])
     if "added" in out:

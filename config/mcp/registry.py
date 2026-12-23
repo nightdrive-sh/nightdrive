@@ -212,6 +212,9 @@ def problem(spec, plugin, external=False):
         return f"{name}: {', '.join(sorted(unknown))} in its command isn't in inputSchema"
     if spec["class"] == "change" and not is_template(spec.get("undo")):
         return f"{name}: a change tool needs undo (the command that undoes it); one that can't be undone is act"
+    given = spec.get("undo_stdin")
+    if given is not None and (spec["class"] != "change" or not isinstance(given, str) or not run.placeholders(given)):
+        return f"{name}: undo_stdin is a change tool's, a string with a {{name}} in it (\"{{step}}\")"
     if not isinstance(spec.get("in_rules", True), bool):
         return f"{name}: in_rules must be true or false"
     if not isinstance(spec.get("stops_on_cancel", False), bool):

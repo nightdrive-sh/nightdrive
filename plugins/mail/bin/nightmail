@@ -272,7 +272,7 @@ Usage: nightmail [command]
   rules [--account ID]  the sorting rules, as JSON; rules remove ACCOUNT sender|domain VALUE ends one
   sort [--domain] ACCOUNT FOLDER ID…  as a drag into your own folder: the IDs' senders (or their domains) sorted
                  there from now on, and their mail in the inbox moved there; sort --forget ACCOUNT ID… ends it;
-                 sort --undo takes back either, given its output on stdin
+                 sort --undo [JSON] takes back either, given its output (or on stdin)
   notify         mail.new on the signal bus, Claude's mail watches, sort new mail by the rules, then notify of
                  what is left in the inbox (notmuch's post-new hook)
   watch add QUERY [--to SESSION] [--timeout WHEN] -- PROMPT
@@ -378,7 +378,7 @@ case ${1:-open} in
       sort)
         case ${2:-} in
           --forget) cmd=(sorting.py forget "${@:3}") ;;
-          --undo)   cmd=(sorting.py undo) ;;
+          --undo)   cmd=(sorting.py undo "${@:3}") ;;
           *)        cmd=(sorting.py learn "${@:2}") ;;
         esac ;;
     esac

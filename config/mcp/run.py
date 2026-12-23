@@ -520,3 +520,10 @@ def undo_values(arguments, answer, before=None):
 def undo_argv(tool, arguments, answer, before=None):
     """The argv that undoes a change tool's call (undo.py keeps it and runs it on Undo)."""
     return expand(tool.spec["undo"], undo_values(arguments, answer, before))
+
+
+def undo_stdin(tool, arguments, answer, before=None):
+    """The undo's stdin text, from the tool's `undo_stdin` template; None without one. For what one argument can't
+    hold (128 KiB on x86): mail_sort's step names every message it moved (#5833)."""
+    template = tool.spec.get("undo_stdin")
+    return None if template is None else fill(template, undo_values(arguments, answer, before))

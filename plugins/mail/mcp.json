@@ -589,7 +589,8 @@
       },
       "command": ["nightmail", "sort", ["--domain", "{domain}"], "{account}", "{folder}", "{ids}"],
       "class": "change",
-      "undo": ["nightmail", "sort", "--undo", "{step}"],
+      "undo": ["nightmail", "sort", "--undo"],
+      "undo_stdin": "{step}",
       "notice": "{line}",
       "area": "mail"
     },
@@ -609,7 +610,8 @@
       },
       "command": ["nightmail", "rules", "remove", "{account}", "{kind}", "{value}"],
       "class": "change",
-      "undo": ["nightmail", "sort", "--undo", "{step}"],
+      "undo": ["nightmail", "sort", "--undo"],
+      "undo_stdin": "{step}",
       "notice": "Mail from {value} comes to the inbox again",
       "area": "mail"
     },

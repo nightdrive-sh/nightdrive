@@ -407,6 +407,7 @@ card, undo, timeouts).
 | `class` | `read` runs at once. `change` runs at once and tells the user, who can undo it. `act` (sending, devices, installing) runs only after the user allows it on Nightdrive's card. Access may make any of them ask on the card too (below) |
 | `deletes` | Optional: `true` for a tool that removes something (to the trash, a mail, an event): it then comes under the area's Delete in Access instead of Modify |
 | `undo` | For `change`, required: the argv that undoes it. Its `{name}`s come from `before`'s JSON object, then the command's JSON output (its object's fields), then the arguments |
+| `undo_stdin` | Optional, for `change`: what `undo` reads on its stdin, `"{step}"`, with the same `{name}`s: for what may be too long for one argument (the ids of every mail moved) |
 | `undo_asks` | Optional, for `change`: `true` when undoing it does something only the card may allow. An undo whose argv is an `act` tool's command (dnd_off's undo is dnd_on's) asks without it |
 | `before` | Optional, for `change`: argv that prints the state the tool changes as a JSON object (`{"path": "…"}`, the wallpaper set now), run first. If it fails, the tool isn't run: a change must be one the user can undo |
 | `notice` | Optional, for `change`: the notification's line, e.g. `"Changed the wallpaper to {path}"` (the output's fields, then the arguments). Default: `title` |

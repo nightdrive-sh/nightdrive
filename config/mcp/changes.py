@@ -2,10 +2,11 @@
 oldest first. Each change tool's call is an entry with what undoes it (and what does it again), so the notification's
 Undo and Claude's undo_change both work from here, also after the server that made the change has gone.
 
-An entry: {id, time, tool, notice, arguments, before, do, stdin, undo, dir, timeout, state, at}
+An entry: {id, time, tool, notice, arguments, before, do, stdin, undo, undo_stdin, dir, timeout, state, at}
     id         1, 2, 3…: what Claude names in undo_change
     before     the state the tool's `before` command reported (what undo puts back), {} without one
     do, stdin  the command as it ran, for redo; undo the argv that undoes it; both run in dir
+    undo_stdin the undo's stdin text, for a tool with an `undo_stdin` template; none elsewhere
     remake     the tool's `undo` template as it was (undo.py now rebuilds a redo's undo by the tool's own)
     state      "done" or "undone", since `at`
     deletes    the tool removes something (files_trash): kept while its Undo is on screen (kept)
