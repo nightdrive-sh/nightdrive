@@ -265,7 +265,7 @@ How it behaves:
 ### Your own steps
 
 - What only you can do before a task is done (a command to run, a restart, a build to send) a session puts on the task (`tasks edit ID --step TEXT --cmd CMD`, Claude's `tasks_edit`), not only in its report.
-- Its row says *1 step*, and its page lists them under *Yours to do*: each command in a block with a copy button and *Run* (in a terminal: success ticks it), and a box to tick (`tasks step ID --tick K|all`, `--untick K`, `--remove K`).
+- Its row says *1 step*, and its page lists them under *Yours to do*: each command in a block with a copy button and *Run* (in a terminal: success ticks it), and a box to tick (`tasks step ID --tick K|all`, `--untick K`, `--remove K`), on a done task too.
 - Your Done with one not ticked asks first (*1 step not ticked: … Done?*) and ticks them with the Done (`tasks done --steps-done ID`); one Undo puts it all back.
 
 ### Quick tasks

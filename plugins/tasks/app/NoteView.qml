@@ -58,8 +58,15 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     TouchScroll { view: view }          // the touchpad as the other apps scroll (kit/Scroll.js); a wheel is Qt's own
 
-    // The cursor kept in sight as it moves in the note or the note grows under it (NoteWrite's caretMoved)
+    // Another task starts at its top, its steps first
+    readonly property string taskId: task.id || ""
+    onTaskIdChanged: contentY = 0
+
+    // The cursor kept in sight as it moves in the note or the note grows under it (NoteWrite's caretMoved). A note only
+    // read in tells its cursor's place too, at the start: followed before the column had its height, it left a task's
+    // own window scrolled past the steps (#5851)
     function follow(top, bottom) {
+        if (!noteText.focused && noteText.cursor === 0) return
         const y = noteText.mapToItem(col, 0, top).y, end = noteText.mapToItem(col, 0, bottom).y
         if (y < contentY + 12) contentY = Math.max(0, y - 12)
         else if (end > contentY + height - 24) contentY = Math.min(Math.max(0, contentHeight - height), end - height + 24)
@@ -77,7 +84,6 @@ Flickable {
             c: view.c
             headGap: 0
             steps: view.task.steps || []
-            done: !!view.task.done
             onTick: (k, on) => view.tickStep(k, on)
             onRun: k => view.runStep(k)
         }

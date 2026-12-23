@@ -6,13 +6,13 @@ import qs.kit
 // The steps the user does themselves on a task's page (lib/steps.py, #4205), at the top of the note's column
 // (NoteView, #4944): each with a box to tick and its command, if it has one, as a code block with a copy button (the
 // kit's ClaudeReply, as in a reply: #4177). A session adds them (tasks_edit step) where its report alone went unseen;
-// the Done asks about those not ticked. Hidden when there are none. Its text is the note's (size and line height,
+// the Done asks about those not ticked. A done task's work the same: a step can come after its Done, and locked boxes
+// looked like broken ones (#5851). Hidden when there are none. Its text is the note's (size and line height,
 // NoteView), so the two read as one page (Jari, #4455).
 Column {
     id: root
     required property var c
     property var steps: []
-    property bool done: false            // a done task's steps: shown, but its boxes stay as they are
     property real headGap: 14            // air over the heading: none at the top of the note's column (#4944)
     signal tick(int k, bool on)
     signal run(int k)                    // its command in a terminal: success ticks it (tasks quick run, #4492)
@@ -79,8 +79,8 @@ Column {
                             PathLine { x: 12.1; y: 5.2 }
                         }
                     }
-                    HoverHandler { id: boxHover; enabled: !root.done; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { enabled: !root.done; onTapped: root.tick(step.index, !step.modelData.done) }
+                    HoverHandler { id: boxHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: root.tick(step.index, !step.modelData.done) }
                 }
                 // Selectable and copied with ⌘C, as the note and the thread (AppText, #4267); an address in it opens
                 AppText {
@@ -105,7 +105,7 @@ Column {
                 text: step.modelData.cmd ? "```\n" + step.modelData.cmd + "\n```" : ""
             }
             AppButton {
-                visible: !!step.modelData.cmd && !step.modelData.done && !root.done
+                visible: !!step.modelData.cmd && !step.modelData.done
                 x: box.width + 10
                 c: root.c
                 quiet: true
