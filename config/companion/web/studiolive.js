@@ -30,7 +30,7 @@ let held = 0;               // fingers down
 let told = false;           // the last POST said held
 let saidAt = 0, busy = false, timer = 0, notBefore = 0;
 let meters = false;         // the page shows meters, so the levels are to come
-let metersTold = false;     // what Studio last heard of that, on this connection to it
+let metersTold = false;     // what Studio last heard of that, on this connection to it; null when it isn't known
 const mine = new Map();     // "synth 3 cutRest", "mix 3 volume", "effect 3 0 delay mix" → { v, at: when its POST was answered, 0 before }
 const ON = "@on";           // an effect's switch among its knobs there
 
@@ -294,6 +294,8 @@ async function send({ ops, held: down }) {
     } else {
       // What was set isn't in the song: it shows the song's own again
       told = false;
+      // Studio may have taken it though its answer never came: said again, whatever the page wants by then
+      if (levels !== metersTold) metersTold = null;
       mine.clear();
       if (got.stale) queue.unshift(...presses.filter(o => !HISTORY.includes(o.name)).map(op => ({ op, press: true })));
       else {

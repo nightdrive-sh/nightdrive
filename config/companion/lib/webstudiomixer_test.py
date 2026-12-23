@@ -94,9 +94,22 @@ if (WHAT === "closed") {
   await sleep(200);
   out.left = await ev(`document.querySelectorAll('.sc-col.on').length`);
   out.toast = await ev(`document.querySelector('.toast')?.textContent || ""`);
+  // Its POST taken but the answer lost, and the page changed back before the next: what Studio has is put right
+  const lost = async (from, to) => {
+    await ev(`(() => { const real = window.fetch; window.fetch = async (u, o) => { const r = await real(u, o);
+      if (!/"levels"/.test(o?.body || "")) return r; window.fetch = real; window.lost = (window.lost || 0) + 1; throw new TypeError("lost"); }; })()`);
+    const n = await ev(`window.lost || 0`);
+    await tap(0, `[data-page="${from}"]`);
+    await until(`window.lost > ${n}`);
+    await tap(0, `[data-page="${to}"]`);
+    await sleep(900);
+    return metered();
+  };
+  out.lost = [await lost("sound", "mixer")];
   await tap(0, '[data-page="sound"]');
   await sleep(300);
   out.after = await metered();
+  out.lost.push(await lost("mixer", "sound"));
 }
 """
 
@@ -139,6 +152,7 @@ class Mixer(unittest.TestCase):
             s = self.saw[name]
             self.assertEqual((s["before"], s["asked"], s["after"]), ([False], [True], [False]), name)
             self.assertEqual((s["still"], s["stopped"]), ([0] * 5, [0] * 5), name)
+            self.assertEqual(s["lost"], [[True], [False]], name)
             drums, bass, keys, bells, master = s["moved"]
             self.assertTrue(min(drums, bass, bells, master) > 3 and keys == 1, (name, s["moved"]))
             solo, bars = s["solo"]
