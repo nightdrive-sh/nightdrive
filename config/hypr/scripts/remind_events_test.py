@@ -26,6 +26,7 @@ import actions  # noqa: E402  config/signals, on the path remind put it on
 import rules_match  # noqa: E402
 import rules_store  # noqa: E402
 
+REAL_TELL = remind.tell       # Stubbed patches it; held() runs the real one, down to the banner
 REAL_REMIND = actions.remind   # Stubbed patches it; Open runs the real one, which keeps the reminder open (#4268)
 DAY = 86400
 
@@ -45,6 +46,9 @@ class Stubbed(unittest.TestCase):
                    mock.patch.object(actions, "screen_locked", lambda: self.locked),
                    mock.patch.object(actions, "wait_for_unlock", lambda: self.wait()),
                    mock.patch.object(actions, "remind", lambda a, rule, cause=None: self.told.append((a["text"], a["note"]))),
+                   mock.patch.object(remind.remind_open, "banner",
+                                     lambda rid, m, n, tries=1: (self.told.append((m, n)), True)[1]),
+                   mock.patch.object(remind.remind_open, "came", lambda *a, **k: None),
                    mock.patch.object(remind.timers, "disarm", lambda unit: self.disarmed.append(unit))]
         for name, stub in [("STATE", os.path.join(self.dir.name, "reminders.json")),
                            ("CANCELLED", os.path.join(self.dir.name, "reminders-cancelled.json")),
@@ -278,6 +282,59 @@ class Login(Stubbed):
                 for t in threads:
                     t.join()
         self.assertEqual(sorted(self.messages()), ["Arrive", "Login"])
+
+    def overdue(self, *ids):
+        now = int(time.time())
+        with remind.state() as rows:
+            rows.extend({"id": i, "at": now - 600 + n, "message": i} for n, i in enumerate(ids))
+
+    def held(self, answers, up_after=2):
+        """restore with the first banners held back (Quickshell still starting, up_after tries), the phone answering
+        meanwhile. → the ids rung."""
+        rang, tries = [], []
+
+        def banner(rid, m, n, tries_=1, **k):
+            tries.append(rid)
+            if len(tries) == 1:
+                answers()
+            if len(tries) <= up_after:
+                return False
+            rang.append(rid)
+            return True
+        with mock.patch.object(remind.remind_open, "banner", banner), mock.patch.object(remind, "tell", REAL_TELL), \
+                mock.patch.object(remind.time, "sleep", lambda s: None):
+            self.call("restore")
+        return rang
+
+    def test_phone_answers_a_later_one_while_the_first_banner_waits(self):
+        """#5753: several overdue at once, the first banner held back: each is open from the start, so the phone's Done
+        and Later are answered, and what was answered isn't shown any more."""
+        self.overdue("first", "done", "later", "last")
+        out = {}
+
+        def answers():
+            out["open"] = [r["id"] for r in self.call("open", json=True)["reminders"]]
+            out["done"] = self.call("done", json=True, id="done")["done"]["id"]
+            out["later"] = self.call("later", json=True, id="later", choice="60")["id"]
+        self.assertEqual(self.held(answers), ["first", "last"])
+        self.assertEqual(sorted(out["open"]), ["done", "first", "last", "later"])
+        self.assertEqual((out["done"], out["later"]), ("done", "later"))
+        self.assertEqual([r["id"] for r in self.rows()], ["later"])
+        self.assertEqual(sorted(r["id"] for r in self.call("open", json=True)["reminders"]), ["first", "last"])
+
+    def test_first_one_done_or_closed_while_its_banner_waits(self):
+        """Also the one whose own banner waits; and one closed on the banner Quickshell shows of the open ones as it
+        starts (RemindToast.qml) doesn't ring after it."""
+        self.overdue("first", "closed", "last")
+        self.assertEqual(self.held(lambda: (self.call("done", json=True, id="first"),
+                                            self.call("closed", json=True, id="closed"))), ["last"])
+
+    def test_no_quickshell_a_notification_each(self):
+        self.overdue("a", "b")
+        sent = []
+        with mock.patch.object(remind.remind_open, "notify", lambda m, n="", r=None: sent.append(m)):
+            self.assertEqual(self.held(lambda: None, up_after=99), [])
+        self.assertEqual(sent, ["a", "b"])
 
 
 class Open(Stubbed):

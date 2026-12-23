@@ -12,6 +12,7 @@ import tempfile
 import time
 import types
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 loader = importlib.machinery.SourceFileLoader("remind", os.path.join(HERE, "remind"))
@@ -134,7 +135,10 @@ class Timers(unittest.TestCase):
         with open(remind.STATE, "w") as f:
             json.dump({"reminders": rows}, f)
         self.active = {"cc"}
-        self.run_cmd(remind.cmd_restore)
+        with mock.patch.object(remind.remind_open, "came"), \
+                mock.patch.object(remind.remind_open, "banner",
+                                  lambda rid, m, n, tries=1: (self.told.append((m, n)), True)[1]):
+            self.run_cmd(remind.cmd_restore)
         self.assertEqual([t[0] for t in self.told], ["Missed"])
         self.assertIn("Missed", self.told[0][1])
         self.assertEqual(self.armed, ["bb"])
