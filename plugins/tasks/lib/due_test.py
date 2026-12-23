@@ -75,10 +75,10 @@ class OnTheBus(unittest.TestCase):
     and that not when the user muted default:task.due. With no bus, Tasks shows them itself, as before."""
 
     def check(self, n, bus=True, muted=False):
-        tasks = [({"name": "L"}, None, FakeTask(f"u{i}")) for i in range(n)]
+        tasks = [({"name": "L"}, FakeTask(f"u{i}")) for i in range(n)]
         row = lambda lst, t, now: {"id": t.uid, "title": t.get("SUMMARY"), "note": "Note\nmore", "list": "L",
                                    "due": "2026-01-01T09:00", "due_label": "Today 9:00"}
-        with mock.patch.object(due.store, "load", return_value=tasks), mock.patch.object(due.store, "write"), \
+        with mock.patch.object(due, "maybe_due", return_value=tasks), mock.patch.object(due.store, "write"), \
                 mock.patch.object(due, "read_seen", return_value={}), mock.patch.object(due.cli, "row", row), \
                 mock.patch.object(due.cli, "is_done", return_value=False), \
                 mock.patch.object(due.signal_emit, "send", return_value=bus) as send, \
@@ -135,7 +135,7 @@ class MadeTooLate(unittest.TestCase):
     def test_check_skips_it(self):
         task = Made(self.day, due.datetime(2026, 11, 29, 23, 26))
         task.get = lambda k: {"UID": "u1", "SUMMARY": "New"}.get(k, "")
-        with mock.patch.object(due.store, "load", return_value=[({"name": "L"}, None, task)]), \
+        with mock.patch.object(due, "maybe_due", return_value=[({"name": "L"}, task)]), \
                 mock.patch.object(due.store, "write"), mock.patch.object(due, "read_seen", return_value={}), \
                 mock.patch.object(due.cli, "is_done", return_value=False), \
                 mock.patch.object(due.signal_emit, "send") as send, mock.patch.object(due, "spawn") as spawn:

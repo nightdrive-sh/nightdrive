@@ -68,6 +68,40 @@ print(json.dumps([first, cached, changed, removed, heads.CACHE.is_file()]))
 """)
         self.assertEqual(out, [True, True, True, True, True])
 
+    def test_due_and_found_as_a_full_load(self):
+        """due.py's check and a task by its number read only the tasks heads names (#5776)"""
+        out = self.run_code("""
+from datetime import date, datetime, timedelta
+from ics import Line
+import due
+a, now = store.find_list("A", make=True), datetime.now()
+def with_due(title, n, line, done=False):
+    t = Task.new(title); numbering.give(t, n)
+    if line: t.put(line)
+    if done: t.set("STATUS", "COMPLETED")
+    p = store.path_for(a, t); store.save(p, t); return p, t
+day = lambda d: Line("DUE", {"VALUE": "DATE"}, (now + timedelta(days=d)).strftime("%Y%m%d"))
+at = lambda d: Line("DUE", {}, (now + timedelta(days=d)).strftime("%Y%m%dT%H%M%S"))
+with_due("late", 1, day(-3)); with_due("done", 2, day(-3), done=True); with_due("none", 3, None)
+with_due("an hour ago", 4, at(-1 / 24)); with_due("next week", 5, day(7))
+# Tonight's in a zone half a day away may be today's here
+with_due("zoned", 6, Line("DUE", {"TZID": "Pacific/Kiritimati"}, (now + timedelta(days=1)).strftime("%Y%m%dT%H%M%S")))
+p7, t7 = with_due("moved here", 7, day(9))
+names = lambda: sorted(t.get("SUMMARY") for _, t in due.maybe_due(now))
+before = names()
+t7.put(day(-1)); store.save(p7, t7)         # its new day is read, not the kept one
+found = [numbering.find(f"#{n}")[2].get("SUMMARY") for n in (1, 5, 7)]
+numbering.give(t7, None); top = numbering.highest()
+try:
+    numbering.find("#99"); gone = False
+except store.NotFound:
+    gone = True
+print(json.dumps([before, names(), found, top, gone, numbering.find("not a number")]))
+""")
+        self.assertEqual(out[0], ["an hour ago", "late", "zoned"])
+        self.assertEqual(out[1], ["an hour ago", "late", "moved here", "zoned"])
+        self.assertEqual(out[2:], [["late", "next week", "moved here"], 7, True, None])
+
     def test_sessions_lists_the_runs_of_tasks(self):
         out = self.run_code("""
 a = store.find_list("A", make=True)
