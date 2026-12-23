@@ -56,6 +56,7 @@ Item {
     property string want: ""
     Timer { id: wait; interval: 80; onTriggered: root.peek = root.want }
     function follow() {
+        if (!visible) return
         const p = app.picked
         if (!p && (app.loading || !app.fresh)) return
         file = p
@@ -70,9 +71,11 @@ Item {
         function onLoadingChanged() { root.follow() }
     }
     Component.onCompleted: follow()
-    onVisibleChanged: if (visible) follow()
+    // Hidden (the list or the grid shows), the columns read no folder and watch none. Shown again, they start afresh:
+    // the folder last peeked at may be another one than what is picked now
+    onVisibleChanged: if (visible) follow(); else { wait.stop(); file = null; showFolder = false; peek = want = "" }
 
-    // A change in the window's folder reads the file in the preview again (the window's settle)
+    // ⌘R reads the file in the preview again
     function again() { preview.again() }
 
     Row {
@@ -84,7 +87,7 @@ Item {
                 readonly property int level: root.levels - index      // the leftmost is the furthest up
                 width: root.parentWidth; height: parent.height
                 c: root.c; app: root.app; store: root
-                path: root.above(level)              // a binding: above() reads the window's path
+                path: root.visible ? root.above(level) : ""      // a binding: above() reads the window's path
                 next: root.above(level - 1)
             }
         }

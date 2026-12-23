@@ -34,7 +34,6 @@ function suffix(name) {
     const i = name.lastIndexOf(".")
     return i > 0 ? name.slice(i + 1).toLowerCase() : ""
 }
-function isImage(name) { return IMAGE.indexOf(suffix(name)) >= 0 }
 // What lib/thumbs.py draws a thumbnail of (its kind(); thumbs_asked_test.py holds the two together)
 const DRAWN = IMAGE.concat(["pdf", "mp4", "mkv", "webm", "mov", "avi", "mpeg", "ogv", "m4v", "3mf", "stl", "gcode", "gco"])
 function isDrawn(name) { return DRAWN.indexOf(suffix(name)) >= 0 }

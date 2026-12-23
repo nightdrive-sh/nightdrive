@@ -23,21 +23,25 @@ Rectangle {
 
     property var info: null
     property string asked: ""
+    property string askedAs: ""          // that file as it was then
     Timer { id: settle; interval: 120; onTriggered: root.read() }
     // Only while it shows: the window has two (the pane, and the columns' last one), and one hidden reads nothing
     onFileChanged: if (visible) settle.restart()
     onVisibleChanged: if (visible) settle.restart()
     function read() {
         const p = file ? file.path : ""
-        if (!p) { info = null; asked = ""; return }
-        if (p === asked && info) return
+        if (!p) { info = null; asked = askedAs = ""; return }
+        // The rows come anew at each change in the folder: read again only when this one's own size or time changed
+        const as = file.size + " " + (file.modified ? file.modified.valueOf() : "")
+        if (p === asked && as === askedAs && info) return
         asked = p
+        askedAs = as
         if (peeker.running) peeker.running = false
         // A file in an archive is taken out first, into the window's slot (Archive, lib/members.py)
         peeker.command = file.member !== undefined ? app.archive.peek(file, false) : ["python3", app.helper, "--wire", "peek", Format.wire(p)]
         peeker.running = true
     }
-    // A change in the folder (the picked file written again) reads it again
+    // ⌘R: read again whatever its size and time say
     function again() { asked = ""; if (visible) settle.restart() }
     Process {
         id: peeker

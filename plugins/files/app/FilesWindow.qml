@@ -207,7 +207,7 @@ FloatingWindow {
             }
         }
     }
-    function reload() { if (trashShown) loadTrash(); else if (inArchive) archive.read(); else folder.reread(); places.refresh() }
+    function reload() { if (trashShown) loadTrash(); else if (inArchive) archive.read(); else folder.reread(); places.refresh(); preview.again(); columns.again() }
 
     // The rows came (again): the one asked for (keep), else the same file stays picked, else the next row still there
     // in the place of those gone (Settle.place), and the view stays where it was (#3415). shown is the rows' paths as
@@ -247,8 +247,6 @@ FloatingWindow {
         }
         if (current >= 0) view.positionViewAtIndex(current, ListView.Contain)
         // Marks of files gone stay out of what the keys act on (marked only counts the rows there)
-        preview.again()
-        if (columnsShown) columns.again()
     }
     function pick(p) { keep = p; settle() }
     // ↓ ↑ j k: the row the pointer last moved onto, else on from the picked one, else the top one in sight

@@ -64,8 +64,12 @@ Item {
                 if (d.folder !== root.path) return       // a line of the folder left
                 if (d.written) { root.written(d.written); return }
                 if (!d.rows) return
+                // Nothing to add to the rows already built, as in nearly every folder. Not built yet: the model may say
+                // nothing more (back in the folder it had before a raw one), and this line is what builds them
+                const same = root.readPath === root.path && !d.rows.length && !root.extra.length
                 root.extra = d.rows.map(r => Object.assign(r, { modified: new Date(r.modified) }))
                 root.extraPath = d.folder
+                if (same) return
                 if (root.raw) root.rebuild(); else later.restart()
             }
         }
@@ -103,12 +107,12 @@ Item {
         }
         function onDataChanged() { later.restart() }
     }
-    onFilterChanged: rebuild()
-    onSortByChanged: rebuild()
-    onReversedChanged: rebuild()
+    onFilterChanged: if (readPath === path) narrow(); else rebuild()
+    onSortByChanged: resort()
+    onReversedChanged: resort()
     onShowHiddenChanged: later.restart()
 
-    property var all: []
+    property var all: []                    // the folder's rows in order, before the filter
     // The folder whose rows these are. A change in it reads it again, and the model is Loading meanwhile with no rows
     // to give: a rebuild then emptied the list for a moment, and the pick went back to the top (#3415). The rows stay
     // until it is Ready; only another folder's are dropped at once.
@@ -129,12 +133,22 @@ Item {
             if (extraPath === path)
                 for (const r of extra) if (showHidden || !r.name.startsWith(".")) out.push(r)
         }
-        all = out
-        total = out.length
+        all = Format.order(out, sortBy, reversed)
+        total = all.length
+        narrow()
+        if (ready) matchWritten()
+    }
+    // Another order or filter of the rows already read: the model isn't read again for them, nor for a letter in the
+    // filter the rows sorted
+    function resort() {
+        if (readPath !== path) { rebuild(); return }
+        all = Format.order(all, sortBy, reversed)
+        narrow()
+    }
+    function narrow() {
         changing()
         const words = filter.trim().toLowerCase()
-        rows = Format.order(words ? out.filter(r => r.name.toLowerCase().indexOf(words) >= 0) : out, sortBy, reversed)
+        rows = words ? all.filter(r => r.name.toLowerCase().indexOf(words) >= 0) : all
         rebuilt()
-        if (ready) matchWritten()
     }
 }

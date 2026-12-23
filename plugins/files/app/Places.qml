@@ -1,13 +1,13 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 
 // The sidebar's rows (lib/cli.py places): Files' own group (pinned.py: home and home's folders until the user changes
 // it), the bookmarks (GTK's), the disks and the trash, as one list entries
 // [{ kind: place|bookmark|device|trash, name, path, glyph, device, unmount, gap }] that the keys walk through as the
 // pointer does; and as its three parts, which the sidebar shows with a drop slot for an empty group between them.
-// Read at the start, after a change that can move them (a bookmark, the trash), and when the mounts change:
-// /proc/self/mounts is read every few seconds (a cat, no Python), the places only when it differs.
+// Read at the start, after a change that can move them (a bookmark, the trash), and when the mounts change (Mounts).
 QtObject {
     id: root
     required property var app              // the window: helper, active
@@ -56,19 +56,15 @@ QtObject {
                 root.read()
             }
         }
+        onExited: if (root.stale) { root.stale = false; Qt.callLater(root.refresh) }
     }
     function refresh() { if (!reader.running) reader.running = true }
 
-    property string mounts: ""
-    readonly property Process mountsReader: Process {
-        command: ["cat", "/proc/self/mounts"]
-        stdout: StdioCollector {
-            onStreamFinished: { if (root.mounts && text !== root.mounts) root.refresh(); root.mounts = text }
-        }
+    // A read under way began before this change: another once it is done
+    property bool stale: false
+    readonly property Connections mounts: Connections {
+        target: Mounts
+        function onChanged() { if (root.reader.running) root.stale = true; else root.refresh() }
     }
-    readonly property Timer mountsTimer: Timer {
-        interval: 3000; repeat: true; running: true
-        onTriggered: root.mountsReader.running = true
-    }
-    Component.onCompleted: { refresh(); mountsReader.running = true }
+    Component.onCompleted: refresh()
 }
