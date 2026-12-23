@@ -111,10 +111,10 @@ With [Deck](../plugins/deck/README.md) on the computer, the *Now playing* card h
 
 ## Claude
 
-- **Ask Claude:** the round button at the bottom right of every view (or the home's card) opens the desktop's [Ask Claude](claude.md) in a drawer over the page, the same conversation as its toast: each step, the answer as it is written, and what it found.
-  - Hold the round button and talk, from any view: let go and it is sent, and the drawer opens with it.
-  - Pull the drawer down, tap beside it or go Back to close it: the page under it is as you left it, and the drawer opens again where you were, with the words you were writing.
-  - The button makes way for the keyboard, a question's card and Studio's Control. With the computer off it is dimmed, unless the Hub's Ask Claude is there.
+- **Ask Claude:** the round button at the home's bottom right (or the home's card) opens the desktop's [Ask Claude](claude.md) in a drawer over the page, the same conversation as its toast: each step, the answer as it is written, and what it found.
+  - Hold the round button and talk: let go and it is sent, and the drawer opens with it.
+  - Pull the drawer down, tap beside it or go Back to close it: the drawer opens again where you were, with the words you were writing.
+  - With the computer off the button is dimmed, unless the Hub's Ask Claude is there.
   - In the drawer, hold *Ask* (*Answer* once there is a conversation) and talk; let go and it is sent. *Write* types instead.
   - *Stop* ends a request; *New* starts a new chat, as does a request after 15 minutes.
   - Claude has Nightdrive's tools and your Access, as at the desk. A dictated request it wasn't sure of, or one that failed, shows its answer large with the field open.
