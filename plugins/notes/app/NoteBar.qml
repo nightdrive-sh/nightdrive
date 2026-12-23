@@ -52,7 +52,7 @@ Item {
     readonly property real claudeRoom: claudeButton ? claude.width + 10 : 0
 
     // No line under it (#3977, as the other apps'). Its buttons' middle level with the sidebar's logo and the search
-    readonly property real lineOffset: c.top - (c.compact ? 0 : 2) - 7 + 18 - height / 2
+    readonly property real lineOffset: c.barTop + 18 - height / 2
 
     Row {
         id: fullRow

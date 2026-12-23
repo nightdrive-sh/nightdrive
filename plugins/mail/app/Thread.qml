@@ -200,8 +200,8 @@ Flickable {
         Repeater { model: root.barActions; delegate: AppBarButton { required property var modelData; large: true; c: root.c; glyph: modelData.icon; compact: true } }
     }
     // The buttons stay at the top while the thread scrolls under them, on a solid band of the page's colour, level with
-    // the folders' logo and the search (app.barTop), large as Notes' and with no line under them (#3977)
-    readonly property int barHeight: app.barTop + 36 + 8
+    // the folders' logo and the search (c.barTop), large as Notes' and with no line under them (#3977)
+    readonly property int barHeight: c.barTop + 36 + 8
     FontMetrics { id: subjectFont; font.family: c.font; font.pixelSize: c.titleSize; font.weight: Theme.weight.demibold }
     readonly property real subjectCapTop: subjectFont.ascent + subjectFont.tightBoundingRect("T").y
     Rectangle {
@@ -230,7 +230,7 @@ Flickable {
         // Narrower still: the view button drops its key, then the last buttons give way (their keys still work)
         readonly property int fits: Math.floor((room + spacing) / (iconBar.implicitWidth / root.barActions.length + spacing))
         x: root.back ? Math.max(start, Math.min((root.width - width) / 2, end - width)) : start
-        y: root.contentY + app.barTop
+        y: root.contentY + c.barTop
         spacing: 2
         Repeater {
             model: root.barActions
@@ -255,7 +255,7 @@ Flickable {
         id: backButton
         visible: root.back
         z: 2
-        x: 11; y: root.contentY + app.barTop
+        x: 11; y: root.contentY + c.barTop
         hitSize: 44
         c: root.c
         glyph: "arrow-left"
@@ -270,7 +270,7 @@ Flickable {
         // Beside New message; without it over the page's right edge
         readonly property real edge: newButton.visible ? newButton.x - 12 : Math.min(page.x + page.width + 12, root.width - root.corner - 12)
         x: edge - width
-        y: root.contentY + app.barTop
+        y: root.contentY + c.barTop
         implicitWidth: viewRow.implicitWidth + 24
         implicitHeight: 36
         radius: 18
@@ -299,7 +299,7 @@ Flickable {
         visible: viewButton.visible
         z: 2
         x: viewButton.x - width - 2
-        y: root.contentY + app.barTop
+        y: root.contentY + c.barTop
         c: root.c
         glyph: "external-link"
         tip: "Open in the browser"; keys: "⇧H"
@@ -310,7 +310,7 @@ Flickable {
         id: newButton
         visible: !root.back
         z: 2
-        x: root.width - width - (root.corner || c.pad + 16); y: root.contentY + app.barTop
+        x: root.width - width - (root.corner || c.pad + 16); y: root.contentY + c.barTop
         c: root.c; large: true; glyph: "plus"; label: "New message"; tip: "Write a new message"; keys: "⌘N"
         onClicked: app.compose("new")
     }
@@ -322,7 +322,7 @@ Flickable {
         width: Math.max(240, Math.min(640, root.back ? root.width - 80 : root.width - edge - 40))
         x: root.back ? Math.max(24, (root.width - width) / 2) : edge
         // The subject's capitals 11 px under the list's first row, where Tasks' task page has its title (#3977)
-        y: Math.round(app.rowsTop + 11 - subjectCapTop)
+        y: Math.round(c.rowsTop + 11 - subjectCapTop)
         // The gaps are the messages' own, so folded ones lie close together
         spacing: 0
         // The headers are plain text: with a tag in them Qt would read them as HTML and load an <img> past the body's

@@ -286,9 +286,8 @@ ShellRoot {
                 headerHeight: 2 * 18 + win.headerHeight
                 // The logo as Tasks' and Calendar's (#3977): 19 px, its top 2 px over the page's line, the rows as there
                 titleSize: 19
-                titleY: c.top - (c.compact ? 0 : 2) - 2
-                FontMetrics { id: name17; font.family: win.look.mono; font.pixelSize: 17; font.weight: Font.Bold }
-                contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
+                titleY: c.logoTop
+                contentTop: c.rowsTop
                 bottomMargin: 24
                 Repeater {
                     model: win.sources
@@ -325,7 +324,7 @@ ShellRoot {
                         Layout.leftMargin: 28
                         Layout.rightMargin: 14
                         // Calendar's header room (#3977): the search's words level with the sidebar's logo (Jari)
-                        Layout.topMargin: c.top - (c.compact ? 0 : 2) - 7  // the sidebar's logo's titleY - 5
+                        Layout.topMargin: c.barTop  // the sidebar's logo's titleY - 5
                         Layout.preferredHeight: 36
                         spacing: 8
                         AppSearchField {

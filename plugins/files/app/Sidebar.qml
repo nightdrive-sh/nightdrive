@@ -14,9 +14,8 @@ AppSidebar {
     // The logo as Tasks' and the other apps' (#3977, #4137): 19 px at the page's top, the rows 28 px under it, rather
     // than squeezed into the path bar's 54 px header (FilesWindow lowers the bar to sit level with it)
     titleSize: 19
-    titleY: c.top - (c.compact ? 0 : 2) - 2
-    FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
-    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
+    titleY: c.logoTop
+    contentTop: c.rowsTop
     spacing: 2
 
     // At the title's right, while the pointer is on its line: Settings' gear, as Mail's (⌘, opens them too)

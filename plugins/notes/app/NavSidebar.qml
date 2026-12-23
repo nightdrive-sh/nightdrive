@@ -19,9 +19,8 @@ AppSidebar {
     title: "Notes"
     // The logo as Tasks' (#3977): 19 px, in its place, the rows as there
     titleSize: 19
-    titleY: c.top - (c.compact ? 0 : 2) - 2
-    FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
-    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
+    titleY: c.logoTop
+    contentTop: c.rowsTop
     titleItems: AppIconButton {
         c: root.c; glyph: "folder-plus"; tip: "New folder"; keys: "⌘⇧N"; tipAlign: "right"
         onClicked: root.newFolder()

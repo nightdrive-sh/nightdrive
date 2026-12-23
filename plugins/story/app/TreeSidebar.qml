@@ -36,9 +36,8 @@ AppSidebar {
     ownList: true
     title: "Story"
     titleSize: 19
-    titleY: c.top - (c.compact ? 0 : 2) - 2
-    FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
-    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
+    titleY: c.logoTop
+    contentTop: c.rowsTop
     titleItems: [
         AppIconButton {
             c: root.c; glyph: "file-plus"; tip: "New file"; keys: "n"; tipAlign: "right"

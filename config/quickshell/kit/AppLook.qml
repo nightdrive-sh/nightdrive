@@ -175,6 +175,13 @@ QtObject {
     property bool compact: false
     readonly property int pad: compact ? 16 : 24        // a page's sides
     readonly property int top: compact ? 22 : 30        // the first line's top: the sidebar's name, a page's heading
+    // The lines the apps' panes share (#3977, Tasks'): the sidebar's logo's top (AppTitle at 19 px), the top of a
+    // search or a 36 px bar beside it, their middles level, and the first rows' top. The rows are where they stood
+    // under a logo of 17 px (Jari: only the logo moved), so it is that one's height that counts
+    readonly property int logoTop: compact ? 20 : 26
+    readonly property int barTop: logoTop - 5
+    readonly property int rowsTop: logoTop + 2 + Math.ceil(name17.height) + (compact ? 18 : 28)
+    readonly property FontMetrics name17: FontMetrics { font.family: Theme.mono; font.pixelSize: 17; font.weight: Font.Bold }
     readonly property int radius: 10                    // a row's, a card's corners
     // A list beside the sidebar (Inbox's messages, Mail's threads, Notes' notes) has its rows as far from its sides as
     // the sidebar's rows (AppNavRow's inset), and their text as far in from the row's edge as theirs, so the two panes

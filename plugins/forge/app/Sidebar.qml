@@ -11,7 +11,7 @@ AppSidebar {
     title: "Forge"
     // The logo as Tasks' and the others' (#3977)
     titleSize: 19
-    titleY: c.top - (c.compact ? 0 : 2) - 2
+    titleY: c.logoTop
     contentTop: titleBottom + (c.compact ? 16 : 26)
     bottomMargin: 0
 
