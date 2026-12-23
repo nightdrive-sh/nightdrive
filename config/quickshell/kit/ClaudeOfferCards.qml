@@ -26,10 +26,13 @@ Column {
     readonly property int keyIndex: activeFocus ? offers.findIndex(o => o.id === keyCard) : -1
     onOffersChanged: {
         if (!activeFocus) return
-        const at = offers.findIndex(o => o.id === keyCard)     // not keyIndex, which may still be of the offers before
-        if (at < 0) { leave(); return }
-        keyRow = Math.min(keyRow, open(at) - 1)
+        // Not keyIndex, which may still be of the offers before
+        if (!offers.some(o => o.id === keyCard)) leave()
+        else Qt.callLater(keepRow)
     }
+    // Rows gone from the keys' card: they stay on its last one. Once the cards have the new offers: counted at once, it
+    // was from the card that stood at that place before, and the keys went to another change (found in review)
+    function keepRow() { if (keyIndex >= 0) keyRow = Math.min(keyRow, open(keyIndex) - 1) }
     // The rows the keys go through: how many the card has
     function open(i) { const l = list.itemAt(i); return l && l.item ? l.item.rows.length : 0 }
     function takeKeys() {
