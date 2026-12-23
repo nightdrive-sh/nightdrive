@@ -1,0 +1,20 @@
+{
+  "signals": [
+    {
+      "name": "podcast.episode",
+      "kind": "event",
+      "area": "signals",
+      "key": "id",
+      "summary": "A podcast you subscribe to has a new episode: once for each on this computer, within a minute or two of the Hub fetching it (the Hub looks about once an hour). Not for the episodes a new subscription already has, nor ones over two weeks old.",
+      "data": {
+        "id": "the episode's id, for podcasts queue add and podcasts now",
+        "podcast": "the podcast's name",
+        "title": "the episode's title",
+        "secs": "its length in seconds, 0 when its feed doesn't say",
+        "published": "when it was published, in seconds since 1970"
+      },
+      "examples": ["when a new episode of Small Engines comes, tell me", "when a podcast has a new episode, put it in Up Next"],
+      "source": "Podcasts, after a sync or a fetch (plugins/podcasts/lib/news.py, #5739)"
+    }
+  ]
+}

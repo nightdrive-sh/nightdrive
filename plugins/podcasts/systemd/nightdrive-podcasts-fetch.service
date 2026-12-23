@@ -1,0 +1,14 @@
+# Podcasts' feeds (plugins/podcasts), fetched by this computer when no Hub does it, and the podcast.episode signals.
+# Run by nightdrive-podcasts-fetch.timer.
+[Unit]
+Description=Nightdrive Podcasts: fetch the subscriptions' new episodes
+# A notification when it keeps failing (config/hypr/scripts/unit_failed.py); a feed that fails is no failure of its
+OnFailure=nightdrive-unit-failed@%n.service
+After=network-online.target
+# Nothing to fetch until the first subscription
+ConditionDirectoryNotEmpty=%h/.local/share/nightdrive/podcasts/subs
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=%h/.local/bin/podcasts fetch --timer

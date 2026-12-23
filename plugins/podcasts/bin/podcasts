@@ -1,0 +1,4 @@
+#!/bin/bash
+# podcasts: subscriptions, new episodes, Up Next and how far you are, the same on every device through the Hub
+# (plugins/podcasts, README.md). The window comes with #5740.
+exec python3 "$(dirname "$(dirname "$(readlink -f "$0")")")/lib/cli.py" "$@"

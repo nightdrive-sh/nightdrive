@@ -19,12 +19,15 @@ is the app's to say, because only the app knows its files (#3391 › Ristiriidat
 - locked(): held while the sync looks at a file here and writes over it, so an app that reads a file, changes it and
   writes it back under the same lock (Tasks, #4691) neither loses the Hub's version nor has its own lost. Never held
   while the Hub is asked. Taken again inside it (the rule's own methods), it must not wait for itself. The default is none;
+- begin(): run first in every sync. Returns the paths whose file was lost here and made anew since: what was agreed of
+  them is forgotten, so the Hub's is merged in instead of written over (Podcasts' queue). The default: none;
 - after_pull(paths): what to change in the files a sync just fetched before it sends this computer's changes (Tasks:
   a task's number, #4072); returns the paths it changed. The default changes nothing;
 - nfc_names(paths), relink(moves): files whose names the Hub refuses for their spelling (macOS's NFD) get their NFC names
   before they are sent (nfc.py): what each is called then, and the new names written where the app names its files;
 - sends_deletions: False for a folder whose files this computer never deletes on purpose (the settings' bundles: the
-  other machines' own): a file gone here is fetched from the Hub again instead of deleted there;
+  other machines' own): a file gone here is fetched from the Hub again instead of deleted there; deletes(path) says it
+  for one file (Podcasts: only what was unsubscribed from);
 - holds_emptied: whether the sync holds the deletions of a folder left with none of its files (root_check.py): True
   for a folder the person chooses (a disk not mounted leaves an empty mount point), False for an app's own folder that
   the app itself empties (Tasks' last list deleted); item(path): what the person sees as one, for that count (the
@@ -112,6 +115,10 @@ class Rule:
     def watcher(self):
         return None
 
+    def deletes(self, path):
+        """Whether path, gone here, is deleted on the Hub; else it is fetched again (sends_deletions)."""
+        return self.sends_deletions
+
     def item(self, path):
         return path
 
@@ -138,6 +145,9 @@ class Rule:
         """The path whose deletion here takes path with it (an Inbox message's file goes with its message.json), so a
         file new from elsewhere isn't fetched into what was deleted here; None: path goes on its own (the default)."""
         return None
+
+    def begin(self):
+        return []
 
     def after_pull(self, paths):
         return []
@@ -239,13 +249,14 @@ def rules():
     """{collection: rule} of the apps this computer has: Tasks (#3395) and Snippets (#4575) always, Notes (#3399), Inbox
     (#3513), Recorder (#3400) with the phone's recordings (#5511) and Deck (#3412) where they are on, the settings'
     bundles once `nightdrive sync join` ran (#3359), Chat's shared files once Chat made their folder (#5164), Studio's songs
-    for listening (#5328), and Mail's notes (#5672). The reminders for the phone always, though nothing is in them until
-    `hub setup … rules on` (#5733)."""
+    for listening (#5328), Mail's notes (#5672), and Podcasts (#5739). The reminders for the phone always, though nothing
+    is in them until `hub setup … rules on` (#5733)."""
     import chat_rule
     import deck_rule
     import inbox_rule
     import mail_notes_rule
     import notes_rule
+    import podcasts_rule
     import recorder_in_rule
     import recorder_rule
     import remind_rule
@@ -256,7 +267,8 @@ def rules():
     found = [tasks_rule.TasksRule(), snippets_rule.SnippetsRule(), remind_rule.RemindRule()]
     for mod, cls in ((notes_rule, "NotesRule"), (inbox_rule, "InboxRule"), (recorder_rule, "RecorderRule"),
                      (recorder_in_rule, "RecorderInRule"), (deck_rule, "DeckRule"), (settings_rule, "SettingsRule"),
-                     (chat_rule, "ChatRule"), (studio_rule, "StudioRule"), (mail_notes_rule, "MailNotesRule")):
+                     (chat_rule, "ChatRule"), (studio_rule, "StudioRule"), (mail_notes_rule, "MailNotesRule"),
+                     (podcasts_rule, "PodcastsRule")):
         if mod.wanted():
             found.append(getattr(mod, cls)())
     # A copy that isn't a person's computer names the apps it syncs at most (the Hub's Ask: config/hub/ask/turn.py):

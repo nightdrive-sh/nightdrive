@@ -5,7 +5,7 @@ paid cloud. Every computer keeps a full copy and works on it, online or not: the
 them and keeps every version.
 
 - **What syncs:** Tasks (with their attachments) and the launcher's Snippets, and Notes (with their pictures), Inbox,
-  Recorder, Deck, Studio's songs and your notes in Mail where their plugins are on.
+  Recorder, Deck, Podcasts, Studio's songs and your notes in Mail where their plugins are on.
 - **Settings:** the Hub carries them too, for [`nightdrive sync`](sync.md).
 - **Companion:** with [Companion](companion.md) on, a computer also leaves its Claude Code sessions there as they were
   when it last looked (`companion/<computer>/sessions.json`), for the iOS app to show while the computer is off.
@@ -215,6 +215,20 @@ mail: a note shows where its message is.
   beside it under the same message. Delete the one you don't want.
 - A note deleted on another computer goes to `~/.local/state/nightdrive/hub/trash/mail-notes` here.
 - The files stay readable by you alone, and the Hub's Ask Claude doesn't get them.
+
+## Podcasts
+
+[Podcasts](../plugins/podcasts/README.md) is the same on every device: subscriptions, episodes, Up Next, how far you are in
+each episode and what you have heard (`~/.local/share/nightdrive/podcasts`).
+
+- The Hub fetches the feeds itself, about once an hour and within seconds of a new subscription, so new episodes come
+  with every computer off. It downloads no episodes: your devices get those from the podcast's own server.
+- Its machine needs the internet for that. The service (`nightdrive-hub-podcasts`) comes with the Hub; a Hub from before
+  it needs [updating](#updating-the-hub), and until then each computer fetches for itself.
+- The latest change wins: an episode goes on from where you last listened, on whichever device, also when that is earlier
+  in it. Up Next changed on two devices keeps what was added on either.
+- Only unsubscribing deletes a podcast on the other devices. Files lost here, or the whole folder, come back from the Hub.
+- Its log: `journalctl --user -u nightdrive-hub-podcasts` on that machine. A feed that fails says so in `podcasts list`.
 
 ## Task numbers
 

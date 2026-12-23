@@ -1,0 +1,112 @@
+"""Made-up podcasts for the tests: a web server on 127.0.0.1 with their feeds and a directory as Apple's, and a device
+that runs the podcasts command in its own throwaway home."""
+import http.server
+import json
+import os
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from email.utils import formatdate
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+CLI = str(Path(__file__).resolve().parent / "cli.py")
+
+
+def item(n, days=1.0, title=None, secs=1800):
+    return ('<item><title>%s</title><guid>guid-%s</guid><pubDate>%s</pubDate><itunes:duration>%d</itunes:duration>'
+            '<description>About %s.</description><enclosure url="https://cdn.example.com/%s.mp3" type="audio/mpeg"/></item>'
+            % (title or "Episode %s" % n, n, formatdate(time.time() - days * 86400), secs, n, n))
+
+
+def rss(title, *items):
+    return ('<?xml version="1.0"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>'
+            '<title>%s</title><itunes:author>Mill Lane</itunes:author><description>All about it.</description>'
+            '<itunes:image href="https://cdn.example.com/cover.jpg"/>%s</channel></rss>' % (title, "".join(items))).encode()
+
+
+class Feeds:
+    def __init__(self):
+        self.pages, self.asked, self.directory, me = {}, [], [], self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                me.asked.append(self.path)
+                u = urlsplit(self.path)
+                body = me.pages.get(u.path)
+                if u.path in ("/search", "/lookup"):
+                    q = parse_qs(u.query)
+                    body = json.dumps({"results": [
+                        r for r in me.directory if u.path == "/search" or str(r["collectionId"]) == q["id"][0]]}).encode()
+                self.send_response(404 if body is None else 200)
+                self.send_header("Content-Length", str(len(body or b"")))
+                self.end_headers()
+                self.wfile.write(body or b"")
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = "http://127.0.0.1:%d" % self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+
+    def put(self, name, *items, title=None):
+        """A feed at NAME.xml; its address."""
+        self.pages["/%s.xml" % name] = rss(title or name.capitalize(), *items)
+        return "%s/%s.xml" % (self.url, name)
+
+    def list(self, name, number):
+        """The feed in the directory."""
+        self.directory.append({"collectionId": number, "collectionName": name.capitalize(), "artistName": "Mill Lane",
+                               "feedUrl": "%s/%s.xml" % (self.url, name), "trackCount": 3, "primaryGenreName": "Food",
+                               "artworkUrl600": "https://cdn.example.com/600.jpg"})
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class Listener:
+    """The podcasts command in a home (a hub test's devices.Device, or one's env)."""
+
+    def __init__(self, env, feeds):
+        self.env = {**env, "NIGHTDRIVE_PODCASTS_DIRECTORY": feeds.url, "NIGHTDRIVE_HOST": os.path.basename(env["HOME"])}
+
+    def run(self, *args):
+        return subprocess.run([sys.executable, CLI, *map(str, args)], env=self.env, capture_output=True, text=True,
+                              timeout=60)
+
+    def __call__(self, *args, ok=True):
+        """The command's JSON."""
+        r = self.run(*args, "--json")
+        if ok and r.returncode:
+            raise AssertionError("podcasts %s: %s%s" % (args, r.stdout, r.stderr))
+        return json.loads(r.stdout)
+
+    def bus(self):
+        """Stands for the signal bus from now on; signals() gives what came. In /tmp: a socket's path may be 107 bytes."""
+        run = tempfile.mkdtemp(prefix="sig", dir="/tmp")
+        os.mkdir(os.path.join(run, "nightdrive"))
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.sock.bind(os.path.join(run, "nightdrive/emit.sock"))
+        self.sock.setblocking(False)
+        self.env["XDG_RUNTIME_DIR"] = run
+
+        def close():
+            self.sock.close()
+            shutil.rmtree(run, ignore_errors=True)
+        return close
+
+    def signals(self):
+        out = []
+        while True:
+            try:
+                out.append(json.loads(self.sock.recv(1 << 16)))
+            except BlockingIOError:
+                return out
+
+    def titles(self, *args):
+        return [e["title"] for e in self(*args)]

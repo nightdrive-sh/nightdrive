@@ -355,11 +355,10 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
                         h = self.local_hash(new)
                         if h:
                             list(self.push_one(new, h))
-        if not self.rule.sends_deletions:
-            for path in gone:
-                with self.one_file(path):
-                    self.restore(path)
-            return
+        for path in [p for p in gone if not self.rule.deletes(p)]:
+            gone.remove(path)
+            with self.one_file(path):
+                self.restore(path)
         many = self.rule.guards_deletions and len(gone) > DELETE_GUARD and len(gone) * 2 > len(self.man.live())
         if many and not self.allow_deletes:
             self.report.held_deletes = len(gone)
@@ -369,7 +368,7 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
                 self.delete_one(path)
 
     def restore(self, path):
-        """A file gone here that the rule never deletes on the Hub (Rule.sends_deletions False): the Hub's in its place
+        """A file gone here that the rule never deletes on the Hub (Rule.deletes): the Hub's in its place
         again, as agreed. One deleted on the Hub meanwhile came as a deletion with the pull."""
         st = self.hub.get(self.name, path)
         if st.deleted or st.version == 0 or st.damaged:
@@ -489,6 +488,10 @@ class Sync(sync_big.BigFiles, sync_damaged.Damaged):
         """One sync. `newest` is the Hub's newest version in the collection (protocol.md › Collections): one older
         than a version this computer has seen means the Hub went back (put back from a copy), and it starts fresh."""
         self.report.fresh = self.man.start(server, newest)
+        for path in self.rule.begin():
+            self.man.drop(path)
+            self.man.before.pop(path, None)
+            self.bases.drop(path)
         live = self.man.live() or {p: e["h"] for p, e in self.man.before.items() if e.get("h")}
         root = self.rule.root()
         items = len({self.rule.item(p) for p in live})      # Recorder's last recording is two files, one item
