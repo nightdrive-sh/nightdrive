@@ -73,7 +73,7 @@ Column {
         script: Bt.LIST_SCRIPT
         onResult: text => {
             const arr = Bt.parse(text, m.order)
-            m.devices = arr
+            if (JSON.stringify(arr) !== JSON.stringify(m.devices)) m.devices = arr   // every 2.5 s: the same rows stay
             // e.g. connecting failed while the headphones were off, and they connected by themselves once switched on
             if (m.message !== "" && arr.some(d => d.mac === m.messageMac && d.connected)) m.message = ""
         }

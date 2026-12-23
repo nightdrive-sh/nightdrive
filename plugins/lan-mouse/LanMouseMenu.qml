@@ -15,10 +15,11 @@ Column {
     readonly property string cmdPath: Qt.resolvedUrl("bin/lanmouse").toString().replace(/^file:\/\//, "")
     property var st: null            // lanmouse status --json
     property string error: ""
+    property string failed: ""       // the last command's error, till the next one: a read clears only `error`
     readonly property bool on: st !== null && st.running
     readonly property var sideIcon: ({ left: "arrow-left", right: "arrow-right", top: "arrow-up", bottom: "arrow-down" })
 
-    function run(args) { cmd.script = "'" + m.cmdPath + "' " + args.join(" ") + " 2>&1"; cmd.running = true }
+    function run(args) { m.failed = ""; cmd.run([m.cmdPath].concat(args)) }
     function crossed(p) {
         if (p.here) return "in use now"
         if (!p.active) return "off"
@@ -33,12 +34,16 @@ Column {
         id: status
         command: [m.cmdPath, "status", "--json"]
         onResult: text => {
-            try { m.st = JSON.parse(text); m.error = m.st.error || "" } catch (e) { m.error = text.trim() || "lanmouse status failed" }
+            let v
+            try { v = JSON.parse(text) } catch (e) { m.error = text.trim() || "lanmouse status failed"; return }
+            if (JSON.stringify(v) !== JSON.stringify(m.st)) m.st = v   // every 2 s: the same rows stay
+            m.error = v.error || ""
         }
     }
-    Sh {
+    // One at a time, in order: a click while one runs would be lost otherwise
+    ShQueue {
         id: cmd
-        onResult: text => { if (cmd.exitCode !== 0) m.error = text.trim(); status.running = true; TopBar.refresh("lan-mouse") }
+        onDone: (job, text, code) => { if (code !== 0) m.failed = text.trim(); status.running = true; TopBar.refresh("lan-mouse") }
     }
 
     MenuHeader {
@@ -50,7 +55,7 @@ Column {
         onToggled: m.run([m.on ? "stop" : "start"])
     }
 
-    MenuNote { variant: "danger"; text: m.error }
+    MenuNote { variant: "danger"; text: m.failed || m.error }
     MenuNote {
         variant: "warning"
         text: !m.on || !m.st ? "" : m.st.trouble === "gave_up"

@@ -89,35 +89,12 @@ Column {
             showToggle: true; checked: !Notifs.dnd
             onToggled: Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/dnd", "--by", "menu"])
         }
-        Rectangle {
-            id: clear
-            // keyboard navigation (shell.qml: ⌘⇧Space, arrows): a row the menu can select
-            property bool navSelected: false
-            readonly property bool navEnabled: Notifs.history.length > 0
-            function navActivate() { m.clearAll() }
-            readonly property bool on: Notifs.history.length > 0 && !m.clearing
-            readonly property bool lit: on && (clearArea.containsMouse && !MenuPointer.pointerAway || navSelected)
+        MenuPill {
+            // Beside the header, not its action: a keyboard stop of its own after the toggle's
             anchors { right: parent.right; rightMargin: 61; verticalCenter: parent.verticalCenter }   // left of the toggle (17 + 34 + 10)
-            width: clearText.implicitWidth + 18; height: 20; radius: 10
-            color: lit ? Theme.sel : "transparent"
-            border.width: 1
-            border.color: lit ? Theme.primary : Theme.border
-            opacity: on ? 1 : 0.4
-            Text {
-                id: clearText
-                anchors.centerIn: parent
-                text: "CLEAR"
-                color: clear.lit ? Theme.accent : Theme.dim
-                font { family: Theme.font; pixelSize: Theme.px(9); letterSpacing: 0.8 }
-            }
-            MouseArea {
-                id: clearArea
-                anchors.fill: parent
-                hoverEnabled: true
-                enabled: clear.on
-                cursorShape: Qt.PointingHandCursor
-                onClicked: clear.navActivate()
-            }
+            label: "Clear"
+            usable: Notifs.history.length > 0 && !m.clearing
+            onClicked: m.clearAll()
         }
     }
 

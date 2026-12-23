@@ -34,7 +34,11 @@ Column {
     Sh {
         id: viewersProc
         command: [m.cmdPath, "connect", "viewers", "--json"]
-        onResult: text => { try { m.viewers = JSON.parse(text).viewers || [] } catch (e) { m.viewers = [] } }
+        onResult: text => {
+            let v = []
+            try { v = JSON.parse(text).viewers || [] } catch (e) {}
+            if (JSON.stringify(v) !== JSON.stringify(m.viewers)) m.viewers = v   // every 2 s: the same rows stay
+        }
     }
     Sh {
         id: companionProc

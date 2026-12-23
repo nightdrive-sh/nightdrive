@@ -14,13 +14,13 @@ Column {
     readonly property string cmdPath: Qt.resolvedUrl("bin/netdrive").toString().replace(/^file:\/\//, "")
     property var drives: []          // netdrive list --json's rows
     property string error: ""
+    property string failed: ""       // the last command's error, till the next one: a read clears only `error`
     readonly property var stateText: ({ mounted: "", connecting: "connecting", failed: "failed", off: "off",
                                         stale: "not connected" })
     readonly property bool trouble: drives.some(d => d.state === "failed" || d.state === "stale"
                                                      || (d.enabled && d.state !== "mounted"))
 
-    // A script, not a command: Sh sets exitCode only for one (the path is the plugin's, with no quote in it)
-    function run(args) { cmd.script = "'" + m.cmdPath + "' " + args.join(" ") + " 2>&1"; cmd.running = true }
+    function run(args) { m.failed = ""; cmd.run([m.cmdPath].concat(args)) }
     // A drive on an ssh server (a Storage Box) is a server, an rclone remote a cloud, as in Files' sidebar
     // (plugins/files/lib/netdrives.py glyph); uploading shows over either
     function iconOf(d) {
@@ -42,17 +42,21 @@ Column {
         id: list
         command: [m.cmdPath, "list", "--json"]
         onResult: text => {
-            try { m.drives = JSON.parse(text).drives; m.error = "" } catch (e) { m.error = text.trim() || "netdrive list failed" }
+            let v
+            try { v = JSON.parse(text).drives } catch (e) { m.error = text.trim() || "netdrive list failed"; return }
+            if (JSON.stringify(v) !== JSON.stringify(m.drives)) m.drives = v   // every 3 s: the same rows stay
+            m.error = ""
         }
     }
-    Sh {
+    // One at a time, in order: a click while one runs would be lost otherwise
+    ShQueue {
         id: cmd
-        onResult: text => { if (cmd.exitCode !== 0) m.error = text.trim(); list.running = true; TopBar.refresh("netdrive") }
+        onDone: (job, text, code) => { if (code !== 0) m.failed = text.trim(); list.running = true; TopBar.refresh("netdrive") }
     }
 
     MenuHeader { width: parent.width; title: "Network Drives" }
 
-    MenuNote { variant: "danger"; text: m.error }
+    MenuNote { variant: "danger"; text: m.failed || m.error }
     MenuNote { text: m.drives.length ? "" : "No drives yet: netdrive add NAME --ssh HOST in a terminal (the plugin's page says more)." }
 
     Column {

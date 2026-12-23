@@ -16,35 +16,6 @@ Column {
     width: parent ? parent.width : 300
     spacing: 10
 
-    // A small round-ended button, as the menu's Clear
-    component Pill: Rectangle {
-        id: p
-        property string label: ""
-        property bool on: false              // lit while its choices are open
-        property bool navSelected: false
-        readonly property bool navEnabled: visible
-        function navActivate() { clicked() }
-        signal clicked()
-        readonly property bool lit: on || navSelected || area.containsMouse && !MenuPointer.pointerAway
-        width: t.implicitWidth + 18; height: 22; radius: 11
-        color: lit ? Theme.sel : "transparent"
-        border { width: 1; color: lit ? Theme.primary : Theme.border }
-        Text {
-            id: t
-            anchors.centerIn: parent
-            text: p.label
-            color: p.lit ? Theme.accent : Theme.dim
-            font { family: Theme.font; pixelSize: Theme.px(9); letterSpacing: 0.8 }
-        }
-        MouseArea {
-            id: area
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: p.clicked()
-        }
-    }
-
     Rectangle {   // the section's title, as the menu's Needs you and Earlier
         width: title.implicitWidth + 16; height: 18; radius: 9
         color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, s.bgOpacity)
@@ -116,15 +87,17 @@ Column {
                         Item { width: 1; height: 2 }
                         Row {
                             spacing: 6
-                            Pill {
-                                label: "LATER"
+                            MenuPill {
+                                height: 22
+                                label: "Later"
                                 on: row.choosing
                                 onClicked: s.laterOpen = row.choosing ? "" : row.modelData.id
                             }
-                            Pill { label: "DONE"; onClicked: { s.laterOpen = ""; RemindOpen.done(row.modelData.id) } }
-                            Pill {   // Tasks on only (#4273): a task due today, and the reminder Done
+                            MenuPill { height: 22; label: "Done"; onClicked: { s.laterOpen = ""; RemindOpen.done(row.modelData.id) } }
+                            MenuPill {   // Tasks on only (#4273): a task due today, and the reminder Done
                                 visible: RemindOpen.tasksOn
-                                label: "MAKE A TASK"
+                                height: 22
+                                label: "Make a task"
                                 onClicked: { s.laterOpen = ""; RemindOpen.makeTask(row.modelData.id, row.modelData.message) }
                             }
                         }
@@ -133,9 +106,10 @@ Column {
                             spacing: 6
                             Repeater {
                                 model: RemindOpen.laterChoices
-                                Pill {
+                                MenuPill {
                                     required property var modelData
-                                    label: modelData.label.toUpperCase()
+                                    height: 22
+                                    label: modelData.label
                                     onClicked: { s.laterOpen = ""; RemindOpen.later(row.modelData.id, modelData.arg) }
                                 }
                             }

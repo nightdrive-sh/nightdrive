@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "DisplayInfo.js" as Info
 
 // Display: screen brightness (brightnessctl), night light (hypr/scripts/nightlight), Screen Mirroring over AirPlay
 // (the mirroring plugin: plugins/mirroring, bin/mirroring; hidden without it or while it's off) and the scale of each output (hypr/scripts/display: only scales the
@@ -20,6 +21,7 @@ Column {
     property string mirrorState: "idle"   // idle | connecting | pin_required | streaming
     property string mirrorIp: ""
     readonly property string brightness: Quickshell.env("HOME") + "/.config/hypr/scripts/brightness"   // reads and sets the percent on the eye's curve
+    readonly property string displayScript: Quickshell.env("HOME") + "/.config/hypr/scripts/display"
     readonly property string mirrorScript: Quickshell.env("HOME") + "/.local/bin/mirroring"
     signal close()
 
@@ -40,7 +42,7 @@ Column {
         // The script's percent is on the eye's curve (it alone converts); it fails without a backlight (a VM)
         command: [m.brightness, "screen"]
         onResult: text => {
-            if (slider.pressed || m.pending >= 0) return
+            if (brightRow.pressed || m.pending >= 0) return
             const j = text.match(/"brightness": (\d+)/)
             m.screen = j ? parseInt(j[1]) / 100 : -1
         }
@@ -60,97 +62,39 @@ Column {
             m.mirrorAvail = Plugins.has("mirroring") && st !== null && st.ok === true   // off: hidden, though doubletake runs
             m.mirrorState = st && st.state ? st.state : "idle"
             m.mirrorIp = st && st.device_ip ? st.device_ip : ""
-            m.mirrorDevices = dev && dev.devices ? dev.devices.map(d => ({ name: d.name, model: d.model || "", ip: d.ip })) : []
+            const devices = dev && dev.devices ? dev.devices.map(d => ({ name: d.name, model: d.model || "", ip: d.ip })) : []
+            if (JSON.stringify(devices) !== JSON.stringify(m.mirrorDevices)) m.mirrorDevices = devices   // every 3 s: the same rows stay
         }
     }
     Sh {
         id: displayProc
-        script: '"$HOME/.config/hypr/scripts/display" list'
-        onResult: text => {
-            // The desk's own: a virtual screen (HEADLESS-*, an iPad over VNC) has its size from its plugin
-            m.displays = text.split("\n").map(l => l.split("\t")).filter(f => f.length >= 4 && !/^HEADLESS-/.test(f[0])).map(f => ({
-                name: f[0], desc: f[1], scale: parseFloat(f[2]),
-                opts: f.slice(3).map(o => { const [v, size] = o.split(":"); return { value: parseFloat(v), size: size.replace("×", " × ") } }) }))
-        }
+        command: [m.displayScript, "list"]
+        onResult: text => m.displays = Info.list(text)
     }
     Sh {
         id: ratesProc
-        script: '"$HOME/.config/hypr/scripts/display" rates'
-        onResult: text => {
-            const r = {}
-            for (const f of text.split("\n").map(l => l.split("\t")).filter(f => f.length >= 3))
-                r[f[0]] = { chosen: f[2] === "auto" ? "auto" : parseFloat(f[2]), hz: f.slice(3).map(parseFloat) }
-            m.rates = r
-        }
+        command: [m.displayScript, "rates"]
+        onResult: text => m.rates = Info.rates(text)
     }
 
     MenuHeader { width: parent.width; title: "Display" }
 
     MenuSection { visible: m.screen >= 0; title: "Brightness" }
-    Row {
+    MenuSliderRow {
+        id: brightRow
         visible: m.screen >= 0
-        width: parent.width
-        spacing: 12
-        Text {
-            id: sunIcon
-            width: 22
-            anchors.verticalCenter: parent.verticalCenter
-            horizontalAlignment: Text.AlignHCenter
-            text: Icons.g("sun")
-            color: Theme.text
-            font { family: Icons.family; pixelSize: 18 }
-        }
-        Slider {
-            id: slider
-            width: parent.width - sunIcon.width - pct.width - 24
-            anchors.verticalCenter: parent.verticalCenter
-            value: Math.max(0, m.screen)
-            onMoved: v => { m.screen = v; m.pending = v; if (!apply.running) apply.start() }
-        }
-        Text {
-            id: pct
-            width: 44
-            anchors.verticalCenter: parent.verticalCenter
-            horizontalAlignment: Text.AlignRight
-            text: Math.round(Math.max(0, m.screen) * 100) + "%"
-            color: Theme.text
-            font { family: Theme.font; pixelSize: Theme.size.body }
-        }
+        icon: "sun"
+        value: Math.max(0, m.screen)
+        onMoved: v => { m.screen = v; m.pending = v; if (!apply.running) apply.start() }
     }
-    // Night light: laid out like the brightness row above it (the moon under the sun), with a switch on the right
-    Item {
-        id: nightRow
+    MenuSwitchRow {
         visible: m.night !== ""
-        width: parent.width
-        height: 30
-        property bool navSelected: false
-        readonly property bool navEnabled: visible
-        function navActivate() { toggle() }
-        function toggle() {
-            m.night = m.night === "on" ? "off" : "on"
+        icon: "moon"
+        label: "Night light"
+        checked: m.night === "on"
+        onToggled: {
+            m.night = checked ? "off" : "on"
             Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/nightlight", m.night])
-        }
-        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: nightRow.toggle() }
-        Text {
-            id: moonIcon
-            width: 22
-            anchors.verticalCenter: parent.verticalCenter
-            horizontalAlignment: Text.AlignHCenter
-            text: Icons.g("moon")
-            color: Theme.text
-            font { family: Icons.family; pixelSize: 18 }
-        }
-        Text {
-            anchors { left: moonIcon.right; leftMargin: 12; verticalCenter: parent.verticalCenter }
-            text: "Night light"
-            color: Theme.text
-            font { family: Theme.font; pixelSize: Theme.size.body }
-        }
-        Toggle {
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            checked: m.night === "on"
-            navSelected: nightRow.navSelected
-            onToggled: nightRow.toggle()
         }
     }
 
@@ -215,9 +159,9 @@ Column {
                         if (cur) return
                         // Copied first: the new m.displays rebuilds this delegate, and d and modelData go with it
                         const name = d.name, value = modelData.value
-                        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/display", "scale", name, String(value)])
+                        Quickshell.execDetached([m.displayScript].concat(Info.scaleArgs(name, value)))
                         // Shown as chosen at once; Hyprland reloads with the new scale and the menu follows
-                        m.displays = m.displays.map(x => x.name === name ? Object.assign({}, x, { scale: value }) : x)
+                        m.displays = Info.withScale(m.displays, name, value)
                     }
                 }
             }
@@ -244,11 +188,8 @@ Column {
                     onClicked: {
                         if (modelData.cur) return
                         const name = d.name, value = modelData.value
-                        Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/display", "rate", name, value]
-                                                .concat(value === "auto" ? [] : ["--keep"]))   // a trial (#4747)
-                        const r = Object.assign({}, m.rates)
-                        r[name] = Object.assign({}, r[name], { chosen: value === "auto" ? "auto" : parseFloat(value) })
-                        m.rates = r
+                        Quickshell.execDetached([m.displayScript].concat(Info.rateArgs(name, value)))
+                        m.rates = Info.withRate(m.rates, name, value)
                     }
                 }
             }

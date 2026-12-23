@@ -1,5 +1,7 @@
 import QtQuick
 import Quickshell
+import "DisplayInfo.js" as Info
+import "BatteryInfo.js" as Batt
 
 // The launcher's Settings › Display (brightness, night light, Screen Mirroring's rows from MirroringLevels.qml, the
 // Arrangement row that opens the Displays window (config/displays: where the screens are, the main one), the keyboard's backlight, and each output's scales and refresh rates) and Battery (charge and state, Low Power Mode, then the details, as in the top bar's battery menu).
@@ -11,7 +13,7 @@ Item {
     property var launcher: null
 
     property var displays: null               // [{ name, desc, scale, opts: [{ value, size }] }] (hypr/scripts/display list)
-    property var rates: ({})                  // { output: { current, chosen: hz or "auto", hz: [...] } } (display rates)
+    property var rates: ({})                  // { output: { chosen: hz or "auto", hz: [...] } } (display rates)
     property real bright: -1                  // Brightness: 0..1 (hypr/scripts/brightness), -1 = no backlight (a VM) or not read yet
     property real pendingBright: -1           // the slider's value waiting to be applied (throttled)
     property real keys: -1                    // Keyboard backlight: 0..1, -1 = none (a desktop) or not read yet
@@ -58,8 +60,7 @@ Item {
         if (level === "display") {
             // Brightness (slider rows for the screen and the keyboard, when they have a backlight, and night light), then Scale
             if (displays === null) return l.hint("Loading…")
-            // The desk's own: a virtual screen (HEADLESS-*, an iPad over VNC) has its size and place from its plugin
-            const desk = displays.filter(d => !/^HEADLESS-/.test(d.name))
+            const desk = displays
             const out = bright < 0 ? [] : [{ kind: "brightness", key: "screen", name: "Screen", glyph: "sun", summary: Math.round(bright * 100) + "%" }]
             if (keys >= 0) out.push({ kind: "brightness", key: "keys", name: "Keyboard", glyph: "keyboard", summary: Math.round(keys * 100) + "%" })
             if (night !== "") out.push({ kind: "nightlight", name: "Night light", glyph: "moon", switchOn: night === "on" })
@@ -103,27 +104,18 @@ Item {
         if (level === "battery") {
             // The same as the top bar's battery menu: charge and state, then the details
             if (batt === null) return l.hint(p.hasBattery ? "Loading…" : "No battery in this computer")
-            const b = battDetail
-            const stateText = { discharging: "Discharging", charging: "Charging", "fully-charged": "Fully charged", "pending-charge": "Not charging" }[batt.state] || batt.state
-            const rows = [{ kind: "stat", name: batt.percent + "%  " + stateText,
+            const rows = [{ kind: "stat", name: batt.percent + "%  " + Batt.stateText(batt.state),
                             glyph: batt.state === "charging" ? "battery-charging" : batt.percent < 40 ? "battery-low" : batt.percent < 60 ? "battery-medium" : "battery-full",
-                            summary: batt.timeText !== "" ? batt.timeText + (batt.state === "charging" ? " until full" : " remaining") : undefined }]
+                            summary: Batt.timeLeft(batt) || undefined }]
             // Low Power Mode, and whether the 10 % warning offers it (without power-profiles-daemon: neither)
             if (low && low.available)
                 rows.push({ kind: "lowpower", name: "Low Power Mode", glyph: "leaf", switchOn: low.state === "on",
                             footer: "Enter: on/off  ·  tuned's power-saver until the charger goes in" },
                           { kind: "lowsuggest", name: "Suggest at 10 %", glyph: "battery-warning", switchOn: low.suggest,
                             footer: "Enter: on/off  ·  the low battery warning offers Low Power Mode" })
-            if (b) {
-                rows.push({ kind: "header", name: "Details" })
-                for (const r of [["zap", "Power", b.watts > 0 ? b.watts + " W" : ""],
-                                 ["thermometer", "Temperature", b.temp !== null ? b.temp + " °C" : ""],
-                                 ["heart-pulse", "Health", b.health !== null ? b.health + "% · " + b.fullWh + " / " + b.designWh + " Wh" : ""],
-                                 ["repeat", "Cycles", b.cycles !== null ? String(b.cycles) : ""],
-                                 ["activity", "Voltage", b.volts !== null ? b.volts.toFixed(2) + " V" : ""],
-                                 ["calendar", "Manufactured", b.made]])
-                    if (r[2] !== "") rows.push({ kind: "stat", glyph: r[0], name: r[1], summary: r[2] })
-            }
+            const details = Batt.details(battDetail)
+            if (battDetail) rows.push({ kind: "header", name: "Details" })
+            for (const d of details) rows.push({ kind: "stat", glyph: d.icon, name: d.label, summary: d.detail })
             return rows
         }
         return []
@@ -154,17 +146,14 @@ Item {
         }
         if (it.kind === "rate") {         // stays open like the scale rows; Hyprland reloads with the new mode
             l.keepSelection()
-            const r = Object.assign({}, rates)
-            r[it.output] = Object.assign({}, r[it.output], { chosen: it.value === "auto" ? "auto" : parseFloat(it.value) })
-            rates = r
-            // On trial, kept or back by itself: a rate the cable can't carry leaves the screen dark (#4747)
-            Quickshell.execDetached([scripts + "/display", "rate", it.output, it.value].concat(it.value === "auto" ? [] : ["--keep"]))
+            rates = Info.withRate(rates, it.output, it.value)
+            Quickshell.execDetached([scripts + "/display"].concat(Info.rateArgs(it.output, it.value)))
             return true
         }
         if (it.kind === "scale") {        // stays open like the theme rows; Hyprland reloads with the new scale
             l.keepSelection()
-            displays = displays.map(d => d.name === it.output ? Object.assign({}, d, { scale: it.value }) : d)
-            Quickshell.execDetached([scripts + "/display", "scale", it.output, String(it.value)])
+            displays = Info.withScale(displays, it.output, it.value)
+            Quickshell.execDetached([scripts + "/display"].concat(Info.scaleArgs(it.output, it.value)))
             return true
         }
         return false
@@ -206,25 +195,17 @@ Item {
     // Display: outputs and their even scales
     Sh {
         id: displayProc
-        script: '"$HOME/.config/hypr/scripts/display" list'
+        command: [p.scripts + "/display", "list"]
         onResult: text => {
             const first = p.displays === null
-            p.displays = text.split("\n").map(l => l.split("\t")).filter(f => f.length >= 4).map(f => ({
-                name: f[0], desc: f[1], scale: parseFloat(f[2]),
-                opts: f.slice(3).map(o => { const [v, size] = o.split(":"); return { value: parseFloat(v), size: size.replace("×", " × ") } }) }))
+            p.displays = Info.list(text)
             if (first && p.launcher.level === "display" && p.launcher.query === "") p.launcher.selectFirst()   // was the Loading… hint
         }
     }
     Sh {
         id: ratesProc
-        script: '"$HOME/.config/hypr/scripts/display" rates'
-        onResult: text => {
-            const r = {}
-            for (const f of text.split("\n").map(l => l.split("\t")).filter(f => f.length >= 3))
-                r[f[0]] = { current: parseFloat(f[1]), chosen: f[2] === "auto" ? "auto" : parseFloat(f[2]), hz: f.slice(3).map(parseFloat) }
-            p.launcher.keepSelection()
-            p.rates = r
-        }
+        command: [p.scripts + "/display", "rates"]
+        onResult: text => { p.launcher.keepSelection(); p.rates = Info.rates(text) }
     }
     // Brightness: read on entering and every 2 s while there (the brightness keys also work then),
     // not while the slider is held or a value is waiting to be applied
@@ -261,25 +242,16 @@ Item {
         script: '"$HOME/.config/hypr/scripts/nightlight" status'
         onResult: text => { p.night = text.trim() }
     }
-    // Battery: the machine's own battery, found like in topbar/scripts/status (MacBook: macsmc-battery);
-    // read on entering and every 5 s while there
+    // Battery: read on entering and every 5 s while there
     Sh {
         id: battProc
-        script: 'for d in /sys/class/power_supply/*; do [ "$(cat "$d/type")" = Battery ] && [ "$(cat "$d/scope" 2>/dev/null)" != Device ] &&
-                 { upower -i "/org/freedesktop/UPower/devices/battery_$(basename "$d" | tr - _)"; break; }; done'
+        script: Batt.SCRIPT
         onResult: text => {
-            const g = re => { const r = text.match(re); return r ? r[1].trim() : "" }
-            const fmt = (v, unit) => {
-                const min = Math.round(parseFloat(v.replace(",", ".")) * (/hour/.test(unit) ? 60 : /second/.test(unit) ? 1 / 60 : 1))
-                return Math.floor(min / 60) > 0 ? Math.floor(min / 60) + " h " + (min % 60) + " min" : min + " min"
-            }
-            const st = g(/state:\s*(\S+)/)
-            const tte = text.match(/time to empty:\s*([\d.,]+)\s*(\w+)/)
-            const ttf = text.match(/time to full:\s*([\d.,]+)\s*(\w+)/)
-            if (st === "") { p.batt = null; return }
+            const v = Batt.parse(text)
+            if (v.state === "") { p.batt = null; return }
+            if (JSON.stringify(v) === JSON.stringify(p.batt)) return
             p.launcher.keepSelection()
-            p.batt = { percent: parseInt(g(/percentage:\s*(\d+)/)) || 0, state: st,
-                       timeText: st === "discharging" && tte ? fmt(tte[1], tte[2]) : st === "charging" && ttf ? fmt(ttf[1], ttf[2]) : "" }
+            p.batt = v
         }
     }
     // Once at start: a desktop has none, and its Battery page would only say so

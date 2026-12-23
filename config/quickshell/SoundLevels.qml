@@ -44,26 +44,15 @@ Item {
 
     // Enter on a row. Returns true when the row was one of ours.
     function activate(it) {
-        if (it.kind === "slider") { sel(); toggleMute(it.key); return true }
+        if (it.kind === "slider") { sel(); it.key === "mic" ? snd.toggleMicMute() : snd.toggleMute(); return true }
         if (it.kind === "sounddev") {
             sel()
-            // A microphone that isn't the headphones': the headphones go back to music mode (as in OutputList)
-            const src = sources.find(x => x.id === it.id)
-            if (src && !src.bt) Quickshell.execDetached(["bash", "-c", 'wpctl set-default "$1" && "$2" release', "_", String(it.id), btMic])
-            else Quickshell.execDetached(["wpctl", "set-default", String(it.id)])
-            soundSoon.restart()
-            const d = sinks.find(x => x.id === it.id)
-            if (d && d.airplay) Quickshell.execDetached([airplayCheck, "notify", d.node])   // warns if it refuses audio
+            const src = snd.sources.find(x => x.id === it.id), d = snd.sinks.find(x => x.id === it.id)
+            snd.pick(src || d || { id: it.id }, src !== undefined)
+            if (d && d.airplay) Quickshell.execDetached([snd.airplayCheck, "notify", d.node])   // warns if it refuses audio
             return true
         }
-        if (it.kind === "btmic") {
-            if (btMicBusy !== "") return true
-            sel()
-            btMicBusy = it.card; btMicFailed = ""
-            btMicUse.environment = { "BTMIC": btMic, "CARD": it.card }
-            btMicUse.running = true
-            return true
-        }
+        if (it.kind === "btmic") { snd.useBtMic(it.card); return true }
         if (it.kind === "hpdev") {
             sel()
             if (it.current) Quickshell.execDetached([eq, "disconnect"])
@@ -76,11 +65,10 @@ Item {
     }
 
     // ---- Sliders (Sound): ←/→ and the row's slider call these ----
-    function sliderValue(key) { return key === "mic" ? micVolume : volume }
+    function sliderValue(key) { return key === "mic" ? snd.micVolume : snd.volume }
     function setSlider(key, v) {
         sel()
-        if (key === "mic") { micVolume = v; micPending = v } else { volume = v; pending = v }
-        if (!volApply.running) volApply.start()
+        if (key === "mic") snd.setMicVolume(v); else snd.setVolume(v)
     }
     function stepSlider(key, dir) {
         const p = Math.round(sliderValue(key) * 100)
@@ -88,152 +76,42 @@ Item {
         setSlider(key, Math.max(0, Math.min(100, n)) / 100)
     }
 
-    // ================= Sound (wpctl, pw-dump; as in VolumeMenu and OutputList) =================
-    property real volume: 0
-    property bool muted: false
-    property real pending: -1
-    property real micVolume: 0
-    property bool micMuted: false
-    property real micPending: -1
-    property var sinks: []           // [{ id, name, current, bt }]
-    property var sources: []
-    // Connected headphones in music mode, which have no microphone then: listed as one anyway, Enter switches them to
-    // headset mode (hypr/scripts/bt-mic, as in OutputList)
-    readonly property string btMic: Quickshell.env("HOME") + "/.config/hypr/scripts/bt-mic"
-    property var btMics: []          // [{ card, name }]
-    property string btMicBusy: ""    // switching this card to headset mode
-    property string btMicFailed: ""  // the last switch of this card gave no microphone (it stays in music mode)
-    // AirPlay speakers that refuse PipeWire's AirPlay 1 (RTSP 403): Apple TV / HomePod since OS 27 (Apple bug FB24452968).
-    // Probed (airplay-check remembers an answer for 10 min), so the warning disappears by itself once Apple fixes it. See docs/known-issues.md.
-    property var airplayRefused: []  // [node.name]
-    readonly property string airplayCheck: Quickshell.env("HOME") + "/.config/hypr/scripts/airplay-check"
-    property real airplayProbedAt: 0
-    function soundRefresh() { volProc.running = true; micProc.running = true; dumpProc.running = true; if (!btMicProc.running) btMicProc.running = true }
-    Sh {
-        id: btMicProc
-        command: [s.btMic, "list"]
-        onResult: text => {
-            let v = []
-            try { v = JSON.parse(text) } catch (e) {}
-            if (JSON.stringify(v) !== JSON.stringify(s.btMics)) { s.sel(); s.btMics = v }
-        }
+    // ================= Sound (SoundState.qml, as VolumeMenu and OutputList) =================
+    SoundState {
+        id: snd
+        active: s.shown && s.level === "sound"
+        levels: true
+        onChanging: s.sel()
     }
-    Sh {
-        id: btMicUse
-        script: '"$BTMIC" use "$CARD"'
-        onResult: text => { s.sel(); s.btMicFailed = btMicUse.exitCode !== 0 ? s.btMicBusy : ""; s.btMicBusy = ""; s.soundRefresh() }
-    }
-    function toggleMute(key) {
-        if (key === "mic") micMuted = !micMuted; else muted = !muted
-        Quickshell.execDetached(["wpctl", "set-mute", key === "mic" ? "@DEFAULT_AUDIO_SOURCE@" : "@DEFAULT_AUDIO_SINK@", "toggle"])
-        soundSoon.restart()
-    }
-    function devIcon(d, source) {
-        return d.bt || /head|buds|airpods/i.test(d.name) ? "headphones" : source ? "mic"
-             : /macbook|built-in|laptop/i.test(d.name) ? "laptop" : /tv|display|monitor/i.test(d.name) ? "tv" : "speaker"
-    }
+    readonly property alias sinks: snd.sinks   // AirPlay speakers in the launcher's search
+    function soundRefresh() { snd.refresh() }
     function soundRows() {
         const pct = v => Math.round(v * 100) + "%"
         const r = [{ kind: "header", name: "Output" },
-                   { kind: "slider", key: "volume", name: "Volume", value: volume, dimmed: muted, extra: "mute",
-                     glyph: muted || volume === 0 ? "volume-x" : volume < 0.34 ? "volume" : volume < 0.67 ? "volume-1" : "volume-2",
-                     summary: muted ? "muted" : pct(volume) }]
-        for (const d of sinks)
-            r.push({ kind: "sounddev", id: d.id, name: d.name, glyph: devIcon(d, false), trailGlyph: d.current ? "check" : undefined,
-                     summary: s.airplayRefused.includes(d.node) ? "no audio (Apple bug)" : d.airplay && !d.current ? "AirPlay" : undefined,
+                   { kind: "slider", key: "volume", name: "Volume", value: snd.volume, dimmed: snd.muted, extra: "mute",
+                     glyph: snd.muted || snd.volume === 0 ? "volume-x" : snd.volume < 0.34 ? "volume" : snd.volume < 0.67 ? "volume-1" : "volume-2",
+                     summary: snd.muted ? "muted" : pct(snd.volume) }]
+        for (const d of snd.sinks)
+            r.push({ kind: "sounddev", id: d.id, name: d.name, glyph: snd.icon(d, false), trailGlyph: d.current ? "check" : undefined,
+                     summary: snd.refused.includes(d.node) ? "no audio (Apple bug)" : d.airplay && !d.current ? "AirPlay" : undefined,
                      extra: "output speakers" + (d.airplay ? " airplay" : "") })
         r.push({ kind: "header", name: "Microphone" },
-               { kind: "slider", key: "mic", name: "Microphone", value: micVolume, dimmed: micMuted, extra: "mute input",
-                 glyph: micMuted ? "mic-off" : "mic", summary: micMuted ? "muted" : pct(micVolume) })
-        for (const d of sources)
-            r.push({ kind: "sounddev", id: d.id, name: d.name, glyph: devIcon(d, true), trailGlyph: d.current ? "check" : undefined,
+               { kind: "slider", key: "mic", name: "Microphone", value: snd.micVolume, dimmed: snd.micMuted, extra: "mute input",
+                 glyph: snd.micMuted ? "mic-off" : "mic", summary: snd.micMuted ? "muted" : pct(snd.micVolume) })
+        for (const d of snd.sources)
+            r.push({ kind: "sounddev", id: d.id, name: d.name, glyph: snd.icon(d, true), trailGlyph: d.current ? "check" : undefined,
                      summary: d.bt ? "headset mode" : undefined, extra: "input microphone" })
-        for (const d of btMics)
+        for (const d of snd.btMics)
             r.push({ kind: "btmic", card: d.card, name: d.name, glyph: "headphones", extra: "input microphone headphones",
-                     summary: btMicBusy === d.card ? "switching…" : btMicFailed === d.card ? "didn't switch" : "headset mode" })
+                     summary: snd.btMicBusy === d.card ? "switching…" : snd.btMicFailed === d.card ? "didn't switch" : "headset mode" })
         r.push({ kind: "header", name: "More" })
         // Bluetooth headphones' own page (modes, battery, equalizer), while they are connected
-        const bt = sinks.find(d => d.bt)
+        const bt = snd.sinks.find(d => d.bt)
         if (bt) r.push({ kind: "nav", name: "Headphones", glyph: "headphones", target: "headphones", summary: bt.name, extra: "headphones airpods noise" })
         // What plays while you dictate, and which microphones dictation takes with the lid closed (DictationLevels.qml)
         r.push({ kind: "nav", name: "Dictation", glyph: "mic", target: "dictation", extra: "dictation microphone lid closed music pause while dictating" })
         r.push({ kind: "action", name: "Sound settings…", glyph: "settings", cmd: ["pavucontrol"] })
         return r
-    }
-    Timer { interval: 1000; repeat: true; running: s.shown && s.level === "sound"; onTriggered: { s.soundRefresh(); s.probeAirplay() } }
-    function probeAirplay() {
-        const nodes = sinks.filter(d => d.airplay).map(d => d.node)
-        if (nodes.length === 0 || airplayProbe.running || Date.now() - airplayProbedAt < 30000) return
-        airplayProbedAt = Date.now()
-        airplayProbe.command = [airplayCheck, "refused"].concat(nodes)
-        airplayProbe.running = true
-    }
-    Sh {
-        id: airplayProbe
-        onResult: text => {
-            const refused = text.split("\n").filter(l => l !== "")
-            if (JSON.stringify(refused) === JSON.stringify(s.airplayRefused)) return
-            s.sel(); s.airplayRefused = refused
-        }
-    }
-    Timer { id: soundSoon; interval: 150; onTriggered: s.soundRefresh() }
-    Timer {
-        id: volApply; interval: 60
-        onTriggered: {
-            if (s.pending >= 0) { Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", s.pending.toFixed(2)]); s.pending = -1 }
-            if (s.micPending >= 0) { Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SOURCE@", s.micPending.toFixed(2)]); s.micPending = -1 }
-        }
-    }
-    Sh {
-        id: volProc
-        command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"]
-        onResult: text => {
-            const r = text.match(/Volume:\s*([\d.]+)(\s*\[MUTED\])?/)
-            if (!r || s.pending >= 0 || (parseFloat(r[1]) === s.volume && !!r[2] === s.muted)) return
-            s.sel(); s.volume = parseFloat(r[1]); s.muted = !!r[2]
-        }
-    }
-    Sh {
-        id: micProc
-        command: ["wpctl", "get-volume", "@DEFAULT_AUDIO_SOURCE@"]
-        onResult: text => {
-            const r = text.match(/Volume:\s*([\d.]+)(\s*\[MUTED\])?/)
-            if (!r || s.micPending >= 0 || (parseFloat(r[1]) === s.micVolume && !!r[2] === s.micMuted)) return
-            s.sel(); s.micVolume = parseFloat(r[1]); s.micMuted = !!r[2]
-        }
-    }
-    Sh {
-        id: dumpProc
-        command: ["pw-dump"]
-        onResult: text => {
-            let objs
-            try { objs = JSON.parse(text) } catch (e) { return }
-            const def = {}
-            for (const ob of objs) {
-                if (ob.type !== "PipeWire:Interface:Metadata") continue
-                for (const e of (ob.metadata || []))
-                    if ((e.key === "default.audio.sink" || e.key === "default.audio.source") && e.value) def[e.key] = e.value.name
-            }
-            const out = { "Audio/Sink": [], "Audio/Source": [] }
-            for (const ob of objs) {
-                if (ob.type !== "PipeWire:Interface:Node") continue
-                const p = (ob.info || {}).props || {}
-                const list = out[p["media.class"]]
-                if (!list || /^easyeffects_/.test(p["node.name"])) continue   // EasyEffects' virtual device, not a real one
-                const key = p["media.class"] === "Audio/Sink" ? "default.audio.sink" : "default.audio.source"
-                list.push({ id: ob.id, name: p["node.description"] || p["node.name"], current: p["node.name"] === def[key], bt: /^bluez_/.test(p["node.name"]),
-                            airplay: /^raop_sink\./.test(p["node.name"]),   // PipeWire's AirPlay speakers (RAOP)
-                            node: p["node.name"] })
-            }
-            // The same kinds together, as in OutputList: the machine's own, Bluetooth headphones, other wired, AirPlay
-            const rank = d => /^MacBook Pro/i.test(d.name) ? 0 : /^Built-in/i.test(d.name) ? 1 : d.bt ? 2 : d.airplay ? 5 : 4
-            for (const k in out) out[k].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
-            if (JSON.stringify(out["Audio/Sink"]) === JSON.stringify(s.sinks) && JSON.stringify(out["Audio/Source"]) === JSON.stringify(s.sources)) return
-            s.sel()
-            s.sinks = out["Audio/Sink"]
-            s.probeAirplay()
-            s.sources = out["Audio/Source"]
-        }
     }
 
     // ================= Headphones (as in HeadphonesMenu: topbar/scripts/eq info) =================

@@ -22,7 +22,7 @@ Item {
     property bool navSelected: false   // selected during keyboard navigation (⌘⇧Space)
     function navActivate() { row.clicked() }
     property bool action: false        // action button (Open …): uppercase, smaller font
-    property bool centered: false      // icon and label centred (buttons side by side, e.g. Ferry's)
+    property bool centered: false      // no longer used, as padded below: kept so a menu that sets it still loads (#5780)
     property bool busy: false          // in progress (connecting …): animated dots instead of the detail text
     property real reserve: 0           // room at the right edge, after the detail, for a button laid over the row there
                                        // (Tailscale's copy button, TailscaleCopy.qml)
@@ -74,8 +74,7 @@ Item {
         visible: row.icon !== ""
         // A filled circle (26 px) is wider than the icon (20 px): it reaches 3 px into the highlight's room, so every
         // row's icon stays in one column
-        anchors { left: parent.left; verticalCenter: parent.verticalCenter
-                  leftMargin: row.centered ? Math.max(6, (row.width - width - 10 - lbl.implicitWidth) / 2) : 0 }
+        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
         width: 20
         horizontalAlignment: Text.AlignHCenter
         text: Icons.g(row.icon)
@@ -106,7 +105,7 @@ Item {
         anchors {
             left: tagPill.visible ? tagPill.right : ic.visible ? ic.right : parent.left
             leftMargin: tagPill.visible || ic.visible ? 10 : 0
-            right: row.centered ? parent.right : trailing.left; rightMargin: row.centered ? 6 : 8   // centred: a narrow button, no detail
+            right: trailing.left; rightMargin: 8
             verticalCenter: parent.verticalCenter
             // An action's uppercase text has no descenders, so centring by line height leaves it high next to the icon
             verticalCenterOffset: row.action ? 1 : 0

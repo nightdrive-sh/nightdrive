@@ -50,35 +50,16 @@ Column {
 
     Repeater {
         model: u.windows
-        delegate: Column {
+        delegate: MenuMeter {
             required property var modelData
+            readonly property color alarm: modelData.percent > 95 ? Theme.danger : modelData.percent > 90 ? Theme.warning : "transparent"
             width: u.width
-            spacing: 5
-            Item {
-                width: parent.width; height: 18
-                Text {
-                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                    text: u.label(modelData)
-                    color: Theme.text
-                    font { family: Theme.font; pixelSize: Theme.size.body }
-                }
-                Text {
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    text: modelData.percent + "%"
-                    color: modelData.percent > 95 ? Theme.danger : (modelData.percent > 90 ? Theme.warning : Theme.text)
-                    font { family: Theme.font; pixelSize: Theme.size.body; bold: true }
-                }
-            }
-            Rectangle {
-                width: parent.width; height: 6; radius: 3
-                color: Theme.border
-                Rectangle {
-                    width: parent.width * Math.min(1, modelData.percent / 100)
-                    height: parent.height; radius: 3
-                    color: modelData.percent > 95 ? Theme.danger : (modelData.percent > 90 ? Theme.warning : Theme.accent)
-                }
-            }
-            MenuNote { text: [u.resets(modelData.resetsAt), u.runsOut(modelData.runsOut)].filter(t => t).join(" · ") }
+            label: u.label(modelData)
+            value: modelData.percent + "%"
+            frac: modelData.percent / 100
+            color: alarm.a > 0 ? alarm : Theme.accent
+            valueColor: alarm.a > 0 ? alarm : Theme.text
+            note: [u.resets(modelData.resetsAt), u.runsOut(modelData.runsOut)].filter(t => t).join(" · ")
         }
     }
 }

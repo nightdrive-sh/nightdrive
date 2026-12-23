@@ -25,50 +25,24 @@ Column {
 
     MenuHeader { width: parent.width; title: "System" }
 
-    component Meter: Column {
-        property string title: ""
-        property string value: ""
-        property real frac: 0
-        property string note: ""
-        width: m.width
-        spacing: 5
-        Item {
-            width: parent.width; height: 18
-            Text {
-                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                text: title.toUpperCase(); color: Theme.text
-                font { family: Theme.font; pixelSize: Theme.size.body; letterSpacing: 0.6 }
-            }
-            Text {
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                text: value; color: m.color(frac * 100)
-                font { family: Theme.font; pixelSize: Theme.size.body; bold: true }
-            }
-        }
-        Rectangle {
-            width: parent.width; height: 6; radius: 3; color: Theme.border
-            Rectangle {
-                width: parent.width * Math.min(1, Math.max(0, frac)); height: parent.height; radius: 3
-                color: m.color(frac * 100)
-            }
-        }
-        MenuNote { text: note }
-    }
-
-    Meter {
+    MenuMeter {
         visible: m.d !== null
-        title: "CPU"
+        caps: true
+        label: "CPU"
         value: m.d ? m.d.cpu + "%" : ""
         frac: m.d ? m.d.cpu / 100 : 0
+        color: m.color(frac * 100)
         // No-break spaces inside each part: a line too long for the menu wraps between the parts, not inside the load
         note: m.d ? m.d.cores + "\u00a0cores" + (m.d.freq > 0 ? " · avg\u00a0" + m.d.freq + "\u00a0MHz" : "")   // no cpufreq in a VM
                     + " · load\u00a0" + m.d.load.join("\u00a0\u00a0") : ""
     }
-    Meter {
+    MenuMeter {
         visible: m.d !== null
-        title: "Memory"
+        caps: true
+        label: "Memory"
         value: m.d ? m.gb(m.d.memUsed) + " / " + m.gb(m.d.memTotal) + " GB" : ""
         frac: m.d ? m.d.memUsed / m.d.memTotal : 0
+        color: m.color(frac * 100)
         note: m.d && m.d.swapUsed > 0 ? "Swap " + m.mb(m.d.swapUsed) + " / " + m.mb(m.d.swapTotal) : ""
     }
 

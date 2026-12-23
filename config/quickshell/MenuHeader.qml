@@ -55,70 +55,24 @@ Item {
         color: Theme.dim
         font { family: Theme.font; pixelSize: Theme.px(10); letterSpacing: 0.6 }
     }
-    // The button: a pill like the notifications' Clear
-    Rectangle {
+    MenuPill {
         id: actionPill
         visible: h.action !== ""
-        readonly property bool lit: h.actionEnabled && (actionArea.containsMouse && !MenuPointer.pointerAway || (h.navSelected && !h.showToggle))
         anchors { right: parent.right; rightMargin: h.edgeRoom; verticalCenter: parent.verticalCenter; verticalCenterOffset: h.lead / 2 }
-        width: actionText.implicitWidth + 18; height: 20; radius: 10
-        color: lit ? Theme.sel : "transparent"
-        border.width: 1
-        border.color: lit ? Theme.primary : Theme.border
-        opacity: h.actionEnabled ? 1 : 0.4
-        Text {
-            id: actionText
-            anchors.centerIn: parent
-            text: h.action.toUpperCase()
-            color: actionPill.lit ? Theme.accent : Theme.dim
-            font { family: Theme.font; pixelSize: Theme.px(9); letterSpacing: 0.8 }
-        }
-        MouseArea {
-            id: actionArea
-            anchors.fill: parent
-            hoverEnabled: true
-            enabled: h.actionEnabled
-            cursorShape: Qt.PointingHandCursor
-            onClicked: h.actionClicked()
-        }
+        label: h.action
+        usable: h.actionEnabled
+        navEnabled: false   // the header's own stop presses it
+        on: h.navSelected && !h.showToggle
+        onClicked: h.actionClicked()
     }
-    // The tool: a pill like the small one, an icon in it (and its label). Its own keyboard stop (shell.qml's navRows finds it)
-    Rectangle {
+    // The tool: its own keyboard stop (shell.qml's navRows finds it)
+    MenuPill {
         id: toolButton
         visible: h.tool !== ""
-        property bool navSelected: false
-        readonly property string label: h.toolLabel || h.tool   // `menu navkey` names it
-        function navActivate() { h.toolClicked() }
-        readonly property bool lit: toolArea.containsMouse && !MenuPointer.pointerAway || navSelected
         anchors { right: parent.right; rightMargin: h.showToggle ? 44 : 0; verticalCenter: parent.verticalCenter; verticalCenterOffset: h.lead / 2 }
-        width: h.toolLabel !== "" ? toolRow.width + 18 : 20; height: 20; radius: 10
-        color: lit ? Theme.sel : "transparent"
-        border { width: 1; color: lit ? Theme.primary : Theme.border }
-        Row {
-            id: toolRow
-            anchors.centerIn: parent
-            spacing: 5
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: Icons.g(h.tool)
-                color: toolButton.lit ? Theme.accent : Theme.dim
-                font { family: Icons.family; pixelSize: 11 }
-            }
-            Text {
-                visible: h.toolLabel !== ""
-                anchors.verticalCenter: parent.verticalCenter
-                text: h.toolLabel.toUpperCase()
-                color: toolButton.lit ? Theme.accent : Theme.dim
-                font { family: Theme.font; pixelSize: Theme.px(9); letterSpacing: 0.8 }
-            }
-        }
-        MouseArea {
-            id: toolArea
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: h.toolClicked()
-        }
+        icon: h.tool
+        label: h.toolLabel
+        onClicked: h.toolClicked()
     }
     Toggle {
         visible: h.showToggle

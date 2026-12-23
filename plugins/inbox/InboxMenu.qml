@@ -42,7 +42,9 @@ Column {
         onResult: text => {
             try {
                 const j = JSON.parse(text)
-                m.messages = j.messages || []; m.unread = j.unread || 0; m.failed = false
+                const v = j.messages || []
+                if (JSON.stringify(v) !== JSON.stringify(m.messages)) m.messages = v   // every 5 s: the same rows stay
+                m.unread = j.unread || 0; m.failed = false
             } catch (e) { m.failed = true }
             m.loaded = true
         }
