@@ -4,6 +4,7 @@ Mail's chats are this with their rules, tools and what they keep of the window; 
 
     <app> chat can                     {can, why, and what Access says: read, modify …}
     <app> chat ACTION [OPTION…] [-- TEXT…]   tasks chat ACTION: show, say, stop, permit, new; say's own options: `own`
+    <app> chat paste|unpaste …         a picture pasted (⌘V) or dropped into the field (claude_chat.paste_command)
     <app> chat turn                    which of the user's messages is being answered: one yes to reading covers one
                                        (mcp.json's asks_once)
     and the app's tools, their arguments as JSON on stdin (`answer`, given to run)
@@ -196,6 +197,8 @@ class AppChat:
             return 0
         if action == "new":
             return self.new(rest)
+        if action in claude_chat.PASTES:
+            claude_chat.become(claude_chat.paste_command(self.name, action, rest, pictures_only=True))
         out = self.can() if action == "can" else answer(action, rest)
         if out is None:
             claude_chat.become(self.argv(action, rest))

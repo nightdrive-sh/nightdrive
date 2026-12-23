@@ -172,6 +172,15 @@ def argv(name, root, action, rest):
     return [sys.executable, str(TASKS_CLI), "chat"] + options + [action, key(root), "--"] + text
 
 
+def paste(action, rest):
+    """Becomes tasks paste or unpaste, which keeps the file for the message to name (claude_chat.paste_command)"""
+    try:
+        cmd = claude_chat.paste_command("Story", action, rest)
+    except ValueError as e:
+        raise StoryError(str(e)) from None
+    claude_chat.become(cmd)
+
+
 def run(name, root, action, rest):
     """Becomes tasks chat: its output and exit status are the command's"""
     cmd = argv(name, root, action, rest)

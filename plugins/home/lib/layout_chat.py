@@ -5,6 +5,8 @@ It has the three tools of the pages (mcp.json) and its questions, nothing else (
 web, and no way to switch a device. Access holds as everywhere: what it hides from Claude, it hides here.
 
     nighthome chat can                                    {can, why}: whether there is a Claude to talk to
+    nighthome chat paste|unpaste [--json] [-- FILE…]      a picture pasted or dropped into the field (claude_chat.
+                                                          paste_command): it goes with the message, as there is no Read
     nighthome chat ACTION [--room=ID] [OPTION…] [-- TEXT…]     tasks chat ACTION: show, say, stop, permit, new.
                                                           say's --room: the page the window shows, which home_layout
                                                           tells this conversation (showing)
@@ -105,4 +107,9 @@ def main(args):
     if action == "can":
         print(json.dumps(claude_chat.can("Home")))
         return
+    if action in claude_chat.PASTES:
+        try:
+            claude_chat.become(claude_chat.paste_command("Home", action, rest, pictures_only=True))
+        except ValueError as e:
+            raise Refused(str(e)) from None
     claude_chat.become(argv(action, rest))

@@ -96,8 +96,9 @@ FocusScope {
     readonly property alias typing: thread.typing      // the keys are in the field
     property var canInfo: ({})            // all that canArgs answered: an app's own may say more (Mail: what Access allows)
     // A picture pasted (⌘V) and files dropped go with the message, as in Tasks (#5528): the app's command's words before
-    // its `chat paste` and `unpaste` (claude_chat.paste_command; Forge: ["chat"]), [] for none
-    property var pasteArgs: []
+    // its `chat paste` and `unpaste` (claude_chat.paste_command), which stand beside its `can` in every app (#5810); []
+    // for none
+    property var pasteArgs: canArgs.slice(0, -1)
     // Files to go with the next message, as if dropped on the field: false when they can't
     function takeFiles(paths) { return thread.takeFiles(paths) }
 

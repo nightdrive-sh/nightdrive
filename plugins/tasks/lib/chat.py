@@ -25,6 +25,7 @@ of its own ("story:<the story's id>") and says where it works and what it is tol
   outside it. Given with every line written, as the rules are.
 - **A few tools and nothing else** (--only-tools, #5070): those of Nightdrive's named, and its questions; no shell, files
   or web (only_tools.py). Given with every line written too.
+- **Its pictures** pasted or dropped into the app's field are kept until it ends (chat_files.py, #5810).
 - **Its account** is the one it began on (account.of_session), else the caller's.
 - Not in the sessions bar (runs_bar lists a task's and a PM's runs): its app's window shows it.
 
@@ -51,6 +52,7 @@ from pathlib import Path
 
 import account
 import added
+import chat_files
 import one_run
 import only_tools
 import pending
@@ -103,6 +105,18 @@ def put(key, row):
             kept[key] = row
         else:
             kept.pop(key, None)
+        store.write(CHATS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+
+
+def note_files(key, text):
+    """The pasted files sent in it, deleted when it ends (chat_files.py)"""
+    new = chat_files.own(text)
+    if not new:
+        return
+    with one_run.locked(CHATS.name):
+        kept = every()
+        row = kept.get(key) or {}
+        kept[key] = dict(row, pasted=list(dict.fromkeys(chat_files.of(row) + new)))
         store.write(CHATS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
 
 
@@ -180,6 +194,7 @@ def _start(key, text, folder, name, system, deny=(), sandbox=False, only=(), all
 def say(key, text, folder="", name="", system="", address="", replace="", deny=(), sandbox=False, only=(), allow=()):
     """The user's line: in a running turn's queue, typed into a terminal that shows the session, else a turn.
     replace: your queued message this one takes the place of (#4052)"""
+    note_files(key, text)
     sid = session(key)
     out = {"key": key, "replaced": False}
     if replace and sid and runs.replace_queued(sid, replace, text):
@@ -245,7 +260,12 @@ def stop(key):
 
 def permit(key, allow, chosen=(), said="", request=None):
     """request: the id of the ask the card showed; refused when it asks another by now (runs.answer, #4705)"""
-    ask = runs.answer(own(key), allow, chosen, said, request)
+    sid, words = own(key), "\n".join([*chosen, said or ""])
+    waits = runs.asking(sid)
+    if waits and request in (None, waits.get("id")):
+        note_files(key, words)
+        chat_files.with_answer(sid, words)
+    ask = runs.answer(sid, allow, chosen, said, request)
     return {"key": key, "tool": ask["tool"], "allowed": allow}
 
 
@@ -263,6 +283,7 @@ def _new(key):
     ended = datetime.now().strftime("%Y-%m-%dT%H:%M")
     earlier = [{"session": sid, "ended": ended}] + [r for r in row.get("earlier", []) if r.get("session") != sid]
     put(key, {"session": "", "earlier": earlier[:EARLIER_MAX]})
+    chat_files.forget(row, every().values())
     return {"key": key, "session": sid, "ended": ended}
 
 

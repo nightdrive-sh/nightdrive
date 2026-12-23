@@ -27,7 +27,6 @@ ClaudeChat {
     watches: true
     refsOnly: true
     // A picture pasted or a file dropped that isn't a model goes with the message (#5528): `nightforge chat paste`
-    pasteArgs: ["chat"]
 
     property var files: []                  // paths dropped or chosen: the conversation is about them until it hides
     property var subject: null              // `chat open`'s answer: { id, key, kind, items: [{ n, name }] }
