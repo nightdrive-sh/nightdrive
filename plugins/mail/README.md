@@ -15,6 +15,7 @@ A quiet mail client for the keyboard. New mail arrives as a notification you can
 | `/` or ⌘F | Search the account's folders but Spam and Trash (notmuch's query syntax); each thread shows the folder it is in. `Esc` clears it |
 | ⌥F, or `Tab` in the search | While searching: only the folder picked (also how Spam and Trash are searched), or all again |
 | `1`–`9` or Ctrl+↑ Ctrl+↓ | Inbox, Sent, Drafts, Archive, Spam, Trash, then your own folders |
+| ⌘K | Go to a folder: type a few letters of its name, `Enter`. The other accounts' inboxes are in it too |
 | ⌘B | Hide or show the folders |
 | `h` ← or `Tab` | Keys to the folders, where `j` `k` (↑ ↓) pick one; `l` `o` → `Enter` `Esc` or `Tab` go back to the list |
 | Ctrl+Tab Ctrl+⇧Tab | The next account |

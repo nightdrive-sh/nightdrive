@@ -431,7 +431,7 @@ ShellRoot {
         RowLayout {
             id: content          // what a panel turns off while it shows (AppPanel.behind)
             anchors.fill: parent
-            MailKeys { id: keys; win: win; ops: ops; writer: writer; reader: reader; claude: claude; c: win.look; list: win.list; sheet: sheet }
+            MailKeys { id: keys; win: win; ops: ops; writer: writer; reader: reader; claude: claude; c: win.look; list: win.list; sheet: sheet; goTo: folderJump }
             AppPointer { c: win.look }      // the pointer hides the keys' frame
             spacing: 0
 
@@ -518,6 +518,7 @@ ShellRoot {
         AppToast { id: toast; c: win.look }
         RowMenu { id: rowMenu; win: win; ops: ops }   // a right click on a thread (#4296)
         AppMenu { id: sortMenu; c: win.look; placeholder: "Folder"; menuWidth: 380; onPicked: item => item.run() }
+        FolderJump { id: folderJump; c: win.look; win: win }
         AppPrompt { id: folderPrompt; behind: content; c: win.look; onClosed: win.list.forceActiveFocus() }
 
         readonly property var noteHelp: [["i", "Write a note under the newest message, or the one w b are on"], ["w  b", "Next, previous message or note in the thread"], ["Ctrl ⏎", "Save the note"],
@@ -533,7 +534,7 @@ ShellRoot {
                                      ["Ctrl ⏎", "Send"], ["⌘S", "Save in Drafts"], Shared.line("close", "Close (Esc Esc: throw away)")] },
             { title: "Notes", keys: noteHelp },
             { title: "Claude", keys: [Shared.line("claude", "Ask about your mail; again, hide it"), ["⇧Tab", "To its newest card: ← → its button, ↑ ↓ another card, ⏎ press"]] },
-            { title: "Folders", keys: [Shared.line("stepView", "Previous, next"), Shared.line("views", "Go to a folder"), Shared.line("back", "To the folders"), Shared.line("panes", "To the folders, and back"), Shared.line("move", "In the folders: previous, next"), Shared.like("open", "l  o  →  ⏎", "Back to the list"), ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], Shared.line("newFolder", "New folder of your own"), ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], Shared.like("delete", "d  Del  ⌫", "In the folders: delete your own folder (asks first)"), Shared.like("rename", "F2", "In the folders: rename your own folder (or double-click it)"), Shared.line("sidebar", "Hide or show"), Shared.line("settings"), Shared.line("help"), Shared.line("quit")] }
+            { title: "Folders", keys: [Shared.line("stepView", "Previous, next"), Shared.line("goto", "Go to a folder, or another account's inbox: a few letters, ⏎"), Shared.line("views", "Go to a folder"), Shared.line("back", "To the folders"), Shared.line("panes", "To the folders, and back"), Shared.line("move", "In the folders: previous, next"), Shared.like("open", "l  o  →  ⏎", "Back to the list"), ["Ctrl Tab  Ctrl ⇧Tab", "Next, previous account"], Shared.line("newFolder", "New folder of your own"), ["⌘⇧⌫", "Empty Trash (in Spam: Spam)"], Shared.like("delete", "d  Del  ⌫", "In the folders: delete your own folder (asks first)"), Shared.like("rename", "F2", "In the folders: rename your own folder (or double-click it)"), Shared.line("sidebar", "Hide or show"), Shared.line("settings"), Shared.line("help"), Shared.line("quit")] }
         ]
 
         KeySheet { id: sheet; c: win.look; groups: win.keyHelp }

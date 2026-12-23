@@ -42,6 +42,7 @@ class Mail(appkeys_case.Case):
     PLACES = {"list": ["j"], "sidebar": ["Tab", "j"], "own folder": ["Tab", "G"], "narrow list": ["j"], "narrow message": ["j", "l"]}
     STUBS = {name: "#!/bin/sh\nexit 1\n" for name in ("mbsync", "secret-tool", "systemctl", "xdg-open", "wl-copy", "wl-paste")}
 
+    GOES = ((["j"], "work", "Work"), (["/", "a"], "tra", "Trash"), (["ctrl+j"], "sent", "Sent"))
     STAND_INS = stand_ins()
 
     def marked(self, s):
