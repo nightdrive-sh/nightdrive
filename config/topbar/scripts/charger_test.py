@@ -76,7 +76,7 @@ class Reading(Fake):
     def test_charge_limit(self):
         limit = {"charge_control_start_threshold": 75, "charge_control_end_threshold": 80}
         for pct, status, want in ((80, "Not charging", False), (77, "Not charging", False), (74, "Not charging", True),
-                                  (90, "Discharging", False), (78, "Discharging", True)):
+                                  (90, "Discharging", False), (80, "Discharging", False), (78, "Discharging", True)):
             self.pc(5, status, pct=pct, **limit)
             self.assertEqual(self.draining(), want, (pct, status))
         shutil.rmtree(self.sys)
@@ -214,8 +214,9 @@ class Shown(Fake):
         self.mac(-17)
         self.assertEqual(self.out("status", "battery", weak=True), {"icon": "battery-warning", "text": "60%", "class": "warning"})
         self.assertEqual(self.out("status", "battery", weak=False)["icon"], "battery-full")
-        self.mac(-17, pct=8)
-        self.assertEqual(self.out("status", "battery", weak=True)["class"], "critical")
+        for status in ("Discharging", "Charging"):      # a Mac can say charging as it drains
+            self.mac(-17, status, pct=8)
+            self.assertEqual(self.out("status", "battery", weak=True)["class"], "critical", status)
         self.mac(12, "Charging")
         self.assertEqual(self.out("status", "battery", weak=False), {"icon": "battery-charging", "text": "60%", "class": ""})
         self.mac(-17, online=0)

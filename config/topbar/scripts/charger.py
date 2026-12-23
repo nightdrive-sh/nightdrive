@@ -79,8 +79,8 @@ def flow(d):
     start = num(d, "charge_control_start_threshold") or 0
     if "[force-discharge]" in rd(d, "charge_behaviour"):
         return 0.0          # drained on purpose
-    if end < 100 and pct is not None and pct > end:
-        return 0.0          # a lowered limit: some machines drain the battery down to it
+    if end < 100 and pct is not None and pct >= end:
+        return 0.0          # a lowered limit: some machines drain the battery down to it (80.9 % reads 80)
     if p is not None and p < 0:
         return -p
     if status == "Discharging":
