@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import "SessionGroups.js" as Groups
+import "SessionsFit.js" as Fit
 import "SessionsTime.js" as Times
 
 // The bottom bar (called the sessions bar before #4548): every Claude Code session (Claude.qml, the Claude menu's own
@@ -13,7 +14,7 @@ import "SessionsTime.js" as Times
 // A session that opened others (nightdrive ask from it: a project manager) leads a group of them, first and
 // in bold (no lines between them: the bar reads quieter). Groups and lone sessions follow each other, a dot between
 // each (SessionGroups.js); a chip is as wide as its name, and the chips share the bar equally only when they don't
-// fit (layout below).
+// fit, the last ones behind a +N when not even their icons do (SessionsFit.js, SessionsMore.qml; #5836).
 // Its background is the top bar's (TopBar.windowBg), so it follows Settings › Top bar opacity.
 // Each chip but a lead's ends with how long it has worked or waited (Claude.sessions' since), once past TIME_AFTER
 // (SessionsTime.js); crowded, the times go first, then the names (the leads keep theirs). A done session (the green check) shows no time:
@@ -35,6 +36,8 @@ PanelWindow {
     readonly property int dotW: 8         // the dot between groups, with a gap on each side
     readonly property int dotPad: 10      // more room on the dot's left: a chip with no box ends close to it otherwise
     readonly property int dotPadR: 11     // and on its right, so it sits midway (the next icon has its padding too)
+    readonly property int dotTight: 12    // a dot with its room on a crowded bar, where the chips are icons (#5836)
+    readonly property int moreW: 38       // the +N chip: room for "+99"
     readonly property int maxLead: 180    // a lead's name, at most
     readonly property int maxChip: 240    // another chip's name and time, at most: shorter for the quick tasks (#4491)
     readonly property int timeGap: 10     // between a name and its time (or its tag)
@@ -138,13 +141,11 @@ PanelWindow {
     function chipTime(s) { return s && !s.done ? age(s.since) : "" }
 
     // The row: groups and lone sessions one after another, with no shares of their own (#2410), the room
-    // after the last chip left empty. A lead's chip is always as wide as its (bold) name, with no time; every other chip
-    // as wide as its name and time, and only when they don't all fit do they share what the leads, dots and gaps leave
-    // equally: then their times go first, and narrower still they show only their icons. { widths, times }: each item's
-    // width and whether it shows its time.
+    // after the last chip left empty. A lead's chip is as wide as its (bold) name, with no time; every other chip as wide
+    // as its name and time. How they give way when they don't all fit, and what this returns: SessionsFit.js.
     readonly property var layout: {
         const n = items.length
-        if (n === 0) return { widths: [], times: [], icons: [] }
+        if (n === 0) return { widths: [], times: [], icons: [], hidden: [], more: 0 }
         const leadW = it => Math.min(maxLead, Math.ceil(2 * chipPad + iconW + 6 + fm.advanceWidth(label(it)) + tagW(it)))
         // The time as it reads now: it grows a step at 1 h and 10 h (the font's digits are one width)
         // Past maxChip the chip drops its tag (SessionChip.tagShown), so it is sized without one: sized with it and then
@@ -160,23 +161,14 @@ PanelWindow {
             if (tagKept(it)) return Math.ceil(Math.min(maxChip, base) + tagged - base)
             return Math.min(maxChip, Math.ceil(base + (t ? timeGap + tfm.advanceWidth(t) : 0)))
         }
-        const widths = items.map(it => it.kind === "dot" ? dotW + dotPad + dotPadR : it.lead ? leadW(it) : ownW(it))
-        const own = widths.slice()   // each chip's room for its whole name, before any sharing
-        const others = items.map((it, i) => i).filter(i => items[i].kind === "chip" && !items[i].lead)
-        let room = width - 2 * pad - gap * n - newBtn.width - (quick.shows ? quick.width + gap : 0) - (ask.shows ? ask.width + gap : 0)
-        items.forEach((it, i) => { if (it.kind === "dot" || it.lead) room -= widths[i] })
-        const fits = others.reduce((a, i) => a + widths[i], 0) <= room
-        const share = others.length ? Math.max(minChip, Math.floor(room / others.length)) : 0
-        const times = items.map(() => false)
-        // A tag isn't counted: the chip drops it on its own before shortening the name (SessionChip.tagShown)
-        for (const i of others) {
-            if (!fits) widths[i] = share
-            times[i] = fits || share >= textMin + timeW
+        const own = items.map(it => it.kind === "dot" ? 0 : it.lead ? leadW(it) : ownW(it))
+        const room = width - 2 * pad - newBtn.width - (quick.shows ? quick.width + gap : 0) - (ask.shows ? ask.width + gap : 0)
+        const keep = i => {
+            const s = items[i].session
+            return s.asking ? 2 : s.wants || s.address === Claude.shownAddr ? 1 : 0
         }
-        // The icon alone only on a chip squeezed below textMin: one whose whole name is shorter than that ("Tori") is
-        // as wide as its own, and textMin alone left it nameless, just its spinner (#3734)
-        const icons = widths.map((w, i) => items[i].kind === "chip" && w < textMin && w < own[i])
-        return { widths: widths, times: times, icons: icons }
+        return Fit.fit(items, own, room, keep, { gap: gap, dot: dotW + dotPad + dotPadR, dotTight: dotTight, minChip: minChip,
+                                                 textMin: textMin, timeW: timeW, more: moreW })
     }
     readonly property var widths: layout.widths
 
@@ -193,12 +185,13 @@ PanelWindow {
                 required property var modelData     // its key
                 required property int index
                 readonly property var it: sb.byKey[modelData] || ({ kind: "dot" })
+                visible: !sb.layout.hidden[index]   // behind the +N: a Row leaves no room for it
                 width: sb.widths[index] || sb.minChip
                 height: sb.chipH
                 Rectangle {
                     visible: cell.it.kind === "dot"
                     anchors.centerIn: parent
-                    anchors.horizontalCenterOffset: (sb.dotPad - sb.dotPadR) / 2
+                    anchors.horizontalCenterOffset: cell.width > sb.dotTight ? (sb.dotPad - sb.dotPadR) / 2 : 0
                     width: 4; height: 4; radius: 2
                     color: sb.line
                 }
@@ -223,6 +216,11 @@ PanelWindow {
                     onClicked: Claude.focus(cell.it.session)
                 }
             }
+        }
+        SessionsMore {
+            count: sb.layout.more
+            width: sb.moreW
+            height: sb.chipH
         }
         SessionsNew {
             id: newBtn

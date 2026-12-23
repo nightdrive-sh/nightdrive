@@ -49,7 +49,8 @@ for the window you're in, nor in Do Not Disturb.
 ### The order
 
 Sessions go in the order of their workspaces, and on one workspace by window, left to right and top to bottom. A dot
-separates the groups.
+separates the groups. When they don't all fit, names shorten and then go, leaving the icons; past that the last ones are
+behind **+N**, which opens Launcher › Sessions. One that asks you something stays in the bar the longest.
 
 A session that opened others with `nightdrive ask` is a **lead**: it has a bot and a bold name, and the ones it opened
 follow it. It stays a lead once they have closed. A project manager whose project has an icon in Tasks shows that icon
