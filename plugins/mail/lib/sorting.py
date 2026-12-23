@@ -123,9 +123,14 @@ def to_inbox(ids_, m, folder):
     try:
         _, done, why = move_files("INBOX", ids.batches(ids_), [f"{m}/{folder}"], unread=True)
     except RuntimeError as e:
-        return [], str(e)
+        done, why = [], str(e)
     moved = set(done)
-    tag(["-inbox"], [i for i in ids_ if i not in moved], but=IN_INBOX)      # what stayed behind
+    stayed = [i for i in ids_ if i not in moved]
+    # What stayed behind loses it again, unless the index is behind (reading the folders failed): then some may be in
+    # INBOX already without its knowing, and would be hidden there
+    if all(os.path.exists(f) for q in ids.batches(stayed) for f in notmuch(
+            "search", "--output=files", "--exclude=false", "--query=sexp", q).split("\n") if f):
+        tag(["-inbox"], stayed, but=IN_INBOX)
     return done, why
 
 
@@ -178,10 +183,14 @@ def learn(account, folder, idents, by_domain):
         (tag:health, a To at bank.fi)"""
         picked = from_addresses(f"(and {where} (or {' '.join(terms)}))", lambda a: True)
         return list(dict.fromkeys(picked + from_addresses(unblocked(f"(and {where} (or {words}))", block), covered)))
-    # Only their tags, not in "moved": they may as well have been filed on a phone, and an undo would take those out
-    tag_moved(going(left_in(m, folder)))
     # The rules are made by now: mail that couldn't be moved is told beside them, so that they still have their undo
     done, why = move(going(inbox_of(m)), m, folder)
+    # After the move, which has read the folders again if the index was behind. Only their tags, not in "moved": they
+    # may as well have been filed on a phone, and an undo would take those out
+    try:
+        tag_moved(going(left_in(m, folder)))
+    except subprocess.CalledProcessError as e:
+        why = why or str(e)         # what did move is still told, for its undo
     return {"account": account, "folder": folder, "senders": senders, "added": added, "removed": removed,
             "moved": done, **({"failed": why} if why else {})}
 
@@ -220,7 +229,9 @@ def line(out):
     if out.get("failed"):
         return f"{line({**out, 'failed': ''})}, but not all of it moved: {out['failed']}"
     if not out["added"] and not out["removed"]:
-        return "Nothing changed"
+        # The rule was there already (a sort tried again)
+        n = len(out["moved"])
+        return f"{n} message{'s' if n != 1 else ''} moved from the inbox to {out['folder']}" if n else "Nothing changed"
     if not out["added"]:
         return "Mail from " + ", ".join(r.get("sender") or "all of " + r["domain"] for r in out["removed"]) + " comes to the inbox again"
     who = ", ".join(r.get("sender") or "all of " + r["domain"] for r in out["added"])

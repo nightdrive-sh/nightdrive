@@ -5,6 +5,7 @@ mail back in INBOX without the inbox tag isn't shown there, and the second try f
 process is killed at a chosen point, on the throwaway notmuch database of sorting_test.py. Reaches no server."""
 
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -79,6 +80,35 @@ class Killed(unittest.TestCase):
                     self.assertEqual(self.folder_of(mid), ["Offers"], point)
                     self.assertNotIn("inbox", self.tags(mid), point)
                 self.assertIn("inbox", self.tags("a1@b.c"))
+
+    def test_learn_again_by_another_message(self):
+        # The one asked for now is still in the inbox: nothing tells at first that the index is behind on the other
+        for mid in SHOP:
+            self.setUp()
+            self.killed("one", f"sorting.learn('acc', 'Offers', ['{SHOP[0]}'], False)")
+            out = self.run_lib("sorting.py", "learn", "acc", "Offers", mid)
+            self.assertEqual((len(out["moved"]), out["line"]), (1, "1 message moved from the inbox to Offers"))
+            self.assertEqual(self.count("tag:inbox and from:news@shop.fi"), 0, mid)
+
+    def test_learn_again_with_copies(self):
+        # Each has a file in Archive too, by which notmuch reads it though the other has moved
+        for i, mid in enumerate(SHOP):
+            (self.root / f"acc/Archive/cur/copy{i}:2,S").write_text(
+                sorting_test.mail(mid, "Shop <news@shop.fi>", "Sale"))
+        self.notmuch("new", "--quiet", "--no-hooks")
+        self.killed("moved", f"sorting.learn('acc', 'Offers', ['{SHOP[0]}'], False)")
+        self.run_lib("sorting.py", "learn", "acc", "Offers", SHOP[0])
+        self.assertEqual(self.count("folder:acc/Offers and from:news@shop.fi"), 2)
+        self.assertEqual(self.count("tag:inbox and from:news@shop.fi"), 0)
+
+    @unittest.skipIf(os.geteuid() == 0, "root writes in a read-only folder too")
+    def test_undo_that_moves_nothing(self):
+        step = self.run_lib("sorting.py", "learn", "acc", "Offers", SHOP[0])
+        box = self.root / "acc/INBOX/cur"
+        box.chmod(0o500)
+        self.addCleanup(box.chmod, 0o700)
+        self.assertIn("Not all came back", self.run_lib("sorting.py", "undo", json.dumps(step), ok=False)["error"])
+        self.assertEqual(self.count("tag:inbox and from:news@shop.fi"), 0)
 
     def test_folder_delete(self):
         for point in self.each_point():
