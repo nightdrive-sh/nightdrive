@@ -34,6 +34,12 @@ def verify(source, download=False, told=None):
             enter(cloud, there, st)
             rows = sorted((r for r in st.rows().values() if r.state != "sending"), key=lambda r: (r.checked or 0, r.path))
             now(done=0, of=len(rows))
+            # Those sent and not read back yet are for the next upload to settle; one that never came is only not sent
+            sent = {r.path: ([k for k in state.SUMS if getattr(r, k)], r.size) for r in st.rows("sending").values()}
+            for p, look in there.look(sent, download).items():
+                if look is not remote.MISSING:
+                    got["unread"] += 1
+                    got["failed"].append({"file": p, "why": "it was sent, but hasn't been read back yet: the next upload does that"})
             for some in batches(rows):
                 look_back(cloud, there, st, some, got, download)
                 now(f"{got['checked']} of {len(rows)} checked", done=got["checked"])
@@ -127,7 +133,8 @@ def status(source):
                 "not_photos": count(fixed),         # videos and raw files, which free.py leaves here
                 "held": st["held"] or 0,            # gone from here at once, and left alone until the user says
                 "held_key": st["held_key"] or "",   # which ones: `upload --deleted --if-held`
-                "not_come": [f for f in st["not_come"] or [] if (r := rows.get(f["file"])) and not r.here],    # to be kept here
+                "not_come": [f for f in st["not_come"] or []         # to be kept here
+                             if (r := rows.get(f["file"])) and not r.here and r.state == "verified" and f["file"] in kept.paths],
                 "kept": sum(kept.has(p, rows[p].sha256 if p in rows else "") for p in here.files),
                 "unmounted": here.unmounted,
                 "wrong": [p for p, r in rows.items() if r.state == "wrong"],

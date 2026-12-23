@@ -45,6 +45,11 @@ class Places(Case):
         host, _ = self.server()
         self.conf.write_text("[before]\ntype = memory\n")
         self.make(host=host)
+        self.photos("setup", "storagebox:Photos")
+        self.box = self.box / "Photos"
+        self.add("a.jpg")
+        self.photos("upload")               # rclone adds what it finds out of the server
+        self.assertIn("shell_type", self.conf.read_text())
         self.conf.write_text(self.conf.read_text() + "# mine\n\n[after]\ntype = memory\n")
         old = self.conf.read_text()
         self.assertEqual(self.make(host=host), {"remote": "storagebox:"})
@@ -52,8 +57,6 @@ class Places(Case):
         self.assertNotEqual(new, old)               # rclone hides a password another way each time
         without = lambda text: [x for x in text.splitlines() if not x.startswith("pass")]       # noqa: E731
         self.assertEqual(without(new), without(old))
-        self.photos("setup", "storagebox:Photos")
-        self.box = self.box / "Photos"
 
     def test_a_new_settings_file_is_the_users_alone(self):
         host, _ = self.server()

@@ -4,7 +4,9 @@ a metered network (a phone's), asked again between two batches, and, after a run
 RETRY_MOST. When it was only some photos that couldn't go, it is those that wait, and new ones go as always.
 
 How long that has gone on is in ~/.local/state/nightdrive/photos/failing-CLOUD.json, beside the record, as the record may be what
-is broken: {"since": …, "runs": 4, "until": …, "told": ["error"], "some": false}. some: only some photos couldn't go. By it tell.py tells the user, once for each time."""
+is broken: {"stop": {"since": …, "runs": 4, "until": …, "told": ["error"]}, "some": …}. stop: whole runs that ended so; some: runs
+that went well but for some photos. Each has its own time and is told of by itself (tell.py), so a photo that never goes doesn't
+hide that nothing goes."""
 import contextlib
 import json
 import subprocess
@@ -62,19 +64,23 @@ def _file(cloud):
     return conf.states() / f"failing-{cloud}.json"
 
 
-def failing(cloud):
-    """{since, runs, until, told, some}: since when no run has gone well; None when the last one did"""
+def _load(cloud):
     try:
         got = json.loads(_file(cloud).read_text())
-        return {"since": int(got["since"]), "runs": int(got["runs"]), "until": int(got["until"]), "told": list(got["told"]),
-                "some": got.get("some") is True}
+        return {k: {"since": int(got[k]["since"]), "runs": int(got[k]["runs"]), "until": int(got[k]["until"]), "told": list(got[k]["told"])}
+                for k in ("stop", "some") if k in got}
     except (OSError, ValueError, KeyError, TypeError):
-        return None
+        return {}
 
 
-def due(cloud):
-    """Whether what failed last time is to be tried again now; when that was some photos, the others go in any case"""
-    f = failing(cloud)
+def failing(cloud, which="stop"):
+    """{since, runs, until, told}: since when no run has gone well, or for some photos; None when the last one did"""
+    return _load(cloud).get(which)
+
+
+def due(cloud, which="stop"):
+    """Whether what failed last time is to be tried again now"""
+    f = failing(cloud, which)
     # A clock that has been set back doesn't hold it up for more than the longest wait
     return not f or not now() < f["until"] <= now() + RETRY_MOST
 
@@ -85,17 +91,23 @@ def after(set_up, got, stop, patient=False):
     cloud = set_up["id"]
     if stop and stop.kind in QUIET:
         return
-    if not stop and not got["failed"]:
+    had = _load(cloud)
+    f = dict(had)
+    if not stop:
+        f.pop("stop", None)
+        if not got["failed"]:
+            f.pop("some", None)
+    if stop or got["failed"] and not patient:       # a patient run hasn't tried them
+        which = "stop" if stop else "some"
+        one = f[which] = f.get(which) or {"since": now(), "runs": 0, "told": []}
+        one["runs"] += 1
+        one["until"] = now() + min(RETRY_MOST, RETRY * 2 ** min(one["runs"] - 1, 10))
+        one["told"] = one["told"] + tell.failing(set_up["remote"], one, got["failed"], stop, now())
+    if f:
+        conf.write(_file(cloud), f)
+    else:
         with contextlib.suppress(OSError):
             _file(cloud).unlink()
-        return
-    if patient and not stop:        # they haven't been tried
-        return
-    f = failing(cloud) or {"since": now(), "runs": 0, "told": []}
-    f["runs"], f["some"] = f["runs"] + 1, not stop
-    f["until"] = now() + min(RETRY_MOST, RETRY * 2 ** min(f["runs"] - 1, 10))
-    f["told"] += tell.failing(set_up["remote"], f, got["failed"], stop, now())
-    conf.write(_file(cloud), f)
 
 
 def brought(source, db):

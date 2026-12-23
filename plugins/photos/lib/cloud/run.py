@@ -68,7 +68,7 @@ class Run:
     def plan(self, case=False, deleted=False):
         """deleted: True, or held_key() of those the user was asked about: when others are gone by now, they are asked again"""
         todo = plan.make(self.rows, self.local, case, deleted is True, self.later)
-        if deleted and deleted is not True and held_key(todo.held) == deleted:
+        if isinstance(deleted, str) and held_key(todo.held) == deleted:
             todo = plan.make(self.rows, self.local, case, True, self.later)
         return todo
 
@@ -91,7 +91,8 @@ class Run:
         self.problems.update(todo.problems)
         self.touch(todo)
         self.got["held"], self.got["unmounted"] = len(todo.held), self.local.unmounted
-        self.st["held_key"] = held_key(todo.held)
+        with self.st.at_once():         # the count that is asked about and which ones they are, however this run ends
+            self.st["held"], self.st["held_key"] = len(todo.held), held_key(todo.held)
         if todo.work():
             self.trash(todo.trash, todo.gone)
             for pairs in todo.rounds:
@@ -357,7 +358,7 @@ def upload(source, deleted=False, told=None, disk=None, hold=None, patient=False
         run = Run(source, there, st, set_up["id"], now_, hold, patient)
         try:
             got = run.go(deleted, disk)
-            st["uploaded"], st["error"], st["held"] = int(now()), None, got["held"]
+            st["uploaded"], st["error"] = int(now()), None
             return got, None
         except Stop as e:
             if e.kind != "held":

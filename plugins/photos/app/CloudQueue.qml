@@ -34,8 +34,8 @@ Item {
             onRunningChanged: if (!running && !began) finish({ error: { kind: "failed", text: "Photos’ command couldn’t start." } })
             function finish(got) {
                 root.jobs = root.jobs.slice(1)
+                root.next()                     // before then(), which may add one that begins at once
                 process.job.then(got)
-                root.next()
                 root.did()
                 destroy()
             }

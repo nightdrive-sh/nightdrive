@@ -10,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import library  # noqa: E402
-from cloud import remote, run  # noqa: E402
+from cloud import conf, remote, run, state  # noqa: E402
 from cloud_case import Bucket, Case, Server  # noqa: E402
 
 
@@ -103,11 +103,30 @@ class Looking(Case):
             got = self.photos("status")
             self.assertEqual((got["verified"], got["ended"]["kind"]), (None, "unread"))
             self.assertIn("read back", self.photos("free", "on", ok=False)["error"]["text"])
+            # Nor is it by an upload that goes ill and another that goes well
+            self.box.rename(self.home / "away")
+            self.add("d.jpg")
+            self.photos("upload", ok=False)
+            (self.home / "away").rename(self.box)
+            self.photos("upload")
+            self.assertEqual(self.photos("status")["ended"]["kind"], "unread")
         (self.box / "b.jpg").chmod(0o644)
         self.photos("verify")
         got = self.photos("status")
         self.assertTrue(got["verified"])
         self.assertIsNone(got["ended"])
+
+    def test_a_verify_before_all_sent_is_read_back_is_not_a_whole_one(self):
+        self.add("a.jpg")
+        self.set_up()
+        self.photos("upload")
+        with state.beside(conf.get(str(self.top))["id"]) as st:
+            st.db.execute("UPDATE photos SET state = 'sending'")
+        self.assertEqual(self.photos("verify", ok=False)["error"]["kind"], "unread")
+        self.assertIsNone(self.photos("status")["verified"])
+        self.photos("upload")
+        self.photos("verify")
+        self.assertTrue(self.photos("status")["verified"])
 
     def test_status(self):
         self.assertEqual(self.photos("status"), {"remote": None})

@@ -122,11 +122,12 @@ def cmd_upload(source, db, args):
     if args.auto and auto.waits(source.root):
         return None, None
     set_up = conf.need(source.root)
-    patient = args.auto and not auto.due(set_up["id"])
-    if patient and not auto.failing(set_up["id"])["some"]:
+    if args.auto and not auto.due(set_up["id"]):
         return None, None
+    # After a run that stopped, what it didn't come to is among those that didn't go: all are tried then
+    patient = args.auto and not auto.due(set_up["id"], "some") and not auto.failing(set_up["id"])
     try:
-        got, stop = run.upload(source, args.if_held or True if args.deleted else False, _told(args), disk, _hold(source, set_up, args.auto), patient)
+        got, stop = run.upload(source, args.deleted and (True if args.if_held is None else args.if_held), _told(args), disk, _hold(source, set_up, args.auto), patient)
     except Stop as e:       # before it began
         ended.note(set_up["id"], "upload", e)
         if e.kind != "busy":

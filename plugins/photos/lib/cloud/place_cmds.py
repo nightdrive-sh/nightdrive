@@ -38,7 +38,7 @@ def cmd_auto(source, _db, args):
 
 
 def cmd_start(source, _db, args):
-    units.start(source.root, [args.job, *(["--deleted"] if args.deleted else []), *(["--if-held", args.if_held] if args.if_held else []),
+    units.start(source.root, [args.job, *(["--deleted"] if args.deleted else []), *(["--if-held", args.if_held] if args.if_held is not None else []),
                               *(["--auto"] if args.auto else [])])
     return {"started": args.job}, lambda g: print(f"{g['started']} has begun: photos cloud tells how it goes")
 

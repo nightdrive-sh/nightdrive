@@ -5,6 +5,7 @@ import io
 import json
 import os
 import signal
+import sqlite3
 import sys
 import time
 import unittest
@@ -14,7 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import library  # noqa: E402
 import photos  # noqa: E402
-from cloud import Stop, auto, conf, progress, remote, run, state, tell, units  # noqa: E402
+from cloud import Stop, auto, check, conf, progress, remote, run, state, tell, units  # noqa: E402
 from cloud_case import Case, Server  # noqa: E402
 
 T = 1_800_000_000
@@ -143,17 +144,36 @@ class Auto(Case):
             self.auto()
             self.now += 7200
         self.auto()
-        runs = auto.failing(self.id)["runs"]
+        runs = auto.failing(self.id, "some")["runs"]
         self.add("new.jpg")
         self.now += 900
         self.assertIn("new.jpg", self.auto())
-        self.assertEqual(auto.failing(self.id)["runs"], runs)           # a.jpg hasn't been tried again
+        self.assertEqual(auto.failing(self.id, "some")["runs"], runs)           # a.jpg hasn't been tried again
         self.assertIn("a.jpg", [p["file"] for p in self.photos("status")["problems"]])
         (self.box / "a.jpg").unlink()
         self.auto()
         self.assertFalse((self.box / "a.jpg").exists())
         self.now += 7200
         self.assertIn("a.jpg", self.auto())
+        self.assertIsNone(auto.failing(self.id, "some"))
+
+    def test_a_photo_that_never_goes_does_not_hide_that_nothing_does(self):
+        self.begin()
+        (self.box / "a.jpg").write_bytes(b"somebody else's")
+        for _ in range(16):
+            self.auto()
+            self.now += 7200
+        self.assertEqual([k for k, _ in self.said], ["error"])
+        self.box.rename(self.home / "away")
+        self.add("b.jpg")
+        self.auto()
+        self.assertEqual(auto.failing(self.id)["until"], self.now + 900)        # a first failure, tried again soon
+        for _ in range(16):
+            self.auto()
+            self.now += 7200
+        self.assertEqual([k for k, _ in self.said], ["error"] * 2)
+        (self.home / "away").rename(self.box)
+        self.assertIn("b.jpg", self.auto())
         self.assertIsNone(auto.failing(self.id))
 
     def test_a_full_cloud_is_told_of_at_once_and_once(self):
@@ -286,6 +306,9 @@ class Auto(Case):
             got = self.photos("status", ok=False)
             self.assertEqual((got["ended"]["what"], got["error"]["kind"]), ("rebuild", "state"))
         (self.home / "away").rename(self.box)
+        with mock.patch.object(check, "_found", side_effect=sqlite3.OperationalError("database or disk is full")):
+            self.assertEqual(self.command("rebuild")[0], 1)
+        self.assertIn("disk is full", self.photos("status", ok=False)["ended"]["text"])
         self.photos("rebuild")
         self.assertIsNone(self.photos("status")["ended"])
 
@@ -298,12 +321,43 @@ class Auto(Case):
             (self.top / f"one/{n}.jpg").unlink()
         self.auto()
         key = self.photos("status")["held_key"]
+        self.assertEqual(self.photos("upload", "--deleted", "--if-held", "")["trashed"], 0)
         for n in range(60, 120):
             (self.top / f"two/{n}.jpg").unlink()
         self.assertEqual(self.photos("upload", "--deleted", "--if-held", key)["trashed"], 0)
         got = self.photos("status")
         self.assertEqual(got["held"], 120)
         self.assertEqual(self.photos("upload", "--deleted", "--if-held", got["held_key"])["trashed"], 120)
+
+    def test_the_count_asked_about_is_of_the_same_photos(self):
+        """Also after a run that stopped halfway"""
+        self.begin()
+        for n in range(60):
+            self.add(f"many/{n}.jpg")
+        self.auto()
+        for n in range(60):
+            (self.top / f"many/{n}.jpg").unlink()
+        self.add("new.jpg")
+        with mock.patch.object(run.Run, "send", side_effect=Stop("held", "metered")):
+            self.auto()
+            got = self.photos("status")
+            self.assertEqual(got["held"], 60)
+            self.assertEqual(self.command("upload", "--deleted", "--if-held", got["held_key"])[0], 1)
+        self.assertEqual(self.photos("status")["held"], 0)
+        self.assertEqual(len(self.trashed()), 60)
+
+    def test_a_kept_photo_that_is_missing_there_is_told_of(self):
+        self.begin()
+        self.auto()
+        self.only_there("a.jpg")
+        conf.write(conf.states() / f"keep-{self.id}.json", {"a.jpg": ""})
+        self.had.clear()
+        (self.box / "a.jpg").unlink()
+        for _ in range(3):
+            self.auto()
+        self.assertEqual([(k, d["lost"]) for k, d in self.said], [("mismatch", 1)])
+        got = self.photos("status")
+        self.assertEqual((got["wrong"], got["not_come"]), (["a.jpg"], []))
 
     def test_many_gone_are_on_record_until_said(self):
         self.begin()

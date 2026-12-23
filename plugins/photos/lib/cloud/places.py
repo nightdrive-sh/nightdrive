@@ -113,7 +113,8 @@ def _kept(name, options):
         raise Stop("setup", f"rclone's settings ({file}) are encrypted, so a remote can be added only with rclone config.")
     for m in re.finditer(r"^\[(.+?)\]\n((?:(?!\s*\[).*\n?)*)", old, re.M):
         has = dict(re.split(r"\s*=\s*", x.strip(), maxsplit=1) for x in m[2].splitlines() if "=" in x)
-        if "pass" in has and {**has, "pass": ""} == {**options, "pass": ""}:
+        # rclone adds what it finds out of the server (shell_type, md5sum_command)
+        if "pass" in has and all(has.get(k) == v for k, v in options.items() if k != "pass"):
             section = re.sub(r"^\s*pass\s*=.*$", lambda _: f"pass = {options['pass']}", m[0], flags=re.M)
             _write(file, old[:m.start()] + section + old[m.end():])
             return f"{m[1]}:"

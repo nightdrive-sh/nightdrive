@@ -12,7 +12,7 @@ import moves
 from . import Stop, aside, conf, local, remote, state, tell
 
 class Damaged(library.LibraryError):
-    """What the cloud has isn't the photo that was sent there"""
+    """What the cloud has isn't the photo that was sent there, or it has none"""
 
 
 SPARE = 500 * 10**6     # bytes left free on this computer's disk
@@ -88,14 +88,16 @@ def _one(source, db, there, st, path, told):
             there.fetch(path, f, row.size, told and (lambda n: told(path, n, row.size)))
         sums = local.digest(source.root, part).sums
         if os.stat(whole).st_size != row.size or not state.same(row, sums):
-            if there.fault:
+            if there.fault and "not found" not in there.fault:
                 raise library.LibraryError(f"it couldn't be fetched: {there.fault}")
-            # A stream cut short looks the same, so the cloud is asked what it has: a damaged one is on record as such then
+            # A stream cut short looks the same, so the cloud is asked what it has: one that is damaged or missing is then on
+            # record as such
             from . import check             # which imports this
             seen = {"checked": 0, "bytes": 0, "mismatched": 0, "lost": 0, "unread": 0, "failed": []}
             check.look_back(st["id"], there, st, [row], seen)
             if seen["mismatched"]:
-                raise (Damaged if row.state == "verified" else library.LibraryError)("what the cloud has isn't the photo that was sent there")
+                raise (Damaged if row.state == "verified" else library.LibraryError)(
+                    "the cloud doesn't have it any more" if there.fault else "what the cloud has isn't the photo that was sent there")
             raise library.LibraryError("it couldn't be fetched whole: try again")
         _dress(whole, row.mtime if row.mtime is not None else there.dated(path))
         _put(source, db, st, row, sums, whole)

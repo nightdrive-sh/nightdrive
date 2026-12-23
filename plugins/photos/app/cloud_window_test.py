@@ -133,7 +133,7 @@ class Cloud(Base):
         self.stands("Damaged in the cloud")
         self.app.press("Escape")
         self.app.call("photos", "openCloud")
-        self.says("2021.jpg", "Its copy in the cloud is damaged.")
+        self.says("2021.jpg", "Its copy in the cloud is damaged or missing.")
 
     def test_a_setting_does_not_wait_for_originals(self):
         """Removal turned off while many originals come: at once, not once they are here"""
@@ -167,13 +167,17 @@ class Cloud(Base):
 @unittest.skipUnless(shutil.which("rclone"), "needs rclone")
 class SetUp(Base):
     def setUp(self):
+        command = "plugins/photos/bin/photos"       # what the window asks of it, kept to be looked at
+
         def fill(home, env):
+            (home.parent / "tree" / command).chmod(0o755)
             self.add(home, "a.jpg")
             conf = home / ".config/rclone/rclone.conf"
             conf.parent.mkdir(parents=True)
             conf.write_text(f"[here]\ntype = alias\nremote = {home / 'box'}\n")
         # No Storage Box is asked for real: the first thing sent to one is a question of its key
-        self.app = window_test.appkeys.App("plugins/photos/app", fill, stubs={"ssh-keyscan": "#!/bin/sh\nexit 1\n"})
+        self.app = window_test.appkeys.App("plugins/photos/app", fill, stubs={"ssh-keyscan": "#!/bin/sh\nexit 1\n"},
+                                           stand_ins={command: f'#!/bin/sh\necho "$*" >> ~/asked\nexec {PHOTOS} "$@"\n'})
         self.addCleanup(self.app.close)
         self.until(lambda s: s["count"] == 1)
 
@@ -188,6 +192,20 @@ class SetUp(Base):
         self.says("Before it can be on, the whole cloud has to be read back once.")
         self.app.press("r")                                 # not before that
         self.assertFalse(self.cloud("status")["free"])
+
+    def test_a_cloud_that_has_the_library_from_before(self):
+        """Its record is lost: it is read once, by one run"""
+        self.cloud("setup", "here:Photos")
+        self.cloud("upload")
+        for p in (self.app.home / ".local/state/nightdrive/photos").glob("cloud-*.db*"):
+            p.unlink()
+        (self.app.home / ".config/nightdrive/photos-cloud.json").unlink()
+        self.app.press("ctrl+,")
+        self.says("Use here:Photos")
+        self.app.press("Tab", "Tab", "Tab", "Return")
+        self.stands("Up to date")
+        self.assertEqual(self.cloud("status")["cloud"]["count"], 1)
+        self.assertEqual([x for x in (self.app.home / "asked").read_text().splitlines() if x.startswith("cloud start")], ["cloud start --json rebuild"])
 
     def test_a_box_that_does_not_answer(self):
         self.app.press("ctrl+,")

@@ -91,7 +91,7 @@ AppPanel {
     // What couldn't go, or come back as it was
     Column {
         id: wrong
-        readonly property var rows: !root.s ? [] : root.s.problems.concat(root.s.not_come, root.s.wrong.map(f => ({ file: f, why: "Its copy in the cloud is damaged." })),
+        readonly property var rows: !root.s ? [] : root.s.problems.concat(root.s.not_come, root.s.wrong.map(f => ({ file: f, why: "Its copy in the cloud is damaged or missing." })),
             root.s.unmounted.map(f => ({ file: f || "Your photos", why: "Its disk isn’t mounted. What the cloud has of it stays there." })))
         readonly property int most: 40
         width: parent.width
