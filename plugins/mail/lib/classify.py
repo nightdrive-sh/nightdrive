@@ -85,9 +85,11 @@ def main():
     done, filed = {}, []
     for (top, folder), mids in found.items():
         try:
-            _, gone = move_files(folder, ids.batches(mids), [f"{top}/INBOX"], unread=True)
-        except RuntimeError:
-            continue
+            _, gone, why = move_files(folder, ids.batches(mids), [f"{top}/INBOX"], unread=True)
+        except RuntimeError as e:
+            gone, why = [], str(e)
+        if why:
+            print(f"classify.py: not all moved to {top}/{folder}: {why}", file=sys.stderr)
         gone = set(gone)
         moved = [m for m in mids if m in gone]
         if not moved:

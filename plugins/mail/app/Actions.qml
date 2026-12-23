@@ -74,6 +74,7 @@ QtObject {
                 next()
             }
             const finish = more => {
+                if (more && more.failed) failed.push(more.failed)
                 if (more && more.undo) undos.push(more.undo)
                 const said = (more && more.text) || text + (count > 1 ? ": " + count + " threads" : "")
                 if (undos.length) steps.push({ text: said, undo: steps.all(undos) })
@@ -106,19 +107,27 @@ QtObject {
     // done(why): "" once it has moved, else why it didn't
     function moveGroup(to, g, there, undos, done) {
         moveIds(to, g.query, g.from, (why, ids) => {
-            if (ids) undos.push(end => moveIds(g.back, ids, there, why => end(why)))
+            if (ids) undos.push(takeBack(g.back, ids, there))
             done(why)
         })
     }
     // which: a query, or a list of ids. done(why, ids): ids are the messages that did move (#4713), null when none did:
-    // only they get the tag, and come back with ⌘Z. One whose file couldn't be moved stays where it shows
-    function moveIds(to, which, from, done) {
+    // only they get the tag, and come back with ⌘Z. One whose file couldn't be moved stays where it shows, and is told
+    // with those that did (#5840). late: ids to tag too, moved by an earlier try whose tagging failed; done's third is
+    // those this one leaves so
+    function moveIds(to, which, from, done, late) {
         nm.move(to, which, from, r => {
-            if (r.error !== undefined) { done(r.error || "no answer from move.py", null); return }
-            const ids = r.ids || []
-            if (!ids.length) { done("nothing was there to move. Try again after the next sync", null); return }
-            tagMoved(to, ids, ok => done(ok ? "" : untagged, ids))
+            const moved = new Set(r.ids || []), ids = [...moved].concat((late || []).filter(i => !moved.has(i)))
+            const why = r.error !== undefined ? r.error || "no answer from move.py" : ""
+            if (!ids.length) { done(why || "nothing was there to move. Try again after the next sync", null, []); return }
+            tagMoved(to, ids, ok => done(ok ? why : untagged, ids, ok ? [] : ids))
         })
+    }
+    // A move's undo, for Steps, which tries one that failed once more: the files may be back by then with only their
+    // tags missing, and the second try finds none of them to move (#5840)
+    function takeBack(to, which, from) {
+        let late = []
+        return end => moveIds(to, which, from, (why, ids, left) => { late = left; end(why) }, late)
     }
     // d: to Trash, and in Trash deleted for good (after asking)
     function trash() {
@@ -281,7 +290,7 @@ QtObject {
             const who = domain ? "all of " + r.added.concat(r.removed).map(x => x.domain).filter(x => x).join(", ")
                                : r.senders.length === 1 ? r.senders[0] : r.senders.length + " senders"
             const more = r.moved.length ? " (" + r.moved.length + " from the inbox too)" : ""
-            finish({ text: "Mail from " + who + " goes to " + to + " from now on" + more,
+            finish({ text: "Mail from " + who + " goes to " + to + " from now on" + more, failed: r.failed,
                      undo: end => sorter.undo(r, u => end(u.error || "")) })
         }))
     }
@@ -340,9 +349,10 @@ QtObject {
     function trashDraft(draftId, after) {
         const q = nm.idQuery(draftId)
         steps.queue(next => nm.move("Trash", q, [], r => {
-            if (r.error !== undefined || !(r.ids || []).length) win.say(r.error || "The draft isn't there any more", { danger: true })
+            if (!(r.ids || []).length) win.say(r.error || "The draft isn't there any more", { danger: true })
             else {
-                steps.done({ text: "Draft moved to Trash", undo: end => moveIds("Drafts", q, ["Trash"], why => end(why)) })
+                steps.done({ text: "Draft moved to Trash", undo: takeBack("Drafts", q, ["Trash"]) })
+                if (r.error) win.say("Draft moved to Trash, but not all of it: " + r.error, { danger: true })
                 if (after) after()
             }
             win.reload(true)

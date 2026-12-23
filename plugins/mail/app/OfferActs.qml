@@ -59,7 +59,7 @@ Item {
                     return
                 }
                 const at = j.from.split("/"), dir = at.pop(), to = offer.action === "archive" ? "Archive" : offer.to
-                ops.moveIds(to, j.ids, [j.from], (why, ids) => did(why, ids, done => ops.moveIds(dir, ids, [at.concat([to]).join("/")], w => done(w))))
+                ops.moveIds(to, j.ids, [j.from], (why, ids) => did(why, ids, ops.takeBack(dir, ids || [], [at.concat([to]).join("/")])))
             }
             go(0)
         })

@@ -215,6 +215,41 @@ class Moving(Base):
         self.assertIn("Trash", self.said())
         self.assertEqual(self.m.js("ops.steps.stack.length"), 0)
 
+    def test_some_of_a_move_fail(self):
+        """One message can't be moved: the others are out of the inbox with their ⌘Z, and the toast says why (#5840)."""
+        self.inbox("abc")
+        new = self.m.root / "two/INBOX/new"
+        next(p for p in new.parent.glob("[cn]*/*") if self.m.parse(p)["Subject"] == "b").rename(new / "stuck")
+        self.m.notmuch("new", "--quiet")
+        new.chmod(0o500)
+        self.addCleanup(new.chmod, 0o700)
+        self.m.js("win.pickAll(); ops.trash(); 0")
+        self.still()
+        self.assertEqual((self.subjects("Trash"), self.rows()), ("ac", "b"))
+        self.assertIn("but not all", self.said())
+        self.assertEqual(self.tagged("tag:inbox"), 1)
+        self.m.js("ops.undo(); 0")
+        self.still()
+        self.assertIn("Undone", self.said())
+        self.assertEqual((self.rows(), self.tagged("tag:inbox")), ("abc", 3))
+
+    def test_undo_whose_tagging_failed(self):
+        """The files came back without their tags: the next ⌘Z has none to move, and tags them (#5840)."""
+        self.inbox("abc")
+        self.m.js("win.pickAll(); ops.trash(); 0")
+        self.still()
+        real = (self.m.bin / "notmuch").read_text()
+        self.m.stub("notmuch", real.replace("exec ", "[[ $1 == tag ]] && exit 1\nexec ", 1))
+        self.m.js("ops.undo(); 0")
+        self.still()
+        self.assertIn("Not undone", self.said())
+        self.assertEqual((self.subjects("INBOX"), self.tagged("tag:inbox")), ("abc", 0))
+        self.m.stub("notmuch", real)
+        self.m.js("ops.undo(); 0")
+        self.still()
+        self.assertIn("Undone", self.said())
+        self.assertEqual((self.rows(), self.tagged("tag:inbox")), ("abc", 3))
+
     def test_archive_in_a_search_of_all(self):
         self.inbox("abc", body="word")
         self.m.js("win.search.text = 'word'; win.reload(false); 0")

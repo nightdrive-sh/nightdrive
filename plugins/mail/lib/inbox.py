@@ -9,7 +9,8 @@ tools (mcp.json).
 An ID is a message's id as the database has it (a stranger's may lack an @ or hold a quote), or a thread
 ("thread:0000000000000005"): then its messages in the inbox. Each must find exactly one message or thread (ids.exact),
 or nothing moves: an id is never a query. Only what is in the inbox moves, so your own replies stay in Sent, and the moves are move.py's (Gmail's All Mail is kept). Prints
-{"moved": N, "ids": [the messages moved], "subjects": "…"}; nothing moved is an error.
+{"moved": N, "ids": [the messages moved], "subjects": "…"}, with "failed": why when some couldn't be moved (on stderr
+too); nothing moved is an error, and so is an unarchive of only some, as an undo that isn't whole.
 
 delete --check reads {"subjects": […]} on stdin, one for each ID in order, as `nightmail search` or `thread` gave them
 (Claude's confirmation card shows them, since an id says nothing to the user), and deletes nothing if one isn't the
@@ -29,6 +30,7 @@ from ids import notmuch
 from move import move_files
 
 INBOX = "(tag inbox)"
+IN_INBOX = '(folder (rx "INBOX$"))'
 ARCHIVED = '(folder (rx "Archive$"))'
 SUBJECTS_MAX = 100   # characters of "subjects", the line of a notification
 BLOCK = None         # for Claude, the mail Access › Mail keeps from it (blocked.query), set by main
@@ -70,12 +72,13 @@ def check(idents, terms, shown):
 
 def move(to, query, source, tag):
     """The messages of query (an s-expression, or a list of them) to the folder `to` from `source`; the ids and
-    subjects of those that moved."""
+    subjects of those that moved, and why others didn't ("")."""
     # Only what did move loses (or gets) its inbox tag: one whose file couldn't be moved stays where Mail shows it
-    _, done = move_files(to, query, [source])
+    _, done, why = move_files(to, query, [source])
     for batch in ids.batches(done):
-        notmuch("tag", "--query=sexp", tag, "--", batch)
-    return done, [subject(ids.message(i)) for i in done]
+        # Nor one that has a file left in an inbox (one of its two couldn't be moved): the tag is what shows it there
+        notmuch("tag", "--query=sexp", tag, "--", f"(and {batch} (not {IN_INBOX}))" if tag == "-inbox" else batch)
+    return done, [subject(ids.message(i)) for i in done], why
 
 
 def summary(subjects):
@@ -105,11 +108,17 @@ def main():
     else:
         moved = move("Archive" if cmd == "archive" else "Trash", [f"(and {q} {INBOX})" for q in asked],
                      "INBOX", "-inbox")
-    done, subjects = moved
+    done, subjects, why = moved
     if not done:
         where = "in Archive" if cmd == "unarchive" else "in the inbox"
         raise LookupError(f"Nothing moved: none of {', '.join(idents)} is {where}")
-    print(json.dumps({"moved": len(done), "ids": done, "subjects": summary(subjects)}, ensure_ascii=False))
+    if why and cmd == "unarchive":
+        raise RuntimeError(f"Only {len(done)} moved back to the inbox: {why}")
+    out = {"moved": len(done), "ids": done, "subjects": summary(subjects)}
+    if why:
+        out["failed"] = why
+        print(f"Not all moved: {why}", file=sys.stderr)
+    print(json.dumps(out, ensure_ascii=False))
 
 
 if __name__ == "__main__":

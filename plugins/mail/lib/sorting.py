@@ -11,7 +11,7 @@ then on, and mail dragged out of it back to the inbox ends that. For Mail's drag
 
 An ID is a message's id or a thread (ids.py). Its sender is the From of its newest message that isn't from one of
 your addresses. Prints {"senders": [...], "added": [rules], "removed": [rules], "moved": [message ids],
-"account": ID, "folder": FOLDER}: the undo's input. Failures: {"error": "..."}, exit status 1.
+"account": ID, "folder": FOLDER}: the undo's input. With "failed": why, some mail couldn't be moved. Failures: {"error": "..."}, exit status 1.
 
 For Claude (NIGHTDRIVE_MCP=1), the mail Access › Mail keeps from it (blocked.py) is as if it weren't there: an ID of
 nothing else isn't found, a thread's blocked messages give no sender, and none of it is moved or named.
@@ -84,13 +84,26 @@ def unblocked(query, block):
 
 
 def move(ids_, m, to, back=False):
-    """Messages to the account's folder `to` (from INBOX, or from `to` back to INBOX), tagged as moved by hand."""
+    """Messages to the account's folder `to` (from INBOX, or from `to` back to INBOX), tagged as moved by hand:
+    ([the ids that moved], why others didn't or "")."""
     if not ids_:
-        return
+        return [], ""
     src, dest = (to, "INBOX") if back else ("INBOX", to)
-    _, done = move_files(dest, ids.batches(ids_), [f"{m}/{src}"], unread=True)
-    if done:           # only what moved (#4713): a file that couldn't be moved stays shown where it is
-        tag_moved(done, back)
+    try:
+        _, done, why = move_files(dest, ids.batches(ids_), [f"{m}/{src}"], unread=True)
+    except RuntimeError as e:
+        done, why = [], str(e)
+    # Only what moved (#4713): a file that couldn't be moved stays shown where it is. An undo tried again also tags
+    # what the first try brought back but couldn't tag (#5840)
+    tag_moved(list(dict.fromkeys(done + in_folder(ids_, m, dest))) if back else done, back)
+    return done, why
+
+
+def in_folder(ids_, m, folder):
+    """Those of the messages that have a file in the account's folder."""
+    where = f'(path "{m}/{folder}/**")'
+    return [i for q in ids.batches(ids_) for i in ids.printed(
+        notmuch("search", "--output=messages", "--exclude=false", "--query=sexp", f"(and {q} {where})"))]
 
 
 def tag_moved(ids_, back=False):
@@ -142,10 +155,10 @@ def learn(account, folder, idents, by_domain):
     words = " ".join(f"(from {ids.string(v)})" for v in values)
     # The sender's other mail goes along, but not what Access › Mail keeps from Claude (tag:health, a To at bank.fi)
     theirs = from_addresses(unblocked(f"(and {inbox_of(m)} (or {words}))", block), covered)
-    moved = list(dict.fromkeys(picked + theirs))
-    move(moved, m, folder)
+    # The rules are made by now: mail that couldn't be moved is told beside them, so that they still have their undo
+    done, why = move(list(dict.fromkeys(picked + theirs)), m, folder)
     return {"account": account, "folder": folder, "senders": senders, "added": added, "removed": removed,
-            "moved": moved}
+            "moved": done, **({"failed": why} if why else {})}
 
 
 def forget(account, idents):
@@ -170,13 +183,17 @@ def undo(step):
     hidden = blocked.among(step.get("moved") or [], blocked.query(blocked.entries()))
     moved = [i for i in step.get("moved") or [] if i not in hidden]
     if moved:
-        move(moved, account_dir(step["account"]), step["folder"], back=True)
+        _, why = move(moved, account_dir(step["account"]), step["folder"], back=True)
         notmuch("new", "--quiet", "--no-hooks")
+        if why:
+            raise RuntimeError(f"Not all came back to the inbox: {why}")
     return {"undone": True}
 
 
 def line(out):
     """What happened, in a sentence (the notification of Claude's tool)"""
+    if out.get("failed"):
+        return f"{line({**out, 'failed': ''})}, but not all of it moved: {out['failed']}"
     if not out["added"] and not out["removed"]:
         return "Nothing changed"
     if not out["added"]:

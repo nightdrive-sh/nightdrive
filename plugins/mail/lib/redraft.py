@@ -101,9 +101,16 @@ def replaced_by(old):
     return next((n for n, o in load().items() if o == old), "")
 
 
+def move(msgid, dest, source):
+    """RuntimeError also when it moved but not wholly (a second file, the index)."""
+    _, _, why = move_files(dest, ids.message(msgid), [source])
+    if why:
+        raise RuntimeError(why)
+
+
 def trash(msgid, drafts_folder):
     """The version replaced, from Drafts to the account's Trash (move.py: the sync moves it on the server too)."""
-    move_files("Trash", ids.message(msgid), [drafts_folder])
+    move(msgid, "Trash", drafts_folder)
 
 
 def restore(new):
@@ -111,6 +118,6 @@ def restore(new):
     pairs = load()
     old = pairs.pop(new, "")
     if old:
-        move_files("Drafts", ids.message(old), ["Trash"])
+        move(old, "Drafts", "Trash")
         save(pairs)
     return old

@@ -143,13 +143,14 @@ def sync(m, name, root):
 
 
 def move_back(m, name):
-    """Every message in the folder to the inbox, announced as old: the ids of those that moved."""
+    """Every message in the folder to the inbox, announced as old: the ids of those that moved, and why the rest
+    didn't ("")."""
     where = f"{m}/{name}"
     query = f'(path "{where}/**")'
-    _, moved = move_files("INBOX", query, [where], unread=True)
+    _, moved, why = move_files("INBOX", query, [where], unread=True)
     if moved:
         sorting.tag(["+inbox", "+notified"], moved)
-    return moved
+    return moved, why
 
 
 def refuse_inner(name, here, there):
@@ -182,11 +183,12 @@ def delete(account, name, root):
         sync(m, name, root)
         refuse_inner(name, inner(path), [])
         here = file_keys(path)
-        moved = move_back(m, name)
+        moved, why = move_back(m, name)
         # 4. Nothing left here, nothing on the server but what moved
         n = len(files(path))
-        if n:
-            raise RuntimeError(f"{n} message{'s' if n != 1 else ''} in {name} couldn't be moved to the inbox."
+        if n or why:
+            what = f"{n} message{'s' if n != 1 else ''} in {name}" if n else f"Some of {name}'s mail"
+            raise RuntimeError(f"{what} couldn't be moved to the inbox{f' ({why})' if why else ''}."
                                " Nothing was deleted; what moved is in the inbox.")
         on_server = False
         if box:

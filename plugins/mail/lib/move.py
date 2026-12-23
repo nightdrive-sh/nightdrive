@@ -21,10 +21,12 @@ a message that has a file in FOLDER already only leaves the other folders (no se
 An account with `all-mail = yes` in account.conf (Gmail, whose Archive is All Mail) holds every message in Archive,
 and a message deleted there is deleted for good. Its Archive files are never moved or removed: a message found only
 there is copied to FOLDER instead, and archiving is leaving the inbox (Gmail keeps the message in All Mail).
-Prints {"moved": N files, "ids": [the messages that moved]} (for their tags and undo) or {"error": "..."}. A file
-notmuch knows by a name mbsync has since changed is found again (notmuch new) rather than passed by.
+Prints {"moved": N files, "ids": [the messages that moved]} (for their tags and undo) or {"error": "..."}: both when
+only some moved, as one that can't be moved doesn't stop the rest (#5840). A file notmuch knows by a name mbsync has
+since changed is found again (notmuch new) rather than passed by.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -97,9 +99,30 @@ def files_of(mid):
     return [f for f in found if f]
 
 
+def copy(path, to):
+    """A copy whole or not at all: half a message (a full disk) would be indexed, and go to the server."""
+    try:
+        shutil.copy2(path, to)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(to)
+        raise
+
+
 def move_one(files, dest, unread, source, kept):
-    """One message's files out of the source folders into dest; how many files moved (0: none was there to move)."""
-    moved = 0
+    """One message's files out of the source folders into dest: (how many files moved, [why each of the others
+    didn't]). (0, []): none was there to move."""
+    moved, failed = 0, []
+
+    def each(paths, act):
+        nonlocal moved
+        for f in paths:
+            try:
+                act(f)
+                moved += 1
+            except OSError as e:
+                failed.append(str(e))
+
     for acc in {account_dir(f) for f in files}:
         mine = [f for f in files if account_dir(f) == acc]
         src = [f for f in mine if source(f)]
@@ -108,22 +131,18 @@ def move_one(files, dest, unread, source, kept):
         protected = [f for f in src if folder(f) == ARCHIVE and os.path.basename(acc) in kept]
         movable = [f for f in src if folder(f) != dest and f not in protected]
         if any(folder(f) == dest for f in mine):
-            for f in movable:
-                os.remove(f)
-            moved += len(movable)
+            each(movable, os.remove)
         elif movable:
-            for f in movable:
-                os.rename(f, target(f, dest, unread))
-            moved += len(movable)
+            each(movable, lambda f: os.rename(f, target(f, dest, unread)))
         elif protected:
-            shutil.copy2(protected[0], target(protected[0], dest, unread))
-            moved += 1
-    return moved
+            each(protected[:1], lambda f: copy(f, target(f, dest, unread)))
+    return moved, failed
 
 
 def move_files(dest, query, sources=(), unread=False, syntax=("--query=sexp",)):
     """Moves the query's messages (or those of a list of queries: ids.batches) to dest: (how many files, [the ids of
-    the messages that moved]). RuntimeError when it couldn't."""
+    the messages that moved], why the rest didn't or ""). The caller tags those that moved also when there is a why.
+    RuntimeError when it couldn't, and nothing moved."""
     try:
         return moved_files(dest, query, sources, unread, syntax)
     except (subprocess.CalledProcessError, OSError) as e:
@@ -144,27 +163,39 @@ def moved_files(dest, query, sources, unread, syntax):
     found = list(dict.fromkeys(mid for q in queries for mid in ids.printed(
         notmuch("search", "--output=messages", "--exclude=false", *syntax, "--", q))))
     if not found:
-        return 0, []
+        return 0, [], ""
     known = all_files(found) if len(found) > 1 else {}
     kept = all_mail_dirs()
-    moved, done, rescanned = 0, [], False
+    moved, done, failed, rescanned = 0, [], [], False
     for mid in found:
-        files = known.get(mid)
-        if files is None or lost(files):
-            files = files_of(mid)
-        if not rescanned and lost(files):
-            # A file mbsync renamed (a flag changed by a sync, or on a phone) and notmuch hasn't seen yet: read the
-            # folders again once, so the message moves by its new name instead of being passed by (#4713)
-            index()
-            rescanned = True
-            files = files_of(mid)
-        n = move_one([f for f in files if os.path.exists(f)], dest, unread, source, kept)
+        # What fails with one message (mbsync renames its file just now, a full disk) is its own: the rest still move,
+        # and those moved already are told, or they would keep their inbox tag and have no undo (#5840)
+        try:
+            files = known.get(mid)
+            if files is None or lost(files):
+                files = files_of(mid)
+            if not rescanned and lost(files):
+                # A file mbsync renamed (a flag changed by a sync, or on a phone) and notmuch hasn't seen yet: read the
+                # folders again once, so the message moves by its new name instead of being passed by (#4713)
+                rescanned = True
+                index()
+                files = files_of(mid)
+        except (subprocess.CalledProcessError, OSError) as e:
+            failed.append(str(e))
+            continue
+        n, why = move_one([f for f in files if os.path.exists(f)], dest, unread, source, kept)
+        failed += why
         if n:
             moved += n
             done.append(mid)
     if moved:
-        index()
-    return moved, done
+        try:
+            index()
+        except (subprocess.CalledProcessError, OSError) as e:
+            failed.append(str(e))
+    elif failed:
+        raise RuntimeError(failed[0])
+    return moved, done, failed[0] if failed else ""
 
 
 def main():
@@ -178,8 +209,8 @@ def main():
     else:
         dest, query, *sources = args[len(syntax):]
     # Only the messages that did move: a caller tags (and undoes) those, not what the query asked for
-    moved, done = move_files(dest, query, sources, unread, syntax)
-    print(json.dumps({"moved": moved, "ids": done}))
+    moved, done, why = move_files(dest, query, sources, unread, syntax)
+    print(json.dumps({"moved": moved, "ids": done, **({"error": why} if why else {})}))
 
 
 if __name__ == "__main__":

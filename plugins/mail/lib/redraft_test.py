@@ -84,7 +84,7 @@ class Replaced(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
         self.moves = []
-        m = mock.patch.object(redraft, "move_files", lambda dest, query, src: self.moves.append((dest, query, src)))
+        m = mock.patch.object(redraft, "move_files", lambda dest, query, src: (self.moves.append((dest, query, src)), [], ""))
         m.start()
         self.addCleanup(m.stop)
 

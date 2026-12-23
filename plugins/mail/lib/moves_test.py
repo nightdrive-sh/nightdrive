@@ -163,7 +163,7 @@ class Moves(unittest.TestCase):
         # inbox.py asks each message's subject, so 3000 for real would take long: what notmuch is given is looked at
         import inbox
         mids = [f"{'m' * 175}{i}@b.c" for i in range(3000)]
-        with mock.patch.object(inbox, "move_files", return_value=(len(mids), mids)), \
+        with mock.patch.object(inbox, "move_files", return_value=(len(mids), mids, "")), \
                 mock.patch.object(inbox, "subject", return_value="Many"), mock.patch.object(inbox, "notmuch") as run:
             inbox.move("Archive", "(tag inbox)", "INBOX", "-inbox")
         given = [c.args[-1] for c in run.call_args_list]
@@ -174,7 +174,7 @@ class Moves(unittest.TestCase):
         # Archive's undo gives back every id it printed (each looked up first, so not 3000 for real here either)
         import inbox
         mids = [f"{'m' * 175}{i}@b.c" for i in range(3000)]
-        with mock.patch.object(inbox, "move_files", return_value=(len(mids), mids)) as moved, \
+        with mock.patch.object(inbox, "move_files", return_value=(len(mids), mids, "")) as moved, \
                 mock.patch.object(inbox.ids, "exact", side_effect=inbox.ids.message), \
                 mock.patch.object(inbox.blocked, "entries", return_value=[]), \
                 mock.patch.object(inbox, "subject", return_value="Many"), mock.patch.object(inbox, "notmuch"), \
