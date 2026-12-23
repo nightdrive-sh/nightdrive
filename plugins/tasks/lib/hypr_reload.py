@@ -24,11 +24,16 @@ def live(top):
         return False
 
 
-def hypr_files(top, before, after):
-    """The files between the two commits that Hyprland reads"""
+def changed(top, before, after):
+    """The files that differ between the two commits, as paths in the repo (signals_reload.py's too)"""
     out = subprocess.run(["git", "-C", str(top), "diff", "--name-only", "--no-renames", before, after], check=True,
                          capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL).stdout
-    return [f for f in out.splitlines()
+    return out.splitlines()
+
+
+def hypr_files(top, before, after):
+    """The files between the two commits that Hyprland reads"""
+    return [f for f in changed(top, before, after)
             if f.endswith(".lua") and (f.startswith("config/hypr/") or f.startswith("plugins/"))]
 
 

@@ -33,6 +33,7 @@ import folders
 import hypr_reload
 import numbering
 import remote
+import signals_reload
 import store
 import worktree
 
@@ -316,7 +317,8 @@ def card(ref, head=""):
 def unland(ref, head=""):
     """Task n's landings reverted in its checkout's branch: one commit per landing, the checkout fast-forwarded to
     them. Refuses when the checkout has another branch out, a landing isn't in it anymore, or a revert conflicts.
-    Under the repo's land lock (land_lock.py), so a Land doesn't move the branch meanwhile; Hyprland reloaded last."""
+    Under the repo's land lock (land_lock.py), so a Land doesn't move the branch meanwhile; Hyprland
+    and the signal bus's catalogue reloaded last."""
     import land_lock
     _, _, task = store.find(ref)
     rows = pending(numbering.number(task), head, task.get("UID"))
@@ -324,7 +326,9 @@ def unland(ref, head=""):
         return taken_back(ref, head)    # its refusal
     with land_lock.held(rows[0]["checkout"]):
         out = taken_back(ref, head)     # read again inside: another Unland may have come first
-    out["hypr_reloaded"] = hypr_reload.after(out["checkout"], out.pop("start"), out.pop("end"))     # as a landing's
+    moved = out["checkout"], out.pop("start"), out.pop("end")
+    out["hypr_reloaded"] = hypr_reload.after(*moved)    # both as a landing's
+    out["signals_reloaded"] = signals_reload.after(*moved)
     return out
 
 

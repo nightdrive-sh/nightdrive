@@ -184,6 +184,9 @@ def run(args):
     if args.command == "chat" and args.action == "can":       # with no story yet, too
         can = chat.claude_chat.can("Story")
         return can, json.dumps(can)
+    # A picture pasted or a file dropped into its Claude's field (#5810): any file, as Claude has Read here
+    if args.command == "chat" and args.action in chat.claude_chat.PASTES:
+        chat.paste(args.action, args.rest)
     name, root = project(args)
     if args.command == "chat":
         chat.run(name, root, args.action, args.rest)

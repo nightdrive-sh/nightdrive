@@ -9,7 +9,7 @@ import "Fmt.js" as Fmt
 Item {
     id: root
     readonly property string helper: Quickshell.shellDir + "/../lib/scan.py"
-    readonly property string unwire: Quickshell.shellDir + "/../lib/unwire.py"
+    readonly property string unwire: Quickshell.shellDir + "/kit/unwire.py"
     // A command with a path in it: Qt drops a byte of a name that isn't UTF-8 from argv, so each argument goes through
     // unwire.py, which gives the command the bytes (#4821). For the window's gio, xdg-open and wl-copy too.
     function argv(args) { return ["python3", "-I", unwire].concat(args.map(Fmt.wire)) }

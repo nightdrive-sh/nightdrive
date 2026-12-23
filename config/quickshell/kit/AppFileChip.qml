@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import "FilePath.js" as FilePath
 
 // A file that isn't a picture, by its name (#4172): one dropped into a message field before it is sent (ClaudePaste,
 // with its ×) and in your line in the thread after (AppFileRefs). A click opens it in its own app, as a task's
@@ -43,5 +44,5 @@ Rectangle {
     }
     HoverHandler { id: hover; cursorShape: chip.opens ? Qt.PointingHandCursor : Qt.ArrowCursor }
     // each part encoded: a # or ? in a name cut the address, a %41 in it read as A (#4775)
-    TapHandler { enabled: chip.opens; onTapped: Qt.openUrlExternally("file://" + chip.path.split("/").map(encodeURIComponent).join("/")) }
+    TapHandler { enabled: chip.opens; onTapped: Qt.openUrlExternally(FilePath.url(chip.path)) }
 }

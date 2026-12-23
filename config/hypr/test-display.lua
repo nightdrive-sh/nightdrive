@@ -22,12 +22,14 @@
 local DIR = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/nightdrive/testwin"
 local PREFIX = "HEADLESS-AGENT-"
 local WINDOW = "TESTWIN-"   -- a test window's name, in NIGHTDRIVE_TESTWIN
+local NOWHERE = "TESTWIN-NOWHERE"   -- the workspace a refused window is on until it has gone
 -- Far up and left of any desk, each next one a step further: virtual-display.lua's "away" screens are at -10000, 0
 local FAR_X, FAR_Y, STEP = -40000, -40000, 5000
 -- A test window is drawn as it would be on a screen of its own: its picture is the slot, without a border, a shadow
 -- or rounded corners around it, nor dimmed or see-through when it hasn't the keyboard (which it never has)
 local PLAIN = { border_size = "0", rounding = "0", no_shadow = "1", no_dim = "1", opaque = "1", no_blur = "1",
-                no_anim = "1" }
+                no_anim = "1",
+                focus_on_activate = "0" }   -- nor takes the keyboard by asking for it
 
 local M = {}
 
@@ -79,8 +81,8 @@ end
 -- comes centred on it at its own size. Gone at a reload, after which a new window takes the slot again.
 local firsts = {}
 
--- A window started by testwin (NIGHTDRIVE_TESTWIN=<name> in its environment, read by agent-windows.lua): to the test
--- screen's workspace, into its slot, without following it there
+-- A window of testwin's program (test-process.lua gives its name to agent-windows.lua): to the test screen's
+-- workspace, into its slot, without following it there. False when it has no place there
 function M.take(w, name)
     if not M.window(name) then return false end
     local s = slot(name)
@@ -105,5 +107,23 @@ function M.take(w, name)
     end
     return true
 end
+
+-- Why Hyprland closed test window name's program, for testwin's next shot or keys ("<what> <why>")
+function M.why(name, what, why)
+    local f = M.window(name) and io.open(DIR .. "/" .. name .. ".layer", "w")
+    if f then
+        f:write(what .. " " .. why .. "\n")
+        f:close()
+    end
+end
+
+-- A test window with no place on the test screen: its program is killed. Out of sight first, on a workspace no screen
+-- shows, as in the moment until it has gone the window was seen on the desk
+function M.refuse(w)
+    hl.dispatch(hl.dsp.window.move({ workspace = "name:" .. NOWHERE, follow = false, window = "address:" .. w.address }))
+    os.execute(string.format("kill -KILL %d 2>/dev/null", w.pid))
+end
+
+function M.nowhere(workspace) return workspace == NOWHERE end
 
 return M

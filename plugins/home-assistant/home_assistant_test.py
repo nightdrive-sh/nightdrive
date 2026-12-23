@@ -150,11 +150,14 @@ class Opening(unittest.TestCase):
         "button.x": {"state": "unknown", "attributes": {"friendly_name": "Etuovi auki"}},
         "switch.kettle": {"state": "off", "attributes": {"friendly_name": "Kettle"}},
         "script.goodnight": {"state": "off", "attributes": {"friendly_name": "Good night"}},
+        "scene.away": {"state": "x", "attributes": {"friendly_name": "Away", "entity_id": ["light.garage", "switch.garage_door"]}},
+        "script.out": {"state": "off", "attributes": {"friendly_name": "Out"}},
     }
 
     # What the scripts do, which the card reads since #1923: neither opens anything it can tell
     CONFIGS = {("script", "open_garage"): {"sequence": [{"action": "switch.turn_on",
                                                          "target": {"entity_id": "switch.relay"}}]},
+               ("script", "out"): {"sequence": [{"action": "switch.turn_on", "target": {"entity_id": "switch.front_gate"}}]},
                ("script", "goodnight"): {"sequence": [{"action": "light.turn_off", "target": {"area_id": "bedroom"}}]}}
 
     def set(self, eid, state="run", check=False, options="{}"):
@@ -203,6 +206,13 @@ class Opening(unittest.TestCase):
             with self.subTest(eid=eid):
                 _, card = self.set(eid, state, check=True)
                 self.assertNotIn("Note", card)
+
+    def test_the_card_warns_of_a_relay_a_scene_or_script_works(self):
+        """No state shows what a relay does, so its own name is told, not only the scene's"""
+        for eid, relay in (("scene.away", "switch.garage_door"), ("script.out", "switch.front_gate")):
+            with self.subTest(eid=eid):
+                _, card = self.set(eid, check=True)
+                self.assertIn(f"It uses {relay}, whose name", card.get("Note", ""))
 
     def test_the_users_own_calls_are_as_before(self):
         house = House(self.STATES)

@@ -69,11 +69,17 @@ Item {
     // A keyboard's Rec and ⇧ Rec (#5428): punch in and out as the song plays on, and a take again after the count-in
     KeyboardRec { id: keyboardRec; studio: studio; engine: studio.engine; recorder: recorder; takes: takes }
 
+    // The control surface on an iPad, through Companion (#5726)
+    RemoteControl { studio: studio; song: song; engine: studio.engine; recorder: recorder; takes: takes }
+
     // Audio tracks' recording (#5318): the armed track, its takes, the clips' waveforms
     AudioTakes {
         id: takes
         song: song; engine: studio.engine; folder: studio.folder
+        counting: studio.counting
         onSay: (text, bad) => studio.say(text, bad)
+        onCut: keyboardRec.cut()
+        onLate: name => { if (recorder.on) studio.say(name + " is armed: record again to take onto it", true) }
     }
     readonly property bool audioTrack: track !== null && track.kind === "audio"
 
@@ -144,13 +150,20 @@ Item {
     // and its d would have moved a song to the trash unseen
     onShowSongsChanged: if (!showSongs) forceActiveFocus()
     readonly property bool recording: (recorder.on || takes.recording) && !counting
+    // Whether Record has a place here: a MIDI keyboard, or an audio track picked or armed
+    readonly property bool canRecord: engine.midiPorts.length > 0 || takes.canRecord || audioTrack
+    readonly property string noTake: keyboardRec.noTake
     readonly property Item toast: toastCard
 
     readonly property var project: song.project
     readonly property var track: song.track
     readonly property bool panelOpen: showSettings || showScale || showSongs
 
-    function say(text, bad) { message = text; messageBad = !!bad; messageTimer.restart() }
+    signal troubled(string text)              // something went wrong: told on an iPad's control surface too (#5767)
+    function say(text, bad) {
+        message = text; messageBad = !!bad; messageTimer.restart()
+        if (bad) troubled(text)
+    }
     Timer { id: messageTimer; interval: 7000; onTriggered: studio.message = "" }
 
     // ---- The engine
@@ -246,7 +259,7 @@ Item {
     // ---- Doing
 
     function play() {
-        if (engine.playing) { stop(); return }
+        if (engine.playing || counting) { stop(); return }
         engine.send({ cmd: "play", from: marker })
     }
     // Enter, as in Logic: from the loop's start when there is a loop (the engine's own test, Project::loop_range), else
@@ -255,11 +268,16 @@ Item {
         const p = project
         const looped = p && p.loopEnd > p.loopStart + 0.01 && p.loopEnd <= p.bars * p.beatsPerBar
         marker = looped ? Math.max(0, p.loopStart) : 0
-        engine.send(engine.playing ? { cmd: "locate", beat: marker } : { cmd: "play", from: marker })
+        // In a count-in the engine records from there at once; told here, as its `counting` may never have been heard on
+        engine.send(engine.playing || counting ? { cmd: "locate", beat: marker } : { cmd: "play", from: marker })
+        counting = false
     }
     // The marker put at beat b (a click on the bar numbers or a section), the playhead there too while playing
     function seek(b) { marker = b; if (engine.playing) engine.send({ cmd: "locate", beat: b }) }
+    property bool stopping: false             // told to stop, the engine not yet saying it has
     function stop() {
+        stopping = engine.playing
+        keyboardRec.waiting = false
         // The take first, so it ends where the song did, not after
         takes.stop(counting)
         engine.send({ cmd: "stop" })
@@ -273,8 +291,9 @@ Item {
     // it onto the start (Recorder.qml). Stop or Esc during it records nothing.
     function record() {
         if (counting || recorder.on || takes.recording) { stop(); return }
-        if (engine.playing) { takes.start(engine.beat); recorder.start(-1); return }
-        recordFromMarker()
+        if (stopping) keyboardRec.afterStop()
+        else if (engine.playing) keyboardRec.punchIn()
+        else keyboardRec.fromStop()
     }
     // Record's start from a stop: the count-in, or at once without one (a keyboard's ⇧ Rec while playing comes here
     // once the song has stopped, KeyboardRec.qml)
@@ -302,7 +321,7 @@ Item {
     Connections {
         target: studio.engine
         function onCountingChanged() { if (!studio.engine.counting && studio.engine.playing) studio.counting = false }
-        function onPlayingChanged() { if (!studio.engine.playing) studio.counting = false }
+        function onPlayingChanged() { studio.stopping = false; if (!studio.engine.playing) studio.counting = false }
     }
     // a: the picked audio track armed, or no longer
     function toggleArm() { if (audioTrack) takes.toggle(track.id) }
@@ -470,7 +489,7 @@ Item {
                     countLeft: studio.countLeft
                     countIn: studio.countIn
                     onSetCountIn: bars => studio.setCountIn(bars)
-                    canRecord: studio.engine.midiPorts.length > 0 || takes.canRecord
+                    canRecord: studio.canRecord
                     grid: studio.grid
                     onPlay: studio.play()
                     onStop: studio.stop()

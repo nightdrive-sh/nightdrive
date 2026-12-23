@@ -17,17 +17,12 @@ Item {
         source = i
         fromSide = app.sideKeyed
         key = (app.sources[i] || {}).key || ""
-        // As StoryMenu: a spot of no height 24 px left of the pointer puts the menu's corner at the pointer
-        const at = item.mapToItem(root, pos.x, pos.y)
-        spot.x = at.x - 24
-        spot.y = at.y
-        menu.open(spot, [
+        menu.openAt(item, pos, [
             { act: "rename", text: "Rename…", glyph: "pencil", keys: "r" },
             { act: "remove", text: "Remove…", glyph: "trash-2", keys: "d", line: true }
         ])
     }
 
-    Item { id: spot; width: 1; height: 0 }
     AppMenu {
         id: menu
         c: root.c

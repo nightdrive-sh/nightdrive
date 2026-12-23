@@ -17,6 +17,7 @@ class Chat(appkeys_case.Case):
     # The rest of the window is a field to write in, where a letter is a letter
     PLACES = {"sidebar": ["j"], "narrow sidebar": ["j"]}
     STAND_INS = {"plugins/chat/backend/chatd.py": "import sys\nsys.stdin.read()\n"}
+    STAYS = ("chatd.py",)
 
     def ready(self, s):
         return bool(s["focus"])

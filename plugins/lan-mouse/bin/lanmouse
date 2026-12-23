@@ -158,6 +158,10 @@ def main(argv):
         print(json.dumps({"mode": choice["mode"], "place": choice["place"]}))
         return 0
     if cmd == "autostart":
+        try:
+            start_at.refresh(HOME, COMMAND, rules)
+        except (ValueError, RuntimeError) as err:
+            print(f"lanmouse: {err}", file=sys.stderr)      # the old rule still stops it; tried again at the next login
         return start() if start_at.load(HOME)["mode"] == "login" else 0
     print(__doc__.split("\n\n")[1], file=sys.stderr)
     return 2

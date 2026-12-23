@@ -12,15 +12,12 @@ showed it (edit's `was`, delete's --check): one the phone changed since is left 
 
 import datetime as dt
 import json
-import secrets
-import time
 
-import cal_chat
 import calendars
 import chat_look
 import events
 import write
-from cal_chat import ChatError
+from cal_chat import CHAT, ChatError
 
 MOST = 20             # changes in a proposal
 OPEN = 10             # proposals waiting at once: the oldest goes
@@ -172,7 +169,7 @@ def propose(args):
     if not isinstance(changes, list) or not 1 <= len(changes) <= MOST:
         raise ChatError(f"Give 1–{MOST} changes")
     items = []
-    deletes = cal_chat.rights().get("delete") != "no"
+    deletes = CHAT.rights().get("delete") != "no"
     for n, c in enumerate(changes):
         if not isinstance(c, dict) or c.get("action") not in ("add", "move", "remove"):
             raise ChatError(f"Change {n + 1}: action is add, move or remove")
@@ -188,33 +185,14 @@ def propose(args):
     twice = {(i["calendar"], i["uid"], i["start"]) for i in items if i["action"] != "add"}
     if len(twice) < sum(i["action"] != "add" for i in items):
         raise ChatError("One event is changed twice in the proposal: give it once")
-    with cal_chat.alone():
-        oid = put({"items": items}, str(args.get("replaces") or ""))
+    with CHAT.alone():
+        oid = CHAT.put({"items": items}, str(args.get("replaces") or ""), brief, OPEN, "calendar_here")
     told = [i["title"] for i in items if i["invited"] and i["action"] != "add"]
     shared = [i["title"] for i in items if i["shared"]]
     return {"proposal": oid, "changes": len(items),
             **({"invited_are_told": told} if told else {}), **({"others_see": shared} if shared else {}),
             "note": "Nothing has been changed: the user sees the changes faint in the calendar and in a card, and "
                     "accepts them, or not."}
-
-
-def put(offer, replaces=""):
-    """The proposal among those that wait, in the place of the one it replaces. With cal_chat.alone()"""
-    offers = cal_chat.load("offers").get("offers", [])
-    if replaces and not any(o["id"] == replaces and o["state"] == "open" for o in offers):
-        raise ChatError(f"No proposal {replaces!r} waits: the user has answered it, or it isn't there. Propose without replaces.")
-    if any(o["id"] == replaces and any(i["state"] == "accepting" for i in o["items"]) for o in offers):
-        raise ChatError("The user is accepting that proposal now: propose without replaces, after calendar_here shows what was made.")
-    for o in offers:
-        if o["id"] == replaces:
-            o["state"] = "replaced"
-    offer.update(id=secrets.token_hex(4), state="open", made=int(time.time()))
-    offers.append(offer)
-    waiting = [o for o in offers if o["state"] == "open"]
-    for o in waiting[:-OPEN]:
-        o["state"] = "dropped"
-    cal_chat.store("offers", {"offers": [o if o["state"] == "open" else brief(o) for o in offers[-50:]]})
-    return offer["id"]
 
 
 def brief(o):
@@ -224,12 +202,7 @@ def brief(o):
 
 
 def summary():
-    return [brief(o) for o in cal_chat.load("offers").get("offers", [])]
-
-
-def window():
-    with cal_chat.alone():
-        return {"offers": [o for o in cal_chat.load("offers").get("offers", []) if o["state"] == "open"]}
+    return [brief(o) for o in CHAT.offers()]
 
 
 def settle(oid, which, state, calendar="", uid=""):
@@ -244,8 +217,8 @@ def settle(oid, which, state, calendar="", uid=""):
     was = {"accepting": "open", "accepted": "accepting", "open": "accepting", "dropped": "open"}[state]
     if state != "dropped" and which == "all":
         raise ChatError("one change at a time")
-    with cal_chat.alone():
-        offers = cal_chat.load("offers").get("offers", [])
+    with CHAT.alone():
+        offers = CHAT.offers()
         hit = next((o for o in offers if o["id"] == oid and o["state"] == "open"), None)
         if hit is None:
             return {"settled": False}
@@ -257,7 +230,7 @@ def settle(oid, which, state, calendar="", uid=""):
         if all(i["state"] not in ("open", "accepting") for i in hit["items"]):
             hit["state"] = "accepted" if any(i["state"] == "accepted" for i in hit["items"]) else "dropped"
             offers[offers.index(hit)] = brief(hit)
-        cal_chat.store("offers", {"offers": offers})
+        CHAT.store("offers", {"offers": offers})
     told([i for i in found if i["action"] == "add"], calendar, uid)
     return {"settled": True}
 
@@ -269,4 +242,4 @@ def told(added, calendar, uid):
     if len(added) != 1 or not calendar or not uid:
         return
     ref = json.dumps([calendar, uid, added[0]["start"]], ensure_ascii=False)
-    cal_chat.claude_chat.added(cal_chat.KEY, [(ref, added[0]["title"])])    # only a card: the event is made either way
+    CHAT.added([(ref, added[0]["title"])])    # only a card: the event is made either way

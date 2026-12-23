@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: webapp-remove SLUG     removes the web app that webapp-add made (webapp-SLUG.desktop)
 #        webapp-remove --list   the web apps: SLUG<TAB>name<TAB>icon<TAB>address (launcher › System › Remove)
-# Removing takes all of it: its windows close, and its desktop file, icon and Chromium profile (logins, cookies) go, as
+# Removing takes all of it: its windows close, and its desktop file, icon and browser profile (logins, cookies) go, as
 # do its line in the login apps and your Hyper keys for it. A ready-made one (plugins.txt: Slack, WhatsApp…) is then no
 # longer installed, and its key goes with it.
 set -euo pipefail
@@ -29,9 +29,11 @@ desktop=$apps/webapp-$slug.desktop
 profile=$profiles/$slug
 url=$(sed -nE 's/^Exec=.*--app=([^ ]+).*/\1/p' "$desktop" | head -1 | sed 's/%%/%/g')   # for sync's list, below
 
-# Its windows first: Chromium writes into the profile while it runs
-if pkill -f -- "--user-data-dir=$profile( |$)"; then
-  for _ in $(seq 20); do pgrep -f -- "--user-data-dir=$profile( |$)" >/dev/null || break; sleep 0.25; done
+# Its windows first: the browser writes into the profile while it runs. In any browser: each has its folder in the
+# profile's (webapp-browser), and one started before the default changed may still run
+running="--user-data-dir=$profile(/[a-z-]+)?( |\$)"
+if pkill -f -- "$running"; then
+  for _ in $(seq 20); do pgrep -f -- "$running" >/dev/null || break; sleep 0.25; done
 fi
 
 icon=$(sed -n 's/^Icon=//p' "$desktop" | head -1)

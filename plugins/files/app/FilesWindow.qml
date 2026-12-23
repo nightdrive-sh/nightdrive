@@ -34,7 +34,8 @@ FloatingWindow {
     implicitWidth: 1100
     implicitHeight: 720
     color: c.bg
-    onClosed: { archive.leave(); manager.closed(win) }
+    onClosed: { archive.leave(); leaveClaude(); manager.closed(win) }
+    function leaveClaude() { claude.dropUnsent() }      // here or by ⌘Q (shell.qml)
     Component.onCompleted: {
         if (startKept) { places.loadCache(); windowPlace.resume(startKept); return }
         if (startPath) enter(startPath, startSelect)
@@ -107,7 +108,7 @@ FloatingWindow {
     // The header's line stays where the sidebar's logo puts it (#4137), and the row is centred between the window's top
     // edge and that line, not level with the logo: Files' header has a line under it, where the other apps' have none,
     // so its row read low (Jari, #5168). room is the space above and below the row together
-    readonly property int headerRoom: look.top - (look.compact ? 0 : 2) - 4 + 5
+    readonly property int headerRoom: look.logoTop + 3
     readonly property int headerTop: Math.floor(headerRoom / 2)
     readonly property int headerPad: headerRoom - headerTop + 1     // below the row, the line's pixel counted
 
@@ -537,7 +538,7 @@ FloatingWindow {
         id: sheet
         c: win.look
         groups: [
-            { title: "Moving", keys: [Shared.line("move"), Shared.like("open", "→ ⏎  l  o", "Open: into a folder, a file in its app"), Shared.like("open", "→  l {on an archive}", "Look into it, read-only (⏎ extracts it)"), Shared.like("open", "⏎ {on a program}", "Asks: Run, Run in Terminal (⌘⏎)"), ["⇧O", "Open with: pick the app (⌘⏎: always)"], Shared.like("back", "← ⌫  h", "Up a folder (h ← at a sidebar place's top: the sidebar)"), Shared.line("ends"), ["⌥← ⌥→", "Back, forward"], ["~  gh  gd", "Home, home, Downloads"], ["⌘L", "Go to a folder by its path"]] },
+            { title: "Moving", keys: [Shared.line("move"), Shared.like("open", "→ ⏎  l  o", "Open: into a folder, a file in its app"), Shared.like("open", "→  l {on an archive}", "Look into it, read-only (⏎ extracts it)"), Shared.like("open", "⏎ {on a program}", "Asks: Run, Run in Terminal (⌘⏎)"), ["⇧O", "Open with: pick the app (⌘⏎: always)"], Shared.like("back", "← ⌫  h", "Up a folder (h ← at a sidebar place's top: the sidebar)"), Shared.line("ends"), Shared.line("jump", "The next file starting with it (more letters at once: a longer start)"), ["⌥← ⌥→", "Back, forward"], ["~  gh  gd", "Home, home, Downloads"], ["⌘L", "Go to a folder by its path"]] },
             { title: "Looking", keys: [["Space", "The big preview (↑ ↓ through the files, Space closes)"], ["p  ←  →", "In it, a sound or a video: play or pause, 5 s back or on"], ["←  →", "In it, a PDF: the page before, the next page"], ["i", "The preview at the right"], ["⇧I  ⌘I", "Info: whose it is, who may read or run it"], Shared.line("search", "Filter by name (Esc: all again)"), ["f  Tab", "Search all of home by name (Tab: in the text)"], ["⇧F", "Search the text in home's files (Tab: this folder)"], [".", "Hidden files"], ["⇧S  ,", "Sort by name, time, size, type; turn round"], ["t", "Thumbnails in a grid, columns, the list again"], ["+  −", "Larger, smaller thumbnails"], Shared.line("reload", "Read the folder again"), Shared.line("sidebar", "The sidebar"), Shared.line("settings", "Settings: Normal or Compact rows")] },
             { title: "Marking", keys: [Shared.like("select", "s", "Mark, and on to the next"), Shared.like("select", "⇧↑ ⇧↓", "Mark on the way"), Shared.like("select", "⌘A", "Mark all"), ["Ctrl-click", "Mark one (⌘-click moves the window)"], ["⇧-click  ⌘⇧-click", "Mark up to it, add up to it"], Shared.line("close", "No marks")] },
             { title: "Changing", keys: [Shared.line("copy", "Copy (pastes as the paths in a terminal)"), Shared.line("cut"), Shared.line("paste", "Paste here"), Shared.like("delete", "d  Del", "To the trash, after asking (⏎ yes, Esc no)"), Shared.like("delete", "⌘⌫", "To the trash at once (⌘Z brings it back)"), Shared.line("rename"), Shared.like("new", "n  a", "New file (end with / for a folder)"), Shared.line("newFolder"), ["z", "Compress: zip, tar.gz, tar.xz, tar"], ["m", "Mail: attached to a new message"], ["⌘P", "Print: the printer, copies, pages, two-sided"], Shared.like("open", "⏎  e", "Extract an archive here (⌘O: open it in its app)"), Shared.like(["copy", "paste"], "c {then} p", "In an archive: take files out, into a folder"), Shared.line("undo"), ["⇧V", "Previous versions, from the backup (the folder's own with nothing picked)"], ["Right-click  Menu  ⇧F10", "What can be done to it, or here"]] },

@@ -65,6 +65,7 @@ def info(path):
         "owner": _name(pwd.getpwuid, st.st_uid), "group": _name(grp.getgrgid, st.st_gid),
         "mode": f"{mode:03o}", "text": stat.filemode(st.st_mode),
         "perms": {"owner": triplet(mode, 6), "group": triplet(mode, 3), "others": triplet(mode, 0)},
+        "modified_ms": int(st.st_mtime * 1000),     # modified is to the minute: this tells a change (#5785)
         "modified": iso(st.st_mtime), "changed": iso(st.st_ctime), "accessed": iso(st.st_atime),
         "mine": mine, "executable": bool(mode & 0o111) and not is_dir,
         # The switch: a regular file of the user's own, not through a link

@@ -10,10 +10,7 @@ Item {
     required property var thread        // Thread.qml
 
     function at(item, pos, rows) {
-        spot.parent = item
-        spot.x = pos.x - 24                  // AppMenu shows 24 px right of its anchor: the corner at the pointer
-        spot.y = pos.y
-        menu.open(spot, rows)
+        menu.openAt(item, pos, rows)
     }
     function message(item, pos, msg) {
         const source = { text: "View Source", glyph: "file-code", keys: "⌘⌥U", run: () => thread.source(msg) }
@@ -23,7 +20,6 @@ Item {
         at(item, pos, [{ text: "Edit Note", glyph: "pencil", keys: "⏎", run: () => thread.pick.write(n.message, n.id) },
                        { text: "Delete Note", glyph: "trash-2", keys: "d", line: true, run: () => thread.pick.remove(n.id) }])
     }
-    Item { id: spot; width: 1; height: 0 }
     AppMenu {
         id: menu
         c: root.c

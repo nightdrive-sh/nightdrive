@@ -4,7 +4,7 @@ import qs
 
 // A small menu that floats at a place in the window, with a search over its rows (Files' Open with): no scrim, the
 // window stays as it was around it. open(anchor, items) shows it under the anchor item (above it where the window has
-// no room below), inside the window's edges; typing narrows the rows, ↑ ↓ move, ⏎ or a click picks, Esc or a click
+// no room below), openAt(item, pos, items) with its corner at the pointer, inside the window's edges; typing narrows the rows, ↑ ↓ move, ⏎ or a click picks, Esc or a click
 // outside closes. picked(item, modifiers) gives the app the row and the keys held with it (⌘⏎: Ctrl or Meta), closed()
 // comes out either way and the keys go back where they were.
 // items: [{ text, detail, detailTint, aside, keys, icon, glyph, tint, dot, section, line, checked, note, busy }]: detail is quiet text at the row's right ("default"),
@@ -26,6 +26,7 @@ import qs
 // behind this one: the title gets a ‹ and is a button, and it, ←, ⌫ and Esc give wentBack(), the app's to turn back. A
 // click outside closes the whole menu from any level. stay: true keeps the menu open on a pick without leading
 // anywhere, for switches set in a row: the app gives the same rows as they now stand with refresh(rows).
+// whenTyped: true keeps a row out of the list until something is typed (AppGoTo).
 Item {
     id: root
     required property QtObject c
@@ -65,7 +66,7 @@ Item {
     readonly property var shownItems: {
         const q = root.search ? field.text.trim() : ""
         const w = q.toLowerCase()
-        const found = w ? items.filter(i => (i.text || "").toLowerCase().includes(w)) : items
+        const found = items.filter(i => w ? (i.text || "").toLowerCase().includes(w) : !i.whenTyped)
         return q && root.typed ? (root.typed(q) || []).concat(found) : found
     }
     property int current: 0
@@ -91,6 +92,15 @@ Item {
         if (current > 0) Qt.callLater(() => rows.positionViewAtIndex(current, ListView.Contain))
         field.forceActiveFocus()
     }
+    // At the pointer (a right click): the card's corner at pos in item's coordinates. It shows offsetX right of its
+    // anchor, so the anchor is a spot of no height that far left of the pointer
+    function openAt(item, pos, list, at) {
+        const p = root.mapFromItem(item, pos.x, pos.y)
+        spot.x = p.x - offsetX
+        spot.y = p.y
+        open(spot, list, at)
+    }
+    Item { id: spot }
     function close() {
         if (!shown) return
         // The field had the keys: once hidden, the window's content item holds them (not nothing, as after a panel), so

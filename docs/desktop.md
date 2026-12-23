@@ -42,9 +42,13 @@ default, Nightdrive's or a plugin's, and a key in your own config ([the order](m
 
 Launcher › System › Install › Webapp makes any site an app window. System › Remove › Webapps removes one, with its logins.
 
+- They open in your default browser when it is Brave, Chrome, Edge or Vivaldi (not as a Flatpak), else in Chromium:
+  Firefox has no app windows. Change the default and they move along at their next start (`nightdrive defaults refresh`
+  moves them if you changed it elsewhere). Each web app has a profile of its own in each browser, so log in once in the
+  new one; the old logins are there if you go back.
 - Its notifications have the web app's own name and icon.
 - A link to another site opens in your default browser. A window of the app's own site (Slack's sign-in to another
-  workspace) stays an app window.
+  workspace) stays an app window. Not in Chrome, which doesn't load the extension this takes.
 - A page that tries to open Slack's, Zoom's or Teams' desktop app, which have no Linux version here, gets a notification
   instead: use the page's link to the web version.
 
@@ -65,6 +69,26 @@ edge) leaves the keyboard where it was, until the mouse moves on into a window o
 ⌘⌃S copies the text in a region of the screen (OCR). It reads English, and the languages of your locale and region:
 the install and `nightdrive update` add their `tesseract-langpack-<lang>` and list them in
 `~/.config/nightdrive/ocr-languages`, e.g. `eng+fin`. Edit that file to choose others (each needs its langpack).
+
+## Screen recording
+
+⌘⌥R records the screen as an MP4. Pick what as with a screenshot: drag a region, click a window, or right-click for the
+whole display. ⌘⌥R again, or a click on the red dot and time in the top bar, stops it.
+
+- **Files** go to your Videos folder as `screen-recording_<date>_<time>.mp4`. The notification opens the video or shows it
+  in Files.
+- **Launcher › Tools › Screen Recording** starts a region, a window or the screen (the display the pointer is on), and has
+  two switches: **Record the microphone** and **Record the computer's sound**. Both are off until you turn them on, and
+  the choice stays, for ⌘⌥R too.
+- A window is recorded as the place it was in: what comes over it is in the video, and it isn't followed if it moves. A
+  region over two displays is cut to the one with most of it.
+- It records 60 pictures a second, 30 when the area is larger than 2560×1440 pixels.
+- From a terminal or a key of your own: `nightdrive screen-record toggle region` (or `window`, `screen`), and `stop`.
+- Claude can record too, when you allow each one ([What each area gives](claude.md#what-each-area-gives)), and
+  a rule can act on a finished video ([Signals](signals.md)).
+
+To film an app's window without your desktop in it, for a demo: `nightdrive testwin record`
+([The sandbox](sandbox.md#one-apps-window-nightdrive-testwin)).
 
 ## Games
 

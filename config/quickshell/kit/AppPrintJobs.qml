@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "FilePath.js" as FilePath
 
 // AppPrintPanel's side that talks to CUPS, through `nightdrive printers` (config/printers/cli.py, docs/printing.md), the
 // same command Settings, the top bar and Claude use: which printers are here now (list --json: only those on this
@@ -21,12 +22,6 @@ QtObject {
 
     function label(p) { return p.dnssd_name || p.info || p.name }
     function base(p) { return p.slice(p.lastIndexOf("/") + 1) }
-    // A path as `nightdrive printers --wire` reads it (Files' Format.wire): "%" as "%25", and a byte that isn't UTF-8
-    // (Python's surrogateescape, U+DC80–U+DCFF, which Qt drops from argv) as "%XX" (#4895)
-    function wire(s) {
-        return String(s).replace(/%|[\uD800-\uDBFF][\uDC00-\uDFFF]|[\uDC80-\uDCFF]/g, m =>
-            m === "%" ? "%25" : m.length === 1 && m.charCodeAt(0) >= 0xDC80 ? "%" + (m.charCodeAt(0) - 0xDC00).toString(16).toUpperCase() : m)
-    }
 
     function refresh() {
         loading = true
@@ -81,7 +76,7 @@ QtObject {
         queue = queue.slice(1)
         printer.file = job.path
         // --wire, every argument so: a Latin-1 name keeps the byte Qt drops from argv (#4895)
-        printer.command = [nightdrive, "printers", "--wire", "print", wire(job.path)].concat(job.args.map(wire)).concat(["--json"])
+        printer.command = [nightdrive, "printers", "--wire", "print", FilePath.wire(job.path)].concat(job.args.map(FilePath.wire)).concat(["--json"])
         printer.running = true
     }
     function done() {

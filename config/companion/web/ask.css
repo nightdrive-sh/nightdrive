@@ -1,5 +1,24 @@
-/* Ask Claude's view (ask.js, #4397): a session's view's frame (app.css .detail), with the toast's steps, answer and
-   cards of what Claude found */
+/* Ask Claude's drawer (ask.js, #4397, #5789): a sheet from the bottom over the page, dimmed under it by .ask-shade, in the
+   part of the screen that shows (keyboard.js), so its field sits on the keyboard. Its head, conversation and buttons are a
+   session's view's (app.css), with the toast's steps, answer and cards of what Claude found */
+.askscrim { display: block; padding: 0; background: none; }
+.ask-shade { position: absolute; inset: 0; background: rgb(0 0 0 / .6); touch-action: none; }
+.askview { position: absolute; left: 0; right: 0; margin: 0 auto; max-width: 760px;
+           --gap: calc(env(safe-area-inset-top) + clamp(12px, 7vh, 64px));
+           top: calc(var(--vtop, 0px) + var(--gap)); height: calc(var(--vh, 100%) - var(--gap));
+           display: flex; flex-direction: column; gap: 14px; background: var(--bg); border: 1px solid var(--line); border-bottom: 0;
+           border-radius: 20px 20px 0 0; box-shadow: 0 -12px 32px rgb(0 0 0 / .5); will-change: transform;
+           padding: 0 max(16px, env(safe-area-inset-right)) max(16px, calc(env(safe-area-inset-bottom) - 8px))
+                    max(16px, env(safe-area-inset-left)); }
+html.kb .askview { --gap: calc(env(safe-area-inset-top) + 8px); padding-bottom: 8px; }
+/* its ground on past the screen's part that shows, as .detail's (an iPad's shortcut bar) */
+.askview::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 100vh; background: var(--bg); }
+.askview.writing .dfoot { display: none; }
+.askview > .dhead { flex: none; padding: 0; touch-action: none; }
+.askview > .log { overscroll-behavior: contain; }
+.ask-grab { flex: none; height: 24px; margin: 0 -16px -14px; padding: 0; display: flex; align-items: center; justify-content: center;
+            touch-action: none; }
+.ask-grab::before { content: ""; width: 40px; height: 5px; border-radius: 3px; background: var(--border); }
 .askview .dhead .pill[data-ask="new"] { flex: none; height: 44px; padding: 0 14px; }
 @media (max-width: 600px) { .askview .dhead .pill[data-ask="new"] span { display: none; } }
 .ask-step { display: flex; align-items: center; gap: 8px; font-size: var(--fs-small); color: var(--dim); line-height: 1.4; }

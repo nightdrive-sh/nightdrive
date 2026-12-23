@@ -270,7 +270,6 @@ ShellRoot {
                 visible: win.sidebarShown
                 showNew: win.onePane
                 navShown: win.navShown
-                rowsTop: nav.contentTop
                 drag: drag
                 onShowNav: win.toFolders()
                 onNewNote: win.newNote("")

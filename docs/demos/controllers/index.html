@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Controllers – a device drawn, an action for each control (#5754)</title>
+<!--
+  A design demo for Controllers (#5353; what is decided so far is in its note): a Launchkey MK3 and an Xbox controller,
+  each drawn, and an action picked for each of their knobs, pads, sticks and buttons. The pads are lit as they would be
+  live: a Claude run's state, a light's own colour. All of it is made up; nothing real is turned.
+  Jari picked (23.12.2026) the view "side", which the page opens with; the bottom bar (or V) still has the ways not taken:
+    view    side (the picked control's actions in a pane that stays), card (the drawing has the window, the actions come
+            as a card at the control) or list (the drawing small, every control in words under it)
+    labels  names (each action's name on the drawing; what was suggested, not picked apart) or icons
+  Also there: Studio open and a game running (each takes its device, and gives it back), and the window's width.
+  For pictures: ?view= &labels= &studio=open &game=on &width= &dev=xbox &pick=pad1 (a control's id in data.js, its
+  actions open), &still (the runs stay as they are).
+  Keys: ? shows them. Files: data.js the actions and the devices, live.js what they do and the lights, draw.js the
+  drawing, picker.js a control's actions, app.js the window; controllers.css the app, device.css the drawing.
+-->
+<link rel="stylesheet" href="../kit/desk.css">
+<link rel="stylesheet" href="controllers.css">
+<link rel="stylesheet" href="device.css">
+</head>
+<body>
+<script src="../kit/desk.js"></script>
+<div id="stage"><div id="window"></div></div>
+<div id="keys"><div class="card"><h2>Keys</h2><dl>
+  <dt>← ↓ ↑ →</dt><dd>From control to control (or H J K L)</dd><dt>⏎</dt><dd>Its actions: type to search, ⏎ picks</dd><dt>D</dt><dd>No action</dd><dt>⌘Z</dt><dd>Undo</dd><dt>1 2</dt><dd>The devices</dd><dt>Esc</dt><dd>Close</dd></dl>
+  <h2>As a hand on the device (the demo’s own)</h2><dl><dt>Space</dt><dd>Press it</dd><dt>+ −</dt><dd>Turn it (or drag it, or the mouse wheel)</dd><dt>V</dt><dd>The next way to show the device</dd></dl></div></div>
+<script src="data.js"></script>
+<script src="live.js"></script>
+<script src="draw.js"></script>
+<script src="picker.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

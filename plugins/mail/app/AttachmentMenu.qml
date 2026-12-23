@@ -35,10 +35,7 @@ Item {
 
     // chip: the chip clicked; pos: the click in its coordinates
     function show(chip, pos, msg, f) {
-        spot.parent = chip
-        spot.x = pos.x - 24                  // AppMenu shows 24 px right of its anchor: the corner at the pointer
-        spot.y = pos.y
-        menu.open(spot, items(msg, f))
+        menu.openAt(chip, pos, items(msg, f))
     }
     function items(msg, f) {
         const rows = [
@@ -59,7 +56,6 @@ Item {
         })
     }
 
-    Item { id: spot; width: 1; height: 0 }
     AppMenu {
         id: menu
         c: root.c

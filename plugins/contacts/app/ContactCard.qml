@@ -104,7 +104,7 @@ Flickable {
         onClicked: app.newContact()
     }
     // The buttons' top: the large ones' middle level with the sidebar's logo and the search (Calendar's header, #3977)
-    readonly property int buttonsY: width >= 420 ? c.top - (c.compact ? 0 : 2) - 7 : 16
+    readonly property int buttonsY: width >= 420 ? c.barTop : 16
     AppButton {
         id: editButton
         visible: card.p !== null

@@ -6,19 +6,20 @@ as it is. A file that can't be drawn gets an empty mark under fail/nightdrive-fi
 changes.
 
     thumbs.py SIZE PATH...      # SIZE: large (256 px) or x-large (512 px)
-    thumbs.py --wire SIZE PATH...   # the paths as Format.wire writes them: a byte that isn't UTF-8 as "%XX" (#4895)
+    thumbs.py SIZE --paths-from -   # the paths on stdin, NUL between them, as Format.wire writes them: a byte that
+                                    # isn't UTF-8 as "%XX" (#4895). A large folder's would pass argv's limit (#5785)
 
 prints one JSON line per file it has a thumbnail for, {"path", "thumb"}, as each is ready: those in the cache first,
 then the ones drawn, a few at a time. Files of other kinds print nothing. Pictures are drawn with GdkPixbuf, a PDF's
 first page with pdftoppm, a video's frame with ffmpeg, a 3MF's or STL's picture with model3d.py and a G-code's with
 gcode.py (the same kinds the preview draws, peek.py).
 """
-import hashlib, json, os, stat, subprocess, shutil, sys, tempfile
+import hashlib, json, os, stat, subprocess, shutil, sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import quote, unquote_to_bytes
 
-import gcode, model3d
+import gcode, leftovers, model3d
 from peek import IMAGES, VIDEOS
 
 SIZES = {"large": 256, "x-large": 512}
@@ -62,12 +63,14 @@ def _pixbuf():
     return GdkPixbuf
 
 
-def valid(png, mtime):
-    """A thumbnail in the cache is good while its Thumb::MTime is the file's"""
+def valid(png, st):
+    """A thumbnail in the cache is good while its Thumb::MTime is the file's, and its Thumb::Size where it has one: the
+    time is in whole seconds, and a picture drawn half written is often done within the same one (#5785)"""
     try:
         GdkPixbuf = _pixbuf()
         pb = GdkPixbuf.Pixbuf.new_from_file(str(png))
-        return pb.get_option("tEXt::Thumb::MTime") == str(mtime)
+        return (pb.get_option("tEXt::Thumb::MTime") == str(int(st.st_mtime))
+                and pb.get_option("tEXt::Thumb::Size") in (None, str(st.st_size)))
     except Exception:
         return False
 
@@ -85,24 +88,17 @@ def _scaled(src, px):
 def _save(pb, out, u, st):
     """Written beside its place first and moved in, so another app never reads half a file"""
     out.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    fd, tmp = tempfile.mkstemp(dir=out.parent, suffix=".part")
-    os.close(fd)
-    try:
-        pb.savev(tmp, "png", ["tEXt::Thumb::URI", "tEXt::Thumb::MTime", "tEXt::Thumb::Size", "tEXt::Software"],
-                 [u, str(int(st.st_mtime)), str(st.st_size), "Nightdrive Files"])
-        os.chmod(tmp, 0o600)
-        os.replace(tmp, out)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
+    _, png = pb.save_to_bufferv("png", ["tEXt::Thumb::URI", "tEXt::Thumb::MTime", "tEXt::Thumb::Size", "tEXt::Software"],
+                                [u, str(int(st.st_mtime)), str(st.st_size), "Nightdrive Files"])
+    leftovers.write(out, png)
 
 
 def _render(path, k, px, tmpdir):
     """A PDF's first page, a video's frame, a model's or a G-code's picture in tmpdir; None when the tool is missing or fails"""
     if k == "model":
-        return model3d.picture(path, tmpdir)
+        return model3d.picture(path, tmpdir, run=leftovers.run)
     if k == "gcode":
-        return gcode.picture(path, tmpdir)
+        return gcode.picture(path, tmpdir, run=leftovers.run)
     out = Path(tmpdir) / "frame.png"
     if k == "pdf":
         cmd = ["pdftoppm", "-png", "-f", "1", "-l", "1", "-singlefile", "-scale-to", str(px), str(path), str(out)[:-4]]
@@ -114,7 +110,7 @@ def _render(path, k, px, tmpdir):
         return None
     for attempt in (cmd, cmd[:4] + cmd[6:]) if k == "video" else (cmd,):
         try:
-            subprocess.run(attempt, capture_output=True, timeout=TIMEOUT, check=True)
+            leftovers.run(attempt, timeout=TIMEOUT, check=True)
             if out.exists() and out.stat().st_size:
                 return out
         except (OSError, subprocess.SubprocessError):
@@ -134,10 +130,9 @@ def draw(path, size):
     if not stat.S_ISREG(st.st_mode):
         return None
     u, out, fail = names(path, size)
-    mtime = int(st.st_mtime)
-    if out.exists() and valid(out, mtime):
+    if out.exists() and valid(out, st):
         return out
-    if fail.exists() and valid(fail, mtime):
+    if fail.exists() and valid(fail, st):
         return None
     px = SIZES[size]
     try:
@@ -146,7 +141,7 @@ def draw(path, size):
                 raise ValueError("too large")
             pb = _scaled(path, px)
         else:
-            with tempfile.TemporaryDirectory() as tmp:
+            with leftovers.folder() as tmp:
                 frame = _render(path, k, px, tmp)
                 if not frame:
                     raise ValueError("not drawn")
@@ -174,21 +169,21 @@ def emit(path, thumb):
 
 
 def main(argv):
-    if argv[1:2] == ["--wire"]:
-        argv = argv[:1] + [os.fsdecode(unquote_to_bytes(a)) for a in argv[2:]]
+    if argv[2:] == ["--paths-from", "-"]:
+        argv = argv[:2] + [os.fsdecode(unquote_to_bytes(p)) for p in sys.stdin.buffer.read().split(b"\0") if p]
     if len(argv) < 2 or argv[1] not in SIZES:
-        print("usage: thumbs.py large|x-large PATH...", file=sys.stderr)
+        print("usage: thumbs.py large|x-large PATH...|--paths-from -", file=sys.stderr)
         return 2
     size, paths = argv[1], [p for p in argv[2:] if kind(p)]
     # Those already in the cache at once, in the order given (the grid's, so the top ones come first)
     todo = []
     for p in paths:
         try:
-            mtime = int(os.stat(p).st_mtime)
+            st = os.stat(p)
         except OSError:
             continue
         _, out, _ = names(p, size)
-        if out.exists() and valid(out, mtime):
+        if out.exists() and valid(out, st):
             emit(p, out)
         else:
             todo.append(p)
@@ -200,7 +195,10 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    leftovers.stop_on_signals()      # the grid moved on to another folder
     try:
-        sys.exit(main(sys.argv))
-    except (BrokenPipeError, KeyboardInterrupt):     # the grid moved on to another folder
+        with leftovers.tmpdir():
+            code = main(sys.argv)
+        sys.exit(code)
+    except BrokenPipeError:
         sys.exit(0)

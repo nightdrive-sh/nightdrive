@@ -2,7 +2,6 @@
 4 bin/nightdrive SC2034
 1 bin/nightdrive.d/channel.sh SC2154
 1 bin/nightdrive.d/plugin-install.sh SC2046
-1 bin/nightdrive.d/plugin-switch.sh SC2154
 3 bin/nightdrive.d/repos.sh SC2154
 1 bin/nightdrive.d/update.sh SC2120
 5 bin/nightdrive.d/update.sh SC2154

@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Widgets
 import qs
 import qs.kit
+import "kit/FilePath.js" as FilePath
 
 // One game in the grid: its cover (2:3, Steam's library capsule), or for a game without one (a .desktop game) its icon
 // on a card of the theme's colours; the name under it, and while Steam downloads it, how far. A game you own in Steam
@@ -23,11 +24,10 @@ Item {
     height: coverWidth * 1.5 + 54
 
     // A path as a URL, each part encoded: a path with #, ? or % in it would load nothing (#4805)
-    function fileUrl(p) { return "file://" + p.split("/").map(encodeURIComponent).join("/") }
     // An icon by its .desktop Icon=: a path as it is, a name through the icon theme
     function iconSource(icon) {
         if (!icon) return ""
-        if (icon.startsWith("/")) return fileUrl(icon)
+        if (icon.startsWith("/")) return FilePath.url(icon)
         return Quickshell.iconPath(icon, true)
     }
 
@@ -44,7 +44,7 @@ Item {
         Image {
             id: art
             anchors.fill: parent
-            source: card.game.cover ? card.fileUrl(card.game.cover) : ""
+            source: FilePath.url(card.game.cover)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             sourceSize: Qt.size(card.coverWidth * 2, card.coverWidth * 3)

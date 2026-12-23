@@ -133,6 +133,11 @@ class HubSetupTest(unittest.TestCase):
         hubsetup.hubconf.write("hub.json", whole)
         self.assertIsNotNone(hubupdate.pending())
         self.assertIsNone(hubupdate.by_hand(hubupdate.pending()), "reachable from here: update runs it")
+        # hub.json is synced: by itself only to an address this computer has from its user or its Hub
+        other = dict(hubupdate.pending(), setup={"where": "jari@evil.example"})
+        self.assertEqual("nightdrive hub setup jari@evil.example chat update", hubupdate.by_hand(other, batch=True))
+        hubsetup.remote.remember("jari@evil.example")
+        self.assertIsNone(hubupdate.by_hand(other, batch=True))
         base = self.home / hubsetup.BASE
         (base / "soju/soju.db").write_bytes(b"the history")
         self.log.write_text("")

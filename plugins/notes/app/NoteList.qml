@@ -33,10 +33,9 @@ AppSidebar {
     // (/, ⌘F, the button), so a narrow list keeps its rows (#4404)
     readonly property bool searchShown: navShown || field.activeFocus || field.text !== ""
     title: searchShown ? "" : store.scopeName
-    // Beside the folders the search is level with their logo, and the first note's top with All notes' (rowsTop: the
-    // folders' contentTop), as Contacts' and Deck's (#3977); no line under the header
-    property real rowsTop: 0
-    readonly property int searchTop: c.top - (c.compact ? 0 : 2) - 7
+    // Beside the folders the search is level with their logo, and the first note's top with All notes'
+    // (c.rowsTop), as Contacts' and Deck's (#3977); no line under the header
+    readonly property int searchTop: c.barTop
     contentTop: searchShown ? searchTop : headerHeight + 13
     titleItems: [
         AppIconButton {
@@ -71,7 +70,7 @@ AppSidebar {
         Layout.leftMargin: root.c.inset + root.c.rowPad
         Layout.rightMargin: root.navShown ? 20 : root.titleItemsWidth + 8    // on the title's line: short of its buttons
         Layout.preferredHeight: collapsed ? 0 : 36
-        Layout.bottomMargin: collapsed ? 0 : root.navShown ? Math.max(10, root.rowsTop - root.searchTop - 36 - 2) : 10     // 2: the list's own top room
+        Layout.bottomMargin: collapsed ? 0 : root.navShown ? Math.max(10, root.c.rowsTop - root.searchTop - 36 - 2) : 10     // 2: the list's own top room
         collapsed: !root.searchShown
         c: root.c
         pixelSize: Theme.size.text

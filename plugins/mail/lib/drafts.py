@@ -39,10 +39,7 @@ import ids
 import recipients
 import redraft
 import unseen
-
-
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
+from ids import notmuch
 
 
 def addresses(value):

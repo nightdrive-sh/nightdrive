@@ -2,12 +2,20 @@
 """Places: names for Wi-Fi networks (work = "OfficeWiFi"), for reminders and commands that wait for arriving at or
 leaving one (Dashboard #3275). `nightdrive places …` runs it; Claude's tools (config/mcp/tools/places.json) use it.
 
-  places [list] [--json]           every place and its networks, and whether this computer is there now.
-                                   --json: {places: [{name, wifi, here}], wifi: [SSIDs now]}
+  places [list] [--json] [--for-claude]
+                                   every place, its networks and circle, and whether this computer is there now.
+                                   --json: {places: [{name, wifi, here, phone, centre}], wifi: [SSIDs now]}; phone:
+                                   the user's phone watches it. --for-claude: without centre, a position
   places here [--json]             the Wi-Fi now and the places it makes this: {wifi: [...], places: [names]}
   places add NAME [SSID…] [--json] adds the networks to NAME (made if it isn't there); without SSID the Wi-Fi now.
                                    --json: {name, wifi, place: {name, wifi, here}, added, created,
                                    shared: {ssid: [other places]}}
+  places centre NAME LAT LON [RADIUS] [--json]
+                                   the circle (radius in metres, 150) where the user's phone counts as being there;
+                                   the place is made if it isn't there. --json: {place, centre, created}
+  places centre NAME none [--json] takes the circle off
+  places phone watch|event         what the phone says, JSON on stdin; `phone hub` does what came through the Hub, and
+                                   `phone list` gives what it is to watch (place_report.py; Companion runs these)
   places remove NAME [--json]      takes the place away. --json: {name, removed: {name, wifi}}
   places forget NAME SSID [--json] takes one network off a place. --json: {place: {…}}
   places show NAME --json          {name, previous}: the place as JSON text ("null": none), for Claude's undo
@@ -26,9 +34,10 @@ import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import places  # noqa: E402  the places and the Wi-Fi now (places.py)
 import place_check  # noqa: E402  arriving and leaving (place_check.py, place_rules.py)
+import place_phone  # noqa: E402  the same by the user's phone (place_phone.py, place_report.py)
 
 USAGE = ("usage: places [list|here|add NAME [SSID…]|remove NAME|forget NAME SSID|show NAME|put NAME JSON"
-         "|check [--sleep|--wake]] [--json]")
+         "|centre NAME LAT LON [RADIUS]|centre NAME none|phone watch|event|hub|list|check [--sleep|--wake]] [--json]")
 
 
 def out(data, as_json, text):
@@ -39,10 +48,19 @@ def wifi_text(ssids):
     return ", ".join(ssids) or "no networks"
 
 
-def cmd_list(as_json):
+def view(r, wifi=None):
+    return places.view(r, places.current_wifi() if wifi is None else wifi, place_phone.watched(place_check.read_state()))
+
+
+def centre_text(c):
+    return f"{c['radius']} m around {c['lat']}, {c['lon']}"
+
+
+def cmd_list(as_json, for_claude=False):
     rows, wifi = places.load(), places.current_wifi()
-    views = [places.view(r, wifi) for r in rows]
-    lines = [f"{v['name']}: {wifi_text(v['wifi'])}" + ("  (here)" if v["here"] else "") for v in views]
+    views = [view(r, wifi) if for_claude else {**view(r, wifi), "centre": r.get("centre")} for r in rows]
+    lines = [f"{r['name']}: {wifi_text(r['wifi'])}" + (f", {centre_text(r['centre'])}" if r.get("centre") else "")
+             + ("  (here)" if v["here"] else "") for r, v in zip(rows, views)]
     out({"places": views, "wifi": wifi}, as_json,
         "\n".join(lines) or "No places yet. Add one with: nightdrive places add NAME [SSID…]")
 
@@ -63,7 +81,7 @@ def cmd_add(name, ssids, as_json):
     ssids = ssids or places.current_wifi()
     with places.editing() as rows:
         place, added, created, shared = places.add(rows, name, ssids)
-        result = {"name": place["name"], "wifi": list(place["wifi"]), "place": places.view(place, places.current_wifi()),
+        result = {"name": place["name"], "wifi": list(place["wifi"]), "place": view(place),
                   "added": added, "created": created, "shared": shared}
     if created:
         text = f"Added {place['name']}: {wifi_text(place['wifi'])}"
@@ -76,6 +94,48 @@ def cmd_add(name, ssids, as_json):
     out(result, as_json, text)
 
 
+def cmd_centre(name, args, as_json):
+    """args: LAT LON [RADIUS], or none"""
+    with places.editing() as rows:
+        if args == ["none"]:
+            place, created = places.clear_centre(rows, name), False
+        else:
+            try:
+                lat, lon, *radius = [float(a) for a in args]
+            except ValueError:
+                raise places.PlaceError("centre NAME LAT LON [RADIUS], as 60.1699 24.9384 150, or centre NAME none")
+            place, created = places.set_centre(rows, name, lat, lon, *radius[:1])
+    with place_check.locked_state() as state:
+        place_phone.forget(state, place["name"])    # another circle: where the phone is, is asked anew
+    c = place.get("centre")
+    out({"place": place["name"], "centre": c, "created": created}, as_json,
+        f"{place['name']}: {centre_text(c)}" if c else f"{place['name']} has no circle now")
+
+
+def cmd_phone(what):
+    """Always JSON: Companion's server and the Hub client read it. Exit 3: it failed here, and may be tried again."""
+    import place_report
+    try:
+        phone(place_report, what)
+    except (place_report.NoBus, OSError) as e:
+        print(e, file=sys.stderr)
+        sys.exit(3)
+
+
+def phone(place_report, what):
+    if what in ("hub", "list"):
+        result = place_report.from_hub() if what == "hub" else place_report.for_phone()
+    else:
+        try:
+            given = json.load(sys.stdin)
+        except ValueError:
+            given = None
+        if not isinstance(given, dict):
+            raise places.PlaceError("phone reads one JSON object on stdin")
+        result = (place_report.watch if what == "watch" else place_report.event)(given)
+    print(json.dumps(result, ensure_ascii=False))
+
+
 def cmd_remove(name, as_json):
     with places.editing() as rows:
         gone = places.remove(rows, name)
@@ -85,8 +145,8 @@ def cmd_remove(name, as_json):
 def cmd_forget(name, ssid, as_json):
     with places.editing() as rows:
         place = places.forget(rows, name, ssid)
-        view = places.view(place, places.current_wifi())
-    out({"place": view}, as_json, f"{place['name']} now has {wifi_text(place['wifi'])}")
+        now = view(place)
+    out({"place": now}, as_json, f"{place['name']} now has {wifi_text(place['wifi'])}")
 
 
 def cmd_put(name, previous, as_json):
@@ -96,7 +156,7 @@ def cmd_put(name, previous, as_json):
         raise places.PlaceError("put takes a place as JSON, or null.")
     with places.editing() as rows:
         place = places.put(rows, name, previous)
-    out({"place": place}, as_json, f"Set {place['name']} back" if place else f"Took {name} away")
+    out({"place": place and view(place)}, as_json, f"Set {place['name']} back" if place else f"Took {name} away")
 
 
 def cmd_check(event, as_json):
@@ -107,11 +167,11 @@ def cmd_check(event, as_json):
 def main(argv):
     as_json = "--json" in argv
     event = "sleep" if "--sleep" in argv else "wake" if "--wake" in argv else None
-    args = [a for a in argv if a not in ("--json", "--", "--sleep", "--wake")]
+    args = [a for a in argv if a not in ("--json", "--", "--sleep", "--wake", "--for-claude")]
     cmd, rest = (args[0], args[1:]) if args else ("list", [])
     try:
         if cmd == "list" and not rest:
-            cmd_list(as_json)
+            cmd_list(as_json, "--for-claude" in argv)
         elif cmd == "here" and not rest:
             cmd_here(as_json)
         elif cmd == "add" and rest:
@@ -124,6 +184,10 @@ def main(argv):
             print(json.dumps(places.snapshot(places.load(), rest[0]), ensure_ascii=False))
         elif cmd == "put" and len(rest) == 2:
             cmd_put(rest[0], rest[1], as_json)
+        elif cmd == "centre" and 2 <= len(rest) <= 4:
+            cmd_centre(rest[0], rest[1:], as_json)
+        elif cmd == "phone" and len(rest) == 1 and rest[0] in ("watch", "event", "hub", "list"):
+            cmd_phone(rest[0])
         elif cmd == "check" and not rest:
             cmd_check(event, as_json)
         elif cmd in ("-h", "--help", "help"):

@@ -64,9 +64,12 @@ in_box() { podman exec "$NAME" "$inside" "$@"; }
 # with different Containerfiles (a branch that adds a package) each keep theirs instead of rebuilding over each other
 inputs() { cat "$here/Containerfile" "$repo/packages.txt" "$repo/packages-hyprland.txt" "$repo/setup-hyprland-repo.sh" | sha256sum | cut -c1-16; }
 build() {
+  local arch; arch=$(podman info --format '{{.Host.Arch}}') || die "podman info failed"
   mkdir -p "$state"
   echo "Building the image $IMAGE:$(inputs) (from scratch ~10 min and ~4.5 GB, KWin brings much of KDE): log in $state/build.log"
-  podman build --label "nightdrive.inputs=$(inputs)" -t "$IMAGE:$(inputs)" -f "$here/Containerfile" "$repo" >"$state/build.log" 2>&1 \
+  # --platform: without it the base is whatever fedora:44 was last pulled here, also another architecture's (an amd64 one
+  # for a CI test), which fails under emulation ten minutes in; with it one that doesn't match is pulled again (#5768)
+  podman build --platform "linux/$arch" --label "nightdrive.inputs=$(inputs)" -t "$IMAGE:$(inputs)" -f "$here/Containerfile" "$repo" >"$state/build.log" 2>&1 \
     || { tail -30 "$state/build.log"; die "the build failed (log: $state/build.log)"; }
 }
 # An image built from the same inputs under another tag (the old :latest) is tagged, not built again

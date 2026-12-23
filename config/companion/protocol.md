@@ -417,11 +417,61 @@ The home's Studio card is there with the Studio plugin on (the state's `plugins`
 
 | Request | Answer |
 | --- | --- |
-| `GET /api/studio` | `{ songs: [{ id, name, host, seconds, changed, url }], hosts }`, newest first: `id` is `HOST/NAME`, `changed` when the song last changed (epoch s), `url` its file |
+| `GET /api/studio` | `{ songs: [{ id, name, host, seconds, changed, url }], hosts, control }`, newest first: `id` is `HOST/NAME`, `changed` when the song last changed (epoch s), `url` its file, `control` whether this computer has Studio to control (below) |
 | `GET /api/studio/HOST/NAME.m4a` | the song's AAC, in byte ranges as media.py serves (`206`); `404` for anything but one file in one computer's folder |
 
 - A song is listed by its `NAME.json` and only with its `.m4a` beside it; names are checked (no dots first, no `/`,
   no link out of the folder), as any device of the person's may write there.
+
+### Studio's control surface
+
+The song open in Studio on this computer, turned from an iPad while its keyboard is played (#5292). The Studio view's
+Control (`web/studiocontrol.js`, #5727) shows it: `studiolive.js` keeps the stream and sends, `studiosound.js` has the
+sounds, `studiofx.js` the effects (#5729), `studiomixer.js` the mixer (#5730), `studioscope.js` the curve, `studioknob.js` a slider, `studioawake.js` the screen kept on (#5731), all in Studio's own words, ranges and presets
+(`studiolibs.js`, shared by `lib/sharedjs.py`). `lib/studiolive.py` passes between the page and Studio's window, which listens on
+`$XDG_RUNTIME_DIR/nightdrive/studio-remote.sock` (`plugins/studio/app/RemoteControl.qml`) and checks every change
+(`remote.js`). With two Studios open the first has it.
+
+| Request | Answer |
+| --- | --- |
+| `GET /api/studio/live` | an event stream, open only while the view shows |
+| `POST /api/studio/live` `{ client, era, ops, held, levels }` | `200 { ok }` once Studio has made the changes. `409 { gone }`: no such stream, open it again. `409 { stale }`: the song was replaced meanwhile. `400`: a change it doesn't take. `503`: Studio isn't open, or didn't answer in 3 s |
+| `POST /api/studio/open` | opens Studio's window on the computer, or brings it forward: `200 { ok }` once started (the stream says when it is there), `400` where Studio isn't installed |
+
+The stream's events:
+
+- `state` `{ client, open, era, parts }`: the whole, at the start and when Studio opens or closes (`open` false, `parts`
+  empty). `client` names this stream in the page's POSTs.
+- `change` `{ era, parts }`: the parts that changed, each whole. At most one in 30 ms; only the newest waits for a slow page.
+- `levels` `{ levels: { track id: peak }, peak, input }` (`input`: the armed track's input), each the loudest since the last, at most ten a second and only when they
+  change, once a POST has said `levels: true` (until `false`; a new stream, or Studio opened again, needs it said again).
+- `say` `{ text }`: something went wrong in Studio (a take the disk refused, nothing recorded), in its words to show.
+- `ping` every 15 s without another.
+
+The parts: `song` `{ name, tempo, bars, beatsPerBar, undo, redo }` (null with none open), `tracks`
+`[{ id, name, kind, volume, pan, mute, solo }]`, `picked` (a track's id), `sound` of the picked track
+(`{ track, kind }` and its `synth`, `fm`, `kit`, or `program` and `sound`), its `effects` and the `master`'s
+(`[{ type, on, params }]`), `transport` `{ playing, recording, counting, countLeft, canRecord, noTake, armed, metronome, beat }` (`countLeft`: the count-in's beats left in its bar, 4 3 2 1; `canRecord`: a take begun now would record something, else `noTake` says why not; `armed`: the audio track whose input is open for a take, or null; `beat`: whole beats from the song's start, the playhead's or the marker's, so once a beat while playing) and `instruments`
+`{ kits, programs }`. Never the notes.
+
+`ops` is a list of changes, made all or none. Values are the song's own (`synthrows.js`, `fm_presets.js`, `effects.js`,
+`mix.js` name and range them); a number past its ends stops there:
+
+| `op` | Its fields |
+| --- | --- |
+| `synth`, `fm`, `sound` | `track`, `values` `{ control: value }`; a synth row's `null` puts it back at its preset's place |
+| `mix` | `track`, `values`: `volume`, `pan`, `mute`, `solo` |
+| `effect` | `track` (or `"master"`), `index`, `type`, and any of `values`, `preset`, `on` |
+| `preset`, `kit`, `program`, `pick` | `track`, and `name`, `kit` or `program` |
+| `arm` | `track` (an audio track), `on`; one at a time, not an undo step |
+| `button` | `name`: `play`, `stop`, `restart`, `punch` (Record: from a stop after the count-in, while playing in and out at once), `record` (a take again from the marker after the count-in), `click` (the metronome); `undo` and `redo`, each alone |
+
+- `era` is the one last told in the stream: a change made for a song since replaced (another opened, an undo) is refused.
+  Only the transport's buttons need none. Take it from the stream alone, never guess the next.
+- `held: true` says fingers are still down after this. All until a POST without it is one undo step. While they rest,
+  say it again every second (`ops: []`): the step ends after 3 s of silence, or when the stream closes.
+- Send one POST at a time, with only the newest value of each control.
+- `/studiolag.html`, opened by its address, measures the way to Studio and back from the device it is open on.
 
 ## Recorder
 
@@ -620,10 +670,11 @@ The app's Desktop view shows the computer's own screen over VNC (`lib/vncshare.p
 
 Nightdrive's iOS app (iPhone and iPad; its own repo,
 [nightdrive-companion](https://github.com/nightdrive-sh/nightdrive-companion)) shows this page in a web view and adds,
-before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 6, device: "iPad", SpeechRecognition,
-microphone, settings, desktop, recorder }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
+before the page's scripts run, `window.nightdrive`: `{ app: "ios", version: 7, device: "iPad", SpeechRecognition,
+microphone, settings, desktop, awake, recorder }`. A browser has no `window.nightdrive`; version 1 (no `device`, `microphone`, `remote`) is the
 app's first, version 2 has no `settings`, version 3 (build 112) doesn't bring new files on a reload, version 4 has no
-`desktop`, version 5 no `recorder`.
+`desktop`, version 5 no `recorder`, version 6 no
+`awake`.
 
 `recorder` (bridge 6, #5511) is the app's own recorder: `start()`, `pause()`, `resume()`, `save()` and `look()` post
 `{ op }` to `webkit.messageHandlers.nightdriveRecorder`, and the app answers each, and four times a second while it
@@ -638,6 +689,10 @@ The page calls it when the computer's name in its top bar is tapped.
 RoyalVNC), which asks for it with `/api/vnc/start` and ends it with `/api/vnc/stop` when it closes or the app leaves
 the front (#3185's contract). The home's Desktop card calls it; the card is there only when `desktop` is, and dims with
 the computer off, as Sessions' does.
+
+`awake(on)` (bridge 7, #5731) posts `{ id: 0, op: "awake", on }`: the app keeps the screen on until `false`, a page's load
+or the page's end. Studio's Control says it while it has a song (`web/studioawake.js`), and lets go a minute after Studio
+closed or the computer went; without it (a browser, an older app) it asks for the browser's Wake Lock.
 
 `SpeechRecognition` is the app's own dictation (Apple's speech recognition, natively) in the Web Speech API's shape:
 `lang`, `continuous`, `interimResults`, `start()`, `stop()`, `abort()`, and `onstart`, `onresult` (`results[0][0].transcript`:
@@ -675,8 +730,9 @@ address to this computer's VAPID key, and subscribes here:
 - `DELETE /api/push/subscribe` (`X-Companion: 1`) `{device}` drops it; 200 also when there was none.
 
 A push is Web Push, aes128gcm (RFC 8291) with VAPID (RFC 8292, `sub` the project's address), TTL 4 hours, Urgency
-high. Its plaintext is JSON `{title, body, app, task?, open?, remind?}`: `app` is `tasks`, `claude`, `remind` or `forge`, `task` a
-task's number, `open` a session's id (or `ask`, `card`), `remind` a reminder's id. A relay's 404 or 410 drops the
+high. Its plaintext is JSON `{title, body, app, task?, open?, remind?, host?}`: `app` is `tasks`, `claude`, `remind` or `forge`, `task` a
+task's number, `open` a session's id (or `ask`, `card`), `remind` a reminder's id, `host` its computer's name on the Hub (Through the
+Hub, below). A relay's 404 or 410 drops the
 subscription. What goes (lib/pushwatch.py, from the
 signal bus):
 
@@ -712,10 +768,102 @@ A reminder's notification has the desktop banner's buttons (#4498): Done, and La
 | `POST /api/remind/ID/later` | `{ "choice": "15" }`, `"60"` or `"tomorrow"` | `remind later ID CHOICE` |
 
 with `X-Companion: 1`, as the app's own request (lib/remindapi.py). The reminder's banner leaves the desktop too. →
-`{ ok: true, reminder: { id, message, at } }` (`at` Later's time); 404 `No open reminder …` when it isn't open any more
+`{ ok: true, reminder: { id, message, at } }` (`at` Later's time); 404 `No open reminder …` when it is neither open nor waiting for the unlock
 (done on the desktop, or another device's press came first: the app says nothing; a computer without the request
 answers 404 `No such request`), 400 for a bad id or choice, 500 when remind failed (a Later whose timer didn't
 start: it stays open). The app says a failure in a notification of its own. The demo answers any id.
+
+### Through the Hub
+
+Where the Hub's reminders are on (`nightdrive hub setup … rules on`, docs/hub.md, #5733), a reminder its computer hasn't
+told a minute past its time comes from the Hub's machine instead (config/hub/rules), and its Done and Later can go
+there when the computer doesn't answer. Every such push is the same one, signed with that computer's key: title, body,
+`app`, `remind`, and `host`, which a push has only where the Hub takes the answers.
+
+The Hub's collection `remind`, JSON files each written by one side only (config/signals/remind_hub.py):
+
+| File | By | What |
+| --- | --- | --- |
+| `service.json` | `rules on` | `{on, hub, service, code, setup}`: the service is there: on which Hub (its id), and which one tells |
+| `push/HOST.json` | the computer | `{key, subs}`: its push key and its phones |
+| `waiting/HOST/ID.json` | the computer | `{id, at, message}`: a reminder that waits, gone once told or cancelled |
+| `sent/HOST/ID.json` | the service | `{id, at, sent, to}`: told for the time `at`, to these devices |
+| `answers/HOST/ID.json` | a phone | the answer, below |
+| `places/HOST/DEVICE.json` | a phone | its arrivals and leavings: Places, below |
+
+The phone reads `service.json` first: `on`, and its `hub` the Hub that answers, or nobody would read the answer.
+An answer is written over the one there, if any (the Hub's `PUT` with `base`; on a `409` again with its version, unless
+the answer there has a newer `made`):
+
+```json
+{ "id": "a1b2c3d4", "action": "later", "at": 1798000200, "message": "Tea", "made": 1797999300 }
+```
+
+- `action`: `done`, or `later` with `at`, the new time in Unix seconds as the phone counts it (now + 15 or 60 min,
+  tomorrow at 9:00 by its clock; at most 8 days ahead).
+- `made`: when it was pressed, Unix seconds. It answers the reminder as it had come to the phone by then, also one that
+  still waits on the computer for the unlock: one put off or set again on the computer after that is left alone.
+- `message`: the notification's body, which the service tells at Later's time if the computer still sleeps.
+
+The computer does it at its next sync, a late reminder's before that is shown, and deletes the file
+(`remind answers`). `HOST` and `ID` are `[A-Za-z0-9_-]{1,64}`; a file that isn't an answer is deleted.
+
+## Places
+
+The app tells when the phone comes to one of the user's places or leaves it (docs/reminders.md › Places, #5790), so "when
+I come home" comes with the computer at home all along. It watches a circle around each place itself (iOS's region
+monitoring), off until the user turns it on. Only the crossing leaves the phone, never its position; the one position
+it sends is a place's centre, when the user presses *Set to where I am now*. `lib/placesapi.py`, over `places`.
+
+`GET /api/places` →
+
+```json
+{ "host": "laptop-2343653c", "hub": "<the Hub's id, or null>", "key": "<64 hex digits>",
+  "places": [ { "place": "home", "centre": { "lat": 60.1699, "lon": 24.9384, "radius": 150 } },
+              { "place": "work", "centre": null } ] }
+```
+
+`radius` is in metres. A place without a centre isn't watched. 404 on a computer before this. The app asks when it comes
+to the front, and keeps the last answer for the background.
+
+| Request (`X-Companion: 1`) | Body | |
+| --- | --- | --- |
+| `POST /api/places/centre` | `{place, lat, lon, radius?}`, or `{place, centre: null}` | sets a place's circle (radius 50–5000 m, else the one it has or 150), or takes it off. A new name makes a place. → `{ok, place, centre, created}` |
+| `POST /api/places/watch` | `{device, name, places: [{place, here}]}` | everything the phone watches now, in place of its last list, and whether it is inside each circle. Tells nothing. `[]` when the user turns it off. → `{ok, watching: [names]}` |
+| `POST /api/places/event` | `{device, place, event, made, left?}` | one crossing. → `{ok, place, event, told}` |
+
+- `device`: the install's id, as in Push; `name` "iPhone".
+- Send `watch` after turning it on, after each change of the list or of a circle (a changed one is forgotten here until
+  then), and when the app comes to the front (a phone not heard of in 14 days is forgotten here). It puts right what the
+  computer has wrong, untold; a crossing still on its way counts when it comes.
+- `event`: `arrive` or `leave`. `made`: when it happened, Unix seconds. Sending one again is harmless: one no newer than
+  the last known does nothing.
+- `left`, on an arrival: when the phone last went out of this circle, if it knows. The computer may have been off then,
+  and else takes the phone for one that never went.
+- `told: false` is no error: known already, told by the computer's Wi-Fi within 15 minutes, or back in under 10 minutes.
+- 400 with why for a bad body, 404 for a place that is gone or has no circle (drop the event, ask for the list again),
+  500 when it failed here, as before the desktop's session is up (send it again, or by the Hub).
+
+A told crossing is the signal `place.arrive` or `place.leave` with `by` `phone`, and where the phone is, the state
+`place.phone`.
+
+**With the computer off** (no answer, or 5xx), the event goes to the Hub, if `hub` is the id of the one the app has: the
+file `places/HOST/DEVICE.json` of its collection `remind`, `HOST` being `host` above and `DEVICE` the device. It needs
+no `service.json`: only this computer reads it.
+
+```json
+{ "device": "<the install's id>",
+  "places": { "home": { "event": "arrive", "made": 1798000200, "left": 1797996600, "mac": "<64 hex digits>" } } }
+```
+
+`mac` says that the phone wrote it, as others sync that collection too: HMAC-SHA256, in hex, with `key` above (its 32
+bytes), of these lines joined by `\n`: `nightdrive-place-1`, the device, the place, the event, `made`, and `left` (empty
+without one). The computer drops a crossing without it.
+
+It has each place's latest crossing that the computer hasn't answered, and is written over whole (`PUT` with `base`; on a
+`409` again with the version there). The computer does what is in it at its next sync and deletes it. A crossing over a
+day old changes only where the phone is. With neither in reach the app keeps the latest crossing of each place and
+tries again when it next can (the next crossing, the app opened).
 
 ## The app's copy
 

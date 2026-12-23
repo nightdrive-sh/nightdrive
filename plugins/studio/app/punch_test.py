@@ -48,10 +48,18 @@ ShellRoot {
         property real peak: 0
         property var sent: []
         signal midi(var m)
+        signal recorded(var m)
+        signal recordBegun()
+        signal failed(string message)
+        signal armAnswered(string error)
+        property string takeError: ""
+        property bool slow: false           // as the real one: it says it has stopped a moment later
+        property int took: 0                // takes begun (record)
         function send(o) {
             // Only the transport: the song itself goes to the engine on every edit
             if (["play", "stop", "locate"].indexOf(o.cmd) >= 0) sent.push(o)
-            if (o.cmd === "stop") { playing = false; counting = false }
+            if (o.cmd === "record") took++
+            if (o.cmd === "stop" && !slow) { playing = false; counting = false }
         }
         function quit() {}
     }
@@ -122,6 +130,60 @@ ShellRoot {
                 () => { root.playAt(22)
                         findNamed(studio, "studioKeys").pressed({ key: Qt.Key_R, text: "r", modifiers: 0, isAutoRepeat: false, accepted: false })
                         o.rKey = { sent: root.sent(), state: root.state() }; studio.stop() },
+                // Stop and Rec before the engine has stopped (#5728): the count-in once it has, not a punch-in
+                () => { root.playAt(6); eng.slow = true; studio.stop(); root.press("punch")
+                        o.stopRec = { sent: root.sent(), state: root.state() }; eng.playing = false },
+                () => { o.stopRecThen = { sent: root.sent(), state: root.state() }; studio.stop(); root.sent() },
+                // And a Stop after them takes it back
+                () => { root.playAt(6); studio.stop(); root.press("punch"); studio.stop(); root.sent(); eng.playing = false },
+                () => { o.takenBack = { sent: root.sent(), state: root.state() } },
+                // Rec and Play, or from the start, before the engine has said a word: stopped; recording from there
+                () => { root.press("punch"); root.press("play"); o.recPlay = { sent: root.sent(), state: root.state() } },
+                () => { root.press("punch"); root.press("restart"); o.recRestart = { sent: root.sent(), state: root.state() }
+                        studio.stop(); root.sent() },
+                // An audio take: out and in again before the first is put down, the second after it and ended by Stop
+                () => { studio.audioTakes.armed = 1; eng.armed = 1; eng.took = 0; root.playAt(2)
+                        root.press("punch"); root.press("punch"); root.press("punch")
+                        o.outIn = [eng.took, studio.audioTakes.recording, studio.recording]
+                        eng.recorded({ track: 1, path: "", start: 2, len: 0, dropped: 0 })
+                        o.outInThen = [eng.took, studio.audioTakes.recording, studio.recording]
+                        studio.stop(); o.outInStop = [studio.audioTakes.ending, studio.recording]
+                        eng.recorded({ track: 1, path: "", start: 2, len: 0, dropped: 0 }) },
+                // Nothing would be recorded (#5767): an audio track picked and none armed, its input still opening, no
+                // keyboard. Not begun from a stop, while it plays or by ⇧ Rec, the song playing on, and said why
+                () => { const s = studio.songModel
+                        eng.slow = false; eng.playing = false; studio.audioTakes.armed = -1; eng.armed = -1
+                        s.addTrack("audio"); s.setTrack(s.picked, { name: "Voice" }); root.sent()
+                        const tried = name => { studio.message = ""; root.press(name)
+                            return { sent: root.sent(), state: root.state(), said: studio.message, bad: studio.messageBad } }
+                        o.unarmed = [tried("punch")]
+                        root.playAt(3); o.unarmed.push(tried("punch"), tried("record"))
+                        eng.playing = false; studio.audioTakes.armed = studio.track.id; o.opening = tried("punch")
+                        eng.armed = studio.track.id; o.armed = tried("punch"); studio.stop()
+                        eng.recorded({ track: studio.track.id, path: "", start: 0, len: 0, dropped: 0 })
+                        studio.audioTakes.armed = -1; eng.armed = -1; s.pick(0); eng.midiPorts = []; root.sent()
+                        o.nothing = tried("punch"); o.shown = studio.canRecord
+                        // An audio take alone, ended or never begun without Stop: Record goes out with it
+                        const t = studio.audioTakes, voice = s.project.tracks[1].id
+                        const end = () => { eng.recorded({ track: voice, path: "", start: 0, len: 0, dropped: 0 }); return [studio.recording, studio.counting, studio.message] }
+                        const go = beat => { t.arm(voice); eng.armed = voice; eng.armAnswered(""); eng.takeError = ""
+                                             if (beat) root.playAt(beat); else eng.playing = false
+                                             studio.message = ""; root.press("punch") }
+                        s.pick(1)
+                        go(); o.wasCounting = studio.counting; t.arm(-1); o.cutCount = end()
+                        go(3); eng.recordBegun(); o.wasRed = studio.recording; t.arm(-1); o.cutTake = [end()[0], eng.playing]
+                        go(3); eng.failed("No room"); o.neverBegun = [studio.recording, t.recording, t.ending]
+                        go(3); eng.recordBegun(); eng.failed("Another thing"); o.goesOn = [studio.recording, t.recording]
+                        // A full disk stays the reason
+                        eng.takeError = "No space left"; root.press("punch"); o.full = end()[2]
+                        // With a keyboard on a track of its own, Record goes on; the track armed meanwhile says so
+                        eng.midiPorts = ["keys"]; s.pick(0)
+                        go(3); eng.recordBegun(); t.arm(-1); end(); o.keysOn = studio.recording
+                        t.arm(voice); o.late = studio.message; root.press("punch"); t.arm(-1)
+                        // An input that failed to open late, another track armed since
+                        t.arming = 0; t.arm(1); t.arm(voice)
+                        while (t.arming > 1) eng.armAnswered("No such input")
+                        o.other = t.armed === voice; eng.armAnswered("No such input"); o.own = t.armed },
             ]
             tick.start()
         }
@@ -187,6 +249,51 @@ class KeyboardRec(unittest.TestCase):
             o = self.out[name]
             self.assertEqual(o["sent"], [], name)
             self.assertEqual(o["state"], {"counting": False, "recording": True, "playing": True}, name)
+
+    def test_rec_right_after_stop_counts_in_once_stopped(self):
+        still = {"counting": False, "recording": False}
+        o = self.out["stopRec"]
+        self.assertEqual((o["sent"], o["state"]), ([{"cmd": "stop"}], dict(still, playing=True)))
+        o = self.out["stopRecThen"]
+        self.assertEqual(o["sent"][0]["countIn"], 4)
+        self.assertTrue(o["state"]["counting"])
+        self.assertEqual(self.out["takenBack"], {"sent": [], "state": dict(still, playing=False)})
+
+    def test_play_or_restart_right_after_rec(self):
+        o = self.out["recPlay"]
+        self.assertEqual([s["cmd"] for s in o["sent"]], ["play", "stop"])
+        self.assertEqual(o["state"], {"counting": False, "recording": False, "playing": False})
+        o = self.out["recRestart"]
+        self.assertEqual([s["cmd"] for s in o["sent"]], ["play", "locate"])
+        self.assertEqual(o["state"], {"counting": False, "recording": True, "playing": False})
+
+    def test_an_audio_take_waits_for_the_one_before(self):
+        self.assertEqual(self.out["outIn"], [1, False, True])
+        self.assertEqual(self.out["outInThen"], [2, True, True])
+        self.assertEqual(self.out["outInStop"], [True, False])
+
+    def test_a_take_that_would_record_nothing(self):
+        still = {"counting": False, "recording": False}
+        for o, playing in zip(self.out["unarmed"], (False, True, True)):
+            self.assertEqual((o["sent"], o["state"], o["bad"]), ([], dict(still, playing=playing), True))
+            self.assertIn("Voice isn't armed", o["said"])
+        self.assertEqual(self.out["opening"]["sent"], [])
+        self.assertIn("still opening", self.out["opening"]["said"])
+        self.assertEqual((self.out["armed"]["said"], self.out["armed"]["state"]["counting"]), ("", True))
+        self.assertIn("no MIDI keyboard", self.out["nothing"]["said"])
+        self.assertEqual((self.out["nothing"]["sent"], self.out["shown"]), ([], False))
+
+    def test_a_take_ended_without_stop_leaves_no_red_record(self):
+        o = self.out
+        self.assertEqual((o["wasCounting"], o["cutCount"]), (True, [False, False, ""]))
+        self.assertEqual((o["wasRed"], o["cutTake"]), (True, [False, True]))
+        self.assertEqual((o["neverBegun"], o["goesOn"]), ([False, False, False], [True, True]))
+        self.assertIn("No space left", o["full"])
+        self.assertTrue(o["keysOn"])
+        self.assertIn("record again", o["late"])
+
+    def test_a_late_failure_leaves_the_track_armed_since(self):
+        self.assertEqual((self.out["other"], self.out["own"]), (True, -1))
 
 
 if __name__ == "__main__":

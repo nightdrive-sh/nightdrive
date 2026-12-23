@@ -1,5 +1,7 @@
 import QtQuick
+import Quickshell
 import qs
+import "ClaudePasted.js" as Pasted
 
 // An app's own Claude beside its work (Story's #4117, Forge's #4626): ClaudeThread over the app's chat command, which is
 // Tasks' `tasks chat` with the app's key, folder and rules (plugins/tasks/lib/chat.py). One conversation per `where`,
@@ -46,6 +48,21 @@ FocusScope {
         if (can) show(!shown)
         else look(() => { if (can) show(true); else if (toast) toast.show(why) })
     }
+    // What it proposes, for an app whose Claude does (`chat offers`): its ClaudeOfferCards (put in `over`), which ⇧Tab in
+    // the field takes the keys to. Asked again as the conversation goes on, as each of its steps is a line there
+    property Item offers: null
+    property var proposed: []
+    signal offersRead(var all)            // all that was answered: an app's own may say more (Mail)
+    function readOffers() {
+        const was = open
+        if (!was) { proposed = []; return }
+        offersCli.run(chat.concat(["offers"]), d => { if (d && open === was) { proposed = d.offers; offersRead(d) } })
+    }
+    onInfoChanged: if (offers) readOffers()
+    Shortcut { sequence: "Shift+Tab"; enabled: !!pane.offers && pane.visible && pane.activeFocus && pane.typing && pane.proposed.length > 0; onActivated: pane.offers.takeKeys() }
+    // What Access says (an app that tells it, canInfo.read) may have changed since
+    readonly property bool inFront: visible && Window.active
+    onInFrontChanged: if (inFront && canInfo.read !== undefined) look()
     signal hide()
     signal leave()                        // Esc in the field: the keys back to the window
     property alias undoes: thread.undoes  // the window has an undo: undoAsked from the empty field (ClaudeThread)
@@ -81,11 +98,23 @@ FocusScope {
     readonly property alias typing: thread.typing      // the keys are in the field
     property var canInfo: ({})            // all that canArgs answered: an app's own may say more (Mail: what Access allows)
     // A picture pasted (⌘V) and files dropped go with the message, as in Tasks (#5528): the app's command's words before
-    // its `chat paste` and `unpaste` (claude_chat.paste_command; Forge: ["chat"]), [] for none
-    property var pasteArgs: []
+    // its `chat paste` and `unpaste` (claude_chat.paste_command), which stand beside its `can` in every app (#5810); []
+    // for none
+    property var pasteArgs: canArgs.slice(0, -1)
     // Files to go with the next message, as if dropped on the field: false when they can't
     function takeFiles(paths) { return thread.takeFiles(paths) }
+    // The window closes and keeps no draft (Files has no AppDraft): the pictures under its field go, or none would ever
+    // delete them. By itself, as the window's own commands end with it
+    function dropUnsent() {
+        const files = []
+        for (const k in thread.allDrafts) for (const f of thread.allDrafts[k].files || []) files.push(f.path)
+        unpaste(files)
+    }
+    function unpaste(paths) {
+        if (paths.length && pasteArgs.length) Quickshell.execDetached(command.concat(pasteArgs, ["unpaste", "--json", "--"], paths))
+    }
 
+    AppCli { id: offersCli; command: pane.command }
     AppCli { id: asker; command: pane.command }
     AppCli { id: cli; command: pane.command; failure: pane.failure }
     AppCli { id: pasteCli; command: pane.command.concat(pane.pasteArgs); failure: pane.failure }
@@ -214,7 +243,11 @@ FocusScope {
         onEdit: (old, text) => pane.edit(old, text)
         onAnswered: (allow, chosen, request) => pane.permit(allow, chosen, "", request)
         onRetry: line => pane.retry(line)
-        onDiscard: line => outbox.discard(pane.where, line)
+        onDiscard: line => {
+            // One that never went (the outbox's own): nothing else names its pictures
+            if (line.local && line.pending === "failed") pane.unpaste(Pasted.split(line.text).files.map(f => f.path))
+            outbox.discard(pane.where, line)
+        }
         onLeave: pane.leave()
         onUndoAsked: back => pane.undoAsked(back)
         refs: pane.refs

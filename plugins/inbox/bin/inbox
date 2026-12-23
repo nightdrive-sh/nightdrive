@@ -15,26 +15,12 @@ APP_TITLE=Inbox
 APP_IPC=inbox
 . "$QS_DIR/kit/app.sh"
 
-# Puts Inbox among the desktop's apps (share/inbox.desktop), with Exec's full path filled in: the compositor's PATH may
-# not have ~/.local/bin.
-install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/inbox.svg" "$icons/nightdrive-inbox.svg"
-  sed "s|^Exec=inbox|Exec=$HOME/.local/bin/inbox|" "$APP_DIR/share/inbox.desktop" > "$apps/nightdrive-inbox.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
-  echo "Installed: $apps/nightdrive-inbox.desktop"
-}
+install_app() { entry_add nightdrive-inbox; }
 
 # Takes Inbox out of the desktop's apps; the messages stay, and sessions can still leave them
 uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
-  rm -f "$data/applications/nightdrive-inbox.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-inbox.svg"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_remove nightdrive-inbox
   echo "Inbox is out of your apps; the messages stay (nightdrive inbox list)."
 }
 

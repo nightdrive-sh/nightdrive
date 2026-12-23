@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # The native messaging host of the web apps' links extension (hypr/webapp-links): Chromium runs it for each link, with
-# {"url": …} on stdin, and reads {"opened": true|false} back. It opens the link in the default browser, unless that
-# is Chromium itself: then "opened": false and Chromium opens it as before. Each message is a 4-byte length in native
+# {"url": …} on stdin, and reads {"opened": true|false} back. It opens the link in the default browser, also when the
+# web app runs in that same browser: the web app's profile is its own, without the user's logins. With no default browser
+# "opened" is false, and the web app's browser opens it. Each message is a 4-byte length in native
 # byte order, then that much JSON (Chromium's native messaging).
 import json
 import struct
@@ -22,18 +23,18 @@ def send(obj):
     sys.stdout.buffer.flush()
 
 
-def default_is_chromium():
+def has_default():
     # xdg-mime reads mimeapps.list itself (fast); xdg-settings' answer is the same file, a shell script slower
     try:
         out = subprocess.run(["xdg-mime", "query", "default", "x-scheme-handler/https"],
-                             capture_output=True, text=True, timeout=3).stdout.strip().lower()
+                             capture_output=True, text=True, timeout=3).stdout.strip()
     except (OSError, subprocess.SubprocessError):
-        return True   # can't tell: Chromium's own way is the safe one
-    return out == "" or "chromium" in out
+        return False   # can't tell: the web app's browser's own way is the safe one
+    return out != ""
 
 
 def open_url(url):
-    if not url.startswith(("https://", "http://")) or default_is_chromium():
+    if not url.startswith(("https://", "http://")) or not has_default():
         return False
     # Detached, its output away from stdout: that pipe is Chromium's and takes only messages
     subprocess.Popen(["xdg-open", url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,

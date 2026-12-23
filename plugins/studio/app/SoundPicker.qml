@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import qs
+import "sampled.js" as Sampled
 
 // The instrument of a drum track (its kit) or of a recorded-instrument track (a General MIDI program from the
 // SoundFont, found by its family first: Piano, Bass, Strings…, and under it the knobs that make it one's own:
@@ -23,8 +24,7 @@ Item {
     signal audition()
 
     readonly property bool drums: track !== null && track.kind === "drums"
-    readonly property var families: ["Piano", "Chromatic", "Organ", "Guitar", "Bass", "Strings", "Ensemble", "Brass",
-        "Reed", "Pipe", "Synth Lead", "Synth Pad", "Synth FX", "Ethnic", "Percussive", "Effects"]
+    readonly property var families: Sampled.FAMILIES
     property int family: track && !drums ? Math.floor(track.program / 8) : 0
     // In a narrow window the list gives way first, then the knobs wrap into a column that scrolls (#5350); its
     // narrowest: the list's and one knob's, or the better sounds' Download button's (BottomPanel scrolls sideways under that)

@@ -1,0 +1,175 @@
+/* Studio's control surface (studiocontrol.js, #5727), as agreed on in docs/demos/studio-ipad: over the whole Studio view,
+   read and touched at arm's length beside a keyboard, so its words are a step bigger than a list's and nothing to touch
+   is under 44 px */
+.studio.control > .af-app { display: none; }
+/* The whole width: the sliders are what it is for, and no one dictates while playing. The panel is there again on the way
+   out, as it was; its button would turn it unseen meanwhile */
+body.side-beside .studio.control { right: 0; padding-right: max(16px, env(safe-area-inset-right)); }
+body.studio-control .side-btn { visibility: hidden; }
+.sc { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; gap: 10px;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.sc-head { flex: none; display: flex; align-items: center; gap: 6px; }
+/* ← to the songs is this page's own, beside the top bar's out of the view (viewbar.css hides only a head's) */
+.sc-hb { flex: none; width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; font-size: 21px; touch-action: none; }
+.sc-hb:active { background: var(--hover); }
+.sc-hb:disabled { opacity: .3; }
+.sc-play { width: 72px; background: var(--primary); color: var(--bg); }
+.sc-play:active { background: var(--primary); filter: brightness(1.15); }
+/* Record: its dot red at rest, the button red while it records, and the dot pulsing while it counts in, as in Studio */
+.sc-rec { color: var(--danger); }
+.sc-rec i { width: 17px; height: 17px; border-radius: 50%; background: currentColor; }
+.sc-rec.on, .sc-rec.on:active { background: var(--danger); color: #fff; }
+.sc-rec.wait { background: color-mix(in srgb, var(--danger) 25%, transparent); }
+.sc-rec.wait i { animation: sc-wait .25s ease-in-out infinite alternate; }
+.sc-rec.off { opacity: .3; }
+@keyframes sc-wait { to { opacity: .3; } }
+.sc-click { color: var(--dim); }
+.sc-click.on { color: var(--accent); }
+.sc-click.beat { background: var(--sel); }
+.sc-where { flex: none; min-width: 76px; padding-left: 8px; font-size: 24px; font-weight: 600; color: var(--title); font-variant-numeric: tabular-nums; }
+.sc-where.count { color: var(--danger); }
+.sc-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--dim); }
+.sc-pages { flex: none; display: flex; gap: 2px; padding: 2px; border-radius: 12px; background: var(--card); }
+.sc-pages button { height: 44px; padding: 0 16px; border-radius: 10px; font-weight: 600; color: var(--muted); }
+.sc-pages .on { background: var(--sel); color: var(--title); }
+
+.sc-tracks, .sc-tabs { flex: none; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.sc-tracks::-webkit-scrollbar, .sc-tabs::-webkit-scrollbar, .sc-rows::-webkit-scrollbar { display: none; }
+.sc-track { flex: 1 0 auto; height: 46px; padding: 0 14px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+            gap: 8px; font-weight: 600; color: var(--muted); background: var(--card); touch-action: pan-x; }
+.sc-track i, .sc-row i { flex: none; width: 9px; height: 9px; border-radius: 5px; }
+.sc-track i.armed { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--danger); }
+.sc-track.on { background: var(--sel); color: var(--title); }
+.sc-track.quiet { opacity: .45; }
+
+.sc-page { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow: hidden auto; overscroll-behavior: contain; }
+.sc-btn { flex: none; min-height: 46px; padding: 0 16px; border-radius: 10px; background: var(--card); color: var(--text); font-weight: 600;
+          display: flex; align-items: center; justify-content: center; gap: 6px; }
+.sc-btn:active { background: var(--hover); }
+.sc-btn.on { background: var(--sel); color: var(--title); }
+.sc-btn.near { box-shadow: inset 0 0 0 2px var(--sel); }
+
+.sc-shead { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sc-preset { min-width: 128px; }
+.sc-preset .off { color: var(--dim); }
+.sc-rows { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.sc-row { flex: 1 0 auto; padding: 0 12px; gap: 8px; color: var(--muted); background: none; touch-action: pan-x; border: 2px solid transparent; }
+.sc-row i { background: var(--c); }
+.sc-row.on { background: none; border-color: var(--c); }
+.sc-cap { flex: 1; color: var(--dim); font-weight: 600; padding: 4px 4px 0; }
+.sc-page > .sc-cap { flex: none; }
+.sc-tabs .sc-btn { touch-action: pan-x; }
+.sc-names { flex: 1 1 0; min-height: 104px; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            align-content: start; overflow-y: auto; }
+
+.sc-scope { position: relative; flex: 1 1 0; min-height: 110px; border-radius: 12px; background: var(--card); touch-action: none; overflow: hidden; }
+.sc-scope canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sc-say { position: absolute; top: 10px; right: 16px; color: var(--dim); pointer-events: none; font-variant-numeric: tabular-nums; }
+.sc-say.strong { color: var(--title); font-size: 26px; font-weight: 600; white-space: pre; text-shadow: 0 0 8px var(--card), 0 0 8px var(--card); }
+.sc-over { position: absolute; inset: 0; padding: 12px; background: var(--card); display: grid; gap: 6px;
+           grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); align-content: start; overflow-y: auto; touch-action: pan-y; }
+.sc-over .sc-btn { background: var(--hover); touch-action: pan-y; }
+.sc-over .sc-btn.on { background: var(--sel); }
+
+/* The effects: the chain in its order, each with its switch; then the picked one's presets */
+.sc-chain, .sc-presets { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sc-fx { flex: 0 1 230px; min-width: 170px; height: 68px; border-radius: 12px; background: var(--card); display: flex; border: 2px solid transparent; }
+.sc-fx.on { border-color: var(--primary); }
+.sc-fn { flex: 1; min-width: 0; padding-left: 14px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+.sc-fn > * { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sc-fn b { font-weight: 600; color: var(--title); }
+.sc-fn span { color: var(--dim); }
+.sc-fx.quiet .sc-fn { opacity: .5; }
+.sc-then { color: var(--dim); }
+.sc-switch { flex: none; width: 66px; display: grid; place-items: center; }
+.sc-switch::before { content: ""; grid-area: 1 / 1; width: 46px; height: 28px; border-radius: 14px; background: var(--primary); }
+.sc-switch i { grid-area: 1 / 1; width: 22px; height: 22px; border-radius: 11px; background: #fff; transform: translateX(9px); transition: transform .12s; }
+.quiet .sc-switch::before { background: var(--border); }
+.quiet .sc-switch i { transform: translateX(-9px); }
+
+/* The controls: the whole cell is the grip */
+.sc-cells { flex: none; display: grid; gap: 8px; }
+.sc-ctl { min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 8px 2px 10px; border-radius: 12px;
+          background: rgb(255 255 255 / .025); touch-action: none; }
+.sc-ctl.held { background: rgb(255 255 255 / .06); }
+.sc-ctl.rest, .sc-cells.rest { opacity: .45; }
+.sc-ctl * { pointer-events: none; }
+.sc-cn { font-weight: 600; color: var(--muted); }
+.sc-cv { height: 22px; line-height: 22px; font-size: 17px; font-weight: 600; color: var(--title); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sc-groove { position: relative; width: 64px; max-width: 80%; height: var(--slh, 210px); border-radius: 10px; background: rgb(255 255 255 / .07); margin: 22px 0 12px; }
+.sc-fill { position: absolute; left: 0; right: 0; background: var(--c); opacity: .35; border-radius: 10px; }
+.sc-groove > i { position: absolute; left: 20%; right: 20%; height: 2px; margin-bottom: -1px; background: rgb(255 255 255 / .25); }
+.sc-grab { position: absolute; left: -5px; right: -5px; height: 24px; margin-bottom: -12px; border-radius: 8px; background: var(--c); }
+.sc-grab::after { content: ""; position: absolute; left: 22%; right: 22%; top: 11px; height: 2px; background: rgb(0 0 0 / .5); }
+.held .sc-grab { filter: brightness(1.25); }
+
+/* The mixer: a column for each track and the master, their parts level with each other's. Too many to fit scroll sideways
+   by their names and buttons. The tracks are all here, so their own row is left out */
+.sc.mixing .sc-tracks { display: none; }
+.sc-mixer { flex: 1 0 380px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(84px, 1fr);
+            grid-template-rows: 46px minmax(0, 1fr) auto 46px 46px; gap: 6px; overflow: auto hidden; scrollbar-width: none; }
+.sc-mixer::-webkit-scrollbar { display: none; }
+.sc-col { grid-row: 1 / -1; min-width: 0; padding: 4px; border-radius: 12px; background: rgb(255 255 255 / .025);
+          display: grid; grid-template: subgrid / minmax(0, 1fr); }
+.sc-col.on { background: var(--sel); }
+.sc-mn { min-width: 0; padding: 0 4px; display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 600; color: var(--title); }
+.sc-mn i { flex: none; width: 9px; height: 9px; border-radius: 5px; }
+.sc-mn span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sc-col :is(.sc-mn, .sc-btn) { touch-action: pan-x pan-y; }
+.sc-col.quiet :is(.sc-mn, .sc-ctl) { opacity: .5; }
+.sc-col .sc-ctl { padding: 4px 0; background: none; }
+.sc-col .sc-ctl.held { background: rgb(255 255 255 / .06); }
+.sc-col .sc-groove { flex: 1; height: auto; width: min(64px, 60%); margin: 16px 18px 14px 0; }
+.sc-col .sc-ctl:has(.sc-groove) .sc-cn { display: none; }
+.sc-col .sc-btn { min-width: 0; padding: 0; background: rgb(255 255 255 / .06); }
+.sc-col .sc-btn.on { background: var(--accent); color: var(--bg); }
+/* An audio track's Arm under Solo; the other columns keep its row empty, so theirs stay level */
+.sc-mixer.arms { flex-basis: 432px; grid-template-rows: 46px minmax(0, 1fr) auto 46px 46px 46px; }
+.sc-btn.sc-arm.on { background: var(--danger); color: #fff; }
+.sc-dial { margin-top: 5px; width: min(92px, 84%); fill: none; stroke-width: 8; stroke-linecap: round; }
+.sc-dial .tr { stroke: rgb(255 255 255 / .09); }
+.sc-dial .va { stroke: var(--c); }
+.sc-dial line { stroke: var(--text); stroke-width: 4; }
+.sc-meter { position: absolute; left: calc(100% + 11px); top: 0; bottom: 0; width: 7px; border-radius: 4px; overflow: hidden; background: rgb(255 255 255 / .07); }
+.sc-meter i { position: absolute; inset: 0; clip-path: inset(100% 0 0 0); transition: clip-path .1s linear;
+              background: linear-gradient(to top, var(--ok) 80%, var(--caution) 88%, var(--danger)); }
+.sc-meter.flat { position: relative; left: 0; width: min(420px, 80%); height: 14px; border-radius: 7px; }
+.sc-meter.flat i { background: linear-gradient(to right, var(--ok) 80%, var(--caution) 88%, var(--danger)); }
+.sc-audio { margin: auto; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+.sc-audio .sc-arm { min-width: 200px; min-height: 76px; font-size: 21px; }
+.sc-audio .sc-none { margin: 0; padding: 0 24px; }
+/* Level with the tracks' grooves: their value's line and margins over it */
+.sc-mm { position: relative; margin: 42px 0 18px; }
+.sc-mm .sc-meter { left: 50%; width: 22px; margin-left: -11px; border-radius: 6px; }
+.sc-mfx { grid-row: 3 / -1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 6px; color: var(--text); }
+.sc-mfx .off { color: var(--dim); opacity: .6; }
+
+/* Nothing to turn: why, in the page's place; the connection gone for a moment, over the song as it was, which waits */
+.sc-none { margin: auto; padding: 24px; text-align: center; color: var(--dim); }
+.sc-note { display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; color: var(--dim); }
+/* What went wrong in Studio, over the page till it is touched; a touch goes through it */
+.sc-bad { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); width: max-content; max-width: 92%; padding: 14px 22px;
+          border-radius: 12px; background: #3d1f27; color: var(--danger); font-weight: 600; text-align: center; pointer-events: none; z-index: 2; }
+.sc-bad:empty { display: none; }
+.sc-note .pill { flex: none; }
+.sc.bare .sc-note { display: flex; flex: 1; }
+.sc.bare :is(.sc-hb, .sc-where, .sc-name, .sc-pages, .sc-tracks, .sc-page) { display: none; }
+.sc.lost .sc-note { display: flex; position: absolute; left: 50%; top: 40%; transform: translateX(-50%); padding: 14px 22px; border-radius: 12px;
+                    background: var(--sel); color: var(--title); }
+.sc.lost :is(.sc-hb, .sc-where, .sc-pages, .sc-tracks, .sc-page) { opacity: .35; pointer-events: none; }
+
+@media (max-width: 600px) {
+  /* The transport takes a phone's whole width: the song's name is left out */
+  .sc-head { gap: 2px; flex-wrap: wrap; }
+  .sc-pages { order: 1; flex: 1 0 100%; margin-top: 6px; }
+  .sc-pages button { flex: 1; }
+  /* A chain is a line to scroll: under one another its effects would push the sliders out of sight */
+  .sc-chain, .sc-presets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .sc-chain::-webkit-scrollbar, .sc-presets::-webkit-scrollbar { display: none; }
+  .sc-fx { flex-shrink: 0; flex-basis: 178px; }
+  .sc-hb { width: 44px; }
+  .sc-play { width: 52px; }
+  .sc-name { visibility: hidden; }
+  .sc-where { min-width: 52px; padding-left: 4px; font-size: 20px; }
+  .sc-names { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+}

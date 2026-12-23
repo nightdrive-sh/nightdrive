@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -132,11 +133,11 @@ class OnTheBus(unittest.TestCase):
         os.chmod(stand_in, 0o755)
         self.bus.env["NIGHTDRIVE_RULES_NOTIFY"] = stand_in
         self.bus.start()
-        self.emit = devices.EMIT
-        devices.EMIT = os.path.join(self.bus.dir, "emit.sock")
+        env = mock.patch.dict(os.environ, XDG_RUNTIME_DIR=self.bus.root)
+        env.start()
+        self.addCleanup(env.stop)
 
     def tearDown(self):
-        devices.EMIT = self.emit
         self.bus.stop()
 
     def test_notification_for_a_new_device(self):

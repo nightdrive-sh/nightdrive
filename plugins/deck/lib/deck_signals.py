@@ -17,11 +17,12 @@ import fcntl
 import json
 import os
 import select
-import socket
 import struct
 import sys
 import time
-import uuid
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/signals"))
+import signal_send  # noqa: E402
 
 SRC = "deck"
 STATE_FILE = "state.json"
@@ -34,20 +35,8 @@ libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
 
 
 def send(topic, data, kind="event"):
-    """One signal to the bus; False when it isn't running (or there is no XDG_RUNTIME_DIR, as in a bare test)"""
-    base = os.environ.get("XDG_RUNTIME_DIR")
-    if not base:
-        return False
-    msg = {"v": 1, "t": topic, "kind": kind, "id": uuid.uuid4().hex[:8], "ts": time.time(), "src": SRC, "data": data}
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    s.setblocking(False)
-    try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), os.path.join(base, "nightdrive", "emit.sock"))
-        return True
-    except OSError:
-        return False
-    finally:
-        s.close()
+    """One signal to the bus; False when it isn't running"""
+    return signal_send.send(SRC, topic, data, kind=kind)
 
 
 # --- what changed -----------------------------------------------------------------------------------------------------

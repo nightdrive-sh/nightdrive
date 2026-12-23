@@ -8,6 +8,8 @@ A row's rule: {"id": "remind-<row id>", "app": "remind", "row": {the row as the 
   wake, login  on wake, on login
   arrive PLACE on place.arrive, if place eq PLACE (leave: place.leave)
   --from       if @ts ge FROM: an event before then doesn't count
+               for a place, else @ts ge the row's making: a phone's arrival may come hours late (place_report.py), and
+               "when I come home", said at home, means the next time
   do           remind: the Remind banner; schedule: `schedule fire ID`, so its notifications and journal stay its own
 
 Once and only once (the user relies on these every day): whatever starts a row (the bus's runner, a timer whose bus
@@ -61,8 +63,9 @@ def as_rule(app, row, created=None):
         cond.append({"field": "place", "op": "eq", "value": row.get("place", "")})
     else:
         trigger = on
-    if row.get("from"):
-        cond.append({"field": "@ts", "op": "ge", "value": row["from"]})
+    start = row.get("from") or (row.get("added") if on in PLACED else None)
+    if start:
+        cond.append({"field": "@ts", "op": "ge", "value": start})
     if app == "remind":
         text = row.get("message") or "Reminder"
         do = [{"type": "remind", "text": text, "note": note(row)}]
@@ -165,19 +168,30 @@ def find(app, rid, p=None):
     return None
 
 
+EARLY = 5                 # s a clock may be set back between a timer's firing and its row's claim
+
+
+def put_off(row):
+    """Whether the phone's Later moved this row to a time still to come (remind_answers.py, #5733): it has a timer for
+    that, so whatever started it before leaves it alone. Only such a row is judged by the clock: another whose timer
+    fired would be lost if the clock said "not yet"."""
+    return bool(row.get("put_off")) and row.get("at", 0) > time.time() + EARLY
+
+
 def mark(app, rid, p=None, **fields):
-    """Sets fields on a waiting row (state="unlock"). False when it is gone: claimed, or cancelled."""
+    """Sets fields on a waiting row (state="unlock"). False when it is gone (claimed, or cancelled) or put off."""
     with locked(app, p) as rows:
-        r = next((r for r in rows if r["id"] == rid), None)
+        r = next((r for r in rows if r["id"] == rid and not put_off(r)), None)
         if r is not None:
             r.update(fields)
     return r is not None
 
 
 def claim(app, rid, p=None):
-    """The row out of the file, for the caller alone to act on → the row, or None when another took it first."""
+    """The row out of the file, for the caller alone to act on → the row, or None when another took it first or it was
+    put off meanwhile (while the caller waited for the unlock, or for the Hub)."""
     with locked(app, p) as rows:
-        r = next((r for r in rows if r["id"] == rid), None)
+        r = next((r for r in rows if r["id"] == rid and not put_off(r)), None)
         if r is not None:
             rows.remove(r)
     return r
@@ -187,7 +201,17 @@ def take(app, rid, waits=True, p=None, locked_now=None, wait=None, disarm=None, 
     """claim, after the screen is unlocked when the row's action waits for it (remind, schedule): marked state "unlock"
     meanwhile, so the list says so and a session that ends first leaves it for the next login. → the row, or None:
     gone (cancelled, or another took it), or wait() gave up (it stays marked; the runner's never does).
+    A reminder that comes late (the computer slept past it) asks the Hub first: the phone may have it, and its answer
+    (remind_hub.settle, #5733).
     disarm(row id) stops an arrival's or a leaving's week timer once it is claimed (default: its systemd timer)."""
+    if app == "remind":
+        import remind_hub
+        remind_hub.settle(rid, p)
+        r = find(app, rid, p)
+        if r is None:
+            return None             # done on the phone
+        # Since when it waits for the unlock: the phone hears of it then, and may answer that (remind_answers.py)
+        mark_fields["waited"] = r["row"].get("waited") or round(time.time())
     if waits:
         if locked_now is None or wait is None:
             import actions
@@ -199,7 +223,8 @@ def take(app, rid, waits=True, p=None, locked_now=None, wait=None, disarm=None, 
                 r = find(app, rid, p)
                 if r is not None and not r["row"].get("again"):
                     import remind_open
-                    remind_open.came(rid, str(r["row"].get("message") or ""))
+                    row = {k: v for k, v in r["row"].items() if k != "state"}
+                    remind_open.came(rid, str(row.get("message") or ""), row=row)
             if not wait():
                 return None
     r = claim(app, rid, p)

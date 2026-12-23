@@ -139,10 +139,12 @@ for key, app in pairs(hyperKeys.chosen) do
     if app ~= "-" then bind("MOD3 + " .. key, hl.dsp.exec_cmd(scripts .. "/app-keys open " .. app)) end
 end
 -- Optional parts' apps (plugins.txt ids; SHORTCUTS.md tags the same lines with {id}), Hyper + the letter
+-- A web app's window class starts with its browser's name: the default browser's (scripts/webapp-browser)
+local WEBAPP = "(chrome|brave|msedge|vivaldi)"
 local optional = {
-    { "whatsapp",    "W", "'^chrome-web\\.whatsapp\\.com' gtk-launch webapp-whatsapp" },   -- WhatsApp webapp
-    { "slack",       "S", "'^chrome-app\\.slack\\.com' gtk-launch webapp-slack" },         -- Slack webapp
-    { "youtube",     "Y", "'^chrome-www\\.youtube\\.com' gtk-launch webapp-youtube" },     -- YouTube webapp
+    { "whatsapp",    "W", "'^" .. WEBAPP .. "-web\\.whatsapp\\.com' gtk-launch webapp-whatsapp" },   -- WhatsApp webapp
+    { "slack",       "S", "'^" .. WEBAPP .. "-app\\.slack\\.com' gtk-launch webapp-slack" },         -- Slack webapp
+    { "youtube",     "Y", "'^" .. WEBAPP .. "-www\\.youtube\\.com' gtk-launch webapp-youtube" },     -- YouTube webapp
 }
 for _, o in ipairs(optional) do
     if plugins[o[1]] then hl.bind("MOD3 + " .. o[2], hl.dsp.exec_cmd(scripts .. "/launch-or-focus " .. o[3])) end
@@ -193,6 +195,7 @@ hl.bind(mod .. " + SHIFT + S",   hl.dsp.exec_cmd(scripts .. "/screenshot clip --
 hl.bind(mod .. " + ALT + S",     hl.dsp.exec_cmd(scripts .. "/screenshot winclip --by key"))   -- window screenshot to clipboard
 hl.bind(mod .. " + ALT + SHIFT + S", hl.dsp.exec_cmd(scripts .. "/screenshot fullclip --by key"))   -- whole screen to clipboard
 hl.bind(mod .. " + CTRL + S",    hl.dsp.exec_cmd(scripts .. "/screenshot text --by key"))   -- a region's text to clipboard (OCR)
+hl.bind(mod .. " + ALT + R",     hl.dsp.exec_cmd(scripts .. "/screen-record toggle --by key"))   -- record a region, window or display; again: stop
 hl.bind(mod .. " + SHIFT + SPACE", hl.dsp.exec_cmd("qs ipc call menu nav"))   -- top bar via keyboard: ←/→ menu, ↑/↓ row, Enter, Esc
 hl.bind(mod .. " + SHIFT + K",     hl.dsp.exec_cmd(scripts .. "/terminal --class floating-help -- sh -c '" .. scripts .. "/shortcuts | less'"))   -- SHORTCUTS.md for the installed parts
 
@@ -254,7 +257,9 @@ end
 if not plugins.keyd then
     local WORD_ARROW_APPS = { ["org.gnome.gitlab.somas.Apostrophe"] = true, chromium = true, ["chromium-browser"] = true }
     local function word_arrow_app(class)
-        return class and (WORD_ARROW_APPS[class] or class:match("^chrome%-.*%-Default$")) and true or false
+        if not class then return false end
+        local brand = class:match("^(%a+)%-.*%-Default$")   -- a web app, in any browser they open in
+        return WORD_ARROW_APPS[class] or brand == "chrome" or brand == "brave" or brand == "msedge" or brand == "vivaldi"
     end
     for _, key in ipairs({ "left", "right" }) do
         for _, shift in ipairs({ "", " SHIFT" }) do
@@ -556,9 +561,8 @@ hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, dont_inhi
 
 
 -- Media keys (MacBook top row)
-hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ 0 ; wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+ ; qs ipc call osd volume"), { locked = true, repeating = true })
--- At 0 % the speakers (Asahi's filter chain) still let sound through, so the step that reaches 0 also mutes.
-hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- ; if wpctl get-volume @DEFAULT_AUDIO_SINK@ | grep -q 'Volume: 0.00'; then wpctl set-mute @DEFAULT_AUDIO_SINK@ 1; else wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; fi ; qs ipc call osd volume"), { locked = true, repeating = true })
+hl.bind("XF86AudioRaiseVolume",  hl.dsp.exec_cmd(scripts .. "/volume up"),   { locked = true, repeating = true })   -- scripts/volume: 5 % steps; at 0 it mutes
+hl.bind("XF86AudioLowerVolume",  hl.dsp.exec_cmd(scripts .. "/volume down"), { locked = true, repeating = true })
 hl.bind("XF86AudioMute",         hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ; qs ipc call osd volume"),     { locked = true })
 hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd(scripts .. "/brightness screen up"),   { locked = true, repeating = true })   -- F2: screen brightness, 5 % steps on the eye's curve (scripts/brightness)
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd(scripts .. "/brightness screen down"), { locked = true, repeating = true })   -- F1

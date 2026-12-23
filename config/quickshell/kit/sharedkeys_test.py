@@ -33,6 +33,7 @@ APPS = {
     "recorder": ["plugins/recorder/app/KeyHelp.qml", "plugins/recorder/app/shell.qml"],
     "deck": ["plugins/deck/app/shell.qml"],
     "contacts": ["plugins/contacts/app/shell.qml"],
+    "controllers": ["plugins/controllers/app/KeyHelp.qml", "plugins/controllers/app/shell.qml"],
     "calendar": ["plugins/calendar/app/shell.qml"],
     "disk-usage": ["plugins/disk-usage/app/shell.qml"],
     "garage": ["plugins/garage/app/KeyHelp.qml", "plugins/garage/app/shell.qml"],
@@ -97,6 +98,11 @@ def tokens(keys):
     return out
 
 
+def shared_key(token):
+    """The list's key a token is: ⌥ + a letter is there as one, ⌥A–Z."""
+    return "⌥A–Z" if re.fullmatch(r"⌥[^\W\d_]", token) else token
+
+
 def section(path, start, end):
     text = path.read_text()
     at = text.index(start)
@@ -119,6 +125,7 @@ class Tokens(unittest.TestCase):
             "d  Delete": ["d", "Del"],
             "⇧-click  ⌘⇧-click": [],
             "c {then} p": ["c", "p"],
+            "⌥ A–Z": ["⌥A–Z"],
         }
         for keys, want in cases.items():
             self.assertEqual(tokens(keys), want, keys)
@@ -223,8 +230,8 @@ class Sheets(unittest.TestCase):
                                       "split the row, or add an exception with why" % (app, ids, keys, t))
             for row in ROW.findall(SEQUENCES.sub("", LIKE.sub("", text))):
                 for t in tokens(row):
-                    if t in self.shared:
-                        self.assertIn((app, t), self.allowed,
+                    if shared_key(t) in self.shared:
+                        self.assertIn((app, shared_key(t)), self.allowed,
                                       "%s gives the shared key %s to a row of its own (%r): use Shared.line, or "
                                       "add an exception to SharedKeys.js with why" % (app, t, row))
 

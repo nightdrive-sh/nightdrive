@@ -11,10 +11,10 @@ peer is the first label of its MagicDNS name (ipad, laptop), as `tailscale ping`
 name (an iPhone calls itself localhost, hence peer).
 """
 import json
-import os
 import shutil
-import socket
 import time
+
+from net_signals import send
 
 POLL_S = 60          # s between asks; Tailscale itself notices a peer gone within a minute or two
 TIMEOUT_MS = 5000    # tailscale status that hangs (tailscaled restarting) is left to the next round
@@ -48,19 +48,6 @@ class Peers:
             if self.last.get(peer) != data["online"]:
                 self.send("tailscale.peer.online", data, "state")
         self.last = {p: d["online"] for p, d in now.items()}
-
-
-def send(topic, data, kind="event"):
-    """One datagram to the bus (wire.py's format); with no bus it is lost, nothing else."""
-    base = os.environ.get("XDG_RUNTIME_DIR")
-    if not base:   # a test's bare environment: never the user's bus through /run/user/UID (#3816)
-        return
-    msg = {"t": topic, "kind": kind, "src": "net-watch", "ts": round(time.time(), 3), "data": data}
-    with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
-        try:
-            s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), os.path.join(base, "nightdrive", "emit.sock"))
-        except OSError:
-            pass
 
 
 class Poller:

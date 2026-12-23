@@ -9,7 +9,7 @@ its own, gone once the window is closed:
          ~/.local/bin, as this checkout's. `claude` there is a stand-in that refuses, and so is `ssh` with those that use
          it (REFUSED): ssh takes its keys from the user's real home whatever HOME says.
   run/   its XDG_RUNTIME_DIR: no signal bus, session bus, systemd, sound, Hyprland socket or Quickshell of the user's.
-         Only Wayland's socket is reached, by its full path (WAYLAND_DISPLAY). And alsa.conf, ALSA's whole
+         Only Wayland's socket is reached, by its full path (WAYLAND_DISPLAY), and no X server (X11). And alsa.conf, ALSA's whole
          configuration, empty: no sequencer and no sound card (ALSA_CONFIG_PATH). /dev/snd is the same in every
          home, so Studio's engine listed the user's Launchkey and took it out of their own Studio's DAW mode, and a
          program falling back to ALSA without PipeWire's socket would play on the speakers (#5294).
@@ -43,9 +43,12 @@ NEVER = (".config/nightdrive/hub.json", ".config/nightdrive/settings/.git", ".lo
          ".config/anthropic", ".ssh", ".gnupg", ".local/share/keyrings", ".local/bin")
 # Nor a file of these names: a run's pid in copied Tasks data is the user's own live one, which Stop would end
 NEVER_NAMES = (".pid", ".hold")
+# The X server's: a test window opens on Wayland only, where Hyprland always knows its process. A window of X11 says
+# itself whose it is, or doesn't, and an old browser hands over to a running one through the X server (#5747)
+X11 = ("DISPLAY", "XAUTHORITY")
 # A Claude session's and the user's session's, which name no path of theirs (those that do go by their value: inside()).
 # CLAUDECODE stays: our commands take it as "not the user's own" and leave their windows alone (#4445)
-DROP = ("HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "NIGHTDRIVE_TASK", "NIGHTDRIVE_PM", "NIGHTDRIVE_MCP",
+DROP = (*X11, "HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "NIGHTDRIVE_TASK", "NIGHTDRIVE_PM", "NIGHTDRIVE_MCP",
         "NIGHTDRIVE_RUNS", "NIGHTDRIVE_CHAT", "NIGHTDRIVE_TASKS_BY", "NIGHTDRIVE_SIGNALS")
 DROP_PREFIXES = ("CLAUDE_", "ANTHROPIC_")
 DROP_SUFFIXES = ("_TOKEN", "_API_KEY")
@@ -190,7 +193,7 @@ def environment(root, env):
     ours = lambda v: any(d and d != "/" and (v == d or d.rstrip("/") + "/" in v) for d in (real, run))
     out = {k: v for k, v in env.items()
            if k not in DROP and not k.startswith(DROP_PREFIXES) and not k.endswith(DROP_SUFFIXES) and
-           (k in ("PWD", "XAUTHORITY") or not ours(v))}
+           (k == "PWD" or not ours(v))}
     home, rundir = os.path.join(root, "home"), os.path.join(root, "run")
     out.update(HOME=home, XDG_RUNTIME_DIR=rundir, **{var: os.path.join(home, d) for var, d in XDG.items()})
     # An address that leads nowhere, not none: without one D-Bus finds or starts a bus by DISPLAY (#4751)

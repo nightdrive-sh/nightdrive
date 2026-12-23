@@ -1,7 +1,8 @@
 """When the computer arrives at a place or leaves one (Dashboard #3277, part 2 of #3275): the rules only, no D-Bus, no
 files, so they can be tested (place_rules_test.py). `places check` (place_check.py) feeds them and acts on the result.
 
-The inputs: the state kept between checks (place → here, last_seen, missing_since), the places (places.json), the
+The inputs: the state kept between checks (place → here, last_seen, missing_since, told_arrive,
+told_leave), the places (places.json), the
 SSIDs connected now, the time, and whether this check is for going to sleep or for waking (a login counts as waking).
 
 - Arriving: the computer is on one of the place's networks after being away from it more than ARRIVE_GAP, counted on
@@ -17,9 +18,11 @@ SSIDs connected now, the time, and whether this check is for going to sleep or f
 - A place the state doesn't know yet (just added) is taken as it is, without an event: naming the network you're on
   isn't arriving there. One that went from places.json leaves the state without a word.
 - Each place is its own question: one SSID may be in two places (places.py), and both arrive together.
+- The user's phone may tell the same arrival or leaving (place_phone.py): what it told already isn't told again.
 
 At most one event per place per check, and only on a change: an arrival makes it "here", so it doesn't repeat.
 """
+import place_phone
 
 ARRIVE_GAP = 2 * 3600   # s away from a place before coming back counts as arriving (a lunch nap doesn't, a weekend does)
 LEAVE_HOLD = 3 * 60     # s a place's networks must be gone before it is left (a blip, a reconnect, waking up)
@@ -79,8 +82,10 @@ def step(state, rows, wifi, now, event=None):
         if present:
             away = not s.get("here") or s.get("missing_since") is not None
             last = s.get("last_seen")
-            if away and (last is None or now - last > ARRIVE_GAP):
+            if (away and (last is None or now - last > ARRIVE_GAP)
+                    and not place_phone.arrived_already(state, name, last)):
                 events.append(("arrive", name))
+                s["told_arrive"] = now
             s.update(here=True, last_seen=now, missing_since=None)
         elif s.get("here"):
             if s.get("missing_since") is None:
@@ -88,7 +93,9 @@ def step(state, rows, wifi, now, event=None):
                 s["missing_since"] = now
                 s["last_seen"] = now
             if now - s["missing_since"] >= LEAVE_HOLD:
-                events.append(("leave", name))
+                if not place_phone.left_already(state, name, s["last_seen"]):
+                    events.append(("leave", name))
+                    s["told_leave"] = now
                 s.update(here=False, missing_since=None)
             else:
                 due.append(s["missing_since"] + LEAVE_HOLD)

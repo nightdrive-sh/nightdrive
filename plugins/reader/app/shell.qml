@@ -46,7 +46,7 @@ ShellRoot {
             function feedsKey(name: string): void {
                 const named = { Return: Qt.Key_Return, Escape: Qt.Key_Escape, Delete: Qt.Key_Delete, Down: Qt.Key_Down, Up: Qt.Key_Up }
                 const k = named[name] || (name.length === 1 ? name.toUpperCase().charCodeAt(0) : 0)
-                keys.pressed({ key: k, text: name.length === 1 ? name : "", modifiers: Qt.NoModifier, accepted: false })
+                keys.pressed({ key: k, text: name.length === 1 ? name : "", modifiers: Qt.NoModifier, accepted: false, isAutoRepeat: false })
             }
             // A key where the keys are, the sidebar or the front page ("h", "Left"), as its handler takes it: a test's
             function key(name: string): void {

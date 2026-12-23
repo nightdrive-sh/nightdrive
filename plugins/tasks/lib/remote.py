@@ -53,7 +53,7 @@ MIRROR = HERE / "mirror.py"
 # permission server, and with it each tool call (#5612). remote_test checks the bundle runs alone
 ENTRIES = tuple(f"plugins/tasks/lib/{n}.py" for n in ("remote_agent", "turn", "permit", "remote_tools"))
 # Where an import is looked for, after the importing file's own folder: the folders these programs put on sys.path
-IMPORT_DIRS = ("plugins/tasks/lib", "config/mcp")
+IMPORT_DIRS = ("plugins/tasks/lib", "config/mcp", "config/signals")
 # ssh itself; a test gives another command (one that runs it here), and an option or two can come with it
 SSH = shlex.split(os.environ.get("NIGHTDRIVE_TASKS_SSH") or "ssh")
 # No password question (nobody sees it), and a dead link noticed within ~30 s, so the mirror connects again

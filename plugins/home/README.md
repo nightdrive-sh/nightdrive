@@ -11,6 +11,7 @@ Your home from Home Assistant in a window of its own, and only what you choose: 
 | Hyper H | Open Home |
 | `?` | Home's keys |
 | ↑ ↓ or `j` `k` | The group, or what is on its page, above or below (`gg` `G` Home End: first, last); `1`–`9` the group by its place in the sidebar, Ctrl ↑ ↓ the one before or after, from its page too |
+| ⌘K | Go to a group: a few letters of its name, `Enter`. Or to anything on a page, by its name there |
 | → `l` `o` or `Enter` | From the groups to the group's page, where `h` or Esc come back; Tab goes both ways |
 | `Enter` or Space | Turn it on or off, run it, lock or unlock it, open or close it |
 | ← → | Dim or brighten, colder or warmer, a step down or up (⇧← ⇧→ the lowest, the highest) |
@@ -94,6 +95,7 @@ Claude can arrange the groups for you: ⌘J, or the robot in the page's corner, 
 
 - A group it makes is a card in the conversation, with its icon, lights and sections; a click opens it. A group it changes gets none.
 - The conversation in the window can only read and change the pages: it has no commands, files, web or devices. It goes on from where you left it, until ⋯ › New conversation. It needs Claude Code; without it the button isn't there. Ask Claude and any Claude Code session can arrange the pages too.
+- Hard to say which tile? Take a screenshot of it, paste it with ⌘V in the field (or drop a picture on Claude), and it goes with your message ([more](../../docs/claude.md#claude-beside-an-apps-own-work)).
 
 - Arranging switches nothing: that stays behind Nightdrive's card ([Home Assistant](../home-assistant/README.md)). Claude may put a lock or a door on a page, but opening it asks you all the same, and Claude can't take that question away.
 - What it may do is in Settings › Claude › Access › Home Assistant: Read shows it your pages, Modify lets it change them. Without Presence and location it doesn't see the sensors that tell whether anyone is home, nor an alarm panel (armed away says it too); one you put on a page is only "something" to it, which it can move but not remove.

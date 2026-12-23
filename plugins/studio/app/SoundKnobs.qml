@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import "sampled.js" as Sampled
 
 // A sampled track's knobs (a SoundFont instrument's: engine/src/sampled_shape.rs), in the order the MIDI keyboard's
 // first six knobs turn them (Recorder.qml). Each one's default leaves the instrument as recorded, and a double click
@@ -20,8 +21,7 @@ Flow {
     signal finished()
     signal audition()
 
-    // The engine's defaults (project.rs SoundParams): the instrument as the SoundFont plays it
-    readonly property var defaults: ({ bright: 1, resonance: 0, attack: 0, release: 0, drive: 0, tune: 0.5 })
+    readonly property var defaults: Sampled.DEFAULTS
     readonly property var list: [
         { k: "bright", label: "Brightness" },
         { k: "resonance", label: "Resonance" },

@@ -75,8 +75,7 @@ MouseArea {
         if (sel.selectedText) rows.push({ act: "copy", text: "Copy", glyph: "copy", keys: "⌘C" })
         if (app.hasLink(story)) rows.push({ act: "link", text: "Copy Link", glyph: "link" })
         if (!rows.length) return ""
-        spot.x = x - 24; spot.y = y
-        copyMenu.open(spot, rows)
+        copyMenu.openAt(area, Qt.point(x, y), rows)
         return rows.map(r => r.text).join(", ")
     }
 
@@ -117,7 +116,6 @@ MouseArea {
         }
     }
 
-    Item { id: spot; width: 1; height: 0 }
     AppMenu {
         id: copyMenu
         c: area.c

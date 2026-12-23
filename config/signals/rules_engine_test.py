@@ -123,6 +123,12 @@ class EngineTest(unittest.TestCase):
             r = rules("add", "--rule", '{"on": "user.go", "do": {"type": "notify", "title": "Go"}}', "--json", *by)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual(json.loads(r.stdout)["do"], [{"type": "notify", "title": "Go"}])
+        # #5801: what asks the user each time isn't allowed once for good inside a rule of Claude's; the user's own may
+        record = json.dumps({"on": "unlock", "do": {"type": "tool", "tool": "screen_recording_start", "args": {"area": "screen"}}})
+        r = rules("add", "--rule", record, "--by", "claude", "--card")
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("asks the user each time", r.stderr)
+        self.assertEqual(rules("add", "--rule", record, "--check").returncode, 0)
         # #4690: a default rule as the bus fires it: its when, and not one its source shows itself (shown_by)
         fired = lambda *a: [f["id"] for f in json.loads(rules("test", *a, "--json").stdout)["fired"]]  # noqa: E731
         self.assertEqual(fired("battery.low", "percent=10"), [])

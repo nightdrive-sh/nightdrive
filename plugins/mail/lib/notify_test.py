@@ -19,6 +19,7 @@ SIGNALS = Path(__file__).resolve().parents[3] / "config" / "signals"
 sys.path.append(str(SIGNALS))
 
 import actions  # noqa: E402
+import detached  # noqa: E402
 import notify  # noqa: E402
 import rules_defaults  # noqa: E402
 
@@ -27,9 +28,9 @@ class Detached(unittest.TestCase):
     def detached(self, which="/usr/bin/systemd-run", run=None, env=None):
         run = run or mock.Mock(return_value=subprocess.CompletedProcess([], 0))
         env = {"XDG_RUNTIME_DIR": "/run/user/1000", **(env or {})}
-        with mock.patch.object(notify.shutil, "which", return_value=which), \
-                mock.patch.object(notify.subprocess, "run", run), \
-                mock.patch.object(notify.subprocess, "Popen") as popen, \
+        with mock.patch.object(detached.shutil, "which", return_value=which), \
+                mock.patch.object(detached.subprocess, "run", run), \
+                mock.patch.object(detached.subprocess, "Popen") as popen, \
                 mock.patch.dict(notify.os.environ, env, clear=True):
             notify.detached("wait", "msg@example.com")
         return run, popen

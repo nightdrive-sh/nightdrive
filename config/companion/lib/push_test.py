@@ -27,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "../../signals"))
 sys.dont_write_bytecode = True
+import phones  # noqa: E402
 import push  # noqa: E402
 import pushwatch  # noqa: E402
 import webpush  # noqa: E402
@@ -189,7 +190,7 @@ class OnTheBus(unittest.TestCase):
         path, headers, body = got[0]
         self.assertEqual(path, "/v1/push/addr1")
         self.assertEqual(headers["Content-Encoding"], "aes128gcm")
-        self.assertEqual(headers["Ttl"], str(push.TTL))
+        self.assertEqual(headers["Ttl"], str(phones.TTL))
         self.assertNotIn(b"Which relay", body)
         self.assertEqual(self.plain(0), {"title": "#4361 Companion push 3", "body": "Which relay?", "app": "tasks",
                                          "task": 4361, "open": "run-5f1c-run"})
@@ -430,6 +431,12 @@ class Plaintext(unittest.TestCase):
         self.assertIsNone(self.p("forge.print.done", name="Pipe hook", took="2 h", told_by="printer"))
         self.assertIsNone(self.p("forge.print.failed", name="Pipe hook", reason="stopped", told_by="printer"))
 
+    def test_a_reminder_the_phone_has_already(self):
+        # #5733: the Hub told it while this computer slept, or it went as it began to wait for the unlock
+        self.assertIsNone(self.p("remind.came", id="r1", text="Bins out", told_by="lock"))
+        self.assertEqual(["phone"], self.p("remind.came", id="r1", text="Bins out", told_by="hub",
+                                           told_to=["phone"])["skip"])
+
     def test_remind_id_only_when_it_is_one(self):
         def plain(**p):
             return json.loads(push.content({"title": "Reminder", "body": "x", **p}))
@@ -444,7 +451,7 @@ class Plaintext(unittest.TestCase):
 
     def test_cut_to_size(self):
         big = json.loads(push.content({"title": "t" * 999, "body": "b" * 9999, "app": "remind"}))
-        self.assertEqual((len(big["title"]), len(big["body"])), (push.TITLE, push.BODY))
+        self.assertEqual((len(big["title"]), len(big["body"])), (phones.TITLE, phones.BODY))
 
     def test_only_nightdrive_s_own_go(self):
         p = push.Pusher(push.Store("/nonexistent/x.json"), away=lambda: True)

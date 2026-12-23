@@ -18,26 +18,20 @@ UNIT=nightdrive-forge-watch.service
 AWAKE_UNIT=nightdrive-forge-awake.service
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}
 
-# update-desktop-database and the rest: what Files and the launcher read the apps and file types from
-refresh_apps() {
-  command -v update-mime-database >/dev/null && update-mime-database "$DATA/mime" >/dev/null 2>&1
-  command -v update-desktop-database >/dev/null && update-desktop-database "$DATA/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
-}
+# What Files reads the file types from; before the entry, which is matched to them
+refresh_types() { command -v update-mime-database >/dev/null && update-mime-database "$DATA/mime" >/dev/null 2>&1; }
 
 # Forge among the desktop's apps, its file types, the watch that follows a print to its end, and what keeps the printer's
 # computer awake meanwhile. The units are enabled by their path: disable removes a linked unit's link too, and the path
 # links it again
 install_app() {
-  mkdir -p "$DATA/applications" "$DATA/icons/hicolor/scalable/apps" "$DATA/mime/packages"
-  cp "$APP_DIR/share/nightforge.svg" "$DATA/icons/hicolor/scalable/apps/nightforge.svg"
+  mkdir -p "$DATA/mime/packages"
   cp "$APP_DIR/share/nightforge-mime.xml" "$DATA/mime/packages/nightforge-mime.xml"
   systemctl --user enable "$APP_DIR/systemd/$UNIT" "$APP_DIR/systemd/$AWAKE_UNIT" || return 1
   systemctl --user restart "$AWAKE_UNIT"
   # Last, as plugin.conf's installed test looks for it
-  sed "s|^Exec=nightforge|Exec=$HOME/.local/bin/nightforge|" "$APP_DIR/share/nightforge.desktop" > "$DATA/applications/nightforge.desktop"
-  refresh_apps
-  echo "Installed: $DATA/applications/nightforge.desktop"
+  refresh_types
+  entry_add nightforge
 }
 
 # Out of them again. A print under way goes on at the printer; the prints and the printer's settings stay
@@ -47,10 +41,10 @@ uninstall_app() {
   systemctl --user disable --now "$UNIT" "$AWAKE_UNIT" 2>/dev/null
   "$APP_DIR/../keep-awake/bin/keep-awake" release forge
   "$APP_DIR/../keep-awake/bin/keep-awake" release forge-wait
-  rm -f "$DATA/applications/nightforge.desktop" "$DATA/icons/hicolor/scalable/apps/nightforge.svg" \
-        "$DATA/mime/packages/nightforge-mime.xml" "${XDG_RUNTIME_DIR:-$HOME/.cache}/nightforge-bar.json"
+  rm -f "$DATA/mime/packages/nightforge-mime.xml" "${XDG_RUNTIME_DIR:-$HOME/.cache}/nightforge-bar.json"
   rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/forge"
-  refresh_apps
+  refresh_types
+  entry_remove nightforge
   "$HOME/.local/bin/nightdrive" plugins installed >/dev/null 2>&1 || true      # its icon, key and Launcher rows go
   echo "Forge is out of your apps. Your prints stay in $(python3 -I "$APP_DIR/lib/cli.py" library), and the printer's address and key as they were."
   echo "Install it again from launcher › System › Install › Recommended, or: nightdrive plugins install forge"

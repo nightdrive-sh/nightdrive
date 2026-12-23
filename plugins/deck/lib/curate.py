@@ -30,7 +30,7 @@ SUBMIT_TIMEOUT = 240      # seconds: each new candidate is a Spotify search
 SNAPSHOT_AGE = 6 * 3600   # seconds; the undo log offers Undo for an hour
 
 
-CHAT_KEY = "deck"         # deck_chat.KEY: Deck's one conversation
+CHAT_KEY = "deck"         # deck_chat.CHAT.key: Deck's one conversation
 CARD = "curated:"         # a card's ref: this and the list's created time
 
 

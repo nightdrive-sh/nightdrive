@@ -315,6 +315,9 @@ def claude_problems(rule, tools, allow_run):
             t = tools.get(a.get("tool")) if a.get("type") == "tool" else None
             if t is not None and rules.decide(t.cls, t.area, t.right) == "no":
                 out.append(f"{t.name}: Access doesn't let Claude use {t.area}")
+            if t is not None and not t.spec.get("in_rules", True):
+                out.append(f"{t.name} asks the user each time, so no rule of Claude's runs it: the user can make one "
+                           "themselves (nightdrive rules add)")
     return out
 
 

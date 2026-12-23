@@ -17,22 +17,29 @@ QtObject {
         "qwertyuiop".split("").forEach((ch, i) => p[24 + i] = ch)
         "asdfghjkl".split("").forEach((ch, i) => p[38 + i] = ch)
         "zxcvbnm".split("").forEach((ch, i) => p[52 + i] = ch)
+        // The Finnish and Swedish letters' places, and the sign each types on a US keyboard
+        p[34] = "å"; p[47] = "ö"; p[48] = "ä"
         return p
+    }
+    readonly property var signs: ({ 34: "[", 47: ";", 48: "'" })
+    // The key typed what it types alone, so no ⌥ is down
+    function plain(e) {
+        const t = e.text.toLowerCase()
+        return t !== "" && (t === places[e.nativeScanCode] || t === signs[e.nativeScanCode])
     }
 
     function pressed(e) {
         if (e.key === Qt.Key_AltGr) { held = true; return }
         // A release that went elsewhere (another window had the keys) leaves held on: a key that types its own
         // character says ⌥ isn't down
-        const ch = places[e.nativeScanCode]
-        if (held && ch !== undefined && e.text.toLowerCase() === ch) held = false
+        if (held && plain(e)) held = false
     }
     function released(e) {
         if (e.key === Qt.Key_AltGr) held = false
     }
     // The level-3 ⌥ is down for this character key
     function level3(e) {
-        return held && places[e.nativeScanCode] !== undefined && e.text.toLowerCase() !== places[e.nativeScanCode]
+        return held && places[e.nativeScanCode] !== undefined && !plain(e)
     }
     // ⌥ is down: Alt as Qt sees it, or the level-3 ⌥ on a character key
     function alt(e) {
@@ -42,6 +49,7 @@ QtObject {
     function key(e) {
         if (!level3(e)) return e.key
         const ch = places[e.nativeScanCode]
+        if (ch > "z") return e.key              // å ä ö: Qt's own names for them are the characters'
         return ch >= "0" && ch <= "9" ? Qt.Key_0 + Number(ch) : Qt.Key_A + ch.charCodeAt(0) - 97
     }
 }

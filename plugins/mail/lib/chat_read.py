@@ -9,7 +9,6 @@ its reader is left out (hidden_html.py)."""
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -22,10 +21,10 @@ import compose
 import folders
 import hidden_html
 import ids
-import mail_chat
 import mailnotes
 import notesearch
-from mail_chat import ChatError
+from ids import notmuch
+from mail_chat import CHAT, ChatError
 
 sys.path.append(str(Path(__file__).resolve().parents[3] / "config" / "mcp"))
 import mask  # noqa: E402  (after the path above)
@@ -41,16 +40,12 @@ KNOWN = 5000          # threads of a conversation remembered as found
 CLOSED = ("Spam", "Trash")
 
 
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
-
-
 def started():
-    """What is on show, and what this message of the user's has read so far (seen): call with mail_chat.alone()"""
-    show = mail_chat.showing()
+    """What is on show, and what this message of the user's has read so far (seen): call with CHAT.alone()"""
+    show = CHAT.showing()
     if not show.get("turn"):
         raise ChatError("The user hasn't written anything here yet.")
-    seen = mail_chat.load("seen")
+    seen = CHAT.load("seen")
     if seen.get("turn") != show["turn"]:
         seen = {"turn": show["turn"], "threads": [], "chars": 0, "left": 0, "finds": 0,
                 "known": seen.get("known", {}), "read": seen.get("read", [])}
@@ -155,13 +150,13 @@ def rows(threads, show):
 
 def here(_):
     """What is on show, and what became of Claude's proposals"""
-    with mail_chat.alone():
+    with CHAT.alone():
         show, seen = started()
         wanted = list(dict.fromkeys([show["open"]] * bool(show["open"]) + show["picked"]))
         listed = {r["id"].removeprefix("thread:"): r for r in rows(wanted, show)}
         know(seen, listed.values())
-        mail_chat.store("seen", seen)
-        offers = mail_chat.load("offers").get("offers", [])
+        CHAT.store("seen", seen)
+        offers = CHAT.offers()
     dirs = maildirs()
     try:
         own = folders.listing(notmuch("config", "get", "database.path").strip())
@@ -188,7 +183,7 @@ def find(args):
             raise ChatError("mail_find doesn't take " + what)
     if len(re.findall(r"\d{3,}", re.sub(r"\bdate:\S+", "", query))) > NUMBERS:
         raise ChatError(f"mail_find takes at most {NUMBERS} numbers in one search")
-    with mail_chat.alone():
+    with CHAT.alone():
         show, seen = started()
         if seen["finds"] >= FINDS:
             raise ChatError(f"At most {FINDS} searches for one message of the user's: answer with what you have, and offer to go on")
@@ -202,7 +197,7 @@ def find(args):
         out = rows(found, show)
         know(seen, out)
         seen["finds"] += 1
-        mail_chat.store("seen", seen)
+        CHAT.store("seen", seen)
     return {"threads": out, "shown": len(out), "total": total, "note": browse.NOTE}
 
 
@@ -245,7 +240,7 @@ def whole(t, messages, room):
 
 def read(args):
     asked = list(dict.fromkeys(str(i).removeprefix("thread:") for i in args.get("ids") or []))
-    with mail_chat.alone():
+    with CHAT.alone():
         show, seen = started()
         strange = [i for i in asked if i not in seen["known"]]
         if strange or not asked:
@@ -271,7 +266,7 @@ def read(args):
             if t not in seen["read"]:
                 seen["read"].append(t)
         seen["left"] += len(left)
-        mail_chat.store("seen", seen)
+        CHAT.store("seen", seen)
     why = (f"At most {THREADS} threads and {CHARS} characters are read for one message of the user's. Say what you "
            "left unread, and offer to go on: their next message lets you read more.")
     return {"threads": out, **({"left_out": left, "left_out_why": why} if left else {}), "note": browse.NOTE}

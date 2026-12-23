@@ -107,6 +107,10 @@ class Window:
         probe = PROBE.replace("PANE", "panes" if "Panes {" in text else "win")
         mark = '        AppTestKeys {}'
         assert mark in text
+        # A toast is read by a program of its own, on a busy machine after its 4 s: here it stays until put
+        toast = "AppToast { id: toast;"
+        assert toast in text
+        text = text.replace(toast, toast + " duration: 3600000; dangerDuration: duration; actionDuration: duration;", 1)
         self.app = appkeys.App("plugins/calendar/app", fill, stubs=appkeys_test.Calendar.STUBS, root=HERE,
                                stand_ins={SHELL: text.replace(mark, probe + mark, 1)})
         self.place = {"day": DAY.isoformat(), **place}

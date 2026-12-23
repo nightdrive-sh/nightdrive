@@ -22,7 +22,7 @@ HERE = Path(os.environ.get("APPKEYS_ROOT") or ROOT)
 APP = "plugins/mail/app/"
 # What the keys ask for, by file and the name its window has there: said, not done
 ASKED = {
-    "shell.qml": ("win", "open pickFolder pickAccount scrollMessage compose openBrowser openWindow viewSource showClaude claudeKeys writeNote reload"),
+    "shell.qml": ("win", "open pickFolder pickAccount scrollMessage compose openBrowser openWindow viewSource showClaude claudeKeys writeNote reload searchAgain"),
     "Actions.qml": ("win", "archive trash spam emptyFolder toggleRead markAllRead undo"),
     "SortMenus.qml": ("win", "moveMenu askDelete askRename newFolder"),
     "RowMenu.qml": ("win", "atCurrent copy"),
@@ -37,7 +37,7 @@ PROBE = r"""
         // The keys of the list alone are looked at: a list's row, a folder and a scroll are said by what they are
         function probed(what, args) {
             if (!probing) return false
-            if (what === "reload") return true          // the list stays as it is put
+            if (what === "reload" || what === "searchAgain") return true          // the list stays as it is put
             const a = [...args]
             // Whether the keys stay in the folders shows in side
             if (what === "pickFolder") { if (!a[1]) PANE.pane = "list"; list.forceActiveFocus(); a.length = 1 }

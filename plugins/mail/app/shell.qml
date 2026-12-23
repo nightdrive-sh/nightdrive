@@ -8,6 +8,7 @@ import "sender.js" as Sender
 import "links.js" as Links
 import "mailto.js" as Mailto
 import "kit/SharedKeys.js" as Shared
+import "kit/FilePath.js" as FilePath
 
 // Nightdrive Mail: folders, thread list and the open thread, over notmuch.
 // This file holds the window's state (account, folder, threads, the open and picked ones); Reading.qml reads them,
@@ -122,13 +123,6 @@ ShellRoot {
         readonly property QtObject sorter: sorting
         readonly property int arrowStep: 80     // px an arrow key scrolls the message
         readonly property int headerHeight: 22  // the folders' title line and the list's search line
-        readonly property int headerGap: 30     // from them to the first folder and the first message
-        // The apps' lines (#3977, as Notes'): the logo's top (Tasks' place), the search's and the reading bar's top
-        // level with it, and the first rows' top, the folders' and the messages'
-        FontMetrics { id: name17; font.family: c.mono; font.pixelSize: 17; font.weight: Font.Bold }
-        readonly property int logoTop: c.top - (c.compact ? 0 : 2) - 2
-        readonly property int barTop: c.top - (c.compact ? 0 : 2) - 7
-        readonly property real rowsTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
         readonly property int undoDepth: 20     // steps ⌘Z can take back
         property int folder: 0
         // Narrow windows: the folders hide below foldersMin (⌘B shows them all the same), and below twoPanes the list
@@ -208,9 +202,11 @@ ShellRoot {
         // A new array is a new model: the ListView starts again at the top with its currentIndex at 0, and current, often
         // unchanged (the thread after an archived one has its index), doesn't set it back. stay: the same folder read
         // anew (a sync, a move, read), so the list keeps its place; a folder or a search of its own starts at the top.
+        // The same rows again make no new model, unless the day has changed under their dates ("Yesterday").
+        property string listDay: ""
         function setThreads(l, stay) {
-            const y = list.contentY
-            threads = l
+            const y = list.contentY, day = new Date().toDateString()
+            if (!stay || day !== listDay || JSON.stringify(l) !== JSON.stringify(threads)) { threads = l; listDay = day }
             if (!stay) return
             list.currentIndex = Qt.binding(() => current)
             list.contentY = Math.max(list.originY - list.topMargin,
@@ -223,6 +219,7 @@ ShellRoot {
         Reading { id: reading; win: win; finder: finder; seen: seen; keeper: mailKeep }
         readonly property QtObject mailReading: reading
         function reload(keep) { reading.reload(keep) }
+        function searchAgain() { reading.searchAgain() }
         function open(i, then) { reading.open(i, then) }
         function openMessage(id, then) { if (covered) showClaude(false); reading.openMessage(id, then) }
         // What a refresh brought is marked read once the thread can be seen in the active window (SeenOnShow.qml)
@@ -247,7 +244,7 @@ ShellRoot {
             say("Opening " + f.name + "…")
             nm.part("open", msg.id, f.part, f.name, r => {
                 if (r.error) { say(r.error); return }
-                Qt.openUrlExternally(fileUrl(r.path))
+                Qt.openUrlExternally(FilePath.url(r.path))
                 say("")
             })
         }
@@ -258,14 +255,13 @@ ShellRoot {
             if (!m) { say("This thread has no HTML version"); return }
             nm.page(m.id, r => {
                 if (r.error) { say(r.error); return }
-                Qt.openUrlExternally(fileUrl(r.path))
+                Qt.openUrlExternally(FilePath.url(r.path))
             })
         }
         // Saving goes straight to the downloads folder, without asking (#3627), or to dir (the chip menu's Save to…,
         // #4307); the toast says where, with Open and Show in folder, and no folder opens by itself
         // A path as a URL: a name with #, ? or %xx ("Invoice #12.pdf") is a fragment, a query or an escape otherwise,
         // and the file isn't found
-        function fileUrl(p) { return "file://" + p.split("/").map(encodeURIComponent).join("/") }
         function savePart(msg, f, dir) { nm.part("save", msg.id, f.part, f.name, r => saved(r.error, r.path ? [r.path] : []), dir) }
         function saveAll(msg, dir) { nm.saveAll(msg.id, msg.files, r => saved(r.error, r.paths || []), dir) }
         function saved(error, paths) {
@@ -275,7 +271,7 @@ ShellRoot {
             const show = { label: "Show in folder", run: () => nm.showSaved(paths) }
             if (paths.length === 1)
                 say("Saved " + paths[0].replace(/^.*\//, "") + " to " + dir,
-                    { actions: [{ label: "Open", run: () => Qt.openUrlExternally(fileUrl(paths[0])) }, show] })
+                    { actions: [{ label: "Open", run: () => Qt.openUrlExternally(FilePath.url(paths[0])) }, show] })
             else say("Saved " + paths.length + " attachments to " + dir, { actions: [show] })
         }
         function size(n) {
@@ -410,7 +406,7 @@ ShellRoot {
         onNeedsAccountChanged: if (needsAccount) setupPanel.forceActiveFocus(); else list.forceActiveFocus()
 
         // Picks up what the mail sync brought in.
-        Timer { interval: 30000; running: true; repeat: true; onTriggered: win.needsAccount ? win.loadAccounts() : win.reload(true) }
+        Timer { interval: 30000; running: true; repeat: true; onTriggered: win.needsAccount ? win.loadAccounts() : reading.round() }
 
         // The keys are MailKeys.qml's (Mac Mail's); here those that work from a field too, with ⌘⇧C (Ctrl+Shift+C) for Claude's
         // reply. ⌘⏎ opens a terminal, so sending stays Ctrl+⏎.
@@ -480,7 +476,7 @@ ShellRoot {
                     id: claudeButton
                     visible: win.claudeHere
                     z: 3
-                    x: parent.width - width - (win.onePane ? 12 : c.pad + 16); y: win.barTop
+                    x: parent.width - width - (win.onePane ? 12 : c.pad + 16); y: c.barTop
                     c: win.look
                     tip: "Ask Claude about your mail"
                     asks: claude.ask !== null

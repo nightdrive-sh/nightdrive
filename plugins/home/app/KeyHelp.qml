@@ -10,6 +10,7 @@ QtObject {
             Shared.line("ends"),
             Shared.line("views", "The group by its place in the sidebar"),
             Shared.line("stepView", "The group before, after, from its page too"),
+            Shared.line("goto", "Go to a group, or something on a page: a few letters of its name, ⏎"),
             Shared.like("open", "→  l  o  ⏎", "To its page"),
             Shared.line("panes", "Between the groups and the page"),
             Shared.line("newFolder", "New group"),

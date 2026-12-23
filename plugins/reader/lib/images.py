@@ -19,7 +19,7 @@ import store
 
 MAX_BYTES = 6 * 1024 * 1024     # a bigger picture isn't fetched
 MIN_SIDE = 160                  # smaller ones are icons, avatars and tracking pixels, not an article's picture
-MAX_PIXELS = 40_000_000         # a WebP bigger than this isn't decoded: a few KB may claim 16383², a GB of pixels
+MAX_PIXELS = 40_000_000         # a picture bigger than this isn't decoded: a few KB may claim 16383², a GB of pixels
 # Mean luminance of the lower half (0..1) where the gradient starts to deepen, and where it is at its strongest:
 # a dark or ordinary photo keeps the usual gradient, a white page gets the strong one
 LIGHT_FROM = 0.4
@@ -52,6 +52,9 @@ def size(data):
                     i += 1
                     continue
                 marker = data[i + 1]
+                if marker in (0x00, 0xFF):      # a filler before a marker, or none: past it, as every decoder goes
+                    i += 1
+                    continue
                 if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
                     i += 2
                     continue
@@ -82,6 +85,13 @@ def _pixbuf(data):
 def light(path):
     """Mean luminance (0..1) of the picture's lower half, or None where it can't be read. Transparent parts count as
     dark, as the card under them is."""
+    try:
+        with open(path, "rb") as f:
+            wh = size(f.read(MAX_BYTES))
+    except OSError:
+        return None
+    if not wh or wh[0] * wh[1] > MAX_PIXELS:        # the whole picture is decoded, whatever scale is asked for
+        return None
     try:
         import gi
         gi.require_version("GdkPixbuf", "2.0")

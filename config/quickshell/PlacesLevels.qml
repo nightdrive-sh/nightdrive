@@ -14,7 +14,7 @@ Item {
     property var launcher: null
 
     readonly property string cmdPath: Quickshell.env("HOME") + "/.config/hypr/scripts/places"
-    property var places: []         // places list --json: [{ name, wifi: [SSIDs], here }]
+    property var places: []         // places list --json: [{ name, wifi: [SSIDs], here, phone, centre: { lat, lon, radius } | null }]
     property var wifi: []           // the SSIDs now (usually one)
     property bool loaded: false     // read once: until then "…" rather than "no places"
     property string current: ""     // the place open in its own level
@@ -26,7 +26,10 @@ Item {
 
     function ssid() { return wifi.length ? wifi[0] : "" }
     function find(name) { return places.find(p => p.name.toLowerCase() === name.toLowerCase()) || null }
-    function nets(p) { return p.wifi.length ? p.wifi.join(", ") : "no networks" }
+    function nets(p) {
+        const all = p.wifi.concat(p.centre ? ["phone within " + p.centre.radius + " m"] : [])
+        return all.length ? all.join(", ") : "no networks"
+    }
     function refresh() { listProc.reread() }
 
     // For RemindLevels and ScheduleLevels: what an event is called on a row, and the rows of every place
@@ -113,6 +116,9 @@ Item {
             p.wifi.map(w => ({ kind: "placeforget", ssid: w, name: w, glyph: "wifi", armKey: "placenet:" + w,
                                summary: w === s ? "now" : undefined })),
             s && p.wifi.indexOf(s) < 0 ? [{ kind: "placeadd", place: p.name, ssid: s, name: "Add " + s, glyph: "wifi", summary: "the Wi-Fi now" }] : [],
+            // The circle is set on the phone (Companion): here only that there is one, and whether a phone watches it
+            p.centre ? [{ kind: "note", name: "Your phone counts as here within " + p.centre.radius + " m"
+                                              + (p.phone ? "" : ", once Companion on it watches your places") }] : [],
             [{ kind: "placeremove", name: "Remove " + p.name, glyph: "trash-2", armKey: "placerm:" + p.name }])
     }
 

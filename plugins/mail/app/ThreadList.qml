@@ -36,12 +36,12 @@ Rectangle {
     Item {
         visible: root.head
         z: 2
-        width: parent.width; height: win.rowsTop
-        AppTitle { visible: !root.searchShown; x: c.compact ? 24 : 28; y: win.logoTop; c: root.c; text: "Mail"; pixelSize: 19 }
+        width: parent.width; height: c.rowsTop
+        AppTitle { visible: !root.searchShown; x: c.compact ? 24 : 28; y: c.logoTop; c: root.c; text: "Mail"; pixelSize: 19 }
         Row {
             id: headButtons
             anchors.right: parent.right; anchors.rightMargin: 10
-            y: win.logoTop + 11 - height / 2        // on the logo's middle (its line is 22 high at 19 px)
+            y: c.logoTop + 11 - height / 2        // on the logo's middle (its line is 22 high at 19 px)
             spacing: 2
             AppIconButton {
                 visible: !root.searchShown
@@ -71,7 +71,7 @@ Rectangle {
             Layout.rightMargin: root.head ? headButtons.width + 18 : 28     // on the head's line: short of its buttons
             // level with the folders' logo (#3977); closed under the head, the list's top just over the first message's,
             // so what scrolls up is cut there rather than passing under the logo
-            Layout.topMargin: collapsed ? win.rowsTop - 8 : win.barTop
+            Layout.topMargin: collapsed ? c.rowsTop - 8 : c.barTop
             Layout.preferredHeight: collapsed ? 0 : 36
             Layout.bottomMargin: 0
             collapsed: !root.searchShown
@@ -81,14 +81,14 @@ Rectangle {
             c: win.look
             pixelSize: Theme.size.text
             onEdited: searchDelay.restart()
-            onEscapePressed: { text = ""; win.reload(false); list.forceActiveFocus() }
+            onEscapePressed: { text = ""; win.searchAgain(); list.forceActiveFocus() }
             onReturnPressed: list.forceActiveFocus()
             onDownPressed: list.forceActiveFocus()
             // Tab while searching switches all folders and this one, as ⌥F does (and Tab in Files' filter)
             Keys.onPressed: e => { if ((e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) && win.searcher.on) { win.searcher.toggle(); e.accepted = true } }
             // ⌥F with a Mac layout's ⌥ (AppOption): it would type its character, and the window's Alt+F never sees it
             keyFilter: e => { win.option.pressed(e); win.searcher.optionKey(e) }
-            Timer { id: searchDelay; interval: 150; onTriggered: win.reload(false) }
+            Timer { id: searchDelay; interval: 150; onTriggered: win.searchAgain() }
         }
         // No line under the search (#3977, as the other apps')
         // With a search on: in all folders but Spam and Trash, or only the one picked (⌥F; Search.qml). Its parts are
@@ -118,7 +118,7 @@ Rectangle {
             TouchScroll { view: list }
             spacing: 2
             // The rest of the gap under the search, so the first message is level with the first folder
-            topMargin: win.searcher.on ? 12 : search.collapsed ? 8 : Math.max(8, win.rowsTop - win.barTop - 36)
+            topMargin: win.searcher.on ? 12 : search.collapsed ? 8 : Math.max(8, c.rowsTop - c.barTop - 36)
             bottomMargin: 12
             focus: true
             delegate: ThreadRow { win: root.win; ops: root.ops; writer: root.writer; panes: root.panes }

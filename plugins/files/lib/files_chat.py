@@ -26,24 +26,16 @@ the window, not in what Claude is told (SYSTEM).
     files chat drop ID N|all                      the user's No to a change of a proposal, or to all of it
 """
 
-import fcntl
 import json
 import os
-import subprocess
 import sys
-import uuid
-from contextlib import contextmanager
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.append(str(HERE.parent / "app" / "kit"))
-sys.path.append(str(HERE.parents[2] / "config" / "mcp"))
-import claude_chat  # noqa: E402  (after the paths above)
+sys.path.append(str(Path(__file__).resolve().parent.parent / "app" / "kit"))
+from app_chat import AppChat, ChatError, given  # noqa: E402  (after the path above)
 
-KEY = "files"
 AREA = "apps-files"
 TOOLS = ("files_here", "files_list", "files_find", "files_read", "files_propose")
-OWN = ("folder", "selected", "look", "picked")
 SELECTED_MOST = 50    # selected paths that go with a message: the panel says how many more there were
 
 SYSTEM = """You help the user with their files in Nightdrive Files, in a conversation beside the file manager.
@@ -73,123 +65,26 @@ there, and change nothing there.
 say what the plan is and what you left out."""
 
 
-class ChatError(Exception):
-    """A line for the user, or for Claude"""
-
-
-def state_dir():
-    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "nightdrive/files/claude"
-
-
-def made(path):
-    path.mkdir(parents=True, exist_ok=True, mode=0o700)
-    return path
-
-
-def folder():
-    """Where it works: an empty folder to Claude Code, which finds a conversation by its folder"""
-    return made(made(state_dir()) / "chat")
-
-
-@contextmanager
-def alone():
-    """One at a time: the tools and the window write the same files"""
-    with open(made(state_dir()) / "lock", "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        yield
-
-
-def load(name):
-    try:
-        kept = json.loads((state_dir() / f"{name}.json").read_text(encoding="utf-8", errors="surrogateescape"))
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError):
-        raise ChatError(f"{state_dir() / name}.json can't be read. New conversation (⋯) starts afresh.") from None
-    return kept if isinstance(kept, dict) else {}
-
-
-def store(name, data):
-    path = made(state_dir()) / f"{name}.json"
-    tmp = path.with_suffix(".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)     # the user's file names: theirs alone
-    with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
-        json.dump(data, f, ensure_ascii=True)
-    os.replace(tmp, path)
-
-
-def showing():
-    """What was open as the user last wrote: {turn, folder, selected, more, look}"""
-    return load("showing")
-
-
 def path_or_empty(value):
     value = str(value or "")
     return value if value.startswith("/") and "\0" not in value and len(value) < 4096 else ""
 
 
-def keep_showing(given):
+def shown(own):
     try:
-        picked = json.loads(given["selected"] or "[]")
+        picked = json.loads(own["selected"] or "[]")
     except ValueError:
         picked = []
     picked = [p for p in map(path_or_empty, picked if isinstance(picked, list) else []) if p]
-    with alone():
-        store("showing", {"turn": uuid.uuid4().hex, "folder": path_or_empty(given["folder"]),
-                          "selected": picked[:SELECTED_MOST], "more": max(0, len(picked) - SELECTED_MOST),
-                          "look": path_or_empty(given["look"]), "picked": path_or_empty(given["picked"])})
-
-
-def forget():
-    """A new conversation has read nothing and proposed nothing"""
-    with alone():
-        for name in ("showing", "seen", "offers"):
-            (state_dir() / f"{name}.json").unlink(missing_ok=True)
-
-
-def rights():
-    """{read, modify, delete} of Access › Apps and files"""
-    import access   # config/mcp's: here, as only these lines need it
-    rules = access.load()
-    return {r: rules.value(AREA, r) for r in ("read", "modify", "delete")}
-
-
-def can():
-    out = claude_chat.can("Files")
-    return dict(out, **rights()) if out["can"] else out
-
-
-def argv(action, rest):
-    if action not in claude_chat.ACTIONS:
-        raise ChatError("chat takes can, " + ", ".join(claude_chat.ACTIONS))
-    why = claude_chat.why_not("Files")
-    if why:
-        raise ChatError(why)
-    options, words = claude_chat.split(rest)
-    own = {}
-    for name in OWN:
-        own[name], options = claude_chat.take(options, name)
-    if action == "say" and rights()["read"] == "no":
-        raise ChatError("Claude can't read your files: Settings › Claude › Access › Apps and files says No.")
-    if action == "say":
-        keep_showing(own)
-        options = ["--dir", str(folder()), "--name", "Files", "--system", SYSTEM, "--only-tools", ",".join(TOOLS),
-                   *options]
-    return claude_chat.command(options, action, KEY, words)
-
-
-def new(rest):
-    """A new conversation, and only once the old one has ended: its proposals go with it"""
-    done = subprocess.run(argv("new", rest))
-    if done.returncode == 0:
-        forget()
-    return done.returncode
+    return {"folder": path_or_empty(own["folder"]), "selected": picked[:SELECTED_MOST],
+            "more": max(0, len(picked) - SELECTED_MOST), "look": path_or_empty(own["look"]),
+            "picked": path_or_empty(own["picked"])}
 
 
 def about(args):
     """What goes with the next message, as the tools will see it: the window says it over the field. The folders are
     Access's now, given as the tool server gives them (run.environment), so the rules are the tools' own"""
-    import access
+    import access   # config/mcp's, on the path by app_chat
     import chat_guard
     os.environ["NIGHTDRIVE_MCP"] = "1"
     os.environ["NIGHTDRIVE_MCP_OPTIONS"] = json.dumps(access.load().options(AREA))
@@ -214,20 +109,12 @@ def about(args):
     return {"outside": outside, "never": never, "folder_outside": folder_outside}
 
 
-def given():
-    try:
-        args = json.loads(sys.stdin.read() or "{}")
-    except ValueError:
-        raise ChatError("The arguments must be JSON.") from None
-    if not isinstance(args, dict):
-        raise ChatError("The arguments must be a JSON object.")
-    return args
+CHAT = AppChat("Files", "files", SYSTEM, TOOLS, area=AREA, access="Apps and files",
+               own=("folder", "selected", "look", "picked"), shown=shown, ascii=True)
 
 
 def answer(action, rest):
     """The commands that answer with JSON"""
-    if action == "can":
-        return can()
     if action == "about":
         return about(given())
     if action in ("here", "list", "find", "read"):
@@ -237,34 +124,11 @@ def answer(action, rest):
     if action == "propose":
         return chat_offer.propose(given())
     if action == "offers":
-        return chat_offer.window()
+        return CHAT.waiting()
     if action == "drop" and len(rest) == 2:
         return chat_offer.drop(*rest)
     return None
 
 
-def main(args):
-    action, rest = (args[0], args[1:]) if args else ("", [])
-    if action == "turn":
-        print(showing().get("turn", ""))
-        return 0
-    if action == "new":
-        return new(rest)
-    out = answer(action, rest)
-    if out is None:
-        claude_chat.become(argv(action, rest))
-    print(json.dumps(out, ensure_ascii=True))
-    return 0
-
-
 if __name__ == "__main__":
-    sys.modules["files_chat"] = sys.modules[__name__]     # chat_read's import of it is this one, with the same ChatError
-    try:
-        sys.exit(main(sys.argv[1:]))
-    except SystemExit as error:
-        # files_rules dies with a line for the user (outside the folders, hidden): Claude reads it too
-        if isinstance(error.code, str):
-            sys.exit(error.code)
-        raise
-    except (ChatError, LookupError, ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
-        sys.exit(str(error))
+    CHAT.run(answer)

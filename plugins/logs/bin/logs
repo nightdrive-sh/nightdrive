@@ -13,17 +13,8 @@ APP_TITLE=Logs
 APP_IPC=logs
 . "$QS_DIR/kit/app.sh"
 
-# Puts Logs among the desktop's apps (share/logs.desktop), with Exec's full path filled in: the compositor's PATH may
-# not have ~/.local/bin.
 install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/logs.svg" "$icons/nightdrive-logs.svg"
-  sed "s|^Exec=logs|Exec=$HOME/.local/bin/logs|" "$APP_DIR/share/logs.desktop" > "$apps/nightdrive-logs.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
-  echo "Installed: $apps/nightdrive-logs.desktop"
+  entry_add nightdrive-logs
   # the alerts kept through an uninstall follow again (#4803)
   python3 "$LIB/alert.py" resume
 }
@@ -31,12 +22,9 @@ install_app() {
 # Takes Logs out of the desktop's apps, and stops its alerts; the files and alerts you added stay in
 # ~/.config/nightdrive/logs.json, and install starts the alerts again
 uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
   systemctl --user disable --now nightdrive-logs-alert.service >/dev/null 2>&1 || true
-  rm -f "$data/applications/nightdrive-logs.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-logs.svg"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_remove nightdrive-logs
   echo "Logs is out of your apps; logs show still reads them."
 }
 

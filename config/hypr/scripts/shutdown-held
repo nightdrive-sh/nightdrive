@@ -1,0 +1,82 @@
+#!/usr/bin/python3 -I
+"""Why the computer can't restart or shut down now, and saying so (#5822); session-end runs it.
+
+  shutdown-held reboot|poweroff            a program's lock refuses it: tells the user, exit 0; nothing does: exit 1
+  shutdown-held reboot|poweroff --check    the same without telling
+  shutdown-held reboot|poweroff --refused TEXT    systemctl refused it, TEXT its error: tells, exit 0; exit 1 when
+                                                  that was only because the computer is going down already
+
+logind refuses both while a program holds a "shutdown" lock in block mode, and systemctl's error went nowhere: after an
+update with a new kernel, akmods holds one for the minute it builds the NVIDIA driver, and Restart played its sound and did
+nothing. Telling is a signal (restart.held, shutdown.held), whose notification has the reason and Restart anyway.
+When logind can't be asked, nothing holds it: this must never keep the computer from going down.
+"""
+import json, os, subprocess, sys
+
+HERE = os.path.dirname(os.path.realpath(__file__))
+SIGNALS = os.path.join(HERE, "signals")
+TOPICS = {"reboot": "restart.held", "poweroff": "shutdown.held"}
+ASK_S = 3       # s for logind's answer, usually a few ms
+LOGIN1 = ["org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager"]
+# Locks whose own words ("Akmods Transaction running") don't tell a person what goes on, or that it ends by itself
+KNOWN = {"akmods": "A driver for the new kernel is still being built. It takes a few minutes."}
+USAGE = "usage: shutdown-held reboot|poweroff [--check | --refused TEXT]"
+
+
+def refusing(rows, uid):
+    """[(who, why)] of the locks that refuse a shutdown. A delay lock only slows it, and a block-weak one doesn't hold
+    back the user who took it (systemd-inhibit(1))."""
+    return [(who, why) for what, who, why, mode, owner, _pid in rows if "shutdown" in what.split(":")
+            and (mode == "block" or mode == "block-weak" and owner != uid)]
+
+
+def logind(verb, member):
+    """logind's answer as busctl's JSON gives it, None without one."""
+    try:
+        return json.loads(subprocess.run(["busctl", "--system", "--json=short", verb, *LOGIN1, member],
+                                         capture_output=True, text=True, timeout=ASK_S).stdout)["data"]
+    except (OSError, subprocess.TimeoutExpired, ValueError, LookupError, TypeError):
+        return None
+
+
+def held():
+    try:
+        return refusing(logind("call", "ListInhibitors")[0], os.getuid())
+    except (ValueError, LookupError, TypeError, AttributeError):
+        return []
+
+
+def words(locks):
+    """The reason as a person reads it, each once (a program may hold several)."""
+    return " ".join(dict.fromkeys(KNOWN.get(who) or f"{who or 'A program'} keeps it on: {(why or 'no reason given').rstrip('.')}."
+                                  for who, why in locks))
+
+
+def main(argv):
+    if not argv or argv[0] not in TOPICS or argv[1:2] not in ([], ["--check"], ["--refused"]):
+        print(USAGE, file=sys.stderr)
+        return 2
+    locks = held()
+    if argv[1:2] == ["--check"]:
+        return 0 if locks else 1
+    error = " ".join(" ".join(argv[2:]).split())
+    if argv[1:2] == ["--refused"]:
+        # Restart pressed twice: the first one waits for the delay locks (5 s at most), and the second is refused
+        if logind("get-property", "PreparingForShutdown") is True:
+            return 1
+        # The lock is the reason only when the error says so: with --anyway it is still there, but a wrong password or
+        # a time-out is what stopped it
+        if error and "inhibit" not in error.lower():
+            locks = []
+    elif not locks:
+        return 1
+    why = words(locks) if locks else error or "The system refused it and gave no reason."
+    print(f"{argv[0]} refused: {why}", file=sys.stderr)
+    data = {"why": why, "who": ", ".join(dict.fromkeys(who for who, _ in locks))}
+    subprocess.run([SIGNALS, "emit", TOPICS[argv[0]], "--json", json.dumps(data, ensure_ascii=False), "--src", "power",
+                    "-q", "--or-notify"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

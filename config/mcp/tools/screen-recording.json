@@ -1,0 +1,48 @@
+{
+  "tools": [
+    {
+      "name": "screen_recording_start",
+      "title": "Record the screen",
+      "description": "Starts recording a part of the screen as an MP4 in the user's Videos folder, and returns once it records: path (the file is whole only after screen_recording_stop), what, sound, limit. area: screen (the display the pointer is on), a display's name, or pick: the user drags a region, clicks a window or right-clicks a display themselves once they've allowed it. The user is asked on screen every time, sees a red dot and the time in the top bar meanwhile, and can stop it there. It records the sound the user has chosen in the launcher's Tools › Screen Recording (none unless they turned it on). It ends by itself after seconds (600 if you give none). Refused while another recording is on, and when a window Claude never sees (a password manager, a private browser window, the apps the user listed) is in the area; one that comes there meanwhile ends the recording and throws it away. That is the user's choice, so don't try another way. For a demo of an app's test window use `nightdrive testwin record` instead: it doesn't film the user's desktop.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "area": {"type": "string", "minLength": 1, "maxLength": 64, "title": "Area", "description": "screen, a display's name (eDP-1), or pick (the user picks a region or a window)"},
+          "seconds": {"type": "integer", "minimum": 1, "maximum": 3600, "title": "Seconds at most", "description": "It ends by itself after this many seconds; 600 if not given"}
+        },
+        "required": ["area"],
+        "additionalProperties": false
+      },
+      "command": ["nightdrive", "screen-record", "start", "{area}", ["--limit", "{seconds}"], "--json"],
+      "card": ["nightdrive", "screen-record", "start", "{area}", ["--limit", "{seconds}"], "--check"],
+      "card_note": "The video shows all that comes on screen there, notifications and menus too; Claude may read or send the file.",
+      "needs": "read",
+      "in_rules": false,
+      "timeout": 150,
+      "stops_on_cancel": true,
+      "class": "act",
+      "area": "screen"
+    },
+    {
+      "name": "screen_recording_stop",
+      "title": "Stop recording the screen",
+      "description": "Stops the recording screen_recording_start began and gives the video once it is whole: path, name, seconds, bytes, what, sound. One that had ended already (the user stopped it, its time was up) is given the same way. A recording the user started is theirs to stop: this refuses it. Undo moves the video to the trash.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["nightdrive", "screen-record", "stop", "--json"],
+      "undo": ["nightdrive", "screen-record", "trash", "{path}", "--id", "{id}"],
+      "notice": "Recorded the screen: {name}",
+      "notify": false,
+      "class": "change",
+      "area": "screen"
+    },
+    {
+      "name": "screen_recording_last",
+      "title": "The latest screen recording",
+      "description": "Whether the screen is being recorded now (recording; by claude or user, seconds_so_far), and last: the newest finished screen recording in the user's Videos folder, theirs or yours: path, name, seconds, bytes, when it ended. null when there is none. The video itself isn't given.",
+      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": false},
+      "command": ["nightdrive", "screen-record", "last", "--json"],
+      "class": "read",
+      "area": "screen"
+    }
+  ]
+}

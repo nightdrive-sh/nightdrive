@@ -2,14 +2,15 @@
 // project's head opens it in the list's place (as the pane does in a narrow window), ← goes back to the list. Its
 // conversation and field are a task page's (taskthread.js) on the PM's source: `tasks pm show LIST` and `tasks pm say
 // LIST` (GET /api/pm/LIST/thread, POST /api/pm/LIST/say), so a message here is the one written in the desktop's pane,
-// and the first one starts the PM in the project's folder. Over it, what the PM does now (the sessions' state, its
-// run "run-<session>"), with Stop while it works and Answer while it asks (the session's view, detail.js). A run's
+// and the first one starts the PM in the project's folder. What the PM does now is the sessions' state (its run
+// "run-<session>"): Working and what it asks show over the field (taskthread.js, #5765), Stop in the bar while it works. A run's
 // question comes as its row's question (sessions.py: a run's asks is always ""); while one question waits, a line
 // written in the field is its answer, as PmPane.send does it, not a message kept for a later turn.
 import { esc, post, store, toast } from "./api.js";
 import { glyph } from "./glyph.js";
 import { threadView, PM } from "./taskthread.js";
 import { openDetail } from "./detail.js";
+import { asksHere } from "./askcard.js";
 import { linkMark } from "./viewhead.js";
 import { onViewport } from "./keyboard.js";
 import { dropPages, popPage, pushPage } from "./pageslide.js";
@@ -33,7 +34,7 @@ export function pmPage(box, on) {
     if (!q) return null;
     return async text => {
       if ((q.questions || []).length !== 1) {
-        toast("It asks several things: answer them with Answer", true);
+        toast("It asks several things: answer them in the card above", true);
         return false;
       }
       const ok = await post(`/api/sessions/${encodeURIComponent(s.id)}/reply`,
@@ -72,7 +73,7 @@ export function pmPage(box, on) {
     if (!s) return { kind: "" };
     if (s.state === "permission") return { kind: "permission", words: "Asks to be allowed" };
     if (s.question || s.asks) return { kind: "asking", words: "Asks you something" };
-    if (s.state === "working") return { kind: "working", words: "Working" };
+    if (s.state === "working") return { kind: "working", words: "" };
     return { kind: "" };
   }
 
@@ -80,16 +81,17 @@ export function pmPage(box, on) {
     if (!pm) return;
     const s = run(), st = state(s);
     backLabel.textContent = pm.project;
-    const status = st.kind ? `<span class="tp-status ${st.kind === "working" ? "primary" : st.kind === "asking" ? "danger" : "caution"}">
-        ${glyph(st.kind === "working" ? "loader-circle" : st.kind === "asking" ? "message-circle-question" : "shield-alert", st.kind === "working" ? "turn" : "")}
-        <span>${esc(st.words)}</span>${st.kind !== "working" ? `<button class="pill tint tp-answer">Answer</button>` : ""}</span>` : "";
+    // Not Working: the conversation's last line says it. Answer only where the card over the field can't
+    const status = st.kind && st.kind !== "working" ? `<span class="tp-status ${st.kind === "asking" ? "danger" : "caution"}">
+        ${glyph(st.kind === "asking" ? "message-circle-question" : "shield-alert")}
+        <span>${esc(st.words)}</span>${asksHere(s) && thread.on() ? "" : `<button class="pill tint tp-answer">Answer</button>`}</span>` : "";
     const h = `<h1 class="tp-title">${glyph("bot")} ${esc(pm.name)}</h1>${status ? `<div class="tp-meta">${status}</div>` : ""}`;
     const b = s && st.kind === "working"
       ? `<button class="pill quiet tp-stop" aria-label="Stop">${glyph("square")}<span>Stop</span></button>` : "";
     if (h !== shown.head) head.innerHTML = h;
     if (b !== shown.btns) btns.innerHTML = b;
     shown = { head: h, btns: b };
-    thread.show(pm, { kind: st.kind });
+    thread.show(pm, { kind: st.kind }, s);
   }
 
   // list: the project's row in the view's model ({id, name})

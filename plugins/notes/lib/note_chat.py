@@ -165,4 +165,10 @@ def main(args):
     if action == "can":
         print(json.dumps(claude_chat.can("Notes")))
         return
+    # A picture pasted or dropped into the field goes with the message (#5810): Claude here has no Read, so no other file
+    if action in claude_chat.PASTES:
+        try:
+            claude_chat.become(claude_chat.paste_command("Notes", action, rest, pictures_only=True))
+        except ValueError as e:
+            raise NoteError(str(e)) from None
     claude_chat.become(argv(action, rest))

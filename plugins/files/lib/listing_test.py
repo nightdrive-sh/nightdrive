@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""listing.py, unwire.py and search.py --wire with names that aren't UTF-8 (#4900):
+"""listing.py and search.py --wire with names that aren't UTF-8 (#4900):
 `.github/ci/check.py --test plugins/files/lib/listing_test.py`."""
 
 import json
@@ -52,8 +52,10 @@ class Listing(unittest.TestCase):
         self.assertEqual([r["name"] for r in d["rows"]], ["caf\udce9.txt"])
         r = d["rows"][0]
         self.assertEqual((r["path"], r["dir"], r["size"]), (self.tmp + "/caf\udce9.txt", False, 3))
-        # A UTF-8 name made: the model shows it, no new line; a Latin-1 one: a line with it
-        touch(self.dir + b"/b.txt")
+        # A UTF-8 name written: the model has its row, and is told of the write (#5785); a Latin-1 one: a line with it
+        touch(self.dir + b"/b.txt", b"1234")
+        d = self.line(p)
+        self.assertEqual([(r["name"], r["size"]) for r in d["written"]], [("b.txt", 4)])
         os.mkdir(self.dir + b"/na\xefve")
         d = self.line(p)
         self.assertEqual([(r["name"], r["dir"]) for r in d["rows"]], [("caf\udce9.txt", False), ("na\udcefve", True)])
@@ -82,24 +84,6 @@ class Listing(unittest.TestCase):
             time.sleep(0.05)
         self.assertEqual(p.returncode, 0)
 
-
-class Unwire(unittest.TestCase):
-    def test_runs_the_command_with_the_bytes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            odd = os.fsencode(tmp) + b"/100%\xe9"
-            os.mkdir(odd)
-            script = '[ -d "$1" ] && printf %s "$1"'
-            out = subprocess.run([sys.executable, "-I", os.path.join(HERE, "unwire.py"), "sh", "-c",
-                                  wire(script.encode()), "-", wire(odd)], capture_output=True)
-            self.assertEqual((out.returncode, out.stdout), (0, odd))
-
-
-    def test_the_command_gets_sigpipe_back(self):
-        """Python ignores SIGPIPE, and exec would pass that on to the terminal's shell (found in review)"""
-        out = subprocess.run([sys.executable, "-I", os.path.join(HERE, "unwire.py"), "grep", "SigIgn", "/proc/self/status"],
-                             capture_output=True, text=True)
-        ignored = int(out.stdout.split()[1], 16)
-        self.assertFalse(ignored & (1 << 12), "SIGPIPE ignored")      # bit signal-1
 
 @unittest.skipUnless(shutil.which("fd") or shutil.which("fdfind"), "needs fd")
 class SearchWire(unittest.TestCase):

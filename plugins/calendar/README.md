@@ -129,6 +129,7 @@ tell me". A start or end that passed while the computer slept sends nothing.
 - **No tools that act:** an invitation can carry anyone's words, so Claude has no tool that writes, sends mail, runs commands or reads files or the web, and its links are plain text. "Plan from my tasks" reads your open tasks only when Settings › Claude › Access › Tasks lets it.
 - **Access:** Settings › Claude › Access › Calendar applies: with Read at Ask, one card for each message you write; at No, the panel only says so. With Modify at No it proposes nothing.
 - **The conversation:** there is one, kept when you close Calendar; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md).
+- **A picture:** paste one with ⌘V (a screenshot of a poster or an invitation) or drop one on Claude, and it goes with your message ([more](../../docs/claude.md#claude-beside-an-apps-own-work)).
 
 ## In a terminal
 

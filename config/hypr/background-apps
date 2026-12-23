@@ -2,6 +2,8 @@
 # Format: name in the launcher = window class regex (see `hyprctl clients`).
 # Personal additions go to background-apps.local (same format, not in the repo), or are chosen in Settings › Apps › In the
 # background; scripts/background-apps merges the three, and the readers take the list from it.
+# A web app's class starts with its browser's name (chrome, brave, msedge, vivaldi): written with any of them, it means
+# them all (scripts/background-apps), as the web apps move with the default browser.
 # They also never raise themselves (rules.lua reads this on `hyprctl reload`).
 Deck = ^(sh\.nightdrive\.)?deck$
 WhatsApp = ^chrome-web\.whatsapp\.com

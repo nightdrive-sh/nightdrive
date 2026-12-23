@@ -15,13 +15,14 @@ import { toggledBox } from "./notebox.js";
 import { noteSide } from "./tasknote.js";
 import { threadView } from "./taskthread.js";
 import { openDetail } from "./detail.js";
+import { asksHere } from "./askcard.js";
 import { linkMark } from "./viewhead.js";
 import { dropPages, popPage, pushPage } from "./pageslide.js";
 
 const WIDE_PX = 860;     // from this the note and the conversation are columns (the desktop's 980, less its margins)
 
-// StatusMark.qml, as the rows' (taskrow.js)
-const MARKS = { ready: "circle-check", land: "git-merge", plan: "list-checks", working: "loader-circle",
+// StatusMark.qml, as the rows' (taskrow.js); Working has none here, its line is the conversation's
+const MARKS = { ready: "circle-check", land: "git-merge", plan: "list-checks",
                 failed: "circle-alert", permission: "shield-alert", asking: "message-circle-question",
                 replied: "message-circle", done: "circle-check", closed: "circle-dashed", stopped: "circle-stop",
                 uncommitted: "git-commit-horizontal", waits: "hourglass" };
@@ -34,7 +35,7 @@ export function taskPage(box, on) {
       <span class="spacer"></span><div class="tp-btns"></div>${linkMark()}</div>
     <div class="tp-cols">
       <div class="tp-left"><div class="tp-head"></div>
-        <div class="tp-segs" role="tablist"><button data-pane="0">${glyph("notebook-text")}Note</button><button data-pane="1">${glyph("message-circle")}Claude</button></div>
+        <div class="tp-segs" role="tablist"><button data-pane="0">${glyph("notebook-text")}Note</button><button data-pane="1">${glyph("message-circle")}Claude<i class="tp-dot"></i></button></div>
         <div class="tp-side"></div></div>
       <div class="tp-right"></div>
     </div>`;
@@ -62,9 +63,10 @@ export function taskPage(box, on) {
       t.priority === "high" || t.priority === "low" ? `<span class="tp-pick ${t.priority === "high" ? "accent" : "dim"}">${t.priority === "high" ? "High priority" : "Low priority"}</span>` : "",
       k ? `<span class="tp-pick ${Kinds.tint(ROLES, t.kind)}">${glyph(k.icon)}${esc(k.label)}</span>` : "",
     ].filter(Boolean).join("");
-    const words = st.kind && st.kind !== "working" ? Status.labelWith(st) : st.kind === "working" ? ["Working", Status.duration(st.since, Date.now())].filter(Boolean).join(" · ") : "";
-    const status = words ? `<span class="tp-status ${TINT[st.kind] || "primary"}">${glyph(MARKS[st.kind] || "circle", st.kind === "working" ? "turn" : "")}<span>${esc(words)}</span>
-      ${(st.kind === "asking" || st.kind === "permission") && sessionId(t) ? `<button class="pill tint tp-answer">Answer</button>` : ""}</span>` : "";
+    // Not Working: the conversation's last line says it, as on the desktop (#5765), and the switch's dot over the note
+    const words = st.kind && st.kind !== "working" ? Status.labelWith(st) : "";
+    const status = words ? `<span class="tp-status ${TINT[st.kind] || "primary"}">${glyph(MARKS[st.kind] || "circle")}<span>${esc(words)}</span>
+      ${(st.kind === "asking" || st.kind === "permission") && sessionId(t) && (!box.classList.contains("wide") && pane === 0 || !asksHere(sessionOf(t)) || !thread.on()) ? `<button class="pill tint tp-answer">Answer</button>` : ""}</span>` : "";
     const waits = t.waiting && !t.shownDone ? `<div class="tp-waits"><b class="${t.waiting_by ? "tp-asks" : ""}"${t.waiting_by ? ` data-number="${t.waiting_by}"` : ""}>${t.waiting_by ? `Asks in #${t.waiting_by} →` : "Waits for you"}</b><span>${esc(t.waiting)}</span></div>` : "";
     // the status on the number's line, as the desktop has it where it fits; a phone's line wraps it under
     return `<h1 class="tp-title">${esc(t.title)}</h1><div class="tp-meta">${parts}${status}</div>${waits}`;
@@ -118,6 +120,8 @@ export function taskPage(box, on) {
     return id && (store.state?.sessions || []).some(s => s.id === id) ? id : "";
   }
 
+  const sessionOf = t => (store.state?.sessions || []).find(s => s.id === sessionId(t)) || null;
+
   function render(m) {
     if (!uid || !m) return;
     row = m.rows.find(r => r.id === uid);
@@ -129,7 +133,8 @@ export function taskPage(box, on) {
     if (s !== shown.side) side.innerHTML = s;
     if (b !== shown.btns) btns.innerHTML = b;
     shown = { head: h, side: s, btns: b };
-    thread.show({ ...row, uid: row.id }, st);
+    box.classList.toggle("working", st.kind === "working");
+    thread.show({ ...row, uid: row.id }, st, sessionOf(row));
   }
 
   // The page, and a task inside it, slide in over what was before as an iPhone app's pages; ← and the swipe back
@@ -177,7 +182,7 @@ export function taskPage(box, on) {
     const m = on.model();
     if (e.target.closest(".tp-back")) return back(m);
     const p = e.target.closest(".tp-segs [data-pane]");
-    if (p) return setPane(+p.dataset.pane);
+    if (p) { setPane(+p.dataset.pane); return render(m); }      // the head's Answer goes by the pane
     if (e.target.closest(".tp-title")) return openTitle(t);
     if (e.target.closest(".tp-due")) return openDue(t);
     if (e.target.closest(".tp-edit, .tp-nonote")) return openNote(t);

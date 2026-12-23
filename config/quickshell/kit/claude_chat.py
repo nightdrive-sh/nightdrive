@@ -61,27 +61,20 @@ def command(options, action, key, words):
     return [sys.executable, TASKS_CLI, "chat", *options, action, key, "--", *words]
 
 
-PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")     # what message_pictures.py gives a Claude with no Read
-
-
 def paste_command(app, action, rest, pictures_only=False):
     """Tasks' paste or unpaste for the app's field (ClaudePaste.qml): what is pasted is kept in Tasks' folder of pasted
     files under "chat-<app>", whatever place the field names, so it is never a task's attachment. Only the user's:
-    refused to a conversation's own commands (NIGHTDRIVE_CHAT), which would have the clipboard. pictures_only: files
-    given that aren't pictures are refused"""
+    refused to a conversation's own commands (NIGHTDRIVE_CHAT), which would have the clipboard. pictures_only: for a
+    conversation with no Read (--only-tools), which is given the pictures alone: another file, dropped or on the clipboard,
+    would be a path it can't open, so paste.py refuses it"""
     if action not in PASTES:
         raise ValueError("chat takes " + ", ".join(PASTES))
     if os.environ.get("NIGHTDRIVE_CHAT"):
         raise ValueError("what goes with a message is the user's to paste, in the app's window")
     options, files = split(rest)
-    # A conversation with no Read (Forge's beside the models) is given the pictures alone: another file would be a path
-    # it can't open. A picture from the clipboard is always one; files copied there aren't checked, as they aren't known yet
-    others = [os.path.basename(f) for f in files if not f.lower().endswith(PICTURES)] if pictures_only and action == "paste" else []
-    if others:
-        raise ValueError("Claude here sees pictures only, not " + ", ".join(others))
     if any(o not in ("--json", "--list") and not options[i - 1:i] == ["--list"] for i, o in enumerate(options)):
         raise ValueError(action + " takes --json and the files after --")
-    where = ["--list", "chat-" + app.lower()] if action == "paste" else []
+    where = ["--list", "chat-" + app.lower(), *(["--pictures"] if pictures_only else [])] if action == "paste" else []
     return [sys.executable, TASKS_CLI, action, *(["--json"] if "--json" in options else []), *where, "--", *files]
 
 

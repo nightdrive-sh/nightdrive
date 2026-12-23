@@ -11,6 +11,7 @@ import "./mic.js";
 import "./tasks.js";
 import "./card.js";
 import { needCount } from "./home.js";
+import "./askfab.js";
 import { icon } from "./icons.js";
 import { openUsage } from "./usage.js";
 import { onSide, sideShown, toggleSide } from "./sidepanel.js";

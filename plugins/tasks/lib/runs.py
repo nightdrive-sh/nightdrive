@@ -42,6 +42,7 @@ from pathlib import Path
 import message_queue
 import pid_check
 import private
+import run_ends
 import sent
 import store
 
@@ -560,8 +561,39 @@ def state(sid):
             "started": started(sid), "background": background(sid)}
 
 
+# A session with any of these is read whole by every(): a turn runs or was cut off, Claude is kept for its background
+# commands, something is written or asked, or it runs on another computer, whose mirror pid_of revives
+LIVE = {".pid", ".hold", ".queue", ".ask.json", ".remote"}
+
+
 def every():
-    """Each session that has run inside Tasks: {sid: state}"""
-    if not RUNS.is_dir():
+    """Each session that has run inside Tasks: {sid: state}. One look at the folder tells which are at rest, and their
+    last end is kept (run_ends.py): state() for each of the 1 800 took 0.2 s of every poll (#5782)"""
+    has, sids = {}, []              # {sid: {ending: its file}}, and those with a SID.json, in the folder's order
+    try:
+        with os.scandir(RUNS) as found:
+            for e in found:
+                sid, dot, rest = e.name.partition(".")
+                has.setdefault(sid, {})[dot + rest] = e
+                if sid and rest == "json":
+                    sids.append(sid)
+    except OSError:
         return {}
-    return {p.stem: state(p.stem) for p in RUNS.glob("*.json") if "." not in p.stem}   # SID.json, not SID.ask.json
+    kept, ends, new, out = run_ends.read(), {}, False, {}
+    for sid in sids:
+        events = has[sid].get(".jsonl") if LIVE.isdisjoint(has[sid]) else None
+        stamp = run_ends.stamp(events) if events else None
+        end = stamp and run_ends.hit(kept, sid, stamp)
+        if stamp and not end:
+            last = _last_mark(sid, (END_MARK, TURN_MARK))
+            if last.get("type") == "nightdrive_end":
+                end, new = [*stamp, last.get("status", ""), last.get("message", ""), last.get("at", 0)], True
+        if not end:
+            out[sid] = state(sid)   # also a turn that began since the folder was read, or was cut off
+            continue
+        ends[sid] = end
+        out[sid] = {"running": False, "queued": 0, "status": end[3], "message": end[4], "at": end[5], "ask": None,
+                    "started": 0, "background": []}
+    if new or len(ends) != len(kept):
+        run_ends.write(ends)
+    return out

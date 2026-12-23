@@ -60,7 +60,7 @@ class PushesTest(unittest.TestCase):
         self.put("desk", {"phone": sub("desk-phone")})
         relay = FakeRelay(410)
         p = notifier.Pushes(self.tmp, relay)
-        p._key = lambda pem: pem
+        p.key = lambda pem: pem
         self.assertEqual(0, p.push({"title": "t"}))
         self.assertEqual(0, p.push({"title": "t"}))
         self.assertEqual(1, len(relay.sent))
@@ -108,7 +108,7 @@ class NotifierTest(unittest.TestCase):
         hubconf.write("settings.json", {"muted": ["testa/#quiet"]}, files)
         relay = FakeRelay()
         n = notifier.Notifier(net.addr, net.user, net.password, data, os.path.join(self.tmp, "base"), relay)
-        n.pushes._key = lambda pem: pem
+        n.pushes.key = lambda pem: pem
         stop = threading.Event()
         threading.Thread(target=n.run, kwargs={"every": 1, "stop": stop}, daemon=True).start()
         try:

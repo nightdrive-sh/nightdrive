@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Podcasts – the same app on the computer and the phone (#5738)</title>
+<!--
+  A design demo for Podcasts (#4819; what is decided so far is in its note): New episodes, Up Next, a podcast's and an
+  episode's page, search and subscribe, the player, downloads on the phone and Claude's suggestions. The window and the
+  phone are the same page at two widths (device.js) over one Store, as the Hub keeps them in step: what one adds, plays
+  or hears shows on the other, and Play on the other goes on from the same place. Podcasts and covers are made up; there is no
+  sound, only the time passing.
+  Jari picked (23.12.2026) the first of each choice, which the page opens with: list, bar, menu, page, queue. The strip
+  over the bottom bar still switches to the ways not taken:
+    news    list (rows by day) or cards (the cover large, what it is about)
+    player  bar (along the window's foot, as Deck) or pane (at its side, with Up Next)
+    nav     menu (the phone's pages under the name, as Companion's other views) or tabs (at its foot)
+    claude  page (For you, a page of its own) or search (the one field finds podcasts and asks Claude)
+    files   queue (what is in Up Next comes to the phone by itself) or hand (only what is asked for)
+  The bottom bar: which devices show, the window's width, the phone's network.
+  For pictures: ?show=both|window|phone &width= &net=off, a choice by its name, &page=podcast:save &phonepage=queue (a page,
+  and what it is of), &q=space, &say=games (Claude has answered), &play=phone, &open=phone|window (Now playing), &still.
+  Keys: ? shows them. Files: data.js the podcasts, covers.js their covers, store.js what the Hub keeps, parts.js rows and
+  cards, pages.js, player.js, device.js one device, demo.js the switches; podcasts.css the app, phone.css the phone's.
+-->
+<link rel="stylesheet" href="../kit/desk.css">
+<link rel="stylesheet" href="podcasts.css">
+<link rel="stylesheet" href="phone.css">
+</head>
+<body>
+<script src="../kit/desk.js"></script>
+<div id="stage" data-show="both">
+  <div id="window" class="app"></div>
+  <div id="case"><div id="phone" class="app"></div></div>
+</div>
+<div id="picks"></div>
+<div id="keys"><div class="card"><h2>Keys</h2><dl>
+  <dt>Space</dt><dd>Play, pause</dd><dt>← →</dt><dd>Back 15 s, on 30 s</dd><dt>J K</dt><dd>From episode to episode</dd><dt>⏎</dt><dd>Open it</dd><dt>P</dt><dd>Play it</dd><dt>Q &nbsp;⇧Q</dt><dd>Add to Up Next, or play next</dd><dt>⇧J ⇧K</dt><dd>Move it in Up Next (or drag)</dd><dt>D</dt><dd>Remove from Up Next</dd><dt>E</dt><dd>Mark as played</dd><dt>M</dt><dd>More</dd><dt>N</dt><dd>Now playing</dd><dt>/</dt><dd>Search</dd><dt>1–4</dt><dd>The sidebar’s rows</dd><dt>Esc</dt><dd>Back</dd><dt>⌘Z</dt><dd>Undo</dd><dt>⌘B</dt><dd>Sidebar</dd></dl></div></div>
+<script src="data.js"></script>
+<script src="covers.js"></script>
+<script src="store.js"></script>
+<script src="parts.js"></script>
+<script src="pages.js"></script>
+<script src="player.js"></script>
+<script src="device.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>

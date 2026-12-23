@@ -32,13 +32,11 @@ import sys
 
 import compose
 import ids
+from ids import notmuch
 
 ARCHIVE = "Archive"
 EX_TEMPFAIL = 75
-
-
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
+BATCH = 200      # messages asked about in one run: an argument has a limit (128 KiB on x86)
 
 
 def index():
@@ -75,6 +73,22 @@ def target(path, dest, unread=False):
     return os.path.join(d, name)
 
 
+def all_files(mids):
+    """{message id, without "id:": its files}, a notmuch run for every BATCH of them. One whose file mbsync renamed
+    meanwhile isn't in it (notmuch show opens each, and ends with 1): files_of asks for that by itself."""
+    import browse       # only here: the window's own move is mostly of one message
+    found = {}
+    for i in range(0, len(mids), BATCH):
+        try:
+            out = subprocess.run(["notmuch", "show", "--format=json", "--body=false", "--entire-thread=false",
+                                  "--exclude=false", "--query=sexp", ids.messages(mids[i:i + BATCH])],
+                                 capture_output=True, text=True).stdout
+            found.update((m["id"], m["filename"]) for m in browse.walk(json.loads(out or "[]"), []))
+        except (ValueError, OSError):
+            pass
+    return found
+
+
 def files_of(mid):
     """A message's files, as notmuch has them (some may be gone from the disk)."""
     # Its own id, quoted: a Message-ID with a quote in it can't widen the search to other mail
@@ -106,24 +120,38 @@ def move_one(files, dest, unread, source, kept):
     return moved
 
 
-def main():
-    args = sys.argv[1:]
-    unread = "--unread" in args
-    args = [a for a in args if a != "--unread"]
-    syntax = ["--query=sexp"] if args[:1] == ["--sexp"] else []
-    dest, query, sources = args[len(syntax)], args[len(syntax) + 1], args[len(syntax) + 2:]
+def move_files(dest, query, sources=(), unread=False, syntax=("--query=sexp",)):
+    """Moves the query's messages to dest: (how many files, [the ids of the messages that moved]). RuntimeError when it
+    couldn't."""
+    try:
+        return moved_files(dest, query, sources, unread, syntax)
+    except (subprocess.CalledProcessError, OSError) as e:
+        raise RuntimeError(str(e)) from e
+
+
+def moved_files(dest, query, sources, unread, syntax):
     root = notmuch("config", "get", "database.path").strip()
 
     def source(f):
         where = os.path.relpath(os.path.dirname(os.path.dirname(f)), root)      # account/folder
         return not sources or any(s == where or "/" not in s and s == folder(f) for s in sources)
 
-    found_ids = notmuch("search", "--output=messages", "--exclude=false", *syntax, "--", query).split()
+    def lost(files):
+        return any(source(f) and not os.path.exists(f) for f in files)
+
+    # As notmuch prints them, "id:" before each: ids.message takes that off once, and a stranger's Message-ID that
+    # itself starts with "id:" would be another message's id if it were taken off here too
+    found = notmuch("search", "--output=messages", "--exclude=false", *syntax, "--", query).split()
+    if not found:
+        return 0, []
+    known = all_files(found) if len(found) > 1 else {}
     kept = all_mail_dirs()
     moved, done, rescanned = 0, [], False
-    for mid in found_ids:
-        files = files_of(mid)
-        if not rescanned and any(source(f) and not os.path.exists(f) for f in files):
+    for mid in found:
+        files = known.get(mid.removeprefix("id:"))
+        if files is None or lost(files):
+            files = files_of(mid)
+        if not rescanned and lost(files):
             # A file mbsync renamed (a flag changed by a sync, or on a phone) and notmuch hasn't seen yet: read the
             # folders again once, so the message moves by its new name instead of being passed by (#4713)
             index()
@@ -135,12 +163,22 @@ def main():
             done.append(mid.removeprefix("id:"))
     if moved:
         index()
+    return moved, done
+
+
+def main():
+    args = sys.argv[1:]
+    unread = "--unread" in args
+    args = [a for a in args if a != "--unread"]
+    syntax = ["--query=sexp"] if args[:1] == ["--sexp"] else []
+    dest, query, *sources = args[len(syntax):]
     # Only the messages that did move: a caller tags (and undoes) those, not what the query asked for
+    moved, done = move_files(dest, query, sources, unread, syntax)
     print(json.dumps({"moved": moved, "ids": done}))
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (subprocess.CalledProcessError, OSError) as e:
+    except RuntimeError as e:
         print(json.dumps({"error": str(e)}))

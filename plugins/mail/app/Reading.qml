@@ -22,26 +22,46 @@ QtObject {
     // is read (listOnly), and a thread just opened hasn't come yet
     property string shown: ""
 
+    // The timer's round. Nearly every one finds nothing new, so one run asks for notmuch's state first, and the list, the
+    // counts and the message windows are read again only when something they show may have changed: the mail (its
+    // revision, and how many messages there are, as one deleted doesn't raise the revision), the day (the rows' dates),
+    // or what is asked (a folder made). A search by date moves with the clock, so it is always read.
+    property string stamp: ""           // all that at the last round; "" when a read since failed, so the next one reads
+    function missed() { stamp = "" }
+    function round() {
+        nm.run(["count", "--lastmod", "--exclude=false", "*"], t => {
+            const state = t.trim(), byDate = /\b(date|query):/i.test(finder.text)
+            const now = state === "" || byDate ? "" : [state, new Date().toDateString(), finder.query()].concat(unreadQueries()).join("\n")
+            // The notes aren't in notmuch: another computer's come with the Hub's sync
+            if (now !== "" && now === stamp) { win.notes.load(); return }
+            stamp = now
+            reload(true)
+        })
+    }
+
     // keep: the same list, staying where it is (a sync, a move, read). Else another folder's or search's, from its top.
     function reload(keep) {
         // The first read after a reload on save opens the thread that was open (MailKeep)
         ask(keep ? { kind: Place.KEEP } : { kind: Place.TURN, thread: keeper.takeThread() })
     }
+    // The search's text or scope changed: another list, but the folders' counts are the same
+    function searchAgain() { ask({ kind: Place.TURN, thread: keeper.takeThread() }, true) }
     // A thread opened for the user, who asked for it by name (a notification): missing() when the list hasn't it
     function find(thread, then, missing) {
         ask({ kind: Place.TURN, thread: thread, then: then, missing: missing, asked: true })
     }
 
-    function ask(next) {
+    function ask(next, uncounted) {
         want = Place.merge(want, next)
         const mine = ++asked, q = finder.query()
         finder.threads(list => {
             if (mine !== asked) return
             const w = want
             want = null
+            if (!list) missed()
             arrived(list ? Place.without(list, hidden, q) : null, w)
         })
-        counts(mine)
+        if (!uncounted) counts()
     }
     function arrived(list, w) {
         if (w.kind === Place.TURN) {
@@ -90,18 +110,28 @@ QtObject {
         return () => { hidden = hidden.filter(h => gone.indexOf(h) < 0) }
     }
 
-    function counts(mine) {
-        const set = (name, key, t) => {
-            if (mine !== asked) return
-            const u = Object.assign({}, win[name]); u[key] = parseInt(t) || 0; win[name] = u
-        }
-        win.folders.forEach((f, i) => {
-            nm.run(["count", "--output=threads", "(" + win.folderQuery(i) + ") and tag:unread"], t => set("unreadCounts", i, t))
-            // Messages, not threads: a draft is one message, and two replies drafted in one thread are two
-            if (f.all) nm.run(["count", "--output=messages", win.folderQuery(i)], t => set("allCounts", i, t))
+    // The folders' numbers. They have an order of their own (counting): a search typed meanwhile reads another list but
+    // no counts, and mustn't drop the ones on their way.
+    property int counting: 0
+    // Every folder's unread, then every account's inbox's
+    function unreadQueries() {
+        return win.folders.map((f, i) => win.folderQuery(i)).concat(win.accounts.map(a => win.folderQuery(0, a)))
+                          .map(q => "(" + q + ") and tag:unread")
+    }
+    function counts() {
+        const mine = ++counting, n = win.folders.length, accounts = win.accounts
+        const all = win.folders.map((f, i) => i).filter(i => win.folders[i].all)
+        const put = (output, queries, set) => nm.counts(output, queries, found => {
+            if (mine !== counting) return
+            if (found) set(found); else missed()
         })
-        for (const a of win.accounts)
-            nm.run(["count", "--output=threads", "(" + win.folderQuery(0, a) + ") and tag:unread"], t => set("inboxUnread", a.id, t))
+        const byKey = (keys, found) => keys.reduce((o, k, i) => { o[k] = found[i]; return o }, {})
+        put("threads", unreadQueries(), found => {
+            win.unreadCounts = found.slice(0, n)
+            win.inboxUnread = byKey(accounts.map(a => a.id), found.slice(n))
+        })
+        // Messages, not threads: a draft is one message, and two replies drafted in one thread are two
+        put("messages", all.map(i => win.folderQuery(i)), found => win.allCounts = byKey(all, found))
     }
 
     // how.quiet: the list opened it, not the user (mail came into an empty inbox, the open thread was archived on a

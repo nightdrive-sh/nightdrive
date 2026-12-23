@@ -2,7 +2,7 @@ import QtQuick
 import qs
 import qs.kit
 import "ActionRows.js" as Rows
-import "FileUrl.js" as FileUrl
+import "kit/FilePath.js" as FilePath
 
 // What an action's last run printed (#5050): how it went, its output, and Copy, Run again and Open as file. Opened by
 // itself as one ends whose output is what it was run for, else from the Actions menu, the toast's Show and the
@@ -189,7 +189,7 @@ AppPanel {
         spacing: 8
         AppButton { c: root.c; large: true; panelAnswer: true; visible: !!root.row && root.row.output !== ""; glyph: "copy"; label: "Copy"; cap: "c"; onClicked: root.copy() }
         AppButton { c: root.c; large: true; panelAnswer: true; busy: root.going; glyph: root.going ? "loader-circle" : "rotate-cw"; label: root.going ? "Running" : "Run again"; cap: root.going ? "" : "r"; onClicked: if (!root.going) root.again(root.row) }
-        AppButton { c: root.c; large: true; panelAnswer: true; glyph: "file-text"; label: "Open as file"; onClicked: Qt.openUrlExternally(FileUrl.fromPath(root.row.log)) }
+        AppButton { c: root.c; large: true; panelAnswer: true; glyph: "file-text"; label: "Open as file"; onClicked: Qt.openUrlExternally(FilePath.url(root.row.log)) }
         AppButton { c: root.c; large: true; quiet: true; panelAnswer: true; label: "Close"; cap: "Esc"; onClicked: root.close() }
     }
 }

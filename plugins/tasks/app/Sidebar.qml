@@ -82,13 +82,9 @@ AppSidebar {
     signal hide()
 
     title: "Tasks"
-    // The logo this much higher (Jari tried 4, #3977), and a big window 2 px higher still; the rows stay where
-    // they were (logoLift added back), so only the logo moves
-    readonly property int logoLift: 2
-    titleSize: 19       // 2 px over the kit's 17 (Jari, #3977); the rows stay where they were at 17 (name17)
-    titleY: c.top - (c.compact ? 0 : 2) - logoLift
-    FontMetrics { id: name17; font.family: c.mono; font.pixelSize: 17; font.weight: Font.Bold }
-    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
+    titleSize: 19       // 2 px over the kit's 17 (Jari, #3977)
+    titleY: c.logoTop
+    contentTop: c.rowsTop
 
     // Settings' gear at the title's right, only while the pointer is on the line, as Mail's (⌘, opens them too). It sits in
     // the rows' column, over Projects' + and the counts, at the +'s size, with the touch guidelines' 44 px target (#4014)

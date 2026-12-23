@@ -76,10 +76,12 @@ Item {
     }
 
     // A request a line, {"keys": ["g", "g"], "quiet": 60, "width": 560}: the window that wide, the keys, then the window's state once it has held still for
-    // quiet ms (a program's answer may change it after the key), or as it is after 3 s
+    // quiet ms (a program's answer may change it after the key), or as it is after 3 s and a few looks (a busy machine takes
+    // seconds for one, and two that differ are no sign that it never holds still)
     property var out: null
     property string was: ""
     property double until: 0
+    property int looks: 0
     function ask(line, socket) {
         const q = JSON.parse(line)
         out = socket
@@ -87,6 +89,7 @@ Item {
         for (const k of q.keys) press(k)
         was = ""
         until = Date.now() + 3000
+        looks = 0
         still.interval = q.quiet || 60
         still.restart()
     }
@@ -95,7 +98,7 @@ Item {
         repeat: true
         onTriggered: {
             const now = JSON.stringify(probe.state())
-            if (now !== probe.was && Date.now() < probe.until) { probe.was = now; return }
+            if (now !== probe.was && (++probe.looks < 5 || Date.now() < probe.until)) { probe.was = now; return }
             stop()
             if (probe.out) { probe.out.write(now + "\n"); probe.out.flush() }
         }

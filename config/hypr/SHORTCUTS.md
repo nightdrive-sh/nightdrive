@@ -60,6 +60,7 @@
   ⌃ ⌘ ← / →         Back / forward (browsers, web apps, Nautilus)
   ⌥ ← / →           Move by word (⇧ selects); ⌥⌫ deletes the word before the cursor (in Nightdrive's apps ⌥⌦ the one after)
   ⌥ ↓ / ⌥ ↑          Files: open the selected folder / go to the parent folder
+  ⌥ + a letter       Files: the first name starting with it, again the next (more letters quickly: a longer start)
 
 ## Workspaces (like macOS Spaces)
   ⌘ 1 … ⌘ 0          Go to workspace (⌘ 0: the laptop's own screen beside an external display; lid closed, workspace 10)
@@ -78,7 +79,9 @@
   ⌘ ⌥ S              Straight to a window (click it)
   ⌘ ⌥ ⇧ S            Straight to the whole screen, every display (Save in the notification keeps a copy in Downloads)
   ⌘ ⌃ S              Text in a region to the clipboard (OCR; no picture is kept)
+  ⌘ ⌥ R              Record the screen: pick it as with ⌘⇧S; again, or a click on the red dot in the top bar, stops (MP4 in Videos)
   ⌘ Space → Tools › Screenshot   Region, window or whole screen (saved to a file and the clipboard), or Text
+  ⌘ Space → Tools › Screen Recording   Region, window or screen, and whether the microphone and the computer's sound are recorded
 
 ## Other
   ⌘ ⌫ / Delete in Settings › Background   Delete the selected own background (press twice; moves it to the trash)

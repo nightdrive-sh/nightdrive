@@ -32,6 +32,8 @@ It comes as a banner at the top of the screen with a sound, apart from the notif
   twice: Done).
 - **Make a task** (with Tasks on) turns it into a task due today.
 - **The waiting ones** are in Tools › Remind too: Enter twice cancels one.
+- **On your phone** they come with [Companion](companion.md#away-and-notifications), and with the computer asleep or off
+  too once the Hub tells them ([Reminders on the Hub](hub.md#reminders-on-the-hub)).
 
 One that came due while you were logged out shows at the next login. An arrival that hasn't come in a week comes anyway,
 saying so. Claude sees your reminders and can set one or mark one done ("the bins are out").
@@ -90,8 +92,8 @@ cancelled here too ([Claude follows up](claude.md#claude-follows-up)).
 
 ## Places
 
-A place is a name for the Wi-Fi networks where you are, so no location service is needed. At the office, pick Launcher ›
-Settings › Places › "*network* is…", run `nightdrive places add work`, or tell Claude "this network is work".
+A place is a name for the Wi-Fi networks where you are, so your computer needs no location service. At the office, pick
+Launcher › Settings › Places › "*network* is…", run `nightdrive places add work`, or tell Claude "this network is work".
 
 Enter on a place lists its networks: Enter twice takes one off, and typing a name adds another. A network may be in two
 places (eduroam).
@@ -99,11 +101,22 @@ places (eduroam).
 **Arriving** is joining one of the place's networks after 2 hours away, so a lunch nap doesn't count and a weekend
 asleep does. **Leaving** is its network gone for 3 minutes.
 
+**Your phone** can tell it too, so "when I come home" works with the computer at home all along. The place needs a circle
+(a centre and a radius, 150 m by default), and Companion on the phone watches it.
+
+- Either one is enough, and when both tell the same arrival, it comes once.
+- The phone's arrival counts after 10 minutes away, its leaving at once.
+- Only "arrived" and "left" leave the phone, never where it is; a circle's centre does when you set it there.
+  It stays in `places.json`: Claude sees that a phone watches the place, not the centre.
+- With the computer off, the phone tells the [Hub](hub.md), and the reminder comes once the computer is on.
+- A rule can tell them apart (`by`: `wifi` or `phone`; [Signals](signals.md#network-companion-and-places)).
+
 | `nightdrive places …` | |
 |---|---|
 | (alone), `here` | the places and whether you're there; where you are (`--json`) |
 | `add work` | names the network you're on |
 | `add home "Koti" "Koti 5G"` | names others |
+| `centre home 60.17 24.94 200` | the circle for your phone, its radius in metres; `centre home none` takes it off |
 | `remove NAME`, `forget NAME SSID` | takes away a place, or one of its networks |
 | `check` | notices arriving and leaving; runs by itself when the network changes, at waking, login and unlock |
 

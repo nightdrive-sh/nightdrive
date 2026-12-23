@@ -28,15 +28,10 @@ Item {
             root.copied(id)
             return true
         }
-        // The menu shows under its anchor, 24 px to its right (AppMenu.place): a spot of no height that far left of
-        // the pointer puts its corner at the pointer
-        spot.parent = text
-        spot.x = pos.x - 24
-        spot.y = pos.y
         let shown = link
         try { shown = decodeURIComponent(link) } catch (e) {}
         menu.hint = shown
-        menu.open(spot, items(link, linkText(text, pos, link)))
+        menu.openAt(text, pos, items(link, linkText(text, pos, link)))
         return true
     }
     // The words the link under pos is drawn as (Copy Link Text, #5398): its characters on either side, as far as the
@@ -77,7 +72,6 @@ Item {
         return [{ text: "Copy URL", glyph: "copy", act: "copy", value: link }]
     }
 
-    Item { id: spot; width: 1; height: 0 }
     // Through wl-copy's stdin: a link can carry a token (a sign-in or reset link), which a command line would show
     // to every user in /proc (#1947)
     ClipCopy { id: clip }

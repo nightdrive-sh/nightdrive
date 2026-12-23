@@ -9,9 +9,11 @@ learnt in one works in the next. `?` shows an app's own.
 | `l` `o` ⏎ / `h` ← | Open / back (from the list to the sidebar) |
 | Tab ⇧Tab | Between the sidebar and the list or page |
 | `gg` `G`, Home End | First, last |
+| ⌥ A–Z | The next name starting with the letter (Files) |
 | `1`–`9` | The sidebar's rows |
 | Ctrl ↑ ↓ | The sidebar's row before, after |
 | `/` ⌘F | Search |
+| ⌘K | Go to: a few letters of a name, ⏎ (Home's groups, Tasks' projects, Chat's channels) |
 | `s` | Select and go on to the next; ⇧↑ ⇧↓ on the way, ⌘A all, `Esc` lets go |
 | `c` `x` `v` | Copy, cut, paste (or move there), as ⌘C ⌘X ⌘V; `p` pastes too |
 | `n` `r` `d` | New, rename, delete (F2 renames, Delete deletes) |
@@ -35,20 +37,21 @@ records.
 
 | App | What differs |
 |---|---|
-| Mail | `r` replies; with a message alone in a narrow window ↑ ↓ scroll it (`j` `k` go to the next) |
+| Mail | `r` replies; ⌥F in a search turns its scope; with a message alone in a narrow window ↑ ↓ scroll it (`j` `k` go to the next) |
 | Contacts | With a card alone in a narrow window ↑ ↓ scroll it (`j` `k` go to the next) |
 | Disk Usage | `o` shows it in Files |
 | Files | ⌘N opens a new window; in the big preview `p` plays, and ← → go back and on in a sound; in the grid `h` `l` ← → go left and right |
 | Deck | `p` plays, ← → go to the track before or after, `n` goes to what plays, `r` picks an album, `o` picks where the sound plays |
 | Recorder | `p` plays, ← → go back and on in a sound; ⏎ saves while it records; `o` shows the file in Files |
 | Inbox | `p` plays, ← → go to the sound before or after in a message with several |
-| Notes | ⏎ writes a new line while writing |
+| Notes | While writing ⏎ is a new line and ⌘K a link |
 | Tasks | On a task's page ⏎ does the task and ⇧Tab goes to its note or Claude; in Quick tasks `r` runs one's command |
 | Calendar | `h` `j` `k` `l` and ← → move in the grid, on an event `j` joins its meeting; ⏎ closes or saves an event |
 | Garage | `s` starts or stops a machine, ⏎ restores a snapshot, `c` duplicates it |
 | Forge | `p` prints again with the same settings; ⏎ prints on a print's page; with the model full screen (`f`), `w` `a` `s` `d` fly and the arrows turn it |
 | Home | on a light ⏎ turns it on or off, ← → dim and brighten it |
-| Story | `s` opens the story's menu, `c` goes to Claude, `Esc` goes from the tree into the text, `h` ← fold a group in it; ⏎ writes a new line while writing |
+| Controllers | ← → ↑ ↓ and `h` `j` `k` `l` go over the drawing, from control to control; ← from the left edge goes to the sidebar |
+| Story | `s` opens the story's menu, `c` goes to Claude, `Esc` goes from the tree into the text, `h` ← fold a group in it; while writing ⏎ is a new line and ⌘K a link |
 | Today | `r` asks Claude's suggestions again, ← → `h` `l` go between Overview's cards (⏎ `o` open) |
 | Displays | ← → ↑ ↓ move a screen, Tab ⇧Tab pick another, `Esc` closes the window |
 | Claude access | ← → `h` `l` go between Read, Modify and Delete, `1`–`3` pick Allow, Ask or No, `Esc` closes the window |

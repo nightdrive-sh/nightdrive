@@ -2,9 +2,10 @@
 # Usage: webapp-add "Name" https://address [icon-file-or-name]
 #        webapp-add --fix-classes
 #        webapp-add --icon "Name"
-# Creates a .desktop file that opens the page as a standalone Chromium app window.
-# --fix-classes sets every webapp's StartupWMClass to the class Chromium gives its window (setup-user.sh, so at each
-# update): webapps made before this script had webapp-<slug>, from the --class that Chromium ignores. The class is
+# Creates a .desktop file that opens the page as an app window of its own, in the default browser when it is
+# Chromium-based, else in Chromium (webapp-browser, which also moves them all when the default changes).
+# --fix-classes sets every webapp's StartupWMClass to the class its browser gives its window (webapp-browser move, so at
+# each update too): webapps made before this script had webapp-<slug>, from the --class that Chromium ignores. The class is
 # what finds the app's window: notifications (Notifs.qml), the launcher, Share.
 # --icon prints the named webapp's icon (a file or a theme name), or nothing: the launcher's "Webapp added" notification
 # shows it, so the slug is made in one place only.
@@ -14,12 +15,13 @@ apps="$HOME/.local/share/applications"
 
 # Chromium on Wayland ignores --class: an app window's class is chrome-<host>_<path with / as _>-Default
 # (https://app.slack.com/client -> chrome-app.slack.com__client-Default), without a port (http://ha.local:8123 ->
-# chrome-ha.local__-Default). StartupWMClass must match it.
+# chrome-ha.local__-Default). StartupWMClass must match it. The other browsers put their own name first: $2 is the program.
 wmclass() {
-  local hostpath
+  local hostpath brand=chrome
+  case ${2##*/} in brave*) brand=brave ;; microsoft-edge*) brand=msedge ;; vivaldi*) brand=vivaldi ;; esac
   hostpath=$(echo "$1" | sed -E 's|^[a-z]+://||; s|^([^/:]+):[0-9]+|\1|; s|[?#].*||')
   [[ $hostpath == */* ]] || hostpath+=/
-  echo "chrome-${hostpath%%/*}_$(echo "/${hostpath#*/}" | tr / _)-Default"
+  echo "$brand-${hostpath%%/*}_$(echo "/${hostpath#*/}" | tr / _)-Default"
 }
 
 # The address as an Exec argument (Desktop Entry spec): % doubled, as %X is a field code (?q=a%20b came as a0b). Left
@@ -32,7 +34,8 @@ exec_url() { printf '%s' "${1//%/%%}"; }
 url_safe() {
   local u=$1; u=${u//\\/%5C}; u=${u//\"/%22}; u=${u//\'/%27}; u=${u//\`/%60}; printf '%s' "${u// /%20}"
 }
-# The address in a web app's Exec line
+# The address in a web app's Exec line, and the browser it runs
+webapp_prog() { sed -nE 's/^Exec=([^ ]+) .*--app=.*/\1/p' "$1" | head -1; }
 webapp_url() { sed -nE 's/^Exec=.*--app=([^ ]+).*/\1/p' "$1" | head -1 | sed 's/%%/%/g'; }
 
 if [[ ${1:-} == --fix-classes ]]; then
@@ -40,7 +43,7 @@ if [[ ${1:-} == --fix-classes ]]; then
     [[ -f $f ]] || continue
     url=$(webapp_url "$f")
     [[ -n $url ]] || continue
-    want=$(wmclass "$url")
+    want=$(wmclass "$url" "$(webapp_prog "$f")")
     grep -qxF "StartupWMClass=$want" "$f" && continue
     if grep -q '^StartupWMClass=' "$f"; then
       sed -i "s|^StartupWMClass=.*|StartupWMClass=$want|" "$f"
@@ -94,19 +97,21 @@ else
   fi
 fi
 
-# --no-first-run: each web app has a Chromium profile of its own, so each start would be a first run, and Fedora's
+browser=$("$(dirname "$0")/webapp-browser"); profile=$("$(dirname "$0")/webapp-browser" profile "$slug" "$browser")
+# --no-first-run: each web app has a browser profile of its own, so each start would be a first run, and Fedora's
 # /etc/chromium/master_preferences opens its first_run_tabs page in a window of its own then. --load-extension: links to
 # other sites go to the default browser (webapp-links, which also puts the extension's native host in the profile)
 cat > "$apps/webapp-$slug.desktop" <<DESK
 [Desktop Entry]
 Type=Application
 Name=$name
-Exec=chromium-browser --no-first-run --disable-spell-checking --load-extension=$HOME/.config/hypr/webapp-links --app=$(exec_url "$url") --user-data-dir=$HOME/.local/share/webapps/$slug
+Exec=$browser --no-first-run --disable-spell-checking --load-extension=$HOME/.config/hypr/webapp-links --app=$(exec_url "$url") --user-data-dir=$profile
 Icon=$icon
-StartupWMClass=$(wmclass "$url")
+StartupWMClass=$(wmclass "$url" "$browser")
 Categories=Network;
 DESK
 
+"$(dirname "$0")/webapp-browser" prepare || true
 "$(dirname "$0")/webapp-links" setup >/dev/null
 update-desktop-database "$apps" 2>/dev/null || true
 # On sync's list of programs (docs/sync.md › Programs); a ready-made one's plugin and sync's own install say 0

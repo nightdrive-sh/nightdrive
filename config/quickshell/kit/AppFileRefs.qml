@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs
+import "FilePath.js" as FilePath
 
 // The files a text names, under it (#3893): Claude's questions and replies point at screenshots in /tmp ("before and
 // after: /tmp/n3890/before-crop.png and after-crop.png") that couldn't be opened from Tasks. Pictures only, as a
@@ -75,7 +76,7 @@ Flow {
                     x: 4; y: 4
                     width: 200; height: 120
                     // each part encoded: a # or ? in a name cut the address, a %41 in it read as A (#4775)
-                    source: ref.file ? "" : "file://" + ref.modelData.path.split("/").map(encodeURIComponent).join("/")
+                    source: ref.file ? "" : FilePath.url(ref.modelData.path)
                     sourceSize.width: 400
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true

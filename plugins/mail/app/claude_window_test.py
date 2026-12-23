@@ -60,7 +60,7 @@ class ClaudeBeside(unittest.TestCase):
 
     def said(self):
         """A line of the user's, kept as nightmail chat say keeps what is on show"""
-        code = "import sys, json; sys.path.insert(0, sys.argv[1]); import mail_chat; mail_chat.keep_showing(json.loads(sys.argv[2]))"
+        code = "import sys, json; sys.path.insert(0, sys.argv[1]); import mail_chat; mail_chat.CHAT.keep_showing(json.loads(sys.argv[2]))"
         show = {"account": "two", "folder": "INBOX", "open": "", "picked": "", "search": ""}
         subprocess.run(["python3", "-c", code, str(self.m.app.parent / "lib"), json.dumps(show)], env=self.m.env, check=True)
 

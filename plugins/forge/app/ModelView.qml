@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick3D
 import QtQuick3D.AssetUtils
+import "kit/FilePath.js" as FilePath
 
 // The bed as it will be printed, in 3D: the model (a .glb of nightforge's, lib/glb.py) on each copy's place, its brim's
 // ground under it; of a plate of several, each of its models (layout.parts). A drag turns it, the wheel or two fingers zoom, a double click looks at it all again. It is drawn only
@@ -141,7 +142,7 @@ Item {
                     materials: Flat { baseColor: Qt.tint(root.c.solid, Qt.rgba(root.c.primary.r, root.c.primary.g, root.c.primary.b, 0.28)) }
                 }
                 RuntimeLoader {
-                    source: one.part.mesh ? "file://" + one.part.mesh.split("/").map(encodeURIComponent).join("/") : ""
+                    source: FilePath.url(one.part.mesh)
                     instancing: InstanceList { id: copies }
                     onStatusChanged: if (status === RuntimeLoader.Error) root.failed = true
                 }

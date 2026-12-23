@@ -239,6 +239,15 @@ update() {
       || { echo "    failed" >&2; missed+=("Chat's soju on the Hub: ${hub_chat_cmd:-nightdrive hub setup USER@HOST chat update}"); }
   fi
 
+  # The reminders' service on the Hub's machine (hub setup … rules on, #5733), when its code is older than this
+  # checkout's: a few files over ssh, no sudo.
+  local hub_rules=$repo/config/hub/rules/rules_setup.py hub_rules_cmd
+  if [[ -f $HOME/.local/share/nightdrive/remind-hub/service.json ]] && ! python3 -I "$hub_rules" pending; then
+    echo "==> Reminders (the Hub's service)"
+    hub_rules_cmd=$(python3 -I "$hub_rules" run) \
+      || { echo "    failed" >&2; missed+=("Reminders on the Hub: ${hub_rules_cmd:-nightdrive hub setup USER@HOST rules update}"); }
+  fi
+
   # Studio's engine (a Rust build in ~/.local/bin): built again when its source changed, or the window pulled above
   # would talk to an old one (#5184). Only while installed; no sudo, its packages came with its installer. Also where the
   # preview was installed as Soundlane (until 0.7, #5274), or left songs or settings under that name: they move over,

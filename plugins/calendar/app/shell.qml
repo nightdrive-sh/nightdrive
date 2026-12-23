@@ -289,9 +289,8 @@ ShellRoot {
                 headerHeight: 2 * 18 + win.headerHeight
                 // The logo as Tasks' (#3977): 19 px, its top 2 px over the page's line (c.top), the rows under it as there
                 titleSize: 19
-                titleY: c.top - (c.compact ? 0 : 2) - 2
-                FontMetrics { id: name17; font.family: win.look.mono; font.pixelSize: 17; font.weight: Font.Bold }
-                contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
+                titleY: c.logoTop
+                contentTop: c.rowsTop
                 bottomMargin: 24
                 Repeater {
                     model: win.sources
@@ -355,7 +354,7 @@ ShellRoot {
                     // Tasks' room (#3977): the page's sides, and the buttons' middle where Tasks' are, level with the
                     // sidebar's logo
                     Layout.leftMargin: keys.narrow ? 12 : c.pad; Layout.rightMargin: keys.narrow ? 12 : c.pad
-                    Layout.topMargin: c.top - (c.compact ? 0 : 2) - 2      // the sidebar's logo's titleY
+                    Layout.topMargin: c.logoTop      // the sidebar's logo's titleY
                     // As high as the buttons (AppButton's large 36)
                     Layout.preferredHeight: 36
                     // Over the divider and the view that come after it, which would otherwise draw over its buttons' tips

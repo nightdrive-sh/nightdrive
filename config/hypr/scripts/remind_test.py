@@ -12,6 +12,7 @@ import tempfile
 import time
 import types
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 loader = importlib.machinery.SourceFileLoader("remind", os.path.join(HERE, "remind"))
@@ -55,7 +56,7 @@ class Timers(unittest.TestCase):
         remind.arm = lambda r: (self.armed.append(r["id"]), (True, ""))[1]
         remind.disarm = self.disarmed.append
         remind.armed = lambda rid: rid in self.active
-        remind.tell = lambda rid, message, note, tries=1, again=False, signal=None: self.told.append((message, note))
+        remind.tell = lambda rid, message, note, tries=1, again=False, signal=None, row=None: self.told.append((message, note))
         remind.remind_open.OPEN = os.path.join(self.dir.name, "reminders-open.json")   # never the user's own
         remind.remind_open.DONE = os.path.join(self.dir.name, "reminders-done.json")
 
@@ -134,7 +135,10 @@ class Timers(unittest.TestCase):
         with open(remind.STATE, "w") as f:
             json.dump({"reminders": rows}, f)
         self.active = {"cc"}
-        self.run_cmd(remind.cmd_restore)
+        with mock.patch.object(remind.remind_open, "came"), \
+                mock.patch.object(remind.remind_open, "banner",
+                                  lambda rid, m, n, tries=1: (self.told.append((m, n)), True)[1]):
+            self.run_cmd(remind.cmd_restore)
         self.assertEqual([t[0] for t in self.told], ["Missed"])
         self.assertIn("Missed", self.told[0][1])
         self.assertEqual(self.armed, ["bb"])
@@ -254,6 +258,10 @@ class Open(unittest.TestCase):
         self.assertEqual(self.armed, [rid])
         self.assertEqual(self.cli("open", "--json"), {"reminders": []})
         self.assertEqual([(x["id"], x["message"]) for x in self.rows()], [(rid, "Receipts to Fennoa")])
+        self.run_cmd(remind.cmd_fire, id=rid)       # what fired it before (a comeback at the unlock) leaves it alone
+        self.assertEqual(self.cli("open", "--json"), {"reminders": []})
+        with remind.state() as rows:
+            rows[0]["at"] = int(time.time())
         self.run_cmd(remind.cmd_fire, id=rid)                         # its time comes: open again, the same id
         self.assertEqual([x["id"] for x in self.cli("open", "--json")["reminders"]], [rid])
         self.assertEqual(self.cli("later", rid, "soon"), ("exit", 2))   # 15, 60 or tomorrow only
@@ -281,6 +289,25 @@ class Open(unittest.TestCase):
         self.assertEqual((r["id"], r["state"]), (rid, "open"))
         self.assertIsNotNone(r["closed"])                              # as it was
         self.assertEqual(self.cli("reopen", rid, "--json"), ("exit", 1))
+
+    def test_the_hubs_files_never_stop_the_banner(self):
+        """remind_hub.told reads what others sync: whatever it raises, the reminder is told"""
+        rung = []
+        row = {"id": "abc", "at": 5, "message": "Bins out"}
+        hub = types.SimpleNamespace(told=mock.Mock(side_effect=RecursionError("too deep")))
+        with mock.patch.dict(sys.modules, remind_hub=hub), mock.patch.object(remind.remind_open, "ring", lambda r, *a: rung.append(r["id"])), \
+                mock.patch.object(remind.remind_open.subprocess, "run"), mock.patch.object(sys, "stderr"):
+            remind.remind_open.tell("abc", "Bins out", "", row=row)
+        self.assertEqual(rung, ["abc"])
+
+    def test_half_a_letter_from_the_hub_never_stops_the_banner(self):
+        """A lone surrogate is fine in JSON and can't be a command's argument"""
+        rung, row = [], {"id": "abc", "at": 5, "message": "Bins out"}
+        hub = types.SimpleNamespace(told=lambda r: {"told_by": "hub", "told_to": ["\ud800"]})
+        with mock.patch.dict(sys.modules, remind_hub=hub), mock.patch.object(remind.remind_open, "ring", lambda r, *a: rung.append(r["id"])), \
+                mock.patch.dict(os.environ, NIGHTDRIVE_SIGNALS="/bin/true"):
+            remind.remind_open.tell("abc", "Bins out", "", row=row)
+        self.assertEqual(rung, ["abc"])
 
     def test_tell_without_quickshell_still_kept(self):
         """No banner (Quickshell down): a pinned notification, and it is open all the same."""

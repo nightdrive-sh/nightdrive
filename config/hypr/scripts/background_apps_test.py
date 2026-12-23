@@ -47,13 +47,13 @@ class BackgroundApps(unittest.TestCase):
         return json.load(open(p)) if os.path.exists(p) else {}
 
     def test_files_alone(self):
-        self.assertEqual(self.listed(), ["Deck = ^(sh\\.nightdrive\\.)?deck$", "Slack = ^chrome-app\\.slack\\.com",
-                                         "WhatsApp = ^chrome-web\\.whatsapp\\.com"])
+        self.assertEqual(self.listed(), ["Deck = ^(sh\\.nightdrive\\.)?deck$", "Slack = ^(chrome|brave|msedge|vivaldi)-app\\.slack\\.com",
+                                         "WhatsApp = ^(chrome|brave|msedge|vivaldi)-web\\.whatsapp\\.com"])
 
     def test_local_file_adds_and_replaces(self):
         self.write("background-apps.local", "Signal = ^signal$\nSlack = ^slack$\n")
         self.assertEqual(self.listed(), ["Deck = ^(sh\\.nightdrive\\.)?deck$", "Slack = ^slack$",
-                                         "WhatsApp = ^chrome-web\\.whatsapp\\.com", "Signal = ^signal$"])
+                                         "WhatsApp = ^(chrome|brave|msedge|vivaldi)-web\\.whatsapp\\.com", "Signal = ^signal$"])
         by = {e["name"]: e["from"] for e in json.loads(self.run_tool("--json").stdout)}
         self.assertEqual(by, {"Deck": "nightdrive", "Slack": "local", "WhatsApp": "nightdrive", "Signal": "local"})
 
@@ -68,11 +68,11 @@ class BackgroundApps(unittest.TestCase):
 
     def test_turn_off_a_listed_app_and_back(self):
         self.run_tool("set", "Slack", "off")
-        self.assertNotIn("Slack = ^chrome-app\\.slack\\.com", self.listed())
+        self.assertNotIn("Slack = ^(chrome|brave|msedge|vivaldi)-app\\.slack\\.com", self.listed())
         slack = next(e for e in json.loads(self.run_tool("--json").stdout) if e["name"] == "Slack")
-        self.assertEqual(slack, {"name": "Slack", "class": "^chrome-app\\.slack\\.com", "from": "nightdrive", "on": False})
+        self.assertEqual(slack, {"name": "Slack", "class": "^(chrome|brave|msedge|vivaldi)-app\\.slack\\.com", "from": "nightdrive", "on": False})
         self.run_tool("set", "Slack", "on")
-        self.assertIn("Slack = ^chrome-app\\.slack\\.com", self.listed())
+        self.assertIn("Slack = ^(chrome|brave|msedge|vivaldi)-app\\.slack\\.com", self.listed())
         self.assertEqual(self.choices(), {})
 
     def test_unlisted_app_needs_its_class(self):

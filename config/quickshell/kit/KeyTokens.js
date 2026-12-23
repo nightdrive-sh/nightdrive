@@ -44,13 +44,18 @@ function token(e) {
     return (cmd ? "⌘" : "") + (shift ? "⇧" : "") + (alt ? "⌥" : "") + k
 }
 
-// A shared entry's keys one by one: "Ctrl ↑ ↓" → ⌘↑ ⌘↓, "1–9" → 1 … 9
+// ⌥ + a letter (å and ä too), which the list has as one key, "⌥ A–Z"
+function optionLetter(t) { return t.length === 2 && t[0] === "⌥" && t[1].toLowerCase() !== t[1].toUpperCase() }
+
+// A shared entry's keys one by one: "Ctrl ↑ ↓" → ⌘↑ ⌘↓, "1–9" → 1 … 9. "⌥ A–Z" is owner()'s, not a key of its own
 function keysOf(id) {
     const out = []
     for (const alt of Shared.entry(id).keys.split(/\s{2,}/)) {
         let held = ""
         for (const w of alt.split(" ")) {
             if (w === "Ctrl") held = "⌘"
+            else if (w === "⌥") held = w
+            else if (w === "A–Z") continue
             else if (w === "1–9") for (let i = 1; i <= 9; i++) out.push(String(i))
             else out.push(norm(held + w))
         }
@@ -61,11 +66,11 @@ const OWNER = {}
 for (const k of Shared.keys) for (const t of keysOf(k.id)) OWNER[t] = k.id
 
 // The shared meaning of a key, or undefined
-function owner(t) { return OWNER[t] }
+function owner(t) { return OWNER[t] || (optionLetter(t) ? "jump" : undefined) }
 
 // Whether the list lets app give this shared key to something else
 function excepted(app, t) {
-    return Shared.exceptionsOf(app).some(x => x.key === "1–9" ? /^[1-9]$/.test(t) : norm(x.key) === t)
+    return Shared.exceptionsOf(app).some(x => x.key === "1–9" ? /^[1-9]$/.test(t) : x.key === "⌥A–Z" ? optionLetter(t) : norm(x.key) === t)
 }
 
 // The entry's ⌘ keys as a Shortcut's sequences, both as Ctrl and as Meta, and as Hyprland sends them

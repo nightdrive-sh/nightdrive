@@ -100,7 +100,7 @@ def window(home, *args, raw=False):
 
 
 def show(home, folder, selected=(), look=""):
-    """What the window sends with a message (files_chat.keep_showing), a new turn"""
+    """What the window sends with a message (app_chat.keep_showing), a new turn"""
     state = Path(home) / ".local/state/nightdrive/files/claude"
     state.mkdir(parents=True, exist_ok=True)
     (state / "showing.json").write_text(json.dumps({"turn": uuid.uuid4().hex, "folder": str(folder),

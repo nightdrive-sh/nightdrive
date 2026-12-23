@@ -5,12 +5,15 @@ name it.
 Claude reads a file by its path ("[Image: /…/pasted-….png]" or "[File: /…/notes.pdf]" in the message,
 kit/ClaudePasted.js), and one in /tmp would be gone after a reboot, the thread's thumbnail with it. A task's field (its Claude pane) keeps it as the task's attachment
 (attach.py, #3894); a project manager's, or New task's before the task exists, in Tasks' own folder,
-`<state>/pasted/<list>/` (or `new/`), from which New task attaches its files to the task it adds.
+`<state>/pasted/<list>/` (or `new/`), from which New task attaches its files to the task it adds. An app's own
+conversation's is there too, `chat-<app>/`, until the conversation it was sent in ends (chat_files.py).
 
     cli.py paste [--json] [--task ID | --list LIST] [FILE...]   the files copied in a file manager (else the
                                                                 clipboard's picture), or the FILEs given (a drop;
                                                                 not folders);
                                                                 {"pasted": [{name, path, image}]}, empty when it has none
+                                                                --pictures: for a Claude with no Read, which gets
+                                                                the pictures alone: any other file is refused
     cli.py unpaste [--json] PATH...     one taken back before it was sent (✕): an attachment to the trash, one of
                                         Tasks' own deleted
 """
@@ -26,6 +29,7 @@ import private
 import store
 
 PASTED = store.STATE / "pasted"
+PICTURES = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")     # what message_pictures.py gives a Claude with no Read
 # The clipboard's picture types, the best first, and the suffix each is kept with
 TYPES = (("image/png", ".png"), ("image/jpeg", ".jpg"), ("image/webp", ".webp"), ("image/gif", ".gif"),
          ("image/bmp", ".bmp"), ("image/svg+xml", ".svg"))
@@ -102,7 +106,9 @@ def keep(files, task=None, lst=""):
             if f.stat().st_size > attach.MAX_BYTES:
                 raise ValueError(f"{f.name} is over {attach.MAX_BYTES // 1024 // 1024} MB: not pasted.")
         for f in files:
-            name = attach.free_name(d, attach.clean_name(f.name))
+            # No [ or ]: the message names it as "[Image: …]", whose readers (ClaudePasted.js, message_pictures.py) end at
+            # the first ], and "shot [1].png" never reached a Claude with no Read (#5810)
+            name = attach.free_name(d, attach.clean_name(f.name.replace("[", "(").replace("]", ")")))
             shutil.copyfile(f, d / name)
             names.append(name)
     # image: shown as a thumbnail and sent as "[Image: …]"; another file as a chip and "[File: …]" (ClaudePasted.js)
@@ -133,6 +139,9 @@ def cmd_paste(a):
         files = files_among(a.files) if a.files else from_clipboard(tmp)
         if a.files and not files:
             raise ValueError("No file among them (a folder can't go with a message): nothing was pasted.")
+        others = [f.name for f in files if f.suffix.lower() not in PICTURES] if a.pictures else []
+        if others:
+            raise ValueError("Claude here sees pictures only, not " + ", ".join(others))
         out = keep(files, task, a.list or "") if files else []
     if a.json:
         return {"pasted": out}
@@ -149,5 +158,6 @@ def add_commands(command):
     where = c.add_mutually_exclusive_group()
     where.add_argument("--task")
     where.add_argument("--list")
+    c.add_argument("--pictures", action="store_true", help="refuse a file that isn't a picture (#5528)")
     c.add_argument("files", nargs="*")
     command("unpaste", cmd_unpaste).add_argument("paths", nargs="+")

@@ -183,8 +183,8 @@ AREAS = {
                       "modify": "sets the volume, output and brightness; a screen's scale or resolution, Low Power Mode, the network off; adds places; wakes another computer",
                       "delete": "removes places"},
     "screen": {"name": "What's on screen", "glyph": "scan-eye",
-               "read": "takes a picture of a window on screen and looks at it",
-               "modify": "saves a picture of the screen in Screenshots (always asks)",
+               "read": "takes a picture of a window on screen and looks at it; sees your latest screen recording's name",
+               "modify": "saves a picture of the screen in Screenshots, records the screen into Videos (both always ask)",
                "options": [
                    {"id": "apps", "name": "Apps it sees without asking", "list": True, "offer": "windows",
                     "item_words": "a window class",

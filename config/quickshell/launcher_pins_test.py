@@ -64,7 +64,7 @@ class Pins(unittest.TestCase):
                 name.chmod(0o755)
             for f in ("ndsettings.py", "ndsettings_legacy.py"):
                 (scripts / f).symlink_to(HERE.parent / "hypr/scripts" / f)
-            for f in ("LauncherApps.qml", "ShQueue.qml", "Sh.qml"):
+            for f in ("LauncherApps.qml", "ShQueue.qml", "Sh.qml", "WebappClass.js"):
                 shutil.copy(HERE / f, shell / f)
             (shell / "shell.qml").write_text(RUNNER % {"scripts": scripts})
             env = dict(os.environ, HOME=str(home), QT_QPA_PLATFORM="offscreen", NO_COLOR="1")

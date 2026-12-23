@@ -452,7 +452,8 @@ def table(name):
     """What each key changed, and asked for, in the place; and the log."""
     apart = name in APARTS
     width, place = (1500, APARTS[name][0]) if apart else PLACES[name][:2]
-    with appkeys.App(APP.rstrip("/"), fill, stubs=appkeys_test.Tasks.STUBS, root=HERE, stand_ins=stand_ins(apart)) as app:
+    with appkeys.App(APP.rstrip("/"), fill, stubs=appkeys_test.Tasks.STUBS, root=HERE, stand_ins=stand_ins(apart),
+                     stays=appkeys_test.Tasks.STAYS) as app:
         app.until(lambda s: any(n["label"] == "Plain" for n in s["nav"]))
         app.resize(width)
         if apart:
@@ -500,7 +501,8 @@ class OwnKeys(unittest.TestCase):
 
     def test_search_again(self):
         """A second search has the cursor as the first did, after ⏎ took the keys to the tasks found."""
-        with appkeys.App(APP.rstrip("/"), fill, stubs=appkeys_test.Tasks.STUBS, root=HERE) as app:
+        with appkeys.App(APP.rstrip("/"), fill, stubs=appkeys_test.Tasks.STUBS, root=HERE,
+                         stays=appkeys_test.Tasks.STAYS) as app:
             app.until(lambda s: any(n["label"] == "Plain" for n in s["nav"]))
             for _ in range(2):
                 self.assertEqual(app.press("/", "r", quiet=250)["typed"][-1:], "r")

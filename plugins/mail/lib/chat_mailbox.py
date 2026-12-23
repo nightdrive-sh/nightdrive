@@ -107,7 +107,7 @@ class Mailbox:
 
     def said(self, folder="INBOX", account="two", open="", picked=(), search=""):
         """The user has written a line, with this on show (the line itself goes to Tasks' machinery, not run here)"""
-        code = ("import sys; sys.path.insert(0, sys.argv[1]); import mail_chat, json; mail_chat.keep_showing(json.loads(sys.argv[2]))")
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import mail_chat, json; mail_chat.CHAT.keep_showing(json.loads(sys.argv[2]))")
         show = {"account": account, "folder": folder, "open": open.removeprefix("thread:"),
                 "picked": ",".join(t.removeprefix("thread:") for t in picked), "search": search}
         subprocess.run(["python3", "-c", code, str(NIGHTMAIL.parents[1] / "lib"), json.dumps(show)], env=self.env, check=True)

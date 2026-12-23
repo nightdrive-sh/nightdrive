@@ -14,26 +14,24 @@ Prints {"sorted": N, "folders": {"account/folder": N}}.
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 from collections import defaultdict
 
 import browse
 import compose
+import detached
 import filed_signal
 import ids
 import isync
 import rules
 import sorting
+from ids import notmuch
+from move import move_files
 
 NEW = "(and (tag inbox) (not (tag notified)) (folder (rx \"INBOX$\")))"
 HERE = os.path.dirname(os.path.abspath(__file__))
 NIGHTMAIL = os.path.join(os.path.dirname(HERE), "bin", "nightmail")
-
-
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
 
 
 def plan(root, current, accounts, heads=None):
@@ -64,25 +62,12 @@ def plan(root, current, accounts, heads=None):
 
 def sync_now(boxes):
     """The inboxes and folders mail moved between, synced in the background: this runs inside the sync's own lock,
-    which the new sync waits for (bin/nightmail fetch). Detached like notify.py's notifications (systemd-run, waited
-    for, so the oneshot service doesn't take it down with itself)."""
+    which the new sync waits for (bin/nightmail fetch). Detached, so the oneshot service doesn't take it down with
+    itself."""
     channels = sorted({c for m, box in boxes for c in [isync.channel_for(m, box)] if c})
     if not channels or os.environ.get("NIGHTMAIL_NO_SYNC"):     # the tests' throwaway mail has no server
         return
-    cmd = [NIGHTMAIL, "sync", *channels]
-    quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if shutil.which("systemd-run") and os.environ.get("XDG_RUNTIME_DIR"):
-        env = [f"--setenv={k}={os.environ[k]}" for k in ("NOTMUCH_CONFIG", "NOTMUCH_PROFILE", "XDG_CONFIG_HOME")
-               if k in os.environ]
-        try:
-            if subprocess.run(["systemd-run", "--user", "--quiet", "--collect", *env, "--", *cmd], timeout=20,
-                              **quiet).returncode == 0:
-                return
-        except subprocess.TimeoutExpired:
-            return
-        except OSError:
-            pass
-    subprocess.Popen(cmd, start_new_session=True, **quiet)
+    detached.run([NIGHTMAIL, "sync", *channels])
 
 
 def main():
@@ -99,12 +84,12 @@ def main():
     found = plan(root, current, accounts, heads)
     done, filed = {}, []
     for (top, folder), mids in found.items():
-        exact = ids.messages(mids)
-        out = subprocess.run([sys.executable, os.path.join(HERE, "move.py"), "--sexp", "--unread", folder, exact, f"{top}/INBOX"],
-                             capture_output=True, text=True, check=True).stdout
-        result = json.loads(out)
-        moved = [m for m in mids if m in set(result.get("ids") or [])]
-        if result.get("error") or not moved:
+        try:
+            _, gone = move_files(folder, ids.messages(mids), [f"{top}/INBOX"], unread=True)
+        except RuntimeError:
+            continue
+        moved = [m for m in mids if m in set(gone)]
+        if not moved:
             continue
         # Only what moved (#4713): a message whose file couldn't be moved stays in the inbox, to be announced there
         sorting.tag_moved(moved)

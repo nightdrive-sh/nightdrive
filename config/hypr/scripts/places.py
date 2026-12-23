@@ -7,17 +7,22 @@ scheduled commands that wait for arriving at or leaving one. This file holds the
   "wired" key, another top-level key), so a newer Nightdrive's fields survive an older one's write.
 - A place is known by its SSID, not by NetworkManager's connection uuid: an SSID stays the same over a reinstall and
   on every computer. A spoofed SSID would only fire a reminder in the wrong place, and nothing secret goes with it.
+- centre {lat, lon, radius (m)}: the circle in which the user's phone counts as being there (#5790). The phone watches it
+  itself and says only that it came or went (place_phone.py), so the centre is the only position kept here. Set from
+  the phone or with `places centre`. A place may have one with no Wi-Fi.
 - Names are free text compared without case ("Work" is work), and two places can't share one. One SSID may be in two
   places (eduroam at the office and at the campus, a chain café's network): each place is its own question, "am I
   there?", and both are true there. `add` says which others have it, so a slip is seen.
 
 Imported by `places` and the scripts beside it (sys.path gets this folder, as remind does with timers.py).
 """
-import contextlib, fcntl, json, os, re, subprocess
+import contextlib, fcntl, json, math, os, re, subprocess
 
 KEY = "places"
 MAX_NAME = 40             # a word or two: it is said in a sentence ("when I arrive at work") and shown in lists
 MAX_SSID = 32             # 802.11's limit, in bytes
+RADIUS = 150              # m around a centre, unless another is given: a house and its street, a geofence's own error
+RADII = (50, 5000)        # m: under it a phone's position isn't sure enough, over it "there" means little
 WIFI_ENV = "NIGHTDRIVE_PLACES_WIFI"   # the Wi-Fi now, one SSID a line, in place of nmcli's (the tests, the sandbox)
 
 
@@ -30,6 +35,18 @@ def path():
     return os.path.expanduser("~/.config/nightdrive/places.json")
 
 
+def _number(v):
+    try:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+    except OverflowError:       # an integer too big for a float: JSON has them of any length
+        return False
+
+
+def is_centre(c):
+    return (isinstance(c, dict) and all(_number(c.get(k)) for k in ("lat", "lon", "radius"))
+            and -90 <= c["lat"] <= 90 and -180 <= c["lon"] <= 180 and RADII[0] <= c["radius"] <= RADII[1])
+
+
 def _clean(rows):
     """The file's rows that are places: a name and a list of SSIDs. Others are dropped, as a hand-edit's slip would
     otherwise stop every command."""
@@ -38,6 +55,8 @@ def _clean(rows):
         if isinstance(r, dict) and isinstance(r.get("name"), str) and r["name"].strip():
             wifi = r.get("wifi")
             r = dict(r, wifi=[s for s in wifi if isinstance(s, str) and s] if isinstance(wifi, list) else [])
+            if "centre" in r and not is_centre(r["centre"]):
+                del r["centre"]
             out.append(r)
     return out
 
@@ -146,8 +165,39 @@ def here(rows, wifi):
     return [r for r in rows if set(r["wifi"]) & set(wifi)]
 
 
-def view(r, wifi):
-    return {"name": r["name"], "wifi": list(r["wifi"]), "here": bool(set(r["wifi"]) & set(wifi))}
+def view(r, wifi, watched=()):
+    """A place for the commands' --json and Claude. watched: the names a phone of the user's watches (place_phone).
+    Its centre isn't here, as a position is told only where it is asked for (`places list` without --for-claude)."""
+    return {"name": r["name"], "wifi": list(r["wifi"]), "here": bool(set(r["wifi"]) & set(wifi)),
+            "phone": r["name"] in watched}
+
+
+def set_centre(rows, name, lat, lon, radius=None):
+    """The circle of the place called name, making the place if there is none; without a radius it keeps the one it
+    has. → (place, created)"""
+    name = check_name(name)
+    place = find(rows, name)
+    if radius is None:
+        radius = ((place or {}).get("centre") or {}).get("radius", RADIUS)
+    centre = {"lat": lat, "lon": lon, "radius": radius}
+    if not is_centre(centre):
+        raise PlaceError(f"A centre is a latitude (-90–90), a longitude (-180–180) and a radius of {RADII[0]}–{RADII[1]} m.")
+    centre = {"lat": round(lat, 6), "lon": round(lon, 6), "radius": round(radius)}     # 6 decimals: 10 cm
+    created = place is None
+    if created:
+        place = {"name": name, "wifi": []}
+        rows.append(place)
+    place["centre"] = centre
+    return place, created
+
+
+def clear_centre(rows, name):
+    """Takes the circle off a place; the place stays. → the place"""
+    place = find(rows, name)
+    if place is None:
+        raise PlaceError(unknown(rows, name))
+    place.pop("centre", None)
+    return place
 
 
 def add(rows, name, ssids):

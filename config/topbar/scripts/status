@@ -113,9 +113,13 @@ case $kind in
     emit menu "" "" "${n:-0}" ;;
   hub)
     # Only while Hub sync has stopped because another Hub answers at its address (#4348, config/hub/lib/cli.py): a click
-    # opens Settings › Hub, whose Use the new Hub… row joins it again after showing whose machine it is
+    # opens Settings › Hub, whose Use the new Hub… row joins it again after showing whose machine it is. And while the
+    # Hub's copy off its machine hasn't gone in 3 days (#3517, offsite.py), as the backup's mark below
     f=${XDG_STATE_HOME:-$HOME/.local/state}/nightdrive/hub/status.json
-    if [[ -f $f && $(jq -r '.state // ""' "$f" 2>/dev/null) == hub_changed ]]; then emit shield-alert "" critical
+    s=""
+    [[ -f $f ]] && s=$(jq -r 'if .state == "hub_changed" then "changed" elif .offsite.late == true then "late" else "" end' "$f" 2>/dev/null)
+    if [[ $s == changed ]]; then emit shield-alert "" critical
+    elif [[ $s == late ]]; then emit archive-x "" critical
     else emit "" ""; fi ;;
   backup)
     # Only while the last backup failed or none has gone through in 3 days (#1615): nightdrive backup status decides
@@ -161,6 +165,16 @@ case $kind in
     if (( looking )) || [[ -f $f && $(jq -r '.watched' "$f" 2>/dev/null) == true ]]; then emit screen-share "" warning
     elif [[ -f $f ]]; then emit screen-share "" off
     else emit "" ""; fi ;;
+  screenrecord)
+    # Only while the screen is recorded (hypr/scripts/screen-record, ⌘⌥R: its state is "PID SECONDS"): the bar's red dot
+    # and the time. No icon, so BarModule.qml draws the dot before the time. It refreshes the bar as it starts and stops,
+    # and the bar asks every second meanwhile ("live" in modules.jsonc); a click stops it
+    read -r pid since 2>/dev/null <"${XDG_RUNTIME_DIR:-/nonexistent}/nightdrive/screen-record" || { emit "" ""; exit; }
+    [[ $(cat "/proc/$pid/comm" 2>/dev/null) == wf-recorder ]] || { emit "" ""; exit; }   # killed outright: a stale state
+    secs=$((EPOCHSECONDS - since)); ((secs < 0)) && secs=0
+    if ((secs >= 3600)); then t=$(printf '%d:%02d:%02d' $((secs / 3600)) $((secs / 60 % 60)) $((secs % 60)))
+    else t=$(printf '%d:%02d' $((secs / 60)) $((secs % 60))); fi
+    emit "" "$t" "" on ;;
   microphone|camera)
     # Only while an app is recording (scripts/privacy), in orange like macOS's dot; the microphone's fills up with the
     # input level (BarModule.qml). Both poll every 2 s (modules.jsonc): one scan serves the two (cached, #3999), kept

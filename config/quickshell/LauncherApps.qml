@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "WebappClass.js" as WebappClass
 
 // The launcher's apps and what it knows about them: the allow-listed and hidden ones (sync-apps), those whose program is
 // gone, which have a window open (the green dot, ⌘Q's pulse), ⌃Enter's show / hide in Apps and ⌥Enter's start at
@@ -70,9 +71,9 @@ Item {
     function appClassRe(item) {
         const re = bgApps[item.name]
         if (re !== undefined) return runningClasses.some(c => new RegExp(re, "i").test(c)) ? re : ""
-        const wm = (item.entry && item.entry.startupClass || "").toLowerCase()
+        const wm = WebappClass.plain(item.entry && item.entry.startupClass)
         const id = appId(item).replace(/\.desktop$/, "").toLowerCase()
-        const c = [wm, id].find(c => c !== "" && runningClasses.includes(c))
+        const c = [wm, id].filter(c => c !== "").map(c => runningClasses.find(r => WebappClass.plain(r) === c)).find(c => c)
         return c ? "^" + c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$" : ""
     }
     // Apps quit with ⌘Q: class regex -> when. Their green dot pulses until the app is gone (or 10 s: it asked about unsaved

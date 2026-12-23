@@ -14,15 +14,11 @@ Item {
 
     property int track: -1
 
-    // At the pointer: pos in item's coordinates. The menu shows 24 px right of its anchor (AppMenu.place), so a spot of
-    // no height that far left of the pointer puts its corner there.
+    // At the pointer: pos in item's coordinates
     function openAt(item, pos, i) {
         const t = song.project ? song.project.tracks[i] : null
         if (!t) return
         track = i
-        spot.parent = item
-        spot.x = pos.x - 24
-        spot.y = pos.y
         const n = song.project.tracks.length
         const rows = [
             { id: "mute", text: t.mute ? "Unmute" : "Mute", glyph: t.mute ? "volume-2" : "volume-x", keys: "m" },
@@ -36,7 +32,7 @@ Item {
         if (i < n - 1) rows.push({ id: "down", text: "Move Down", glyph: "arrow-down" })
         // The last track stays: a song always has one (Song.removeTrack)
         if (n > 1) rows.push({ id: "delete", text: "Delete", glyph: "trash-2", keys: "⌘⌫", line: true })
-        menu.open(spot, rows)
+        menu.openAt(item, pos, rows)
     }
 
     function act(id) {
@@ -50,8 +46,6 @@ Item {
         else if (id === "down") song.moveTrack(i, 1)
         else if (id === "delete") song.removeTrack(i)
     }
-
-    Item { id: spot; width: 1; height: 0 }
 
     AppMenu {
         id: menu

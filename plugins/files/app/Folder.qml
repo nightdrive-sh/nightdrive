@@ -48,7 +48,7 @@ Item {
     Component.onCompleted: list()
     function list() {
         listing.running = false
-        if (extraPath !== path) { extra = []; extraPath = "" }
+        if (extraPath !== path) { extra = []; extraPath = ""; unmatched = {} }
         if (!path) return
         // --wire: Qt drops such a byte from argv
         // Format.raw here, not raw: in onPathChanged that binding still has the folder before's value (found in review)
@@ -61,12 +61,34 @@ Item {
             onRead: line => {
                 let d
                 try { d = JSON.parse(line) } catch (e) { return }
-                if (!d.rows || d.folder !== root.path) return       // a line of the folder left
+                if (d.folder !== root.path) return       // a line of the folder left
+                if (d.written) { root.written(d.written); return }
+                if (!d.rows) return
                 root.extra = d.rows.map(r => Object.assign(r, { modified: new Date(r.modified) }))
                 root.extraPath = d.folder
                 if (root.raw) root.rebuild(); else later.restart()
             }
         }
+    }
+    // Files written in place, which the model isn't told of: read again when a row's size or time is no longer the file's
+    // (a new file's is mostly right already), so the grid draws a changed picture's thumbnail anew (#5785). Only the
+    // model: list() would start the helper that says so again. One whose row hasn't come yet (a slow drive) waits for
+    // it in unmatched; each is compared once, so a drive that gives odd times can't go round and round
+    property var unmatched: ({})            // name → listing.py's row
+    function written(files) {
+        for (const f of files) unmatched[f.name] = f
+        if (ready && readPath === path) matchWritten()
+    }
+    function matchWritten() {
+        let stale = false
+        for (const r of all) {
+            const f = unmatched[r.name]
+            if (!f) continue
+            delete unmatched[r.name]
+            // 1 ms: Python's and Qt's rounding of the file's time
+            if (f.size !== r.size || Math.abs(f.modified - r.modified) > 1) stale = true
+        }
+        if (stale) model.sortReversed = !model.sortReversed
     }
     // Rows come and go one by one as a folder is read: one rebuild for the lot
     Timer { id: later; interval: 40; onTriggered: root.rebuild() }
@@ -113,5 +135,6 @@ Item {
         const words = filter.trim().toLowerCase()
         rows = Format.order(words ? out.filter(r => r.name.toLowerCase().indexOf(words) >= 0) : out, sortBy, reversed)
         rebuilt()
+        if (ready) matchWritten()
     }
 }

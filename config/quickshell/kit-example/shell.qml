@@ -69,7 +69,7 @@ ShellRoot {
                 id: keys
                 app: "example"
                 c: win.look
-                sheet: sheet; sidebar: nav; list: list; search: search
+                sheet: sheet; sidebar: nav; list: list; search: search; goTo: goTo
                 navCount: win.boxes.length; navIndex: win.box
                 onNavPicked: i => win.box = i
                 rows: win.shown; index: win.index
@@ -167,6 +167,13 @@ ShellRoot {
         }
 
         AppPrompt { id: prompt; behind: content; c: win.look; onClosed: list.forceActiveFocus() }
+        AppGoTo {
+            id: goTo
+            c: win.look
+            placeholder: "Go to a box"
+            places: () => win.boxes.map((name, i) => ({ text: name, glyph: "box", box: i }))
+            onPicked: place => { win.box = place.box; keys.toList() }
+        }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }
     }

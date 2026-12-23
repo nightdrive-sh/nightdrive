@@ -65,6 +65,28 @@ class Hostile(unittest.TestCase):
             f"--b\nContent-Type: text/html; charset=utf-8\n\n<html><body>{html}</body></html>\n--b--\n"),
             "+inbox", "+unread")
 
+    def test_hostile_quoted_history_loads_nothing(self):
+        """Both halves of a message cut at its quote (quotes.js) are cleaned, folded and opened"""
+        url, asked = serve(self)
+        html = "".join(CASES.values()).replace(U, url)
+        self.m.insert("two/INBOX", (
+            "From: Shop <news@shop.example>\nTo: two@example.org\nSubject: Cut\nMessage-ID: <cut@shop.example>\n"
+            "Date: Mon, 07 Dec 2026 11:00:00 +0200\nMIME-Version: 1.0\nContent-Type: text/html; charset=utf-8\n\n"
+            f"<html><body><p>My own words</p><img src='{url}/own'><div class='gmail_quote'><p>On Mon, Anna wrote:</p>"
+            f"<blockquote><p>Earlier words</p>{html}</blockquote></div></body></html>\n"), "+inbox", "-unread")
+        self.m.start()
+        self.m.until("win.messages.length === 1")
+        self.assertTrue(self.m.js("win.messages[0].htmlCut !== null"))
+        for mode in (1, 2, 0):
+            self.m.js(f"win.htmlMode = {mode}; reader.toggleQuotes(); 0")
+            time.sleep(0.8)
+        self.assertNotRegex(self.m.js("win.messages[0].html + win.messages[0].htmlCut.own + win.messages[0].htmlCut.quote"),
+                            r"(?i)<img|url\(|background=")
+        self.m.js(f"Qt.createQmlObject('import QtQuick; Text {{}}', win.contentItem).text = '<img src=\"{url}/control\">'; 0")
+        self.m.wait(lambda: asked, "the control picture wasn't fetched", seconds=5)
+        time.sleep(0.3)
+        self.assertEqual(asked, ["/control"])
+
     def test_hostile_message_loads_nothing_and_marks_only_itself(self):
         url, asked = serve(self)
         for i, name in enumerate(("one", "two", "three")):

@@ -25,6 +25,7 @@ of its own ("story:<the story's id>") and says where it works and what it is tol
   outside it. Given with every line written, as the rules are.
 - **A few tools and nothing else** (--only-tools, #5070): those of Nightdrive's named, and its questions; no shell, files
   or web (only_tools.py). Given with every line written too.
+- **Its pictures** pasted or dropped into the app's field are kept until it ends (chat_files.py, #5810).
 - **Its account** is the one it began on (account.of_session), else the caller's.
 - Not in the sessions bar (runs_bar lists a task's and a PM's runs): its app's window shows it.
 
@@ -51,6 +52,7 @@ from pathlib import Path
 
 import account
 import added
+import chat_files
 import one_run
 import only_tools
 import pending
@@ -96,13 +98,32 @@ def starting(key):
     return one_run.locked(f"chat-{key}")
 
 
-def put(key, row):
+def put(key, row, ended=False):
+    """The row as it is now, its files sent meanwhile (note_files) kept with it; ended: without them, as they are
+    returned to be deleted"""
     with one_run.locked(CHATS.name):        # every conversation is in the one file
         kept = every()
+        files = chat_files.of(kept.get(key))
+        row = {k: v for k, v in row.items() if k != "pasted"}
+        if files and not ended:
+            row["pasted"] = files
         if row.get("session") or row.get("earlier"):
             kept[key] = row
         else:
             kept.pop(key, None)
+        store.write(CHATS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
+    return files
+
+
+def note_files(key, new):
+    """The pasted files sent in it, deleted when it ends (chat_files.py): once they went, as a message that didn't is
+    still the field's, to send again in the next conversation"""
+    if not new:
+        return
+    with one_run.locked(CHATS.name):
+        kept = every()
+        row = kept.get(key) or {}
+        kept[key] = dict(row, pasted=list(dict.fromkeys(chat_files.of(row) + new)))
         store.write(CHATS, json.dumps(kept, ensure_ascii=False, indent=1) + "\n")
 
 
@@ -177,7 +198,14 @@ def _start(key, text, folder, name, system, deny=(), sandbox=False, only=(), all
     return out if how == "turn" else dict(out, already=True, delivered=how)
 
 
-def say(key, text, folder="", name="", system="", address="", replace="", deny=(), sandbox=False, only=(), allow=()):
+def say(key, text, *how, **more):
+    """_say, and the files that went with it noted"""
+    out = _say(key, text, *how, **more)
+    note_files(key, chat_files.own(text))
+    return out
+
+
+def _say(key, text, folder="", name="", system="", address="", replace="", deny=(), sandbox=False, only=(), allow=()):
     """The user's line: in a running turn's queue, typed into a terminal that shows the session, else a turn.
     replace: your queued message this one takes the place of (#4052)"""
     sid = session(key)
@@ -245,7 +273,14 @@ def stop(key):
 
 def permit(key, allow, chosen=(), said="", request=None):
     """request: the id of the ask the card showed; refused when it asks another by now (runs.answer, #4705)"""
-    ask = runs.answer(own(key), allow, chosen, said, request)
+    sid = own(key)
+    waits = runs.asking(sid) or {}
+    files = chat_files.answered(waits, chosen, said)
+    # Only with an answer runs.answer takes: a refused one is given again, its pictures with it
+    if files and request in (None, waits.get("id")) and len(chosen) in (0, len(runs.questions(waits))):
+        chat_files.with_answer(sid, files)
+    ask = runs.answer(sid, allow, chosen, said, request)
+    note_files(key, files)
     return {"key": key, "tool": ask["tool"], "allowed": allow}
 
 
@@ -262,7 +297,8 @@ def _new(key):
         raise ValueError("Claude has a turn running: Stop it first, then start a new conversation.")
     ended = datetime.now().strftime("%Y-%m-%dT%H:%M")
     earlier = [{"session": sid, "ended": ended}] + [r for r in row.get("earlier", []) if r.get("session") != sid]
-    put(key, {"session": "", "earlier": earlier[:EARLIER_MAX]})
+    files = put(key, {"session": "", "earlier": earlier[:EARLIER_MAX]}, ended=True)
+    chat_files.forget(files, every().values())
     return {"key": key, "session": sid, "ended": ended}
 
 

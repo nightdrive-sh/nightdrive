@@ -1,12 +1,6 @@
 .pragma library
 
-// file:// URLs and paths, one way for every drop and link in the window (#4769).
-// A path is put in a URL a part at a time: an attachment's name may have # ? or %xx in it (attach.py's clean_name keeps
-// them), which a bare "file://" + path would read as a fragment, a query or an escape: report#2.pdf opened /tmp/report.
-
-function fromPath(path) {
-    return "file://" + String(path).split("/").map(encodeURIComponent).join("/")
-}
+// Dropped file:// URLs as local paths, one way for every drop in the window (#4769). The other way: the kit's FilePath.js
 
 // A dropped URL's local path, or "" when it isn't a local file's (a web link): file:///p and file://localhost/p
 function toPath(url) {

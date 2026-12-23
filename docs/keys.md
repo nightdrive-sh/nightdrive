@@ -24,6 +24,7 @@
 | ⌘ ⇧ C | [Claude writes](claude.md#claude-writes) |
 | ⌘ ⇧ S | Screenshot to the clipboard: drag a region, click a window, right-click for the whole display (⌘ ⌥ S / ⌘ ⌥ ⇧ S: straight to a window / every display) |
 | ⌘ ⌃ S | [The text in a region](desktop.md#text-in-a-picture) to the clipboard |
+| ⌘ ⌥ R | [Record the screen](desktop.md#screen-recording) as an MP4, picked as for a screenshot; again to stop |
 | ⌘ Esc | Notifications |
 | F5 / Fn / Insert | [Dictation](dictation.md), held: F5 or Fn on a Mac, Insert on a PC |
 | ⌘ ⌃ L | Lock |

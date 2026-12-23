@@ -33,8 +33,13 @@ SKIP = {}
 
 TIMEOUT = 300    # seconds per file; the slowest (config/backup/lib/versions_test.py) takes 112 alone on a fast machine
 NEWS = 60        # seconds between the lines that name the files running now
-# An app's keys pressed in five places are a few windows at once: on a machine's 4 cores, beside three others (#5667)
-LONGER = ("appkeys_test.py", 480)
+# An app's window with its keys pressed waits for what each does, however long that takes on a busy machine: the ceiling is
+# for a hang, under CI's --limit. Reader's takes a minute and a half alone, and several beside five other verifies; a page's
+# slides are watched in six browsers one after another (#5750)
+WINDOWS = ("appkeys_test.py", "ownkeys_test.py", "webviewslide_test.py")
+WINDOWS_TIMEOUT = 600
+# Its shared keys pressed in five places are a few windows at once: on a machine's 4 cores, after the rest (#5667)
+HEAVY = "appkeys_test.py"
 SLOWEST = 15     # files in the list of the slowest at the end
 # The desktop's variables, left out so a test can't reach the user's live session or tell it is on one.
 DESKTOP_ENV = ("WAYLAND_DISPLAY", "DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "DBUS_SESSION_BUS_ADDRESS",
@@ -151,7 +156,7 @@ def run_one(root, f, running=None):
     running = running or Running()
     start = time.monotonic()
     ok, out = False, ""
-    limit = LONGER[1] if f.endswith(LONGER[0]) else TIMEOUT
+    limit = WINDOWS_TIMEOUT if f.endswith(WINDOWS) else TIMEOUT
     # The output goes to a file, not a pipe: a process the test left behind would hold a pipe open, and reading it to
     # its end after the timeout waited for that process with no limit at all (#5053)
     with (tempfile.TemporaryDirectory(prefix="ci-test-", ignore_cleanup_errors=True) as home,
@@ -251,7 +256,7 @@ def run(root, jobs=None, only=None, shard=None, limit=None):
     todo = [f for f in files if f not in SKIP]
     # The ones that keep every core busy by themselves come after the rest, never beside them: a test that drags and waits
     # in a window (Home's columns_test) timed out there (#5667)
-    heavy = [f for f in todo if f.endswith(LONGER[0])]
+    heavy = [f for f in todo if f.endswith(HEAVY)]
     results, cut = [], []
     light = [f for f in todo if f not in heavy]
     for part in (light, heavy):

@@ -14,43 +14,24 @@ change never depends on the bus. Kept to the standard library.
 import datetime as dt
 import json
 import os
-import socket
-import time
-import uuid
+import sys
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/signals"))
+import signal_send  # noqa: E402
 
 SRC = "calendar"
 FIELD_MAX = 300       # characters of a title in a signal
 EACH_MAX = 20         # signals a timer's check or a sync sends at most (the bus passes 20 a second per topic)
 
 
-def socket_path():
-    """The bus's emit socket, or None without XDG_RUNTIME_DIR: the session and its units always have it, a test's bare
-    environment doesn't, and must not reach the user's bus through /run/user/UID"""
-    base = os.environ.get("XDG_RUNTIME_DIR")
-    return os.path.join(base, "nightdrive", "emit.sock") if base else None
+def send(topic, data, key=None):
+    """One event to the bus; False when it isn't running"""
+    return signal_send.send(SRC, topic, data, key)
 
 
 def by():
     """Who made the change: Claude's tools run the command with NIGHTDRIVE_MCP set (config/mcp), else the user"""
     return "claude" if os.environ.get("NIGHTDRIVE_MCP") else "user"
-
-
-def send(topic, data, key=None):
-    """One event to the bus; False when it isn't running"""
-    msg = {"v": 1, "t": topic, "kind": "event", "id": uuid.uuid4().hex[:8], "ts": time.time(), "src": SRC,
-           "data": data, **({"key": key} if key else {})}
-    path = socket_path()
-    if path is None:
-        return False
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    s.setblocking(False)
-    try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), path)
-        return True
-    except OSError:
-        return False
-    finally:
-        s.close()
 
 
 def event(title, start, end, calendar, calendar_id, uid, **extra):

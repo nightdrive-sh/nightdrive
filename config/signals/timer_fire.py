@@ -8,34 +8,26 @@ with the same runner (actions.run_job). The row's claim keeps the two from both 
 
   timer_fire.py APP ID [--json]     APP remind or schedule; --json: {rule, sent, by: bus | here | nobody}
 """
-import json, os, socket, sys, time
+import json, os, sys, time
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import rules_rows  # noqa: E402
-import wire  # noqa: E402
+import signal_send  # noqa: E402
 
 TAKE_WAIT = 10.0         # s for the bus's runner to take the row before this runs it itself
 POLL = 0.25
 
 
 def send(rule_id):
-    """timer.fired to the bus's datagram socket → True when it took the datagram (the bus runs)."""
-    line = wire.encode("timer.fired", "event", json.dumps({"rule": rule_id}), "timers", time.time(), wire.new_id())
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    s.setblocking(False)
-    try:
-        s.sendto(line.encode(errors="replace"), wire.emit_path())
-        return True
-    except OSError:
-        return False
-    finally:
-        s.close()
+    """timer.fired to the bus → True when it had it (the bus runs)."""
+    return signal_send.send("timers", "timer.fired", {"rule": rule_id})
 
 
 def taken(app, rid, p=None):
-    """The bus's runner has it: gone from the file (claimed, or cancelled), or marked to wait for the unlock."""
+    """The bus's runner has it: gone from the file (claimed, or cancelled), or marked to wait for the unlock, or while
+    it asks the Hub (remind_hub.settle)."""
     r = rules_rows.find(app, rid, p)
-    return r is None or r["row"].get("state") == "unlock"
+    return r is None or r["row"].get("state") == "unlock" or bool(r["row"].get("late"))
 
 
 def fire(app, rid, p=None, sender=send, wait=TAKE_WAIT, run=None):

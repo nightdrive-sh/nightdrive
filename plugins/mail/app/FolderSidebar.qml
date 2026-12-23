@@ -26,8 +26,8 @@ AppSidebar {
     headerHeight: 2 * 18 + win.headerHeight
     // The logo as Tasks' and the others' (#3977): 19 px in its place, the rows as there
     titleSize: 19
-    titleY: win.logoTop
-    contentTop: win.rowsTop
+    titleY: c.logoTop
+    contentTop: c.rowsTop
     bottomMargin: 0     // the account bar's line reaches the foot (AppAccountBar)
     Repeater {
         id: folderRows

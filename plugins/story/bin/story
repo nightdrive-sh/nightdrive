@@ -18,26 +18,15 @@ APP_IPC=story
 # A change made outside the window (Claude, a terminal) shows in it at once
 changed() { local status=$?; running && ipc refresh; return $status; }
 
-# Puts Story among the desktop's apps (share/story.desktop), with Exec's full path filled in: the compositor's PATH may
-# not have ~/.local/bin.
 install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons" "${STORIES_DIR:-$HOME/Documents/Stories}"
-  cp "$APP_DIR/share/story.svg" "$icons/nightdrive-story.svg"
-  sed "s|^Exec=story|Exec=$HOME/.local/bin/story|" "$APP_DIR/share/story.desktop" > "$apps/nightdrive-story.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
-  echo "Installed: $apps/nightdrive-story.desktop"
+  mkdir -p "${STORIES_DIR:-$HOME/Documents/Stories}"
+  entry_add nightdrive-story
 }
 
 # Takes Story out of the desktop's apps; the stories stay
 uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
-  rm -f "$data/applications/nightdrive-story.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-story.svg"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_remove nightdrive-story
   echo "Story is out of your apps; your stories stay in ${STORIES_DIR:-$HOME/Documents/Stories}."
 }
 

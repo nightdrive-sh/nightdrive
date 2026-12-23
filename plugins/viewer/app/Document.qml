@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Pdf
+import "kit/FilePath.js" as FilePath
 
 // The open PDF (Qt's PDFium, QtQuick.Pdf: #5445 says why not poppler). Opening reads only the document's table, not its
 // pages: each page's size comes at once (pagePointSize, ~11 ms for 400 pages), and its picture only when it comes into
@@ -48,7 +49,6 @@ PdfDocument {
     readonly property var problem: status !== PdfDocument.Error || (locked && !refused) ? null : explain(error)
 
     // A file URL for any path: # % ? and spaces taken as the name's own characters
-    function urlOf(p) { return "file://" + p.split("/").map(encodeURIComponent).join("/") }
 
     function open(p) {
         sizes = []; maxW = 0; maxH = 0; outline = []
@@ -56,7 +56,7 @@ PdfDocument {
         source = ""                            // the same file again is read again (a locked one asks once more)
         password = ""
         path = p
-        source = p ? urlOf(p) : ""
+        source = FilePath.url(p)
     }
     // The same wrong one again changes nothing, so it goes through "" first: each answer is tried
     function unlock(pw) {

@@ -12,7 +12,8 @@ hub-src there, run its install-server.sh with ssh -t, and then the two steps
 that need root there (linger, tailscale serve of the Hub's socket) with sudo over ssh -t, so the password is asked on
 that machine's sudo. Then it joins this computer to https://NAME:PORT.
 
-One ssh connection is shared by every step (ControlMaster), so a password or key is asked once.
+One ssh connection is shared by every step (ControlMaster), so a password or key is asked once. It is opened by itself
+before the first command (Ssh.connect), with the terminal and nothing captured, so its questions can be answered (#5760).
 """
 import os
 import re
@@ -22,13 +23,19 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import settings  # noqa: E402
 import setup  # noqa: E402
 
 # A Hub just put on the tailnet may take most of a minute to answer: the machine's MagicDNS name reaching this
 # computer, and tailscale serve's first certificate (a real run waited past setup's 15 s, #4332)
 SERVE_WAIT = float(os.environ.get("NIGHTDRIVE_HUB_SETUP_WAIT", 90))
+# Seconds for the login: a person types a password or approves the key in 1Password meanwhile
+CONNECT_WAIT = float(os.environ.get("NIGHTDRIVE_HUB_SSH_WAIT", 120))
+RUN_WAIT = 120                               # for one captured command there
+SEND_WAIT = 300                              # for the code's copy
 DEST = ".local/share/nightdrive/hub-src"     # the code there, relative to its home (ssh starts in it)
 
 # Sent to `sh -s` there: key=value lines, then tailscale status --json after a line "---". Reads only.
@@ -78,6 +85,12 @@ def is_target(where):
 TARGET = re.compile(r"^(ssh://)?([A-Za-z0-9_.][A-Za-z0-9_.+-]*@)?[A-Za-z0-9_\[][A-Za-z0-9._:\[\]%-]*$")
 
 
+def unknown(where):
+    """Why `nightdrive update` didn't go to where by itself (known): in the user's words, by the command to run"""
+    return ("%s: an address from a synced file, where this computer hasn't gone before. Run the command only if that is your "
+            "Hub's machine" % clean(ssh_target(where)))
+
+
 def ssh_target(where):
     """The destination ssh gets for where: ssh:NAME's NAME, else where itself."""
     return where[4:] if where.startswith("ssh:") and not where.startswith("ssh://") else where
@@ -91,21 +104,84 @@ def bad_target(where):
     return None
 
 
+# Where a service on the Hub was set up is kept in a synced file, for every computer to update it from; so that file, which
+# the Hub or any device could change, would say where `nightdrive update` opens ssh unasked, with this user's keys. It goes
+# only where the user has set something up from this computer, or to the Hub this computer joined.
+def known_file():
+    return settings.state_dir() / "ssh-targets.json"
+
+
+def remember(where):
+    """The user gave this address themselves (hub setup)."""
+    got = settings.read_json(known_file(), [])
+    got = got if isinstance(got, list) else []
+    if where not in got:
+        settings.write_json(known_file(), [*got, where])
+
+
+def known(where):
+    got = settings.read_json(known_file(), [])
+    if isinstance(got, list) and where in got:
+        return True
+    host = ssh_target(where).removeprefix("ssh://").rpartition("@")[2]
+    host = re.sub(r":[0-9]+$", "", host).lower()
+    hub = (urllib.parse.urlsplit((settings.load_config() or {}).get("url") or "").hostname or "").lower()
+    # Its short name too, but never another domain's machine of that name
+    return bool(host) and host in (hub, hub.split(".")[0])
+
+
 def clean(text):
     """text without control characters (the other machine's words, printed here)."""
     return "".join(c for c in str(text) if c.isprintable())
 
 
+class SshError(RuntimeError):
+    """The other machine can't be reached or doesn't answer: one line for the person."""
+
+
 class Ssh:
-    """ssh to one target, one connection shared by every call."""
+    """ssh to one target, one connection shared by every call. run and cmd raise SshError when it doesn't open."""
 
     def __init__(self, target):
         self.target = ssh_target(target)
         # A short path: a socket's name may be at most ~100 bytes
         self.dir = tempfile.mkdtemp(prefix="ndhub-ssh-", dir="/tmp")
         self.opts = ["-o", "ControlMaster=auto", "-o", "ControlPath=%s/c" % self.dir, "-o", "ControlPersist=600"]
+        self.connected = False
+
+    def connect(self):
+        """Opens the shared connection, again if it has ended (a question left for over ControlPersist's time). A command's own input and captured output would hide what ssh says while
+        it asks for a password, and a time limit there would run out in the middle of it (#5760)."""
+        if self.connected and self.control("check"):
+            return
+        self.connected = False
+        sys.stdout.flush()
+        # On stderr: `nightdrive update` reads the stdout of rules_setup.py's and hubupdate.py's run
+        print("Connecting to %s… (approve the key in 1Password if it asks)" % self.target, file=sys.stderr, flush=True)
+        try:
+            # ssh asks on the terminal itself (/dev/tty), so stdin stays for this command's own questions
+            p = subprocess.Popen(["ssh"] + self.opts + ["--", self.target, "true"], stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL)
+        except FileNotFoundError:
+            raise SshError("ssh isn't installed on this computer: sudo dnf install openssh-clients") from None
+        try:
+            code = p.wait(CONNECT_WAIT)
+        except subprocess.TimeoutExpired:
+            stop(p)
+            raise SshError("\nNo ssh login to %s in %d s. Approve the key in 1Password when it asks, or put a key there "
+                           "with ssh-copy-id; check that ssh %s works in your terminal, then run this again." %
+                           (self.target, CONNECT_WAIT, self.target)) from None
+        except KeyboardInterrupt:
+            stop(p)
+            raise SshError("\nStopped before the login to %s." % self.target) from None
+        if code == 255 or code < 0:         # ssh's own failure; any other code is the login shell's, so it got in
+            raise SshError("Couldn't log in to %s over ssh (its reason is above). Approve the key in 1Password when it "
+                           "asks, or put a key there with ssh-copy-id; check that ssh %s works in your terminal, then "
+                           "run this again." % (self.target, self.target))
+        self.connected = True
 
     def cmd(self, command, tty=False):
+        self.connect()
         # "--": the target is never read as an option, whatever bad_target missed
         return ["ssh"] + self.opts + (["-t"] if tty else []) + ["--", self.target, command]
 
@@ -114,12 +190,39 @@ class Ssh:
         if tty:
             sys.stdout.flush()
             return subprocess.run(self.cmd(command, tty=True)).returncode, "", ""
-        r = subprocess.run(self.cmd(command), input=input, capture_output=True, text=True, timeout=120)
-        return r.returncode, r.stdout, r.stderr
+        return captured(self.cmd(command), input, self.target)
 
     def close(self):
-        subprocess.run(["ssh"] + self.opts + ["-O", "exit", "--", self.target], capture_output=True, timeout=15)
+        if self.connected:
+            self.control("exit")            # or ControlPersist ends it
         shutil.rmtree(self.dir, ignore_errors=True)
+
+    def control(self, what):
+        """Asks the shared connection to `check` (is it there) or `exit`: whether it did."""
+        try:
+            return subprocess.run(["ssh"] + self.opts + ["-O", what, "--", self.target], capture_output=True,
+                                  timeout=15).returncode == 0
+        except subprocess.TimeoutExpired:
+            return False
+
+
+def stop(p):
+    """Ends ssh with SIGTERM first: at a password it turns the terminal's echo back on, which SIGKILL would leave off."""
+    p.terminate()
+    try:
+        p.wait(5)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.wait()
+
+
+def captured(cmd, input, target, cwd=None):
+    """cmd's (code, out, err); SshError when it takes over RUN_WAIT."""
+    try:
+        r = subprocess.run(cmd, input=input, capture_output=True, text=True, timeout=RUN_WAIT, cwd=cwd)
+    except subprocess.TimeoutExpired:
+        raise SshError("%s didn't answer in %d s: run this again once it does" % (target, RUN_WAIT)) from None
+    return r.returncode, r.stdout, r.stderr
 
 
 def probe(ssh):
@@ -180,6 +283,7 @@ def tracked(src):
 
 def send(ssh, src, files, unpack):
     """src's files as a tar to unpack's stdin there (an sh script). None when it went, else what it said."""
+    cmd = ssh.cmd(sh(unpack))
     with tempfile.TemporaryFile() as names:
         # The names from a file, not a pipe: tar stops reading them while nothing takes its output, so a list longer
         # than a pipe holds (64 KB on x86_64, 256 KB with 16 KB pages) hung here before ssh was started (#4555)
@@ -188,7 +292,9 @@ def send(ssh, src, files, unpack):
         tar = subprocess.Popen(["tar", "-C", str(src), "-cf", "-", "--no-recursion", "--null", "-T", "-"],
                                stdin=names, stdout=subprocess.PIPE)
     try:
-        r = subprocess.run(ssh.cmd(sh(unpack)), stdin=tar.stdout, capture_output=True, text=True, timeout=300)
+        r = subprocess.run(cmd, stdin=tar.stdout, capture_output=True, text=True, timeout=SEND_WAIT)
+    except subprocess.TimeoutExpired:
+        return "it didn't finish in %d s" % SEND_WAIT
     finally:
         tar.stdout.close()
         code = tar.wait()

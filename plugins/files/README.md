@@ -19,6 +19,7 @@ new window on the workspace you are on.
 | `O` | Open with: the apps for the file's type, its default first, in a menu at the file; type to find any other app. ⏎ opens the file (or the marked ones) in it, ⌘⏎ also makes it the default for every file of the type. An app that opens a window for each file takes at most 20 |
 | ← ⌫ or `h` | Up a folder. At the top of a place, the folder a sidebar row is for (and /, the trash), `h` and ← go to the sidebar instead; ⌫ and ⌥↑ always go up |
 | `gg` `G`, Home End | First, last |
+| ⌥ + a letter | The first name starting with it, and again the next one; letters typed quickly one after another are a longer start (⌥`r` `e` `p`: Report). In the filter's field ⌥ types its characters |
 | ⌥← ⌥→ (⌃⌘← ⌃⌘→) | Back, forward |
 | Mouse back, forward | Back, forward, as ⌥← ⌥→ |
 | `~` `gh` `gd` | Home, home, Downloads |
@@ -146,6 +147,7 @@ GNOME's file manager stays installed as Files (Nautilus), out of the Launcher's 
 - **Never read,** selected or not: hidden files, and keys and passwords by their name (`.env`, `id_ed25519`, a `.pem` or `.kdbx`, `passwords.txt`…) or by what they start with. One message reads at most 30 files and 300 000 characters (a file's first 40 000; a PDF's first 40 pages); the next message reads more.
 - **No tools that act:** a file's name and text can be anyone's, so Claude has no tool that writes, sends mail, runs commands or opens the web, and its links are plain text. It reads text, PDF, ODT and DOCX, and a picture's date (exiv2).
 - **The conversation:** there is one for every Files window, kept when you close Files; ⋯ › New conversation starts over. It needs [Claude Code](../../docs/claude.md). Hyper Space over Files still offers the selected files to Ask Claude.
+- **A picture:** paste one with ⌘V (a screenshot) or drop one on Claude, and it goes with your message ([more](../../docs/claude.md#claude-beside-an-apps-own-work)).
 
 ### The Open and Save window
 

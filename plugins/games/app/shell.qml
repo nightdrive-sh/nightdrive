@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs
 import qs.kit
+import "kit/FilePath.js" as FilePath
 
 // Games, Nightdrive's window for the games on this computer (#3530): their covers in a grid, Enter (or the
 // controller's A) plays the picked one. The list and the starting are the core's (hypr/scripts/games, through
@@ -59,7 +60,6 @@ ShellRoot {
         property var kept: [{ id: "", index: 0 }, { id: "", index: 0 }]
 
         // A path as a URL, each part encoded: a cover's path with #, ? or % in it would load nothing (#4805)
-        function fileUrl(p) { return "file://" + p.split("/").map(encodeURIComponent).join("/") }
         // A game not installed (Library) asks for a second press, or the toast's Install: installing starts Steam (a
         // minute under FEX on an ARM Mac) and a download, too much for a stray Enter, Space or double-click while
         // looking around the library (#5628). The second press must come for the same game while the toast shows.
@@ -136,7 +136,7 @@ ShellRoot {
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: parent.height * 0.7
             readonly property string path: win.picked ? win.picked.hero || win.picked.cover || "" : ""
-            source: path ? win.fileUrl(path) : ""
+            source: FilePath.url(path)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             opacity: status === Image.Ready ? 0.22 : 0

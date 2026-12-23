@@ -219,6 +219,22 @@ def in_config(c, kind, cfg, seen=None):
     return hits
 
 
+# What only its name tells about: a relay, or what turns one on
+RELAYS = ("switch", "input_boolean", "button", "input_button")
+
+
+def relays(c, eid, now=None):
+    """The switches and buttons a scene sets, or a script or an automation names, whose ids say a door, gate or lock:
+    opens() doesn't count them, as no state shows what a relay does. Only what it says itself, not what it starts"""
+    if eid.startswith("scene."):
+        ids = (now or c.call("GET", "/api/states/" + eid) or {}).get("attributes", {}).get("entity_id")
+    else:
+        calls = []
+        calls_in(actions_of(eid.split(".", 1)[0], config(c, eid, now)) or [], calls)
+        ids = [i for call in calls for i in named(call)[0]]
+    return sorted({i for i in ids if isinstance(i, str) and i.split(".", 1)[0] in RELAYS and opening(i, {})}) if isinstance(ids, list) else []
+
+
 def refusal(c, eid, now):
     """Why Claude may not run this scene, script or automation without the unlock choice: what it would open or unlock,
     or that it can't be told. None when it opens nothing."""

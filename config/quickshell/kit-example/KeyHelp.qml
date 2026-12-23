@@ -20,6 +20,7 @@ QtObject {
         { title: "Boxes", keys: [
             Shared.line("views"),
             Shared.line("stepView"),
+            Shared.line("goto", "Go to a box: a few letters of its name, ⏎"),
             Shared.line("back", "To the sidebar (j k pick; l ⏎ → back)"),
             Shared.line("panes", "To the sidebar, and back"),
             Shared.line("sidebar")] },

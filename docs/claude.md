@@ -71,7 +71,7 @@ The card lists no keys but ⌃C while Claude works: the rest are these.
   tool asks first until you change the mode (⇧Tab).
 - **The history** (⌘H) is the same list, opened at eight rows with the newest selected, over a conversation too; Esc or
   ⌘H goes back to it. **Ask Claude History** in the Launcher lists them too, where typing searches the requests.
-- **On a phone or an iPad**, [Companion](companion.md)'s Ask Claude card shows the same conversation and goes on with it.
+- **On a phone or an iPad**, [Companion](companion.md)'s round Ask Claude button shows the same conversation in any view, and goes on with it.
 - Each turn's end sends `askclaude.answered` on the [signal bus](signals.md): how it ended, never the words.
 
 **When something is missing**, Ask Claude says what in its field's place, and nothing is turned on before you press Enter:
@@ -189,6 +189,11 @@ Manager): a conversation beside what you are doing, with that app's tools only.
   ([Files](../plugins/files/README.md#claude-beside-the-files)).
 - **Forge**: it talks over the models before you print them and proposes their settings, which one press takes to the
   print's page ([Forge](../plugins/forge/README.md#claude-beside-your-models)).
+- **A picture** goes with what you write in any of them: ⌘V in the field pastes a screenshot or a copied picture, and a
+  picture can be dropped on the conversation. It waits under the field, × takes it back. Other files go only in Story and
+  Forge's designs, where Claude can open them.
+- **Kept until the conversation ends:** Nightdrive's copy of the picture is in `~/.local/state/nightdrive/tasks/pasted/`,
+  and ⋯ › New conversation deletes it. Claude Code keeps its own record of the conversation, as of any session.
 
 ## Signing in again
 
@@ -511,12 +516,13 @@ access level strict|normal|open`, `set mail read allow` (an area, `read`, `modif
 | Deck | what plays, search, albums | play, queue, pause and skip, like, Pick for me | |
 | Ferry | whether it's on, devices, the box | send files or a text to a device † | |
 | Home Assistant | devices and sensors and their history (presence and location: a choice), [Home](../plugins/home/README.md)'s pages, scripts and automations | arrange Home's pages (with Undo), switch a device, dim a light (with Undo), lock, close, run a scene or an automation †, call any service † (unlock, open, disarm, an automation on or off: choices); write a script or an automation, on the card, with Undo (changing an existing automation: the automations choice) | a script or an automation, on the card, with Undo |
+| Controllers | your [controllers](../plugins/controllers/README.md), what their knobs, pads and buttons do | give one an action, or take it away (with Undo; never what would open a door nor an Enter; what is Home Assistant's asks every time, and not at all when Home Assistant is No) | |
 | Notifications | **the latest** (without the apps you list, nor Mail's of blocked mail), reminders waiting and those that came and aren't done | send one, Do Not Disturb off, set a reminder (in minutes, at a time, on waking, at login, on arriving at or leaving a place), cancel one or mark one done (with Undo); Do Not Disturb on † | |
 | Inbox | the messages in [Inbox](inbox.md) | leave you a message, add to one it left | |
 | Signals and rules | the [signals](signals.md) there are, the latest of those the other areas let it read (Allow only), your rules, the alarms up | make a rule † (the card shows it whole; a command among its actions: †), remove one, acknowledge an alarm | |
 | Appearance | wallpaper and theme now | wallpaper, theme, colour, night light, bar style | |
 | Sound and display | volume, outputs, screens, network, places, Bluetooth, battery, computers to wake | volume, output (a speaker on the network: †), brightness; Bluetooth on or off, connect a paired device; join a Wi-Fi network (saved or open; with a password †); a screen's scale or resolution, Low Power Mode, Wi-Fi or networking off †; add a place; wake another computer † | a place |
-| What's on screen | **a picture of a window** (the apps you tick: without asking) | save a screenshot (the screen, a display, or a region you pick) into Screenshots, always on the card, with Undo; none with a window it never sees in it | |
+| What's on screen | **a picture of a window** (the apps you tick: without asking), the latest screen recording's name and length | save a screenshot (the screen, a display, or a region you pick) into Screenshots, always on the card, with Undo; record the screen into Videos †, at most 10 minutes unless it asks for longer, and stop its own recording; neither with a window it never sees in it (one that comes up meanwhile ends the recording and throws it away) | |
 | Apps and files | windows, newest files (in the folders it can use: a choice), a file's earlier versions in the [backup](backup.md), Claude Code sessions, what's scheduled | bring back a file's earlier version beside it (Undo trashes it); open an app or a file, bring a window forward; copy a text to the clipboard (Undo puts back what was there, but never a password manager's copy); make a folder, move or rename files (a folder, over 50 files or from one of its folders into another asks); open a web address (the first on each site asks; a redirect, a long query or `mailto:`: †); schedule a command or a message to Claude for later, also on arriving at or leaving a place † (`nightdrive schedule`: it shows as by Claude), cancel one | **files to the trash** |
 | Printers | the printers on this network, their state, toner and paper, the jobs | print a file (in the folders it can use) †, cancel a print job † | |
 | Forge | the materials and their values; the print under way (progress, heat, the last one's outcome) and the printer's camera; the models in [Forge's own Claude](../plugins/forge/README.md#claude-beside-your-models), which only proposes | make or rename a material of your own (with Undo); Claude's watch over the print on or off (with Undo); pause the print or go on with it † | a material of your own (its prints go back to its base; with Undo) |

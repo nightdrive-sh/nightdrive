@@ -38,6 +38,7 @@ rules use most.
 - Another of your computers looking at this one's screen through `nightdrive connect` sends `screen.viewed` (who, and
   when it stops).
 - A screenshot asks first (`screenshot.request`: a rule may stop it) and sends `screenshot.taken` with its picture.
+- A screen recording sends `screen-recording.started`, and `screen-recording.stopped` with its video.
 
 **Apps**
 
@@ -50,6 +51,7 @@ rules use most.
 
 **Plugins**
 
+- Controllers: each knob, pad and button of a Launchkey (`launchkey.pad.5`) and of an Xbox controller (`xbox.a`); its README › Signals.
 - Garage: a VM started, up or stopped, and a snapshot taken.
 - Forge: a 3D print started, paused, done or failed, and what the printer does.
 - Files: a long copy or move done.
@@ -79,7 +81,7 @@ rules use most.
 | `signals state [PATTERN…] [--json]` | Each state's latest value |
 | `signals list [PATTERN…] [--json]` | The catalogue: every signal Nightdrive sends, what it means and its data |
 | `signals held [--json]`, `signals decide ID go\|cancel` | The requests a rule holds now, and the answer its card would give |
-| `signals reload` | The bus reads its catalogue and the rules again: after editing a plugin's `signals.json` (an update and `plugins install`/`remove` do it themselves). An external plugin's joins once it is installed |
+| `signals reload` | The bus reads its catalogue and the rules again: after editing a plugin's `signals.json` (an update, `plugins install`/`remove` and Tasks' Land do it themselves). An external plugin's joins once it is installed |
 | `alarm TEXT`, `alarm list`, `alarm ack ID\|all` | Raises an alarm, lists the ones up, acknowledges (Rules, below) |
 | `power sleep\|lock\|logout\|restart\|shutdown` | Does it, as the Power dialog does, asking the rules first (below). `--by WHO` says what asked (a rule can check it), `--dry-run` only asks and prints the answer, `--json` |
 
@@ -240,8 +242,9 @@ yours, as `default:TOPIC`. `rules mute default:mail.inbox` turns one off (`unmut
 
 The desktop's are among them: Bluetooth (`bluetooth.connected`, `.disconnected`), the internet (`network.down`,
 `network.portal`), the battery (`battery.low`), a wireless device's battery (`device.battery_low`), a service that keeps
-failing (`unit.failed`), a sleep that failed (`sleep.failed`) or that a program holds off (`sleep.held`), a Nightdrive
-update (`update.available`) and, with crash reports on, a crash (`app.crashed`).
+failing (`unit.failed`), a sleep that failed (`sleep.failed`) or that a program holds off (`sleep.held`), a restart or
+shutdown that was refused (`restart.held`, `shutdown.held`), a Nightdrive update (`update.available`) and, with crash
+reports on, a crash (`app.crashed`).
 
 What only answers something you just did (Copied, a setting that couldn't change) and a question waiting for your
 answer (Claude's permission requests, Bluetooth pairing) stay plain notifications.
@@ -327,6 +330,10 @@ Devices pass as they change, never by polling:
   background) was never away, and one never seen before (`new`) shows a notification.
 - Places (`nightdrive places`): `place.arrive`, `place.leave` and the state `place.current` (`place`, empty at none).
   "When the computer is unlocked at home" is `unlock` with `--while 'place.current place eq home'`.
+- Your phone arrives and leaves too, once it watches the places ([Reminders](reminders.md#places)): `by` in
+  `place.arrive` and `place.leave` is `wifi` (the computer) or `phone`. `place.current` is the computer's place only, the
+  phone's is the state `place.phone`. The one that tells first is the only one told, so a rule about the computer's own
+  leaving goes on its state, `was` being the place before: `place.current --if 'was eq work' --if 'place ne work'`.
 
 `nightdrive signals list` has each one's data.
 

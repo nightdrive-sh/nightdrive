@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import qs
+import "FilePath.js" as FilePath
 
 // The pictures a text names, big (#3893, Jari): a click on a thumbnail (AppFileRefs) opens it over the whole screen, as
 // Files' big preview does (QuickLook.qml: a layer, not a window, so no Hyprland rule and the keyboard while it is open),
@@ -44,7 +45,7 @@ PanelWindow {
         anchors.centerIn: parent
         width: Math.min(parent.width * 0.92, implicitWidth); height: Math.min(parent.height * 0.88, implicitHeight)
         // each part encoded: a # or ? in a name cut the address, a %41 in it read as A (#4775)
-        source: root.files.length ? "file://" + root.files[root.index].path.split("/").map(encodeURIComponent).join("/") : ""
+        source: root.files.length ? FilePath.url(root.files[root.index].path) : ""
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         MouseArea { anchors.centerIn: parent; width: pic.paintedWidth; height: pic.paintedHeight }

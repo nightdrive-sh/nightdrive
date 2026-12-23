@@ -34,9 +34,8 @@ AppSidebar {
     }
     // The logo as Tasks' and the others' (#3977): 19 px, its top 2 px over the page's line, the rows as there
     titleSize: 19
-    titleY: c.top - (c.compact ? 0 : 2) - 2
-    FontMetrics { id: name17; font.family: root.c.mono; font.pixelSize: 17; font.weight: Font.Bold }
-    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
+    titleY: c.logoTop
+    contentTop: c.rowsTop
 
     // A room moved with ⌥↑ ⌥↓ (PageEdits.move) slides to its new place once the rooms are read again (#5162)
     readonly property ListSlide slide: ListSlide {

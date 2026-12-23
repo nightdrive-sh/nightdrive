@@ -1,0 +1,371 @@
+#!/usr/bin/env python3
+"""Records a part of the screen as an MP4 in the videos folder (⌘⌥R, #5761), silent unless
+Tools › Screen Recording has the microphone or the computer's sound on (screen_record_sound.py, #5762).
+
+    screen-record toggle [region|window|screen]
+                            pick what to record, as ⌘⇧S does, and record it: drag a region, click a window, right click
+                            for the whole display. window: a click only; screen: the pointer's display, no pick.
+                            While it records: stop. While the pick is open: cancel it
+    screen-record stop      stop the recording, if there is one (a click on the top bar's red dot)
+    screen-record status    "recording" while it records, for the launcher
+    screen-record start AREA|stop|last --json
+                            Claude's tools (screen-record-claude, #5763)
+    --by WHO (key, launcher; default command) at the end of toggle says what asked, for the rules.
+
+The toggle that starts a recording stays until it has ended, then says where the file is. STATE has the recorder's pid
+and when it began, for the top bar (topbar/scripts/status › screenrecord) and for the call that stops it.
+
+wf-recorder is in Fedora itself; gpu-screen-recorder isn't, and its gain is a GPU's encoder, which an Apple Silicon Mac
+has none of under Linux. The processor encodes: x264 where the user's ffmpeg has it (RPM Fusion's), else OpenH264.
+"""
+import contextlib
+import fcntl
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.dont_write_bytecode = True   # it would be written beside the scripts, in the repo
+import screen_record_file as video  # noqa: E402
+import screen_record_sound as sound  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RUNTIME = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}", "nightdrive")
+STATE = os.path.join(RUNTIME, "screen-record")          # "PID SECONDS": bash reads it every second, so no JSON
+JOB = os.path.join(RUNTIME, "screen-record.job")        # the latest recording (job()), for Claude's tools
+LOCK = os.path.join(RUNTIME, "screen-record.lock")      # held from the pick to the end of the recording
+STOP_S = 10                 # the end of the file is written in a few ms
+LINK_S = 2                  # how often the microphone beside the computer's sound is checked to be the default one
+LINK_SOON_S = 0.1           # and until its stream is there, or the first words would be missing
+RELEASE_S = 1               # a recorder that hasn't ended by then may be waiting for sound (sound.release)
+SOUND_ERRORS = (OSError, LookupError, TypeError, AttributeError)   # no pw-link, a graph of another shape
+WATCH_S = 0.25              # how often a recording of Claude's is checked for a window it never sees
+MODES = ("region", "window", "screen")
+CLAUDES = ("start", "last", "trash", "keep")   # screen-record-claude's, as is stop --json
+OPEN_S = 1800               # how long the notification's buttons work
+
+
+def picker():
+    """screenshot-pick as a module: its geometry of displays and rectangles."""
+    loader = importlib.machinery.SourceFileLoader("screenshot_pick", os.path.join(HERE, "screenshot-pick"))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+def area(flag, value, monitors, geo):
+    """(wf-recorder's arguments, how many pixels) of the pick's answer. A region over two displays is cut to the one with
+    most of it: wf-recorder records one, and given such a region the whole of it."""
+    if flag == "-o":
+        m = next(m for m in monitors if m["name"] == value)
+        return ["-o", value], m["width"] * m["height"]
+    x, y, w, h = map(int, re.fullmatch(r"(-?\d+),(-?\d+) (\d+)x(\d+)", value).groups())
+    parts = [(geo.overlap((x, y, x + w, y + h), geo.display_rect(m)), m) for m in monitors]
+    parts = [(r, m) for r, m in parts if r]
+    if not parts:
+        raise ValueError("The region is on no display")
+    r, m = max(parts, key=lambda p: geo.area(p[0]))
+    return geo.grim_geometry(r).split(" ", 1), round(geo.area(r) * m["scale"] ** 2)
+
+
+def videos():
+    """~/Videos as the locale names it; xdg-user-dir answers the home itself when it has none."""
+    try:
+        d = subprocess.run(["xdg-user-dir", "VIDEOS"], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        d = ""
+    home = os.path.expanduser("~")
+    return d if d and os.path.realpath(d) != os.path.realpath(home) else os.path.join(home, "Videos")
+
+
+def new_file():
+    folder = videos()
+    os.makedirs(folder, exist_ok=True)
+    base = os.path.join(folder, time.strftime("screen-recording_%Y-%m-%d_%H-%M-%S"))
+    path, n = base + ".mp4", 1
+    while os.path.exists(path):   # only one records at a time, so nothing takes the name in between
+        n += 1
+        path = f"{base}-{n}.mp4"
+    return path
+
+
+def notify(title, body, path=None):
+    """With a file, Open and Show in Files; a shell of its own waits for the click, so this can end.
+    default is a click on the card, which shows no button of its own (NotificationCard.qml)."""
+    args = ["-a", "Screen Recording", "-i", "lucide:video"]
+    script = 'notify-send "$@"'
+    if path:
+        args += ["-A", "default=Open", "-A", "open=Open", "-A", "show=Show in Files", "-w"]
+        script = (f'f=$1; shift; case $(timeout {OPEN_S} notify-send "$@") in '
+                  'default|open) exec xdg-open "$f" ;; show) exec nautilus --select "$f" ;; esac')
+    subprocess.Popen(["bash", "-c", script, "_", *([path] if path else []), *args, "--", title, body],
+                     start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
+
+
+def refresh_bar():
+    subprocess.run(["qs", "ipc", "call", "bar", "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def length(seconds):
+    m, s = divmod(int(seconds), 60)
+    return f"{m // 60}:{m % 60:02d}:{s:02d}" if m >= 60 else f"{m}:{s:02d}"
+
+
+def fail(log, path):
+    """Says why, and gives it back."""
+    why = video.why(log)
+    if os.path.exists(path):
+        if os.path.getsize(path):
+            why += f"\nThe unfinished file is {path}"
+        else:
+            os.remove(path)
+    return failed(why)
+
+
+def failed(why):
+    notify("Screen recording failed", why)
+    return why
+
+
+def pick(mode, geo, monitors):
+    """The kind picked (region, window, screen), and grim's flag and value of it; None when nothing was picked. screen: the pointer's display, as
+    screenshot-pick's own answer is every display in one, which wf-recorder can't record."""
+    if mode == "screen":
+        name = geo.pointer_display(monitors) or next((m["name"] for m in monitors if m.get("focused")), None)
+        if not name:
+            raise ValueError("No display found")
+        return "screen", "-o", name
+    got = subprocess.run([os.path.join(HERE, "screenshot-pick"), mode], stdout=subprocess.PIPE, text=True)
+    return None if got.returncode else got.stdout.strip().split(" ", 2)
+
+
+def write(path, text):
+    with open(path + ".new", "w") as f:
+        f.write(text)
+    os.replace(path + ".new", path)
+
+
+def job(path=JOB):
+    """The latest recording, as keep() wrote it: {id, by, kind, path, began, sound}, once ended "ended" too, with
+    "error" when there is no video. {} when none was made since the login."""
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def signal_out(topic, **data):
+    """To the signal bus, for the user's rules (docs/signals.md); not waited for."""
+    subprocess.Popen([os.path.join(HERE, "signals"), "emit", topic, "--json", json.dumps(data), "--src", "screen-record", "-q"],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def record(mode, by):
+    geo = picker()
+    try:
+        monitors = geo.hypr("monitors") if mode == "screen" else []
+        got = pick(mode, geo, monitors)
+        if not got:
+            return 0   # cancelled
+        kind, flag, value = got
+        where, pixels = area(flag, value, monitors or geo.hypr("monitors"), geo)
+    except (ValueError, StopIteration) as e:
+        failed(str(e) or f"No display {value}")
+        return 1
+    return 1 if keep(where, pixels, kind, by) else 0
+
+
+def keep(where, pixels, kind, by, ident="", limit=None, watch=None, own=None, said=None):
+    """Records until something stops it, with JOB telling how it goes: why there is no video, or None. limit: it stops
+    by itself after so many seconds. watch: asked every WATCH_S; the reason it answers ends the recording and throws
+    it away. own: a second file for the job, once it records, which others' recordings don't write over. said: the
+    only sound that may be recorded (sound.words), or None for whatever is chosen. Called with LOCK held."""
+    about = {"id": ident, "by": by, "kind": kind}
+    try:
+        error = _keep(where, pixels, about, limit, watch, own, said)
+    except OSError as e:   # no Videos folder to write in (an unmounted drive), a full /tmp: no one sees a traceback
+        error = failed(str(e))
+    ended = json.dumps({**about, "ended": time.time(), **({"error": error} if error else {})})
+    write(JOB, ended)
+    if own and "began" in about:
+        write(own, ended)
+    if "began" in about:
+        signal_out("screen-recording.stopped", path="" if error else about["path"], kind=kind, by=by, saved=not error,
+                   seconds=round(about["seconds"]))
+    return error
+
+
+def _keep(where, pixels, about, limit, watch, own, said):
+    path = new_file()
+    audio, link, missing = sound.plan()
+    if said is not None and sound.words(audio, link) != said:
+        return failed("The recording's sound changed after it was allowed")
+    with tempfile.TemporaryFile() as log:
+        try:
+            p = video.start(where, pixels, path, log, audio)
+        except FileNotFoundError:
+            return failed("wf-recorder isn't installed: nightdrive update installs it")
+        if not p:
+            return fail(log, path)
+        about.update(path=path, began=time.time(), sound=sound.words(audio, link))
+        write(STATE, f"{p.pid} {int(about['began'])}\n")
+        for file in filter(None, (own, JOB)):
+            write(file, json.dumps(about))
+        refresh_bar()
+        signal_out("screen-recording.started", path=path, kind=about["kind"], by=about["by"], sound=about["sound"])
+        try:
+            refused = follow(p, link, limit, watch)
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+            about["seconds"] = time.time() - about["began"]
+            os.remove(STATE)
+            refresh_bar()
+        if refused:
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(path)
+            return failed(refused)
+        # By the file, not the exit code: it ends by itself when its display goes, with a whole file until then
+        if video.seconds(path) is None:
+            return fail(log, path)
+        text = f"{length(about['seconds'])}, in {os.path.basename(os.path.dirname(path))}"
+        if missing:   # chosen, but not on this machine now: recorded all the same, and said
+            text += f"\nNo {' or '.join(missing)} was found to record" + ("" if audio else ": it has no sound")
+        notify("Screen recording saved", text, path)
+    return None
+
+
+def follow(p, link, limit, watch):
+    """Waits for the recorder to end, doing meanwhile what the recording needs; watch's reason when it has one."""
+    ends = time.monotonic() + limit if limit else None
+    linked_at = 0
+    while p.poll() is None:
+        now, waits = time.monotonic(), []
+        if link:
+            if now >= linked_at:
+                try:
+                    linked = sound.link(p.pid)
+                except SOUND_ERRORS:   # the recording goes on without it
+                    linked = True
+                linked_at = time.monotonic() + (LINK_S if linked else LINK_SOON_S)
+            waits.append(linked_at - time.monotonic())
+        if watch:
+            if refused := watch():
+                return refused
+            waits.append(WATCH_S)
+        if ends:
+            if now >= ends:
+                end(p.pid, lambda: p.poll() is None)
+                return None
+            waits.append(ends - now)
+        try:
+            p.wait(max(0.01, min(waits)) if waits else None)
+        except subprocess.TimeoutExpired:
+            pass
+    # What came on screen in the last moment is in the video too
+    return watch() if watch else None
+
+
+def recorder():
+    """The running recorder's pid, or None. A state left by a crash may name a pid that is another program's now."""
+    try:
+        with open(STATE) as f:
+            pid = int(f.read().split()[0])
+        with open(f"/proc/{pid}/comm") as f:
+            return pid if f.read().strip() == "wf-recorder" else None
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def end(pid, running):
+    """SIGINT has wf-recorder write the end of the file. False when it still runs after STOP_S."""
+    try:
+        os.kill(pid, signal.SIGINT)
+    except ProcessLookupError:
+        return True
+    began, released = time.monotonic(), False
+    while running():
+        if time.monotonic() - began > STOP_S:
+            notify("Screen recording hasn't stopped", "wf-recorder is still ending it")
+            return False
+        if not released and time.monotonic() - began > RELEASE_S:
+            released = True
+            try:
+                sound.release(pid)
+            except SOUND_ERRORS:
+                pass
+        time.sleep(0.05)
+    return True
+
+
+def stop():
+    """Ends the recording. True when there was one."""
+    pid = recorder()
+    if not pid:
+        return False
+    end(pid, lambda: recorder() == pid)
+    return True
+
+
+class Busy(Exception):
+    """Another recording is on, or its pick is open."""
+
+
+@contextlib.contextmanager
+def lock():
+    with open(LOCK, "w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            raise Busy from None
+        yield
+
+
+def toggle(mode, by):
+    if stop():
+        return 0
+    # A pick is open, this one's or a screenshot's: the key cancels it, as the screenshot keys do
+    if subprocess.run(["pkill", "-x", "slurp"]).returncode == 0:
+        return 0
+    try:
+        with lock():
+            return record(mode, by)
+    except Busy:
+        return 0   # pressed twice: the first is just opening its pick, or writing its file's end
+
+
+def main(argv):
+    os.makedirs(RUNTIME, mode=0o700, exist_ok=True)
+    if argv[:1] and (argv[0] in CLAUDES or "--json" in argv):
+        os.execv(os.path.join(HERE, "screen-record-claude"), ["screen-record-claude", *argv])
+    by = "command"
+    if argv[-2:-1] == ["--by"]:
+        by, argv = argv[-1], argv[:-2]
+    if argv[:1] == ["toggle"] and len(argv) < 3 and (argv[1:] or ["region"])[0] in MODES:
+        try:
+            return toggle((argv[1:] or ["region"])[0], by)
+        except OSError as e:   # a full /run: no one sees a traceback
+            failed(str(e))
+            return 1
+    if argv == ["stop"]:
+        stop()
+        return 0
+    if argv == ["status"]:
+        print("recording" if recorder() else "")
+        return 0
+    print("usage: screen-record toggle [region|window|screen]|stop|status, or for Claude start AREA|stop|last --json",
+          file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

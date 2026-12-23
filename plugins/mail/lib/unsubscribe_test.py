@@ -5,10 +5,13 @@ by its own text, its address or the text before it; never a javascript: or file:
 isn't a newsletter."""
 
 import email.policy
+import subprocess
 import sys
+import tempfile
 import unittest
 from email.message import EmailMessage
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -141,6 +144,24 @@ class Html_and_text(unittest.TestCase):
     def test_html_part_read(self):
         msg = mail(text="News", html='<a href="https://shop.example/u/4">Unsubscribe</a>')
         self.assertEqual(find(msg)["url"], "https://shop.example/u/4")
+
+
+class Files(unittest.TestCase):
+    """The window gives each message's file as notmuch had it; one that has moved since is asked of notmuch."""
+
+    def test_from_the_file_else_notmuch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            here, gone, packed = (Path(tmp) / n for n in ("here", "gone", "packed.gz"))
+            here.write_bytes(mail(text="News", List_Unsubscribe="<https://shop.example/file>").as_bytes())
+            packed.write_bytes(b"\x1f\x8b\x08")
+            indexed = mail(text="News", List_Unsubscribe="<https://shop.example/index>").as_bytes()
+            done = subprocess.CompletedProcess([], 0, stdout=indexed)
+            with mock.patch.object(unsubscribe.subprocess, "run", return_value=done) as run:
+                self.assertEqual(unsubscribe.of("a@b", str(here))["url"], "https://shop.example/file")
+                run.assert_not_called()
+                for path in (str(gone), str(packed), ""):
+                    self.assertEqual(unsubscribe.of("a@b", path)["url"], "https://shop.example/index")
+                self.assertEqual(run.call_count, 3)
 
 
 class Kinds(unittest.TestCase):

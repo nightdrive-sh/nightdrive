@@ -16,19 +16,15 @@ like the user's own unfinished reply, and went out too. So a reply has one draft
 import json
 import os
 import re
-import subprocess
 
 import ids
+from ids import notmuch
+from move import move_files
 
 REPLACED = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.expanduser("~/.cache")), "nightmail", "replaced.json")
 KEEP = 100          # pairs remembered: undo is for the last few
-MOVE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "move.py")
 # The line a reply's quote starts with (compose.reply: "On Thu 26 Nov 2026, 10:08, Maija wrote:"), else another app's
 ATTRIBUTION = re.compile(r"^(On .+ wrote:|.+ kirjoitti:?|Am .+ schrieb .+:|Le .+ a écrit :)\s*$")
-
-
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
 
 
 def in_drafts(m):
@@ -107,7 +103,7 @@ def replaced_by(old):
 
 def trash(msgid, drafts_folder):
     """The version replaced, from Drafts to the account's Trash (move.py: the sync moves it on the server too)."""
-    run_move("Trash", msgid, drafts_folder)
+    move_files("Trash", ids.message(msgid), [drafts_folder])
 
 
 def restore(new):
@@ -115,14 +111,6 @@ def restore(new):
     pairs = load()
     old = pairs.pop(new, "")
     if old:
-        run_move("Drafts", old, "Trash")
+        move_files("Drafts", ids.message(old), ["Trash"])
         save(pairs)
     return old
-
-
-def run_move(dest, msgid, source):
-    out = subprocess.run(["python3", MOVE, "--sexp", dest, ids.message(msgid), source],
-                         capture_output=True, text=True, check=True).stdout
-    result = json.loads(out or "{}")
-    if result.get("error"):
-        raise RuntimeError(result["error"])

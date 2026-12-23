@@ -501,14 +501,15 @@ def waiting_of(lst, task, repo=""):
     return others[0] if len(others) == 1 else wt
 
 
-merged = None   # (checkout, before, after) of the last land's merge, for Hyprland's reload even if what follows fails
+merged = None   # (checkout, before, after) of the last land's merge, for the reloads even if what follows fails
 
 
 def land(ref, repo=""):
     """tasks_land: the task's branch into its project's checkout (lander.land), and the worktree removed when
     the task is done already. repo: which of its worktrees, when it has them in more than one repo (#4212). Under the
-    repo's land lock (#4699), the landing written down before its merge and confirmed after it. Hyprland isn't
-    reloaded here: out["hypr"] is for the caller, once all else is done (hypr_reload.after)."""
+    repo's land lock (#4699), the landing written down before its merge and confirmed after it. Hyprland and
+    the signal bus aren't reloaded here: out["moved"] is for the caller, once all else is done (hypr_reload.after,
+    signals_reload.after)."""
     import land_lock    # here: only a landing needs it
     lst, _, task = store.find(ref)
     n = numbering.number(task)
@@ -527,7 +528,7 @@ def land(ref, repo=""):
             raise
         if out["landed"]:
             global merged
-            merged = out["hypr"] = (out["checkout"], out["before"], out["full"])
+            merged = out["moved"] = (out["checkout"], out["before"], out["full"])
             landing.confirm(n, out, uid)
     if out["landed"]:
         # The release's line and the notes named the commits before the rebase: now they name the landed ones

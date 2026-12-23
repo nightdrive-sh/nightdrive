@@ -10,9 +10,12 @@ sys.path.insert(0, str(ROOT / "config/quickshell/kit"))
 import appkeys  # noqa: E402
 import appkeys_case  # noqa: E402
 
-# scan.py's places are this machine's disks: the home's own folders in their place, and the scans are real ones of those
+# scan.py's places are this machine's disks: the home's own folders in their place, and the scans are real ones of those.
+# The window opens on the home, which grows as the app writes its caches: ⌘R's scan had other rows, and the pick moved with
+# its own (#5817). So a scan of the home is one of "Made up", which stays as it is.
 PYTHON = """#!/bin/sh
 case "$*" in *"scan.py places") exec cat "$HOME/places.json";; *"clean.py "*) echo '[]'; exit;; esac
+for a; do shift; [ "$a" = "$HOME" ] && a="$HOME/Made up"; set -- "$@" "$a"; done
 PATH=${PATH#*:} exec python3 "$@"
 """
 
@@ -45,7 +48,7 @@ class DiskUsage(appkeys_case.Case):
         if kind == "open" and not side:     # into the folder picked: its entries, the first one picked
             return names[0] != names[1] and self.pick(b) == 0
         if kind == "back" and not side and names[0] != names[1]:        # up: the folder come from is picked
-            return names[1][self.pick(b)].startswith("Made up")
+            return names[1][self.pick(b)].startswith("One")
         return super().right(token, a, b)
 
     def test_copy(self):

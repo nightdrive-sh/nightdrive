@@ -206,6 +206,7 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 /* a long name or line ends in … (the frame's name is a flex box for Tasks' tag, which takes no ellipsis) */
 .dhead .af-name { display: block; }
 .dhead .af-count { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dhead .pill[data-act="close"] { flex: none; padding: 0 14px; }   /* End while the field is docked (#5752) */
 .dhead .pill.dtask { flex: none; height: 44px; padding: 0 14px; }   /* a Tasks run's Done, at the head's end (#3975) */
 @media (max-width: 719px) { .dhead .af-name { font-size: 21px; } }
 .close { width: 44px; height: 44px; border-radius: 22px; background: var(--hover); border: 1px solid var(--border); flex: none;
@@ -226,6 +227,12 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
          transform: translateY(6px); transition: opacity .18s ease-out, transform .18s ease-out, visibility 0s .18s; }
 .te-go.on { opacity: .94; visibility: visible; transform: none; transition: opacity .18s ease-out, transform .18s ease-out; }
 .te-go.on:hover, .te-go.on:active { opacity: 1; background: var(--hover); color: var(--title); }
+/* Working, a conversation's last line while Claude's turn runs (working.js, #5765; the desktop's kit/ClaudeWorking.qml) */
+.cworking { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 4px 6px; color: var(--primary);
+            font-size: var(--fs-body); font-weight: 500; }
+.cworking[hidden] { display: none; }
+.cworking .g { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; font-size: 17px; }
+.cworking .turn { animation: spin 1s linear infinite; }
 .msg { font-size: var(--fs-body); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
 .msg.you { align-self: flex-end; max-width: 80%; background: var(--sel); color: var(--accent); border-radius: 12px; padding: 10px 14px; }
 /* Your words on their way (pendingview.js): faded until the log has them; not there, in red with Send again */
@@ -301,18 +308,14 @@ body.offline .sessions, body.offline .actions { opacity: .45; transition: opacit
 .md blockquote { border-left: 3px solid var(--border); padding-left: 12px; color: var(--muted); }
 .md a { color: var(--primary); }
 .md hr { border: none; border-top: 1px solid var(--line); margin: 12px 0; }
-/* The field for writing in a session's view and Ask Claude's (writebar.js): the row (writerow.css) with × before it,
-   at the computer in place of the buttons; docked (away, #4990) always there, the session's End and Stop inside it */
+/* The field for writing in a session's view and Ask Claude's (writebar.js): the row (writerow.css) at the
+   computer in place of the buttons; docked (away, #4990) always there, the session's Stop inside it */
 .wbar { display: flex; gap: 10px; align-items: flex-end; flex: none; }
 .wbar[hidden], .detail.writing .dfoot { display: none; }
-.wbar .close { background: none; }
 .wbar .wrow { flex: 1; min-width: 0; }
-.detail.docked .wbar .close { display: none; }
 .dbottom { display: flex; flex-direction: column; gap: 10px; flex: none; }
 .detail.dock-row .dfoot { order: -1; }     /* its line ("asks in its terminal") over the field */
 .detail.dock-row .dfoot:empty { display: none; }
-/* On a phone End gives the words its room while there are some (Stop stays: it is what a working session wants) */
-@media (max-width: 600px) { .wrow.has-words .wr-tools [data-act="close"] { display: none; } }
 /* A message's pictures (msgpics.js, #4793): their thumbnails a line of their own above the field's row, and in your
    line after, each a chip by its name */
 .cm-send { flex-wrap: wrap; }

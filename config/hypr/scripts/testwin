@@ -7,15 +7,18 @@ any screen: the user sees nothing and keeps the keyboard. The output (the test s
 window gets a slot of its own on it, floating at its size, so sessions' windows are there side by side and its
 picture is its slot. Hyprland's outputs don't change as windows come and go: each change made every input capture
 client (Lan Mouse) open a portal session, which xdg-desktop-portal-hyprland never freed (#4213). How the desk stays as
-it was is in hypr/test-display.lua; the window goes there by NIGHTDRIVE_TESTWIN in its environment
-(hypr/agent-windows.lua), so only a program this starts goes there: not a new window of a program that already runs
-(a browser, Ghostty), which would open its window from the running one.
+it was is in hypr/test-display.lua; the window goes there by NIGHTDRIVE_TESTWIN in its program's environment or its
+parents' (hypr/agent-windows.lua, testwin_proc.py), so whatever a program this starts leaves running goes there too, a
+browser with its profile in the throwaway home as well (#5747). A window with no place there is killed, never shown on
+the desk. The program gets Wayland and no X server. Only a program that hands over to one the user already runs (a
+browser given a profile that is open, with --real-home a Ghostty) opens its window from that one, on the desk.
 
     nightdrive testwin [--size WxH] [--scale S] [--shot FILE] [--wait SEC] [--keep] [--json]
                        [--copy PATH]… [--fill DIR] [--real-home] -- CMD [ARG…]
     nightdrive testwin shot NAME FILE     # another picture of a kept one (after IPC calls to it, say)
     nightdrive testwin keys NAME KEY…     # keys to a kept one: a, Return, ctrl+s, shift+Tab (xkb key names)
     nightdrive testwin ipc NAME call TARGET FUNCTION [ARG…]   # Quickshell IPC to a kept one (or `ipc NAME show`)
+    nightdrive testwin record NAME FILE.mp4 [--seconds N]     # a video of a kept one, until `record stop NAME`
     nightdrive testwin close NAME|--all
     nightdrive testwin list [--json]
     nightdrive testwin check [--json]     # do Qt's timers, animations and keys work on a test screen? (exit 1 if not)
@@ -44,8 +47,11 @@ A layer of the program (a layer-shell surface: Files' Quick Look) that asks for 
 the test screen too, out of the user's sight: hypr/test-layers.lua gives it back, or closes the program when the layer is
 exclusive, and then shot and keys exit 1 saying so (#4261).
 
-Under the session's lock (the login screen after a start) no window is drawn and keys reach none: shot, keys and check
-exit 4 saying so. A picture all of one colour (a window not drawn yet, a black one) gets a warning on stderr, and its
+record films the window's slot (testwin_record.py, #5763), silent, for a demo video: start it, send the keys and IPC,
+stop it. FILE is there only once the video is whole. close ends a recording too, and one left alone ends by itself.
+
+Under the session's lock (the login screen after a start) no window is drawn and keys reach none: shot, record, keys
+and check exit 4 saying so. A picture all of one colour (a window not drawn yet, a black one) gets a warning on stderr, and its
 colour as "blank" in --json (testwin_shot.py, #4241).
 """
 import argparse
@@ -64,7 +70,10 @@ from testwin_slots import (DIR, PREFIX, WINDOW, Lock, free_spot, read_slot, scre
 from testwin_shot import LOCKED, blank, covering, locked  # noqa: E402
 from testwin_keys import KeyRefused, lua, quiet_keys, refused  # noqa: E402
 from testwin_keys import chord as key_chord  # noqa: E402
+from testwin_proc import descendants, send, stat, test_name  # noqa: E402
 import testwin_home  # noqa: E402
+import testwin_proc  # noqa: E402
+import testwin_record  # noqa: E402
 
 KIT = os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "quickshell", "kit")   # the apps' kit
 DEFAULT_WIDTH, DEFAULT_HEIGHT = 1400, 900
@@ -136,8 +145,8 @@ def make_home(name, args):
     """The environment for test window name's program, in a throwaway home of its own unless --real-home."""
     if args.real_home:
         print("testwin: --real-home: the program runs on your real files and session: opening it, keys sent to it and "
-              "closing it may change or lose your data", file=sys.stderr)
-        return {**os.environ, "NIGHTDRIVE_TESTWIN": name}
+              "closing it may change or lose your data, and what it starts (a browser for a link) ends with it", file=sys.stderr)
+        return {**{k: v for k, v in os.environ.items() if k not in testwin_home.X11}, "NIGHTDRIVE_TESTWIN": name}
     def note(root):     # first of all, so close() removes one left half made
         with open(state_path(name) + ".home", "w") as f:
             f.write(root + "\n")
@@ -151,29 +160,14 @@ def outputs():
     return {m["name"]: m for m in hypr_json("monitors") if m.get("name", "").startswith(PREFIX)}
 
 
-def environ(pid):
-    try:
-        with open(f"/proc/{pid}/environ", "rb") as f:
-            return f.read()
-    except OSError:
-        return b""
-
-
 def clients_on(name):
-    """A test window's windows: their program has NIGHTDRIVE_TESTWIN=name, as agent-windows.lua reads it."""
-    mark = f"\0NIGHTDRIVE_TESTWIN={name}\0".encode()
-    return [c for c in hypr_json("clients")
-            if c.get("pid", 0) > 0 and mark in b"\0" + environ(c["pid"]) + b"\0"]
+    """A test window's windows, by their program (testwin_proc.py), as agent-windows.lua knows them."""
+    return [c for c in hypr_json("clients") if test_name(c.get("pid", 0)) == name]
 
 
 def alive(pid):
-    try:
-        os.kill(pid, 0)
-        return True
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
+    """Not one that has ended and waits for its parent: close() waited 6 s for each window testwin itself had opened."""
+    return (stat(pid) or "Z")[0] not in "ZX"
 
 
 def die(msg, code=1):
@@ -286,13 +280,18 @@ def give_back(monitor, at, window):
 
 
 def layer_closed(name):
-    """Exit 1 if test-layers.lua closed the program: a layer of its asked for the keyboard, which Hyprland gives it on
-    the test screen too, out of the user's sight (#4261). Its file says "<namespace> exclusive"."""
+    """Exit 1 if Hyprland closed the program, its file saying why: "<namespace> exclusive", a layer of its asked for the
+    keyboard, which Hyprland gives it on the test screen too, out of the user's sight (#4261); "<namespace> desk", a
+    layer of its came on the user's screen, and "window desk", a window of its moved there (#5747)."""
     try:
         with open(state_path(name) + ".layer") as f:
-            namespace = (f.read().split() or ["?"])[0]
+            namespace, why = (f.read().split() + ["?", "?"])[:2]
     except OSError:
         return
+    if why == "desk":
+        what = "a window of its moved" if namespace == "window" else f"its layer {namespace} came"
+        die(f"{name} was closed: {what} to your desk. Under testwin keep to the test screen: a layer needs its window's "
+            "screen (screen: win.screen), and full screen the one the window is on")
     die(f"{name} was closed: its layer {namespace} asked for the keyboard, which Hyprland gives a layer on the test "
         "screen too, away from the user. Ask for none under testwin (NIGHTDRIVE_TESTWIN is set): "
         "WlrKeyboardFocus.None, as Files' Quick Look does")
@@ -300,9 +299,18 @@ def layer_closed(name):
 
 def close(name):
     """A test window: its program, its windows and its slot. The test screen stays."""
+    try:
+        testwin_record.stop(name)       # first, so its video ends with the window still there
+    except testwin_record.RecordFailed as e:
+        if str(e) != testwin_record.NONE:
+            print(f"testwin: {e}", file=sys.stderr)
+    except OSError as e:                # the window is closed all the same
+        print(f"testwin: its recording: {e}", file=sys.stderr)
     st = read_slot(name)
     if st and st["pid"] != os.getpid() and alive(st["pid"]):
         for sig in (signal.SIGTERM, signal.SIGKILL):
+            if sig == signal.SIGKILL:       # testwin_proc.py didn't end them in time, and won't now
+                send(sig, descendants(st["pid"]))
             try:
                 os.killpg(st["pid"], sig)
             except (ProcessLookupError, PermissionError):
@@ -317,7 +325,7 @@ def close(name):
     root = home_of(name)
     if root:
         testwin_home.remove(root)
-    for path in (slot_path(name), *(state_path(name) + ext for ext in (".log", ".keys", ".layer", ".quiet", ".home"))):
+    for path in (slot_path(name), *(state_path(name) + ext for ext in (".log", ".keys", ".layer", ".quiet", ".home", ".record", ".record.log"))):
         try:
             os.unlink(path)
         except FileNotFoundError:
@@ -360,6 +368,23 @@ def geometry(name):
     return (m["x"] + st["x"], m["y"] + st["y"], st["w"], st["h"]) if m else None
 
 
+def region(g):
+    return f"{g[0]},{g[1]} {g[2]}x{g[3]}"
+
+
+def warn_blank(name, g, colour):
+    """Why the window's picture is all one colour, when it is (#4241)."""
+    if colour:
+        over = covering(hypr_json("layers"), (read_slot(name) or {}).get("output", ""), g,
+                        test_name)
+        if over:
+            print(f"testwin: the picture is all one colour ({colour}): a layer of another program is over the test "
+                  f"screen ({', '.join(over)}), and grim gets it instead of the window", file=sys.stderr)
+        else:
+            print(f"testwin: the picture is all one colour ({colour}): the window hadn't drawn yet (a longer --wait), "
+                  "drew nothing, or the session got locked", file=sys.stderr)
+
+
 def shoot(name, path):
     """The window's slot, at its screen's scale: the window fills it (test-display.lua), and nothing else is there.
     (path, its colour when it is all one: a warning says so (#4241))."""
@@ -371,21 +396,44 @@ def shoot(name, path):
         die(LOCKED, 4)
     path = os.path.abspath(path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    region = f"{g[0]},{g[1]} {g[2]}x{g[3]}"
-    r = subprocess.run(["grim", "-g", region, path], capture_output=True, text=True, timeout=20)
+    r = subprocess.run(["grim", "-g", region(g), path], capture_output=True, text=True, timeout=20)
     if r.returncode != 0:
         die(f"grim: {r.stderr.strip()}")
-    colour = blank(region)
-    if colour:
-        over = covering(hypr_json("layers"), (read_slot(name) or {}).get("output", ""), g,
-                        lambda pid: b"\0NIGHTDRIVE_TESTWIN=" in b"\0" + environ(pid))
-        if over:
-            print(f"testwin: the picture is all one colour ({colour}): a layer of another program is over the test "
-                  f"screen ({', '.join(over)}), and grim gets it instead of the window", file=sys.stderr)
-        else:
-            print(f"testwin: the picture is all one colour ({colour}): the window hadn't drawn yet (a longer --wait), "
-                  "drew nothing, or the session got locked", file=sys.stderr)
+    colour = blank(region(g))
+    warn_blank(name, g, colour)
     return path, colour
+
+
+def record(argv):
+    """`testwin record …`: exit 1 with why when there is no video."""
+    p = argparse.ArgumentParser(prog="nightdrive testwin record", usage="nightdrive testwin record NAME FILE.mp4 "
+                                "[--seconds N] | record stop NAME")
+    p.add_argument("name")
+    p.add_argument("file")
+    p.add_argument("--seconds", type=float, help="record so long and return when it is done (else: until record stop)")
+    a = p.parse_args(argv)
+    if a.seconds is not None and not 0 < a.seconds <= testwin_record.LIMIT_S:
+        die(f"--seconds: more than 0, at most {testwin_record.LIMIT_S}", 2)
+    stopping = a.name == "stop"
+    name = a.file if stopping else a.name
+    if not read_slot(name):
+        die(f"no test window {name} (nightdrive testwin list)")
+    try:
+        if not stopping:
+            g = geometry(name) or die(f"{name}'s test screen is gone")
+            layer_closed(name)
+            if locked():
+                die(LOCKED, 4)
+            warn_blank(name, g, blank(region(g)))
+            testwin_record.start(name, g, read_slot(name)["scale"], a.file)
+            if a.seconds is None:
+                print(f"recording (nightdrive testwin record stop {name})")
+                return
+            time.sleep(a.seconds)
+        path, seconds = testwin_record.stop(name)
+        print(f"{path} ({seconds:.1f} s)")
+    except testwin_record.RecordFailed as e:
+        die(str(e))
 
 
 def chord(text):
@@ -474,24 +522,30 @@ def ipc(name, args):
 def start(name, cmd, env, w, h, timeout):
     """cmd in env (make_home's) as test window name, its slot taken already: its process once its window is there. Its
     output goes to NAME.log."""
+    if not shutil.which(cmd[0], path=env.get("PATH")):
+        die(f"{cmd[0]}: no such command")
     log = open(os.path.join(DIR, f"{name}.log"), "w")
-    try:
-        # A process group of its own, so close() ends all it started
-        proc = subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                                start_new_session=True)
-    except OSError as e:
-        die(f"{cmd[0]}: {e.strerror}")
+    # Under testwin_proc.py, which keeps what it starts together, in a process group of its own, so close() ends it all
+    proc = subprocess.Popen([sys.executable, "-I", testwin_proc.__file__, *cmd], env=env, stdin=subprocess.DEVNULL,
+                            stdout=log, stderr=log, start_new_session=True)
     write_slot(name, {**read_slot(name), "pid": proc.pid})
     end = time.monotonic() + timeout
-    while not clients_on(name):
+    screen = read_slot(name)["output"]
+    while not (wins := clients_on(name)):
         if proc.poll() is not None or time.monotonic() > end:
+            layer_closed(name)
             why = f"it ended ({proc.returncode})" if proc.returncode is not None else f"none in {timeout:g} s"
             log.flush()
             with open(log.name, errors="replace") as f:
                 tail = "".join(f.readlines()[-LOG_LINES:])
-            die(f"no window came to the test screen: {why}. A program that already runs (a browser, Ghostty) "
-                f"opens its window from there, not on the test screen." + (f" Its output:\n{tail}" if tail else ""))
+            die(f"no window came to the test screen: {why}. The command must stay as long as its window (no setsid -f), "
+                f"and one that hands over to a program you already run opens its window from there." + (f" Its output:\n{tail}" if tail else ""))
         time.sleep(0.1)
+    # agent-windows.lua moves it as it maps, so one seen elsewhere wasn't known to a Hyprland with an older config
+    if any(c.get("workspace", {}).get("name") != screen for c in wins):
+        send(signal.SIGKILL, descendants(proc.pid))
+        die("the window opened on your desk, not on the test screen, and was closed at once: Hyprland's config doesn't "
+            "know this testwin's windows (hypr/test-process.lua): reload it, or update Nightdrive")
     # Into its slot at its size (test-display.lua), before the wait for it to draw there
     st = read_slot(name)
     m = outputs().get(st["output"]) or {}
@@ -613,6 +667,9 @@ def main(argv):
         if not read_slot(argv[1]):
             die(f"no test window {argv[1]} (nightdrive testwin list)")
         print(shoot(argv[1], argv[2])[0])
+        return
+    if argv[:1] == ["record"]:
+        record(argv[1:])
         return
     if argv[:1] == ["keys"]:
         if len(argv) < 3:

@@ -20,9 +20,11 @@ properties under the same names where the web has them (`title`, `label`, `glyph
 | `AppSidebar`, `AppNavRow`, `AppNavSection`, `AppPageHeader` | `appframe.js` (with appframe.css) | `frameHtml({ title, label, actions, body })`: the sidebar's `title`; a row `.af-row` (`glyph`, `label` in its span, `count` in its b, `selected` as `.on`); a heading `.af-sec`; the head's `title` and `subtitle` by `setHead(root, name, count)`, its buttons as `actions`. Narrow, the sidebar is a drawer, on a phone a menu under the name | Tasks, Notes, Inbox, Deck, Reader, Studio, Forge, Recorder, Ask Claude, a session's view |
 | `AppButton` | `app.css` `.pill` | plain `.pill`, `strong` `.pill.main`, `quiet` `.pill.quiet`; 44 px high for a finger (the kit's 28/36) | every view |
 | `AppSearchField` | `floatsearch.js` | `searchHtml({ placeholder, value })`, `wireSearch(root, { find, delay })`: `returnPressed` and `edited` are `find`, Escape empties it; it floats at the list's foot | Inbox, Notes, Deck |
-| `ClaudeThread`, `AppSendButton` | `writerow.js` | the field under a conversation and its Send (lit once there are words or a picture) | a task's conversation, a session's view, Ask Claude |
+| `ClaudeThread`, `AppSendButton` | `writerow.js` | the field under a conversation, its buttons in a row under the words, and its Send (filled there; lit once there are words or a picture) | a task's conversation, a session's view, Ask Claude |
 | `ClaudeThread` | `threadline.js` | a conversation's lines: your prompts, Claude's Markdown, steps folded | a task's conversation, a session's view |
 | `ClaudeToEnd` | `toend.js` | the round ↓ while you read back, its glide | a task's conversation, a session's view |
+| `ClaudeWorking` | `working.js` | Working as the conversation's last line, over the field, while the turn runs | a task's and a project manager's conversation, a session's view |
+| `ClaudePermit` | `askcard.js` (with question.js) | the card over the field: Deny, Allow, Allow for this session, a question's choices | a task's and a project manager's conversation, a session's view |
 | `ClaudePermit` | `permission.js` | a permission request whole, Allow for this session (`KIND_SAID`) | Sessions' tiles, a session's view |
 | `Markdown.js` | `markdown.js` | the same subset and rules (`liftCommands`) | Ask Claude, Inbox, Notes, a question, a task's note, conversations |
 | `ClaudePasted.js` | `msgpics.js` | a picture in a message, `[Image: PATH]` | every field to Claude |

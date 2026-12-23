@@ -14,7 +14,9 @@ function newWindowClick(e, a) {
 }
 
 function onClick(e) {
-  if (e.defaultPrevented) return;
+  // The page's own a.click() goes Chromium's way: its popup blocker lets through only what follows the user's click, and
+  // the worker then catches the new window. From here it would open in the default browser, where the user is signed in
+  if (!e.isTrusted || e.defaultPrevented) return;
   const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
   if (!a || a.hasAttribute("download") || !newWindowClick(e, a)) return;
   let url;

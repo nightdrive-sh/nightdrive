@@ -60,8 +60,16 @@ await ev(`(b => b.scrollTop = b.scrollHeight)(document.querySelector('.ibody'))`
 await sleep(200);
 out.scroll = await ev(`document.querySelector('.ibody').scrollTop`);
 out.state = await ev(`JSON.stringify(history.state)`);
-const b = JSON.parse(await ev(`JSON.stringify(document.querySelector('.ipic').getBoundingClientRect())`));
-const tap = async () => { await touch("touchStart", [[b.x + b.width / 2, b.y + 20]]); await touch("touchEnd", []); await sleep(400); };
+// Where the picture shows: at an iPad's size the message's end is reached with the picture's top under the header, and a
+// tap a fixed way from that top hit the header (#5808). Read at each tap, as the page may have moved since the last
+const spot = `(() => { const p = document.querySelector('.ipic'), r = p.getBoundingClientRect(), v = document.querySelector('.ibody').getBoundingClientRect();
+  const x = r.x + r.width / 2, y = (Math.max(r.top, v.top) + Math.min(r.bottom, v.bottom)) / 2;
+  return JSON.stringify({ x, y, hit: p.contains(document.elementFromPoint(x, y)) }); })()`;
+const tap = async () => {
+  const s = JSON.parse(await ev(spot));
+  if (!s.hit) { console.error("the picture isn't where the tap goes:", JSON.stringify(s)); process.exit(3); }
+  await touch("touchStart", [[s.x, s.y]]); await touch("touchEnd", []); await sleep(400);
+};
 await tap();
 out.opened = await ev(open) && await ev(place);
 const mx = W / 2, my = H / 2;

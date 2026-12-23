@@ -16,6 +16,7 @@ import appkeys_case  # noqa: E402
 class Home(appkeys_case.Case):
     APP, FOLDER = "home", "plugins/home/app"
     PLACES = {"groups": ["j"], "page": ["l", "j"], "narrow groups": ["j"], "narrow page": ["l", "j"]}
+    STAYS = ("cli.py watch",)
 
     def ready(self, s):
         return any(n["label"] == "Group 0" for n in s["nav"])

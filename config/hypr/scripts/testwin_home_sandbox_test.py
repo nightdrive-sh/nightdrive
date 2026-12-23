@@ -40,7 +40,7 @@ class StandInHome(unittest.TestCase):
         self.run_([sys.executable, os.path.join(REPO, "plugins/text/lib/kept.py"), "keep"],
                   input=json.dumps([{"untitled": "Untitled", "dir": self.home, "text": "the only copy", "cursor": 3}]))
         self.run_([sys.executable, os.path.join(REPO, "config/inbox/cli.py"), "post", "Unread", "--body", "Not yet seen"])
-        self.assertEqual(len(os.listdir(os.path.join(self.home, UNSAVED))), 1)
+        self.assertEqual(len(self.drafts(self.home)), 1)
         self.assertTrue(self.unread(self.home))
         self.before = snapshot(self.home)       # last: a first read of the inbox writes there too
 
@@ -48,6 +48,16 @@ class StandInHome(unittest.TestCase):
         r = subprocess.run(cmd, env=self.env, capture_output=True, text=True, timeout=60, **kw)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r.stdout
+
+    def drafts(self, home):
+        """Text's kept drafts in home, by name (beside them is their lock)."""
+        folder = os.path.join(home, UNSAVED)
+        out = {}
+        for n in os.listdir(folder):
+            if n.endswith(".json"):
+                with open(os.path.join(folder, n)) as f:
+                    out[n] = f.read()
+        return out
 
     def unread(self, home):
         r = subprocess.run([sys.executable, os.path.join(REPO, "config/inbox/cli.py"), "list", "--unread", "--json"],
@@ -79,7 +89,8 @@ class StandInHome(unittest.TestCase):
     def test_on_copies_of_the_data(self):
         with self.subTest("text"):
             st = self.window("text", "--copy", UNSAVED)
-            self.assertEqual(os.listdir(os.path.join(st["home"], "home", UNSAVED)), [])     # opened: its own file gone
+            # Opened: the window is its owner now (kept.py), in the copy only
+            self.assertNotEqual(self.drafts(os.path.join(st["home"], "home")), self.drafts(self.home))
             self.assertIn("target text", self.run_([TESTWIN, "ipc", st["output"], "show"]))
             self.kill(st)
             self.assertEqual(snapshot(self.home), self.before)

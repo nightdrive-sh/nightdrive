@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import qs
 import qs.kit
-import "FileUrl.js" as FileUrl
+import "kit/FilePath.js" as FilePath
 
 // A task's attachments on its page (#3894): the files kept beside it (lib/attach.py), which Claude's tasks_attach and a
 // drop from Files put there. A picture is a thumbnail, as the kit's AppFileRefs shows a reply's, and a click shows it big
@@ -106,7 +106,7 @@ Column {
                         autoTransform: true      // a phone's photo stored on its side shows upright (#4259)
                         x: 4; y: 4
                         width: 200; height: 120
-                        source: item.modelData.image ? FileUrl.fromPath(item.modelData.path) : ""
+                        source: item.modelData.image ? FilePath.url(item.modelData.path) : ""
                         sourceSize.width: 400
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
@@ -162,7 +162,7 @@ Column {
                         if (item.pic) {
                             preview.active = true
                             preview.item.open(box.pictures, box.pictures.findIndex(f => f.path === item.modelData.path), QsWindow.window)
-                        } else Qt.openUrlExternally(FileUrl.fromPath(item.modelData.path))
+                        } else Qt.openUrlExternally(FilePath.url(item.modelData.path))
                     }
                 }
                 // Remove: to Tasks' trash, under the pointer only. The kit's AppIconButton with its tip (#4970), on a dark

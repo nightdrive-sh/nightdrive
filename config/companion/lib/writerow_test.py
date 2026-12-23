@@ -145,6 +145,25 @@ out.undockedWords = [barEl.hidden, barArea.value, view.classList.contains("writi
 bar.dock(true); barArea.value = ""; document.activeElement = null;
 bar.dock(false);
 out.undockedEmpty = barEl.hidden;
+// Behind Write: a tap on the conversation puts it away with its words kept, but not one on something in it, nor the
+// one that ends selecting its text
+const talk = view.parts[".log"], plain = { closest: () => null };
+// something in it by its tag or attribute, as the bar's own selector names it
+const thing = name => ({ closest: q => q.split(",").some(x => x.trim() === name) ? {} : null });
+let picked = "";
+globalThis.getSelection = () => picked;
+bar.open(); barArea.value = "half";
+out.tapThings = ["a", "button", "img", "audio", "[role=button]", "[data-from]", "[data-added]"]
+  .filter(n => { talk.fire("click", { target: thing(n) }); return barEl.hidden; });
+// Hidden while a permission waits: a tap then doesn't close it, and it comes back with its words
+bar.shown(false); talk.fire("click", { target: plain }); bar.shown(true);
+out.tapWhileAsked = [barEl.hidden, barArea.value];
+picked = "some words"; talk.fire("click", { target: plain });
+out.tapSelecting = barEl.hidden;
+picked = ""; talk.fire("click", { target: plain });
+out.tapLog = [barEl.hidden, barArea.value];
+bar.dock(true); talk.fire("click", { target: plain });
+out.tapDocked = barEl.hidden;
 console.log(JSON.stringify(out));
 """
 
@@ -196,6 +215,12 @@ class WriteRow(unittest.TestCase):
     def test_back_at_the_computer_keeps_words(self):
         self.assertEqual(self.got["undockedWords"], [False, "half written", True])
         self.assertTrue(self.got["undockedEmpty"])
+
+    def test_tap_on_the_conversation_puts_the_field_away(self):
+        self.assertEqual(self.got["tapLog"], [True, "half"])
+        self.assertEqual([self.got[k] for k in ("tapSelecting", "tapDocked")], [False, False])
+        self.assertEqual(self.got["tapThings"], [])
+        self.assertEqual(self.got["tapWhileAsked"], [False, "half"])
 
 
 if __name__ == "__main__":

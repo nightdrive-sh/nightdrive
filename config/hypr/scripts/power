@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -IS
 """Sleep, lock, log out, restart and shut down as requests (Dashboard #3747 › Pyynnöt, #3753):
 
-  power sleep|lock|logout|restart|shutdown [--by WHO] [--dry-run] [--json]
+  power sleep|lock|logout|restart|shutdown [--by WHO] [--anyway] [--dry-run] [--json]
 
 asks the signal bus first (ACTION.request, config/signals/request.py), then does it, the same as before the bus:
   sleep     systemctl suspend           lock      loginctl lock-session (hypridle's lock_cmd: scripts/lock)
@@ -11,6 +11,9 @@ With no rule it goes at once (~10 ms). With no bus, or no answer in 300 ms, it g
 the computer from sleeping or shutting down, as this script runs the default itself, not the bus.
 Sleep doesn't go while a program holds the computer awake (`keep-awake hold`, #4570: Forge's printer on this computer):
 logind would refuse it, which a button can't show, so it is a notification (sleep.held), and no rule is asked.
+
+A restart or shutdown that a program's lock refuses is a notification too (session-end, restart.held and shutdown.held);
+its button runs this with --anyway, which goes past the lock with the user's password.
 
 The Power dialog and the launcher's Power rows (--by button), ⌘⌃L (--by key), the companion's Lock (--by companion)
 run it. WHO is what asked (button, key, command, companion, launcher, claude: command when not given); a rule can
@@ -33,7 +36,7 @@ DEFAULTS = {
     "shutdown": [SESSION_END, "poweroff"],
 }
 BY = ("button", "key", "command", "companion", "launcher", "claude")
-USAGE = "usage: power sleep|lock|logout|restart|shutdown [--by WHO] [--dry-run] [--json]"
+USAGE = "usage: power sleep|lock|logout|restart|shutdown [--by WHO] [--anyway] [--dry-run] [--json]"
 
 
 def fail(text, code=2):
@@ -59,7 +62,7 @@ def held_awake():
 
 
 def main(argv):
-    action, by, dry, as_json = None, "command", False, False
+    action, by, dry, as_json, anyway = None, "command", False, False, False
     args = iter(argv)
     for a in args:
         if a in ("-h", "--help"):
@@ -73,11 +76,13 @@ def main(argv):
             dry = True
         elif a == "--json":
             as_json = True
+        elif a == "--anyway":
+            anyway = True
         elif action is None and a in DEFAULTS:
             action = a
         else:
             fail(USAGE)
-    if action is None:
+    if action is None or anyway and action not in ("restart", "shutdown"):
         fail(USAGE)
     topic = action + ".request"
     held = lambda line: print(f"power: {action} is held by a rule: Continue or Cancel on its card", file=sys.stderr)
@@ -100,7 +105,7 @@ def main(argv):
         if not as_json:
             print(f"go ({why})")
         return 0
-    cmd = DEFAULTS[action]
+    cmd = DEFAULTS[action] + (["--anyway"] if anyway else [])
     try:
         os.execvp(cmd[0], cmd)
     except OSError as e:

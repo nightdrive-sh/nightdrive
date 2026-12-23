@@ -1,6 +1,7 @@
 import QtQuick
 import qs
 import "ClaudePasted.js" as Pasted
+import "FilePath.js" as FilePath
 
 // The pictures pasted (⌘V) and the files dropped into a message field before it is sent (#3937, #4172): thumbnails and
 // file chips (AppFileChip) under the field, a × on each to take it back. lib/paste.py keeps each where it stays (a
@@ -99,7 +100,7 @@ Flow {
                     x: 4; y: 4
                     width: box.thumbHeight * 5 / 3; height: box.thumbHeight
                     // each part encoded: a # or ? in a name cut the address, a %41 in it read as A (#4775)
-                    source: pic.image ? "file://" + pic.modelData.path.split("/").map(encodeURIComponent).join("/") : ""
+                    source: pic.image ? FilePath.url(pic.modelData.path) : ""
                     sourceSize.width: 240
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true

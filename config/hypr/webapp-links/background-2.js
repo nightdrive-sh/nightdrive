@@ -1,6 +1,6 @@
-// Loaded into every web app's Chromium profile (webapp-add: --load-extension). Links to other sites go to the default
-// browser through the native host (hypr/scripts/webapp-links-host), which says whether it opened one: not when the
-// default browser is Chromium itself. Then Chromium's own way stands: a tab in this profile's browser window.
+// Loaded into every web app's browser profile (webapp-add: --load-extension). Links to other sites go to the default
+// browser through the native host (hypr/scripts/webapp-links-host), which says whether it opened one: not when
+// no default browser is set. Then Chromium's own way stands: a tab in this profile's browser window.
 // The number in this file's name: Chromium keeps an unpacked extension's service worker from its first start, through
 // restarts and version changes, so a change here reaches the web apps only under a new name. Bump it (and
 // manifest.json's service_worker and version) with every change.

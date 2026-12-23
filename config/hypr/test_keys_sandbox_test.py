@@ -19,11 +19,15 @@ import json
 import os
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "scripts"))
+from testwin_proc import test_name  # noqa: E402
+
 TESTWIN = os.path.join(HERE, "scripts", "testwin")
 KIT = os.path.join(HERE, "..", "quickshell", "kit")
 IN_SANDBOX = os.path.exists("/run/.containerenv") and bool(os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"))
@@ -49,12 +53,7 @@ class Keys(unittest.TestCase):
 
     def window(self):
         ws = json.loads(subprocess.run(["hyprctl", "-j", "clients"], capture_output=True, text=True).stdout)
-        return next(c for c in ws if c["pid"] == self.pid())
-
-    def pid(self):
-        out = testwin("list").stdout
-        line = next(ln for ln in out.splitlines() if self.name in ln)
-        return int(line.split("pid")[1].split()[0])
+        return next(c for c in ws if test_name(c["pid"]) == self.name)
 
     def test_sent(self):
         for key in ("a", "shift+plus", "Return"):
@@ -73,7 +72,8 @@ class Keys(unittest.TestCase):
             self.assertIn("not a key name", r.stderr)
 
     def test_window_gone(self):
-        address, pid = self.window()["address"], self.pid()
+        window = self.window()
+        address, pid = window["address"], window["pid"]
         with tempfile.TemporaryDirectory() as d:
             done = os.path.join(d, "keys")
             # Killed in the same call, so well within test-keys.lua's 40 ms before the keys

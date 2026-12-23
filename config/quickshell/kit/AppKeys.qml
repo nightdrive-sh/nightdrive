@@ -26,6 +26,7 @@ Item {
     property bool sheetTakes: true              // the key that closes the sheet does nothing else; false: it does its own thing too
     property var sheetKeys: []                  // more keys for the sheet beside ?, from a text field too (Ask Claude's F1)
     property Item search: null                  // an AppSearchField: / ⌘F go there, ⏎ ↓ to the list, Esc empties it too
+    property Item goTo: null                    // an AppGoTo: ⌘K opens it, from a text field too
 
     // The list's rows and the one picked. Marks are kept by the rows' `id`
     property var rows: []
@@ -55,8 +56,12 @@ Item {
     // Whether a key, as the sheet writes it (and its event), is taken now: false leaves it be, where what it acts on is out of sight (Home's
     // page under Claude). The sheet's ? and the ⌘ keys that work from anywhere go on
     property var takes: (t, e) => true
+    // The rows' names, i => name, where they are in an order one looks a name up in: ⌥ + a letter then goes to the next that
+    // starts with it (the plain letters are the keys above). None: ⌥ + a letter does nothing
+    property var nameAt: null
     // The window's AppOption, where own has ⌥ + a character ("⌥1"): a Mac layout's ⌥ comes as another character, with no Alt
-    property var option: null
+    property var option: nameAt ? level3 : null
+    AppOption { id: level3 }
     // Marks an app keeps itself: { count, rows(), toggle(i), set(i, on), all(), clear() }, rows() the marked ones; marks: false has none
     property var marking: null
     property bool marks: true
@@ -114,8 +119,11 @@ Item {
         return m.length ? m : rows[index] ? [rows[index]] : []
     }
 
+    // ⌥ + a letter ---------------------------------------------------------------------------------------------------
+    NameJump { id: jumper; nameAt: root.nameAt; count: root.count; index: root.index; onFound: i => root.picked(i) }
+
     // What a key does ------------------------------------------------------------------------------------------------
-    readonly property var anywhere: ["new", "newFolder", "undo", "claude", "reload", "settings", "search"]
+    readonly property var anywhere: ["new", "newFolder", "undo", "claude", "reload", "settings", "search", "goto"]
     function clamp(i, n) { return Math.max(0, Math.min(n - 1, i)) }
     function step(d) { if (count) picked(clamp(c.stepFrom(view, index, d), count)) }
     function stepNav(d) { if (navCount) goNav(clamp(navIndex + d, navCount)) }
@@ -123,7 +131,7 @@ Item {
     function goNav(i) { if (i !== navIndex) navPicked(i) }
 
     function has(id) {
-        return !!(does[id] || navDoes[id]) || (id === "search" ? !!search : id === "sidebar" ? !!sidebar : id === "select" && !!marker)
+        return !!(does[id] || navDoes[id]) || (id === "search" ? !!search : id === "goto" ? !!goTo : id === "sidebar" ? !!sidebar : id === "jump" ? !!nameAt : id === "select" && !!marker)
     }
     function args(id, t, side) {
         if (id === "move" || id === "stepView") return [/[k↑]$/.test(t) ? -1 : 1]
@@ -148,11 +156,13 @@ Item {
             if (side) { if (navCount) goNav(last ? navCount - 1 : 0) }
             else if (count) picked(last ? count - 1 : 0)
             return true
+        case "jump": if (side || !nameAt) return false; jumper.letter(t.slice(1)); return true
         case "open": return side && toList(true)
         case "back": case "panes": return side ? toList(true) : toSidebar()
         case "views": if (Number(t) > navCount) return false; goNav(Number(t) - 1); return true
         case "stepView": if (!navCount) return false; stepNav(d); return true
         case "search": if (!search) return false; navOpen = false; search.forceActiveFocus(); return true
+        case "goto": if (!goTo) return false; goTo.show(); return true
         case "select": return select(t, side)
         case "sidebar": return toggleSidebar()
         case "quit": Qt.quit(); return true
@@ -311,6 +321,7 @@ Item {
         }
     }
     Cmd { does: "search" }
+    Cmd { does: "goto" }
     Cmd { does: "new" }
     Cmd { does: "newFolder" }
     Cmd { does: "claude" }

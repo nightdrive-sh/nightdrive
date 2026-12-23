@@ -118,9 +118,8 @@ ShellRoot {
                     headerHeight: win.headerHeight
                     // The logo as Tasks', Calendar's and Contacts' (#3977): 19 px, its top 2 px over the page's line
                     titleSize: 19
-                    titleY: c.top - (c.compact ? 0 : 2) - 2
-                    FontMetrics { id: name17; font.family: win.look.mono; font.pixelSize: 17; font.weight: Font.Bold }
-                    contentTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
+                    titleY: c.logoTop
+                    contentTop: c.rowsTop
                     Repeater {
                         model: win.nav.sections
                         delegate: AppNavRow {
@@ -153,7 +152,7 @@ ShellRoot {
                         win: win
                         Layout.fillWidth: true
                         // Contacts' header (#3977): 36 high, level with the sidebar's logo, no line under it
-                        Layout.topMargin: c.top - (c.compact ? 0 : 2) - 7
+                        Layout.topMargin: c.barTop
                         Layout.preferredHeight: 36
                     }
                     // Room under the header, so the first row's top is level with the sidebar's first section (Jari, #3977)

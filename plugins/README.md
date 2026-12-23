@@ -100,7 +100,7 @@ user removed afterwards is never installed again. Whether a new app comes with N
 it is `recommended`) is decided for each app. An app that most users wouldn't want on every install, but that is still
 one of Nightdrive's own (built on the apps' kit, Settings › Apps once installed), has `bundled=no`: `install.sh` lists
 it unticked, `nightdrive update` never installs it, and it waits in Install › Recommended (Garage, Forge, Home, Logs, Story). One
-not ready to recommend yet has `bundled=no` and a description starting with `Preview:` (Chat, Studio, Photos): it waits in Install ›
+not ready to recommend yet has `bundled=no` and a description starting with `Preview:` (Chat, Studio, Photos, Controllers): it waits in Install ›
 Plugins instead, tagged PREVIEW. Only the repo's own plugins can be apps: `nightdrive update` doesn't
 install an external plugin by its group.
 
@@ -416,6 +416,7 @@ card, undo, timeouts).
 | `asks_once` | Optional, for `read`: argv that prints a key (one line). While Access says Ask, the user's answer on the card, yes or no, covers every such call of the area in that conversation with the same key: Mail's own Claude asks once for each message the user writes (`nightmail chat turn`). Without a key each call asks |
 | `needs` | Optional: `"modify"` (or `"read"`, `"delete"`) leaves the tool out also while Access says No to that right: Mail's proposals are `read`, as they change nothing, but pointless without Modify |
 | `timeout` | Optional: seconds before it's stopped (30, at most 300) |
+| `in_rules` | Optional: `false` for one the user must be asked about each time (a screen recording): no rule Claude makes can run it, as a rule is allowed once |
 | `stops_on_cancel` | Optional: `true` stops the command when Claude Code cancels the call (Esc): for one that waits before it acts, as the window tools wait for the user to stop typing. Without it a cancelled command runs to its end |
 
 A `change` tool's call shows a notification with Undo (it stays in the history for an hour) and goes in

@@ -78,6 +78,11 @@ QtObject {
         if (fn.startsWith(rn + " ")) { const rest = full.slice(room.name.length + 1); return rest.charAt(0).toUpperCase() + rest.slice(1) }
         return full
     }
+    // A block's, one of a kind this Home doesn't know too
+    function blockName(room, b) {
+        if (b.type === "lights") return b.name || (b.entities ? "Lights" : "All lights")
+        return Page.known(types, b) ? nameOf(room, { id: b.entity, name: b.name }) : b.name || b.type
+    }
     // A room's icon's colour as "#rrggbb"; "" for none, and for one this Home doesn't know
     function tintOf(room) { const p = palette.find(p => p.name === room.colour); return p ? p.color : "" }
     // A group's is worked out from its lights (Groups.js)

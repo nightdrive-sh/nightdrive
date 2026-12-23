@@ -47,10 +47,12 @@ def done_rows():
                               valid=lambda r: isinstance(r.get("message"), str))
 
 
-def record(rid, message, note, now=None, again=False, signal=None):
+def record(rid, message, note, now=None, again=False, signal=None, row=None):
     """rid open from now, in place of the same id's row (a rule's earlier firing, an earlier Later). again: its comeback
     (#4270), the same row rung again with what is left of its returns → None when it no longer waits for that hour
-    (done, or the same rule's next firing in its place, whose returns start afresh): nothing to ring."""
+    (done, or the same rule's next firing in its place, whose returns start afresh): nothing to ring. row: a Remind
+    row's as it was claimed; the time the phone had it, before it came here, is kept as due, as it may have been
+    answered there since (remind_answers.py)."""
     with rows() as open_:
         old = next((x for x in open_ if x["id"] == rid), None)
         if again:
@@ -62,6 +64,9 @@ def record(rid, message, note, now=None, again=False, signal=None):
              "closed": None, "returns": list(RETURNS), "back": None}
         if rid.startswith(RULE_MADE):
             r["signal"] = signal
+        if row and (row.get("late") or row.get("state") == "unlock"):
+            import remind_answers
+            r["due"] = remind_answers.came_at(row) or r["came"]
         open_[:] = [x for x in open_ if x["id"] != rid] + [r]
     return r
 
@@ -95,26 +100,34 @@ def notify(summary, body="", r=None):
                     "-h", "string:x-dunst-stack-tag:remind", *cause, "--", summary, body], capture_output=True)
 
 
-def tell(rid, message, note, tries=1, fallback=None, again=False, signal=None):
+def tell(rid, message, note, tries=1, fallback=None, again=False, signal=None, row=None):
     """Recorded open, then rung: the one path of every reminder's banner. fallback(message, note) in place of notify
     (the rule runner's, which the tests' buses silence). again: a comeback, rung with the open row's own note. signal:
-    a rule's, what its text came from (record)."""
-    r = record(rid, message, note, again=again, signal=signal)
+    a rule's, what its text came from (record). row: a Remind row's as it was claimed: whether the phone knows (came)."""
+    r = record(rid, message, note, again=again, signal=signal, row=row)
     if r is not None:
-        came(r["id"], r["message"], r["note"])
+        came(r["id"], r["message"], r["note"], row)
         ring(r, tries, fallback)
 
 
-def came(rid, message, note=""):
+def came(rid, message, note="", row=None):
     """remind.came on the signal bus (#4361): Companion takes it to the phone while nobody is at the computer. Also
     as one starts to wait for the unlock (rules_rows.take), as nothing rings behind the lock. Through the `signals`
-    command (NIGHTDRIVE_SIGNALS: the tests' own), which never waits; with no bus, nothing."""
+    command (NIGHTDRIVE_SIGNALS: the tests' own), which never waits; with no bus, nothing. row's told_by: the phone has it
+    already, from the Hub or as it began to wait for the unlock (remind_hub.told), so Companion doesn't push it again."""
     cmd = os.environ.get("NIGHTDRIVE_SIGNALS") or os.path.join(os.path.dirname(os.path.realpath(__file__)), "signals")
-    data = json.dumps({"id": rid, "text": message[:300], "note": (note or "")[:300]}, ensure_ascii=False)
+    data = {"id": rid, "text": message[:300], "note": (note or "")[:300]}
+    if row:
+        try:
+            import remind_hub       # config/signals: on the path of whatever claims rows
+            data.update(remind_hub.told(row))
+        except Exception as e:      # noqa: BLE001: whatever is wrong with the Hub's files, the banner still comes
+            print(f"remind: the Hub's word on {rid}: {e!r}", file=sys.stderr, flush=True)
+    data = json.dumps(data)         # as \u…: half a letter from a synced file can't be an argument as it is
     try:
         subprocess.run([cmd, "emit", "remind.came", "--json", data, "--src", "remind", "-q"], stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
-    except (OSError, subprocess.SubprocessError):
+    except (OSError, ValueError, subprocess.SubprocessError):
         pass
 
 
@@ -205,10 +218,25 @@ def unreturn(s, rid):
             waiting.remove(x)
 
 
+def not_open_yet(s, rid, action, at=None):
+    """The phone's Done or Later to one it was told of that isn't open here yet: it waits for the unlock, or its
+    time passed while the computer slept or was off: just woken it asks the Hub first, and started again it is told only
+    at the first unlock (#5734). → its row; dies when there is none."""
+    import remind_answers
+    r = remind_answers.answer_waiting(s, rid, {"action": action, "at": at, "made": time.time()}, skew=0)
+    if r is False:
+        die("The timer didn't start")
+    if r is None:
+        die(f"No open reminder {rid}: done already, or never came (remind open)")
+    return r
+
+
 def cmd_done(s, a):
     r = take(a.id)
     if r is None:
-        die(f"No open reminder {a.id}: done already, or never came (remind open)")
+        r = not_open_yet(s, a.id, "done")
+        out(a, {"done": s.shown(a, [(public(r), r)])[0]}, f"Done: {r['message']}")
+        return
     unreturn(s, r["id"])
     with done_rows() as kept:
         kept[:] = [k for k in kept if k["id"] != r["id"]] + [{**r, "done": round(time.time())}]
@@ -293,8 +321,11 @@ def cmd_later(s, a):
     with rows() as open_:
         r = next((x for x in open_ if x["id"] == a.id), None)
     if r is None:
-        die(f"No open reminder {a.id}: done already, or never came (remind open)")
-    row = {"id": r["id"], "at": at, "message": r["message"], **kept(r)}
+        row = not_open_yet(s, a.id, "later", at)
+        out(a, s.public(row), f"Later: at {timers.clock(at)}  {row['message']}  ({row['id']})")
+        return
+    # put_off: a comeback of it that waits for the unlock leaves this to its own timer (rules_rows.put_off)
+    row = {"id": r["id"], "at": at, "message": r["message"], "put_off": True, **kept(r)}
     with s.state() as waiting:
         old = next((x for x in waiting if x["id"] == row["id"]), None)
         if old is not None:   # a Later already waiting for it: this one takes its place

@@ -30,6 +30,7 @@ import mailnotes
 import notesearch
 import source
 import unsubscribe
+from ids import notmuch
 
 LIMIT = 20            # threads when no limit is given
 LIMIT_MAX = 200
@@ -46,10 +47,6 @@ UNREAD = "folder:/INBOX$/ and tag:inbox and tag:unread"
 FILES = ("(and (tag attachment) (not (and (or (mimetype application/ics) (mimetype text/calendar))"
          " (not (mimetype application/pdf)))))")
 LEFT_OUT = "The user's Access › Mail keeps these messages from Claude: don't try to find them another way."
-
-
-def notmuch(*args):
-    return subprocess.run(["notmuch", *args], capture_output=True, text=True, check=True).stdout
 
 
 def when(timestamp):

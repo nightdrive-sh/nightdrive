@@ -61,7 +61,6 @@ AppPanel {
             text: "Songs"; font.family: panel.c.font; font.pixelSize: Theme.size.heading; font.weight: Theme.weight.demibold; color: panel.c.title; Layout.fillWidth: true
             // The menu's parts, of no size, are kept in the title rather than in the panel's column, where each would
             // add the column's spacing; the menu draws over the window when open (AppMenu's layer)
-            Item { id: spot; width: 1; height: 0 }
             AppMenu {
                 id: menu
                 c: panel.c
@@ -169,10 +168,7 @@ AppPanel {
     property var menuSong: null
     function menuAt(item, pos, s) {
         menuSong = s
-        spot.parent = item
-        spot.x = pos.x - 24                  // AppMenu shows 24 px right of its anchor: its corner at the pointer
-        spot.y = pos.y
-        menu.open(spot, [
+        menu.openAt(item, pos, [
             { id: "open", text: "Open", glyph: "folder-open", keys: "⏎" },
             { id: "rename", text: "Rename", glyph: "pencil", keys: "r", line: true },
             { id: "duplicate", text: "Duplicate", glyph: "copy", keys: "⌘D" },

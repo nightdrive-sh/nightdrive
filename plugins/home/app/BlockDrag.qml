@@ -1,6 +1,6 @@
 import QtQuick
-import QtQuick.Effects
 import qs
+import qs.kit
 import "Carry.js" as Carry
 import "Page.js" as Page
 import "Rows.js" as Rows
@@ -113,37 +113,12 @@ Item {
     }
 
     // What is dragged, just right of the pointer, as Tasks' (TaskDrag)
-    Item {
+    AppDragChip {
         id: tag
-        property string glyph
-        property string label
-        property color tint
         visible: root.active
-        x: root.at.x + 12; y: root.at.y - height / 2
-        width: card.width; height: card.height
+        c: root.c; lifted: true; maxWidth: 280
+        glyphFamily: Icons.familyLight
+        x: root.at.x + 12 - room; y: root.at.y - height / 2
         opacity: 0.95
-        RectangularShadow { anchors.fill: card; radius: card.radius; blur: 20; offset.y: 6; color: Qt.rgba(0, 0, 0, 0.6) }
-        Rectangle {
-            id: card
-            width: Math.min(280, 40 + name.implicitWidth + 14); height: 34
-            radius: 8
-            color: root.c.solid
-            Text {
-                x: 12; width: 18
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                text: Icons.g(tag.glyph); font.family: Icons.familyLight; font.pixelSize: 15
-                color: tag.tint
-            }
-            Text {
-                id: name
-                x: 40; width: card.width - 40 - 14
-                anchors.verticalCenter: parent.verticalCenter
-                textFormat: Text.PlainText
-                elide: Text.ElideRight
-                text: tag.label; font.family: root.c.font; font.pixelSize: Theme.size.small
-                color: root.c.title
-            }
-        }
     }
 }

@@ -162,7 +162,6 @@ ShellRoot {
                 ctl: ctl
                 vm: win.vm
                 onePane: win.onePane
-                rowsTop: sidebar.contentTop
                 onNewVm: win.showNew = true
                 focus: true
                 onBack: win.listOpen = true

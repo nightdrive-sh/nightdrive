@@ -23,9 +23,10 @@ class AskClaude(appkeys_case.Case):
     APP, FOLDER = "ask-claude", "config/quickshell"
     PLACES = {"field": []}
     # The window is a chat: what types a letter types it (test_typed)
-    SKIP = {**{t: "typed into the field" for t in appkeys_case.OWNER if len(t) == 1 and t.isascii() or t in ("gg", "⇧G", "1–9")},
+    SKIP = {**{t: "typed into the field" for t in appkeys_case.OWNER if len(t) == 1 and t.isascii() or t in ("gg", "⇧G", "1–9", "⌥A–Z")},
             "⌘,": "it opens the launcher's page, in the desktop's own shell"}
     STAND_INS = {"config/quickshell/shell.qml": SHELL}
+    STAYS = ("tail -F",)
 
     @classmethod
     def fill(cls, home, env):

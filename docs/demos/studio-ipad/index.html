@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Studio's controls on an iPad (#5725)</title>
+<!--
+  A design demo for Studio as a control surface on an iPad beside a MIDI keyboard (#5292, whose note has the plan): the
+  picked track's sound, its effects, the mixer and the transport, by touch, several controls at once. A made-up song,
+  no sound; nothing here reaches Studio. It becomes Companion's Studio › Control (#5727–#5730).
+  Agreed before it (22.12.2026): the synth shows one row at a time, large, with its curve over the knobs; the picked
+  track is shared with Studio, the page, the row and the picked effect are the iPad's own; no keys or pads on screen.
+  Jari picked on the iPad (23.12.2026) what the page opens with: grip Slider, size M, the rest as it is here. The strip
+  at the bottom still switches to the ways not taken (also in the address:
+  ?grip=knob&size=l&page=mixer&track=3&row=bright):
+    size   M (S, L)
+    grip   Slider, upright, the handle follows the finger (Knob: drag up or down anywhere on it). Pan stays a knob
+  How it works: a touch alone changes nothing, a drag starts from where the value is, a double tap puts it back. The
+  points on the curve drag too. All that is turned while any finger is down is one step of Undo.
+  Opened on an iPad over the network: docs/demos/README.md, "On an iPad or a phone".
+  Files: studio/ Studio's own curves, words and presets, copied; song.js the song, Undo and the transport; control.js a
+  knob or slider; scope.js the curve; sound.js, fx.js, mixer.js the pages; app.js the rest.
+-->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Studio demo">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="stylesheet" href="../kit/desk.css">
+<link rel="stylesheet" href="ipad.css">
+</head>
+<body class="no-topbar no-bottombar">
+<script src="../kit/desk.js"></script>
+<div id="app">
+  <div id="head"></div>
+  <div id="tracks"></div>
+  <div id="page"></div>
+  <div id="demo"></div>
+</div>
+<script src="studio/synthrows.js"></script>
+<script src="studio/wavesteps.js"></script>
+<script src="studio/scope.js"></script>
+<script src="studio/curvehandles.js"></script>
+<script src="studio/effects.js"></script>
+<script src="studio/presets.js"></script>
+<script src="studio/mix.js"></script>
+<script src="song.js"></script>
+<script src="control.js"></script>
+<script src="scope.js"></script>
+<script src="sound.js"></script>
+<script src="fx.js"></script>
+<script src="mixer.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

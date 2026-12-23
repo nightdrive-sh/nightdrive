@@ -1,4 +1,5 @@
 .pragma library
+.import "FilePath.js" as FilePath
 // What an app's Claude conversation added, read from its thread's line (#5469): the app tells it as it adds (its tool,
 // the window's accept of a proposal: claude_chat.added → `tasks chat added`), and `chat show` puts it where it happened
 // (Tasks' added_card.things): {role: "assistant", kind: "added", text, from: {kind: "items", items: [{ref, title}]}}.
@@ -32,7 +33,7 @@ function facts(given) {
 function source(picture) {
     if (!picture || typeof picture !== "string") return ""
     if (/^[a-z][a-z0-9+.-]*:/i.test(picture)) return picture
-    return "file://" + picture.split("/").map(encodeURIComponent).join("/")
+    return FilePath.url(picture)
 }
 
 // What the card shows of one: look is the app's itemLook(ref) ({name, facts, picture, glyph, struck}; null: gone from

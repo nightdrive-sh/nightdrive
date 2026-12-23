@@ -109,7 +109,6 @@ class Window(unittest.TestCase):
         (app.parent / "lib").mkdir()
         (app.parent / "lib/scan.py").write_text(SCAN)
         (app.parent / "lib/clean.py").write_text(CLEAN)
-        (app.parent / "lib/unwire.py").symlink_to(HERE.parent / "lib/unwire.py")
         for f in HERE.iterdir():
             if f.suffix in (".qml", ".js") and f.name != "shell.qml" or f.name == "kit":
                 (app / f.name).symlink_to(f.resolve())

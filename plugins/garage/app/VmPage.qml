@@ -21,7 +21,6 @@ Item {
     signal picked(string name)          // renamed: the window follows it to its new name
     signal settings()
     signal newVm()
-    property real rowsTop: 0            // the sidebar's first row: the page's first line level with it (#3977)
     readonly property int indent: c.pad + 16     // Tasks' (#3977)
 
     // Its state (VmCtl.stateOf: garage-ctl's, or what the window has just asked of it). running: qemu is, booting and
@@ -97,7 +96,7 @@ Item {
         // Level with the sidebar's logo, 36 high, at Tasks' indent, with no line under it (#3977, as Notes')
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: root.c.top - (root.c.compact ? 0 : 2) - 7
+            Layout.topMargin: root.c.barTop
             Layout.preferredHeight: 36
             Layout.leftMargin: root.indent
             Layout.rightMargin: root.indent
@@ -140,7 +139,7 @@ Item {
             Layout.fillHeight: true
             Layout.leftMargin: root.indent; Layout.rightMargin: root.indent
             // The first buttons' top level with the sidebar's first row (Deck's and Notes', #3977)
-            Layout.topMargin: Math.max(12, root.rowsTop - (root.c.top - (root.c.compact ? 0 : 2) - 7 + 36))
+            Layout.topMargin: Math.max(12, root.c.rowsTop - (root.c.barTop + 36))
             Layout.bottomMargin: 28 + root.bottomInset
             spacing: 22
 

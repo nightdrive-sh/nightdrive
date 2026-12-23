@@ -70,6 +70,7 @@ import remote
 import runs
 import runs_bar
 import signal_emit
+import signals_reload
 import store
 import track
 import waits_for
@@ -269,12 +270,14 @@ def cmd_land(a):
         if out["landed"] and (a.ready or signal_emit.by() != "claude"):
             pm_news.add(store.find(a.id)[0], pm_news.landed(out["number"], out.get("base", "")))
     finally:
-        # Last, once the landing is recorded and the task Ready, as Hyprland's reload may take a while; but also
-        # when something after the merge failed, as the config has changed all the same (#4166, #4699)
-        hypr, work.merged = work.merged, None
-        reloaded = bool(hypr) and hypr_reload.after(*hypr)
-    out.pop("hypr", None)
-    out["hypr_reloaded"] = reloaded
+        # Last, once the landing is recorded and the task Ready, as the reloads (Hyprland's, the signal bus's) may
+        # take a while; but also when something after the merge failed, as the config has changed all the same (#4166,
+        # #4699)
+        moved, work.merged = work.merged, None
+        hypr = bool(moved) and hypr_reload.after(*moved)
+        signals = bool(moved) and signals_reload.after(*moved)
+    out.pop("moved", None)
+    out["hypr_reloaded"], out["signals_reloaded"] = hypr, signals
     if a.json:
         return out
     if not out["landed"]:
@@ -284,7 +287,13 @@ def cmd_land(a):
             + (", its worktree removed." if out["removed"] else ".")
             + (f" Their new hashes in the notes of {fixed}." if fixed else "")
             + (" Landed as one merge: rebased, it would have changed." if out.get("merged") else "")
-            + (" Hyprland reloaded." if out.get("hypr_reloaded") else ""))
+            + reloads(out))
+
+
+def reloads(out):
+    """What a landing or an unlanding had read again on the desktop, for its line"""
+    return ((" Hyprland reloaded." if out.get("hypr_reloaded") else "")
+            + (" The signal bus's catalogue reloaded." if out.get("signals_reloaded") else ""))
 
 
 # What a conflict on the user's Land asks of the task's session: the rebase is left in progress in its worktree
@@ -348,7 +357,7 @@ def cmd_unland(a):
         return landing.card(a.id, a.head or "")
     out = landing.unland(a.id, a.head or "")
     return out if a.json else (f"#{out['number']}: {len(out['reverted'])} commits reverted in {out['base']}, now {out['head']}."
-                                + (" Hyprland reloaded." if out.get("hypr_reloaded") else "")
+                                + reloads(out)
                                 + (" Its next Land brings them back." if out.get("lands_again") else ""))
 
 

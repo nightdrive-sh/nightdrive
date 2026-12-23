@@ -45,26 +45,12 @@ home() {
   else tv && echo open; fi
 }
 
-# Puts Games among the desktop's apps (share/games.desktop), with Exec's full path filled in: the compositor's PATH
-# may not have ~/.local/bin.
-install_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
-  local apps=$data/applications icons=$data/icons/hicolor/scalable/apps
-  mkdir -p "$apps" "$icons"
-  cp "$APP_DIR/share/games.svg" "$icons/nightdrive-games.svg"
-  sed "s|^Exec=games|Exec=$HOME/.local/bin/games|" "$APP_DIR/share/games.desktop" > "$apps/nightdrive-games.desktop"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$apps" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
-  echo "Installed: $apps/nightdrive-games.desktop"
-}
+install_app() { entry_add nightdrive-games; }
 
 # Takes Games out of the desktop's apps; the Xbox button then opens the Launcher's Games instead
 uninstall_app() {
-  local data=${XDG_DATA_HOME:-$HOME/.local/share}
   app_command quit >/dev/null 2>&1 || true
-  rm -f "$data/applications/nightdrive-games.desktop" "$data/icons/hicolor/scalable/apps/nightdrive-games.svg"
-  command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
-  "$HOME/.config/fuzzel/sync-apps" >/dev/null 2>&1 || true
+  entry_remove nightdrive-games
   echo "Games is out of your apps; the Xbox button opens the Launcher's Games instead."
 }
 

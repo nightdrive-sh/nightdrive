@@ -35,7 +35,7 @@ QtObject {
     function toggle() {
         if (!on) return
         all = !all
-        win.reload(false)
+        win.searchAgain()
     }
     // ⌥F with a Mac layout's level-3 ⌥ (kit/AppOption.qml), which the window's Alt+F never sees: from the search field
     // (ThreadList.qml); the list's keys have their own (MailKeys.qml). True when it took the key
@@ -61,8 +61,9 @@ QtObject {
             let left = where.length
             for (const i of where) {
                 const f = i
-                nm.run(["search", "--output=threads", "(" + q + ") and " + terms[f]], out => {
-                    found[f] = out.split("\n").filter(x => x).map(x => x.replace(/^thread:/, ""))
+                nm.json(["search", "--format=json", "--output=threads", "(" + q + ") and " + terms[f]], JSON.parse, null, ids => {
+                    if (!ids) win.mailReading.missed()
+                    found[f] = ids || []
                     if (--left) return
                     for (const t of list) {
                         const h = where.find(n => found[n].indexOf(t.thread) >= 0)

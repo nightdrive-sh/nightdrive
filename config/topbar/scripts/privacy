@@ -2,8 +2,8 @@
 # Which apps are using the microphone and the camera right now, for the top bar's microphone and camera modules
 # (scripts/status microphone|camera) and their menus (quickshell/PrivacyApps.qml). Prints one line of JSON: {"mic": [app names], "camera": [app names]}.
 # MacBooks have a camera light but no microphone light, so the bar shows both instead.
-#   mic     PipeWire streams recording audio (running), except recordings of an output (a sink's monitor: screen
-#           recorders' system sound), peak meters and the Volume menu's own mic meter (shown only while it is open)
+#   mic     PipeWire streams recording audio (running), except recordings of only an output (a sink's monitor: screen
+#           recorders' system sound; with the microphone mixed into it, it counts), peak meters and the Volume menu's own mic meter (shown only while it is open)
 #   camera  PipeWire video streams, and processes that opened a camera device themselves (/dev/video*: ffmpeg, a browser
 #           using V4L2); devices without :capture: in udev (video decoders) aren't cameras
 # An app's name is its desktop entry's Name (found by the program's file name), else what it calls itself.
@@ -39,7 +39,8 @@ streams=$(jq -r --argjson own "$OWN_NODES" '
          and ($p["stream.monitor"] // false) != true and $p["media.name"] != "Peak detect"
          and ($own | index($p["node.name"])) == null
          and ([ $links[] | select(.["input-node-id"] == $id)
-                | $nodes[(.["output-node-id"] | tostring)].info.props["media.class"] ] | index("Audio/Sink")) == null
+                | $nodes[(.["output-node-id"] | tostring)].info.props["media.class"] ]
+              | index("Audio/Sink") == null or any(. // "" | startswith("Audio/Source")))
     then "mic" else empty end
   | [., $p["application.name"], ($p["application.process.binary"] // "")] | @tsv' <<<"$dump" 2>/dev/null)
 

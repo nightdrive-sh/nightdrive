@@ -17,24 +17,18 @@
 -- While a layer has the keyboard (the launcher, a menu: keyboard-layer.lua, #3206), Hyprland gave the window none, and
 -- any focus dispatch here would take the keyboard from the layer: then nothing is focused.
 --
--- One started by `nightdrive testwin` (NIGHTDRIVE_TESTWIN=<its name> in its environment, set whether or not a session
--- started it) goes to its slot on the test screen instead, out of sight (test-display.lua, #3933).
+-- One started by `nightdrive testwin` (NIGHTDRIVE_TESTWIN=<its name> in its environment or an ancestor's:
+-- test-process.lua; set whether or not a session started it) goes to its slot on the test screen instead, out of sight
+-- (test-display.lua, #3933). One with no place there (its slot or the test screen has gone) is killed: a test window
+-- never shows on the desk (#5747).
 
 local MARK = "\0CLAUDECODE=1\0"   -- in /proc/PID/environ, NUL-separated (a NUL is put before the first variable)
 
 local held = require("keyboard-layer").held
+local DeskRestore = require("desk-restore")
 local TestDisplay = require("test-display")
+local TestProcess = require("test-process")
 local quiet_focus = require("quiet-focus")   -- gives the keyboard back without moving the pointer
-
--- The window's process environment, a NUL before each variable, or nil
-local function environ(w)
-    if not (w and w.pid and w.pid > 0) then return nil end
-    local f = io.open("/proc/" .. w.pid .. "/environ", "rb")
-    if not f then return nil end
-    local env = f:read("a") or ""
-    f:close()
-    return "\0" .. env
-end
 
 -- The window that had the keyboard before w: the lowest focus history id but w's own
 local function before(w)
@@ -46,13 +40,10 @@ local function before(w)
     return prev
 end
 
--- What an agent's window is: its test screen's name (from testwin) or true, else nil
+-- What an agent's window is: its test window's name (from testwin) or true, else nil
 local function agent(w)
-    local env = environ(w)
-    if not env then return nil end
-    local test = env:match("\0NIGHTDRIVE_TESTWIN=([^\0]+)")
-    if test then return test end
-    return env:find(MARK, 1, true) and true or nil
+    if not (w and w.pid and w.pid > 0) then return nil end
+    return TestProcess.name(w.pid) or TestProcess.environ(w.pid):find(MARK, 1, true) and true or nil
 end
 
 -- Windows in their map: address -> { kind = agent(w), regroup = auto_group to turn back on }
@@ -71,6 +62,8 @@ hl.on("window.open_early", function (w)
     if not kind then return end
     local p = { kind = kind, regroup = hl.get_config("group.auto_group") == true }
     mapping[w.address] = p
+    -- A test window that opens full screen is so on the user's workspace first, before window.open moves it
+    local desk = kind ~= true and DeskRestore.note()
     local win = "address:" .. w.address
     hl.dispatch(hl.dsp.window.set_prop({ prop = "no_focus", value = "1", window = win }))
     if p.regroup then hl.config({ group = { auto_group = false } }) end
@@ -80,6 +73,7 @@ hl.on("window.open_early", function (w)
         regroup(p)
         if mapping[w.address] == p then mapping[w.address] = nil end
         pcall(hl.dispatch, hl.dsp.window.set_prop({ prop = "no_focus", value = "unset", window = win }))
+        if desk then DeskRestore.put_back(desk) end
     end, { timeout = 1, type = "oneshot" })
 end)
 
@@ -93,6 +87,7 @@ hl.on("window.open", function (w)
     local prev = before(w)
     if w.group then w.group:remove(w) end
     local away = test and TestDisplay.take(w, test)
+    if test and not away then TestDisplay.refuse(w) end
     local now = hl.get_active_window()
     if now and now.address == w.address and not held() then
         if prev then
@@ -103,4 +98,21 @@ hl.on("window.open", function (w)
             if here then quiet_focus({ monitor = here.name }) end
         end
     end
+end)
+
+-- A test window that leaves the test screen later: full screen on a screen the program picked (a player, a page's
+-- requestFullscreen) takes it there, past window.open. It is refused as one with no place, after the move is over, and
+-- the desk put back: the event comes before Hyprland focuses that screen and ends the user's own full screen there.
+hl.on("window.move_to_workspace", function (w)
+    local ws = w and w.workspace and w.workspace.name
+    if not ws or TestDisplay.is(ws) or TestDisplay.nowhere(ws) then return end
+    local test = w.pid and TestProcess.name(w.pid)
+    if not test then return end
+    TestDisplay.why(test, "window", "desk")
+    local desk, address, pid = DeskRestore.note(), w.address, w.pid
+    hl.timer(function ()
+        -- A dispatch to a window that has closed would be an error on the user's screen
+        if hl.get_window("address:" .. address) then TestDisplay.refuse({ address = address, pid = pid }) end
+        DeskRestore.put_back(desk)
+    end, { timeout = 1, type = "oneshot" })
 end)

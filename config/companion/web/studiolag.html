@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio's delay</title>
+<!-- How long a finger's change takes from this device to Studio's window and back (#5726). Opened by its address, linked
+     from nowhere: for whoever works on the control surface. It changes nothing in the song. -->
+<style>
+  body { font: 17px/1.5 system-ui, sans-serif; background: #17151f; color: #eee; margin: 0; padding: 32px; }
+  button { font: inherit; padding: 14px 28px; border: 0; border-radius: 12px; background: #a86be0; color: #fff; }
+  button:disabled { opacity: .5; }
+  pre { font-size: 20px; white-space: pre-wrap; }
+</style>
+<h1>Studio's delay</h1>
+<p>Have Studio open on the computer, then tap Measure (about 15 s).</p>
+<button id="go" disabled>Measure</button>
+<pre id="out">Connecting…</pre>
+<script type="module" src="studiolag.js"></script>
+</html>

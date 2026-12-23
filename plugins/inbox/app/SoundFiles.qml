@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.kit
-import "FileUrl.js" as FileUrl
+import "kit/FilePath.js" as FilePath
 
 // The message's sound files (ogg, wav, mp3, m4a, flac, opus), a row each with a play button, the length and a thin bar
 // of the place in it (SoundRow). They play here, through the kit's AppAudio: one at a time, so playing another stops the
@@ -99,7 +99,7 @@ Column {
             progress: loaded ? player.progress : 0
             clock: root.clock
             onPlay: root.play(index)
-            onOpen: Qt.openUrlExternally(FileUrl.of(modelData.path))
+            onOpen: Qt.openUrlExternally(FilePath.url(modelData.path))
             onCopy: { Quickshell.execDetached(["wl-copy", modelData.name]); root.notice("Copied " + modelData.name, false) }
         }
     }

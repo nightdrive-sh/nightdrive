@@ -129,6 +129,70 @@
       }
     },
     {
+      "name": "restart.held",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A restart was asked for, but a program's lock or the system refused it: the computer stays on.",
+      "data": {
+        "why": "the reason, in words",
+        "who": "the programs that hold the lock (akmods), empty when it was refused for another reason"
+      },
+      "examples": [
+        "when a restart doesn't go through"
+      ],
+      "source": "hypr/scripts/session-end, through shutdown-held (#5822)",
+      "notify": {
+        "title": "The computer didn't restart",
+        "body": "{why}",
+        "icon": "lucide:rotate-cw",
+        "urgency": "critical",
+        "app": "Nightdrive",
+        "tag": "shutdown-held",
+        "actions": [
+          {
+            "label": "Restart anyway",
+            "run": [
+              "sh",
+              "-c",
+              "nightdrive power restart --by button --anyway || true"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "shutdown.held",
+      "kind": "event",
+      "area": "signals",
+      "summary": "A shutdown was asked for, but a program's lock or the system refused it: the computer stays on.",
+      "data": {
+        "why": "the reason, in words",
+        "who": "the programs that hold the lock (akmods), empty when it was refused for another reason"
+      },
+      "examples": [
+        "when the computer refuses to shut down"
+      ],
+      "source": "hypr/scripts/session-end, through shutdown-held (#5822)",
+      "notify": {
+        "title": "The computer didn't shut down",
+        "body": "{why}",
+        "icon": "lucide:power",
+        "urgency": "critical",
+        "app": "Nightdrive",
+        "tag": "shutdown-held",
+        "actions": [
+          {
+            "label": "Shut down anyway",
+            "run": [
+              "sh",
+              "-c",
+              "nightdrive power shutdown --by button --anyway || true"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "sleep.before",
       "kind": "event",
       "area": "signals",

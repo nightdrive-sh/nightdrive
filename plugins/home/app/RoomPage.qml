@@ -66,6 +66,21 @@ Item {
         go(Math.max(0, i >= 0 ? i : places.findIndex(p => p.kind !== "chip")), true)
     }
     function goTo(k) { const i = places.findIndex(p => p.key === k); if (i >= 0) go(i) }
+    // The same for anything on the page, what is closed around it opened (⌘K); false: it isn't there any more
+    function show(k) {
+        const p = room ? Page.places(store.types, room, true).find(q => q.key === k) : null
+        if (!p) return false
+        const o = Object.assign({}, open)
+        if (p.section) o[Page.sectionKey(p.section)] = true
+        if (p.kind === "member") o[p.block.id] = true
+        open = o
+        goTo(k)
+        settling.left = 6
+        settling.restart()
+        return true
+    }
+    // What was just opened, or a page just come in sight, has its places only after a frame or two: in sight again then
+    Timer { id: settling; property int left: 0; interval: 30; repeat: true; onTriggered: { page.reveal(); if (--left <= 0) stop() } }
     function ends(last) { go(last ? places.length - 1 : 0) }
 
     property var placed: ({})             // key → its Block or SectionView, each putting itself here

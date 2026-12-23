@@ -32,6 +32,55 @@ STAND_INS = {
 }
 
 
+# AppReload's watch, in every app
+STAYS = ("reload_watch.py",)
+
+# Ceilings, in seconds, for a machine busy with other tests (six verifies at once, #5750): each wait ends as soon as what
+# it is for has come, so an idle machine never sees them, and one that runs out means a hang, not a slow machine
+START = 120         # the window's first answer
+ANSWER = 90         # one answer from it, over the socket or its IPC
+DATA = 60           # until()'s
+COMMAND = 60        # the commands a key started
+RESTS = 4           # one that neither ran nor waited for a core this long stays (a watch), rather than being slow
+
+
+def children(pid):
+    """The processes pid started, by any of its threads."""
+    out = set()
+    try:
+        for task in os.listdir("/proc/%s/task" % pid):
+            out |= set(Path("/proc/%s/task/%s/children" % (pid, task)).read_text().split())
+    except OSError:                 # it ended in between
+        pass
+    return out
+
+
+def working(pids):
+    """(whether one of pids, or of what they started, runs or waits for a core or the disk now; what they have used so
+    far, to be compared with the next time's: a command that slept both times may have worked in between)"""
+    now, used, todo, seen = False, [], list(pids), set()
+    while todo:
+        pid = todo.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        try:
+            stat = Path("/proc", pid, "stat").read_text().rpartition(")")[2].split()
+        except OSError:
+            continue
+        now = now or stat[0] in "RD"
+        used.append((pid, stat[11], stat[12]))
+        todo += children(pid)
+    return now, sorted(used)
+
+
+def stays(cmdline, names):
+    """Whether a /proc cmdline is one of the commands named: each word of a name ends one of its arguments, so
+    "cli.py watch" is python3 /…/lib/cli.py watch --json, and neither `cli.py devices` nor another program's watch."""
+    args = cmdline.decode(errors="replace").split("\0")
+    return any(all(any(a.endswith(word) for a in args) for word in name.split()) for name in names)
+
+
 def mirror(root, folder, to, stand_ins):
     """The checkout root under to, linked but for the app's folder and the kit, whose files are linked one by one with
     the stand-ins among them. The app's folder there: a kit link that leads out of it leads to the mirror's kit."""
@@ -59,9 +108,10 @@ def mirror(root, folder, to, stand_ins):
 
 class App:
     """qs -p folder in a home that fill(home, env) wrote. stubs: commands that answer in place of the real ones, name →
-    script. stand_ins: files of the checkout in the app's own words, path in the repo → QML (over STAND_INS). Use as a context; press() and state() go to the window."""
+    script. stand_ins: files of the checkout in the app's own words, path in the repo → QML (over STAND_INS). stays: the
+    app's commands that run as long as it does (stays()). Use as a context; press() and state() go to the window."""
 
-    def __init__(self, folder, fill=None, stubs=None, env=None, root=ROOT, stand_ins=None):
+    def __init__(self, folder, fill=None, stubs=None, env=None, root=ROOT, stand_ins=None, stays=()):
         self.log = None
         self.root, self.env = testwin_home.make(repo=str(root), window=NAME)
         for k in ("WAYLAND_DISPLAY", "DISPLAY"):
@@ -74,7 +124,7 @@ class App:
             path.write_text(text)
             path.chmod(0o755)
         self.proc = self.sock = None
-        self.steady = set()
+        self.steady, self.stays = set(), (*STAYS, *stays)
         try:
             self.folder = mirror(root, folder, os.path.join(self.root, "tree"), {**STAND_INS, **(stand_ins or {})})
             if fill:
@@ -90,7 +140,7 @@ class App:
     def __exit__(self, *_):
         self.close()
 
-    def start(self, seconds=20):
+    def start(self, seconds=START):
         self.log = open(os.path.join(self.root, "log"), "a")
         # Its windows take what other tests leave: beside them one that times its steps failed (Home's columns_test)
         self.proc = subprocess.Popen(["nice", "-n", "10", "qs", "-p", str(self.folder)], env=self.env, cwd=self.home, stdout=self.log,
@@ -103,7 +153,7 @@ class App:
                 sock = socket.socket(socket.AF_UNIX)
                 try:
                     sock.connect("/proc/self/fd/%d/nightdrive/testwin/keys.sock" % here)
-                    sock.settimeout(10)
+                    sock.settimeout(ANSWER)
                     self.sock, self.lines = sock, sock.makefile("r")
                     return
                 except OSError:
@@ -122,21 +172,16 @@ class App:
     def call(self, target, *args):
         """The app's own IPC, for what no key does."""
         r = subprocess.run(["qs", "ipc", "--pid", str(self.proc.pid), "call", target, *map(str, args)], env=self.env,
-                           cwd=self.home, capture_output=True, text=True, timeout=20)
+                           cwd=self.home, capture_output=True, text=True, timeout=ANSWER)
         return r.stdout.strip()
 
     def busy(self):
-        """The commands of the app that run now (a store's reread, a delete), but for those that stay (a watch).
-        AppReload's stays in every app: known by its name, as finding it out cost each window press()'s 4 s (#5713)."""
-        try:
-            pids = set(Path("/proc/%d/task/%d/children" % (self.proc.pid, self.proc.pid)).read_text().split())
-            for task in os.listdir("/proc/%d/task" % self.proc.pid):
-                pids |= set(Path("/proc/%d/task/%s/children" % (self.proc.pid, task)).read_text().split())
-        except OSError:
-            return set()
+        """The commands of the app that run now (a store's reread, a delete), but for those that stay (a watch),
+        known by their names: finding one out costs press()'s RESTS each time it starts (#5713, #5715)."""
+        pids = children(self.proc.pid)
         for pid in pids - self.steady:
             try:
-                if b"reload_watch.py" in Path("/proc", pid, "cmdline").read_bytes():
+                if stays(Path("/proc", pid, "cmdline").read_bytes(), self.stays):
                     self.steady.add(pid)
             except OSError:             # it ended in between
                 pass
@@ -146,15 +191,32 @@ class App:
         """The keys, and the window's state once the commands they started are done and it holds still for quiet ms; {}
         when the program ended. A machine busy with other tests is slow to show what a key did: time alone can't tell."""
         s = self.ask({"keys": chords, "quiet": quiet, "width": width})
-        end = time.monotonic() + 4
+        began = rested = time.monotonic()
+        before, worked = None, False
         while s and (left := self.busy()):
-            if time.monotonic() > end:
+            worked = True
+            now, used = working(left)
+            if now or used != before:
+                rested, before = time.monotonic(), used
+            if time.monotonic() - rested > RESTS or time.monotonic() - began > COMMAND:
                 self.steady |= left
+                self.tell(left, time.monotonic() - began)
                 break
             time.sleep(0.02)
-            if not self.busy():
-                s = self.ask({"keys": [], "quiet": quiet})
-        return s
+            if not self.busy():             # what it answered may start another
+                s, worked = self.ask({"keys": [], "quiet": quiet}), False
+        # It ended between two looks: s is from before
+        return self.ask({"keys": [], "quiet": quiet}) if s and worked and not self.busy() else s
+
+    def tell(self, pids, seconds):
+        """What a key was waited for in vain, on stderr: a command that stays and isn't in stays, or one that hangs."""
+        for pid in pids:
+            try:
+                args = Path("/proc", pid, "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+            except OSError:
+                continue
+            if args:                    # one that just ended has none
+                print("appkeys: waited %.0f s for %s" % (seconds, args.strip()), file=sys.stderr)
 
     def ask(self, request):
         try:
@@ -175,7 +237,7 @@ class App:
     def resize(self, width):
         return self.press(quiet=200, width=width)
 
-    def until(self, test, seconds=10):
+    def until(self, test, seconds=DATA):
         """The state once test holds and it is still, or as it is when the time is out."""
         end, s = time.monotonic() + seconds, self.state()
         while s and not test(s) and time.monotonic() < end:

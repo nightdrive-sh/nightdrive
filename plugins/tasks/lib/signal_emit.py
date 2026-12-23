@@ -8,9 +8,11 @@ change never depends on the bus. Kept to the standard library: Tasks works witho
 
 import json
 import os
-import socket
+import sys
 import time
-import uuid
+
+sys.path.append(os.path.join(os.path.dirname(os.path.realpath(__file__)), "../../../config/signals"))
+import signal_send  # noqa: E402
 
 SRC = "tasks"
 FIELD_MAX = 300   # characters of a title in a signal: a fact, not the whole note
@@ -19,15 +21,11 @@ FIELD_MAX = 300   # characters of a title in a signal: a fact, not the whole not
 SAID = os.environ.pop("NIGHTDRIVE_TASKS_BY", "")
 
 
-def socket_path():
-    """The bus's emit socket, or None without XDG_RUNTIME_DIR: the session and its units always have it, a test's bare
-    environment doesn't, and must not reach the user's bus through /run/user/UID. NIGHTDRIVE_TASKS_NO_SIGNALS: a test
-    window on a tasks dir of its own (a test window's), which needs the desktop's XDG_RUNTIME_DIR for Wayland but whose
-    changes are no real tasks for the user's rules"""
-    if os.environ.get("NIGHTDRIVE_TASKS_NO_SIGNALS"):
-        return None
-    base = os.environ.get("XDG_RUNTIME_DIR")
-    return os.path.join(base, "nightdrive", "emit.sock") if base else None
+def send(topic, data, key=None):
+    """One event to the bus; False when it isn't running. NIGHTDRIVE_TASKS_NO_SIGNALS: a test window on a tasks dir of
+    its own, which needs the desktop's XDG_RUNTIME_DIR for Wayland but whose changes are no real tasks for the user's
+    rules"""
+    return not os.environ.get("NIGHTDRIVE_TASKS_NO_SIGNALS") and signal_send.send(SRC, topic, data, key)
 
 
 def by():
@@ -38,24 +36,6 @@ def by():
     if SAID in ("user", "claude"):
         return SAID
     return "claude" if os.environ.get("NIGHTDRIVE_MCP") or os.environ.get("CLAUDECODE") else "user"
-
-
-def send(topic, data, key=None):
-    """One event to the bus; False when it isn't running"""
-    msg = {"v": 1, "t": topic, "kind": "event", "id": uuid.uuid4().hex[:8], "ts": time.time(), "src": SRC,
-           "data": data, **({"key": key} if key else {})}
-    path = socket_path()
-    if path is None:
-        return False
-    s = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    s.setblocking(False)
-    try:
-        s.sendto(json.dumps(msg, ensure_ascii=False).encode(errors="replace"), path)
-        return True
-    except OSError:
-        return False
-    finally:
-        s.close()
 
 
 def data_of(r, who=None):

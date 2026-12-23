@@ -13,8 +13,8 @@ rules_rows.py), and the rule's runner waits for the unlock. Each reminder is tol
 taken out of the rules under their lock before it is told, so the login's restore and the bus's login rule can't tell
 one twice, and neither needs the other first.
 
-Each function takes `s`, the remind script as a namespace (its state, arm, armed, disarm, tell, take_row…), looked up
-at each use, so a test's patch of remind.X reaches here too.
+Each function takes `s`, the remind script as a namespace (its state, arm, armed, disarm, take_row,
+remind_open…), looked up at each use, so a test's patch of remind.X reaches here too.
 """
 import sys, time
 
@@ -43,15 +43,47 @@ def note(r, now):
     return events.describe(r, now)
 
 
-def tell_all(s, rows, tries=1):
+def open_all(s, rows):
+    """Every one of them open (remind_open.record) and told to the phone, before any banner: the first banner may wait
+    for Quickshell, and one that is neither in the rules nor open meanwhile can't be answered, so the phone's Done or
+    Later was lost (#5753). → the open rows to ring; a comeback that no longer waits for its hour has none."""
     now = time.time()
-    for r in rows:   # after the rows are saved: a banner that hangs doesn't keep the lock
-        s.tell(r["id"], r["message"], note(r, now), tries=tries, again=bool(r.get("again")), signal=r.get("signal"))
+    opened = []
+    for r in rows:
+        o = s.remind_open.record(r["id"], r["message"], note(r, now), again=bool(r.get("again")),
+                                 signal=r.get("signal"), row=r)
+        if o is not None:
+            opened.append((o, r))
+    for o, r in opened:
+        s.remind_open.came(o["id"], o["message"], o["note"], r)
+    return [o for o, _ in opened]
+
+
+def unanswered(s, o):
+    """Whether o is still open as it was recorded: not done, put off or closed since, nor told again by another."""
+    return any(x["id"] == o["id"] and x["came"] == o["came"] and not x.get("closed") for x in s.remind_open.listed())
+
+
+def ring_all(s, opened, tries=1):
+    """Their banners one by one, none for one answered while it waited its turn or for Quickshell: asked before each
+    try, so the tries are here and not remind_open.banner's."""
+    for o in opened:
+        for left in reversed(range(tries)):
+            if not unanswered(s, o):
+                break
+            if not left:
+                s.remind_open.ring(o)   # the last try: a notification when there is no banner
+            elif s.remind_open.banner(o["id"], o["message"], o["note"]):
+                break
+            else:
+                time.sleep(2)
 
 
 def restore(s):
     """At login: missed times and login's reminders told, an arrival that came under the last session's lock too; the
-    timers that went with the last session armed again. Wake's reminders wait for a wake."""
+    timers that went with the last session armed again. Wake's reminders wait for a wake. The missed times ask the Hub
+    first: the phone may have them, done or put off already (remind_hub.settle, #5733)."""
+    s.remind_hub.settle()
     now = time.time()
 
     def due(r):
@@ -63,12 +95,12 @@ def restore(s):
             return True
         return r.get("state") == "unlock" or r["on"] == "login" and events.ready(r, now)
 
-    told = take(s, due)
+    opened = open_all(s, take(s, due))   # at once: until then the phone's answer finds nothing
     with s.state() as rows:
         for r in rows:
             if s.timed(r) and r.get("state") is None and not s.armed(r["id"]):
                 s.arm(r)
-    tell_all(s, told, tries=10)
+    ring_all(s, opened, tries=10)   # Quickshell may still be starting
     s.remind_open.login(s)   # a closed one's comeback at login (#4270): rung once, then only the list
 
 
@@ -84,7 +116,7 @@ def expire(s, rid):
     r = s.take_row(rid, expired=True)
     if r is not None:
         r["expired"] = True
-        tell_all(s, [r])
+        ring_all(s, open_all(s, [r]))
 
 
 if __name__ == "__main__":

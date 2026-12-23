@@ -41,6 +41,8 @@ appstream-data
 cliphist
 grim
 slurp
+# Screen recording (⌘⌥R, hypr/scripts/screen-record)
+wf-recorder
 # Screenshot › Copy text (⌘⌃S) reads a region's text: the locale's other languages come with install.sh (config/system/ocr-languages)
 tesseract
 tesseract-langpack-eng

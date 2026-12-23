@@ -37,11 +37,6 @@ ShellRoot {
         readonly property int headerHeight: 22
         readonly property int headerGap: 30
         readonly property int barHeight: 54
-        // Mail's lines (#3977): the logo's top (Tasks' place), the search's and the bar's top level with it, the first rows' top
-        FontMetrics { id: name17; font.family: c.mono; font.pixelSize: 17; font.weight: Font.Bold }
-        readonly property int logoTop: c.top - (c.compact ? 0 : 2) - 2
-        readonly property int barTop: c.top - (c.compact ? 0 : 2) - 7
-        readonly property real rowsTop: c.top - (c.compact ? 0 : 2) + Math.ceil(name17.height) + (c.compact ? 18 : 28)
         readonly property bool onePane: width < onePaneMax
         property var sidebarChoice: null
         property var navChoice: null
@@ -195,8 +190,8 @@ ShellRoot {
                 store: store
                 headerHeight: 2 * 18 + win.headerHeight
                 titleSize: 19                       // the logo as Tasks' and Mail's (#3977)
-                titleY: win.logoTop
-                contentTop: win.rowsTop
+                titleY: c.logoTop
+                contentTop: c.rowsTop
                 active: activeFocus
                 onChosen: if (win.onePane) win.navOpen = false
             }
@@ -208,8 +203,8 @@ ShellRoot {
                 Layout.preferredWidth: win.onePane ? -1 : Math.max(280, Math.min(460, win.width * 0.32 - 20))   // as Mail's (#4237)
                 barHeight: win.barHeight
                 searchHeight: 36
-                searchTop: win.barTop
-                firstRow: win.rowsTop
+                searchTop: c.barTop
+                firstRow: c.rowsTop
                 Layout.fillWidth: win.onePane
                 c: win.look
                 store: store
@@ -231,8 +226,8 @@ ShellRoot {
                 store: store
                 onePane: win.onePane
                 barHeight: win.barHeight
-                barTop: win.barTop
-                firstRow: win.rowsTop
+                barTop: c.barTop
+                firstRow: c.rowsTop
                 focus: true
                 onBack: win.listOpen = true
                 onArchive: win.archive()

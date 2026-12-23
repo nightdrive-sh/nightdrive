@@ -141,10 +141,7 @@ Item {
     property int menuRegion: 0
     function openMenu(item, pos, span) {
         menuRegion = span.id
-        spot.parent = item
-        spot.x = pos.x - 24
-        spot.y = pos.y
-        menu.open(spot, [
+        menu.openAt(item, pos, [
             { id: "select", text: "Select Notes", glyph: "mouse-pointer-click" },
             { id: "unlink", text: "Unlink", glyph: "unlink", keys: "u" },
             { id: "delete", text: span.source ? "Delete Source" : "Delete Copy", glyph: "trash-2", line: true }
@@ -163,8 +160,6 @@ Item {
         else if (id === "unlink") unlink([menuRegion])
         else if (id === "delete") removeRegion(menuRegion)
     }
-
-    Item { id: spot; width: 1; height: 0 }
 
     AppMenu {
         id: menu

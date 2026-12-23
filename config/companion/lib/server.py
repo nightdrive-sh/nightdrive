@@ -20,6 +20,7 @@ import cards
 import forgeview
 import control
 import inbox
+import linger
 import media
 import mic
 import mic_socket
@@ -69,11 +70,20 @@ class State(state.State):
         return WEBFILES.version()
 
 
-class Handler(BaseHTTPRequestHandler):
+class Handler(linger.Linger, BaseHTTPRequestHandler):
     server_version = "NightdriveCompanion"
     state: State = None
     owner: access.Owner = None
     port = 0                # the demo's, for its Host check
+
+    def setup(self):
+        # Each small write at once: Studio's control surface sends several a second, and Nagle's algorithm holds one back
+        # until the last one's acknowledgement, up to 40 ms (#5726). Not on the old Unix socket, which knows no such option
+        self.disable_nagle_algorithm = self.request.family == socket.AF_INET
+        # The request's own from here to its end: a test puts a new State on the class while the last one's event stream is
+        # still closing, and that stream's watch(-1) taken off the new one stopped its looks (#5749)
+        self.state = type(self).state
+        super().setup()
 
     def log_message(self, fmt, *args):
         pass
@@ -106,8 +116,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/state":
             return self._send(200, self.state.json.encode())
         if path == "/api/push":
-            # the VAPID key the app registers with its relay; 404 without push (push.py, #4361)
-            return self._send(*push.api(self.state.push, "GET", None))
+            return self._send(*push.api(self.state.push, "GET", None))      # the VAPID key, for the app's relay (#4361)
+        if path == "/api/places":       # the circles the app watches (placesapi.py, #5790)
+            return self._send(*self.state.places.get())
         if path == "/api/presets":
             return self._send(200, control.presets())
         if path == "/api/events":
@@ -145,9 +156,12 @@ class Handler(BaseHTTPRequestHandler):
             code, body, ctype = self.state.deck.get(parts[2:], parse_qs(self.path.partition("?")[2]))
             return self._cover(body, ctype) if ctype else self._send(code, body)
         if parts[:2] == ["api", "studio"]:
+            if parts[2:] == ["live"]:
+                return self.state.studiolive.stream(self)      # Studio's control surface (studiolive.py, #5726)
             # the Studio view's songs, every computer's from the Hub's folder, and one to play (studioview.py, #5328)
             if len(parts) == 2:
-                return self._send(200, studioview.demo(time.time()) if self.state.demo else studioview.songs())
+                songs = studioview.demo(time.time()) if self.state.demo else studioview.songs()
+                return self._send(200, dict(songs, control=self.state.studiolive.installed()))
             path = studioview.file(parts[2:])
             return media.send(self, path, "audio/mp4") if path else self._send(404, {"error": "No such song"})
         if parts[:2] == ["api", "forge"]:
@@ -319,6 +333,11 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._send(400, {"error": "The body isn't JSON"})
         parts = self.path.split("?")[0].strip("/").split("/")[1:]   # after "api"
+        if parts == ["studio", "live"]:
+            # an iPad's fingers on the song open in Studio (studiolive.py, #5726)
+            return self._send(*self.state.studiolive.post(body))
+        if parts == ["studio", "open"]:
+            return self._send(*self.state.studiolive.open_studio())
         if parts[:1] == ["forge"]:
             # the Forge page's Pause, Go on, Stop and Cancel: `nightforge`'s own commands (forgeview.py, #5499)
             return self._send(*forgeview.post(self.state.forge, parts[1:], body))
@@ -372,10 +391,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
         if parts == ["push", "subscribe"]:
             return self._send(*push.api(self.state.push, self.command, body))
-        if parts[:1] in (["deck"], ["vnc"], ["ask"], ["cards"], ["remind"]):
+        if parts[:1] in (["deck"], ["vnc"], ["ask"], ["cards"], ["remind"], ["places"]):
             # Deck's controls, the Deck view's play, queue, seek, speaker and volume (deckapi.py); vncshare.py's screen;
             # a request to Ask Claude, its Stop (ask.py); a confirmation card's Allow or Deny (cards.py); a reminder's
-            # Done or Later from the phone's notification (remindapi.py)
+            # Done or Later from the phone's notification (remindapi.py); where the phone came or went (placesapi.py)
             code, answer = getattr(self.state, parts[0]).post(parts[1:], body)
             self.state.wake.set()
             return self._send(code, answer)

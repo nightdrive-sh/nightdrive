@@ -38,7 +38,8 @@ code](https://github.com/nightdrive-sh/nightdrive-hub) at the commit this Nightd
 enable-linger`; run them and `setup here` again.
 
 **Over ssh**, that machine needs Linux with systemd, Python 3.9 or newer with sqlite3, tar, Tailscale logged in to your
-tailnet, and a user of yours who may use sudo (not root). Nothing changes there until you answer yes to what setup
+tailnet, and a user of yours who may use sudo (not root). It logs in first: answer the password, or approve the key in
+1Password, within two minutes. Nothing changes there until you answer yes to what setup
 lists, which names the Hub's code; then it copies that code's tracked files there, runs `install-server.sh` and the two sudo steps there (sudo asks for that
 machine's password). On a tagged machine the Hub's owner is your Tailscale login here.
 
@@ -258,8 +259,17 @@ The Hub keeps every version of every file. Each night it lets go of versions rep
 data to `~/nightdrive-hub-backup` on the same machine, and checks the data. `install-server.sh` sets this up; a run
 that finds a problem shows in `systemctl --user --failed` there.
 
-That copy guards against mistakes, not against losing the machine: [`nightdrive backup`](backup.md) on the Hub's
-machine takes it elsewhere every day. The commands, on the Hub's machine:
+That copy guards against mistakes, not against losing the machine. To have it elsewhere too:
+
+- **A Hub's machine with Nightdrive**: [`nightdrive backup`](backup.md) there takes it along every day.
+- **Without** (a server): `install-server.sh --offsite REPO` there sends it with [restic](https://restic.net) after
+  each nightly run, to a server over SSH (a Hetzner Storage Box), S3 or another disk. Setting it up and getting the
+  Hub back from it: the Hub's [README](https://github.com/nightdrive-sh/nightdrive-hub#off-the-machine). **Save the
+  password it makes** in your password manager. "Unknown option: --offsite" means older Hub code: get the newer
+  first ([Updating the Hub](#updating-the-hub)). Settings › Hub and `nightdrive hub status` say when it last went; the
+  top bar shows a red box with a cross once none has in 3 days.
+
+The commands, on the Hub's machine:
 
 ```sh
 cd ~/.local/share/nightdrive-hub
@@ -321,6 +331,38 @@ newer (EL9 is fine) and Claude Code installed for your user (`curl -fsSL https:/
   itself stays valid until you revoke it at [claude.ai/settings/claude-code](https://claude.ai/settings/claude-code).
   Do that if the machine may have been compromised.
 - **Its log:** `sudo journalctl -u nightdrive-hub-ask` on that machine.
+
+## Reminders on the Hub
+
+Optional: a [reminder](reminders.md#reminders) set for a time comes to your phone ([Companion](companion.md)) from the
+Hub's machine when your computer is asleep, off or out of reach.
+
+```sh
+nightdrive hub setup you@server rules on   # or here
+nightdrive hub setup you@server rules off
+```
+
+`rules on` checks the machine first and lists what it will do before anything changes. That machine needs
+python3-cryptography; nothing there needs sudo. Settings › Hub shows whether it is on.
+
+- **What runs:** `nightdrive-hub-rules`, a user service beside the Hub and a client of it like your computers. Its code
+  (a few files) is in `~/.local/share/nightdrive/hub-rules`.
+- **Once, not twice:** the Hub waits a minute past the time and sends a reminder only when its computer hasn't told it.
+  One you cancel never comes. A computer that was cut off from the Hub for that minute may tell it too.
+- **On waking:** the computer asks the Hub (20 seconds at most) before it shows a reminder that came meanwhile. It shows
+  until Done there, and the phone isn't told again. *Done* and *Later* pressed on the phone go
+  through the Hub when the computer doesn't answer, and the computer does them as it wakes: one done on the phone never
+  shows there. The phone needs the Hub's address (its computers' screen › Hub).
+- **Which reminders:** those with a time. Waking, login and places happen on the computer; your phone's arrival at a place waits on the Hub for it. Do Not Disturb on a computer
+  that is off doesn't hold them.
+- **Another machine:** `rules on` there moves it, even when the old one is gone; what is left on the old one sends
+  nothing. A computer that leaves the Hub takes its reminders along.
+- **Which phone:** the ones with *Notifications* on for the computer that has the reminder.
+- **What the Hub has:** every computer's waiting reminders and the keys that notify its phones, unencrypted on its disk
+  as everything there. What goes to the phone is end-to-end encrypted.
+- **Updating:** `nightdrive update` copies newer code there over ssh, or lists the command when it can't, or
+  when the address is new to this computer (`nightdrive hub setup you@server rules update`, once). After the Hub is set up again, run `rules on` again.
+- **Its log:** `journalctl --user -u nightdrive-hub-rules` on that machine.
 
 ## Chat on the Hub
 

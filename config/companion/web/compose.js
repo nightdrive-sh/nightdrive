@@ -53,7 +53,7 @@ export function compose(target = "window", { title: own, words: give, write: typ
     <div class="writing" hidden>
       <textarea placeholder="Write it"></textarea>
       <div class="row cm-send"><button class="pill pic" hidden>${icon("image-plus", 16)}Picture</button><span class="spacer"></span>
-        <button class="pill main go">${icon("send", 16)}Send</button></div>
+        <button class="pill main go">${icon("arrow-up", 16, 1.75)}Send</button></div>
     </div>
     <div class="row"><button class="pill write">${icon("keyboard", 16)}Write</button></div>`);
   const said = s.el.querySelector(".said");

@@ -8,6 +8,7 @@ VNC: they go wherever Hyprland's keyboard is, unlike testwin keys) must keep rea
 test screen maps a layer that asks for the keyboard:
 - an exclusive one: its program is closed, and testwin's next shot says why (exit 1);
 - an on-demand one: the keyboard comes back at once, and the program stays;
+- one on the desk's screen: its program is closed too, whatever it asks for;
 - Files' Quick Look: asks for none under testwin (QuickLook.qml), and stays open.
 On a Nightdrive without test-layers.lua the desk loses the keys in the first two, and in Files' too before its fix.
 
@@ -44,9 +45,10 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 Scope {
-    FloatingWindow { implicitWidth: 300; implicitHeight: 200; color: "#252" }
+    FloatingWindow { id: win; implicitWidth: 300; implicitHeight: 200; color: "#252" }
     PanelWindow {
         id: p; visible: false; color: "#80ff0000"
+        %(screen)s
         anchors { top: true; left: true }
         implicitWidth: 200; implicitHeight: 100
         WlrLayershell.layer: WlrLayer.Overlay
@@ -139,8 +141,9 @@ class Layers(unittest.TestCase):
         self.addCleanup(run, TESTWIN, "close", name)
         return name
 
-    def layer_test(self, focus):
-        name = self.keep("qs", "-p", self.qml(focus, LAYER % {"focus": focus, "after": LAYER_AFTER_MS}))
+    def layer_test(self, focus, screen="screen: win.screen"):
+        name = self.keep("qs", "-p", self.qml(focus, LAYER % {"focus": focus, "after": LAYER_AFTER_MS,
+                                                              "screen": screen}))
         time.sleep(LAYER_AFTER_MS / 1000 + 1)
         return name
 
@@ -159,6 +162,14 @@ class Layers(unittest.TestCase):
         self.assertDeskTypes("c")
         r = run(TESTWIN, "shot", name, os.path.join(self.tmp, "x.png"))
         self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_on_the_desk_closed(self):
+        # Names no screen: Hyprland's focused one, the user's (#5747)
+        name = self.layer_test("None", screen="")
+        self.assertNotIn("test4261", layers())
+        r = run(TESTWIN, "shot", name, os.path.join(self.tmp, "x.png"))
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertIn("its layer test4261 came to your desk", r.stderr)
 
     def test_files_quick_look(self):
         home = os.path.join(self.tmp, "home")       # what Files shows: the test window's own home (#5044)
