@@ -1,0 +1,16 @@
+{
+  "name": "Backup & Hub",
+  "glyph": "archive",
+  "words": "safe",
+  "sections": [
+    { "name": "Backup", "rows": [
+      {"id": "back-up", "name": "Back up now", "glyph": "archive", "words": "backup restic copy daily setup", "level": "backup"},
+      {"id": "kept-backups", "name": "Kept backups", "glyph": "history", "words": "restore snapshot snapshots recover time machine", "level": "backupkept"}
+    ] },
+    { "name": "Hub", "rows": [
+      {"id": "hub", "name": "Hub", "glyph": "server", "words": "sync synchronise devices computers tasks server join", "level": "hub"},
+      {"id": "sync-settings", "name": "Sync settings", "glyph": "refresh-cw", "words": "synchronise computers machines same", "level": "hub"},
+      {"id": "companion", "name": "Companion", "glyph": "tablet-smartphone", "words": "ipad iphone phone remote", "level": "companion"}
+    ] }
+  ]
+}

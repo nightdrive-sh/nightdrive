@@ -1,0 +1,21 @@
+{
+  "name": "Apps",
+  "glyph": "layout-grid",
+  "words": "applications programs",
+  "sections": [
+    { "name": "", "rows": [
+      {"id": "default-apps", "name": "Default apps", "glyph": "layout-grid", "words": "browser email files editor terminal photos video music pdf open with", "level": "defaults"},
+      {"id": "app-shortcuts", "name": "App shortcuts", "glyph": "keyboard", "words": "keyboard hyper caps lock keys keybindings hotkeys", "level": "appkeys"},
+      {"id": "startup", "name": "Startup", "glyph": "rocket", "words": "login autostart open start", "level": "startup"},
+      {"id": "background-apps", "name": "In the background", "glyph": "square-stack", "words": "keep running hide close tray minimize", "level": "bgapps"},
+      {"id": "nightdrive-apps", "name": "Nightdrive apps", "glyph": "app-window", "words": "on off turn", "level": "ndapps"}
+    ] },
+    { "name": "Installed apps", "rows": [
+      {"id": "contacts", "name": "Contacts", "glyph": "contact", "words": "accounts", "run": ["~/.local/bin/contacts", "settings"], "needs": ["plugin:contacts"]},
+      {"id": "firefox", "name": "Firefox", "glyph": "globe", "words": "browser tabs tab bar links new window", "level": "browser", "needs": ["command:firefox"]},
+      {"id": "forge", "name": "Forge", "glyph": "box", "words": "3d printer", "run": ["~/.local/bin/nightforge", "settings"], "needs": ["plugin:forge"]},
+      {"id": "home-assistant", "name": "Home Assistant", "glyph": "house", "words": "home buttons lights types", "level": "homeprefs", "needs": ["plugin:home-assistant"]},
+      {"id": "mail", "name": "Mail", "glyph": "mail", "words": "email accounts signature", "run": ["~/.local/bin/nightmail", "settings"], "needs": ["plugin:mail"]}
+    ] }
+  ]
+}

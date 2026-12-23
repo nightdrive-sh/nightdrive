@@ -47,6 +47,7 @@ APPS = {
     "today": ["plugins/today/app/KeyHelp.qml", "plugins/today/app/shell.qml"],
     "displays": ["config/displays/KeyHelp.qml", "config/displays/shell.qml"],
     "claude-access": ["config/claude-access/KeyHelp.qml", "config/claude-access/shell.qml"],
+    "settings": ["config/settings/KeyHelp.qml", "config/settings/shell.qml"],
     "studio": ["plugins/studio/app/KeyHelp.qml", "plugins/studio/app/Studio.qml"],
     "reader": ["plugins/reader/app/KeyHelp.qml", "plugins/reader/app/shell.qml"],
     "photos": ["plugins/photos/app/KeyHelp.qml", "plugins/photos/app/shell.qml"],

@@ -33,6 +33,7 @@
 | `nightdrive appearance` | The wallpaper, theme, night light and the top bar's look now, as JSON |
 | `nightdrive sync` | The shared settings the same on every machine, through the Hub ([sync](sync.md)): `sync join [--name NAME] [--reinstalled]` once per machine, then `sync` (`--dry-run`, `--keep here\|there`), `sync status` (`--json`), `--no-programs` |
 | `nightdrive sync programs` | The programs synced to every machine ([sync](sync.md#programs)) and their state here (`--json`); `programs install` installs the missing ones after asking (`--yes`), `programs skip SRC ID` never installs one here (`unskip` again), `add`/`forget SRC ID` put one on the list or take it off (it stays installed) |
+| `settings sound` | The [Settings](settings.md) window at a page or a setting; `settings list` has their names |
 | `nightdrive settings get bar` | The shared settings ([sync](sync.md)): an area's values on this machine as JSON, or `get AREA KEY` one value; `set AREA KEY=VALUE…` changes keys (`KEY=` unsets one), `path` prints the folder |
 | `nightdrive settings override bar opacity=80` | A value for this machine only, over the shared one ([sync](sync.md#this-machines-own-values)): without `=VALUE` it keeps the one it has now; `share AREA KEY…` takes it back, `overrides` lists them, `machine` prints this machine's name |
 

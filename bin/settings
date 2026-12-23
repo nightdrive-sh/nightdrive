@@ -1,0 +1,30 @@
+#!/bin/bash
+# settings [NAME | --json | list | restart | quit | log]: Settings, the window of the desktop's settings (config/settings,
+# docs/settings.md; Hyper S). NAME opens it at a page (settings sound) or a setting (settings night-light); `settings list`
+# has them all, --json for scripts. The shared settings' files are another command: `nightdrive settings`.
+set -u
+
+QS_DIR=$(dirname "$(dirname "$(readlink -f "$0")")")/config/settings      # the window's own Quickshell config
+# shellcheck disable=SC2034  # its share/, for kit/app.sh's entry_add
+APP_DIR=$QS_DIR
+
+# The window: started, brought forward and stopped by the apps' kit (kit/app.sh)
+# shellcheck disable=SC2034  # read by kit/app.sh, sourced below
+APP_TITLE=Settings
+# shellcheck disable=SC2034  # read by kit/app.sh
+APP_IPC=settings
+. "$QS_DIR/kit/app.sh"
+
+pages() { python3 -I "$QS_DIR/lib/pages.py" "$@"; }
+usage() { sed -n '2,4s/^# \{0,1\}//p' "$0"; }
+
+case ${1:-open} in
+  open|restart|quit|log) app_command "$@" ;;
+  list)           pages ;;
+  --json)         pages --json ;;
+  install)        entry_add nightdrive-settings ;;      # link.sh's
+  help|-h|--help) usage ;;
+  *) found=$(pages find "$1") || { echo "settings: no page or setting named $1 (settings list has them)" >&2; exit 1; }
+     read -r page row <<<"$found"
+     open_ipc openAt "$page" "$row" ;;
+esac

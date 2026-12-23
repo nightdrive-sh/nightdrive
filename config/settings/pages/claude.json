@@ -1,0 +1,19 @@
+{
+  "name": "Claude",
+  "glyph": "bot",
+  "words": "ai",
+  "sections": [
+    { "name": "", "rows": [
+      {"id": "claude-access", "name": "Access", "glyph": "shield-half", "words": "mcp tools privacy permissions allow ask", "level": "claudeaccess"},
+      {"id": "claude-accounts", "name": "Accounts", "glyph": "users", "words": "sign in login", "level": "claudeaccounts", "needs": ["claude-accounts"]},
+      {"id": "ask-claude", "name": "Ask Claude", "glyph": "message-circle", "words": "suggestions try recent questions card", "level": "askclaudeprefs"},
+      {"id": "crash-reports", "name": "Crash reports", "glyph": "bug", "words": "crash bug report quit coredump", "level": "crashreports"}
+    ] },
+    { "name": "Claude writes", "rows": [
+      {"id": "claude-writes-model", "name": "Model", "glyph": "cpu", "words": "write rewrite text", "level": "claudewritemodel"},
+      {"id": "claude-writes-instructions", "name": "Your instructions", "glyph": "pen-line", "words": "write tone prompt style", "level": "claudewriteinstr"},
+      {"id": "claude-writes-terminals", "name": "In terminals", "glyph": "terminal", "words": "write command line", "level": "claudewrite"},
+      {"id": "claude-writes-apps", "name": "Not in these apps", "glyph": "eye-off", "words": "write block exclude left out", "level": "claudewriteapps"}
+    ] }
+  ]
+}

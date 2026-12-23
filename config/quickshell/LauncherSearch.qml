@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import "Rank.js" as Rank
 
 // What the launcher lists: the open level's rows, or, while something is typed, the hits ranked (the whole name, its start,
 // a word's start, inside it, the search words, letters in order), with the calculator's answer and Ask Claude's row
@@ -9,35 +10,8 @@ Item {
     id: root
     required property var launcher
 
-    // Lower case without diacritics: "keittio" finds Keittiö, "ylavalo" Ylävalo
-    function fold(s) { return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "") }
-    // 0 = the whole name, 0.5 = starts with query, 1 = word start, 2 = contains, -1 = no match (q folded). The whole name
-    // first: "code" puts Code before Code - OSS, whatever their order in the list.
-    function score(text, q) {
-        const t = fold(text)
-        if (t === q) return 0
-        if (t.startsWith(q)) return 0.5
-        if (t.split(/[\s\-_.\/]+/).some(w => w.startsWith(q))) return 1
-        if (t.includes(q)) return 2
-        return -1
-    }
-    // The last tier: q's letters in order, but not just anywhere (that would match nearly everything). Each letter is at a
-    // word start, right after the previous match, or a letter or two after it in the same word: "vsc" → Visual Studio
-    // Code, "kattovlo" → Kattovalo. Both folded.
-    function fuzzy(t, q) {
-        const start = i => i === 0 || /[\s\-_.\/›:]/.test(t[i - 1])
-        const from = (qi, ti) => {        // q[qi..] matches from t[ti..]; prev match at ti - 1
-            if (qi === q.length) return true
-            for (let i = ti; i < t.length; i++) {
-                if (t[i] !== q[qi]) continue
-                const gap = i - ti
-                const ok = qi === 0 ? start(i) : gap === 0 || start(i) || (gap <= 2 && !/[\s\-_.\/›:]/.test(t.slice(ti, i)))
-                if (ok && from(qi + 1, i + 1)) return true
-            }
-            return false
-        }
-        return q.length >= 2 && from(0, 0)
-    }
+    // The ranking itself is Rank.js, which Settings' search has too (config/settings)
+    function fold(s) { return Rank.fold(s) }
 
     // Typed in the root search, a certain old command (only its hash is here) and Enter start hypr/shaders/warp
     readonly property string basicKey: "c6a812e51728d75227cd473fd4d23ff0"
@@ -54,7 +28,7 @@ Item {
         let all, tail = [], short = false
         if (level === "root" && Qt.md5(q.replace(/\s+/g, "").replace(/[“”„]/g, '"')) === basicKey) return [basicRow]
         if (level === "root") {
-            all = rootItems.map(r => ({ item: r, text: r.name, extra: r.extra || "" }))
+            all = rootItems.filter(r => q === "" || !r.idle).map(r => ({ item: r, text: r.name, extra: r.extra || "" }))
             // When searching, the root level also finds rows from the sublevels, so there's no need to open a menu first.
             // "from" tells which menu a row comes from; extra adds search words (aliases, alternative spellings).
             if (q !== "") for (const src of [
@@ -137,24 +111,13 @@ Item {
         }
         if (q === "") return level === "keys" ? sc.grouped(all.map(x => x.item)) : all.map(x => x.item)
         const scored = []
-        // Several words: each may hit the name or the search words ("olohuone kattovalo" → the room is in extra, the name in text)
         const fq = fold(q)
-        const words = fq.split(/\s+/).filter(w => w !== "")
         const fuzzyOk = prefs.fuzzy && !short   // letters in order would hit too many of them
         all.forEach((x, i) => {
-            let s = score(x.text, fq)
+            let s = Rank.tier(x.text, x.extra, fq, fuzzyOk)
             // An app's own settings ("Firefox settings") right after the app while its name is being typed: "fire" hits
             // both as a start, and the settings come earlier in the list
-            if (s >= 0 && s < 1 && x.item.appName && score(x.item.appName, fq) >= 0) s += 0.25
-            const extra = x.extra ? fold(x.extra) : ""
-            if (s < 0 && extra.includes(fq)) s = 3
-            if (s < 0 && words.length > 1) {
-                const hay = fold(x.text) + " " + extra
-                if (words.every(w => hay.includes(w))) s = 4
-                // 5: the same with typos and shortcuts, each word fuzzy ("olohuone kattovlo")
-                else if (fuzzyOk && words.every(w => hay.includes(w) || fuzzy(hay, w))) s = 5
-            }
-            if (s < 0 && fuzzyOk && words.length === 1 && fuzzy(fold(x.text), fq)) s = 5
+            if (s >= 0 && s < 1 && x.item.appName && Rank.score(x.item.appName, fq) >= 0) s += 0.25
             if (s >= 0) scored.push({ x: x, s: s, i: i })
         })
         scored.sort((a, b) => (a.s - b.s) || (level === "apps" ? a.x.text.localeCompare(b.x.text) : short ? (a.x.text.length - b.x.text.length) || (a.i - b.i) : a.i - b.i))

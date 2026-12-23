@@ -1,0 +1,11 @@
+{
+  "name": "Bluetooth",
+  "glyph": "bluetooth",
+  "words": "wireless",
+  "sections": [
+    { "name": "", "rows": [
+      {"id": "bluetooth-devices", "name": "Devices", "glyph": "bluetooth", "words": "on off headphones mouse keyboard connect disconnect", "level": "bluetooth"},
+      {"id": "bluetooth-scan", "name": "Scan for devices", "glyph": "search", "words": "pair add new find", "level": "bluetooth"}
+    ] }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "Sound",
+  "glyph": "volume-2",
+  "words": "audio",
+  "sections": [
+    { "name": "Output", "rows": [
+      {"id": "volume", "name": "Volume", "glyph": "volume-2", "words": "loud quiet mute", "level": "sound"},
+      {"id": "sound-output", "name": "Output", "glyph": "speaker", "words": "speakers headphones airplay hdmi airpods", "level": "sound"}
+    ] },
+    { "name": "Input", "rows": [
+      {"id": "microphone", "name": "Microphone", "glyph": "mic", "words": "input mic level mute", "level": "sound"},
+      {"id": "dictation", "name": "Dictation", "glyph": "mic-vocal", "words": "speech voice lid media pause", "level": "dictation"}
+    ] }
+  ]
+}

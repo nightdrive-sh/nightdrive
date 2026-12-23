@@ -27,6 +27,9 @@ Item {
         { kind: "nav", name: "Tools", glyph: "wrench", target: "tools" },
         { kind: "nav", name: "Keybindings", glyph: "keyboard", target: "keys" },
         { kind: "nav", name: "Settings", glyph: "settings", target: "settings" },
+        // Settings' own window (config/settings), beside the level until its pages have all moved there (#1833). Not in a
+        // search (idle): the app is among the apps found
+        { kind: "action", name: "Settings window", glyph: "app-window", idle: true, cmd: [Quickshell.env("HOME") + "/.local/bin/settings"] },
         // System: Install, Remove, Update, Status and About Nightdrive (the update count shows here too)
         { kind: "nav", name: "System", glyph: "monitor-cog", target: "system", summary: launcher.updates > 0 ? launcher.updates + " new" : undefined },
         { kind: "nav", name: "Power", glyph: "power", target: "power" }

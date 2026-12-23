@@ -1,0 +1,18 @@
+{
+  "name": "System",
+  "glyph": "monitor-cog",
+  "words": "computer",
+  "sections": [
+    { "name": "", "rows": [
+      {"id": "computer-name", "name": "Computer name", "glyph": "laptop", "words": "hostname rename airplay", "level": "compname"},
+      {"id": "remote-login", "name": "Remote login", "glyph": "terminal", "words": "ssh server remote sharing", "level": "remotelogin"},
+      {"id": "update-channel", "name": "Update channel", "glyph": "git-branch", "words": "stable development dev branch updates version", "level": "channel"},
+      {"id": "printers", "name": "Printers", "glyph": "printer", "words": "printing queue jobs toner ink paper airprint test page", "level": "printers"}
+    ] },
+    { "name": "Power", "rows": [
+      {"id": "battery", "name": "Battery", "glyph": "battery-medium", "words": "charge charging health cycles", "level": "battery", "needs": ["battery"]},
+      {"id": "low-power-mode", "name": "Low Power Mode", "glyph": "leaf", "words": "saver saving energy", "level": "battery", "needs": ["battery"]},
+      {"id": "game-mode", "name": "Game Mode", "glyph": "gamepad-2", "words": "gaming performance fps stutter speed profile", "level": "gamemode", "needs": ["game-mode"]}
+    ] }
+  ]
+}

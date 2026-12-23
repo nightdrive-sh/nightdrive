@@ -2,7 +2,7 @@
 
 Without one, `nightdrive testwin keys` has to give the window Hyprland's focus for its keys, and the window the user is
 in blinks inactive each time a session types into its test window (kit/AppTestKeys.qml)."""
-# verify-scans: plugins/*/app/*.qml config/welcome/*.qml config/displays/*.qml config/claude-access/*.qml
+# verify-scans: plugins/*/app/*.qml config/welcome/*.qml config/displays/*.qml config/claude-access/*.qml config/settings/*.qml
 import pathlib
 import re
 import unittest
@@ -10,7 +10,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 # The apps' QML: each plugin's app/ and the core's own windows built on the kit (not the bar's shell or the greeter)
 DIRS = [*sorted(ROOT.glob("plugins/*/app")), ROOT / "config/welcome", ROOT / "config/displays",
-        ROOT / "config/claude-access"]
+        ROOT / "config/claude-access", ROOT / "config/settings"]
 WINDOW = re.compile(r"^\s*FloatingWindow\s*\{", re.M)
 KEYS = re.compile(r"^\s*AppTestKeys\s*\{", re.M)
 

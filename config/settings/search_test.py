@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Settings' search (#5721): it finds a setting by its name, its words or its page, a hit opens its page with the row
+picked, and `settings NAME`'s IPC does the same. Pressed in the window, offscreen."""
+# verify-scans: config/settings/*.qml config/settings/*.js config/settings/pages/*.json config/quickshell/Rank.js
+import shutil
+import sys
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "config/quickshell/kit"))
+import appkeys  # noqa: E402
+import appkeys_case  # noqa: E402
+
+# The qs that runs the window, but for what a setting opens in the desktop's shell, which it writes down
+LOG = """#!/bin/sh
+[ "$1 $2" = "ipc call" ] || exec %s "$@"
+echo "$@" >> "$HOME/called"
+""" % shutil.which("qs")
+
+
+@unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
+class Search(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app = appkeys.App("config/settings", stubs={"qs": LOG})
+        cls.addClassCleanup(cls.app.close)
+        cls.app.until(lambda s: s["rows"])
+
+    def setUp(self):
+        self.app.press("Escape", "Escape")
+
+    def find(self, words):
+        self.app.press("/", "ctrl+a", "BackSpace")
+        return self.app.press(*["Space" if ch == " " else ch for ch in words], quiet=150)
+
+    def names(self, s):
+        return [r["text"].split("\n")[0] for r in s["rows"]]
+
+    def picked(self, s):
+        at = appkeys_case.row_pick(s)
+        return s["rows"][at]["text"] if at >= 0 else ""
+
+    def page(self, s):
+        return next((n["label"] for n in s["nav"] if n["selected"]), "")
+
+    def test_finds(self):
+        for words, name in (("night", "Night light"),       # its name
+                            ("wallpaper", "Background"),    # its words
+                            ("ssh", "Remote login"),
+                            ("region", "Region"),           # a page
+                            ("bar opac", "Opacity"),        # its section and name
+                            ("bluetoth", "Bluetooth")):     # a typo
+            with self.subTest(words=words):
+                self.assertIn(name, self.names(self.find(words))[0])
+
+    def test_none(self):
+        s = self.find("qqqq")
+        self.assertEqual(s["rows"], [])
+        self.assertIn("No such setting", s["texts"])
+
+    def test_a_hit_opens_its_page_with_the_row_picked(self):
+        self.find("scale")
+        s = self.app.press("Return", quiet=150)
+        self.assertEqual((self.page(s), s["field"]), ("Displays", False))
+        self.assertIn("Scale", self.picked(s))
+        self.assertGreater(len(s["rows"]), 3)               # the whole page, not the hits
+
+    def test_the_second_hit(self):
+        self.find("sound")
+        s = self.app.press("Down", "Down", quiet=150)
+        want = self.picked(s)
+        s = self.app.press("Return", quiet=150)
+        self.assertTrue(want.startswith(self.picked(s)[:6]), (want, self.picked(s)))
+
+    def test_escape_leaves_the_search(self):
+        before = self.names(self.app.state())
+        self.find("night")
+        s = self.app.press("Escape", quiet=150)
+        self.assertEqual((self.names(s), s["field"]), (before, False))
+
+    def test_ipc(self):
+        self.app.call("settings", "openAt", "system", "computer-name")
+        s = self.app.state(200)
+        self.assertEqual(self.page(s), "System")
+        self.assertIn("Computer name", self.picked(s))
+        self.app.call("settings", "openAt", "sound", "")
+        s = self.app.state(200)
+        self.assertEqual((self.page(s), appkeys_case.row_pick(s)), ("Sound", 0))
+
+    def test_opens_the_launcher(self):
+        self.app.call("settings", "openAt", "network", "wifi")
+        self.app.press("Return", quiet=300)
+        called = self.app.home / "called"
+        self.app.until(lambda s: called.exists(), 5)
+        self.assertIn("ipc call launcher openLevel wifi", called.read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

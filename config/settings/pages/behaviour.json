@@ -1,0 +1,24 @@
+{
+  "name": "Behaviour",
+  "glyph": "sliders-horizontal",
+  "words": "behavior",
+  "sections": [
+    { "name": "Notifications", "rows": [
+      {"id": "notification-time", "name": "Show for", "glyph": "timer", "words": "notification popup timeout seconds duration", "level": "notiftime"},
+      {"id": "notification-volume", "name": "Sound volume", "glyph": "volume-2", "words": "notification alert loud", "level": "soundlevel"},
+      {"id": "regular-sound", "name": "Regular sound", "glyph": "bell", "words": "notification alert chime tone", "level": "soundregular"},
+      {"id": "urgent-sound", "name": "Urgent sound", "glyph": "bell-ring", "words": "notification alert critical alarm", "level": "soundurgent"},
+      {"id": "system-sounds", "name": "System sounds", "glyph": "volume-1", "words": "screenshot charger lock error tick volume key", "level": "sounds"},
+      {"id": "internet-alerts", "name": "Internet connection", "glyph": "globe", "words": "notification offline online alert", "level": "sounds"}
+    ] },
+    { "name": "Launcher", "rows": [
+      {"id": "fuzzy-search", "name": "Fuzzy search", "glyph": "wand-sparkles", "words": "typos initials", "level": "launcherprefs"},
+      {"id": "shortcut-hints", "name": "Shortcut hints", "glyph": "keyboard", "words": "keys rows", "level": "launcherprefs"},
+      {"id": "decimal-comma", "name": "Decimal comma", "glyph": "calculator", "words": "calculator results", "level": "launcherprefs"},
+      {"id": "launcher-results", "name": "Search results", "glyph": "text-search", "words": "include deck contacts notes calendar", "level": "launcherprefs"}
+    ] },
+    { "name": "Mouse", "rows": [
+      {"id": "scroll-speed", "name": "Scroll speed", "glyph": "mouse", "words": "mouse wheel scrolling fast slow", "level": "mousescroll"}
+    ] }
+  ]
+}
