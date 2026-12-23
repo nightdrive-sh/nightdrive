@@ -151,6 +151,11 @@ out.why = JSON.parse(await ev(`import("/viewhead.js").then(m => { const v = docu
   m.linkTrouble(v, "Inbox: Offline", true); const r = v.querySelector(".vh-link").getBoundingClientRect();
   document.elementFromPoint(r.left + 4, r.top + 4).click();
   return JSON.stringify({ menu: v.querySelector(".af-app").classList.contains("drawer"), said: document.body.innerText.includes("Inbox: Offline") }); })`));
+// The computer gone too: both are said. And a task's page has its view's trouble as the list's head has
+out.both = await ev(`(() => { document.body.classList.add("offline"); document.querySelector(".detail .vh-link").click();
+  document.body.classList.remove("offline"); return document.querySelector(".toast").textContent; })()`);
+out.marks = await ev(`import("/viewhead.js").then(m => { const v = document.querySelector("section.tasks"); m.linkTrouble(v, "Tasks: No Hub set");
+  return [...v.querySelectorAll(".af-head, .tk-page .tp-bar, .tk-pm .tp-bar")].map(h => h.querySelector(".vh-link").dataset.why); })`);
 console.log(JSON.stringify(out));
 process.exit(0);
 """
@@ -199,6 +204,8 @@ class HeadTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         seen = json.loads(p.stdout.strip().splitlines()[-1])
         self.assertEqual(seen.pop("why"), {"menu": False, "said": True})
+        self.assertRegex(seen.pop("both"), r"^No connection to .+\. Inbox: Offline$")
+        self.assertEqual(seen.pop("marks"), ["Tasks: No Hub set"] * 3)
         self.assertEqual(seen.pop("badge"), {"dot": 8, "opened": 1})
         for name, h in seen.items():
             with self.subTest(view=name):

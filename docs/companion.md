@@ -31,7 +31,7 @@ The home has a tile for each app, beside the dictation button and the actions.
 - **Layout:** wider than a phone, two tiles in a row, the low ones three in a row on a wide screen once there are more than six, so they fit on one screen. A phone has one column that scrolls.
 - **Computer off** (the red dot by its name): Sessions, Now playing, Ask Claude, Desktop, Studio and Reader are dimmed, and a tap only says it is off. The rest show what was last read.
 - **Going back:** the arrow in the top left corner, a swipe from the left edge, or a browser's Back. Views and their pages slide in from the right as an iPhone app's do; on a page the swipe goes back one step, to its list. With *Reduce motion* on nothing slides.
-- **Top bar:** the Nightdrive badge in the middle, with the computer's name and a dot for the connection (green, red when it is lost); in the iOS app a tap on it opens Companion's settings: the computers, the Hub, notifications, *Away* (the moon) and the usage at the right. Wider than a phone it stays over every app's view. On a phone it is on the home only, and a view has its own ←.
+- **Top bar:** the Nightdrive badge in the middle, *Away* (the moon) and the usage at the right. The badge has the computer's name and a dot for the connection (green, red when it is lost); in the iOS app a tap on it opens Companion's settings (the computers, the Hub, notifications). Wider than a phone it stays over every app's view. On a phone it is on the home only, and a view has its own ←.
 - **Panel button** (top right): shows and hides Dictate and Actions beside every page. On an iPad they are open at the computer and closed while *Away*, so a conversation has the whole width; the choice is kept for each of the two. On a phone they slide in over the page, and a tap beside them closes them.
 - **Times** everywhere are written as the computer's Settings › Region has them (*13:00* or *1:00 PM*), whatever the phone's language.
 - **Colours** follow your theme.
@@ -72,7 +72,7 @@ The view is [Tasks](../plugins/tasks/README.md) as the desktop's window shows it
 - **Project Manager:** the robot in a project's head opens its manager in the list's place, with its conversation and a field (the first line starts it); *Stop* while it works. What it asks, a question or a permission, is over the field to answer there, as in a task's conversation.
 - **Quick tasks**, under *Needs you* while the computer answers: notifications put off with *Later* and your steps on tasks. ✓ clears one, a step opens its task.
 - **Computer off:** *Needs you* has what the tasks' files say; a task's conversation is the last one read on this device, read only.
-- **With a [Hub](hub.md)** (the iOS app), Tasks is the app's own copy: it works with the computer off and no network. The line at the top says how the sync stands (*Synced 14:05*, *Offline · 2 waiting*, *Syncing…*). A task changed on two devices merges as [the Hub](hub.md) says.
+- **With a [Hub](hub.md)** (the iOS app), Tasks is the app's own copy: it works with the computer off and no network. The line under the view's name says how the sync stands (on a phone, a mark after the name only when it needs a look) (*Synced 14:05*, *Offline · 2 waiting*, *Syncing…*). A task changed on two devices merges as [the Hub](hub.md) says.
 
 ## Notes
 

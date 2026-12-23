@@ -6,7 +6,7 @@
    A tap on it (a finger's room round it) says why */
 .vh-link { display: none; flex: none; position: relative; color: var(--danger); cursor: pointer; }
 .vh-link svg { display: block; }
-.vh-link::after { content: ""; position: absolute; inset: -12px -20px -12px -6px; }   /* most of it past the mark: the name before it is a button */
+.vh-link::after { content: ""; position: absolute; inset: -12px -10px -12px -6px; }   /* the name before it and what comes after the head's gap are buttons */
 .af-nm .vh-link { margin-left: 4px; }
 body:not(.offline) .vh-link.trouble { color: var(--caution); }
 /* A change on its way ("1 to send") is through in a moment: the mark waits, so it doesn't blink at each one */

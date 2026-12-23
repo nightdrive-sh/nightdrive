@@ -23,13 +23,15 @@ export function linkMark() {
 // A view's sync that needs a look (#4432): a phone's head has no line under the name for it (viewhead.css), so the mark
 // shows, amber (red for an error, as the computer gone), and a tap on it gives the words. why "": all is well.
 // On an iPad the mark isn't shown and the line under the name says it.
+// Every mark in the view is told: Tasks' list, a task's page and a manager's have a head each.
 export function linkTrouble(root, why, bad = false) {
-  const mark = root.querySelector(".vh-link");
-  if (!mark || (mark.dataset.why || "") === why && mark.classList.contains("bad") === (!!why && bad)) return;
-  mark.classList.toggle("trouble", !!why && !bad);
-  mark.classList.toggle("bad", !!why && bad);
-  mark.setAttribute("aria-label", why || "No connection");
-  if (why) mark.dataset.why = why; else delete mark.dataset.why;
+  for (const mark of root.querySelectorAll(".vh-link")) {
+    if ((mark.dataset.why || "") === why && mark.classList.contains("bad") === (!!why && bad)) continue;
+    mark.classList.toggle("trouble", !!why && !bad);
+    mark.classList.toggle("bad", !!why && bad);
+    mark.setAttribute("aria-label", why || "No connection");
+    if (why) mark.dataset.why = why; else delete mark.dataset.why;
+  }
 }
 
 // The Hub sync's words when it needs a look (Notes' and Inbox's data.sync), "" when all is well
@@ -49,7 +51,9 @@ sessions.before(head);
 document.addEventListener("click", e => {
   if (e.target.closest(".vh-home")) goHome();
   const mark = e.target.closest(".vh-link");
-  // the computer gone comes first: it is why most else fails too
-  if (mark && document.body.classList.contains("offline")) toast(`No connection to ${store.state?.host || "the computer"}`, true);
-  else if (mark?.dataset.why) toast(mark.dataset.why, mark.classList.contains("bad"));
+  if (!mark) return;
+  // Both when both are so: in the app a view's own sync goes through the Hub, whatever the computer does
+  const gone = document.body.classList.contains("offline") && `No connection to ${store.state?.host || "the computer"}`;
+  const said = [gone, mark.dataset.why].filter(Boolean).join(". ");
+  if (said) toast(said, !!gone || mark.classList.contains("bad"));
 });
