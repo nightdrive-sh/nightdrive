@@ -81,14 +81,14 @@ Rectangle {
             c: win.look
             pixelSize: Theme.size.text
             onEdited: searchDelay.restart()
-            onEscapePressed: { text = ""; win.reload(false); list.forceActiveFocus() }
+            onEscapePressed: { text = ""; win.searchAgain(); list.forceActiveFocus() }
             onReturnPressed: list.forceActiveFocus()
             onDownPressed: list.forceActiveFocus()
             // Tab while searching switches all folders and this one, as ⌥F does (and Tab in Files' filter)
             Keys.onPressed: e => { if ((e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) && win.searcher.on) { win.searcher.toggle(); e.accepted = true } }
             // ⌥F with a Mac layout's ⌥ (AppOption): it would type its character, and the window's Alt+F never sees it
             keyFilter: e => { win.option.pressed(e); win.searcher.optionKey(e) }
-            Timer { id: searchDelay; interval: 150; onTriggered: win.reload(false) }
+            Timer { id: searchDelay; interval: 150; onTriggered: win.searchAgain() }
         }
         // No line under the search (#3977, as the other apps')
         // With a search on: in all folders but Spam and Trash, or only the one picked (⌥F; Search.qml). Its parts are

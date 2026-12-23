@@ -40,6 +40,15 @@ QtObject {
         proc.createObject(nm, { command: ["notmuch"].concat(args), done: done })
     }
 
+    // How many threads or messages (output) each query finds, in one run; null when notmuch didn't answer them all
+    function counts(output, queries, done) {
+        proc.createObject(nm, { command: ["notmuch", "count", "--batch", "--output=" + output], input: queries.join("\n") + "\n",
+                                done: t => {
+                                    const n = t.trim().split("\n").map(x => parseInt(x))
+                                    done(n.length === queries.length && !n.some(isNaN) ? n : null)
+                                } })
+    }
+
     // A read that comes back with no JSON is tried again (tries times, retryMs apart): while notmuch new indexes a big
     // sync, or a tag is written, a reader can fail (Xapian's DatabaseModifiedError) and print nothing. Then parse(t)
     // throws, and done gets fallback only after the last try.
@@ -64,10 +73,11 @@ QtObject {
     }
 
     // Threads matching the query, newest first, each with attachments: true when a message in it has a file attached.
-    // null when notmuch couldn't answer: a list that failed to come isn't an empty one.
+    // null when notmuch couldn't answer: a list that failed to come isn't an empty one. Without date_relative ("5 mins.
+    // ago"), which nothing shows and which would make every read's rows new (shell.qml's setThreads).
     function search(query, done) {
         json(["search", "--format=json", "--limit=500", query],
-             t => JSON.parse(t).map(x => Object.assign(x, { subject: oneLine(x.subject), authors: authors(x.authors) })),
+             t => JSON.parse(t).map(x => Object.assign(x, { subject: oneLine(x.subject), authors: authors(x.authors), date_relative: undefined })),
              null, rows => { if (rows) attachments(rows, done); else done(null) })
     }
 
@@ -126,7 +136,7 @@ QtObject {
             try { r = JSON.parse(t) } catch (e) {}
             for (const m of maybe)
                 if (r[m.id] !== undefined) { m.body = Blanks.tidy(plainText(Flowed.unflow(m.plain, r[m.id]))); m.textCut = Quotes.cut(m.body) }
-            for (const m of maybe) { delete m.plain; delete m.file }
+            for (const m of maybe) delete m.plain
             done(list)
         } })
     }
@@ -240,7 +250,8 @@ QtObject {
         const file = Array.isArray(m.filename) ? m.filename[0] : m.filename
         const flowable = parts.plain !== "" && !parts.joined && !!file && Flowed.maybe(parts.plain)
         const body = Blanks.tidy(parts.plain !== "" ? plainText(parts.plain) : htmlToText(parts.html))
-        const htmlCut = parts.html !== "" ? Quotes.cutHtml(parts.html, Html.text) : null
+        const rawCut = parts.html !== "" ? Quotes.cutHtml(parts.html, Html.text) : null
+        const htmlCut = rawCut ? { own: safeHtml(rawCut.own), quote: safeHtml(rawCut.quote) } : null
         return {
             id: m.id,
             from: m.headers.From || "",
@@ -257,18 +268,20 @@ QtObject {
             gone: Order.deletedDraft(m.tags, m.filename),   // for order(), which leaves it out and takes this off
             // Blank lines tidied for reading (blanks.js): a newsletter's runs of empty and NBSP lines become one
             body: body,
-            html: parts.html !== "" ? safeHtml(parts.html) : "",
+            // Cleaned here, so no other file ever has the sender's own HTML (#4712). A cut one is shown by its halves:
+            // cleaning the whole besides took as long again (~0.25 ms a kB)
+            html: htmlCut ? htmlCut.own + htmlCut.quote : safeHtml(parts.html),
             // The quoted history (quotes.js, #5359), folded in the read view: { own, quote } of the text, and of the
             // HTML (cut before cleaning, as the marks are classes and ids the cleaning leaves out), or null
-            textCut: parts.plain === "" && htmlCut ? { own: Blanks.tidy(htmlToText(htmlCut.own)), quote: Blanks.tidy(htmlToText(htmlCut.quote)) }
+            textCut: parts.plain === "" && rawCut ? { own: Blanks.tidy(htmlToText(rawCut.own)), quote: Blanks.tidy(htmlToText(rawCut.quote)) }
                                                    : Quotes.cut(body),
-            htmlCut: htmlCut ? { own: safeHtml(htmlCut.own), quote: safeHtml(htmlCut.quote) } : null,
+            htmlCut: htmlCut,
             files: parts.files,     // attachments: { part, name, size } (size in bytes, or -1)
             invite: parts.invite,   // a calendar invitation in it: Invitation.qml reads it by Calendar
-            // For unflow() only, which takes them off: the raw text and its file, when it may be format=flowed
+            file: file || "",       // for what notmuch's JSON leaves out (flowed.py, unsubscribe.py)
+            // For unflow() only, which takes them off: the raw text, when it may be format=flowed
             flowable: flowable,
-            plain: flowable ? parts.plain : undefined,
-            file: flowable ? file : undefined
+            plain: flowable ? parts.plain : undefined
         }
     }
 

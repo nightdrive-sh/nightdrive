@@ -17,7 +17,7 @@ QtObject {
         // `nightmail signature ACCOUNT --set`: the accounts again, with their signatures
         function reloadAccounts(): void { root.win.reloadAccounts() }
         // A search, as typed in the list's field (for tests: `qs ipc call mail search WORDS`, "" clears it)
-        function search(text: string): void { root.win.search.text = text; root.win.reload(false) }
+        function search(text: string): void { root.win.search.text = text; root.win.searchAgain() }
         // Claude shown or hidden, and a line to it as its field sends it (tests)
         function claude(shown: bool): void { root.win.showClaude(shown) }
         function ask(text: string): void { root.win.askClaude(text) }

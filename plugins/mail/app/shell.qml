@@ -123,7 +123,6 @@ ShellRoot {
         readonly property QtObject sorter: sorting
         readonly property int arrowStep: 80     // px an arrow key scrolls the message
         readonly property int headerHeight: 22  // the folders' title line and the list's search line
-        readonly property int headerGap: 30     // from them to the first folder and the first message
         readonly property int undoDepth: 20     // steps ⌘Z can take back
         property int folder: 0
         // Narrow windows: the folders hide below foldersMin (⌘B shows them all the same), and below twoPanes the list
@@ -203,9 +202,11 @@ ShellRoot {
         // A new array is a new model: the ListView starts again at the top with its currentIndex at 0, and current, often
         // unchanged (the thread after an archived one has its index), doesn't set it back. stay: the same folder read
         // anew (a sync, a move, read), so the list keeps its place; a folder or a search of its own starts at the top.
+        // The same rows again make no new model, unless the day has changed under their dates ("Yesterday").
+        property string listDay: ""
         function setThreads(l, stay) {
-            const y = list.contentY
-            threads = l
+            const y = list.contentY, day = new Date().toDateString()
+            if (!stay || day !== listDay || JSON.stringify(l) !== JSON.stringify(threads)) { threads = l; listDay = day }
             if (!stay) return
             list.currentIndex = Qt.binding(() => current)
             list.contentY = Math.max(list.originY - list.topMargin,
@@ -218,6 +219,7 @@ ShellRoot {
         Reading { id: reading; win: win; finder: finder; seen: seen; keeper: mailKeep }
         readonly property QtObject mailReading: reading
         function reload(keep) { reading.reload(keep) }
+        function searchAgain() { reading.searchAgain() }
         function open(i, then) { reading.open(i, then) }
         function openMessage(id, then) { if (covered) showClaude(false); reading.openMessage(id, then) }
         // What a refresh brought is marked read once the thread can be seen in the active window (SeenOnShow.qml)
@@ -404,7 +406,7 @@ ShellRoot {
         onNeedsAccountChanged: if (needsAccount) setupPanel.forceActiveFocus(); else list.forceActiveFocus()
 
         // Picks up what the mail sync brought in.
-        Timer { interval: 30000; running: true; repeat: true; onTriggered: win.needsAccount ? win.loadAccounts() : win.reload(true) }
+        Timer { interval: 30000; running: true; repeat: true; onTriggered: win.needsAccount ? win.loadAccounts() : reading.round() }
 
         // The keys are MailKeys.qml's (Mac Mail's); here those that work from a field too, with ⌘⇧C (Ctrl+Shift+C) for Claude's
         // reply. ⌘⏎ opens a terminal, so sending stays Ctrl+⏎.

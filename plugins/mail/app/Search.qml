@@ -35,7 +35,7 @@ QtObject {
     function toggle() {
         if (!on) return
         all = !all
-        win.reload(false)
+        win.searchAgain()
     }
     // ⌥F with a Mac layout's level-3 ⌥ (kit/AppOption.qml), which the window's Alt+F never sees: from the search field
     // (ThreadList.qml); the list's keys have their own (MailKeys.qml). True when it took the key
