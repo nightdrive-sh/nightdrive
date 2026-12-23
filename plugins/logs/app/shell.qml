@@ -175,7 +175,7 @@ ShellRoot {
                 id: keys
                 app: "logs"
                 c: win.look
-                sheet: sheet; sidebar: nav; list: list; view: list.view
+                sheet: sheet; sidebar: nav; list: list; view: list.view; goTo: sourceJump
                 navCount: nav.rows.length; navIndex: nav.current
                 onNavPicked: i => nav.openAt(i)
                 count: store.shown.count; index: store.index
@@ -254,6 +254,7 @@ ShellRoot {
 
         EntryMenu { id: menu; app: win }
         AppPrompt { id: prompt; behind: content; c: win.look; onClosed: list.forceActiveFocus() }
+        SourceJump { id: sourceJump; c: win.look; nav: nav; onWent: id => { store.open(id); keys.toList() } }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }
     }

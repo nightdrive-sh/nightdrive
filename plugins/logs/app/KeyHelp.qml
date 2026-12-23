@@ -19,6 +19,7 @@ QtObject {
             ["Space  ⇧Space", "Page down, up"],
             Shared.like("close", "Esc", "Let go of the marks, fold the trace, or let go of the entry")] },
         { title: "Sources", keys: [
+            Shared.line("goto", "Go to a source, a folded one too: a few letters of its name, ⏎"),
             Shared.line("views", "All your units, System, Signals, then the files"),
             Shared.line("stepView", "The source before, after"),
             Shared.line("back", "To the sidebar (j k 1–9 open; l ⏎ → back)"),

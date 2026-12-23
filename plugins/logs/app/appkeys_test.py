@@ -21,7 +21,7 @@ LINES
 ;; esac
 case " $* " in *" -f "*) exec sleep 60;; esac
 """ % LINES
-UNITS = "#!/bin/sh\necho 'nightdrive-made-up.service loaded active running'\n"
+UNITS = "#!/bin/sh\necho 'nightdrive-made-up.service loaded active running'\necho 'other.service loaded active running'\n"
 NONE = "#!/bin/sh\nexit 1\n"
 
 
@@ -29,6 +29,7 @@ NONE = "#!/bin/sh\nexit 1\n"
 class Logs(appkeys_case.Case):
     APP, FOLDER = "logs", "plugins/logs/app"
     PLACES = {"list": ["Home", "j"], "sidebar": ["Tab"], "narrow list": ["Home", "j"], "narrow sidebar": ["Tab"]}
+    GOES = ((["j"], "two", "~/two.log"), (["/", "x"], "sys", "System"), (["Tab"], "made", "made-up"), (["j"], "oth", "other"))
     STUBS = {"journalctl": JOURNAL, "systemctl": UNITS, "docker": NONE, "podman": NONE, "wl-copy": "#!/bin/sh\ncat >/dev/null\n"}
 
     STAYS = ("cli.py show -f",)     # started anew for each log opened. The rows come through it: loading() tells when

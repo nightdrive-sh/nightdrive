@@ -27,6 +27,7 @@ stops there (the header counts what came meanwhile), End or `f` follows again.
 | Right click, `Menu` ⇧F10 | Inspect with Claude, Copy |
 | `1`–`9` | The sidebar's rows: all your units, System, Signals, then the files |
 | Ctrl ↑ ↓ | The source before, after |
+| ⌘K | Go to a source, one in a folded group too: type a few letters of its name, `Enter` |
 | `h` ←, `Tab` | Keys to the sidebar: `j` `k` or `1`–`9` open a source, `l` `o` ⏎ → or `Esc` back to the entries, the newest picked (the top one in sight when not following) |
 | `a` (the header's bell) | Its errors send the `log.error` signal: a notification by default (**Show** opens the entry here), or what your rules make of it. Again to stop |
 | `n` (⌘N), `d` (Del ⌘⌫) | Add a log file or glob, or another computer's log (`ssh:HOST…`); take out one you added (⌘Z puts it back) |

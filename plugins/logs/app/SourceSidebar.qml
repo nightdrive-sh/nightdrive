@@ -48,6 +48,15 @@ AppSidebar {
             : s.kind === "docker" || s.kind === "podman" ? "box" : s.kind === "ssh" ? "globe"
             : s.title.endsWith(".timer") ? "clock" : "cog"
     }
+    // The group a source is in unfolded, so its row is in sight (⌘K)
+    function unfold(id) {
+        const has = list => list.some(s => s.id === id)
+        if (has(web)) webOpen = true
+        else if (has(boxes)) containersOpen = true
+        else if (has(remote)) remoteOpen = true
+        else if (has(own)) ownOpen = true
+        else if (has(units)) unitsOpen = true
+    }
     function openAt(i) { if (i >= 0 && i < rows.length) store.open(rows[i].id) }
 
     component SourceRow: AppNavRow {
