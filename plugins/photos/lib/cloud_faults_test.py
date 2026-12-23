@@ -96,6 +96,32 @@ class Broken(Case):
             self.assertEqual(([f["file"] for f in got["failed"]], got["uploaded"]), (["Folder", "Taken/a.jpg"], 1))
         self.assertEqual(self.cloud()["Taken"], b"theirs")
 
+    def test_the_newest_that_cannot_go_hold_up_nothing(self):
+        self.begin(2)
+        real = run.remote.Remote.copy
+        for n in range(4):
+            os.utime(self.add(f"bad{n}.jpg"), (4e9, 4e9))
+
+        def copy(there, root, sizes):
+            if any("bad" in p for p in sizes):
+                there.fault = "it is refused"
+            else:
+                real(there, root, sizes)
+        with mock.patch.object(run.remote.Remote, "copy", copy), mock.patch.object(run, "BATCH", 1):
+            for sent in (0, 2, 0):
+                got, stop = run.upload(library.DiskSource(self.top))
+                self.assertEqual((got["uploaded"], stop.kind), (sent, "failed"))
+        self.whole(uploaded=4)
+
+    def test_whose_the_cloud_is_cut_while_it_is_written(self):
+        self.add("a.jpg")
+        for fault in ("rcat kill", "moveto kill-before", "moveto down"):
+            self.fault.write_text(fault + "\n")
+            self.run_photos("cloud", "setup", self.box)
+            self.fault.unlink(missing_ok=True)
+        self.set_up()
+        self.whole(uploaded=1)
+
     def test_one_that_cannot_be_moved(self):
         self.begin()
         self.add("B/b.jpg")

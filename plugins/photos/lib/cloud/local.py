@@ -36,17 +36,14 @@ class Local:
                 self.files[f] = stat(os.stat(os.path.join(self.root, f)))
             except OSError:         # gone meanwhile, or not to be read: the next run sees which
                 self.unread.append(f)
-        # A disk mounted in the library, on it, or at the end of a link in it leaves an empty folder when it is away
-        for f in st.mounts([d for d in ("", *walk.dirs) if self._mount(d)]):
-            if not self._mount(f) and not any(not f or library.under(p, f) for p in self.files):
-                self.unread.append(f)
+        # A disk mounted in the library, on it, or at the end of a link in it leaves its folder when it is away, empty or with
+        # what a program wrote there since: what isn't there then is on the disk
+        self.unmounted = [f for f in st.mounts([d for d in ("", *walk.dirs) if self._mount(d)]) if not self._mount(f)]
+        self.away = "" in self.unread or "" in self.unmounted and not self.files
+        self.unread += self.unmounted
 
     def _mount(self, folder):
         return os.path.ismount(os.path.realpath(os.path.join(self.root, folder)))
-
-    @property
-    def away(self):
-        return "" in self.unread
 
     def kept(self, path):
         """Whether a file that isn't in files may be there all the same"""
@@ -76,6 +73,8 @@ def unfit(path):
     """Why a file can't go by its name; "" when it can. rclone takes the names a line each, in UTF-8"""
     if "\n" in path or "\r" in path:
         return "its name has a line break in it: rename it"
+    if "\u201b" in path:
+        return "its name has a \u201b in it, which rclone keeps for its own use: rename it"
     try:
         path.encode()
     except UnicodeEncodeError:

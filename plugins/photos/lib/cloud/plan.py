@@ -107,7 +107,9 @@ def make(rows, local, case=False, deleted=False):
     many = len(lost) >= MANY and len(lost) > SHARE * sum(r.here for r in rows.values())
     if not deleted and (many or not local.files):
         plan.held = lost if local.files else left       # with nothing here at all, Photos' Trash isn't emptied either
-    held = set(plan.held)
+    # One that may be here still, under a name or in a state in which it can't go: its bytes stay where they are
+    unsent = {local.files[p][0] for p in plan.problems if p in local.files}
+    held = {*plan.held, *(p for p in left if rows[p].size in unsent)}
     plan.gone = {p for p in left if p not in held}
     plan.trash += sorted(plan.gone)
     return plan

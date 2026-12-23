@@ -65,6 +65,7 @@ photos cloud upload
 - **A move or a rename** here is done in the cloud too, without sending the photo again.
 - **What you delete or change** isn't lost at once: the cloud's old copy goes to `.nightdrive-cloud/trash/DAY/` there, for 30 days. In Photos' Trash a photo is in the cloud as before.
 - **Many gone at once** (50 or more, and over a tenth of the library) look like a disk that is away, so nothing is done about them until you say `photos cloud upload --deleted`.
+- **A disk mounted in the library** may be away: what was on it stays in the cloud. When it is out of use for good: `photos cloud upload --forget-disk FOLDER`.
 - **What Photos didn't put there** is never touched. A photo whose name is taken by such a file isn't sent, and `photos cloud` names it.
 - **One computer writes**, and one library: `setup` to a place that has another's is refused. On a new computer, once the old one is out of use: `photos cloud setup REMOTE --take-over`, then `photos cloud rebuild`. When you moved the library on this computer: `--moved`.
 - **After a cut**, run `upload` again; it goes on where it was. When the record of what the cloud has (`~/.local/state/nightdrive/photos`) is lost, `photos cloud rebuild` makes it again from the cloud.

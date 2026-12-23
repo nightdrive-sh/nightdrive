@@ -89,6 +89,7 @@ def status(source):
                 "waiting": count([s[0] for p, s in here.files.items() if p not in done]),
                 "gone": sum(r.here and p not in here.files and not here.kept(p) for p, r in rows.items()),
                 "only_cloud": sum(not r.here for r in there),
+                "unmounted": here.unmounted,
                 "wrong": [p for p, r in rows.items() if r.state == "wrong"],
                 "problems": [{"file": p, "why": w} for p, w in st.problems().items()],
                 "uploaded": st["uploaded"], "verified": st["verified"], "last_error": st["error"]}
@@ -100,22 +101,23 @@ def set_up(source, spec, moved=False, take_over=False):
     """A remote for this library: a new cloud there, or the library's own from before. moved: it was at another place on this
     machine; take_over: another machine wrote it, and doesn't any more"""
     there, had = remote.Remote(spec), conf.get(source.root)
-    if had and had["remote"] != there.spec and _begun(had["id"]):
-        raise Stop("setup", f"Photos Cloud is at {had['remote']} already, with photos there.")
     top = there.features().get("String", "")
     if top.startswith("Local file system at ") and local.overlaps(source, top.removeprefix("Local file system at ")):
         raise Stop("setup", f"{spec} is in the library itself, or the library in it.")
     me, known = conf.machine(), there.library()
+    if had and (known or {}).get("id") != had["id"] and _begun(had["id"]):      # the same cloud may have a new address
+        raise Stop("setup", f"Photos Cloud is at {had['remote']} already, with photos there." if had["remote"] != there.spec else
+                   f"The cloud with this library's photos isn't at {there.spec} now. Is its disk mounted?")
     if not known:
         cloud = os.urandom(16).hex()
-        there.write(remote.LIBRARY, {"id": cloud, "machine": me, "host": os.uname().nodename, "root": source.root})
+        there.keep(remote.LIBRARY, {"id": cloud, "machine": me, "host": os.uname().nodename, "root": source.root})
         if (there.library() or {}).get("id") != cloud:
             raise Stop("unreachable", f"{there.spec} doesn't keep what is written to it.")
         state.State.make(state.path(cloud), cloud, source.root).close()
     else:
         cloud = known["id"]
         if known["machine"] != me and take_over:
-            there.write(f"{remote.CONTROL}/writer-{known['writers'] + 1}.json", {"machine": me, "host": os.uname().nodename})
+            there.keep(f"{remote.CONTROL}/writer-{known['writers'] + 1}.json", {"machine": me, "host": os.uname().nodename})
         enter(cloud, there)
         _own(source.root, cloud, known, moved or known["machine"] != me)
     conf.put(source.root, there.spec, cloud)

@@ -39,6 +39,28 @@ class Trash(Case):
         self.assertEqual(self.trashed(), [])
         self.assertIn("b.jpg", self.cloud())
 
+    def test_what_has_not_come_since_is_kept(self):
+        """The version before an edit is the cloud's only one for as long as the new one can't go"""
+        self.begin()
+        self.purge_on("2027-01-01")
+        self.add("a.jpg", b"edited")
+        with mock.patch.object(remote.Remote, "copy", lambda *_: None):
+            for day in ("2027-01-02", "2027-01-09", "2027-01-16", "2027-01-23", "2027-01-30", "2027-02-06", "2027-02-13"):
+                self.assertEqual(self.purge_on(day), 0, day)
+        self.assertEqual(len(self.trashed()), 1)
+        self.assertEqual(self.purge_on("2027-02-14"), 1)
+        self.assertMirrored()
+
+    def test_a_day_that_cannot_be_deleted(self):
+        self.begin()
+        self.purge_on("2027-01-01")
+        (self.top / "a.jpg").unlink()
+        for d in (2, 9, 16, 23, 30):
+            self.purge_on(f"2027-01-{d:02}")
+        with mock.patch.object(remote.Remote, "drop_day", return_value=False):
+            self.purge_on("2027-02-06")
+        self.assertIn("trash/2027-01-02", self.photos("status")["problems"][0]["file"])
+
     def test_a_clock_gone_wrong(self):
         self.begin()
         self.purge_on("1970-01-02")                 # a flat battery, before the record knows any other day
@@ -109,6 +131,29 @@ class Looking(Case):
         self.assertEqual(self.photos("setup", self.home / "other", ok=False)["error"]["kind"], "setup")
         self.set_up()                               # the same again is no harm
         self.assertEqual(self.photos("upload")["uploaded"], 0)
+
+    def test_the_same_cloud_away_or_at_another_address(self):
+        self.add("a.jpg")
+        self.set_up()
+        self.photos("upload")
+        away = self.home / "away"
+        self.box.rename(away)
+        self.box.mkdir()                            # its disk isn't mounted
+        self.had.clear()
+        got = json.loads(self.run_photos("cloud", "setup", self.box, "--json").stdout)
+        self.assertEqual((got["error"]["kind"], list(self.box.iterdir())), ("setup", []))
+        self.box = away
+        self.set_up()
+        self.assertEqual(self.photos("upload")["uploaded"], 0)
+
+    def test_what_is_full_is_not_told_from_a_name(self):
+        there = remote.Remote("/box")
+        for full, err in ((False, "Storage/full size/a.jpg: Failed to copy: mkdir /box/Storage/full size: permission denied"),
+                          (False, "a.jpg: Failed to copy: googleapi: Error 403: Quota exceeded for quota metric 'Queries'"),
+                          (True, "a.jpg: Failed to copy: write /box/a.jpg: no space left on device"),
+                          (True, "a.jpg: Failed to copy: googleapi: Error 403: The user's Drive storage quota has been exceeded")):
+            there._did(1, f"2026/12/23 20:00:00 ERROR : {err}\n", ["Storage/full size/a.jpg", "a.jpg"])
+            self.assertEqual(there.full, full, err)
 
     def test_a_cloud_inside_a_linked_folder(self):
         (self.home / "disk").mkdir()

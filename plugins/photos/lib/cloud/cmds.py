@@ -1,5 +1,6 @@
 """`photos cloud …` in a terminal, and with --json for programs"""
 import argparse
+import shlex
 import sys
 import time
 
@@ -32,6 +33,12 @@ def _failed(got):
         print(f"photos: {got['error']['text']}", file=sys.stderr)
 
 
+def _unmounted(got):
+    for folder in got["unmounted"]:
+        print(f"photos: {folder or 'the library'}: its disk isn't mounted, so what is missing there is left as it is in the cloud. "
+              f"If that disk is no longer in use: photos cloud upload --forget-disk {shlex.quote(folder or '.')}", file=sys.stderr)
+
+
 def _answer(got, stop):
     return {**got, "error": {"kind": stop.kind, "text": str(stop)} if stop else None}
 
@@ -52,6 +59,7 @@ def cmd_status(source, _args):
             if n:
                 print(f"{name:<14}{n:>8}")
         print(f"Uploaded {_when(s['uploaded'])}, verified {_when(s['verified'])}")
+        _unmounted(s)
         for f in s["problems"]:
             print(f"photos: {f['file']}: {f['why']}", file=sys.stderr)
         if s["last_error"]:
@@ -60,13 +68,17 @@ def cmd_status(source, _args):
 
 
 def cmd_upload(source, args):
+    disk = args.forget_disk
+    if disk is not None:
+        disk = "" if disk in (".", source.root) else disk.removeprefix(f"{source.root}/").rstrip("/")
     def show(g):
         print(f"{g['uploaded']} sent and checked ({_size(g['bytes'])}), {g['moved']} moved, {g['trashed']} to the cloud's trash")
         if g["held"]:
             print(f"{g['held']} photos have gone from this computer at once, so they are left as they are in the cloud. "
                   "If you deleted them: photos cloud upload --deleted", file=sys.stderr)
+        _unmounted(g)
         _failed(g)
-    return _answer(*run.upload(source, args.deleted, _told(args))), show
+    return _answer(*run.upload(source, args.deleted, _told(args), disk)), show
 
 
 def cmd_verify(source, args):
@@ -112,6 +124,7 @@ def add(sub):
         s.add_argument("--json", action="store_true", default=argparse.SUPPRESS)     # else it would undo the one before it
         if name == "upload":
             s.add_argument("--deleted", action="store_true")
+            s.add_argument("--forget-disk", metavar="FOLDER")
         if name == "verify":
             s.add_argument("--download", action="store_true")
         if name == "setup":

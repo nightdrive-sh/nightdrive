@@ -180,6 +180,10 @@ class State:
                 self.db.executemany("INSERT INTO problems VALUES (?, ?)", [(os.fsencode(p), w) for p, w in now.items()])
         return {os.fsdecode(p): w for p, w in self.db.execute("SELECT path, why FROM problems ORDER BY path")}
 
+    def forget_mount(self, folder):
+        """Whether there was one"""
+        return bool(self.db.execute("DELETE FROM mounts WHERE folder = ?", (os.fsencode(folder),)).rowcount)
+
     def mounts(self, now=None):
         """The library's folders that have been another disk's; now: those that are, added"""
         if now:

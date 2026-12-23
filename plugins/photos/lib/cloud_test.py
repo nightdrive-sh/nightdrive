@@ -54,6 +54,23 @@ class Upload(Case):
         self.assertEqual((got["moved"], got["uploaded"], got["trashed"]), (6, 0, 0))
         self.assertMirrored()
 
+    def test_a_move_to_where_the_same_photo_is(self):
+        a = self.add("a.jpg")
+        self.add("c.jpg")
+        self.set_up()
+        self.photos("upload")
+        a.rename(self.top / "b.jpg")
+        (self.box / "b.jpg").write_bytes((self.box / "a.jpg").read_bytes())
+        self.assertEqual(self.photos("upload")["failed"], [])
+        self.photos("upload")
+        self.assertMirrored()
+
+    def test_names_with_line_ends_of_other_kinds(self):
+        for c in "\u2028\x85\x0b\x0c\x1c":
+            self.add(f"a{c}b.jpg")
+        self.set_up()
+        self.assertEqual(self.photos("upload")["uploaded"], 5)
+
     def test_folders_moved_into_themselves(self):
         """What rclone calls overlapping remotes"""
         for n in range(3):

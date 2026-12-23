@@ -64,6 +64,14 @@ class Plans(unittest.TestCase):
     def rows_of(self, data):
         return {"a.jpg": state.Row("a.jpg", "verified", 1, len(data), 0, 0, "00", "", "", 0)}
 
+    def test_a_photo_that_cannot_go_by_its_new_name(self):
+        """Its bytes in the cloud stay at the old place"""
+        rows = self.rows(a="one", b="other")
+        here = self.files(**{"a\nb": "one"})
+        got = plan.make(rows, here)
+        self.assertEqual((got.trash, len(got.problems)), (["b.jpg"], 1))
+        self.assertIn("rclone", local.unfit("a\u201b.jpg"))
+
     def test_rounds(self):
         self.assertEqual(plan.rounds([("a", "b"), ("b", "c")]), ([[("b", "c")], [("a", "b")]], []))
         done, stuck = plan.rounds([("a", "b"), ("b", "c"), ("c", "a")])
@@ -90,7 +98,11 @@ class Disks(Plans):
         self.assertTrue(now.kept("NAS/a.jpg"))
         self.assertFalse(now.gone("NAS/a.jpg"))
         self.assertFalse(now.kept("b.jpg"))
-        (top / "NAS/b.jpg").write_text("b")         # a folder like any other since
+        (top / "NAS/b.jpg").write_text("b")         # what a program wrote to the empty folder is no sign of the disk
+        now = local.Local(library.DiskSource(top), st)
+        self.assertTrue(now.kept("NAS/a.jpg"))
+        self.assertEqual((now.unmounted, now.away), (["NAS"], False))
+        self.assertTrue(st.forget_mount("NAS"))
         self.assertFalse(local.Local(library.DiskSource(top), st).kept("NAS/a.jpg"))
 
 

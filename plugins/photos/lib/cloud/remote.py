@@ -41,8 +41,8 @@ SHORT = 180             # s a question may take in all
 SLOWEST = 50_000        # B/s: a copy slower than this has hung
 COUNTING = 10_000_000   # B/s: a server counting a checksum slower than this has hung
 ERRORS = 4              # so many files failed: is the remote there at all? rclone would try each of the rest for minutes
-FULL = re.compile(r"no space left|disk full|disk quota|quota.{0,20}exceed|exceed.{0,20}quota|insufficient.{0,9}storage|"
-                  r"storage.{0,20}(full|exceeded)|out of space|not enough space", re.I)
+FULL = re.compile(r"no space left|disk (is )?full|quota exceeded(?! for quota metric)|over quota|storage ?quota.{0,20}exceeded|"
+                  r"insufficient.?storage|out of space|not enough space", re.I)
 
 
 def _env():
@@ -190,7 +190,7 @@ class Remote:
             silent = 60 + max(sizes.values()) // COUNTING
             _, text, _ = self._rclone("hashsum", kind, *(["--download"] if fetch else [f"--timeout={silent}s"]), self.at(),
                                       paths=sizes, limit=SHORT + sum(sizes.values()) / SLOWEST)
-            for line in text.splitlines():
+            for line in text.split("\n"):
                 got, _, path = line.partition("  ")
                 if path in sizes and re.fullmatch(f"[0-9a-f]{{{KINDS[kind]}}}", got):
                     # Two files of one name (Drive can have them) with different bytes: which is the photo isn't known
@@ -205,9 +205,12 @@ class Remote:
 
     # ── What changes it ──
 
-    def _did(self, code, err):
+    def _did(self, code, err, paths=()):
+        """paths: those it was about, whose names (Storage/full size) say nothing of the remote"""
         if code:
             self.fault = _said(err)
+            for p in sorted({x for p in paths for x in (p, posixpath.dirname(p)) if x}, key=len, reverse=True):
+                err = err.replace(p, "")
             if FULL.search(err):
                 self.fault = f"it is full: {self.fault}"
 
@@ -220,7 +223,7 @@ class Remote:
         self.fault = ""
         code, _, err = self._rclone("copy", "--ignore-existing", root, self.at(), paths=sizes,
                                     limit=SHORT + sum(sizes.values()) / SLOWEST)
-        self._did(code, err)
+        self._did(code, err, sizes)
 
     def move(self, pairs):
         """[(from, to)] in the cloud, a folder's at a time where the names stay. Whether they went is for sizes() to tell"""
@@ -240,11 +243,13 @@ class Remote:
             groups.setdefault((a, b, not tail), []).append(tail)
         for (a, b, renamed), tails in groups.items():
             if renamed:
-                code, _, err = self._rclone("moveto", "--ignore-existing", self.at(a), self.at(b), limit=3600)
+                code, _, err = self._rclone("moveto", "--ignore-existing", self.at(a), self.at(b), limit=900)
             else:
                 code, _, err = self._rclone("move", "--ignore-existing", self.at(a), self.at(b), paths=tails,
                                             limit=3600 + 10 * len(tails))
-            self._did(code, err)
+            self._did(code, err, [p for pair in pairs for p in pair])
+            if code:
+                self.names(CONTROL)     # each of the rest would wait for a remote that has gone
 
     # ── Its own folder ──
 
@@ -266,6 +271,16 @@ class Remote:
     def last_run(self):
         return max((int(m[1]) for n in self.names(CONTROL) or [] if (m := RUN.fullmatch(n))), default=0)
 
+    def keep(self, path, data):
+        """A file that tells whose the cloud is: whole under its name or not there at all, as half of one would stop everything"""
+        part = f"{path}.new-{os.urandom(4).hex()}"
+        self.write(part, data)
+        if self._listed(self._ask("cat", self.at(part))) != data:
+            raise Stop("unreachable", f"{self.spec} doesn't keep what is written to it.")
+        code, _, err = self._rclone("moveto", "--ignore-existing", self.at(part), self.at(path))
+        if code:
+            raise Stop("unreachable", f"{self.spec} can't be written to: {_said(err)}")
+
     def write(self, path, data):
         code, _, err = self._rclone("rcat", self.at(path), given=json.dumps(data) + "\n")
         if code:
@@ -286,6 +301,11 @@ class Remote:
 
     def trash_days(self):
         return [d for d in self.names(TRASH, dirs=True) or [] if DAY.fullmatch(d)]
+
+    def trash_files(self, day):
+        """[(path in the library, bytes)] of what went on a day"""
+        got = self._listed(self._ask("lsjson", "-R", *LIST, self.at(f"{TRASH}/{day}"), limit=3600))
+        return [(e["Path"].partition("/")[2], e["Size"]) for e in got]
 
     def drop_day(self, day):
         """A day of the trash for good: the only thing here that deletes photos"""

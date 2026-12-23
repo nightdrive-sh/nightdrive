@@ -47,7 +47,8 @@ class Run:
         self.source, self.there, self.st, self.cloud = source, there, st, cloud
         self.told = told or (lambda text: None)
         self.problems, self.lost, self.failing = {}, {}, 0
-        self.got = {"uploaded": 0, "bytes": 0, "moved": 0, "trashed": 0, "held": 0, "purged": 0}
+        self.got = {"uploaded": 0, "bytes": 0, "moved": 0, "trashed": 0, "held": 0, "purged": 0, "unmounted": []}
+        self.before = st.problems()
 
     def look_here(self):
         if self.st["root"] != self.source.root:
@@ -59,7 +60,9 @@ class Run:
         if self.local.away:
             raise Stop("library", f"{self.source.root} can't be read: nothing is done in the cloud.")
 
-    def go(self, deleted=False):
+    def go(self, deleted=False, disk=None):
+        if disk is not None and not self.st.forget_mount(disk):
+            raise Stop("setup", f"{disk or 'The library'} hasn't been on a disk of its own.")
         self.look_here()
         todo = plan.make(self.st.rows(), self.local, deleted=deleted)
         behind = self.st.moves() or self.st.rows("sending")
@@ -75,17 +78,21 @@ class Run:
                 todo = plan.make(self.st.rows(), self.local, case, deleted)
         self.problems.update(todo.problems)
         self.touch(todo)
-        self.got["held"] = len(todo.held)
+        self.got["held"], self.got["unmounted"] = len(todo.held), self.local.unmounted
         if todo.work():
             self.trash(todo.trash, todo.gone)
             for pairs in todo.rounds:
                 self.move(pairs, todo.digests)
-            self.send(todo.send, todo.digests)
+            # What didn't go last time goes last: it would hold up the others each time
+            self.send(sorted(todo.send, key=lambda p: p in self.before), todo.digests)
         self.purge()
         return self.done()
 
-    def done(self):
+    def done(self, stopped=False):
         self.problems.update(self.lost)
+        if stopped:             # those it didn't come to are as they were
+            whole = self.st.rows("verified")
+            self.problems = {**{p: w for p, w in self.before.items() if p not in whole}, **self.problems}
         self.st.problems(self.problems)
         self.got["failed"] = [{"file": p, "why": w} for p, w in sorted(self.problems.items())]
         return self.got
@@ -139,9 +146,8 @@ class Run:
     def move(self, pairs, digests):
         for some in _parts(pairs, MOVES):
             taken = self.there.sizes([b for _, b in some])
-            for _, b in some:
-                if b in taken:
-                    self.problems[b] = self.taken(b)
+            rows = {b: self.row(b, "verified", digests[b]) for _, b in some if b in taken}
+            self.adopt(rows, taken)
             if pairs := [(a, b) for a, b in some if b not in taken]:
                 self.told(f"{len(pairs)} moved in the cloud")
                 self.shift(pairs, False)
@@ -230,8 +236,15 @@ class Run:
         for p in bad:
             self.problems[p] = "it was sent, but can't be read back yet" if bad[p] == remote.UNREAD else \
                 f"it didn't come to the cloud whole: {fault or 'it is sent again next time'}"
-        # What was there before it, known to nobody: the same photo is as good as sent, another one isn't ours to touch
-        same = {p: r for p, r in rows.items() if p in there}
+        self.adopt({p: r for p, r in rows.items() if p in there}, there)
+        # A batch that the remote won't take doesn't hold up the others, but when it takes nothing, that is it
+        self.failing = self.failing + 1 if fault and free and not good else 0
+        if full or self.failing == FAILING:
+            raise Stop("full" if full else "failed", f"{self.there.spec}: {fault}")
+
+    def adopt(self, same, there):
+        """What was at a place before the photo, known to nobody: the same photo is as good as sent, another one isn't ours to
+        touch"""
         looks = self.there.look({p: _wanted(r) for p, r in same.items() if there[p] == r.size})
         if same:
             enter(self.cloud, self.there, self.st)
@@ -240,10 +253,6 @@ class Run:
                 self.st.put([r._replace(state="verified")])
             else:
                 self.problems.setdefault(p, self.taken(p) if looks.get(p) != remote.UNREAD else "the cloud's file at its place can't be read")
-        # A batch that the remote won't take doesn't hold up the others, but when it takes nothing, that is it
-        self.failing = self.failing + 1 if fault and free and not good else 0
-        if full or self.failing == FAILING:
-            raise Stop("full" if full else "failed", f"{self.there.spec}: {fault}")
 
     def taken(self, path):
         why = self.there.odd.get(path)
@@ -279,13 +288,25 @@ class Run:
         since = min(max(0, now() - (self.st["aged"] or now())), TRUSTED)
         ages = {d: int(ages[d] + since) if d in ages else 0 for d in days}
         for day in sorted(days):
-            if ages[day] >= DAYS * DAY and (_age(day) or 0) > DAYS and self.there.drop_day(day):
+            if ages[day] < DAYS * DAY or (_age(day) or 0) <= DAYS or self.needed(day):
+                continue
+            if self.there.drop_day(day):
                 self.got["purged"] += 1
                 del ages[day]
+            else:
+                self.problems[f"{remote.TRASH}/{day}"] = f"it couldn't be deleted: {self.there.fault}"
         with self.st.at_once():
             self.st.db.execute("DELETE FROM trash")
             self.st.db.executemany("INSERT INTO trash VALUES (?, ?)", ages.items())
             self.st["aged"], self.st["purged"] = now(), str(today())
+
+    def needed(self, day):
+        """Whether a day of the trash may have the cloud's only copy of a photo that is here and hasn't come there: an edited one
+        whose new version won't go, by its path, or one that moved, by its size"""
+        whole = self.st.rows("verified")
+        unsent = {p: s[0] for p, s in self.local.files.items() if p not in whole}
+        sizes = set(unsent.values())
+        return bool(unsent) and any(p in unsent or n in sizes for p, n in self.there.trash_files(day))
 
 
 def _age(day):
@@ -304,20 +325,20 @@ def _parts(items, n):
     return (items[i:i + n] for i in range(0, len(items), n))
 
 
-def upload(source, deleted=False, told=None):
-    """(what was done, the Stop that ended it or None)"""
+def upload(source, deleted=False, told=None, disk=None):
+    """disk: a folder whose disk is no longer in use, "" the library's own. (what was done, the Stop that ended it or None)"""
     set_up = conf.need(source.root)
     there = remote.Remote(set_up["remote"])
     with state.using(set_up["id"]) as st:
         run = Run(source, there, st, set_up["id"], told)
         try:
-            got = run.go(deleted)
+            got = run.go(deleted, disk)
             st["uploaded"], st["error"] = int(now()), None
             return got, None
         except Stop as e:
             st.failed(e)
-            return run.done(), e
+            return run.done(True), e
         except (OSError, library.LibraryError) as e:
             stop = Stop("failed", str(e))
             st.failed(stop)
-            return run.done(), stop
+            return run.done(True), stop

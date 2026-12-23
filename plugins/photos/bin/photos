@@ -54,7 +54,7 @@ Usage: photos [command]
     cloud setup REMOTE   where it is (box:Photos; the remote is made with rclone config); --moved when the library has moved on
                          this computer, --take-over when another computer wrote it and no longer does
     cloud upload         send what is new, move what has moved, and check each by reading it back; --deleted when many have
-                         gone from here and you did delete them
+                         gone from here and you did delete them, --forget-disk FOLDER when a disk that was there is out of use
     cloud verify         read every photo in the cloud back; --download the bytes too, where the server counts checksums
     cloud rebuild        make the lost record of what the cloud has again
   watch              stay and print a JSON line at each change in the library (the window's)
