@@ -61,8 +61,9 @@ QtObject {
             let left = where.length
             for (const i of where) {
                 const f = i
-                nm.run(["search", "--output=threads", "(" + q + ") and " + terms[f]], out => {
-                    found[f] = out.split("\n").filter(x => x).map(x => x.replace(/^thread:/, ""))
+                nm.json(["search", "--format=json", "--output=threads", "(" + q + ") and " + terms[f]], JSON.parse, null, ids => {
+                    if (!ids) win.mailReading.missed()
+                    found[f] = ids || []
                     if (--left) return
                     for (const t of list) {
                         const h = where.find(n => found[n].indexOf(t.thread) >= 0)

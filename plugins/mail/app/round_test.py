@@ -67,6 +67,26 @@ class Round(Base):
             self.assertGreater(len(self.round()), 1, run)
             self.assertEqual(len(self.round()), 1, run)
 
+    def test_what_else_failed_is_tried_again(self):
+        # The folder a search of all folders found a thread in
+        self.m.js("win.search.text = 'subject:b'; win.searchAgain(); 0")
+        self.still()
+        self.round()
+        self.assertNotEqual(self.m.js("reading.stamp"), "")
+        self.fail.write_text("search --format=json --output=threads")
+        self.m.js("win.reload(true); 0")
+        self.m.until("reading.stamp === ''")
+        self.still()
+        self.fail.write_text("")
+        self.round()
+        self.assertEqual(self.m.js("win.threads.map(t => t.home)"), ["INBOX"])
+        # A message window's count
+        self.m.js("win.openWindow(0); 0")
+        time.sleep(1)
+        self.fail.write_text("count --output=messages thread:")
+        self.m.js("reading.stamp = 'x'; win.reloaded(); 0")
+        self.m.until("reading.stamp === ''")
+
     def test_a_search_by_date_is_always_read(self):
         self.m.js("win.search.text = 'date:2020..'; win.searchAgain(); 0")
         self.still()

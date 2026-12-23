@@ -31,7 +31,11 @@ FloatingWindow {
     // 30 s). What came in is marked read as in the main window (SeenOnShow.qml).
     property int known: -1
     function count(done) {
-        win.mailer.run(["count", "--output=messages", "thread:" + threadId], t => done(parseInt(t) || 0))
+        win.mailer.run(["count", "--output=messages", "thread:" + threadId], t => {
+            const n = parseInt(t)
+            if (isNaN(n)) win.mailReading.missed()     // notmuch was busy: counted again at the next round
+            done(n || 0)
+        })
     }
     function update() {
         if (!threadId) return

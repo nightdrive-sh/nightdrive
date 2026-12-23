@@ -27,6 +27,7 @@ QtObject {
     // revision, and how many messages there are, as one deleted doesn't raise the revision), the day (the rows' dates),
     // or what is asked (a folder made). A search by date moves with the clock, so it is always read.
     property string stamp: ""           // all that at the last round; "" when a read since failed, so the next one reads
+    function missed() { stamp = "" }
     function round() {
         nm.run(["count", "--lastmod", "--exclude=false", "*"], t => {
             const state = t.trim(), byDate = /\b(date|query):/i.test(finder.text)
@@ -57,7 +58,7 @@ QtObject {
             if (mine !== asked) return
             const w = want
             want = null
-            if (!list) stamp = ""
+            if (!list) missed()
             arrived(list ? Place.without(list, hidden, q) : null, w)
         })
         if (!uncounted) counts()
@@ -122,7 +123,7 @@ QtObject {
         const all = win.folders.map((f, i) => i).filter(i => win.folders[i].all)
         const put = (output, queries, set) => nm.counts(output, queries, found => {
             if (mine !== counting) return
-            if (found) set(found); else stamp = ""
+            if (found) set(found); else missed()
         })
         const byKey = (keys, found) => keys.reduce((o, k, i) => { o[k] = found[i]; return o }, {})
         put("threads", unreadQueries(), found => {
