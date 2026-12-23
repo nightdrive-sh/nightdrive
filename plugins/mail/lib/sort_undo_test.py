@@ -9,6 +9,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -106,6 +107,18 @@ class SortUndo(unittest.TestCase):
                 p = self.nightmail(step) if how == "argument" else self.nightmail(stdin=step)
                 self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
                 self.assertEqual((self.rules(), self.folder_of("n1@shop.fi")), ([], ["INBOX"]))
+
+    def test_a_window_that_hangs_holds_up_no_output(self):
+        qs = self.dir / "stub/qs"
+        qs.write_text(f"#!/bin/sh\n[ $1 = list ] && echo 'Process ID: 1' && exit\ntouch {self.dir}/asked\nexec sleep 20\n")
+        p = subprocess.run([str(MAIL / "bin/nightmail"), "sort", "acc", "Offers", "n1@shop.fi"], env=self.env,
+                           capture_output=True, text=True, timeout=15)
+        self.assertEqual(len(json.loads(p.stdout)["moved"]), 2)
+        for _ in range(100):
+            if (self.dir / "asked").exists():
+                break
+            time.sleep(0.05)
+        self.assertTrue((self.dir / "asked").exists())          # the window is still told
 
     def test_nothing_to_undo_is_an_error(self):
         self.run_lib("sorting.py", "learn", "acc", "Offers", "n1@shop.fi")

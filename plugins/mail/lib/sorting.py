@@ -87,9 +87,10 @@ def left_in(m, folder):
 
 
 def from_addresses(query, test):
-    """The ids of the messages query finds whose From passes test (notmuch's from: search is by words, so each is
+    """{id: From address} of the messages query finds whose From passes test (notmuch's from: search is by words, so each is
     checked against its header)."""
-    return [m["id"] for m in headers(query) if test(rules.address(m["headers"].get("From", "")))]
+    found = {m["id"]: rules.address(m["headers"].get("From", "")) for m in headers(query)}
+    return {i: a for i, a in found.items() if test(a)}
 
 
 def visible(ident, block):
@@ -172,7 +173,7 @@ def learn(account, folder, idents, by_domain):
     kind = "domain" if by_domain else "sender"
     values = list(dict.fromkeys(rules.domain(s) if by_domain else s for s in senders))
     # Kept in a file until main() has printed it: a sort ended midway leaves it to the next try's undo (#5846)
-    step = sort_step.Step(account, folder, kind, values)
+    step = sort_step.Step(account, folder, kind, idents, values)
     rules.add_all(account, folder, kind, values, before=step.rules)
     # What is in the inbox now from them (and the IDs' own inbox messages) goes along
     current = rules.load()
@@ -190,19 +191,20 @@ def learn(account, folder, idents, by_domain):
         """The IDs' own messages in where, and the senders' others, but not what Access › Mail keeps from Claude
         (tag:health, a To at bank.fi)"""
         picked = from_addresses(f"(and {where} (or {' '.join(terms)}))", lambda a: True)
-        return list(dict.fromkeys(picked + from_addresses(unblocked(f"(and {where} (or {words}))", block), covered)))
+        return picked | from_addresses(unblocked(f"(and {where} (or {words}))", block), covered)
     # The rules are made by now: mail that couldn't be moved is told beside them, so that they still have their undo
     mids = going(inbox_of(m))
     step.moving(mids)
-    step.write()
-    done, why = move(mids, m, folder)
+    done, why = move(list(mids), m, folder)
     # After the move, which has read the folders again if the index was behind. What an earlier try had set out to move
     # and is there now is in the undo; of the rest only the tags change, as it may have been filed on a phone
+    step.whole = False
     try:
         before = arrived([i for i in step.entry["moving"] if i not in set(done)], m, folder, block)
-        tag_moved(before)
         done += before
-        tag_moved(going(left_in(m, folder)))
+        step.whole = True           # else the entry stays for one more try
+        tag_moved(before)
+        tag_moved(list(going(left_in(m, folder))))
     except subprocess.CalledProcessError as e:
         why = why or str(e)         # what did move is still told, for its undo
     return {"account": account, "folder": folder, "senders": senders, "added": step.entry["added"],

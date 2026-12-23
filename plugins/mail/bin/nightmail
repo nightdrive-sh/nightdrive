@@ -383,7 +383,10 @@ case ${1:-open} in
         esac ;;
     esac
     python3 "$APP_DIR/lib/${cmd[0]}" "${cmd[@]:1}"; status=$?
-    [[ $1 != rules || ${2:-} == remove ]] && [[ ${2:-} != list ]] && running && ipc refresh
+    # Not waited for: a window that hangs would take the caller past its time, and the output (its undo) with it (#5846)
+    if [[ ( $1 != rules || ${2:-} == remove ) && ${2:-} != list ]]; then
+      { running && ipc refresh; } </dev/null >/dev/null 2>&1 &
+    fi
     exit $status
     ;;
   blocked-notifications) python3 "$APP_DIR/lib/blocked.py" notifications ;;   # `nightdrive notifications` for Claude

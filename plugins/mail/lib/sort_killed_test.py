@@ -136,6 +136,43 @@ class Killed(unittest.TestCase):
         self.undone(step)
         self.assertEqual((self.rules(), self.shown()), ([], 2))
 
+    def test_second_try_with_fewer_senders(self):
+        self.killed("indexed", f"sorting.learn('acc', 'Offers', ['{SHOP[0]}', 'a1@b.c'], False)")
+        shop = self.learn(SHOP[0])
+        self.assertEqual(sorted(shop["moved"]), list(SHOP))
+        self.undone(shop)
+        # Anna's part is untouched, and waits for a second try of its own
+        self.assertEqual((self.rules(), self.shown(), self.folder_of("a1@b.c")), ([("anna@b.c", "Offers")], 2, ["Offers"]))
+        anna = self.learn("a1@b.c")
+        self.assertEqual(anna["moved"], ["a1@b.c"])
+        self.undone(anna)
+        self.assertEqual((self.rules(), self.folder_of("a1@b.c")), ([], ["INBOX"]))
+
+    def test_second_try_when_the_thread_has_a_new_sender(self):
+        thread = self.notmuch("search", "--output=threads", f"id:{SHOP[0]}").strip()
+        self.killed("indexed", f"sorting.learn('acc', 'Offers', ['{thread}'], False)")
+        (self.root / "acc/INBOX/cur/bob:2,S").write_text(sorting_test.mail(
+            "bob@q.fi", "Bob <bob@q.fi>", "Re: Sale", reply_to=SHOP[0]).replace("10:00:00", "11:00:00"))
+        self.notmuch("new", "--quiet", "--no-hooks")
+        step = self.learn(thread)
+        self.assertEqual(step["senders"], ["bob@q.fi"])
+        self.undone(step)
+        self.assertEqual((self.rules(), self.shown()), ([], 2))
+
+    def test_an_error_in_the_second_try(self):
+        for broken in ("tag", "arrived"):
+            self.setUp()
+            self.killed("indexed", f"sorting.learn('acc', 'Offers', ['{SHOP[0]}'], False)")
+            code = (f"import subprocess, sys\nsys.path.insert(0, {str(HERE)!r})\nimport sorting\n"
+                    "def fail(*a, **k):\n    raise subprocess.CalledProcessError(1, ['notmuch'])\n"
+                    f"sorting.{broken} = fail\nsys.argv = ['x', 'learn', 'acc', 'Offers', '{SHOP[0]}']\nsorting.main()\n")
+            step = json.loads(subprocess.run([sys.executable, "-c", code], env=self.env, capture_output=True,
+                                             text=True, check=True).stdout)
+            self.assertIn("failed", step)
+            # The mail is in this undo, or in that of one more try
+            self.undone(step if broken == "tag" else self.learn(SHOP[0]))
+            self.assertEqual((self.rules(), self.shown()), ([], 2), broken)
+
     def test_nobody_reads_the_output(self):
         # The caller timed out, but the sort went on to its end: its output is as lost as a killed one's
         read, write = os.pipe()

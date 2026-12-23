@@ -4,9 +4,10 @@ A sort's undo is its output, which a kill, a timeout or an error after the rule 
 the rule there already, and its undo took back nothing. So each sort writes here what it is about to do before it does
 it, and removes that once its output is out; the same sort tried again finds it and takes it over.
 
-~/.local/state/nightdrive/mail-sorts.json: [{account, folder, kind, values, added, removed, moving, time}], moving being
-the ids of the inbox mail it set out to move. The same sort: the same account, folder and kind, and every sender (or
-domain) of the first among those of the second.
+~/.local/state/nightdrive/mail-sorts.json: [{account, folder, kind, idents, values, added, removed, moving, time}],
+moving being {id: sender} of the inbox mail it set out to move. The same sort: the same account, folder and kind, and
+the same mail asked for (a thread's sender may be another by now) or all its senders (or domains) among this one's.
+With only some of them there, theirs is taken over and the rest waits for its own second try.
 """
 
 import contextlib
@@ -56,17 +57,43 @@ def locked():
         yield
 
 
+def under(kind, value, address):
+    d = rules.domain(address)
+    return address == value if kind == "sender" else d == value or d.endswith("." + value)
+
+
+def split(e, values):
+    """An entry in two: what is of the values, and the rest."""
+    kind = e["kind"]
+
+    def part(mine):
+        return {**e, "values": [v for v in e["values"] if (v in values) == mine],
+                **{k: [r for r in e[k] if (r[kind] in values) == mine] for k in ("added", "removed")},
+                "moving": {i: a for i, a in e["moving"].items() if any(under(kind, v, a) for v in values) == mine}}
+    return part(True), part(False)
+
+
 class Step:
     """This sort's entry in the file, with what it took over from earlier tries of the same sort."""
 
-    def __init__(self, account, folder, kind, values):
-        self.entry = {"account": account, "folder": folder, "kind": kind, "values": values,
-                      "added": [], "removed": [], "moving": []}
+    def __init__(self, account, folder, kind, idents, values):
+        self.entry = {"account": account, "folder": folder, "kind": kind, "idents": idents, "values": values,
+                      "added": [], "removed": [], "moving": {}}
         self.others, self.earlier = [], []
+        self.whole = True       # the output has all of the undo: the entry can go
         for e in load():
-            same = (e["account"], e["folder"], e["kind"]) == (account, folder, kind) and set(e["values"]) <= set(values)
-            (self.earlier if same else self.others).append(e)
-        self.moving([])
+            if (e["account"], e["folder"], e["kind"]) != (account, folder, kind) or (
+                    set(e["idents"]) != set(idents) and not set(e["values"]) & set(values)):
+                self.others.append(e)
+            elif set(e["idents"]) == set(idents) or set(e["values"]) <= set(values):
+                self.earlier.append(e)
+            else:
+                mine, rest = split(e, values)
+                self.earlier.append(mine)
+                self.others.append(rest)
+        for e in self.earlier:
+            self.entry["values"] = list(dict.fromkeys(self.entry["values"] + e["values"]))
+            self.entry["moving"].update(e["moving"])
 
     def write(self):
         save(self.others + [{**self.entry, "time": time.time()}])
@@ -82,10 +109,11 @@ class Step:
                 self.entry[k] += [r for r in e[k] if r[kind] not in known]
         self.write()
 
-    def moving(self, mids):
-        """The mail about to move, beside what the earlier tries set out to."""
-        self.entry["moving"] = list(dict.fromkeys(
-            [i for e in self.earlier for i in e["moving"]] + self.entry["moving"] + mids))
+    def moving(self, senders):
+        """The mail about to move ({id: sender}), beside what the earlier tries set out to, written before it does."""
+        self.entry["moving"].update(senders)
+        self.write()
 
     def finished(self):
-        save(self.others)
+        if self.whole:
+            save(self.others)
