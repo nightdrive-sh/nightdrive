@@ -65,7 +65,11 @@ def exact(src, dst):
         if e.errno != errno.EXDEV:
             raise
         copy(src, dst)
-        _named(dst)
+        try:
+            _named(dst)
+        except OSError:         # the original stays, so its copy doesn't: each try would leave another
+            os.unlink(dst)
+            raise
         _gone(src, dst)
 
 
@@ -92,11 +96,11 @@ def copy(src, dst, times=True):
         with os.fdopen(fd, "wb") as out, open(src, "rb") as f:
             shutil.copyfileobj(f, out, 1 << 20)
             out.flush()
+            if times:           # before the sync: a power cut would otherwise date the photo by today
+                shutil.copystat(src, part)
+            else:
+                os.chmod(part, 0o666 & ~_umask())
             os.fsync(out.fileno())
-        if times:
-            shutil.copystat(src, part)
-        else:
-            os.chmod(part, 0o666 & ~_umask())
         fsops.rename_noreplace(part, dst)
     except BaseException:
         if os.path.lexists(part):

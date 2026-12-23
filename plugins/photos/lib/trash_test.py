@@ -6,6 +6,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -236,6 +237,67 @@ class Trash(Case):
         self.assertFalse(info.is_symlink())                     # its days are told of in a file of its own
         self.assertEqual(json.loads(info.read_text())["from"], "")
 
+    def test_a_folder_that_becomes_a_link_meanwhile(self):
+        """The clean-up goes on in the folders it opened, not where a link put in their place leads"""
+        for swapped in ("info", "files"):
+            with self.subTest(swapped=swapped):
+                shutil.rmtree(self.home / "Documents", True)
+                shutil.rmtree(self.top / ".photos-trash", True)
+                db = self.open()
+                self.add("a.jpg")
+                acts.put(db, self.source, ["a.jpg"])
+                (self.top / ".photos-trash/files/.x").write_text("cut short")
+                papers = [self.outside("mail.json"), self.outside(".x"), self.outside("a.jpg")]
+                d, real, swaps = self.top / ".photos-trash", trash._load, []
+
+                def load(root, name):
+                    if not swaps:
+                        swaps.append((d / swapped).rename(d / "was"))
+                        os.symlink("../../Documents", d / swapped)
+                    return real(root, name)
+                with mock.patch.object(trash, "_load", load), \
+                        mock.patch.object(trash, "now", lambda: time.time() + 40 * DAY):
+                    trash.purge(str(self.top))
+                self.assertEqual((len(swaps), [p.name for p in papers if not p.exists()]), (1, []))
+
+    def test_an_info_that_cant_be_read_now_is_kept(self):
+        """It says where the photo was: a new one in its place wouldn't"""
+        db = self.open()
+        self.add("Norway/a.jpg")
+        acts.put(db, self.source, ["Norway/a.jpg"])
+        real = os.open
+
+        def broken(path, *a, **k):
+            if str(path).endswith("a.jpg.json"):
+                raise OSError(errno.EIO, "Input/output error")
+            return real(path, *a, **k)
+        with mock.patch.object(os, "open", broken):
+            self.assertEqual(trash.purge(str(self.top)), ([], [("a.jpg", "Input/output error")]))
+        self.assertEqual(trash.read(str(self.top), "a.jpg")[0], "Norway/a.jpg")
+
+    def test_never_back_out_of_the_library(self):
+        """x leads to the folder the library is in: what is put there isn't shown as the library's"""
+        db = self.open()
+        self.add("a.jpg")
+        acts.put(db, self.source, ["a.jpg"])
+        os.symlink("..", self.top / "x")
+        info = self.top / ".photos-trash/info/a.jpg.json"
+        info.write_text(json.dumps({**json.loads(info.read_text()), "from": "x/Elsewhere/new/a.jpg"}))
+        self.assertEqual(trash.restore(str(self.top), "a.jpg"), "a.jpg")
+        self.assertFalse((self.home / "Elsewhere").exists())
+
+    def test_back_into_a_folder_linked_in(self):
+        disk = self.home / "Disk"
+        disk.mkdir()
+        os.symlink("../Disk", self.top / "nas")
+        db = self.open()
+        self.add("nas/2020/a.jpg")
+        index.scan(db, self.source)
+        acts.put(db, self.source, ["nas/2020/a.jpg"])
+        shutil.rmtree(disk / "2020")
+        self.assertEqual(trash.restore(str(self.top), "a.jpg"), "nas/2020/a.jpg")
+        self.assertTrue((disk / "2020/a.jpg").is_file())
+
     def test_only_infos_are_cleaned_up(self):
         db = self.open()
         self.add("a.jpg")
@@ -293,6 +355,25 @@ class Trash(Case):
                 mock.patch.object(os, "unlink", gone):
             self.assertEqual(acts.put(db, self.source, ["a.jpg"])["failed"], [])
         self.assertEqual(order[-2:], ["folder", "gone"])
+
+    def test_from_another_disk_no_copy_is_left_of_a_failed_move(self):
+        import moves
+        db = self.open()
+        self.add("a.jpg")
+        fsync, real = os.fsync, moves.fsops.rename_noreplace
+
+        def broken(fd):
+            if stat.S_ISDIR(os.fstat(fd).st_mode):
+                raise OSError(errno.EIO, "Input/output error")
+            fsync(fd)
+
+        def rename(src, dst):
+            if not os.path.basename(src).startswith(".photos-"):
+                raise OSError(errno.EXDEV, "another disk")
+            real(src, dst)
+        with mock.patch.object(moves.fsops, "rename_noreplace", rename), mock.patch.object(os, "fsync", broken):
+            self.assertEqual(acts.put(db, self.source, ["a.jpg"])["done"], [])
+        self.assertEqual((self.library(), self.there(), self.infos()), (["a.jpg"], [], []))
 
     def test_the_sample_library_never_goes_over_a_real_one(self):
         p = self.add("IMG_9999.jpg")
