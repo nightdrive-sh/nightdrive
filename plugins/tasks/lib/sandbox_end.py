@@ -4,8 +4,9 @@
 A sandbox (docs/sandbox.md: ~1 GB, some 40 inotify instances of the user's 1024) that a run started for its checks used
 to go only with the worktree, and that stays until the user marks the task done: ten were up at once, their runs landed
 hours before. Two places close it now:
-- here, at the end of the turn: every run comes through it, also one with nothing to land, stopped or failed, and one
-  that lands by itself does so within its turn and may check something after;
+- here, as the turn ends (once a command it left in the background has, which may use it: turn.py holds Claude so
+  long). Every run comes through it, also one with nothing to land, stopped or failed, and one that lands by itself
+  does so within its turn and may check something after;
 - work.land, for a Land pressed later: Try has brought the sandbox up again by then.
 The next turn, or Try, that needs one starts it again (`sandbox check`, `shot` … do so by themselves).
 
@@ -40,14 +41,14 @@ def ended(n):
 
 
 def watched(wt):
-    """Try's terminal (try-sandbox WORKTREE) shows this worktree's sandbox, or is bringing it up"""
+    """Try's terminal is open on this worktree's sandbox: the script (try-sandbox WORKTREE), or the terminal that stays
+    after it with the address for a viewer of the user's own (--hold), whose command line ends in the same words"""
     for d in Path("/proc").glob("[0-9]*"):
         try:
             argv = (d / "cmdline").read_bytes().split(b"\0")
         except OSError:
             continue        # gone, or another user's
-        # bash, the script, its worktree: not a terminal or an editor with the same words further on
-        if any(a.endswith(b"/try-sandbox") for a in argv[:2]) and str(wt).encode() in argv[1:3]:
+        if any(a.endswith(b"/try-sandbox") and b == str(wt).encode() for a, b in zip(argv, argv[1:])):
             return True
     return False
 

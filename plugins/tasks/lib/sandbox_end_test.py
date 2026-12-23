@@ -98,12 +98,16 @@ class SandboxEnd(unittest.TestCase):
         self.log.unlink()
         viewer = self.home / "try-sandbox"
         viewer.write_text("#!/bin/bash\nread -r _\n")
-        p = subprocess.Popen(["bash", str(viewer), str(self.wt)], stdin=subprocess.PIPE)
-        try:
-            self.assertEqual(self.sandbox_end().returncode, 0)
-            self.assertEqual(self.downs(), [])
-        finally:
-            p.communicate(b"\n")
+        other = self.home / "terminal"
+        other.write_text("#!/bin/bash\nread -r _\n")
+        # The script, and the terminal held open after it (its command line ends in the script's)
+        for argv in ([str(viewer), str(self.wt)], [str(other), "--hold", "--", str(viewer), str(self.wt)]):
+            p = subprocess.Popen(["bash", *argv], stdin=subprocess.PIPE)
+            try:
+                self.assertEqual(self.sandbox_end().returncode, 0)
+                self.assertEqual(self.downs(), [], argv)
+            finally:
+                p.communicate(b"\n")
         code = f"""import sys; sys.path.insert(0, {str(HERE)!r})
 import one_run, store
 with one_run.starting(store.find("1")[2]):

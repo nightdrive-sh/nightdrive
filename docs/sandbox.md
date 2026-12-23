@@ -122,8 +122,9 @@ folder name elsewhere), and `down` removes only this checkout's: `--name ID down
 `down --all` removes every container started from this checkout, those with a `--name` too.
 `list` marks a container whose checkout is gone, e.g. a removed worktree: remove it with `--name ID down`.
 
-A Tasks run's sandboxes go by themselves (its worktree's, those with a `--name` too): as its turn ends, when its branch
-lands and with its worktree. They stay up while the task waits for you and while Try shows one. The next command that
+A Tasks run's sandboxes go by themselves (its worktree's, those with a `--name` too): as its turn ends (and any
+command it left in the background), when its branch lands and with its worktree. As a turn ends they stay up while the
+task waits for you and while Try's terminal is open. The next command that
 needs one starts it again.
 
 ### Memory, inotify and the image

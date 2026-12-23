@@ -55,14 +55,14 @@ class Began(unittest.TestCase):
         self.assertEqual((t["done"], t["ready"]), (False, False))
 
     def test_not_a_task_or_an_ask_turn(self):
-        import turn
+        import turn_task
         calls = []
-        with mock.patch.object(turn.subprocess, "run", lambda argv, **kw: calls.append(argv)):
-            turn.turn_began({"number": 0, "mode": "do"})          # a project manager's
-            turn.turn_began({"number": 3, "mode": "ask"})
+        with mock.patch.object(turn_task.subprocess, "run", lambda argv, **kw: calls.append(argv)):
+            turn_task.began({"number": 0, "mode": "do"}, {})          # a project manager's
+            turn_task.began({"number": 3, "mode": "ask"}, {})
             self.assertEqual(calls, [])
-            turn.turn_began({"number": 3, "mode": "plan"})
-        self.assertEqual(calls[0][-2:], [str(turn.BEGAN), "3"])
+            turn_task.began({"number": 3, "mode": "plan"}, {})
+        self.assertEqual(calls[0][-2:], [str(HERE / "began.py"), "3"])
 
 
 if __name__ == "__main__":
