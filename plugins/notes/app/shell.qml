@@ -208,6 +208,15 @@ ShellRoot {
                 toast.show("Removed the folder " + path, { action: "Undo", run: () => win.makeFolder(path) })
             }, win.failed))
         }
+        // ⌘K's folder or tag (NoteJump): every note of it, whatever was searched for, the keys in the list
+        function openPlace(place) {
+            if (!view.leave()) return
+            roomForLists()
+            list.field.text = ""; search.query = ""
+            if (place.tag !== undefined) store.pickTag(place.tag); else store.pickFolder(place.folder)
+            if (onePane) { listOpen = true; navOpen = false }
+            view.forceActiveFocus()
+        }
         function pickTag(tag) { store.pickTag(tag); if (onePane) { listOpen = true; navOpen = false } }
 
         function unrename(r) { whenSaved(() => actions.unrename(r, back => store.follow(back.id, r.id), win.failed)) }
@@ -248,6 +257,7 @@ ShellRoot {
             NoteKeys {
                 id: keys
                 c: win.look; sheet: sheet; view: list.view
+                goTo: view.editing ? null : noteJump        // while writing ⌘K is the text's link
                 win: win; store: store; note: view; nav: nav; noteMarks: marks; batch: batch
                 finder: search; claude: claude; toast: toast; movePanel: movePanel
             }
@@ -350,6 +360,7 @@ ShellRoot {
             onClosed: if (!view.editing) view.forceActiveFocus()
         }
 
+        NoteJump { id: noteJump; c: win.look; win: win; store: store }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
         AppToast { id: toast; c: win.look }
     }

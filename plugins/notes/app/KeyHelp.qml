@@ -10,6 +10,7 @@ QtObject {
             Shared.line("ends", "The newest, the oldest"),
             Shared.line("back", "To the folders and tags: j k pick, l → ⏎ back"),
             Shared.line("panes", "To the folders and tags, and back"),
+            Shared.line("goto", "Go to a folder, a tag or a note: a few letters of its name, ⏎"),
             Shared.line("views", "All notes, a folder or tag, by its place in the sidebar"),
             Shared.line("stepView", "The folder or tag before, after"),
             Shared.line("search", "Search the titles and text (Esc: every note)"),

@@ -16,6 +16,7 @@ import appkeys_case  # noqa: E402
 class Notes(appkeys_case.Case):
     APP, FOLDER = "notes", "plugins/notes/app"
     PLACES = {"list": ["j"], "sidebar": ["Tab", "j"], "narrow note": ["j"], "narrow list": ["j", "Escape"]}
+    GOES = ((["Tab"], "hom", "Home"), (["Tab", "/", "p"], "wor", "Work"))
     NOTES = ["Plan", "Budget", "Garden", "Paint", "Loose"]       # as the list has them, the newest first
 
     # A narrow window's note has no list beside it: its title says which it is, and the toast that it went
@@ -37,6 +38,16 @@ class Notes(appkeys_case.Case):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("# %s\n\nMade up.\n" % path.stem)
             os.utime(path, (1767260000 - i * 60,) * 2)      # the list's order: the newest first
+
+    def test_go_to_a_note(self):
+        """A note outside the folder picked, by its title: every note again, that one open."""
+        app = self.fresh()
+        app.press("Tab", "2", "ctrl+k", *"loose", "Return")
+        s = app.until(lambda s: self.pick(s) == 4)
+        self.assertEqual((self.pick(s), self.on_row(s), s["field"]), (4, "All notes", False))
+
+    def test_link_while_writing(self):
+        self.link_while_writing("list", "Return")
 
     def test_from_the_sidebar(self):
         """With the keys in the sidebar, no key acts on what shows beside them (#5667)."""
