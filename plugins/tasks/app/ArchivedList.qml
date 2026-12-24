@@ -55,7 +55,8 @@ ListView {
             c: list.c
             selected: line.index === list.current && list.active
             marked: line.index === list.current && !list.active
-            TapHandler { onTapped: list.opened(line.r) }
+            // Not a tap on the button: both handlers only watch the press, so the row would open too (TaskLine, #4065)
+            TapHandler { onTapped: if (!back.contains(back.mapFromItem(ground, point.position))) list.opened(line.r) }
             AppRightTap { onTapped: list.menu(line.r, ground) }
         }
         Text {

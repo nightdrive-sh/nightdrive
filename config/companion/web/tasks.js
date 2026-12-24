@@ -15,7 +15,7 @@ import { data, edit, inside, load, onTasks, ticked } from "./taskdata.js";
 import { live, loadLive, model, quickRows, shown, sources, Status } from "./taskstatus.js";
 import { clearQuick, quickHtml, quickTask } from "./taskquick.js";
 import { taskRow, projectTag } from "./taskrow.js";
-import { archivedHtml, sideHtml } from "./taskside.js";
+import { ARCHIVED, archivedHtml, sideHtml } from "./taskside.js";
 import { frame, frameHtml } from "./appframe.js";
 import { openAdd } from "./tasknew.js";
 import { taskPage } from "./taskpage.js";
@@ -30,7 +30,8 @@ const LOOK_HOME_MS = 5000;      // on the home: its Tasks tile has Needs you's r
 const LOOK_HIDDEN_MS = 60000;   // with another view in front
 const SYNC_LOOK_MS = 1000;      // the copy alone, while the app's sync is at the tasks: drawn as soon as it is through
 const NARROW_PX = 720;          // under this the sidebar is a drawer over the list
-const VIEWS = ["needs", "quick", "running", "today", "upcoming", "archived", "done"];
+const VIEWS = ["needs", "quick", "running", "today", "upcoming", "done"];
+const viewOf = id => id === ARCHIVED ? { kind: "archived" } : VIEWS.includes(id) ? { kind: id } : { kind: "list", id };
 const NewTask = await import("./shared/NewTask.js").catch(() => null);
 
 const box = document.querySelector("section.tasks");
@@ -55,14 +56,14 @@ const pmButton = box.querySelector(".tk-pmbtn");
 
 // The view: {kind, id} as Status.js has it. One kept from before Needs you came (today, upcoming, a list) still opens
 const kept = localStorage.getItem(KEEP_VIEW) || "needs";
-let view = VIEWS.includes(kept) ? { kind: kept } : { kind: "list", id: kept };
+let view = viewOf(kept);
 const fold = { open: localStorage.getItem(KEEP_MORE) === "1", keep: "" };
 const opened = {};              // tasks opened to show their tasks inside: {id: true}
 let places = [];                // Needs you's rows as last shown, in their places while it stays open (#4195)
 let shownHtml = { side: "", list: "", head: "" };
 
 function setView(id) {
-  view = VIEWS.includes(id) ? { kind: id } : { kind: "list", id };
+  view = viewOf(id);
   localStorage.setItem(KEEP_VIEW, id);
   ticked.clear();
   places = [];
@@ -112,12 +113,12 @@ function render() {
     return;
   }
   if (view.kind === "list" && data.loaded && !data.lists.some(l => l.id === view.id)) view = { kind: "needs" };
+  // The last archived project brought back (#5910): an open task's page stays, as with a project gone
+  if (view.kind === "archived" && data.loaded && !data.lists.some(l => l.archived)) view = { kind: "needs" };
   // A project not pinned stays in sight under a closed More while it is shown
   fold.keep = view.kind === "list" ? view.id : "";
   const srcs = sources(m, fold);
   const here = srcs.find(s => s.kind === view.kind && (s.kind !== "list" || s.id === view.id));
-  // The last archived project brought back (#5910): its page has no row, so nothing to show either
-  if (view.kind === "archived" && !here && data.loaded) { setView("needs"); return; }
   const archived = view.kind === "archived" ? Status.archivedRows(m.lists, m.rows) : null;
   const theList = view.kind === "list" ? m.lists.find(l => l.id === view.id) : null;
   // Quick tasks (taskquick.js) are the computer's rows, not tasks; with the computer off it says so

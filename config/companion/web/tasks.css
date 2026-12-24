@@ -79,6 +79,7 @@ body.app-tasks section.tasks { flex: 1; min-height: 0; display: flex; flex-direc
 .tk-done { align-self: center; }
 /* Archived (taskside.js, #5910): seldom needed, so quieter than the projects over it */
 .af-row.quiet:not(.on) { color: var(--dim); }
+.af-list > .af-row { width: 100%; }
 /* A quick task's ✓ (taskquick.js, #4493): the tick alone */
 .tk-quick-done { align-self: center; width: 40px; padding: 0; justify-content: center; }
 

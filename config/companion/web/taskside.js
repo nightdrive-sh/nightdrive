@@ -5,6 +5,9 @@
 import { esc } from "./api.js";
 import { glyph } from "./glyph.js";
 
+// Archived's data-view: a project called Archived has the id "archived", and no list's folder starts with a dot
+export const ARCHIVED = ".archived";
+
 // Archived's page: its projects, a tap opens one. Bringing one back is the desktop's, as every change to a project
 export function archivedHtml(rows) {
   return rows.map(l => `<button class="af-row tk-view" data-view="${esc(l.id)}">
@@ -25,7 +28,7 @@ export function sideHtml(sources, view) {
       continue;
     }
     if (s.kind === "done" && !foot) { foot = true; out.push(`<div class="af-gap"></div>`); }
-    const id = s.kind === "list" ? s.id : s.kind;
+    const id = s.kind === "list" ? s.id : s.kind === "archived" ? ARCHIVED : s.kind;
     const on = view.kind === s.kind && (s.kind !== "list" || view.id === s.id);
     const tint = s.kind === "list" && s.tint ? `color:${s.tint}` : "";
     out.push(`<button class="af-row tk-view${on ? " on" : ""}${s.kind === "needs" && s.count ? " needs" : ""}${s.kind === "archived" ? " quiet" : ""}" data-view="${esc(id)}">

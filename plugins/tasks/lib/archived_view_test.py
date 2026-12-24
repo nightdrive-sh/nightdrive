@@ -26,6 +26,7 @@ DRIVER = r"""
         function until(f) { const end = Date.now() + 20000; while (!f() && Date.now() < end) wait(30); return !!f() }
         function kinds() { return win.sources.filter(s => ["list", "archived", "done"].indexOf(s.kind) >= 0).map(s => s.kind === "list" ? s.name : s.kind) }
         function page() { win.pickSource(win.sources.findIndex(s => s.kind === "archived")); wait(100) }
+        function button(item) { for (const x of item.children) { if (x.label === "Unarchive") return x; const b = button(x); if (b) return b } return null }
         function here() { return [win.view.kind, win.view.name, win.archive.visible, win.archive.count, win.archive.current] }
         function go() {
             try { steps() } catch (e) { out.error = String(e) + e.stack }
@@ -44,8 +45,10 @@ DRIVER = r"""
             out.opened = [win.view.kind, win.view.name, win.shown.map(t => t.title), kinds()]
             page()
             out.back = [here(), kinds()]
-            // Brought back: the page stays, without it
-            keyClick("j"); keyClick("a")
+            // Brought back by its button, which isn't the row's click too: the page stays, without it
+            keyClick("j")
+            const b = button(win.archive.itemAtIndex(0))
+            mouseClick(b, b.width / 2, b.height / 2)
             until(() => win.archive.count === 1); wait(100)
             out.one = [here(), kinds()]
             keyClick("a")
@@ -54,6 +57,10 @@ DRIVER = r"""
             keyClick("z", Qt.ControlModifier)
             until(() => kinds().indexOf("archived") >= 0)
             out.undone = kinds()
+            page()
+            const row = win.archive.itemAtIndex(0)
+            mouseClick(row, 100, row.height / 2); wait(100)
+            out.clicked = win.view.name
         }
     }
 }
@@ -90,7 +97,8 @@ class Archived(unittest.TestCase):
             "back": [["archived", "Archived", True, 2, -1], ["Kept", "archived", "done"]],
             "one": [["archived", "Archived", True, 1, 0], ["Kept", "Newer", "archived", "done"]],
             "none": ["today", ["Kept", "Newer", "Older", "done"]],
-            "undone": ["Kept", "Newer", "archived", "done"]}, log[-1500:])
+            "undone": ["Kept", "Newer", "archived", "done"],
+            "clicked": "Older"}, log[-1500:])
 
 
 if __name__ == "__main__":
