@@ -238,6 +238,9 @@ class Menu(unittest.TestCase):
             for f in (QS / "kit").iterdir():
                 if f.name != "AppImagePreview.qml":
                     (app / "kit" / f.name).symlink_to(f)
+            (app / "prefs").mkdir()   # TailscaleState's own import, and what the parts it brings use
+            for f in (QS / "prefs").iterdir():
+                (app / "prefs" / f.name).symlink_to(f)
             (app / "kit/AppImagePreview.qml").write_text(PREVIEW)
             (app / "shell.qml").write_text(SHELL.replace("%MENU%", str(HERE / "TailscaleMenu.qml")))
             for name, text in FAKES.items():

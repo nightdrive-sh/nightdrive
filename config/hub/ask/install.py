@@ -4,7 +4,8 @@ On: it looks first (nothing changed there): the Hub's machine as `hub setup` wan
 or newer (encrypted credentials), Claude Code installed there for its user (~/.local/bin/claude), this computer joined
 to a Hub and Claude Code here. It says what it will do and asks; after a yes:
   - copies this checkout's tracked files to ~/.local/share/nightdrive/hub-ask/src there (the Hub's MCP server and
-    the Hub client run from them; home/ beside it is the service's HOME, the copy of Tasks, Notes and Inbox);
+    the Hub client run from them; home/ beside it is the service's HOME, the copy of Tasks, Notes, Inbox and
+    Podcasts);
   - runs `claude setup-token` here (a browser sign-in) and asks for the token it printed. It goes over ssh into a file
     of RAM there ($XDG_RUNTIME_DIR, 600), which the sudo step encrypts with the machine's own key
     (`systemd-creds encrypt` into /etc/credstore.encrypted/) and removes. Only systemd decrypts it, for the service
@@ -92,7 +93,7 @@ def unit(user, home, python, hub, hub_id, owner, limit):
         python, base + "/src/config/hub/ask/server.py", "--socket", SOCK, "--hub", hub, "--hub-id", hub_id,
         "--owner", owner, "--claude", home + "/.local/bin/claude", "--limit", str(limit)))
     return """[Unit]
-Description=Nightdrive Hub's Ask Claude: Tasks, Notes and Inbox while your computer is off
+Description=Nightdrive Hub's Ask Claude: Tasks, Notes, Inbox and Podcasts while your computer is off
 After=network-online.target tailscaled.service
 Wants=network-online.target
 
@@ -266,7 +267,7 @@ def on(target, limit=30, again=False, ssh=None):
         url = os.environ.get("NIGHTDRIVE_HUB_ASK_URL") or "https://%s:%d" % (me["name"], PORT)
         token = again or facts.get("token") != "yes"
         print("\nOn %s (%s), this will:" % (ssh.target, me["name"]))
-        print("  - copy Nightdrive's code to ~/%s/src; the copy of Tasks, Notes and Inbox goes in ~/%s/home" %
+        print("  - copy Nightdrive's code to ~/%s/src; the copy of Tasks, Notes, Inbox and Podcasts goes in ~/%s/home" %
               (BASE, BASE))
         if token:
             print("  - make a token with claude setup-token here, and keep it there encrypted with the machine's own "

@@ -2,7 +2,7 @@
 too when it is in PATH, the Hub's EL9 has 3.9) in a throwaway home, joined to the Hub in memory (config/hub/lib's
 testhub). A fake Claude Code reads the --mcp-config it is given, starts that server (config/mcp/hub.py) and adds a task
 through it, as a turn would. Seen: the copy fetched from the Hub before the turn, the task added in the copy and sent
-to the Hub after it, the copy named "hub".
+to the Hub after it, the copy named "hub". The same for an episode put in Podcasts' Up Next (#5742).
 
     .github/ci/check.py --test config/hub/ask/e2e_test.py
 """
@@ -40,9 +40,11 @@ def call(i, method, params):
 call(1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "fake"}})
 tools = [t["name"] for t in call(2, "tools/list", {})["result"]["tools"]]
 got = call(3, "tools/call", {"name": "tasks_add", "arguments": {"title": "Added on the Hub"}})
+new = json.loads(call(4, "tools/call", {"name": "podcasts_episodes", "arguments": {}})["result"]["content"][0]["text"])["items"]
+queued = call(5, "tools/call", {"name": "podcasts_queue", "arguments": {"episode": new[0]["id"], "where": "end"}}) if new else None
 p.stdin.close(); p.wait()
 seed = os.path.isfile(os.path.join(os.environ["HOME"], "Notes", "Seed.md"))
-print(json.dumps({"type": "system", "tools": tools, "added": got.get("result", got), "seed": seed}), flush=True)
+print(json.dumps({"type": "system", "tools": tools, "added": got.get("result", got), "seed": seed, "queued": queued}), flush=True)
 print(json.dumps({"type": "result", "is_error": False, "result": "Added it."}))
 """
 
@@ -70,6 +72,9 @@ class EndToEnd(unittest.TestCase):
         c = hubclient.Client(self.hub.url)
         body = b"# Seed\n\nFrom the phone.\n"
         c.put("notes", "Seed.md", body, 0, hashlib.sha256(body).hexdigest())
+        for path, doc in self.podcast().items():
+            body = json.dumps(doc).encode()
+            c.put("podcasts", path, body, 0, hashlib.sha256(body).hexdigest())
         c.close()
         self.sock = str(root / "run/ask.sock")
         # The unit's environment: its HOME only, nothing of the desktop's (the peer check is the test's own uid,
@@ -81,6 +86,17 @@ class EndToEnd(unittest.TestCase):
         self.proc = subprocess.Popen([PYTHON, "-I", "-c", code, "--socket", self.sock, "--hub", self.hub.url,
                                       "--owner", OWNER, "--claude", str(self.claude)], env=env,
                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+
+    @staticmethod
+    def podcast():
+        """A subscription with an episode, as the Hub's own service leaves them"""
+        sys.path.append(str(HERE.parents[2] / "plugins/podcasts/lib"))
+        import podfeed
+        import testfeeds
+        feed = "https://feeds.example.com/bread.xml"
+        doc = podfeed.parse(testfeeds.rss("Bread", testfeeds.item("b1", 1)), feed)
+        return {"subs/%s.json" % doc["id"]: {"v": 1, "id": doc["id"], "feed": feed, "title": "Bread", "author": "", "image": "", "added": 1},
+                "feeds/%s.json" % doc["id"]: doc}
 
     def tearDown(self):
         self.proc.terminate()
@@ -128,6 +144,9 @@ class EndToEnd(unittest.TestCase):
         # Sent to the Hub after the turn
         self.until(lambda: any(b"Added on the Hub" in body for body in self.hub.live("tasks").values()),
                    "the task didn't reach the Hub")
+        self.assertNotIn("isError", (turn["queued"] or {}).get("result", {"isError": "no episode"}), turn["queued"])
+        self.until(lambda: any(p == "queue.json" and b"Episode b1" in body for p, body in self.hub.live("podcasts").items()),
+                   "Up Next didn't reach the Hub")
 
 
 if __name__ == "__main__":

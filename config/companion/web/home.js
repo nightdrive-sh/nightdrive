@@ -18,7 +18,7 @@ import { hostName, onOff } from "./off.js";
 import { tasksTile } from "./tiletasks.js";
 import { todayTile } from "./tiletoday.js";
 import { deckTile } from "./tiledeck.js";
-import { sessions, askCard, inboxCard, notesCard, desktopCard, studioCard, readerCard, forgeCard, recorderCard, needCount } from "./tilecards.js";
+import { sessions, askCard, inboxCard, notesCard, desktopCard, studioCard, readerCard, forgeCard, recorderCard, podcastsCard, needCount } from "./tilecards.js";
 import { edgeSwipe } from "./swipe.js";
 import { keepPlace } from "./keepplace.js";
 import { push, pop, PHONE } from "./viewslide.js";
@@ -29,7 +29,7 @@ const left = document.querySelector(".left");
 const box = left.querySelector("section.home");
 
 // In order: the tall ones first, then the low ones
-const TILES = [tasksTile, todayTile, deckTile, forgeCard, sessions, askCard, inboxCard, notesCard, recorderCard, desktopCard, studioCard, readerCard];
+const TILES = [tasksTile, todayTile, deckTile, forgeCard, sessions, askCard, inboxCard, notesCard, recorderCard, podcastsCard, desktopCard, studioCard, readerCard];
 const VIEWS = TILES.filter(t => t.app && !t.open);
 
 // The tiles drawn: those whose plugin the computer has. Before the state says (no `plugins`: not heard yet, or an
@@ -181,7 +181,7 @@ box.addEventListener("keydown", e => {
 addEventListener("popstate", () => {
   // a session's view or the Inbox closing leaves the app's step: its view stays
   if (history.state?.detail || history.state?.inbox || history.state?.notes || history.state?.ask || history.state?.studio
-      || history.state?.reader || history.state?.forge || history.state?.recorder) return;
+      || history.state?.reader || history.state?.forge || history.state?.recorder || history.state?.podcasts) return;
   show(history.state?.app || "home");
 });
 // A reload opens the home, as opening the app does: the app's step is left as nothing to go back to

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The Hub's MCP server (hub.py, hub_profile.py; #4420): `.github/ci/check.py --test config/mcp/hub_profile_test.py`.
-The server runs as the Hub's machine runs it, in a home of its own with no desktop: only Tasks, Notes and Inbox are
+The server runs as the Hub's machine runs it, in a home of its own with no desktop: only Tasks, Notes, Inbox and Podcasts are
 listed, nothing deletes or acts, what would leave something to run is refused, secrets are masked, a change is undone
 with undo_change. Again under Python 3.9 (EL9's) when one is in PATH."""
 
@@ -17,6 +17,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import hub_profile  # noqa: E402
+
+sys.path.append(str(HERE.parents[1] / "plugins/podcasts/lib"))
+import testfeeds  # noqa: E402
 
 HUB = HERE / "hub.py"
 # The desktop's variables a Hub's machine doesn't have: a test mustn't reach the user's bus or screen either (#3816)
@@ -99,6 +102,26 @@ class Hub(unittest.TestCase):
         got = self.session(("undo_change", {"id": 2}))
         self.assertIn("notes_create", self.text(got[1]))
         self.assertFalse((self.home / "Notes/Plan.md").exists())
+
+
+    def test_podcasts(self):
+        """An episode in Up Next, and a podcast subscribed to and back, with no desktop (#5742); no play, no unsubscribing."""
+        feeds = testfeeds.Feeds()
+        self.addCleanup(feeds.close)
+        feeds.put("bread", testfeeds.item("b2", 1), testfeeds.item("b1", 5))
+        feeds.list("bread", 1234567)
+        self.env.update(NIGHTDRIVE_PODCASTS_DIRECTORY=feeds.url, NIGHTDRIVE_PODCASTS_TEST_LOCAL="1")
+        got = self.session(("podcasts_search", {"words": "bread"}), ("podcasts_episodes", {"podcast": "1234567"}),
+                           ("podcasts_subscribe", {"podcast": feeds.url + "/bread.xml"}), ("podcasts_unsubscribe", {"podcast": "1234567"}))
+        self.assertEqual(json.loads(self.text(got[1]))["podcasts"][0]["title"], "Bread")
+        episode = json.loads(self.text(got[2]))["items"][0]["id"]
+        self.assertTrue(got[3]["result"]["isError"], "an address isn't taken")
+        self.assertIn("Unknown tool", got[4]["error"]["message"])
+        got = self.session(("podcasts_queue", {"episode": episode, "where": "end"}), ("podcasts_subscribe", {"podcast": "1234567"}),
+                           ("undo_change", {}), ("podcasts_list", {}))
+        look = json.loads(self.text(got[4]))
+        self.assertEqual(([e["title"] for e in look["up_next"]], look["podcasts"]), (["Episode b2"], []))
+        self.assertTrue((self.home / ".local/share/nightdrive/podcasts/queue.json").is_file())
 
 
 @unittest.skipUnless(shutil.which("python3.9"), "no python3.9 in PATH (the Hub's EL9 has 3.9)")

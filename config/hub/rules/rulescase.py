@@ -23,9 +23,10 @@ SIGNALS = os.path.join(REPO, "config/signals")
 SERVICE = "5e41ce"         # the id of the service that tells
 FOLDER = ".local/share/nightdrive/remind-hub"
 # The desktop's commands a remind runs, none of which may reach the real desktop: systemd's timers (each start and stop
-# noted), the lock, the banner and the notification; `signals` notes what it is told to send
+# noted), the lock (remind asks pgrep, which finds the desktop's own from here: with the user away each reminder waited for
+# their unlock until the timeout, #5893), the banner and the notification; `signals` notes what it is told to send
 FAKES = {"systemd-run": 'echo "run $*" >> "$HOME/calls"', "systemctl": 'echo "systemctl $*" >> "$HOME/calls"; exit 3',
-         "loginctl": "echo no", "qs": 'echo "qs $*" >> "$HOME/calls"; echo ok', "notify-send": "true",
+         "loginctl": "echo no", "pgrep": "exit 1", "qs": 'echo "qs $*" >> "$HOME/calls"; echo ok', "notify-send": "true",
          "signals": 'echo "$4" >> "$HOME/came"'}
 
 

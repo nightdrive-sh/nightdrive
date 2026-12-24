@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Podcasts' app icon: Lucide's podcast as a neon sign, made like Photos' and Mail's (near black, a glow under the
+       line), from a warm amber to a deep magenta, a studio's On air lamp -->
+  <defs>
+    <clipPath id="tile"><rect width="512" height="512" rx="102"/></clipPath>
+    <linearGradient id="neon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb35c"/><stop offset="1" stop-color="#f0409e"/></linearGradient>
+    <filter id="glow" filterUnits="userSpaceOnUse" x="-8" y="-8" width="40" height="40"><feGaussianBlur stdDeviation="16"/></filter>
+  </defs>
+  <!-- A rounded tile, a fifth of the side (#5170): the rect's own rx for Qt, whose SVG renderer ignores clip-path;
+       the clip keeps the glow within it everywhere else -->
+  <g clip-path="url(#tile)">
+    <rect width="512" height="512" rx="102" fill="#16141f"/>
+    <g transform="translate(76 76) scale(15)" fill="none" stroke="url(#neon)" stroke-linecap="round" stroke-linejoin="round">
+      <g stroke-width="2.2" filter="url(#glow)">
+        <path d="M13 17a1 1 0 1 0-2 0l.5 4.5a.5.5 0 0 0 1 0z" fill="url(#neon)"/>
+        <path d="M16.85 18.58a9 9 0 1 0-9.7 0"/>
+        <path d="M8 14a5 5 0 1 1 8 0"/>
+        <circle cx="12" cy="11" r="1" fill="url(#neon)"/>
+      </g>
+      <g stroke-width="1.5">
+        <path d="M13 17a1 1 0 1 0-2 0l.5 4.5a.5.5 0 0 0 1 0z" fill="url(#neon)"/>
+        <path d="M16.85 18.58a9 9 0 1 0-9.7 0"/>
+        <path d="M8 14a5 5 0 1 1 8 0"/>
+        <circle cx="12" cy="11" r="1" fill="url(#neon)"/>
+      </g>
+    </g>
+  </g>
+</svg>

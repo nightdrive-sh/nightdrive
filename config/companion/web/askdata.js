@@ -8,7 +8,7 @@
 // which the server decides as the desktop does.
 // With the computer off, Nightdrive's iOS app sends these requests to the Hub's Ask Claude instead (#4422, its
 // HubAskAPI; config/hub/ask, #4421): the same requests and events, its conversation of its own, with Claude reaching
-// only Tasks, Notes and Inbox there. No state stream comes from it, so its GET /api/ask/state is asked for now and then
+// only Tasks, Notes, Inbox and Podcasts there. No state stream comes from it, so its GET /api/ask/state is asked for now and then
 // (often while a request runs) in place of the state's `ask`; its "hub": true says it is there, and the tile isn't
 // dimmed (tilecards.js), the view says so (ask.js). Without one (no hub-ask, no Hub, a browser) it answers 404/503.
 // The view shows the newer of the two conversations, not the one it reaches (#5105, askpick.js): the other's is what

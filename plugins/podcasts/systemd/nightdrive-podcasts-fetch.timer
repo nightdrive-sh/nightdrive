@@ -1,0 +1,11 @@
+# Podcasts' feeds every hour (plugins/podcasts; install.sh turns it on)
+[Unit]
+Description=Nightdrive Podcasts: fetch new episodes every hour
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1h
+RandomizedDelaySec=5min
+
+[Install]
+WantedBy=timers.target

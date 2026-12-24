@@ -122,7 +122,7 @@ await load();
 out.badge = await badge();
 await ev(`import("/ask.js").then(m => m.openAsk())`);
 out.ask = await head(".askview .dhead", ".af-name");
-for (const a of ["deck", "notes", "inbox", "reader", "recorder", "studio"]) {
+for (const a of ["deck", "notes", "inbox", "reader", "recorder", "podcasts", "studio"]) {
   await load(); await tap(a);
   out[a] = await head(".detail .af-head", ".af-name");
 }

@@ -57,5 +57,6 @@ records.
 | Studio | `r` records, `l` takes the loop away, `s` solos a track, as in a DAW, and `x` shows the Mixer; `1`–`4` pick the roll's grid, and in Songs Tab goes to its Hub switch; with notes selected, ← → ↑ ↓ (⇧↑ ⇧↓ an octave) move them |
 | Reader | ← → turn the page (on the shelf, the book before or after); ← from the first goes to the sidebar, `s` saves a story |
 | Photos | `h` `l` ← → go to the photo before or after, on the timeline and with one open; ← `h` from the first go to the sidebar, and ⏎ on an open photo goes back |
+| Podcasts | `p` plays the episode, `n` shows Now playing, ← → go back 15 s and on 30 s |
 | Viewer | a page number, then ⏎, goes to that page; n ⇧N go to the search's next and previous match; Tab does nothing, as its sidebar is for the mouse |
 | Ask Claude's window | ⏎ sends, and on Claude's card in it allows; `Esc` denies |

@@ -120,6 +120,12 @@ AREAS = {
                "read": "reads your feeds in Reader, their stories and what you saved",
                "modify": "adds feeds, puts stories in Saved or Read later, and opens one in Reader",
                "delete": "removes feeds"},
+    # Read allowed on Normal, as Reader's: a podcast's texts are the public web. Its tools take no address, only what
+    # Apple's directory or the library has (plugins/podcasts/lib/claude.py, #5742)
+    "podcasts": {"name": "Podcasts", "glyph": "podcast", "app": True,
+                 "read": "sees your podcasts, their episodes, Up Next and how far you are, and finds podcasts (the search words go to Apple)",
+                 "modify": "subscribes, changes Up Next and plays an episode",
+                 "delete": "unsubscribes"},
     "deck": {"name": "Deck", "glyph": "disc-3", "app": True,
              "read": "sees what plays, your taste and Curated's history, searches music and albums (the search words go to Spotify)",
              "modify": "plays, queues, pauses and skips, likes songs, writes your taste and a Curated list"},

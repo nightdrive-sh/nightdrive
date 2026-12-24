@@ -25,6 +25,7 @@ import media
 import mic
 import mic_socket
 import noteview
+import podcastsview
 import pictures
 import push
 import pushwatch
@@ -171,6 +172,12 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
         if parts[:2] == ["api", "recorder"]:
             # the Recorder view's recordings, a transcript, a recording's sound (recorderview.py, #5511)
             code, body = recorderview.get([unquote(p) for p in parts[2:]], self.state.demo, time.time())
+            return media.send(self, *body) if isinstance(body, tuple) else self._send(code, body)
+        if parts[:2] == ["api", "podcasts"]:
+            # the Podcasts view's lists, a search, a podcast looked at, a cover (podcastsview.py, #5741)
+            code, body = podcastsview.get(parts[2:], parse_qs(self.path.partition("?")[2]), self.state.podcasts)
+            if isinstance(body, bytes):
+                return self._send(code, body, "image/svg+xml")          # the demo's covers
             return media.send(self, *body) if isinstance(body, tuple) else self._send(code, body)
         if parts[:2] == ["api", "reader"]:
             # the Reader view's stories, an article's text, a picture from Reader's cache (readerview.py, #5420)
@@ -387,6 +394,9 @@ class Handler(linger.Linger, BaseHTTPRequestHandler):
         if len(parts) == 2 and parts[0] == "reader":
             # a story's mark from the Reader view: read, Saved, Read later (readerview.py, #5420)
             return self._send(*readerview.post(parts[1], body, self.state.demo))
+        if parts[:1] == ["podcasts"]:
+            # a subscription, Up Next, an episode heard, from the Podcasts view (podcastsview.py, #5741)
+            return self._send(*podcastsview.post(parts[1:], body, self.state.podcasts))
         if len(parts) == 2 and parts[0] == "notes":
             return self._send(*noteview.post(self.state.noteview, parts[1], body))
         if parts == ["push", "subscribe"]:
