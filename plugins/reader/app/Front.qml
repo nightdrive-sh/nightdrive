@@ -179,7 +179,6 @@ FocusScope {
             onPicked: i => front.modePicked(i === 1)
         }
     }
-    Rectangle { x: front.sideMargin; y: header.height + 18; width: header.width - 2 * front.sideMargin; height: 1; color: c.divider }
 
     StoryList {
         id: storyList
