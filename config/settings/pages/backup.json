@@ -4,13 +4,17 @@
   "words": "safe",
   "sections": [
     { "name": "Backup", "rows": [
-      {"id": "back-up", "name": "Back up now", "glyph": "archive", "words": "backup restic copy daily setup", "level": "backup"},
-      {"id": "kept-backups", "name": "Kept backups", "glyph": "history", "words": "restore snapshot snapshots recover time machine", "level": "backupkept"}
+      {"id": "back-up", "name": "Back up now", "glyph": "archive", "words": "backup restic copy daily setup"},
+      {"id": "daily-backup", "name": "Daily backup", "glyph": "calendar-sync", "words": "automatic every day timer schedule"},
+      {"id": "kept-backups", "name": "Kept backups", "glyph": "history", "words": "restore snapshot snapshots recover time machine"},
+      {"id": "backup-unread", "name": "Files that couldn’t be read", "glyph": "file-x", "words": "backup missing skipped unreadable permission"},
+      {"id": "backup-excludes", "name": "What is left out…", "glyph": "folder-minus", "words": "backup exclude excludes skip ignore folders caches"},
+      {"id": "backup-place", "name": "Backup location", "glyph": "server", "words": "where repository server disk address size check"}
     ] },
     { "name": "Hub", "rows": [
-      {"id": "hub", "name": "Hub", "glyph": "server", "words": "sync synchronise devices computers tasks server join", "level": "hub"},
-      {"id": "sync-settings", "name": "Sync settings", "glyph": "refresh-cw", "words": "synchronise computers machines same", "level": "hub"},
-      {"id": "companion", "name": "Companion", "glyph": "tablet-smartphone", "words": "ipad iphone phone remote", "level": "companion"}
+      {"id": "hub", "name": "Hub", "glyph": "server", "words": "sync synchronise devices computers tasks server join"},
+      {"id": "sync-settings", "name": "Sync settings", "glyph": "refresh-cw", "words": "synchronise computers machines same conflict programs"},
+      {"id": "companion", "name": "Companion", "glyph": "tablet-smartphone", "words": "ipad iphone phone remote"}
     ] }
   ]
 }

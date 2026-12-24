@@ -52,8 +52,9 @@ your shell's environment (`AWS_ACCESS_KEY_ID`, `B2_ACCOUNT_ID`) work by hand, bu
 
 ## Is it working?
 
-**Settings › Backup** in the launcher says when the last backup was, where it goes and what to do if something is wrong.
-It reads only this computer, so it opens at once, away from home too. From there:
+**Settings › Backup** in the Launcher, and Backup & Hub in the [Settings window](settings.md), say when the last backup
+was, where it goes and what to do if something is wrong. They read only this computer, so they open at once, away from
+home too. From there:
 
 - **Back up now** runs in the background; the page shows how far it is, and you can close it.
 - **Daily backup** on or off, and when the next one is.

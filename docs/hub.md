@@ -77,7 +77,7 @@ That syncs once and then on every change: a task added or done on one computer (
 the others within seconds. A quiet Hub costs one request a minute, and a sync every few minutes catches what that
 missed (the computer asleep, the Hub away).
 
-**Settings › Hub** shows the Hub, when the last sync went through, what each app's last sync did, and *Sync now*. In a
+**Settings › Hub** (in the [Settings window](settings.md): Backup & Hub › Hub) shows the Hub, when the last sync went through, what each app's last sync did, and *Sync now*. In a
 terminal:
 
 ```sh

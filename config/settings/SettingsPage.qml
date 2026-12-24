@@ -9,7 +9,7 @@ import Quickshell
 //         before that one is picked, or null; search: a long list, with a search line; line: a line over that option
 //   { kind: "slider", value (0…1), set(value), muted, toggle(), step(±1) }     step: ← → by its own steps, not 5 %
 //   { kind: "info", text, danger }                      only to read; danger: the text in red
-//   { kind: "copy", copy, text }                        ⏎ copies `copy` (an address); "": nothing yet
+//   { kind: "copy", copy, text }                        ⏎ copies `copy` (an address); "": nothing yet. title: what the toast calls it
 //   { kind: "list", rows: [{ id, name, glyph, detail, on, pick() }], none }     rows in the row's place, each a check but for
 //         one that names its kind (as a page's below); none: without any
 //   { kind: "page", text, rows: [{ id, name, title, glyph, icon, section, … }] }     a page of its own: each row a switch
@@ -26,9 +26,10 @@ import Quickshell
 //   { kind: "action", run(), ask, opens }              opens: ↗, it opens outside the window
 //   { kind: "terminal", run: [command, …], ask }        runs it in a terminal, and the row says so
 //         ask, on both: { question, detail, action, glyph } to answer first
-// }, each with note (over the row's own in the JSON) and off (greyed: it does nothing just now), any with mark: a
+// }, each with note, name and glyph (over the row's own in the JSON), wraps (a long note whole, on more lines) and off (greyed: it does nothing just now), any with mark: a
 // glyph at its end in its kind's place (a lock), and any with remove: { question, detail, action, glyph, run() }, a bin at
 // its end that asks first, as d does.
+// away: true on a row of the JSON that means nothing just now (the daily backup, before one is set up): it isn't there.
 // Rows may come, go and change places as they are read: the pick stays on its row by its id, so an id is what the row is
 // (a network's name), never its place. comes: true on one that comes and goes by itself (a network, a device): as it goes
 // nothing is picked, rather than the next one.

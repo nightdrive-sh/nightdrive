@@ -22,7 +22,8 @@ ROWS = [(page, row) for page, p in RAW.items() for s in p["sections"] for row in
 MOVED = ("theme", "topbar", "screensaver", "sounds", "launcherprefs", "mousescroll", "region",
          "display", "bottombar", "battery", "gamemode", "channel", "claudeaccess", "claudeaccounts", "askclaudeprefs", "crashreports", "compname", "remotelogin", "claudewrite",
          "wifi", "places", "tailscale", "bluetooth",
-         "defaults", "appkeys", "startup", "bgapps", "ndapps", "browser", "homeprefs")
+         "defaults", "appkeys", "startup", "bgapps", "ndapps", "browser", "homeprefs",
+         "backup", "hub", "companion")
 
 
 def launcher():

@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 import testapps
+import testbackup
 import testnet
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -102,16 +103,16 @@ case $1 in list-unit-files) echo made-up ;; enable) : > "$u" ;; disable) rm -f "
 """
 # ~/.local/bin/nightdrive: the channel, Claude Code's tools (a file that says no: it won't) and its accounts
 NIGHTDRIVE = """#!/bin/bash
-echo "$*" >> "$HOME/nightdrive.asked"
+%secho "$*" >> "$HOME/nightdrive.asked"
 [[ -e $HOME/slow && $3 != --json ]] && { echo "Working"; sleep 4; echo "Still"; }
 case "$1 $2" in
   "channel ") cat "$HOME/channel" 2>/dev/null || echo stable ;;
   "mcp status") printf '{"claude": true, "server": %%s}\n' "$([[ -e $HOME/tools ]] && echo true || echo false)" ;;
   "mcp install") if [[ -e $HOME/refuse ]]; then echo "It was added by hand"; else : > "$HOME/tools"; fi ;;
   "mcp remove") if [[ -e $HOME/refuse ]]; then echo "It was added by hand"; else rm -f "$HOME/tools"; fi ;;
-  "claude accounts") exec "$HOME/.config/topbar/scripts/claude-accounts" "${@:3}" ;;%s
+  "claude accounts") exec "$HOME/.config/topbar/scripts/claude-accounts" "${@:3}" ;;%s%s
 esac
-""" % testapps.PLUGINS
+""" % (testbackup.EDIT, testapps.PLUGINS, testbackup.NIGHTDRIVE)
 BATTERY = {"type": "Battery", "capacity": 71, "status": "Discharging", "power_now": 8500000, "temp": 471, "energy_full": 57900000,
            "energy_full_design": 69300000, "cycle_count": 329}
 
@@ -209,6 +210,7 @@ def fill(home, env):
     machine(home, env)
     testnet.fill(home)
     testapps.fill(home, env)
+    testbackup.fill(home)
     (home / "open-apps").write_text("slack\norg.keepassxc.keepassxc\norg.gnome.gedit\n")
     (home / "dump.json").write_text(json.dumps(DUMP))
     cache = home / ".cache/nightdrive"

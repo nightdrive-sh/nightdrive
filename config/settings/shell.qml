@@ -170,7 +170,7 @@ ShellRoot {
         function copy(row, control) {
             if (!control.copy) return
             clip.copy(control.copy)
-            toast.show(row.name + " copied")
+            toast.show((row.title || row.name) + " copied")
         }
         // ← → on a slider: a step down, up. false: the row isn't one
         function step(dir) {

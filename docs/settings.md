@@ -3,7 +3,7 @@
 Every setting of the desktop in one window: the pages in a sidebar, and a search over them all. Hyper S opens it, or
 `settings` in a terminal, or *Settings window* in the Launcher.
 
-Appearance, Displays, Sound, Network, Bluetooth, Behaviour, Apps, Region, Claude and most of System are set here, and so are
+Appearance, Displays, Sound, Network, Bluetooth, Behaviour, Apps, Region, Claude, Backup & Hub and most of System are set here, and so are
 [Arrange displays](#arrange-displays) and [Claude's access](claude.md#settings--claude--access). The others are on their
 way: a setting with an arrow (↗) opens elsewhere, in the Launcher's Settings or an app's own. The Launcher's Settings stays as it was, and both change the
 same settings.
@@ -32,6 +32,11 @@ same settings.
   Installing and removing are in the Launcher.
 - **Firefox** takes its changes when it restarts. **Home Assistant** picks the kinds of devices the Launcher shows.
 - **Background**: your own pictures come first; `d` moves one of them to the trash.
+- **[Backup](backup.md)**: Back up now runs in the background and shows how far it is. Kept backups lists them (Enter copies an
+  id for `restore`), Files that couldn’t be read names them, and What is left out… opens the list to edit.
+- **[Hub](hub.md)** and **[Sync settings](sync.md)** open to their state, *Sync now* and each app's last sync. What asks
+  something runs in a terminal: setting a backup or a Hub up, joining, choosing between two values.
+- **[Companion](companion.md)** opens to its switch and the address for the iPad (Enter or `c` copies it).
 - **Region** sets how dates and times are written, and the week's first day. The language stays.
 
 ## Arrange displays

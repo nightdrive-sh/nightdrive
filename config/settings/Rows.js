@@ -12,11 +12,12 @@ function part(row, r, section, listed) {
              name: r.name, title: r.title, icon: r.icon, section: section, comes: r.comes }
 }
 
-// A list's rows stand in its row's place; without any the row itself says so
+// A list's rows stand in its row's place; without any the row itself says so. One that is away is left out
 function expand(rows, controls) {
     const out = []
     for (const row of rows) {
         const c = controls[row.id]
+        if (c && c.away) continue
         if (c && c.kind === "list" && c.rows.length) for (const r of c.rows) out.push(part(row, r, row.section, true))
         else out.push(row)
     }

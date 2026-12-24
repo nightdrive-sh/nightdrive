@@ -21,6 +21,7 @@ Item {
     readonly property bool hit: row.where !== undefined
     readonly property string kind: hit ? "hit" : control ? control.kind : "elsewhere"
     readonly property string note: hit ? "" : (control && control.note) || row.note || ""
+    readonly property bool wraps: !hit && !!control && control.wraps === true
     readonly property bool off: !hit && !!control && control.off === true
     readonly property alias ground: ground
     implicitHeight: ground.y + ground.height
@@ -38,7 +39,7 @@ Item {
         c: root.c
         y: head.visible ? head.y + head.height + 6 : 0
         width: root.width
-        height: root.note !== "" ? 52 : 40
+        height: root.note === "" ? 40 : root.wraps ? Math.max(52, name.height + 16) : 52
         selected: root.selected
         active: root.active
         TapHandler {
@@ -74,7 +75,7 @@ Item {
                 width: parent.width
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
-                text: root.row.name
+                text: (root.control && root.control.name) || root.row.name
                 color: root.c.text; font.family: root.c.font; font.pixelSize: Theme.size.text
             }
             Text {
@@ -82,6 +83,8 @@ Item {
                 width: parent.width
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
+                wrapMode: root.wraps ? Text.Wrap : Text.NoWrap
+                maximumLineCount: root.wraps ? 6 : 1
                 text: root.note
                 color: root.c.dim; font.family: root.c.font; font.pixelSize: Theme.size.small
             }
