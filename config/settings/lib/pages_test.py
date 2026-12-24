@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Settings' pages (pages.py, #5721): each row is whole and named once, and what it opens in the launcher is there."""
+"""Settings' pages (pages.py, #5721): each row is whole and named once, and every page of the launcher's Settings has one."""
 # verify-scans: config/settings/pages/*.json config/quickshell/*Levels.qml config/quickshell/LauncherSettings.qml
 import json
 import re
@@ -23,7 +23,8 @@ MOVED = ("theme", "topbar", "screensaver", "sounds", "launcherprefs", "mousescro
          "display", "bottombar", "battery", "gamemode", "channel", "claudeaccess", "claudeaccounts", "askclaudeprefs", "crashreports", "compname", "remotelogin", "claudewrite",
          "wifi", "places", "tailscale", "bluetooth",
          "defaults", "appkeys", "startup", "bgapps", "ndapps", "browser", "homeprefs",
-         "backup", "hub", "companion")
+         "backup", "hub", "companion",
+         "sound", "printers", "otherdisplays")
 
 
 def launcher():
@@ -46,7 +47,7 @@ class Pages(unittest.TestCase):
                 self.assertTrue(row["name"] and row["words"])
                 self.assertRegex(row["id"], r"^[a-z][a-z-]*$")
                 self.assertIn(row["glyph"], icons)
-                self.assertLessEqual(("level" in row) + ("run" in row), 1, "opens one thing")
+                self.assertNotIn("level", row, "nothing opens in the launcher")
                 for n in row.get("needs", []):
                     self.assertIn(n.partition(":")[0], pages.NEEDS)
         self.assertLessEqual({p["glyph"] for p in RAW.values()}, icons)
@@ -57,18 +58,11 @@ class Pages(unittest.TestCase):
         # the command's own words
         self.assertFalse({"open", "restart", "quit", "log", "list", "install", "help"} & set(ids))
 
-    def test_levels_are_the_launchers(self):
-        levels = {*launcher(), *launcher().values()}
-        self.assertEqual([row["level"] for _, row in ROWS if "level" in row and row["level"] not in levels], [])
-
     def test_every_launcher_page_is_here(self):
-        # a page of the launcher's Settings by itself or by one of the levels under it
-        parents, have = launcher(), {row.get("level") for _, row in ROWS}
-        def covered(level):
-            return level in have or any(covered(c) for c, p in parents.items() if p == level)
+        parents = launcher()
         tops = [c for c, p in parents.items() if p in ("settings", "appsettings") and c != "appsettings"]
         self.assertGreater(len(tops), 20)
-        self.assertEqual([t for t in tops if t not in MOVED and not covered(t)], [])
+        self.assertEqual([t for t in tops if t not in MOVED], [])
         self.assertEqual([t for t in MOVED if t not in tops], [])
 
     def test_needs(self):

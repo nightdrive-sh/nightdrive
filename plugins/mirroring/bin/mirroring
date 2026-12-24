@@ -4,6 +4,8 @@
 # finds the receivers.
 #   mirroring connect <ip>   starts mirroring and follows it: a receiver that asks for its on-screen code opens the
 #                            launcher's code field (Display › Screen Mirroring › Code); a notification when it starts or fails
+#                            With --code-in-settings (Settings' Other displays asked, and has a row for the code) a
+#                            notification tells of the code instead: that window may be closed or behind another
 #   mirroring pin <code>     sends the code (the launcher's code field)
 #   mirroring stop           stops mirroring
 # Pairing is saved by doubletake (~/.config/doubletake), so the code is asked only once per receiver.
@@ -22,7 +24,7 @@ active() {
 
 case ${1:-} in
   connect)
-    ip=${2:?ip}
+    ip=${2:?ip} asker=${3:-}
     name=$("$ctl" devices | jq -r --arg ip "$ip" '.devices[]? | select(.ip == $ip) | .name' | head -1)
     "$ctl" connect "$ip" >/dev/null || { note -u critical "Couldn't connect to ${name:-$ip}"; exit 1; }
     asked=0 waited=0 coded=0
@@ -34,7 +36,11 @@ case ${1:-} in
       st=$("$ctl" status 2>/dev/null)
       case $(jq -r '.state' <<<"$st") in
         pin_required)
-          (( asked )) || { asked=1; qs ipc call launcher openLevel mirrorpin >/dev/null; }
+          if (( ! asked )); then
+            asked=1
+            if [[ $asker == --code-in-settings ]]; then note "${name:-The TV} shows a code" "Type it in Settings › Displays › Other displays"
+            else qs ipc call launcher openLevel mirrorpin >/dev/null; fi
+          fi
           sleep 1; (( ++coded )); continue ;;
         streaming)
           note "Mirroring to ${name:-$ip}"; active true "${name:-$ip}"; refresh; exit 0 ;;
@@ -48,5 +54,5 @@ case ${1:-} in
     done ;;
   pin)  "$ctl" pin "${2:?code}" >/dev/null ;;
   stop) "$ctl" disconnect >/dev/null; active false ""; refresh ;;
-  *)    sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *)    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

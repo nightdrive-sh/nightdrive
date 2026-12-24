@@ -1,11 +1,14 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs
+import qs.prefs
+import "../../config/quickshell/prefs/VncSizes.js" as Sizes
 
 // VNC Display's part of the launcher (plugin-parts lists it while the plugin is on): its rows in Settings › Other displays
 // (displayRows: each device, on or off, and Add a display, whose pages are VncAddLevels.qml's), and a device's page (its
-// screen on or off, its workspace, place (Settings' Arrange displays), size (VncAddLevels.qml's form) and name, how to connect, remove). bin/vnc-display does the work; this reads
-// `list --json` and `show NAME --json`.
+// screen on or off, its workspace, place (Settings' Arrange displays), size (VncAddLevels.qml's form) and name, how to connect, remove). What it knows and does is the
+// desktop's prefs/VncPrefs.qml, which Settings' Displays page uses too; bin/vnc-display does the work.
 // The password stays out of the rows until asked for (Enter on its row, or the QR card: VncDisplayCard.qml), so a
 // screenshot of the launcher doesn't give it away.
 // Launcher.qml asks it like its own level files (levels, titles, parents, items, activate, footer, entered).
@@ -13,14 +16,12 @@ Item {
     id: v
     property var launcher: null               // Launcher.qml sets it once the file is loaded
 
-    readonly property string cmdPath: Qt.resolvedUrl("bin/vnc-display").toString().replace(/^file:\/\//, "")
-
-    property var devices: []                  // list --json: [{ name, size, place, workspace, port, on, tailscale, home }]
-    property string cur: ""                   // the device whose page is open
-    property var info: null                   // its show --json (the password too), null while loading
+    // The password not kept around once the page is left
+    VncPrefs { id: vnc; connects: v.launcher !== null && v.launcher.level === "vncdevice"; onChanging: v.launcher.keepSelection() }
+    readonly property alias devices: vnc.devices
+    readonly property alias cur: vnc.cur      // the device whose page is open
+    readonly property alias info: vnc.info    // how it connects, null while loading
     property bool reveal: false               // its password shown on its row: until leaving the page
-    property string busy: ""                  // a command running: what it is doing, on the page's last row
-    property string error: ""                 // the last command's complaint
 
     readonly property var levels: ["vncdevice", "vncws"]
     readonly property var inputs: ["vncdevice"]   // its Name field: ⌘⇧V pastes into it (ClipPicker)
@@ -28,21 +29,14 @@ Item {
                                      vncws: "Settings › Other displays › " + label(cur) + " › Workspace" })
     readonly property var parents: ({ vncdevice: "otherdisplays", vncws: "vncdevice" })
 
-    function label(n) {
-        if (/^(ip(ad|hone)|macbook)/.test(n)) return n.replace(/^ipad/, "iPad").replace(/^iphone/, "iPhone").replace(/^macbook/, "MacBook")
-        return n.charAt(0).toUpperCase() + n.slice(1)
-    }
-    // Taller than wide: a phone's icon
-    function phone(d) { const m = String(d.size || "").match(/^(\d+)x(\d+)/); return m !== null && +m[1] < +m[2] }
+    function label(n) { return Sizes.label(n) }
     function addr(host, port) { return host + ":" + port }
 
     // Settings › Other displays, with AirPlay's (DisplayLevels.qml asks every plugin's file for displayRows); `active`: on.
-    // On, the display is there only while the device is connected (lib/serve.py): until then it waits for it
     function displayRows() {
         const r = []
         for (const d of devices)
-            r.push({ kind: "vncopen", dev: d.name, name: label(d.name), glyph: phone(d) ? "smartphone" : /^macbook/.test(d.name) ? "laptop" : /^display/.test(d.name) ? "monitor" : "tablet",
-                     summary: !d.on ? "off" : d.connected ? "connected · workspace " + d.workspace : "on · waiting for the device",
+            r.push({ kind: "vncopen", dev: d.name, name: label(d.name), glyph: Sizes.glyph(d), summary: Sizes.says(d),
                      active: d.on })
         r.push({ kind: "nav", name: "Add a display", glyph: "plus", target: "vncadd",
                  summary: devices.length === 0 ? "an iPad, iPhone or any device with a VNC app" : undefined })
@@ -53,11 +47,12 @@ Item {
         if (level === "vncdevice") return "Enter: the display on or off, show the password, copy the address or the shown password"
         return ""
     }
-    function opened() { listProc.running = true }
-    function refresh() { listProc.running = true }   // VncAddLevels.qml, once it has added one
+    function opened() { vnc.read() }
+    function refresh() { vnc.read() }                // VncAddLevels.qml, once it has changed one
+    function show(name) { vnc.cur = name; vnc.read(); launcher.go("vncdevice") }    // … added one
     function entered(level) {
-        error = ""
-        if (level === "vncdevice") { reveal = false; info = null; showProc.running = true }
+        vnc.error = null
+        if (level === "vncdevice") { reveal = false; vnc.readInfo() }
     }
     function shiftActivate(it) {}
 
@@ -65,21 +60,21 @@ Item {
     Connections {
         target: v.launcher
         function onLevelChanged() {
-            if (v.launcher.level === "otherdisplays" || v.launcher.level === "settings") listProc.running = true
-            if (v.launcher.level !== "vncdevice") { v.reveal = false; v.info = null }   // the password not kept around
+            if (v.launcher.level === "otherdisplays" || v.launcher.level === "settings") vnc.read()
+            if (v.launcher.level !== "vncdevice") v.reveal = false
         }
     }
     function items(level, q) {
         const l = launcher
         if (level === "vncdevice") {
-            if (info === null) return l.hint(error !== "" ? error : "Loading…")
+            if (info === null) return l.hint(vnc.says(cur) || "Loading…")
             const i = info
-            const rows = [{ kind: "vncswitch", name: "Display", glyph: phone(dev()) ? "smartphone" : "tablet", switchOn: i.on },   // the workspace is on its own row
+            const rows = [{ kind: "vncswitch", name: "Display", glyph: Sizes.phone(dev()) ? "smartphone" : "tablet", switchOn: i.on },   // the workspace is on its own row
                           { kind: "nav", name: "Workspace", glyph: "layout-grid", target: "vncws", summary: "⌘" + i.workspace },
                           // Where it is beside the desk's screens, or away: Settings' Arrange displays, with it picked
                           { kind: "vncarrange", name: "Place", glyph: "move", summary: dev().place === "away" ? "Away" : undefined,
                             footer: "Enter: open Settings  ·  drag it beside your displays, or to Away" },
-                          { kind: "vncsize", name: "Size", glyph: "scaling", summary: sizeName(dev()) },
+                          { kind: "vncsize", name: "Size", glyph: "scaling", summary: Sizes.sizeName(dev()) },
                           // Typed into in place (FieldBox.qml), set with Enter or by leaving the row: rename
                           { kind: "vncname", key: "name", field: true, name: "Name", glyph: "tag", summary: cur },
                           { kind: "header", name: "Connect" },
@@ -102,45 +97,38 @@ Item {
                       { kind: "header", name: "" },
                       { kind: "vncremove", name: "Remove " + label(cur), glyph: "trash-2", armKey: "vncrm:" + cur,
                         armHint: "Enter again: remove, its password stops working", summary: "its display and its password" })
-            if (busy !== "") rows.push({ kind: "hint", name: busy })
-            if (error !== "") rows.push({ kind: "note", name: error })
-            return rows
+            return said(rows)
         }
         if (level === "vncws") {
-            // 2–9, as virtual-display.lua and the top bar's device icons (1 is the main screen's): one another device has is swapped with it
+            // One another device has is swapped with it
             const mine = (dev().workspace) || 0
-            const rows = [9, 8, 7, 6, 5, 4, 3, 2].map(w => {
+            const rows = Sizes.WORKSPACES.map(w => {
                 const other = devices.find(d => d.name !== cur && d.workspace === w)
                 return { kind: "vncws", ws: w, name: "Workspace " + w, glyph: w === mine ? "check" : "layout-grid",
                          summary: w === mine ? "current · ⌘" + w : other ? label(other.name) + "'s: swaps with it" : "⌘" + w }
             })
-            if (busy !== "") rows.push({ kind: "hint", name: busy })
-            if (error !== "") rows.push({ kind: "note", name: error })
-            return rows
+            return said(rows)
         }
         return []
     }
-    function dev() { return devices.find(d => d.name === cur) || {} }
-    // "2360 × 1640 · looks like 1180 × 820": the pixels, and the size things look at its scale, as Add a display shows it
-    function sizeName(d) {
-        const m = String(d.size || "").match(/^(\d+)x(\d+)/)
-        if (!m) return ""
-        const s = d.scale || 1
-        return m[1] + " × " + m[2] + " · looks like " + Math.round(m[1] / s) + " × " + Math.round(m[2] / s)
+    function said(rows) {
+        if (vnc.busy !== "") rows.push({ kind: "hint", name: vnc.busy })
+        if (vnc.says(cur) !== "") rows.push({ kind: "note", name: vnc.says(cur) })
+        return rows
     }
+    function dev() { return vnc.dev || {} }
     function adder() { return launcher.pluginExts.find(e => e.levels.indexOf("vncother") >= 0) || null }
 
     function activate(it) {
         const l = launcher
-        if (it.kind === "vncopen") { cur = it.dev; l.go("vncdevice"); return true }
+        if (it.kind === "vncopen") { vnc.cur = it.dev; l.go("vncdevice"); return true }
         if (it.kind === "vncswitch") {
-            l.keepSelection()
-            run(info.on ? "Turning the display off…" : "Turning the display on…", [info.on ? "off" : "on", cur])
+            vnc.turn(cur, !info.on)
             return true
         }
         if (it.kind === "vncws") {
             if (it.ws === dev().workspace) { l.back(); return true }
-            run("Moving to workspace " + it.ws + "…", ["workspace", cur, String(it.ws)], () => { if (l.level === "vncws") l.back() })
+            vnc.move(cur, it.ws, () => { if (l.level === "vncws") l.back() })
             return true
         }
         if (it.kind === "vncarrange") {
@@ -150,7 +138,7 @@ Item {
         }
         if (it.kind === "vncsize") { if (adder()) adder().edit(dev()); return true }
         if (it.kind === "vncname") {   // Enter: rename to what was typed
-            // The row kept first: run()'s busy row resets the list's selection at once, so later it would keep that
+            // The row kept first: rename()'s busy row resets the list's selection at once, so later it would keep that
             l.keepSelection()
             const text = l.query
             l.clearQuery()
@@ -158,8 +146,7 @@ Item {
             return true
         }
         if (it.kind === "vncshare") {
-            run(info.screen_sharing ? "Turning Screen Sharing off…" : "Turning Screen Sharing on…",
-                ["screen-sharing", cur, info.screen_sharing ? "off" : "on"])
+            vnc.share(cur, !info.screen_sharing)
             return true
         }
         if (it.kind === "vncpass") { l.keepSelection(); reveal = true; return true }
@@ -167,7 +154,7 @@ Item {
         if (it.kind === "vncremove") {
             if (l.armed !== it.armKey) { l.keepSelection(); l.armed = it.armKey; disarm.restart(); return true }
             l.armed = ""
-            run("Removing…", ["remove", cur], () => { if (l.level === "vncdevice") l.back() })
+            vnc.remove(cur, () => { if (l.level === "vncdevice") l.back() })
             return true
         }
         return false
@@ -176,57 +163,22 @@ Item {
     // The page follows the device to its new name
     function commitField(it, text) {
         const t = text.trim().toLowerCase()
-        if (!/^[a-z0-9][a-z0-9-]{0,15}$/.test(t)) { launcher.shakeNow(); return false }
+        if (!Sizes.goodName(t)) { launcher.shakeNow(); return false }
         if (t === cur) return true
-        if (devices.some(d => d.name === t)) { error = label(t) + " is already a device's name"; return false }
-        run("Renaming…", ["rename", cur, t], () => { cur = t })
+        if (devices.some(d => d.name === t)) { vnc.error = { of: cur, why: label(t) + " is already a device's name" }; return false }
+        vnc.rename(cur, t, () => { vnc.cur = t })
         return true
-    }
-    property var after: null                  // what to do once the running command has succeeded
-    function run(what, args, then) {
-        if (cmd.running) return
-        launcher.keepSelection()
-        busy = what; error = ""; after = then || null
-        // As a script for its complaints on stderr; the words are the command's own and names from `list` ([a-z0-9-])
-        cmd.script = '"' + cmdPath + '" ' + args.join(" ")
-        cmd.running = true
-    }
-    Sh {
-        id: cmd
-        onResult: text => {
-            const ok = cmd.exitCode === 0
-            v.launcher.keepSelection()
-            v.busy = ""
-            // Its own complaints only: on success the command prints the login, which isn't shown here
-            v.error = ok ? "" : text.split("\n").filter(t => t.startsWith("vnc-display: ")).map(t => t.slice(13)).join(" ")
-                                || "Didn't work: " + text.trim().split("\n").pop()
-            if (ok && v.after) v.after()
-            v.after = null
-            listProc.running = true
-            if (v.launcher.level === "vncdevice") showProc.running = true
-        }
     }
     Timer { id: disarm; interval: 4000; onTriggered: if (v.launcher.armed.startsWith("vncrm:")) v.launcher.armed = "" }
 
-    Sh {
-        id: listProc
-        command: [v.cmdPath, "list", "--json"]
-        onResult: text => {
-            let d = []
-            try { d = JSON.parse(text) } catch (e) {}
-            if (JSON.stringify(d) === JSON.stringify(v.devices)) return
-            v.launcher.keepSelection()
-            v.devices = d
-        }
+    // Settings' Show QR code: qs ipc call vnc-display card NAME
+    IpcHandler {
+        target: "vnc-display"
+        function card(name: string): void { cardProc.command = [vnc.script, "show", name, "--json"]; cardProc.running = true }
     }
     Sh {
-        id: showProc
-        command: [v.cmdPath, "show", v.cur, "--json"]
-        onResult: text => {
-            v.launcher.keepSelection()
-            try { v.info = JSON.parse(text) } catch (e) { v.info = null; v.error = text.trim() }
-        }
+        id: cardProc
+        onResult: text => { try { card.show(JSON.parse(text)) } catch (e) {} }      // no such device
     }
-
     VncDisplayCard { id: card }
 }

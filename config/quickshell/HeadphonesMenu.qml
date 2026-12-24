@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import qs.prefs
 
 // Headphones (shown in the bar only while Bluetooth headphones are connected): select as output and pick the EasyEffects EQ preset
 // (the connected headphones' own presets, see config/easyeffects/build-presets) and their noise cancelling state.
@@ -7,93 +8,16 @@ import Quickshell
 // AirPods settings… opens their own settings (AirPodsSettings.qml).
 // Use for: music mode or headset mode (the microphone), as picking the headphones' microphone in the Sound menus does
 // (hypr/scripts/bt-mic).
-// Info and changes: ~/.config/topbar/scripts/eq (info / set / toggle). The preset is saved as the headphones' autoload profile.
+// What it shows and changes is prefs/HeadphonePrefs.qml's, as in the launcher and Settings. The preset is saved as the headphones' autoload profile.
 Column {
     id: m
     width: parent ? parent.width : 300
     spacing: 8
 
-    readonly property string eq: Quickshell.env("HOME") + "/.config/topbar/scripts/eq"
-    readonly property var presetInfo: ({
-        "Neutral": { icon: "audio-lines", detail: "AutoEq" },
-        "Bass":    { icon: "speaker",       detail: "more bass" },
-        "Voice":   { icon: "speech",      detail: "podcasts, calls" }
-    })
-    readonly property var ancInfo: ({
-        "Noise cancelling": { icon: "ear-off" },
-        "Adaptive":         { icon: "sparkles" },
-        "Transparency":     { icon: "ear" },
-        "Passive":          { icon: "mic-audio-lines" }
-    })
-    // the measured modes, in the order above
-    readonly property var ancModes: (info.ancModes || []).slice().sort((a, b) => {
-        const k = Object.keys(ancInfo), ia = k.indexOf(a), ib = k.indexOf(b)
-        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b)
-    })
-    property var info: ({})
+    readonly property var info: hp.info
     property real maxShown: -1   // while dragging the Volume limit slider (saved on release)
-    readonly property bool eqOn: !!info.preset && info.preset !== "off"
-    readonly property var pods: (info.airpods && info.airpods.pods) || ({})
-    readonly property var podRows: ["left", "right", "case"].filter(k => pods[k]).map(k => Object.assign({ key: k }, pods[k]))
-    readonly property bool hasBattery: podRows.length > 0 || /^\d+$/.test(info.battery || "")
-    function podStatus(p) {
-        if (p.key === "case") return p.stale ? "earlier" : p.charging ? "charging" : ""
-        return { ear: "in ear", out: "out", case: "in case" }[p.where] || ""
-    }
     signal close()
-
-    function refresh() { infoProc.running = true; if (!btStateProc.running) btStateProc.running = true }
-    function run(args) { setProc.run([m.eq].concat(args)) }
-    Component.onCompleted: refresh()
-    // Every 2 s; every 0.4 s while a picked listening mode is on its way to the headphones
-    Timer { interval: m.ancPending !== "" ? 400 : 2000; repeat: true; running: true; onTriggered: m.refresh() }
-    // The listening mode picked in the menu until the headphones report it (busy dots on its row); gives up after 10 s
-    property string ancPending: ""
-    Timer { id: ancGiveUp; interval: 10000; onTriggered: m.ancPending = "" }
-
-    Sh {
-        id: infoProc
-        command: [m.eq, "info"]
-        onResult: text => {
-            try { m.info = JSON.parse(text) } catch (e) {}
-            if (m.info.anc === m.ancPending) m.ancPending = ""
-        }
-    }
-    // Use for: these headphones' mode, if they have a headset mode ({ card, name, mode }), and the one being switched to
-    readonly property string btMic: Quickshell.env("HOME") + "/.config/hypr/scripts/bt-mic"
-    property var btStates: []
-    // The connected headphones' card: bluez_output.<MAC>.<n> -> bluez_card.<MAC>. Derived, so it shows as soon as both
-    // eq info and bt-mic state are in, whichever comes last
-    readonly property var btState: {
-        const mac = ((m.info.sink || "").match(/^bluez_output\.([0-9A-F_]+)/) || [])[1]
-        return (mac && m.btStates.find(d => d.card === "bluez_card." + mac)) || null
-    }
-    property string modePending: ""
-    property bool modeFailed: false
-    Sh {
-        id: btStateProc
-        command: [m.btMic, "state"]
-        onResult: text => {
-            try { m.btStates = JSON.parse(text) } catch (e) {}
-        }
-    }
-    Sh {
-        id: modeProc
-        script: 'if [ "$MODE" = headset ]; then "$BTMIC" use "$CARD"; else "$BTMIC" release; fi'
-        onResult: () => { m.modeFailed = modeProc.exitCode !== 0; m.modePending = ""; btStateProc.running = true }
-    }
-    function setMode(mode) {
-        if (!m.btState || m.btState.mode === mode || m.modePending !== "") return
-        m.modePending = mode; m.modeFailed = false
-        modeProc.environment = { "BTMIC": m.btMic, "MODE": mode, "CARD": m.btState.card }
-        modeProc.running = true
-    }
-    // One at a time, in order: `eq set` can take over a second (it starts EasyEffects), and a Process set running again
-    // meanwhile does nothing, so a volume limit or listening mode right after a preset was dropped (#4762)
-    ShQueue {
-        id: setProc
-        onDone: if (!busy) { m.refresh(); TopBar.refresh("headphones") }
-    }
+    HeadphonePrefs { id: hp; active: true; onTurned: TopBar.refresh("headphones") }
 
     MenuHeader { width: parent.width; title: "Headphones" }
 
@@ -105,24 +29,22 @@ Column {
         active: !!m.info.default
         checkIcon: m.info.default ? "check" : ""
         hoverCheckIcon: m.info.default ? "unplug" : ""
-        // Already the output: a click disconnects the headphones (the MAC is in the sink name, bluez_output.C4_6E_….1).
+        // Already the output: a click disconnects the headphones.
         // Otherwise it makes them the output.
         onClicked: {
-            if (!m.info.sink) return
-            const mac = (m.info.sink.match(/^bluez_output\.([0-9A-F_]{17})/) || [])[1]
-            if (m.info.default && mac) { Quickshell.execDetached(["bluetoothctl", "disconnect", mac.replace(/_/g, ":")]); m.close() }
-            else { Quickshell.execDetached(["pactl", "set-default-sink", m.info.sink]); m.refresh() }
+            if (!hp.there) return
+            if (m.info.default) { hp.disconnect(); m.close() } else hp.use()
         }
     }
 
-    MenuSection { visible: m.hasBattery; apart: true; title: "Battery" }
+    MenuSection { visible: hp.batteries.length > 0; apart: true; title: "Battery" }
     Column {
-        visible: m.hasBattery
+        visible: hp.batteries.length > 0
         width: parent.width
         spacing: 10
         topPadding: 2; bottomPadding: 4
         Repeater {
-            model: m.podRows
+            model: hp.podRows
             delegate: BatteryBar {
                 required property var modelData
                 width: parent.width
@@ -130,11 +52,11 @@ Column {
                 level: modelData.level
                 charging: modelData.charging
                 stale: !!modelData.stale
-                status: m.podStatus(modelData)
+                status: hp.podStatus(modelData)
             }
         }
         BatteryBar {
-            visible: m.podRows.length === 0
+            visible: hp.podRows.length === 0
             width: parent.width
             level: parseInt(m.info.battery) || 0
             status: level < 20 ? "low" : ""
@@ -143,75 +65,70 @@ Column {
 
     // The headphones' listening mode: Sony headphones and AirPods switch to it and report it (hypr/scripts/headphones-ctl); for others it only
     // tells the EQ which measurement to use (headphones measured in several modes, see config/easyeffects/headphones.example.tsv)
-    MenuSection { visible: m.ancModes.length > 1; apart: true; title: "Listening mode" }
+    MenuSection { visible: hp.hasAnc; apart: true; title: "Listening mode" }
     Column {
-        visible: m.ancModes.length > 1
+        visible: hp.hasAnc
         width: parent.width
         spacing: 2
         Repeater {
-            model: m.ancModes
+            model: hp.ancModes
             delegate: MenuRow {
                 required property string modelData
                 width: parent.width
-                icon: (m.ancInfo[modelData] || { icon: "headphones" }).icon
+                icon: hp.ancIcon(modelData)
                 label: modelData
                 active: m.info.anc === modelData
                 checkIcon: active ? "check" : ""
-                busy: m.ancPending === modelData
-                onClicked: if (!active && m.ancPending === "") { m.ancPending = modelData; ancGiveUp.restart(); m.run(["anc", modelData]) }
+                busy: hp.ancPending === modelData
+                onClicked: hp.setAnc(modelData)
             }
         }
     }
     MenuNote {   // headphones that can't tell their mode (headphones-ctl handles Sony's and AirPods': the list then follows them)
-        visible: m.ancModes.length > 1 && !m.info.ancControlled
+        visible: hp.hasAnc && !m.info.ancControlled
         text: "Pick the mode set on the headphones: the EQ follows it."
     }
 
     // Use for: music mode (A2DP: the best quality, no microphone) or headset mode (HFP: their microphone, plainer sound)
-    MenuSection { visible: m.btState !== null; apart: true; title: "Use for" }
+    MenuSection { visible: hp.headset !== null; apart: true; title: "Use for" }
     Column {
-        visible: m.btState !== null
+        visible: hp.headset !== null
         width: parent.width
         spacing: 2
         Repeater {
-            model: [{ mode: "music", label: "Music", icon: "music", detail: "best quality" },
-                    { mode: "headset", label: "Calls", icon: "mic", detail: "microphone on" }]
+            model: hp.uses
             delegate: MenuRow {
                 required property var modelData
                 width: parent.width
                 icon: modelData.icon
-                label: modelData.label
-                active: !!m.btState && m.btState.mode === modelData.mode
+                label: modelData.name
+                active: !!hp.headset && hp.headset.mode === modelData.mode
                 checkIcon: active ? "check" : ""
-                busy: m.modePending === modelData.mode
-                danger: m.modeFailed && modelData.mode === "headset" && !active
+                busy: hp.modePending === modelData.mode
+                danger: hp.modeFailed && modelData.mode === "headset" && !active
                 detail: danger ? "didn't switch" : modelData.detail
-                onClicked: m.setMode(modelData.mode)
+                onClicked: hp.setMode(modelData.mode)
             }
         }
     }
 
     // A header like the Sound menu's Microphone: its own on/off toggle
-    MenuHeader { width: parent.width; apart: true; title: "Equalizer"; showToggle: true; checked: m.eqOn; onToggled: m.run(["toggle"]) }
+    MenuHeader { width: parent.width; apart: true; title: "Equalizer"; showToggle: true; checked: hp.eqOn; onToggled: hp.toggleEq() }
 
     Column {
         width: parent.width
         spacing: 2
         Repeater {
-            // known presets first in this order, others (made in EasyEffects) after them
-            model: (m.info.presets || []).slice().sort((a, b) => {
-                const k = Object.keys(m.presetInfo), ia = k.indexOf(a), ib = k.indexOf(b)
-                return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b)
-            })
+            model: hp.presets
             delegate: MenuRow {
                 required property string modelData
                 width: parent.width
-                icon: (m.presetInfo[modelData] || { icon: "sliders-horizontal" }).icon
+                icon: hp.presetOf(modelData).icon
                 label: modelData
-                detail: (m.presetInfo[modelData] || { detail: "" }).detail
+                detail: hp.presetOf(modelData).detail
                 active: m.info.preset === modelData
                 checkIcon: active ? "check" : ""
-                onClicked: m.run(["set", active ? "Off" : modelData])   // clicking the selected one turns the EQ off
+                onClicked: hp.setPreset(active ? "Off" : modelData)   // clicking the selected one turns the EQ off
             }
         }
     }
@@ -226,12 +143,11 @@ Column {
     MenuSliderRow {
         icon: "volume-2"
         iconColor: Theme.dim
-        value: m.maxShown >= 0 ? m.maxShown : (m.info.maxVolume || 100) / 100
+        value: m.maxShown >= 0 ? m.maxShown : hp.maxVolume
         text: value >= 1 ? "Off" : Math.round(value * 100) + "%"
-        onMoved: v => m.maxShown = Math.max(0.1, Math.round(v * 20) / 20)   // steps of 5 %, at least 10 %
+        onMoved: v => m.maxShown = hp.limitStep(v)
         onReleased: if (m.maxShown >= 0) {
-            m.run(["max-volume", String(Math.round(m.maxShown * 100))])
-            m.info = Object.assign({}, m.info, { maxVolume: Math.round(m.maxShown * 100) })
+            hp.setMax(m.maxShown)
             m.maxShown = -1
         }
     }

@@ -95,8 +95,8 @@ class Machine(unittest.TestCase):
         w = Window(self)
         w.go("claude", "claude-accounts")
         w.shows("2 on")
-        w.sh("rm ~/.config/topbar; mkdir -p ~/.config/topbar/scripts; "
-             "printf '#!/bin/sh\\necho Not writable; exit 1\\n' > ~/.config/topbar/scripts/claude-accounts; chmod +x ~/.config/topbar/scripts/*")
+        w.sh("rm ~/.config/topbar/scripts/claude-accounts; "
+             "printf '#!/bin/sh\\necho Not writable; exit 1\\n' > ~/.config/topbar/scripts/claude-accounts; chmod +x ~/.config/topbar/scripts/claude-accounts")
         w.app.press("Return", "j", "Return")
         w.shows("Not writable")
 

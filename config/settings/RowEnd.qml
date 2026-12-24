@@ -16,7 +16,7 @@ Item {
     readonly property string text: {
         if (kind === "hit") return row.where
         if (!control) return ""
-        if (sliding) return control.muted ? "Muted" : Math.round(control.value * 100) + "%"
+        if (sliding) return control.muted ? "Muted" : control.text !== undefined ? control.text : Math.round(control.value * 100) + "%"
         if (kind === "terminal") return "In a terminal"
         if (kind === "text" && control.text === undefined) return control.secret ? "" : control.value || ""
         if (kind === "choice" && control.text === undefined) return (control.options.find(o => o.id === control.value) || {}).name || ""
@@ -25,7 +25,7 @@ Item {
     readonly property bool binned: !!control && !!control.remove
     readonly property real binX: bin.x
     readonly property string glyph: control && control.mark ? control.mark : kind === "action" && control.opens ? "arrow-up-right"
-        : kind === "text" && control.value === undefined && !control.secret ? ""        // it adds: there is nothing to edit
+        : kind === "text" && control && control.value === undefined && !control.secret ? ""        // it adds: there is nothing to edit
         : ({ elsewhere: "arrow-up-right", choice: "chevrons-up-down", page: "chevron-right", grid: "chevron-right", view: "chevron-right", text: "pencil", copy: "copy", terminal: "square-terminal",
                                        check: control && control.on ? "check" : "" })[kind] || ""
     readonly property bool glyphRoom: glyph !== "" || kind === "check"      // the unchecked keep the check's place

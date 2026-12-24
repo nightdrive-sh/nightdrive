@@ -7,7 +7,7 @@
       {"id": "computer-name", "name": "Computer name", "glyph": "laptop", "words": "hostname rename airplay"},
       {"id": "remote-login", "name": "Remote login", "glyph": "terminal", "words": "ssh server remote sharing", "needs": ["ssh-server"]},
       {"id": "update-channel", "name": "Update channel", "glyph": "git-branch", "words": "stable development dev branch updates version"},
-      {"id": "printers", "name": "Printers", "glyph": "printer", "words": "printing queue jobs toner ink paper airprint test page", "level": "printers"}
+      {"id": "printers", "name": "Printers", "glyph": "printer", "words": "printing queue jobs toner ink paper airprint test page"}
     ] },
     { "name": "Power", "rows": [
       {"id": "battery", "name": "Battery", "glyph": "battery-medium", "words": "charge charging health cycles", "needs": ["battery"]},

@@ -12,11 +12,12 @@ ShQueue {
     required property string name
     signal written(var job, string text, int code)
     readonly property string lock: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nightdrive-" + name + "-prefs.lock"
-    function write(argv, job) { run(Lasting.command(["flock", lock].concat(argv)), { argv: argv, job: job }) }
+    // -o: a program the command leaves running (EasyEffects) would hold the lock as long as it runs
+    function write(argv, job) { run(Lasting.command(["flock", "-o", lock].concat(argv)), { argv: argv, job: job }) }
     onDone: (j, text, code) => written(j.job, text, code)
     Component.onDestruction: {
         const left = queue.map(j => j.job.argv)
-        if (left.length) Quickshell.execDetached(["flock", lock, "bash", "-c",
+        if (left.length) Quickshell.execDetached(["flock", "-o", lock, "bash", "-c",
             'while (($#)); do n=$1; shift; "${@:1:n}"; shift "$n"; done', "_"]
             .concat(...left.map(a => [String(a.length)].concat(a))))
     }

@@ -6,9 +6,8 @@
   pages.py find NAME    "PAGE ROW" of a page or a row by its id (ROW is empty for a page); exit 1 when there is none
 
 A page is pages/<id>.json: its name, icon, search words and rows in sections, a row's `note` a quiet line under its name.
-What a row shows and changes is its page's (../<Name>Page.qml, by the row's id). A row that opens elsewhere names what
-opens it: `level` is the launcher's level, not moved here yet, `run` a command ("~/" is the home folder). `needs` leaves
-a row out where the machine has none of what it lists; a new kind of it is a function in NEEDS.
+What a row shows and changes is its page's (../<Name>Page.qml, by the row's id). A row that opens elsewhere has the
+command for it, `run` ("~/" is the home folder). `needs` leaves a row out where the machine has none of what it lists; a new kind of it is a function in NEEDS.
 """
 import json
 import os

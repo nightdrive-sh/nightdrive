@@ -6,6 +6,7 @@ from pathlib import Path
 
 import testapps
 import testbackup
+import testdevices
 import testnet
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -110,9 +111,9 @@ case "$1 $2" in
   "mcp status") printf '{"claude": true, "server": %%s}\n' "$([[ -e $HOME/tools ]] && echo true || echo false)" ;;
   "mcp install") if [[ -e $HOME/refuse ]]; then echo "It was added by hand"; else : > "$HOME/tools"; fi ;;
   "mcp remove") if [[ -e $HOME/refuse ]]; then echo "It was added by hand"; else rm -f "$HOME/tools"; fi ;;
-  "claude accounts") exec "$HOME/.config/topbar/scripts/claude-accounts" "${@:3}" ;;%s%s
+  "claude accounts") exec "$HOME/.config/topbar/scripts/claude-accounts" "${@:3}" ;;%s%s%s
 esac
-""" % (testbackup.EDIT, testapps.PLUGINS, testbackup.NIGHTDRIVE)
+""" % (testbackup.EDIT, testapps.PLUGINS, testbackup.NIGHTDRIVE, testdevices.NIGHTDRIVE)
 BATTERY = {"type": "Battery", "capacity": 71, "status": "Discharging", "power_now": 8500000, "temp": 471, "energy_full": 57900000,
            "energy_full_design": 69300000, "cycle_count": 329}
 
@@ -155,12 +156,13 @@ TERMINAL = '#!/bin/sh\necho "$@" >> "$0.asked"\n'
 
 STUBS = {**testnet.STUBS, "qs": QS, "wpctl": WPCTL, "pw-dump": '#!/bin/sh\ncat "$HOME/dump.json"\n',
          "brightnessctl": BRIGHTNESSCTL, "busctl": BUSCTL, "upower": UPOWER, "systemctl": SYSTEMCTL, "hostnamectl": HOSTNAMECTL,
+         **{n: '#!/bin/sh\necho %s >> "$HOME/opened"\n' % n for n in ("pavucontrol", "easyeffects")},
          "xdg-open": '#!/bin/sh\necho "$@" >> "$HOME/opened"\n',
          # the file picker: a picture picked in it
          "zenity": '#!/bin/sh\necho "$HOME/new.jpg"\n',
          # previews: the picture itself
          "magick": '#!/bin/sh\nfor last; do :; done\ncp "${1%[*}" "$last"\n',
-         **{n: QUIET for n in ("pkill", "hyprctl", "swaybg", "gsettings", "pw-play", "paplay", "pavucontrol", "nightdrive")}}
+         **{n: QUIET for n in ("pkill", "hyprctl", "swaybg", "gsettings", "pw-play", "paplay", "nightdrive")}}
 
 
 def screens(home, there=SCREENS):
@@ -215,13 +217,13 @@ def fill(home, env):
     (home / "dump.json").write_text(json.dumps(DUMP))
     cache = home / ".cache/nightdrive"
     cache.mkdir(parents=True, exist_ok=True)
-    (cache / "plugins").write_text("deck\nnotes\ncontacts\ntasks\ntailscale\nhome-assistant\n")
+    (cache / "plugins").write_text("deck\nnotes\ncontacts\ntasks\ntailscale\nhome-assistant\nmirroring\nvnc-display\n")
     # Not the user's own choices, which testwin's home has for the look: every setting at its default
     settings = home / ".config/nightdrive/settings"
     shutil.rmtree(settings, ignore_errors=True)
     settings.mkdir(parents=True)
     (home / ".config/locale.conf").write_text("LC_TIME=fi_FI.UTF-8\n")
-    (home / ".config/topbar").symlink_to(ROOT / "config/topbar")
+    testdevices.fill(home, ROOT / "config/topbar")
     (home / ".config/user-dirs.dirs").write_text('XDG_PICTURES_DIR="$HOME/Pictures"\n')
     share = home / ".local/share/nightdrive"
     share.mkdir(parents=True, exist_ok=True)

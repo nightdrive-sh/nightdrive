@@ -10,8 +10,8 @@ import "prefs/Steps.js" as Steps
 
 // Settings (#1833, docs/settings.md): the pages in the sidebar, the picked one's settings beside it, and a search over them
 // all. The pages and their rows are pages/*.json, read by lib/pages.py; what a row shows and changes is its page's
-// (Moved.qml). A setting whose page hasn't moved here from the launcher yet opens there. This file holds the window
-// together: the page, the picked row, the keys.
+// (Moved.qml), and one with a command opens an app's own settings. This file holds the window together: the page, the
+// picked row, the keys.
 ShellRoot {
     FloatingWindow {
         id: win
@@ -44,7 +44,7 @@ ShellRoot {
         readonly property var innerRow: {
             return trail.length && current ? still(trail[trail.length - 1]) : null
         }
-        function still(r) { return !r.path ? current.rows.find(x => x.id === r.id) || null : Rows.control(r, moved.controls)?.kind === "page" ? r : null }
+        function still(r) { return !r.path ? current.rows.find(x => x.id === r.id) || null : ["page", "view"].includes(Rows.control(r, moved.controls)?.kind) ? r : null }
         // Its row is gone (removed on its own page, or elsewhere), maybe with the one it is in: back to where the last one was
         onInnerRowChanged: if (!innerRow && trail.length) Qt.callLater(() => {
             const gone = current ? trail.findIndex(r => !still(r)) : -1
@@ -59,7 +59,7 @@ ShellRoot {
         // the search's hits are over it
         readonly property var viewed: { const k = innerRow ? Rows.control(innerRow, moved.controls) : null; return k && k.kind === "view" ? k : null }
         readonly property Item view: viewed && !searching ? pane.item : null
-        Moved { id: moved; page: win.page; shows: win.visible; inside: win.trail[0]?.id || ""; onSaid: (text, danger) => toast.show(text, danger ? { danger: true } : undefined) }
+        Moved { id: moved; page: win.page; shows: win.visible; inside: win.trail[0]?.id || ""; within: win.trail[1]?.path[0] || ""; onSaid: (text, danger) => toast.show(text, danger ? { danger: true } : undefined) }
         Connections {       // the pictures read: on the one in use, unless the keys have moved already
             target: moved.appearance.walls
             function onDone(first) { if (win.grid && win.index === 0) win.pick(Rows.at(win.shown, target.current)) }
@@ -153,7 +153,7 @@ ShellRoot {
             if (searching) { show(row.page, row.row); keys.toList(); return }
             if (grid) { row.id ? moved.appearance.walls.use(row.id) : moved.appearance.walls.add(true); return }
             const control = Rows.control(row, moved.controls)
-            if (!control) { Quickshell.execDetached(row.run || ["qs", "ipc", "call", "launcher", "openLevel", row.level]); return }
+            if (!control) { if (row.run) Quickshell.execDetached(row.run); return }
             if (control.off) return
             switch (control.kind) {
             case "switch": control.set(!control.on); break
@@ -171,7 +171,7 @@ ShellRoot {
         }
         function copy(row, control) {
             if (!control.copy) return
-            clip.copy(control.copy)
+            clip.copy(control.copy, control.secret === true)
             toast.show((row.title || row.name) + " copied")
         }
         // ← → on a slider: a step down, up. false: the row isn't one
@@ -286,7 +286,7 @@ ShellRoot {
                     id: header
                     Layout.fillWidth: true
                     c: win.look
-                    title: win.searching ? "Search" : win.innerRow ? win.innerRow.title || win.innerRow.name : win.current ? win.current.name : ""
+                    title: win.searching ? "Search" : win.innerRow ? win.innerRow.title || Rows.control(win.innerRow, moved.controls)?.name || win.innerRow.name : win.current ? win.current.name : ""
                     subtitleRoom: false
                     indent: win.look.inset + win.look.rowPad        // level with the rows' icons
                     AppHeaderButton { c: win.look; visible: !!win.innerRow && !win.searching; glyph: "arrow-left"; tip: "Back to " + (win.trail.length > 1 ? win.trail[win.trail.length - 2].name : win.current ? win.current.name : ""); keys: "Esc"; tipAlign: "right"; onClicked: win.leave() }

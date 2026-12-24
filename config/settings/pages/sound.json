@@ -16,7 +16,7 @@
       {"id": "dictation-mics", "name": "Microphones with the lid closed", "glyph": "laptop", "words": "speech voice lid order companion headphones usb webcam", "note": "The first of these that is there listens"}
     ] },
     { "name": "More", "rows": [
-      {"id": "headphones", "name": "Headphones", "glyph": "headphones", "words": "bluetooth airpods noise cancelling transparency equalizer battery", "level": "headphones"},
+      {"id": "headphones", "name": "Headphones", "glyph": "headphones", "words": "bluetooth airpods noise cancelling transparency equalizer eq easyeffects battery volume limit adaptive calls microphone mode"},
       {"id": "app-volumes", "name": "App volumes", "glyph": "sliders-horizontal", "words": "mixer pavucontrol per app devices ports", "run": ["pavucontrol"]}
     ] }
   ]

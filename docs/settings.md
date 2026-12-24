@@ -3,10 +3,9 @@
 Every setting of the desktop in one window: the pages in a sidebar, and a search over them all. Hyper S opens it, or
 `settings` in a terminal, or *Settings window* in the Launcher.
 
-Appearance, Displays, Sound, Network, Bluetooth, Behaviour, Apps, Region, Claude, Backup & Hub and most of System are set here, and so are
-[Arrange displays](#arrange-displays) and [Claude's access](claude.md#settings--claude--access). The others are on their
-way: a setting with an arrow (↗) opens elsewhere, in the Launcher's Settings or an app's own. The Launcher's Settings stays as it was, and both change the
-same settings.
+All of them are set here, [Arrange displays](#arrange-displays) and [Claude's access](claude.md#settings--claude--access)
+too; one with an arrow (↗) opens an app's own settings. The Launcher's Settings stays as it was, and both change the same
+settings.
 
 ## Changing a setting
 
@@ -22,6 +21,12 @@ same settings.
   (Enter or `c` copies one), Disconnect and Forget; `d` forgets any saved one, its password too.
 - **[Places](reminders.md#places)** names the network you are on, and a place opens to its networks.
 - **Tailscale**: Enter on a machine copies its address.
+- **Headphones** (Sound), while they are connected: battery, listening mode, music or calls, equalizer and volume limit.
+- **[Printers](printing.md)** (System): Enter makes one the default, `d` cancels a job, and a test page asks first.
+- **Other displays** (Displays, with [Screen Mirroring](../plugins/mirroring/README.md) or
+  [VNC Display](../plugins/vnc-display/README.md) installed): Enter on an AirPlay device mirrors to it, and stops it. The code
+  a new one asks for is typed on the row that comes on top. A VNC device opens to its own settings and how to connect.
+- **[Rules](signals.md#rules)** (Behaviour): `d` removes one of yours; Nightdrive's own notifications are switches.
 - **Bluetooth**: Enter connects a device, disconnects a connected one, or pairs a new one that Scan for devices found.
 - **[Default apps](desktop.md#default-apps)**: *Find more to install…* opens the Launcher's Install › Software.
 - **[App shortcuts](desktop.md#app-shortcuts)**: Add a shortcut asks for the app, then a free Hyper key. A key in use opens to

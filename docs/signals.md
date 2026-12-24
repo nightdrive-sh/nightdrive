@@ -171,7 +171,7 @@ With `--login` the first value fires too: `nightdrive rules add place.current --
 - `rules list`, `show ID`, `remove ID` (then `restore ID`) and `rules test TOPIC key=value` (which rules would fire
   now); `--json` everywhere.
 - The launcher's Tools › Rules lists them too, with the alarms up (Enter acknowledges) and the default notifications
-  (Enter mutes one). Enter twice on a rule removes it.
+  (Enter mutes one). Enter twice on a rule removes it. Settings › Behaviour has the rules and the default notifications too.
 - `rules remove all` removes your own rules (Claude's too), not reminders, scheduled commands, Mail's watches or quick
   tasks' rules. The last 20 removals can be restored, each with everything it took.
 

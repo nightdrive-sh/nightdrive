@@ -85,12 +85,14 @@ class Search(unittest.TestCase):
         s = self.app.state(200)
         self.assertEqual((self.page(s), appkeys_case.row_pick(s)), ("Sound", 0))
 
-    def test_opens_the_launcher(self):
-        self.app.call("settings", "openAt", "system", "printers")
+    def test_opens_elsewhere(self):
+        """An app's own settings: its command, and never the launcher."""
+        self.app.call("settings", "openAt", "sound", "app-volumes")
         self.app.press("Return", quiet=300)
-        called = self.app.home / "called"
-        self.app.until(lambda s: called.exists(), 5)
-        self.assertIn("ipc call launcher openLevel printers", called.read_text())
+        opened = self.app.home / "opened"
+        self.app.until(lambda s: opened.exists(), 5)
+        self.assertEqual(opened.read_text(), "pavucontrol\n")
+        self.assertFalse((self.app.home / "called").exists())
 
     def test_ipc_before_the_pages_are_read(self):
         # `settings night-light` starting the window: it answers before pages.py has

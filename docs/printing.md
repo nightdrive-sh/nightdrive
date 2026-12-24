@@ -15,7 +15,7 @@ USB printer that does IPP over USB works the same way.
   with it.
 - **Settings › Printers** lists the printers here with their state and toner or ink; Enter makes one the default
   (remembered for this Wi-Fi, as `printers default`). Its Jobs shows what waits or prints: Enter or ⌘⌫ twice cancels a
-  job; there too, a test page (one sheet, asked first).
+  job; there too, a test page (one sheet, asked first). The [Settings window](settings.md) has the same under System.
 - **Notifications.** A job that printed gets a quiet card (no sound) that leaves the list after an hour. A problem
   while a job waits is told once when it starts: out of paper, a paper jam, a door open, out of toner or ink, a full
   output tray, or a printer that hasn't answered for a minute; its card has Cancel job and Open queue (Settings ›
