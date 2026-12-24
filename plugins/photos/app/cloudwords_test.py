@@ -20,7 +20,7 @@ class CloudWords(unittest.TestCase):
         code = (HERE / "CloudWords.js").read_text().replace(".pragma library", "").replace('.import "Words.js" as Words', "")
         # Each file's own functions, as the QML engine keeps them apart
         run = (f"const Words = (() => {{ {words}\nreturn {{ size, number }} }})()\n"
-               f"const W = (() => {{ {code}\nreturn {{ size, files, state, stays, notYet }} }})()\n"
+               f"const W = (() => {{ {code}\nreturn {{ size, files, state, stays, notYet, facts, troubles }} }})()\n"
                f"const [a, b] = {json.dumps([*args, None, None][:2])}\nconsole.log(JSON.stringify({expression}))")
         r = subprocess.run(["node", "-"], input=run, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
@@ -66,6 +66,21 @@ class CloudWords(unittest.TestCase):
     def test_far(self):
         far = lambda **n: self.state({"what": "verify", "done": 0, "of": 0, "bytes": 0, "all": 0, **n})["part"]     # noqa: E731
         self.assertEqual((far(), far(of=4, done=1)), (-1, 0.25))
+
+    def test_a_computer_that_only_looks(self):
+        s = {"remote": "box:Photos", "reads": True, "writer": "desk", "auto": True, "hold": "", "ended": None, "none": False, "read": 5, "made": 4, "pictures": 0,
+             "covered": [], "cloud": {"count": 1234, "bytes": 5e9}, "cached": {"count": 2, "bytes": 5e6}, "limit": 10e9}
+        said = lambda **more: self.js("W.state(a, b)", {**s, **more})      # noqa: E731
+        self.assertEqual((said()["title"], said()["tone"]), ("From desk", ""))
+        self.assertIn("only looks at it", said()["more"])
+        self.assertEqual(said(none=True)["title"], "Nothing to show yet")
+        self.assertEqual(said(writer="")["title"], "From another computer")
+        self.assertEqual(said(hold="metered")["note"], "Waits for Wi-Fi")
+        self.assertEqual(said(ended={"what": "refresh", "kind": "unreachable", "text": "No answer."})["tone"], "warn")
+        facts = dict(self.js("W.facts(a, d => 'day ' + d)", s))
+        self.assertEqual((facts["Written by"], facts["Last looked at"]), ("desk", "day 5"))
+        self.assertEqual([t["file"] for t in self.js("W.troubles(a)", {**s, "covered": ["a.jpg"]})], ["a.jpg"])
+        self.assertEqual(dict(self.js("W.facts(a, d => d)", {**WELL, "writer": "desk", "local": s["cloud"], "only_cloud": 0}))["Written by"], "desk (this computer)")
 
     def test_the_removal(self):
         self.assertEqual(self.js("W.notYet(a)", WELL), "")

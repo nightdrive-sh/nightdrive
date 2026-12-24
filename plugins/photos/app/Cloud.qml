@@ -15,6 +15,8 @@ Item {
     property var status: null               // `photos cloud status --json`; null until it is known
     property var now: null                  // what is under way
     readonly property bool on: !!status && !!status.remote
+    readonly property bool reads: on && !!status.reads      // another computer writes it, and this one only looks
+    readonly property string writer: reads ? CloudWords.writer(status) : ""
     readonly property var state: CloudWords.state(status, now)
 
     // How it stands ------------------------------------------------------------------------------------------------------
@@ -43,8 +45,11 @@ Item {
             if (got) {
                 // The settings can't be read: it was set up, and it isn't well
                 if (got.error && !got.remote) got.remote = "?"
+                const was = root.status
                 root.status = got
                 root.now = got.running ? got.now : null
+                // Looked at since: what came from there is on no disk that the watch looks at
+                if (got.reads && !got.running && !(was && was.reads && !was.running && was.read === got.read && was.pictures === got.pictures)) { store.asked = ({}); store.again() }
             }
             if (again) { again = false; running = true }
         }
@@ -69,11 +74,21 @@ Item {
     CloudQueue { id: originals; command: root.store.command; onDid: root.refresh() }
     function run(args, then, input) { settings.add({ args: args, then: then || (() => {}), input: input || "" }) }
     function said_(got) { if (got.error) toast.show(got.error.text, { danger: true }); return !got.error }
-    // upload, verify or rebuild, apart from the window
+    // upload, verify, rebuild or refresh, apart from the window
     function start(what, more) { run(["start", what].concat(more || []), got => { if (said_(got)) begun.restart() }) }
     // Its file comes a moment after it: one that ended before that is seen here
     Timer { id: begun; interval: 1500; onTriggered: root.refresh() }
     function set(args) { run(args, said_) }
+
+    // Files for another program, where this computer only looks at the cloud: then([path]) once the originals are in the cache
+    function paths(photos, then) {
+        toast.show("Getting " + (photos.length === 1 ? "it" : Words.photos(photos.length)) + " from the cloud…", { busy: true })
+        originals.add({ args: ["fetch", "--stdin"], input: photos.map(p => FilePath.wire(p.file)).join("\0"), then: got => {
+            if (!said_(got)) return
+            if (got.failed.length) { toast.show(got.failed[0].why, { danger: true }); return }
+            then(photos.map(p => got.paths[p.file]))
+        } })
+    }
 
     // Keep on this computer; those that are only in the cloud come at once
     function keep(photos, on) {
@@ -101,10 +116,18 @@ Item {
         run(["setup", remote], got => {
             if (got.error) { then(got.error.text); return }
             then("")
+            if (got.reads) {
+                start("refresh")
+                toast.show("Photos on " + got.writer + " writes this library: this computer only looks at it")
+                return
+            }
             // As the timer's: it waits for Wi-Fi, and is no second one beside that. When the cloud has this library from before, the
             // record of that is lost here
             start(got.record ? "upload" : "rebuild", got.record ? ["--auto"] : [])
             toast.show(got.record ? "Your photos go to " + got.remote + " from now on" : "The cloud has this library from before: reading what is there")
         })
     }
+    // This computer writes it from now on, in the place of the one that did
+    function takeOver() { run(["setup", status.remote, "--take-over"], got => { if (said_(got)) start("rebuild") }) }
+    function leave() { run(["leave"], got => { if (said_(got)) { store.again(); toast.show("This computer doesn’t look at that library any more") } }) }
 }

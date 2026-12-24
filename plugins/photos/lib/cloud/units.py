@@ -47,7 +47,7 @@ def follow():
 
 def start(root, args):
     """photos cloud ARGS on its own. How it goes is in the record, progress.py's file and ended.py's"""
-    cloud = conf.need(root)["id"]
+    cloud = (conf.looks if args[0] == "refresh" else conf.need)(root)["id"]
     if state.running(cloud):
         # The timer's own, which begins at once when a cloud is set up
         if args[0] == "upload" and "--deleted" not in args and (progress.read(cloud) or {}).get("what") == "upload":
@@ -67,10 +67,10 @@ def start(root, args):
 
 
 def stop(cloud):
-    """Ends an upload under way, which the next one goes on with (run.settle). Not one that has begun to make room: its photos
+    """Ends an upload under way, which the next one goes on with (run.settle), or a look at another computer's cloud. Not one that has begun to make room: its photos
     would be out of their places until the next run"""
     got = progress.read(cloud)
-    if not got or got["what"] != "upload":
+    if not got or got["what"] not in ("upload", "share", "refresh"):
         return
     try:
         if b"photos.py" in Path(f"/proc/{got['pid']}/cmdline").read_bytes():

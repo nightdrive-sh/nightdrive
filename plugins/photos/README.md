@@ -71,8 +71,9 @@ From then on:
 - **Many gone at once** (50 or more, and over a tenth of the library) look like a disk that is away, so nothing is done about them until you say `photos cloud upload --deleted`.
 - **A disk mounted in the library** may be away. What was on it stays in the cloud then, and so does all else that has gone from here, as it may have been moved to that disk. When it is out of use for good: `photos cloud upload --forget-disk FOLDER`.
 - **What Photos didn't put there** is never touched. A photo whose name is taken by such a file isn't sent, and `photos cloud` names it.
-- **One computer writes**, and one library: `setup` to a place that has another's is refused. On a new computer, once the old one is out of use: `photos cloud setup REMOTE --take-over`, then `photos cloud rebuild`. When you moved the library on this computer: `--moved`.
-- **After a cut**, the next upload goes on where it was. When the record of what the cloud has (`~/.local/state/nightdrive/photos`) is lost, `photos cloud rebuild` makes it again from the cloud. Photos that are only there show in the timeline only as far as this computer's index still knows them (on a new computer, not before they are fetched).
+- **One computer writes**, the one that set it up, and one library. [Another computer](#on-another-computer) only looks at it. When you moved the library on this computer: `photos cloud setup REMOTE --moved`.
+- **After a cut**, the next upload goes on where it was. When the record of what the cloud has (`~/.local/state/nightdrive/photos`) is lost, `photos cloud rebuild` makes it again from the cloud, the timeline of photos that are only there too.
+- **A list of the photos and their small pictures** go there at the end of each upload (`.nightdrive-cloud/`, about 5 GB for 60 000 photos). By them another computer shows the library, and this one after its disk is lost.
 
 ### Making room on this computer
 
@@ -88,6 +89,17 @@ From then on:
 - **Copying one to Wallpapers** fetches it first, as the desktop shows only files on this computer.
 - **A program that syncs photos into the library** (an iCloud export) may bring the removed ones back each time.
 - **To have them all here again:** `photos cloud free off`, then `photos cloud fetch --all`.
+
+### On another computer
+
+Set up the same place in Photos' settings there. As another computer writes it, this one only looks at it: *Details* says which one writes.
+
+- **The timeline** has the cloud's photos beside the computer's own. What is new comes within 15 minutes, or with *Look for New Photos*.
+- **Opening a photo** gets it from the cloud. It stays in the cache (`~/.cache/nightdrive/photos`), 10 GB of them unless you say, and never comes to `~/Pictures`. *Copy* and *Copy to Wallpapers* work on it too.
+- **Nothing there can be changed** from this computer: its photos can't be moved or deleted, and this computer's own photos aren't sent.
+- **Another photo of the same name** in this computer's `~/Pictures` shows in place of the cloud's. *Details* lists them.
+- **When the computer that writes is out of use:** *Write It from Here…* in *Details*, or `photos cloud setup REMOTE --take-over`, then `photos cloud rebuild`. This computer's own photos are then sent too.
+- **To stop:** *Stop Looking at It…* in the settings, or `photos cloud leave`.
 
 The cloud follows the library, so it isn't a backup of it, and once originals are only there, it is their only copy: keep another one somewhere else.
 
@@ -110,14 +122,15 @@ The cloud follows the library, so it isn't a backup of it, and once originals ar
 | `photos cloud` | How the copy in the cloud stands: what is there, what is still to be sent, and what is wrong |
 | `photos cloud storage-box USER` | A Storage Box as an rclone remote, tried first; asks for the password (`--host HOST:PORT` for another server by SFTP) |
 | `photos cloud remotes` | The remotes rclone has |
-| `photos cloud setup REMOTE` | Where it is, an rclone remote and a folder in it (`box:Photos`); `--moved`, `--take-over` |
+| `photos cloud setup REMOTE` | Where it is, an rclone remote and a folder in it (`box:Photos`); `--moved`, `--take-over`. Where another computer writes, this one only looks |
+| `photos cloud refresh`, `photos cloud leave` | On a computer that only looks: see what is new there; stop looking |
 | `photos cloud upload` | Sends what is new, moves what has moved, and checks each by reading it back (`--deleted` when many have gone) |
 | `photos cloud auto on\|off` | Whether new photos go by themselves |
 | `photos cloud start upload` | The same as `upload`, `verify` or `rebuild`, in the background |
 | `photos cloud show`, `photos settings` | The details, and the settings, in the window |
 | `photos cloud verify` | Reads every photo in the cloud back and compares it (`--download` the bytes too, not the server's checksum) |
-| `photos cloud free on\|off` | Whether the oldest originals over the limit are only in the cloud (`--limit 200GB`); alone, makes room now |
-| `photos cloud fetch FILE…` | Originals from the cloud, here again (`--all` of them) |
+| `photos cloud free on\|off` | Whether the oldest originals over the limit are only in the cloud (`--limit 200GB`); alone, makes room now. On a computer that only looks, `--limit` is for the opened ones |
+| `photos cloud fetch FILE…` | Originals from the cloud, here again (`--all` of them). On a computer that only looks, into the cache: prints where |
 | `photos cloud keep FILE…`, `photos cloud unkeep FILE…` | Always on this computer, or not |
 | `photos cloud rebuild` | Makes the lost record of what the cloud has again; changes nothing there |
 | `photos open` | The window (`photos quit` closes it, `photos log` shows what it says) |

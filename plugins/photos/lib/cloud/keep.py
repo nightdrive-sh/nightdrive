@@ -110,6 +110,6 @@ def paths(root):
     """The kept photos' places, for what only shows them"""
     try:
         got = conf.get(root)
-        return load(got["id"]) if got else {}
+        return load(got["id"]) if got and not got.get("reads") else {}
     except Stop:
         return {}

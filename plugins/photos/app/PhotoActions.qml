@@ -15,6 +15,7 @@ Item {
     required property var confirm           // AppConfirm
     required property var prompt            // AppPrompt
     required property var movePanel
+    required property var cloud             // Cloud.qml
     Changes { id: changes; store: root.store }
     readonly property alias busy: changes.busy
 
@@ -29,6 +30,13 @@ Item {
     }
     readonly property var paths: photos => photos.map(p => p.file)
     function folderName(folder) { return folder || "Pictures" }
+
+    // Whether they are all another computer's, whose library this one only looks at (Photos Cloud)
+    function locked(photos) { return cloud.reads && photos.length > 0 && photos.every(p => !p.here) }
+    function refused(photos) {
+        if (locked(photos)) toast.show("Photos on " + cloud.writer + " changes this library, and this computer only looks at it", { danger: true })
+        return locked(photos)
+    }
 
     // Undo -------------------------------------------------------------------------------------------------------------
     property var undos: []                  // { id, back }, the latest last; id is the change's
@@ -102,6 +110,7 @@ Item {
 
     // Photos -----------------------------------------------------------------------------------------------------------
     function trash(photos) {
+        if (refused(photos)) return
         change(["trash"], paths(photos), true,
                got => told(got, n => Words.photos(n) + " moved to Trash", () => putBack(got.done.map(d => d[1]), true)))
     }
@@ -139,8 +148,9 @@ Item {
     // Whether a view takes these photos: not the folder they are all in, and Screenshots none
     function takes(view, photos) {
         if (!photos.length || inTrash || view === "Screenshots") return false
-        if (view === store.trash) return true
+        if (view === store.trash) return !locked(photos)
         if (view === "Wallpapers") return photos.some(p => !(p.file + "/").startsWith("Wallpapers/"))
+        if (locked(photos)) return false
         return photos.some(p => Words.folder(p.file) !== view)
     }
     function put(photos, view) {
@@ -169,7 +179,7 @@ Item {
                       g => told(g, n => Words.photos(n) + " out of Wallpapers", null)))
         })
     }
-    function askMove() { const t = targets(); if (t.length && !inTrash) movePanel.ask(t, (folder, isNew) => folder === "Wallpapers" ? put(t, folder) : move(t, folder, isNew)) }
+    function askMove() { const t = targets(); if (t.length && !inTrash && !refused(t)) movePanel.ask(t, (folder, isNew) => folder === "Wallpapers" ? put(t, folder) : move(t, folder, isNew)) }
 
     // Folders ----------------------------------------------------------------------------------------------------------
     // inside: a folder to make it in, "" the library itself
@@ -201,10 +211,14 @@ Item {
     // As Files copies: the files for an app that takes them, their paths for one that takes text
     function copy() {
         const all = targets(), t = all.filter(p => p.here)
+        if (cloud.reads && t.length < all.length) { cloud.paths(all, paths => take(paths)); return }
         if (all.length && !t.length) toast.show("Only in the cloud: open it first, which gets it", { danger: true })
-        if (!t.length || copier.running) return
-        copier.count = t.length
-        copier.text = t.map(p => FilePath.wire(store.library + "/" + p.file)).join("\0")
+        take(t.map(p => store.library + "/" + p.file))
+    }
+    function take(paths) {
+        if (!paths.length || copier.running) return
+        copier.count = paths.length
+        copier.text = paths.map(FilePath.wire).join("\0")
         copier.stdinEnabled = true
         copier.running = true
     }

@@ -187,6 +187,15 @@ def left(db, rows):
                     for f, a in rows.items()])
 
 
+def nowhere(db):
+    """The photos that are only in the cloud, off the timeline: this library has none any more"""
+    db.execute("BEGIN IMMEDIATE")
+    _drop(db, [f for (f,) in db.execute("SELECT file FROM photos WHERE store = ?", (ELSEWHERE,)).fetchall()])
+    db.execute("DELETE FROM elsewhere")
+    bump(db)
+    db.execute("COMMIT")
+
+
 def came(db, source, file, size, mtime):
     """A photo's original is here again, the same as it was: nothing is to be read"""
     db.execute("UPDATE photos SET store = ?, size = ?, mtime = ? WHERE file = ?", (source.name, size, mtime, os.fsencode(file)))

@@ -9,6 +9,7 @@ function size(bytes) {
         if (bytes >= by) { const n = bytes / by; return (n < 10 && n % 1 >= 0.05 ? n.toFixed(1) : String(Math.round(n))) + " " + unit }
     return bytes >= 1e6 ? Math.round(bytes / 1e6) + " MB" : Words.size(bytes)
 }
+function photos(n) { return Words.number(n) + (n === 1 ? " photo" : " photos") }
 function files(n) { return Words.number(n) + (n === 1 ? " file" : " files") }
 
 // { glyph, tone: "" | "warn" | "bad", title, note (short: the sidebar's), more (whole sentences: the panel's), part: 0–1, -1 when how
@@ -16,6 +17,7 @@ function files(n) { return Words.number(n) + (n === 1 ? " file" : " files") }
 function state(s, now) {
     if (!s || !s.remote) return null
     if (now) return working(now)
+    if (s.reads) return looking(s)
     if (s.error) return { glyph: "cloud-alert", tone: "bad", title: s.error.kind === "state" ? "The cloud’s record is lost" : "The cloud needs you",
                           note: "Click to see", more: s.error.text + (s.ended && s.ended.what === "rebuild" ? " Reading it again stopped: " + s.ended.text : "") }
     if (s.held) return { glyph: "cloud-alert", tone: "warn", title: Words.number(s.held) + " gone from here", note: "Were they deleted?",
@@ -40,6 +42,17 @@ function state(s, now) {
     }
     return { glyph: "cloud-check", tone: "", title: "Up to date", note: files(s.cloud.count), more: "Everything on this computer is in the cloud too, and was read back from there." }
 }
+// On a computer that only looks at the cloud, which another one writes
+function writer(s) { return s.writer || "another computer" }
+function looking(s) {
+    const by = "Photos on " + writer(s) + " sends its library there, and this computer only looks at it: nothing done here changes it."
+    if (s.ended) return { glyph: "cloud-alert", tone: s.ended.kind === "unreachable" ? "warn" : "bad", title: s.ended.kind === "unreachable" ? "Can’t reach the cloud" : "Can’t read the cloud",
+                          note: s.none ? "Click to see" : "As it was last seen", more: s.ended.text }
+    if (s.none) return { glyph: "cloud", tone: "", title: s.read ? "Nothing to show yet" : "Not read yet", note: "From " + writer(s),
+                         more: s.read ? by + " It hasn’t sent the list of its photos yet: it does so at the end of its next upload." : by }
+    const wait = !s.auto ? "Not looked at by itself" : { offline: "Waits to be online", metered: "Waits for Wi-Fi" }[s.hold] || ""
+    return { glyph: "cloud", tone: "", title: "From " + writer(s), note: wait || photos(s.cloud.count), more: by }
+}
 function working(now) {
     const n = now.of ? Words.number(Math.max(0, now.of - now.done)) : "", part = now.all ? now.bytes / now.all : now.of ? now.done / now.of : -1
     const left = now.all ? size(Math.max(0, now.all - now.bytes)) + " left" : ""
@@ -49,8 +62,30 @@ function working(now) {
     case "verify": return { glyph: "cloud-cog", tone: "", title: "Checking the cloud", note: n ? n + " to go" : "", part: part, more: "Every file there is read back and compared with what was sent." }
     case "free":   return { glyph: "cloud-cog", tone: "", title: "Making room", note: now.done ? Words.number(now.done) + " removed" : "", part: -1,
                             more: "The oldest originals leave this computer, each after its copy has been read back from the cloud." }
+    case "share":  return { glyph: "cloud-upload", tone: "", title: "Sending small pictures", note: n ? n + " to go" : "", part: part,
+                            more: "By these and a list of the photos, another computer can show your library, and this one after its disk is lost." }
+    case "refresh": return { glyph: "cloud-cog", tone: "", title: "Getting small pictures", note: n ? n + " to go" : "", part: part, more: "What is new in the cloud comes to this computer’s timeline." }
     default:       return { glyph: "cloud-cog", tone: "", title: "Reading the cloud", note: n ? n + " to go" : "", part: part, more: "The record of what is there is made again. Nothing there changes." }
     }
+}
+
+// What is wrong with single photos, as { file, why }
+function troubles(s) {
+    if (!s) return []
+    if (s.reads) return s.covered.map(f => ({ file: f, why: "This computer has another photo of this name, so the cloud’s isn’t on the timeline." }))
+    return s.problems.concat(s.not_come, s.wrong.map(f => ({ file: f, why: "Its copy in the cloud is damaged or missing." })),
+        s.unmounted.map(f => ({ file: f || "Your photos", why: "Its disk isn’t mounted. Until it is, the cloud deletes nothing that has gone from here, as it may be on that disk." })))
+}
+// The panel's facts, as [name, text]; day(seconds) says when
+function facts(s, day) {
+    if (!s) return []
+    const both = n => !n.count ? "Nothing" : (s.reads ? photos : files)(n.count) + "  ·  " + size(n.bytes), where = ["Where", s.remote]
+    if (s.reads) return [["Written by", writer(s)], ["This computer", "Only looks at it"], ["In the cloud", both(s.cloud)],
+                         ["Opened, and still here", both(s.cached) + (s.cached.count ? " of " + size(s.limit) : "")],
+                         ["Last looked at", day(s.read)], ["List sent there", day(s.made)]].concat(s.pictures ? [["Small pictures to come", Words.number(s.pictures)]] : [], [where])
+    return [["Written by", s.writer + " (this computer)"], ["In the cloud", both(s.cloud)], ["Still to go", both(s.waiting)], ["On this computer", both(s.local)],
+            ["Only in the cloud", s.only_cloud ? files(s.only_cloud) : "Nothing"], ["Last sent", day(s.uploaded)], ["Last read back whole", day(s.verified)]]
+        .concat(s.free ? [["Towards the limit", size(s.here.bytes) + " of " + size(s.limit)]] : [], s.kept ? [["Always kept here", files(s.kept)]] : [], [where])
 }
 
 // What removing originals can't reach: "" when there is nothing to say of it

@@ -239,6 +239,7 @@ ShellRoot {
             confirm: confirm
             prompt: prompt
             movePanel: movePanel
+            cloud: cloud
             onViewAsked: v => win.show(v)
             // A folder made in one that is folded shows
             onFolderMade: f => { const over = Words.folder(f); if (over && !place.unfolded.includes(over)) place.fold(over) }
@@ -251,6 +252,9 @@ ShellRoot {
             c: win.look; behind: content; cloud: cloud
             onClosed: win.keysBack(cloudPanel)
             onSettingsAsked: win.showSettings()
+            onTakeOverAsked: confirm.ask("Write this library from this computer?",
+                "Only one computer can. Do this when " + cloud.writer + " is out of use: photos there that haven’t been sent yet stay only on it, and it can’t send any more. The photos on this computer go to the cloud too from then on.",
+                "Write It from Here", () => cloud.takeOver(), "cloud-upload")
             onDeletedAsked: (n, key) => confirm.ask("Were these " + Words.photos(n) + " deleted?",
                 "The cloud’s copies then go to its trash, where they stay for 30 days. If they are on a disk that is away, cancel and connect it.",
                 "They Were Deleted", () => cloud.start("upload", ["--deleted", "--if-held", key]))
@@ -261,6 +265,8 @@ ShellRoot {
             onClosed: win.keysBack(settings)
             onBoxAsked: boxPanel.open()
             onDetailsAsked: win.showCloud()
+            onLeavingAsked: confirm.ask("Stop looking at " + cloud.writer + "’s library?",
+                "Its photos leave this computer’s timeline. Nothing changes in the cloud, nor in this computer’s own photos.", "Stop", () => { settings.close(); cloud.leave() }, "eye-off")
             onRemovalAsked: limit => confirm.ask("Keep only the newest " + CloudWords.size(limit) + " of originals here?",
                 "The oldest over that leave this computer at the end of each upload, each after its copy has been read back. The cloud then has their only copy, so keep another one somewhere else too.",
                 "Make Room", () => { cloud.set(["free", "on", "--limit", Math.max(1, Math.round(limit / 1e3)) + "KB"]); settings.saved(); cloud.start("upload", cloud.status.auto ? ["--auto"] : []) }, "cloud")

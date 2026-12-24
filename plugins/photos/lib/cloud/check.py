@@ -7,7 +7,7 @@ import time
 import index
 import library
 
-from . import Stop, aside, auto, conf, ended, keep, local, moved, progress, remote, state
+from . import Stop, aside, auto, browse, catalog, conf, ended, keep, local, moved, progress, remote, state
 from .run import enter
 
 BATCH, BATCH_BYTES = 500, 4 << 30       # what is read back between two notes of how far it is
@@ -151,7 +151,7 @@ def status(source):
                 "unmounted": here.unmounted,
                 "wrong": [to for to, r in places.items() if r.state == "wrong"],
                 "problems": [{"file": p, "why": w} for p, w in st.problems().items()],
-                "uploaded": st["uploaded"], "verified": st["verified"], "last_error": st["error"]}
+                "writer": os.uname().nodename, "uploaded": st["uploaded"], "verified": st["verified"], "last_error": st["error"]}
     finally:
         st.close()
 
@@ -165,11 +165,12 @@ def apart(source, there):
 
 def set_up(source, spec, moved=False, take_over=False):
     """A remote for this library: a new cloud there, or the library's own from before. moved: it was at another place on this
-    machine; take_over: another machine wrote it, and doesn't any more"""
+    machine; take_over: another machine wrote it, and doesn't any more. Without that, one that another writes is only looked at"""
     there, had = remote.Remote(spec), conf.get(source.root)
     apart(source, there)
     me, known = conf.machine(), there.library()
-    if had and (known or {}).get("id") != had["id"] and _begun(had["id"]):      # the same cloud may have a new address
+    looked = had["id"] if had and had.get("reads") else ""
+    if had and not looked and (known or {}).get("id") != had["id"] and _begun(had["id"]):      # the same cloud may have a new address
         raise Stop("setup", f"Photos Cloud is at {had['remote']} already, with photos there." if had["remote"] != there.spec else
                    f"The cloud with this library's photos isn't at {there.spec} now. Is its disk mounted?")
     if not known:
@@ -180,12 +181,21 @@ def set_up(source, spec, moved=False, take_over=False):
         state.State.make(state.path(cloud), cloud, source.root).close()
     else:
         cloud = known["id"]
-        if known["machine"] != me and take_over:
+        if known["machine"] != me and not take_over:
+            with state.locked(cloud):               # it may have written it before: no run of that is at work, or was cut short
+                aside.recover(source.root)
+                conf.put(source.root, there.spec, cloud, known["host"])
+            if looked not in ("", cloud):
+                browse.forget(source.root, looked)
+            return {"remote": there.spec, "id": cloud, "new": False, "record": False, "reads": True, "writer": known["host"]}
+        if known["machine"] != me:
             there.keep(f"{remote.CONTROL}/writer-{known['writers'] + 1}.json", {"machine": me, "host": os.uname().nodename})
         enter(cloud, there)
         _own(source.root, cloud, known, moved or known["machine"] != me)
     conf.put(source.root, there.spec, cloud)
-    return {"remote": there.spec, "id": cloud, "new": not known, "record": state.path(cloud).exists()}
+    if looked:
+        browse.forget(source.root, looked)
+    return {"remote": there.spec, "id": cloud, "new": not known, "record": state.path(cloud).exists(), "reads": False, "writer": os.uname().nodename}
 
 
 def _own(root, cloud, known, moved):
@@ -218,7 +228,8 @@ def rebuild(source, told=None, about=lambda path: None):
     """The record made again: each file in the cloud with its checksum, and whether it is here as the same. What is only in the
     cloud is kept as such: whether it was deleted here can't be told any more. So is one that differs from the file here, which
     upload leaves alone and says so. unseen: the photos of those that the timeline can't show; empty: the folders with nothing
-    here, when the old record can't tell which of them are other disks. about: what the index knows of a photo that isn't here"""
+    here, when the old record can't tell which of them are other disks. about: what the index knows of a photo that isn't here; the
+    list there (catalog.py) knows the rest, on a new computer"""
     set_up_ = conf.need(source.root)
     cloud, there, p = set_up_["id"], remote.Remote(set_up_["remote"]), state.path(set_up_["id"])
     with state.locked(cloud), progress.Now(cloud, "rebuild", told) as now:
@@ -240,6 +251,7 @@ def rebuild(source, told=None, about=lambda path: None):
                 _found(st, source.root, here, some, looks, got)
                 n = got["both"] + got["only_cloud"] + len(got["failed"])
                 now(f"{n} of {len(files)} read", done=n, of=len(files))
+            listed = _listed(st, catalog.latest(there, cloud))
             enter(cloud, there)
         except BaseException:
             st.close()
@@ -247,15 +259,20 @@ def rebuild(source, told=None, about=lambda path: None):
             raise
         # What the user moves now would be written to the old record after it was read
         with index.lock("change"):
-            _instead(st, p, fresh, source, here, about, disks, got)
+            _instead(st, p, fresh, source, here, about, disks, got, listed)
     return got
 
 
-def _instead(st, p, fresh, source, here, about, disks, got):
+def _listed(st, there):
+    """{path: what the index is to have of it} of the photos that are only in the cloud, where the list is of the same bytes"""
+    return {p: {k: there[p][k] for k in catalog.ABOUT} for p, r in st.rows().items() if not r.here and p in there and state.same(r, there[p])}
+
+
+def _instead(st, p, fresh, source, here, about, disks, got, listed):
     """The new record in the place of the old one, with what that one knew"""
     with contextlib.closing(st):
         try:
-            away = moved.carry(st, moved.remembered(p), source.root, here, about)
+            away = moved.carry(st, moved.remembered(p), source.root, here, about, listed)
             only = {f for f, r in st.rows().items() if not r.here}
             got["unseen"] = sum(os.path.splitext(f)[1].lower() in library.PHOTOS for f in only - away.keys())
             if disks is None:

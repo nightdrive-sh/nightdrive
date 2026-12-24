@@ -56,7 +56,9 @@ Usage: photos [command]
     cloud remotes        the rclone remotes there are; cloud storage-box USER makes one of a Hetzner Storage Box (its password is
                          asked, or read from stdin)
     cloud setup REMOTE   where it is (box:Photos; the remote is made with rclone config); --moved when the library has moved on
-                         this computer, --take-over when another computer wrote it and no longer does
+                         this computer, --take-over when another computer wrote it and no longer does; without it, a cloud that
+                         another computer writes is only looked at from here
+    cloud refresh        there: what is new in the cloud on this timeline; cloud leave stops looking at it
     cloud upload         send what is new, move what has moved, and check each by reading it back; --deleted when many have
                          gone from here and you did delete them, --forget-disk FOLDER when a disk that was there is out of use
     cloud auto on|off    whether new photos are sent by themselves, looked for every 15 minutes (on once it is set up)

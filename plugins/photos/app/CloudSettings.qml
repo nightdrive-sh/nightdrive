@@ -14,7 +14,7 @@ Column {
     signal detailsAsked()
     signal done()                           // the keys back to the panel
     spacing: 22
-    readonly property var s: cloud.on && !cloud.status.error ? cloud.status : null
+    readonly property var s: cloud.on && !cloud.reads && !cloud.status.error ? cloud.status : null
     readonly property string notYet: s ? CloudWords.notYet(s) : ""
     readonly property alias field: limit
 

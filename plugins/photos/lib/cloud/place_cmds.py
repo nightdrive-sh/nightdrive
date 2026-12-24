@@ -26,13 +26,16 @@ def cmd_storage_box(_source, _db, args):
 
 def cmd_auto(source, _db, args):
     if args.on:
-        cloud = conf.need(source.root)["id"]
+        cloud = conf.either(source.root)["id"]
         conf.choose(source.root, auto=args.on == "on")
         if args.on == "off":
             units.stop(cloud)
     units.follow()
     got = conf.get(source.root)
     on = bool(got) and got.get("auto") is not False
+    if conf.reads(source.root):
+        return {"auto": on}, lambda g: print("What is new in the cloud comes by itself, within 15 minutes" if g["auto"] else
+                                             "What is new in the cloud comes only with photos cloud refresh")
     return {"auto": on}, lambda g: print("New photos are sent by themselves, within 15 minutes" if g["auto"] else
                                          "Photos are sent only with photos cloud upload")
 
@@ -55,7 +58,7 @@ def add(which):
     box.add_argument("user")
     box.add_argument("--host", metavar="HOST[:PORT]")
     auto.add_argument("on", nargs="?", choices=("on", "off"))
-    start.add_argument("job", choices=("upload", "verify", "rebuild"))
+    start.add_argument("job", choices=("upload", "verify", "rebuild", "refresh"))
     start.add_argument("--deleted", action="store_true")
     start.add_argument("--if-held", metavar="KEY")
     start.add_argument("--auto", action="store_true")       # as the timer's: it waits for Wi-Fi, where one asked for doesn't

@@ -6,6 +6,8 @@ Photos Cloud's own things are in one hidden folder in the remote, which no libra
   .nightdrive-cloud/library.json              which library this is, where it was and which machine writes it
                    /writer-1.json             another machine that writes it since (setup --take-over); the last one does
                    /run-12.json               the last run's number: a record that hasn't come as far is an old one
+                   /catalog-7.json.gz         what the timeline has of each photo there (catalog.py), for computers without them
+                   /thumbs/KEY                its small picture
                    /trash/2026-12-23/12/PATH  what went on that day, in run 12, under its path in the library"""
 import datetime
 import json
@@ -14,6 +16,7 @@ import posixpath
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 
 import library
@@ -26,6 +29,9 @@ TRASH = f"{CONTROL}/trash"
 RUN = re.compile(r"run-(\d+)\.json")
 WRITER = re.compile(r"writer-(\d+)\.json")
 DAY = re.compile(r"\d{4}-\d\d-\d\d")
+CATALOG = re.compile(r"catalog-(\d+)\.json\.gz")
+THUMBS = f"{CONTROL}/thumbs"
+KEY = re.compile(r"[0-9a-f]{32}")       # a small picture's name (meta.key)
 
 # Whose server counts a file's checksum from the bytes it has. Others (S3, B2 with big files) may answer with the one the
 # upload gave them, or have none that Python counts too: those photos are downloaded to be checked
@@ -42,6 +48,9 @@ LIST = ["--files-only", "--no-modtime", "--no-mimetype"]
 SHORT = 180             # s a question may take in all
 SLOWEST = 50_000        # B/s: a copy slower than this has hung
 COUNTING = 10_000_000   # B/s: a server counting a checksum slower than this has hung
+MANY = ["--transfers=16", "--checkers=16"]      # of small files, whose time goes to asking
+EACH = 2                # s that one of those may take, where a server lets only a few be made in a second
+READS = ("lsjson", "cat", "hashsum", "listremotes")     # with what brings small pictures here, all that a reader may ask
 ERRORS = 4              # so many files failed: is the remote there at all? rclone would try each of the rest for minutes
 FULL = re.compile(r"no space left|disk (is )?full|quota exceeded(?! for quota metric)|over quota|storage ?quota.{0,20}exceeded|"
                   r"insufficient.?storage|out of space|not enough space", re.I)
@@ -69,7 +78,9 @@ def said(err):
 
 
 class Remote:
-    def __init__(self, spec):
+    def __init__(self, spec, reads=False):
+        """reads: for a computer that only looks at the cloud (browse.py): what could change it isn't even asked of rclone"""
+        self.reads = reads
         if not spec or spec.startswith("-") or "\n" in spec or not (":" in spec or os.path.isabs(spec)):
             raise Stop("setup", f"{spec or 'nothing'} isn't an rclone remote (box:Photos; rclone listremotes has yours).")
         self.spec = spec if spec.endswith(":") else spec.rstrip("/") or "/"
@@ -86,19 +97,26 @@ class Remote:
         """(exit code, stdout, stderr). paths: the only files it is about, on stdin; into: a file that takes its stdout;
         told: called each second it takes, with stderr so far. It ends with this process, or a copy from a run that was killed would go on under
         the next one"""
+        if self.reads and not self._only_reads(args):
+            raise Stop("writer", f"This computer only looks at {self.spec}: nothing is changed there.")
         if paths is not None:
             args += ("--files-from-raw=-", "--no-traverse")
             given = "".join(f"{p}\n" for p in paths)
         with subprocess.Popen(["setpriv", "--pdeathsig=KILL", "rclone", args[0], *FLAGS, *args[1:]], env=env(),
                               stdin=subprocess.PIPE, stdout=into or subprocess.PIPE, stderr=subprocess.PIPE) as p:
             try:
-                out, err = self._heard(p, (given or "").encode(), limit, paths is not None, told)
+                out, err = self._heard(p, given.encode() if isinstance(given, str) else given or b"", limit, paths is not None, told)
             except BaseException:       # Stop: the remote has gone
                 p.kill()
                 raise
             if err is None:
                 return 1, "", "x x ERROR : it didn't answer in time"
         return p.returncode, (out or b"").decode(errors="surrogateescape"), err.decode(errors="replace")
+
+    def _only_reads(self, args):
+        """Whether a command changes nothing in the cloud. What a copy brings is known by both its ends"""
+        return args[0] in READS or args[:2] == ("backend", "features") or \
+            args[0] == "copy" and args[-2] == self.at(THUMBS) and os.path.isabs(args[-1]) and not args[-1].startswith(self.spec)
 
     def _heard(self, p, given, limit, many, told):
         """What it answers; (None, None) when that took too long. many: about many files, of which some may fail"""
@@ -298,21 +316,36 @@ class Remote:
         except (ValueError, KeyError, TypeError):
             raise Stop("elsewhere", f"{self.at(CONTROL)} can't be read, and it tells whose the folder is.") from None
 
+    def read(self, path, size=0):
+        """The bytes of a file of its own there; size: about how many"""
+        with tempfile.TemporaryFile() as f:
+            code, _, err = self._rclone("cat", self.at(path), into=f, limit=SHORT + size / SLOWEST)
+            if code:
+                raise Stop("unreachable", f"{self.spec} can't be read: {said(err)}")
+            f.seek(0)
+            return f.read()
+
     def last_run(self):
         return max((int(m[1]) for n in self.names(CONTROL) or [] if (m := RUN.fullmatch(n))), default=0)
 
     def keep(self, path, data):
         """A file that tells whose the cloud is: whole under its name or not there at all, as half of one would stop everything"""
+        self._whole(path, f"{json.dumps(data)}\n".encode())
+
+    def _whole(self, path, raw):
         part = f"{path}.new-{os.urandom(4).hex()}"
-        self.write(part, data)
-        if self._listed(self._ask("cat", self.at(part))) != data:
+        self._write(part, raw)
+        if self.read(part, len(raw)) != raw:
             raise Stop("unreachable", f"{self.spec} doesn't keep what is written to it.")
         code, _, err = self._rclone("moveto", "--ignore-existing", self.at(part), self.at(path))
         if code:
             raise Stop("unreachable", f"{self.spec} can't be written to: {said(err)}")
 
     def write(self, path, data):
-        code, _, err = self._rclone("rcat", self.at(path), given=json.dumps(data) + "\n")
+        self._write(path, f"{json.dumps(data)}\n".encode())
+
+    def _write(self, path, raw):
+        code, _, err = self._rclone("rcat", self.at(path), given=raw, limit=SHORT + len(raw) / SLOWEST)
         if code:
             self._did(code, err)
             raise Stop("full" if self.full else "unreachable", f"{self.spec} can't be written to: {said(err)}")
@@ -344,3 +377,50 @@ class Remote:
         code, _, err = self._rclone("purge", self.at(f"{TRASH}/{day}"), limit=3600)
         self._did(code, err)
         return not code
+
+    # ── What other computers show of it: the list of its photos, and their small pictures ──
+
+    def catalogs(self):
+        """The numbers of the lists there, the last one's last"""
+        return sorted(int(m[1]) for n in self.names(CONTROL) or [] if (m := CATALOG.fullmatch(n)))
+
+    def catalog(self, n):
+        return self.read(f"{CONTROL}/catalog-{n}.json.gz", 50_000_000)
+
+    def keep_catalog(self, n, raw):
+        """A new list, and away the older ones but for the one before it, which another computer may be reading; those that were
+        cut short too"""
+        self._whole(f"{CONTROL}/catalog-{n}.json.gz", raw)
+        for name in self.names(CONTROL) or []:
+            m = CATALOG.match(name)
+            if m and (int(m[1]) < n - 1 or name != m[0]):
+                self._rclone("deletefile", self.at(f"{CONTROL}/{name}"))
+
+    def thumbs(self):
+        """{key: bytes} of the small pictures there"""
+        code, out, err = self._rclone("lsjson", *LIST, self.at(THUMBS), limit=900)
+        if code and code != 3:          # 3: no such folder yet
+            raise Stop("unreachable", f"{self.spec} can't be read: {said(err)}")
+        return {e["Name"]: e["Size"] for e in (self._listed(out) if not code else []) if KEY.fullmatch(e["Name"])}
+
+    def send_thumbs(self, folder, sizes):
+        """{key: bytes} of a folder here; whether they came is for sizes() to tell"""
+        self.fault = ""
+        code, _, err = self._rclone("copy", "--ignore-existing", *MANY, str(folder), self.at(THUMBS), paths=sizes,
+                                    limit=SHORT + EACH * len(sizes) + sum(sizes.values()) / SLOWEST)
+        self._did(code, err)
+
+    def bring_thumbs(self, keys, folder):
+        """Those that there are of keys, into a folder here"""
+        self.fault = ""
+        code, _, err = self._rclone("copy", *MANY, self.at(THUMBS), str(folder), paths=keys, limit=SHORT + EACH * len(keys))
+        self._did(code, err)
+
+    def drop_thumbs(self, keys):
+        """Small pictures away: ones that didn't come whole, and those of photos long gone"""
+        if bad := [k for k in keys if not KEY.fullmatch(k)]:
+            raise ValueError(bad[0])
+        self.fault = ""
+        if keys:
+            code, _, err = self._rclone("delete", self.at(THUMBS), paths=keys, limit=SHORT + EACH * len(keys))
+            self._did(code, err)

@@ -1,4 +1,5 @@
-# Photos Cloud's uploads every 15 minutes (plugins/photos): on while the library has a cloud (lib/cloud/units.py)
+# Photos Cloud every 15 minutes (plugins/photos): new photos sent, or on a computer that only looks at a cloud, what is new there. On
+# while the library has one (lib/cloud/units.py)
 [Unit]
 Description=Nightdrive Photos: look for new photos to send to the cloud
 

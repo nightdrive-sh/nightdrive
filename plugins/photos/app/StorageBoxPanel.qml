@@ -88,7 +88,7 @@ AppPanel {
         width: parent.width
         spacing: 14
         AppField { id: folder; width: parent.width; c: root.c; label: "Folder for the photos in it"; hint: "made if there is none"; text: "Photos"; onAccepted: root.next(); onEscaped: root.back() }
-        Said { text: "The first upload begins at once and goes on in the background, also when Photos is closed. For a big library it may take days. Nothing is removed from this computer."; color: root.c.dim; font.pixelSize: Theme.size.small }
+        Said { text: "The first upload begins at once and goes on in the background, also when Photos is closed. For a big library it may take days. Nothing is removed from this computer. If another computer’s library is in that folder, this one only looks at it."; color: root.c.dim; font.pixelSize: Theme.size.small }
     }
     AppNote { width: parent.width; c: root.c; closable: false; selectable: true; text: root.wrong }
     Row {

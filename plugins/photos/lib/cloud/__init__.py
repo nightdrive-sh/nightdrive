@@ -8,12 +8,13 @@ folders as on this machine. Losing a photo is the one thing it may never do, so:
 - What can't be read never means "all deleted": the record missing or broken, the remote not answering or another folder
   than before, the library's disk away: each stops the run (Stop).
 - One machine writes. Another one, or an old record brought back from a backup, is told by the cloud's own folder
-  (remote.CONTROL).
+  (remote.CONTROL). Another one may look at it (browse.py), and then nothing that changes it is even asked of rclone.
 
 conf.py which remote; remote.py rclone; state.py the record; local.py the library's files; plan.py what is to be done, without
 doing it; run.py doing it; check.py verify, status and rebuild; free.py, aside.py, fetch.py, keep.py, away.py and moved.py originals
 that are only in the cloud; auto.py uploads by themselves, tell.py their signals, units.py their timer, progress.py how far one is, ended.py how one ended that couldn't record it;
-places.py the remotes to choose from; cmds.py and place_cmds.py `photos cloud`."""
+places.py the remotes to choose from; catalog.py the list of the photos there, share.py that and the small pictures sent, pictures.py those
+brought back, browse.py a computer that only looks; cmds.py, place_cmds.py and browse_cmds.py `photos cloud`."""
 import library
 
 

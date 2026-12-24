@@ -15,7 +15,8 @@ wants has where the user has put such a photo in the library since (moved.py), w
 next upload, and its row has the path there until then. NULL: deleted for good, so it goes to the cloud's trash. One that is here
 has none, as its file says where it is.
 moves holds each move in the cloud from before it until it is known how it went; trash, how long each day of the cloud's
-trash has been there by this record's own count (run.Run.purge)."""
+trash has been there by this record's own count (run.Run.purge). thumbs has the small pictures that are there (share.py), gone since
+when no photo there has one of them."""
 import collections
 import contextlib
 import fcntl
@@ -26,7 +27,7 @@ import time
 
 from . import Stop, conf
 
-VERSION = 3
+VERSION = 4
 SUMS = ("sha256", "sha1", "md5")
 COLUMNS = ("path", "state", "here", "size", "mtime", "ctime", *SUMS, "checked", "fetched", "sent")
 Row = collections.namedtuple("Row", COLUMNS, defaults=(None, None))
@@ -40,6 +41,7 @@ CREATE TABLE moves (src BLOB PRIMARY KEY, dst BLOB NOT NULL, trash INTEGER NOT N
 CREATE TABLE problems (path BLOB PRIMARY KEY, why TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE mounts (folder BLOB PRIMARY KEY) WITHOUT ROWID;
 CREATE TABLE trash (day TEXT PRIMARY KEY, age INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE thumbs (key TEXT PRIMARY KEY, gone INTEGER) WITHOUT ROWID;
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 """
 GLANCE = 0.3            # s a run waits for its lock, which running() holds for a moment
@@ -146,7 +148,7 @@ class State:
             raise
         self.db.execute("COMMIT")
 
-    # ── Single values: id, root, run, uploaded, verified, purged, aged, day, error, held, away ──
+    # ── Single values: id, root, run, uploaded, verified, purged, aged, day, error, held, away, catalog ──
 
     def __getitem__(self, key):
         got = self.db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()

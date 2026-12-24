@@ -11,6 +11,7 @@ AppPanel {
     required property var cloud             // Cloud.qml
     signal closed()
     signal settingsAsked()
+    signal takeOverAsked()
     signal deletedAsked(int count, string key)      // those gone at once: they were deleted
     visible: false
     cardWidth: 680
@@ -21,6 +22,7 @@ AppPanel {
     readonly property var state: cloud.state
     readonly property bool idle: cloud.now === null && !cloud.busy
     readonly property bool lost: cloud.on && (!!cloud.status.error && cloud.status.error.kind === "state" || unread && cloud.status.ended.what === "rebuild")
+    readonly property bool overtaken: !!s && !s.reads && !!s.last_error && s.last_error.kind === "writer"
     readonly property bool unread: cloud.on && !!cloud.status.ended && cloud.status.ended.kind === "unread"
     onOutsideTapped: close()
     Keys.onPressed: e => {
@@ -28,6 +30,7 @@ AppPanel {
         if (e.key === Qt.Key_Escape) close()
         else if (e.key === Qt.Key_Comma) settingsAsked()
         else if (e.text === "u" && upload.visible) upload.clicked()
+        else if (e.text === "u" && look.visible) look.clicked()
         else if (e.text === "c" && check.visible) check.clicked()
         else return
         e.accepted = true
@@ -81,6 +84,13 @@ AppPanel {
         glyph: "trash-2"; label: "They Were Deleted…"
         onClicked: root.deletedAsked(root.s.held, root.s.held_key)
     }
+    // Another computer has taken it over since
+    AppButton {
+        visible: root.overtaken && root.idle
+        c: root.c; large: true
+        glyph: "eye"; label: "Only Look at It from Here"
+        onClicked: root.cloud.setUp(root.cloud.status.remote, () => {})
+    }
     AppButton {
         visible: root.lost && root.idle
         c: root.c; large: true
@@ -91,8 +101,7 @@ AppPanel {
     // What couldn't go, or come back as it was
     Column {
         id: wrong
-        readonly property var rows: !root.s ? [] : root.s.problems.concat(root.s.not_come, root.s.wrong.map(f => ({ file: f, why: "Its copy in the cloud is damaged or missing." })),
-            root.s.unmounted.map(f => ({ file: f || "Your photos", why: "Its disk isn’t mounted. Until it is, the cloud deletes nothing that has gone from here, as it may be on that disk." })))
+        readonly property var rows: CloudWords.troubles(root.s)
         readonly property int most: 40
         width: parent.width
         visible: rows.length > 0
@@ -133,16 +142,7 @@ AppPanel {
         columns: width < 380 ? 1 : 2
         columnSpacing: 20
         rowSpacing: 14
-        readonly property var rows: {
-            const s = root.s
-            if (!s) return []
-            const both = n => !n.count ? "Nothing" : CloudWords.files(n.count) + "  ·  " + CloudWords.size(n.bytes)
-            return [["In the cloud", both(s.cloud)], ["Still to go", both(s.waiting)],
-                    ["On this computer", both(s.local)],
-                    ["Only in the cloud", s.only_cloud ? CloudWords.files(s.only_cloud) : "Nothing"],
-                    ["Last sent", root.day(s.uploaded)], ["Last read back whole", root.day(s.verified)]]
-                .concat(s.free ? [["Towards the limit", CloudWords.size(s.here.bytes) + " of " + CloudWords.size(s.limit)]] : [], s.kept ? [["Always kept here", CloudWords.files(s.kept)]] : [], [["Where", s.remote]])
-        }
+        readonly property var rows: CloudWords.facts(root.s, root.day)
         Repeater {
             model: facts.rows
             Column {
@@ -169,8 +169,10 @@ AppPanel {
         width: parent.width
         spacing: 8
         AppButton { c: root.c; large: true; panelAnswer: true; quiet: true; label: "Close"; cap: "Esc"; onClicked: root.close() }
-        AppButton { id: upload; c: root.c; large: true; visible: root.s !== null && root.idle; glyph: "cloud-upload"; label: "Upload Now"; cap: "u"; onClicked: root.cloud.start("upload") }
-        AppButton { id: check; c: root.c; large: true; visible: root.s !== null && root.idle && root.s.cloud.count > 0; glyph: "cloud-check"; label: "Check the Cloud"; cap: "c"; onClicked: root.cloud.start("verify") }
+        AppButton { id: upload; c: root.c; large: true; visible: root.s !== null && !root.cloud.reads && root.idle; glyph: "cloud-upload"; label: "Upload Now"; cap: "u"; onClicked: root.cloud.start("upload") }
+        AppButton { id: check; c: root.c; large: true; visible: root.s !== null && !root.cloud.reads && root.idle && root.s.cloud.count > 0; glyph: "cloud-check"; label: "Check the Cloud"; cap: "c"; onClicked: root.cloud.start("verify") }
+        AppButton { id: look; c: root.c; large: true; visible: root.cloud.reads && root.idle; glyph: "refresh-cw"; label: "Look for New Photos"; cap: "u"; onClicked: root.cloud.start("refresh") }
+        AppButton { c: root.c; large: true; visible: root.cloud.reads && root.idle; glyph: "cloud-upload"; label: "Write It from Here…"; onClicked: root.takeOverAsked() }
         AppButton { c: root.c; large: true; glyph: "settings"; label: "Settings"; onClicked: root.settingsAsked() }
     }
 }

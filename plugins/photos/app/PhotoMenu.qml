@@ -17,13 +17,13 @@ Item {
         const t = acts.targets()
         if (!t.length) return
         const open = viewer.open ? [] : [{ id: "open", text: "Open", glyph: "maximize-2", keys: "⏎" }]
-        const files = { id: "files", text: "Open in Files", glyph: "external-link" }
+        const files = { id: "files", text: "Open in Files", glyph: "external-link" }, free = !acts.locked(t)
         menu.openAt(item, at, open.concat(acts.inTrash
             ? [{ id: "restore", text: "Restore", glyph: "undo-2", keys: "U" }, { id: "remove", text: "Delete for Good…", glyph: "trash-2", keys: "D", line: true }]
-            : [{ id: "move", text: "Move to…", glyph: "folder-input", keys: "M" }, { id: "copy", text: "Copy", glyph: "copy", keys: "⌘C" }]
-                .concat(t.some(p => !p.file.startsWith("Wallpapers/")) ? [{ id: "wallpaper", text: "Copy to Wallpapers", glyph: "wallpaper" }] : [],
-                        t.length === 1 ? [files] : [],
-                        cloud.on ? [{ id: "keep", text: "Keep on This Computer", glyph: "pin", checked: t.every(p => p.kept) }] : [], [{ id: "remove", text: "Move to Trash", glyph: "trash-2", keys: "D", line: true }])))
+            : (free ? [{ id: "move", text: "Move to…", glyph: "folder-input", keys: "M" }] : []).concat([{ id: "copy", text: "Copy", glyph: "copy", keys: "⌘C" }],
+                        t.some(p => !p.file.startsWith("Wallpapers/")) ? [{ id: "wallpaper", text: "Copy to Wallpapers", glyph: "wallpaper" }] : [],
+                        t.length === 1 && (free || t[0].here) ? [files] : [],
+                        cloud.on && !cloud.reads ? [{ id: "keep", text: "Keep on This Computer", glyph: "pin", checked: t.every(p => p.kept) }] : [], free ? [{ id: "remove", text: "Move to Trash", glyph: "trash-2", keys: "D", line: true }] : [])))
     }
     function row(name, item, at) {
         view = name

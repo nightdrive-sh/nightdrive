@@ -39,7 +39,7 @@ Column {
         textFormat: Text.PlainText
         font.family: root.c.font; font.pixelSize: Theme.size.body; color: root.c.dim
     }
-    Said { text: "Your whole library in a place of your own as well: a Storage Box, S3, Google Drive. New photos go there by themselves, and each is read back to be sure that it came whole. Nothing leaves this computer unless you turn that on." }
+    Said { text: "Your whole library in a place of your own as well: a Storage Box, S3, Google Drive. New photos go there by themselves, and each is read back to be sure that it came whole. Nothing leaves this computer unless you turn that on. Where another computer’s library is already, this one only looks at it." }
     AppNote { width: parent.width; c: root.c; closable: false; selectable: true; text: root.places && !root.places.rclone ? "Photos Cloud needs rclone: sudo dnf install rclone" : root.wrong }
     AppButton {
         visible: root.ready

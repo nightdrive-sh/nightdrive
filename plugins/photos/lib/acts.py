@@ -19,7 +19,7 @@ import moves
 import thumbs
 import trash
 import view
-from cloud import moved
+from cloud import conf, moved
 
 SHOWN = {".jpg", ".jpeg", ".png", ".webp"}      # what the desktop's `wallpaper` lists
 
@@ -86,19 +86,21 @@ def only_there(db, source, file):
 
 
 def brought(db, source, files):
-    """For what needs the bytes: the originals of those that are only in the cloud here. {file: why} of those that didn't come.
+    """For what needs the bytes: the originals of those that are only in the cloud here. ({file: why} of those that didn't come,
+    {file: path} of those that aren't at their places in the library, on a computer that only looks at the cloud).
     Outside changing(): a fetch takes its lock itself, and may take minutes"""
     if not (away := [f for f in files if only_there(db, source, f)]):
-        return {}
+        return {}, {}
     from cloud import fetch
     try:
-        return {f["file"]: f["why"] for f in fetch.fetch(source, db, away)["failed"]}
+        got = fetch.brought(source, db, away)
+        return {f["file"]: f["why"] for f in got["failed"]}, got["paths"]
     except library.LibraryError as e:
-        return dict.fromkeys(away, str(e))
+        return dict.fromkeys(away, str(e)), {}
 
 
 def original(source, file, failed):
-    """photo(), with its original here; failed: brought()'s"""
+    """photo(), with its original here; failed: brought()'s first"""
     if file in failed:
         raise library.LibraryError(f"it can't be fetched from the cloud: {failed[file]}")
     return photo(source, file)
@@ -234,7 +236,7 @@ def move(db, source, files, folder, new=False):
     """Photos into a folder ("" the library's top), made first with new. One that is there already stays as it is"""
     folder = plain(folder)
     # The desktop shows those on the disk alone
-    failed = brought(db, source, files) if library.under(folder, library.OWN[1]) else {}
+    failed = brought(db, source, files)[0] if library.under(folder, library.OWN[1]) and not conf.reads(source.root) else {}
     with changing(), moved.Moved(source) as away:
         there = os.path.join(source.root, folder)
         if new and not os.path.isdir(there):
@@ -272,9 +274,9 @@ def back(db, source, pairs):
     return got
 
 
-def _picture(db, source, file):
+def _picture(db, source, file, path=None):
     """(a file `wallpaper` can show, the name it is to have): the photo itself, or a copy of a HEIC, AVIF, GIF …"""
-    path = os.path.join(source.root, file)
+    path = path or os.path.join(source.root, file)
     stem, end = os.path.splitext(os.path.basename(file))
     for turn in range(2):
         with open(path, "rb") as f:
@@ -292,13 +294,13 @@ def _picture(db, source, file):
 def wallpaper(db, source, files):
     """A copy of each in Wallpapers, where the desktop's backgrounds are picked from: the photo stays in its folder and on
     the timeline. One that is there already isn't copied again"""
-    folder, failed = library.OWN[1], brought(db, source, files)
+    folder, (failed, paths) = library.OWN[1], brought(db, source, files)
 
     def one(f):
         f = original(source, f, failed)
         if library.under(f, folder):
             return None
-        path, name = _picture(db, source, f)
+        path, name = _picture(db, source, f, paths.get(f))
         os.makedirs(os.path.join(source.root, folder), exist_ok=True)
         for candidate in moves.names(name):
             dst = os.path.join(source.root, folder, candidate)

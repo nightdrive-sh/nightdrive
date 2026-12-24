@@ -304,7 +304,8 @@ class Machines(Case):
         p.write_text(json.dumps({**json.loads(p.read_text()), "machine": "another", "host": "desk"}))
         self.add("b.jpg")
         self.assertEqual(self.photos("upload", ok=False)["error"]["kind"], "writer")
-        self.assertEqual(self.photos("setup", self.box, ok=False)["error"]["kind"], "writer")
+        self.assertTrue(self.photos("setup", self.box)["reads"])       # set up again, it only looks (cloud_browse_test)
+        self.assertEqual(self.photos("upload", ok=False)["error"]["kind"], "writer")
         self.assertEqual(set(self.cloud()), {"a.jpg"})
         # That one is broken for good
         self.photos("setup", self.box, "--take-over")

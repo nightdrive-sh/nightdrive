@@ -182,6 +182,11 @@ class Fetch(Room):
         self.assertEqual((got["empty"], got["unseen"]), (["A"], 0))
         library.index_file(self.top).unlink()                   # as on a new computer
         self.record().unlink()
+        self.assertEqual(self.photos("rebuild")["unseen"], 0)
+        library.index_file(self.top).unlink()
+        self.record().unlink()
+        for p in self.box.glob(".nightdrive-cloud/catalog-*"):  # the list there is what knew them
+            p.unlink()
         self.assertEqual(self.photos("rebuild")["unseen"], 4)
 
     def test_another_in_its_place_as_the_record_is_made_again(self):

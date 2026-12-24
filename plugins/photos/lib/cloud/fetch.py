@@ -9,7 +9,7 @@ import index
 import library
 import moves
 
-from . import Stop, aside, conf, local, remote, state, tell
+from . import Stop, aside, browse, conf, local, remote, state, tell
 
 class Damaged(library.LibraryError):
     """What the cloud has isn't the photo that was sent there, or it has none"""
@@ -36,6 +36,13 @@ def fetch(source, db, files, told=None):
                 got["failed"].append({"file": f, "why": getattr(e, "strerror", None) or str(e)})
     tell.mismatch(set_up["remote"], {"mismatched": bad, "lost": bad})
     return got
+
+
+def brought(source, db, files, told=None):
+    """fetch(), or on a computer that only looks at the cloud browse.fetch, whose originals are at paths of their own"""
+    if conf.reads(source.root):
+        return browse.fetch(source, files, told)
+    return {**fetch(source, db, files, told), "paths": {}}
 
 
 def only_there(source):

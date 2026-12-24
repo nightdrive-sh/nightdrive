@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))     # -I leaves the script's folder out
 import cloud.cmds  # noqa: E402
+import cloud.pictures  # noqa: E402
 import commands  # noqa: E402
 import index  # noqa: E402
 import library  # noqa: E402
@@ -93,6 +94,12 @@ def cmd_thumbs(db, source, args):
             if key in have:
                 line(file, key)
     thumbs.make(db, source, thumbs.missing(db, source, files), line)
+    # Of photos that are only in the cloud: on a computer that only looks at it, or when the cache was lost
+    names = {}
+    for file in files:
+        for (key,) in db.execute("SELECT key FROM photos WHERE file = ?", (os.fsencode(file),)):
+            names[key] = file
+    cloud.pictures.shown(db, source, files, lambda keys: [line(names[k], k) for k in keys if k in names])
     return None, None
 
 

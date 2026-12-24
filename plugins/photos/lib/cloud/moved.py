@@ -105,7 +105,7 @@ class Moved:
     def trashed(self):
         """{name: bytes} of those in Photos' Trash; None when that can't be told"""
         try:
-            if not conf.get(self.root):
+            if not conf.get(self.root) or conf.reads(self.root):
                 return {}
             st = self.record()
             with _said(), st.at_once():
@@ -134,9 +134,9 @@ def remembered(file):
         return {}
 
 
-def carry(st, had, root, here, about):
+def carry(st, had, root, here, about, listed):
     """What had (remembered()) knew, to the new record, for the photos that are the same in the cloud: where the user had put them,
-    and what the index is to have of them, which about(path) may know too. The old record may be an old one, so it can't have
+    and what the index is to have of them, which about(path) may know too, and listed ({path: about}), by the list in the cloud. The old record may be an old one, so it can't have
     anything deleted: a photo that was is where it was before that"""
     away = {p: r for p, r in st.rows().items() if not r.here}
     had = {p: h for p, h in had.items() if p in away and state.same(h[0], {k: getattr(away[p], k) for k in state.SUMS})}
@@ -147,7 +147,7 @@ def carry(st, had, root, here, about):
         for p, to in places.items():
             if to != p:
                 st.want(p, to)
-            knew = p in had and had[p][2] or about(to) or about(p)
+            knew = p in had and had[p][2] or about(to) or about(p) or listed.get(p)
             if knew and knew["size"] == away[p].size:
                 known[p] = knew
         st.away(known)

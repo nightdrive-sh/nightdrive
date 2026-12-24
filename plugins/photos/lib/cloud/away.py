@@ -4,7 +4,7 @@ them since (moved.py)."""
 import contextlib
 import sqlite3
 
-from . import Stop, conf, state
+from . import Stop, browse, conf, state
 
 
 def told(root, since=None):
@@ -13,6 +13,8 @@ def told(root, since=None):
     got = conf.get(root)
     if not got:
         return None
+    if got.get("reads"):
+        return browse.told(got, since)
     p = state.path(got["id"])
     try:
         # Not State.open, which reads the whole record to check it: this is asked at each look at the library

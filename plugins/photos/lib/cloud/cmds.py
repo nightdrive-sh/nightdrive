@@ -10,7 +10,7 @@ import acts
 import index
 from common import in_library
 
-from . import Stop, auto, check, conf, ended, fetch, free, keep, place_cmds, run, state, tell, units
+from . import Stop, auto, browse, browse_cmds, check, conf, ended, fetch, free, keep, place_cmds, run, share, state, tell, units
 
 UNITS = {"KB": 10**3, "MB": 10**6, "GB": 10**9, "TB": 10**12}
 
@@ -58,7 +58,10 @@ def _answer(got, stop):
     return {**got, "error": {"kind": stop.kind, "text": str(stop)} if stop else None}
 
 
-def cmd_status(source, _db, _args):
+def cmd_status(source, db, _args):
+    if conf.reads(source.root):
+        return browse.status(source, db, conf.looks(source.root)), lambda s: browse_cmds.show(s, _size, _when)
+
     def show(s):
         if not s["remote"]:
             print("Photos Cloud isn't set up: photos cloud setup REMOTE")
@@ -119,6 +122,9 @@ def cmd_upload(source, db, args):
             _freed(g["freed"])
         _unmounted(g)
         _failed(g)
+    if args.auto and conf.reads(source.root):       # the timer's: here it is to see what is new there
+        browse.by_itself(source, db)
+        return None, None
     if args.auto and auto.waits(source.root):
         return None, None
     set_up = conf.need(source.root)
@@ -128,6 +134,8 @@ def cmd_upload(source, db, args):
     patient = args.auto and not auto.due(set_up["id"], "some") and not auto.failing(set_up["id"])
     try:
         got, stop = run.upload(source, args.deleted and (True if args.if_held is None else args.if_held), _told(args), disk, _hold(source, set_up, args.auto), patient)
+        # Before originals leave: their pictures are in the cloud by then too
+        got["shared"], stop = (None, stop) if stop else share.share(source, db, _told(args), _hold(source, set_up, args.auto))
     except Stop as e:       # before it began
         ended.note(set_up["id"], "upload", e)
         if e.kind != "busy":
@@ -154,6 +162,8 @@ def cmd_upload(source, db, args):
 
 
 def cmd_free(source, db, args):
+    if conf.reads(source.root):
+        return browse_cmds.limit(source, args), lambda g: print(f"Opened originals stay on this computer up to {_size(g['limit'])}")
     if args.on is None and not args.limit:
         def show(g):
             _freed(g)
@@ -177,9 +187,9 @@ def cmd_free(source, db, args):
 def _brought(source, db, args, files):
     """How a fetch is told of: in a terminal, or to the window (--told) as a JSON line each second"""
     if args.told:
-        return fetch.fetch(source, db, files, lambda f, n, of: print(json.dumps({"file": f, "got": n, "of": of}), flush=True))
+        return fetch.brought(source, db, files, lambda f, n, of: print(json.dumps({"file": f, "got": n, "of": of}), flush=True))
     told = _told(args)
-    return fetch.fetch(source, db, files, told and (lambda f, n, of: told(f"{f}: {_size(n)} of {_size(of)}")))
+    return fetch.brought(source, db, files, told and (lambda f, n, of: told(f"{f}: {_size(n)} of {_size(of)}")))
 
 
 def _files(source, args):
@@ -192,11 +202,14 @@ def _files(source, args):
 
 
 def cmd_fetch(source, db, args):
+    only = conf.reads(source.root)
     def show(g):
-        print("\n".join(g["done"]) or "Nothing fetched")
+        print("\n".join(g["paths"][f] if only else f for f in g["done"]) or "Nothing fetched")
         _failed(g)
     if bool(args.files or args.stdin) == args.all:
         raise Stop("setup", "Which photos? photos cloud fetch FILE…, or --all")
+    if args.all:
+        conf.need(source.root)      # where it only looks, they would push each other out
     files = fetch.only_there(source) if args.all else _files(source, args)
     return _brought(source, db, args, files), show
 
@@ -231,6 +244,10 @@ def cmd_verify(source, _db, args):
 
 def cmd_setup(source, _db, args):
     def show(g):
+        if g["reads"]:
+            print(f"{g['writer']} writes the cloud at {g['remote']}, so this computer only looks at it. Now: photos cloud refresh\n"
+                  f"If {g['writer']} is out of use and this computer is to write it: photos cloud setup {g['remote']} --take-over")
+            return
         print(f"Photos Cloud is at {g['remote']}. " + (
             "photos cloud upload sends the library there." if g["record"] else
             "It has this library from before: photos cloud rebuild reads what is there first."))
@@ -297,5 +314,6 @@ def add(sub):
             s.add_argument("on", nargs="?", choices=("on", "off"))
             s.add_argument("--limit", type=size)
     place_cmds.add(which)
+    browse_cmds.add(which)
 
 

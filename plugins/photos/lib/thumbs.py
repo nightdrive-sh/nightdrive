@@ -139,6 +139,21 @@ def draw(source, path, key, size, mtime, width, height, turn):
     return width, height
 
 
+def take(source, path, key):
+    """A larger one drawn on another computer (cloud/pictures.py) into the cache, with the smaller made of it. Whether it was one"""
+    try:
+        _, w, h = _pixbuf().Pixbuf.get_file_info(str(path))
+        if not (0 < w <= SIZES["large"][0] and 0 < h <= SIZES["large"][1]):
+            return False
+        _save(_pixbuf().Pixbuf.new_from_file(str(path)), folder(source, "small"), "small", key)
+        folder(source, "large").mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(path, 0o600)
+        os.replace(path, folder(source, "large") / key)
+        return True
+    except (OSError, TypeError, glib_error()):          # none came, or half of one
+        return False
+
+
 def missing(db, source, files=None, retry=False):
     """[(file, key, size, mtime, width, height, turn)] of the source's without a thumbnail, one for each key: files' in
     their order (what a window shows now), or the library's, newest first; retry takes the broken ones too"""

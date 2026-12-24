@@ -187,7 +187,7 @@ Item {
     property var asked: ({})
     property var waiting: []
     function want(list) {
-        waiting = list.filter(p => !has(p) && p.here && !asked[p.key])
+        waiting = list.filter(p => !has(p) && !asked[p.key])
         drawNext()
     }
     function drawNext() {
