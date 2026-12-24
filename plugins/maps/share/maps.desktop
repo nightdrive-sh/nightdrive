@@ -1,13 +1,15 @@
 [Desktop Entry]
 # `maps install` copies this to ~/.local/share/applications with Exec's full path filled in (the compositor's PATH
-# may not have ~/.local/bin), and the icon to ~/.local/share/icons/hicolor/scalable/apps.
+# may not have ~/.local/bin), and the icon to ~/.local/share/icons/hicolor/scalable/apps. MimeType makes it
+# the one that opens geo: links (a contact's place, a web page's).
 Type=Application
 Name=Maps
 GenericName=Nightdrive Maps
 Comment=A map of the world, from OpenStreetMap
 Keywords=map;maps;openstreetmap;osm;places;address;atlas;
 Icon=nightdrive-maps
-Exec=maps
+Exec=maps %u
 Terminal=false
 Categories=Utility;Geography;
+MimeType=x-scheme-handler/geo;
 StartupNotify=false

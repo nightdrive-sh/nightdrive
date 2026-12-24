@@ -16,6 +16,10 @@ usage() {
 Usage: maps [command]
 
   (none), open     open Maps, or bring it forward if it is open
+  open WORDS       open it at an address or a place ("Mannerheimintie 10, Helsinki"); a geo: link does too
+  search WORDS     the places it finds, one a line [--json] [--at LAT,LNG] [--limit N]
+  place ID         all of one, by its id in OpenStreetMap (N1378007268) [--json]
+  here LAT,LNG     what is there [--json]
   at LAT,LNG[,ZOOM]  open it there (60.17,24.94; ZOOM 2 the world … 14 a town's streets … 20)
   restart          close and open again (after a change to the app)
   quit             close Maps
@@ -32,8 +36,13 @@ at() {
   open_ipc go "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[6]:-14}"
 }
 
+find_or_link() { case $1 in geo:*) open_ipc link "$1" ;; *) open_ipc find "$1" ;; esac; }
+
 case ${1:-open} in
   at)             at "${2:-}" ;;
+  search|place|here) exec python3 "$APP_DIR/lib/cli.py" "$@" ;;
+  open)           if (($# > 1)); then shift; find_or_link "$*"; else app_command open; fi ;;
+  geo:*)          open_ipc link "$1" ;;
   install)        entry_add nightdrive-maps ;;
   uninstall)      app_command quit >/dev/null 2>&1 || true; entry_remove nightdrive-maps ;;
   help|-h|--help) usage ;;

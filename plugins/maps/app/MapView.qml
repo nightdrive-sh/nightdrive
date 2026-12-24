@@ -31,7 +31,14 @@ Item {
     property bool zoneRead: false
     property string zone: ""
 
+    property var pin: null              // the picked place, { lng, lat }
+    // What lies over the map's left side and its foot (the place card), in px: a place gone to is shown in the middle of the rest
+    property real coverLeft: 0
+    property real coverFoot: 0
+
     signal lightAsked()
+    // A click on the map: { lng, lat, zoom }, and { id, name } where a place's own mark is under it
+    signal asked(var at)
 
     // Where it was last (AppPlace), or null on a first start: then the time zone's city
     function place(kept) { view = M.valid(kept); placed = true; begin() }
@@ -39,7 +46,7 @@ Item {
         if (!placed || !zoneRead || (canDraw && !ready)) return
         if (!view) view = M.zoneView(zones.text(), zone) || { lng: 15, lat: 52, zoom: 3.5 }
         if (!opened) opened = view
-        if (canDraw) web.item.run("start", look, view)
+        if (canDraw) { web.item.run("start", look, view); showPin() }
     }
     FileView { id: zones; path: "/usr/share/zoneinfo/zone.tab"; blockLoading: true; printErrors: false }
 
@@ -65,6 +72,22 @@ Item {
     // On from where the move under way goes, so a held key goes on evenly
     function pan(dx, dy) { if (view) goTo(M.pan(target || view, dx * 90, dy * 90), 260) }
     function zoomBy(d) { if (view) goTo(M.zoom(target || view, d), 280) }
+    // A view with its middle where the card isn't
+    function beside(v) { return M.pan(v, -coverLeft / 2, coverFoot / 2) }
+    // To a found place (Lookup.qml's)
+    function toPlace(p) {
+        const v = M.placeView(p, Math.max(120, width - coverLeft - 60), Math.max(120, height - coverFoot - 120), target || view)
+        return !!v && goTo(beside(v), 1600)
+    }
+    // A point clicked stays where it is, unless the card comes over it
+    function clear(at) {
+        if (!view) return
+        const o = M.offset(view, at.lng, at.lat)
+        if (o.x + width / 2 < coverLeft + 24 || o.y + height / 2 > height - coverFoot - 24)
+            goTo(beside({ lng: at.lng, lat: at.lat, zoom: view.zoom }), 400)
+    }
+    function showPin() { if (canDraw && ready) web.item.run("pin", pin ? { lng: pin.lng, lat: pin.lat } : null) }
+    onPinChanged: showPin()
     function toOpened() {
         if (!view) return
         const there = M.same(target || view, opened)
@@ -83,6 +106,7 @@ Item {
             else if (m.still && m.by === moves) target = null
             view = m.view
         }
+        if (m.asked) asked(m.asked)
         if (m.drawn) drawn = true
         if (m.tiles) { some = true; failed = false }
         if (m.error) { console.warn("Maps: " + m.error); failed = true }
@@ -119,7 +143,7 @@ Item {
         c: root.c
         visible: root.failed
         anchors.horizontalCenter: parent.horizontalCenter
-        y: 16
+        y: 68                               // under the search
         width: Math.min(offline.implicitWidth + 28, parent.width - 32); height: offline.implicitHeight + 18
         Text {
             id: offline

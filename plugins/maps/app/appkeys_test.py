@@ -18,18 +18,26 @@ START = {"lat": 60.17, "lng": 24.94, "zoom": 12}
 @unittest.skipUnless(appkeys.available(), "needs Quickshell (qs)")
 class Maps(appkeys_case.Case):
     APP, FOLDER = "maps", "plugins/maps/app"
-    PLACES = {"map": [], "sidebar": ["Tab"], "narrow map": [], "narrow sidebar": ["Tab"]}
-    ENV = {"QS_WEBENGINE": ""}
+    # With the second of Recents picked: its card shows, and the sidebar's keys have a row before it and one after
+    PLACES = {"map": ["2"], "sidebar": ["2", "Tab"], "narrow map": ["2"], "narrow sidebar": ["2", "Tab"]}
+    ENV = {"QS_WEBENGINE": "", "MAPS_PHOTON": "http://127.0.0.1:9", "MAPS_NOMINATIM": "http://127.0.0.1:9"}
 
     @classmethod
     def fill(cls, home, env):
         state = home / ".local/state/maps"
         state.mkdir(parents=True, exist_ok=True)
-        at = {"view": START, "page": 1, "shade": ""}
+        at = {"view": START, "shade": ""}
+        # Without ids nothing is asked of the services about them
+        (state / "recents.json").write_text(json.dumps([
+            {"id": "", "name": n, "kind": "City", "glyph": "map", "lat": lat, "lng": lng, "address": ["Finland"], "brief": "Finland", "zoom": 11}
+            for n, lat, lng in (("Oulu", 65.01, 25.47), ("Turku", 60.45, 22.27), ("Vaasa", 63.1, 21.62))]))
         (state / "place.json").write_text(json.dumps({"closed": True, "tries": 0, "rest": at, "place": at, "at": 1}))
 
     def ready(self, s):
         return len(s["nav"]) == 3
+
+    def count(self, s):             # the only rows are the sidebar's
+        return len(s["nav"])
 
     def where(self, app):
         return json.loads(app.call("maps", "where"))
@@ -80,7 +88,47 @@ class Maps(appkeys_case.Case):
         app.press("t")
         self.assertFalse(self.where(app)["light"])
         app.press("Tab")
-        self.assertEqual(self.moved(app, "Down", "j", "="), (0, 0, 0), "in the sidebar the keys are its own")
+        self.assertEqual(self.moved(app, "=", "0"), (0, 0, 0), "in the sidebar the map's keys do nothing")
+
+    def test_recents_by_the_keys(self):
+        app = self.fresh()
+        app.press("Tab", "Home")
+        self.assertEqual(self.where(app)["place"]["name"], "Oulu")
+        self.assertAlmostEqual(self.where(app)["lat"], 65.01, 1)
+        app.press("j")
+        self.assertEqual(self.where(app)["place"]["name"], "Turku")
+        app.press("d")
+        self.assertEqual([n["label"] for n in app.state()["nav"]], ["Oulu", "Vaasa"])
+        app.press("ctrl+z")
+        self.assertEqual([n["label"] for n in app.state()["nav"]], ["Oulu", "Turku", "Vaasa"])
+        app.press("Tab", "Escape")
+        self.assertIsNone(self.where(app)["place"], "Esc closes the card")
+
+    def test_the_search(self):
+        app = self.fresh()
+        app.press("ctrl+f", *"60.45")
+        app.call("maps", "find", "60.45, 22.27")        # coordinates: found without the net
+        app.until(lambda s: self.where(app)["place"])
+        at = self.where(app)
+        self.assertEqual((at["place"]["name"], at["found"]), ("60.45000, 22.27000", []))
+        self.assertEqual(app.state()["nav"][0]["label"], "60.45000, 22.27000")
+        self.assertFalse(app.state()["field"])
+        app.press("ctrl+f", "ctrl+a", *"Turku")
+        app.until(lambda s: any("No connection" in t for t in s["texts"]))
+        self.assertTrue(any("No connection" in t for t in app.state()["texts"]), "said under the field")
+        before = self.where(app)["lat"]
+        app.press("Up", "Down")
+        self.assertEqual(self.where(app)["lat"], before, "in the field the arrows are the list's")
+
+    def test_geo_links(self):
+        app = self.fresh()
+        app.call("maps", "link", "geo:61.5,23.77?z=13&q=61.5,23.77(Tampere)")
+        app.until(lambda s: self.where(app)["place"])
+        at = self.where(app)
+        self.assertEqual((at["place"]["name"], at["zoom"]), ("Tampere", 12))
+        app.call("maps", "link", "geo:nowhere")
+        s = app.until(lambda s: "That link has no place in it." in s["texts"])
+        self.assertIn("That link has no place in it.", s["texts"])
 
 
 if __name__ == "__main__":

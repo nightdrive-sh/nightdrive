@@ -3,41 +3,53 @@ import QtQuick.Layouts
 import qs
 import qs.kit
 
-// Beside the map: Search, Favourites and Recents, and under them what the picked one holds. None has anything yet: the
-// search comes with #5931, favourites and recents with #5932, and each then puts its rows in place of the words here.
+// Beside the map: the places looked up last, each a row that goes there. Favourites come over them with #5932.
 AppSidebar {
     id: root
-    property int page: 0
-    signal pagePicked(int index)
+    required property QtObject lookup
+    signal picked(int index)            // by a click; the keys' pick comes through AppKeys
+    signal removed(int index)
+    signal cleared()
     title: "Maps"
+    headed: true
 
-    readonly property var pages: [
-        { label: "Search", glyph: "search", title: "No search yet.", text: "Soon you find an address or a place here as you type." },
-        { label: "Favourites", glyph: "star", title: "No favourites yet.", text: "The places you save will be here." },
-        { label: "Recents", glyph: "history", title: "Nothing recent yet.", text: "The places you looked up last will be here." }
-    ]
-
+    AppNavSection { c: root.c; text: "Recents" }
     Repeater {
-        model: root.pages
+        model: root.lookup.recents
         delegate: AppNavRow {
+            id: row
             required property var modelData
             required property int index
             c: root.c
-            glyph: modelData.glyph; label: modelData.label
-            selected: root.page === index
+            glyph: modelData.glyph || "map-pin"; label: modelData.name
+            selected: root.lookup.index === index
             active: root.activeFocus
-            onClicked: root.pagePicked(index)
+            onClicked: root.picked(index)
+            AppRightTap { onTapped: point => menu.openFor(row.index, point.scenePosition) }
         }
     }
     AppEmpty {
+        visible: !root.lookup.recents.length
         c: root.c
         Layout.alignment: Qt.AlignHCenter
-        Layout.topMargin: 36
-        Layout.preferredWidth: root.width - 40
+        Layout.topMargin: 6
         room: root.width - 40
-        size: Theme.size.body
-        title: root.pages[root.page].title
-        text: root.pages[root.page].text
+        size: Theme.size.small
+        title: "Nothing looked up yet."
+        text: "Search with /, or click a place on the map."
     }
     Item { Layout.fillHeight: true }
+
+    AppMenu {
+        id: menu
+        property int row: -1
+        c: root.c
+        search: false; menuWidth: 220
+        function openFor(i, at) {
+            row = i
+            openAt(root, root.mapFromItem(null, at.x, at.y), [{ text: "Remove from Recents", glyph: "x", keys: "d", act: "remove" },
+                                                              { text: "Clear Recents", glyph: "trash-2", act: "clear" }])
+        }
+        onPicked: item => { if (item.act === "clear") root.cleared(); else root.removed(row) }
+    }
 }

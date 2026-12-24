@@ -34,6 +34,22 @@ function same(a, b) {
     return Math.abs(a.zoom - b.zoom) < 0.01 && Math.abs(x(a.lng, a.zoom) - x(b.lng, a.zoom)) < 2 && Math.abs(y(a.lat, a.zoom) - y(b.lat, a.zoom)) < 2
 }
 
+// How far a point is from a view's middle, in px right and down (the near way round the earth)
+function offset(v, lng, lat) {
+    return { x: wrap(lng - v.lng) / 360 * size(v.zoom), y: y(lat, v.zoom) - y(v.lat, v.zoom) }
+}
+// The view a found place { lng, lat, zoom, box } is looked at in, in `w` x `h` px: an area as a whole, but not further off
+// than its kind says (France's box takes in half the world, for its islands), and what has no extent at least as close as now
+function placeView(p, w, h, now) {
+    let zoom = p.zoom || 16
+    if (p.box) {
+        const [west, south, east, north] = p.box
+        const wide = Math.log2(w / (Math.max(1e-6, east - west) / 360 * WORLD)), high = Math.log2(h / Math.max(1e-6, y(south, 0) - y(north, 0)))
+        zoom = clamp(Math.min(wide, high) - 0.2, zoom - 2, zoom + 2)
+    } else if (now && now.zoom > zoom) zoom = now.zoom
+    return valid({ lng: p.lng, lat: p.lat, zoom: zoom })
+}
+
 // The scale bar: the longest round length (1, 2 or 5 and noughts) that fits in `most` px: { label, width }
 function scale(v, most, imperial) {
     const metres = EARTH * Math.cos(v.lat * Math.PI / 180) / size(v.zoom)       // a pixel's

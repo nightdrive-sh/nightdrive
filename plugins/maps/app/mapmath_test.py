@@ -22,7 +22,11 @@ ShellRoot { Timer { running: true; interval: 1; onTriggered: {
         helsinki: M.zoneView(tab, "Europe/Helsinki"), york: M.zoneView(tab, "America/New_York"), none: M.zoneView(tab, "Mars/Base"),
         km: M.scale(at(0, 10), 110, false), m: M.scale(at(60, 17), 110, false), mi: M.scale(at(0, 10), 110, true), ft: M.scale(at(60, 17), 110, true),
         bad: [M.valid(null), M.valid({}), M.valid({ lng: 1, lat: "2", zoom: 3 }), M.valid({ lng: 1, lat: NaN, zoom: 3 })],
-        far: M.valid({ lng: 190, lat: 99, zoom: 40 }), over: M.pan({ lng: 179.9, lat: 0, zoom: 5 }, 90, 0) }))
+        far: M.valid({ lng: 190, lat: 99, zoom: 40 }), over: M.pan({ lng: 179.9, lat: 0, zoom: 5 }, 90, 0),
+        offset: [M.offset(at(0, 5), 1, 0), M.offset({ lng: 179.9, lat: 0, zoom: 5 }, -179.9, 1)],
+        city: M.placeView({ lng: 25, lat: 60, zoom: 11, box: [24.8, 59.9, 25.2, 60.3] }, 800, 600, at(0, 3)),
+        country: M.placeView({ lng: 2, lat: 47, zoom: 5, box: [-178, -50, 172, 51] }, 800, 600, at(0, 3)),
+        cafe: [M.placeView({ lng: 2, lat: 47, zoom: 16.5, box: null }, 800, 600, at(0, 3)).zoom, M.placeView({ lng: 2, lat: 47, zoom: 16.5 }, 800, 600, at(0, 18)).zoom] }))
     Qt.quit()
 } } }
 """
@@ -58,6 +62,15 @@ class MapMath(unittest.TestCase):
         self.assertEqual((self.r["far"]["lng"], self.r["far"]["zoom"]), (-170, 20))
         self.assertLess(self.r["far"]["lat"], 85.06)
         self.assertTrue(-180 <= self.r["over"]["lng"] < -170, "on over the date line")
+
+    def test_a_found_place_fits_the_window(self):
+        near, over = self.r["offset"]
+        self.assertAlmostEqual(near["x"], 512 * 32 / 360, 3)
+        self.assertAlmostEqual(over["x"], 0.2 * 512 * 32 / 360, 3, "the near way over the date line")
+        self.assertLess(over["y"], 0, "north is up")
+        self.assertTrue(9 <= self.r["city"]["zoom"] < 10.5, self.r["city"])
+        self.assertEqual(self.r["country"]["zoom"], 3, "not the whole world for France's islands")
+        self.assertEqual(self.r["cafe"], [16.5, 18], "no further off than one is")
 
 
 if __name__ == "__main__":

@@ -7,8 +7,8 @@ import qs
 import qs.kit
 
 // Maps (#5929): a map of the world from OpenStreetMap's data, in the desk's colours. The map is MapView (its drawing
-// WebMap and web/), the sidebar MapsSidebar; this file holds the window together: its keys (kit/AppKeys, their sheet
-// KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
+// WebMap and web/), over it the search (SearchBox) and the picked place (PlaceCard, from Lookup), the sidebar MapsSidebar;
+// this file holds the window together: its keys (kit/AppKeys, their sheet KeyHelp), its place and the IPC. The pragma above is Nightdrive's Quickshell's (0.3.2-4 on): it makes a WebEngineView
 // possible, and an older one only warns about it.
 ShellRoot {
     FloatingWindow {
@@ -24,11 +24,29 @@ ShellRoot {
         KeyHelp { id: keyHelp }
         readonly property QtObject look: c
 
-        property int page: 0
         // The map's own light or dark, once chosen (t); until then the desk's: light on a light background
         property string shade: ""
         readonly property bool light: shade ? shade === "light" : c.solid.hslLightness > 0.5
         function turnLight() { shade = light ? "dark" : "light" }
+
+        function copy(text, what) { clip.copy(text); toast.show(what + " copied") }
+        // Recents taken out, and back with ⌘Z or the toast's Undo
+        function forget(rows, words) {
+            const before = lookup.recents
+            lookup.write(before.filter((r, i) => !rows.includes(i)))
+            toast.show(words, { action: "Undo", run: () => lookup.write(before) })
+        }
+        // `maps open geo:…` and a geo: link clicked in another app
+        function link(uri) {
+            linker.ask(lookup.args("link", "--", uri), (to, error) => {
+                if (!to) toast.show(error || "That link has no place in it.", { danger: true })
+                else if (to.find) search.find(to.find)
+                else { lookup.here(to); map.toPlace(lookup.place) }
+            })
+        }
+        Lookup { id: lookup; onShown: p => map.toPlace(p) }
+        Ask { id: linker; command: lookup.command }
+        ClipCopy { id: clip }
 
         RowLayout {
             id: content
@@ -39,16 +57,21 @@ ShellRoot {
                 id: keys
                 app: "maps"
                 c: win.look
-                sheet: sheet; sidebar: nav; list: map; view: null
+                sheet: sheet; sidebar: nav; list: map; view: null; search: search.field
                 marks: false
-                navCount: nav.pages.length; navIndex: win.page
-                onNavPicked: i => win.page = i
+                navCount: lookup.recents.length; navIndex: lookup.index
+                onNavPicked: i => lookup.pick(lookup.recents[i], true)
                 does: ({
                     move: d => map.pan(0, d),
-                    reload: () => map.reload(),
+                    close: () => { if (!lookup.place) return keys.pass; lookup.close() },
+                    copy: () => { if (lookup.place) win.copy(card.fullAddress, "Address") },
+                    undo: () => toast.act(),
+                    reload: () => { map.reload(); lookup.read() },
                     quit: () => { place.close(); Qt.quit() }
                 })
+                navDoes: ({ "delete": i => { if (lookup.recents[i]) win.forget([i], "Removed from Recents") } })
                 own: ({
+                    w: () => card.openWebsite(),
                     "←": () => map.pan(-1, 0), "→": () => map.pan(1, 0),
                     "+": () => map.zoomBy(1), "=": () => map.zoomBy(1), "-": () => map.zoomBy(-1),
                     "⌘+": () => map.zoomBy(1), "⌘=": () => map.zoomBy(1), "⌘-": () => map.zoomBy(-1),
@@ -65,8 +88,10 @@ ShellRoot {
                 Layout.fillWidth: keys.onePane
                 z: 1
                 c: win.look
-                page: win.page
-                onPagePicked: i => win.page = i
+                lookup: lookup
+                onPicked: i => { lookup.pick(lookup.recents[i], true); if (keys.onePane) keys.toList() }
+                onRemoved: i => win.forget([i], "Removed from Recents")
+                onCleared: win.forget(lookup.recents.map((r, i) => i), "Recents cleared")
             }
             MapView {
                 id: map
@@ -76,8 +101,15 @@ ShellRoot {
                 Layout.fillHeight: true
                 c: win.look
                 light: win.light
+                // The card at the left, or in a narrow window at the foot, over the map's credit
+                readonly property bool slim: width < 640
+                pin: lookup.place
+                coverLeft: lookup.place && !slim ? card.x + card.width : 0
+                coverFoot: lookup.place && slim ? height * 0.45 + 46 : 0
                 onLightAsked: win.turnLight()
+                onAsked: at => { map.clear(at); lookup.here(at) }
                 AppFloatCard {
+                    id: opener
                     c: win.look
                     visible: !keys.navShown
                     x: 16; y: 16; width: 36; height: 36
@@ -88,32 +120,60 @@ ShellRoot {
                         onClicked: keys.toSidebar()
                     }
                 }
+                PlaceCard {
+                    id: card
+                    c: win.look
+                    lookup: lookup
+                    visible: !!lookup.place && !search.open
+                    brief: map.slim
+                    x: map.slim ? 12 : 16
+                    y: map.slim ? map.height - 46 - height : 70
+                    width: map.slim ? map.width - 24 : 340
+                    room: map.slim ? map.height * 0.45 : map.height - 122
+                    onCopied: (text, what) => win.copy(text, what)
+                }
+                SearchBox {
+                    id: search
+                    c: win.look
+                    lookup: lookup
+                    view: map.view
+                    x: opener.visible ? 60 : 16; y: 16
+                    width: Math.min(opener.visible ? 340 - 44 : 340, map.width - x - 64)
+                    room: map.height - y - 52
+                    onPicked: place => { keys.toList(); lookup.pick(place) }
+                }
             }
         }
         KeySheet { id: sheet; c: win.look; groups: keyHelp.groups }
+        AppToast { id: toast; c: win.look }
     }
 
-    // Where the map was is what stays after the user's own close too: a map opens where one left it
+    // Where the map was is what stays after the user's own close too: a map opens where one left it, without the card
     AppPlace {
         id: place
         name: "maps"
-        state: ({ view: map.view, page: win.page, shade: win.shade })
-        rest: state
+        readonly property var closed: ({ view: map.view, shade: win.shade })
+        state: Object.assign({ place: lookup.place ? Object.assign({}, lookup.place, { details: undefined }) : null }, closed)
+        rest: closed
         onLoaded: kept => {
             if (kept) {
-                win.page = Math.max(0, Math.min(nav.pages.length - 1, kept.page || 0))
                 win.shade = ["light", "dark"].includes(kept.shade) ? kept.shade : ""
             }
             map.place(kept ? kept.view : null)
+            if (kept && kept.place) { lookup.set(kept.place); lookup.read() }
         }
     }
     IpcHandler {
         target: "maps"
         // `maps at LAT,LNG[,ZOOM]`, and the tests: where to
         function go(lat: real, lng: real, zoom: real): bool { return map.goTo({ lat: lat, lng: lng, zoom: zoom }, 1600) }
-        // Where it is, as JSON
+        // `maps open WORDS`: the first place they find; `maps geo:…`
+        function find(text: string): void { keys.toList(); search.find(text) }
+        function link(uri: string): void { keys.toList(); win.link(uri) }
+        // Where it is and what it shows, as JSON
         function where(): string {
-            return JSON.stringify(Object.assign({ drawn: map.drawn, light: win.light }, map.view))
+            return JSON.stringify(Object.assign({ drawn: map.drawn, light: win.light, place: lookup.place, busy: lookup.busy,
+                                                  found: search.open ? search.found.map(p => p.name) : [], index: search.index }, map.view))
         }
     }
     // `maps restart` (kit/app.sh) asks this first

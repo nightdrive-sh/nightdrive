@@ -7,17 +7,25 @@ QtObject {
         { title: "Map", keys: [
             ["← → ↑ ↓", "Move the map (j k: down, up)"],
             ["+  −", "Zoom in, out"],
+            ["click", "What is there; a right click too"],
             ["0", "Where the map was when it opened, and back"],
             ["t", "Light or dark map"],
             ["drag", "Move the map; the wheel, two fingers or a pinch zoom"],
             ["double click", "Zoom in there"],
             Shared.line("reload", "Load the map again")] },
-        { title: "Sidebar", keys: [
+        { title: "Search and the place found", keys: [
+            Shared.line("search", "Search (↑ ↓ pick, ⏎ goes there)"),
+            Shared.line("copy", "Copy the place's address"),
+            ["w", "Open its website"],
+            Shared.line("close", "Close its card")] },
+        { title: "Recents, in the sidebar", keys: [
             Shared.line("views"),
             Shared.line("stepView"),
             Shared.like("back", "h", "From the map to the sidebar (↑ ↓ j k pick)"),
             Shared.line("open", "Back to the map"),
             Shared.line("ends", "Its first, last row"),
+            Shared.line("delete", "Take it out of Recents"),
+            Shared.line("undo", "Put it back"),
             Shared.line("panes", "To the sidebar, and back"),
             Shared.line("sidebar")] },
         { title: "Window", keys: [

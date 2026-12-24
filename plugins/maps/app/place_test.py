@@ -15,9 +15,11 @@ class Maps(placeapp.Case):
     fields = """
             function read(): string {
                 const v = map.view || {}
-                return JSON.stringify({ ready: place.live && !!map.view, lat: v.lat, lng: v.lng, zoom: v.zoom, page: win.page, light: win.light })
+                return JSON.stringify({ ready: place.live && !!map.view, lat: v.lat, lng: v.lng, zoom: v.zoom, light: win.light, place: lookup.place ? lookup.place.name : "",
+                                        recents: lookup.recents.map(r => r.name) })
             }
-            function go(): void { map.goTo({ lat: 65.0121, lng: 25.4651, zoom: 13.5 }, 0); win.page = 1; win.shade = "light" }
+            function go(): void { map.goTo({ lat: 65.0121, lng: 25.4651, zoom: 13.5 }, 0); win.shade = "light"
+                lookup.pick({ id: "", name: "Oulu", kind: "City", glyph: "map", lat: 65.0121, lng: 25.4651, address: [], zoom: 13.5, box: null }) }
             function shut(): void { win.closed() }"""
 
     def make(self):
@@ -25,9 +27,11 @@ class Maps(placeapp.Case):
         self.probe()
 
     def there(self, now):
-        return (now["lat"], now["lng"], now["zoom"], now["page"], now["light"]) == (65.0121, 25.4651, 13.5, 1, True)
+        return self.rest(now) and now["place"] == "Oulu"
 
-    rest = there        # the user's close keeps it all: a map has nothing open to leave behind
+    def rest(self, now):        # the user's close leaves the card, and Recents still has the place
+        return (now["zoom"], now["light"], now["recents"]) == (13.5, True, ["Oulu"]) and abs(now["lat"] - 65.0121) < 0.01 \
+            and abs(now["lng"] - 25.4651) < 0.05
 
 
 if __name__ == "__main__":

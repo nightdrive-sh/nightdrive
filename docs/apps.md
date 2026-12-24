@@ -22,7 +22,7 @@ but Reader, Garage, Forge, Home, Maps and Controllers come with every install.
 - **[Garage](../plugins/garage/README.md)** (optional): virtual machines, with snapshots to go back to
 - **[Forge](../plugins/forge/README.md)** (optional): 3D printing without a slicer to learn, and your prints in a library
 - **[Home](../plugins/home/README.md)** (optional): your rooms from Home Assistant, with the lights, scenes, heating, locks and sensors you choose
-- **[Maps](../plugins/maps/README.md)** (optional, a preview): a map of the world from OpenStreetMap, in your desk's colours
+- **[Maps](../plugins/maps/README.md)** (optional, a preview): a map of the world from OpenStreetMap, in your desk's colours, with a search of addresses and places
 - **[Controllers](../plugins/controllers/README.md)** (optional, a preview): what a Launchkey's or an Xbox controller's knobs, pads and buttons do on the desktop
 
 ![Mail, Calendar, Files and Tasks, each in a window of its own](screenshots/apps.jpg)

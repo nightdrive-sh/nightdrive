@@ -4,7 +4,7 @@ import * as maplibregl from './vendor/maplibre-gl.mjs'
 import { style } from './style.js'
 
 const tell = said => console.log('@maps ' + JSON.stringify(said))
-let map = null, look = null
+let map = null, look = null, pinned = null
 
 const place = () => {
     const c = map.getCenter()
@@ -13,25 +13,57 @@ const place = () => {
 
 // A double click zooms in where it is (⇧: out). Told from two clicks here, not by the page's dblclick: whether
 // QtWebEngine counts two clicks as one depends on the events' own times
-let last = null
-function twice(e) {
+// One alone asks what is there, once no second can come any more
+const TWICE = 350      // ms
+let last = null, alone = 0
+function clicked(e) {
     const now = performance.now(), { x, y } = e.point
-    const second = last && now - last.at < 400 && Math.hypot(x - last.x, y - last.y) < 8
+    const second = last && now - last.at < TWICE && Math.hypot(x - last.x, y - last.y) < 8
+    clearTimeout(alone)
     last = second ? null : { at: now, x, y }
     if (second) map.easeTo({ zoom: map.getZoom() + (e.originalEvent.shiftKey ? -1 : 1), around: e.lngLat, duration: 300 })
+    else alone = setTimeout(asked, TWICE, e.point, e.lngLat)
+}
+// What a click asks about: the place whose dot or name is under it, by its id in OpenStreetMap, else the point itself
+const NAMED = ['poi-dot', 'poi', 'station']
+function asked({ x, y }, at) {
+    const layers = NAMED.filter(id => map.getLayer(id))
+    const f = map.queryRenderedFeatures([[x - 5, y - 5], [x + 5, y + 5]], { layers })[0]
+    const said = { lng: at.lng, lat: at.lat, zoom: map.getZoom(), id: '', name: '' }
+    // The tiles' ids (Planetiler's): OpenStreetMap's own, and its type as the last digit
+    const type = f && ' NWR'[f.id % 10]
+    if (type && type !== ' ') {
+        const c = f.geometry.coordinates
+        Object.assign(said, { lng: c[0], lat: c[1], id: type + Math.floor(f.id / 10), name: f.properties['name:' + look.lang] || f.properties.name || '' })
+    }
+    tell({ asked: said })
+}
+
+// The picked place's pin: an element over the map, which a new style (light, dark) doesn't take away
+let pin = null
+function drawPin(at) {
+    if (pin) pin.remove()
+    pin = null
+    if (!map || !at) return
+    const el = document.createElement('div'), edge = look.light ? '#ffffff' : look.ground
+    el.innerHTML = `<svg style="display:block" width="30" height="38" viewBox="0 0 30 38"><path d="M15 36.5C9 28 2.5 22 2.5 14.5a12.5 12.5 0 0 1 25 0C27.5 22 21 28 15 36.5Z"
+        fill="${look.primary}" stroke="${edge}" stroke-width="2"/><circle cx="15" cy="14.5" r="4.5" fill="${edge}"/></svg>`
+    pin = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([at.lng, at.lat]).addTo(map)
 }
 
 function open(view) {
     map = new maplibregl.Map({
         container: 'map', style: style(look, look.font, look.lang), center: [view.lng, view.lat], zoom: view.zoom,
         minZoom: 1.5, maxZoom: 20, attributionControl: false, keyboard: false, fadeDuration: 150,
-        doubleClickZoom: false,         // twice() above
+        doubleClickZoom: false,         // clicked() above
         // North stays up: nothing here turns it back yet
         dragRotate: false, pitchWithRotate: false, touchPitch: false
     })
     map.touchZoomRotate.disableRotation()
     map.scrollZoom.setWheelZoomRate(1 / 200)        // a mouse's notch: a fifth of a zoom level, not a tenth
-    map.on('click', twice)
+    map.on('click', clicked)
+    map.on('contextmenu', e => { clearTimeout(alone); asked(e.point, e.lngLat) })
+    map.on('dragstart', () => clearTimeout(alone))
     // `by` is the number of the app's own move (go below), 0 for the user's hand
     map.on('move', e => tell({ view: place(), by: e.by || 0 }))
     map.on('moveend', e => tell({ view: place(), by: e.by || 0, still: true }))
@@ -49,6 +81,12 @@ window.maps = {
     restyle(given) {
         look = given
         if (map) map.setStyle(style(look, look.font, look.lang))
+        drawPin(pinned)
+    },
+    // The picked place's pin, { lng, lat }, or null
+    pin(at) {
+        pinned = at
+        drawPin(at)
     },
     // To a view: at once (ms 0), eased, or flown to when it is far
     go(view, ms, by) {
