@@ -7,8 +7,7 @@ import "People.js" as People
 // Who is in the channel (#5147), on the window's right until closed (the header's Users, w), in groups after Rolle's Lobby
 // (#5202, People.js): Ops, Talking now, Earlier today, Here and Away (quieter), each with its count, and beside each name
 // how long since they last spoke there, and what they say of themselves (their realname, #5220: asked once the panel
-// shows the channel, hidden where it is only their name). A click on a name: its menu (Message; an operator's rows, #5205). Its top right corner, where
-// Claude's robot goes, stays free: ✕ is at the heading's left of it.
+// shows the channel, hidden where it is only their name). A click on a name: its menu (Message; an operator's rows, #5205).
 Rectangle {
     id: root
     required property QtObject c
@@ -48,6 +47,16 @@ Rectangle {
             // The count's right edge on the rows' times' (Chat has no robot's corner to keep free, #5182)
             Layout.leftMargin: root.inset; Layout.rightMargin: 20
             spacing: 8
+            // No ✕ (Jari, #5182): the header's Users button and w close it; one pane at a time, ← back, left of the
+            // heading as in AppPageHeader (#5909): its glyph where the heading would start, the row no higher for it
+            AppHeaderButton {
+                visible: root.onePane
+                Layout.leftMargin: -(width - glyphSize) / 2
+                Layout.topMargin: -9; Layout.bottomMargin: -9
+                hitSize: 44
+                c: root.c; glyph: "arrow-left"; tip: "Back"; keys: "w"
+                onClicked: root.closed()
+            }
             Text {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
@@ -80,12 +89,6 @@ Rectangle {
                     x: parent.width - width; y: parent.height + 8
                     text: root.total > root.people.length ? root.total + " people in the channel" : root.hereCount + " here"
                 }
-            }
-            // No ✕ (Jari, #5182): the header's Users button and w close it; one pane at a time, ← back
-            AppIconButton {
-                visible: root.onePane
-                c: root.c; glyph: "arrow-left"; tip: "Back"; keys: "w"; tipAlign: "right"
-                onClicked: root.closed()
             }
         }
         ListView {

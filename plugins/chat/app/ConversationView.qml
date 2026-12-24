@@ -301,12 +301,9 @@ Item {
             subtitleShort: true
             clickableTitle: root.ch !== null
             onTitleClicked: info.open = !info.open
+            back: root.onePane; backTip: "Channels"
+            onBackClicked: root.back()
             // No robot's corner kept: Chat has no Claude (#5146), so the buttons sit at the right edge (Jari, #5182)
-            AppHeaderButton {
-                visible: root.onePane
-                c: root.c; glyph: "arrow-left"; tip: "Channels"; keys: "Esc"
-                onClicked: root.back()
-            }
             // Pills of a page's size, as Tasks' and Home's (Jari, #5178: the bare glyphs were small targets)
             AppButton {
                 id: moreButton
@@ -487,7 +484,7 @@ Item {
         onInvite: root.invite()
         onFinished: composer.focusField()
         anchors.fill: parent
-        cardX: header.nameItem.x - 18
+        cardX: header.nameItem.x - 18 - (header.back ? 44 : 0)      // the back arrow's room given to the card: a narrow window
         cardY: header.y + header.height + 6
         cardWidth: Math.min(520, root.width - cardX - 24)
     }
