@@ -45,6 +45,7 @@ Rectangle {
             TextInput {
                 id: input
                 width: parent.width
+                clip: true      // a long entry scrolls inside it, not out over the plus (#5897)
                 color: row.c.text
                 selectionColor: row.c.textSel; selectedTextColor: row.c.textSelText
                 font { family: row.c.font; pixelSize: Theme.size.text }

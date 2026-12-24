@@ -79,7 +79,7 @@ Rectangle {
             width: parent.width
             spacing: 8
             AppButton {
-                c: root.c
+                c: root.c; large: true     // a page's size, as on the podcast's own page and the other apps' (#5896)
                 strong: !root.podcast.subscribed
                 glyph: root.podcast.subscribed ? "check" : "plus"
                 label: root.podcast.subscribed ? "Subscribed" : "Subscribe"
@@ -87,7 +87,7 @@ Rectangle {
                 tipAlign: "left"
                 onClicked: { root.picked(); root.win.acts.subscribe(root.podcast) }
             }
-            AppButton { c: root.c; quiet: true; label: "All episodes"; onClicked: { root.picked(); root.win.openPodcast(root.podcast) } }
+            AppButton { c: root.c; large: true; quiet: true; label: "All episodes"; onClicked: { root.picked(); root.win.openPodcast(root.podcast) } }
         }
     }
 }

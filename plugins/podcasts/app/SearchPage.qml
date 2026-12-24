@@ -109,7 +109,7 @@ Item {
                 id: get
                 anchors.right: parent.right; anchors.rightMargin: root.c.rowPad
                 anchors.verticalCenter: parent.verticalCenter
-                c: root.c
+                c: root.c; large: true     // a page's size, as on the podcast's own page and the other apps' (#5896)
                 compact: root.width < 520
                 strong: !row.modelData.subscribed
                 glyph: row.modelData.subscribed ? "check" : "plus"

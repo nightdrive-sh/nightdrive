@@ -41,6 +41,7 @@ FocusScope {
         TextInput {
             id: input
             Layout.fillWidth: true
+            clip: true      // a text longer than the field scrolls inside it, not out over the glyph (#5897)
             focus: true
             color: root.c.text; font.family: root.c.font; font.pixelSize: root.pixelSize
             selectionColor: root.c.textSel; selectedTextColor: root.c.textSelText

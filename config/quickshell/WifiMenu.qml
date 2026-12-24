@@ -251,6 +251,7 @@ Column {
                     border.color: Theme.border
                     TextInput {
                         id: pw
+                        clip: true      // a long password scrolls inside it, not out over Connect (#5899)
                         anchors { left: parent.left; right: go.left; leftMargin: 12; rightMargin: 8; verticalCenter: parent.verticalCenter }
                         echoMode: TextInput.Password
                         color: Theme.text

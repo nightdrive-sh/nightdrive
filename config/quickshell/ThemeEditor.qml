@@ -193,6 +193,7 @@ FloatingWindow {
                     border.color: Theme.primary
                     TextInput {
                         id: nameField
+                        clip: true      // a long name scrolls inside it, not out past the frame (#5899)
                         anchors { fill: parent; leftMargin: 10; rightMargin: 8 }
                         verticalAlignment: TextInput.AlignVCenter
                         color: Theme.text
