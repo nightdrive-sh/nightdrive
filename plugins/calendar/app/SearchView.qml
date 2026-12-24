@@ -43,6 +43,8 @@ FocusScope {
     property alias cursor: field.cursorPosition     // kept over a reload (CalendarKeep)
     readonly property alias list: list              // the results, for the keys (CalendarKeys)
     readonly property bool inField: field.focus     // the field has the keys, not the results
+    // The result to stand on once a search put back (CalendarKeep) has them: { uid, start, open }, open: its panel too
+    property var resumeAt: null
     function open() { field.forceActiveFocus() }
     function focusList() { if (list.eventCount) list.forceActiveFocus(); else field.forceActiveFocus() }
     function search() {
@@ -67,8 +69,11 @@ FocusScope {
                 root.found = d.events
                 // The first one from today on, as the agenda starts there; else the last before it
                 const all = [].concat(...root.groups.map(g => g.events))
-                const i = all.findIndex(e => Dates.lastDay(e) >= root.app.today)
+                const at = root.resumeAt, was = at ? all.findIndex(e => e.uid === at.uid && e.start === at.start) : -1
+                root.resumeAt = null
+                const i = was >= 0 ? was : all.findIndex(e => Dates.lastDay(e) >= root.app.today)
                 list.current = i >= 0 ? i : Math.max(0, root.shown - 1)
+                if (was >= 0 && at.open) root.app.openEvent(all[was])
                 Qt.callLater(list.keepInView)
             }
         }
@@ -85,7 +90,7 @@ FocusScope {
             focus: true
             c: root.c
             placeholder: "Search titles, places and notes"
-            onEdited: typing.restart()
+            onEdited: { root.resumeAt = null; typing.restart() }
             onReturnPressed: { if (typing.running) { typing.stop(); root.search() } root.focusList() }
             onDownPressed: root.focusList()
             onEscapePressed: root.closed()

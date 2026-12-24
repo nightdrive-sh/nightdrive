@@ -27,7 +27,7 @@ ShellRoot {
         implicitHeight: 820
         color: c.bg
         // Closing the window (⌘W) quits Calendar, as Contacts
-        onClosed: keep.quit()
+        onClosed: quit()
 
         AppLook { id: c; compact: win.width < 900 }     // a small window: less room at the edges, as Tasks' (#3977)
         readonly property QtObject look: c
@@ -40,20 +40,20 @@ ShellRoot {
         IpcHandler {
             target: "calendar"
             function refresh(): void { win.reload() }
-            function today(): void { win.goToday() }
+            function today(): void { keep.drop(); win.goToday() }
             // A day, YYYY-MM-DD (`calendar show DAY`)
-            function showDay(day: string): void { if (/^\d{4}-\d{2}-\d{2}$/.test(day)) win.pickDay(day) }
+            function showDay(day: string): void { if (/^\d{4}-\d{2}-\d{2}$/.test(day)) { keep.drop(); win.pickDay(day) } }
             // "month", "week", "day" or "agenda" (`calendar month`, `week`, `day`, `agenda`)
-            function setView(view: string): void { if (["month", "week", "day", "agenda"].indexOf(view) >= 0) { win.searching = false; win.view = view } }
+            function setView(view: string): void { if (["month", "week", "day", "agenda"].indexOf(view) >= 0) { keep.drop(); win.searching = false; win.view = view } }
             // The search, with these words (`calendar search [TEXT]`)
-            function search(text: string): void { win.openSearch(text) }
+            function search(text: string): void { keep.drop(); win.openSearch(text) }
             // The new event panel on a day, YYYY-MM-DD, or the picked one (`calendar new [DAY]`)
-            function newEvent(day: string): void { win.newEvent(/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : win.day) }
+            function newEvent(day: string): void { keep.drop(); win.newEvent(/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : win.day) }
             // Settings (the kit's `calendar settings`)
             function openSettings(): void { settingsPanel.open() }
             // An event open on its day (a reminder's Open: `calendar open-event CALENDAR UID [DAY]`), once the day's
             // events are read; DAY tells a recurring event's time apart
-            function showEvent(calendar: string, uid: string, day: string): void { win.showEvent(calendar, uid, day) }
+            function showEvent(calendar: string, uid: string, day: string): void { keep.drop(); win.showEvent(calendar, uid, day) }
             // Claude beside the calendar, shown or hidden; ask: a line to it, as written in its field (#5132)
             function claude(shown: bool): void { win.showClaude(shown) }
             function ask(text: string): void { win.showClaude(true); claude.send(text) }
@@ -117,6 +117,8 @@ ShellRoot {
             const r = viewRange()
             if (!force && r.join(" ") === range) return
             range = r.join(" ")
+            // Asked again once the one under way ends: a running Process takes no new command
+            if (reader.running) { reader.again = true; return }
             reader.command = [command, "events", "--json", "--limit", "100000", r[0], r[1]]
             reader.running = true
         }
@@ -137,6 +139,8 @@ ShellRoot {
         }
         Process {
             id: reader
+            property bool again: false
+            onExited: if (again) { again = false; win.load(true) }
             stdout: StdioCollector {
                 id: readOut
                 onStreamFinished: {
@@ -253,7 +257,7 @@ ShellRoot {
 
         // What the ⌘ keys do (CalendarKeys.qml). Undo is the toast's: a colour's, or Claude's changes
         function undo() { toast.act() }
-        function quit() { keep.quit() }
+        function quit() { keep.close(); keep.quit() }        // the user's own: the next start has the sidebar's calendar alone
         function turnSettings() { if (settingsPanel.visible) settingsPanel.close(); else settingsPanel.open() }
         function turnClaude() { claude.turn(claudeShown, on => showClaude(on)) }
 
@@ -380,6 +384,7 @@ ShellRoot {
                     readonly property bool narrow: width < 500
                     readonly property bool listed: narrow && win.view !== "day" && win.view !== "agenda"
                     DayList {
+                        id: dayList
                         anchors.fill: parent
                         anchors.margins: 12; anchors.topMargin: 8
                         visible: keys.listed
@@ -395,6 +400,7 @@ ShellRoot {
                         c: win.look
                     }
                     HoursView {
+                        id: weekHours
                         anchors.fill: parent
                         anchors.topMargin: 4
                         visible: win.view === "week" && !keys.listed
@@ -403,6 +409,7 @@ ShellRoot {
                         c: win.look
                     }
                     HoursView {
+                        id: dayHours
                         anchors.fill: parent
                         anchors.topMargin: 4
                         visible: win.view === "day"
@@ -535,15 +542,20 @@ ShellRoot {
         // Last, so it shows over the panels too
         AppToast { id: toast; c: win.look }
     }
-    // Where the window is, over a reload on save (#4178), and an event being written, over anything (#5048)
-    CalendarKeep { id: keep; win: win; eventPanel: eventPanel; searchView: searchView; editor: editor }
+    // Where the window is, over a restart, a crash and a reload on save (#5906, #4178), and an event being written, over
+    // anything (#5048)
+    CalendarKeep {
+        id: keep
+        win: win; eventPanel: eventPanel; searchView: searchView; editor: editor
+        agenda: agenda; dayList: dayList; listed: keys.listed; weekHours: weekHours; dayHours: dayHours
+    }
     // What is written to Claude and not sent, on disk until it is (#5048); the editor's draft has the window's way out
     AppDraft {
         name: "calendar-claude"
         ipc: false
         value: claude.unsent
         put: saved => { claude.putBack(saved); return true }
-        leave: () => keep.quit()
+        leave: () => { keep.leave(); keep.quit() }
         onFailed: why => win.say(why, false, true)
     }
 
