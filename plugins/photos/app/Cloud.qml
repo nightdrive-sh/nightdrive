@@ -21,7 +21,13 @@ Item {
     // It goes through the library's files, so not at each change of a library being copied in
     function refresh() { if (asker.running) asker.again = true; else asker.running = true }
     Component.onCompleted: refresh()
-    Connections { target: root.store; function onStampChanged() { if (root.on) soon.restart() } function onNotFetched() { root.refresh() } }
+    Connections {
+        target: root.store
+        function onStampChanged() { if (root.on) soon.restart() }
+        // A change made here: one of photos that are only in the cloud changes no file, so the watch says nothing of it
+        function onHeldChanged() { if (root.on && !root.store.held) soon.restart() }
+        function onNotFetched() { root.refresh() }
+    }
     Timer { id: soon; interval: 3000; onTriggered: root.refresh() }
     // The network and the timer's runs say nothing here when they change
     Timer { interval: 300000; repeat: true; running: root.on; onTriggered: root.refresh() }

@@ -1,6 +1,7 @@
 """What changes the library: photos to Photos' Trash and back, into another folder, or for good; a new folder; a folder
 hidden from the timeline; a photo among the wallpapers. The files change, and the index follows at once (index.renamed), so
-the next answer has it without reading anything again.
+the next answer has it without reading anything again. A photo that is only in the cloud moves in its record alone
+(cloud/moved.py), and what needs its bytes fetches it first.
 
 Each photo is on its own: one that can't be moved is told of, the rest go. An answer is
   {"done": [[where it was, where it is], …], "failed": [{"file", "why"}, …]}
@@ -18,6 +19,7 @@ import moves
 import thumbs
 import trash
 import view
+from cloud import moved
 
 SHOWN = {".jpg", ".jpeg", ".png", ".webp"}      # what the desktop's `wallpaper` lists
 
@@ -78,17 +80,48 @@ def photo(source, file):
     return file
 
 
-def original(db, source, file):
-    """photo(), with its original here to be moved or copied"""
-    file = photo(source, file)
-    if index.elsewhere(db, file) and not os.path.lexists(os.path.join(source.root, file)):
-        raise library.LibraryError("its original is only in the cloud: open it first, which fetches it")
-    return file
+def only_there(db, source, file):
+    """Whether a photo's original is only in the cloud"""
+    return index.elsewhere(db, file) and not os.path.lexists(os.path.join(source.root, file))
 
 
-def taken(db, source):
-    """moves.into's: a photo that is only in the cloud has its name too"""
-    return lambda path: index.elsewhere(db, os.path.relpath(path, source.root))
+def brought(db, source, files):
+    """For what needs the bytes: the originals of those that are only in the cloud here. {file: why} of those that didn't come.
+    Outside changing(): a fetch takes its lock itself, and may take minutes"""
+    if not (away := [f for f in files if only_there(db, source, f)]):
+        return {}
+    from cloud import fetch
+    try:
+        return {f["file"]: f["why"] for f in fetch.fetch(source, db, away)["failed"]}
+    except library.LibraryError as e:
+        return dict.fromkeys(away, str(e))
+
+
+def original(source, file, failed):
+    """photo(), with its original here; failed: brought()'s"""
+    if file in failed:
+        raise library.LibraryError(f"it can't be fetched from the cloud: {failed[file]}")
+    return photo(source, file)
+
+
+def taken(db, source, away):
+    """moves.into's: a photo that is only in the cloud has its name too, one moved there just now as well"""
+    def is_(path):
+        file = os.path.relpath(path, source.root)
+        return index.elsewhere(db, file) or away.has(file)
+    return is_
+
+
+def moving(db, source, away, file, folder, name=None):
+    """A photo into a folder, a path on the disk, wherever its original is; its new path in the library"""
+    away.mounted(os.path.relpath(folder, source.root))
+    if not only_there(db, source, file):
+        away.here(file)
+        return os.path.relpath(moves.into(os.path.join(source.root, file), folder, name, taken(db, source, away)), source.root)
+    away.row(file)
+    now = os.path.relpath(moves.free(folder, name or os.path.basename(file), taken(db, source, away)), source.root)
+    away.put(file, now)
+    return now
 
 
 def in_trash(file):
@@ -101,16 +134,39 @@ def in_trash(file):
 
 
 def put(db, source, files):
-    with changing():
-        got = each(files, lambda f: f"{library.TRASH}/{trash.put(source.root, original(db, source, f))}")
+    def one(f):
+        f = photo(source, f)
+        if not only_there(db, source, f):
+            away.here(f)
+            return f"{library.TRASH}/{trash.put(source.root, f, taken(db, source, away))}"
+        row = away.row(f)
+        name = trash.note(source.root, f, row.size, taken(db, source, away))
+        try:
+            away.put(f, f"{library.TRASH}/{name}")
+        except BaseException:
+            trash.forget(source.root, name)
+            raise
+        return f"{library.TRASH}/{name}"
+    with changing(), moved.Moved(source) as away:
+        got = each(files, one)
         with noting():
             index.renamed(db, got["done"])
     return got
 
 
 def restore(db, source, files):
-    with changing():
-        got = each(files, lambda f: trash.restore(source.root, in_trash(f), taken(db, source)))
+    def one(f):
+        name, size = in_trash(f), away.row(f).size if only_there(db, source, f) else None
+        if was := trash.read(source.root, name, size):      # before its folder is made there again
+            away.mounted(os.path.dirname(os.path.normpath(was[0])))
+        if size is None:
+            away.here(f)
+            return trash.restore(source.root, name, taken(db, source, away))
+        now = moving(db, source, away, f, *trash.origin(source.root, name, size))
+        trash.forget(source.root, name)
+        return now
+    with changing(), moved.Moved(source) as away:
+        got = each(files, one)
         with noting():
             index.renamed(db, [(f"{library.TRASH}/{in_trash(f)}", now) for f, now in got["done"]])
     return got
@@ -124,17 +180,32 @@ def _forget(db, source, names):
 def delete(db, source, files):
     """For good, and only from the Trash"""
     def one(f):
-        trash.delete(source.root, in_trash(f))
+        name = in_trash(f)
+        if only_there(db, source, f):
+            away.row(f)
+            away.put(f, None)
+            trash.forget(source.root, name)
+        else:
+            away.here(f)
+            trash.delete(source.root, name)
         return ""
-    with changing():
+    with changing(), moved.Moved(source) as away:
         got = each(files, one)
         _forget(db, source, [in_trash(f) for f, _ in got["done"]])
     return got
 
 
 def purge(db, source):
-    with changing():
-        gone, failed = trash.purge(source.root)
+    with changing(), moved.Moved(source) as away:
+        elsewhere = away.trashed()
+        gone, failed = trash.purge(source.root, elsewhere)
+        if elsewhere:
+            due, more = trash.due(source.root, elsewhere)
+            got = each([f"{library.TRASH}/{n}" for n in due], lambda f: away.put(f, None) or "")
+            for f, _ in got["done"]:
+                trash.forget(source.root, in_trash(f))
+                gone.append(in_trash(f))
+            failed += more + [(in_trash(f["file"]), f["why"]) for f in got["failed"]]
         if gone:
             _forget(db, source, gone)
     return {"done": [[f"{library.TRASH}/{n}", ""] for n in gone], "failed": [{"file": n, "why": w} for n, w in failed]}
@@ -162,7 +233,9 @@ def new_folder(db, source, folder):
 def move(db, source, files, folder, new=False):
     """Photos into a folder ("" the library's top), made first with new. One that is there already stays as it is"""
     folder = plain(folder)
-    with changing():
+    # The desktop shows those on the disk alone
+    failed = brought(db, source, files) if library.under(folder, library.OWN[1]) else {}
+    with changing(), moved.Moved(source) as away:
         there = os.path.join(source.root, folder)
         if new and not os.path.isdir(there):
             folder = make(source, folder)
@@ -172,10 +245,10 @@ def move(db, source, files, folder, new=False):
             raise library.LibraryError(f"There is no folder {folder} in {source.root}.")
 
         def one(f):
-            f = original(db, source, f)
+            f = original(source, f, failed)
             if os.path.dirname(f) == folder:
                 return None
-            return os.path.relpath(moves.into(os.path.join(source.root, f), there, taken=taken(db, source)), source.root)
+            return moving(db, source, away, f, there)
         got = each(files, one)
         with noting():
             index.renamed(db, got["done"])
@@ -188,11 +261,11 @@ def back(db, source, pairs):
 
     def one(f):
         to = photo(source, was[f])
+        away.mounted(os.path.dirname(to))
         there = os.path.join(source.root, os.path.dirname(to))
         os.makedirs(there, exist_ok=True)
-        return os.path.relpath(moves.into(os.path.join(source.root, original(db, source, f)), there, os.path.basename(to),
-                                          taken(db, source)), source.root)
-    with changing():
+        return moving(db, source, away, photo(source, f), there, os.path.basename(to))
+    with changing(), moved.Moved(source) as away:
         got = each(was, one)
         with noting():
             index.renamed(db, got["done"])
@@ -219,10 +292,10 @@ def _picture(db, source, file):
 def wallpaper(db, source, files):
     """A copy of each in Wallpapers, where the desktop's backgrounds are picked from: the photo stays in its folder and on
     the timeline. One that is there already isn't copied again"""
-    folder = library.OWN[1]
+    folder, failed = library.OWN[1], brought(db, source, files)
 
     def one(f):
-        f = original(db, source, f)
+        f = original(source, f, failed)
         if library.under(f, folder):
             return None
         path, name = _picture(db, source, f)

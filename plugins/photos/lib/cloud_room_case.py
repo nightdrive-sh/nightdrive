@@ -105,8 +105,12 @@ class Room(Case):
     def assertWhole(self):
         """Every photo of self.mine is here, or on its way out here, or whole at its place in the cloud"""
         here, there = self.tree(self.top), self.cloud()
+        places, moves = {}, {}
+        with contextlib.suppress(FileNotFoundError, sqlite3.Error):
+            places, moves = self.places(), self.under_way()
         for p, data in self.mine.items():
-            self.assertTrue(data in (here.get(p), here.get(f".photos-cloud/away/{p}"), there.get(p)), f"{p} is lost")
+            at = places.get(p, p)
+            self.assertTrue(data in (here.get(p), here.get(f".photos-cloud/away/{p}"), there.get(at), there.get(moves.get(at))), f"{p} is lost")
 
     def assertSettled(self, *here):
         """Nothing is left halfway, and the next upload finds nothing to do"""

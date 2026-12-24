@@ -95,12 +95,13 @@ class Free:
         index.whole(self.db, self.source)
         seen = {os.fsdecode(f): (t, b) for f, t, b in self.db.execute("SELECT file, taken, broken FROM photos")}
         kept = keep.follow(self.cloud, self.st)
+        wanted = set(self.st.wants().values())      # another that is only there has that name too (moved.py): one at a time
         def key(r):
             if r.fetched:
                 return 0, r.fetched, "", r.path
             return 1, 0, seen[r.path][0] or "", r.path
         # One that couldn't be drawn has no thumbnail (pictured), and isn't tried again here each time
-        return sorted((r for p, r in rows.items() if p in sizes and library.is_photo(p) and r.here and r.state == "verified"
+        return sorted((r for p, r in rows.items() if p in sizes and p not in wanted and library.is_photo(p) and r.here and r.state == "verified"
                        and r.sent and r.sent <= now() - STAY and p in seen and not seen[p][1]
                        and files[p] == (r.size, r.mtime, r.ctime) and not kept.has(p, r.sha256)), key=key)
 
@@ -142,7 +143,7 @@ class Free:
             try:
                 for r in some if self.over() else []:
                     known = self.known(r)
-                    if kept.has(r.path, r.sha256) or known is None or not self.unchanged(r):
+                    if kept.has(r.path, r.sha256) or known is None or not self.unchanged(r) or self.st.find(r.path):
                         continue
                     try:
                         aside.out(top, r.path)

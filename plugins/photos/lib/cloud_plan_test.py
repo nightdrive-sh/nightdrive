@@ -26,7 +26,7 @@ class Plans(unittest.TestCase):
         """The library with these files: {name without .jpg: what is in it}"""
         for name, data in has.items():
             Path(self.root, f"{name}.jpg").write_text(data)
-        return types.SimpleNamespace(root=self.root, kept=lambda p: False, files={
+        return types.SimpleNamespace(root=self.root, kept=lambda p: False, unmounted=[], files={
             f"{n}.jpg": local.stat(os.stat(os.path.join(self.root, f"{n}.jpg"))) for n in has})
 
     def rows(self, **has):
@@ -81,6 +81,68 @@ class Plans(unittest.TestCase):
         rows = {p: r._replace(here=0) for p, r in self.rows(a="1", b="2").items()}
         got = plan.make(rows, self.files(b="another", c="3"))
         self.assertEqual((got.trash, got.held, got.send, list(got.problems)), ([], [], ["c.jpg"], ["b.jpg"]))
+
+    # ── One that isn't here, moved in the record alone ──
+
+    def away(self, **has):
+        return {p: r._replace(here=0) for p, r in self.rows(**has).items()}
+
+    def test_moved_and_deleted_in_the_record(self):
+        got = plan.make(self.away(a="1", b="2", c="3"), self.files(d="4"), wants={"a.jpg": "N/a.jpg", "b.jpg": None, "gone.jpg": "x.jpg"})
+        self.assertEqual((got.rounds, got.trash, got.send, got.problems), ([[("a.jpg", "N/a.jpg")]], ["b.jpg"], ["d.jpg"], {}))
+        self.assertEqual((got.gone, got.held), (set(), []))
+        self.assertEqual(plan.make(self.away(a="1", b="2"), self.files()).work(), False)
+        # Deleted by the user one by one, so not asked about however many
+        got = plan.make(self.away(a="1", b="2"), self.files(), wants={"a.jpg": None, "b.jpg": None})
+        self.assertEqual((got.trash, got.held), (["a.jpg", "b.jpg"], []))
+
+    def test_new_ones_at_the_places_they_left(self):
+        rows = self.away(a="1", b="2")
+        got = plan.make(rows, self.files(a="1", b="new"), wants={"a.jpg": "N/a.jpg", "b.jpg": None})
+        self.assertEqual((got.rounds, got.trash, sorted(got.send), got.touch), ([[("a.jpg", "N/a.jpg")]], ["b.jpg"], ["a.jpg", "b.jpg"], {}))
+
+    def test_here_after_all(self):
+        got = plan.make(self.away(a="1", b="2"), self.files(x="1", y="another"), wants={"a.jpg": "x.jpg", "b.jpg": "y.jpg"})
+        self.assertEqual((got.rounds, got.trash, got.send, list(got.problems)), ([[("a.jpg", "x.jpg")]], [], [], ["y.jpg"]))
+        bad = {p: r._replace(state="wrong") for p, r in self.away(a="1", b="2").items()}
+        got = plan.make(bad, self.files(x="1"), wants={"a.jpg": "x.jpg", "b.jpg": "z.jpg"})
+        self.assertEqual((got.rounds, got.trash, got.send, got.problems), ([[("b.jpg", "z.jpg")]], ["a.jpg"], ["x.jpg"], {}))
+
+    def test_a_disk_away_that_it_may_be_on(self):
+        rows, here = self.rows(**{"a": "1", ".photos-trash/files/b": "2"}), self.files(c="3")
+        self.assertEqual(plan.make(rows, here).trash, [".photos-trash/files/b.jpg", "a.jpg"])
+        here.unmounted = ["NAS"]
+        got = plan.make(rows, here)
+        self.assertEqual((got.trash, got.held), ([".photos-trash/files/b.jpg"], []))
+
+    def test_an_old_place_that_another_waits_for(self):
+        """The new one can't be had in the cloud: a name that rclone can't take, or another file here"""
+        for name, more in (("x\u201b.jpg", {}), ("e.jpg", {"e": "other"})):
+            got = plan.make(self.away(a="1"), self.files(a="new", **more), wants={"a.jpg": name})
+            self.assertEqual((got.rounds, "a.jpg" in got.send, list(got.problems)), ([[("a.jpg", "a moving.jpg")]], True, [name]))
+
+    def test_an_edited_file_at_the_place(self):
+        rows = {**self.away(a="1"), **self.rows(d="old")}
+        got = plan.make(rows, self.files(d="new"), wants={"a.jpg": "d.jpg"})
+        self.assertEqual((got.work(), list(got.problems)), (False, ["d.jpg"]))
+
+    def test_places_that_are_taken(self):
+        rows = {**self.away(a="1", b="2", c="3"), **self.rows(d="1", e="other")}
+        here = self.files(d="1", e="other")
+        got = plan.make(rows, here, wants={"a.jpg": "d.jpg", "b.jpg": "e.jpg", "c.jpg": "E.jpg"}, case=True)
+        self.assertEqual((got.rounds, got.trash, sorted(got.problems)), ([], ["a.jpg"], ["E.jpg", "e.jpg"]))
+        self.assertIn("rclone", plan.make(rows, here, wants={"a.jpg": "x\u201b.jpg"}).problems["x\u201b.jpg"])
+
+    def test_in_a_circle(self):
+        """Never sent anew, as one that is here would be: one goes beside its place"""
+        rows = self.away(**{"a": "1", "b": "2", "a moving": "3"})
+        got = plan.make(rows, self.files(), wants={"a.jpg": "b.jpg", "b.jpg": "a.jpg"})
+        first, second = got.rounds
+        self.assertEqual((len(first), len(second), got.trash, got.send, got.problems), (1, 1, [], [], {}))
+        self.assertIn(first[0], [("a.jpg", "a moving (2).jpg"), ("b.jpg", "b moving.jpg")])
+        self.assertEqual(second[0][1], first[0][0])
+        got = plan.make(self.away(a="1"), self.files(), wants={"a.jpg": "A.jpg"}, case=True)
+        self.assertEqual(got.rounds, [[("a.jpg", "a moving.jpg")]])
 
     def test_the_only_copy_damaged(self):
         """Another photo of its name isn't it, and what is left of it stays"""

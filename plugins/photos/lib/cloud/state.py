@@ -11,6 +11,9 @@ A row of photos is a file in the cloud, by its path:
   fetched when one that wasn't here was fetched or last asked for (fetch.py); such a copy goes first when room is needed
   size, mtime, ctime   the file here when its checksums were counted; ctime tells a change that kept the other two
 away has what the index knew of each photo that isn't here (away.py), which it can't read again.
+wants has where the user has put such a photo in the library since (moved.py), when that isn't its path: the cloud follows at the
+next upload, and its row has the path there until then. NULL: deleted for good, so it goes to the cloud's trash. One that is here
+has none, as its file says where it is.
 moves holds each move in the cloud from before it until it is known how it went; trash, how long each day of the cloud's
 trash has been there by this record's own count (run.Run.purge)."""
 import collections
@@ -23,7 +26,7 @@ import time
 
 from . import Stop, conf
 
-VERSION = 2
+VERSION = 3
 SUMS = ("sha256", "sha1", "md5")
 COLUMNS = ("path", "state", "here", "size", "mtime", "ctime", *SUMS, "checked", "fetched", "sent")
 Row = collections.namedtuple("Row", COLUMNS, defaults=(None, None))
@@ -32,6 +35,7 @@ TABLES = """
 CREATE TABLE photos (path BLOB PRIMARY KEY, state TEXT NOT NULL, here INTEGER NOT NULL, size INTEGER NOT NULL, mtime INTEGER,
   ctime INTEGER, sha256 TEXT, sha1 TEXT, md5 TEXT, checked INTEGER, fetched INTEGER, sent INTEGER) WITHOUT ROWID;
 CREATE TABLE away (path BLOB PRIMARY KEY, about TEXT NOT NULL) WITHOUT ROWID;
+CREATE TABLE wants (path BLOB PRIMARY KEY, place BLOB UNIQUE) WITHOUT ROWID;
 CREATE TABLE moves (src BLOB PRIMARY KEY, dst BLOB NOT NULL, trash INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE problems (path BLOB PRIMARY KEY, why TEXT NOT NULL) WITHOUT ROWID;
 CREATE TABLE mounts (folder BLOB PRIMARY KEY) WITHOUT ROWID;
@@ -173,21 +177,71 @@ class State:
                             [(os.fsencode(r.path), *r[1:]) for r in rows])
 
     def drop(self, paths):
-        self.db.executemany("DELETE FROM photos WHERE path = ?", [(os.fsencode(p),) for p in paths])
+        for table in ("photos", "away", "wants"):
+            self.db.executemany(f"DELETE FROM {table} WHERE path = ?", [(os.fsencode(p),) for p in paths])
 
     def away(self, now=None):
-        """{path: what the index knew of it} of the photos that aren't here; now: more of them"""
+        """{its place in the library: what the index knew of it} of the photos that aren't here; now: more of them"""
         if now is not None:
             self.db.executemany("INSERT OR REPLACE INTO away VALUES (?, ?)",
                                 [(os.fsencode(p), json.dumps(a)) for p, a in now.items()])
             self["away"] = time.time_ns()
         return {os.fsdecode(p): json.loads(a) for p, a in self.db.execute(
-            "SELECT path, about FROM away JOIN photos USING (path) WHERE here = 0")}
+            "SELECT CASE WHEN w.path IS NULL THEN a.path ELSE w.place END AS at, about FROM away a JOIN photos p USING (path) "
+            "LEFT JOIN wants w USING (path) WHERE here = 0 AND at IS NOT NULL ORDER BY w.path IS NOT NULL")}     # as find()
+
+    def known(self):
+        """away() by the paths in the cloud, the deleted ones too"""
+        return {os.fsdecode(p): json.loads(a) for p, a in self.db.execute("SELECT path, about FROM away")}
 
     def came(self, paths):
         """Photos that are here again"""
-        self.db.executemany("DELETE FROM away WHERE path = ?", [(os.fsencode(p),) for p in paths])
+        for table in ("away", "wants"):
+            self.db.executemany(f"DELETE FROM {table} WHERE path = ?", [(os.fsencode(p),) for p in paths])
         self["away"] = time.time_ns()
+
+    # ── Where the library has a photo that isn't here ──
+
+    def wants(self):
+        """{path in the cloud: its place in the library, None once deleted}, where the two differ"""
+        return {os.fsdecode(a): b and os.fsdecode(b) for a, b in self.db.execute("SELECT path, place FROM wants")}
+
+    def want(self, path, place):
+        """The library has the photo at place from now on; within at_once(), as it is more than one change"""
+        self._want(path, place)
+        self["away"] = time.time_ns()
+
+    def _want(self, path, place):
+        self.db.execute("DELETE FROM wants WHERE path = ?", (os.fsencode(path),))
+        if place != path:
+            self.db.execute("INSERT INTO wants VALUES (?, ?)", (os.fsencode(path), place and os.fsencode(place)))
+
+    def place(self, path):
+        """Where the library has the photo at path in the cloud; None once deleted"""
+        got = self.db.execute("SELECT place FROM wants WHERE path = ?", (os.fsencode(path),)).fetchone()
+        return path if not got else got[0] and os.fsdecode(got[0])
+
+    def find(self, place):
+        """The Row of the photo that the library has at place and that isn't here; None when there is none"""
+        # One statement, as an upload may move the photo's row between two
+        at, columns = os.fsencode(place), ", ".join(COLUMNS)
+        got = self.db.execute(f"SELECT {columns} FROM wants JOIN photos USING (path) WHERE place = ?1 AND here = 0 UNION ALL "
+                              f"SELECT {columns} FROM photos WHERE path = ?1 AND here = 0 AND NOT EXISTS (SELECT 1 FROM wants WHERE path = ?1)",
+                              (at,)).fetchone()
+        return got and Row(os.fsdecode(got[0]), *got[1:])
+
+    def at(self, place):
+        """find(), or the Row of the one that is here, or was when it was last looked at"""
+        return self.find(place) or ((row := self.row(place)) and row.here and row or None)
+
+    def arrived(self, was, row):
+        """A photo that isn't here has moved in the cloud, from was to row.path; within at_once(). The library has it where it
+        had, which the user may have changed while it moved"""
+        place = self.place(was)
+        self.db.execute("UPDATE OR REPLACE away SET path = ? WHERE path = ?", (os.fsencode(row.path), os.fsencode(was)))
+        self.drop([was])
+        self.put([row])
+        self._want(row.path, place)
 
     # ── Moves under way ──
 

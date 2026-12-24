@@ -135,6 +135,28 @@ class Cloud(Base):
         self.app.call("photos", "openCloud")
         self.says("2021.jpg", "Its copy in the cloud is damaged or missing.")
 
+    def test_moved_and_deleted_without_fetching(self):
+        """The cloud is out of reach, and it is done and undone all the same"""
+        self.stands("Up to date")
+        box = self.app.home / "box"
+        box.rename(self.app.home / "away")
+        self.app.press("Home")
+        first = self.state()["file"]
+        self.app.press("d")
+        s = self.until(lambda s: s["count"] == 2 and s["trash"] == 1 and not s["busy"])
+        self.assertIn("1 photo moved to Trash", s["toast"])
+        self.stands("1 to go")
+        self.app.press("ctrl+z")
+        self.until(lambda s: s["count"] == 3 and s["trash"] == 0 and not s["busy"])
+        self.app.press("Home", "d")
+        self.until(lambda s: s["trash"] == 1 and not s["busy"])
+        self.app.call("photos", "view", "/trash")
+        self.until(lambda s: s["file"] == f".photos-trash/files/{first}")
+        (self.app.home / "away").rename(box)
+        self.assertEqual(self.cloud("upload")["moved"], 1)
+        self.assertTrue((box / ".photos-trash/files" / first).exists())
+        self.assertFalse(list(self.top.rglob("*.jpg")))
+
     def test_a_setting_does_not_wait_for_originals(self):
         """Removal turned off while many originals come: at once, not once they are here"""
         slow = self.app.home / ".local/bin/rclone"

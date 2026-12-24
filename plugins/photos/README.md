@@ -67,9 +67,9 @@ From then on:
 - **Everything goes**, videos and raw files too, though the timeline doesn't show them. Hidden folders don't.
 - **Each file is checked** by its checksum, read back from the remote, before it counts as sent. A server that counts checksums itself (SFTP, Google Drive) answers with it; from others (S3) the file is downloaded again for the check.
 - **A move or a rename** here is done in the cloud too, without sending the photo again.
-- **What you delete or change** isn't lost at once: the cloud's old copy goes to `.nightdrive-cloud/trash/DAY/` there, for 30 days. In Photos' Trash a photo is in the cloud as before.
+- **What you delete or change** isn't lost at once: the cloud's old copy goes to `.nightdrive-cloud/trash/DAY/` there, for 30 days. While a photo is in Photos' Trash, the cloud still has it, so a deleted one can be had back for 60 days in all.
 - **Many gone at once** (50 or more, and over a tenth of the library) look like a disk that is away, so nothing is done about them until you say `photos cloud upload --deleted`.
-- **A disk mounted in the library** may be away: what was on it stays in the cloud. When it is out of use for good: `photos cloud upload --forget-disk FOLDER`.
+- **A disk mounted in the library** may be away. What was on it stays in the cloud then, and so does all else that has gone from here, as it may have been moved to that disk. When it is out of use for good: `photos cloud upload --forget-disk FOLDER`.
 - **What Photos didn't put there** is never touched. A photo whose name is taken by such a file isn't sent, and `photos cloud` names it.
 - **One computer writes**, and one library: `setup` to a place that has another's is refused. On a new computer, once the old one is out of use: `photos cloud setup REMOTE --take-over`, then `photos cloud rebuild`. When you moved the library on this computer: `--moved`.
 - **After a cut**, the next upload goes on where it was. When the record of what the cloud has (`~/.local/state/nightdrive/photos`) is lost, `photos cloud rebuild` makes it again from the cloud. Photos that are only there show in the timeline only as far as this computer's index still knows them (on a new computer, not before they are fetched).
@@ -84,7 +84,8 @@ From then on:
 - **An original goes** only after its copy has been read back from the cloud, right before. One that was sent less than a day ago, that has changed or that a program is writing to stays.
 - **Videos and raw files** stay, as the timeline doesn't show them yet, but count towards the limit.
 - **Not counted, and never removed:** Wallpapers, Photos' Trash, and folders linked in from another disk.
-- **To move or delete** a photo that is only in the cloud, fetch it first.
+- **Moving, deleting and restoring** one that is only in the cloud needs neither the original nor the network: the timeline has it at once, and the cloud follows at the next upload. Its 30 days in Trash are the same. Until that upload, `photos cloud rebuild` finds it at its old place if the record is lost.
+- **Copying one to Wallpapers** fetches it first, as the desktop shows only files on this computer.
 - **A program that syncs photos into the library** (an iCloud export) may bring the removed ones back each time.
 - **To have them all here again:** `photos cloud free off`, then `photos cloud fetch --all`.
 

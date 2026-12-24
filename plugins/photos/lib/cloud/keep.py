@@ -8,6 +8,7 @@ import json
 import os
 
 import index
+import library
 
 from . import Stop, conf, local, state
 
@@ -78,7 +79,7 @@ def _sum(root, row, path):
 
 def change(cloud, st, root, paths, on):
     """Photos on the list, or off it"""
-    sums = {p: _sum(root, st.row(p), p) for p in paths}
+    sums = {p: _sum(root, st.at(p), p) for p in paths}
     with index.lock("change"):
         kept = Kept(cloud)
         kept.follow(st.rows())
@@ -93,12 +94,16 @@ def change(cloud, st, root, paths, on):
 
 
 def away(cloud):
-    """Those kept that aren't here all the same, and that the cloud has as they were sent"""
+    """The places of those kept that aren't here all the same, and that the cloud has as they were sent"""
     kept = load(cloud)
     if not kept:
         return []
     with state.beside(cloud) as st:
-        return [p for p, r in st.rows().items() if p in kept and not r.here and r.state == "verified"]
+        with st.at_once():
+            rows, wants = st.rows(), st.wants()
+    # One moved since is on the list by the place it had, until an upload has followed (Kept.follow)
+    places = {p: wants.get(p, p) for p, r in rows.items() if not r.here and r.state == "verified"}
+    return [to for p, to in places.items() if to and (p in kept or to in kept) and not library.in_trash(to)]
 
 
 def paths(root):

@@ -156,6 +156,11 @@ class Case(unittest.TestCase):
         with contextlib.closing(self.reading()) as db:
             return {os.fsdecode(a): os.fsdecode(b) for a, b in db.execute("SELECT src, dst FROM moves")}
 
+    def places(self):
+        """{where the library has a photo that isn't here: where the cloud does}, None of a deleted one, where they differ"""
+        with contextlib.closing(self.reading()) as db:
+            return {b and os.fsdecode(b): os.fsdecode(a) for a, b in db.execute("SELECT path, place FROM wants")}
+
     # ── What has to hold ──
 
     def assertSafe(self):

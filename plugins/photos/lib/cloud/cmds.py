@@ -50,7 +50,7 @@ def _failed(got):
 
 def _unmounted(got):
     for folder in got["unmounted"]:
-        print(f"photos: {folder or 'the library'}: its disk isn't mounted, so what is missing there is left as it is in the cloud. "
+        print(f"photos: {folder or 'the library'}: its disk isn't mounted, so what has gone from the library, which may be on it, is left as it is in the cloud. "
               f"If that disk is no longer in use: photos cloud upload --forget-disk {shlex.quote(folder or '.')}", file=sys.stderr)
 
 
@@ -137,6 +137,8 @@ def cmd_upload(source, db, args):
             return None, None
         raise
     auto.after(set_up, got, stop, patient)
+    # The only copies, found so as they were moved: told of once, as they are on record from then on
+    tell.mismatch(set_up["remote"], {"mismatched": got["damaged"], "lost": got["damaged"]})
     ended.note(set_up["id"], "upload", stop)
     got["freed"] = None
     if not stop and conf.room(source.root)[0]:
@@ -203,7 +205,7 @@ def cmd_keep(source, db, args):
     """Those that are only in the cloud come here at once, as they are to be here"""
     files, on, cloud = _files(source, args), args.what == "keep", conf.need(source.root)["id"]
     with state.beside(cloud) as st:
-        rows = {f: st.row(f) for f in files}
+        rows = {f: st.at(f) for f in files}
         wrong = [f for f in files if not source.local(f) and not (rows[f] or f in keep.load(cloud))]
         keep.change(cloud, st, source.root, [f for f in files if f not in wrong], on)
     got = _brought(source, db, args, [f for f in files if f not in wrong]) if on else {"done": files, "failed": []}

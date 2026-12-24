@@ -1,6 +1,8 @@
-"""Removing and fetching under what nobody thought of: the library changed at random, photos removed and fetched, and rclone broken
+"""Removing and fetching under what nobody thought of: the library changed at random, by Photos too, which moves and deletes what is
+only in the cloud (cloud/moved.py), photos removed and fetched, and rclone broken
 or Photos killed at any question it asks. Whatever comes, each photo is here or whole in the cloud, and the runs after the last
 fault leave the two in step. A failure names its seed: SEED=N runs that one alone"""
+import json
 import os
 import random
 import sys
@@ -17,6 +19,9 @@ FAULTS = [f"{cmd} {how}" for cmd, hows in {"copy": ("down", "kill", "half"), "mo
 SEEDS = [int(os.environ["SEED"])] if os.environ.get("SEED") else range(3)
 
 
+BIN = ".photos-trash/files/"
+
+
 class Fuzz(Room):
     @staticmethod
     def new(r):
@@ -24,7 +29,7 @@ class Fuzz(Room):
 
     def change(self, r):
         """A photo here added, edited, moved or copied: self.mine is what the user has"""
-        here = [p for p in self.mine if (self.top / p).is_file()]
+        here = [p for p in self.mine if (self.top / p).is_file() and not p.startswith(BIN)]
         what = r.choice(("add", "add", "edit", "move", "move", "copy", "delete"))
         new = f"{r.choice('AB')}/{r.randrange(100)}.jpg"
         if new in self.mine:
@@ -50,6 +55,20 @@ class Fuzz(Room):
                 (self.top / old).rename(self.top / new)
                 del self.mine[old]
 
+    def act(self, r):
+        """Photos of any place moved, to the Trash, back, or deleted, by Photos itself"""
+        self.run_photos("timeline", "--json")
+        gone = [p for p in self.mine if p.startswith(BIN)]
+        what = r.choice(("restore", "delete")) if gone and r.random() < 0.5 else r.choice(("trash", "move", "move"))
+        some = sorted(gone if what in ("restore", "delete") else self.mine.keys() - set(gone))
+        args = ["--new", "--to", self.top / r.choice("ABC")] if what == "move" else []
+        got = self.run_photos(what, *args, *(self.top / p for p in r.sample(some, min(3, len(some)))), "--json")
+        for was, now in json.loads(got.stdout)["done"] if some else ():
+            photo = self.mine.pop(was)
+            if now:
+                self.mine[now] = photo
+        self.assertWhole()
+
     def go(self, *args):
         """A run, its end whatever. It may put back a photo that a killed one had out of its place"""
         self.run_photos("cloud", *args, "--json")
@@ -70,6 +89,8 @@ class Fuzz(Room):
                     if not (self.top / ".photos-cloud/away").exists():      # else what is here can't be told by its place
                         for _ in range(r.randrange(4)):
                             self.change(r)
+                    if r.random() < 0.7:
+                        self.act(r)
                     if r.random() < 0.8:
                         n = r.choice(("", "", " 1", " 2", " 4", " 7"))
                         fault = r.choice(FAULTS)
@@ -83,10 +104,13 @@ class Fuzz(Room):
                 for _ in range(3):
                     self.go("upload", "--deleted")
                 self.assertEqual(self.cloud(), self.mine)
+                if not self.mine:
+                    continue
                 got = self.photos("fetch", *(self.top / p for p in self.mine), changes=True)
                 self.assertEqual(got["failed"], [])
                 # The parts of fetches that were killed stay for a day
-                self.assertEqual({p: b for p, b in self.tree(self.top).items() if not p.startswith(".photos-cloud/part/")}, self.mine)
+                self.assertEqual({p: b for p, b in self.tree(self.top).items()
+                                  if not p.startswith((".photos-cloud/part/", ".photos-trash/info/"))}, self.mine)
 
 
 if __name__ == "__main__":

@@ -1,16 +1,20 @@
 """What is to be done for the cloud to have the library as it is here, worked out from the record and the library's files,
 without doing any of it. Photos are known by their bytes: one that is at another place now is a move, one whose bytes are new at
-the old place is a changed photo, whose old version goes to the cloud's trash first."""
+the old place is a changed photo, whose old version goes to the cloud's trash first. One that isn't here is known by the record
+alone, which has where the user has put it since (state.py's wants), so it moves there too."""
 import dataclasses
+import os
 import unicodedata
 
 import library
+import moves as names
 
 from . import local as here
-from .state import same
+from .state import SUMS, same
 
 # So many gone at once, outside Photos' Trash, look like a disk or a folder that isn't there rather than photos deleted
 MANY, SHARE = 50, 0.1
+ANOTHER = "the cloud has another photo of this name, which isn't on this computer: rename this one"
 
 
 @dataclasses.dataclass
@@ -53,10 +57,13 @@ def rounds(moves, case=False):
     return out, stuck
 
 
-def make(rows, local, case=False, deleted=False, later=()):
+def make(rows, local, case=False, deleted=False, later=(), wants=None):
     """rows: the record's; case: the remote takes IMG.jpg and img.jpg for one; deleted: the user says that the many that have
-    gone are deleted; later: {path: why} of those that didn't go last time, and whose time to be tried again hasn't come"""
-    plan = Plan()
+    gone are deleted; later: {path: why} of those that didn't go last time, and whose time to be tried again hasn't come;
+    wants: the record's"""
+    plan, wants = Plan(), {p: to for p, to in (wants or {}).items() if p in rows}
+    put = {to: p for p, to in wants.items() if to}      # {place in the library: where the cloud has the photo}
+    came = []                   # moves of photos that are here after all: a fetch was killed before the record knew
     want, loose = [], {}        # paths the cloud is to get; {path: Row} of its photos that aren't at their place here
 
     def digest(path):
@@ -65,10 +72,19 @@ def make(rows, local, case=False, deleted=False, later=()):
         return plan.digests[path]
 
     for path, now in local.files.items():
-        row = rows.get(path)
+        row = None if path in wants else rows.get(path)         # the one that was here has another place now
         try:
             if why := here.unfit(path):
                 plan.problems[path] = why
+            elif not row and path in put:
+                away = rows[put[path]]
+                if not same(away, digest(path).sums):
+                    plan.problems[path] = ANOTHER
+                elif away.state == "verified":
+                    came.append((away.path, path))
+                else:                               # damaged in the cloud, and whole here
+                    plan.trash.append(away.path)
+                    want.append(path)
             elif not row:
                 want.append(path)
             elif row.state == "sending":
@@ -84,15 +100,27 @@ def make(rows, local, case=False, deleted=False, later=()):
                 loose[path] = row
                 want.append(path)
             else:
-                plan.problems[path] = "the cloud has another photo of this name, which isn't on this computer: rename this one"
+                plan.problems[path] = ANOTHER
         except OSError as e:
             plan.problems[path] = e.strerror or str(e)
     gone = [p for p, r in rows.items() if p not in local.files and r.here and r.state != "sending" and not local.kept(p)]
     loose.update((p, rows[p]) for p in gone if rows[p].state == "verified")
 
-    want = _apart(want, rows, {*loose, *plan.trash, *gone}, case, plan)
-    moves = _moves(want, local.files, loose, digest, plan)
+    plan.trash += [p for p, to in wants.items() if to is None]
+    leaving = {*loose, *plan.trash, *gone, *wants}
+    away = _away(rows, put, {p for p, _ in came}, local.files, leaving, plan)
+    want = [p for p in want if p not in plan.problems]
+    fit = _apart([*want, *away, *(to for _, to in came)], rows, leaving, case, plan)
+    want = [p for p in want if p in fit]
+    moves = [*_moves(want, local.files, loose, digest, plan), *((p, to) for to, p in away.items() if to in fit),
+             *((p, to) for p, to in came if to in fit)]
     plan.rounds, stuck = rounds(moves, case)
+    # One that is here is sent anew when it can't move. One that isn't goes beside its place, and there once it can. So does one
+    # whose new place it can't have in the cloud, when another photo waits for its old one
+    going = {p for p, _ in moves}
+    asides = [p for p, _ in stuck if p in wants] + [p for p, to in wants.items() if to and p in want and p not in going and p not in plan.trash]
+    if asides:
+        plan.rounds.insert(0, [(p, _spare(p, {*rows, *local.files, *put}, case)) for p in asides])
     moved = {a for a, _ in moves} - {a for a, _ in stuck}
     to = {b for a, b in moves if a in moved}
     plan.send = sorted((p for p in want if p not in to and p not in plan.problems), key=lambda p: -local.files[p][1])
@@ -102,7 +130,9 @@ def make(rows, local, case=False, deleted=False, later=()):
     plan.trash += [p for p in loose if p not in moved and p in local.files]
     # Where the new version can't go, the one before it stays
     plan.trash = [p for p in plan.trash if p not in plan.problems]
-    left = [p for p in gone if p not in moved]
+    # With a disk of the library away, one that has gone may have been moved to it: nothing is deleted until it is back, but for
+    # what Photos' Trash has let go
+    left = [p for p in gone if p not in moved and (library.in_trash(p) or not local.unmounted)]
     # A photo that made place for another in a circle of moves has gone nowhere
     turned = {a for a, _ in stuck}
     lost = [p for p in left if p not in turned and not library.in_trash(p)]
@@ -115,6 +145,36 @@ def make(rows, local, case=False, deleted=False, later=()):
     plan.gone = {p for p in left if p not in held}
     plan.trash += sorted(plan.gone)
     return plan
+
+
+def _away(rows, put, came, files, leaving, plan):
+    """{place: path} of the photos that aren't here and are to move in the cloud"""
+    out = {}
+    for to, p in put.items():
+        # A damaged one goes too, as what it is: at its old place it would be in the way
+        if p in came or p in plan.trash or to in plan.problems:
+            continue
+        if why := here.unfit(to):
+            plan.problems[to] = why
+        elif to in rows and to not in leaving and rows[to].state == "verified" and same(rows[to], {k: getattr(rows[p], k) for k in SUMS}):
+            plan.trash.append(p)                # the same photo is there already
+        elif to in files:                       # a program has put another there since, as an edit of the one before even
+            plan.problems[to] = ANOTHER
+        elif to not in rows or to in leaving:
+            out[to] = p
+        else:
+            plan.problems[to] = "another photo is still at its place in the cloud"
+    return out
+
+
+def _spare(path, taken, case):
+    """A name beside a photo in the cloud that nothing has"""
+    folder, _, name = path.rpartition("/")
+    stem, end = os.path.splitext(name)
+    taken = {fold(p, case) for p in taken}
+    for n in names.names(f"{stem} moving{end}"):
+        if fold(to := f"{folder}/{n}" if folder else n, case) not in taken:
+            return to
 
 
 def _apart(want, rows, leaving, case, plan):

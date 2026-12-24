@@ -1,5 +1,6 @@
 """The photos whose originals are only in the cloud, for the index (index.py): the index is a cache, and what it knew of them can't
-be read from this disk any more, so the record keeps it (state.py's away)."""
+be read from this disk any more, so the record keeps it (state.py's away). By their places in the library, where the user has moved
+them since (moved.py)."""
 import contextlib
 import sqlite3
 
@@ -7,7 +8,7 @@ from . import Stop, conf, state
 
 
 def told(root, since=None):
-    """(a stamp, {path: what the index knew of it}), or (the stamp, None) when it is since; None when the library has no
+    """(a stamp, {place: what the index knew of it}), or (the stamp, None) when it is since; None when the library has no
     cloud. Stop when it can't be told"""
     got = conf.get(root)
     if not got:

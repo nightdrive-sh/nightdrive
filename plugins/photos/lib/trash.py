@@ -8,6 +8,9 @@ A photo deleted DAYS days ago or earlier goes for good, by when it was deleted: 
 nightdrive-photos-trash.timer whether the window is open or not. The info is written before the photo comes and goes after
 it has left, so a run cut short leaves a photo that Trash knows of, or an info of nothing, never a photo lost.
 
+One whose original is only in the cloud has its info alone here (note, cloud/moved.py). What such a function gets as elsewhere is
+{name: bytes} of those, by the cloud's record; None when that can't be read, and then no info is taken for one of nothing.
+
 ~/Pictures may come from elsewhere (a sync, an archive unpacked into it), links and all, and the clean-up runs with nobody
 watching. So nothing here goes through a link: a Trash whose folders are links is refused (library.trash_ok), and an info
 is never read or written through one. What deletes works in the folders themselves, held open (Held), so that a link put in
@@ -113,21 +116,21 @@ def _load(root, name):
         raise
 
 
-def read(root, name):
+def read(root, name, size=None, any_size=False):
     """(where it was, when it was deleted as a time) of a photo in the Trash; None when nothing readable tells, or what
-    does is of another photo: two machines' Trashes synced into one can pair one's old info with the other's new photo"""
+    does is of another photo: two machines' Trashes synced into one can pair one's old info with the other's new photo. size: of a photo that isn't here; any_size: whatever it is"""
     try:
-        return _read(root, name)
+        return _read(root, name, size, any_size)
     except OSError:
         return None
 
 
-def _read(root, name):
+def _read(root, name, known=None, any_size=False):
     """read's; OSError when its info can't be read now, which is no reason to start it anew: it says where it was"""
     got = _load(root, name)
     try:
         size = got.get("size")
-        if size is not None and size != _size(_place(root, name)):
+        if not any_size and size is not None and size != (_size(_place(root, name)) if known is None else known):
             return None
         t = datetime.datetime.fromisoformat(got["deleted"])
         if t.tzinfo is None:
@@ -137,12 +140,12 @@ def _read(root, name):
         return None
 
 
-def _anew(root, name):
+def _anew(root, name, size=None):
     """An info that starts the photo's days now, in place of what is there, not written into it: that could be a link"""
     fd, part = tempfile.mkstemp(dir=_infos(root), prefix=".info-", suffix=".part")
     try:
         with os.fdopen(fd, "w") as f:
-            _write(f, "", now(), _size(_place(root, name)))
+            _write(f, "", now(), _size(_place(root, name)) if size is None else size)
         os.replace(part, _info(root, name))
     except BaseException:
         with contextlib.suppress(OSError):
@@ -177,14 +180,39 @@ def _into(root, folder):
     return os.path.join(root, folder)
 
 
-def put(root, file):
-    """The photo at file in the library into the Trash; its name there"""
-    src = os.path.join(root, file)
-    size = _size(src)
+def _folders(root):
     library.trash_ok(root)
     os.makedirs(_place(root), mode=0o700, exist_ok=True)
     os.makedirs(os.path.join(root, library.TRASH_INFO), mode=0o700, exist_ok=True)
+
+
+def put(root, file, taken=None):
+    """The photo at file in the library into the Trash; its name there. taken: moves.into's"""
+    src = os.path.join(root, file)
+    return _named(root, file, _size(src), taken, lambda place: moves.exact(src, place))
+
+
+def note(root, file, size, taken):
+    """The info of a photo that is only in the cloud, whose name in the Trash this gives: it is there once the record has it"""
+    def free(place):
+        if os.path.lexists(place):
+            raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), place)
+    return _named(root, file, size, taken, free)
+
+
+def forget(root, name):
+    """An info away, whose photo isn't in the Trash any more"""
+    library.trash_ok(root)
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(_info(root, name))
+
+
+def _named(root, file, size, taken, come):
+    """The first name free in the Trash, its info written and then come(its place) done"""
+    _folders(root)
     for name in moves.names(os.path.basename(file), room=len(".json")):
+        if taken and taken(_place(root, name)):
+            continue
         info = _info(root, name)
         try:
             with open(info, "x") as f:              # the name is this photo's from here on
@@ -196,7 +224,7 @@ def put(root, file):
                 os.unlink(info)
             raise
         try:
-            moves.exact(src, _place(root, name))
+            come(_place(root, name))
             return name
         except FileExistsError:                     # a photo whose info was lost
             os.unlink(info)
@@ -205,17 +233,20 @@ def put(root, file):
             raise
 
 
+def origin(root, name, size=None):
+    """(the folder a photo goes back to, its name there); size: of one that isn't here"""
+    known = read(root, name, size)
+    folder, base = os.path.split(known and _safe(known[0], name) or name)
+    return _into(root, folder), base
+
+
 def restore(root, name, taken=None):
     """Back where it was, in a folder made anew if that has gone; its path in the library. taken: moves.into's"""
     library.trash_ok(root)
     src = _place(root, name)
     os.lstat(src)
-    known = read(root, name)
-    origin = _safe(known[0], name) if known else ""
-    folder, base = os.path.split(origin or name)
-    dst = moves.into(src, _into(root, folder), base, taken)
-    with contextlib.suppress(FileNotFoundError):
-        os.unlink(_info(root, name))
+    dst = moves.into(src, *origin(root, name), taken)
+    forget(root, name)
     return os.path.relpath(dst, root)
 
 
@@ -232,7 +263,30 @@ def _delete(held, name):
         os.unlink(_info(held, name))
 
 
-def purge(root):
+def due(root, elsewhere):
+    """purge's for the photos that are only in the cloud, whose days are counted here all the same: (the names whose time has
+    come, [(name, why)]). Nothing is deleted here: the record has them deleted first, and then their infos go (forget)"""
+    out, failed = [], []
+    try:
+        _folders(root)
+        held = Held(root)
+    except OSError as e:
+        return [], [(library.HIDDEN, e.strerror)]
+    with held:
+        for name, size in elsewhere.items():
+            try:
+                if os.path.lexists(_place(held, name)):     # here after all: purge's
+                    continue
+                if not (known := _read(held, name, size)):
+                    _anew(held, name, size)
+                elif known[1] + DAYS * DAY <= now():
+                    out.append(name)
+            except OSError as e:
+                failed.append((name, e.strerror or str(e)))
+    return out, failed
+
+
+def purge(root, elsewhere=()):
     """Deletes for good what was deleted DAYS days ago or earlier. Returns (the names gone, [(name, why)] of those that
     couldn't be). A photo that nothing tells of (put there by hand, its info lost) starts its days now"""
     try:
@@ -243,10 +297,10 @@ def purge(root):
     except OSError as e:
         return [], [(library.HIDDEN, e.strerror)]
     with held:
-        return _purge(held)
+        return _purge(held, elsewhere)
 
 
-def _purge(held):
+def _purge(held, elsewhere=()):
     gone, failed = [], []
     for name in os.listdir(_place(held)):
         try:
@@ -266,6 +320,8 @@ def _purge(held):
     for end in os.listdir(_infos(held)):      # infos of nothing, and those cut short
         info, name = os.path.join(_infos(held), end), end.removesuffix(".json")
         ours = end.endswith(".json") or end.startswith(".info-") and end.endswith(".part")
+        if elsewhere is None or name in elsewhere:
+            continue
         with contextlib.suppress(OSError):
             if ours and not os.path.lexists(_place(held, name)) and os.lstat(info).st_mtime < now() - STALE:
                 os.unlink(info)

@@ -47,8 +47,8 @@ class Run:
     def __init__(self, source, there, st, cloud, told, hold=None, patient=False):
         self.source, self.there, self.st, self.cloud = source, there, st, cloud
         self.told, self.hold = told, hold or (lambda: "")
-        self.problems, self.lost, self.failing = {}, {}, 0
-        self.got = {"uploaded": 0, "bytes": 0, "moved": 0, "trashed": 0, "held": 0, "purged": 0, "unmounted": []}
+        self.problems, self.lost, self.failing, self.case = {}, {}, 0, False
+        self.got = {"uploaded": 0, "bytes": 0, "moved": 0, "trashed": 0, "held": 0, "purged": 0, "damaged": 0, "unmounted": []}
         self.before = st.problems()
         self.later = self.before if patient else {}
 
@@ -60,16 +60,17 @@ class Run:
             raise Stop("setup", f"{self.there.spec} is in the library itself, or the library in it.")
         aside.recover(self.source.root)
         # Before the walk: a photo fetched meanwhile then has come here, where one after it would have gone
-        self.rows = self.st.rows()
+        with self.st.at_once():         # as they are at one moment: a fetch changes both
+            self.rows, self.wants = self.st.rows(), self.st.wants()
         self.local = local.Local(self.source, self.st)
         if self.local.away:
             raise Stop("library", f"{self.source.root} can't be read: nothing is done in the cloud.")
 
     def plan(self, case=False, deleted=False):
         """deleted: True, or held_key() of those the user was asked about: when others are gone by now, they are asked again"""
-        todo = plan.make(self.rows, self.local, case, deleted is True, self.later)
+        todo = plan.make(self.rows, self.local, case, deleted is True, self.later, self.wants)
         if isinstance(deleted, str) and held_key(todo.held) == deleted:
-            todo = plan.make(self.rows, self.local, case, True, self.later)
+            todo = plan.make(self.rows, self.local, case, True, self.later, self.wants)
         return todo
 
     def go(self, deleted=False, disk=None):
@@ -82,7 +83,7 @@ class Run:
             enter(self.cloud, self.there, self.st)
             self.st["run"] += 1         # here first: a mark in the cloud without it would look like another's run
             self.there.mark(self.st["run"], self.cloud)
-            case = self.there.folds()
+            case = self.case = self.there.folds()
             if behind:
                 self.settle()
                 self.look_here()
@@ -117,8 +118,9 @@ class Run:
 
     def touch(self, todo):
         with self.st.at_once():
+            wants = self.st.wants()
             for p, r in self.st.rows().items():
-                if p in todo.touch:
+                if p in todo.touch and p not in wants and (r.here or self.there_still(p)):
                     self.st.put([self.row(p, "verified", todo.digests[p])._replace(checked=r.checked, fetched=r.fetched, sent=r.sent)])
 
     # ── What an earlier run left ──
@@ -152,24 +154,62 @@ class Run:
         day = max(str(today()), self.st["day"] or "")       # a clock that has fallen back would have them go early
         self.st["day"] = day
         for some in _parts(paths, MOVES):
-            some = [p for p in some if p not in gone or self.local.gone(p)]
+            some = [p for p in some if (p not in gone or self.local.gone(p)) and self.unmoved(p)]
             pairs = [(p, f"{remote.TRASH}/{day}/{self.st['run']}/{p}") for p in some]
             if pairs:
                 self.told(f"{len(pairs)} to the cloud's trash")
                 self.shift(pairs, True)
 
+    def unmoved(self, path):
+        """Whether a photo that wasn't here when this looked still isn't, and has the same place in the library"""
+        was, r = self.rows.get(path), self.st.row(path)
+        return not was or was.here or bool(r) and not r.here and self.st.place(path) == self.wants.get(path, path)
+
     def move(self, pairs, digests):
         for some in _parts(pairs, MOVES):
+            free = self.left([b for _, b in some])
+            some = [(a, b) for a, b in some if b in free]
             taken = self.there.sizes([b for _, b in some])
-            rows = {b: self.row(b, "verified", digests[b]) for _, b in some if b in taken}
+            # digests has those that are here
+            rows = {b: self.row(b, "verified", digests[b]) for _, b in some if b in taken and b in digests}
             self.adopt(rows, taken)
+            self.found([(a, b) for a, b in some if b in taken and b not in digests], taken)
             if pairs := [(a, b) for a, b in some if b not in taken]:
                 self.told(f"{len(pairs)} moved in the cloud")
                 self.shift(pairs, False)
-                new = {b for _, b in pairs}
+                new = {b for _, b in pairs if b in digests}
                 with self.st.at_once():         # with what the file is at its new place
+                    wants = self.st.wants()
                     self.st.put([self.row(p, r.state, digests[p])._replace(checked=r.checked, fetched=r.fetched, sent=r.sent)
-                                 for p, r in self.st.rows().items() if p in new])
+                                 for p, r in self.st.rows().items() if p in new and state.same(r, digests[p].sums)
+                                 and (r.here or p not in wants and self.there_still(p))])
+
+    def there_still(self, path):
+        """Whether the file that this found at a place is there: a photo said to be here, and not found, is one deleted"""
+        return os.path.lexists(os.path.join(self.source.root, path))
+
+    def found(self, pairs, there):
+        """Moves of photos that aren't here to places where there is something: a move cut short that couldn't be read back then
+        may have brought the photo itself"""
+        rows = {a: self.st.row(a) for a, _ in pairs}
+        looks = self.there.look({b: _wanted(rows[a]) for a, b in pairs if rows[a] and there[b] == rows[a].size and not self.st.row(b)})
+        if looks:
+            enter(self.cloud, self.there, self.st)
+        for a, b in pairs:
+            with self.st.at_once():
+                if (r := self.st.row(a)) and not r.here:
+                    self.settle_away(r, b, True, True, looks.get(b))
+
+    def left(self, paths):
+        """Those of paths that no photo which isn't here has in the cloud: one that was to leave its place first, and couldn't,
+        would lose its row to the one that comes"""
+        out = set()
+        for p in paths:
+            if (r := self.st.row(p)) and not r.here:
+                self.problems[p] = "the photo that was at its place in the cloud hasn't left it: this one goes once it has"
+            else:
+                out.add(p)
+        return out
 
     def shift(self, pairs, trash):
         self.st.begin(pairs, trash)
@@ -186,7 +226,13 @@ class Run:
         for a, b, trash in moves:
             with self.st.at_once():
                 self.st.settled(a)
+                # As it is now: it may have been fetched, or moved in the library, while this looked
+                r = self.st.row(a) if a in rows else None
+                if r and not r.here and not trash:
+                    self.settle_away(r, b, a in there, b in there, looks.get(b))
+                    continue
                 if b in came:
+                    came[b] = r or came[b]
                     look = looks[b]
                     how = "sending" if look in (remote.MISSING, remote.UNREAD) else \
                         "verified" if state.same(came[b], dict([look])) else "wrong"
@@ -204,6 +250,33 @@ class Run:
                     self.problems[a if trash else b] = f"it couldn't be moved in the cloud: {self.there.fault or 'cut short'}"
         if self.there.full:
             raise Stop("full", f"{self.there.spec}: {self.there.fault}")
+
+    def settle_away(self, r, b, at_a, at_b, look):
+        """How a move went of a photo that isn't here, the only copy there is: its row stays, whatever was found"""
+        place, same = self.st.place(r.path) or b, bool(look) and state.same(r, dict([look]))
+        if at_b and (same or not at_a):
+            # One that can't be read now is as it was, for all one knows, and the first to be read by the next verify
+            how, seen = ("verified", int(now())) if same else (r.state, 0) if look == remote.UNREAD else ("wrong", int(now()))
+            new = how == "wrong" != r.state
+            self.got["damaged"] += new
+            self.st.arrived(r.path, r._replace(path=b, state=how, checked=seen, sent=int(now())))
+            if at_a:                    # the copy came and the original is still to go, which is now one too many
+                self.st.put([r])
+                self.st.want(r.path, None)
+            if same:
+                self.got["moved"] += 1
+            elif new or how != "wrong":         # one that was damaged before is on record as such
+                self.problems[place] = "it was moved in the cloud, but can't be read back yet" if how != "wrong" else \
+                    "it was moved in the cloud, and isn't what it was any more"
+        elif at_a:
+            self.problems[place] = "the cloud's file at its place can't be read" if at_b and look == remote.UNREAD else \
+                self.taken(b) if at_b else f"it couldn't be moved in the cloud: {self.there.fault or 'cut short'}"
+        else:
+            if r.state != "wrong":
+                self.got["damaged"] += 1
+                self.lost[place] = "it isn't in the cloud any more, though nothing here took it away"
+            # Its row goes where it was to, or it would keep others from a place where nothing is
+            self.st.arrived(r.path, r._replace(path=b if not self.st.row(b) else r.path, state="wrong", checked=int(now())))
 
     # ── Copies ──
 
@@ -240,12 +313,15 @@ class Run:
             yield some
 
     def batch(self, found, told=None):
+        free = self.left(found)
+        found = {p: d for p, d in found.items() if p in free}
         if not found:
             return
         there = self.there.sizes(found)
         rows = {p: self.row(p, "sending", d) for p, d in found.items()}
         free = {p: r for p, r in rows.items() if p not in there}
         with self.st.at_once():
+            self.st.drop(free)
             self.st.put(free.values())
         if free:
             self.there.copy(self.source.root, {p: r.size for p, r in free.items()}, told)
@@ -267,13 +343,19 @@ class Run:
         looks = self.there.look({p: _wanted(r) for p, r in same.items() if there[p] == r.size})
         if same:
             enter(self.cloud, self.there, self.st)
+        # Where IMG.jpg and img.jpg are one file, it may be there by its other name: one file is one photo's
+        names = {plan.fold(p, self.case): p for p in self.st.rows()} if same else {}
         for p, r in same.items():
-            if looks.get(p) and state.same(r, dict([looks[p]])):
+            if names.get(plan.fold(p, self.case), p) != p:
+                self.problems[p] = f"its name is the same as {names[plan.fold(p, self.case)]} in the cloud, which hasn't left it yet"
+            elif looks.get(p) and state.same(r, dict([looks[p]])):
                 self.st.put([r._replace(state="verified", sent=int(now()))])
             else:
                 self.problems.setdefault(p, self.taken(p) if looks.get(p) != remote.UNREAD else "the cloud's file at its place can't be read")
 
     def taken(self, path):
+        if self.st.row(path):
+            return "another photo is still at its place in the cloud"
         why = self.there.odd.get(path)
         return f"it can't be at this place in the cloud: {why}" if why else OTHERS
 

@@ -106,6 +106,11 @@ def umask():
     return mask
 
 
+def free(folder, name, taken):
+    """into()'s new path for a photo that isn't on this disk"""
+    return next(p for n in names(name) if not os.path.lexists(p := os.path.join(folder, n)) and not taken(p))
+
+
 def into(src, folder, name=None, taken=None):
     """src into folder under its name, or the first numbered one free there; returns the new path. taken(path): whether a
     name is another photo's though nothing is there"""

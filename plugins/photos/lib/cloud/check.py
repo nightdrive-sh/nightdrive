@@ -1,11 +1,13 @@
 """What only looks: `photos cloud status` (from the record and the disk, without the cloud), `verify` (every photo in the cloud
 read back) and `rebuild` (a lost record made again from what the cloud has)."""
+import contextlib
 import os
 import time
 
+import index
 import library
 
-from . import Stop, aside, auto, conf, ended, keep, local, progress, remote, state
+from . import Stop, aside, auto, conf, ended, keep, local, moved, progress, remote, state
 from .run import enter
 
 BATCH, BATCH_BYTES = 500, 4 << 30       # what is read back between two notes of how far it is
@@ -70,12 +72,18 @@ def look_back(cloud, there, st, some, got, download=False):
 def _note(st, some, looks, got):
     now, good = int(time.time()), []
     with st.at_once():
+        moving = {a for a, _, _ in st.moves()}
         for was in some:
             look, r = looks[was.path], st.row(was.path)
             if not r or r[6:9] != was[6:9]:
                 continue
             # As it is now: one that was only in the cloud may have been fetched meanwhile
             got["checked"] += 1
+            if r.path in moving:            # by a run cut short: at which end it is isn't known, so neither is that it's missing
+                got["unread"] += 1
+                got["failed"].append({"file": st.place(r.path) or r.path, "why": "a run was cut short as it moved this one in the "
+                                      "cloud: the next upload sees how that went"})
+                continue
             if look and state.same(r, dict([look])):
                 got["bytes"] += r.size
                 good.append(r._replace(state="verified", checked=now))
@@ -93,7 +101,7 @@ def _note(st, some, looks, got):
             else:
                 why = f"the cloud's copy isn't what was sent: {again}"
                 st.put([r._replace(state="wrong", checked=now)])
-            got["failed"].append({"file": r.path, "why": why})
+            got["failed"].append({"file": st.place(r.path) or r.path, "why": why})
             if look == remote.UNREAD:
                 got["unread"] += 1
             else:
@@ -115,7 +123,10 @@ def status(source):
     except Stop as e:
         return {**out, "error": {"kind": e.kind, "text": str(e)}}
     try:
-        rows, here = st.rows(), local.Local(source, st)
+        with st.at_once():
+            rows, wants = st.rows(), st.wants()
+        here = local.Local(source, st)
+        places = {to: r for p, r in rows.items() if (to := wants.get(p, p))}        # {place in the library: Row}
         on, limit = conf.room(source.root)
         sizes = here.counted()
         kept = keep.Kept(set_up["id"])
@@ -125,19 +136,20 @@ def status(source):
         fixed = [n for p, n in sizes.items() if not library.is_photo(p)]
         return {**out,
                 "cloud": count([r.size for r in there]),
-                "waiting": count([s[0] for p, s in here.files.items() if p not in done]),
-                "gone": sum(r.here and p not in here.files and not here.kept(p) for p, r in rows.items()),
-                "only_cloud": sum(not r.here for r in there),
+                "waiting": count([*(s[0] for p, s in here.files.items() if p not in done),
+                                  *(rows[p].size for p, to in wants.items() if to and p in rows)]),      # moved, but not there yet
+                "gone": sum(r.here and p not in here.files and not here.kept(p) for p, r in rows.items()) + sum(not to for to in wants.values()),
+                "only_cloud": sum(not r.here and wants.get(r.path, r.path) is not None for r in there),
                 "local": count([s[0] for s in here.files.values()]),
                 "here": count(sizes.values()), "free": on, "limit": limit,          # here: what counts towards the limit
                 "not_photos": count(fixed),         # videos and raw files, which free.py leaves here
                 "held": st["held"] or 0,            # gone from here at once, and left alone until the user says
                 "held_key": st["held_key"] or "",   # which ones: `upload --deleted --if-held`
                 "not_come": [f for f in st["not_come"] or []         # to be kept here
-                             if (r := rows.get(f["file"])) and not r.here and r.state == "verified" and f["file"] in kept.paths],
+                             if (r := places.get(f["file"])) and not r.here and r.state == "verified" and f["file"] in kept.paths],
                 "kept": sum(kept.has(p, rows[p].sha256 if p in rows else "") for p in here.files),
                 "unmounted": here.unmounted,
-                "wrong": [p for p, r in rows.items() if r.state == "wrong"],
+                "wrong": [to for to, r in places.items() if r.state == "wrong"],
                 "problems": [{"file": p, "why": w} for p, w in st.problems().items()],
                 "uploaded": st["uploaded"], "verified": st["verified"], "last_error": st["error"]}
     finally:
@@ -229,25 +241,34 @@ def rebuild(source, told=None, about=lambda path: None):
                 n = got["both"] + got["only_cloud"] + len(got["failed"])
                 now(f"{n} of {len(files)} read", done=n, of=len(files))
             enter(cloud, there)
-            away = {f: a for f, r in st.rows().items() if not r.here and (a := about(f)) and a["size"] == r.size}
-            with st.at_once():
-                st.away(away)
+        except BaseException:
+            st.close()
+            fresh.unlink(missing_ok=True)
+            raise
+        # What the user moves now would be written to the old record after it was read
+        with index.lock("change"):
+            _instead(st, p, fresh, source, here, about, disks, got)
+    return got
+
+
+def _instead(st, p, fresh, source, here, about, disks, got):
+    """The new record in the place of the old one, with what that one knew"""
+    with contextlib.closing(st):
+        try:
+            away = moved.carry(st, moved.remembered(p), source.root, here, about)
             only = {f for f, r in st.rows().items() if not r.here}
             got["unseen"] = sum(os.path.splitext(f)[1].lower() in library.PHOTOS for f in only - away.keys())
             if disks is None:
                 full = {f.partition("/")[0] for f in here.files}
                 got["empty"] = sorted({f.partition("/")[0] for f in only if "/" in f} - full - {library.HIDDEN})
         except BaseException:
-            st.close()
             fresh.unlink(missing_ok=True)
             raise
-        st.close()
-        old = f"{p}.old-{int(time.time())}"
-        for end in ("", "-wal", "-shm"):        # an old one's journal beside a new record would break that too
-            if os.path.exists(f"{p}{end}"):
-                os.rename(f"{p}{end}", f"{old}{end}")
-        os.rename(fresh, p)
-    return got
+    old = f"{p}.old-{int(time.time())}"
+    for end in ("", "-wal", "-shm"):        # an old one's journal beside a new record would break that too
+        if os.path.exists(f"{p}{end}"):
+            os.rename(f"{p}{end}", f"{old}{end}")
+    os.rename(fresh, p)
 
 
 def _found(st, root, here, some, looks, got):

@@ -2,6 +2,7 @@
 (`photos … --json`), so what is on the timeline is settled here alone."""
 import os
 
+import index
 import library
 import thumbs
 import trash
@@ -62,16 +63,17 @@ def months(db, source, folder=None, month=None, counts=False):
     return {**_about(source), "count": sum(m["count"] for m in out), "months": out}
 
 
-def _deleted(source, file):
+def _deleted(source, file, size=None):
     """What the Trash knows of a photo in it: {from, deleted, left}, the days until it goes for good. One that nothing
-    tells of starts its days at the next clean-up"""
-    origin, at = trash.read(source.root, os.path.basename(file)) or ("", trash.now())
+    tells of starts its days at the next clean-up. size: of a photo that is only in the cloud"""
+    origin, at = trash.read(source.root, os.path.basename(file), size) or ("", trash.now())
     return {"from": origin, "deleted": trash.said(at), "left": trash.left(at)}
 
 
 def trashed(db, source):
     """{root, thumbs, count, photos}: what is in the Trash, the latest deleted first"""
-    out = [{**p, **_deleted(source, p["file"])} for p in _photos(db, source, *_in(library.TRASH))]
+    size = lambda p: None if p["here"] else (index.about(db, p["file"]) or {}).get("size")     # noqa: E731
+    out = [{**p, **_deleted(source, p["file"], size(p))} for p in _photos(db, source, *_in(library.TRASH))]
     out.sort(key=lambda p: p["deleted"], reverse=True)
     return {**_about(source), "count": len(out), "photos": out}
 
@@ -123,7 +125,7 @@ def info(db, source, file):
     folder, store, size, key, taken, dated, w, h, cam, broken = r
     here = store == source.name
     made = key in thumbs.made(source)
-    return {**(_deleted(source, file) if library.in_trash(file) else {}),
+    return {**(_deleted(source, file, None if here else size) if library.in_trash(file) else {}),
             "file": file, "name": os.path.basename(file), "folder": os.fsdecode(folder), "here": here,
             "path": os.path.join(source.root, file) if here else None, "taken": taken, "dated": dated, "size": size,
             "kept": file in keep.paths(source.root), "width": w, "height": h, "camera": cam, "key": key, "broken": bool(broken),

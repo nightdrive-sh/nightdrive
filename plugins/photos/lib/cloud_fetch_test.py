@@ -181,6 +181,7 @@ class Fetch(Room):
         got = self.photos("rebuild")
         self.assertEqual((got["empty"], got["unseen"]), (["A"], 0))
         library.index_file(self.top).unlink()                   # as on a new computer
+        self.record().unlink()
         self.assertEqual(self.photos("rebuild")["unseen"], 4)
 
     def test_another_in_its_place_as_the_record_is_made_again(self):
@@ -262,12 +263,6 @@ class Shown(Room):
         self.box.rename(self.home / "away")
         self.assertIn("can't be fetched", self.ask("view", self.top / "T/2021.jpg", ok=False))
         self.assertEqual(self.ask("info", self.top / "T/2021.jpg")["here"], False)
-
-    def test_changes_need_the_original(self):
-        for args in (("trash",), ("move", "--to", self.top, )):
-            got = self.ask(*args, self.top / "T/2020.jpg")
-            self.assertIn("only in the cloud", got["failed"][0]["why"])
-        self.assertEqual(self.timeline(), self.ALL)
 
     def test_a_name_that_the_cloud_has(self):
         self.add("2020.jpg", sample.with_exif(sample.picture(80, 60), taken="2023:01:01 12:00:00"))

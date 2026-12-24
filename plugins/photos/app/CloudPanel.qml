@@ -92,7 +92,7 @@ AppPanel {
     Column {
         id: wrong
         readonly property var rows: !root.s ? [] : root.s.problems.concat(root.s.not_come, root.s.wrong.map(f => ({ file: f, why: "Its copy in the cloud is damaged or missing." })),
-            root.s.unmounted.map(f => ({ file: f || "Your photos", why: "Its disk isn’t mounted. What the cloud has of it stays there." })))
+            root.s.unmounted.map(f => ({ file: f || "Your photos", why: "Its disk isn’t mounted. Until it is, the cloud deletes nothing that has gone from here, as it may be on that disk." })))
         readonly property int most: 40
         width: parent.width
         visible: rows.length > 0

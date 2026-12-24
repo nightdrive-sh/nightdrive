@@ -10,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import library  # noqa: E402
-from cloud import run, state  # noqa: E402
+from cloud import remote, run, state  # noqa: E402
 from cloud_case import Case, Server  # noqa: E402
 
 
@@ -121,6 +121,20 @@ class Broken(Case):
             self.fault.unlink(missing_ok=True)
         self.set_up()
         self.whole(uploaded=1)
+
+    def test_one_file_by_two_names(self):
+        """On a remote that takes a.jpg and A.jpg for one: the photo isn't on record twice, or one would be trashed as gone"""
+        self.add("a.jpg")
+        self.set_up()
+        self.photos("upload")
+        source = library.DiskSource(self.top)
+        with state.using(self.record().stem.removeprefix("cloud-")) as st:
+            one = run.Run(source, remote.Remote(str(self.box)), st, st["id"], lambda *_, **__: None)
+            one.case = True
+            row = st.row("a.jpg")
+            with mock.patch.object(remote.Remote, "look", lambda *_: {"A.jpg": ("sha256", row.sha256)}):
+                one.adopt({"A.jpg": row._replace(path="A.jpg")}, {"A.jpg": row.size})
+            self.assertEqual((list(st.rows()), list(one.problems)), (["a.jpg"], ["A.jpg"]))
 
     def test_one_that_cannot_be_moved(self):
         self.begin()
