@@ -14,6 +14,7 @@ import os
 import shutil
 import tempfile
 import time
+from pathlib import Path
 
 import index
 import library
@@ -151,8 +152,8 @@ def cached(root, path):
         return None
 
 
-def original(source, path, told_=None):
-    """cached(), fetched when need be; told(file, bytes so far, all of them)"""
+def original(source, path, told_=None, stay=()):
+    """cached(), fetched when need be; told(file, bytes so far, all of them); stay: folders of others that make no room for it"""
     set_up = conf.looks(source.root)
     if got := cached(source.root, path):
         return got
@@ -160,7 +161,7 @@ def original(source, path, told_=None):
     for again in (False, True):
         if not (e := _entry(set_up, path)):
             raise library.LibraryError("it isn't in the cloud any more")
-        if why := _fetch(source.root, there, e, path, told_):
+        if why := _fetch(source.root, there, e, path, told_, stay):
             # It may have been moved, edited or deleted since this read the list
             if not again and _changed(set_up, there, source.root, e, path):
                 continue
@@ -173,7 +174,7 @@ def _changed(set_up, there, root, e, path):
     return bool(got) and got["photos"].get(path) != e
 
 
-def _fetch(root, there, e, path, told_):
+def _fetch(root, there, e, path, told_, stay):
     """Why it didn't come; "" when it did, whole by its checksum"""
     folder = _folder(root)
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -197,7 +198,7 @@ def _fetch(root, there, e, path, told_):
     finally:
         with contextlib.suppress(OSError):
             os.unlink(part)
-    _trim(root, dst.parent)
+    _trim(root, {dst.parent, *stay})
     return ""
 
 
@@ -214,14 +215,14 @@ def _held(root):
     return sorted(out, key=lambda x: x[:2])
 
 
-def _trim(root, but=None):
-    """Originals away until the rest fit in the limit; the one that has just come stays whatever its size"""
+def _trim(root, but=()):
+    """Originals away until the rest fit in the limit; but: those that have just come, which stay whatever their size"""
     held, limit = _held(root), conf.cache(root)
     size = sum(n for _, n, _ in held)
     for _, n, d in held:
         if size <= limit:
             return
-        if d != but:
+        if d not in but:
             shutil.rmtree(d, ignore_errors=True)
             size -= n
 
@@ -233,11 +234,15 @@ def limit(source, most):
 
 
 def fetch(source, files, told_=None):
-    """As fetch.fetch, with where each is: here an original is only in the cache"""
-    got = {"done": [], "failed": [], "paths": {}}
+    """As fetch.fetch, with where each is: here an original is only in the cache. All of them are there when this returns, over
+    the limit too until the next one is opened: a copy of them is about to be made"""
+    got, stay = {"done": [], "failed": [], "paths": {}}, set()
     for f in files:
         try:
-            got["paths"][f] = source.local(f) or original(source, f, told_)
+            if not (p := source.local(f)):
+                p = original(source, f, told_, stay)
+                stay.add(Path(p).parent)
+            got["paths"][f] = p
             got["done"].append(f)
         except (OSError, library.LibraryError) as e:
             got["failed"].append({"file": f, "why": getattr(e, "strerror", None) or str(e)})
@@ -286,8 +291,8 @@ def forget(root, cloud):
 def leave(source, db):
     """This computer doesn't look at the cloud any more. Nothing in it changes, nor in this computer's own photos"""
     cloud = conf.looks(source.root)["id"]
-    with state.locked(cloud):
-        conf.drop(source.root)
+    # The settings last: cut short before that, it can be done again. No scan in between, which would bring the photos back
+    with state.locked(cloud), index.lock("scan"):
+        index.nowhere(db)
         forget(source.root, cloud)
-        with index.lock("scan"):
-            index.nowhere(db)
+        conf.drop(source.root)

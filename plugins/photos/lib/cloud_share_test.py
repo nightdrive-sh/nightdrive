@@ -13,7 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import index  # noqa: E402
 import library  # noqa: E402
 import thumbs  # noqa: E402
-from cloud import Stop, catalog, conf, remote, share  # noqa: E402
+from cloud import Stop, catalog, check, conf, remote, share  # noqa: E402
+from cloud_case import Bucket, Server  # noqa: E402
 from cloud_room_case import DAY, Room  # noqa: E402
 
 GOOD = {"file": "A/ä.jpg", "size": 5, "mtime": 1, "key": "0" * 32, "taken": "2026-01-02T03:04:05", "dated": "exif", "width": 4, "height": 3,
@@ -145,6 +146,68 @@ class Sharing(Room):
         self.photos("fetch", "--all", changes=True)
         self.assertEqual(self.tree(self.top), self.mine)
 
+    def test_what_has_gone_from_here_all_at_once_stays_listed(self):
+        """The upload leaves those in the cloud, so the list still has them, and a computer that only has the list too"""
+        n = 60
+        self.begin(n + 2, keep=n + 2)
+        before = self.listed()
+        for i in range(n):
+            (self.top / f"A/{i}.jpg").unlink()
+        self.assertEqual(self.photos("upload")["held"], n)
+        self.assertEqual(self.listed(), before)
+        self.shot(n + 5)
+        self.photos("upload", changes=True)
+        self.assertEqual(self.listed().keys(), before.keys() | {f"A/{n + 5}.jpg"})
+        self.assertEqual({p: self.listed()[p] for p in before}, before)
+        with contextlib.closing(sqlite3.connect(self.record())) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM thumbs WHERE gone IS NOT NULL").fetchone(), (0,))
+        # And nothing is asked again and again for it, nor after a check
+        self.photos("verify")
+        with mock.patch.object(remote.Remote, "_rclone", side_effect=AssertionError("the cloud was asked")):
+            self.assertEqual(self.shared(), ({"listed": 0, "pictures": 0, "brought": 0}, None))
+        for p in self.top.rglob("*.jpg"):
+            p.unlink()
+        self.photos("upload")
+        self.assertEqual(self.photos("rebuild")["unseen"], 0)
+
+    def test_an_edited_one_that_does_not_go_is_listed_as_it_is_there(self):
+        self.begin(3)
+        before = self.listed()
+        self.add("A/1.jpg", b"edited")
+        self.assertIsNone(self.shared()[1])
+        self.shot(4)
+        self.assertIsNone(self.shared()[1])
+        self.assertEqual(self.listed(), before)
+
+    def test_a_list_that_can_not_be_read_stops_what_would_replace_it(self):
+        self.begin(3)
+        for p in (library.cache(), conf.states(), self.top / "A"):
+            shutil.rmtree(p)
+        with mock.patch.object(remote.Remote, "catalog", side_effect=Stop("unreachable", "no answer")), \
+                self.assertRaises(Stop):
+            check.rebuild(library.DiskSource(self.top))
+        self.assertFalse(self.record().exists())
+        self.assertEqual(self.ours("catalog-*"), ["catalog-1.json.gz"])
+        # A damaged one counts for nothing, and the one before it does
+        (self.box / ".nightdrive-cloud/catalog-2.json.gz").write_bytes(b"half of o")
+        self.assertEqual(self.photos("rebuild")["unseen"], 0)
+
+    def test_what_breaks_here_does_not_undo_a_good_upload(self):
+        """A full disk is what removing originals makes room on"""
+        self.begin(4, keep=2)
+        self.a_day_on()
+        self.shot(9)
+        folder = thumbs.folder(library.DiskSource(self.top), "large")
+        folder.chmod(0o500)
+        self.addCleanup(folder.chmod, 0o700)
+        got = self.photos("upload", changes=True)
+        self.assertEqual((got["uploaded"], got["error"], got["shared"]["listed"]), (1, None, 5))
+        self.assertGreater(got["freed"]["removed"], 0)
+        folder.chmod(0o700)
+        with mock.patch.object(index, "whole", side_effect=sqlite3.OperationalError("database or disk is full")):
+            got, stop = self.shared()
+        self.assertEqual((got, stop.kind), (None, "failed"))
+
     def test_a_list_of_other_bytes_is_not_believed(self):
         self.begin(2)
         self.had.clear()
@@ -152,6 +215,30 @@ class Sharing(Room):
         for p in (library.cache(), conf.states(), self.top / "A"):
             shutil.rmtree(p)
         self.assertEqual(self.photos("rebuild")["unseen"], 1)
+
+    def test_on_servers(self):
+        """Sent, brought and dropped by SFTP, as a Storage Box has it, and encrypted in a bucket, where names are others"""
+        for kind, spec in ((Server, "box:lib"), (Bucket, "secret:lib")):
+            with self.subTest(spec):
+                shutil.rmtree(self.top)
+                self.top.mkdir()
+                shutil.rmtree(conf.states(), ignore_errors=True)
+                conf.file().unlink(missing_ok=True)
+                server = kind(self)
+                for i in range(3):
+                    self.shot(i)
+                with mock.patch.object(self, "assertSafe"):         # which reads a folder
+                    self.set_up(spec)
+                    self.assertEqual(self.photos("upload")["shared"], {"listed": 3, "pictures": 3, "brought": 0})
+                there = remote.Remote(spec, reads=True)
+                self.assertEqual((there.catalogs(), sorted(there.thumbs())), ([1], self.keys("A/0.jpg", "A/1.jpg", "A/2.jpg")))
+                into = self.home / f"into-{kind.__name__}"
+                into.mkdir()
+                there.bring_thumbs([*there.thumbs(), "0" * 32], into)
+                self.assertEqual(len(list(into.iterdir())), 3)
+                remote.Remote(spec).drop_thumbs(self.keys("A/0.jpg", "A/1.jpg"))
+                self.assertEqual(sorted(there.thumbs()), self.keys("A/2.jpg"))
+                server.stop()
 
     def test_it_waits_as_the_photos_do(self):
         self.begin(2)

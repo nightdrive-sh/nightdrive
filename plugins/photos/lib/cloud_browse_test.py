@@ -1,12 +1,16 @@
 """A second computer that looks at a library's cloud: it has the timeline, opens photos, and can change nothing there (#5862)"""
+import contextlib
 import json
 import os
+import sqlite3
 import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import index  # noqa: E402
+import library  # noqa: E402
 from cloud import Stop, browse, conf, remote  # noqa: E402
 from cloud_room_case import SIZE, data  # noqa: E402
 from cloud_two_case import Two  # noqa: E402
@@ -123,6 +127,12 @@ class Browsing(Two):
         self.assertEqual(self.cached(), ["0.jpg", "2.jpg"])
         self.assertEqual(self.laptop("cloud", "status")["cached"], {"count": 2, "bytes": 2 * SIZE})
 
+        got = self.laptop("cloud", "fetch", *(f"A/{i}.jpg" for i in range(4)))         # one command's are all there after it
+        self.assertEqual([Path(p).read_bytes() for p in got["paths"].values()], [data(i) for i in range(4)])
+        self.assertEqual(self.laptop("wallpaper", *(f"A/{i}.jpg" for i in range(4)))["failed"], [])
+        self.laptop("cloud", "free", "--limit", f"{2 * SIZE / 1000}KB")
+        self.assertEqual(len(self.cached()), 2)
+
     def test_another_photo_of_the_same_name_here(self):
         p = self.lap / "Pictures/A/1.jpg"
         p.parent.mkdir()
@@ -167,6 +177,84 @@ class Browsing(Two):
         self.assertEqual((self.laptop("cloud", "status"), self.cached()), ({"remote": None}, []))
         self.assertEqual(set(self.tree(self.lap / "Pictures")), {"Wallpapers/1.jpg"})
         self.assertEqual(self.laptop("timeline")["count"], 0)
+
+    def test_leaving_cut_short(self):
+        self.looked()
+        source = library.DiskSource(self.lap / "Pictures")
+        for step in ("forget", "conf.drop"):
+            with self.subTest(step), mock.patch.dict(os.environ, HOME=str(self.lap)), contextlib.closing(index.connect(source)) as db, \
+                    mock.patch.object(*((browse, step) if step == "forget" else (conf, "drop")), side_effect=KeyboardInterrupt), \
+                    self.assertRaises(KeyboardInterrupt):
+                browse.leave(source, db)
+        self.laptop("timeline")
+        self.laptop("cloud", "leave")
+        self.assertEqual((self.laptop("timeline")["count"], self.laptop("cloud", "status")), (0, {"remote": None}))
+
+    def test_a_cloud_whose_disk_is_away_is_not_begun_anew(self):
+        """An empty folder in its place, and this computer's own photos would be all that the library has"""
+        self.looked()
+        (self.lap / "Pictures/own.jpg").write_bytes(data(9))
+        self.box.rename(self.home / "away")
+        self.box.mkdir()
+        other = self.home / "other"
+        other.mkdir()
+        for args in ((self.box,), (self.box, "--take-over"), (other, "--take-over")):
+            self.assertIn("disk mounted", self.laptop("cloud", "setup", *args, ok=False)["error"]["text"])
+        self.assertEqual((self.box_now(), list(other.iterdir())), ({}, []))
+        self.box.rmdir()
+        (self.home / "away").rename(self.box)
+        self.assertEqual(self.laptop("timeline")["count"], 4)
+        self.assertTrue(self.laptop("cloud", "status")["reads"])
+
+    def test_the_first_one_writes_again(self):
+        """Its record is of before the other one's changes, also when runs that failed have raised its number past theirs"""
+        self.written(3)
+        with contextlib.closing(sqlite3.connect(next(self.home.glob(".local/state/nightdrive/photos/cloud-*.db")))) as db, db:
+            db.execute("UPDATE meta SET value = '9' WHERE key = 'run'")
+        for args in (("setup", self.box, "--take-over"), ("rebuild",), ("fetch", "--all")):
+            self.assertEqual(self.on("laptop", "cloud", *args, "--json").returncode, 0)
+        (self.lap / "Pictures/A/0.jpg").unlink()
+        self.assertEqual(json.loads(self.on("laptop", "cloud", "upload", "--json").stdout)["trashed"], 1)
+        self.assertEqual(self.desk("cloud", "status")["writer"], "desk")
+        self.shot(7)
+        self.desk("cloud", "upload", ok=False)
+        self.assertEqual(self.desk("cloud", "status")["writer"], "laptop")
+        self.assertTrue(self.desk("cloud", "setup", self.box)["reads"])
+        self.assertFalse(self.desk("cloud", "setup", self.box, "--take-over")["record"])
+        self.assertEqual(self.desk("cloud", "upload", ok=False)["error"]["kind"], "state")
+        self.desk("cloud", "rebuild")
+        self.assertEqual(self.send()["uploaded"], 2)
+        self.assertEqual(set(self.cloud()), {f"A/{i}.jpg" for i in (0, 1, 2, 7)})
+        self.assertEqual(self.desk("cloud", "status")["writer"], "desk")
+
+    def test_a_record_that_can_not_be_marked(self):
+        self.written(1)
+        self.assertEqual(self.on("laptop", "cloud", "setup", self.box, "--take-over", "--json").returncode, 0)
+        record = next(self.home.glob(".local/state/nightdrive/photos/cloud-*.db"))
+        record.write_bytes(b"no database")
+        self.assertTrue(self.desk("cloud", "setup", self.box)["reads"])
+        self.assertFalse(record.exists())
+        self.assertEqual(len(list(record.parent.glob(f"{record.name}.old-*"))), 1)
+
+    def test_its_trash_from_when_it_wrote(self):
+        """Where a photo that is only in the cloud was deleted from is told here alone, and it may write again"""
+        self.written(3)
+        self.room(SIZE)
+        self.a_day_on()
+        self.assertEqual(self.desk("cloud", "free")["removed"], 2)
+        self.desk("trash", self.top / "A/0.jpg")
+        self.send()
+        self.assertEqual(self.on("laptop", "cloud", "setup", self.box, "--take-over", "--json").returncode, 0)
+        self.desk("cloud", "setup", self.box)
+        infos = [p for p in self.top.rglob("*") if p.is_file() and "0.jpg" in p.name]
+        self.assertTrue(infos)
+        for p in infos:
+            os.utime(p, (1, 1))
+        self.desk("purge")
+        self.assertEqual([p for p in infos if not p.exists()], [])
+        self.desk("cloud", "setup", self.box, "--take-over")
+        self.desk("cloud", "rebuild")
+        self.assertEqual([p["from"] for p in self.desk("trash")["photos"]], ["A/0.jpg"])
 
     def test_it_takes_over(self):
         """The desk is broken for good, and what was only in the cloud is on the timeline all the same"""

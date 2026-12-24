@@ -6,6 +6,7 @@ Nothing here touches a photo: it writes and deletes only in Photos Cloud's own f
 picture whose photo has gone goes after as long as the photo itself stays in the cloud's trash."""
 import contextlib
 import os
+import sqlite3
 import time
 
 import index
@@ -23,20 +24,31 @@ def now():
 
 
 def photos(db, source, st):
-    """The list, by place"""
+    """(the list by place, [(place, Row)] of the photos in the cloud that nothing here tells of now: gone from here all at once, so
+    the upload leaves them there, on a disk that is away, or changed here since)"""
     with st.at_once():
         rows, wants, known = st.rows("verified"), st.wants(), st.known()
     cols = index.COLUMNS[3:]
     here = {os.fsdecode(f): dict(zip(cols, a)) for f, *a in
             db.execute(f"SELECT file, {', '.join(cols)} FROM photos WHERE store = ?", (source.name,))}
-    out = {}
+    out, rest = {}, []
     for p, r in rows.items():
         place = p if r.here else wants.get(p, p)
         about = here.get(p) if r.here else known.get(p)
-        # One that the index has as another file by now was changed after it was sent: the next upload has it
-        if place and about and about["size"] == r.size and (not r.here or about["mtime"] == r.mtime) and library.is_photo(place):
+        if not place or not library.is_photo(place):
+            continue
+        if about and about["size"] == r.size and (not r.here or about["mtime"] == r.mtime):
             out[place] = catalog.entry(place, r, about)
-    return [out[p] for p in sorted(out)]
+        else:
+            rest.append((place, r))
+    return out, sorted(rest, key=lambda x: (x[0], x[1].path))
+
+
+def before(there, cloud, rest):
+    """{place: entry} of those photos, as the last list there has them: a list without them would lose the only word of them"""
+    had = {(k, e[k]): e for e in catalog.latest(there, cloud).values() for k in state.SUMS if e.get(k)}
+    found = {place: (r, e) for place, r in rest if (e := next((had[x] for k in state.SUMS if (x := (k, getattr(r, k))) in had), None))}
+    return {place: catalog.entry(place, r, e) for place, (r, e) in found.items() if e["size"] == r.size}
 
 
 class Share:
@@ -56,13 +68,16 @@ class Share:
 
     def go(self):
         """Without a word to the cloud when it has it all"""
-        todo = photos(self.db, self.source, self.st)
-        keys = {e["key"]: e["taken"] for e in todo}
-        what = catalog.digest(todo)
+        todo, rest = photos(self.db, self.source, self.st)
+        what = catalog.digest([sorted(todo.items()), [(p, r.path, r.size, *(getattr(r, k) for k in state.SUMS)) for p, r in rest]])
         new = self.st["catalog"] != what
         if new and not self.st["catalog"]:      # a new record: what is there from before?
             self.mine()
             self.found()
+        if new and rest:
+            self.mine()
+            todo = {**before(self.there, self.cloud, rest), **todo}
+        keys = {e["key"]: e["taken"] for e in todo.values()}
         sent, have = self.sent(), thumbs.made(self.source)
         missing = sorted((k for k in keys if k in have and k not in sent), key=lambda k: keys[k], reverse=True)
         lost = [k for k in pictures.wanted(self.db, self.source) if k in sent]
@@ -73,7 +88,7 @@ class Share:
         if new:
             self.told("the list of the photos")
             n = max(self.there.catalogs(), default=0) + 1
-            self.there.keep_catalog(n, catalog.pack(self.cloud, os.uname().nodename, todo))
+            self.there.keep_catalog(n, catalog.pack(self.cloud, os.uname().nodename, [todo[p] for p in sorted(todo)]))
             with self.st.at_once():
                 self.st["catalog"] = what
                 self.gone(sent, keys)
@@ -136,9 +151,12 @@ def share(source, db, told=None, hold=None):
     """(what went, the Stop that ended it or None), after an upload that went well"""
     set_up = conf.need(source.root)
     there = remote.Remote(set_up["remote"])
-    index.whole(db, source)
-    with contextlib.suppress(library.LibraryError):     # no reader of pictures here
-        thumbs.fill(db, source, wait=0)                 # a window at it draws them: they go next time
+    try:
+        index.whole(db, source)
+        with contextlib.suppress(OSError, library.LibraryError):    # no reader of pictures here, or no room for them
+            thumbs.fill(db, source, wait=0)             # a window at it draws them: they go next time
+    except (OSError, sqlite3.OperationalError, library.LibraryError) as e:      # a full disk here
+        return None, Stop("failed", str(e))
     try:
         with state.using(set_up["id"]) as st, progress.Now(set_up["id"], "share", told) as now_:
             run = Share(source, db, there, st, set_up["id"], now_, hold)

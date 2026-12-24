@@ -21,6 +21,7 @@ import library
 class Stop(library.LibraryError):
     """Nothing more is done now. kind: setup, state, library, unreachable, elsewhere, writer, full, busy, failed"""
 
-    def __init__(self, kind, text):
+    def __init__(self, kind, text, host=None):
+        """host: the computer that writes the cloud, for writer"""
         super().__init__(text)
-        self.kind = kind
+        self.kind, self.host = kind, host

@@ -134,6 +134,7 @@ def cmd_upload(source, db, args):
     patient = args.auto and not auto.due(set_up["id"], "some") and not auto.failing(set_up["id"])
     try:
         got, stop = run.upload(source, args.deleted and (True if args.if_held is None else args.if_held), _told(args), disk, _hold(source, set_up, args.auto), patient)
+        whole = not stop
         # Before originals leave: their pictures are in the cloud by then too
         got["shared"], stop = (None, stop) if stop else share.share(source, db, _told(args), _hold(source, set_up, args.auto))
     except Stop as e:       # before it began
@@ -149,8 +150,10 @@ def cmd_upload(source, db, args):
     tell.mismatch(set_up["remote"], {"mismatched": got["damaged"], "lost": got["damaged"]})
     ended.note(set_up["id"], "upload", stop)
     got["freed"] = None
-    if not stop and conf.room(source.root)[0]:
-        got["freed"], stop = free.free(source, db, _told(args))
+    # A full disk here, which the list and the pictures stopped at, is what this makes room on
+    if whole and (not stop or stop.kind == "failed") and conf.room(source.root)[0]:
+        got["freed"], ended_ = free.free(source, db, _told(args))
+        stop = stop or ended_
         got["failed"] = got["failed"] + got["freed"]["failed"]
         tell.mismatch(set_up["remote"], got["freed"])
     if args.auto:       # what is wrong has been told (tell.py): the unit itself hasn't failed

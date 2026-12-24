@@ -105,8 +105,10 @@ class Moved:
     def trashed(self):
         """{name: bytes} of those in Photos' Trash; None when that can't be told"""
         try:
-            if not conf.get(self.root) or conf.reads(self.root):
+            if not conf.get(self.root):
                 return {}
+            if conf.reads(self.root):       # it may have written the cloud, and may again: the infos of its Trash stay
+                return None
             st = self.record()
             with _said(), st.at_once():
                 rows, wants = st.rows(), st.wants()

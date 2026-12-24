@@ -308,7 +308,10 @@ class Machines(Case):
         self.assertEqual(self.photos("upload", ok=False)["error"]["kind"], "writer")
         self.assertEqual(set(self.cloud()), {"a.jpg"})
         # That one is broken for good
-        self.photos("setup", self.box, "--take-over")
+        self.assertFalse(self.photos("setup", self.box, "--take-over")["record"])
+        self.assertEqual(self.photos("upload", ok=False)["error"]["kind"], "state")        # what that one did there isn't on record
+        self.photos("rebuild")
+        self.assertTrue(self.photos("setup", self.box)["record"])
         self.assertEqual(self.photos("upload")["uploaded"], 1)
         self.assertEqual(json.loads(p.read_text())["machine"], "another")
 

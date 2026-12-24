@@ -38,7 +38,7 @@ def enter(cloud, there, st=None):
         raise Stop("elsewhere", f"{there.spec} isn't the cloud this library was in: nothing is done there.")
     if got["machine"] != conf.machine():
         raise Stop("writer", f"{got['host']} writes this cloud, and only one computer can. If that one is no longer in use: "
-                   f"photos cloud setup {there.spec} --take-over")
+                   f"photos cloud setup {there.spec} --take-over", got["host"])
     if st and there.last_run() > st["run"]:
         raise Stop("state", f"The record of what the cloud has is older than the cloud; {state.REBUILD}.")
 
@@ -56,6 +56,8 @@ class Run:
         if self.st["root"] != self.source.root:
             raise Stop("setup", f"This cloud has the library that was at {self.st['root']}. If it is this one, moved: "
                        f"photos cloud setup {self.there.spec} --moved")
+        if self.st["run"] == state.OUTDATED:    # it would find nothing to do, and never ask the cloud
+            raise Stop("state", f"Another computer has written the cloud since this record of it; {state.REBUILD}.")
         if self.there.spec.startswith("/") and local.overlaps(self.source, self.there.spec):
             raise Stop("setup", f"{self.there.spec} is in the library itself, or the library in it.")
         aside.recover(self.source.root)

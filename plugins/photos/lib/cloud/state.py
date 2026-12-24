@@ -45,6 +45,7 @@ CREATE TABLE thumbs (key TEXT PRIMARY KEY, gone INTEGER) WITHOUT ROWID;
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
 """
 GLANCE = 0.3            # s a run waits for its lock, which running() holds for a moment
+OUTDATED = -1           # as run: another computer has written the cloud since, or may have
 REBUILD = "photos cloud rebuild makes it again from the cloud, and changes nothing there"
 
 
@@ -160,7 +161,7 @@ class State:
     def failed(self, stop):
         """Why the last run stopped, and since when they have"""
         since = (self["error"] or {}).get("since") or int(time.time())
-        self["error"] = {"kind": stop.kind, "text": str(stop), "since": since}
+        self["error"] = {"kind": stop.kind, "text": str(stop), "since": since, "host": stop.host}
 
     # ── Photos ──
 

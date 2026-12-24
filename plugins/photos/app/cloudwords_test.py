@@ -81,6 +81,7 @@ class CloudWords(unittest.TestCase):
         self.assertEqual((facts["Written by"], facts["Last looked at"]), ("desk", "day 5"))
         self.assertEqual([t["file"] for t in self.js("W.troubles(a)", {**s, "covered": ["a.jpg"]})], ["a.jpg"])
         self.assertEqual(dict(self.js("W.facts(a, d => d)", {**WELL, "writer": "desk", "local": s["cloud"], "only_cloud": 0}))["Written by"], "desk (this computer)")
+        self.assertEqual(dict(self.js("W.facts(a, d => d)", {**WELL, "writer": "laptop", "last_error": {"kind": "writer", "text": ""}, "local": s["cloud"], "only_cloud": 0}))["Written by"], "laptop")
 
     def test_the_removal(self):
         self.assertEqual(self.js("W.notYet(a)", WELL), "")

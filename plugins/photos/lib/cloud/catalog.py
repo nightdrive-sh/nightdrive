@@ -26,6 +26,10 @@ KEY = re.compile(r"[0-9a-f]{32}")
 SUMS = {"sha256": 64, "sha1": 40, "md5": 32}
 
 
+class Damaged(Stop):
+    """A list that isn't whole, or isn't one: it won't be any better the next time"""
+
+
 def entry(place, row, about):
     """A photo of the record for the list"""
     out = {"file": place, **{k: about.get(k) for k in ABOUT}, "size": row.size, "broken": 1 if about.get("broken") else None}
@@ -35,9 +39,9 @@ def entry(place, row, about):
     return {k: v for k, v in out.items() if v is not None}
 
 
-def digest(photos):
+def digest(what):
     """What tells one list from another, whenever and wherever it was made"""
-    return hashlib.sha256(json.dumps(photos, sort_keys=True).encode()).hexdigest()
+    return hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()
 
 
 def pack(cloud, host, photos):
@@ -59,7 +63,7 @@ def unpack(raw, cloud):
             raise ValueError("it is another library's")
         return int(got["made"]), {e["file"]: _whole(e) for e in got["photos"] if _good(e)}
     except (OSError, EOFError, ValueError, KeyError, TypeError, OverflowError, RecursionError) as e:
-        raise Stop("unreachable", f"The list of the cloud's photos can't be read: {e}") from None
+        raise Damaged("unreachable", f"The list of the cloud's photos can't be read: {e}") from None
 
 
 def _whole(e):
@@ -91,10 +95,12 @@ def _good(e):
 
 
 def latest(there, cloud):
-    """The last list in the cloud, as {path there: what the index knew of it, with its sums}; {} when there is none that can be read"""
-    try:
-        if not (numbers := there.catalogs()):
-            return {}
-        return {e["at"]: e for e in unpack(there.catalog(numbers[-1]), cloud)[1].values()}
-    except Stop:
-        return {}
+    """The last whole list in the cloud, as {path there: what the index knew of it, with its sums}; {} when there is none. Stop when
+    that can't be told: what is made without it would take its place"""
+    for n in reversed(there.catalogs()):
+        raw = there.catalog(n)
+        try:
+            return {e["at"]: e for e in unpack(raw, cloud)[1].values()}
+        except Damaged:
+            continue
+    return {}

@@ -151,7 +151,7 @@ def status(source):
                 "unmounted": here.unmounted,
                 "wrong": [to for to, r in places.items() if r.state == "wrong"],
                 "problems": [{"file": p, "why": w} for p, w in st.problems().items()],
-                "writer": os.uname().nodename, "uploaded": st["uploaded"], "verified": st["verified"], "last_error": st["error"]}
+                "writer": (st["error"] or {}).get("host") or os.uname().nodename, "uploaded": st["uploaded"], "verified": st["verified"], "last_error": st["error"]}
     finally:
         st.close()
 
@@ -173,6 +173,10 @@ def set_up(source, spec, moved=False, take_over=False):
     if had and not looked and (known or {}).get("id") != had["id"] and _begun(had["id"]):      # the same cloud may have a new address
         raise Stop("setup", f"Photos Cloud is at {had['remote']} already, with photos there." if had["remote"] != there.spec else
                    f"The cloud with this library's photos isn't at {there.spec} now. Is its disk mounted?")
+    if take_over and (not known or looked and known["id"] != looked):
+        raise Stop("setup", f"{there.spec} doesn't have the cloud that is to be taken over. Is its disk mounted?")
+    if looked and not known and had["remote"] == there.spec:        # else a new one, with this computer's photos alone
+        raise Stop("setup", f"The cloud that this computer looks at isn't at {there.spec} now. Is its disk mounted?")
     if not known:
         cloud = os.urandom(16).hex()
         there.keep(remote.LIBRARY, {"id": cloud, "machine": me, "host": os.uname().nodename, "root": source.root})
@@ -184,18 +188,49 @@ def set_up(source, spec, moved=False, take_over=False):
         if known["machine"] != me and not take_over:
             with state.locked(cloud):               # it may have written it before: no run of that is at work, or was cut short
                 aside.recover(source.root)
+                _outdated(cloud)
                 conf.put(source.root, there.spec, cloud, known["host"])
             if looked not in ("", cloud):
                 browse.forget(source.root, looked)
             return {"remote": there.spec, "id": cloud, "new": False, "record": False, "reads": True, "writer": known["host"]}
         if known["machine"] != me:
+            with state.locked(cloud):
+                _outdated(cloud)
             there.keep(f"{remote.CONTROL}/writer-{known['writers'] + 1}.json", {"machine": me, "host": os.uname().nodename})
         enter(cloud, there)
         _own(source.root, cloud, known, moved or known["machine"] != me)
     conf.put(source.root, there.spec, cloud)
     if looked:
         browse.forget(source.root, looked)
-    return {"remote": there.spec, "id": cloud, "new": not known, "record": state.path(cloud).exists(), "reads": False, "writer": os.uname().nodename}
+    return {"remote": there.spec, "id": cloud, "new": not known, "record": _current(cloud), "reads": False, "writer": os.uname().nodename}
+
+
+def _outdated(cloud):
+    """The record from when this computer wrote the cloud, if there is one, is only for rebuild to read from now on. The runs'
+    numbers don't tell it by themselves: a run whose mark didn't come to the cloud has raised only the record's"""
+    if state.path(cloud).exists():
+        try:
+            with state.beside(cloud) as st:
+                st["run"] = state.OUTDATED
+        except Stop:            # broken, or only just now: it may not be taken for a good one later
+            _put_by(state.path(cloud))
+
+
+def _put_by(p):
+    """A record out of its place, and kept"""
+    old = f"{p}.old-{int(time.time())}"
+    for end in ("", "-wal", "-shm"):        # an old one's journal beside a new record would break that too
+        if os.path.exists(f"{p}{end}"):
+            os.rename(f"{p}{end}", f"{old}{end}")
+
+
+def _current(cloud):
+    """Whether there is a record that upload can go on with"""
+    try:
+        with state.beside(cloud) as st:
+            return st["run"] != state.OUTDATED
+    except Stop:
+        return False
 
 
 def _own(root, cloud, known, moved):
@@ -235,6 +270,7 @@ def rebuild(source, told=None, about=lambda path: None):
     with state.locked(cloud), progress.Now(cloud, "rebuild", told) as now:
         enter(cloud, there)
         aside.recover(source.root)
+        last = catalog.latest(there, cloud)         # first: without it the rest is read in vain
         fresh = p.with_name(f"{p.name}.new")
         fresh.unlink(missing_ok=True)
         st = state.State.make(fresh, cloud, source.root, there.last_run())
@@ -251,7 +287,7 @@ def rebuild(source, told=None, about=lambda path: None):
                 _found(st, source.root, here, some, looks, got)
                 n = got["both"] + got["only_cloud"] + len(got["failed"])
                 now(f"{n} of {len(files)} read", done=n, of=len(files))
-            listed = _listed(st, catalog.latest(there, cloud))
+            listed = _listed(st, last)
             enter(cloud, there)
         except BaseException:
             st.close()
@@ -281,10 +317,7 @@ def _instead(st, p, fresh, source, here, about, disks, got, listed):
         except BaseException:
             fresh.unlink(missing_ok=True)
             raise
-    old = f"{p}.old-{int(time.time())}"
-    for end in ("", "-wal", "-shm"):        # an old one's journal beside a new record would break that too
-        if os.path.exists(f"{p}{end}"):
-            os.rename(f"{p}{end}", f"{old}{end}")
+    _put_by(p)
     os.rename(fresh, p)
 
 
