@@ -22,7 +22,7 @@ ListView {
     signal pick(int index)
     signal menu(int index, Item item, point pos)    // a right click on a row
 
-    TouchScroll { view: list }
+    TouchScroll { view: list; onWheel: list.held = null }
     clip: true
     spacing: 2
     boundsBehavior: Flickable.StopAtBounds
@@ -31,7 +31,7 @@ ListView {
     // The keys' story comes in sight as they move it. Not when only its number changed, as a fetch put stories above it
     // (Front.relayout): a list scrolled away from it stays where it was
     property bool still: false
-    onCurrentIndexChanged: if (!still) positionViewAtIndex(currentIndex, ListView.Contain)
+    onCurrentIndexChanged: if (!still && !held) positionViewAtIndex(currentIndex, ListView.Contain)
 
     // New stories, or one read, start a ListView over from its top: the row at the top goes back there, by its story and
     // how far it was scrolled past, as the rows aren't all as high. Also how the place is kept (ReaderPlace.qml, #5904)
@@ -43,12 +43,16 @@ ListView {
     }
     Component.onCompleted: if (!model) model = stories
     property bool saw: false                // the keys' story was in sight before the last new stories
-    // A place put back holds while the window gets its size: its rows' heights come from the width
+    // A place put back holds while the window gets its size, as its rows' heights come from the width, until the user
+    // scrolls, moves the pick or picks another source (Front.first)
     property var held: null
-    function resume(at) { held = at; saw = false; toPlace(at, null); holdTimer.restart() }
+    function resume(at) { held = at; saw = false; toPlace(at, null) }
     function again() { if (held) toPlace(held, null) }
-    Timer { id: holdTimer; interval: 1500; onTriggered: list.held = null }
+    // A list not in sight yet (an article came back over it) has no rows to scroll: it goes there once it shows
+    onVisibleChanged: if (visible && held) Qt.callLater(again)
+    Timer { interval: 1500; running: !!list.held && list.visible; onTriggered: list.held = null }
     function place() {
+        if (held) return held
         const i = count ? indexAt(width / 2, contentY) : -1
         // Between two rows: the one after the gap
         const n = i >= 0 ? i : count ? indexAt(width / 2, contentY + spacing) : -1

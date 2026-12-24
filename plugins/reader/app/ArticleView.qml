@@ -70,8 +70,8 @@ FocusScope {
             view.resume = null
             if (data.blocks && data.blocks.length) {
                 view.setBlocks(data.blocks)
-                text.openAt(at && !view.preview ? { b: view.placeOf(at.b), start: at.start || 0 } : null)
-                if (at && view.preview) scroller.toAnchor({ b: view.placeOf(at.b), dy: at.dy || 0 })
+                text.openAt(at && !view.preview ? { b: view.placeOf(at), start: at.start || 0 } : null)
+                if (at && view.preview) scroller.toAnchor({ b: view.placeOf(at), dy: at.pic && view.heroAt < 0 ? 0 : at.dy || 0 })
             }
         }
     }
@@ -80,11 +80,12 @@ FocusScope {
     // resume before the story is shown, it opens there once its text has come; until then it is still the place
     property var resume: null
     readonly property int heroAt: blocks.length > given.length ? given.findIndex(b => b.t === "p") + 1 : -1
-    function placeOf(b) { return heroAt >= 0 && b >= heroAt ? b + 1 : b }
+    // pic: the picture itself is at the top; without it, the text after it
+    function placeOf(at) { return heroAt >= 0 && !at.pic && at.b >= heroAt ? at.b + 1 : at.b }
     function place() {
         if (resume || loading || !story.id) return resume
         const at = preview ? scroller.anchor() : text.held && text.held.b !== undefined ? text.held : text.anchor()
-        return at ? Object.assign({}, at, { id: story.id, b: heroAt >= 0 && at.b > heroAt ? at.b - 1 : at.b }) : null
+        return at ? Object.assign({}, at, { id: story.id, pic: at.b === heroAt, b: heroAt >= 0 && at.b > heroAt ? at.b - 1 : at.b }) : null
     }
     function turn(d) { text.turn(d) }
 

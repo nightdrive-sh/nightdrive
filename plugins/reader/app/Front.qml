@@ -101,6 +101,7 @@ FocusScope {
 
     // The pane follows the keyboard's story once it rests a moment: a held j reads (and marks) only where it stops
     onCurrentChanged: {
+        if (!storyList.still) storyList.held = null         // moved by the user, not by a relayout
         currentId = stories[current] ? stories[current].id : ""
         if (split) previewTimer.restart()
     }
@@ -124,7 +125,7 @@ FocusScope {
     }
 
     function turn(d) {
-        if (listMode) { current = Math.max(0, Math.min(stories.length - 1, current + d * storyList.perPage)); return }
+        if (listMode) { step(d * storyList.perPage); return }
         const p = Math.max(0, Math.min(pages.length - 1, page + d))
         pager.currentIndex = p
         if (pages[p] && Layout.pageOf(pages, current) !== p) current = pages[p].slots[0].story
@@ -165,12 +166,13 @@ FocusScope {
         current = 0
         currentId = stories.length ? stories[0].id : ""
         if (split) previewTimer.restart()
+        storyList.held = null
         if (listMode) { storyList.positionViewAtBeginning(); return }
         pager.currentIndex = 0; if (pages.length) current = pageOrder(0)[0]
     }
 
     function last() {
-        if (listMode) { if (stories.length) current = stories.length - 1; return }
+        if (listMode) { if (stories.length) step(stories.length); return }
         if (!pages.length) return
         pager.currentIndex = pages.length - 1
         current = pageOrder(pages.length - 1).slice(-1)[0]

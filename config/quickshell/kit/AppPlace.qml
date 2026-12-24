@@ -45,13 +45,15 @@ Scope {
     function plain(v) { return v === undefined ? null : v }
     function write(d, now) {
         const text = JSON.stringify(d)
-        if (text === _written) return
+        // The last one always: another window of the app may have written its own over ours meanwhile (Tasks' Try)
+        if (text === _written && !now) return
         _written = text
         _last = d
         // Before a quit the write is waited for, after the one under way, which would otherwise end up over it. Else
         // it goes on beside: a write waits for the disk, and a scroll with it
         if (now) { file.waitForJob(); file.blockWrites = true }
-        file.setText(text + "\n")
+        // at: also what makes the text new to FileView, which doesn't write one it takes the file to have already
+        file.setText(JSON.stringify(Object.assign({}, d, { at: Date.now() })) + "\n")
     }
     function put() {
         if (live && !_ended) write({ closed: false, tries: _tries, rest: plain(rest), place: plain(state) }, false)
@@ -77,7 +79,10 @@ Scope {
         blockLoading: true          // before the app's first rows are laid out
         atomicWrites: true          // written beside and renamed: a crash meanwhile leaves the last one whole
         printErrors: false          // there is none on a first start
-        onSaveFailed: e => console.warn("AppPlace: " + file.path + " isn't written: " + FileViewError.toString(e))
+        onSaveFailed: e => {
+            root._written = ""      // not there: the next change writes it again
+            console.warn("AppPlace: " + file.path + " isn't written: " + FileViewError.toString(e))
+        }
     }
     function read() {
         let d = null

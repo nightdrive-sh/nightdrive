@@ -135,7 +135,7 @@ ShellRoot {
         // A book's place, written a moment after a turn, is written before the window goes. own: the user closed it, and
         // the next start has nothing open; asked to leave (a restart), it comes back to where it was (ReaderPlace.qml)
         function quit(own) {
-            if (own) place.close(); else place.leave()
+            if (own) lastPlace.close(); else lastPlace.leave()
             if (book) (book.format === "pdf" ? pdfView : bookView).keep()
             library.flushDetached()
             Qt.quit()
@@ -145,7 +145,7 @@ ShellRoot {
         Store {
             id: store
             // The feeds' order is taken here, not bound: a story read doesn't move its feed in the sidebar meanwhile
-            onReloaded: { win.feedOrder = FeedOrder.order(store.feeds); win.filter(); place.putBack(); win.openPending() }
+            onReloaded: { win.feedOrder = FeedOrder.order(store.feeds); win.filter(); lastPlace.putBack(); win.openPending() }
             onAdded: feed => { win.wantFeed = feed.id }
         }
         LibraryStore { id: library; onBooksChanged: Qt.callLater(win.filter) }   // once the sidebar's rows have them
@@ -206,7 +206,7 @@ ShellRoot {
         property bool feedsPage: false
         property bool fromFeeds: false      // the feed open came from the page: Esc goes back there
         function openFeeds() {
-            place.drop()
+            lastPlace.drop()
             const from = fromFeeds && sourceKind === "feed" ? sourceKey : ""
             reading = null; if (book) book = null
             feedsPage = true; fromFeeds = false
@@ -270,7 +270,7 @@ ShellRoot {
         }
         function pickSource(i) {
             if (i < 0 || i >= sources.length) return
-            place.drop()
+            lastPlace.drop()
             closeAll()
             feedsPage = false; fromFeeds = false
             source = i
@@ -292,6 +292,7 @@ ShellRoot {
         function open(i) {
             const st = stories[i]
             if (!st) return
+            lastPlace.drop()
             reading = st
             readingIndex = i
             front.current = i
@@ -324,6 +325,7 @@ ShellRoot {
         }
         function openBook(b) {
             if (!b || b.error) return
+            lastPlace.drop()
             book = b
             if (b.format === "pdf") { pdfView.open(b); pdfView.forceActiveFocus() }
             else { bookView.open(b); bookView.forceActiveFocus() }
@@ -480,7 +482,8 @@ ShellRoot {
                 Front {
                     id: front
                     anchors.fill: parent
-                    visible: !win.shelving && !win.reading && !win.feedsPage
+                    // Nor while the last place waits for the library: New's first story would be read meanwhile
+                    visible: !win.shelving && !win.reading && !win.feedsPage && !lastPlace.kept
                     c: win.look; t: type; app: win
                     title: (win.sources[win.source] || {}).name || ""
                     subtitle: win.subtitle
@@ -576,7 +579,7 @@ ShellRoot {
         }
         AppToast { id: toast; c: win.look }
     }
-    ReaderPlace { id: place; win: win; front: front; article: article; feedsView: feedsView; shelf: shelfView; store: store; library: library }
+    ReaderPlace { id: lastPlace; win: win; front: front; article: article; feedsView: feedsView; shelf: shelfView; store: store; library: library }
     // A change to the app's QML reloads it once the files have settled, not on each write of a checkout (#3821)
     AppReload {}
 }

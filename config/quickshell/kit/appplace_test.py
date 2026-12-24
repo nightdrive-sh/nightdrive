@@ -100,6 +100,15 @@ class File(example.Example):
         # It stands: the count starts over
         self.assertTrue(until(lambda: self.kept()["tries"] == 0, 8), self.kept())
 
+    def test_another_windows_place_is_written_over(self):
+        """Tasks' Try opens a second window of an app over the same file: the one that goes last says where it was, though
+        nothing moved in it since"""
+        was = self.went()
+        self.assertTrue(until(lambda: self.kept().get("place") == {"box": 2, "thing": 12} and self.kept()["tries"] == 0, 8), self.kept())
+        self.file.write_text('{"closed": true, "tries": 0, "rest": {"box": 0}, "place": {"box": 0, "thing": 1}}')
+        self.restart()
+        self.back(was)
+
     def test_a_broken_file_is_a_first_start(self):
         for text in ("", "{", "[1]", "null", '{"place": 7}', '{"place": {"box": 99, "thing": "x"}}'):
             with self.subTest(text):
